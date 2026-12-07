@@ -1,0 +1,441 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type {
+  CompiledDoorway,
+  CompiledFloorTile,
+  CompiledPillar,
+  CompiledRoom,
+  CompiledVisualManifest,
+  CompiledWallSegment,
+  MapDoorwaySource,
+  MapSource,
+} from '../src/world/mapTypes';
+
+export interface ArenaWallJson {
+  points: [[number, number], [number, number]];
+  closed: boolean;
+  radius: number;
+  blocks_hits: boolean;
+  top_y: number;
+}
+
+export interface ArenaPillarJson {
+  x: number;
+  z: number;
+  radius: number;
+  blocks_hits: boolean;
+}
+
+export interface ArenaRoomJson {
+  id: number;
+  role: string;
+  min: [number, number];
+  max: [number, number];
+}
+
+export interface ArenaSpawnJson {
+  kind: string;
+  x: number;
+  z: number;
+  yaw_deg: number;
+  room: number;
+  group?: number;
+  no_leash?: boolean;
+  hp_mult?: number;
+}
+
+export interface ArenaJson {
+  schema: number;
+  notes: string;
+  ring_radius: number;
+  gravity_mps2: number;
+  pillars: ArenaPillarJson[];
+  walls: ArenaWallJson[];
+  rooms: ArenaRoomJson[];
+  player_start: { x: number; z: number; yaw_deg: number };
+  spawns: ArenaSpawnJson[];
+  raid: {
+    preset: string;
+    squad_starts: Array<Array<{ x: number; z: number; yaw_deg: number }>>;
+    seams: Array<{ x: number; z: number; yaw_deg: number; notes: string }>;
+    chests: Array<{ x: number; z: number; yaw_deg: number; table: string; notes: string }>;
+  };
+}
+
+function round3(v: number): number {
+  return Math.round(v * 1000) / 1000;
+}
+
+function cellKey(gx: number, gz: number): string {
+  return `${gx},${gz}`;
+}
+
+function isEdgeInsideDoorway(
+  c1x: number,
+  c1z: number,
+  r1: number,
+  c2x: number,
+  c2z: number,
+  r2: number,
+  doorways: MapDoorwaySource[]
+): boolean {
+  if (r1 < 0 || r2 < 0 || r1 === r2) return false;
+  for (const d of doorways) {
+    const matchesRooms =
+      (d.fromRoom === r1 && d.toRoom === r2) || (d.fromRoom === r2 && d.toRoom === r1);
+    if (!matchesRooms) continue;
+    const in1 = c1x >= d.gx && c1x < d.gx + d.gw && c1z >= d.gz && c1z < d.gz + d.gd;
+    const in2 = c2x >= d.gx && c2x < d.gx + d.gw && c2z >= d.gz && c2z < d.gz + d.gd;
+    if (in1 && in2) return true;
+  }
+  return false;
+}
+
+interface UnitEdge {
+  /** Constant coordinate on the orthogonal axis (gz for horizontal, gx for vertical) */
+  fixed: number;
+  /** Start index on the running axis */
+  start: number;
+}
+
+function mergeCollinearRuns(
+  edges: UnitEdge[],
+  orientation: 'h' | 'v',
+  tileSize: number,
+  radius: number,
+  wallHeight: number
+): CompiledWallSegment[] {
+  const byFixed = new Map<number, number[]>();
+  for (const e of edges) {
+    let arr = byFixed.get(e.fixed);
+    if (!arr) {
+      arr = [];
+      byFixed.set(e.fixed, arr);
+    }
+    arr.push(e.start);
+  }
+
+  const fixedKeys = Array.from(byFixed.keys()).sort((a, b) => a - b);
+  const segments: CompiledWallSegment[] = [];
+
+  for (const fixed of fixedKeys) {
+    const starts = Array.from(new Set(byFixed.get(fixed)!)).sort((a, b) => a - b);
+    let runStart = starts[0];
+    let runEnd = starts[0] + 1;
+
+    const flush = (s: number, e: number) => {
+      if (orientation === 'h') {
+        segments.push({
+          ax: round3(s * tileSize),
+          az: round3(fixed * tileSize),
+          bx: round3(e * tileSize),
+          bz: round3(fixed * tileSize),
+          radius: round3(radius),
+          height: round3(wallHeight),
+          topY: round3(wallHeight),
+        });
+      } else {
+        segments.push({
+          ax: round3(fixed * tileSize),
+          az: round3(s * tileSize),
+          bx: round3(fixed * tileSize),
+          bz: round3(e * tileSize),
+          radius: round3(radius),
+          height: round3(wallHeight),
+          topY: round3(wallHeight),
+        });
+      }
+    };
+
+    for (let i = 1; i < starts.length; i++) {
+      if (starts[i] === runEnd) {
+        runEnd = starts[i] + 1;
+      } else {
+        flush(runStart, runEnd);
+        runStart = starts[i];
+        runEnd = starts[i] + 1;
+      }
+    }
+    flush(runStart, runEnd);
+  }
+
+  return segments;
+}
+
+export function compileMap(source: MapSource): {
+  arena: ArenaJson;
+  visual: CompiledVisualManifest;
+} {
+  const { tileSize, wallHeight, wallThickness } = source;
+  const wallRadius = wallThickness * 0.5;
+
+  // Validate dense room IDs 0..N-1 in file order (combat_core requirement)
+  const roomsSorted = [...source.rooms];
+  for (let i = 0; i < roomsSorted.length; i++) {
+    if (roomsSorted[i].id !== i) {
+      throw new Error(`Room id at index ${i} must be ${i} (got ${roomsSorted[i].id})`);
+    }
+  }
+
+  // 1. Build 2D occupancy grid (gx, gz) -> roomId
+  const cellToRoom = new Map<string, number>();
+  let minGx = Infinity;
+  let maxGx = -Infinity;
+  let minGz = Infinity;
+  let maxGz = -Infinity;
+
+  const floorTiles: CompiledFloorTile[] = [];
+  const compiledRooms: CompiledRoom[] = [];
+
+  for (const room of roomsSorted) {
+    const minX = round3(room.gx * tileSize);
+    const minZ = round3(room.gz * tileSize);
+    const maxX = round3((room.gx + room.gw) * tileSize);
+    const maxZ = round3((room.gz + room.gd) * tileSize);
+    compiledRooms.push({
+      id: room.id,
+      name: room.name,
+      role: room.role,
+      minX,
+      minZ,
+      maxX,
+      maxZ,
+    });
+
+    for (let gz = room.gz; gz < room.gz + room.gd; gz++) {
+      for (let gx = room.gx; gx < room.gx + room.gw; gx++) {
+        const key = cellKey(gx, gz);
+        if (cellToRoom.has(key)) {
+          throw new Error(
+            `Overlapping room cells at grid (${gx}, ${gz}): room ${cellToRoom.get(key)} and room ${room.id}`
+          );
+        }
+        cellToRoom.set(key, room.id);
+        minGx = Math.min(minGx, gx);
+        maxGx = Math.max(maxGx, gx + 1);
+        minGz = Math.min(minGz, gz);
+        maxGz = Math.max(maxGz, gz + 1);
+
+        floorTiles.push({
+          x: round3((gx + 0.5) * tileSize),
+          z: round3((gz + 0.5) * tileSize),
+          w: tileSize,
+          d: tileSize,
+          roomId: room.id,
+          role: room.role,
+        });
+      }
+    }
+  }
+
+  const getRoom = (gx: number, gz: number): number => cellToRoom.get(cellKey(gx, gz)) ?? -1;
+
+  // 2. Extract horizontal and vertical boundary edges (outer perimeter + non-doorway room partitions)
+  const hEdges: UnitEdge[] = [];
+  const vEdges: UnitEdge[] = [];
+
+  // Horizontal grid lines at gz in [minGz, maxGz], segment gx -> gx+1
+  for (let gz = minGz; gz <= maxGz; gz++) {
+    for (let gx = minGx; gx < maxGx; gx++) {
+      const rNorth = getRoom(gx, gz - 1);
+      const rSouth = getRoom(gx, gz);
+      if (rNorth === rSouth) continue;
+      if (isEdgeInsideDoorway(gx, gz - 1, rNorth, gx, gz, rSouth, source.doorways)) continue;
+      hEdges.push({ fixed: gz, start: gx });
+    }
+  }
+
+  // Vertical grid lines at gx in [minGx, maxGx], segment gz -> gz+1
+  for (let gx = minGx; gx <= maxGx; gx++) {
+    for (let gz = minGz; gz < maxGz; gz++) {
+      const rWest = getRoom(gx - 1, gz);
+      const rEast = getRoom(gx, gz);
+      if (rWest === rEast) continue;
+      if (isEdgeInsideDoorway(gx - 1, gz, rWest, gx, gz, rEast, source.doorways)) continue;
+      vEdges.push({ fixed: gx, start: gz });
+    }
+  }
+
+  // 3. Merge collinear contiguous runs into minimal WallSegments
+  const wallSegments: CompiledWallSegment[] = [
+    ...mergeCollinearRuns(hEdges, 'h', tileSize, wallRadius, wallHeight),
+    ...mergeCollinearRuns(vEdges, 'v', tileSize, wallRadius, wallHeight),
+  ];
+
+  // 4. Compile doorways with exact world center and opening width
+  const compiledDoorways: CompiledDoorway[] = source.doorways.map((d) => {
+    const cx = round3((d.gx + d.gw * 0.5) * tileSize);
+    const cz = round3((d.gz + d.gd * 0.5) * tileSize);
+    // Nominal grid width along the wall line
+    const width = round3((d.axis === 'z' ? d.gw : d.gd) * tileSize);
+    return {
+      id: d.id,
+      x: cx,
+      z: cz,
+      width,
+      axis: d.axis,
+      fromRoom: d.fromRoom,
+      toRoom: d.toRoom,
+    };
+  });
+
+  // 5. Compile pillars
+  const compiledPillars: CompiledPillar[] = source.pillars.map((p) => ({
+    x: round3(p.x),
+    z: round3(p.z),
+    radius: round3(p.radius),
+    height: round3(p.height ?? wallHeight),
+    roomId: p.roomId,
+  }));
+
+  // 6. Map string group names to dense non-negative integer group IDs per combat_core
+  const groupIds = new Map<string, number>();
+  let nextGroupId = 0;
+
+  const arenaSpawns: ArenaSpawnJson[] = source.spawns.map((s) => {
+    const out: ArenaSpawnJson = {
+      kind: s.kind,
+      x: round3(s.x),
+      z: round3(s.z),
+      yaw_deg: round3(s.yawDeg),
+      room: s.roomId,
+    };
+    if (s.group) {
+      let gid = groupIds.get(s.group);
+      if (gid === undefined) {
+        gid = nextGroupId++;
+        groupIds.set(s.group, gid);
+      }
+      out.group = gid;
+    }
+    if (s.noLeash !== undefined) out.no_leash = s.noLeash;
+    if (s.hpMult !== undefined) out.hp_mult = s.hpMult;
+    return out;
+  });
+
+  // 7. Build combat_core ArenaDef + Raid JSON (strict schema match to combat_core/src/data.cpp)
+  const arena: ArenaJson = {
+    schema: 1,
+    notes: `Compiled from web/maps/${source.name}.map.json (v${source.version}) on ${tileSize.toFixed(1)}m snap grid.`,
+    ring_radius: source.ringRadius,
+    gravity_mps2: source.gravityMps2,
+    pillars: compiledPillars.map((p) => ({
+      x: p.x,
+      z: p.z,
+      radius: p.radius,
+      blocks_hits: true,
+    })),
+    walls: wallSegments.map((w) => ({
+      points: [
+        [w.ax, w.az],
+        [w.bx, w.bz],
+      ],
+      closed: false,
+      radius: w.radius,
+      blocks_hits: true,
+      top_y: w.topY,
+    })),
+    rooms: compiledRooms.map((r) => ({
+      id: r.id,
+      role: r.role,
+      min: [r.minX, r.minZ],
+      max: [r.maxX, r.maxZ],
+    })),
+    player_start: {
+      x: round3(source.playerStart.x),
+      z: round3(source.playerStart.z),
+      yaw_deg: round3(source.playerStart.yawDeg),
+    },
+    spawns: arenaSpawns,
+    raid: {
+      preset: source.raidPreset,
+      squad_starts: [
+        [
+          {
+            x: round3(source.playerStart.x),
+            z: round3(source.playerStart.z),
+            yaw_deg: round3(source.playerStart.yawDeg),
+          },
+        ],
+      ],
+      seams: source.seams.map((s) => ({
+        x: round3(s.x),
+        z: round3(s.z),
+        yaw_deg: round3(s.yawDeg),
+        notes: s.label,
+      })),
+      chests: source.chests.map((c) => ({
+        x: round3(c.x),
+        z: round3(c.z),
+        yaw_deg: round3(c.yawDeg),
+        table: c.table,
+        notes: c.label,
+      })),
+    },
+  };
+
+  // 8. Build CompiledVisualManifest
+  const visual: CompiledVisualManifest = {
+    name: source.name,
+    tileSize,
+    wallHeight,
+    wallThickness,
+    bounds: {
+      minX: round3(minGx * tileSize),
+      maxX: round3(maxGx * tileSize),
+      minZ: round3(minGz * tileSize),
+      maxZ: round3(maxGz * tileSize),
+    },
+    playerStart: { ...source.playerStart },
+    rooms: compiledRooms,
+    floorTiles,
+    wallSegments,
+    pillars: compiledPillars,
+    doorways: compiledDoorways,
+    braziers: source.braziers.map((b) => ({ ...b })),
+    chests: source.chests.map((c, index) => ({ ...c, index })),
+    seams: source.seams.map((s, index) => ({ ...s, index })),
+    spawns: source.spawns.map((s) => ({ ...s })),
+  };
+
+  return { arena, visual };
+}
+
+function runCli(): void {
+  const thisDir = path.dirname(fileURLToPath(import.meta.url));
+  const webRoot = path.resolve(thisDir, '..');
+  const mapPath = path.join(webRoot, 'maps', 'sunken_vault.map.json');
+  const outDir = path.join(webRoot, 'public', 'maps');
+
+  const raw = fs.readFileSync(mapPath, 'utf8');
+  const source = JSON.parse(raw) as MapSource;
+  const { arena, visual } = compileMap(source);
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const arenaPath = path.join(outDir, `${source.name}.arena.json`);
+  const visualPath = path.join(outDir, `${source.name}.visual.json`);
+
+  fs.writeFileSync(arenaPath, `${JSON.stringify(arena, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(visualPath, `${JSON.stringify(visual, null, 2)}\n`, 'utf8');
+
+  const width = visual.bounds.maxX - visual.bounds.minX;
+  const depth = visual.bounds.maxZ - visual.bounds.minZ;
+  console.log(
+    `[compile_map] Compiled "${source.name}" (${width.toFixed(1)}m x ${depth.toFixed(1)}m): ` +
+      `${visual.rooms.length} rooms, ${visual.doorways.length} doorways, ` +
+      `${visual.wallSegments.length} wall segments, ${visual.pillars.length} pillars, ` +
+      `${visual.floorTiles.length} floor tiles, ${visual.chests.length} chests, ` +
+      `${visual.seams.length} seams, ${visual.spawns.length} spawns.`
+  );
+  console.log(`[compile_map] -> ${arenaPath}`);
+  console.log(`[compile_map] -> ${visualPath}`);
+}
+
+const isMain =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  runCli();
+}

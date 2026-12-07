@@ -1,12 +1,60 @@
 {
   "schema": 1,
   "notes": "The Dungeon's rules, read by the sim (World::load_rules; the CLI, the core tests and SimDriver load this file with the rest of poses/). leash (#191, docs/gdd-dungeon.md \"Rooms wake, monsters leash\"; the design session #183: \"No pass parade: monsters leash\"): an awake level monster chases its target while it sees it, out of its room and between rooms (#1275, 2026-11-16: \"they should continue to follow players as long as they have sight of them\"), and gives up when it has not seen it for lost_sight_frames ticks in a row (180 = 3 s at 60 Hz, the old out-of-room count) or when it is more than radius_m from its spawn point (60 m, a hard cap: farther than any two points of one 48 m room; 30 m while the rooms were 24 m, Hiran 2026-11-10). It sees its target within sight_m (30 m: well past a 48 m room's half, so a pack sees across the room it fights in and through a doorway into the next, and short of a long hall's far end), on its own storey, with no wall or rock that blocks hits on the line (low walls, #1278, do not, as for hits); a KO'd or down target is never seen. Sight is re-tested every sight_every_ticks ticks per monster (6: ten times a second, actors spread over the ticks by slot; a lost sight is noticed at most 5 ticks late, 0.08 s, and the line test runs for a sixth of the awake monsters a tick); it then walks home (round rock, below) and, within arrive_m of its spawn point (0.5 m: a stride, about the grunt's 3 m/s braking distance at its 36 m/s2 deceleration, 0.125 m, plus room for the turn), heals to full and sleeps. no_leash monsters (the hunter) never give up. paths (#194, docs/gdd-dungeon.md: monsters wake and chase \"finding a path around walls\"): with rock, water or a pillar on the straight line, a monster walks an A* path (#622: octile costs and heuristic, so a search takes hundreds of cells, not thousands) on a walk grid of cell_m squares (0.5 m: about a pushbox wide, 0.35 m radius, so a 3.4 m passage between 0.3 m rock lines is 5 free cells; a 48 m room is 96 x 96 cells, a 24 m room was 48 x 48, the issue's budget); it re-plans when its target changes cell and every replan_frames ticks (10: six times a second, a 3 m/s grunt moves 0.5 m, one cell, between plans); a room-bound monster searches its room and opening_m beyond its edges (2 m: through the doorway into the passage's first metres, so it can step into a passage after the player), a level monster with its target or its spawn point in another room (the hunter always, a pack since #1275) searches the room graph first, then the next room; its waypoint is the farthest path cell in straight sight, looking at most lookahead_cells past the first step (#622, 16: 8 m of straight path, more than the 0.5 m a grunt walks before its next re-plan 10 ticks later, so the walk tests at most 16 lines, not the 45-70 of a long visible path). haul (#198, docs/gdd-dungeon.md \"Risk: falling and leaving\" and \"Playing together\"; the design session #183, Pablo: \"everything is measured by contribution so stealing a kill at the end gives no rewards\"): in a descent (a level with an exit) a monster's KO pays per_kind of its kind, by name (grunt 10, grunt_elite 25: the GDD's first numbers, provisional; v1: lamplighter 15, remnant_bulwark 30, bellwarden 250, docs/v1/design.md's 250 marrow for the boss; the Marrow Wretch 8, a fragile pack monster; a name no kind has is ignored, a kind missing here pays 0), times its spawn's haul_mult, split among the players by the health their hits took off it; falling (every player down) costs loss_on_fall of the unbanked haul and leaving between camps (LEAVE) loss_on_leave, both 0.5 (\"costs half the haul you haven't banked\"), the rest rounded down. index_cell_m (#596, optional, 4 when absent, at least 0.5): the cell of the sim's level index, a grid built once at link that lists each wall segment and pillar in the cells its reach box overlaps, so a push, a sweep, a hit's line of sight and a path's straight line test only the rock near them; any size gives the same results bit for bit, it only sets how much a query visits (4 m: about a body's reach plus its push slack on each side fits in one to four cells, and a 48 m room is 12 x 12 cells holding its 40 segments and 6 pillars). Unknown keys are refused. wander (terrain milestone 32, combat_core/include/combat/wander.h; Pablo 2026-11-22: \"enemies that have random path traversal. They're not necessarily in packs\"): a sleeping level monster whose spawn has a wander list of points (tools/terrain/wander_spawns.py writes them from the map's walkable floor) walks its own random route through them at its kind's walk speed, round rock on the paths above; within arrive_m of a point (0.8 m: a stride past the grunt's 1.5 m/s walk braking, so it never circles a point) it stands for a dwell drawn from dwell_min_ticks to dwell_max_ticks (90 to 360: 1.5 to 6 s, so it looks about and moves on, and a room's six never move in step), then draws its next point from the others with its own rng; a leg still walking after leg_max_ticks (1200 = 20 s: a 58 m room crossed at 1.5 m/s takes under 40 s round its rock, the longest leg rarely half that) or parked short of its point gives that point up. It never wakes for a player in its room; it wakes alone when it sees one (its kind's brain sight_m, the leash's line and storey test, every leash.sight_every_ticks ticks) or when hit, then chases and leashes as above, and back home wanders again. Unknown keys are refused.",
-  "leash": { "lost_sight_frames": 180, "sight_m": 30.0, "sight_every_ticks": 6, "radius_m": 60.0, "arrive_m": 0.5 },
-  "paths": { "cell_m": 0.5, "replan_frames": 10, "opening_m": 2.0, "lookahead_cells": 16 },
+  "leash": {
+    "lost_sight_frames": 180,
+    "sight_m": 30.0,
+    "sight_every_ticks": 6,
+    "radius_m": 60.0,
+    "arrive_m": 0.5
+  },
+  "paths": {
+    "cell_m": 0.5,
+    "replan_frames": 10,
+    "opening_m": 2.0,
+    "lookahead_cells": 16
+  },
   "index_cell_m": 4.0,
-  "wander": { "dwell_min_ticks": 90, "dwell_max_ticks": 360, "arrive_m": 0.8, "leg_max_ticks": 1200 },
-  "pack_steer": { "notes": "#2207 (combat/steering.h): a monster chasing beyond melee_m steps sideways round the squadmates within separation_widths times their two pushbox radii summed, weighted by how close and how far ahead each stands; separation_weight is a full nudge against its unit walk; when the nudges nearly cancel (signed sum under pocket_share of their sizes: squadmates ahead on both sides) it pushes them all to its slot's side and goes round. Picked on tools/pack_contacts.py over game/tests/scripts/pack_approach_*.json and 16 random packs: 3.0 / 1.0 / 0.5 cut same-side pushbox contact 89 % and blocked ticks 87 % against no steering. Absent, nobody steers.", "separation_widths": 3.0, "separation_weight": 1.0, "pocket_share": 0.5 },
-  "aggro": { "notes": "#2216 (combat/aggro.h; Pablo 2026-12-05: \"have their own aggression instead of calling every monster on the room to attack. I should only be able to trigger monsters that are clearly in a pack and i trigger one of them or i go into their line of sight of area\"): a sleeping level monster wakes on its own when a player comes into its sight (its kind's brain sight_m, no rock between, on its storey) or its group's wake box; entering its room wakes nobody. Only a clear pack, a group of two or more whose spawns all stand within pack_m of one another as placed (every grouped pack does), wakes together when one is woken or hit. 6 m: the Beehive's chamber packs (2 m apart, three) and every grouped pack are packs; its first room's elite and two wretches (19 m apart) wake one by one. Absent, a room wakes on entry and a group wakes whole (#191, #226).", "pack_m": 6.0 },
-  "pack_group": { "notes": "#2216 (combat/pack_group.h; Pablo 2026-12-05: \"sometimes there should be some enemies grouped together to make content harder\"): at spawn_level each level pack (one room and group; not hidden, no_leash, the keeper, the ward or the gilded Irregular's) is grouped with share_permille out of 1000, drawn from the world seed and the level's pack_seed (the offline raid draws one per raid), so a raid's packs differ from the last one's. A grouped pack adds `extra` monsters, each the kind adds names for a member's kind (members in turn; a kind not listed adds nothing), and its members stand spacing_m apart on a ring round the pack's centre; while chasing, two members of one grouped pack step round each other within separation_widths (pack_steer's is 3.0) and a grouped wandering pack walks its leader's route. separation_widths 2.5, not the 1.5 first proposed: on tools/pack_contacts.py over 5 pack shapes and 3 seeds (game/tests/scripts/pack_group_*.json among them), 1.5 left grouped members blocked 29 ticks each and turning back 3.9 times, 2.5 blocked 14 and 1.1 (3.0: 14 and 1.4), and the pack stays as tight (3.0 m wide on its way in against 2.6; a spread pack 4.5): the ring placement holds it together. Provisional (a quarter of the packs, two more monsters each, 1.6 m apart): tune after playing. Absent or share 0, no pack is grouped.", "share_permille": 250, "extra": 2, "spacing_m": 1.6, "separation_widths": 2.5, "adds": { "grunt": "grunt", "grunt_elite": "grunt", "wretch": "wretch", "lamplighter": "grunt", "remnant_bulwark": "grunt" } },
-  "haul": { "per_kind": { "grunt": 10, "grunt_elite": 25, "lamplighter": 15, "remnant_bulwark": 30, "bellwarden": 250, "wretch": 8 }, "loss_on_fall": 0.5, "loss_on_leave": 0.5 }
+  "wander": {
+    "dwell_min_ticks": 90,
+    "dwell_max_ticks": 360,
+    "arrive_m": 0.8,
+    "leg_max_ticks": 1200
+  },
+  "pack_steer": {
+    "notes": "#2207 (combat/steering.h): a monster chasing beyond melee_m steps sideways round the squadmates within separation_widths times their two pushbox radii summed, weighted by how close and how far ahead each stands; separation_weight is a full nudge against its unit walk; when the nudges nearly cancel (signed sum under pocket_share of their sizes: squadmates ahead on both sides) it pushes them all to its slot's side and goes round. Picked on tools/pack_contacts.py over game/tests/scripts/pack_approach_*.json and 16 random packs: 3.0 / 1.0 / 0.5 cut same-side pushbox contact 89 % and blocked ticks 87 % against no steering. Absent, nobody steers.",
+    "separation_widths": 3.0,
+    "separation_weight": 1.0,
+    "pocket_share": 0.5
+  },
+  "aggro": {
+    "notes": "#2216 (combat/aggro.h; Pablo 2026-12-05: \"have their own aggression instead of calling every monster on the room to attack. I should only be able to trigger monsters that are clearly in a pack and i trigger one of them or i go into their line of sight of area\"): a sleeping level monster wakes on its own when a player comes into its sight (its kind's brain sight_m, no rock between, on its storey) or its group's wake box; entering its room wakes nobody. Only a clear pack, a group of two or more whose spawns all stand within pack_m of one another as placed (every grouped pack does), wakes together when one is woken or hit. 6 m: the Beehive's chamber packs (2 m apart, three) and every grouped pack are packs; its first room's elite and two wretches (19 m apart) wake one by one. Absent, a room wakes on entry and a group wakes whole (#191, #226).",
+    "pack_m": 3.5
+  },
+  "pack_group": {
+    "notes": "#2216 (combat/pack_group.h; Pablo 2026-12-05: \"sometimes there should be some enemies grouped together to make content harder\"): at spawn_level each level pack (one room and group; not hidden, no_leash, the keeper, the ward or the gilded Irregular's) is grouped with share_permille out of 1000, drawn from the world seed and the level's pack_seed (the offline raid draws one per raid), so a raid's packs differ from the last one's. A grouped pack adds `extra` monsters, each the kind adds names for a member's kind (members in turn; a kind not listed adds nothing), and its members stand spacing_m apart on a ring round the pack's centre; while chasing, two members of one grouped pack step round each other within separation_widths (pack_steer's is 3.0) and a grouped wandering pack walks its leader's route. separation_widths 2.5, not the 1.5 first proposed: on tools/pack_contacts.py over 5 pack shapes and 3 seeds (game/tests/scripts/pack_group_*.json among them), 1.5 left grouped members blocked 29 ticks each and turning back 3.9 times, 2.5 blocked 14 and 1.1 (3.0: 14 and 1.4), and the pack stays as tight (3.0 m wide on its way in against 2.6; a spread pack 4.5): the ring placement holds it together. Provisional (a quarter of the packs, two more monsters each, 1.6 m apart): tune after playing. Absent or share 0, no pack is grouped.",
+    "share_permille": 0,
+    "extra": 2,
+    "spacing_m": 1.6,
+    "separation_widths": 2.5,
+    "adds": {
+      "grunt": "grunt",
+      "grunt_elite": "grunt",
+      "wretch": "wretch",
+      "lamplighter": "grunt",
+      "remnant_bulwark": "grunt"
+    }
+  },
+  "haul": {
+    "per_kind": {
+      "grunt": 10,
+      "grunt_elite": 25,
+      "lamplighter": 15,
+      "remnant_bulwark": 30,
+      "bellwarden": 250,
+      "wretch": 8
+    },
+    "loss_on_fall": 0.5,
+    "loss_on_leave": 0.5
+  }
 }

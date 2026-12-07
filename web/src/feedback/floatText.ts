@@ -20,26 +20,152 @@ interface FloatSlot {
   z: number;
   vx: number;
   vy: number;
+  vz: number;
+  gravity: number;
   age: number;
   life: number;
   baseScale: number;
 }
 
-const STYLE_BY_KIND: Record<
-  FloatTextKind,
-  { color: string; stroke: string; fontSizePx: number; life: number; scale: number }
-> = {
-  normal: { color: '#ffffff', stroke: '#101218', fontSizePx: 18, life: 0.72, scale: 1.0 },
-  crit: { color: '#ffd452', stroke: '#2b1600', fontSizePx: 24, life: 0.92, scale: 1.32 },
-  heavy: { color: '#ffc94a', stroke: '#291500', fontSizePx: 22, life: 0.85, scale: 1.2 },
-  blocked: { color: '#aeb8c4', stroke: '#12151c', fontSizePx: 16, life: 0.65, scale: 0.94 },
-  poised: { color: '#c4d4e6', stroke: '#121824', fontSizePx: 17, life: 0.72, scale: 1.0 },
-  stagger: { color: '#ff4a4a', stroke: '#240606', fontSizePx: 22, life: 0.95, scale: 1.28 },
-  guard_break: { color: '#ff3b3b', stroke: '#2b0404', fontSizePx: 25, life: 1.05, scale: 1.38 },
-  heal: { color: '#52e68c', stroke: '#072414', fontSizePx: 20, life: 0.85, scale: 1.1 },
-  loot: { color: '#5ceeff', stroke: '#06202b', fontSizePx: 18, life: 1.05, scale: 1.08 },
-  equip: { color: '#64f2ff', stroke: '#06202b', fontSizePx: 20, life: 1.15, scale: 1.18 },
+interface FloatStyle {
+  color: string;
+  stroke: string;
+  glow?: string;
+  fontSizePx: number;
+  life: number;
+  scale: number;
+  launchVy: number;
+  launchHoriz: number;
+  gravity: number;
+}
+
+const STYLE_BY_KIND: Record<FloatTextKind, FloatStyle> = {
+  normal: {
+    color: '#ffffff',
+    stroke: '#0a0c12',
+    fontSizePx: 19,
+    life: 0.72,
+    scale: 1.0,
+    launchVy: 2.55,
+    launchHoriz: 1.35,
+    gravity: 5.4,
+  },
+  crit: {
+    color: '#ffd84d',
+    stroke: '#241100',
+    glow: 'rgba(255, 204, 48, 0.55)',
+    fontSizePx: 25,
+    life: 0.9,
+    scale: 1.28,
+    launchVy: 3.3,
+    launchHoriz: 1.75,
+    gravity: 5.6,
+  },
+  heavy: {
+    color: '#ffd84d',
+    stroke: '#241100',
+    glow: 'rgba(255, 196, 42, 0.45)',
+    fontSizePx: 23,
+    life: 0.84,
+    scale: 1.18,
+    launchVy: 3.0,
+    launchHoriz: 1.6,
+    gravity: 5.5,
+  },
+  blocked: {
+    color: '#c6d4e6',
+    stroke: '#0e131c',
+    fontSizePx: 17,
+    life: 0.65,
+    scale: 0.95,
+    launchVy: 2.15,
+    launchHoriz: 1.1,
+    gravity: 4.8,
+  },
+  poised: {
+    color: '#d4e2f2',
+    stroke: '#0f1622',
+    fontSizePx: 18,
+    life: 0.72,
+    scale: 1.0,
+    launchVy: 2.25,
+    launchHoriz: 1.05,
+    gravity: 4.6,
+  },
+  stagger: {
+    color: '#ff3d47',
+    stroke: '#240305',
+    glow: 'rgba(255, 58, 68, 0.45)',
+    fontSizePx: 23,
+    life: 0.92,
+    scale: 1.24,
+    launchVy: 3.05,
+    launchHoriz: 1.55,
+    gravity: 5.2,
+  },
+  guard_break: {
+    color: '#ff3838',
+    stroke: '#260303',
+    glow: 'rgba(255, 86, 56, 0.58)',
+    fontSizePx: 26,
+    life: 1.02,
+    scale: 1.34,
+    launchVy: 3.4,
+    launchHoriz: 1.65,
+    gravity: 5.0,
+  },
+  heal: {
+    color: '#4ef28f',
+    stroke: '#062412',
+    glow: 'rgba(78, 242, 143, 0.35)',
+    fontSizePx: 20,
+    life: 0.85,
+    scale: 1.1,
+    launchVy: 1.8,
+    launchHoriz: 0.55,
+    gravity: 1.6,
+  },
+  loot: {
+    color: '#5ceeff',
+    stroke: '#06202b',
+    fontSizePx: 18,
+    life: 1.05,
+    scale: 1.06,
+    launchVy: 1.55,
+    launchHoriz: 0.4,
+    gravity: 1.2,
+  },
+  equip: {
+    color: '#64f2ff',
+    stroke: '#06202b',
+    glow: 'rgba(100, 242, 255, 0.4)',
+    fontSizePx: 20,
+    life: 1.15,
+    scale: 1.16,
+    launchVy: 1.65,
+    launchHoriz: 0.35,
+    gravity: 1.1,
+  },
 };
+
+function buildOutlineShadow(stroke: string, glow?: string): string {
+  // Crisp 8-direction thick dark outline + deep grounded drop shadow
+  const outline = [
+    `-2px 0 0 ${stroke}`,
+    `2px 0 0 ${stroke}`,
+    `0 -2px 0 ${stroke}`,
+    `0 2px 0 ${stroke}`,
+    `-1.5px -1.5px 0 ${stroke}`,
+    `1.5px -1.5px 0 ${stroke}`,
+    `-1.5px 1.5px 0 ${stroke}`,
+    `1.5px 1.5px 0 ${stroke}`,
+    `0 3px 7px rgba(0, 0, 0, 0.88)`,
+  ];
+  if (glow) {
+    outline.push(`0 0 10px ${glow}`);
+  }
+  return outline.join(', ');
+}
 
 const POOL_SIZE = 24;
 
@@ -65,8 +191,9 @@ export class FloatTextPool {
         el.style.pointerEvents = 'none';
         el.style.userSelect = 'none';
         el.style.fontFamily = "'Cinzel', 'Georgia', system-ui, sans-serif";
-        el.style.fontWeight = '800';
-        el.style.letterSpacing = '0.03em';
+        el.style.fontWeight = '900';
+        el.style.letterSpacing = '0.02em';
+        el.style.lineHeight = '1';
         el.style.whiteSpace = 'nowrap';
         el.style.willChange = 'transform, opacity';
         el.style.display = 'none';
@@ -81,7 +208,9 @@ export class FloatTextPool {
         y: 0,
         z: 0,
         vx: 0,
-        vy: 1.3,
+        vy: 2.2,
+        vz: 0,
+        gravity: 5.2,
         age: 0,
         life: 0.8,
         baseScale: 1,
@@ -94,7 +223,9 @@ export class FloatTextPool {
     x: number,
     y: number,
     z: number,
-    kind: FloatTextKind = 'normal'
+    kind: FloatTextKind = 'normal',
+    dirX?: number,
+    dirZ?: number
   ): void {
     // Pick an inactive slot if available, otherwise overwrite oldest via ring cursor
     let slot: FloatSlot | null = null;
@@ -112,12 +243,33 @@ export class FloatTextPool {
     }
 
     const st = STYLE_BY_KIND[kind] ?? STYLE_BY_KIND.normal;
+    // Directional launch along strike vector (with subtle angular fan) or gentle outward drift
+    let nx: number;
+    let nz: number;
+    const hasDir = dirX !== undefined || dirZ !== undefined;
+    const rawLen = hasDir ? Math.hypot(dirX ?? 0, dirZ ?? 0) : 0;
+    if (rawLen > 1e-4) {
+      const baseAngle = Math.atan2(dirZ ?? 0, dirX ?? 0);
+      const fanAngle = baseAngle + (Math.random() - 0.5) * 0.82;
+      nx = Math.cos(fanAngle);
+      nz = Math.sin(fanAngle);
+    } else {
+      const randAngle = Math.random() * Math.PI * 2;
+      nx = Math.cos(randAngle);
+      nz = Math.sin(randAngle);
+    }
+    const horizSpeed = hasDir
+      ? st.launchHoriz * (0.75 + Math.random() * 0.5)
+      : st.launchHoriz * (0.35 + Math.random() * 0.45);
+
     slot.active = true;
-    slot.x = x + (Math.random() - 0.5) * 0.36;
+    slot.x = x + (Math.random() - 0.5) * 0.24;
     slot.y = y;
-    slot.z = z + (Math.random() - 0.5) * 0.36;
-    slot.vx = (Math.random() - 0.5) * 0.45;
-    slot.vy = kind === 'crit' || kind === 'guard_break' ? 1.85 : 1.35;
+    slot.z = z + (Math.random() - 0.5) * 0.24;
+    slot.vx = nx * horizSpeed;
+    slot.vy = st.launchVy * (0.92 + Math.random() * 0.16);
+    slot.vz = nz * horizSpeed;
+    slot.gravity = st.gravity;
     slot.age = 0;
     slot.life = st.life;
     slot.baseScale = st.scale;
@@ -126,27 +278,34 @@ export class FloatTextPool {
       slot.el.textContent = text;
       slot.el.style.color = st.color;
       slot.el.style.fontSize = `${st.fontSizePx}px`;
-      slot.el.style.textShadow = `0 2px 6px ${st.stroke}, 0 0 2px ${st.stroke}, 1px 1px 0 ${st.stroke}, -1px -1px 0 ${st.stroke}`;
+      slot.el.style.textShadow = buildOutlineShadow(st.stroke, st.glow);
       slot.el.style.display = 'block';
       slot.el.style.opacity = '1';
     }
   }
 
   public update(dt: number, camera: THREE.Camera, viewportW: number, viewportH: number): void {
+    const clampedDt = Math.min(0.05, Math.max(0, dt));
+    const horizDrag = Math.exp(-clampedDt * 2.4);
+
     for (let i = 0; i < POOL_SIZE; i++) {
       const s = this.slots[i];
       if (!s.active) continue;
 
-      s.age += dt;
+      s.age += clampedDt;
       if (s.age >= s.life) {
         s.active = false;
         if (s.el) s.el.style.display = 'none';
         continue;
       }
 
-      const t = s.age / s.life;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt * Math.max(0.15, 1 - t * 0.75);
+      // Parabolic arc with gentle gravity + horizontal air drag
+      s.vx *= horizDrag;
+      s.vz *= horizDrag;
+      s.vy -= s.gravity * clampedDt;
+      s.x += s.vx * clampedDt;
+      s.y += s.vy * clampedDt;
+      s.z += s.vz * clampedDt;
 
       if (!s.el) continue;
 
@@ -159,14 +318,29 @@ export class FloatTextPool {
       const sx = (this.proj.x * 0.5 + 0.5) * viewportW;
       const sy = (-this.proj.y * 0.5 + 0.5) * viewportH;
 
-      // Crisp pop-in over first 12% of life, gentle fade over final 35%
-      const pop = t < 0.12 ? 0.65 + (t / 0.12) * 0.55 : 1.2 - Math.min(0.22, (t - 0.12) * 0.4);
-      const scale = s.baseScale * pop;
-      const alpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
+      // Hades-style elastic pop-in: 0.55x -> 1.38x at t=0.08s -> 1.0x at t=0.22s
+      let pop: number;
+      if (s.age < 0.08) {
+        const k = s.age / 0.08;
+        const ease = 1 - Math.pow(1 - k, 3);
+        pop = 0.55 + (1.38 - 0.55) * ease;
+      } else if (s.age < 0.22) {
+        const k = (s.age - 0.08) / 0.14;
+        const ease = 1 - Math.pow(1 - k, 2);
+        pop = 1.38 - (1.38 - 1.0) * ease;
+      } else {
+        pop = 1.0;
+      }
+
+      const u = s.age / s.life;
+      const fadeStart = 0.7;
+      const alpha = u > fadeStart ? Math.max(0, 1 - (u - fadeStart) / (1 - fadeStart)) : 1;
+      const endTaper = u > fadeStart ? 1 - 0.12 * ((u - fadeStart) / (1 - fadeStart)) : 1;
+      const scale = s.baseScale * pop * endTaper;
 
       s.el.style.display = 'block';
       s.el.style.opacity = alpha.toFixed(3);
-      s.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
+      s.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
     }
   }
 

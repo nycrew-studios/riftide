@@ -13,6 +13,10 @@ import type { UnifiedInput } from '../sim/input';
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
   onDiveAgain: () => void;
+  onRestartRaid: () => void;
+  onReturnToMenu: () => void;
+  onTogglePause: () => void;
+  onToggleMute: () => void;
   onToggleFog: () => void;
   onToggleBag: () => void;
   onInteract: () => void;
@@ -23,6 +27,8 @@ export interface HudActions {
 
 export interface HudState {
   phase: 'pick' | 'playing' | 'extracted' | 'fallen';
+  paused: boolean;
+  muted: boolean;
   classId: PlayerClassId;
   hero: ActorSnapshot | null;
   roomName: string;
@@ -60,6 +66,8 @@ export class RaidHud {
 
   // Screens
   private readonly pickerScreen: HTMLElement;
+  private readonly pauseScreen: HTMLElement;
+  private readonly pauseMuteBtn: HTMLButtonElement;
   private readonly outcomeScreen: HTMLElement;
   private readonly outcomeTitle: HTMLElement;
   private readonly outcomeSub: HTMLElement;
@@ -149,7 +157,43 @@ export class RaidHud {
     );
     this.pickerScreen.append(pickerCard);
 
-    // 2. Outcome Screen (Extracted / Fallen)
+    // 2. Pause / Reset Menu Screen (Esc or Menu button)
+    this.pauseScreen = el('div', 'screen');
+    this.pauseScreen.id = 'pause-screen';
+    const pauseCard = el('div', 'modal-card pause-card');
+    pauseCard.append(
+      el('div', 'eyebrow', 'THE SUNKEN VAULT · PAUSED'),
+      el('h1', 'brand-title', 'MENU'),
+      el('p', 'subtitle', 'Resume your delve, restart fresh with the same class, or return to the main menu to switch classes.')
+    );
+    const pauseBtns = el('div', 'pause-actions');
+    const resumeBtn = el('button', 'action-btn', 'Resume (Esc)');
+    resumeBtn.type = 'button';
+    resumeBtn.id = 'pause-resume-btn';
+    resumeBtn.addEventListener('click', () => this.actions.onTogglePause());
+
+    const restartBtn = el('button', 'action-btn secondary', 'Restart Raid');
+    restartBtn.type = 'button';
+    restartBtn.id = 'pause-restart-btn';
+    restartBtn.addEventListener('click', () => this.actions.onRestartRaid());
+
+    const menuBtn = el('button', 'action-btn secondary', 'Main Menu / Change Class');
+    menuBtn.type = 'button';
+    menuBtn.id = 'pause-mainmenu-btn';
+    menuBtn.addEventListener('click', () => this.actions.onReturnToMenu());
+
+    this.pauseMuteBtn = el('button', 'pill-btn pause-mute-btn', 'Audio: ON (M)');
+    this.pauseMuteBtn.type = 'button';
+    this.pauseMuteBtn.addEventListener('click', () => this.actions.onToggleMute());
+
+    pauseBtns.append(resumeBtn, restartBtn, menuBtn, this.pauseMuteBtn);
+    pauseCard.append(
+      pauseBtns,
+      el('div', 'picker-hint', 'WASD Move · Mouse Aim · LMB Light · RMB Block · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear')
+    );
+    this.pauseScreen.append(pauseCard);
+
+    // 3. Outcome Screen (Extracted / Fallen)
     this.outcomeScreen = el('div', 'screen');
     this.outcomeScreen.id = 'outcome-screen';
     const outCard = el('div', 'modal-card outcome-card');
@@ -205,8 +249,12 @@ export class RaidHud {
     bagBtn.type = 'button';
     bagBtn.id = 'bag-toggle-btn';
     bagBtn.addEventListener('click', () => this.actions.onToggleBag());
+    const hudMenuBtn = el('button', 'pill-btn', 'Menu');
+    hudMenuBtn.type = 'button';
+    hudMenuBtn.id = 'hud-menu-btn';
+    hudMenuBtn.addEventListener('click', () => this.actions.onTogglePause());
     const btnCol = el('div', 'tr-btns');
-    btnCol.append(this.fogBtn, bagBtn);
+    btnCol.append(this.fogBtn, bagBtn, hudMenuBtn);
     topRight.append(statsRow, btnCol);
 
     // Boss bar (top center)
@@ -271,7 +319,7 @@ export class RaidHud {
       this.touchLayer
     );
 
-    this.root.append(this.raidLayer, this.pickerScreen, this.outcomeScreen);
+    this.root.append(this.raidLayer, this.pickerScreen, this.pauseScreen, this.outcomeScreen);
   }
 
   private makeBar(label: string, fillClass: string) {
@@ -405,9 +453,13 @@ export class RaidHud {
   render(s: HudState): void {
     const showPick = s.phase === 'pick';
     const showOutcome = s.phase === 'extracted' || s.phase === 'fallen';
+    const showPause = s.phase === 'playing' && s.paused;
     this.pickerScreen.classList.toggle('show', showPick);
+    this.pauseScreen.classList.toggle('show', showPause);
     this.outcomeScreen.classList.toggle('show', showOutcome);
     this.raidLayer.classList.toggle('hidden', showPick);
+    this.pauseMuteBtn.textContent = s.muted ? 'Audio: MUTED (M)' : 'Audio: ON (M)';
+    this.pauseMuteBtn.classList.toggle('active', !s.muted);
 
     if (showOutcome) {
       const ok = s.phase === 'extracted';

@@ -207,8 +207,8 @@ canvas {
 }
 
 .tr-btns {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
   gap: 4px;
 }
 
@@ -640,6 +640,34 @@ canvas {
 
 .action-btn:hover {
   background: rgba(217, 174, 95, 0.36);
+}
+
+.action-btn.secondary {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fg);
+}
+
+.action-btn.secondary:hover {
+  border-color: var(--gold);
+  background: rgba(217, 174, 95, 0.2);
+}
+
+.pause-card {
+  width: min(480px, 92vw);
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px auto 16px;
+  max-width: 320px;
+}
+
+.pause-mute-btn {
+  padding: 8px 12px;
+  font-size: 11px;
 }
 
 /* Mobile Touch Controls (844x390 landscape safe) */

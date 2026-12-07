@@ -7,6 +7,7 @@ export interface InputCallbacks {
   onToggleBag?: () => void;
   onToggleDebug?: () => void;
   onPause?: () => void;
+  onToggleMute?: () => void;
   onQuickSwapClass?: (idx: number) => void;
 }
 
@@ -234,9 +235,6 @@ export class UnifiedInput {
           break;
         case 'F3':
           this.callbacks.onToggleDebug?.();
-          break;
-        case 'Escape':
-          this.callbacks.onPause?.();
           break;
         case 'Digit1':
           this.callbacks.onQuickSwapClass?.(0);

@@ -140,6 +140,7 @@ async function bootstrap(): Promise<void> {
 
   // 4. Game State
   let phase: 'pick' | 'playing' | 'extracted' | 'fallen' = 'pick';
+  let paused = false;
   let currentClass: PlayerClassId = 'player';
   let heroId = -1;
   let kills = 0;
@@ -229,6 +230,7 @@ async function bootstrap(): Promise<void> {
     heroId = sim.startRaid(cid, 1337);
     actorView.setHeroId(heroId);
     phase = 'playing';
+    paused = false;
     kills = 0;
     openChestIdx = null;
     bagOpen = false;
@@ -251,6 +253,23 @@ async function bootstrap(): Promise<void> {
     audio.play('ui_click', { volume: 0.8 });
   };
 
+  const setPaused = (next: boolean) => {
+    if (phase !== 'playing') return;
+    paused = next;
+    input.setEnabled(!paused);
+    audio.play('ui_click', { volume: 0.65 });
+  };
+
+  const returnToMainMenu = () => {
+    paused = false;
+    phase = 'pick';
+    openChestIdx = null;
+    bagOpen = false;
+    input.setEnabled(false);
+    floatText.clear();
+    audio.play('ui_click', { volume: 0.75 });
+  };
+
   const input = new UnifiedInput(renderer.domElement, {
     onInteract: handleInteract,
     onToggleFog: () => {
@@ -264,6 +283,14 @@ async function bootstrap(): Promise<void> {
     onToggleDebug: () => {
       debugOverlay.toggle();
     },
+    onPause: () => {
+      setPaused(!paused);
+    },
+    onToggleMute: () => {
+      const next = !audio.isMuted();
+      audio.setMuted(next);
+      showBanner(next ? 'AUDIO · MUTED' : 'AUDIO · UNMUTED', 1.2);
+    },
     onQuickSwapClass: (idx) => {
       const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
       if (phase === 'pick' && classes[idx]) startRaid(classes[idx]);
@@ -272,9 +299,13 @@ async function bootstrap(): Promise<void> {
 
   const hud = new RaidHud(uiRoot, input, {
     onSelectClass: (cid) => startRaid(cid),
-    onDiveAgain: () => {
-      phase = 'pick';
-      input.setEnabled(false);
+    onDiveAgain: () => returnToMainMenu(),
+    onRestartRaid: () => startRaid(currentClass),
+    onReturnToMenu: () => returnToMainMenu(),
+    onTogglePause: () => setPaused(!paused),
+    onToggleMute: () => {
+      const next = !audio.isMuted();
+      audio.setMuted(next);
     },
     onToggleFog: () => {
       const on = fog.toggleTorchFog();
@@ -303,15 +334,26 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  // Keyboard shortcuts on Class Picker / Outcome screens
+  // Keyboard shortcuts on Class Picker / Pause / Outcome screens (single authoritative handler for Esc & M)
   window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'Escape' && phase === 'playing') {
+      e.preventDefault();
+      setPaused(!paused);
+      return;
+    }
+    if (e.code === 'KeyM' && phase === 'playing') {
+      const next = !audio.isMuted();
+      audio.setMuted(next);
+      showBanner(next ? 'AUDIO · MUTED' : 'AUDIO · UNMUTED', 1.2);
+      return;
+    }
     if (phase === 'pick') {
       if (e.code === 'Digit1' || e.code === 'Space' || e.code === 'Enter') startRaid('player');
       else if (e.code === 'Digit2') startRaid('z_archer');
       else if (e.code === 'Digit3') startRaid('wizard');
     } else if ((phase === 'extracted' || phase === 'fallen') && (e.code === 'Space' || e.code === 'Enter')) {
-      phase = 'pick';
-      input.setEnabled(false);
+      returnToMainMenu();
     }
   });
 
@@ -353,46 +395,57 @@ async function bootstrap(): Promise<void> {
           const tx = target ? target.x : ev.x;
           const tz = target ? target.z : ev.z;
           const dmg = Math.round(ev.damage || ev.value);
-          const heavy = dmg >= 140 || ev.reaction >= 3;
+          const heavy = dmg >= 70 || ev.reaction >= 2;
           const isPlayerHit = target?.id === heroId;
+          const moveName = sim.getMoveName(ev.move);
+          const isArrow = moveName.includes('bow');
+          const isMagic = moveName.includes('staff') || moveName.includes('wz_') || moveName.includes('bolt') || moveName.includes('flare');
+
+          const hitDx = attacker ? tx - attacker.x : 0;
+          const hitDz = attacker ? tz - attacker.z : 1;
 
           if (target) {
-            actorView.triggerHitFlash(target.id, 2, heavy ? -0.45 : -0.28);
+            actorView.triggerHitFlash(target.id, heavy ? 3 : 2, heavy ? -0.45 : -0.3);
             actorView.triggerHitstop(target.id, heavy ? 'heavy' : 'light');
           }
           if (attacker) {
             actorView.triggerHitstop(attacker.id, heavy ? 'heavy' : 'light');
-            const dx = tx - attacker.x;
-            const dz = tz - attacker.z;
             if (attacker.id === heroId || isPlayerHit) {
-              vfx.triggerCameraKick(dx, dz, heavy ? 0.32 : 0.16);
+              vfx.triggerCameraKick(hitDx, hitDz, heavy ? 0.34 : 0.16);
             }
           }
 
-          const hitDx = attacker ? tx - attacker.x : 0;
-          const hitDz = attacker ? tz - attacker.z : 1;
-          vfx.spawnHitSparks(tx, 1.15, tz, hitDx, hitDz, heavy ? '#ffd166' : '#ffffff', heavy ? 14 : 8);
+          // Standardized Hades impact burst: 2-frame diamond flash star + contact ring + directional spark needles
+          vfx.spawnImpactBurst(tx, 1.15, tz, hitDx, hitDz, heavy ? 'heavy' : 'light');
           floatText.spawn(
-            `${dmg}`,
+            heavy && !isPlayerHit ? `${dmg}!` : `${dmg}`,
             tx,
             1.75,
             tz,
-            isPlayerHit ? 'stagger' : heavy ? 'crit' : 'normal'
+            isPlayerHit ? 'stagger' : heavy ? 'crit' : 'normal',
+            hitDx,
+            hitDz
           );
-          audio.playWorld(
-            isPlayerHit ? 'player_hurt' : heavy ? 'impact_heavy' : 'impact_flesh',
-            tx,
-            tz,
-            { volume: heavy ? 1.0 : 0.85, priority: isPlayerHit }
-          );
+          const hitCue = isPlayerHit
+            ? 'player_hurt'
+            : isArrow
+              ? 'arrow_hit'
+              : isMagic
+                ? 'firebolt_boom'
+                : heavy
+                  ? 'impact_heavy'
+                  : 'impact_flesh';
+          audio.playWorld(hitCue, tx, tz, { volume: heavy ? 0.95 : 0.8, priority: isPlayerHit });
           break;
         }
 
         case EV.BLOCKED: {
           const target = other ?? actor;
           if (target) {
-            vfx.spawnHitSparks(target.x, 1.15, target.z, 0, 1, '#9ec5ff', 8);
-            floatText.spawn('BLOCKED', target.x, 1.8, target.z, 'blocked');
+            const bdx = actor ? target.x - actor.x : 0;
+            const bdz = actor ? target.z - actor.z : 1;
+            vfx.spawnImpactBurst(target.x, 1.15, target.z, bdx, bdz, 'blocked');
+            floatText.spawn('BLOCKED', target.x, 1.8, target.z, 'blocked', bdx, bdz);
             audio.playWorld('block_clang', target.x, target.z, { volume: 0.9 });
           }
           break;
@@ -401,11 +454,12 @@ async function bootstrap(): Promise<void> {
         case EV.GUARD_BREAK: {
           const target = other ?? actor;
           if (target) {
-            actorView.triggerHitFlash(target.id, 3, -0.5);
+            const gdx = actor ? target.x - actor.x : 0;
+            const gdz = actor ? target.z - actor.z : 1;
+            actorView.triggerHitFlash(target.id, 3, -0.52);
             actorView.triggerHitstop(target.id, 'break');
-            vfx.spawnHitSparks(target.x, 1.2, target.z, 0, 1, '#ff595e', 18);
-            vfx.spawnShockwaveRing(target.x, target.z, 2.4, '#ff595e');
-            floatText.spawn('GUARD BREAK!', target.x, 1.95, target.z, 'guard_break');
+            vfx.spawnImpactBurst(target.x, 1.2, target.z, gdx, gdz, 'break');
+            floatText.spawn('GUARD BREAK!', target.x, 1.95, target.z, 'guard_break', gdx, gdz);
             audio.playWorld('guard_break', target.x, target.z, { volume: 1.0, priority: true });
           }
           break;
@@ -663,6 +717,8 @@ async function bootstrap(): Promise<void> {
     const boss = cachedActors.find((a) => a.kind === 'bellwarden');
     hud.render({
       phase,
+      paused,
+      muted: audio.isMuted(),
       classId: currentClass,
       hero,
       roomName: hero ? getRoomName(hero.x, hero.z) : 'Entry Vestibule',
@@ -791,7 +847,7 @@ async function bootstrap(): Promise<void> {
     const frameDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
 
-    if (phase === 'playing' && !manualStepMode) {
+    if (phase === 'playing' && !paused && !manualStepMode) {
       accumulator += frameDt;
       let steps = 0;
       while (accumulator >= FIXED_DT && steps < 4) {

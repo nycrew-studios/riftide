@@ -42,6 +42,11 @@ interface ActorViewRecord {
   hitFlashFrames: number;
   hitstopLeft: number;
   recoilPitch: number;
+  impactSquash: number;
+  impactSquashElapsed: number;
+  ghostHp: number;
+  ghostHoldLeft: number;
+  lastHp: number;
   visible: boolean;
   alpha: number;
   frozenPose: MovePose | null;
@@ -71,7 +76,7 @@ const HITSTOP_SECONDS: Record<HitstopTier, number> = {
  * - 14-part articulated rigs rendered via RigInstancedPool (7 draw calls)
  * - Instanced vertex-colored 3D gear grouped by gearKey (1 draw call per active gear type)
  * - Pooled ground shadows (1 draw call) + hero aim ring (1 draw call)
- * - Pooled enemy/boss health bars (2 draw calls total, 0 when undamaged)
+ * - Pooled enemy/boss health bars with Hades-style white-drain ghost bar (2-3 draw calls when damaged, 0 when undamaged)
  */
 export class ActorViewManager {
   public readonly group = new THREE.Group();
@@ -88,8 +93,9 @@ export class ActorViewManager {
   private readonly aimGroup = new THREE.Group();
   private readonly aimMesh: THREE.Mesh;
   private readonly aimMat: THREE.MeshBasicMaterial;
-  // Instanced enemy/boss health bars (2 draw calls max)
+  // Instanced enemy/boss health bars (2 DCs when damaged, +1 DC during active white ghost drain)
   private readonly hpBackMesh: THREE.InstancedMesh;
+  private readonly hpGhostMesh: THREE.InstancedMesh;
   private readonly hpFillMesh: THREE.InstancedMesh;
 
   private heroId = -1;
@@ -146,12 +152,19 @@ export class ActorViewManager {
     this.aimGroup.visible = false;
     this.group.add(this.aimGroup);
 
-    // Enemy/Boss 3D health bars (2 instanced meshes = 2 DCs when any enemy is damaged)
+    // Enemy/Boss 3D health bars (back + Hades white-drain ghost + foreground fill)
     const barGeo = new THREE.PlaneGeometry(1.0, 0.12);
     const barBackMat = new THREE.MeshBasicMaterial({
       color: 0x12141c,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthTest: false,
+    });
+    const barGhostMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.96,
       side: THREE.DoubleSide,
       depthTest: false,
     });
@@ -161,20 +174,27 @@ export class ActorViewManager {
       depthTest: false,
     });
     this.hpBackMesh = new THREE.InstancedMesh(barGeo, barBackMat, maxActors);
+    this.hpGhostMesh = new THREE.InstancedMesh(barGeo, barGhostMat, maxActors);
     this.hpFillMesh = new THREE.InstancedMesh(barGeo, barFillMat, maxActors);
     this.hpBackMesh.renderOrder = 10;
-    this.hpFillMesh.renderOrder = 11;
+    this.hpGhostMesh.renderOrder = 11;
+    this.hpFillMesh.renderOrder = 12;
     this.hpBackMesh.frustumCulled = false;
+    this.hpGhostMesh.frustumCulled = false;
     this.hpFillMesh.frustumCulled = false;
     this.hpBackMesh.count = 0;
+    this.hpGhostMesh.count = 0;
     this.hpFillMesh.count = 0;
     this.hpBackMesh.visible = false;
+    this.hpGhostMesh.visible = false;
     this.hpFillMesh.visible = false;
     const initFill = new THREE.Color(0xd93b3b);
+    const initGhost = new THREE.Color(0xffffff);
     for (let i = 0; i < maxActors; i++) {
       this.hpFillMesh.setColorAt(i, initFill);
+      this.hpGhostMesh.setColorAt(i, initGhost);
     }
-    this.group.add(this.hpBackMesh, this.hpFillMesh);
+    this.group.add(this.hpBackMesh, this.hpGhostMesh, this.hpFillMesh);
 
     if (parent) {
       parent.add(this.group);
@@ -225,6 +245,10 @@ export class ActorViewManager {
     if (!rec) return;
     rec.hitFlashFrames = Math.max(rec.hitFlashFrames, frames);
     rec.recoilPitch = recoilStrength;
+    // Synchronized impact squash/stretch scale punch (0..1, damped over 0.12s)
+    const squashAmt = Math.min(1.0, Math.max(0.55, Math.abs(recoilStrength) / 0.42));
+    rec.impactSquash = Math.max(rec.impactSquash, squashAmt);
+    rec.impactSquashElapsed = 0;
   }
 
   public triggerHitstop(actorId: number, tier: HitstopTier): void {
@@ -319,6 +343,11 @@ export class ActorViewManager {
       hitFlashFrames: 0,
       hitstopLeft: 0,
       recoilPitch: 0,
+      impactSquash: 0,
+      impactSquashElapsed: 0,
+      ghostHp: actor.hp,
+      ghostHoldLeft: 0,
+      lastHp: actor.hp,
       visible: true,
       alpha: 1.0,
       frozenPose: null,
@@ -385,6 +414,7 @@ export class ActorViewManager {
 
     let shadowCount = 0;
     let hpCount = 0;
+    let hpGhostCount = 0;
     let heroAimVisible = false;
 
     const camQuat = camera ? camera.quaternion : this.tmpQuat.identity();
@@ -415,6 +445,48 @@ export class ActorViewManager {
       // Update recoil pitch damping
       rec.recoilPitch *= Math.exp(-dt * 14);
       if (Math.abs(rec.recoilPitch) < 0.002) rec.recoilPitch = 0;
+
+      // Update Hades-style impact squash/stretch scale punch (0.12s elastic damped rebound)
+      if (rec.impactSquash > 0.001 && !actor.ko) {
+        rec.impactSquashElapsed += dt;
+        const u = rec.impactSquashElapsed / 0.12;
+        if (u >= 1.0) {
+          rec.impactSquash = 0;
+          rec.impactSquashElapsed = 0;
+          rec.rig.root.scale.setScalar(rec.rig.scale);
+        } else {
+          const env = Math.pow(1 - u, 1.35);
+          const squash = rec.impactSquash * env * Math.cos(u * Math.PI * 1.35);
+          const sXZ = rec.rig.scale * (1 + 0.18 * squash);
+          const sY = rec.rig.scale * (1 - 0.14 * squash);
+          rec.rig.root.scale.set(sXZ, sY, sXZ);
+        }
+      } else {
+        rec.impactSquash = 0;
+        rec.rig.root.scale.setScalar(rec.rig.scale);
+      }
+
+      // Update Hades-style white-drain ghost HP tracker (0.12s hold -> ~2.2x smooth drain)
+      if (actor.hp < rec.lastHp) {
+        rec.ghostHp = Math.max(rec.ghostHp, rec.lastHp);
+        rec.ghostHoldLeft = 0.12;
+      } else if (actor.hp > rec.lastHp) {
+        rec.ghostHp = Math.max(rec.ghostHp, actor.hp);
+      }
+      rec.lastHp = actor.hp;
+
+      if (rec.ghostHp > actor.hp) {
+        if (rec.ghostHoldLeft > 0) {
+          rec.ghostHoldLeft = Math.max(0, rec.ghostHoldLeft - dt);
+        } else {
+          const diff = rec.ghostHp - actor.hp;
+          const drainStep = Math.max(actor.maxHp * 0.45, diff * 5.2) * dt;
+          rec.ghostHp = Math.max(actor.hp, rec.ghostHp - drainStep);
+        }
+      } else {
+        rec.ghostHp = actor.hp;
+        rec.ghostHoldLeft = 0;
+      }
 
       // Local visual hitstop freezes pose progress
       let pose: MovePose;
@@ -518,11 +590,13 @@ export class ActorViewManager {
         }
       }
 
-      // Damaged enemy or boss health bar
+      // Damaged enemy or boss health bar (with Hades-style white-drain ghost bar)
       const isBoss = actor.kind.toLowerCase().includes('bellwarden') || actor.kind.toLowerCase().includes('boss');
       if (!isHero && !actor.ko && actor.maxHp > 0 && (actor.hp < actor.maxHp || isBoss) && hpCount < this.maxActors) {
         const ratio = Math.max(0, Math.min(1, actor.hp / actor.maxHp));
+        const ghostRatio = Math.max(ratio, Math.min(1, rec.ghostHp / actor.maxHp));
         const barW = isBoss ? 1.9 : 1.05 * Math.min(1.3, rec.rig.scale);
+        const barH = isBoss ? 1.05 : 0.72;
         const barY = actor.y + 2.15 * rec.rig.scale;
 
         // Background bar
@@ -531,15 +605,30 @@ export class ActorViewManager {
         this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
         this.hpBackMesh.setMatrixAt(hpCount, this.tmpMat);
 
+        // White-drain ghost bar (only pushed while draining -> 0 DC at rest, +1 DC during drain!)
+        if (ghostRatio > ratio + 0.003 && hpGhostCount < this.maxActors) {
+          const ghostW = Math.max(0.02, barW * ghostRatio);
+          const ghostShift = -(barW - ghostW) * 0.5;
+          this.tmpPos.set(ghostShift, 0, 0.003).applyQuaternion(camQuat);
+          this.tmpPos.x += actor.x;
+          this.tmpPos.y += barY;
+          this.tmpPos.z += actor.z;
+          this.tmpScl.set(ghostW, barH, 1);
+          this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
+          this.hpGhostMesh.setMatrixAt(hpGhostCount, this.tmpMat);
+          this.tmpCol.set(rec.ghostHoldLeft > 0 ? '#ffffff' : '#ffeed8');
+          this.hpGhostMesh.setColorAt(hpGhostCount, this.tmpCol);
+          hpGhostCount++;
+        }
+
         // Foreground fill bar (left-aligned along camera right axis)
         const fillW = Math.max(0.02, barW * ratio);
         const shift = -(barW - fillW) * 0.5;
-        const rightX = shift;
-        this.tmpPos.set(rightX, 0, 0.005).applyQuaternion(camQuat);
+        this.tmpPos.set(shift, 0, 0.006).applyQuaternion(camQuat);
         this.tmpPos.x += actor.x;
         this.tmpPos.y += barY;
         this.tmpPos.z += actor.z;
-        this.tmpScl.set(fillW, isBoss ? 1.05 : 0.72, 1);
+        this.tmpScl.set(fillW, barH, 1);
         this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
         this.hpFillMesh.setMatrixAt(hpCount, this.tmpMat);
 
@@ -575,13 +664,19 @@ export class ActorViewManager {
     this.aimGroup.visible = heroAimVisible;
 
     this.hpBackMesh.count = hpCount;
+    this.hpGhostMesh.count = hpGhostCount;
     this.hpFillMesh.count = hpCount;
     this.hpBackMesh.visible = hpCount > 0;
+    this.hpGhostMesh.visible = hpGhostCount > 0;
     this.hpFillMesh.visible = hpCount > 0;
     if (hpCount > 0) {
       this.hpBackMesh.instanceMatrix.needsUpdate = true;
       this.hpFillMesh.instanceMatrix.needsUpdate = true;
       if (this.hpFillMesh.instanceColor) this.hpFillMesh.instanceColor.needsUpdate = true;
+    }
+    if (hpGhostCount > 0) {
+      this.hpGhostMesh.instanceMatrix.needsUpdate = true;
+      if (this.hpGhostMesh.instanceColor) this.hpGhostMesh.instanceColor.needsUpdate = true;
     }
   }
 
@@ -593,6 +688,7 @@ export class ActorViewManager {
     if (this.shadowMesh.visible) dc++;
     if (this.aimGroup.visible) dc++;
     if (this.hpBackMesh.visible) dc++;
+    if (this.hpGhostMesh.visible) dc++;
     if (this.hpFillMesh.visible) dc++;
     return dc;
   }
@@ -610,6 +706,7 @@ export class ActorViewManager {
     this.aimMat.dispose();
     this.hpBackMesh.geometry.dispose();
     (this.hpBackMesh.material as THREE.Material).dispose();
+    (this.hpGhostMesh.material as THREE.Material).dispose();
     (this.hpFillMesh.material as THREE.Material).dispose();
     this.records.clear();
   }

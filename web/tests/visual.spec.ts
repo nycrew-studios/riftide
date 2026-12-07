@@ -284,6 +284,35 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(mobileCheck.missing).toEqual([]);
     expect(mobileCheck.overlaps).toEqual([]);
+
+    // 5. Verify Pause / Restart / Main Menu reset flow cleanly
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await waitForRiftide(page);
+    await page.click('.class-card[data-class-id="player"]');
+    await page.evaluate(() => window.__riftide!.stepTicks(15));
+    const tickBeforeReset = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
+    expect(tickBeforeReset).toBeGreaterThan(10);
+
+    // Open Menu via HUD button, screenshot Pause Menu, Restart Raid
+    await page.click('#hud-menu-btn');
+    await expect(page.locator('#pause-screen')).toHaveClass(/show/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-pause-menu.png') });
+    await page.click('#pause-restart-btn');
+    await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
+    const tickAfterRestart = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
+    expect(tickAfterRestart).toBeLessThan(tickBeforeReset);
+
+    // Open Menu via Esc, return to Main Menu, pick Ranger cleanly
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#pause-screen')).toHaveClass(/show/);
+    await page.click('#pause-mainmenu-btn');
+    await expect(page.locator('#picker-screen')).toHaveClass(/show/);
+    await page.click('.class-card[data-class-id="z_archer"]');
+    const afterClassSwitch = await page.evaluate(() => window.__riftide!.getTelemetry());
+    expect(afterClassSwitch.phase).toBe('playing');
+    expect(afterClassSwitch.hero?.kind).toBe('z_archer');
+
     expect(tracker.errors).toEqual([]);
   });
 });

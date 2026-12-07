@@ -2580,57 +2580,59 @@
     },
     {
       "kind": "grunt",
-      "x": -0.8,
-      "z": -2,
-      "yawDeg": 180,
+      "x": -4.2,
+      "z": -2.5,
+      "yawDeg": 160,
       "roomId": 1,
-      "group": "hall_pack"
+      "group": "hall_west"
     },
     {
       "kind": "grunt",
-      "x": 2.8,
-      "z": -2,
-      "yawDeg": 180,
+      "x": 5.8,
+      "z": -2.5,
+      "yawDeg": 200,
       "roomId": 1,
-      "group": "hall_pack"
+      "group": "hall_east"
     },
     {
       "kind": "wretch",
       "x": 1,
-      "z": 2.2,
+      "z": -5.2,
       "yawDeg": 180,
       "roomId": 1,
-      "group": "hall_pack"
+      "group": "hall_north"
     },
     {
       "kind": "remnant_bulwark",
-      "x": -12.5,
+      "x": -13.5,
       "z": -1,
       "yawDeg": 90,
-      "roomId": 2
+      "roomId": 2,
+      "group": "reliquary_guard"
     },
     {
       "kind": "grunt",
-      "x": 14.5,
-      "z": -2,
+      "x": 15,
+      "z": 1,
       "yawDeg": 180,
       "roomId": 3,
-      "group": "cloister_pack"
+      "group": "cloister_south"
     },
     {
       "kind": "lamplighter",
       "x": 16.5,
-      "z": -7,
+      "z": -8.5,
       "yawDeg": 180,
       "roomId": 3,
-      "group": "cloister_pack"
+      "group": "cloister_north"
     },
     {
       "kind": "bellwarden",
       "x": 2,
-      "z": -15.5,
+      "z": -16,
       "yawDeg": 180,
       "roomId": 4,
+      "group": "sanctum_boss",
       "isKeeper": true
     }
   ]

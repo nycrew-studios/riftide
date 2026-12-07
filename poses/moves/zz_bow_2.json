@@ -37,62 +37,7 @@
       "from_forward_m": 0.68
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        1,
-        1
-      ],
-      "forward": 0.01741,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        2,
-        2
-      ],
-      "forward": 0.02972,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        3,
-        3
-      ],
-      "forward": 0.01016,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        4,
-        4
-      ],
-      "forward": 0.0056,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        5,
-        5
-      ],
-      "forward": 0.00075,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        19,
-        19
-      ],
-      "forward": 0.00086,
-      "right": -0.0,
-      "ease": "linear"
-    }
-  ],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [

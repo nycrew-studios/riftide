@@ -1,0 +1,29 @@
+{
+  "name": "riftide-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "compile-map": "tsx tools/compile_map.ts",
+    "check-map": "tsx tools/check_map.ts",
+    "pack-poses": "tsx tools/pack_poses.ts",
+    "test:unit": "vitest run",
+    "test:visual": "playwright test",
+    "test": "vitest run && playwright test"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "@types/three": "^0.175.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2",
+    "vitest": "^3.1.2"
+  }
+}

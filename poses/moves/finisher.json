@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "move": "finisher",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "New World Sword & Shield Reverse Stab (2026-11-23 rebuild, slot `finisher`): committed single thrust finisher with 1.2 m grounded lunge and 1.5x bonus on staggered foes (a stun counts, #2212). 126 damage (3.0 lights, the damage skills' cap in docs/design/skill-standard.md; 150 until 2026-12-05). No armour: its flinch armour on frames 1-14 did nothing on a player, who shrugs flinches (removed 2026-12-05, Pablo, #2212).",
+  "fps": 60,
+  "phases": {
+    "startup": 15,
+    "active": 6,
+    "recovery": 24
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "reaction": "heavy_flinch",
+  "target_bonus": {
+    "reaction": "stagger"
+  },
+  "hitboxes": [
+    {
+      "frames": [16, 21],
+      "shape": "arc",
+      "reach": [0.0, 2.35],
+      "angles": [-45.0, 45.0],
+      "height": [0.55, 1.75],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 4.5,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [6, 16],
+      "forward": 1.2,
+      "right": 0.0,
+      "ease": "out"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [1, 12],
+      "into": ["dodge", "roll"]
+    },
+    {
+      "frames": [24, 45],
+      "into": ["dodge", "roll", "block"]
+    },
+    {
+      "frames": [28, 45],
+      "into": [
+        "light_1",
+        "jump",
+        "backstep_slash",
+        "gap_closer",
+        "launcher",
+        "guard_break",
+        "spinning_attack",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    }
+  ],
+  "move_cancel": 26,
+  "cast_walk_permille": 450,
+  "steer": null,
+  "carry": {
+    "fraction": 0.5,
+    "frames": 8
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    { "frame": 12, "name": "trail_on" },
+    { "frame": 13, "name": "swing_start" },
+    { "frame": 16, "name": "contact" },
+    { "frame": 16, "name": "ground_impact" },
+    { "frame": 24, "name": "trail_off" }
+  ],
+  "aim_frames": [1, 9]
+}

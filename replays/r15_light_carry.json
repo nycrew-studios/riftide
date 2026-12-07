@@ -1,0 +1,26 @@
+{
+  "notes": "Chain momentum (#256), core replay test Replay.CommittedLightCarryMatchesItsChecksum in combat_core/tests/replay_test.cpp: left mouse held from the spawn, 6 m from the dummy; the light chain repeats (hold to repeat, #157) and every chained light starts with 0.8 of the running light's root-motion step, decaying over 10 frames, so the chain walks the player onto the dummy before the first hit. Re-baselined for #1056 (the sim's player moves are the sword moves: light_1 to light_4, the air string, the sword dodge, and the moveset's reactions, 0.1 and 0.15 m flinch pushes and the 2.35 m launch with its 26-frame hang, in every run): hits p0:5/0 p1:0/5 -> p0:1/0 p1:0/1. (checksum was 2cc1288242b828d9.) Re-baselined for the classes merge (chars-classes-sword-hunter-wizard: 128 moves, ActorState 1160 bytes, the swordsman's moves as the player's sword moves, the archer and the Astral Cataclysm): hits p0:1/0 p1:0/1 -> p0:3/0 p1:0/3. (checksum was cafb44cbc9fbac20.) Re-baselined after repairing pilot travel before carrying cancels and front-loading Gap Closer before contact: hits p0:3/0 p1:0/3 -> p0:3/0 p1:0/3. (checksum was deda21834b1fe4f6.) Re-baselined for the Cascadeur sword chain (chars-archer-vfx-rig-sync: the local game's sword moves, the skills' two cancel windows and super armor, light_4's heal, the air string without a vault): hits p0:3/0 p1:0/3 -> p0:1/0 p1:0/1. (checksum was 8f6b937894c0dba5.) Re-baselined for #1598 (6-hit sword light sequence zzy_sw_l5/l6 and spell/skill cancel openings on all lights): hits p0:0/0 p1:0/0. (checksum was f16904ca72a2cc74.) Re-baselined for #1585 (Light 1 faster: startup 19 to 10 frames, its hit on the sim's frame 14 instead of 26): hits unchanged (p0:0/0 p1:0/0). (checksum was 2ca0b56324f883c2.) Re-baselined for M34 (squads of 1 to 4: kMaxPlayers 16 to 24, ActorState 1192 bytes for damage_from by 24 player slots, the raid's down, search, progression and bot arrays by 24; protocol 21); no input changed: hits unchanged (p0:0/0 p1:0/0). (checksum was 690ee296e5255858.) Re-baselined for earlier SwS move_cancel (2026-11-24: light 20/21/24, heavy 24, backstep 17, skills 24/26/24/29/26; buffered cancels beat move_cancel): hits p0:1/0 p1:0/1. (checksum was 3c11dc93cd23dffe.) Re-baselined for #2039 (the Rig v2 sandbox's sword timings into poses/moves: lights 15/5/33, 15/5/33 and 29/6/17 sim frames with their _rec tails and cancels, the block's 16-frame raise and 1.75 m/s guard walk facing the camera, the roll for the dodge and the roll, the jump at 6.6 m/s under its own 19.5 m/s^2, the sword player's run 5.2 m/s, walk 2.2, accel 38, decel 48, 745 deg/s): hits p0:1/0 p1:0/1 -> none. (checksum was cc0ff8d446dd56b6.) Re-baselined for #2059, #2060, #2062 on dev after #2069 (the 9CG run at 4.43 m/s and its jump; the sword player's clean slate: no heavy, launcher, finisher, spells, double jump or chords on its default table, attacks face the keys, no air steering; Q the gap closer, E the guard break, R the spinning attack): hits unchanged (a0:0/0 a1:0/0). (checksum was 5eff22f396834127.) Re-baselined for round A of New World reactions (#2145: #2146 players shrug flinches and heavy flinches, monster heavies and the guard break, now 30 frames, stagger them; #2147 the monsters' stagger limiter; #2148 grit against staggers on Shield Rush, Guard Break, Sovereign Judgement, Unstoppable and Sentinel's Grit; #2149 the 1.0 s sprint lock after a damaging hit; ActorState 1208 bytes): hits unchanged (a0:0/0 a1:0/0). (checksum was cb2377c893da45b4.) Re-baselined for #2212 (the skill standard, Pablo 2026-12-05: crowd control's diminishing returns on one target, the second stagger, stun, knockdown or launch cast inside 8 s holds half as long and the third is refused; Shield Rush and Guard Break stun (90 frames), stagger pushes 1.5 m, the control limit 180, Leaping Strike a heavy flinch, Whirling Blade's last ring a stagger, Reverse Stab 126, Sovereign Judgement 24, 17 and 18; ActorState casts, cc_casts, cc_window and cc_from, ProjectileState 60 bytes): hits unchanged (a0:0/0 a1:0/0). (checksum was fc0cd673265ae174.)",
+  "spawn": [
+    "player",
+    "dummy"
+  ],
+  "ticks": 200,
+  "inputs": [
+    {
+      "tick": 1,
+      "actor": 0,
+      "commands": [
+        "LIGHT",
+        "LIGHT_HOLD"
+      ]
+    },
+    {
+      "tick": 120,
+      "actor": 0,
+      "commands": [
+        "LIGHT_RELEASE"
+      ]
+    }
+  ],
+  "expect_checksum": "be69e58cd9168c7d"
+}

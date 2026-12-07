@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "move": "wretch_claw",
+  "kind": "attack",
+  "notes": "The Marrow Wretch's claw (v1 creatures; provisional): LIGHT, one low swipe from the crouch. 14 / 4 / 30, 30 damage, flinch, an 80 deg arc (-33 to 47) that reaches 1.8 m over 0.4-2.2 m: the widest animgen --fit-arcs allows on the generated clip's sweep at hit_margin 0.3 m / 15 deg. No armor: any hit interrupts it. The generated clip borrows the grunt slash's poses; with the creatures pack present its clip is the pack's Attack_1 (tools/uebridge/creatures_clipmap.json).",
+  "fps": 60,
+  "phases": { "startup": 14, "active": 4, "recovery": 30 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "flinch",
+  "cooldown_frames": 0,
+  "hitboxes": [
+    { "frames": [15, 18], "shape": "arc", "reach": [0.0, 1.8], "angles": [-33, 47], "height": [0.4, 2.2], "margin": 0.1, "hit_margin": 0.3, "hit_margin_deg": 15, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [12, 16], "forward": 0.4, "right": 0, "ease": "linear" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 8], "max_deg_per_frame": 8 },
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 8, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 13, "pose": "g_slash_cock", "anticipation": 0.1, "ease": "in_out" },
+    { "frame": 15, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 16, "pose": "g_slash_cut_mid", "ease": "linear" },
+    {
+      "frame": 18,
+      "pose": "g_slash_cut_lo",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.12, 0, 0.57] } },
+      "step": { "L": [12, 17] }
+    },
+    {
+      "frame": 26,
+      "pose": "l1_swing_follow",
+      "ease": "out",
+      "overshoot": 0.12,
+      "feet": { "R": { "at": [0.16, 0, 0.22] } },
+      "step": { "R": [14, 21] }
+    },
+    { "frame": 48, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"],
+    "lag_frames": 0.6,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 1.0 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 12, "name": "swing_start" },
+    { "frame": 15, "name": "contact" }
+  ]
+}

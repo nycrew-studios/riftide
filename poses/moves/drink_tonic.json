@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "move": "drink_tonic",
+  "kind": "attack",
+  "notes": "The tonic (v1, docs/v1/design.md Economy and loadout; provisional): TONIC (key 1). 50 frames: the free hand brings the vial to the mouth, the head tips back, then back to guard. On frame 30 the player gets 300 health back (heal, up to max_hp; event heal) and the sim takes one tonic off belt slot 0 (belt_slot 0, #591). No hitbox and no armor: any reaction before frame 30 ends the drink with no heal and keeps the tonic. A held movement key walks out from frame 40. With none left on the belt TONIC is dropped (command_dropped, detail empty).",
+  "fps": 60,
+  "phases": { "startup": 30, "active": 0, "recovery": 20 },
+  "from_idle": true,
+  "facing": "input",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "hitboxes": [],
+  "heal": { "frame": 30 },
+  "belt_slot": 0,
+  "root_motion": [],
+  "cancel": [],
+  "move_cancel": 40,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 14, "pose": "tonic_drink", "ease": "out" },
+    { "frame": 30, "pose": "tonic_drink", "ease": "in_out", "hips": [0.01, -0.07, -0.02] },
+    { "frame": 50, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.2,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [
+    { "frame": 1, "name": "drink_start" },
+    { "frame": 30, "name": "drink_heal" }
+  ]
+}

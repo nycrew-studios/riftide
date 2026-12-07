@@ -1,0 +1,390 @@
+{
+  "schema": 1,
+  "move": "zzzz_as_4",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Assassin chain 4 (#1759, Spinning Edge): the 9CG pack's AS_Combo_Attack_01 step 4 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 2 blows of 21; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 7,
+    "active": 16,
+    "recovery": 18
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    1
+  ],
+  "damage": 21,
+  "reaction": "heavy_flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "hitboxes": [
+    {
+      "frames": [
+        8,
+        11
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.3
+      ],
+      "angles": [
+        -180.0,
+        180.0
+      ],
+      "height": [
+        0.4,
+        2.78
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 0,
+      "group": 0,
+      "reaction": "flinch"
+    },
+    {
+      "frames": [
+        22,
+        23
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.3
+      ],
+      "angles": [
+        -180.0,
+        180.0
+      ],
+      "height": [
+        0.4,
+        1.8
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 0,
+      "group": 1
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.21735,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": 0.17015,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.14769,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": 0.29848,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": 0.16156,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": 0.16217,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        11,
+        11
+      ],
+      "forward": 0.32528,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        12,
+        12
+      ],
+      "forward": 0.16266,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        13,
+        13
+      ],
+      "forward": 0.16237,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        14,
+        14
+      ],
+      "forward": 0.32297,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        15,
+        15
+      ],
+      "forward": 0.16015,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        16,
+        16
+      ],
+      "forward": 0.15896,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": 0.31346,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        18,
+        18
+      ],
+      "forward": 0.15405,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        19,
+        19
+      ],
+      "forward": 0.15196,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        20,
+        20
+      ],
+      "forward": 0.29422,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        21,
+        21
+      ],
+      "forward": 0.11817,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        22,
+        22
+      ],
+      "forward": 0.0781,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        23,
+        23
+      ],
+      "forward": 0.02946,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        35,
+        35
+      ],
+      "forward": 0.00548,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        36,
+        36
+      ],
+      "forward": 0.00889,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        37,
+        37
+      ],
+      "forward": 0.01282,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        38,
+        38
+      ],
+      "forward": 0.03411,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        39,
+        39
+      ],
+      "forward": 0.02024,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        40,
+        40
+      ],
+      "forward": 0.02159,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        41,
+        41
+      ],
+      "forward": 0.04484,
+      "right": -0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        4
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        27,
+        41
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        27,
+        41
+      ],
+      "into": [
+        "zzzz_as_1",
+        "zzzz_as_step",
+        "zzzz_as_blossom",
+        "zzzz_as_fan",
+        "zzzz_as_back",
+        "zzzz_as_vanish"
+      ]
+    }
+  ],
+  "move_cancel": 33,
+  "steer": null,
+  "carry": {
+    "fraction": 0.7,
+    "frames": 8
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 5,
+      "name": "swing_start"
+    },
+    {
+      "frame": 7,
+      "name": "trail_on"
+    },
+    {
+      "frame": 8,
+      "name": "contact"
+    },
+    {
+      "frame": 13,
+      "name": "trail_off"
+    },
+    {
+      "frame": 19,
+      "name": "swing_start"
+    },
+    {
+      "frame": 21,
+      "name": "trail_on"
+    },
+    {
+      "frame": 22,
+      "name": "contact"
+    },
+    {
+      "frame": 25,
+      "name": "trail_off"
+    }
+  ]
+}

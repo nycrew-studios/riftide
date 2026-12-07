@@ -1,0 +1,593 @@
+{
+  "schema": 1,
+  "move": "wz_tempest",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "Wizard Shift+E chord (SKILL_SE, Arcane Tempest; Hiran 2026-11-12): the 9CG pack's AS_Combo_Attack_05_All_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 4 shots; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 13,
+    "active": 43,
+    "recovery": 29
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    53,
+    56
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 360,
+  "stamina_cost": 0,
+  "mana_cost": 35,
+  "hitboxes": [],
+  "hazards": [
+    {
+      "frame": 14,
+      "radius": 2.4,
+      "fuse_frames": 6,
+      "damage": 32,
+      "reaction": "heavy_flinch",
+      "hitstop": 3
+    },
+    {
+      "frame": 31,
+      "radius": 2.4,
+      "fuse_frames": 6,
+      "damage": 32,
+      "reaction": "heavy_flinch",
+      "hitstop": 3
+    },
+    {
+      "frame": 48,
+      "radius": 2.4,
+      "fuse_frames": 6,
+      "damage": 32,
+      "reaction": "heavy_flinch",
+      "hitstop": 3
+    },
+    {
+      "frame": 53,
+      "radius": 2.4,
+      "fuse_frames": 6,
+      "damage": 32,
+      "reaction": "heavy_flinch",
+      "hitstop": 3
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": 0.00476,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": 0.00816,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        11,
+        11
+      ],
+      "forward": 0.03208,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        12,
+        12
+      ],
+      "forward": 0.02129,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        13,
+        13
+      ],
+      "forward": 0.02561,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        14,
+        14
+      ],
+      "forward": 0.05741,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        15,
+        15
+      ],
+      "forward": 0.10297,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        16,
+        16
+      ],
+      "forward": 0.09803,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": 0.10215,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        23,
+        23
+      ],
+      "forward": 0.05387,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        24,
+        24
+      ],
+      "forward": 0.06069,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        25,
+        25
+      ],
+      "forward": 0.07729,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        26,
+        26
+      ],
+      "forward": 0.18668,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        27,
+        27
+      ],
+      "forward": 0.10054,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        28,
+        28
+      ],
+      "forward": 0.09943,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        29,
+        29
+      ],
+      "forward": 0.17783,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        30,
+        30
+      ],
+      "forward": 0.06955,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        31,
+        31
+      ],
+      "forward": 0.05073,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        32,
+        32
+      ],
+      "forward": 0.03113,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        39,
+        39
+      ],
+      "forward": 0.02026,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        40,
+        40
+      ],
+      "forward": 0.14109,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        41,
+        41
+      ],
+      "forward": 0.48826,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        42,
+        42
+      ],
+      "forward": 0.23508,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        43,
+        43
+      ],
+      "forward": 0.16981,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        44,
+        44
+      ],
+      "forward": 0.31781,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        45,
+        45
+      ],
+      "forward": 0.14872,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        46,
+        46
+      ],
+      "forward": 0.13347,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        47,
+        47
+      ],
+      "forward": 0.19575,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        48,
+        48
+      ],
+      "forward": 0.05101,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        49,
+        49
+      ],
+      "forward": 0.02577,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        50,
+        50
+      ],
+      "forward": 0.01085,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        74,
+        74
+      ],
+      "forward": 0.00345,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        75,
+        75
+      ],
+      "forward": 0.026,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        76,
+        76
+      ],
+      "forward": 0.05604,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        77,
+        77
+      ],
+      "forward": 0.17915,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        78,
+        78
+      ],
+      "forward": 0.11566,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        79,
+        79
+      ],
+      "forward": 0.12585,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        80,
+        80
+      ],
+      "forward": 0.26722,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        81,
+        81
+      ],
+      "forward": 0.13245,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        82,
+        82
+      ],
+      "forward": 0.125,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        83,
+        83
+      ],
+      "forward": 0.21251,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        84,
+        84
+      ],
+      "forward": 0.07769,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        85,
+        85
+      ],
+      "forward": 0.0547,
+      "right": 0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        60,
+        85
+      ],
+      "into": [
+        "staff_1",
+        "wz_blink",
+        "wz_nova",
+        "wz_shatter",
+        "wz_meteor",
+        "dodge",
+        "block",
+        "roll",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    }
+  ],
+  "move_cancel": 66,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "staff_guard",
+      "feet": "root"
+    },
+    {
+      "frame": 9,
+      "pose": "wz_sky_call",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 53,
+      "pose": "wz_nova_slam",
+      "ease": "in",
+      "feet": "root"
+    },
+    {
+      "frame": 64,
+      "pose": "wz_nova_slam",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 85,
+      "pose": "staff_guard",
+      "ease": "in_out",
+      "feet": "root",
+      "path": "ik"
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.3,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.2,
+        "damping": 0.7
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "cast_gather"
+    },
+    {
+      "frame": 11,
+      "name": "swing_start"
+    },
+    {
+      "frame": 13,
+      "name": "trail_on"
+    },
+    {
+      "frame": 14,
+      "name": "contact"
+    },
+    {
+      "frame": 17,
+      "name": "trail_off"
+    },
+    {
+      "frame": 28,
+      "name": "swing_start"
+    },
+    {
+      "frame": 30,
+      "name": "trail_on"
+    },
+    {
+      "frame": 31,
+      "name": "contact"
+    },
+    {
+      "frame": 34,
+      "name": "trail_off"
+    },
+    {
+      "frame": 45,
+      "name": "swing_start"
+    },
+    {
+      "frame": 47,
+      "name": "trail_on"
+    },
+    {
+      "frame": 48,
+      "name": "contact"
+    },
+    {
+      "frame": 50,
+      "name": "swing_start"
+    },
+    {
+      "frame": 53,
+      "name": "cast_release"
+    },
+    {
+      "frame": 53,
+      "name": "contact"
+    },
+    {
+      "frame": 58,
+      "name": "trail_off"
+    }
+  ]
+}

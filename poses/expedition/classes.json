@@ -1,0 +1,66 @@
+{
+  "notes": "The classes a character is made as (DelverClass, #816): kind is its actor kind in actors.json (its moves and kit), tree its skill tree in poses/skills/. The first class is the default: a Ledger saved before classes existed is one. The character's figure (clip set, held prop) comes from animation.json kinds.<kind>. starting_kit (#1003): the item ids (poses/items.json) a new character of the class owns and wears, each in its slot; its weapon is the class's starter, the one an empty weapon slot gets (Stash.free_kit, the lobby's save at a raid's start) and the one an empty slot shows. A weapon's items.json class names the class that may wield it (Stash refuses another class's; a save loaded with one moves it to the stash). New character's screen (#1356) shows tagline (the line over the class's name), blurb (the line over what it starts with; the skills it names come from its tree, SkillTree.first_skills, #1510) and body (the sex the class is usually made as, one of Expedition.BODIES: the player picks it on the same screen). body is the sex the class is usually made as and the sex its card art is drawn as (the preselected one on New character, where the player picks Female or Male, #1441; every class has card art for both, game/ui/art/classes/<id>_<body>.png); label_male (#1441) is the name a male character of the class shows, when it differs (DelverClass.label_for). secondary (#2263): what its secondary weapon slot takes, shield or quiver (absent: the slot is shown disabled; the Swordmaster's shield slot is also disabled under a two-handed weapon). full_kit (#1363): the class's full set by worn slot, the developer's grant: a lobby started with --mode developer puts every class's full_kit in a new dev-mode save's stash (netcode load_dev_grant; offline the game still grants game/expedition/class_gear.gd's copy, #1452 moves it here).",
+  "classes": [
+    {
+      "id": "sword",
+      "label": "Swordmaster",
+      "kind": "player",
+      "tree": "skills/swordmaster.json",
+      "starting_kit": ["charter_sword"],
+      "full_kit": ["foundry_blade", "iron_barbute", "wardens_brigandine", "foundry_shield", "wardens_greaves", "wardens_gauntlets", "wardens_sabatons"],
+      "secondary": "shield",
+      "tagline": "Sword and guard",
+      "body": "male",
+      "blurb": "A light chain and a shield block, with Q, E and R skills."
+    },
+    {
+      "id": "wizard",
+      "label": "Wizard",
+      "kind": "wizard",
+      "parked": true,
+      "tree": "skills/wizard.json",
+      "starting_kit": ["wizard_staff"],
+      "full_kit": ["wizard_staff", "wizard_headpiece", "wizard_robes", "wizard_trousers", "wizard_cuffs", "wizard_boots"],
+      "tagline": "Staff and fire",
+      "body": "female",
+      "blurb": "A staff chain cast on the move, ranged spells and more mana."
+    },
+    {
+      "id": "archer",
+      "label": "Ranger",
+      "kind": "z_archer",
+      "parked": true,
+      "tree": "skills/archer.json",
+      "starting_kit": ["archer_bow", "issue_quiver"],
+      "full_kit": ["archer_bow", "archer_hood", "archer_outfit", "foundry_quiver", "archer_breeches", "archer_bracers", "archer_boots"],
+      "secondary": "quiver",
+      "tagline": "Longbow and nature magic",
+      "body": "female",
+      "blurb": "A five-hit volley from the longbow."
+    },
+    {
+      "id": "assassin",
+      "label": "Assassin",
+      "kind": "z_assassin",
+      "parked": true,
+      "tree": "skills/assassin.json",
+      "starting_kit": ["assassin_dagger"],
+      "full_kit": ["assassin_dagger"],
+      "tagline": "Daggers and shadow",
+      "body": "female",
+      "blurb": "A five-cut dagger chain, and half again from behind."
+    },
+    {
+      "id": "spear",
+      "label": "Spear Warrior",
+      "kind": "z_spear",
+      "parked": true,
+      "tree": "skills/spear.json",
+      "starting_kit": ["spear_warrior_spear"],
+      "full_kit": ["spear_warrior_spear"],
+      "tagline": "Spear and reach",
+      "body": "male",
+      "blurb": "Long thrusts and sweeps that knock down, at the edge of a sword's reach."
+    }
+  ]
+}

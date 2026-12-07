@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "move": "heavy",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "New World Sword & Shield single committed chargeable Heavy (middle mouse tap or hold; right mouse is Shield Block): partial at 15 held frames, full at 30, auto-release 15 past full. Dodge cancels the charge at any time during startup (feint). Smooth early-startup aim tracking (aim_frames [1, 10]) steps cleanly into target over 1.4 m grounded forward drive (f11-f18, out ease). Authored anime_v1 fallback keys stay synced for headless/no-pack runs.",
+  "fps": 60,
+  "phases": { "startup": 14, "active": 4, "recovery": 24 },
+  "from_idle": true,
+  "facing": "aim",
+  "damage": 100,
+  "reaction": "heavy_flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "hitboxes": [
+    { "frames": [15, 18], "shape": "arc", "reach": [0.0, 2.3], "angles": [-35, 35], "height": [0.25, 2.0], "margin": 0.25, "hit_margin": 0.65, "hit_margin_deg": 5.5, "group": 0 }
+  ],
+  "root_motion": [{ "frames": [11, 18], "forward": 1.4, "right": 0, "ease": "out" }],
+  "cancel": [
+    { "frames": [1, 14], "into": ["dodge", "roll"] },
+    {
+      "frames": [19, 42],
+      "into": ["light_1", "backstep_slash", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "dodge", "block", "roll", "ember_bolt", "flame_pillar", "searing_channel"]
+    }
+  ],
+  "move_cancel": 24,
+  "cast_walk_permille": 450,
+  "steer": null,
+  "carry": { "fraction": 0.5, "frames": 8 },
+  "armor": [],
+  "charge": {
+    "hold_frame": 6,
+    "max_hold_frames": 45,
+    "levels": [
+      { "name": "tap", "hold_frames": 0, "damage_mult": 1.0, "hitstop": 4, "reaction": "heavy_flinch" },
+      { "name": "partial", "hold_frames": 15, "damage_mult": 1.6, "hitstop": 5, "reaction": "stagger" },
+      { "name": "full", "hold_frames": 30, "damage_mult": 2.5, "hitstop": 5, "reaction": "knockdown" }
+    ]
+  },
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "heavy_windup" },
+    {
+      "frame": 6,
+      "pose": "hv_coil",
+      "anticipation": 0.04,
+      "charge": { "pose": "heavy_windup_deep", "feet": { "L": { "at": [-0.12, 0, 0.12], "yaw": 8 } } },
+      "ease": "out3",
+      "feet": { "R": { "at": [0.27, 0, -0.24], "yaw": -32 } },
+      "step": { "R": [1, 5] }
+    },
+    { "frame": 10, "pose": "hv_rise", "ease": "in_out" },
+    { "frame": 14, "pose": "hv_drive", "ease": "linear" },
+    {
+      "frame": 15,
+      "pose": "heavy_hit_a",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.29, 0, 1.82], "yaw": 14 }, "R": { "at": [0.27, 0, 0.96], "heel": 35 } },
+      "step": { "L": [10, 15], "R": [10, 15] },
+      "lift": { "L": 0.1, "R": 0.06 }
+    },
+    { "frame": 16, "pose": "heavy_hit_b", "ease": "linear" },
+    { "frame": 17, "pose": "heavy_hit_c", "ease": "linear" },
+    { "frame": 18, "pose": "heavy_impact", "ease": "linear" },
+    {
+      "frame": 19,
+      "pose": "hv_follow",
+      "ease": "out",
+      "feet": { "R": { "at": [0.16, 0, 1.22], "yaw": -32, "heel": 0 } },
+      "step": { "R": [16, 19] },
+      "lift": { "R": 0.05 }
+    },
+    {
+      "frame": 31,
+      "pose": "guard",
+      "ease": "in_out",
+      "hips": [0.06, -0.21, 0.05],
+      "feet": "pose",
+      "path": "ik",
+      "step": { "L": [24, 31] }
+    },
+    { "frame": 42, "pose": "guard", "settle": true }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"],
+    "lag_frames": 0.0,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 8, "name": "swing_start" },
+    { "frame": 13, "name": "trail_on" },
+    { "frame": 15, "name": "contact" },
+    { "frame": 21, "name": "trail_off" }
+  ],
+  "aim_frames": [1, 10]
+}

@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "notes": "Weapon grips and placeholder props (v1, Hiran 2026-11-09). Prop space: the grip centre at the origin, +Y along the shaft toward the business end, +Z the edge / string side. held: the hand whose grip carries the prop (R: WeaponSocket; L: its mirror on LeftHand). The holding hand's shape and the other hand's are names in library.json hand_shapes; shapes listed in fit are fitted to the grip's cylinder by tools/animgen/fit_grips.py (--write updates them in library.json). off_hand_m: where along +Y the other hand closes on the shaft (two-handed). Props are presentation only: no weapon besides the longsword exists in the sim. tools/blender/build_character.py builds the props into game/characters/props/; fit_grips writes game/data/rig/grips.json (each prop's frame in its holding hand bone).",
+  "defaults": {
+    "palm_clearance_m": 0.014,
+    "finger_radius_m": 0.0085,
+    "thumb_radius_m": 0.0095
+  },
+  "fit": {
+    "grip": "longsword",
+    "dagger_grip": "dagger",
+    "bow_grip": "bow",
+    "staff_grip": "staff",
+    "scythe_grip": "scythe"
+  },
+  "weapons": {
+    "longsword": {
+      "notes": "The player's sword (game/characters/player/player_weapon.glb); grip2 puts the left hand on the hilt.",
+      "held": "R",
+      "grip_radius": 0.014,
+      "hands": { "R": "grip", "L": "grip2" },
+      "off_hand_m": -0.085,
+      "prop": null
+    },
+    "dagger": {
+      "notes": "Forward grip; a reverse grip turns the prop half a turn about the hand's palm normal (reverse below).",
+      "held": "R",
+      "grip_radius": 0.012,
+      "hands": { "R": "dagger_grip", "L": "relaxed" },
+      "off_hand_m": null,
+      "reverse": true,
+      "prop": { "kind": "dagger", "grip_len": 0.1, "guard_w": 0.05, "blade_len": 0.22, "blade_w": 0.018 }
+    },
+    "bow": {
+      "notes": "Held in the left hand, the string toward the archer; the right hand draws (arrow_draw).",
+      "held": "L",
+      "grip_radius": 0.017,
+      "hands": { "L": "bow_grip", "R": "arrow_draw" },
+      "off_hand_m": null,
+      "prop": { "kind": "bow", "handle_len": 0.11, "limb_len": 0.62, "limb_w": 0.03, "limb_t": 0.012, "bend_m": 0.12 }
+    },
+    "arrow": {
+      "notes": "Nocked between the right index and middle fingers (arrow_draw); its origin is the nock, +Y toward the head.",
+      "held": "R",
+      "grip_radius": 0.0045,
+      "hands": { "R": "arrow_draw" },
+      "off_hand_m": null,
+      "prop": { "kind": "arrow", "length": 0.78, "radius": 0.0045, "head_len": 0.04, "fletch_len": 0.1 }
+    },
+    "staff": {
+      "notes": "Two-handed quarterstaff, the right hand above the left. The wizard's (#816): clips lists the clips tools/animgen builds and checks held with it (a gait by its gait name), so grip2 puts the left hand off_hand_m down the shaft, the hands take its shapes and the blade checks test its head end.",
+      "held": "R",
+      "grip_radius": 0.016,
+      "hands": { "R": "staff_grip", "L": "staff_grip" },
+      "off_hand_m": -0.38,
+      "prop": { "kind": "staff", "from": -0.55, "to": 1.15, "head_r": 0.045 },
+      "clips": ["staff_1", "staff_2", "staff_3", "z_staff_4", "z_staff_5", "z_staff_6", "staff_heavy", "wz_blink", "wz_nova", "wz_shatter", "wz_tempest", "wz_meteor", "zzz_wz_singularity", "zzz_wz_beam", "zzz_wz_step", "zzz_wz_fan", "zzz_wz_supernova", "staff_block", "staff_ember_bolt", "staff_flame_pillar",
+        "staff_searing_channel", "staff_idle", "staff_idle_ready", "staff_walk", "staff_run", "staff_sprint"]
+    },
+    "scythe": {
+      "notes": "Two-handed scythe: the blade at the top of the snath, its edge along +Z.",
+      "held": "R",
+      "grip_radius": 0.017,
+      "hands": { "R": "scythe_grip", "L": "scythe_grip" },
+      "off_hand_m": -0.45,
+      "prop": { "kind": "scythe", "from": -0.5, "to": 1.1, "blade_len": 0.62, "blade_w": 0.07, "blade_drop": 0.12 }
+    },
+    "spear": {
+      "notes": "The Spear Warrior's two-handed war spear (#1767): the point at +Y. In the 9CG Spear pack's clips the right hand holds it near the butt and the left hand rides the shaft (tools/pilot/spear_warrior_clipmap.json, blade_axis [0, 1, 0]); off_hand_at is where the second grip wrap sits, about where that left hand closes.",
+      "held": "R",
+      "grip_radius": 0.016,
+      "hands": { "R": "staff_grip", "L": "staff_grip" },
+      "off_hand_m": 0.7,
+      "prop": { "kind": "spear", "from": -0.55, "to": 1.6, "head_len": 0.36, "head_w": 0.07, "off_hand_at": 0.7 }
+    }
+  }
+}

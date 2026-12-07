@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "move": "marrow_fall",
+  "kind": "attack",
+  "notes": "Falling marrow (v1, docs/v1/design.md The Bellwarden, phase 2; provisional): SKILL_SR, from up to 14 m. The clapper raised (super armor, frames 1-45) and struck on the floor on frame 46, which drops three hazards round its target: 0 to 2.4 m from it, spread evenly round the circle from a rolled angle; each bursts 60 ticks later (radius 1.6 m, 70 damage x the boss's phase multiplier, push_stagger). No hitbox of its own. 300-frame cooldown. Telegraph from frame 4 (the hazards draw their own circles from frame 46).",
+  "fps": 60,
+  "phases": { "startup": 45, "active": 1, "recovery": 34 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": null,
+  "hitboxes": [],
+  "hazards": [
+    { "frame": 46, "count": 3, "radius": 1.6, "fuse_frames": 60, "reaction": "push_stagger", "hitstop": null, "ring_m": [0.0, 2.4] }
+  ],
+  "root_motion": [],
+  "cancel": [],
+  "steer": { "frames": [1, 30], "max_deg_per_frame": 4 },
+  "carry": null,
+  "armor": [{ "frames": [1, 45], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 14, "pose": "g_over_raise", "ease": "out" },
+    { "frame": 39, "pose": "g_over_high", "anticipation": 0.08, "ease": "in_out", "weapon": { "grip": [0.04, 1.5, 0.22], "aim": [22, 54] } },
+    { "frame": 42, "pose": "g_over_drive", "ease": "in", "weapon": { "grip": [-0.02, 1.44, 0.28], "aim": [0, 95] } },
+    { "frame": 45, "pose": "g_over_cut_b", "ease": "linear" },
+    { "frame": 46, "pose": "g_over_impact", "ease": "out" },
+    { "frame": 60, "pose": "g_over_impact", "ease": "out", "hips": [0.0, -0.22, 0.1] },
+    { "frame": 80, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.2,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 4, "name": "telegraph" },
+    { "frame": 42, "name": "swing_start" },
+    { "frame": 46, "name": "contact" }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "move": "grunt_lunge",
+  "kind": "attack",
+  "notes": "Sword grunt's lunge, SKILL_Q, from a few metres out: 16 / 4 / 24, 25 damage, flinch, 3.5 m of root motion on f4-18, slower and farther than the player's gap closer. A crouched windup with the sword drawn back low (f1-12); the cut rises from low right to high left as the dash ends. Provisional.",
+  "fps": 60,
+  "phases": { "startup": 16, "active": 4, "recovery": 24 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "flinch",
+  "hitboxes": [
+    { "frames": [17, 20], "shape": "arc", "reach": [0.0, 1.9], "angles": [-35, 35], "height": [0.3, 2.0], "margin": 0.22, "hit_margin": 0.3, "hit_margin_deg": 15.5, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [4, 18], "forward": 3.5, "right": 0, "ease": "in_out" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 10], "max_deg_per_frame": 6 },
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 6, "pose": "g_lunge_crouch", "ease": "out", "feet": "root" },
+    { "frame": 12, "pose": "g_lunge_crouch", "anticipation": 0.06, "ease": "in_out", "feet": "root" },
+    { "frame": 15, "pose": "g_lunge_dash", "ease": "in", "feet": "root" },
+    { "frame": 17, "pose": "g_lunge_cut_a", "ease": "linear" },
+    { "frame": 18, "pose": "g_lunge_cut_b", "ease": "linear" },
+    { "frame": 19, "pose": "g_lunge_cut_c", "ease": "linear" },
+    {
+      "frame": 21,
+      "pose": "g_lunge_follow",
+      "ease": "out",
+      "feet": { "L": { "at": [-0.12, 0, 3.67], "yaw": 8, "heel": 0 }, "R": { "at": [0.16, 0, 3.32], "yaw": -32, "heel": 0 } },
+      "step": { "L": [15, 20], "R": [15, 21] }
+    },
+    { "frame": 30, "pose": "g_lunge_follow", "ease": "out", "hips": [0.0, -0.12, 0.04] },
+    { "frame": 44, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 0.5 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 14, "name": "swing_start" },
+    { "frame": 15, "name": "trail_on" },
+    { "frame": 17, "name": "contact" },
+    { "frame": 21, "name": "trail_off" }
+  ]
+}

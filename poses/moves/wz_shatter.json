@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "move": "wz_shatter",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "Wizard Shift+Q chord (SKILL_SQ, Ward Shatter; Hiran 2026-11-12): the 9CG pack's AS_Skill_04_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 2 shots; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 15,
+    "active": 31,
+    "recovery": 22
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    16,
+    46
+  ],
+  "vs_guard": "break",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 240,
+  "stamina_cost": 0,
+  "mana_cost": 25,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 16,
+      "speed_mps": 36,
+      "radius": 0.95,
+      "lifetime_frames": 38,
+      "damage": 48,
+      "reaction": "stagger",
+      "hitstop": 5,
+      "from_height_m": 1.25,
+      "from_forward_m": 0.65
+    },
+    {
+      "frame": 44,
+      "speed_mps": 36,
+      "radius": 0.95,
+      "lifetime_frames": 38,
+      "damage": 48,
+      "reaction": "stagger",
+      "hitstop": 5,
+      "from_height_m": 1.25,
+      "from_forward_m": 0.65
+    }
+  ],
+  "root_motion": [],
+  "cancel": [
+    {
+      "frames": [
+        50,
+        68
+      ],
+      "into": [
+        "staff_1",
+        "wz_blink",
+        "wz_nova",
+        "wz_tempest",
+        "wz_meteor",
+        "dodge",
+        "block",
+        "roll",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    }
+  ],
+  "move_cancel": 56,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "staff_guard"
+    },
+    {
+      "frame": 10,
+      "pose": "wz_lance_draw",
+      "ease": "out"
+    },
+    {
+      "frame": 16,
+      "pose": "wz_lance_fire",
+      "ease": "in"
+    },
+    {
+      "frame": 33,
+      "pose": "wz_lance_fire",
+      "ease": "in_out"
+    },
+    {
+      "frame": 68,
+      "pose": "staff_guard",
+      "ease": "in_out",
+      "feet": "pose",
+      "path": "ik"
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.3,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.2,
+        "damping": 0.7
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "cast_gather"
+    },
+    {
+      "frame": 13,
+      "name": "swing_start"
+    },
+    {
+      "frame": 15,
+      "name": "trail_on"
+    },
+    {
+      "frame": 16,
+      "name": "cast_release"
+    },
+    {
+      "frame": 16,
+      "name": "contact"
+    },
+    {
+      "frame": 19,
+      "name": "trail_off"
+    },
+    {
+      "frame": 41,
+      "name": "swing_start"
+    },
+    {
+      "frame": 43,
+      "name": "trail_on"
+    },
+    {
+      "frame": 44,
+      "name": "contact"
+    },
+    {
+      "frame": 48,
+      "name": "trail_off"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "move": "spinning_attack",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Spinning Attack (#2062 clean slate: one of the sword player's three skills), clip sword_heavy_combo: four full-circle cuts of 20 (the last staggers: tier T3, docs/design/skill-standard.md; a heavy flinch until 2026-12-05, Pablo, #2212), 14 startup / 62 active / 21 recovery, root travel 4.29 m, a step into each cut. It turns to the aim yaw on its first frame (facing aim, Pablo 2026-11-30): the camera's, or with Settings > Camera > Attack direction on Character the held WASD direction, else the facing. Dodge and roll from f1, block from f76, light_1, the jump and the other skills from f87, walk out from f87.",
+  "fps": 60,
+  "phases": {"startup": 14, "active": 62, "recovery": 21},
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [1, 1],
+  "reaction": "flinch",
+  "hitboxes": [
+    {
+      "frames": [15, 19],
+      "shape": "arc",
+      "reach": [0.0, 2.5],
+      "angles": [-180.0, 180.0],
+      "height": [0.55, 1.45],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 5,
+      "group": 0
+    },
+    {
+      "frames": [32, 37],
+      "shape": "arc",
+      "reach": [0.0, 2.5],
+      "angles": [-180.0, 180.0],
+      "height": [0.85, 1.6],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 5,
+      "group": 1
+    },
+    {
+      "frames": [51, 56],
+      "shape": "arc",
+      "reach": [0.0, 2.5],
+      "angles": [-180.0, 180.0],
+      "height": [0.55, 1.45],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 5,
+      "group": 2
+    },
+    {
+      "frames": [71, 76],
+      "shape": "arc",
+      "reach": [0.0, 2.5],
+      "angles": [-180.0, 180.0],
+      "height": [0.85, 1.6],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 5,
+      "group": 3,
+      "reaction": "stagger"
+    }
+  ],
+  "root_motion": [
+    {"frames": [1, 14], "forward": 0.428, "right": -0.163, "ease": "linear"},
+    {"frames": [15, 19], "forward": 0.719, "right": 0.108, "ease": "linear"},
+    {"frames": [20, 31], "forward": 0.021, "right": 0.059, "ease": "linear"},
+    {"frames": [32, 37], "forward": 0.787, "right": -0.012, "ease": "linear"},
+    {"frames": [38, 50], "forward": 0.641, "right": 0.26, "ease": "linear"},
+    {"frames": [51, 56], "forward": 0.944, "right": -0.262, "ease": "linear"},
+    {"frames": [57, 70], "forward": 0.0, "right": 0.122, "ease": "linear"},
+    {"frames": [71, 76], "forward": 0.742, "right": 0.192, "ease": "linear"},
+    {"frames": [77, 78], "forward": 0.011, "right": 0.0, "ease": "linear"}
+  ],
+  "cancel": [
+    {"frames": [1, 97], "into": ["dodge", "roll"]},
+    {"frames": [76, 97], "into": ["block"]},
+    {"frames": [87, 97], "into": ["light_1", "jump", "gap_closer", "guard_break"]}
+  ],
+  "move_cancel": 87,
+  "armor": [],
+  "charge": null,
+  "events": [
+    {"frame": 12, "name": "trail_on"},
+    {"frame": 13, "name": "spin_start"},
+    {"frame": 13, "name": "ring"},
+    {"frame": 13, "name": "swing_start"},
+    {"frame": 15, "name": "contact"},
+    {"frame": 30, "name": "swing_start"},
+    {"frame": 32, "name": "contact"},
+    {"frame": 49, "name": "swing_start"},
+    {"frame": 51, "name": "contact"},
+    {"frame": 69, "name": "swing_start"},
+    {"frame": 71, "name": "contact"},
+    {"frame": 78, "name": "trail_off"}
+  ]
+}

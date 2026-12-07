@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "notes": "GDD hit reaction table, one rule set for every target (docs/gdd.md, Combat; Pablo 2026-11-10, #587): stagger 40 frames (was 120), knockdown 20 down and 24 up (was 60) with a get-up that can't be hit (getup_invulnerable; not on the launch since #1056), and the control limit below. Hit-stop by class: flinch 3, heavy_flinch 4, the rest 5; big hits are sold with bursts and knockdowns. Pushback is front-loaded: most of each slide in its first knockback_frames). The sword moveset's numbers since #1056 (they were its own copy, game/data/movesets/sword, before): its follow-ups advance little, so the flinches push 0.1 m and 0.15 m and the launch 0.1 m, and the launch flies 2.35 m up and hangs 26 frames at its apex for the air hits, its get-up open to a hit; juggle lift 1.6 m/s keeps the follow-ups near the launch height. push_stagger is the enemies' overhead on the player (no knockdowns on the player). Players and monsters lose control for the same frames, the table's (#584: PvP has no player-only scale). Knockdowns drop fast (12 frames to the ground, 0.5 m high) with one small bounce; on an airborne target a knockdown slams it down from where it is. Provisional until side-on footage.",
+  "reactions": {
+    "flinch": {
+      "knockback_frames": 5
+    },
+    "heavy_flinch": {
+      "knockback_frames": 8
+    },
+    "push_stagger": {
+      "knockback_frames": 8
+    },
+    "stagger": {
+      "knockback_frames": 6
+    },
+    "stun": {
+      "notes": "#2212 (Pablo 2026-12-05, docs/design/skill-standard.md: tier T4): the CC skills' hold, New World's 2 s stun after its CC stagger (docs/research/new-world-pve-combat.md 7.2). The target stands dazed with no push for control_lost (balance.json; 90 frames, 2.0 s at the tempo). It counts as a stagger for Reverse Stab's bonus and Opportunist. A grit window that ignores stagger does not ignore it (New World's stun is the one CC that breaks grit). Shield Rush and Guard Break land it (2026-12-05).",
+      "knockback_frames": 6,
+      "counts_as": "stagger"
+    },
+    "parried": {
+      "notes": "v1 (the guard's parry, poses/moves/guard.json): the attacker whose blow was parried reels back 0.8 m over 8 frames and has no control for 54 frames (0.9 s): the parrier's counter window. The parry's own hit-stop (guard.parry_hitstop) holds both first. Every kind takes it the same (the player's x0.6 went with #584's player_control_scale); no guard parries since 2026-11-26.",
+      "knockback_frames": 8,
+      "blend": { "region": "upper_body", "influence": 0.5, "frames": 12 }
+    },
+    "guard_broken": {
+      "notes": "v1 (the guard broken: out of stamina, or a move with vs_guard break): the guard is knocked open and pushed back 0.6 m over 8 frames, 50 frames without control, on every kind (the player's x0.6 went with #584's player_control_scale). No guard breaks into it today: the guards break into stagger for their guard.break_stagger_frames (30, New World's, 2026-12-01, #2146).",
+      "knockback_frames": 8,
+      "blend": { "region": "upper_body", "influence": 0.5, "frames": 12 }
+    },
+    "launch": {
+      "launch": { "height_m": 1.85, "apex_hold_frames": 30 },
+      "down_frames": 0,
+      "getup_frames": 24,
+      "getup_invulnerable": false
+    },
+    "knockdown": {
+      "arc": { "frames": 12, "height_m": 0.5, "bounces": 1, "restitution": 0.3 },
+      "down_frames": 20,
+      "getup_frames": 24,
+      "getup_invulnerable": true
+    }
+  },
+  "juggle": { "lift_mps": 1.6, "gravity_per_hit": 0.5, "max_lift_hits": 3 },
+  "control": {
+    "notes": "The control limit (#587, docs/gdd.md: a squad must never lock one player down until they die): after 180 ticks (3 s; 120 until 2026-12-05, #2212: the backstop behind the diminishing returns below) without control the actor can't be flinched for 60 (1 s); each tick with control drains the meter by 2. Every actor, player or monster. Wall-clock ticks, not scaled by the tempo."
+  },
+  "returns": {
+    "notes": "Diminishing returns on crowd control (#2212, Pablo 2026-12-05, docs/design/skill-standard.md 5; New World's stun and root lose half per repeat and the third does nothing: docs/research/new-world-pve-combat.md 7.3). On one target, the casts that start one of these reactions count from the first for window_frames wall-clock ticks (balance.json; 480, 8 s): the first lands in full, the second holds second_permille as long (a slide's control, a knockdown's time down), and from refuse_from on they start nothing (damage and hit-stop, detail armor: the grey number). One cast is one attacker's one use of a move: every hit of one Sovereign Judgement (its blast and pillars too) counts as its slam did, and a recast is the next. Every target, player or monster. The flinches are the stagger limiter's (actors.json).",
+    "reactions": ["push_stagger", "stagger", "stun", "knockdown", "launch"]
+  }
+}

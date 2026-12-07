@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "move": "zz_bow_3",
+  "kind": "attack",
+  "scales_with": "arrow",
+  "notes": "Emerald Volley Hit 3 \u00e2\u20ac\u201d Strafe Shot: the 9CG pack's AS_Combo_Attack_01 step 3 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 7,
+    "active": 2,
+    "recovery": 14
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    9
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 8,
+      "speed_mps": 44,
+      "radius": 0.48,
+      "lifetime_frames": 34,
+      "gravity": 1.0,
+      "damage": 36,
+      "reaction": "flinch",
+      "hitstop": 2,
+      "from_height_m": 1.35,
+      "from_forward_m": 0.68
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        1,
+        1
+      ],
+      "forward": 0.02817,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        2,
+        2
+      ],
+      "forward": 0.06458,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.02817,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": 0.01992,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.00756,
+      "right": -0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        7
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zz_bow_leap"
+      ]
+    },
+    {
+      "frames": [
+        13,
+        23
+      ],
+      "into": [
+        "zz_bow_4",
+        "zz_bow_pierce",
+        "zz_bow_scatter",
+        "zz_bow_barrage"
+      ]
+    }
+  ],
+  "move_cancel": 22,
+  "cast_walk_permille": 1000,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "bow_guard",
+      "feet": "root"
+    },
+    {
+      "frame": 7,
+      "pose": "bow_strafe_step",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 8,
+      "pose": "bow_release_1",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 16,
+      "pose": "bow_recovery_settle",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 23,
+      "pose": "bow_guard",
+      "ease": "in_out",
+      "feet": "root",
+      "path": "ik",
+      "step": {
+        "L": [
+          17,
+          22
+        ],
+        "R": [
+          18,
+          23
+        ]
+      }
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.5,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.1,
+        "damping": 0.72
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "bow_nock"
+    },
+    {
+      "frame": 2,
+      "name": "bow_draw"
+    },
+    {
+      "frame": 8,
+      "name": "arrow_release"
+    }
+  ]
+}

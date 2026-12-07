@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "move": "bell_toll",
+  "kind": "attack",
+  "notes": "The Toll (v1, docs/v1/design.md The Bellwarden, phase 2; provisional): SKILL_R. The clapper drawn back and held (the heavy's deep windup) through a 60-frame windup with super armor (frames 1-60), then driven into the floor: a 360 deg shockwave on frames 61-64, 3.24 m on the grunt's body, 5.5 m at x1.7, from 0.15 to 2.0 m high (0.26 to 3.4 m at x1.7): dodge through it (i-frames) or run out of it. 140 damage, push_stagger. The shockwave is the floor's, not the blade's: hit_margin states how far it reaches past the clapper. 360-frame cooldown. Telegraph from frame 4: a full ring that fills until the slam.",
+  "fps": 60,
+  "phases": { "startup": 60, "active": 4, "recovery": 60 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "push_stagger",
+  "hitboxes": [
+    { "frames": [61, 64], "shape": "arc", "reach": [0.0, 3.24], "angles": [-180, 180], "height": [0.15, 2.0], "margin": 0.3, "hit_margin": 2.0, "hit_margin_deg": 0, "group": 0 }
+  ],
+  "root_motion": [],
+  "cancel": [],
+  "steer": { "frames": [1, 30], "max_deg_per_frame": 3 },
+  "carry": null,
+  "armor": [{ "frames": [1, 60], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 7, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 14, "pose": "heavy_windup", "ease": "in_out", "feet": {"R": {"at": [0.27, 0, -0.24], "yaw": -32}}, "step": {"R": [1, 13]} },
+    { "frame": 46, "pose": "heavy_windup_deep", "ease": "in_out", "feet": {"L": {"at": [-0.12, 0, 0.12], "yaw": 8}} },
+    { "frame": 56, "pose": "hv_rise", "ease": "in_out" },
+    { "frame": 60, "pose": "hv_drive", "ease": "linear" },
+    { "frame": 61, "pose": "heavy_hit_a", "ease": "linear", "feet": {"L": {"at": [-0.29, 0, 0.7], "yaw": 14}, "R": {"heel": 35}}, "step": {"L": [57, 62], "R": [58, 61]} },
+    { "frame": 62, "pose": "heavy_hit_b", "ease": "linear" },
+    { "frame": 63, "pose": "heavy_hit_c", "ease": "linear" },
+    { "frame": 64, "pose": "heavy_impact", "ease": "linear" },
+    { "frame": 65, "pose": "hv_follow", "ease": "out" },
+    { "frame": 92, "pose": "hv_follow", "ease": "in_out" },
+    { "frame": 112, "pose": "guard", "ease": "in_out", "hips": [0.06, -0.21, 0.05], "feet": "pose", "path": "ik", "step": {"L": [93, 112], "R": [93, 112]} },
+    { "frame": 124, "pose": "guard", "settle": true }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.2,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 4, "name": "telegraph" },
+    { "frame": 56, "name": "swing_start" },
+    { "frame": 58, "name": "trail_on" },
+    { "frame": 61, "name": "contact" },
+    { "frame": 65, "name": "trail_off" }
+  ]
+}

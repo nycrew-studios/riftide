@@ -1,0 +1,1152 @@
+{
+  "schema": 1,
+  "notes": "The raid's item list (#601, epic #600; poses/README.md, items.json). Each item's index in \"items\" is its def id in the sim's state, so new items go at the end. The sim reads id, kind, slot, rarity and stats; the game reads name, text, value and class. class (#1003, weapons only): the class that may wield it (poses/expedition/classes.json ids; none: any class). kind weapon (slot weapon, stats.damage: permille of the damage its wearer deals), armour (slot head, body, shield, legs, hands, feet, back, necklace or ring, stats.armour: permille of the damage taken; worn armour multipliers combine), potion (slot utility, stats.heal: the health one gives; drunk from the bag or a utility slot). An item names its group: a ring fits ring and ring_2, a utility item utility to utility_6 (raid.json worn_slots); a weapon fits weapon and a shield-slot piece the secondary slot shield. two_handed (#2263, a weapon's, optional): it takes both hands, so the secondary slot stays empty under it (the greatswords). quiver (#2263, a shield-slot piece's, optional): a Ranger's quiver, the archer's secondary piece; it guards nothing and adds no bulk (raid.json bulk). The starter quiver (issue_quiver) and the tiered ones stay out of the chests' tables until a quiver has a stat, valuable (slot none, stats {}: sells only), key (#1217, slot none, stats {}: raid-only, never worn, in no loot table or drop table, one per player, gone at extraction; the Bell sigils open the reliquary). value is gold. stack (#1353, optional): the most one slot holds, 1 to 128 (without it, 1: the item does not stack); a stack splits, merges and drops as one slot, and is worth value times its count. powers (#1336, a weapon's, required): what its gear power reaches, melee (a sword), arrow (a bow) or arcane (a staff); a hit takes the weapon in hand's stats.damage only when its move's scales_with (poses/moves) matches. model (#1339, optional, the game's): the id of the item whose 3D model and icon this one is drawn with (the earned verdant_warbow and amethyst_rod borrow the free archer_bow's and wizard_staff's). mass_g (#1333, required): the item's mass in integer grams, 0 to 100000, by construction and size (tier never adds mass; docs/areas/stats-and-weight.md): a stack weighs its count times it; worn gear, both weapons, the utility slots and the bag add up to the carried weight raid.json's weight block limits. tables: the chests' loot tables, by name: rolls items each drawn by its rarity's weight from every item but exclude, every_item (one of each item in file order: the test chest), or draws (#1854: a list of item-id lists, one item a list in order, each picked evenly from its list, an id listed twice twice as likely; nothing else beside it but notes). sell_rate_permille: the trader pays floor(value x rate / 1000); starting_gold: a new Ledger's gold; trader_stock: what the trader sells, at value (game-only until phase 5, #607, #608). loadout_permille: the range a spawn loadout's damage_permille and armour_permille must be in (#651; without it, 0 to 10000). drops: the monsters' drop tables and which kind rolls which (#928; its own notes). Numbers: #600's accepted defaults (Pablo, 2026-11-11, docs/decisions.md). Unknown keys are refused. market (#1797): false keeps an item off the player market (keys, quest relics, developer gear); absent is true (poses/market.json).",
+  "items": [
+    {
+      "id": "charter_sword", "name": "Charter arming sword", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1000 }, "powers": "melee", "mass_g": 1500, "tier": 1, "class": "sword",
+      "text": "The Charter's issue: plain steel, a ring stamped on the ricasso. Free, and worth nothing to a trader."
+    },
+    {
+      "id": "arming_sword", "name": "Arming sword", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1020 }, "powers": "melee", "mass_g": 1500, "tier": 1, "class": "sword",
+      "text": "A trader's sword, honest and a little better balanced than the Charter's."
+    },
+    {
+      "id": "foundry_blade", "name": "Foundry-tempered blade", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1080 }, "powers": "melee", "mass_g": 1500, "tier": 3, "class": "sword",
+      "text": "Quenched in marrow-fire at the Foundry Houses. Bites deeper, rings longer."
+    },
+    {
+      "id": "leather_cap", "class": "archer", "name": "Leather cap", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": { "armor": 52 }, "value": 60, "mass_g": 1000, "tier": 1, "armor_class": "light",
+      "text": "Boiled leather, laced under the chin."
+    },
+    {
+      "id": "iron_barbute", "class": "sword", "name": "Iron barbute", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": { "armor": 240 }, "mass_g": 1000, "tier": 3, "armor_class": "heavy",
+      "text": "A closed helm with a T of sky in front. Heavy, and worth it."
+    },
+    {
+      "id": "delvers_jack", "class": "archer", "name": "Delver's jack", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": { "armor": 104 }, "value": 90, "mass_g": 3000, "tier": 1, "armor_class": "light",
+      "text": "Quilted canvas over boiled leather. Better than nothing; not much better."
+    },
+    {
+      "id": "wardens_brigandine", "class": "sword", "name": "Warden's brigandine", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": { "armor": 480 }, "mass_g": 10000, "tier": 3, "armor_class": "heavy",
+      "text": "Riveted plates under Charter cloth, the kind the wardens wore when they still went down."
+    },
+    {
+      "id": "healing_potion", "class": "any", "name": "Healing potion", "kind": "potion", "slot": "utility", "rarity": "common",
+      "stats": { "heal": 300 }, "mass_g": 300, "stack": 5,
+      "text": "Lampmoss steeped in brine. Bitter, and it closes cuts."
+    },
+    {
+      "id": "marrow_shard", "name": "Marrow shard", "kind": "valuable", "slot": "none", "rarity": "common",
+      "stats": {}, "mass_g": 250,
+      "text": "A splinter of the Dungeon's bone, still warm."
+    },
+    {
+      "id": "silver_chalice", "name": "Silver chalice", "kind": "valuable", "slot": "none", "rarity": "common",
+      "stats": {}, "mass_g": 1000,
+      "text": "Tarnished black. Someone drank from it down here, once."
+    },
+    {
+      "id": "gilded_seal", "name": "Gilded seal", "kind": "valuable", "slot": "none", "rarity": "rare",
+      "stats": {}, "mass_g": 250,
+      "text": "A guild's seal from before the Charter. Collectors pay well."
+    },
+    {
+      "id": "bell_relic", "market": false, "name": "Bell relic", "kind": "valuable", "slot": "none", "rarity": "rare",
+      "stats": {}, "mass_g": 4000,
+      "text": "A clapper from the drowned belfry. It hums when nobody touches it."
+    },
+    {
+      "id": "foundry_shield", "class": "sword", "name": "Foundry ward shield", "kind": "armour", "slot": "shield", "rarity": "rare",
+      "stats": { "armor": 0, "guard_permille": 60 }, "mass_g": 4000, "tier": 3,
+      "text": "Layered dark steel, bronze warding ribs and blue enamel over ash. A separate left-hand shield; uses the current block rules."
+    },
+    {
+      "id": "wizard_staff", "name": "Amethyst staff", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1000 }, "value": 0, "powers": "arcane", "mass_g": 1800, "class": "wizard",
+      "text": "A staff of dark wood topped with a cut amethyst. It hums faintly in the hand."
+    },
+    {
+      "id": "wizard_headpiece", "class": "wizard", "name": "Amethyst headpiece", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": { "armor": 156 }, "value": 350, "mass_g": 1000, "tier": 3, "armor_class": "light",
+      "text": "A violet cowl with a small amethyst set over the brow."
+    },
+    {
+      "id": "wizard_robes", "class": "wizard", "name": "Amethyst robes", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": { "armor": 312 }, "value": 500, "mass_g": 3000, "tier": 3, "armor_class": "light",
+      "text": "Violet robes, long in the sleeve and stitched with silver thread."
+    },
+    {
+      "id": "archer_bow", "name": "Verdant bow", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1000 }, "value": 0, "powers": "arrow", "mass_g": 1200, "class": "archer",
+      "text": "The Charter's issue bow for a Huntress: green-stained wood, strung for a steady draw. Free, and worth nothing to a trader."
+    },
+    {
+      "id": "archer_hood", "class": "archer", "name": "Verdant hood", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": { "armor": 156 }, "value": 350, "mass_g": 1000, "tier": 3, "armor_class": "light",
+      "text": "A green leather hood that sheds rain and hides the face."
+    },
+    {
+      "id": "archer_outfit", "class": "archer", "name": "Verdant leathers", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": { "armor": 312 }, "value": 500, "mass_g": 3000, "tier": 3, "armor_class": "light",
+      "text": "Green leathers, supple and quiet, with a quiver and a bundle of arrows."
+    },
+    {
+      "id": "wardens_greaves", "class": "sword", "name": "Warden's greaves", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": { "armor": 180 }, "mass_g": 1500, "tier": 3, "armor_class": "heavy",
+      "text": "Riveted plates over thigh and shin, cut to the brigandine's pattern."
+    },
+    {
+      "id": "wardens_gauntlets", "class": "sword", "name": "Warden's gauntlets", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": { "armor": 120 }, "mass_g": 800, "tier": 3, "armor_class": "heavy",
+      "text": "Plated gauntlets over Charter cloth, made to go with the brigandine."
+    },
+    {
+      "id": "wardens_sabatons", "class": "sword", "name": "Warden's sabatons", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": { "armor": 120 }, "mass_g": 1500, "tier": 3, "armor_class": "heavy",
+      "text": "Plated boots with a warden's heavy tread."
+    },
+    {
+      "id": "wizard_trousers", "class": "wizard", "name": "Amethyst trousers", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": { "armor": 117 }, "value": 300, "mass_g": 1500, "tier": 3, "armor_class": "light",
+      "text": "Violet cloth trousers, cut to go under the Amethyst robes."
+    },
+    {
+      "id": "wizard_cuffs", "class": "wizard", "name": "Amethyst cuffs", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": { "armor": 78 }, "value": 250, "mass_g": 800, "tier": 3, "armor_class": "light",
+      "text": "Fitted cuffs in the violet cloth of the Amethyst robes."
+    },
+    {
+      "id": "wizard_boots", "class": "wizard", "name": "Amethyst boots", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": { "armor": 78 }, "value": 250, "mass_g": 1500, "tier": 3, "armor_class": "light",
+      "text": "Soft violet boots, made to go with the Amethyst robes."
+    },
+    {
+      "id": "archer_breeches", "class": "archer", "name": "Verdant breeches", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": { "armor": 117 }, "value": 300, "mass_g": 1500, "tier": 3, "armor_class": "light",
+      "text": "Green-dyed breeches, cut to go with the Verdant leathers."
+    },
+    {
+      "id": "archer_bracers", "class": "archer", "name": "Verdant bracers", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": { "armor": 78 }, "value": 250, "mass_g": 800, "tier": 3, "armor_class": "light",
+      "text": "Leather bracers that keep the bowstring off the forearm."
+    },
+    {
+      "id": "archer_boots", "class": "archer", "name": "Verdant boots", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": { "armor": 78 }, "value": 250, "mass_g": 1500, "tier": 3, "armor_class": "light",
+      "text": "Soft-soled green boots, quiet on stone."
+    },
+    {
+      "id": "test_cloak", "market": false, "class": "any", "name": "Charter cloak", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": { "armor": 0 }, "mass_g": 500, "armor_class": "light",
+      "text": "A plain grey cloak, clasped at the throat. The Charter hands them out."
+    },
+    {
+      "id": "test_necklace", "market": false, "class": "any", "name": "Brass necklace", "kind": "armour", "slot": "necklace", "rarity": "common",
+      "stats": { "armor": 0 }, "mass_g": 100,
+      "text": "A brass chain with a worn disc. Cheap, and still warm from the wearer."
+    },
+    {
+      "id": "test_ring", "market": false, "class": "any", "name": "Brass ring", "kind": "armour", "slot": "ring", "rarity": "common",
+      "stats": { "armor": 0 }, "mass_g": 100,
+      "text": "A plain brass ring, scratched from use."
+    },
+    {
+      "id": "charter_forged_sword", "class": "sword", "name": "Charter-forged arming sword", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1050 }, "powers": "melee", "mass_g": 1500, "tier": 2,
+      "text": "A clean fuller, bronze collars on the guard, ivory binding on the grip. Tier 2: finished better, no longer."
+    },
+    {
+      "id": "charter_helm", "class": "sword", "name": "Charter helm", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": { "armor": 119 }, "mass_g": 1000, "tier": 2, "armor_class": "medium",
+      "text": "An open-faced steel cap with a reinforced brow and leather cheek pieces. Tier 2."
+    },
+    {
+      "id": "charter_jack", "class": "sword", "name": "Charter jack", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": { "armor": 238 }, "mass_g": 6000, "tier": 2, "armor_class": "medium",
+      "text": "A fitted quilted coat with steel at the shoulders and ribs, bound in ivory. Tier 2."
+    },
+    {
+      "id": "bell_sigil_castle", "market": false, "name": "Bell sigil of the Castle halls", "kind": "key", "slot": "none", "rarity": "rare",
+      "stats": {}, "mass_g": 100,
+      "text": "A bronze disc struck with the Bellwarden's mark. It opens the reliquary, and it crumbles if you try to carry it home."
+    },
+    {
+      "id": "bell_sigil_north", "market": false, "name": "Bell sigil of the North caves", "kind": "key", "slot": "none", "rarity": "rare",
+      "stats": {}, "mass_g": 100,
+      "text": "A bronze disc struck with the Bellwarden's mark. It opens the reliquary, and it crumbles if you try to carry it home."
+    },
+    {
+      "id": "bell_sigil_pool", "market": false, "name": "Bell sigil of the Pool terrace", "kind": "key", "slot": "none", "rarity": "rare",
+      "stats": {}, "mass_g": 100,
+      "text": "A bronze disc struck with the Bellwarden's mark. It opens the reliquary, and it crumbles if you try to carry it home."
+    },
+    {
+      "id": "verdant_warbow", "name": "Tempered Verdant bow", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1080 }, "value": 450, "powers": "arrow", "mass_g": 1200, "tier": 3, "class": "archer", "model": "archer_bow",
+      "text": "The Verdant bow, tempered at the Foundry Houses: the limbs cast an arrow harder than the Charter's issue."
+    },
+    {
+      "id": "amethyst_rod", "name": "Tempered Amethyst staff", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1080 }, "value": 450, "powers": "arcane", "mass_g": 1800, "tier": 3, "class": "wizard", "model": "wizard_staff",
+      "text": "The Amethyst staff, its crystal re-cut and tempered: it carries a cast further than the Charter's issue."
+    },
+    {
+      "id": "hale_pendant_t2", "class": "any", "name": "Hale pendant", "kind": "armour", "slot": "necklace", "rarity": "common",
+      "stats": { "armor": 0, "max_hp_permille": 4 }, "mass_g": 100, "tier": 2,
+      "text": "A wardstone on a cord. It steadies the blood a little."
+    },
+    {
+      "id": "hale_band_t2", "class": "any", "name": "Hale band", "kind": "armour", "slot": "ring", "rarity": "common",
+      "stats": { "armor": 0, "max_hp_permille": 3 }, "mass_g": 100, "tier": 2,
+      "text": "A copper band scratched with the Charter's hale-mark."
+    },
+    {
+      "id": "wind_pendant_t2", "class": "any", "name": "Wind pendant", "kind": "armour", "slot": "necklace", "rarity": "common",
+      "stats": { "armor": 0, "max_stamina": 1 }, "mass_g": 100, "tier": 2,
+      "text": "A hollow bead that whistles when you run."
+    },
+    {
+      "id": "wind_band_t2", "class": "any", "name": "Wind band", "kind": "armour", "slot": "ring", "rarity": "common",
+      "stats": { "armor": 0, "stamina_regen_centi": 24 }, "mass_g": 100, "tier": 2,
+      "text": "A band of braided sinew. Breath comes back a little sooner."
+    },
+    {
+      "id": "lamp_pendant_t2", "class": "any", "name": "Lamp pendant", "kind": "armour", "slot": "necklace", "rarity": "common",
+      "stats": { "armor": 0, "max_mana_permille": 12 }, "mass_g": 100, "tier": 2,
+      "text": "A shard of lampglass on a chain, faintly warm."
+    },
+    {
+      "id": "lamp_band_t2", "class": "any", "name": "Lamp band", "kind": "armour", "slot": "ring", "rarity": "common",
+      "stats": { "armor": 0, "mana_regen_permille": 6 }, "mass_g": 100, "tier": 2,
+      "text": "A ring set with a chip of marrow-glass."
+    },
+    {
+      "id": "hale_pendant_t3", "class": "any", "name": "Foundry hale pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": { "armor": 0, "max_hp_permille": 8 }, "mass_g": 100, "tier": 3,
+      "text": "Tempered wardstone in a Foundry setting."
+    },
+    {
+      "id": "hale_band_t3", "class": "any", "name": "Foundry hale band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": { "armor": 0, "max_hp_permille": 6 }, "mass_g": 100, "tier": 3,
+      "text": "A steel band quenched in marrow-fire."
+    },
+    {
+      "id": "wind_pendant_t3", "class": "any", "name": "Foundry wind pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": { "armor": 0, "max_stamina": 2 }, "mass_g": 100, "tier": 3,
+      "text": "Two whistling beads, cut true at the Foundry Houses."
+    },
+    {
+      "id": "wind_band_t3", "class": "any", "name": "Foundry wind band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": { "armor": 0, "stamina_regen_centi": 48 }, "mass_g": 100, "tier": 3,
+      "text": "Sinew and steel. You catch your breath on the move."
+    },
+    {
+      "id": "lamp_pendant_t3", "class": "any", "name": "Foundry lamp pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": { "armor": 0, "max_mana_permille": 24 }, "mass_g": 100, "tier": 3,
+      "text": "Lampglass ground thin; the light inside it never quite goes out."
+    },
+    {
+      "id": "lamp_band_t3", "class": "any", "name": "Foundry lamp band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": { "armor": 0, "mana_regen_permille": 12 }, "mass_g": 100, "tier": 3,
+      "text": "Marrow-glass set in Foundry steel."
+    },
+    {
+      "id": "delvers_breeches", "class": "archer", "name": "Delver's breeches", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": { "armor": 39 }, "value": 50, "mass_g": 1500, "tier": 1, "armor_class": "light",
+      "text": "Waxed canvas, patched at the knee by whoever wore them last."
+    },
+    {
+      "id": "delvers_wraps", "class": "archer", "name": "Delver's wraps", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": { "armor": 26 }, "value": 40, "mass_g": 800, "tier": 1, "armor_class": "light",
+      "text": "Strips of hide bound over the knuckles. They keep the grip dry."
+    },
+    {
+      "id": "delvers_boots", "class": "archer", "name": "Delver's boots", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": { "armor": 26 }, "value": 40, "mass_g": 1500, "tier": 1, "armor_class": "light",
+      "text": "Soft soles for wet stone, nailed at the heel."
+    },
+    {
+      "id": "scout_hood", "class": "archer", "name": "Charter scout hood", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": { "armor": 91 }, "value": 180, "mass_g": 1000, "tier": 2, "armor_class": "light",
+      "text": "Oiled wool stamped with the Charter's ring. It turns a drip and a glancing edge."
+    },
+    {
+      "id": "scout_jerkin", "class": "archer", "name": "Charter scout jerkin", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": { "armor": 182 }, "value": 260, "mass_g": 3000, "tier": 2, "armor_class": "light",
+      "text": "Quilted and laced tight: a scout's coat, made to be run in."
+    },
+    {
+      "id": "scout_leggings", "class": "archer", "name": "Charter scout leggings", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": { "armor": 68 }, "value": 150, "mass_g": 1500, "tier": 2, "armor_class": "light",
+      "text": "Doubled at the shin for the climb down."
+    },
+    {
+      "id": "scout_gloves", "class": "archer", "name": "Charter scout gloves", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": { "armor": 46 }, "value": 120, "mass_g": 800, "tier": 2, "armor_class": "light",
+      "text": "Thin enough to draw a string, thick enough to catch a rope."
+    },
+    {
+      "id": "scout_boots", "class": "archer", "name": "Charter scout boots", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": { "armor": 46 }, "value": 120, "mass_g": 1500, "tier": 2, "armor_class": "light",
+      "text": "Quiet boots. The Charter issues them to those it wants back."
+    },
+    {
+      "id": "ringmail_coif", "class": "sword", "name": "Ringmail coif", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": { "armor": 68 }, "mass_g": 1000, "tier": 1, "armor_class": "medium",
+      "text": "Riveted rings over a padded cap. Heavy on the neck after an hour."
+    },
+    {
+      "id": "ringmail_shirt", "class": "sword", "name": "Ringmail shirt", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": { "armor": 136 }, "mass_g": 6000, "tier": 1, "armor_class": "medium",
+      "text": "Rings sewn to leather: old work, mended many times."
+    },
+    {
+      "id": "ringmail_chausses", "class": "sword", "name": "Ringmail chausses", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": { "armor": 51 }, "mass_g": 1500, "tier": 1, "armor_class": "medium",
+      "text": "Mail laced to the thigh. It rattles on the stairs."
+    },
+    {
+      "id": "ringmail_mitts", "class": "sword", "name": "Ringmail mitts", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": { "armor": 34 }, "mass_g": 800, "tier": 1, "armor_class": "medium",
+      "text": "Mail-backed mitts with leather palms."
+    },
+    {
+      "id": "ringmail_boots", "class": "sword", "name": "Ringmail boots", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": { "armor": 34 }, "mass_g": 1500, "tier": 1, "armor_class": "medium",
+      "text": "Boots with mail over the instep, stiff until broken in."
+    },
+    {
+      "id": "charter_chausses", "class": "sword", "name": "Charter chausses", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": { "armor": 89 }, "mass_g": 1500, "tier": 2, "armor_class": "medium",
+      "text": "Charter mail for the legs, the ring stamped on every hip plate."
+    },
+    {
+      "id": "charter_mitts", "class": "sword", "name": "Charter mail mitts", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": { "armor": 60 }, "mass_g": 800, "tier": 2, "armor_class": "medium",
+      "text": "The Charter's issue gauntlets: mail and a steel cuff."
+    },
+    {
+      "id": "charter_boots", "class": "sword", "name": "Charter mail boots", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": { "armor": 60 }, "mass_g": 1500, "tier": 2, "armor_class": "medium",
+      "text": "Mail boots of the Charter's pattern, the soles nailed for wet stone."
+    },
+    {
+      "id": "duelist_sallet", "class": "sword", "name": "Foundry duelist's sallet", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": { "armor": 204 }, "mass_g": 1000, "tier": 3, "armor_class": "medium",
+      "text": "A light helm tempered at the Foundry Houses, open at the eyes."
+    },
+    {
+      "id": "duelist_coat", "class": "sword", "name": "Foundry duelist's coat", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": { "armor": 408 }, "mass_g": 6000, "tier": 3, "armor_class": "medium",
+      "text": "A coat of small plates under velvet, quenched in marrow-fire."
+    },
+    {
+      "id": "duelist_leggings", "class": "sword", "name": "Foundry duelist's leggings", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": { "armor": 153 }, "mass_g": 1500, "tier": 3, "armor_class": "medium",
+      "text": "Plates at the thigh and knee, nothing to slow a lunge."
+    },
+    {
+      "id": "duelist_gloves", "class": "sword", "name": "Foundry duelist's gloves", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": { "armor": 102 }, "mass_g": 800, "tier": 3, "armor_class": "medium",
+      "text": "Tempered knuckle plates on soft leather."
+    },
+    {
+      "id": "duelist_boots", "class": "sword", "name": "Foundry duelist's boots", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": { "armor": 102 }, "mass_g": 1500, "tier": 3, "armor_class": "medium",
+      "text": "Light boots with tempered shin plates."
+    },
+    {
+      "id": "pot_helm", "class": "sword", "name": "Pot helm", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": { "armor": 80 }, "mass_g": 1000, "tier": 1, "armor_class": "heavy",
+      "text": "A bowl of hammered iron. Ugly, and it rings when struck."
+    },
+    {
+      "id": "scale_hauberk", "class": "sword", "name": "Scale hauberk", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": { "armor": 160 }, "mass_g": 10000, "tier": 1, "armor_class": "heavy",
+      "text": "Iron scales on a leather coat. It drags at the shoulders."
+    },
+    {
+      "id": "scale_tassets", "class": "sword", "name": "Scale tassets", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": { "armor": 60 }, "mass_g": 1500, "tier": 1, "armor_class": "heavy",
+      "text": "Scales hung from the belt over the thighs."
+    },
+    {
+      "id": "plated_gauntlets", "class": "sword", "name": "Plated gauntlets", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": { "armor": 40 }, "mass_g": 800, "tier": 1, "armor_class": "heavy",
+      "text": "Iron plates riveted to a glove."
+    },
+    {
+      "id": "plated_sabatons", "class": "sword", "name": "Plated sabatons", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": { "armor": 40 }, "mass_g": 1500, "tier": 1, "armor_class": "heavy",
+      "text": "Iron over the foot, loud on the stairs."
+    },
+    {
+      "id": "charter_great_helm", "class": "sword", "name": "Charter great helm", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": { "armor": 140 }, "mass_g": 1000, "tier": 2, "armor_class": "heavy",
+      "text": "A closed helm of the Charter's pattern, the ring cut into the brow."
+    },
+    {
+      "id": "charter_cuirass", "class": "sword", "name": "Charter cuirass", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": { "armor": 280 }, "mass_g": 10000, "tier": 2, "armor_class": "heavy",
+      "text": "Breast and back plates of Charter steel, for the wardens' front rank."
+    },
+    {
+      "id": "charter_cuisses", "class": "sword", "name": "Charter cuisses", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": { "armor": 105 }, "mass_g": 1500, "tier": 2, "armor_class": "heavy",
+      "text": "Plates for the thigh and knee, laced to the cuirass."
+    },
+    {
+      "id": "charter_gauntlets", "class": "sword", "name": "Charter gauntlets", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": { "armor": 70 }, "mass_g": 800, "tier": 2, "armor_class": "heavy",
+      "text": "Fingered plate of the Charter's pattern."
+    },
+    {
+      "id": "charter_sabatons", "class": "sword", "name": "Charter sabatons", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": { "armor": 70 }, "mass_g": 1500, "tier": 2, "armor_class": "heavy",
+      "text": "Charter plate for the feet."
+    },
+    {
+      "id": "wardens_mantle", "class": "sword", "name": "Warden's mantle", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": { "armor": 60 }, "mass_g": 500, "tier": 3, "armor_class": "heavy",
+      "text": "A mantle of plate scales over the shoulders, the wardens' last issue."
+    },
+    {
+      "id": "delvers_buckler", "class": "sword", "name": "Delver's buckler", "kind": "armour", "slot": "shield", "rarity": "common",
+      "stats": { "armor": 0, "guard_permille": 20 }, "mass_g": 4000, "tier": 1,
+      "text": "A round of oak bound in iron. It takes a little of the blow."
+    },
+    {
+      "id": "charter_heater", "class": "sword", "name": "Charter heater shield", "kind": "armour", "slot": "shield", "rarity": "common",
+      "stats": { "armor": 0, "guard_permille": 40 }, "mass_g": 4000, "tier": 2,
+      "text": "A heater shield of the Charter's pattern, the ring painted over the boss."
+    },
+    {
+      "id": "delvers_shortbow", "name": "Delver's shortbow", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1020 }, "value": 100, "powers": "arrow", "mass_g": 1200, "tier": 1, "class": "archer",
+      "text": "A short bow of horn and yew, quick to draw in a tunnel."
+    },
+    {
+      "id": "charter_longbow", "name": "Charter longbow", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1050 }, "value": 240, "powers": "arrow", "mass_g": 1200, "tier": 2, "class": "archer",
+      "text": "The Charter's longbow, strung heavier than the issue bow."
+    },
+    {
+      "id": "lampwood_staff", "name": "Lampwood staff", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1020 }, "value": 100, "powers": "arcane", "mass_g": 1800, "tier": 1, "class": "wizard",
+      "text": "A staff of lampwood. It holds a little of a cast's light."
+    },
+    {
+      "id": "charter_staff", "name": "Charter staff", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1050 }, "value": 240, "powers": "arcane", "mass_g": 1800, "tier": 2, "class": "wizard",
+      "text": "A Charter staff, its crystal set in a steel crown."
+    },
+    {
+      "id": "wayfarer_mage_head", "class": "wizard", "name": "Wayfarer circlet", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": {"armor": 52}, "value": 116, "mass_g": 1000, "tier": 1, "armor_class": "light",
+      "text": "A small headpiece leaves the face open."
+    },
+    {
+      "id": "wayfarer_mage_body", "class": "wizard", "name": "Wayfarer vestments", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": {"armor": 104}, "value": 166, "mass_g": 3000, "tier": 1, "armor_class": "light",
+      "text": "A split robe falls from a fitted bodice. The fastenings are plain and weathered."
+    },
+    {
+      "id": "wayfarer_mage_legs", "class": "wizard", "name": "Wayfarer trousers", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": {"armor": 39}, "value": 100, "mass_g": 1500, "tier": 1, "armor_class": "light",
+      "text": "Close-fitting trousers sit beneath the robe. The fastenings are plain and weathered."
+    },
+    {
+      "id": "wayfarer_mage_hands", "class": "wizard", "name": "Wayfarer cuffs", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": {"armor": 26}, "value": 83, "mass_g": 800, "tier": 1, "armor_class": "light",
+      "text": "Bound cuffs keep the sleeves above the hand. The fastenings are plain and weathered."
+    },
+    {
+      "id": "wayfarer_mage_feet", "class": "wizard", "name": "Wayfarer slippers", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": {"armor": 26}, "value": 83, "mass_g": 1500, "tier": 1, "armor_class": "light",
+      "text": "A light sole fits beneath the robe hem. The fastenings are plain and weathered."
+    },
+    {
+      "id": "charter_mage_head", "class": "wizard", "name": "Charter circlet", "kind": "armour", "slot": "head", "rarity": "common",
+      "stats": {"armor": 91}, "value": 233, "mass_g": 1000, "tier": 2, "armor_class": "light",
+      "text": "A small headpiece leaves the face open."
+    },
+    {
+      "id": "charter_mage_body", "class": "wizard", "name": "Charter vestments", "kind": "armour", "slot": "body", "rarity": "common",
+      "stats": {"armor": 182}, "value": 333, "mass_g": 3000, "tier": 2, "armor_class": "light",
+      "text": "A split robe falls from a fitted bodice. Lozenge fastenings mark Charter issue."
+    },
+    {
+      "id": "charter_mage_legs", "class": "wizard", "name": "Charter trousers", "kind": "armour", "slot": "legs", "rarity": "common",
+      "stats": {"armor": 68}, "value": 200, "mass_g": 1500, "tier": 2, "armor_class": "light",
+      "text": "Close-fitting trousers sit beneath the robe. Lozenge fastenings mark Charter issue."
+    },
+    {
+      "id": "charter_mage_hands", "class": "wizard", "name": "Charter cuffs", "kind": "armour", "slot": "hands", "rarity": "common",
+      "stats": {"armor": 46}, "value": 166, "mass_g": 800, "tier": 2, "armor_class": "light",
+      "text": "Bound cuffs keep the sleeves above the hand. Lozenge fastenings mark Charter issue."
+    },
+    {
+      "id": "charter_mage_feet", "class": "wizard", "name": "Charter slippers", "kind": "armour", "slot": "feet", "rarity": "common",
+      "stats": {"armor": 46}, "value": 166, "mass_g": 1500, "tier": 2, "armor_class": "light",
+      "text": "A light sole fits beneath the robe hem. Lozenge fastenings mark Charter issue."
+    },
+    {
+      "id": "deepwarden_plate_head", "class": "sword", "name": "Deepwarden great helm", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 340}, "mass_g": 1000, "tier": 4, "armor_class": "heavy",
+      "text": "The cheek guards frame a narrow sightline."
+    },
+    {
+      "id": "deepwarden_plate_body", "class": "sword", "name": "Deepwarden cuirass", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 680}, "mass_g": 10000, "tier": 4, "armor_class": "heavy",
+      "text": "The raised shoulder ridges overlap the upper arm plates. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_plate_legs", "class": "sword", "name": "Deepwarden cuisses", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 255}, "mass_g": 1500, "tier": 4, "armor_class": "heavy",
+      "text": "The waist plates overlap the greaves at the hips. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_plate_hands", "class": "sword", "name": "Deepwarden gauntlets", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 170}, "mass_g": 800, "tier": 4, "armor_class": "heavy",
+      "text": "Articulated plates follow the wrist. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_plate_feet", "class": "sword", "name": "Deepwarden sabatons", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 170}, "mass_g": 1500, "tier": 4, "armor_class": "heavy",
+      "text": "Overlapping plates cover the toe. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mail_head", "class": "sword", "name": "Deepwarden sallet", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 289}, "mass_g": 1000, "tier": 4, "armor_class": "medium",
+      "text": "A close-fitting helm with a reinforced brow."
+    },
+    {
+      "id": "deepwarden_mail_body", "class": "sword", "name": "Deepwarden hauberk", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 578}, "mass_g": 6000, "tier": 4, "armor_class": "medium",
+      "text": "Riveted fastenings secure the hauberk at the chest. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mail_legs", "class": "sword", "name": "Deepwarden chausses", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 217}, "mass_g": 1500, "tier": 4, "armor_class": "medium",
+      "text": "The leg defenses fasten above the knees. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mail_hands", "class": "sword", "name": "Deepwarden mail mitts", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 145}, "mass_g": 800, "tier": 4, "armor_class": "medium",
+      "text": "Reinforced cuffs protect the forearms. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mail_feet", "class": "sword", "name": "Deepwarden mail boots", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 145}, "mass_g": 1500, "tier": 4, "armor_class": "medium",
+      "text": "A reinforced toe caps each boot. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mage_head", "class": "wizard", "name": "Deepwarden circlet", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 221}, "value": 466, "mass_g": 1000, "tier": 4, "armor_class": "light",
+      "text": "A small headpiece leaves the face open."
+    },
+    {
+      "id": "deepwarden_mage_body", "class": "wizard", "name": "Deepwarden vestments", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 442}, "value": 666, "mass_g": 3000, "tier": 4, "armor_class": "light",
+      "text": "A split robe falls from a fitted bodice. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mage_legs", "class": "wizard", "name": "Deepwarden trousers", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 166}, "value": 400, "mass_g": 1500, "tier": 4, "armor_class": "light",
+      "text": "Close-fitting trousers sit beneath the robe. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mage_hands", "class": "wizard", "name": "Deepwarden cuffs", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 111}, "value": 333, "mass_g": 800, "tier": 4, "armor_class": "light",
+      "text": "Bound cuffs keep the sleeves above the hand. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_mage_feet", "class": "wizard", "name": "Deepwarden slippers", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 111}, "value": 333, "mass_g": 1500, "tier": 4, "armor_class": "light",
+      "text": "A light sole fits beneath the robe hem. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_ranger_head", "class": "archer", "name": "Deepwarden hood", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 221}, "value": 466, "mass_g": 1000, "tier": 4, "armor_class": "light",
+      "text": "A low hood shelters the eyes."
+    },
+    {
+      "id": "deepwarden_ranger_body", "class": "archer", "name": "Deepwarden jerkin", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 442}, "value": 666, "mass_g": 3000, "tier": 4, "armor_class": "light",
+      "text": "The fitted jerkin carries the quiver straps. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_ranger_legs", "class": "archer", "name": "Deepwarden leggings", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 166}, "value": 400, "mass_g": 1500, "tier": 4, "armor_class": "light",
+      "text": "Split skirts leave room for a long stride. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_ranger_hands", "class": "archer", "name": "Deepwarden bracers", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 111}, "value": 333, "mass_g": 800, "tier": 4, "armor_class": "light",
+      "text": "Low bracers keep the bowstring clear. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "deepwarden_ranger_feet", "class": "archer", "name": "Deepwarden trail boots", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 111}, "value": 333, "mass_g": 1500, "tier": 4, "armor_class": "light",
+      "text": "Soft uppers buckle above the ankle. The clasps bear the arch of the deep halls."
+    },
+    {"id": "deepwarden_longsword", "name": "Deepwarden longsword", "kind": "weapon", "slot": "weapon", "rarity": "rare", "stats": {"damage": 1120}, "powers": "melee", "mass_g": 1500, "tier": 4, "class": "sword", "text": "Deepwarden longsword, recovered in the depths."},
+    {"id": "deepwarden_shield", "class": "sword", "name": "Deepwarden shield", "kind": "armour", "slot": "shield", "rarity": "rare", "stats": {"armor": 0, "guard_permille": 80}, "mass_g": 4000, "tier": 4, "text": "Deepwarden shield, recovered in the depths."},
+    {"id": "deepwarden_warbow", "name": "Deepwarden warbow", "kind": "weapon", "slot": "weapon", "rarity": "rare", "stats": {"damage": 1120}, "value": 600, "powers": "arrow", "mass_g": 1200, "tier": 4, "class": "archer", "text": "Deepwarden warbow, recovered in the depths."},
+    {"id": "deepwarden_staff", "name": "Deepwarden staff", "kind": "weapon", "slot": "weapon", "rarity": "rare", "stats": {"damage": 1120}, "value": 600, "powers": "arcane", "mass_g": 1800, "tier": 4, "class": "wizard", "text": "Deepwarden staff, recovered in the depths."},
+    {
+      "id": "belfry_plate_head", "class": "sword", "name": "Belfry great helm", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 480}, "mass_g": 1000, "tier": 5, "armor_class": "heavy",
+      "text": "The cheek guards frame a narrow sightline."
+    },
+    {
+      "id": "belfry_plate_body", "class": "sword", "name": "Belfry cuirass", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 960}, "mass_g": 10000, "tier": 5, "armor_class": "heavy",
+      "text": "The raised shoulder ridges overlap the upper arm plates. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_plate_legs", "class": "sword", "name": "Belfry cuisses", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 360}, "mass_g": 1500, "tier": 5, "armor_class": "heavy",
+      "text": "The waist plates overlap the greaves at the hips. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_plate_hands", "class": "sword", "name": "Belfry gauntlets", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 240}, "mass_g": 800, "tier": 5, "armor_class": "heavy",
+      "text": "Articulated plates follow the wrist. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_plate_feet", "class": "sword", "name": "Belfry sabatons", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 240}, "mass_g": 1500, "tier": 5, "armor_class": "heavy",
+      "text": "Overlapping plates cover the toe. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mail_head", "class": "sword", "name": "Belfry sallet", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 408}, "mass_g": 1000, "tier": 5, "armor_class": "medium",
+      "text": "A close-fitting helm with a reinforced brow."
+    },
+    {
+      "id": "belfry_mail_body", "class": "sword", "name": "Belfry hauberk", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 816}, "mass_g": 6000, "tier": 5, "armor_class": "medium",
+      "text": "Riveted fastenings secure the hauberk at the chest. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mail_legs", "class": "sword", "name": "Belfry chausses", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 306}, "mass_g": 1500, "tier": 5, "armor_class": "medium",
+      "text": "The leg defenses fasten above the knees. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mail_hands", "class": "sword", "name": "Belfry mail mitts", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 204}, "mass_g": 800, "tier": 5, "armor_class": "medium",
+      "text": "Reinforced cuffs protect the forearms. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mail_feet", "class": "sword", "name": "Belfry mail boots", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 204}, "mass_g": 1500, "tier": 5, "armor_class": "medium",
+      "text": "A reinforced toe caps each boot. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mage_head", "class": "wizard", "name": "Belfry circlet", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 312}, "value": 583, "mass_g": 1000, "tier": 5, "armor_class": "light",
+      "text": "A small headpiece leaves the face open."
+    },
+    {
+      "id": "belfry_mage_body", "class": "wizard", "name": "Belfry vestments", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 624}, "value": 833, "mass_g": 3000, "tier": 5, "armor_class": "light",
+      "text": "A split robe falls from a fitted bodice. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mage_legs", "class": "wizard", "name": "Belfry trousers", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 234}, "value": 500, "mass_g": 1500, "tier": 5, "armor_class": "light",
+      "text": "Close-fitting trousers sit beneath the robe. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mage_hands", "class": "wizard", "name": "Belfry cuffs", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 156}, "value": 416, "mass_g": 800, "tier": 5, "armor_class": "light",
+      "text": "Bound cuffs keep the sleeves above the hand. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_mage_feet", "class": "wizard", "name": "Belfry slippers", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 156}, "value": 416, "mass_g": 1500, "tier": 5, "armor_class": "light",
+      "text": "A light sole fits beneath the robe hem. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_ranger_head", "class": "archer", "name": "Belfry hood", "kind": "armour", "slot": "head", "rarity": "rare",
+      "stats": {"armor": 312}, "value": 583, "mass_g": 1000, "tier": 5, "armor_class": "light",
+      "text": "A low hood shelters the eyes."
+    },
+    {
+      "id": "belfry_ranger_body", "class": "archer", "name": "Belfry jerkin", "kind": "armour", "slot": "body", "rarity": "rare",
+      "stats": {"armor": 624}, "value": 833, "mass_g": 3000, "tier": 5, "armor_class": "light",
+      "text": "The fitted jerkin carries the quiver straps. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_ranger_legs", "class": "archer", "name": "Belfry leggings", "kind": "armour", "slot": "legs", "rarity": "rare",
+      "stats": {"armor": 234}, "value": 500, "mass_g": 1500, "tier": 5, "armor_class": "light",
+      "text": "Split skirts leave room for a long stride. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_ranger_hands", "class": "archer", "name": "Belfry bracers", "kind": "armour", "slot": "hands", "rarity": "rare",
+      "stats": {"armor": 156}, "value": 416, "mass_g": 800, "tier": 5, "armor_class": "light",
+      "text": "Low bracers keep the bowstring clear. Bell-shaped bronze clasps catch the light."
+    },
+    {
+      "id": "belfry_ranger_feet", "class": "archer", "name": "Belfry trail boots", "kind": "armour", "slot": "feet", "rarity": "rare",
+      "stats": {"armor": 156}, "value": 416, "mass_g": 1500, "tier": 5, "armor_class": "light",
+      "text": "Soft uppers buckle above the ankle. Bell-shaped bronze clasps catch the light."
+    },
+    {"id": "belfry_longsword", "name": "Belfry longsword", "kind": "weapon", "slot": "weapon", "rarity": "rare", "stats": {"damage": 1150}, "powers": "melee", "mass_g": 1500, "tier": 5, "class": "sword", "text": "Belfry longsword, recovered in the depths."},
+    {"id": "belfry_shield", "class": "sword", "name": "Belfry shield", "kind": "armour", "slot": "shield", "rarity": "rare", "stats": {"armor": 0, "guard_permille": 100}, "mass_g": 4000, "tier": 5, "text": "Belfry shield, recovered in the depths."},
+    {"id": "belfry_warbow", "name": "Belfry warbow", "kind": "weapon", "slot": "weapon", "rarity": "rare", "stats": {"damage": 1150}, "value": 750, "powers": "arrow", "mass_g": 1200, "tier": 5, "class": "archer", "text": "Belfry warbow, recovered in the depths."},
+    {"id": "belfry_staff", "name": "Belfry staff", "kind": "weapon", "slot": "weapon", "rarity": "rare", "stats": {"damage": 1150}, "value": 750, "powers": "arcane", "mass_g": 1800, "tier": 5, "class": "wizard", "text": "Belfry staff, recovered in the depths."},
+    {
+      "id": "fieldwork_plate_mantle", "class": "sword", "name": "Fieldwork scale mantle", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 20}, "mass_g": 500, "tier": 1, "armor_class": "heavy",
+      "text": "Overlapping scales protect the upper back."
+    },
+    {
+      "id": "fieldwork_mail_mantle", "class": "sword", "name": "Fieldwork mail capelet", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 17}, "mass_g": 450, "tier": 1, "armor_class": "medium",
+      "text": "A short shoulder cape with a metal-bound hem."
+    },
+    {
+      "id": "fieldwork_ranger_mantle", "class": "archer", "name": "Fieldwork trail cape", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 13}, "value": 55, "mass_g": 300, "tier": 1, "armor_class": "light",
+      "text": "A split hem leaves the quiver within reach."
+    },
+    {
+      "id": "fieldwork_mage_mantle", "class": "wizard", "name": "Fieldwork ritual stole", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 13}, "value": 55, "mass_g": 300, "tier": 1, "armor_class": "light",
+      "text": "Two embroidered tails hang from a narrow yoke."
+    },
+    {
+      "id": "charter_plate_mantle", "class": "sword", "name": "Charter scale mantle", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 35}, "mass_g": 500, "tier": 2, "armor_class": "heavy",
+      "text": "Overlapping scales protect the upper back."
+    },
+    {
+      "id": "charter_mail_mantle", "class": "sword", "name": "Charter mail capelet", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 30}, "mass_g": 450, "tier": 2, "armor_class": "medium",
+      "text": "A short shoulder cape with a metal-bound hem."
+    },
+    {
+      "id": "charter_ranger_mantle", "class": "archer", "name": "Charter trail cape", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 23}, "value": 120, "mass_g": 300, "tier": 2, "armor_class": "light",
+      "text": "A split hem leaves the quiver within reach."
+    },
+    {
+      "id": "charter_mage_mantle", "class": "wizard", "name": "Charter ritual stole", "kind": "armour", "slot": "back", "rarity": "common",
+      "stats": {"armor": 23}, "value": 120, "mass_g": 300, "tier": 2, "armor_class": "light",
+      "text": "Two embroidered tails hang from a narrow yoke."
+    },
+    {
+      "id": "deepwarden_plate_mantle", "class": "sword", "name": "Deepwarden scale mantle", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 85}, "mass_g": 500, "tier": 4, "armor_class": "heavy",
+      "text": "Overlapping scales protect the upper back."
+    },
+    {
+      "id": "deepwarden_mail_mantle", "class": "sword", "name": "Deepwarden mail capelet", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 72}, "mass_g": 450, "tier": 4, "armor_class": "medium",
+      "text": "A short shoulder cape with a metal-bound hem."
+    },
+    {
+      "id": "deepwarden_ranger_mantle", "class": "archer", "name": "Deepwarden trail cape", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 55}, "value": 270, "mass_g": 300, "tier": 4, "armor_class": "light",
+      "text": "A split hem leaves the quiver within reach."
+    },
+    {
+      "id": "deepwarden_mage_mantle", "class": "wizard", "name": "Deepwarden ritual stole", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 55}, "value": 270, "mass_g": 300, "tier": 4, "armor_class": "light",
+      "text": "Two embroidered tails hang from a narrow yoke."
+    },
+    {
+      "id": "hale_pendant_t4", "class": "any", "name": "Deepwarden hale pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": {"armor": 0, "max_hp_permille": 12}, "mass_g": 100, "tier": 4,
+      "text": "A wardstone on a cord. It steadies the blood a little."
+    },
+    {
+      "id": "hale_band_t4", "class": "any", "name": "Deepwarden hale band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": {"armor": 0, "max_hp_permille": 9}, "mass_g": 100, "tier": 4,
+      "text": "A copper band scratched with the Charter's hale-mark."
+    },
+    {
+      "id": "wind_pendant_t4", "class": "any", "name": "Deepwarden wind pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": {"armor": 0, "max_stamina": 2}, "mass_g": 100, "tier": 4,
+      "text": "A hollow bead that whistles when you run."
+    },
+    {
+      "id": "wind_band_t4", "class": "any", "name": "Deepwarden wind band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": {"armor": 0, "stamina_regen_centi": 72}, "mass_g": 100, "tier": 4,
+      "text": "A band of braided sinew. Breath comes back a little sooner."
+    },
+    {
+      "id": "lamp_pendant_t4", "class": "any", "name": "Deepwarden lamp pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": {"armor": 0, "max_mana_permille": 36}, "mass_g": 100, "tier": 4,
+      "text": "A shard of lampglass on a chain, faintly warm."
+    },
+    {
+      "id": "lamp_band_t4", "class": "any", "name": "Deepwarden lamp band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": {"armor": 0, "mana_regen_permille": 18}, "mass_g": 100, "tier": 4,
+      "text": "A ring set with a chip of marrow-glass."
+    },
+    {
+      "id": "belfry_plate_mantle", "class": "sword", "name": "Belfry scale mantle", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 120}, "mass_g": 500, "tier": 5, "armor_class": "heavy",
+      "text": "Overlapping scales protect the upper back."
+    },
+    {
+      "id": "belfry_mail_mantle", "class": "sword", "name": "Belfry mail capelet", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 102}, "mass_g": 450, "tier": 5, "armor_class": "medium",
+      "text": "A short shoulder cape with a metal-bound hem."
+    },
+    {
+      "id": "belfry_ranger_mantle", "class": "archer", "name": "Belfry trail cape", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 78}, "value": 335, "mass_g": 300, "tier": 5, "armor_class": "light",
+      "text": "A split hem leaves the quiver within reach."
+    },
+    {
+      "id": "belfry_mage_mantle", "class": "wizard", "name": "Belfry ritual stole", "kind": "armour", "slot": "back", "rarity": "rare",
+      "stats": {"armor": 78}, "value": 335, "mass_g": 300, "tier": 5, "armor_class": "light",
+      "text": "Two embroidered tails hang from a narrow yoke."
+    },
+    {
+      "id": "hale_pendant_t5", "class": "any", "name": "Belfry hale pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": {"armor": 0, "max_hp_permille": 20}, "mass_g": 100, "tier": 5,
+      "text": "A wardstone on a cord. It steadies the blood a little."
+    },
+    {
+      "id": "hale_band_t5", "class": "any", "name": "Belfry hale band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": {"armor": 0, "max_hp_permille": 15}, "mass_g": 100, "tier": 5,
+      "text": "A copper band scratched with the Charter's hale-mark."
+    },
+    {
+      "id": "wind_pendant_t5", "class": "any", "name": "Belfry wind pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": {"armor": 0, "max_stamina": 4}, "mass_g": 100, "tier": 5,
+      "text": "A hollow bead that whistles when you run."
+    },
+    {
+      "id": "wind_band_t5", "class": "any", "name": "Belfry wind band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": {"armor": 0, "stamina_regen_centi": 120}, "mass_g": 100, "tier": 5,
+      "text": "A band of braided sinew. Breath comes back a little sooner."
+    },
+    {
+      "id": "lamp_pendant_t5", "class": "any", "name": "Belfry lamp pendant", "kind": "armour", "slot": "necklace", "rarity": "rare",
+      "stats": {"armor": 0, "max_mana_permille": 60}, "mass_g": 100, "tier": 5,
+      "text": "A shard of lampglass on a chain, faintly warm."
+    },
+    {
+      "id": "lamp_band_t5", "class": "any", "name": "Belfry lamp band", "kind": "armour", "slot": "ring", "rarity": "rare",
+      "stats": {"armor": 0, "mana_regen_permille": 30}, "mass_g": 100, "tier": 5,
+      "text": "A ring set with a chip of marrow-glass."
+    },
+    {
+      "id": "fieldwork_longsword", "name": "Fieldwork longsword", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1020 }, "powers": "melee", "mass_g": 1500, "tier": 1, "class": "sword",
+      "text": "A long, narrow blade with an extended grip."
+    },
+    {
+      "id": "fieldwork_greatsword", "name": "Fieldwork greatsword", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1020 }, "powers": "melee", "mass_g": 2400, "tier": 1, "class": "sword", "two_handed": true,
+      "text": "A broad blade with a long hilt and a pronounced crossguard."
+    },
+    {
+      "id": "charter_longsword", "name": "Charter longsword", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1050 }, "powers": "melee", "mass_g": 1500, "tier": 2, "class": "sword",
+      "text": "A long, narrow blade with an extended grip."
+    },
+    {
+      "id": "charter_greatsword", "name": "Charter greatsword", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1050 }, "powers": "melee", "mass_g": 2400, "tier": 2, "class": "sword", "two_handed": true,
+      "text": "A broad blade with a long hilt and a pronounced crossguard."
+    },
+    {
+      "id": "foundry_arming_sword", "name": "Foundry arming sword", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1080 }, "powers": "melee", "mass_g": 1500, "tier": 3, "class": "sword",
+      "text": "A short-gripped blade with a straight guard."
+    },
+    {
+      "id": "foundry_greatsword", "name": "Foundry greatsword", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1080 }, "powers": "melee", "mass_g": 2400, "tier": 3, "class": "sword", "two_handed": true,
+      "text": "A broad blade with a long hilt and a pronounced crossguard."
+    },
+    {
+      "id": "deepwarden_arming_sword", "name": "Deepwarden arming sword", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1120 }, "powers": "melee", "mass_g": 1500, "tier": 4, "class": "sword",
+      "text": "A short-gripped blade with a straight guard."
+    },
+    {
+      "id": "deepwarden_greatsword", "name": "Deepwarden greatsword", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1120 }, "powers": "melee", "mass_g": 2400, "tier": 4, "class": "sword", "two_handed": true,
+      "text": "A broad blade with a long hilt and a pronounced crossguard."
+    },
+    {
+      "id": "belfry_arming_sword", "name": "Belfry arming sword", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1150 }, "powers": "melee", "mass_g": 1500, "tier": 5, "class": "sword",
+      "text": "A short-gripped blade with a straight guard."
+    },
+    {
+      "id": "belfry_greatsword", "name": "Belfry greatsword", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1150 }, "powers": "melee", "mass_g": 2400, "tier": 5, "class": "sword", "two_handed": true,
+      "text": "A broad blade with a long hilt and a pronounced crossguard."
+    },
+    {
+      "id": "assassin_dagger", "name": "Charter dagger", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1000 }, "value": 0, "powers": "melee", "mass_g": 400, "class": "assassin",
+      "text": "The Charter's issue dagger for an Assassin: a narrow blade blackened against the lamplight. Free, and worth nothing to a trader."
+    },
+    {
+      "id": "fieldwork_dagger", "name": "Fieldwork dagger", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1020 }, "value": 100, "powers": "melee", "mass_g": 400, "tier": 1, "class": "assassin",
+      "text": "A plain, well-balanced blade, quick in a tunnel."
+    },
+    {
+      "id": "charter_stiletto", "name": "Charter stiletto", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1050 }, "value": 240, "powers": "melee", "mass_g": 350, "tier": 2, "class": "assassin",
+      "text": "A thin, three-edged blade made to slip between plates."
+    },
+    {
+      "id": "foundry_dagger", "name": "Foundry-tempered dagger", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1080 }, "value": 450, "powers": "melee", "mass_g": 400, "tier": 3, "class": "assassin",
+      "text": "Quenched in marrow-fire at the Foundry Houses: it holds an edge through bone."
+    },
+    {
+      "id": "deepwarden_dagger", "name": "Deepwarden dagger", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1120 }, "value": 600, "powers": "melee", "mass_g": 400, "tier": 4, "class": "assassin",
+      "text": "Deepwarden dagger, recovered in the depths."
+    },
+    {
+      "id": "belfry_dagger", "name": "Belfry dagger", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1150 }, "value": 750, "powers": "melee", "mass_g": 400, "tier": 5, "class": "assassin",
+      "text": "Belfry dagger, recovered in the depths."
+    },
+    {
+      "id": "spear_warrior_spear", "name": "Charter spear", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1000 }, "value": 0, "powers": "melee", "mass_g": 2200, "class": "spear",
+      "text": "The Charter's issue spear for a Spear Warrior: an ash shaft and a leaf blade. Free, and worth nothing to a trader."
+    },
+    {
+      "id": "fieldwork_spear", "name": "Fieldwork spear", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1020 }, "value": 100, "powers": "melee", "mass_g": 2200, "tier": 1, "class": "spear",
+      "text": "A plain ash spear, long enough to keep a tunnel at bay."
+    },
+    {
+      "id": "charter_partisan", "name": "Charter partisan", "kind": "weapon", "slot": "weapon", "rarity": "common",
+      "stats": { "damage": 1050 }, "value": 240, "powers": "melee", "mass_g": 2400, "tier": 2, "class": "spear",
+      "text": "A broad blade with two side lugs that catch what it does not pierce."
+    },
+    {
+      "id": "foundry_spear", "name": "Foundry-tempered spear", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1080 }, "value": 450, "powers": "melee", "mass_g": 2300, "tier": 3, "class": "spear",
+      "text": "Quenched in marrow-fire at the Foundry Houses: the point holds through bone."
+    },
+    {
+      "id": "deepwarden_spear", "name": "Deepwarden spear", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1120 }, "value": 600, "powers": "melee", "mass_g": 2300, "tier": 4, "class": "spear",
+      "text": "Deepwarden spear, recovered in the depths."
+    },
+    {
+      "id": "belfry_spear", "name": "Belfry spear", "kind": "weapon", "slot": "weapon", "rarity": "rare",
+      "stats": { "damage": 1150 }, "value": 750, "powers": "melee", "mass_g": 2400, "tier": 5, "class": "spear",
+      "text": "Belfry spear, recovered in the depths."
+    },
+    {
+      "id": "issue_quiver", "name": "Charter issue quiver", "kind": "armour", "slot": "shield", "quiver": true, "rarity": "common",
+      "stats": { "armor": 0 }, "mass_g": 600, "tier": 1, "class": "archer",
+      "text": "The Charter's issue quiver for a Ranger: stiff hide on a shoulder strap, two dozen arrows. Free, and worth nothing to a trader."
+    },
+    {
+      "id": "fieldwork_quiver", "name": "Fieldwork quiver", "kind": "armour", "slot": "shield", "quiver": true, "rarity": "common",
+      "stats": { "armor": 0 }, "mass_g": 600, "tier": 1, "class": "archer",
+      "text": "Waxed canvas over a hide frame; the arrows stay dry in a wet tunnel."
+    },
+    {
+      "id": "charter_quiver", "name": "Charter quiver", "kind": "armour", "slot": "shield", "quiver": true, "rarity": "common",
+      "stats": { "armor": 0 }, "mass_g": 600, "tier": 2, "class": "archer",
+      "text": "Boiled leather stamped with the Charter's ring, with a flap against the drip."
+    },
+    {
+      "id": "foundry_quiver", "name": "Foundry-tempered quiver", "kind": "armour", "slot": "shield", "quiver": true, "rarity": "rare",
+      "stats": { "armor": 0 }, "mass_g": 600, "tier": 3, "class": "archer",
+      "text": "Leather on a light steel spine from the Foundry Houses: it keeps its shape under a fall."
+    },
+    {
+      "id": "deepwarden_quiver", "name": "Deepwarden quiver", "kind": "armour", "slot": "shield", "quiver": true, "rarity": "rare",
+      "stats": { "armor": 0 }, "mass_g": 600, "tier": 4, "class": "archer",
+      "text": "Deepwarden quiver, recovered in the depths. The clasps bear the arch of the deep halls."
+    },
+    {
+      "id": "belfry_quiver", "name": "Belfry quiver", "kind": "armour", "slot": "shield", "quiver": true, "rarity": "rare",
+      "stats": { "armor": 0 }, "mass_g": 600, "tier": 5, "class": "archer",
+      "text": "Belfry quiver, recovered in the depths. Bell-shaped bronze clasps catch the light."
+    }
+  ],
+  "tables": {
+    "reliquary": { "every_item": true, "exclude": [
+      "charter_sword", "arming_sword", "leather_cap", "delvers_jack", "healing_potion", "marrow_shard",
+      "silver_chalice", "gilded_seal", "foundry_shield", "wizard_staff", "wizard_headpiece", "wizard_robes",
+      "archer_bow", "assassin_dagger", "fieldwork_dagger", "charter_stiletto", "foundry_dagger",
+      "deepwarden_dagger", "belfry_dagger", "spear_warrior_spear", "fieldwork_spear", "charter_partisan",
+      "foundry_spear", "deepwarden_spear", "belfry_spear", "archer_hood", "archer_outfit", "wardens_greaves", "wardens_gauntlets",
+      "wardens_sabatons", "wizard_trousers", "wizard_cuffs", "wizard_boots", "archer_breeches",
+      "archer_bracers", "archer_boots", "test_cloak", "test_necklace", "test_ring", "charter_forged_sword",
+      "charter_helm", "charter_jack", "verdant_warbow", "amethyst_rod", "hale_pendant_t2", "hale_band_t2",
+      "wind_pendant_t2", "wind_band_t2", "lamp_pendant_t2", "lamp_band_t2", "hale_pendant_t3",
+      "hale_band_t3", "wind_pendant_t3", "wind_band_t3", "lamp_pendant_t3", "lamp_band_t3",
+      "delvers_breeches", "delvers_wraps", "delvers_boots", "scout_hood", "scout_jerkin", "scout_leggings",
+      "scout_gloves", "scout_boots", "ringmail_coif", "ringmail_shirt", "ringmail_chausses",
+      "ringmail_mitts", "ringmail_boots", "charter_chausses", "charter_mitts", "charter_boots",
+      "duelist_sallet", "duelist_coat", "duelist_leggings", "duelist_gloves", "duelist_boots", "pot_helm",
+      "scale_hauberk", "scale_tassets", "plated_gauntlets", "plated_sabatons", "charter_great_helm",
+      "charter_cuirass", "charter_cuisses", "charter_gauntlets", "charter_sabatons", "wardens_mantle",
+      "delvers_buckler", "charter_heater", "delvers_shortbow", "charter_longbow", "lampwood_staff",
+      "charter_staff", "wayfarer_mage_head", "wayfarer_mage_body", "wayfarer_mage_legs",
+      "wayfarer_mage_hands", "wayfarer_mage_feet", "charter_mage_head", "charter_mage_body",
+      "charter_mage_legs", "charter_mage_hands", "charter_mage_feet", "deepwarden_plate_head",
+      "deepwarden_plate_body", "deepwarden_plate_legs", "deepwarden_plate_hands", "deepwarden_plate_feet",
+      "deepwarden_mail_head", "deepwarden_mail_body", "deepwarden_mail_legs", "deepwarden_mail_hands",
+      "deepwarden_mail_feet", "deepwarden_mage_head", "deepwarden_mage_body", "deepwarden_mage_legs",
+      "deepwarden_mage_hands", "deepwarden_mage_feet", "deepwarden_ranger_head", "deepwarden_ranger_body",
+      "deepwarden_ranger_legs", "deepwarden_ranger_hands", "deepwarden_ranger_feet", "deepwarden_longsword",
+      "deepwarden_shield", "deepwarden_warbow", "deepwarden_staff", "belfry_plate_head", "belfry_plate_body",
+      "belfry_plate_legs", "belfry_plate_hands", "belfry_plate_feet", "belfry_mail_head", "belfry_mail_body",
+      "belfry_mail_legs", "belfry_mail_hands", "belfry_mail_feet", "belfry_mage_head", "belfry_mage_body",
+      "belfry_mage_legs", "belfry_mage_hands", "belfry_mage_feet", "belfry_ranger_head",
+      "belfry_ranger_body", "belfry_ranger_legs", "belfry_ranger_hands", "belfry_ranger_feet",
+      "belfry_longsword", "belfry_shield", "belfry_warbow", "belfry_staff", "fieldwork_plate_mantle",
+      "fieldwork_mail_mantle", "fieldwork_ranger_mantle", "fieldwork_mage_mantle", "charter_plate_mantle",
+      "charter_mail_mantle", "charter_ranger_mantle", "charter_mage_mantle", "deepwarden_plate_mantle",
+      "deepwarden_mail_mantle", "deepwarden_ranger_mantle", "deepwarden_mage_mantle", "hale_pendant_t4",
+      "hale_band_t4", "wind_pendant_t4", "wind_band_t4", "lamp_pendant_t4", "lamp_band_t4",
+      "belfry_plate_mantle", "belfry_mail_mantle", "belfry_ranger_mantle", "belfry_mage_mantle",
+      "hale_pendant_t5", "hale_band_t5", "wind_pendant_t5", "wind_band_t5", "lamp_pendant_t5",
+      "lamp_band_t5", "fieldwork_longsword", "fieldwork_greatsword", "charter_longsword", "charter_greatsword", "foundry_arming_sword", "foundry_greatsword", "deepwarden_arming_sword", "deepwarden_greatsword", "belfry_arming_sword", "belfry_greatsword", "issue_quiver", "fieldwork_quiver", "charter_quiver", "foundry_quiver", "deepwarden_quiver", "belfry_quiver"
+    ],
+                   "notes": "The Bellwarden's prize: a blade, helm, brigandine and bell relic to share." },
+    "chest_common": { "exclude": [
+      "charter_sword", "foundry_shield", "wizard_staff", "wizard_headpiece", "wizard_robes", "archer_bow",
+      "archer_hood", "archer_outfit", "wardens_greaves", "wardens_gauntlets", "wardens_sabatons",
+      "wizard_trousers", "wizard_cuffs", "wizard_boots", "archer_breeches", "archer_bracers", "archer_boots",
+      "test_cloak", "test_necklace", "test_ring", "charter_forged_sword", "charter_helm", "charter_jack",
+      "verdant_warbow", "amethyst_rod", "hale_pendant_t2", "hale_band_t2", "wind_pendant_t2", "wind_band_t2",
+      "lamp_pendant_t2", "lamp_band_t2", "hale_pendant_t3", "hale_band_t3", "wind_pendant_t3",
+      "wind_band_t3", "lamp_pendant_t3", "lamp_band_t3", "delvers_breeches", "delvers_wraps",
+      "delvers_boots", "scout_hood", "scout_jerkin", "scout_leggings", "scout_gloves", "scout_boots",
+      "ringmail_coif", "ringmail_shirt", "ringmail_chausses", "ringmail_mitts", "ringmail_boots",
+      "charter_chausses", "charter_mitts", "charter_boots", "duelist_sallet", "duelist_coat",
+      "duelist_leggings", "duelist_gloves", "duelist_boots", "pot_helm", "scale_hauberk", "scale_tassets",
+      "plated_gauntlets", "plated_sabatons", "charter_great_helm", "charter_cuirass", "charter_cuisses",
+      "charter_gauntlets", "charter_sabatons", "wardens_mantle", "delvers_buckler", "charter_heater",
+      "delvers_shortbow", "charter_longbow", "lampwood_staff", "charter_staff", "wayfarer_mage_head",
+      "wayfarer_mage_body", "wayfarer_mage_legs", "wayfarer_mage_hands", "wayfarer_mage_feet",
+      "charter_mage_head", "charter_mage_body", "charter_mage_legs", "charter_mage_hands",
+      "charter_mage_feet", "deepwarden_plate_head", "deepwarden_plate_body", "deepwarden_plate_legs",
+      "deepwarden_plate_hands", "deepwarden_plate_feet", "deepwarden_mail_head", "deepwarden_mail_body",
+      "deepwarden_mail_legs", "deepwarden_mail_hands", "deepwarden_mail_feet", "deepwarden_mage_head",
+      "deepwarden_mage_body", "deepwarden_mage_legs", "deepwarden_mage_hands", "deepwarden_mage_feet",
+      "deepwarden_ranger_head", "deepwarden_ranger_body", "deepwarden_ranger_legs",
+      "deepwarden_ranger_hands", "deepwarden_ranger_feet", "deepwarden_longsword", "deepwarden_shield",
+      "deepwarden_warbow", "deepwarden_staff", "belfry_plate_head", "belfry_plate_body", "belfry_plate_legs",
+      "belfry_plate_hands", "belfry_plate_feet", "belfry_mail_head", "belfry_mail_body", "belfry_mail_legs",
+      "belfry_mail_hands", "belfry_mail_feet", "belfry_mage_head", "belfry_mage_body", "belfry_mage_legs",
+      "belfry_mage_hands", "belfry_mage_feet", "belfry_ranger_head", "belfry_ranger_body",
+      "belfry_ranger_legs", "belfry_ranger_hands", "belfry_ranger_feet", "belfry_longsword", "belfry_shield",
+      "belfry_warbow", "belfry_staff", "fieldwork_plate_mantle", "fieldwork_mail_mantle",
+      "fieldwork_ranger_mantle", "fieldwork_mage_mantle", "charter_plate_mantle", "charter_mail_mantle",
+      "charter_ranger_mantle", "charter_mage_mantle", "deepwarden_plate_mantle", "deepwarden_mail_mantle",
+      "deepwarden_ranger_mantle", "deepwarden_mage_mantle", "hale_pendant_t4", "hale_band_t4",
+      "wind_pendant_t4", "wind_band_t4", "lamp_pendant_t4", "lamp_band_t4", "belfry_plate_mantle",
+      "belfry_mail_mantle", "belfry_ranger_mantle", "belfry_mage_mantle", "hale_pendant_t5", "hale_band_t5",
+      "wind_pendant_t5", "wind_band_t5", "lamp_pendant_t5", "lamp_band_t5", "fieldwork_longsword", "fieldwork_greatsword", "charter_longsword", "charter_greatsword", "foundry_arming_sword", "foundry_greatsword", "deepwarden_arming_sword", "deepwarden_greatsword", "belfry_arming_sword", "belfry_greatsword",
+      "assassin_dagger", "fieldwork_dagger", "charter_stiletto", "foundry_dagger", "deepwarden_dagger", "belfry_dagger",
+      "spear_warrior_spear", "fieldwork_spear", "charter_partisan", "foundry_spear", "deepwarden_spear", "belfry_spear", "issue_quiver", "fieldwork_quiver", "charter_quiver", "foundry_quiver", "deepwarden_quiver", "belfry_quiver"
+    ],
+                      "notes": "A normal chest: 2 items, a rare about one roll in eight (#600)." },
+    "chest_rich": { "notes": "#1854, the Beehive's middle-storey cache (docs/design/loop-spec.md, Content): one rare guaranteed (a T3 Swordmaster limb, the barbute or the shield, T3 jewellery or the gilded seal; 312.5 gold on average), then a T2 Swordmaster piece or the silver chalice (200): 512 gold, 256 at the merchants' half price.", "draws": [
+      ["wardens_greaves", "wardens_gauntlets", "wardens_sabatons", "iron_barbute", "foundry_shield", "hale_pendant_t3", "hale_band_t3", "gilded_seal"],
+      ["charter_forged_sword", "charter_helm", "charter_jack", "charter_heater", "silver_chalice"]
+    ] },
+    "chest_vault": { "notes": "#1854, the Beehive's one upper-storey cache, elite-guarded (docs/design/loop-spec.md, Content): a T3 core Swordmaster piece (425 on average), a valuable worth 250 or more (375) and a healing potion (35): 835 gold, 417 at the merchants' half price.", "draws": [
+      ["foundry_blade", "iron_barbute", "wardens_brigandine", "foundry_shield"],
+      ["gilded_seal", "bell_relic"],
+      ["healing_potion"]
+    ] },
+    "all_items": {"every_item": true, "notes": "Existing test chest, excluding developer class equipment (#811/#812), preserving its contents and replay checksums.", "exclude": ["wizard_staff", "wizard_headpiece", "wizard_robes", "archer_bow", "assassin_dagger", "fieldwork_dagger", "charter_stiletto", "foundry_dagger", "deepwarden_dagger", "belfry_dagger", "spear_warrior_spear", "fieldwork_spear", "charter_partisan", "foundry_spear", "deepwarden_spear", "belfry_spear", "archer_hood", "archer_outfit", "wardens_greaves", "wardens_gauntlets", "wardens_sabatons", "wizard_trousers", "wizard_cuffs", "wizard_boots", "archer_breeches", "archer_bracers", "archer_boots", "test_cloak", "test_necklace", "test_ring", "charter_forged_sword", "charter_helm", "charter_jack", "verdant_warbow", "amethyst_rod", "hale_pendant_t2", "hale_band_t2", "wind_pendant_t2", "wind_band_t2", "lamp_pendant_t2", "lamp_band_t2", "hale_pendant_t3", "hale_band_t3", "wind_pendant_t3", "wind_band_t3", "lamp_pendant_t3", "lamp_band_t3", "delvers_breeches", "delvers_wraps", "delvers_boots", "scout_hood", "scout_jerkin", "scout_leggings", "scout_gloves", "scout_boots", "ringmail_coif", "ringmail_shirt", "ringmail_chausses", "ringmail_mitts", "ringmail_boots", "charter_chausses", "charter_mitts", "charter_boots", "duelist_sallet", "duelist_coat", "duelist_leggings", "duelist_gloves", "duelist_boots", "pot_helm", "scale_hauberk", "scale_tassets", "plated_gauntlets", "plated_sabatons", "charter_great_helm", "charter_cuirass", "charter_cuisses", "charter_gauntlets", "charter_sabatons", "wardens_mantle", "delvers_buckler", "charter_heater", "delvers_shortbow", "charter_longbow", "lampwood_staff", "charter_staff", "wayfarer_mage_head", "wayfarer_mage_body", "wayfarer_mage_legs", "wayfarer_mage_hands", "wayfarer_mage_feet", "charter_mage_head", "charter_mage_body", "charter_mage_legs", "charter_mage_hands", "charter_mage_feet", "deepwarden_plate_head", "deepwarden_plate_body", "deepwarden_plate_legs", "deepwarden_plate_hands", "deepwarden_plate_feet", "deepwarden_mail_head", "deepwarden_mail_body", "deepwarden_mail_legs", "deepwarden_mail_hands", "deepwarden_mail_feet", "deepwarden_mage_head", "deepwarden_mage_body", "deepwarden_mage_legs", "deepwarden_mage_hands", "deepwarden_mage_feet", "deepwarden_ranger_head", "deepwarden_ranger_body", "deepwarden_ranger_legs", "deepwarden_ranger_hands", "deepwarden_ranger_feet", "deepwarden_longsword", "deepwarden_shield", "deepwarden_warbow", "deepwarden_staff", "belfry_plate_head", "belfry_plate_body", "belfry_plate_legs", "belfry_plate_hands", "belfry_plate_feet", "belfry_mail_head", "belfry_mail_body", "belfry_mail_legs", "belfry_mail_hands", "belfry_mail_feet", "belfry_mage_head", "belfry_mage_body", "belfry_mage_legs", "belfry_mage_hands", "belfry_mage_feet", "belfry_ranger_head", "belfry_ranger_body", "belfry_ranger_legs", "belfry_ranger_hands", "belfry_ranger_feet", "belfry_longsword", "belfry_shield", "belfry_warbow", "belfry_staff", "fieldwork_plate_mantle", "fieldwork_mail_mantle", "fieldwork_ranger_mantle", "fieldwork_mage_mantle", "charter_plate_mantle", "charter_mail_mantle", "charter_ranger_mantle", "charter_mage_mantle", "deepwarden_plate_mantle", "deepwarden_mail_mantle", "deepwarden_ranger_mantle", "deepwarden_mage_mantle", "hale_pendant_t4", "hale_band_t4", "wind_pendant_t4", "wind_band_t4", "lamp_pendant_t4", "lamp_band_t4", "belfry_plate_mantle", "belfry_mail_mantle", "belfry_ranger_mantle", "belfry_mage_mantle", "hale_pendant_t5", "hale_band_t5", "wind_pendant_t5", "wind_band_t5", "lamp_pendant_t5", "lamp_band_t5", "fieldwork_longsword", "fieldwork_greatsword", "charter_longsword", "charter_greatsword", "foundry_arming_sword", "foundry_greatsword", "deepwarden_arming_sword", "deepwarden_greatsword", "belfry_arming_sword", "belfry_greatsword", "issue_quiver", "fieldwork_quiver", "charter_quiver", "foundry_quiver", "deepwarden_quiver", "belfry_quiver"]}
+  },
+  "drops": {
+    "notes": "Monster drops (#928): what a dead monster's body holds, rolled the tick it becomes a body (combat_core/src/monster_drops.cpp) and taken from as body:n like a player's body (no search time in stage 1). tables: by name, 1 to 4 lines, rolled in order: each passes with chance_permille / 1000, then draws one of its items evenly into the body's next slot, found in raid. kinds: a monster kind (poses/actors.json) -> its table; a kind not listed drops nothing. Every number here is provisional (#928, from docs/research/extraction-playthrough.md step 10), to tune after a playtest. Dev-only items (wizard_*, archer_*), the free charter_sword and the foundry_shield never drop.",
+    "tables": {
+      "grunt": { "lines": [
+        { "items": ["healing_potion", "marrow_shard", "leather_cap"] }
+      ], "notes": "Provisional: half the time one common." },
+      "elite": { "lines": [
+        { "items": ["healing_potion", "marrow_shard", "leather_cap", "delvers_jack", "silver_chalice", "arming_sword", "hale_pendant_t2", "hale_band_t2", "wind_pendant_t2", "wind_band_t2", "lamp_pendant_t2", "lamp_band_t2"] },
+        { "items": [
+          "foundry_blade", "iron_barbute", "wardens_brigandine", "gilded_seal", "deepwarden_plate_head",
+          "deepwarden_plate_body", "deepwarden_plate_legs", "deepwarden_plate_hands", "deepwarden_plate_feet",
+          "deepwarden_mail_head", "deepwarden_mail_body", "deepwarden_mail_legs", "deepwarden_mail_hands",
+          "deepwarden_mail_feet", "deepwarden_mage_head", "deepwarden_mage_body", "deepwarden_mage_legs",
+          "deepwarden_mage_hands", "deepwarden_mage_feet", "deepwarden_ranger_head", "deepwarden_ranger_body",
+          "deepwarden_ranger_legs", "deepwarden_ranger_hands", "deepwarden_ranger_feet", "deepwarden_longsword",
+          "deepwarden_shield", "deepwarden_warbow", "deepwarden_staff", "deepwarden_plate_mantle",
+          "deepwarden_mail_mantle", "deepwarden_ranger_mantle", "deepwarden_mage_mantle", "hale_pendant_t4",
+          "hale_band_t4", "wind_pendant_t4", "wind_band_t4", "lamp_pendant_t4", "lamp_band_t4", "deepwarden_arming_sword", "deepwarden_greatsword",
+          "deepwarden_dagger", "deepwarden_spear"
+        ] }
+      ], "notes": "Provisional: one common always, a rare one time in four." },
+      "boss": { "lines": [
+        { "items": ["foundry_blade", "iron_barbute", "wardens_brigandine", "gilded_seal"] },
+        { "items": [
+          "foundry_blade", "iron_barbute", "wardens_brigandine", "gilded_seal", "belfry_plate_head",
+          "belfry_plate_body", "belfry_plate_legs", "belfry_plate_hands", "belfry_plate_feet",
+          "belfry_mail_head", "belfry_mail_body", "belfry_mail_legs", "belfry_mail_hands", "belfry_mail_feet",
+          "belfry_mage_head", "belfry_mage_body", "belfry_mage_legs", "belfry_mage_hands", "belfry_mage_feet",
+          "belfry_ranger_head", "belfry_ranger_body", "belfry_ranger_legs", "belfry_ranger_hands",
+          "belfry_ranger_feet", "belfry_longsword", "belfry_shield", "belfry_warbow", "belfry_staff",
+          "belfry_plate_mantle", "belfry_mail_mantle", "belfry_ranger_mantle", "belfry_mage_mantle",
+          "hale_pendant_t5", "hale_band_t5", "wind_pendant_t5", "wind_band_t5", "lamp_pendant_t5",
+          "lamp_band_t5", "belfry_arming_sword", "belfry_greatsword",
+          "belfry_dagger", "belfry_spear"
+        ] },
+        { "items": ["bell_relic"] }
+      ], "notes": "Provisional: two rolls of the rare list, and the Bellwarden's bell relic always." }
+    },
+    "kinds": {
+      "grunt": "grunt", "lamplighter": "grunt", "wretch": "grunt",
+      "grunt_elite": "elite", "remnant_bulwark": "elite",
+      "bellwarden": "boss"
+    }
+  },
+  "trader_stock": [
+    "arming_sword", "leather_cap", "delvers_jack", "healing_potion", "charter_forged_sword",
+    "charter_helm", "charter_jack", "foundry_blade", "foundry_shield", "iron_barbute",
+    "wardens_brigandine", "wardens_gauntlets", "wardens_greaves", "wardens_sabatons", "wizard_headpiece",
+    "wizard_robes", "wizard_cuffs", "wizard_trousers", "wizard_boots", "verdant_warbow", "amethyst_rod",
+    "archer_hood", "archer_outfit", "archer_bracers", "archer_breeches", "archer_boots",
+    "delvers_breeches", "delvers_wraps", "delvers_boots", "scout_hood", "scout_jerkin", "scout_leggings",
+    "scout_gloves", "scout_boots", "ringmail_coif", "ringmail_shirt", "ringmail_chausses",
+    "ringmail_mitts", "ringmail_boots", "charter_chausses", "charter_mitts", "charter_boots",
+    "duelist_sallet", "duelist_coat", "duelist_leggings", "duelist_gloves", "duelist_boots", "pot_helm",
+    "scale_hauberk", "scale_tassets", "plated_gauntlets", "plated_sabatons", "charter_great_helm",
+    "charter_cuirass", "charter_cuisses", "charter_gauntlets", "charter_sabatons", "wardens_mantle",
+    "delvers_buckler", "charter_heater", "delvers_shortbow", "charter_longbow", "lampwood_staff",
+    "charter_staff", "wayfarer_mage_head", "wayfarer_mage_body", "wayfarer_mage_legs",
+    "wayfarer_mage_hands", "wayfarer_mage_feet", "charter_mage_head", "charter_mage_body",
+    "charter_mage_legs", "charter_mage_hands", "charter_mage_feet", "fieldwork_plate_mantle",
+    "fieldwork_mail_mantle", "charter_plate_mantle", "charter_mail_mantle", "fieldwork_ranger_mantle",
+    "charter_ranger_mantle", "fieldwork_mage_mantle", "charter_mage_mantle", "fieldwork_longsword", "fieldwork_greatsword", "charter_longsword", "charter_greatsword", "foundry_arming_sword", "foundry_greatsword"
+  ],
+  "loadout_permille": { "min": 0, "max": 10000 },
+  "gear_tiers": {
+    "notes": "The five-tier gear budget (#1335, docs/areas/stats-and-weight.md, decided 2026-11-18; combat_core/src/gear_tiers.cpp). Per tier T1 to T5 (Fieldwork, Charter-forged, Foundry-tempered, Deepwarden, Belfry relic): weapon_bonus_permille, the most a weapon of the tier adds to its stats.damage over 1000; heavy_armor, the full heavy kit's armor rating in hundredths of a point (400 = 4.00); hp_bonus_permille, the most the tier's gear adds to the class's base health (accessories, #1337); guard_saving_permille (#1338), the most a shield's stats.guard_permille saves of a blocked hit's stamina cost. accessories (#1337, decided 2026-11-18): a necklace or a ring carries one of stats.max_hp_permille (of the class's base health), max_stamina, stamina_regen_centi (hundredths of a point a second), max_mana_permille or mana_regen_permille, at most its share (split_permille: the necklace 40 %, each ring 30 %) of its tier's budget: health the tier's hp_bonus_permille, the rest t5_caps scaled by resource_scale_permille (T1 none, T2 20 %, T3 40 %, T4 60 %, T5 100 %), rounded half up. An armour piece's cap is heavy_armor[tier] x slot_split_permille[its slot] x armor_class_permille[its armor_class], rounded half up: the T3 heavy body 480, the T1 light head 52. A slot without a split (shield, necklace, ring) carries no armor. Load refuses an item above its tier's cap. An item's tier is items[].tier (0: none, untiered: never more than a free starter's 1000 damage and no armor).",
+    "accessories": { "resource_scale_permille": [0, 200, 400, 600, 1000], "split_permille": { "necklace": 400, "ring": 300 },
+                     "t5_caps": { "max_stamina": 10, "stamina_regen_centi": 400, "max_mana_permille": 150, "mana_regen_permille": 100 } },
+    "slot_split_permille": { "body": 400, "head": 200, "legs": 150, "hands": 100, "feet": 100, "back": 50 },
+    "armor_class_permille": { "heavy": 1000, "medium": 850, "light": 650 }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "notes": "Must match game/arena/arena.tscn (Ring outer radius, the pillars' positions and radius); tests/run.gd checks it. gravity_mps2 is the one gravity for jumps, launches, juggles and falls: Earth's 9.81, for realistic jumps and knock-ups.",
+  "ring_radius": 18.0,
+  "gravity_mps2": 9.81,
+  "pillars": [
+    { "x": 6, "z": -6, "radius": 0.55 },
+    { "x": -6, "z": 6, "radius": 0.55 }
+  ]
+}

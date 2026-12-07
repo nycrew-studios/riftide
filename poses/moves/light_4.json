@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "move": "light_4",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Pilot (art/combat_pilot): clip pilot_l4 authored in Cascadeur; base light_4.json's other fields.",
+  "fps": 60,
+  "phases": {
+    "startup": 6,
+    "active": 3,
+    "recovery": 25
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "damage": 90,
+  "reaction": "heavy_flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "heal": {
+    "notes": "R also heals 250 hp (a quarter of max) on the first active frame, hit or miss, on its own 20 s timer (#493). The 12-frame windup is the cast: a damaging hit in it loses the heal (its timer not spent) but not the swing; a dodge out of it cancels both.",
+    "amount": 250,
+    "frame": 13,
+    "cooldown_frames": 1200,
+    "interrupt_on_damage": true
+  },
+  "hitboxes": [
+    {
+      "frames": [
+        7,
+        9
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.3
+      ],
+      "angles": [
+        -50,
+        50
+      ],
+      "height": [
+        0.3,
+        2.4
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 24,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        2,
+        2
+      ],
+      "forward": 0.0121,
+      "right": 0.0038,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.0273,
+      "right": 0.0086,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": 0.036,
+      "right": 0.0113,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.0322,
+      "right": 0.0101,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": 0.0188,
+      "right": 0.0059,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.0003,
+      "right": 0.0001,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": 0.002,
+      "right": 0.0006,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        4
+      ],
+      "into": [
+        "dodge",
+        "roll"
+      ]
+    },
+    {
+      "frames": [
+        10,
+        34
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        18,
+        34
+      ],
+      "into": [
+        "zzy_sw_l5",
+        "gap_closer",
+        "launcher",
+        "guard_break",
+        "spinning_attack",
+        "finisher",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    }
+  ],
+  "move_cancel": 12,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 4,
+      "name": "swing_start"
+    },
+    {
+      "frame": 5,
+      "name": "trail_on"
+    },
+    {
+      "frame": 7,
+      "name": "contact"
+    },
+    {
+      "frame": 12,
+      "name": "trail_off"
+    }
+  ],
+  "aim_frames": [
+    1,
+    1
+  ],
+  "stamina_cost": 0
+}

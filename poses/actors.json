@@ -1,0 +1,446 @@
+{
+  "schema": 1,
+  "tempo": 0.75,
+  "notes": "Actor kinds. tempo 0.75 (#495): every attack and reaction plays at 0.75 speed; move and reaction files keep 60 Hz numbers and the sim stretches them at link time (data.cpp), whole frames with every window's order kept; animgen stretches the clips the same way. The stamina regen pause (#508, stamina.regen_delay_frames) stretches the same way (36 -> 48). Not stretched: the dodge, jumps, hit-stop, speeds, cooldowns, charge thresholds, the parry window, brain timers, the stamina regen rate (per second), mana's regen pause. combat_stance_ticks (#497): in_combat() holds that long after the last attack, block or hit; presentation shows the ready stance meanwhile; outside the checksum; absent = never. hurtbox (what hits test) 0.45 m covers the arms in guard; the pushbox (collision) is 0.35 m. Movement: the sword player's is the Rig v2 sandbox's (#2034 step 2a, #2039; game/sandbox/mocap_moves.gd): run_speed_mps 4.43 (Pablo 2026-11-29, #2059: the 9CG run's planted feet on Rig v2, so they match the ground; was 5.2), walk_speed_mps 2.2, accel 38 and decel 48 m/s^2 (full speed in 9 ticks, stop in 7), at most 745 deg/s (13 rad/s), a key over 120 deg off brakes first; the kinds built on it (wizard, z_archer, z_assassin, z_spear) keep run 3.6 (or their own), walk 1.5, accel 27, decel 36, 720 deg/s as their own keys. WALK_TOGGLE (#174); the gait clips must match. sprint (#175): SPRINT_HOLD held, built up from the run, ends on a move and comes back after it while held; stamina_per_s drains with no regen and ends it at 0, min_stamina to start; absent = cannot sprint. Free since Hiran 2026-11-16 (New World's default sprint: holding W sprints, no stamina, no key of its own): stamina_per_s and min_stamina 0, and a free sprint regenerates as the run does. hit_sprint_lock_frames (P6, #2149; tuned in balance.json fighters, absent 0): a hit that damages the kind (melee, a guard's chip, a hazard, a projectile; not a fully blocked hit) ends its sprint as a reaction does and the sprint cannot start for that many wall-clock ticks (hit-stop included, not stretched by the tempo); a held sprint resumes after it with its build-up. Speeds provisional.",
+  "kinds": {
+    "player": {
+      "equipment_class": "sword",
+      "class": {
+        "notes": "#1758: moves only this kind starts, the skills its bar binds, the moves whose cancel windows open them. Never inherited through base.",
+        "skills": ["gap_closer", "guard_break", "spinning_attack", "launcher", "finisher", "zzz_sw_flurry", "zzz_sw_judgement", "zzz_sw_phantom", "zzz_sw_vault", "zzz_sw_wave"],
+        "skill_cancels": ["gap_closer", "guard_break", "spinning_attack", "launcher", "finisher"]
+      },
+      "notes": "The sword and shield player (#2062 clean slate, Pablo 2026-11-29, docs/decisions.md): its command table reaches only the allowlist combat_core/tests/sword_allowlist_test.cpp guards (light_1-3, block, dodge, roll, jump, gap_closer, guard_break, spinning_attack) plus the belt's tonic. Left mouse (and S + left mouse) the light chain; the right mouse button the block (GUARD); Q the gap closer, E the guard break, R the spinning attack by default (Pablo 2026-11-29); no Shift chord; a skill bar from the Skills tab binds Q, E and R instead. The parked classes take this kind as their base with their own commands.",
+      "player": true,
+      "infinite_hp": false,
+      "hurtbox": {"radius": 0.45, "height": 1.8},
+      "pushbox": {"radius": 0.35},
+      "run_speed_mps": 4.43,
+      "walk_speed_mps": 2.2,
+      "movement": {"accel_mps2": 38, "decel_mps2": 48, "turn_deg_per_s": 745, "reverse_deg": 120},
+      "sprint": {"speed_mps": 5.5, "accel_mps2": 6, "stamina_per_s": 0, "min_stamina": 0},
+      "mana": {"regen_delay_frames": 90},
+      "spawn": {"x": 0, "z": 2, "yaw_deg": 0},
+      "death": {"reaction": "knockdown", "respawn_frames": 240, "settle_frames": 180},
+      "shrug": ["flinch", "heavy_flinch"],
+      "combat_stance_ticks": 300,
+      "input": {
+        "buffer_frames": 10,
+        "queue_abilities": true,
+        "hold_to_repeat": true,
+        "chord_frames": 2,
+        "double_tap_frames": 12,
+        "queue_sequence": true
+      },
+      "travel_block": {
+        "mode": "drive",
+        "moves": ["light_1", "light_2", "light_3", "gap_closer", "guard_break"],
+        "reeling": "drive_standing",
+        "downed": {"pass": true, "getup_push_m": 0.04},
+        "notes": "A travelling attack drives the body in its path: before the move's first active frame a blocked player stops at the pushboxes along its facing; from it the target gives way along the facing by exactly the overlap, so the player keeps its whole root motion and carries the target (so a travelling skill crosses a pack). Airborne targets, a target in its own armor window and a target held by the world stop the player at contact. Not listed moves (the spin, backstep, dodge, jump, air slash) and monsters never drive. reeling drive_standing: a body reeling on its feet gives way from the move's first frame. downed pass: a lying body has no pushbox against the player, who steps over it; a body getting up under the player moves out by at most getup_push_m a tick (parting the pushboxes inside the get-up)."
+      },
+      "lunge_stop": {
+        "reach_share": 0.7,
+        "half_angle_deg": 45,
+        "notes": "#1585 (Hiran, 2026-11-20): an attack's forward step stops 0.7 of its longest hitbox reach short of a body it can hit within 45 degrees of its facing, so a lunge ends at weapon range instead of in the target's pushbox; the classes built on the player inherit it."
+      },
+      "commands": {
+        "LIGHT": {"moves": ["light_3", "light_2", "light_1"]},
+        "BACKSTEP_SLASH": {"moves": ["light_3", "light_2", "light_1"]},
+        "GUARD": {"moves": ["block"]},
+        "SKILL_Q": {"moves": ["gap_closer"]},
+        "SKILL_E": {"moves": ["guard_break"]},
+        "SKILL_R": {"moves": ["spinning_attack"]},
+        "DODGE_LEFT": {"moves": ["dodge"], "dir": [-1, 0]},
+        "DODGE_RIGHT": {"moves": ["dodge"], "dir": [1, 0]},
+        "DODGE_BACK": {"moves": ["dodge"], "dir": [0, 1]},
+        "DODGE_FORWARD": {"moves": ["dodge"], "dir": [0, -1]},
+        "ROLL_LEFT": {"moves": ["roll"], "dir": [-1, 0]},
+        "ROLL_RIGHT": {"moves": ["roll"], "dir": [1, 0]},
+        "ROLL_BACK": {"moves": ["roll"], "dir": [0, 1]},
+        "ROLL_FORWARD": {"moves": ["roll"], "dir": [0, -1]},
+        "JUMP": {"moves": ["jump"]},
+        "TONIC": {"moves": ["drink_tonic"]}
+      }
+    },
+    "wizard": {
+      "equipment_class": "wizard",
+      "class": {
+        "skills": ["wz_blink", "wz_shatter", "wz_tempest", "wz_nova", "wz_meteor", "zzz_wz_beam", "zzz_wz_fan", "zzz_wz_singularity", "zzz_wz_step", "zzz_wz_supernova"],
+        "skill_cancels": ["wz_blink", "wz_shatter", "wz_tempest", "wz_nova", "wz_meteor"]
+      },
+      "notes": "The wizard class (#816, Hiran 2026-11-12; Astral Cataclysm 6-stage ranged projectile chain + full E/R/Shift skills): 850 health against the sword's 1,000 and 160 mana regenerating 9/s against 100 at 6/s. Left mouse (and S + left mouse) fires the 6-stage Astral Cataclysm ranged combo staff_1 -> staff_2 -> staff_3 -> z_staff_4 -> z_staff_5 -> z_staff_6 -> staff_1 at zero mana cost while moving; right mouse is the action camera's aim hold; no heavy attack (2026-11-26, docs/research/skill-loadout.md section 7: staff_heavy is parked); ranged classes dodge with Shift and a direction (Hiran 2026-11-16, New World's rule); the kind's own Q/E/R, which bots and bar-less scripts press (skills_v2 P3a, skill-loadout.md 8.7): Q calls down a ground-aimed Starfall Cataclysm (wz_meteor), E Astral Step (zzz_wz_step), R unleashes a self-centred launch shockwave + 150 HP heal (wz_nova); for bar-less scripts only, Shift+Q fires a guard-shattering Starlance (wz_shatter), Shift+E summons a 6-pillar Arcane Tempest (wz_tempest), Shift+R Starfall Cataclysm, keys 2-4 cast the fire spells; a bar actor's Shift keys and spells start nothing. The wz_* and z_staff_* moves sort after earlier moves so no replay checksum shifts. On the 9CG Mage pack (Hiran 2026-11-21: each take fitted onto the move's own timing), left mouse is a four-cast chain (Combo_Attack_01) that loops from z_staff_4 into staff_1; z_staff_5 and z_staff_6 are the air combo, started by left mouse from a jump or double jump.",
+      "base": "player",
+      "max_hp": 850,
+      "mana": { "max": 160, "regen_per_s": 9, "regen_delay_frames": 90 },
+      "travel_block": {
+        "mode": "drive",
+        "moves": ["wz_blink"],
+        "reeling": "drive_standing",
+        "downed": { "pass": true, "getup_push_m": 0.04 }
+      },
+      "commands": {
+        "LIGHT": { "moves": ["staff_2", "staff_3", "z_staff_4", "z_staff_5", "z_staff_6", "staff_1"] },
+        "BACKSTEP_SLASH": { "moves": ["staff_2", "staff_3", "z_staff_4", "z_staff_5", "z_staff_6", "staff_1"] },
+        "SKILL_Q": { "moves": ["wz_meteor"] },
+        "SKILL_E": { "moves": ["zzz_wz_step"] },
+        "SKILL_R": { "moves": ["wz_nova"] },
+        "SKILL_SQ": { "moves": ["wz_shatter"], "upgrades": ["dodge", "roll"] },
+        "SKILL_SE": { "moves": ["wz_tempest"], "upgrades": ["wz_blink", "dodge", "roll"] },
+        "SKILL_SR": { "moves": ["wz_meteor"], "upgrades": ["wz_nova", "dodge", "roll"] },
+        "DODGE_LEFT": { "moves": ["dodge"], "dir": [-1, 0] },
+        "DODGE_RIGHT": { "moves": ["dodge"], "dir": [1, 0] },
+        "DODGE_BACK": { "moves": ["dodge"], "dir": [0, 1] },
+        "DODGE_FORWARD": { "moves": ["dodge"], "dir": [0, -1] },
+        "ROLL_LEFT": { "moves": ["roll"], "dir": [-1, 0] },
+        "ROLL_RIGHT": { "moves": ["roll"], "dir": [1, 0] },
+        "ROLL_BACK": { "moves": ["roll"], "dir": [0, 1] },
+        "ROLL_FORWARD": { "moves": ["roll"], "dir": [0, -1] },
+        "SPELL_1": { "moves": ["ember_bolt"] },
+        "SPELL_2": { "moves": ["flame_pillar"] },
+        "SPELL_3": { "moves": ["searing_channel"] },
+        "JUMP": { "moves": ["z_double_jump", "jump"] },
+        "TONIC": { "moves": ["drink_tonic"] }
+      },
+      "input": {
+        "buffer_frames": 10,
+        "queue_abilities": true,
+        "queue_sequence": true,
+        "hold_to_repeat": true,
+        "chord_frames": 2,
+        "double_tap_frames": 12
+      },
+      "run_speed_mps": 3.6,
+      "walk_speed_mps": 1.5,
+      "movement": {"accel_mps2": 27, "decel_mps2": 36, "turn_deg_per_s": 720, "reverse_deg": 120}
+    },
+    "z_archer": {
+      "equipment_class": "archer",
+      "class": {
+        "notes": "zz_bow_leap is on the bow shots' cancel lists as an emergency evade, so it opens no skills.",
+        "moves": ["zz_bow_1", "zz_bow_2", "zz_bow_3", "zz_bow_4", "zz_bow_5", "zz_bow_barrage", "zz_bow_leap", "zz_bow_pierce", "zz_bow_scatter"],
+        "skills": ["zz_bow_pierce", "zz_bow_scatter", "zz_bow_leap", "zz_bow_barrage", "zzz_ar_camo", "zzz_ar_cyclone", "zzz_ar_gale", "zzz_ar_hawk", "zzz_ar_snare", "zzz_ar_vault"],
+        "skill_cancels": ["zz_bow_pierce", "zz_bow_scatter", "zz_bow_barrage"]
+      },
+      "notes": "The Emerald Huntress Archer class: agile precision ranged DPS on the Emerald Huntress rig. 900 health, 120 mana regenerating 8/s, 3.8 m/s nimble run speed, Sharpshooter precision stacks and Camouflage haste/sight-veil.",
+      "base": "player",
+      "max_hp": 900,
+      "run_speed_mps": 3.8,
+      "combat_stance_ticks": 36,
+      "mana": { "max": 120, "regen_per_s": 8, "regen_delay_frames": 75 },
+      "archer": {
+        "camo_duration_frames": 240,
+        "camo_cooldown_frames": 720,
+        "camo_mana_cost": 20,
+        "camo_speed_permille": 1250,
+        "camo_sight_permille": 350,
+        "camo_breaks_on_attack": true,
+        "camo_move": "zzz_ar_camo",
+        "precision_min_range_m": 5.0,
+        "precision_stack_max": 3,
+        "precision_decay_frames": 240,
+        "precision_bonus_permille": 1250
+      },
+      "travel_block": null,
+      "commands": {
+        "LIGHT": { "moves": ["zz_bow_2", "zz_bow_3", "zz_bow_4", "zz_bow_5", "zz_bow_1"] },
+        "BACKSTEP_SLASH": { "moves": ["zz_bow_2", "zz_bow_3", "zz_bow_4", "zz_bow_5", "zz_bow_1"] },
+        "SKILL_Q": { "moves": ["zz_bow_pierce"] },
+        "SKILL_E": { "moves": ["zz_bow_leap"] },
+        "SKILL_R": { "moves": ["zz_bow_barrage"] },
+        "SKILL_SQ": { "moves": ["zz_bow_scatter"], "upgrades": ["zz_bow_pierce", "dodge", "roll"] },
+        "SKILL_SE": { "moves": [] },
+        "SKILL_SR": { "moves": ["zz_bow_barrage"], "upgrades": ["dodge", "roll"] },
+        "DODGE_LEFT": { "moves": ["dodge"], "dir": [-1, 0] },
+        "DODGE_RIGHT": { "moves": ["dodge"], "dir": [1, 0] },
+        "DODGE_BACK": { "moves": ["dodge"], "dir": [0, 1] },
+        "DODGE_FORWARD": { "moves": ["dodge"], "dir": [0, -1] },
+        "ROLL_LEFT": { "moves": ["roll"], "dir": [-1, 0] },
+        "ROLL_RIGHT": { "moves": ["roll"], "dir": [1, 0] },
+        "ROLL_BACK": { "moves": ["roll"], "dir": [0, 1] },
+        "ROLL_FORWARD": { "moves": ["roll"], "dir": [0, -1] },
+        "SPELL_1": { "moves": ["zz_bow_scatter"] },
+        "SPELL_2": { "moves": [] },
+        "SPELL_3": { "moves": ["zz_bow_barrage"] },
+        "JUMP": { "moves": ["z_double_jump", "jump"] },
+        "TONIC": { "moves": ["drink_tonic"] }
+      },
+      "input": {
+        "buffer_frames": 10,
+        "queue_abilities": true,
+        "queue_sequence": true,
+        "hold_to_repeat": true,
+        "chord_frames": 2,
+        "double_tap_frames": 12
+      },
+      "walk_speed_mps": 1.5,
+      "movement": {"accel_mps2": 27, "decel_mps2": 36, "turn_deg_per_s": 720, "reverse_deg": 120}
+    },
+    "z_assassin": {
+      "equipment_class": "assassin",
+      "notes": "The Assassin (#1759, Hiran 2026-11-20: daggers, female by default, the 9CG Dagger pack): 850 health, 100 mana regenerating 7/s, the quickest run at 4.0 m/s; the right mouse button (GUARD) holds her dagger guard (zzzzz_as_guard: the front 120 degrees, and 40% of a blocked hit still reaches her health, skills_v2 step 3; skill-loadout.md section 3), Shift and a direction dodge. Left mouse: the five-hit dagger chain (zzzz_as_1..5); no heavy attack (2026-11-26: zzzz_as_heavy is parked); the kind's own Q/E/R (bots, bar-less scripts; skills_v2 P3a, skill-loadout.md 8.7): Q Shadowstep, E Vanish, R Assassinate; for bar-less scripts only, Shift+Q Fan of Knives, Shift+E Smoke Retreat, Shift+R Death Blossom; the bar adds Hamstring, Rising Fang, Shadow Plunge and Thousand Cuts. The archer module is her stealth: Vanish (camo_move) hides her for 4 s at 1.3x speed and 15% of a monster's sight, the first attack breaks it, and the first melee hit within 1.5 s after deals double (melee_ambush); a melee hit from the 120 degrees behind a target deals 1.5x (backstab). Her knives build no precision (arrow_precision false). Her moves sort after every older move so no replay checksum shifts.",
+      "base": "player",
+      "class": {
+        "moves": ["zzzz_as_1", "zzzz_as_2", "zzzz_as_3", "zzzz_as_4", "zzzz_as_5", "zzzz_as_heavy", "zzzz_as_step", "zzzz_as_vanish", "zzzz_as_blossom", "zzzz_as_fan", "zzzz_as_back", "zzzz_as_execute", "zzzz_as_cripple", "zzzz_as_rise", "zzzz_as_plunge", "zzzz_as_flurry", "zzzzz_as_guard"],
+        "skills": ["zzzz_as_step", "zzzz_as_vanish", "zzzz_as_blossom", "zzzz_as_fan", "zzzz_as_back", "zzzz_as_execute", "zzzz_as_cripple", "zzzz_as_rise", "zzzz_as_plunge", "zzzz_as_flurry"],
+        "skill_cancels": ["zzzz_as_step", "zzzz_as_blossom", "zzzz_as_fan", "zzzz_as_back"]
+      },
+      "max_hp": 850,
+      "run_speed_mps": 4.0,
+      "combat_stance_ticks": 36,
+      "mana": { "max": 100, "regen_per_s": 7, "regen_delay_frames": 75 },
+      "archer": {
+        "camo_move": "zzzz_as_vanish",
+        "camo_duration_frames": 240,
+        "camo_cooldown_frames": 0,
+        "camo_mana_cost": 0,
+        "camo_speed_permille": 1300,
+        "camo_sight_permille": 150,
+        "camo_breaks_on_attack": true,
+        "precision_stack_max": 1,
+        "precision_decay_frames": 90,
+        "precision_bonus_permille": 2000,
+        "arrow_precision": false,
+        "melee_ambush": true,
+        "backstab_arc_deg": 120,
+        "backstab_permille": 1500
+      },
+      "travel_block": null,
+      "commands": {
+        "LIGHT": { "moves": ["zzzz_as_2", "zzzz_as_3", "zzzz_as_4", "zzzz_as_5", "zzzz_as_1"] },
+        "BACKSTEP_SLASH": { "moves": ["zzzz_as_2", "zzzz_as_3", "zzzz_as_4", "zzzz_as_5", "zzzz_as_1"] },
+        "GUARD": { "moves": ["zzzzz_as_guard"] },
+        "SKILL_Q": { "moves": ["zzzz_as_step"] },
+        "SKILL_E": { "moves": ["zzzz_as_vanish"] },
+        "SKILL_R": { "moves": ["zzzz_as_execute"] },
+        "SKILL_SQ": { "moves": ["zzzz_as_fan"], "upgrades": ["zzzz_as_step", "dodge", "roll"] },
+        "SKILL_SE": { "moves": ["zzzz_as_back"], "upgrades": ["zzzz_as_vanish", "dodge", "roll"] },
+        "SKILL_SR": { "moves": ["zzzz_as_blossom"], "upgrades": ["dodge", "roll"] },
+        "DODGE_LEFT": { "moves": ["dodge"], "dir": [-1, 0] },
+        "DODGE_RIGHT": { "moves": ["dodge"], "dir": [1, 0] },
+        "DODGE_BACK": { "moves": ["dodge"], "dir": [0, 1] },
+        "DODGE_FORWARD": { "moves": ["dodge"], "dir": [0, -1] },
+        "ROLL_LEFT": { "moves": ["roll"], "dir": [-1, 0] },
+        "ROLL_RIGHT": { "moves": ["roll"], "dir": [1, 0] },
+        "ROLL_BACK": { "moves": ["roll"], "dir": [0, 1] },
+        "ROLL_FORWARD": { "moves": ["roll"], "dir": [0, -1] },
+        "SPELL_1": { "moves": ["zzzz_as_fan"] },
+        "SPELL_2": { "moves": ["zzzz_as_vanish"] },
+        "SPELL_3": { "moves": ["zzzz_as_blossom"] },
+        "JUMP": { "moves": ["z_double_jump", "jump"] },
+        "TONIC": { "moves": ["drink_tonic"] }
+      },
+      "input": {
+        "buffer_frames": 10,
+        "queue_abilities": true,
+        "queue_sequence": true,
+        "hold_to_repeat": true,
+        "chord_frames": 2,
+        "double_tap_frames": 12
+      },
+      "walk_speed_mps": 1.5,
+      "movement": {"accel_mps2": 27, "decel_mps2": 36, "turn_deg_per_s": 720, "reverse_deg": 120}
+    },
+    "z_spear": {
+      "equipment_class": "spear",
+      "notes": "The Spear Warrior (#1767, Hiran 2026-11-20: a spear, male by default, the 9CG Spear pack): 1100 health, 100 mana regenerating 6/s, a steady 3.5 m/s run; he fights at reach (thrusts to 3.0-3.6 m, outreaching the sword, sweeps to 3.6 m) and blocks: the right mouse button (GUARD, P2a #1942) holds his spear guard (zzzz_sp_guard: the front 150 degrees; no guard parries); the kind's own Q/E/R (bots, bar-less scripts; skills_v2 P3a, skill-loadout.md 8.7) are Q Piercing Lunge (breaks guards), E Spear Charge, R Whirlwind Sweep, and for bar-less scripts only Shift+Q Piercing Lunge, Shift+E Pole Vault, Shift+R Javelin Hurl. Left mouse: the five-hit spear chain (zzzz_sp_1..5); no heavy attack (2026-11-26: zzzz_sp_heavy is parked); the bar adds Rising Skewer, Earthshaker, Hundred Thrusts, Dragon Reap and Skyfall Dive. His moves sort after every older move so no replay checksum shifts.",
+      "base": "player",
+      "class": {
+        "moves": ["zzzz_sp_1", "zzzz_sp_2", "zzzz_sp_3", "zzzz_sp_4", "zzzz_sp_5", "zzzz_sp_heavy", "zzzz_sp_guard", "zzzz_sp_charge", "zzzz_sp_whirl", "zzzz_sp_pierce", "zzzz_sp_vault", "zzzz_sp_hurl", "zzzz_sp_rise", "zzzz_sp_quake", "zzzz_sp_flurry", "zzzz_sp_reap", "zzzz_sp_dive"],
+        "skills": ["zzzz_sp_charge", "zzzz_sp_whirl", "zzzz_sp_pierce", "zzzz_sp_vault", "zzzz_sp_hurl", "zzzz_sp_rise", "zzzz_sp_quake", "zzzz_sp_flurry", "zzzz_sp_reap", "zzzz_sp_dive"],
+        "skill_cancels": ["zzzz_sp_charge", "zzzz_sp_whirl", "zzzz_sp_pierce", "zzzz_sp_vault", "zzzz_sp_hurl"]
+      },
+      "max_hp": 1100,
+      "run_speed_mps": 3.5,
+      "combat_stance_ticks": 36,
+      "mana": { "max": 100, "regen_per_s": 6, "regen_delay_frames": 90 },
+      "travel_block": null,
+      "commands": {
+        "LIGHT": { "moves": ["zzzz_sp_2", "zzzz_sp_3", "zzzz_sp_4", "zzzz_sp_5", "zzzz_sp_1"] },
+        "BACKSTEP_SLASH": { "moves": ["zzzz_sp_2", "zzzz_sp_3", "zzzz_sp_4", "zzzz_sp_5", "zzzz_sp_1"] },
+        "GUARD": { "moves": ["zzzz_sp_guard"] },
+        "SKILL_Q": { "moves": ["zzzz_sp_pierce"] },
+        "SKILL_E": { "moves": ["zzzz_sp_charge"] },
+        "SKILL_R": { "moves": ["zzzz_sp_whirl"] },
+        "SKILL_SQ": { "moves": ["zzzz_sp_pierce"], "upgrades": ["zzzz_sp_guard", "dodge", "roll"] },
+        "SKILL_SE": { "moves": ["zzzz_sp_vault"], "upgrades": ["zzzz_sp_charge", "dodge", "roll"] },
+        "SKILL_SR": { "moves": ["zzzz_sp_hurl"], "upgrades": ["dodge", "roll"] },
+        "DODGE_LEFT": { "moves": ["dodge"], "dir": [-1, 0] },
+        "DODGE_RIGHT": { "moves": ["dodge"], "dir": [1, 0] },
+        "DODGE_BACK": { "moves": ["dodge"], "dir": [0, 1] },
+        "DODGE_FORWARD": { "moves": ["dodge"], "dir": [0, -1] },
+        "ROLL_LEFT": { "moves": ["roll"], "dir": [-1, 0] },
+        "ROLL_RIGHT": { "moves": ["roll"], "dir": [1, 0] },
+        "ROLL_BACK": { "moves": ["roll"], "dir": [0, 1] },
+        "ROLL_FORWARD": { "moves": ["roll"], "dir": [0, -1] },
+        "SPELL_1": { "moves": ["zzzz_sp_pierce"] },
+        "SPELL_2": { "moves": ["zzzz_sp_hurl"] },
+        "SPELL_3": { "moves": ["zzzz_sp_whirl"] },
+        "JUMP": { "moves": ["z_double_jump", "jump"] },
+        "TONIC": { "moves": ["drink_tonic"] }
+      },
+      "input": {
+        "buffer_frames": 10,
+        "queue_abilities": true,
+        "queue_sequence": true,
+        "hold_to_repeat": true,
+        "chord_frames": 2,
+        "double_tap_frames": 12
+      },
+      "walk_speed_mps": 1.5,
+      "movement": {"accel_mps2": 27, "decel_mps2": 36, "turn_deg_per_s": 720, "reverse_deg": 120}
+    },
+    "dummy": {
+      "player": false,
+      "infinite_hp": true,
+      "hurtbox": { "radius": 0.45, "height": 1.8 },
+      "pushbox": { "radius": 0.35 },
+      "run_speed_mps": 3.6,
+      "walk_speed_mps": 1.5,
+      "movement": { "accel_mps2": 27, "decel_mps2": 36, "turn_deg_per_s": 720, "reverse_deg": 120 },
+      "spawn": { "x": 0, "z": -4, "yaw_deg": 180 },
+      "input": { "buffer_frames": 10, "queue_abilities": true, "hold_to_repeat": true, "chord_frames": 2, "double_tap_frames": 12 },
+      "commands": {}
+    },
+    "grunt": {
+      "notes": "The sword grunt (docs/gdd-first-playable.md, provisional): 500 health (half a player's: with the one control rule monsters fight back more), runs at 3.0 m/s (slower than the player's 3.6, so you can get away), the player's hurtbox, pushbox, movement and stamina. LIGHT the slash, SKILL_E the overhead (the dodge check), SKILL_Q the lunge. The brain runs at the nearest player within sight_m and attacks again and again: within melee_m (inside the slash's 2.65 m reach) it rolls every free tick, the slash 6/9 and the overhead 3/9 of the time; beyond it rolls every roll_every_frames, so it lunges on about a third of approaches. It never attacks a downed player. Death: back at its spawn respawn_frames after the KO (240: a pack wiped together returns while the fight keeps pace); Dungeon monsters stay down, and settle_frames (180, #589) after the KO, lying still, become a body (State::bodies, kept all raid) and free their slot.",
+      "player": false,
+      "infinite_hp": false,
+      "hurtbox": { "radius": 0.45, "height": 1.8 },
+      "pushbox": { "radius": 0.35 },
+      "run_speed_mps": 3.0,
+      "walk_speed_mps": 1.5,
+      "movement": { "accel_mps2": 27, "decel_mps2": 36, "turn_deg_per_s": 720, "reverse_deg": 120 },
+      "spawn": { "x": 0, "z": -6, "yaw_deg": 180 },
+      "death": { "reaction": "knockdown", "respawn_frames": 240, "settle_frames": 180 },
+      "combat_stance_ticks": 300,
+      "stagger_limit": { "notes": "The stagger limiter (#2147, docs/design/new-world-reactions.md M2, New World's melee stagger limit): after count of these reactions land in a row, more of them start nothing for cooldown_frames ticks (damage and hit-stop with detail armor); the run clears reset_frames ticks after the last hit taken. Its numbers are poses/balance.json fighters. A skill's stagger, a push stagger, a knockdown and a launch always land. A kind built on this one keeps it unless it gives its own (null: none).", "reactions": ["flinch", "heavy_flinch"] },
+      "brain": {
+        "sight_m": 15.0, "melee_m": 2.0, "roll_every_frames": 12,
+        "attacks": [
+          { "command": "LIGHT",   "weight": 6, "range_m": [0.0, 2.0] },
+          { "command": "SKILL_E", "weight": 3, "range_m": [0.0, 2.0] },
+          { "command": "SKILL_Q", "weight": 1, "range_m": [3.5, 6.0] }
+        ]
+      },
+      "input": { "buffer_frames": 10, "queue_abilities": false, "hold_to_repeat": false, "chord_frames": 2, "double_tap_frames": 12 },
+      "commands": {
+        "LIGHT": { "moves": ["grunt_slash"] },
+        "SKILL_Q": { "moves": ["grunt_lunge"] },
+        "SKILL_E": { "moves": ["grunt_overhead"] },
+        "DODGE_LEFT": { "moves": ["dodge"], "dir": [-1, 0] },
+        "DODGE_RIGHT": { "moves": ["dodge"], "dir": [1, 0] },
+        "DODGE_BACK": { "moves": ["dodge"], "dir": [0, 1] },
+        "DODGE_FORWARD": { "moves": ["dodge"], "dir": [0, -1] }
+      }
+    },
+    "grunt_elite": {
+      "notes": "The elite grunt (base: the grunt), bigger, tougher and harder-hitting with the grunt's brain and moves: 1,000 health, x1.3 size (hurtbox, pushbox, its moves' arcs and root motion), x1.5 damage, the grunt's 3.0 m/s. Its own commands send SKILL_E to grunt_elite_overhead, with super armor on its startup, so a light chain doesn't stop it. Provisional, Pablo tunes after playing.",
+      "base": "grunt",
+      "scale": 1.3,
+      "stagger_limit": { "reactions": ["flinch", "heavy_flinch"] },
+      "commands": {
+        "LIGHT": { "moves": ["grunt_slash"] },
+        "SKILL_Q": { "moves": ["grunt_lunge"] },
+        "SKILL_E": { "moves": ["grunt_elite_overhead"] },
+        "DODGE_LEFT": { "moves": ["dodge"], "dir": [-1, 0] },
+        "DODGE_RIGHT": { "moves": ["dodge"], "dir": [1, 0] },
+        "DODGE_BACK": { "moves": ["dodge"], "dir": [0, 1] },
+        "DODGE_FORWARD": { "moves": ["dodge"], "dir": [0, -1] }
+      }
+    },
+    "lamplighter": {
+      "notes": "The Remnant Lamplighter (v1, docs/v1/design.md Enemies; provisional): ranged area control on the grunt's body. 700 health, runs 3.2 m/s. Its brain keeps 6-9 m from its target (keep_m: it backs straight away inside 6 m, closes in beyond 9 m, stands between) and rolls every 20 free ticks: the flare (SKILL_E, flare_cast: a 40-frame cast that plants one marrow flare under the target, fuse 48 ticks, radius 1.6 m, 60 damage) from 4 to 13 m, or, when cornered within melee_m 2.0, the weak lamp swipe (LIGHT, 35 damage, flinch). Both moves are armoured through their windups and carry telegraph events.",
+      "base": "grunt",
+      "run_speed_mps": 3.2,
+      "stagger_limit": { "reactions": ["flinch", "heavy_flinch"] },
+      "brain": {
+        "sight_m": 18.0, "melee_m": 2.0, "roll_every_frames": 20, "keep_m": [6.0, 9.0],
+        "attacks": [
+          { "command": "SKILL_E", "weight": 4, "range_m": [4.0, 13.0] },
+          { "command": "LIGHT",   "weight": 3, "range_m": [0.0, 2.2] }
+        ]
+      },
+      "commands": {
+        "LIGHT": { "moves": ["lamp_swipe"] },
+        "SKILL_E": { "moves": ["flare_cast"] }
+      }
+    },
+    "remnant_bulwark": {
+      "notes": "The Remnant Bulwark (v1, docs/v1/design.md Enemies; provisional): the heavy. 3,200 health, x1.45 size (hurtbox 0.65 / 2.61, pushbox 0.51, its arcs and root motion x1.45), runs 2.2 m/s. Poise (v1): it never flinches (flinch, heavy_flinch: those hits deal damage with detail armor), so a light chain cannot hold it; a stagger, a launch or a knockdown still lands. Two moves, both armoured through their whole startup: the bash (LIGHT, 22 / 4 / 30, 60 damage, a 1 m push_stagger along its facing, reach 2.1 m) and the sweep (SKILL_E, 45 / 8 / 75, 90 damage, 220 deg, reach 3.19 m, a 75-frame recovery: bait it and punish). Rolls every 14 ticks beyond melee_m 2.4, every free tick within it.",
+      "base": "grunt",
+      "scale": 1.45,
+      "run_speed_mps": 2.2,
+      "poise": ["flinch", "heavy_flinch"],
+      "stagger_limit": null,
+      "brain": {
+        "sight_m": 15.0, "melee_m": 2.4, "roll_every_frames": 14,
+        "attacks": [
+          { "command": "LIGHT",   "weight": 5, "range_m": [0.0, 2.4] },
+          { "command": "SKILL_E", "weight": 3, "range_m": [0.0, 3.2] }
+        ]
+      },
+      "commands": {
+        "LIGHT": { "moves": ["bulwark_bash"] },
+        "SKILL_E": { "moves": ["bulwark_sweep"] }
+      }
+    },
+    "bellwarden": {
+      "notes": "The Bellwarden (v1, docs/v1/design.md The Bellwarden; provisional): the boss, on the grunt's body at x1.7 (hurtbox 0.77 / 3.06, pushbox 0.6, arcs and root motion x1.7), 6,000 health, runs 2.6 m/s, never respawns (death without respawn_frames). Poise (v1): no flinch, heavy flinch, push or launch ever moves it (those hits deal damage with detail armor); the guard break's stagger and the finisher's knockdown still land, the openings. Phase 1: the cleave (LIGHT, 40-frame windup, 160 deg, reach 3.6 m), the clapper slam (SKILL_E, 55-frame windup, narrow 4.5 m, 70-frame recovery: the punish window) and the charge (SKILL_Q, from 5-10 m, travels 6 m). Below 50 % (phases[0]) it roars (bell_roar, 90 armoured frames, no hit: event phase 1), then adds the toll (SKILL_R, a 360 deg shockwave of 5.5 m after a 60-frame windup) and falling marrow (SKILL_SR, three hazards round the target, fuse 60, radius 1.6 m, 70 damage), rolls every 6 ticks instead of 12 and hits x1.15. Every move is armoured through its windup and carries a telegraph event (the ground decal, game/presentation/feedback/telegraphs.gd).",
+      "base": "grunt",
+      "scale": 1.7,
+      "run_speed_mps": 2.6,
+      "poise": ["flinch", "heavy_flinch", "push_stagger", "launch"],
+      "stagger_limit": null,
+      "death": { "reaction": "knockdown", "respawn_frames": null },
+      "brain": {
+        "sight_m": 20.0, "melee_m": 3.0, "roll_every_frames": 12,
+        "attacks": [
+          { "command": "LIGHT",   "weight": 5, "range_m": [0.0, 3.4] },
+          { "command": "SKILL_E", "weight": 3, "range_m": [0.0, 4.2] },
+          { "command": "SKILL_Q", "weight": 2, "range_m": [5.0, 10.0] }
+        ],
+        "phases": [
+          {
+            "hp_below": 0.5, "roll_every_frames": 6, "transition_move": "bell_roar", "attacks": [
+              { "command": "LIGHT",    "weight": 4, "range_m": [0.0, 3.4] },
+              { "command": "SKILL_E",  "weight": 3, "range_m": [0.0, 4.2] },
+              { "command": "SKILL_Q",  "weight": 2, "range_m": [5.0, 10.0] },
+              { "command": "SKILL_R",  "weight": 3, "range_m": [0.0, 5.0] },
+              { "command": "SKILL_SR", "weight": 3, "range_m": [0.0, 14.0] }
+            ]
+          }
+        ]
+      },
+      "commands": {
+        "LIGHT": { "moves": ["bell_cleave"] },
+        "SKILL_E": { "moves": ["bell_slam"] },
+        "SKILL_Q": { "moves": ["bell_charge"] },
+        "SKILL_R": { "moves": ["bell_toll"] },
+        "SKILL_SR": { "moves": ["marrow_fall"] }
+      }
+    },
+    "wretch": {
+      "notes": "The Marrow Wretch (v1 creatures, Hiran 2026-11-08: the creatures pack's animations on our mobs; provisional): a fast, fragile crawler on all fours, the grunt's brain made hungrier. 450 health, runs 3.4 m/s (the player's 3.6 still gets away, barely), a low body (hurtbox 0.5 / 1.3: every player arc's height band still reaches it, the spin's lowest at 0.95 m), pushbox 0.4. No armor and no poise: a light chain holds it. Three moves: the claw (LIGHT, 14 / 4 / 30, 30 damage), the rake (SKILL_E, three 16-damage swipes, 120-frame cooldown) and the pounce (SKILL_Q, from 3-6.5 m, a 3.8 m leap, 40 damage, 240-frame cooldown). Within melee_m 1.8 it rolls every free tick (claw 5 / 8, rake 3 / 8); beyond it every 10 ticks, so it pounces on most approaches. Death: a knockdown, back at its spawn after 300 ticks like the grunt. Ids: the kind and its moves sort after every older name, so no replay checksum moves.",
+      "base": "grunt",
+      "hurtbox": { "radius": 0.5, "height": 1.3 },
+      "pushbox": { "radius": 0.4 },
+      "run_speed_mps": 3.4,
+      "walk_speed_mps": 1.0,
+      "stagger_limit": { "reactions": ["flinch", "heavy_flinch"] },
+      "brain": {
+        "sight_m": 16.0, "melee_m": 1.8, "roll_every_frames": 10,
+        "attacks": [
+          { "command": "LIGHT",   "weight": 5, "range_m": [0.0, 1.8] },
+          { "command": "SKILL_E", "weight": 3, "range_m": [0.0, 1.8] },
+          { "command": "SKILL_Q", "weight": 4, "range_m": [3.0, 6.5] }
+        ]
+      },
+      "commands": {
+        "LIGHT": { "moves": ["wretch_claw"] },
+        "SKILL_E": { "moves": ["wretch_rake"] },
+        "SKILL_Q": { "moves": ["wretch_pounce"] }
+      }
+    }
+  }
+}

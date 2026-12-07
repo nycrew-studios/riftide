@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "move": "backstep_slash",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "New World Sword & Shield grounded backstep cut (S + left mouse): readable 10f startup with -0.90 m grounded backstep, 4f active cut stepping +0.25 m into the blade (coherent -0.65 m net retreat), 14f recovery; faces away from held input with smooth early-startup steering.",
+  "fps": 60,
+  "phases": { "startup": 10, "active": 4, "recovery": 14 },
+  "from_idle": true,
+  "facing": "away_from_input",
+  "damage": 42,
+  "reaction": "flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "hitboxes": [
+    { "frames": [11, 14], "shape": "arc", "reach": [0.0, 2.3], "angles": [-35, 45], "height": [0.45, 2.45], "margin": 0.24, "hit_margin": 0.75, "hit_margin_deg": 12, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [1, 10], "forward": -0.9, "right": 0, "ease": "out" },
+    { "frames": [11, 14], "forward": 0.25, "right": 0, "ease": "linear" }
+  ],
+  "cancel": [
+    { "frames": [1, 8], "into": ["dodge", "roll"] },
+    {
+      "frames": [15, 28],
+      "into": ["light_2", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "dodge", "block", "roll", "ember_bolt", "flame_pillar", "searing_channel"]
+    }
+  ],
+  "move_cancel": 17,
+  "cast_walk_permille": 550,
+  "steer": { "frames": [1, 6], "max_deg_per_frame": 10 },
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    {
+      "frame": 5,
+      "pose": "l1_windup",
+      "feet": "root",
+      "hips": [0.02, -0.04, -0.06],
+      "bones": { "Hips": [-4, -24, 0], "Spine": [-4, -10, 2], "Chest": [-4, -10, 2] },
+      "ease": "out"
+    },
+    {
+      "frame": 10,
+      "pose": "l1_windup",
+      "ease": "out",
+      "anticipation": 0.08,
+      "feet": { "L": { "at": [-0.12, 0, -0.73], "yaw": 8 }, "R": { "at": [0.16, 0, -1.08], "yaw": -32 } }
+    },
+    { "frame": 11, "pose": "l1_cut_hi", "ease": "in", "weapon": { "grip": [0.23, 1.566, 0.45], "aim": [13, 48.0] } },
+    { "frame": 12, "pose": "l1_cut_mid", "ease": "linear", "weapon": { "grip": [0.08, 1.35, 0.53], "aim": [-24, 0] } },
+    {
+      "frame": 14,
+      "pose": "l1_cut_lo",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.12, 0, -0.48] } },
+      "step": { "L": [10, 14] },
+      "weapon": { "grip": [-0.03, 1.11, 0.55], "aim": [-38, -38.5] }
+    },
+    {
+      "frame": 18,
+      "pose": "l1_follow",
+      "ease": "out",
+      "overshoot": 0.12,
+      "weapon": { "grip": [-0.12, 0.99, 0.44], "aim": [-82, -32] },
+      "feet": { "R": { "at": [0.16, 0, -0.83] } },
+      "step": { "R": [11, 17] }
+    },
+    {
+      "frame": 22,
+      "pose": "l1_follow",
+      "ease": "in_out",
+      "hips": [0.0025, -0.1075, 0.035],
+      "bones": {
+        "Chest": [4.251, 8.496, -0.069],
+        "Head": [-4.753, -11.739, -0.14],
+        "Hips": [8.764, 11.459, -0.283],
+        "LeftHand": [8.75, 0.0, 0.0],
+        "LeftLowerArm": [29.75, 0.0, 0.0],
+        "LeftShoulder": [0.0, 0.0, 0.0],
+        "LeftUpperArm": [-17.873, 4.504, 20.627],
+        "Neck": [-4.505, -11.488, -0.178],
+        "Spine": [5.501, 8.492, -0.099],
+        "UpperChest": [2.25, 5.249, -0.015]
+      },
+      "weapon": { "grip": [0.08, 1.08, 0.4], "aim": [-45, 10] }
+    },
+    {
+      "frame": 25,
+      "pose": "l1_follow",
+      "ease": "in_out",
+      "hips": [0.008, -0.08, 0.002],
+      "bones": {
+        "Chest": [0.399, 5.199, -0.059],
+        "Head": [-1.996, -2.395, -0.119],
+        "Hips": [5.986, -7.227, -0.24],
+        "LeftHand": [6.0, 0.0, 0.0],
+        "LeftLowerArm": [18.2, 0.0, 0.0],
+        "LeftShoulder": [0.0, 0.0, 0.0],
+        "LeftUpperArm": [0.029, 4.87, -18.679],
+        "Neck": [-1.195, -1.595, -0.151],
+        "Spine": [-0.001, 5.199, -0.084],
+        "UpperChest": [0.6, 3.6, -0.013]
+      },
+      "weapon": { "grip": [0.2, 1.04, 0.3], "aim": [-5, 55] },
+      "hands": { "L": "relaxed" }
+    },
+    { "frame": 28, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand"],
+    "lag_frames": 0.45,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 0.5 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "hop" },
+    { "frame": 10, "name": "trail_on" },
+    { "frame": 11, "name": "contact" },
+    { "frame": 16, "name": "trail_off" }
+  ]
+}

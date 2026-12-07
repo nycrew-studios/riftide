@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "move": "air_plunge",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Pilot (art/combat_pilot): clip pilot_plunge authored in Cascadeur; base air_slash.json's other fields.",
+  "fps": 60,
+  "phases": {
+    "startup": 8,
+    "active": 8,
+    "recovery": 45
+  },
+  "from_idle": false,
+  "facing": "input",
+  "damage": 100,
+  "reaction": "heavy_flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "hitboxes": [
+    {
+      "frames": [
+        9,
+        10
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        1.9
+      ],
+      "angles": [
+        -70,
+        70
+      ],
+      "height": [
+        -1.0,
+        2.0
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 36,
+      "group": 0
+    },
+    {
+      "frames": [
+        11,
+        16
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        3.2
+      ],
+      "angles": [
+        -179,
+        179
+      ],
+      "height": [
+        0.0,
+        1.4
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 5.5,
+      "group": 1
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        1,
+        1
+      ],
+      "forward": 0.0194,
+      "right": 0.0047,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        2,
+        2
+      ],
+      "forward": 0.0274,
+      "right": 0.0066,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.0243,
+      "right": 0.0058,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": 0.0224,
+      "right": 0.0054,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.0279,
+      "right": 0.0067,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": 0.0367,
+      "right": 0.0088,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.0201,
+      "right": 0.0049,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": 0.0062,
+      "right": 0.0015,
+      "ease": "linear"
+    }
+  ],
+  "drop": {
+    "frames": [
+      1,
+      9
+    ],
+    "ease": "in"
+  },
+  "cancel": [
+    {
+      "frames": [
+        17,
+        61
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        45,
+        61
+      ],
+      "into": [
+        "recovery_slash"
+      ]
+    }
+  ],
+  "move_cancel": 50,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 1,
+      "name": "windup"
+    },
+    {
+      "frame": 5,
+      "name": "swing_start"
+    },
+    {
+      "frame": 6,
+      "name": "trail_on"
+    },
+    {
+      "frame": 9,
+      "name": "contact"
+    },
+    {
+      "frame": 11,
+      "name": "ground_impact"
+    },
+    {
+      "frame": 13,
+      "name": "trail_off"
+    }
+  ]
+}

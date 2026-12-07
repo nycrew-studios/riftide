@@ -1,0 +1,375 @@
+{
+  "schema": 1,
+  "move": "zzz_ar_hawk",
+  "kind": "attack",
+  "scales_with": "arrow",
+  "notes": "Emerald Huntress skill (#1437, Hawk Piercer): the 9CG pack's AS_Skill_04_Charge_LV3_Start_Seq + AS_Skill_04_Charge_LV3_End_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 15,
+    "active": 2,
+    "recovery": 22
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    17
+  ],
+  "vs_guard": "break",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 480,
+  "stamina_cost": 0,
+  "mana_cost": 32,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 16,
+      "speed_mps": 52,
+      "radius": 0.78,
+      "lifetime_frames": 36,
+      "gravity": 0.0,
+      "damage": 110,
+      "reaction": "stagger",
+      "hitstop": 5,
+      "from_height_m": 1.35,
+      "from_forward_m": 0.76,
+      "hit_group": 0,
+      "pierce_count": 2
+    }
+  ],
+  "hazards": [
+    {
+      "frame": 16,
+      "radius": 2.4,
+      "fuse_frames": 14,
+      "damage": 45,
+      "reaction": "heavy_flinch",
+      "hitstop": 3,
+      "aim": "ground",
+      "aim_max_m": 14.0,
+      "from_height_m": 1.34
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": -0.96374,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        18,
+        18
+      ],
+      "forward": -0.51834,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        19,
+        19
+      ],
+      "forward": -0.50353,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        20,
+        20
+      ],
+      "forward": -0.89489,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        21,
+        21
+      ],
+      "forward": -0.39337,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        22,
+        22
+      ],
+      "forward": -0.37239,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        23,
+        23
+      ],
+      "forward": -0.67889,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        24,
+        24
+      ],
+      "forward": -0.3093,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        25,
+        25
+      ],
+      "forward": -0.28737,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        26,
+        26
+      ],
+      "forward": -0.51909,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        27,
+        27
+      ],
+      "forward": -0.23139,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        28,
+        28
+      ],
+      "forward": -0.21477,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        29,
+        29
+      ],
+      "forward": -0.37661,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        30,
+        30
+      ],
+      "forward": -0.16436,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        31,
+        31
+      ],
+      "forward": -0.14878,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        32,
+        32
+      ],
+      "forward": -0.2543,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        33,
+        33
+      ],
+      "forward": -0.10667,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        34,
+        34
+      ],
+      "forward": -0.09344,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        35,
+        35
+      ],
+      "forward": -0.15057,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        36,
+        36
+      ],
+      "forward": -0.05742,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        37,
+        37
+      ],
+      "forward": -0.04745,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        38,
+        38
+      ],
+      "forward": -0.06479,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        39,
+        39
+      ],
+      "forward": -0.01922,
+      "right": 0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        15
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zz_bow_leap"
+      ]
+    },
+    {
+      "frames": [
+        21,
+        39
+      ],
+      "into": [
+        "zz_bow_1",
+        "zz_bow_pierce",
+        "zz_bow_scatter",
+        "zz_bow_leap",
+        "zz_bow_barrage",
+        "dodge",
+        "roll"
+      ]
+    }
+  ],
+  "move_cancel": 27,
+  "cast_walk_permille": 350,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "bow_guard",
+      "feet": "root"
+    },
+    {
+      "frame": 11,
+      "pose": "bow_pierce_stance",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 16,
+      "pose": "bow_release_1",
+      "ease": "in",
+      "feet": "root"
+    },
+    {
+      "frame": 26,
+      "pose": "bow_recovery_settle",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 39,
+      "pose": "bow_guard",
+      "ease": "in_out",
+      "feet": "root",
+      "path": "ik",
+      "step": {
+        "L": [
+          29,
+          36
+        ],
+        "R": [
+          30,
+          38
+        ]
+      }
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.4,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.1,
+        "damping": 0.76
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "bow_nock"
+    },
+    {
+      "frame": 2,
+      "name": "bow_draw"
+    },
+    {
+      "frame": 16,
+      "name": "arrow_release"
+    }
+  ]
+}

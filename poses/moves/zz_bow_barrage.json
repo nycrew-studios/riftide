@@ -1,0 +1,368 @@
+{
+  "schema": 1,
+  "move": "zz_bow_barrage",
+  "kind": "attack",
+  "scales_with": "arrow",
+  "notes": "R \u00e2\u20ac\u201d Nature Barrage (Ultimate): the 9CG pack's AS_Ultimate_Attack_All_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 4 shots; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 17,
+    "active": 18,
+    "recovery": 29
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    35
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 720,
+  "stamina_cost": 0,
+  "mana_cost": 45,
+  "hitboxes": [],
+  "projectiles": [],
+  "hazards": [
+    {
+      "frame": 18,
+      "radius": 3.2,
+      "fuse_frames": 18,
+      "damage": 55,
+      "reaction": "flinch",
+      "hitstop": 3,
+      "aim": "ground",
+      "aim_max_m": 15.0,
+      "from_height_m": 1.35
+    },
+    {
+      "frame": 29,
+      "radius": 3.2,
+      "fuse_frames": 28,
+      "damage": 55,
+      "reaction": "heavy_flinch",
+      "hitstop": 3,
+      "aim": "ground",
+      "aim_max_m": 15.0,
+      "from_height_m": 1.35
+    },
+    {
+      "frame": 35,
+      "radius": 3.2,
+      "fuse_frames": 38,
+      "damage": 75,
+      "reaction": "knockdown",
+      "hitstop": 6,
+      "aim": "ground",
+      "aim_max_m": 15.0,
+      "from_height_m": 1.35
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        1,
+        1
+      ],
+      "forward": 0.00243,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        2,
+        2
+      ],
+      "forward": 0.01535,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.01226,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": 0.01488,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.03668,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": 0.02092,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.02202,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": 0.04601,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": 0.02334,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": 0.02294,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        11,
+        11
+      ],
+      "forward": 0.04327,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        12,
+        12
+      ],
+      "forward": 0.01968,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        13,
+        13
+      ],
+      "forward": 0.01793,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        14,
+        14
+      ],
+      "forward": 0.0286,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        15,
+        15
+      ],
+      "forward": 0.00979,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        16,
+        16
+      ],
+      "forward": 0.00653,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": 0.0037,
+      "right": -0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        17
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zz_bow_leap"
+      ]
+    },
+    {
+      "frames": [
+        39,
+        64
+      ],
+      "into": [
+        "zz_bow_1",
+        "zz_bow_pierce",
+        "zz_bow_scatter",
+        "zz_bow_leap",
+        "dodge",
+        "roll"
+      ]
+    }
+  ],
+  "move_cancel": 45,
+  "cast_walk_permille": 300,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "bow_guard",
+      "feet": "root"
+    },
+    {
+      "frame": 16,
+      "pose": "bow_sky_raise",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 18,
+      "pose": "bow_release_1",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 45,
+      "pose": "bow_sky_raise",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 55,
+      "pose": "bow_recovery_settle",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 64,
+      "pose": "bow_guard",
+      "ease": "in_out",
+      "feet": "root",
+      "path": "ik",
+      "step": {
+        "L": [
+          52,
+          59
+        ],
+        "R": [
+          54,
+          62
+        ]
+      }
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.4,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.2,
+        "damping": 0.72
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "bow_nock"
+    },
+    {
+      "frame": 2,
+      "name": "bow_draw"
+    },
+    {
+      "frame": 18,
+      "name": "arrow_release"
+    },
+    {
+      "frame": 19,
+      "name": "bow_nock"
+    },
+    {
+      "frame": 20,
+      "name": "bow_draw"
+    },
+    {
+      "frame": 24,
+      "name": "arrow_release"
+    },
+    {
+      "frame": 25,
+      "name": "bow_nock"
+    },
+    {
+      "frame": 26,
+      "name": "bow_draw"
+    },
+    {
+      "frame": 29,
+      "name": "arrow_release"
+    },
+    {
+      "frame": 30,
+      "name": "bow_nock"
+    },
+    {
+      "frame": 31,
+      "name": "bow_draw"
+    },
+    {
+      "frame": 35,
+      "name": "arrow_release"
+    }
+  ]
+}

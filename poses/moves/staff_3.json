@@ -1,0 +1,301 @@
+{
+  "schema": 1,
+  "move": "staff_3",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "Astral Cataclysm Hit 3 \u00e2\u20ac\u201d Twin Comets: the 9CG pack's AS_Combo_Attack_01 step 3 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 8,
+    "active": 3,
+    "recovery": 9
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    11
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 9,
+      "speed_mps": 31,
+      "radius": 0.58,
+      "lifetime_frames": 38,
+      "damage": 22,
+      "reaction": "flinch",
+      "hitstop": 1,
+      "from_height_m": 1.25,
+      "from_forward_m": 0.56
+    },
+    {
+      "frame": 9,
+      "speed_mps": 31,
+      "radius": 0.58,
+      "lifetime_frames": 38,
+      "damage": 22,
+      "reaction": "flinch",
+      "hitstop": 2,
+      "from_height_m": 1.31,
+      "from_forward_m": 0.56
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.01051,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": 0.20483,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": 0.16026,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": 0.20857,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        11,
+        11
+      ],
+      "forward": 0.21736,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        12,
+        12
+      ],
+      "forward": 0.03469,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        13,
+        13
+      ],
+      "forward": 0.03156,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        14,
+        14
+      ],
+      "forward": 0.08336,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        15,
+        15
+      ],
+      "forward": 0.05396,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        16,
+        16
+      ],
+      "forward": 0.05422,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": 0.10836,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        18,
+        18
+      ],
+      "forward": 0.05376,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        19,
+        19
+      ],
+      "forward": 0.05326,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        20,
+        20
+      ],
+      "forward": 0.10414,
+      "right": 0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        8
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        15,
+        20
+      ],
+      "into": [
+        "wz_blink",
+        "wz_nova",
+        "wz_shatter",
+        "wz_tempest",
+        "wz_meteor",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    },
+    {
+      "frames": [
+        15,
+        20
+      ],
+      "into": [
+        "z_staff_4"
+      ]
+    }
+  ],
+  "move_cancel": 20,
+  "cast_walk_permille": 1000,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "wz_crescent_follow",
+      "feet": "root"
+    },
+    {
+      "frame": 3,
+      "pose": "wz_comets_gather",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 7,
+      "pose": "wz_comets_release",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 12,
+      "pose": "wz_comets_follow",
+      "ease": "in_out",
+      "feet": "root"
+    },
+    {
+      "frame": 20,
+      "pose": "staff_guard",
+      "ease": "in_out",
+      "feet": "root"
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest",
+      "LeftShoulder",
+      "RightShoulder"
+    ],
+    "lag_frames": 0.7,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.3,
+        "damping": 0.72
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 2,
+      "name": "cast_gather"
+    },
+    {
+      "frame": 6,
+      "name": "swing_start"
+    },
+    {
+      "frame": 8,
+      "name": "trail_on"
+    },
+    {
+      "frame": 9,
+      "name": "cast_release"
+    },
+    {
+      "frame": 9,
+      "name": "contact"
+    },
+    {
+      "frame": 13,
+      "name": "trail_off"
+    }
+  ]
+}

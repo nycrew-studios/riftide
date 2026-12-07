@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "move": "bulwark_sweep",
+  "kind": "attack",
+  "notes": "The Remnant Bulwark's sweep (v1, docs/v1/design.md Enemies; provisional): SKILL_E, the wide slow one to bait. A 45-frame windup with super armor (frames 1-45), 8 active frames over 220 deg (-110 to 110; the blade sweeps -13 to 45 deg: hit_margin_deg 100 states the rest, #176), 2.2 m on the grunt's body (3.19 m at x1.45), 90 damage, push_stagger, then a 75-frame recovery: the punish. The grunt slash's animation with the windup held. 180-frame cooldown. The telegraph event on f20 flashes the attack tell 26 frames before the first active frame (docs/design/new-world-reactions.md P2, F7, #2148; provisional).",
+  "fps": 60,
+  "phases": { "startup": 45, "active": 8, "recovery": 75 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "push_stagger",
+  "hitboxes": [
+    { "frames": [46, 53], "shape": "arc", "reach": [0.0, 2.2], "angles": [-110, 110], "height": [0.4, 2.25], "margin": 0.1, "hit_margin": 0.7, "hit_margin_deg": 100, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [42, 50], "forward": 0.3, "right": 0, "ease": "linear" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 30], "max_deg_per_frame": 3 },
+  "carry": null,
+  "armor": [{ "frames": [1, 45], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 16, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 42, "pose": "g_slash_cock", "anticipation": 0.1, "ease": "in_out" },
+    { "frame": 46, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 49, "pose": "g_slash_cut_mid", "ease": "linear" },
+    {
+      "frame": 53,
+      "pose": "g_slash_cut_lo",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.12, 0, 0.47] } },
+      "step": { "L": [42, 50] }
+    },
+    {
+      "frame": 64,
+      "pose": "l1_swing_follow",
+      "ease": "out",
+      "overshoot": 0.12,
+      "feet": { "R": { "at": [0.16, 0, 0.12] } },
+      "step": { "R": [48, 58] }
+    },
+    { "frame": 100, "pose": "l1_swing_follow", "ease": "in_out" },
+    { "frame": 128, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"],
+    "lag_frames": 0.6,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 0.5 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 20, "name": "telegraph" },
+    { "frame": 43, "name": "swing_start" },
+    { "frame": 44, "name": "trail_on" },
+    { "frame": 46, "name": "contact" },
+    { "frame": 54, "name": "trail_off" }
+  ]
+}

@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "move": "zzzz_as_execute",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Assassin ultimate (#1759, Assassinate): the 9CG pack's AS_Execution_01_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 blow of 160; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 14,
+    "active": 4,
+    "recovery": 26
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    1
+  ],
+  "damage": 160,
+  "reaction": "knockdown",
+  "hitstop": 6,
+  "cooldown_frames": 600,
+  "stamina_cost": 0,
+  "mana_cost": 40,
+  "hitboxes": [
+    {
+      "frames": [
+        15,
+        18
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.3
+      ],
+      "angles": [
+        -30,
+        178.1
+      ],
+      "height": [
+        0.4,
+        3.1
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 6,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        19,
+        19
+      ],
+      "forward": -0.00834,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        20,
+        20
+      ],
+      "forward": -0.16925,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        21,
+        21
+      ],
+      "forward": -0.15136,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        22,
+        22
+      ],
+      "forward": -0.17457,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        23,
+        23
+      ],
+      "forward": -0.36364,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        24,
+        24
+      ],
+      "forward": -0.15861,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        25,
+        25
+      ],
+      "forward": -0.12234,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        26,
+        26
+      ],
+      "forward": -0.08982,
+      "right": 0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        4
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        22,
+        44
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        22,
+        44
+      ],
+      "into": [
+        "zzzz_as_1",
+        "zzzz_as_step",
+        "zzzz_as_blossom",
+        "zzzz_as_fan",
+        "zzzz_as_back",
+        "zzzz_as_vanish",
+        "jump"
+      ]
+    }
+  ],
+  "move_cancel": 28,
+  "steer": null,
+  "carry": {
+    "fraction": 0.7,
+    "frames": 8
+  },
+  "armor": [
+    {
+      "frames": [
+        1,
+        14
+      ],
+      "ignores": [
+        "flinch"
+      ]
+    }
+  ],
+  "charge": null,
+  "events": [
+    {
+      "frame": 12,
+      "name": "swing_start"
+    },
+    {
+      "frame": 14,
+      "name": "trail_on"
+    },
+    {
+      "frame": 15,
+      "name": "contact"
+    },
+    {
+      "frame": 20,
+      "name": "trail_off"
+    }
+  ],
+  "target_bonus": {
+    "reaction": "stagger",
+    "damage_mult": 1.5
+  }
+}

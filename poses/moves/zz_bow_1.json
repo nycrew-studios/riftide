@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "move": "zz_bow_1",
+  "kind": "attack",
+  "scales_with": "arrow",
+  "notes": "Emerald Volley Hit 1 \u00e2\u20ac\u201d Begin Draw: the 9CG pack's AS_Combo_Attack_01 step 1 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 6,
+    "active": 2,
+    "recovery": 13
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    8
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 7,
+      "speed_mps": 42,
+      "radius": 0.45,
+      "lifetime_frames": 34,
+      "gravity": 1.2,
+      "damage": 30,
+      "reaction": "flinch",
+      "hitstop": 2,
+      "from_height_m": 1.36,
+      "from_forward_m": 0.68
+    }
+  ],
+  "root_motion": [],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        6
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zz_bow_leap"
+      ]
+    },
+    {
+      "frames": [
+        12,
+        21
+      ],
+      "into": [
+        "zz_bow_2",
+        "zz_bow_pierce",
+        "zz_bow_scatter",
+        "zz_bow_barrage"
+      ]
+    }
+  ],
+  "move_cancel": 21,
+  "cast_walk_permille": 850,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "bow_guard"
+    },
+    {
+      "frame": 6,
+      "pose": "bow_draw_1",
+      "ease": "out"
+    },
+    {
+      "frame": 7,
+      "pose": "bow_release_1",
+      "ease": "out"
+    },
+    {
+      "frame": 13,
+      "pose": "bow_recovery_settle",
+      "ease": "in_out"
+    },
+    {
+      "frame": 21,
+      "pose": "bow_guard",
+      "ease": "in_out"
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.5,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.1,
+        "damping": 0.75
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "bow_nock"
+    },
+    {
+      "frame": 2,
+      "name": "bow_draw"
+    },
+    {
+      "frame": 7,
+      "name": "arrow_release"
+    }
+  ]
+}

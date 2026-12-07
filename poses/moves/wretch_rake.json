@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "move": "wretch_rake",
+  "kind": "attack",
+  "notes": "The Marrow Wretch's rake (v1 creatures; provisional): SKILL_E, three swipes in a row. 12 / 30 / 26, 16 damage per swipe (48 if all three land), each a flinch, one hit per window (frames 13-15, 27-29, 40-42, groups 0-2), each arc reaching 1.8 m and the widest animgen --fit-arcs allows on that swipe of the generated clip at hit_margin 0.3 m / 15 deg (the first two lean right, the third is centred). The flinches hold a player who stands in it; a dodge between swipes escapes. It steps in 0.3 m on the last swipe only. 120-frame cooldown, so two never come back to back. The generated clip borrows the grunt slash's poses three times; with the creatures pack present its clip is the pack's Attack_2 (tools/uebridge/creatures_clipmap.json).",
+  "fps": 60,
+  "phases": { "startup": 12, "active": 30, "recovery": 26 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "flinch",
+  "hitboxes": [
+    { "frames": [13, 15], "shape": "arc", "reach": [0.0, 1.8], "angles": [-10, 46], "height": [0.6, 2.2], "margin": 0.1, "hit_margin": 0.3, "hit_margin_deg": 15, "group": 0 },
+    { "frames": [27, 29], "shape": "arc", "reach": [0.0, 1.8], "angles": [-6, 57], "height": [0.7, 2.2], "margin": 0.1, "hit_margin": 0.3, "hit_margin_deg": 15, "group": 1 },
+    { "frames": [40, 42], "shape": "arc", "reach": [0.0, 1.8], "angles": [-33, 42], "height": [0.4, 2.2], "margin": 0.1, "hit_margin": 0.3, "hit_margin_deg": 15, "group": 2 }
+  ],
+  "root_motion": [
+    { "frames": [38, 41], "forward": 0.3, "right": 0, "ease": "linear" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 10], "max_deg_per_frame": 6 },
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 6, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 11, "pose": "g_slash_cock", "anticipation": 0.1, "ease": "in_out" },
+    { "frame": 13, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 14, "pose": "g_slash_cut_mid", "ease": "linear" },
+    { "frame": 15, "pose": "g_slash_cut_lo", "ease": "linear" },
+    { "frame": 20, "pose": "g_slash_windup", "ease": "in_out" },
+    { "frame": 25, "pose": "g_slash_cock", "ease": "in_out" },
+    { "frame": 27, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 28, "pose": "g_slash_cut_mid", "ease": "linear" },
+    { "frame": 29, "pose": "g_slash_cut_lo", "ease": "linear" },
+    { "frame": 33, "pose": "g_slash_windup", "ease": "in_out" },
+    { "frame": 38, "pose": "g_slash_cock", "ease": "in_out" },
+    { "frame": 40, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 41, "pose": "g_slash_cut_mid", "ease": "linear" },
+    {
+      "frame": 42,
+      "pose": "g_slash_cut_lo",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.12, 0, 0.47] } },
+      "step": { "L": [37, 41] }
+    },
+    {
+      "frame": 50,
+      "pose": "l1_swing_follow",
+      "ease": "out",
+      "overshoot": 0.12,
+      "feet": { "R": { "at": [0.16, 0, 0.12] } },
+      "step": { "R": [39, 46] }
+    },
+    { "frame": 68, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"],
+    "lag_frames": 0.6,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 1.0 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 11, "name": "swing_start" },
+    { "frame": 13, "name": "contact" },
+    { "frame": 25, "name": "swing_start" },
+    { "frame": 27, "name": "contact" },
+    { "frame": 38, "name": "swing_start" },
+    { "frame": 40, "name": "contact" }
+  ]
+}

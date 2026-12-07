@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "move": "bell_cleave",
+  "kind": "attack",
+  "notes": "The Bellwarden's cleave (v1, docs/v1/design.md The Bellwarden; provisional): a wide sweep of the clapper, LIGHT. 40-frame windup with super armor against every reaction (frames 1-40), 6 active frames, 40 of recovery. The arc is 160 deg wide (-80 to 80) and reaches 2.1 m on the grunt (the blade sweeps -14 to 40 deg and 1.4 m: hit_margin 0.6 m and hit_margin_deg 66 state the clapper's wider reach, #176)'s body, 3.6 m at the boss's x1.7; 110 damage and a push_stagger on the player (decisions.md: no knockdowns on the player). The animation is the grunt slash's (g_slash_*) with the windup held long so it reads from far away; the telegraph event at frame 4 starts the ground decal (game/presentation/feedback/telegraphs.gd), which fills until frame 41.",
+  "fps": 60,
+  "phases": { "startup": 40, "active": 6, "recovery": 40 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "push_stagger",
+  "cooldown_frames": 0,
+  "hitboxes": [
+    { "frames": [41, 46], "shape": "arc", "reach": [0.0, 2.1], "angles": [-80, 80], "height": [0.4, 2.25], "margin": 0.1, "hit_margin": 0.6, "hit_margin_deg": 66, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [38, 44], "forward": 0.3, "right": 0, "ease": "linear" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 30], "max_deg_per_frame": 4 },
+  "carry": null,
+  "armor": [{ "frames": [1, 40], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 14, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 36, "pose": "g_slash_cock", "anticipation": 0.1, "ease": "in_out" },
+    { "frame": 41, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 43, "pose": "g_slash_cut_mid", "ease": "linear" },
+    {
+      "frame": 46,
+      "pose": "g_slash_cut_lo",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.12, 0, 0.47] } },
+      "step": { "L": [36, 44] }
+    },
+    {
+      "frame": 56,
+      "pose": "l1_swing_follow",
+      "ease": "out",
+      "overshoot": 0.12,
+      "feet": { "R": { "at": [0.16, 0, 0.12] } },
+      "step": { "R": [42, 50] }
+    },
+    { "frame": 70, "pose": "l1_swing_follow", "ease": "in_out" },
+    { "frame": 86, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"],
+    "lag_frames": 0.6,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 1.0 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 4, "name": "telegraph" },
+    { "frame": 38, "name": "swing_start" },
+    { "frame": 39, "name": "trail_on" },
+    { "frame": 41, "name": "contact" },
+    { "frame": 47, "name": "trail_off" }
+  ]
+}

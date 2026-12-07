@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "move": "zzz_sw_phantom",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Swordmaster skill (#1437, Phantom Step): evasive i-frame dash-slash (invulnerable f2-12, 4.6 m surge) that slips incoming blows and delivers a staggering cross-cut (95 damage, stagger). 6.5 s cooldown, 15 stamina.",
+  "fps": 60,
+  "phases": { "startup": 10, "active": 5, "recovery": 17 },
+  "from_idle": true,
+  "facing": "aim",
+  "reaction": "stagger",
+  "mana_cost": 0,
+  "invulnerable": [2, 12],
+  "hitboxes": [
+    {
+      "frames": [11, 15],
+      "shape": "arc",
+      "reach": [0.0, 2.2],
+      "angles": [-47, 44],
+      "height": [0.25, 2.45],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 15,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    { "frames": [2, 12], "forward": 4.6, "right": 0.0, "ease": "out" }
+  ],
+  "cancel": [
+    { "frames": [1, 8], "into": ["dodge", "roll"] },
+    { "frames": [16, 32], "into": ["dodge", "roll", "block"] },
+    {
+      "frames": [18, 32],
+      "into": ["light_1", "jump", "backstep_slash", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "ember_bolt", "flame_pillar", "searing_channel"]
+    }
+  ],
+  "move_cancel": 23,
+  "steer": null,
+  "carry": { "fraction": 0.8, "frames": 6 },
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 9, "pose": "l1_windup", "ease": "out", "feet": "root" },
+    { "frame": 11, "pose": "l1_cut_hi", "ease": "linear", "feet": "root" },
+    { "frame": 13, "pose": "l1_cut_mid", "ease": "linear", "feet": "root" },
+    { "frame": 15, "pose": "l1_cut_lo", "ease": "linear", "feet": "root" },
+    { "frame": 20, "pose": "l1_follow", "ease": "out", "feet": "root" },
+    { "frame": 32, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik", "step": { "L": [22, 29], "R": [23, 30] } }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.1, "damping": 0.72 }]
+  },
+  "events": [
+    { "frame": 2, "name": "dash" },
+    { "frame": 9, "name": "trail_on" },
+    { "frame": 11, "name": "swing_start" },
+    { "frame": 12, "name": "contact" },
+    { "frame": 17, "name": "trail_off" }
+  ],
+  "aim_frames": [1, 1]
+}

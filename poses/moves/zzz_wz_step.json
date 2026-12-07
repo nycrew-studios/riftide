@@ -1,0 +1,328 @@
+{
+  "schema": 1,
+  "move": "zzz_wz_step",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "Wizard skill (#1437, Astral Step): the 9CG pack's AS_Combo_Attack_03_04_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 1,
+    "active": 4,
+    "recovery": 15
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    10
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 330,
+  "stamina_cost": 10,
+  "mana_cost": 20,
+  "invulnerable": [
+    2,
+    10
+  ],
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 2,
+      "speed_mps": 35,
+      "radius": 0.62,
+      "lifetime_frames": 32,
+      "damage": 45,
+      "reaction": "flinch",
+      "hitstop": 3,
+      "from_height_m": 1.4,
+      "from_forward_m": 0.6
+    }
+  ],
+  "hazards": [
+    {
+      "frame": 2,
+      "radius": 2.3,
+      "fuse_frames": 16,
+      "damage": 95,
+      "reaction": "stagger",
+      "hitstop": 4
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": -0.02029,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": -0.05737,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": -0.20491,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": -0.22885,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": -0.25889,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": -0.53121,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": -0.23123,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": -0.17295,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        11,
+        11
+      ],
+      "forward": -0.24451,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        12,
+        12
+      ],
+      "forward": -0.11196,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        13,
+        13
+      ],
+      "forward": -0.10743,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        14,
+        14
+      ],
+      "forward": -0.20012,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        15,
+        15
+      ],
+      "forward": -0.09323,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        16,
+        16
+      ],
+      "forward": -0.08868,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": -0.16439,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        18,
+        18
+      ],
+      "forward": -0.07588,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        19,
+        19
+      ],
+      "forward": -0.07167,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        20,
+        20
+      ],
+      "forward": -0.13139,
+      "right": -0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        9,
+        20
+      ],
+      "into": [
+        "staff_1",
+        "wz_blink",
+        "wz_nova",
+        "wz_shatter",
+        "wz_tempest",
+        "wz_meteor",
+        "dodge",
+        "roll"
+      ]
+    }
+  ],
+  "move_cancel": 15,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "staff_guard",
+      "feet": "root"
+    },
+    {
+      "frame": 4,
+      "pose": "wz_surge_glide",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 10,
+      "pose": "wz_needle_snap",
+      "ease": "in",
+      "feet": "root"
+    },
+    {
+      "frame": 14,
+      "pose": "wz_needle_follow",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 20,
+      "pose": "staff_guard",
+      "ease": "in_out",
+      "feet": "root",
+      "path": "ik",
+      "step": {
+        "L": [
+          14,
+          19
+        ],
+        "R": [
+          15,
+          19
+        ]
+      }
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.3,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.1,
+        "damping": 0.72
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "swing_start"
+    },
+    {
+      "frame": 1,
+      "name": "trail_on"
+    },
+    {
+      "frame": 2,
+      "name": "cast_gather"
+    },
+    {
+      "frame": 2,
+      "name": "contact"
+    },
+    {
+      "frame": 7,
+      "name": "trail_off"
+    },
+    {
+      "frame": 10,
+      "name": "cast_release"
+    }
+  ]
+}

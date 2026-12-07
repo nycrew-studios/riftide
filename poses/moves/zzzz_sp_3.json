@@ -1,0 +1,416 @@
+{
+  "schema": 1,
+  "move": "zzzz_sp_3",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Spear chain 3 (#1767, Twin Thrust): the 9CG pack's AS_Combo_Attack_01 step 3 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 2 blows of 26; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 7,
+    "active": 15,
+    "recovery": 17
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    1
+  ],
+  "damage": 26,
+  "reaction": "flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "hitboxes": [
+    {
+      "frames": [
+        8,
+        12
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        3.0
+      ],
+      "angles": [
+        -180.0,
+        180.0
+      ],
+      "height": [
+        0.4,
+        1.8
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 4,
+      "group": 0
+    },
+    {
+      "frames": [
+        20,
+        22
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        3.0
+      ],
+      "angles": [
+        -180.0,
+        180.0
+      ],
+      "height": [
+        0.4,
+        1.8
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 4,
+      "group": 1
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        1,
+        1
+      ],
+      "forward": 0.06995,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        2,
+        2
+      ],
+      "forward": 0.10313,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.03572,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": 0.02098,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.10654,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": 0.09787,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.10314,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": 0.17098,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": 0.04989,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": 0.03336,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        11,
+        11
+      ],
+      "forward": 0.05057,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        12,
+        12
+      ],
+      "forward": 0.03394,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        13,
+        13
+      ],
+      "forward": 0.05086,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        14,
+        14
+      ],
+      "forward": 0.13654,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        15,
+        15
+      ],
+      "forward": 0.08675,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        16,
+        16
+      ],
+      "forward": 0.10729,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": 0.38001,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        18,
+        18
+      ],
+      "forward": 0.30208,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        19,
+        19
+      ],
+      "forward": 0.1547,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        20,
+        20
+      ],
+      "forward": 0.24117,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        21,
+        21
+      ],
+      "forward": 0.79312,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        22,
+        22
+      ],
+      "forward": 0.98923,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        23,
+        23
+      ],
+      "forward": 0.57812,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        24,
+        24
+      ],
+      "forward": 0.20552,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        25,
+        25
+      ],
+      "forward": 0.16004,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        26,
+        26
+      ],
+      "forward": 0.52528,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        27,
+        27
+      ],
+      "forward": 0.17881,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        28,
+        28
+      ],
+      "forward": 0.12322,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        29,
+        29
+      ],
+      "forward": 0.08358,
+      "right": -0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        4
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzz_sp_guard"
+      ]
+    },
+    {
+      "frames": [
+        26,
+        39
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzz_sp_guard"
+      ]
+    },
+    {
+      "frames": [
+        26,
+        39
+      ],
+      "into": [
+        "zzzz_sp_4",
+        "zzzz_sp_charge",
+        "zzzz_sp_whirl",
+        "zzzz_sp_pierce",
+        "zzzz_sp_vault",
+        "zzzz_sp_hurl"
+      ]
+    }
+  ],
+  "move_cancel": 35,
+  "steer": null,
+  "carry": {
+    "fraction": 0.7,
+    "frames": 8
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 5,
+      "name": "swing_start"
+    },
+    {
+      "frame": 7,
+      "name": "trail_on"
+    },
+    {
+      "frame": 8,
+      "name": "contact"
+    },
+    {
+      "frame": 14,
+      "name": "trail_off"
+    },
+    {
+      "frame": 17,
+      "name": "swing_start"
+    },
+    {
+      "frame": 19,
+      "name": "trail_on"
+    },
+    {
+      "frame": 20,
+      "name": "contact"
+    },
+    {
+      "frame": 24,
+      "name": "trail_off"
+    }
+  ]
+}

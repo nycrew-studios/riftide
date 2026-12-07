@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "move": "zzzz_sp_dive",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Spear skill (#1767, Skyfall Dive): the 9CG pack's AS_Attack_Air_to_Floor_01_Start_Seq + AS_Attack_Air_to_Floor_01_Loop_Seq + AS_Attack_Air_to_Floor_01_End_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 blow of 90; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 14,
+    "active": 3,
+    "recovery": 23
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    1
+  ],
+  "damage": 90,
+  "reaction": "knockdown",
+  "hitstop": 5,
+  "cooldown_frames": 420,
+  "stamina_cost": 0,
+  "mana_cost": 20,
+  "hitboxes": [
+    {
+      "frames": [
+        15,
+        17
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.3
+      ],
+      "angles": [
+        -63.1,
+        76.9
+      ],
+      "height": [
+        0.0,
+        2.0
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 6,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        3,
+        16
+      ],
+      "forward": 4.5,
+      "right": 0.0,
+      "ease": "in_out"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        4
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzz_sp_guard"
+      ]
+    },
+    {
+      "frames": [
+        21,
+        40
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzz_sp_guard"
+      ]
+    },
+    {
+      "frames": [
+        21,
+        40
+      ],
+      "into": [
+        "zzzz_sp_1",
+        "zzzz_sp_charge",
+        "zzzz_sp_whirl",
+        "zzzz_sp_pierce",
+        "zzzz_sp_vault",
+        "zzzz_sp_hurl",
+        "jump"
+      ]
+    }
+  ],
+  "move_cancel": 27,
+  "steer": null,
+  "carry": {
+    "fraction": 0.7,
+    "frames": 8
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 3,
+      "name": "dash"
+    },
+    {
+      "frame": 12,
+      "name": "swing_start"
+    },
+    {
+      "frame": 14,
+      "name": "trail_on"
+    },
+    {
+      "frame": 15,
+      "name": "contact"
+    },
+    {
+      "frame": 17,
+      "name": "ground_impact"
+    },
+    {
+      "frame": 19,
+      "name": "trail_off"
+    }
+  ],
+  "drop": {
+    "frames": [
+      1,
+      16
+    ],
+    "ease": "in_out",
+    "min_height_m": 0.0,
+    "boost_m": 1.8,
+    "lift_frames": 7
+  },
+  "hazards": [
+    {
+      "frame": 15,
+      "radius": 2.4,
+      "fuse_frames": 2,
+      "damage": 45,
+      "reaction": "knockdown",
+      "hitstop": 5
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "notes": "The Spear Warrior's two skill trees (skills_v2 step 5, schema 2; docs/research/skill-loadout.md 4, 6.1). The one source of the trees: docs/design/skill-trees/ is generated from this file (make skill-pages) and tools/skills/check_trees.py checks it in make check. root: always learned, 0 points; base_moves are every move the kind binds outside the skill keys (actors.json), never locked. nodes: flat, each in one of the two trees; type active (one move, a role cc or damage; the only bindable type), upgrade (needs its parent active), passive or ultimate (needs skills/rules.json ultimate_gate_points spent in its tree). Every node costs rules.json node_points; a node in row r needs a learned node in row r-1 of its tree. Upgrades, passives and ultimates do nothing yet (their mods come with the passive module, step 7); kind says what they wait on. cd_proposed is the proposed cooldown in seconds (the design pages show it beside the move file's). Ids are unique across every class's file. parked: actives kept as move files only, locked. builds: sample 20-point builds the checker proves legal. marrow_refunds: the gold a pre-#1021 Ledger gets back for each old node id it learned with marrow (SkillTree.refund_marrow).",
+  "id": "spear",
+  "name": "Spear Warrior",
+  "weapon": "Spear",
+  "crest": "spear",
+  "summary": "Reach and the sweep, a guard that never parries. Hold them at the spear's length, or drive through their guard.",
+  "source": "docs/research/skill-loadout.md section 5.5",
+  "root": {
+    "id": "spear_oath",
+    "name": "Spear",
+    "text": "Always yours, 0 points. No heavy attack and no parry (2026-11-26).",
+    "base_moves": ["zzzz_sp_1", "zzzz_sp_2", "zzzz_sp_3", "zzzz_sp_4", "zzzz_sp_5", "zzzz_sp_guard", "dodge", "roll", "z_double_jump", "jump"],
+    "moves": [
+      { "key": "LMB", "name": "Light chain", "text": "Four strokes at reach, out to 2.7-3.0 m, tap or hold to repeat; the fourth stroke finishes the chain." },
+      { "key": "RMB", "name": "Spear guard", "text": "Hold: blocks the front 150 degrees; hits cost 0.55 stamina per damage instead of health; it never parries." },
+      { "key": "Shift + dir", "name": "Dodge and roll", "text": "A stamina dodge in the pressed direction, or a roll." },
+      { "key": "Space", "name": "Jump", "text": "Grounded jump." },
+      { "key": "Space, Space", "name": "Double jump", "text": "A second jump in the air." }
+    ]
+  },
+  "trees": [
+    { "id": "sp_zoner", "name": "Zoner", "identity": "Control at reach" },
+    { "id": "sp_impaler", "name": "Impaler", "identity": "Pressure and guard breaking" }
+  ],
+  "nodes": [
+    { "id": "whirlwind_sweep", "name": "Whirlwind Sweep", "tree": "sp_zoner", "type": "active", "role": "cc", "move": "zzzz_sp_whirl", "row": 0, "col": 2, "icon": "spin", "cd_proposed": 10, "text": "Four sweeps of about 15 damage each; the last knocks down. 15 mana (was 30).", "note": "Role fix: 20 per sweep down to about 15. The cooldown stays low on purpose, like New World's Sweep: it takes over the removed Low Sweep heavy's job (4 x 20, knockdown, no cooldown)." },
+    { "id": "javelin_hurl", "name": "Javelin Hurl", "tree": "sp_zoner", "type": "active", "role": "cc", "move": "zzzz_sp_hurl", "row": 1, "col": 0, "icon": "spear", "cd_proposed": 14, "text": "Hurl a javelin for about 70 damage that staggers. 25 mana.", "note": "Role fix: 110 down to about 70 damage." },
+    { "id": "pole_vault", "name": "Pole Vault", "tree": "sp_zoner", "type": "active", "role": "damage", "move": "zzzz_sp_vault", "row": 2, "col": 4, "icon": "leap", "cd_proposed": 11, "text": "Vault on the spear, untouchable from frame 3 to 14, landing with a 30-damage jolt that flinches. 20 stamina.", "note": "Damage (utility): a no-hit utility move until Hiran decides on a third role value." },
+    { "id": "tenacious_sweep", "name": "Tenacious Sweep", "tree": "sp_zoner", "type": "upgrade", "parent": "whirlwind_sweep", "row": 1, "col": 2, "icon": "armour", "kind": "num", "text": "Whirlwind Sweep is armoured against flinch through its startup." },
+    { "id": "coup_de_grace", "name": "Coup de Grace", "tree": "sp_zoner", "type": "upgrade", "parent": "whirlwind_sweep", "row": 2, "col": 2, "icon": "skull", "kind": "num", "text": "Your next light hit within 1.5 s of Whirlwind Sweep deals +30% to a knocked-down target.", "note": "Was +50%, over the per-hit cap (section 6.8)." },
+    { "id": "forceful_impact", "name": "Forceful Impact", "tree": "sp_zoner", "type": "upgrade", "parent": "javelin_hurl", "row": 2, "col": 0, "icon": "slam", "kind": "num", "text": "Javelin Hurl knocks down instead of staggering when it hits from 10 m or more.", "note": "A conditional reaction swap (P4f)." },
+    { "id": "refreshing_precision", "name": "Refreshing Precision", "tree": "sp_zoner", "type": "upgrade", "parent": "javelin_hurl", "row": 3, "col": 0, "icon": "hourglass", "kind": "num", "text": "A Javelin Hurl hit refunds 25% of its cooldown." },
+    { "id": "long_vault", "name": "Long Vault", "tree": "sp_zoner", "type": "upgrade", "parent": "pole_vault", "row": 3, "col": 4, "icon": "boot", "kind": "distance", "text": "Pole Vault carries you 1.2 m further." },
+    { "id": "light_landing", "name": "Light Landing", "tree": "sp_zoner", "type": "upgrade", "parent": "pole_vault", "row": 4, "col": 4, "icon": "star", "kind": "trait:land", "text": "Landing from Pole Vault restores 20 stamina.", "note": "A trait on the land trigger." },
+    { "id": "reach_advantage", "name": "Reach Advantage", "tree": "sp_zoner", "type": "passive", "row": 0, "col": 0, "icon": "target", "kind": "num", "text": "Abilities deal +15% to targets 2.5 m or more away." },
+    { "id": "keep_down", "name": "Keep Down", "tree": "sp_zoner", "type": "passive", "row": 0, "col": 4, "icon": "bolt", "kind": "num", "text": "A hit on a knocked-down target restores 5 stamina." },
+    { "id": "steady_guard", "name": "Steady Guard", "tree": "sp_zoner", "type": "passive", "row": 1, "col": 4, "icon": "shield", "kind": "num", "text": "Blocked hits cost 15% less stamina (0.55 down to 0.47 per damage)." },
+    { "id": "zone_denial", "name": "Zone Denial", "tree": "sp_zoner", "type": "passive", "row": 3, "col": 1, "icon": "hourglass", "kind": "trait:targets_hit_at_least", "text": "A crowd-control hit on 2 or more targets refunds 1 s of every bar cooldown." },
+    { "id": "pinned", "name": "Pinned", "tree": "sp_zoner", "type": "passive", "row": 3, "col": 3, "icon": "chain", "kind": "status:slow", "text": "Ability hits on a staggered target slow it 20% for 2 s." },
+    { "id": "brace", "name": "Brace", "tree": "sp_zoner", "type": "passive", "row": 4, "col": 1, "icon": "armour", "kind": "num", "text": "After blocking a hit, your next ability within 3 s is armoured against flinch." },
+    { "id": "reserved_strength", "name": "Reserved Strength", "tree": "sp_zoner", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "num", "text": "Deal +25% damage while your stamina is full." },
+    { "id": "spear_charge", "name": "Spear Charge", "tree": "sp_impaler", "type": "active", "role": "damage", "move": "zzzz_sp_charge", "row": 0, "col": 2, "icon": "rush", "cd_proposed": 11, "text": "An armoured charge of 4 blows across 11 m; the last pushes back with a stagger. 20 stamina.", "note": "Role fix: the last blow's knockdown becomes a push stagger." },
+    { "id": "hundred_thrusts", "name": "Hundred Thrusts", "tree": "sp_impaler", "type": "active", "role": "damage", "move": "zzzz_sp_flurry", "row": 1, "col": 0, "icon": "stab", "cd_proposed": 11, "text": "4 thrusts of 28 damage; the last pushes back with a stagger. 15 stamina." },
+    { "id": "piercing_lunge", "name": "Piercing Lunge", "tree": "sp_impaler", "type": "active", "role": "damage", "move": "zzzz_sp_pierce", "row": 2, "col": 4, "icon": "shieldbreak", "cd_proposed": 10, "text": "4 blows of 24 damage over 8 m, each one breaking a raised guard; the last heavy-flinches. 15 stamina. The class's only guard breaker.", "note": "Role fix: the last blow's stagger becomes a heavy flinch." },
+    { "id": "unshaken", "name": "Unshaken", "tree": "sp_impaler", "type": "upgrade", "parent": "spear_charge", "row": 1, "col": 2, "icon": "armour", "kind": "num", "text": "Spear Charge's armour also ignores heavy flinch." },
+    { "id": "follow_through", "name": "Follow Through", "tree": "sp_impaler", "type": "upgrade", "parent": "spear_charge", "row": 2, "col": 2, "icon": "skull", "kind": "num", "text": "Spear Charge deals +30% to targets below 50% health." },
+    { "id": "rupturing_strikes", "name": "Rupturing Strikes", "tree": "sp_impaler", "type": "upgrade", "parent": "hundred_thrusts", "row": 2, "col": 0, "icon": "stack", "kind": "num", "text": "Each Hundred Thrusts hit on the same target deals +8% more than the last.", "note": "A counter." },
+    { "id": "impactful_strikes", "name": "Impactful Strikes", "tree": "sp_impaler", "type": "upgrade", "parent": "hundred_thrusts", "row": 3, "col": 0, "icon": "burst", "kind": "status:weaken", "text": "Hundred Thrusts hits weaken the target 15% for 4 s." },
+    { "id": "deep_wound", "name": "Deep Wound", "tree": "sp_impaler", "type": "upgrade", "parent": "piercing_lunge", "row": 3, "col": 4, "icon": "wave", "kind": "status:rend", "text": "Piercing Lunge hits rend the target 10% for 4 s." },
+    { "id": "breaking_point", "name": "Breaking Point", "tree": "sp_impaler", "type": "upgrade", "parent": "piercing_lunge", "row": 4, "col": 4, "icon": "hourglass", "kind": "num", "text": "Breaking a guard with Piercing Lunge refunds 40% of its cooldown." },
+    { "id": "driving_thrust", "name": "Driving Thrust", "tree": "sp_impaler", "type": "passive", "row": 0, "col": 0, "icon": "spear", "kind": "num", "text": "Abilities deal +10% to a target in a push stagger or a stagger." },
+    { "id": "iron_lung", "name": "Iron Lung", "tree": "sp_impaler", "type": "passive", "row": 0, "col": 4, "icon": "bolt", "kind": "num", "text": "An ability hit restores 4 stamina." },
+    { "id": "opening_strike", "name": "Opening Strike", "tree": "sp_impaler", "type": "passive", "row": 1, "col": 4, "icon": "heart", "kind": "num", "text": "Deal +20% to targets at full health." },
+    { "id": "guard_crusher", "name": "Guard Crusher", "tree": "sp_impaler", "type": "passive", "row": 3, "col": 1, "icon": "shield", "kind": "num", "text": "Your hits on a raised guard drain 25% more of its stamina.", "note": "An attacker-side guard_cost_permille." },
+    { "id": "bloodied", "name": "Bloodied", "tree": "sp_impaler", "type": "passive", "row": 3, "col": 3, "icon": "flame", "kind": "num", "text": "Deal +15% while your own health is below 50%." },
+    { "id": "continuous_motion", "name": "Continuous Motion", "tree": "sp_impaler", "type": "passive", "row": 4, "col": 1, "icon": "hourglass", "kind": "num", "text": "A Spear Charge or Piercing Lunge hit cuts the other bar cooldowns 20%, once per use." },
+    { "id": "exploited_weakness", "name": "Exploited Weakness", "tree": "sp_impaler", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "trait:target_guard_broken", "text": "Deal +10% for each condition on the target: in a reaction, below 50% health, guard broken; up to +30%." }
+  ],
+  "parked": [
+    { "name": "Rising Skewer", "move": "zzzz_sp_rise", "why": "A second hard crowd control beside Whirlwind Sweep." },
+    { "name": "Dragon Reap", "move": "zzzz_sp_reap", "why": "Typed Ultimate today; overlaps Whirlwind Sweep, Pole Vault or Spear Charge." },
+    { "name": "Earthshaker", "move": "zzzz_sp_quake", "why": "Typed Ultimate today; overlaps Whirlwind Sweep, Pole Vault or Spear Charge." },
+    { "name": "Skyfall Dive", "move": "zzzz_sp_dive", "why": "Typed Ultimate today; overlaps Whirlwind Sweep, Pole Vault or Spear Charge." }
+  ],
+  "builds": [
+    { "name": "Warden", "level": 20, "nodes": ["whirlwind_sweep", "reach_advantage", "javelin_hurl", "tenacious_sweep", "steady_guard", "coup_de_grace", "pole_vault", "forceful_impact", "zone_denial", "long_vault", "brace", "reserved_strength", "spear_charge", "iron_lung", "hundred_thrusts", "unshaken", "piercing_lunge", "follow_through", "deep_wound", "guard_crusher"], "bar": ["whirlwind_sweep", "javelin_hurl", "piercing_lunge"] },
+    { "name": "Breaker", "level": 20, "nodes": ["spear_charge", "driving_thrust", "hundred_thrusts", "unshaken", "piercing_lunge", "rupturing_strikes", "follow_through", "guard_crusher", "deep_wound", "continuous_motion", "breaking_point", "exploited_weakness", "whirlwind_sweep", "keep_down", "tenacious_sweep", "steady_guard", "javelin_hurl", "coup_de_grace", "pole_vault", "pinned"], "bar": ["spear_charge", "piercing_lunge", "whirlwind_sweep"] }
+  ],
+  "marrow_refunds": {"spear_chain": 60, "zzzz_sp_charge": 70, "zzzz_sp_whirl": 70, "zzzz_sp_rise": 90, "zzzz_sp_quake": 220, "zzzz_sp_vault": 80}
+}

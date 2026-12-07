@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "move": "zzzz_as_vanish",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Assassin skill (#1759, Vanish): a smoke burst that starts the archer module's Camouflage (kind z_assassin's camo_move): 4 s hidden and faster, monsters see her at 15% of their range, and the first melee hit out of it deals double. 12 s cooldown, 25 mana.",
+  "fps": 60,
+  "phases": {
+    "startup": 4,
+    "active": 2,
+    "recovery": 10
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    1
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 720,
+  "stamina_cost": 0,
+  "mana_cost": 25,
+  "hitboxes": [],
+  "root_motion": [],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        4
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        7,
+        16
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        8,
+        16
+      ],
+      "into": [
+        "zzzz_as_1",
+        "zzzz_as_step",
+        "zzzz_as_blossom",
+        "zzzz_as_fan",
+        "zzzz_as_back",
+        "jump"
+      ]
+    }
+  ],
+  "move_cancel": 11,
+  "steer": null,
+  "carry": {
+    "fraction": 0.7,
+    "frames": 8
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 3,
+      "name": "smoke_burst"
+    }
+  ]
+}

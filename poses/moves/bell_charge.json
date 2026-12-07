@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "move": "bell_charge",
+  "kind": "attack",
+  "notes": "The Bellwarden's charge (v1, docs/v1/design.md The Bellwarden; provisional): SKILL_Q, used from 5-10 m. A 30-frame crouch with super armor (frames 1-30), then 3.55 m of root motion on frames 8-34 on the grunt's body (6 m at x1.7), the cut on frames 31-36 as the run ends (an arc 1.65 m deep on the grunt, 2.8 m at x1.7, 100 deg wide), 34 frames of recovery. 100 damage, push_stagger. The grunt lunge's animation stretched. 300-frame cooldown. Telegraph from frame 4: the decal shows the arc where it lands, at the end of the run.",
+  "fps": 60,
+  "phases": { "startup": 30, "active": 6, "recovery": 34 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "push_stagger",
+  "vs_guard": "break",
+  "hitboxes": [
+    { "frames": [31, 36], "shape": "arc", "reach": [0.0, 1.65], "angles": [-50, 50], "height": [0.28, 2.05], "margin": 0.22, "hit_margin": 0.3, "hit_margin_deg": 40, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [8, 34], "forward": 3.55, "right": 0, "ease": "in_out" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 20], "max_deg_per_frame": 4 },
+  "carry": null,
+  "armor": [{ "frames": [1, 30], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 10, "pose": "g_lunge_crouch", "ease": "out", "feet": "root" },
+    { "frame": 24, "pose": "g_lunge_crouch", "anticipation": 0.06, "ease": "in_out", "feet": "root" },
+    { "frame": 29, "pose": "g_lunge_dash", "ease": "in", "feet": "root" },
+    { "frame": 31, "pose": "g_lunge_cut_a", "ease": "linear" },
+    { "frame": 33, "pose": "g_lunge_cut_b", "ease": "linear" },
+    { "frame": 35, "pose": "g_lunge_cut_c", "ease": "linear" },
+    {
+      "frame": 37,
+      "pose": "g_lunge_follow",
+      "ease": "out",
+      "feet": { "L": { "at": [-0.12, 0, 3.72], "yaw": 8, "heel": 0 }, "R": { "at": [0.16, 0, 3.37], "yaw": -32, "heel": 0 } },
+      "step": { "L": [29, 36], "R": [29, 37] }
+    },
+    { "frame": 50, "pose": "g_lunge_follow", "ease": "out", "hips": [0.0, -0.12, 0.04] },
+    { "frame": 70, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 0.5 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 4, "name": "telegraph" },
+    { "frame": 28, "name": "swing_start" },
+    { "frame": 29, "name": "trail_on" },
+    { "frame": 31, "name": "contact" },
+    { "frame": 37, "name": "trail_off" }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "move": "recovery_slash",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Pilot (art/combat_pilot): clip pilot_recover authored in Cascadeur; base recovery_slash.json's other fields.",
+  "fps": 60,
+  "phases": {
+    "startup": 8,
+    "active": 3,
+    "recovery": 37
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "damage": 40,
+  "reaction": "flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "hitboxes": [
+    {
+      "frames": [
+        9,
+        11
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.3
+      ],
+      "angles": [
+        -42,
+        41
+      ],
+      "height": [
+        0.35,
+        1.9
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 3.5,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.0001,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": 0.0106,
+      "right": 0.0004,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.0177,
+      "right": 0.0007,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": 0.0284,
+      "right": 0.0011,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.04,
+      "right": 0.0016,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": 0.0442,
+      "right": 0.0018,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": 0.0312,
+      "right": 0.0012,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        6
+      ],
+      "into": [
+        "dodge",
+        "roll"
+      ]
+    },
+    {
+      "frames": [
+        12,
+        48
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        40,
+        48
+      ],
+      "into": [
+        "light_1",
+        "gap_closer",
+        "launcher",
+        "guard_break",
+        "spinning_attack",
+        "finisher",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    }
+  ],
+  "move_cancel": 30,
+  "steer": null,
+  "carry": {
+    "fraction": 0.8,
+    "frames": 10
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 6,
+      "name": "swing_start"
+    },
+    {
+      "frame": 7,
+      "name": "trail_on"
+    },
+    {
+      "frame": 9,
+      "name": "contact"
+    },
+    {
+      "frame": 14,
+      "name": "trail_off"
+    }
+  ],
+  "aim_frames": [
+    1,
+    1
+  ]
+}

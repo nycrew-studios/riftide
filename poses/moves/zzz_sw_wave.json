@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "move": "zzz_sw_wave",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Swordmaster skill (#1437, Crescent Wave): sweeping two-handed horizontal slash that cuts close targets and hurls a piercing golden blade-wave projectile up to 13 m (pierce_count 2, 85 damage, heavy_flinch). 5 s cooldown.",
+  "fps": 60,
+  "phases": { "startup": 12, "active": 4, "recovery": 22 },
+  "from_idle": true,
+  "facing": "aim",
+  "reaction": "flinch",
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "hitboxes": [
+    {
+      "frames": [13, 16],
+      "shape": "arc",
+      "reach": [0.0, 2.2],
+      "angles": [-49, 43],
+      "height": [0.35, 2.4],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 15,
+      "group": 0
+    }
+  ],
+  "projectiles": [
+    {
+      "frame": 14,
+      "speed_mps": 34,
+      "radius": 0.72,
+      "lifetime_frames": 26,
+      "gravity": 0.0,
+      "reaction": "heavy_flinch",
+      "hitstop": 4,
+      "from_height_m": 1.15,
+      "from_forward_m": 0.85,
+      "hit_group": 1,
+      "pierce_count": 2
+    }
+  ],
+  "root_motion": [],
+  "cancel": [
+    { "frames": [1, 10], "into": ["dodge", "roll"] },
+    { "frames": [17, 38], "into": ["dodge", "roll", "block"] },
+    {
+      "frames": [19, 38],
+      "into": ["light_1", "jump", "backstep_slash", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "ember_bolt", "flame_pillar", "searing_channel"]
+    }
+  ],
+  "move_cancel": 26,
+  "steer": null,
+  "carry": { "fraction": 0.5, "frames": 6 },
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 11, "pose": "l1_windup", "ease": "out", "feet": "root" },
+    { "frame": 13, "pose": "l1_cut_hi", "ease": "linear", "feet": "root" },
+    { "frame": 14, "pose": "l1_cut_mid", "ease": "linear", "feet": "root" },
+    { "frame": 16, "pose": "l1_cut_lo", "ease": "linear", "feet": "root" },
+    { "frame": 22, "pose": "l1_follow", "ease": "out", "feet": "root" },
+    { "frame": 38, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik", "step": { "L": [26, 35], "R": [27, 36] } }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.2, "damping": 0.72 }]
+  },
+  "events": [
+    { "frame": 10, "name": "trail_on" },
+    { "frame": 12, "name": "swing_start" },
+    { "frame": 14, "name": "contact" },
+    { "frame": 19, "name": "trail_off" }
+  ],
+  "aim_frames": [1, 1]
+}

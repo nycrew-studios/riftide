@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "move": "zz_bow_leap",
+  "kind": "dodge",
+  "notes": "E — Wind Leap: fast 0.5 s evasive backward/lateral mobility vault (4.4 m travel, 5 s cooldown, 20 stamina). Respects world collision and movement authority; invulnerable is null (no unauthorized i-frames).",
+  "fps": 60,
+  "phases": { "startup": 3, "active": 14, "recovery": 13 },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [1, 3],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 300,
+  "stamina_cost": 20,
+  "invulnerable": null,
+  "hitboxes": [],
+  "root_motion": [
+    { "frames": [1, 20], "forward": -4.4, "right": 0.0, "ease": "out" }
+  ],
+  "cancel": [
+    {
+      "frames": [18, 30],
+      "into": ["zz_bow_1", "zz_bow_pierce", "zz_bow_scatter", "zz_bow_barrage", "dodge", "roll"]
+    }
+  ],
+  "move_cancel": 22,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "bow_guard" },
+    { "frame": 3, "pose": "bow_leap_push", "ease": "out", "feet": "root" },
+    { "frame": 10, "pose": "bow_leap_air", "ease": "in_out", "feet": "root" },
+    { "frame": 19, "pose": "bow_leap_push", "ease": "out", "feet": "root" },
+    { "frame": 30, "pose": "bow_guard", "ease": "in_out", "feet": "pose", "path": "ik", "step": { "L": [20, 26], "R": [22, 29] } }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.4,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.0, "damping": 0.72 }]
+  },
+  "events": [
+    { "frame": 1, "name": "dodge_start" },
+    { "frame": 19, "name": "jump_land" }
+  ]
+}

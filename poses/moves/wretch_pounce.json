@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "move": "wretch_pounce",
+  "kind": "attack",
+  "notes": "The Marrow Wretch's pounce (v1 creatures; provisional): SKILL_Q, the leap it opens with from 3-6.5 m. 20 / 5 / 28, 40 damage, heavy_flinch, 3.8 m of root motion on frames 6-22 (farther and slower than the grunt lunge's 3.5 m on 4-18: dodge it on the crouch), landing on a 74 deg arc that reaches 1.9 m over 0.3-2.05 m (animgen --fit-arcs' widest at hit_margin 0.3 m / 15 deg). 240-frame cooldown. The generated clip borrows the grunt lunge's poses; with the creatures pack present its clip is the pack's Attack_4 (tools/uebridge/creatures_clipmap.json).",
+  "fps": 60,
+  "phases": { "startup": 20, "active": 5, "recovery": 28 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "heavy_flinch",
+  "hitboxes": [
+    { "frames": [21, 25], "shape": "arc", "reach": [0.0, 1.9], "angles": [-37, 37], "height": [0.3, 2.05], "margin": 0.22, "hit_margin": 0.3, "hit_margin_deg": 15, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [6, 22], "forward": 3.8, "right": 0, "ease": "in_out" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 12], "max_deg_per_frame": 6 },
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 7, "pose": "g_lunge_crouch", "ease": "out", "feet": "root" },
+    { "frame": 14, "pose": "g_lunge_crouch", "anticipation": 0.06, "ease": "in_out", "feet": "root" },
+    { "frame": 19, "pose": "g_lunge_dash", "ease": "in", "feet": "root" },
+    { "frame": 21, "pose": "g_lunge_cut_a", "ease": "linear" },
+    { "frame": 22, "pose": "g_lunge_cut_b", "ease": "linear" },
+    { "frame": 23, "pose": "g_lunge_cut_c", "ease": "linear" },
+    {
+      "frame": 26,
+      "pose": "g_lunge_follow",
+      "ease": "out",
+      "feet": { "L": { "at": [-0.12, 0, 3.97], "yaw": 8, "heel": 0 }, "R": { "at": [0.16, 0, 3.62], "yaw": -32, "heel": 0 } },
+      "step": { "L": [18, 24], "R": [18, 25] }
+    },
+    { "frame": 36, "pose": "g_lunge_follow", "ease": "out", "hips": [0.0, -0.12, 0.04] },
+    { "frame": 53, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 0.5 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 18, "name": "swing_start" },
+    { "frame": 21, "name": "contact" }
+  ]
+}

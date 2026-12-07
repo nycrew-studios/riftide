@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "move": "lamp_swipe",
+  "kind": "attack",
+  "notes": "The Remnant Lamplighter's swipe (v1; provisional): LIGHT, its weak answer when cornered within 2.2 m. 18 / 4 / 26 with super armor on the windup (frames 1-18), 35 damage, flinch, a 120 deg arc. The grunt slash's animation, slower. 60-frame cooldown. Telegraph from frame 2.",
+  "fps": 60,
+  "phases": { "startup": 18, "active": 4, "recovery": 26 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "flinch",
+  "hitboxes": [
+    { "frames": [19, 22], "shape": "arc", "reach": [0.0, 1.9], "angles": [-60, 60], "height": [0.4, 2.22], "margin": 0.1, "hit_margin": 0.4, "hit_margin_deg": 45, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [16, 20], "forward": 0.2, "right": 0, "ease": "linear" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 10], "max_deg_per_frame": 6 },
+  "carry": null,
+  "armor": [{ "frames": [1, 18], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 9, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 16, "pose": "g_slash_cock", "anticipation": 0.1, "ease": "in_out" },
+    { "frame": 19, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 20, "pose": "g_slash_cut_mid", "ease": "linear" },
+    {
+      "frame": 22,
+      "pose": "g_slash_cut_lo",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.12, 0, 0.37] } },
+      "step": { "L": [14, 20] }
+    },
+    {
+      "frame": 30,
+      "pose": "l1_swing_follow",
+      "ease": "out",
+      "overshoot": 0.12,
+      "feet": { "R": { "at": [0.16, 0, 0.02] } },
+      "step": { "R": [18, 25] }
+    },
+    { "frame": 48, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"],
+    "lag_frames": 0.6,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 1.0 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 2, "name": "telegraph" },
+    { "frame": 16, "name": "swing_start" },
+    { "frame": 17, "name": "trail_on" },
+    { "frame": 19, "name": "contact" },
+    { "frame": 23, "name": "trail_off" }
+  ]
+}

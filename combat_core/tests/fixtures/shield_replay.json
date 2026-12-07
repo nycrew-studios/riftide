@@ -1,0 +1,14 @@
+{
+  "notes": "Fixture-only test_shield is appended by RaidWorn.ShieldReplayIsDeterministic; it is not a production item or generated shield asset. Equip, unequip, drop, recover and re-equip without disturbing weapon/body. #1999: the unequip and the take go past the safe slot, bag 0, so the re-equips read bag 1.",
+  "spawn": [{"kind": "player", "loadout": {"items": {"worn": {"weapon": "foundry_blade", "body": "wardens_brigandine"}, "bag": ["test_shield"]}}}],
+  "ticks": 12,
+  "inputs": [],
+  "raid": [
+    {"tick": 1, "actor": 0, "op": "equip", "from": "bag:0"},
+    {"tick": 3, "actor": 0, "op": "unequip", "from": "worn:shield"},
+    {"tick": 5, "actor": 0, "op": "equip", "from": "bag:1"},
+    {"tick": 7, "actor": 0, "op": "drop", "from": "worn:shield"},
+    {"tick": 9, "actor": 0, "op": "take", "from": "pile:0", "slot": 0},
+    {"tick": 11, "actor": 0, "op": "equip", "from": "bag:1"}
+  ]
+}

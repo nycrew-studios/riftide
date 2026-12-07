@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "move": "z_staff_6",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "Celestial Rupture (left mouse again late in Void Spiral: a plunge to the floor): the 9CG pack's AS_Attack_Air_to_Floor_01_Start_Seq + AS_Attack_Air_to_Floor_01_Loop_Seq + AS_Attack_Air_to_Floor_01_End_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 2 shots; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 14,
+    "active": 14,
+    "recovery": 27
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    28
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 15,
+      "speed_mps": 30,
+      "radius": 0.95,
+      "lifetime_frames": 42,
+      "damage": 34,
+      "reaction": "heavy_flinch",
+      "hitstop": 4,
+      "from_height_m": 1.32,
+      "from_forward_m": 0.68
+    },
+    {
+      "frame": 27,
+      "speed_mps": 30,
+      "radius": 0.95,
+      "lifetime_frames": 42,
+      "damage": 34,
+      "reaction": "heavy_flinch",
+      "hitstop": 4,
+      "from_height_m": 1.32,
+      "from_forward_m": 0.68
+    }
+  ],
+  "root_motion": [],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        14
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        32,
+        55
+      ],
+      "into": [
+        "wz_blink",
+        "wz_nova",
+        "wz_shatter",
+        "wz_tempest",
+        "wz_meteor",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    },
+    {
+      "frames": [
+        32,
+        55
+      ],
+      "into": [
+        "staff_1"
+      ]
+    }
+  ],
+  "move_cancel": 38,
+  "cast_walk_permille": 900,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "wz_spiral_follow"
+    },
+    {
+      "frame": 4,
+      "pose": "wz_rupture_coil",
+      "ease": "in_out"
+    },
+    {
+      "frame": 9,
+      "pose": "wz_rupture_gather",
+      "ease": "in_out"
+    },
+    {
+      "frame": 15,
+      "pose": "wz_rupture_release",
+      "ease": "out"
+    },
+    {
+      "frame": 31,
+      "pose": "wz_rupture_settle",
+      "ease": "in_out"
+    },
+    {
+      "frame": 55,
+      "pose": "staff_guard",
+      "ease": "in_out"
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest",
+      "LeftShoulder",
+      "RightShoulder"
+    ],
+    "lag_frames": 0.8,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.4,
+        "damping": 0.7
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 2,
+      "name": "cast_gather"
+    },
+    {
+      "frame": 12,
+      "name": "swing_start"
+    },
+    {
+      "frame": 14,
+      "name": "trail_on"
+    },
+    {
+      "frame": 15,
+      "name": "cast_release"
+    },
+    {
+      "frame": 15,
+      "name": "contact"
+    },
+    {
+      "frame": 20,
+      "name": "trail_off"
+    },
+    {
+      "frame": 24,
+      "name": "swing_start"
+    },
+    {
+      "frame": 26,
+      "name": "trail_on"
+    },
+    {
+      "frame": 27,
+      "name": "contact"
+    },
+    {
+      "frame": 30,
+      "name": "trail_off"
+    },
+    {
+      "frame": 43,
+      "name": "cast_end"
+    }
+  ],
+  "drop": {
+    "frames": [
+      1,
+      55
+    ],
+    "ease": "in",
+    "min_height_m": 1.65,
+    "boost_m": 0.28,
+    "lift_frames": 34
+  }
+}

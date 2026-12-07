@@ -1,0 +1,281 @@
+{
+  "schema": 1,
+  "move": "z_double_jump",
+  "kind": "jump",
+  "notes": "Mid-air double jump on Space during jump or an aerial slash. Startup = 2-frame air coil; active = 72-frame upward boost (5.9 m/s up at 9.81 m/s^2, +1.77 m higher from the current air height, climbing past 3.5 m at apex; holds on frame 74 until touchdown when falling from high up); recovery = 8-frame landing. Preserves flight momentum or redirects toward held WASD.",
+  "fps": 60,
+  "phases": { "startup": 2, "active": 72, "recovery": 8 },
+  "from_idle": false,
+  "facing": "input",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "hitboxes": [],
+  "root_motion": [],
+  "cancel": [
+    {"frames": [4, 72], "into": ["air_slash", "air_plunge", "zzzz_as_5", "zzzz_sp_5", "zz_bow_5", "z_staff_5"]},
+    {
+      "frames": [75, 82],
+      "into": [
+        "dodge",
+        "block",
+        "light_1",
+        "staff_1",
+        "backstep_slash",
+        "wz_blink",
+        "wz_nova",
+        "wz_shatter",
+        "wz_tempest",
+        "wz_meteor",
+        "gap_closer",
+        "launcher",
+        "guard_break",
+        "spinning_attack",
+        "finisher",
+        "roll"
+      ]
+    }
+  ],
+  "move_cancel": 77,
+  "steer": null,
+  "carry": null,
+  "jump": { "takeoff_mps": 5.9, "air_steer_mps2": 6.5, "from_move_cancel": false, "in_air": true },
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "fight_base",
+      "notes": "mid-air gather: knees draw up onto an unseen air step",
+      "hips": [0.01, -0.06, -0.02],
+      "bones": {
+        "Hips": [14, -12, 0],
+        "Spine": [8, 4, 0],
+        "Chest": [6, 4, 0],
+        "Neck": [-10, 2, 0],
+        "Head": [-10, 1, 0],
+        "LeftUpperArm": [15, 10, -35],
+        "LeftLowerArm": [40, 0, 0]
+      },
+      "weapon": { "grip": [0.22, 1.0, 0.16], "aim": [20, 24] },
+      "feet": {
+        "L": { "at": [-0.12, 0.34, 0.2], "yaw": 8, "root": true, "heel": 10 },
+        "R": { "at": [0.15, 0.32, -0.04], "yaw": -28, "root": true, "heel": 15 }
+      }
+    },
+    {
+      "frame": 2,
+      "pose": "fight_base",
+      "ease": "out",
+      "notes": "tight air coil right before kicking off the air",
+      "hips": [0.01, -0.08, -0.02],
+      "bones": {
+        "Hips": [16, -12, 0],
+        "Spine": [9, 4, 0],
+        "Chest": [6, 4, 0],
+        "Neck": [-10, 2, 0],
+        "Head": [-10, 1, 0],
+        "LeftUpperArm": [-10, 10, -25],
+        "LeftLowerArm": [35, 0, 0]
+      },
+      "weapon": { "grip": [0.18, 0.96, 0.2], "aim": [5, 22] },
+      "feet": {
+        "L": { "at": [-0.12, 0.28, 0.2], "yaw": 8, "root": true, "heel": 10 },
+        "R": { "at": [0.15, 0.26, -0.06], "yaw": -28, "root": true, "heel": 15 }
+      }
+    },
+    {
+      "frame": 7,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "second push-off: explosive downward kick against the air, chest opening skyward",
+      "hips": [0.01, 0.0, 0.01],
+      "bones": {
+        "Hips": [0, -12, 0],
+        "Spine": [-4, 4, 0],
+        "Chest": [-3, 4, 0],
+        "Neck": [-1, 2, 0],
+        "Head": [-2, 1, 0],
+        "LeftUpperArm": [95, 10, -32],
+        "LeftLowerArm": [32, 0, 0]
+      },
+      "weapon": { "grip": [0.18, 1.2, 0.24], "aim": [-5, 36] },
+      "feet": {
+        "L": { "at": [-0.12, 0.06, 0.16], "yaw": 8, "root": true, "heel": 45 },
+        "R": { "at": [0.16, 0.05, -0.16], "yaw": -30, "root": true, "heel": 45 }
+      }
+    },
+    {
+      "frame": 18,
+      "pose": "fight_base",
+      "ease": "out",
+      "notes": "soaring climb: lead knee drives high, trailing leg swept back, sword swept wide",
+      "hips": [0.01, -0.01, 0.0],
+      "bones": {
+        "Hips": [8, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [1, 4, 0],
+        "Neck": [-4, 2, 0],
+        "Head": [-5, 1, 0],
+        "LeftUpperArm": [84, 10, -48],
+        "LeftLowerArm": [36, 0, 0]
+      },
+      "weapon": { "grip": [0.3, 1.16, 0.08], "aim": [38, 28] },
+      "feet": {
+        "L": { "at": [-0.12, 0.42, 0.28], "yaw": 8, "root": true, "heel": 10 },
+        "R": { "at": [0.16, 0.16, -0.26], "yaw": -26, "root": true, "heel": 50 }
+      }
+    },
+    {
+      "frame": 34,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "high apex: athletic aerial poise",
+      "hips": [0.01, -0.02, -0.02],
+      "bones": {
+        "Hips": [12, -12, 0],
+        "Spine": [6, 4, 0],
+        "Chest": [4, 4, 0],
+        "Neck": [-8, 2, 0],
+        "Head": [-8, 1, 0],
+        "LeftUpperArm": [54, 10, -64],
+        "LeftLowerArm": [38, 0, 0]
+      },
+      "weapon": { "grip": [0.34, 1.1, 0.0], "aim": [58, 22] },
+      "feet": {
+        "L": { "at": [-0.12, 0.44, 0.28], "yaw": 8, "root": true, "heel": 12 },
+        "R": { "at": [0.16, 0.24, -0.22], "yaw": -26, "root": true, "heel": 45 }
+      }
+    },
+    {
+      "frame": 50,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "descending from the high vault: legs begin to extend",
+      "hips": [0.01, -0.02, -0.01],
+      "bones": {
+        "Hips": [8, -12, 0],
+        "Spine": [4, 4, 0],
+        "Chest": [3, 4, 0],
+        "Neck": [-6, 2, 0],
+        "Head": [-6, 1, 0],
+        "LeftUpperArm": [42, 10, -70],
+        "LeftLowerArm": [34, 0, 0]
+      },
+      "weapon": { "grip": [0.26, 1.14, 0.14], "aim": [20, 30] },
+      "feet": {
+        "L": { "at": [-0.12, 0.22, 0.2], "yaw": 8, "root": true, "heel": 15 },
+        "R": { "at": [0.16, 0.16, -0.18], "yaw": -30, "root": true, "heel": 30 }
+      }
+    },
+    {
+      "frame": 66,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "reaching for the ground",
+      "hips": [0.01, -0.02, 0.0],
+      "bones": {
+        "Hips": [5, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [3, 4, 0],
+        "Neck": [-5, 2, 0],
+        "Head": [-6, 1, 0],
+        "LeftUpperArm": [36, 10, -66],
+        "LeftLowerArm": [36, 0, 0]
+      },
+      "weapon": { "grip": [0.16, 1.14, 0.26], "aim": [-10, 32] },
+      "feet": {
+        "L": { "at": [-0.12, 0.06, 0.17], "yaw": 8, "root": true, "heel": 20 },
+        "R": { "at": [0.16, 0.06, -0.17], "yaw": -32, "root": true, "heel": 25 }
+      }
+    },
+    {
+      "frame": 74,
+      "pose": "fight_base",
+      "ease": "in",
+      "notes": "held fall pose until touchdown",
+      "hips": [0.01, -0.06, 0.0],
+      "bones": {
+        "Hips": [8, -12, 0],
+        "Spine": [4, 4, 0],
+        "Chest": [3, 4, 0],
+        "Neck": [-6, 2, 0],
+        "Head": [-6, 1, 0],
+        "LeftUpperArm": [40, 10, -55],
+        "LeftLowerArm": [45, 0, 0]
+      },
+      "weapon": { "grip": [0.15, 1.1, 0.27], "aim": [-10, 30] },
+      "feet": {
+        "L": { "at": [-0.12, 0, 0.17], "yaw": 8, "root": true, "heel": 0 },
+        "R": { "at": [0.16, 0, -0.18], "yaw": -32, "root": true, "heel": 0 }
+      }
+    },
+    {
+      "frame": 75,
+      "pose": "fight_base",
+      "ease": "linear",
+      "notes": "touchdown",
+      "hips": [0.01, -0.17, -0.01],
+      "bones": {
+        "Hips": [13, -12, 0],
+        "Spine": [4, 4, 0],
+        "Chest": [2, 4, 0],
+        "Neck": [-9, 2, 0],
+        "Head": [-9, 1, 0],
+        "LeftUpperArm": [30, 10, -40],
+        "LeftLowerArm": [50, 0, 0]
+      },
+      "weapon": { "grip": [0.15, 1.0, 0.27], "aim": [-10, 28] },
+      "feet": "pose"
+    },
+    {
+      "frame": 77,
+      "pose": "fight_base",
+      "ease": "out",
+      "hips": [0.01, -0.3, -0.03],
+      "bones": {
+        "Hips": [17, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [1, 4, 0],
+        "Neck": [-12, 2, 0],
+        "Head": [-12, 1, 0],
+        "LeftUpperArm": [12, 10, -22],
+        "LeftLowerArm": [30, 0, 0]
+      },
+      "weapon": { "grip": [0.17, 0.88, 0.24], "aim": [-10, 22] }
+    },
+    {
+      "frame": 79,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "hips": [0.01, -0.29, -0.03],
+      "bones": {
+        "Hips": [15, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [1, 4, 0],
+        "Neck": [-11, 2, 0],
+        "Head": [-11, 1, 0],
+        "LeftUpperArm": [15, 10, -22],
+        "LeftLowerArm": [40, 0, 0]
+      },
+      "weapon": { "grip": [0.17, 0.9, 0.25], "aim": [-10, 22] }
+    },
+    { "frame": 82, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      {
+        "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"],
+        "lag_frames": 2.0,
+        "damping": 0.6
+      }
+    ]
+  },
+  "events": [{ "frame": 3, "name": "hop" }, { "frame": 75, "name": "jump_land" }]
+}

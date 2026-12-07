@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "move": "grunt_slash",
+  "kind": "attack",
+  "notes": "Sword grunt's quick slash, LIGHT: twice Light 1's startup so it reads, 12 / 3 / 18, 20 damage, no reaction and 3 frames of hit-stop, so it chips and never interrupts. The windup holds the sword back at the right shoulder on f1-10. Its cancel window is for a smarter brain later; the brain never cancels. Provisional.",
+  "fps": 60,
+  "phases": { "startup": 12, "active": 3, "recovery": 18 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": null,
+  "cooldown_frames": 0,
+  "hitboxes": [
+    { "frames": [13, 15], "shape": "arc", "reach": [0.0, 1.8], "angles": [-35, 40], "height": [0.4, 2.2], "margin": 0.1, "hit_margin": 0.3, "hit_margin_deg": 15, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [12, 14], "forward": 0.3, "right": 0, "ease": "linear" }
+  ],
+  "cancel": [
+    { "frames": [19, 26], "into": ["grunt_slash", "grunt_overhead"] }
+  ],
+  "steer": { "frames": [1, 6], "max_deg_per_frame": 8 },
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 7, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 11, "pose": "g_slash_cock", "anticipation": 0.1, "ease": "in_out" },
+    { "frame": 13, "pose": "g_slash_cut_hi", "ease": "in" },
+    { "frame": 14, "pose": "g_slash_cut_mid", "ease": "linear" },
+    {
+      "frame": 15,
+      "pose": "g_slash_cut_lo",
+      "ease": "linear",
+      "feet": { "L": { "at": [-0.12, 0, 0.47] } },
+      "step": { "L": [10, 14] }
+    },
+    {
+      "frame": 20,
+      "pose": "l1_swing_follow",
+      "ease": "out",
+      "overshoot": 0.12,
+      "feet": { "R": { "at": [0.16, 0, 0.12] } },
+      "step": { "R": [12, 17] }
+    },
+    { "frame": 33, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"],
+    "lag_frames": 0.6,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 0.5 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 10, "name": "swing_start" },
+    { "frame": 11, "name": "trail_on" },
+    { "frame": 13, "name": "contact" },
+    { "frame": 16, "name": "trail_off" }
+  ]
+}

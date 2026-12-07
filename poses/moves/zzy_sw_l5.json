@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "move": "zzy_sw_l5",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Pilot (art/combat_pilot): clip pilot_l5 authored in Cascadeur; base zzy_sw_l5.json's other fields.",
+  "fps": 60,
+  "phases": {
+    "startup": 7,
+    "active": 5,
+    "recovery": 22
+  },
+  "from_idle": false,
+  "facing": "aim",
+  "damage": 65,
+  "reaction": "flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "hitboxes": [
+    {
+      "frames": [
+        8,
+        12
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.35
+      ],
+      "angles": [
+        -68.0,
+        68.0
+      ],
+      "height": [
+        0.2,
+        2.75
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 8.0,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        3,
+        7
+      ],
+      "forward": 0.85,
+      "right": 0.0,
+      "ease": "in_out"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        5
+      ],
+      "into": [
+        "dodge",
+        "roll"
+      ]
+    },
+    {
+      "frames": [
+        13,
+        34
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        18,
+        34
+      ],
+      "into": [
+        "zzy_sw_l6",
+        "gap_closer",
+        "launcher",
+        "guard_break",
+        "spinning_attack",
+        "finisher",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    }
+  ],
+  "move_cancel": 24,
+  "steer": null,
+  "carry": {
+    "fraction": 0.8,
+    "frames": 10
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 5,
+      "name": "swing_start"
+    },
+    {
+      "frame": 6,
+      "name": "trail_on"
+    },
+    {
+      "frame": 8,
+      "name": "contact"
+    },
+    {
+      "frame": 16,
+      "name": "trail_off"
+    }
+  ],
+  "aim_frames": [
+    1,
+    1
+  ]
+}

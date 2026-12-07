@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "move": "bell_roar",
+  "kind": "attack",
+  "notes": "The Bellwarden's phase change (v1, docs/v1/design.md The Bellwarden; provisional): not bound to a command; its brain plays it on the first free tick after its health falls below 50 % (actors.json bellwarden brain.phases[0].transition_move). 90 frames, super armor on all of them, no hitbox: the clapper raised high and held while it roars, then back to guard. Presentation flares the hall's lanterns and the HUD shows the banner on the sim's `phase` event.",
+  "fps": 60,
+  "phases": { "startup": 90, "active": 0, "recovery": 0 },
+  "from_idle": false,
+  "facing": "input",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "hitboxes": [],
+  "root_motion": [],
+  "cancel": [],
+  "carry": null,
+  "armor": [{ "frames": [1, 90], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 16, "pose": "g_over_raise", "ease": "out" },
+    { "frame": 30, "pose": "g_over_high", "ease": "in_out", "weapon": { "grip": [0.04, 1.5, 0.18], "aim": [22, 54] } },
+    { "frame": 62, "pose": "g_over_high", "ease": "in_out", "hips": [0.02, -0.12, -0.04], "weapon": { "grip": [0.04, 1.5, 0.18], "aim": [22, 54] } },
+    { "frame": 74, "pose": "g_over_raise", "ease": "in_out" },
+    { "frame": 90, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" }
+  ]
+}

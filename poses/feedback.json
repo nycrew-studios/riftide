@@ -1,0 +1,5584 @@
+{
+  "schema": 1,
+  "notes": "Presentation-only hit feedback (game/presentation/feedback/; never the sim, so no checksum moves). Hit weight 0..1 = (1 - hitstop_share) * the reaction's weight + hitstop_share * the hit-stop's place in hitstop_frames + the charge bonus, scaled by the hit detail. Two-number arrays are [at weight 0, at weight 1]. Readability first: a windup stays readable mid-combo. *.hdr feeds the Forward+ glow; hdr_compat for Compatibility, where HDR clips to white.",
+  "weight": {
+    "reactions": {
+      "flinch": 0.15,
+      "heavy_flinch": 0.4,
+      "stagger": 0.6,
+      "stun": 0.75,
+      "launch": 0.6,
+      "push_stagger": 0.6,
+      "knockdown": 0.85
+    },
+    "hitstop_frames": [
+      3,
+      4.5
+    ],
+    "hitstop_share": 0.5,
+    "charge_bonus": [
+      0.0,
+      0.05,
+      0.15
+    ],
+    "detail_scale": {
+      "normal": 1.0,
+      "juggle": 0.8,
+      "armor": 0.7,
+      "down": 0.5
+    }
+  },
+  "camera": {
+    "notes": "game/player/camera_rig.gd. No shake (#301): the game never shakes (camera_rig.gd's SHAKE is false; the code and these sizes stay for a later pass); shake false tells feelcheck the same. One yaw (#421): the camera renders the control yaw, so the screen's forward is where WASD moves and attacks go. The pivot is locked to the character, no follow (#416); the camera is still between hits (#316). The zoom ease, pull-backs, fov punch and roll wait through a hit-stop hold.",
+    "shake": false,
+    "kick_m": [
+      0.012,
+      0.06
+    ],
+    "kick_hz": 11.0,
+    "kick_decay_s": [
+      0.06,
+      0.15
+    ],
+    "kick_lateral": 0.5,
+    "noise_m": [
+      0.0,
+      0.02
+    ],
+    "noise_hz": 8.0,
+    "noise_decay_per_s": 2.5,
+    "punch_rise_s": 0.035,
+    "combat": {
+      "notes": "In combat (a hit in the last hit_hold_s, or an actor within enemy_within_m) the arm becomes zoom * arm_scale + pull_back_m and the pitch eases pitch_deg further down (5 -> 4 m, 26 -> 24 deg at the default zoom), so the fighters fill more of the frame (#330). One smoothstep per engagement, in over ease_in_s, out over ease_out_s. An accent's pull_m is scaled by arm / pull_ref_arm_m to keep its share of the view.",
+      "pull_back_m": 0.0,
+      "arm_scale": 0.8,
+      "pitch_deg": -2.0,
+      "pull_ref_arm_m": 5.4,
+      "hit_hold_s": 6.0,
+      "enemy_within_m": 6.0,
+      "ease_out_s": 0.6,
+      "ease_in_s": 1.5
+    },
+    "zoom": {
+      "notes": "Mouse wheel (zoom_in / zoom_out) sets the arm between min_m and max_m, step_m per notch (#136); a critically damped spring eases to it, about 90 % of the way in ease_s, and stops once within rest_m and slower than rest_mps. default_m at spawn. The combat pull-back adds on top; the spring arm's wall collision shortens it.",
+      "min_m": 2.0,
+      "max_m": 9.0,
+      "default_m": 5.0,
+      "step_m": 0.75,
+      "ease_s": 0.18,
+      "rest_m": 0.002,
+      "rest_mps": 0.02
+    },
+    "presets": {
+      "notes": "The camera presets (#1007; docs/research/camera-aim-reference.md, Third-person camera and crosshair, and Action camera; game/player/camera_preset.gd). Settings > Camera chooses one (saved), --camera-preset=<id> beats it; default is the one a new player gets. Each preset: gap_deg replaces framing.gap_deg (the crosshair's height above the head as seen from the camera; absent: framing's), pitch_deg replaces framing.pitch_deg (the arm's pitch down at spawn), shoulder_m moves the pivot to the camera's right (the character sits left of the crosshair), two_step aims spells with the two-step trace (the camera ray to a point, then the caster to that point: the yaw too, not only the pitch), aim_hold gives aim.classes the aim hold (the aim_hold action: the right mouse button or Ctrl), tunable lets camera.settings change it. A preset with a combat block is the action camera (C): it spawns at camera.settings' explore distance instead of zoom.default_m, and in combat its block replaces camera.combat's keys (the arm comes in to the combat distance, the fov changes by fov_change_deg; pitch_deg 0 so the crosshair's ray does not move with the engagement). aim: at full hold the camera sits arm_m back (never further than the zoom), shoulder_m right with the crosshair gap_deg over the head, the fov changes by fov_change_deg, the mouse slows by look_scale and a hit's accents shrink to accent_scale; in and out over ease_s, a smoothstep. by_class holds a class's own numbers over these (the archer sits closer with a narrower view than the wizard). The shoulder swap (the shoulder_swap action) crosses over swap_ease_s. trace: the camera ray's reach (max_m) for two_step, below min_m across the floor from the caster the yaw stays the camera's (too close to turn to), and hurtbox_pad_m widens an actor's hurtbox for the ray.",
+      "default": "c",
+      "list": {
+        "a": {
+          "label": "A: over the head (today)",
+          "shoulder_m": 0.0,
+          "two_step": false,
+          "aim_hold": false
+        },
+        "b": {
+          "label": "B: right shoulder, crosshair above the head",
+          "gap_deg": 5.0,
+          "shoulder_m": 0.5,
+          "two_step": true,
+          "aim_hold": false
+        },
+        "c": {
+          "label": "C: action camera (explore, combat, aim)",
+          "pitch_deg": 14.5,
+          "gap_deg": 3.0,
+          "shoulder_m": 0.5,
+          "combat": {
+            "fov_change_deg": -3.0,
+            "pitch_deg": 0.0,
+            "ease_in_s": 0.42,
+            "ease_out_s": 0.7
+          },
+          "two_step": true,
+          "aim_hold": true,
+          "tunable": true
+        }
+      },
+      "aim": {
+        "classes": [
+          "wizard",
+          "archer"
+        ],
+        "arm_m": 2.05,
+        "shoulder_m": 0.6,
+        "gap_deg": 2.5,
+        "fov_change_deg": -14.0,
+        "look_scale": 0.6,
+        "ease_s": 0.14,
+        "swap_ease_s": 0.18,
+        "accent_scale": 0.25,
+        "by_class": {
+          "archer": {
+            "arm_m": 1.6,
+            "shoulder_m": 0.58,
+            "gap_deg": 2.1,
+            "fov_change_deg": -18.0,
+            "look_scale": 0.55,
+            "ease_s": 0.13
+          }
+        }
+      },
+      "trace": {
+        "max_m": 40.0,
+        "min_m": 1.0,
+        "hurtbox_pad_m": 0.15
+      }
+    },
+    "settings": {
+      "notes": "Settings > Camera's sliders, switches and shoulder swap (#1066), saved in the settings file and applied live; they tune preset C only (A and B stay the reference looks, their controls greyed out). explore_distance_m is the arm at spawn (the wheel still zooms from it) and combat_distance_m the arm in combat at that zoom; aim_distance_add_m and aim_fov_add_deg add to the aim hold's arm_m and fov_change_deg; shoulder_m is the pivot offset to the camera's side (the aim hold keeps presets.aim.shoulder_m minus presets.list.c.shoulder_m over it), gap_deg the crosshair's height above the head, fov_deg the vertical field of view (the combat and aim changes stay relative to it; range after Arc Raiders' 60-80, published, provisional: docs/research/camera-aim-reference.md). look_x and look_y multiply the mouse look per axis and aim_look the aim hold's look_scale; ease_scale multiplies every ease's time (the combat framing, the aim hold, the shoulder swap) and accent_scale a hit's roll, pull-back and fov punch (there is no camera shake, #301). The shoulder is on the right by default (left false); Left mirrors the pivot and the held shoulder. invert_y turns the vertical look around, aim_toggle makes the aim a press to switch on and off instead of a hold, reduce_motion multiplies the accents by reduce_motion_scale and drops the combat fov change. attack_camera (Attack direction, Pablo 2026-11-30, New World's \"Use Camera Direction for Melee Attacks\"): true aims every attack, skill and the guard where the camera looks; false where the character goes (the held WASD direction, else its facing); it is the aim yaw the sim gets (CameraAim.aim), never greyed out. Every slider default lies on its step grid.",
+      "explore_distance_m": {
+        "min": 2.5,
+        "max": 6.0,
+        "step": 0.1,
+        "default": 3.6
+      },
+      "combat_distance_m": {
+        "min": 2.2,
+        "max": 5.0,
+        "step": 0.1,
+        "default": 3.1
+      },
+      "aim_distance_add_m": {
+        "min": -0.4,
+        "max": 0.8,
+        "step": 0.05,
+        "default": 0.0
+      },
+      "shoulder_m": {
+        "min": 0.0,
+        "max": 0.8,
+        "step": 0.05,
+        "default": 0.5
+      },
+      "gap_deg": {
+        "min": 1.5,
+        "max": 8.0,
+        "step": 0.5,
+        "default": 3.0
+      },
+      "fov_deg": {
+        "min": 55.0,
+        "max": 80.0,
+        "step": 1.0,
+        "default": 72.0
+      },
+      "aim_fov_add_deg": {
+        "min": -8.0,
+        "max": 10.0,
+        "step": 1.0,
+        "default": 0.0
+      },
+      "look_x": {
+        "min": 0.2,
+        "max": 3.0,
+        "step": 0.1,
+        "default": 1.0
+      },
+      "look_y": {
+        "min": 0.2,
+        "max": 3.0,
+        "step": 0.1,
+        "default": 1.0
+      },
+      "aim_look": {
+        "min": 0.3,
+        "max": 1.5,
+        "step": 0.05,
+        "default": 1.0
+      },
+      "ease_scale": {
+        "min": 0.5,
+        "max": 2.0,
+        "step": 0.1,
+        "default": 1.0
+      },
+      "accent_scale": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.1,
+        "default": 1.0
+      },
+      "left": false,
+      "invert_y": false,
+      "aim_toggle": false,
+      "reduce_motion": false,
+      "attack_camera": true,
+      "reduce_motion_scale": 0.35
+    },
+    "framing": {
+      "notes": "Behind and above, looking over the head; the crosshair is a fixed point just above it (#156). The rig turns about an anchor head_m + arm * tan(gap_deg) above the feet; the arm pitches pitch_deg down at spawn and the Camera3D tilts so the anchor sits at screen_y (0.5: the centre, so the crosshair never moves). No shoulder offset: the crosshair is on the attack line. head_m is the player's height. A snap (spawn, teleport, descent) with an actor within spawn_engage_m starts the combat framing with no ease.",
+      "head_m": 1.75,
+      "gap_deg": 1.5,
+      "pitch_deg": 26.0,
+      "screen_y": 0.5,
+      "spawn_engage_m": 10.0
+    },
+    "hold": {
+      "notes": "While the player's AnimDriver is frozen (hit-stop given or taken), for up to max_frames ticks, the zoom ease, the occlusion lift, both pull-backs and the fov punch hold and resume where they stopped (#265). Mouse look runs through it.",
+      "in_hitstop": true,
+      "max_frames": 12
+    },
+    "collision": {
+      "notes": "Shoulder-aware collision (#1068; docs/research/camera-aim-reference.md, Camera collision; game/player/camera_collision.gd). A sphere of radius_m is cast from the head (framing.head_m) up to the anchor, then sideways to the shoulder, each shortened where it meets the level (Unreal's TargetOffset then SocketOffset), so a wall at the shoulder keeps the pivot out of the rock and the anchor's height; the spring arm then casts the same sphere back from that pivot. All three pull in over in_s and ease back out over out_s (95 % of the way; in fast, out slow: Cinemachine's usual tuning, provisional). Props that fade (fade) stay out of both casts. #1195: the head the casts start from is first pulled down out of the level (a low arch over the player); the arm also stops radius_m short of the other fighters' capsules (their sim hurtboxes), so the lens is never inside one, and a fighter within fighter_fade_m of the lens fades to fighter_transparency (in over in_s, out over out_s; provisional); the followed character's own body fades the same way when a wall behind it pushes the lens that near, so it never fills the view. Every raid floor gives the camera colliders for what it draws (falls_raid_floor.gd, floor.gd, generated_terrain.gd).",
+      "radius_m": 0.25,
+      "in_s": 0.05,
+      "out_s": 0.3,
+      "fighter_fade_m": 0.75,
+      "fighter_transparency": 0.85
+    },
+    "fade": {
+      "notes": "Props between the camera and the player fade instead of pulling the arm in (#265). Rays from the camera to probe_up_m above the feet and an arm_probe_m capsule along the arm find static props (up to max_props, never the floor within floor_m); a found prop leaves the spring arm's cast and, in line for after_frames, eases to transparency over ease_frames. Within near_m of the lens and in view: near_transparency at once. Within line_margin_m of a line to an actor within fight_m: in line too. A body wider than wall_m is a wall: never fades, stays in the cast. A prop changes state at most once per hold_frames.",
+      "transparency": 0.6,
+      "after_frames": 3,
+      "ease_frames": 6,
+      "probe_up_m": [
+        0.3,
+        1.0,
+        1.6
+      ],
+      "floor_m": 0.5,
+      "arm_probe_m": 0.6,
+      "max_props": 4,
+      "near_m": 2.5,
+      "near_transparency": 0.9,
+      "line_margin_m": 0.45,
+      "fight_m": 6.0,
+      "wall_m": 4.0,
+      "hold_frames": 60
+    },
+    "occlude": {
+      "notes": "An actor hiding the player lifts the camera's pitch, never its yaw (#421). Segments from the camera to probe_up_m above the feet are tested against other actors' hurtboxes (no physics); an actor within near_m of the lens blocks them all. Two blocked for after_frames: the arm pitches up by the least that clears (lift_step_deg steps, at most pitch_up_deg, within accel_deg_s2 and max_speed_deg_s, settling over settle_s), down again once clear for after_frames. hold_in_hitstop holds it while the player is frozen.",
+      "probe_up_m": [
+        0.3,
+        1.0,
+        1.6
+      ],
+      "after_frames": 3,
+      "max_speed_deg_s": 90.0,
+      "accel_deg_s2": 300.0,
+      "settle_s": 0.2,
+      "lift_step_deg": 2.0,
+      "pitch_up_deg": 12.0,
+      "near_m": 2.0,
+      "hold_in_hitstop": true
+    },
+    "accents": {
+      "notes": "One ladder by move weight (#317): a roll toward the hit's side (roll_deg: up over roll_rise_frames, held roll_hold_frames, back over return_frames), a pull-back along the arm (pull_m, out / hold / back frames) and an fov punch (punch_deg, up over camera.punch_rise_s, back over return_frames), all waiting for the hold's release; unlisted moves get none. Overlaps take the larger of each. Fast rise and return with a hold between, so the roll reads without costing still frames. Sizes provisional (the finisher's roll about 15 deg). pct, frames, decay_share and other_max size the shake (off, #301). Lookup: levels by charge level (heavy 0 tap, 1 partial, 2 full); later for later swings; last from swing index last_swing on.",
+      "decay_share": 0.33,
+      "other_max": {
+        "pct": 0.6
+      },
+      "finisher": {
+        "pct": 2.4,
+        "frames": 20,
+        "roll_deg": 12.0,
+        "roll_rise_frames": 4,
+        "roll_hold_frames": 8,
+        "return_frames": 10,
+        "pull_m": 0.9,
+        "pull_out_frames": 6,
+        "pull_hold_frames": 6,
+        "pull_back_frames": 10,
+        "punch_deg": 4.0
+      },
+      "launcher": {
+        "pct": 1.3,
+        "frames": 14,
+        "roll_deg": 8.0,
+        "roll_rise_frames": 4,
+        "roll_hold_frames": 6,
+        "return_frames": 8,
+        "pull_m": 0.6,
+        "pull_out_frames": 5,
+        "pull_hold_frames": 4,
+        "pull_back_frames": 8,
+        "punch_deg": 3.0
+      },
+      "guard_break": {
+        "pct": 1.3,
+        "frames": 14,
+        "roll_deg": 8.0,
+        "roll_rise_frames": 4,
+        "roll_hold_frames": 6,
+        "return_frames": 8,
+        "pull_m": 0.6,
+        "pull_out_frames": 5,
+        "pull_hold_frames": 4,
+        "pull_back_frames": 8,
+        "punch_deg": 3.0
+      },
+      "heavy": {
+        "levels": [
+          {
+            "pct": 0.6,
+            "frames": 8,
+            "roll_deg": 5.0,
+            "roll_rise_frames": 3,
+            "roll_hold_frames": 2,
+            "return_frames": 5,
+            "punch_deg": 1.5
+          },
+          {
+            "pct": 1.3,
+            "frames": 14,
+            "roll_deg": 6.0,
+            "roll_rise_frames": 3,
+            "roll_hold_frames": 4,
+            "return_frames": 6,
+            "pull_m": 0.35,
+            "pull_out_frames": 5,
+            "pull_hold_frames": 2,
+            "pull_back_frames": 8,
+            "punch_deg": 2.0
+          },
+          {
+            "pct": 1.3,
+            "frames": 14,
+            "roll_deg": 8.0,
+            "roll_rise_frames": 4,
+            "roll_hold_frames": 6,
+            "return_frames": 8,
+            "pull_m": 0.6,
+            "pull_out_frames": 5,
+            "pull_hold_frames": 4,
+            "pull_back_frames": 8,
+            "punch_deg": 3.0
+          }
+        ]
+      },
+      "gap_closer": {
+        "pct": 0.6,
+        "frames": 8,
+        "roll_deg": 5.0,
+        "roll_rise_frames": 3,
+        "roll_hold_frames": 2,
+        "return_frames": 5,
+        "punch_deg": 1.5
+      },
+      "light_3": {
+        "pct": 0.6,
+        "frames": 8,
+        "roll_deg": 1.0,
+        "roll_rise_frames": 3,
+        "return_frames": 10
+      },
+      "spinning_attack": {
+        "pct": 0.6,
+        "frames": 8,
+        "later": {
+          "pct": 0.2,
+          "frames": 5
+        },
+        "last_swing": 2,
+        "last": {
+          "pct": 1.0,
+          "frames": 12,
+          "roll_deg": 5.0,
+          "roll_rise_frames": 3,
+          "roll_hold_frames": 2,
+          "return_frames": 5,
+          "punch_deg": 1.5
+        }
+      },
+      "light_1": {
+        "pct": 0.2,
+        "frames": 5
+      },
+      "light_2": {
+        "pct": 0.2,
+        "frames": 5
+      },
+      "backstep_slash": {
+        "pct": 0.2,
+        "frames": 5
+      }
+    }
+  },
+  "flash": {
+    "body": {
+      "notes": "The struck body brightens (body_flash.gdshader: a flat share over the body, the rest by the rim), full for hold_frames ticks or the hit's hold, whichever is shorter, then fading over fade_frames; paused through a later hold. These are the light flash's values (below big.from_weight): a faint white rim on most hits (#365). Light flash 5 frames: 3 full, 2 fading (#553). v1: scene_lit scales it (both weights) in a chamber whose layout lights the models like the stone (characters_scene_lit, the Fallen Belfry): there the body is dark (about 0.05-0.1 lit) and a flat flash turned the whole figure into a pale ghost (v1 belfry recording, frames 483, 511, 590), so there the flash is a rim only: scene_lit_flat replaces flat, scene_lit_rim_power tightens the rim (1 elsewhere); tools/v1/record_fight.py; provisional.",
+      "color": "#d4ecff",
+      "strength": 0.35,
+      "flat": 0.35,
+      "hold_frames": 3,
+      "fade_frames": 2,
+      "scene_lit": 0.6,
+      "scene_lit_flat": 0.0,
+      "scene_lit_rim_power": 2.5,
+      "big": {
+        "notes": "Hits at from_weight or more (stagger, push_stagger, launch, knockdown): saturated cyan-blue over the whole body (flat 0.7), so dark grunts flash too (#365). compat on the Compatibility renderer, where the sum clips at 1. from_weight 0.55 keeps a heavy_flinch hit (0.53) light.",
+        "from_weight": 0.55,
+        "color": "#38b6ff",
+        "strength": 1.0,
+        "compat": 0.8,
+        "flat": 0.7,
+        "hold_frames": 6,
+        "fade_frames": 2
+      }
+    },
+    "from_weight": 0.5,
+    "alpha": [
+      0.12,
+      0.32
+    ],
+    "decay_s": 0.11,
+    "clear_radius": 0.42,
+    "color": "#fff1d0"
+  },
+  "hurt_edge": {
+    "notes": "F3 of docs/design/new-world-reactions.md (#2150): every damaging hit the local player takes tints the screen's edge toward where the blow came from (the attacker; a hazard's centre), so a hit the body shrugs still reads. Colour, then peak alpha = alpha x the hit's weight, the weight floored at min_weight: a grunt slash weighs 0.05, which would peak at 0.009 and never show, so a light's edge is faint (0.063) and a stagger's strong (0.8: 0.144). arc_deg of the edge around the attacker's side (the arc's ends soften over soft_deg each way; a hit with no attacker lights the whole edge), the tint from edge_from (0 the centre, 1 the edge) out. Held at its peak through the hit's hit-stop like the impact flash, then gone over fade_s on render time. New World's own hurt indicator is unconfirmed (docs/research/new-world-pve-combat.md); provisional, tuned by playing.",
+    "color": "#b0201a",
+    "alpha": 0.18,
+    "min_weight": 0.35,
+    "arc_deg": 90.0,
+    "soft_deg": 15.0,
+    "edge_from": 0.72,
+    "fade_s": 0.25
+  },
+  "grit_rim": {
+    "notes": "F5 of docs/design/new-world-reactions.md (#2150): a thin cold-white rim on any actor (player or monster) whose current move frame is inside an armour window of its move that ignores stagger (New World draws grit as a white outline, docs/research/new-world-pve-combat.md 2.1); on from the window's first tick, off the tick it ends, held through hit-stop (the frame holds). body_flash.gdshader as a rim only (flat_share 0) in its own pass after the body's hit flash, so both show; rim_power tightens the rim (2.5, as the telegraph's rim and the scene-lit flash). Provisional, tuned by playing.",
+    "color": "#e8f0ff",
+    "strength": 0.5,
+    "rim_power": 2.5
+  },
+  "sparks": {
+    "amount": [
+      14,
+      40
+    ],
+    "speed_mps": [
+      3.5,
+      7.0
+    ],
+    "lifetime_s": [
+      0.18,
+      0.34
+    ],
+    "spread_deg": [
+      50,
+      75
+    ],
+    "length_m": [
+      0.22,
+      0.34
+    ],
+    "width_m": 0.035,
+    "colors": [
+      "#ffffff",
+      "#fff2a8",
+      "#ffb341",
+      "#ff5a1f"
+    ],
+    "notes": "The contact star grows from star_grow_from to full over star_grow_frames (3 frames), the one effect that moves in a hold; it then holds until the release and lives star_life_s. Effects from earlier hits pause through a later hold. Rings from ring_from_weight; a ground ring under the target from ground_ring_from_weight (ground_ring_life_s 0.283: 17 frames, #553). One ring set per pack swing (#553): a swing on several targets births its rings only on the target its pack number shows on (feedback_director.gd _pack_target()); every target keeps its streaks, star, flash and hit text. v1 (Hiran 2026-11-08 after playing: \"the hit effects for the guards/monsters are too big\"; sized to a 1.8 m body like poses/fx.json's hits): the heavy end's spray is shorter (speed 9 -> 7 m/s, life 0.42 -> 0.34 s), the shockwave ring 2.2 -> 1.2 m, the ground ring under the target [1.8, 3.4] -> [1.0, 1.7] m.",
+    "star_grow_from": 0.6,
+    "star_grow_frames": 3,
+    "star_size_m": [
+      0.45,
+      0.85
+    ],
+    "star_life_s": [
+      0.06,
+      0.1
+    ],
+    "ring_from_weight": 0.7,
+    "ring_size_m": 1.2,
+    "ring_life_s": 0.2,
+    "ring_alpha": 0.55,
+    "ground_ring_from_weight": 0.5,
+    "ground_ring_size_m": [
+      1.0,
+      1.7
+    ],
+    "ground_ring_life_s": 0.283,
+    "ground_ring_alpha": 0.8,
+    "hdr": 2.5,
+    "hdr_compat": 1.0
+  },
+  "trail": {
+    "notes": "sword_trail.gd turns the blade between samples as a rotation, so fast turns keep its length. taper: the tail narrows to 1 - taper along s^taper_power (provisional; 0 = full width). heat: colour by move; charge_heat by charge level.",
+    "life_s": 0.2,
+    "life_by_move": {
+      "light_1": 0.133,
+      "light_2": 0.133,
+      "light_3": 0.133
+    },
+    "subdivisions": 6,
+    "inner": 0.12,
+    "core": 0.4,
+    "core_color": "#F5ECFF",
+    "hdr": 1.08,
+    "hdr_compat": 1.0,
+    "colors": [
+      "#321457",
+      "#7540C8",
+      "#A46BFF",
+      "#D4B5FF"
+    ],
+    "alpha": 0.9,
+    "taper": 0.75,
+    "taper_power": 0.5,
+    "heat": {
+      "light_3": 0.3,
+      "launcher": 0.45,
+      "guard_break": 0.45,
+      "spinning_attack": 0.3,
+      "finisher": 0.9,
+      "backstep_slash": 0.1,
+      "zzz_sw_wave": 0.75,
+      "zzz_sw_vault": 0.85,
+      "zzz_sw_flurry": 0.55,
+      "zzz_sw_phantom": 0.65,
+      "zzz_sw_judgement": 1.0
+    },
+    "charge_heat": [
+      0.3,
+      0.65,
+      1.0
+    ]
+  },
+  "dust": {
+    "notes": "Combat pilot (docs/v1/combat_pilot.md, Stage 5): ground dust where a foot touches down in the authored motion. game/presentation/feedback/foot_dust.gd, on a clip's plant_l / plant_r / stomp_l / stomp_r event (tools/pilot/chain_clips.py writes them where the export's foot reaches the ground; stomp: the plant within 2 frames of a contact or the dodge's landing). A low ring of soft puffs (shaders/spell_puff.gdshader, look dust) at the foot, on the floor under it, darker than the pale paving so it reads (unshaded: color is what shows). plant: a light step; stomp: the step that carries a hit or a landing, scaled by stomp_scale.<move> (the heavy's planted drive). jump_events: the player's jump clip events that kick dust up under the player (the kind to spawn, jump_scale times its size). Held through the player's hit-stop like the hit effects (FeedbackDirector counts it). The low preset halves the puffs. Never with --no-hit-fx.",
+    "color": "#6f6152",
+    "alpha": 0.75,
+    "plant": {
+      "amount": 6,
+      "life_s": [
+        0.35,
+        0.55
+      ],
+      "size_m": [
+        0.2,
+        0.32
+      ],
+      "speed_mps": [
+        0.4,
+        0.8
+      ],
+      "grow": [
+        0.9,
+        1.7
+      ],
+      "ring_m": 0.06
+    },
+    "stomp": {
+      "amount": 16,
+      "life_s": [
+        0.55,
+        0.9
+      ],
+      "size_m": [
+        0.35,
+        0.6
+      ],
+      "speed_mps": [
+        0.9,
+        1.8
+      ],
+      "grow": [
+        0.8,
+        2.0
+      ],
+      "ring_m": 0.14
+    },
+    "impact": {
+      "amount": 26,
+      "life_s": [
+        0.7,
+        1.2
+      ],
+      "size_m": [
+        0.45,
+        0.85
+      ],
+      "speed_mps": [
+        1.6,
+        3.0
+      ],
+      "grow": [
+        0.7,
+        2.3
+      ],
+      "ring_m": 0.25,
+      "alpha": 0.85
+    },
+    "stomp_scale": {
+      "heavy": 1.5
+    },
+    "jump_events": {
+      "hop": "plant",
+      "jump_land": "stomp"
+    },
+    "jump_scale": 1.3,
+    "petal": {
+      "look": "petal",
+      "amount": 34,
+      "life_s": [
+        1.4,
+        2.3
+      ],
+      "size_m": [
+        0.09,
+        0.15
+      ],
+      "speed_mps": [
+        1.4,
+        2.8
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "spread_deg": 75,
+      "flatness": 0.0,
+      "gravity": [
+        0,
+        -0.9,
+        0
+      ],
+      "damping": [
+        1.2,
+        2.0
+      ],
+      "spin_dps": [
+        -260,
+        260
+      ],
+      "ring_m": 0.6,
+      "ring_height_m": 0.7,
+      "lift_m": 0.9,
+      "grow": [
+        1.0,
+        0.8
+      ],
+      "hold": 0.7,
+      "alpha": 0.95,
+      "explosiveness": 0.85,
+      "colors": [
+        "#b67cff",
+        "#e29bff",
+        "#ff9ccf",
+        "#8f5cff"
+      ]
+    },
+    "petal_events": {
+      "light_3": [
+        "trail_on"
+      ],
+      "air_slash_2": [
+        "trail_on"
+      ],
+      "air_plunge": [
+        "ground_impact"
+      ],
+      "spinning_attack": [
+        "spin_start"
+      ],
+      "finisher": [
+        "ground_impact"
+      ],
+      "light_4": [
+        "contact"
+      ],
+      "air_slash_4": [
+        "spin_start"
+      ]
+    }
+  },
+  "slash_vfx": {
+    "notes": "Hiran-Dev experiment, only with --vfx=slash (game/presentation/feedback/slash_vfx.gd; the pack: Free Slash VFX, MaykerStudio, built by tools/unitybridge/build_vfx.py into res://vfx_ext/slash/, gitignored). The pack's slash and heat distortion drawn on each swing's own path. Its inner edge sits inner of the way from the trail's base to the tip, its outer edge reach_m past the tip. flip_u reverses which end of the swing the pack's crescent treats as its tail (default: the swing's start fades first). intensity scales the pack's HDR colour (intensity_compat on the Compatibility renderer, where HDR clips to white); tint mixes it toward the trail's heat colour (trail.colors by trail.heat), 0 the pack's white. life_scale scales the pack's lifetimes (slash 0.5 s, distortion 0.2 s). replace_trail hides the plain ribbon while the slash plays; distortion turns the heat distortion pass off (it is off on the low preset).",
+    "inner": 0.3,
+    "reach_m": 0.35,
+    "flip_u": false,
+    "intensity": 1.0,
+    "intensity_compat": 0.6,
+    "tint": 0.5,
+    "life_scale": 1.0,
+    "subdivisions": 4,
+    "replace_trail": true,
+    "distortion": true
+  },
+  "aura": {
+    "notes": "While a player runs a skill (cooldown_frames > 0) a soft additive glow lies along the blade (#388, the skills' reach cue, #389), rising over rise_s; on the active frames it stretches to the arc hitbox's outer radius, then shrinks over shrink_s and fades over fade_s. Two crossed strips: width_m on the blade, reach_width_m at widest_at. Colours by trail heat. Frozen in hit-stop.",
+    "kinds": [
+      "player"
+    ],
+    "rise_s": 0.08,
+    "shrink_s": 0.12,
+    "fade_s": 0.25,
+    "width_m": 0.06,
+    "reach_width_m": 0.18,
+    "widest_at": 0.55,
+    "alpha": 0.5,
+    "reach_alpha": 0.35,
+    "colors": [
+      "#6fd6ff",
+      "#9fe6ff",
+      "#ffc94a",
+      "#ff6422"
+    ],
+    "hdr": 1.6,
+    "hdr_compat": 1.0
+  },
+  "telegraph": {
+    "notes": "The grunt overhead's 'dodge this' (telegraph_flash.gd): on a clip's telegraph event a glint runs up the blade from run_from to the tip and a warm rim pulses on the body, frames [ease in, hold, fade] on the animation clock. The glint is at most max_screen of the screen height. Additive, so the windup stays readable.",
+    "frames": [
+      2,
+      3,
+      5
+    ],
+    "run_from": 0.15,
+    "glint_color": "#fff4dc",
+    "halo_color": "#ff9a3c",
+    "glint_size_m": 0.32,
+    "max_screen": 0.05,
+    "sheen_width_m": 0.05,
+    "sheen_length": 0.45,
+    "sheen_alpha": 0.9,
+    "rim_color": "#ff8a2e",
+    "rim_strength": 0.85,
+    "rim_power": 2.5,
+    "hdr": 3.0,
+    "hdr_compat": 1.0
+  },
+  "telegraphs": {
+    "notes": "v1 ground telegraphs (game/presentation/feedback/telegraphs.gd): for the kinds listed, a move's arc hitboxes drawn on the floor from its telegraph clip event to its first active frame, scaled by the kind's scale; a faint base (base_alpha) over the whole area, a fill (fill_alpha) growing from the inner to the outer radius as the windup runs out, a rim (edge_color, edge_alpha). Every hazard: a disc (hazard_alpha), its rim and a ring shrinking with the fuse; a burst flashes (burst_color, burst_alpha) and fades over burst_frames sim ticks. Deep red-orange, readable, not blinding; every colour at or below 1, so both renderers draw the same. lift_m keeps them above the floor. Provisional.",
+    "kinds": [
+      "bellwarden",
+      "lamplighter"
+    ],
+    "color": [
+      0.85,
+      0.24,
+      0.06
+    ],
+    "edge_color": [
+      1.0,
+      0.42,
+      0.12
+    ],
+    "base_alpha": 0.16,
+    "fill_alpha": 0.42,
+    "edge_alpha": 0.75,
+    "hazard_color": [
+      1.0,
+      0.5,
+      0.12
+    ],
+    "hazard_alpha": 0.22,
+    "burst_color": [
+      1.0,
+      0.85,
+      0.55
+    ],
+    "burst_alpha": 0.7,
+    "burst_frames": 12,
+    "lift_m": 0.04
+  },
+  "spells": {
+    "notes": "v1, the player's spells drawn by the game (game/presentation/feedback/spell_fx.gd; Hiran 2026-11-08 after playing: \"the particle effects for the magic is really bad\"): the FX Variety Pack no longer draws them (poses/fx.json) and Telegraphs no longer draws the player's hazards, bursts or beam. Fire in a golden lean (colors), so a player's own fire reads apart from the monsters' red-orange telegraphs. Sizes in metres, times in seconds (ticks where named), intensities are HDR multipliers (above 1 the glow catches them on Forward+; hdr / hdr_compat scale every one of them, Compatibility clips at 1). A glow's settings are <part>_m (its size), _core and _edge (white-hot centre and edge colour), _intensity, _alpha, _hot (the white-hot share of its radius), _falloff, _noise (breakup), _dark (how much it darkens what is behind, for contrast on the pale paving), _ring_w (rings). A flame surface's (shaders/spell_flame.gdshader) are {core, mid, edge, intensity, alpha, scroll (noise speed along it), noise [across, along], dark}. A particle set's are amount, life_s, size_m (sparks: their length; width_m), speed_mps, dir, spread_deg, gravity, damping, radial, emit_sphere_m / ring_of_radius (of the spell's radius) / emit_box_m, colors (a ramp over life, the last transparent; alphas overrides), intensity, look (ember, spark, smoke), grow [size at birth, at death]. cast: the flourish at the left palm through a spell's startup (glow, motes drawn in), its release flash and sparks. bolt: the ember bolt in flight, height_m up (the sim's flight from where it was cast to its centre): a core, a halo, two flame tongues shell_m [length, width] streaming back, a ribbon trail_s long, embers and sparks shed, a light. burst: its explosion: a flash, a heat ring ring_m [from, to] over ring_s, fire, embers, sparks, smoke, a light pulse. circle: the flame pillar's rune circle (shaders/spell_rune.gdshader) on the hazard's radius (pad: the quad's margin), brightening with the fuse, with rising motes and a glow. eruption: a flame column (an open cylinder radius_of_radius of the spell's radius, height_m tall, rising over rise_s, burning away from hold_s to life_s) and a hotter core, rising fire, a stream of fire for stream_s, an ember fountain, smoke, a ground ring, a scorch that cools over scorch_s, a light. beam: the searing channel along its capsule: outer, body and core layers width_m wide (hit_flare wider on a hit window), a flare and a flame tongue_m at the hand, sparks off the hand, heat motes rising off it, a glow at its tip, two lights. splash: each beam hit on a target: a flash, sparks, embers. The 2026-11-11 pass (Hiran: the spells' particles and VFX need a major upgrade, really nice and satisfying visuals) made every spell larger and added optional parts: a streak of light <part>flare_m [width, height] over flare_s (a glow's settings under flare_); distort { m [from, to], s, strength, ring_w }, a ripple that bends the screen behind it (shaders/spell_distort.gdshader; not on the low preset or Compatibility); helix, ribbons of fire (a flame surface's settings plus strands, radius_m [start, end] or radius_of_radius, pitch_m a turn, spin rad/s, width_m, vary 0..1 so each strand differs, break_m the length of a piece and flow_mps its travel, length_m on the bolt, height_m / hold_s / life_s on the eruption); glitter, embers that hang after the spell; cast streaks (sparks drawn in to the hand) and rise (embers off the rune circle); burst scorch { radius_m, s, reach_m: only within that of the floor } and streaks (sparks that arc and fall); circle pool_of_radius (a pool of light, a glow's settings under pool_), draw (sparks drawn in along the floor), shaft_m [width, height] (a shaft of light, a glow's settings under shaft_); eruption shaft_m [width of the radius, height] over shaft_s, pool_of_radius over pool_s, wave (sparks along the floor), ground_fire (fire on the rim for for_s). A rune takes bold (its lines thickened by that share of the texture) and halo (a glow round them); an ember particle takes cover (how much it hides what is behind, so it keeps its shape on pale paving) and flatness. The embers sheet's sprites fill a fifth of their cells, so a set using it has size_m about five times the ember seen. Provisional; looked at offscreen (--no-city --no-highlands --no-fx-pack, both renderers).",
+    "hdr": 0.78,
+    "hdr_compat": 0.68,
+    "compat_fire_lift": 0.6,
+    "colors": {
+      "core": "#fff4d6",
+      "mid": "#ffa22e",
+      "edge": "#e5410c"
+    },
+    "textures_notes": "v1 2026-11-09 (Hiran: \"add visual polish on our spells ... particle effects, animations, VFX ... using gpt-image-2\"): greyscale masks made by tools/spellfx/make_textures.py from GPT Image 2 images (Higgsfield, text prompts only, tools/spellfx/textures.json; docs/assets.md). A glow takes one as <part>_mask (its shape; _mask_amount, _mask_spin turns a second, _mask_hot the white-hot level, _mask_pulse a breath); a flame surface as tex (scrolling along it: tex_amount, tex_tiles [across, along], tex_scroll, tex_along_x for the beam strip); a rune as tex and tex2 (the outer circle, the sigil inside sigil_r); a particle set as atlas (a 2x2 sheet: atlas_cells of its cells, atlas_amount). A part with none draws the procedural noise as before.",
+    "textures": {
+      "sunburst": "res://fx/spells/sunburst.png",
+      "fireball": "res://fx/spells/fireball.png",
+      "shockwave": "res://fx/spells/shockwave.png",
+      "rune_circle": "res://fx/spells/rune_circle.png",
+      "sigil": "res://fx/spells/sigil.png",
+      "scorch": "res://fx/spells/scorch.png",
+      "flame_tile": "res://fx/spells/flame_tile.png",
+      "beam_tile": "res://fx/spells/beam_tile.png",
+      "flame_puffs": "res://fx/spells/flame_puffs.png",
+      "smoke_puffs": "res://fx/spells/smoke_puffs.png",
+      "embers": "res://fx/spells/embers.png",
+      "wiz_sigil": "res://vfx/wizard/arcane_sigil.png",
+      "wiz_swirl": "res://vfx/wizard/astral_nova_swirl.png",
+      "wiz_shatter": "res://vfx/wizard/star_shatter.png",
+      "wiz_stream": "res://vfx/wizard/tempest_stream.png"
+    },
+    "cast": {
+      "fade_ticks": 8,
+      "glow_m": 0.6,
+      "glow_core": "#fff4d6",
+      "glow_edge": "#ff8a1e",
+      "glow_intensity": 1.8,
+      "glow_hot": 0.3,
+      "glow_falloff": 1.6,
+      "glow_noise": 0.4,
+      "glow_mask": "sunburst",
+      "glow_mask_spin": 1.2,
+      "glow_mask_pulse": 1.0,
+      "sigil_m": 1.0,
+      "sigil_core": "#fff4d6",
+      "sigil_edge": "#ff8a1e",
+      "sigil_intensity": 1.6,
+      "sigil_hot": 0.2,
+      "sigil_falloff": 1.2,
+      "sigil_noise": 0.3,
+      "sigil_mask": "sigil",
+      "sigil_mask_spin": 2.4,
+      "sigil_mask_hot": 0.95,
+      "ground": {
+        "radius_m": 1.25,
+        "pad": 1.12,
+        "lift_m": 0.04,
+        "core": "#ffe6a8",
+        "edge": "#ff6a12",
+        "intensity": 2.0,
+        "dark": 0.75,
+        "spin": 0.9,
+        "tex": "rune_circle",
+        "tex2": "sigil",
+        "tex_amount": 1.0,
+        "sigil_r": 0.42,
+        "bold": 0.005,
+        "halo": 2.0
+      },
+      "flash_m": 1.6,
+      "flash_s": 0.16,
+      "flash_core": "#ffffff",
+      "flash_edge": "#ff7a1a",
+      "flash_intensity": 2.4,
+      "flash_hot": 0.2,
+      "flash_falloff": 2.2,
+      "flash_mask": "sunburst",
+      "flash_mask_spin": 0.8,
+      "ring_m": [
+        0.3,
+        2.4
+      ],
+      "ring_s": 0.24,
+      "ring_core": "#ffd27a",
+      "ring_edge": "#ff6a1a",
+      "ring_intensity": 1.4,
+      "ring_mask": "shockwave",
+      "ring_mask_spin": 0.6,
+      "light": {
+        "color": "#ff9a3c",
+        "energy": 1.2,
+        "range_m": 2.5
+      },
+      "motes": {
+        "amount": 40,
+        "life_s": [
+          0.25,
+          0.4
+        ],
+        "size_m": [
+          0.03,
+          0.07
+        ],
+        "emit_sphere_m": 0.6,
+        "surface": true,
+        "radial": -6.0,
+        "speed_mps": [
+          0.0,
+          0.0
+        ],
+        "spread_deg": 180,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#ff6a1a"
+        ],
+        "intensity": 2.0,
+        "look": "ember",
+        "grow": [
+          0.6,
+          1.2
+        ]
+      },
+      "sparks": {
+        "amount": 40,
+        "life_s": [
+          0.12,
+          0.25
+        ],
+        "size_m": [
+          0.2,
+          0.45
+        ],
+        "width_m": 0.022,
+        "speed_mps": [
+          4.0,
+          9.0
+        ],
+        "spread_deg": 180,
+        "damping": 6.0,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.5,
+        "look": "spark"
+      },
+      "flare_m": [
+        3.2,
+        0.22
+      ],
+      "flare_s": 0.22,
+      "flare_core": "#ffffff",
+      "flare_edge": "#ff8a1e",
+      "flare_intensity": 1.8,
+      "flare_hot": 0.2,
+      "flare_falloff": 2.6,
+      "distort": {
+        "m": [
+          0.4,
+          2.6
+        ],
+        "s": 0.3,
+        "strength": 0.014,
+        "ring_w": 0.3
+      },
+      "streaks": {
+        "amount": 28,
+        "life_s": [
+          0.18,
+          0.3
+        ],
+        "size_m": [
+          0.25,
+          0.5
+        ],
+        "width_m": 0.02,
+        "emit_sphere_m": 1.1,
+        "surface": true,
+        "radial": -40.0,
+        "speed_mps": [
+          0.0,
+          0.0
+        ],
+        "spread_deg": 180,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.5,
+        "look": "spark"
+      },
+      "rise": {
+        "amount": 36,
+        "life_s": [
+          0.5,
+          0.9
+        ],
+        "size_m": [
+          0.2,
+          0.4
+        ],
+        "emit_ring_m": 1.1,
+        "speed_mps": [
+          0.8,
+          2.2
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 10,
+        "gravity": [
+          0,
+          1.0,
+          0
+        ],
+        "damping": 0.6,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#f0550f",
+          "#8a1c06"
+        ],
+        "intensity": 2.4,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.3
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      },
+      "glitter": {
+        "amount": 30,
+        "life_s": [
+          0.5,
+          1.0
+        ],
+        "size_m": [
+          0.14,
+          0.3
+        ],
+        "emit_sphere_m": 0.2,
+        "speed_mps": [
+          1.5,
+          4.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -1.5,
+          0
+        ],
+        "damping": 2.5,
+        "colors": [
+          "#fff1c8",
+          "#ffb347",
+          "#ff6a1a",
+          "#8a1c06"
+        ],
+        "intensity": 2.4,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.3
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      }
+    },
+    "bolt": {
+      "height_m": 1.2,
+      "launch_blend_m": 2.4,
+      "fade_ticks": 4,
+      "flicker_hz": 13.0,
+      "core_m": 0.42,
+      "core_core": "#ffffff",
+      "core_edge": "#ffd27a",
+      "core_intensity": 1.9,
+      "core_hot": 0.35,
+      "core_falloff": 1.3,
+      "core_mask": "sunburst",
+      "core_mask_spin": 3.0,
+      "core_mask_hot": 0.7,
+      "core_mask_pulse": 1.0,
+      "halo_m": 1.5,
+      "halo_core": "#ff9a2a",
+      "halo_edge": "#d4300a",
+      "halo_intensity": 1.0,
+      "halo_alpha": 0.8,
+      "halo_hot": 0.12,
+      "halo_falloff": 2.2,
+      "halo_noise": 0.55,
+      "halo_dark": 0.45,
+      "ball_m": 0.95,
+      "ball_core": "#ffd27a",
+      "ball_edge": "#e5410c",
+      "ball_intensity": 1.5,
+      "ball_hot": 0.25,
+      "ball_falloff": 1.4,
+      "ball_noise": 0.35,
+      "ball_dark": 0.35,
+      "ball_mask": "fireball",
+      "ball_mask_spin": -2.5,
+      "ball_mask_hot": 0.8,
+      "shell_m": [
+        1.9,
+        0.7
+      ],
+      "shell_ahead_m": 0.12,
+      "shell": {
+        "core": "#ffe6a8",
+        "mid": "#ff9a24",
+        "edge": "#c42a06",
+        "intensity": 1.5,
+        "alpha": 1.0,
+        "scroll": 6.0,
+        "noise": [
+          2.2,
+          2.6
+        ],
+        "dark": 0.65,
+        "tex": "flame_tile",
+        "tex_amount": 0.8,
+        "tex_tiles": [
+          1.0,
+          1.0
+        ],
+        "tex_scroll": 0.5
+      },
+      "trail_s": 0.22,
+      "trail_width_m": 0.55,
+      "trail": {
+        "core": "#ffd27a",
+        "mid": "#ff7a1a",
+        "edge": "#a82206",
+        "intensity": 1.3,
+        "alpha": 0.95,
+        "scroll": 3.0,
+        "noise": [
+          2.0,
+          3.0
+        ],
+        "dark": 0.55,
+        "tex": "flame_tile",
+        "tex_amount": 0.7,
+        "tex_tiles": [
+          1.0,
+          1.0
+        ],
+        "tex_scroll": 0.6
+      },
+      "light": {
+        "color": "#ff7a22",
+        "energy": 3.0,
+        "range_m": 5.5
+      },
+      "fire": {
+        "amount": 64,
+        "life_s": [
+          0.16,
+          0.3
+        ],
+        "size_m": [
+          0.2,
+          0.36
+        ],
+        "emit_sphere_m": 0.06,
+        "speed_mps": [
+          0.2,
+          0.9
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          1.2,
+          0
+        ],
+        "damping": 2.0,
+        "colors": [
+          "#ffd27a",
+          "#ff7a1a",
+          "#c2300a",
+          "#3a0e04"
+        ],
+        "intensity": 1.4,
+        "dark": 0.6,
+        "look": "fire",
+        "grow": [
+          1.0,
+          0.35
+        ],
+        "atlas": "flame_puffs"
+      },
+      "embers": {
+        "amount": 110,
+        "life_s": [
+          0.5,
+          1.1
+        ],
+        "size_m": [
+          0.12,
+          0.26
+        ],
+        "emit_sphere_m": 0.16,
+        "speed_mps": [
+          0.3,
+          1.4
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          0.6,
+          0
+        ],
+        "damping": 1.5,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#f0550f",
+          "#8a1c06"
+        ],
+        "intensity": 2.6,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.25
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      },
+      "smoke": {
+        "amount": 14,
+        "life_s": [
+          0.4,
+          0.7
+        ],
+        "size_m": [
+          0.22,
+          0.42
+        ],
+        "emit_sphere_m": 0.08,
+        "speed_mps": [
+          0.1,
+          0.4
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          0.6,
+          0
+        ],
+        "damping": 1.0,
+        "colors": [
+          "#3a2e26",
+          "#2a221d",
+          "#2a221d",
+          "#2a221d"
+        ],
+        "alphas": [
+          0.0,
+          0.3,
+          0.18,
+          0.0
+        ],
+        "look": "smoke",
+        "grow": [
+          0.5,
+          1.6
+        ],
+        "atlas": "smoke_puffs"
+      },
+      "sparks": {
+        "amount": 36,
+        "life_s": [
+          0.12,
+          0.28
+        ],
+        "size_m": [
+          0.2,
+          0.4
+        ],
+        "width_m": 0.02,
+        "speed_mps": [
+          2.0,
+          4.5
+        ],
+        "dir": [
+          0,
+          0,
+          -1
+        ],
+        "spread_deg": 35,
+        "gravity": [
+          0,
+          -4,
+          0
+        ],
+        "damping": 2.0,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.5,
+        "look": "spark"
+      },
+      "helix": {
+        "core": "#ffe6a8",
+        "mid": "#ff9a24",
+        "edge": "#e5410c",
+        "intensity": 1.5,
+        "alpha": 1.0,
+        "scroll": 5.0,
+        "noise": [
+          1.5,
+          2.0
+        ],
+        "dark": 0.5,
+        "strands": 2,
+        "radius_m": [
+          0.1,
+          0.42
+        ],
+        "pitch_m": 0.9,
+        "spin": 16.0,
+        "width_m": 0.14,
+        "length_m": 2.6,
+        "vary": 1.0,
+        "break_m": 0.9,
+        "flow_mps": -6.0
+      },
+      "glitter": {
+        "amount": 60,
+        "life_s": [
+          0.8,
+          1.5
+        ],
+        "size_m": [
+          0.12,
+          0.28
+        ],
+        "emit_sphere_m": 0.25,
+        "speed_mps": [
+          0.1,
+          0.8
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -0.4,
+          0
+        ],
+        "damping": 1.0,
+        "colors": [
+          "#fff1c8",
+          "#ffb347",
+          "#ff6a1a",
+          "#8a1c06"
+        ],
+        "intensity": 2.6,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.2
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.4
+      }
+    },
+    "burst": {
+      "life_s": 2.2,
+      "flash_m": 2.2,
+      "flash_s": 0.14,
+      "flash_core": "#fff4d6",
+      "flash_edge": "#ff6a12",
+      "flash_intensity": 2.2,
+      "flash_alpha": 0.95,
+      "flash_hot": 0.12,
+      "flash_falloff": 1.6,
+      "flash_noise": 0.5,
+      "flash_dark": 0.15,
+      "flash_mask": "sunburst",
+      "flash_mask_spin": 1.5,
+      "ring_m": [
+        0.4,
+        3.4
+      ],
+      "ring_s": 0.3,
+      "ring_core": "#ffd27a",
+      "ring_edge": "#ff6a1a",
+      "ring_intensity": 1.2,
+      "ring_ring_w": 0.1,
+      "ring_noise": 0.6,
+      "ring_mask": "shockwave",
+      "ring_mask_spin": 0.8,
+      "ball_m": [
+        0.6,
+        3.0
+      ],
+      "ball_s": 0.5,
+      "ball_core": "#fff1c8",
+      "ball_edge": "#e5410c",
+      "ball_intensity": 1.5,
+      "ball_hot": 0.3,
+      "ball_falloff": 1.3,
+      "ball_noise": 0.4,
+      "ball_dark": 0.4,
+      "ball_mask": "fireball",
+      "ball_mask_spin": 1.2,
+      "ball_mask_hot": 0.75,
+      "ball_mask_pulse": 1.0,
+      "ground_m": [
+        0.6,
+        4.4
+      ],
+      "ground_s": 0.4,
+      "ground_core": "#ffd27a",
+      "ground_edge": "#ff5a12",
+      "ground_intensity": 1.1,
+      "ground_noise": 0.5,
+      "ground_dark": 0.25,
+      "ground_mask": "shockwave",
+      "ground_mask_spin": 0.4,
+      "light": {
+        "color": "#ff7a22",
+        "energy": 8.0,
+        "range_m": 8.0
+      },
+      "light_decay_s": 0.14,
+      "fire": {
+        "amount": 44,
+        "life_s": [
+          0.4,
+          0.7
+        ],
+        "size_m": [
+          0.7,
+          1.3
+        ],
+        "emit_sphere_m": 0.15,
+        "speed_mps": [
+          1.5,
+          4.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          1.0,
+          0
+        ],
+        "damping": 5.0,
+        "colors": [
+          "#ffe6a8",
+          "#ff8a1e",
+          "#c2300a",
+          "#3a0e04"
+        ],
+        "intensity": 1.15,
+        "dark": 0.65,
+        "look": "fire",
+        "grow": [
+          0.5,
+          1.4
+        ],
+        "atlas": "flame_puffs"
+      },
+      "embers": {
+        "amount": 90,
+        "life_s": [
+          0.6,
+          1.3
+        ],
+        "size_m": [
+          0.14,
+          0.28
+        ],
+        "emit_sphere_m": 0.12,
+        "speed_mps": [
+          3.0,
+          9.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -6,
+          0
+        ],
+        "damping": 2.2,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#f0550f",
+          "#8a1c06"
+        ],
+        "intensity": 2.2,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.3
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      },
+      "sparks": {
+        "amount": 70,
+        "life_s": [
+          0.18,
+          0.4
+        ],
+        "size_m": [
+          0.35,
+          0.8
+        ],
+        "width_m": 0.028,
+        "speed_mps": [
+          8.0,
+          18.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -8,
+          0
+        ],
+        "damping": 5.0,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.5,
+        "look": "spark"
+      },
+      "smoke": {
+        "amount": 14,
+        "life_s": [
+          0.8,
+          1.3
+        ],
+        "size_m": [
+          0.7,
+          1.2
+        ],
+        "emit_sphere_m": 0.2,
+        "speed_mps": [
+          0.3,
+          1.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          0.7,
+          0
+        ],
+        "damping": 1.2,
+        "colors": [
+          "#3a2e26",
+          "#2a221d",
+          "#2a221d",
+          "#2a221d"
+        ],
+        "alphas": [
+          0.0,
+          0.5,
+          0.3,
+          0.0
+        ],
+        "look": "smoke",
+        "grow": [
+          0.6,
+          1.8
+        ],
+        "atlas": "smoke_puffs"
+      },
+      "flare_m": [
+        6.0,
+        0.35
+      ],
+      "flare_s": 0.28,
+      "flare_core": "#ffffff",
+      "flare_edge": "#ff8a1e",
+      "flare_intensity": 2.0,
+      "flare_hot": 0.25,
+      "flare_falloff": 2.8,
+      "distort": {
+        "m": [
+          0.6,
+          5.0
+        ],
+        "s": 0.4,
+        "strength": 0.03,
+        "ring_w": 0.3
+      },
+      "scorch": {
+        "radius_m": 1.3,
+        "s": 1.6,
+        "reach_m": 2.0,
+        "core": "#ffd27a",
+        "edge": "#c2350a",
+        "intensity": 1.6,
+        "dark": 0.5,
+        "tex": "scorch",
+        "tex_amount": 1.0
+      },
+      "streaks": {
+        "amount": 26,
+        "life_s": [
+          0.5,
+          0.9
+        ],
+        "size_m": [
+          0.3,
+          0.55
+        ],
+        "width_m": 0.02,
+        "speed_mps": [
+          4.0,
+          9.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -9,
+          0
+        ],
+        "damping": 1.0,
+        "colors": [
+          "#ffffff",
+          "#ffb347",
+          "#ff5a12"
+        ],
+        "intensity": 2.5,
+        "look": "spark"
+      },
+      "glitter": {
+        "amount": 70,
+        "life_s": [
+          1.0,
+          2.0
+        ],
+        "size_m": [
+          0.12,
+          0.3
+        ],
+        "emit_sphere_m": 0.5,
+        "speed_mps": [
+          0.5,
+          3.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -0.8,
+          0
+        ],
+        "damping": 2.0,
+        "colors": [
+          "#fff1c8",
+          "#ffb347",
+          "#ff6a1a",
+          "#8a1c06"
+        ],
+        "intensity": 2.6,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.2
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.4
+      }
+    },
+    "marker": {
+      "lift_m": 0.06,
+      "fade_ticks": 4,
+      "pulse_hz": 2.0,
+      "pulse": 0.04,
+      "ring_alpha": 0.7,
+      "ring_core": "#ffd27a",
+      "ring_edge": "#ff6a1a",
+      "ring_intensity": 1.1,
+      "ring_ring_w": 0.035,
+      "dot_m": 0.2,
+      "dot_alpha": 0.8,
+      "dot_core": "#fff4d6",
+      "dot_edge": "#ff8a1e",
+      "dot_intensity": 1.4,
+      "dot_falloff": 2.0
+    },
+    "circle": {
+      "pad": 1.12,
+      "lift_m": 0.05,
+      "fade_ticks": 8,
+      "core": "#ffe6a8",
+      "edge": "#ff5a12",
+      "intensity": 2.4,
+      "dark": 0.85,
+      "spin": 0.35,
+      "tex": "rune_circle",
+      "tex2": "sigil",
+      "tex_amount": 1.0,
+      "sigil_r": 0.42,
+      "light": {
+        "color": "#ff9a3c",
+        "energy": 1.4,
+        "range_m": 4.5
+      },
+      "motes": {
+        "amount": 70,
+        "life_s": [
+          0.7,
+          1.3
+        ],
+        "size_m": [
+          0.12,
+          0.26
+        ],
+        "speed_mps": [
+          0.8,
+          2.4
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 12,
+        "gravity": [
+          0,
+          0.4,
+          0
+        ],
+        "damping": 0.5,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#f0550f",
+          "#8a1c06"
+        ],
+        "intensity": 2.2,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.2
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      },
+      "bold": 0.006,
+      "halo": 2.4,
+      "pool_of_radius": 1.25,
+      "pool_core": "#ffd27a",
+      "pool_edge": "#ff5a12",
+      "pool_intensity": 0.8,
+      "pool_falloff": 1.6,
+      "pool_hot": 0.05,
+      "pool_noise": 0.5,
+      "pool_dark": 0.55,
+      "shaft_m": [
+        0.7,
+        6.0
+      ],
+      "shaft_core": "#ffd27a",
+      "shaft_edge": "#ff6a1a",
+      "shaft_intensity": 1.2,
+      "shaft_falloff": 2.2,
+      "shaft_hot": 0.05,
+      "draw": {
+        "amount": 40,
+        "life_s": [
+          0.3,
+          0.5
+        ],
+        "size_m": [
+          0.3,
+          0.6
+        ],
+        "width_m": 0.022,
+        "ring_of_radius": 1.15,
+        "radial": -30.0,
+        "speed_mps": [
+          0.0,
+          0.0
+        ],
+        "spread_deg": 180,
+        "flatness": 1.0,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.4,
+        "look": "spark"
+      }
+    },
+    "eruption": {
+      "life_s": 2.6,
+      "rise_s": 0.1,
+      "stream_s": 0.45,
+      "ring_s": 0.4,
+      "ring_of_radius": [
+        0.5,
+        2.2
+      ],
+      "ring_core": "#ffd27a",
+      "ring_edge": "#ff6a1a",
+      "ring_intensity": 1.5,
+      "ring_ring_w": 0.08,
+      "ring_noise": 0.5,
+      "ring_dark": 0.1,
+      "ring_mask": "shockwave",
+      "ring_mask_spin": 0.5,
+      "scorch_core": "#ffd27a",
+      "scorch_edge": "#c2350a",
+      "scorch_intensity": 1.6,
+      "scorch_dark": 0.5,
+      "scorch_tex": "scorch",
+      "scorch_tex_amount": 1.0,
+      "scorch_s": 1.8,
+      "flash_m": [
+        1.2,
+        4.2
+      ],
+      "flash_s": 0.45,
+      "flash_lift_m": 0.7,
+      "flash_core": "#fff1c8",
+      "flash_edge": "#e5410c",
+      "flash_intensity": 1.5,
+      "flash_hot": 0.3,
+      "flash_falloff": 1.3,
+      "flash_noise": 0.4,
+      "flash_dark": 0.35,
+      "flash_mask": "fireball",
+      "flash_mask_spin": 0.9,
+      "flash_mask_hot": 0.75,
+      "light": {
+        "color": "#ff7a22",
+        "energy": 9.0,
+        "range_m": 11.0
+      },
+      "light_decay_s": 0.35,
+      "column": {
+        "top": 0.75,
+        "radius_of_radius": 0.6,
+        "height_m": 6.5,
+        "hold_s": 0.4,
+        "life_s": 1.0,
+        "core": "#ffd27a",
+        "mid": "#ff6a12",
+        "edge": "#9a1804",
+        "intensity": 1.2,
+        "alpha": 1.0,
+        "scroll": 4.5,
+        "noise": [
+          2.6,
+          1.3
+        ],
+        "dark": 0.8,
+        "tex": "flame_tile",
+        "tex_amount": 0.85,
+        "tex_tiles": [
+          3.0,
+          1.0
+        ],
+        "tex_scroll": 0.45
+      },
+      "core": {
+        "top": 0.55,
+        "radius_of_radius": 0.24,
+        "height_m": 5.0,
+        "hold_s": 0.3,
+        "life_s": 0.75,
+        "core": "#ffe6a8",
+        "mid": "#ffa22e",
+        "edge": "#e5410c",
+        "intensity": 1.0,
+        "alpha": 0.55,
+        "scroll": 6.0,
+        "noise": [
+          3.0,
+          1.6
+        ],
+        "dark": 0.4,
+        "tex": "flame_tile",
+        "tex_amount": 0.6,
+        "tex_tiles": [
+          2.0,
+          1.0
+        ],
+        "tex_scroll": 0.6
+      },
+      "fire": {
+        "amount": 64,
+        "ring_of_radius": 0.3,
+        "life_s": [
+          0.35,
+          0.75
+        ],
+        "size_m": [
+          0.9,
+          1.7
+        ],
+        "speed_mps": [
+          3.0,
+          10.0
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 18,
+        "damping": 5.0,
+        "colors": [
+          "#ffe6a8",
+          "#ff8a1e",
+          "#c2300a",
+          "#3a0e04"
+        ],
+        "intensity": 1.3,
+        "dark": 0.65,
+        "look": "fire",
+        "grow": [
+          0.6,
+          1.5
+        ],
+        "atlas": "flame_puffs"
+      },
+      "embers": {
+        "amount": 140,
+        "ring_of_radius": 0.35,
+        "life_s": [
+          1.0,
+          2.0
+        ],
+        "size_m": [
+          0.14,
+          0.3
+        ],
+        "speed_mps": [
+          6.0,
+          15.0
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 26,
+        "gravity": [
+          0,
+          1.4,
+          0
+        ],
+        "damping": 1.2,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#f0550f",
+          "#8a1c06"
+        ],
+        "intensity": 2.4,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.25
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      },
+      "smoke": {
+        "amount": 16,
+        "ring_of_radius": 0.25,
+        "life_s": [
+          1.0,
+          1.6
+        ],
+        "size_m": [
+          0.9,
+          1.6
+        ],
+        "speed_mps": [
+          1.5,
+          3.0
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 25,
+        "gravity": [
+          0,
+          0.6,
+          0
+        ],
+        "damping": 1.0,
+        "colors": [
+          "#3a2e26",
+          "#2a221d",
+          "#2a221d",
+          "#2a221d"
+        ],
+        "alphas": [
+          0.0,
+          0.4,
+          0.25,
+          0.0
+        ],
+        "look": "smoke",
+        "grow": [
+          0.6,
+          2.0
+        ],
+        "atlas": "smoke_puffs"
+      },
+      "stream": {
+        "amount": 24,
+        "ring_of_radius": 0.3,
+        "life_s": [
+          0.4,
+          0.8
+        ],
+        "size_m": [
+          0.3,
+          0.55
+        ],
+        "speed_mps": [
+          5.0,
+          8.0
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 10,
+        "damping": 3.0,
+        "colors": [
+          "#fff1c8",
+          "#ffa22e",
+          "#e5410c",
+          "#5e1203"
+        ],
+        "intensity": 1.3,
+        "look": "fire",
+        "grow": [
+          0.7,
+          1.3
+        ],
+        "atlas": "flame_puffs"
+      },
+      "shaft_m": [
+        0.5,
+        12.0
+      ],
+      "shaft_s": 0.4,
+      "shaft_core": "#fff4d6",
+      "shaft_edge": "#ff8a1e",
+      "shaft_intensity": 1.3,
+      "shaft_falloff": 2.4,
+      "shaft_hot": 0.1,
+      "flare_m": [
+        7.5,
+        0.4
+      ],
+      "flare_s": 0.35,
+      "flare_core": "#ffffff",
+      "flare_edge": "#ff8a1e",
+      "flare_intensity": 2.0,
+      "flare_hot": 0.25,
+      "flare_falloff": 2.8,
+      "pool_of_radius": 2.2,
+      "pool_s": 1.0,
+      "pool_core": "#ffb347",
+      "pool_edge": "#e5410c",
+      "pool_intensity": 0.6,
+      "pool_falloff": 1.5,
+      "pool_hot": 0.0,
+      "pool_noise": 0.4,
+      "pool_dark": 0.4,
+      "distort": {
+        "m": [
+          1.0,
+          6.0
+        ],
+        "s": 0.5,
+        "strength": 0.045,
+        "ring_w": 0.25
+      },
+      "wave": {
+        "amount": 80,
+        "ring_of_radius": 0.5,
+        "life_s": [
+          0.25,
+          0.5
+        ],
+        "size_m": [
+          0.4,
+          0.9
+        ],
+        "width_m": 0.03,
+        "speed_mps": [
+          9.0,
+          18.0
+        ],
+        "dir": [
+          1,
+          0,
+          0
+        ],
+        "spread_deg": 180,
+        "flatness": 1.0,
+        "damping": 5.0,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.6,
+        "look": "spark"
+      },
+      "glitter": {
+        "amount": 110,
+        "ring_of_radius": 0.9,
+        "life_s": [
+          1.2,
+          2.4
+        ],
+        "size_m": [
+          0.12,
+          0.3
+        ],
+        "speed_mps": [
+          0.5,
+          2.5
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 50,
+        "gravity": [
+          0,
+          0.5,
+          0
+        ],
+        "damping": 1.2,
+        "colors": [
+          "#fff1c8",
+          "#ffb347",
+          "#ff6a1a",
+          "#8a1c06"
+        ],
+        "intensity": 2.6,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.2
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.4
+      },
+      "ground_fire": {
+        "amount": 40,
+        "for_s": 0.9,
+        "ring_of_radius": 0.85,
+        "ring_inner": 0.6,
+        "life_s": [
+          0.4,
+          0.7
+        ],
+        "size_m": [
+          0.5,
+          0.9
+        ],
+        "speed_mps": [
+          0.8,
+          2.0
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 15,
+        "damping": 2.0,
+        "colors": [
+          "#ffe6a8",
+          "#ff8a1e",
+          "#c2300a",
+          "#3a0e04"
+        ],
+        "intensity": 1.3,
+        "dark": 0.5,
+        "look": "fire",
+        "grow": [
+          0.8,
+          1.2
+        ],
+        "atlas": "flame_puffs"
+      },
+      "helix": {
+        "core": "#ffd27a",
+        "mid": "#ff7a1a",
+        "edge": "#c2300a",
+        "intensity": 1.3,
+        "alpha": 1.0,
+        "scroll": 6.0,
+        "noise": [
+          1.5,
+          2.0
+        ],
+        "dark": 0.6,
+        "strands": 3,
+        "vary": 1.0,
+        "break_m": 1.7,
+        "flow_mps": 7.0,
+        "radius_of_radius": [
+          0.95,
+          0.6
+        ],
+        "pitch_m": 3.4,
+        "spin": 7.0,
+        "width_m": 0.36,
+        "height_m": 6.5,
+        "hold_s": 0.45,
+        "life_s": 1.0
+      }
+    },
+    "beam": {
+      "fade_ticks": 6,
+      "grow_s": 0.06,
+      "flicker_hz": 17.0,
+      "tile_m": 1.4,
+      "hit_flare": 0.3,
+      "width_m": {
+        "outer": 1.3,
+        "body": 0.6,
+        "core": 0.15
+      },
+      "outer": {
+        "core": "#ff8a1e",
+        "mid": "#e5410c",
+        "edge": "#7a1404",
+        "intensity": 0.9,
+        "alpha": 0.95,
+        "scroll": 9.0,
+        "noise": [
+          2.2,
+          1.6
+        ],
+        "dark": 0.75,
+        "tex": "flame_tile",
+        "tex_amount": 0.6,
+        "tex_tiles": [
+          1.0,
+          0.7
+        ],
+        "tex_scroll": 0.3
+      },
+      "body": {
+        "core": "#ffd27a",
+        "mid": "#ff8a1e",
+        "edge": "#d8380a",
+        "intensity": 1.1,
+        "alpha": 1.0,
+        "scroll": 13.0,
+        "noise": [
+          2.4,
+          2.0
+        ],
+        "dark": 0.55,
+        "tex": "beam_tile",
+        "tex_amount": 0.7,
+        "tex_tiles": [
+          1.0,
+          0.5
+        ],
+        "tex_scroll": 0.35,
+        "tex_along_x": true
+      },
+      "core": {
+        "core": "#ffffff",
+        "mid": "#fff1c8",
+        "edge": "#ffc45a",
+        "intensity": 1.8,
+        "alpha": 1.0,
+        "scroll": 18.0,
+        "noise": [
+          1.4,
+          1.0
+        ],
+        "dark": 0.0,
+        "tex": "beam_tile",
+        "tex_amount": 0.5,
+        "tex_tiles": [
+          1.0,
+          0.8
+        ],
+        "tex_scroll": 0.4,
+        "tex_along_x": true
+      },
+      "tongue_m": [
+        0.6,
+        0.36
+      ],
+      "tongue": {
+        "core": "#ffe6a8",
+        "mid": "#ff9a24",
+        "edge": "#c42a06",
+        "intensity": 1.3,
+        "scroll": 7.0,
+        "noise": [
+          2.2,
+          2.6
+        ],
+        "dark": 0.5,
+        "tex": "flame_tile",
+        "tex_amount": 0.8
+      },
+      "flare_m": 1.0,
+      "flare_core": "#ffffff",
+      "flare_edge": "#ff8a1e",
+      "flare_intensity": 2.2,
+      "flare_hot": 0.3,
+      "flare_falloff": 1.8,
+      "flare_noise": 0.4,
+      "flare_mask": "sunburst",
+      "flare_mask_spin": 2.0,
+      "flare_mask_pulse": 1.0,
+      "tip_m": 1.3,
+      "tip_core": "#ffd27a",
+      "tip_edge": "#ff5a12",
+      "tip_intensity": 1.2,
+      "tip_falloff": 2.2,
+      "tip_noise": 0.5,
+      "tip_mask": "fireball",
+      "tip_mask_spin": -3.0,
+      "sigil_m": 1.1,
+      "sigil_ahead_m": 0.32,
+      "sigil_core": "#fff4d6",
+      "sigil_edge": "#ff8a1e",
+      "sigil_intensity": 1.4,
+      "sigil_hot": 0.2,
+      "sigil_falloff": 1.2,
+      "sigil_noise": 0.3,
+      "sigil_mask": "sigil",
+      "sigil_mask_spin": 3.0,
+      "sigil_mask_hot": 0.6,
+      "light": {
+        "color": "#ff7a22",
+        "energy": 3.0,
+        "range_m": 5.0
+      },
+      "light_mid": {
+        "color": "#ff7a22",
+        "energy": 4.0,
+        "range_m": 7.0
+      },
+      "sparks": {
+        "amount": 60,
+        "life_s": [
+          0.15,
+          0.35
+        ],
+        "size_m": [
+          0.2,
+          0.45
+        ],
+        "width_m": 0.02,
+        "speed_mps": [
+          3.0,
+          7.0
+        ],
+        "dir": [
+          0,
+          0,
+          -1
+        ],
+        "spread_deg": 28,
+        "gravity": [
+          0,
+          -5,
+          0
+        ],
+        "damping": 2.0,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.5,
+        "look": "spark"
+      },
+      "heat": {
+        "amount": 70,
+        "life_s": [
+          0.4,
+          0.8
+        ],
+        "size_m": [
+          0.1,
+          0.22
+        ],
+        "speed_mps": [
+          0.3,
+          1.0
+        ],
+        "dir": [
+          0,
+          1,
+          0
+        ],
+        "spread_deg": 40,
+        "gravity": [
+          0,
+          1.5,
+          0
+        ],
+        "damping": 1.0,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#f0550f",
+          "#8a1c06"
+        ],
+        "intensity": 2.0,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.2
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      },
+      "helix": {
+        "core": "#ffe6a8",
+        "mid": "#ff9a24",
+        "edge": "#e5410c",
+        "intensity": 1.3,
+        "alpha": 0.9,
+        "scroll": 10.0,
+        "noise": [
+          1.5,
+          2.0
+        ],
+        "dark": 0.5,
+        "strands": 2,
+        "radius_m": [
+          0.24,
+          0.42
+        ],
+        "pitch_m": 2.2,
+        "spin": 14.0,
+        "width_m": 0.09,
+        "vary": 1.0,
+        "break_m": 1.6,
+        "flow_mps": 16.0
+      },
+      "glitter": {
+        "amount": 90,
+        "life_s": [
+          0.7,
+          1.4
+        ],
+        "size_m": [
+          0.1,
+          0.24
+        ],
+        "speed_mps": [
+          0.3,
+          1.6
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          0.4,
+          0
+        ],
+        "damping": 1.5,
+        "colors": [
+          "#fff1c8",
+          "#ffb347",
+          "#ff6a1a",
+          "#8a1c06"
+        ],
+        "intensity": 2.6,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.2
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.4
+      }
+    },
+    "splash": {
+      "life_s": 1.0,
+      "flash_m": 1.5,
+      "flash_s": 0.14,
+      "flash_core": "#ffffff",
+      "flash_edge": "#ff8a1e",
+      "flash_intensity": 2.2,
+      "flash_hot": 0.3,
+      "flash_falloff": 2.0,
+      "flash_mask": "sunburst",
+      "flash_mask_spin": 2.0,
+      "ring_m": [
+        0.3,
+        2.0
+      ],
+      "ring_s": 0.2,
+      "ring_core": "#ffd27a",
+      "ring_edge": "#ff6a1a",
+      "ring_intensity": 1.2,
+      "ring_mask": "shockwave",
+      "sparks": {
+        "amount": 34,
+        "life_s": [
+          0.12,
+          0.3
+        ],
+        "size_m": [
+          0.25,
+          0.5
+        ],
+        "width_m": 0.024,
+        "speed_mps": [
+          5.0,
+          11.0
+        ],
+        "dir": [
+          0,
+          0.4,
+          -1
+        ],
+        "spread_deg": 70,
+        "gravity": [
+          0,
+          -8,
+          0
+        ],
+        "damping": 3.0,
+        "colors": [
+          "#ffffff",
+          "#ffd27a",
+          "#ff6a1a"
+        ],
+        "intensity": 2.5,
+        "look": "spark"
+      },
+      "embers": {
+        "amount": 30,
+        "life_s": [
+          0.3,
+          0.6
+        ],
+        "size_m": [
+          0.12,
+          0.24
+        ],
+        "emit_sphere_m": 0.08,
+        "speed_mps": [
+          1.0,
+          3.0
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -3,
+          0
+        ],
+        "damping": 2.0,
+        "colors": [
+          "#fff4d6",
+          "#ffb347",
+          "#f0550f",
+          "#8a1c06"
+        ],
+        "intensity": 2.2,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.3
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.5
+      },
+      "glitter": {
+        "amount": 20,
+        "life_s": [
+          0.5,
+          1.0
+        ],
+        "size_m": [
+          0.12,
+          0.28
+        ],
+        "emit_sphere_m": 0.2,
+        "speed_mps": [
+          0.5,
+          2.5
+        ],
+        "spread_deg": 180,
+        "gravity": [
+          0,
+          -0.6,
+          0
+        ],
+        "damping": 2.0,
+        "colors": [
+          "#fff1c8",
+          "#ffb347",
+          "#ff6a1a",
+          "#8a1c06"
+        ],
+        "intensity": 2.6,
+        "look": "ember",
+        "grow": [
+          1.0,
+          0.2
+        ],
+        "atlas": "embers",
+        "atlas_cells": 2,
+        "cover": 0.4
+      }
+    },
+    "by_move": {
+      "staff_1": {
+        "size": 0.62,
+        "cast_size": 0.45,
+        "cast": {
+          "ground": {}
+        },
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        }
+      },
+      "staff_2": {
+        "size": 0.58,
+        "cast_size": 0.48,
+        "cast": {
+          "ground": {}
+        },
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        }
+      },
+      "staff_3": {
+        "size": 0.88,
+        "cast_size": 0.72,
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        }
+      },
+      "staff_heavy": {
+        "size": 1.15,
+        "cast_size": 0.95,
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        },
+        "cast": {
+          "glow_m": 0.34,
+          "glow_intensity": 0.52,
+          "glow_mask": "wiz_shatter",
+          "sigil_m": 0.68,
+          "sigil_intensity": 0.55,
+          "sigil_mask": "wiz_sigil",
+          "ground": {
+            "tex": "wiz_sigil",
+            "tex2": "wiz_swirl",
+            "intensity": 0.44,
+            "halo": 0.65,
+            "dark": 0.42,
+            "alpha": 0.55
+          },
+          "flash_m": 0.85,
+          "flash_intensity": 0.58,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.25,
+            1.55
+          ],
+          "ring_intensity": 0.52,
+          "ring_mask": "wiz_swirl",
+          "flare_intensity": 0.42,
+          "light": {
+            "energy": 0.55
+          },
+          "motes": {
+            "amount": 8,
+            "intensity": 0.62
+          },
+          "sparks": {
+            "amount": 8,
+            "intensity": 0.68
+          },
+          "streaks": {
+            "amount": 6,
+            "intensity": 0.62
+          },
+          "rise": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "glitter": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "flare_m": [
+            1.2,
+            0.09
+          ]
+        },
+        "bolt": {
+          "core_m": 0.28,
+          "core_intensity": 0.62,
+          "core_mask": "wiz_shatter",
+          "halo_m": 0.72,
+          "halo_intensity": 0.34,
+          "halo_dark": 0.58,
+          "ball_m": 0.52,
+          "ball_intensity": 0.48,
+          "ball_dark": 0.56,
+          "ball_mask": "wiz_swirl",
+          "shell": {
+            "intensity": 0.48,
+            "dark": 0.38,
+            "tex": "wiz_stream"
+          },
+          "trail_width_m": 0.36,
+          "trail": {
+            "intensity": 0.55,
+            "dark": 0.42,
+            "tex": "wiz_stream"
+          },
+          "helix": {
+            "intensity": 0.48,
+            "dark": 0.35,
+            "width_m": 0.08
+          },
+          "light": {
+            "energy": 0.45,
+            "range_m": 3.6
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.14,
+              0.24
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 10,
+            "intensity": 0.72
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "burst": {
+          "flash_m": 1.05,
+          "flash_intensity": 0.65,
+          "flash_dark": 0.45,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.3,
+            2.3
+          ],
+          "ring_intensity": 0.58,
+          "ring_mask": "wiz_swirl",
+          "ball_m": [
+            0.3,
+            1.25
+          ],
+          "ball_intensity": 0.46,
+          "ball_dark": 0.55,
+          "ball_mask": "wiz_swirl",
+          "ground_mask": "wiz_sigil",
+          "ground_intensity": 0.48,
+          "flare_intensity": 0.48,
+          "scorch": {
+            "tex": "wiz_sigil",
+            "intensity": 0.48,
+            "dark": 0.38
+          },
+          "light": {
+            "energy": 0.65,
+            "range_m": 4.2
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.25,
+              0.45
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 14,
+            "intensity": 0.72
+          },
+          "streaks": {
+            "amount": 8,
+            "intensity": 0.65
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "flare_m": [
+            1.8,
+            0.12
+          ],
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "circle": {
+          "intensity": 0.48,
+          "dark": 0.42,
+          "halo": 0.65,
+          "tex": "wiz_sigil",
+          "tex2": "wiz_swirl",
+          "pool_intensity": 0.2,
+          "shaft_intensity": 0.28,
+          "light": {
+            "energy": 0.35
+          },
+          "motes": {
+            "amount": 10,
+            "intensity": 0.58
+          },
+          "draw": {
+            "amount": 8,
+            "intensity": 0.58
+          },
+          "shaft_m": [
+            0.25,
+            1.8
+          ]
+        }
+      },
+      "wz_blink": {
+        "size": 0.78,
+        "cast_size": 0.85,
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        },
+        "cast": {
+          "glow_m": 0.34,
+          "glow_intensity": 0.52,
+          "glow_mask": "wiz_shatter",
+          "sigil_m": 0.68,
+          "sigil_intensity": 0.55,
+          "sigil_mask": "wiz_sigil",
+          "ground": {
+            "tex": "wiz_sigil",
+            "tex2": "wiz_swirl",
+            "intensity": 0.44,
+            "halo": 0.65,
+            "dark": 0.42,
+            "alpha": 0.55
+          },
+          "flash_m": 0.85,
+          "flash_intensity": 0.58,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.25,
+            1.55
+          ],
+          "ring_intensity": 0.52,
+          "ring_mask": "wiz_swirl",
+          "flare_intensity": 0.42,
+          "light": {
+            "energy": 0.55
+          },
+          "motes": {
+            "amount": 8,
+            "intensity": 0.62
+          },
+          "sparks": {
+            "amount": 8,
+            "intensity": 0.68
+          },
+          "streaks": {
+            "amount": 6,
+            "intensity": 0.62
+          },
+          "rise": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "glitter": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "flare_m": [
+            1.2,
+            0.09
+          ]
+        },
+        "bolt": {
+          "core_m": 0.28,
+          "core_intensity": 0.62,
+          "core_mask": "wiz_shatter",
+          "halo_m": 0.72,
+          "halo_intensity": 0.34,
+          "halo_dark": 0.58,
+          "ball_m": 0.52,
+          "ball_intensity": 0.48,
+          "ball_dark": 0.56,
+          "ball_mask": "wiz_swirl",
+          "shell": {
+            "intensity": 0.48,
+            "dark": 0.38,
+            "tex": "wiz_stream"
+          },
+          "trail_width_m": 0.36,
+          "trail": {
+            "intensity": 0.55,
+            "dark": 0.42,
+            "tex": "wiz_stream"
+          },
+          "helix": {
+            "intensity": 0.48,
+            "dark": 0.35,
+            "width_m": 0.08
+          },
+          "light": {
+            "energy": 0.45,
+            "range_m": 3.6
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.14,
+              0.24
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 10,
+            "intensity": 0.72
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "burst": {
+          "flash_m": 1.05,
+          "flash_intensity": 0.65,
+          "flash_dark": 0.45,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.3,
+            2.3
+          ],
+          "ring_intensity": 0.58,
+          "ring_mask": "wiz_swirl",
+          "ball_m": [
+            0.3,
+            1.25
+          ],
+          "ball_intensity": 0.46,
+          "ball_dark": 0.55,
+          "ball_mask": "wiz_swirl",
+          "ground_mask": "wiz_sigil",
+          "ground_intensity": 0.48,
+          "flare_intensity": 0.48,
+          "scorch": {
+            "tex": "wiz_sigil",
+            "intensity": 0.48,
+            "dark": 0.38
+          },
+          "light": {
+            "energy": 0.65,
+            "range_m": 4.2
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.25,
+              0.45
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 14,
+            "intensity": 0.72
+          },
+          "streaks": {
+            "amount": 8,
+            "intensity": 0.65
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "flare_m": [
+            1.8,
+            0.12
+          ],
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "circle": {
+          "intensity": 0.48,
+          "dark": 0.42,
+          "halo": 0.65,
+          "tex": "wiz_sigil",
+          "tex2": "wiz_swirl",
+          "pool_intensity": 0.2,
+          "shaft_intensity": 0.28,
+          "light": {
+            "energy": 0.35
+          },
+          "motes": {
+            "amount": 10,
+            "intensity": 0.58
+          },
+          "draw": {
+            "amount": 8,
+            "intensity": 0.58
+          },
+          "shaft_m": [
+            0.25,
+            1.8
+          ]
+        }
+      },
+      "wz_nova": {
+        "size": 0.95,
+        "cast_size": 0.85,
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        },
+        "cast": {
+          "glow_m": 0.34,
+          "glow_intensity": 0.52,
+          "glow_mask": "wiz_shatter",
+          "sigil_m": 0.68,
+          "sigil_intensity": 0.55,
+          "sigil_mask": "wiz_sigil",
+          "ground": {
+            "tex": "wiz_sigil",
+            "tex2": "wiz_swirl",
+            "intensity": 0.44,
+            "halo": 0.65,
+            "dark": 0.42,
+            "alpha": 0.55
+          },
+          "flash_m": 0.85,
+          "flash_intensity": 0.58,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.25,
+            1.55
+          ],
+          "ring_intensity": 0.52,
+          "ring_mask": "wiz_swirl",
+          "flare_intensity": 0.42,
+          "light": {
+            "energy": 0.55
+          },
+          "motes": {
+            "amount": 8,
+            "intensity": 0.62
+          },
+          "sparks": {
+            "amount": 8,
+            "intensity": 0.68
+          },
+          "streaks": {
+            "amount": 6,
+            "intensity": 0.62
+          },
+          "rise": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "glitter": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "flare_m": [
+            1.2,
+            0.09
+          ]
+        },
+        "bolt": {
+          "core_m": 0.28,
+          "core_intensity": 0.62,
+          "core_mask": "wiz_shatter",
+          "halo_m": 0.72,
+          "halo_intensity": 0.34,
+          "halo_dark": 0.58,
+          "ball_m": 0.52,
+          "ball_intensity": 0.48,
+          "ball_dark": 0.56,
+          "ball_mask": "wiz_swirl",
+          "shell": {
+            "intensity": 0.48,
+            "dark": 0.38,
+            "tex": "wiz_stream"
+          },
+          "trail_width_m": 0.36,
+          "trail": {
+            "intensity": 0.55,
+            "dark": 0.42,
+            "tex": "wiz_stream"
+          },
+          "helix": {
+            "intensity": 0.48,
+            "dark": 0.35,
+            "width_m": 0.08
+          },
+          "light": {
+            "energy": 0.45,
+            "range_m": 3.6
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.14,
+              0.24
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 10,
+            "intensity": 0.72
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "burst": {
+          "flash_m": 1.05,
+          "flash_intensity": 0.65,
+          "flash_dark": 0.45,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.3,
+            2.3
+          ],
+          "ring_intensity": 0.58,
+          "ring_mask": "wiz_swirl",
+          "ball_m": [
+            0.3,
+            1.25
+          ],
+          "ball_intensity": 0.46,
+          "ball_dark": 0.55,
+          "ball_mask": "wiz_swirl",
+          "ground_mask": "wiz_sigil",
+          "ground_intensity": 0.48,
+          "flare_intensity": 0.48,
+          "scorch": {
+            "tex": "wiz_sigil",
+            "intensity": 0.48,
+            "dark": 0.38
+          },
+          "light": {
+            "energy": 0.65,
+            "range_m": 4.2
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.25,
+              0.45
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 14,
+            "intensity": 0.72
+          },
+          "streaks": {
+            "amount": 8,
+            "intensity": 0.65
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "flare_m": [
+            1.8,
+            0.12
+          ],
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "circle": {
+          "intensity": 0.48,
+          "dark": 0.42,
+          "halo": 0.65,
+          "tex": "wiz_sigil",
+          "tex2": "wiz_swirl",
+          "pool_intensity": 0.2,
+          "shaft_intensity": 0.28,
+          "light": {
+            "energy": 0.35
+          },
+          "motes": {
+            "amount": 10,
+            "intensity": 0.58
+          },
+          "draw": {
+            "amount": 8,
+            "intensity": 0.58
+          },
+          "shaft_m": [
+            0.25,
+            1.8
+          ]
+        },
+        "eruption": {
+          "ring_mask": "wiz_swirl",
+          "ring_intensity": 0.58,
+          "ring_dark": 0.48,
+          "scorch_tex": "wiz_sigil",
+          "scorch_intensity": 0.46,
+          "flash_m": [
+            0.5,
+            1.6
+          ],
+          "flash_intensity": 0.46,
+          "flash_dark": 0.52,
+          "flash_mask": "wiz_shatter",
+          "light": {
+            "energy": 0.55,
+            "range_m": 4.8
+          },
+          "column": {
+            "height_m": 0.55,
+            "radius_of_radius": 0.3,
+            "intensity": 0.18,
+            "alpha": 0.25,
+            "dark": 0.2,
+            "tex": "wiz_stream"
+          },
+          "core": {
+            "height_m": 0.45,
+            "radius_of_radius": 0.15,
+            "intensity": 0.16,
+            "alpha": 0.2,
+            "dark": 0.15,
+            "tex": "wiz_stream"
+          },
+          "shaft_m": [
+            0.2,
+            1.2
+          ],
+          "shaft_intensity": 0.22,
+          "flare_intensity": 0.38,
+          "pool_intensity": 0.18,
+          "fire": {
+            "amount": 4,
+            "size_m": [
+              0.25,
+              0.42
+            ],
+            "intensity": 0.32,
+            "dark": 0.14
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.62
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "stream": {
+            "amount": 4,
+            "intensity": 0.36
+          },
+          "wave": {
+            "amount": 18,
+            "intensity": 0.68
+          },
+          "glitter": {
+            "amount": 12,
+            "intensity": 0.58
+          },
+          "ground_fire": {
+            "amount": 4,
+            "size_m": [
+              0.22,
+              0.38
+            ],
+            "intensity": 0.32,
+            "dark": 0.15
+          },
+          "helix": {
+            "height_m": 0.7,
+            "width_m": 0.07,
+            "intensity": 0.28,
+            "dark": 0.2,
+            "strands": 1
+          },
+          "flare_m": [
+            1.6,
+            0.1
+          ]
+        }
+      },
+      "wz_shatter": {
+        "size": 1.1,
+        "cast_size": 0.95,
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        },
+        "cast": {
+          "glow_m": 0.34,
+          "glow_intensity": 0.52,
+          "glow_mask": "wiz_shatter",
+          "sigil_m": 0.68,
+          "sigil_intensity": 0.55,
+          "sigil_mask": "wiz_sigil",
+          "ground": {
+            "tex": "wiz_sigil",
+            "tex2": "wiz_swirl",
+            "intensity": 0.44,
+            "halo": 0.65,
+            "dark": 0.42,
+            "alpha": 0.55
+          },
+          "flash_m": 0.85,
+          "flash_intensity": 0.58,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.25,
+            1.55
+          ],
+          "ring_intensity": 0.52,
+          "ring_mask": "wiz_swirl",
+          "flare_intensity": 0.42,
+          "light": {
+            "energy": 0.55
+          },
+          "motes": {
+            "amount": 8,
+            "intensity": 0.62
+          },
+          "sparks": {
+            "amount": 8,
+            "intensity": 0.68
+          },
+          "streaks": {
+            "amount": 6,
+            "intensity": 0.62
+          },
+          "rise": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "glitter": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "flare_m": [
+            1.2,
+            0.09
+          ]
+        },
+        "bolt": {
+          "core_m": 0.28,
+          "core_intensity": 0.62,
+          "core_mask": "wiz_shatter",
+          "halo_m": 0.72,
+          "halo_intensity": 0.34,
+          "halo_dark": 0.58,
+          "ball_m": 0.52,
+          "ball_intensity": 0.48,
+          "ball_dark": 0.56,
+          "ball_mask": "wiz_swirl",
+          "shell": {
+            "intensity": 0.48,
+            "dark": 0.38,
+            "tex": "wiz_stream"
+          },
+          "trail_width_m": 0.36,
+          "trail": {
+            "intensity": 0.55,
+            "dark": 0.42,
+            "tex": "wiz_stream"
+          },
+          "helix": {
+            "intensity": 0.48,
+            "dark": 0.35,
+            "width_m": 0.08
+          },
+          "light": {
+            "energy": 0.45,
+            "range_m": 3.6
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.14,
+              0.24
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 10,
+            "intensity": 0.72
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "burst": {
+          "flash_m": 1.05,
+          "flash_intensity": 0.65,
+          "flash_dark": 0.45,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.3,
+            2.3
+          ],
+          "ring_intensity": 0.58,
+          "ring_mask": "wiz_swirl",
+          "ball_m": [
+            0.3,
+            1.25
+          ],
+          "ball_intensity": 0.46,
+          "ball_dark": 0.55,
+          "ball_mask": "wiz_swirl",
+          "ground_mask": "wiz_sigil",
+          "ground_intensity": 0.48,
+          "flare_intensity": 0.48,
+          "scorch": {
+            "tex": "wiz_sigil",
+            "intensity": 0.48,
+            "dark": 0.38
+          },
+          "light": {
+            "energy": 0.65,
+            "range_m": 4.2
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.25,
+              0.45
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 14,
+            "intensity": 0.72
+          },
+          "streaks": {
+            "amount": 8,
+            "intensity": 0.65
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "flare_m": [
+            1.8,
+            0.12
+          ],
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "circle": {
+          "intensity": 0.48,
+          "dark": 0.42,
+          "halo": 0.65,
+          "tex": "wiz_sigil",
+          "tex2": "wiz_swirl",
+          "pool_intensity": 0.2,
+          "shaft_intensity": 0.28,
+          "light": {
+            "energy": 0.35
+          },
+          "motes": {
+            "amount": 10,
+            "intensity": 0.58
+          },
+          "draw": {
+            "amount": 8,
+            "intensity": 0.58
+          },
+          "shaft_m": [
+            0.25,
+            1.8
+          ]
+        }
+      },
+      "wz_tempest": {
+        "size": 0.96,
+        "cast_size": 0.92,
+        "eruption": {
+          "column": {
+            "height_m": 2.6,
+            "hold_s": 0.45,
+            "life_s": 1.05,
+            "intensity": 0.34,
+            "radius_of_radius": 0.24,
+            "alpha": 0.52,
+            "dark": 0.22,
+            "tex": "wiz_stream"
+          },
+          "core": {
+            "height_m": 2.2,
+            "hold_s": 0.38,
+            "life_s": 0.9,
+            "intensity": 0.3,
+            "radius_of_radius": 0.11,
+            "alpha": 0.36,
+            "dark": 0.16,
+            "tex": "wiz_stream"
+          },
+          "shaft_m": [
+            0.2,
+            2.8
+          ],
+          "shaft_s": 0.42,
+          "helix": {
+            "height_m": 2.5,
+            "hold_s": 0.45,
+            "life_s": 1.05,
+            "strands": 1,
+            "spin": 7.5,
+            "flow_mps": 7.0,
+            "width_m": 0.07,
+            "intensity": 0.36,
+            "dark": 0.2
+          },
+          "ring_mask": "wiz_swirl",
+          "ring_intensity": 0.48,
+          "scorch_tex": "wiz_sigil",
+          "scorch_intensity": 0.42,
+          "flash_m": [
+            0.45,
+            1.35
+          ],
+          "flash_intensity": 0.38,
+          "flash_dark": 0.52,
+          "flash_mask": "wiz_shatter",
+          "light": {
+            "energy": 0.35,
+            "range_m": 4.2
+          },
+          "shaft_intensity": 0.26,
+          "flare_intensity": 0.34,
+          "pool_intensity": 0.16,
+          "fire": {
+            "amount": 4,
+            "size_m": [
+              0.22,
+              0.38
+            ],
+            "intensity": 0.32,
+            "dark": 0.14
+          },
+          "embers": {
+            "amount": 10,
+            "intensity": 0.58
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "stream": {
+            "amount": 4,
+            "intensity": 0.35
+          },
+          "wave": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "glitter": {
+            "amount": 8,
+            "intensity": 0.55
+          },
+          "ground_fire": {
+            "amount": 4,
+            "size_m": [
+              0.2,
+              0.34
+            ],
+            "intensity": 0.3,
+            "dark": 0.14
+          },
+          "flare_m": [
+            1.4,
+            0.09
+          ]
+        },
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        },
+        "cast": {
+          "glow_m": 0.34,
+          "glow_intensity": 0.52,
+          "glow_mask": "wiz_shatter",
+          "sigil_m": 0.68,
+          "sigil_intensity": 0.55,
+          "sigil_mask": "wiz_sigil",
+          "ground": {
+            "tex": "wiz_sigil",
+            "tex2": "wiz_swirl",
+            "intensity": 0.44,
+            "halo": 0.65,
+            "dark": 0.42,
+            "alpha": 0.55
+          },
+          "flash_m": 0.85,
+          "flash_intensity": 0.58,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.25,
+            1.55
+          ],
+          "ring_intensity": 0.52,
+          "ring_mask": "wiz_swirl",
+          "flare_intensity": 0.42,
+          "light": {
+            "energy": 0.55
+          },
+          "motes": {
+            "amount": 8,
+            "intensity": 0.62
+          },
+          "sparks": {
+            "amount": 8,
+            "intensity": 0.68
+          },
+          "streaks": {
+            "amount": 6,
+            "intensity": 0.62
+          },
+          "rise": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "glitter": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "flare_m": [
+            1.2,
+            0.09
+          ]
+        },
+        "bolt": {
+          "core_m": 0.28,
+          "core_intensity": 0.62,
+          "core_mask": "wiz_shatter",
+          "halo_m": 0.72,
+          "halo_intensity": 0.34,
+          "halo_dark": 0.58,
+          "ball_m": 0.52,
+          "ball_intensity": 0.48,
+          "ball_dark": 0.56,
+          "ball_mask": "wiz_swirl",
+          "shell": {
+            "intensity": 0.48,
+            "dark": 0.38,
+            "tex": "wiz_stream"
+          },
+          "trail_width_m": 0.36,
+          "trail": {
+            "intensity": 0.55,
+            "dark": 0.42,
+            "tex": "wiz_stream"
+          },
+          "helix": {
+            "intensity": 0.48,
+            "dark": 0.35,
+            "width_m": 0.08
+          },
+          "light": {
+            "energy": 0.45,
+            "range_m": 3.6
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.14,
+              0.24
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 10,
+            "intensity": 0.72
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "burst": {
+          "flash_m": 1.05,
+          "flash_intensity": 0.65,
+          "flash_dark": 0.45,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.3,
+            2.3
+          ],
+          "ring_intensity": 0.58,
+          "ring_mask": "wiz_swirl",
+          "ball_m": [
+            0.3,
+            1.25
+          ],
+          "ball_intensity": 0.46,
+          "ball_dark": 0.55,
+          "ball_mask": "wiz_swirl",
+          "ground_mask": "wiz_sigil",
+          "ground_intensity": 0.48,
+          "flare_intensity": 0.48,
+          "scorch": {
+            "tex": "wiz_sigil",
+            "intensity": 0.48,
+            "dark": 0.38
+          },
+          "light": {
+            "energy": 0.65,
+            "range_m": 4.2
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.25,
+              0.45
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 14,
+            "intensity": 0.72
+          },
+          "streaks": {
+            "amount": 8,
+            "intensity": 0.65
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "flare_m": [
+            1.8,
+            0.12
+          ],
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "circle": {
+          "intensity": 0.48,
+          "dark": 0.42,
+          "halo": 0.65,
+          "tex": "wiz_sigil",
+          "tex2": "wiz_swirl",
+          "pool_intensity": 0.2,
+          "shaft_intensity": 0.28,
+          "light": {
+            "energy": 0.35
+          },
+          "motes": {
+            "amount": 10,
+            "intensity": 0.58
+          },
+          "draw": {
+            "amount": 8,
+            "intensity": 0.58
+          },
+          "shaft_m": [
+            0.25,
+            1.8
+          ]
+        }
+      },
+      "wz_meteor": {
+        "size": 1.05,
+        "cast_size": 0.92,
+        "palette": {
+          "#fff4d6": "#F1EAFF",
+          "#fff1c8": "#EAE2FF",
+          "#ffe6a8": "#C9B8FF",
+          "#ffd27a": "#B59BFF",
+          "#ffb347": "#8598FF",
+          "#ffa22e": "#608BFF",
+          "#ff9a3c": "#768EFF",
+          "#ff9a2a": "#608BFF",
+          "#ff9a24": "#687CF2",
+          "#ff8a1e": "#7143D8",
+          "#ff7a22": "#6B42D8",
+          "#ff7a1a": "#663ED2",
+          "#ff6a1a": "#5C38C4",
+          "#ff6a12": "#5432B8",
+          "#ff5a12": "#4C2CAC",
+          "#f0550f": "#4828A4",
+          "#e5410c": "#3E2292",
+          "#d4300a": "#341C7E",
+          "#c42a06": "#2E1870",
+          "#c2350a": "#2E1870",
+          "#c2300a": "#2C176C",
+          "#a82206": "#27155A",
+          "#8a1c06": "#241447",
+          "#ffffff": "#F1EAFF",
+          "#d8380a": "#3A1F8A",
+          "#9a1804": "#241447",
+          "#7a1404": "#241447",
+          "#5e1203": "#1E103B",
+          "#3a0e04": "#180C30"
+        },
+        "cast": {
+          "glow_m": 0.34,
+          "glow_intensity": 0.52,
+          "glow_mask": "wiz_shatter",
+          "sigil_m": 0.68,
+          "sigil_intensity": 0.55,
+          "sigil_mask": "wiz_sigil",
+          "ground": {
+            "tex": "wiz_sigil",
+            "tex2": "wiz_swirl",
+            "intensity": 0.44,
+            "halo": 0.65,
+            "dark": 0.42,
+            "alpha": 0.55
+          },
+          "flash_m": 0.85,
+          "flash_intensity": 0.58,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.25,
+            1.55
+          ],
+          "ring_intensity": 0.52,
+          "ring_mask": "wiz_swirl",
+          "flare_intensity": 0.42,
+          "light": {
+            "energy": 0.55
+          },
+          "motes": {
+            "amount": 8,
+            "intensity": 0.62
+          },
+          "sparks": {
+            "amount": 8,
+            "intensity": 0.68
+          },
+          "streaks": {
+            "amount": 6,
+            "intensity": 0.62
+          },
+          "rise": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "glitter": {
+            "amount": 6,
+            "intensity": 0.58
+          },
+          "flare_m": [
+            1.2,
+            0.09
+          ]
+        },
+        "bolt": {
+          "core_m": 0.28,
+          "core_intensity": 0.62,
+          "core_mask": "wiz_shatter",
+          "halo_m": 0.72,
+          "halo_intensity": 0.34,
+          "halo_dark": 0.58,
+          "ball_m": 0.52,
+          "ball_intensity": 0.48,
+          "ball_dark": 0.56,
+          "ball_mask": "wiz_swirl",
+          "shell": {
+            "intensity": 0.48,
+            "dark": 0.38,
+            "tex": "wiz_stream"
+          },
+          "trail_width_m": 0.36,
+          "trail": {
+            "intensity": 0.55,
+            "dark": 0.42,
+            "tex": "wiz_stream"
+          },
+          "helix": {
+            "intensity": 0.48,
+            "dark": 0.35,
+            "width_m": 0.08
+          },
+          "light": {
+            "energy": 0.45,
+            "range_m": 3.6
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.14,
+              0.24
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 10,
+            "intensity": 0.72
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "burst": {
+          "flash_m": 1.05,
+          "flash_intensity": 0.65,
+          "flash_dark": 0.45,
+          "flash_mask": "wiz_shatter",
+          "ring_m": [
+            0.3,
+            2.3
+          ],
+          "ring_intensity": 0.58,
+          "ring_mask": "wiz_swirl",
+          "ball_m": [
+            0.3,
+            1.25
+          ],
+          "ball_intensity": 0.46,
+          "ball_dark": 0.55,
+          "ball_mask": "wiz_swirl",
+          "ground_mask": "wiz_sigil",
+          "ground_intensity": 0.48,
+          "flare_intensity": 0.48,
+          "scorch": {
+            "tex": "wiz_sigil",
+            "intensity": 0.48,
+            "dark": 0.38
+          },
+          "light": {
+            "energy": 0.65,
+            "range_m": 4.2
+          },
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.25,
+              0.45
+            ],
+            "intensity": 0.42,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 14,
+            "intensity": 0.65
+          },
+          "sparks": {
+            "amount": 14,
+            "intensity": 0.72
+          },
+          "streaks": {
+            "amount": 8,
+            "intensity": 0.65
+          },
+          "glitter": {
+            "amount": 10,
+            "intensity": 0.62
+          },
+          "flare_m": [
+            1.8,
+            0.12
+          ],
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "circle": {
+          "intensity": 0.48,
+          "dark": 0.42,
+          "halo": 0.65,
+          "tex": "wiz_sigil",
+          "tex2": "wiz_swirl",
+          "pool_intensity": 0.2,
+          "shaft_intensity": 0.28,
+          "light": {
+            "energy": 0.35
+          },
+          "motes": {
+            "amount": 10,
+            "intensity": 0.58
+          },
+          "draw": {
+            "amount": 8,
+            "intensity": 0.58
+          },
+          "shaft_m": [
+            0.25,
+            1.8
+          ]
+        },
+        "eruption": {
+          "ring_mask": "wiz_swirl",
+          "ring_intensity": 0.62,
+          "scorch_tex": "wiz_sigil",
+          "scorch_intensity": 0.55,
+          "flash_m": [
+            0.7,
+            2.1
+          ],
+          "flash_intensity": 0.58,
+          "flash_dark": 0.5,
+          "flash_mask": "wiz_shatter",
+          "light": {
+            "energy": 0.75,
+            "range_m": 5.5
+          },
+          "column": {
+            "height_m": 2.4,
+            "radius_of_radius": 0.32,
+            "intensity": 0.36,
+            "alpha": 0.5,
+            "dark": 0.24,
+            "tex": "wiz_stream"
+          },
+          "core": {
+            "height_m": 2.0,
+            "radius_of_radius": 0.14,
+            "intensity": 0.32,
+            "alpha": 0.35,
+            "dark": 0.16,
+            "tex": "wiz_stream"
+          },
+          "shaft_m": [
+            0.25,
+            3.6
+          ],
+          "shaft_intensity": 0.34,
+          "flare_intensity": 0.46,
+          "pool_intensity": 0.22,
+          "fire": {
+            "amount": 6,
+            "size_m": [
+              0.26,
+              0.46
+            ],
+            "intensity": 0.38,
+            "dark": 0.16
+          },
+          "embers": {
+            "amount": 18,
+            "intensity": 0.68
+          },
+          "smoke": {
+            "amount": 0,
+            "alphas": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "stream": {
+            "amount": 6,
+            "intensity": 0.4
+          },
+          "wave": {
+            "amount": 20,
+            "intensity": 0.72
+          },
+          "glitter": {
+            "amount": 14,
+            "intensity": 0.62
+          },
+          "ground_fire": {
+            "amount": 6,
+            "size_m": [
+              0.24,
+              0.4
+            ],
+            "intensity": 0.34,
+            "dark": 0.16
+          },
+          "helix": {
+            "height_m": 2.4,
+            "width_m": 0.08,
+            "intensity": 0.38,
+            "dark": 0.22,
+            "strands": 1
+          },
+          "flare_m": [
+            2.0,
+            0.12
+          ]
+        }
+      }
+    }
+  },
+  "numbers": {
+    "font_px": [
+      60,
+      66,
+      78,
+      96
+    ],
+    "rise_m": 0.55,
+    "life_s": [
+      0.6,
+      0.9
+    ],
+    "fade_s": 0.3,
+    "pop_scale": 1.7,
+    "pop_s": 0.1,
+    "head_m": 2.0,
+    "merge_s": 0.0,
+    "layout": {
+      "gap_px": 4,
+      "side_px": 12,
+      "max_per_target": 3,
+      "drop_s": 0.1,
+      "merge_pop": 1.3,
+      "top_px": 16,
+      "tie_px": 8
+    },
+    "notes": "Damage numbers (damage_numbers.gd), laid out in screen pixels so none overlap: each starts beside the target's head and moves up past placed ones (gap_px); beyond max_per_target or within top_px of the top the oldest fades over drop_s. life_s by weight, so light hits clear sooner. merge_s 0: every hit its own number. Font, colour and tier by weight.",
+    "colors": [
+      "#ffffff",
+      "#ffe066",
+      "#ff9a3c",
+      "#ff4a2a"
+    ],
+    "tiers": [
+      0.3,
+      0.55,
+      0.8
+    ],
+    "detail_colors": {
+      "juggle": "#8fd8ff",
+      "armor": "#b8b8c8",
+      "down": "#b8b8c8"
+    },
+    "heal": {
+      "notes": "The launcher's heal shows +<health given> over the healer at weight w (#493); none at full health.",
+      "color": "#5cf27a",
+      "w": 0.5,
+      "format": "+%d"
+    },
+    "group": {
+      "notes": "One swing on min_targets or more shows one number, its total with the count ('120 x4'), over the struck target nearest the screen centre; its tier is the larger of the heaviest hit weight and total / full_damage. one_live: a new pack number drops the attacker's earlier ones, so they never stack. Single-target numbers are unchanged.",
+      "one_live": true,
+      "min_targets": 2,
+      "format": "%d x%d",
+      "full_damage": 200
+    }
+  },
+  "hit_text": {
+    "back_deg": 120,
+    "color": "#c4532f",
+    "font_px": 40,
+    "life_s": 0.7,
+    "fade_s": 0.25,
+    "pop_scale": 1.4,
+    "pop_s": 0.08,
+    "texts": {
+      "down": "DOWN ATTACK",
+      "air": "AIR ATTACK",
+      "back": "BACK ATTACK"
+    },
+    "notes": "On the player's hits, one per target per swing, in priority: down (downed target), air (juggled), back (attacker within the target's rear back_deg on the contact tick). Red-brown capitals, just above the number column; one per target on screen; held through hit-stop (hit_text.gd)."
+  },
+  "net": {
+    "notes": "A networked raid's late and retracted events (#902, game/presentation/feedback/net_feedback.gd; docs/architecture-online.md section 4). A hit (and a blocked hit, a guard break) late by n sim ticks holds its hit-stop less n; past late_effects_ticks it skips the camera kick and zoom punch, the edge flash and the body flash; its sounds (and a late move start's windup) start n ticks into their sample, none past its length; its damage number's rise is advanced by the ticks since its release. A retract fades the hit's damage number out over retract_fade_ticks (a grouped number drops its share), runs its hit text out and stops its sounds still playing over voice_fade_s. Each delivered event's number, text and voices are kept by id for ledger_ticks sim ticks. Offline every event is 0 late and none is retracted.",
+    "late_effects_ticks": 3,
+    "retract_fade_ticks": 4,
+    "ledger_ticks": 30,
+    "voice_fade_s": 0.03
+  },
+  "scope": {
+    "notes": "Hits between other fighters (#1190, Pablo 2026-11-15: \"yes but also visuals that should be visible to you like flashes\"; game/presentation/feedback/feedback_scope.gd). A hit plays everything only when the local player is its attacker or its target. A hit between others (bots on bots, bots on monsters) plays its in-world visuals (sparks, the body flash, the pack and spell effects) and nothing that is yours: no damage number, no hit text, no hold of yours, no edge flash, no camera kick. Its sounds, and every sound of another actor's events and clips (swings, windups, blocks, falls), play at that fighter on one of voices 3D voices, panned by direction, losing falloff_db per doubling of the distance from the camera past near_m, silent past hearing_m. own_cues (a refused dodge, skill or spell) are never heard for another actor. No local player: every hit plays as the player's.",
+    "hearing_m": 20.0,
+    "near_m": 4.0,
+    "falloff_db": 6.0,
+    "voices": 12,
+    "own_cues": [
+      "dodge_failed",
+      "cooldown_blocked",
+      "mana_blocked"
+    ]
+  },
+  "guard": {
+    "notes": "A blocked hit shows sparks at the blade's contact sized at this weight, no number, flash or kick, holding through its hit-stop (#492); sounds are audio.blocked / guard_break (no parry since P2a, #1942).",
+    "weight": {
+      "blocked": 0.3,
+      "guard_break": 0.6
+    }
+  },
+  "barrier": {
+    "notes": "The block's barrier (#708, decisions.md Block; art-direction.md section 6): while the sim says an actor's guard is up (SimSnapshot.guard > 0) a curved translucent pane hovers in front of it over the guard's arc (the move's guard.arc_deg in poses/moves, never a second number here), radius_m out, from bottom_m to top_m above the feet. It fades in over fade_in_frames and out over fade_out_frames (sim ticks). EV_BLOCKED runs a ripple out from the contact (ripple: frames, reach_m, width_m); EV_GUARD_BREAK lights the cracks between the shards (cells: across, up) and after break.crack_frames throws the shards out and down over break.shatter_frames. Clocks count sim ticks and hold through the player's hit-stop, like the sparks. alpha at the centre, edge_alpha at the rim and where the pane turns from the eye (fresnel_power); additive. hdr multiplies the hits' light (ripple, cracks) on Forward+, hdr_compat on Compatibility. Provisional: Hiran's review.",
+    "radius_m": 0.8,
+    "bottom_m": 0.95,
+    "top_m": 1.85,
+    "cells": [
+      12,
+      5
+    ],
+    "color": "#9fe6ff",
+    "alpha": 0.25,
+    "edge_alpha": 0.7,
+    "edge_m": 0.12,
+    "fresnel_power": 2.5,
+    "fade_in_frames": 4,
+    "fade_out_frames": 8,
+    "ripple": {
+      "color": "#9fe6ff",
+      "frames": 18,
+      "reach_m": 0.9,
+      "width_m": 0.08,
+      "strength": 1.2
+    },
+    "break": {
+      "color": "#ff6422",
+      "crack_frames": 4,
+      "shatter_frames": 18,
+      "speed_mps": 1.8,
+      "gravity": 6.0,
+      "spin": 4.0,
+      "crack_width": 0.06
+    },
+    "hdr": 1.6,
+    "hdr_compat": 1.0
+  },
+  "heal_vfx": {
+    "notes": "Subtle Aion-2-style vitality pulse on EV_HEAL (game/presentation/feedback/heal_vfx.gd): a low-opacity emerald-jade ring expanding flat on the floor beneath the feet plus tiny soft dewdrop wisps drifting up around the ankles/knees—never a cylinder or bright flash over the character.",
+    "enabled": true,
+    "core_color": "#a8fce0",
+    "edge_color": "#28c892",
+    "lift_m": 0.025,
+    "ring_m": [
+      0.5,
+      1.32
+    ],
+    "ring_s": 0.72,
+    "ring_alpha": 0.34,
+    "ring_width": 0.075,
+    "ring_intensity": 1.05,
+    "ring_dark": 0.14,
+    "life_s": 1.05,
+    "motes": 16,
+    "mote_life_s": 0.9,
+    "mote_size_m": 0.045,
+    "mote_alpha": 0.52,
+    "mote_ring_m": 0.48,
+    "mote_inner_m": 0.28,
+    "mote_speed_min": 0.42,
+    "mote_speed_max": 0.82
+  },
+  "audio": {
+    "notes": "Hit cues: hit_layers by weight, one cue per swing per tick (attacker and move) at its heaviest weight, multi_target_db louder for 2 / 3+ targets. Light hits are levelled to stand out of the player's swing and voice bed under the master limiter; set by offline re-mixes of the score fight (#249). Four tiers by weight (#1585, max momentary loudness of one hit's layers through the limiter): a flinch (0.075) is hit_light alone, no low body, about 4 LU over its swing_light; heavy_flinch (0.53, Light 3 and 4) about 4 LU louder with part of hit_heavy; stagger and launch (0.8) about 5 LU louder again with hit_full's boom and a centroid three quarters lower; knockdown and the full charge (0.93-1.0) at the limiter, as before. Sounds: tools/sfxgen.",
+    "voices": 20,
+    "limiter_ceiling_db": -1.0,
+    "mix": {
+      "notes": "The mix (#1519, game/audio/audio_mix.gd). Target: about -18 LUFS integrated for gameplay at the default sliders, measured with ffmpeg's ebur128 on a Movie Maker recording of a raid. track_db: each music track's playback level on the Music bus (the title track stands alone at the target; the raid's track sits under the fight). bed_db: the ambience bed's playback level. duck: how far the music drops while a menu (menu_db) or a results screen (results_db) shows, falling over in_s and recovering over out_s.",
+      "track_db": {
+        "title": 0.0,
+        "dungeon": -2.0,
+        "boss": -6.0,
+        "victory": -2.0
+      },
+      "bed_db": 0.0,
+      "duck": {
+        "menu_db": -10.0,
+        "results_db": -6.0,
+        "in_s": 0.25,
+        "out_s": 0.6
+      }
+    },
+    "variation": {
+      "random_pitch": 1.04,
+      "random_db": 1.5
+    },
+    "female_voices": {
+      "voice_attack": "voice_female_attack",
+      "voice_heavy": "voice_female_heavy"
+    },
+    "footsteps": {
+      "notes": "Every foot contact of the gait cycle (AnimDriver's footstep event, phases 0 and 0.5), by the actor's sim kind, else default. Another actor's steps lose falloff_db per doubling of its distance from the camera past near_m (the player's never do). Another player's steps (player_remote, 3 dB over yours so a squad is heard before it is seen) play at that player's feet on remote_voices 3D voices, panned by direction, and not at all past hear_m (#904); #1342: a remote player's hear_m and falloff distance scale by its armour bulk's footstep_permille (raid.json bulk: +10 % from 3 points, +20 % from 5), and bots still hear only hits. The Fallen Belfry pass (2026-11-08): the boss's heavy footfall carries its approach; the player's steps sit under the swings (-8 dB) and over the room's bed. wizard: empty dict so floating mages play no footsteps.",
+      "near_m": 4.0,
+      "falloff_db": 5.0,
+      "remote_voices": 8,
+      "hear_m": 35.0,
+      "default": {
+        "sound": "footstep",
+        "db": -15.0
+      },
+      "player": {
+        "sound": "footstep",
+        "db": -15.0
+      },
+      "player_remote": {
+        "sound": "footstep",
+        "db": -12.0
+      },
+      "wizard": {},
+      "bellwarden": {
+        "sound": "footfall_heavy",
+        "db": -9.0,
+        "pitch": 0.95
+      }
+    },
+    "hit_layers": [
+      {
+        "sound": "hit_light",
+        "from": 0.0,
+        "full": 0.0,
+        "db": [
+          -3.0,
+          -1.0
+        ],
+        "pitch": [
+          1.12,
+          0.88
+        ]
+      },
+      {
+        "sound": "hit_heavy",
+        "from": 0.2,
+        "full": 0.8,
+        "db": [
+          -12.0,
+          -1.0
+        ],
+        "pitch": [
+          1.08,
+          0.86
+        ]
+      },
+      {
+        "sound": "hit_full",
+        "from": 0.6,
+        "full": 0.95,
+        "db": [
+          -12.0,
+          0.0
+        ],
+        "pitch": [
+          1.0,
+          0.92
+        ]
+      }
+    ],
+    "multi_target_db": [
+      0.0,
+      2.0,
+      3.0
+    ],
+    "events": {
+      "swing_start": {
+        "sound": "swing_light",
+        "db": -12.0
+      },
+      "spin_start": {
+        "sound": "swing_heavy",
+        "db": -6.0
+      },
+      "windup": {
+        "sound": "windup",
+        "db": -2.0
+      },
+      "dash": {
+        "sound": "dodge",
+        "db": -5.0
+      },
+      "leap": {
+        "sound": "swing_heavy",
+        "db": -11.0
+      },
+      "hop": {
+        "sound": "dodge",
+        "db": -7.0
+      },
+      "jump_land": {
+        "sound": "body_fall",
+        "db": -20.0
+      },
+      "takeoff": {
+        "sound": "dodge",
+        "db": -7.0
+      },
+      "touchdown": {
+        "sound": "body_fall",
+        "db": -20.0
+      },
+      "dodge_start": {
+        "sound": "dodge",
+        "db": -5.0
+      },
+      "guard_up": {
+        "sound": "swing_light",
+        "db": -18.0
+      },
+      "cast_gather": {
+        "sound": "charge_level",
+        "db": -14.0
+      },
+      "cast_release": {
+        "sound": "hazard_fuse",
+        "db": -6.0
+      },
+      "cast_end": {
+        "sound": "breath_open",
+        "db": -14.0
+      }
+    },
+    "moves": {
+      "light_3": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -9.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -9.0,
+            "chance": 0.6
+          }
+        ]
+      },
+      "light_4": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -8.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.0,
+            "chance": 0.7
+          }
+        ]
+      },
+      "air_slash_3": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -9.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -9.0,
+            "chance": 0.6
+          }
+        ]
+      },
+      "air_slash_4": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -8.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.0,
+            "chance": 0.75
+          }
+        ]
+      },
+      "air_plunge": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -7.0
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -6.0
+          }
+        ]
+      },
+      "recovery_slash": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -9.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -9.0,
+            "chance": 0.6
+          }
+        ]
+      },
+      "launcher": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -8.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.0,
+            "chance": 0.7
+          }
+        ]
+      },
+      "guard_break": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -8.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.0,
+            "chance": 0.7
+          }
+        ]
+      },
+      "spinning_attack": {
+        "spin_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -9.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.0,
+            "chance": 0.7
+          }
+        ]
+      },
+      "gap_closer": {
+        "dash": [
+          {
+            "sound": "dodge",
+            "db": -5.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -9.0,
+            "chance": 0.5
+          }
+        ]
+      },
+      "finisher": {
+        "leap": [
+          {
+            "sound": "swing_heavy",
+            "db": -11.0
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -4.0
+          }
+        ]
+      },
+      "staff_3": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -6.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -9.5,
+            "chance": 0.45
+          }
+        ]
+      },
+      "z_staff_4": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -5.5
+          }
+        ]
+      },
+      "z_staff_5": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -5.2
+          },
+          {
+            "sound": "voice_attack",
+            "db": -9.0,
+            "chance": 0.55
+          }
+        ]
+      },
+      "z_staff_6": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -4.5
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -5.5
+          }
+        ]
+      },
+      "staff_heavy": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -5.0
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -6.0
+          }
+        ]
+      },
+      "wz_nova": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -6.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.5,
+            "chance": 0.7
+          }
+        ]
+      },
+      "wz_shatter": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -5.0
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.0,
+            "chance": 0.75
+          }
+        ]
+      },
+      "wz_tempest": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -5.0
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -5.5
+          }
+        ]
+      },
+      "wz_meteor": {
+        "cast_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -4.5
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -5.0
+          }
+        ]
+      },
+      "zz_bow_1": {
+        "arrow_release": [
+          {
+            "sound": "swing_light",
+            "db": -7.5,
+            "pitch": 1.35
+          }
+        ]
+      },
+      "zz_bow_2": {
+        "arrow_release": [
+          {
+            "sound": "swing_light",
+            "db": -7.0,
+            "pitch": 1.42
+          }
+        ]
+      },
+      "zz_bow_3": {
+        "arrow_release": [
+          {
+            "sound": "swing_light",
+            "db": -6.5,
+            "pitch": 1.38
+          },
+          {
+            "sound": "voice_attack",
+            "db": -9.5,
+            "chance": 0.45
+          }
+        ]
+      },
+      "zz_bow_4": {
+        "arrow_release": [
+          {
+            "sound": "swing_heavy",
+            "db": -6.0,
+            "pitch": 1.25
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.5,
+            "chance": 0.65
+          }
+        ]
+      },
+      "zz_bow_5": {
+        "arrow_release": [
+          {
+            "sound": "swing_heavy",
+            "db": -5.0,
+            "pitch": 1.15
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -6.0
+          }
+        ]
+      },
+      "zz_bow_pierce": {
+        "arrow_release": [
+          {
+            "sound": "swing_heavy",
+            "db": -4.5,
+            "pitch": 1.28
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -5.5
+          }
+        ]
+      },
+      "zz_bow_scatter": {
+        "arrow_release": [
+          {
+            "sound": "swing_heavy",
+            "db": -5.5,
+            "pitch": 1.22
+          },
+          {
+            "sound": "voice_attack",
+            "db": -8.0,
+            "chance": 0.7
+          }
+        ]
+      },
+      "zz_bow_leap": {
+        "dodge_start": [
+          {
+            "sound": "dodge",
+            "db": -5.0,
+            "pitch": 1.15
+          }
+        ]
+      },
+      "zz_bow_barrage": {
+        "arrow_release": [
+          {
+            "sound": "hazard_fuse",
+            "db": -4.5
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -5.0
+          }
+        ]
+      },
+      "grunt_slash": {
+        "windup": {
+          "sound": "grunt_windup_light",
+          "db": -3.0
+        },
+        "swing_start": {
+          "sound": "swing_light",
+          "db": -8.0
+        }
+      },
+      "grunt_lunge": {
+        "windup": {
+          "sound": "grunt_windup_lunge",
+          "db": -3.0
+        },
+        "swing_start": {
+          "sound": "swing_heavy",
+          "db": -6.0
+        }
+      },
+      "grunt_overhead": {
+        "windup": {
+          "sound": "grunt_windup_heavy",
+          "db": -10.0
+        },
+        "telegraph": {
+          "sound": "telegraph",
+          "db": 0.0
+        },
+        "swing_start": {
+          "sound": "swing_heavy",
+          "db": -5.0
+        }
+      },
+      "grunt_elite_overhead": {
+        "windup": {
+          "sound": "grunt_windup_heavy",
+          "db": -10.0
+        },
+        "telegraph": {
+          "sound": "telegraph",
+          "db": 0.0
+        },
+        "swing_start": {
+          "sound": "swing_heavy",
+          "db": -5.0
+        }
+      },
+      "heavy": {
+        "swing_start": [
+          {
+            "sound": "swing_heavy",
+            "db": -9.0,
+            "charge_db": [
+              0.0,
+              2.0,
+              4.0
+            ],
+            "charge_pitch": [
+              1.1,
+              1.0,
+              0.85
+            ]
+          },
+          {
+            "sound": "voice_heavy",
+            "db": -4.0,
+            "min_charge": 1,
+            "charge_db": [
+              0.0,
+              0.0,
+              2.0
+            ]
+          }
+        ]
+      }
+    },
+    "charge": {
+      "sound": "charge_loop",
+      "db": [
+        -16.0,
+        -5.0
+      ],
+      "pitch": [
+        1.0,
+        2.0
+      ],
+      "vibrato": 0.015,
+      "vibrato_hz": 6.0,
+      "fade_s": 0.06
+    },
+    "charge_level": {
+      "sound": "charge_level",
+      "db": -3.0,
+      "pitch": [
+        1.0,
+        1.0,
+        1.5
+      ]
+    },
+    "dodge_failed": {
+      "sound": "dodge_failed",
+      "db": -2.0
+    },
+    "cooldown_blocked": {
+      "sound": "cooldown_blocked",
+      "db": -4.0
+    },
+    "blocked": {
+      "sound": "block",
+      "db": -3.0
+    },
+    "guard_break": {
+      "sound": "guard_break",
+      "db": -2.0
+    },
+    "heal": {
+      "sound": "heal",
+      "db": -6.0
+    },
+    "land": {
+      "sound": "body_fall",
+      "db": [
+        -12.0,
+        -6.0
+      ]
+    }
+  },
+  "ui_cues": {
+    "notes": "The menus' cue sounds (#1518, game/ui/ui_cues.gd): one cue per press, from one hook (UiCues.wire, which UiKit's buttons call). A kind is what the press means; sound is a game/audio/sfx WAV (tools/sfxgen), db its playback level. hover: the pointer enters a button, or the keyboard focus does when the pointer is not on it; it is never a press. confirm / back: a plain press, the back one for a button named Back, Resume, Cancel, No, Close or Leave. toggle: a switch. buy / sell / equip: a trade that went through, played by the shop from the sim's answer; error: a refused action (a denied buy), alone. Buttons whose result is only known after the press (the shop's Buy and Sell) are wired silent and the screen plays buy, sell or error itself.",
+    "kinds": {
+      "hover": {"sound": "ui_hover", "db": -16.0},
+      "confirm": {"sound": "ui_confirm", "db": -10.0},
+      "back": {"sound": "ui_back", "db": -10.0},
+      "toggle": {"sound": "ui_click", "db": -14.0},
+      "buy": {"sound": "ui_buy", "db": -8.0},
+      "sell": {"sound": "ui_sell", "db": -8.0},
+      "equip": {"sound": "ui_equip", "db": -8.0},
+      "error": {"sound": "ui_error", "db": -8.0}
+    }
+  },
+  "attack_tell": {
+    "notes": "v1 attack cue (Hiran 2026-11-08: \"I didn't see any button to press\"; Expedition 33, Sekiro and Lies of P mark the moment). It was the parry tell until the timed parry left the game (P2b, #1942); it never read the parry window, only the move's vs_guard. game/presentation/feedback/attack_tell.gd. When a monster's attack would land on the player, a star flashes on its blade (anchor blade, blade_at of the way from the guard to the tip, while the camera sees that point; else, or with anchor head, head_m above the feet times the kind's scale) with a short shing: gold when the guard blocks it, red (dodge it) when the move breaks or ignores guards (move_info vs_guard) and over a monster hazard about to burst within its radius plus hazard_margin_m of the player. Timing from the sim: it pops lead_ticks sim ticks before the hit's first active frame (the attacker's frame and hit-stop against the move's arc windows), or on the move's first frame when its windup is shorter (the grunt's slash: 12, the lunge 16). 18 ticks (300 ms) leaves a human reaction (about 200-250 ms with the display's and the input's lag) time to raise the guard or dodge before the hit. One tell per hit window (a multi-hit move tells each hit, never before the one before it lands). Only attacks that reach: the player within the window's angles plus margin_deg of the facing and within its outer radius (times the kind's scale, after the root motion still to come) plus margin_m. pop: from 0.35 to pop_scale times size_m over pop_ticks, back to 1 by settle_ticks; it holds to the hit, then swells and fades over fade_ticks (sim ticks: it holds in hit-stop). Never smaller than min_screen nor larger than max_screen of the screen height; drawn through bodies (no depth test), additive, colours times hdr (hdr_compat on Compatibility). enabled false turns it off. decisions.md (#237 Q7, 2026-11-03) has no new telegraphs for regular enemies: this is the cue Hiran asked for, on every monster; turn enabled off if that rule wins. Provisional.",
+    "enabled": true,
+    "lead_ticks": 18,
+    "margin_m": 1.0,
+    "margin_deg": 30.0,
+    "hazard_margin_m": 0.4,
+    "anchor": "blade",
+    "blade_at": 0.8,
+    "head_m": 2.1,
+    "hazard_height_m": 0.5,
+    "size_m": 0.85,
+    "min_screen": 0.05,
+    "max_screen": 0.12,
+    "pop_ticks": 2,
+    "pop_scale": 1.6,
+    "settle_ticks": 6,
+    "fade_ticks": 6,
+    "gold": "#ffd36a",
+    "red": "#ff3a24",
+    "hdr": 1.8,
+    "hdr_compat": 1.0,
+    "sounds": {
+      "gold": [
+        {
+          "sound": "telegraph",
+          "db": -5.0,
+          "pitch": 1.7
+        },
+        {
+          "sound": "bell_clang",
+          "db": -17.0,
+          "pitch": 2.6
+        }
+      ],
+      "red": [
+        {
+          "sound": "telegraph",
+          "db": -3.0,
+          "pitch": 0.8
+        },
+        {
+          "sound": "grunt_windup_heavy",
+          "db": -12.0,
+          "pitch": 1.3
+        }
+      ]
+    }
+  },
+  "squad_marks": {
+    "notes": "game/raid/squad_marks.gd (#903): a flat ring on the ground under every player in the raid, in the squad's colour (UiKit.squad_color); a name tag over each squadmate (not you), at the head plus tag_above_m, tag_px pixels, drawn through walls, hidden past tag_max_m and while that squadmate is down, a body or out. ring_width_m is the ring's thickness inward from ring_m; ring_lift_m lifts it off the floor. #1194 (Pablo 2026-11-15, Q4): a bot's tag on another squad shows only while its head is in line of sight from the camera (a ray hit within sight_slack_m of the head still counts), fading over sight_fade_s; a squadmate's stays through walls. Tags that would overlap on screen stack upward, tag_px plus stack_gap_px apart.",
+    "ring_m": 0.55,
+    "ring_alpha": 0.7,
+    "ring_width_m": 0.07,
+    "ring_lift_m": 0.03,
+    "tag_above_m": 0.35,
+    "tag_px": 22,
+    "tag_max_m": 60.0,
+    "sight_fade_s": 0.2,
+    "sight_slack_m": 0.6,
+    "stack_gap_px": 4
+  },
+  "hud": {
+    "overhead_bar": {
+      "notes": "game/hud/overhead_bars.gd (#1189; Pablo 2026-11-15, the epic's Q1: bars once hurt or aggroed, within 25 m, in sight). A bar over each enemy (a monster, another player or bot; never you, a squadmate, the dummy or a body) within range_m of you, in line of sight from the camera to its head (a ray hit within sight_slack_m of the head still counts: its own body), and hurt, a woken monster, or one that traded a hit with you. width_px and height_px in 1080p pixels, above_m over the head (the drawn model's head bone plus crown_m, the bone to the top of the head; the sim's hurtbox top when nothing is drawn), fading over fade_s; a boss kind (story data's bosses) carries its name at name_px over it. The bar at the top of the screen is the boss's alone (ExpeditionHud).",
+      "range_m": 25.0,
+      "fade_s": 0.2,
+      "width_px": 84,
+      "height_px": 7,
+      "above_m": 0.15,
+      "crown_m": 0.22,
+      "name_px": 18,
+      "sight_slack_m": 0.6
+    },
+    "combo_hold_s": 5.0,
+    "combo_fade_s": 0.3,
+    "frame_lines": 4,
+    "flash_s": 0.45,
+    "title_card": {
+      "notes": "A Dungeon floor opens with the mood's name and the why line, centred, fading in over fade_in_s and out over the last fade_out_s.",
+      "seconds": 4.0,
+      "fade_in_s": 0.6,
+      "fade_out_s": 1.0
+    },
+    "haul": {
+      "notes": "The unbanked haul under the stamina bar; each haul event pops a +N that rises and fades over pop_s.",
+      "pop_s": 1.2
+    },
+    "irregular_notice": {
+      "notes": "When an Irregular's pack wakes, its notice line (poses/dungeon/irregulars.json) shows for seconds, fading over the last fade_s.",
+      "seconds": 3.0,
+      "fade_s": 0.5
+    },
+    "slot_labels": {
+      "wz_blink": "Surge",
+      "wz_nova": "Nova+Heal",
+      "wz_shatter": "Shatter",
+      "wz_tempest": "Tempest",
+      "wz_meteor": "Starfall",
+      "zz_bow_pierce": "Pierce",
+      "zz_bow_scatter": "Scatter",
+      "zz_bow_leap": "Wind Leap",
+      "zz_bow_barrage": "Barrage",
+      "zzz_sw_wave": "Wave",
+      "zzz_sw_vault": "Vault",
+      "zzz_sw_flurry": "Flurry",
+      "zzz_sw_phantom": "Phantom",
+      "zzz_sw_judgement": "Judgement",
+      "zzz_wz_singularity": "Rift",
+      "zzz_wz_beam": "Beam",
+      "zzz_wz_step": "Step",
+      "zzz_wz_fan": "Star Fan",
+      "zzz_wz_supernova": "Supernova",
+      "zzz_ar_camo": "Mist",
+      "zzz_ar_snare": "Snare",
+      "zzz_ar_gale": "Gale Dash",
+      "zzz_ar_vault": "Sky Vault",
+      "zzz_ar_cyclone": "Cyclone",
+      "zzz_ar_hawk": "Hawk",
+      "zzzz_as_step": "Step",
+      "zzzz_as_vanish": "Vanish",
+      "zzzz_as_blossom": "Blossom",
+      "zzzz_as_fan": "Knives",
+      "zzzz_as_back": "Retreat",
+      "zzzz_as_execute": "Execute",
+      "zzzz_as_cripple": "Cripple",
+      "zzzz_as_rise": "Fang",
+      "zzzz_as_plunge": "Plunge",
+      "zzzz_as_flurry": "Cuts",
+      "zzzz_sp_charge": "Charge",
+      "zzzz_sp_whirl": "Whirl",
+      "zzzz_sp_pierce": "Pierce",
+      "zzzz_sp_vault": "Vault",
+      "zzzz_sp_hurl": "Javelin",
+      "zzzz_sp_rise": "Skewer",
+      "zzzz_sp_quake": "Quake",
+      "zzzz_sp_flurry": "Thrusts",
+      "zzzz_sp_reap": "Reap",
+      "zzzz_sp_dive": "Skyfall"
+    },
+    "crosshair": {
+      "notes": "A thin white X at the camera's anchor, (0.5, camera.framing.screen_y), just above the head (#156); red while an enemy stands where move would hit now (#134: the sim's hit test along the move's root_motion, slack_m widening the hurtbox), easing over fade_s. Sizes are fractions of the screen height. F7 toggles it.",
+      "enabled": true,
+      "move": "light_1",
+      "size": 0.012,
+      "thickness": 0.0012,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "alpha": 0.6,
+      "outline": 0.0008,
+      "outline_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "outline_alpha": 0.45,
+      "target": {
+        "slack_m": 0.0,
+        "fade_s": 0.08,
+        "color": [
+          1.0,
+          0.16,
+          0.12
+        ],
+        "alpha": 0.9,
+        "size": 0.014
+      },
+      "modes": {
+        "notes": "The action camera's reticle (a preset with a combat block, C; game/hud/reticle.gd), in place of the X: a centre dot of radius dot and four ticks, each len long starting gap from the centre, plus a ring of ring_sides sides and radius ring (4 sides: a diamond) at ring_alpha (0: none); sizes are fractions of the screen height, alpha multiplies the crosshair's. One block per camera mode (CameraModes.Mode: explore, combat, and aim by class, DelverClass's ids), blended by the rig's engagement and the aim hold, so the ticks close in as the aim settles. Colour, stroke, rim and the target red are the X's. hit: a hit the player lands flashes four diagonal ticks (gap, len) for s seconds, fading.",
+        "ring_sides": 4,
+        "explore": {
+          "dot": 0.0016,
+          "gap": 0.0075,
+          "len": 0.0,
+          "ring": 0.0085,
+          "ring_alpha": 0.0,
+          "alpha": 0.75
+        },
+        "combat": {
+          "dot": 0.0016,
+          "gap": 0.0065,
+          "len": 0.0045,
+          "ring": 0.0085,
+          "ring_alpha": 0.0,
+          "alpha": 1.1
+        },
+        "aim": {
+          "archer": {
+            "dot": 0.0013,
+            "gap": 0.004,
+            "len": 0.006,
+            "ring": 0.0085,
+            "ring_alpha": 0.0,
+            "alpha": 1.5
+          },
+          "wizard": {
+            "dot": 0.0016,
+            "gap": 0.0105,
+            "len": 0.004,
+            "ring": 0.0085,
+            "ring_alpha": 0.8,
+            "alpha": 1.4
+          }
+        },
+        "hit": {
+          "gap": 0.0065,
+          "len": 0.006,
+          "s": 0.22
+        }
+      },
+      "blocked": {
+        "notes": "A blocked shot moves the crosshair (#1177, replacing #1068's ring; game/hud/shot_mark.gd, game/hud/crosshair.gd): for camera.presets.aim.classes only, when the sim stops the shot the player would cast now (its move's from_forward_m / from_height_m and radius, to the point under the crosshair: CameraAim's aim) more than slack_m short of where it is aimed, the crosshair is drawn at the screen projection of the point it stops at, easing there and back over ease_s (Arc Raiders' smooth move); once moved it stays until the stop is under release_m short (hysteresis, so a pillar's edge does not flicker it). Same look and target red; no ring, no dim. Only the drawing moves: the camera and the aim sent do not.",
+        "slack_m": 0.25,
+        "release_m": 0.15,
+        "ease_s": 0.08
+      }
+    }
+  },
+  "blade_fx": {
+    "ring": {
+      "color": "#7540C8",
+      "core_color": "#F5ECFF",
+      "hdr": 0.82,
+      "arc_deg": 240,
+      "inner_m": 0.75,
+      "extend_m": 0.45,
+      "life_s": 0.55,
+      "core_at": 0.85,
+      "strand_mix": 0.65
+    },
+    "crack": {
+      "color": "#A46BFF",
+      "hdr": 1.15,
+      "size_m": 2.3,
+      "life_s": 1.5,
+      "heat_s": 0.45
+    },
+    "debris": {
+      "amount": 32,
+      "life_s": 0.8,
+      "speed_mps": [
+        2.2,
+        4.8
+      ],
+      "spread_deg": 52,
+      "size_m": [
+        0.025,
+        0.065
+      ],
+      "color": "#4c4640"
+    },
+    "sparkle": {
+      "amount": 34,
+      "life_s": [
+        0.22,
+        0.5
+      ],
+      "speed_mps": [
+        0.15,
+        0.6
+      ],
+      "gravity": [
+        0,
+        -0.3,
+        0
+      ],
+      "size_m": [
+        0.014,
+        0.032
+      ],
+      "color": "#D4B5FF",
+      "intensity": 1.35,
+      "radius_m": 0.05
+    }
+  }
+}

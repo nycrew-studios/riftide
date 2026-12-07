@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "notes": "The Emerald Huntress's two skill trees (skills_v2 step 5, schema 2; docs/research/skill-loadout.md 4, 6.1). The one source of the trees: docs/design/skill-trees/ is generated from this file (make skill-pages) and tools/skills/check_trees.py checks it in make check. root: always learned, 0 points; base_moves are every move the kind binds outside the skill keys (actors.json), never locked. nodes: flat, each in one of the two trees; type active (one move, a role cc or damage; the only bindable type), upgrade (needs its parent active), passive or ultimate (needs skills/rules.json ultimate_gate_points spent in its tree). Every node costs rules.json node_points; a node in row r needs a learned node in row r-1 of its tree. Upgrades, passives and ultimates do nothing yet (their mods come with the passive module, step 7); kind says what they wait on. cd_proposed is the proposed cooldown in seconds (the design pages show it beside the move file's). Ids are unique across every class's file. parked: actives kept as move files only, locked. builds: sample 20-point builds the checker proves legal. marrow_refunds: the gold a pre-#1021 Ledger gets back for each old node id it learned with marrow (SkillTree.refund_marrow).",
+  "id": "archer",
+  "name": "Emerald Huntress",
+  "weapon": "Bow",
+  "crest": "bow",
+  "summary": "A mobile bow. Shoot on the move and slip away, or lay snares and strike from hiding.",
+  "source": "docs/research/skill-loadout.md section 5.3",
+  "root": {
+    "id": "huntress_oath",
+    "name": "Bow",
+    "text": "Always yours, 0 points. No heavy attack and no parry (2026-11-26). Her class traits are always on, outside both trees: Sharpshooter precision (hits from 5 m or more build 3 stacks; at full stacks a hit deals x1.25) and Camouflage's speed and sight veil.",
+    "base_moves": ["zz_bow_1", "zz_bow_2", "zz_bow_3", "zz_bow_4", "zz_bow_5", "dodge", "roll", "z_double_jump", "jump"],
+    "moves": [
+      { "key": "LMB", "name": "Light chain", "text": "Four shots, tap or hold to repeat; the chain loops back into the first shot." },
+      { "key": "RMB", "name": "Aim", "text": "Hold: the camera aims over the shoulder. Camera only, never sent to the sim; no move." },
+      { "key": "Shift + dir", "name": "Dodge and roll", "text": "A stamina dodge in the pressed direction; the Huntress also has a roll." },
+      { "key": "Space", "name": "Jump", "text": "Grounded jump; press again in the air for a double jump." }
+    ]
+  },
+  "trees": [
+    { "id": "ar_skirmisher", "name": "Skirmisher", "identity": "Mobile damage" },
+    { "id": "ar_hunter", "name": "Hunter", "identity": "Zones, traps, ambush" }
+  ],
+  "nodes": [
+    { "id": "piercing_arrow", "name": "Piercing Arrow", "tree": "ar_skirmisher", "type": "active", "role": "damage", "move": "zz_bow_pierce", "row": 0, "col": 2, "icon": "arrow", "cd_proposed": 10, "text": "Hold its slot key to charge, then loose 5 shots of 15 damage that heavy flinch and pierce 3 targets. Costs 22 mana." },
+    { "id": "cyclone_draw", "name": "Cyclone Draw", "tree": "ar_skirmisher", "type": "active", "role": "damage", "move": "zzz_ar_cyclone", "row": 1, "col": 0, "icon": "spin", "cd_proposed": 10, "text": "Fire 8 arrows of 22 damage that flinch, while moving. Costs 26 mana." },
+    { "id": "wind_leap", "name": "Wind Leap", "tree": "ar_skirmisher", "type": "active", "role": "damage", "move": "zz_bow_leap", "row": 2, "col": 4, "icon": "leap", "cd_proposed": 9, "text": "Vault 4.4 m backwards for 20 stamina. It hits nothing.", "note": "Role damage (utility): a no-hit move, until a third role value utility is decided (question 8)." },
+    { "id": "deep_strike", "name": "Deep Strike", "tree": "ar_skirmisher", "type": "upgrade", "parent": "piercing_arrow", "row": 1, "col": 2, "icon": "stack", "kind": "trait:pierced_count", "text": "Piercing Arrow deals +20% for each target it has already pierced." },
+    { "id": "long_draw", "name": "Long Draw", "tree": "ar_skirmisher", "type": "upgrade", "parent": "piercing_arrow", "row": 2, "col": 2, "icon": "eye", "kind": "num", "text": "Piercing Arrow deals +25% to targets 15 m or more away." },
+    { "id": "rapid_accuracy", "name": "Rapid Accuracy", "tree": "ar_skirmisher", "type": "upgrade", "parent": "cyclone_draw", "row": 2, "col": 0, "icon": "target", "kind": "num", "text": "Each Cyclone Draw arrow on the same target deals +5% more.", "note": "A numeric effect with a counter." },
+    { "id": "running_fire", "name": "Running Fire", "tree": "ar_skirmisher", "type": "upgrade", "parent": "cyclone_draw", "row": 3, "col": 0, "icon": "boot", "kind": "num", "text": "Walk 25% faster while casting Cyclone Draw (650 to about 810 permille).", "note": "850 permille was over the speed cap (section 6.8)." },
+    { "id": "tailwind", "name": "Tailwind", "tree": "ar_skirmisher", "type": "upgrade", "parent": "wind_leap", "row": 3, "col": 4, "icon": "wave", "kind": "distance", "text": "Wind Leap carries you 1.2 m further.", "note": "Needs the move-distance issue." },
+    { "id": "go_the_distance", "name": "Go the Distance", "tree": "ar_skirmisher", "type": "upgrade", "parent": "wind_leap", "row": 4, "col": 4, "icon": "rush", "kind": "status:haste", "text": "Move 15% faster for 3 s after landing a Wind Leap." },
+    { "id": "steady_aim", "name": "Steady Aim", "tree": "ar_skirmisher", "type": "passive", "row": 0, "col": 0, "icon": "eye", "kind": "trait:precision", "text": "Sharpshooter precision builds from 4 m instead of 5 m." },
+    { "id": "quick_draw", "name": "Quick Draw", "tree": "ar_skirmisher", "type": "passive", "row": 0, "col": 4, "icon": "hourglass", "kind": "trait:precision", "text": "An ability hit at full precision cuts the other bar cooldowns 0.5 s." },
+    { "id": "light_feet", "name": "Light Feet", "tree": "ar_skirmisher", "type": "passive", "row": 1, "col": 4, "icon": "boot", "kind": "num", "text": "Dodge and roll cost 15% less stamina.", "note": "Lost the earlier design's \"while aiming\": the aim hold is camera-only and never reaches the sim." },
+    { "id": "pinning_shots", "name": "Pinning Shots", "tree": "ar_skirmisher", "type": "passive", "row": 3, "col": 1, "icon": "chain", "kind": "num", "text": "Light-chain arrows deal +10% to a target one of your abilities hit in the last 3 s." },
+    { "id": "finishing_arrow", "name": "Finishing Arrow", "tree": "ar_skirmisher", "type": "passive", "row": 3, "col": 3, "icon": "skull", "kind": "num", "text": "Deal +25% to targets below 30% health." },
+    { "id": "second_wind", "name": "Second Wind", "tree": "ar_skirmisher", "type": "passive", "row": 4, "col": 1, "icon": "heart", "kind": "num", "text": "A kill restores 25 stamina and 20 mana." },
+    { "id": "evasive_tactics", "name": "Evasive Tactics", "tree": "ar_skirmisher", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "num", "text": "After a dodge, roll or Wind Leap, your next ability or arrow within 2 s deals +20%." },
+    { "id": "bramble_snare", "name": "Bramble Snare", "tree": "ar_hunter", "type": "active", "role": "cc", "move": "zzz_ar_snare", "row": 0, "col": 2, "icon": "burst", "cd_proposed": 12, "text": "Raise 2 thorn circles up to 14 m away; each deals 40 damage and staggers. Costs 24 mana." },
+    { "id": "nature_barrage", "name": "Nature Barrage", "tree": "ar_hunter", "type": "active", "role": "damage", "move": "zz_bow_barrage", "row": 1, "col": 0, "icon": "wave", "cd_proposed": 18, "text": "Call 3 waves of arrows for 55, 55 and 75 damage; the last wave heavy flinches. Costs 45 mana.", "note": "Was an Ultimate-type active. Role fix: the last wave's knockdown becomes heavy flinch." },
+    { "id": "camouflage", "name": "Camouflage", "tree": "ar_hunter", "type": "active", "role": "damage", "move": "zzz_ar_camo", "row": 2, "col": 4, "icon": "vanish", "cd_proposed": 18, "text": "Vanish for 4 s: move at x1.25 speed, enemies see you at x0.35 range, and precision is full. Costs 20 mana.", "note": "Role damage (utility): no hit. The cooldown is stored twice (zzz_ar_camo.cooldown_frames and archer.camo_cooldown_frames): keep one." },
+    { "id": "thorned_roots", "name": "Thorned Roots", "tree": "ar_hunter", "type": "upgrade", "parent": "bramble_snare", "row": 1, "col": 2, "icon": "arc", "kind": "num", "text": "Bramble Snare's circles grow 0.4 m wider." },
+    { "id": "binding_roots", "name": "Binding Roots", "tree": "ar_hunter", "type": "upgrade", "parent": "bramble_snare", "row": 2, "col": 2, "icon": "chain", "kind": "status:root", "text": "Bramble Snare roots its targets for 1.5 s instead of staggering them." },
+    { "id": "barbed_arrows", "name": "Barbed Arrows", "tree": "ar_hunter", "type": "upgrade", "parent": "nature_barrage", "row": 2, "col": 0, "icon": "target", "kind": "num", "text": "Nature Barrage's waves deal +20% to a staggered target." },
+    { "id": "hooked_arrows", "name": "Hooked Arrows", "tree": "ar_hunter", "type": "upgrade", "parent": "nature_barrage", "row": 3, "col": 0, "icon": "arrow", "kind": "status:slow", "text": "Nature Barrage's waves slow their targets 30%." },
+    { "id": "stalker", "name": "Stalker", "tree": "ar_hunter", "type": "upgrade", "parent": "camouflage", "row": 3, "col": 4, "icon": "eye", "kind": "trait:stealth_ticks", "text": "Camouflage lasts 6 s instead of 4 s." },
+    { "id": "ambush_shot", "name": "Ambush Shot", "tree": "ar_hunter", "type": "upgrade", "parent": "camouflage", "row": 4, "col": 4, "icon": "star", "kind": "trait:ambush_hit", "text": "Your first arrow out of Camouflage deals x1.5.", "note": "Extends the archer module's ambush to arrows." },
+    { "id": "trappers_patience", "name": "Trapper's Patience", "tree": "ar_hunter", "type": "passive", "row": 0, "col": 0, "icon": "stack", "kind": "trait:precision", "text": "A hazard hit grants 1 precision stack." },
+    { "id": "predator", "name": "Predator", "tree": "ar_hunter", "type": "passive", "row": 0, "col": 4, "icon": "skull", "kind": "num", "text": "Deal +15% to a staggered target." },
+    { "id": "mana_thrift", "name": "Mana Thrift", "tree": "ar_hunter", "type": "passive", "row": 1, "col": 4, "icon": "bolt", "kind": "trait:hazard_filter", "text": "Hazard abilities cost 15% less mana.", "note": "A trait: the cost cut filters by hazard move." },
+    { "id": "sharpshooters_rhythm", "name": "Sharpshooter's Rhythm", "tree": "ar_hunter", "type": "passive", "row": 3, "col": 1, "icon": "stack", "kind": "trait:precision", "text": "Precision stacks up to 4 instead of 3." },
+    { "id": "ground_control", "name": "Ground Control", "tree": "ar_hunter", "type": "passive", "row": 3, "col": 3, "icon": "hourglass", "kind": "num", "text": "A hazard hit cuts every other bar cooldown 0.5 s, once per cast." },
+    { "id": "fade_away", "name": "Fade Away", "tree": "ar_hunter", "type": "passive", "row": 4, "col": 1, "icon": "heart", "kind": "num", "text": "Below 30% health, Camouflage's cooldown is 40% shorter." },
+    { "id": "apex_predator", "name": "Apex Predator", "tree": "ar_hunter", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "trait:precision", "text": "Precision lasts 2 s longer, and at full stacks your abilities deal +15%." }
+  ],
+  "parked": [
+    { "name": "Scatter Shot", "move": "zz_bow_scatter", "why": "As a bar skill it is the heavy under another name (5 fans of 7 arrows, about 420 damage) and overlaps Cyclone Draw (question 15)." },
+    { "name": "Gale Dash", "move": "zzz_ar_gale", "why": "A forward i-frame dash; overlaps the dodge." },
+    { "name": "Skyward Vault", "move": "zzz_ar_vault", "why": "Overlaps Wind Leap." },
+    { "name": "Hawk Piercer", "move": "zzz_ar_hawk", "why": "A guard break, 155 damage and a 7 m escape in one move; the swap-in for Wind Leap (question 10)." }
+  ],
+  "builds": [
+    { "name": "Skirmisher", "level": 20, "nodes": ["piercing_arrow", "steady_aim", "quick_draw", "cyclone_draw", "deep_strike", "light_feet", "wind_leap", "long_draw", "rapid_accuracy", "finishing_arrow", "second_wind", "evasive_tactics", "bramble_snare", "predator", "nature_barrage", "thorned_roots", "mana_thrift", "camouflage", "barbed_arrows", "ground_control"], "bar": ["piercing_arrow", "cyclone_draw", "wind_leap"] },
+    { "name": "Trapper", "level": 20, "nodes": ["bramble_snare", "trappers_patience", "predator", "nature_barrage", "thorned_roots", "mana_thrift", "camouflage", "barbed_arrows", "ground_control", "stalker", "ambush_shot", "apex_predator", "piercing_arrow", "steady_aim", "quick_draw", "cyclone_draw", "light_feet", "wind_leap", "long_draw", "finishing_arrow"], "bar": ["bramble_snare", "nature_barrage", "camouflage"] }
+  ],
+  "marrow_refunds": {"emerald_volley": 60, "zz_bow_pierce": 80, "zz_bow_scatter": 140, "zz_bow_leap": 70, "archer_camouflage": 90, "zz_bow_barrage": 220}
+}

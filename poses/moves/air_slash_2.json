@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "move": "air_slash_2",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Pilot (art/combat_pilot): clip pilot_air2 authored in Cascadeur; base air_slash.json's other fields.",
+  "fps": 60,
+  "phases": {
+    "startup": 7,
+    "active": 8,
+    "recovery": 33
+  },
+  "from_idle": false,
+  "facing": "input",
+  "damage": 60,
+  "reaction": "flinch",
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "hitboxes": [
+    {
+      "frames": [
+        8,
+        15
+      ],
+      "shape": "arc",
+      "reach": [
+        0.0,
+        2.3
+      ],
+      "angles": [
+        -179,
+        179
+      ],
+      "height": [
+        -0.6,
+        2.0
+      ],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 5.5,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": -0.002,
+      "right": 0.001,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": -0.0108,
+      "right": 0.0053,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": -0.009,
+      "right": 0.0044,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": -0.0365,
+      "right": 0.0181,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": -0.05,
+      "right": 0.0248,
+      "ease": "linear"
+    }
+  ],
+  "drop": {
+    "frames": [
+      1,
+      48
+    ],
+    "ease": "in"
+  },
+  "cancel": [
+    {
+      "frames": [
+        24,
+        48
+      ],
+      "into": [
+        "air_slash_3",
+        "air_plunge"
+      ]
+    }
+  ],
+  "move_cancel": 48,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 4,
+      "name": "swing_start"
+    },
+    {
+      "frame": 5,
+      "name": "trail_on"
+    },
+    {
+      "frame": 8,
+      "name": "contact"
+    },
+    {
+      "frame": 20,
+      "name": "trail_off"
+    }
+  ]
+}

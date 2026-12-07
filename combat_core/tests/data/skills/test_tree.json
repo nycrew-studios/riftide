@@ -1,0 +1,117 @@
+{
+  "schema": 2,
+  "notes": "The passive module's test tree (skills_v2 step 7, docs/research/skill-loadout.md 6.3): a Swordmaster tree for kind player that replay scripts load with \"skill_tree\": {\"kind\": \"player\", \"path\": \"combat_core/tests/data/skills/test_tree.json\"} and the gtests with World::load_passive_tree, so the mechanics tests survive re-authoring of poses/skills/swordmaster.json. One node per effect, trigger and condition the tests play; tt_g1-tt_g4 and tt_ult test the row and ultimate gates; tt_big1-tt_big3 hold a damage bonus that never applies in a fight (no build damage budget since 2026-11-29: they spawn together). tt_c_* (appended last, so the indices the replay scripts use stay) flip a hit on one condition each (passives_conditions_test.cpp); tt_c_on_skill fires on a skill's start, an upgrade's too (passives_triggers_test.cpp). The sim does not check cells, so many passives share row 0.",
+  "id": "test_tree",
+  "name": "Test tree",
+  "trees": [
+    {
+      "id": "tt_a",
+      "name": "Test A"
+    },
+    {
+      "id": "tt_b",
+      "name": "Test B"
+    }
+  ],
+  "root": {
+    "id": "oath",
+    "name": "Sword and shield",
+    "text": "Always yours, 0 points. No heavy attack and no parry (2026-11-26).",
+    "base_moves": [
+      "light_1",
+      "light_2",
+      "light_3",
+      "block",
+      "dodge",
+      "roll",
+      "jump"
+    ],
+    "moves": [
+      {
+        "key": "LMB",
+        "name": "Light chain",
+        "text": "Three cuts, tap or hold to repeat; the third cut finishes the chain."
+      },
+      {
+        "key": "S + LMB",
+        "name": "Backstep slash",
+        "text": "A cut while stepping back."
+      },
+      {
+        "key": "RMB",
+        "name": "Shield block",
+        "text": "Hold: blocks the front 180 degrees; hits cost 0.65 stamina per damage instead of health; the guard breaks at 0 stamina."
+      },
+      {
+        "key": "Shift + dir",
+        "name": "Dodge",
+        "text": "A stamina dodge in the pressed direction."
+      },
+      {
+        "key": "Space",
+        "name": "Jump",
+        "text": "Grounded jump."
+      }
+    ]
+  },
+  "counters": [
+    {"id": "tactical", "cap": 5, "duration_ticks": 120},
+    {"id": "counter", "cap": 5, "duration_ticks": 300},
+    {"id": "momentum", "cap": 2, "duration_ticks": 600}
+  ],
+  "nodes": [
+    {"id": "tt_leap", "name": "Test Leap", "tree": "tt_a", "type": "active", "move": "gap_closer", "row": 0, "col": 2, "icon": "dot", "text": "The gap closer."},
+    {"id": "tt_spin", "name": "Test Spin", "tree": "tt_a", "type": "active", "move": "spinning_attack", "row": 0, "col": 0, "icon": "dot", "text": "The spinning attack."},
+    {"id": "tt_stab", "name": "Test Stab", "tree": "tt_a", "type": "active", "move": "finisher", "row": 0, "col": 4, "icon": "dot", "text": "The finisher."},
+    {"id": "tt_break", "name": "Test Break", "tree": "tt_a", "type": "active", "move": "guard_break", "row": 0, "col": 1, "icon": "dot", "text": "The guard break."},
+    {"id": "tt_judge", "name": "Test Judge", "tree": "tt_a", "type": "active", "move": "zzz_sw_judgement", "row": 0, "col": 3, "icon": "dot", "text": "The judgement hazard."},
+    {"id": "tt_low_target", "name": "Test Low Target", "tree": "tt_a", "type": "upgrade", "parent": "tt_leap", "row": 1, "col": 2, "icon": "dot", "text": "More damage on a weak target.", "mods": [{"effect": "damage_bonus_permille", "value": 300, "when": [{"if": "target_hp_below_permille", "value": 300}], "moves": "parent"}]},
+    {"id": "tt_tactical", "name": "Test Tactical", "tree": "tt_a", "type": "upgrade", "parent": "tt_spin", "row": 1, "col": 0, "icon": "dot", "text": "Each hit cuts its own cooldown, up to a cap.", "mods": [{"effect": "cooldown_refund_permille", "value": 50, "scope": "own", "on": "hit_landed", "when": [{"if": "stacks_below", "value": 5, "counter": "tactical"}], "moves": "parent"}, {"effect": "stack_add", "counter": "tactical", "add": 1, "on": "hit_landed", "moves": "parent"}]},
+    {"id": "tt_wide", "name": "Test Wide", "tree": "tt_a", "type": "upgrade", "parent": "tt_spin", "row": 1, "col": 0, "icon": "dot", "text": "A wider spin.", "mods": [{"effect": "reach_permille", "value": 300, "moves": "parent"}]},
+    {"id": "tt_tactician", "name": "Test Tactician", "tree": "tt_a", "type": "upgrade", "parent": "tt_stab", "row": 1, "col": 4, "icon": "dot", "text": "A hit cuts the other skills' cooldowns once a use.", "mods": [{"effect": "cooldown_refund_permille", "value": 200, "scope": "others", "on": "hit_landed", "once_per_use": true, "moves": "parent"}]},
+    {"id": "tt_unstoppable", "name": "Test Unstoppable", "tree": "tt_a", "type": "upgrade", "parent": "tt_stab", "row": 1, "col": 4, "icon": "dot", "text": "Armour while it winds up and strikes.", "mods": [{"effect": "armour_frames", "value": ["flinch", "heavy_flinch", "knockdown"], "frames": "startup_active", "moves": "parent"}]},
+    {"id": "tt_concussive", "name": "Test Concussive", "tree": "tt_a", "type": "upgrade", "parent": "tt_break", "row": 1, "col": 1, "icon": "dot", "text": "The guard break knocks down.", "mods": [{"effect": "reaction", "value": "knockdown", "moves": "parent"}]},
+    {"id": "tt_shatter", "name": "Test Shatter", "tree": "tt_a", "type": "upgrade", "parent": "tt_break", "row": 1, "col": 1, "icon": "dot", "text": "A broken guard cuts its own cooldown.", "mods": [{"effect": "cooldown_refund_permille", "value": 400, "scope": "own", "on": "guard_break", "moves": "parent"}]},
+    {"id": "tt_fault", "name": "Test Fault", "tree": "tt_a", "type": "upgrade", "parent": "tt_judge", "row": 1, "col": 3, "icon": "dot", "text": "A wider hazard.", "mods": [{"effect": "reach_permille", "value": 300, "source": "hazard", "moves": "parent"}]},
+    {"id": "tt_full_hp", "name": "Test Full Health", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Skills hit harder at full health.", "mods": [{"effect": "damage_bonus_permille", "value": 150, "when": [{"if": "self_hp_above_permille", "value": 1000}], "moves": "skills"}]},
+    {"id": "tt_in_reaction", "name": "Test In Reaction", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Skills hit harder on a staggered target.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "target_in_reaction", "value": ["slide", "air", "down"]}], "moves": "skills"}]},
+    {"id": "tt_behind", "name": "Test Behind", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits from behind hit harder.", "mods": [{"effect": "damage_bonus_permille", "value": 200, "when": [{"if": "from_behind", "value": 90}], "moves": "any"}]},
+    {"id": "tt_after_dodge", "name": "Test After Dodge", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Attacks hit harder just after a dodge.", "mods": [{"effect": "damage_bonus_permille", "value": 120, "when": [{"if": "within_after", "value": 120, "trigger": "dodge"}], "moves": "attacks"}]},
+    {"id": "tt_light3", "name": "Test Light Three", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "The third cut hits harder.", "mods": [{"effect": "damage_bonus_permille", "value": 150, "moves": ["light_3"]}]},
+    {"id": "tt_ward", "name": "Test Ward", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Less damage taken.", "mods": [{"effect": "damage_taken_permille", "value": -150, "moves": "any"}]},
+    {"id": "tt_ward2", "name": "Test Ward Again", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Less damage taken again.", "mods": [{"effect": "damage_taken_permille", "value": -150, "moves": "any"}]},
+    {"id": "tt_quick", "name": "Test Quick", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Shorter skill cooldowns.", "mods": [{"effect": "cooldown_permille", "value": -200, "moves": "skills"}]},
+    {"id": "tt_quick2", "name": "Test Quick Again", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Shorter skill cooldowns again.", "mods": [{"effect": "cooldown_permille", "value": -200, "moves": "skills"}]},
+    {"id": "tt_light_feet", "name": "Test Light Feet", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Cheaper stamina costs.", "mods": [{"effect": "stamina_cost_permille", "value": -150, "moves": "any"}]},
+    {"id": "tt_grip", "name": "Test Grip", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Blocking costs less stamina.", "mods": [{"effect": "guard_cost_permille", "value": -150, "scope": "self", "moves": "any"}]},
+    {"id": "tt_crusher", "name": "Test Crusher", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Attacks drain more of a guard.", "mods": [{"effect": "guard_cost_permille", "value": 200, "scope": "target", "moves": "attacks"}]},
+    {"id": "tt_guard_stride", "name": "Test Guard Stride", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Faster while guarding.", "mods": [{"effect": "move_speed_permille", "value": 200, "when": [{"if": "self_guarding"}], "moves": "any"}]},
+    {"id": "tt_relentless", "name": "Test Relentless", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "A kill cuts every cooldown.", "mods": [{"effect": "cooldown_refund_permille", "value": 300, "scope": "bar", "on": "kill", "moves": "any"}]},
+    {"id": "tt_pressing", "name": "Test Pressing", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Attack hits cut every cooldown.", "mods": [{"effect": "cooldown_cut_ticks", "value": 18, "scope": "bar", "on": "hit_landed", "moves": "attacks"}]},
+    {"id": "tt_counter", "name": "Test Counter", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Blocks build stacks that add damage.", "mods": [{"effect": "stack_add", "counter": "counter", "add": 1, "on": "block", "moves": "any"}, {"effect": "damage_bonus_permille", "value": 30, "per_stack": true, "counter": "counter", "moves": "any"}]},
+    {"id": "tt_momentum", "name": "Test Momentum", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Skill hits charge the next attacks.", "mods": [{"effect": "stack_add", "counter": "momentum", "add": 2, "on": "hit_landed", "moves": "skills"}, {"effect": "damage_bonus_permille", "value": 250, "counter": "momentum", "consume": 1, "when": [{"if": "stacks_at_least", "value": 1, "counter": "momentum"}], "moves": "attacks"}]},
+    {"id": "tt_invigorate", "name": "Test Invigorate", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Skill hits restore stamina.", "mods": [{"effect": "stamina_restore", "value": 15, "on": "hit_landed", "moves": "skills"}]},
+    {"id": "tt_mend", "name": "Test Mend", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "A kill heals.", "mods": [{"effect": "heal_permille", "value": 50, "on": "kill", "moves": "any"}]},
+    {"id": "tt_evade", "name": "Test Evade", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "An evade restores stamina.", "mods": [{"effect": "stamina_restore", "value": 10, "on": "evade", "moves": "any"}]},
+    {"id": "tt_clear", "name": "Test Clear", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "A hit taken clears the counter stacks.", "mods": [{"effect": "stack_clear", "counter": "counter", "on": "hit_taken", "moves": "any"}]},
+    {"id": "tt_final_blow", "name": "Test Final Blow", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "The third cut pushes back.", "mods": [{"effect": "reaction", "value": "push_stagger", "moves": ["light_3"]}]},
+    {"id": "tt_g1", "name": "Test Gate One", "tree": "tt_b", "type": "passive", "row": 1, "col": 0, "icon": "dot", "text": "A gate step."},
+    {"id": "tt_g2", "name": "Test Gate Two", "tree": "tt_b", "type": "passive", "row": 2, "col": 0, "icon": "dot", "text": "A gate step."},
+    {"id": "tt_g3", "name": "Test Gate Three", "tree": "tt_b", "type": "passive", "row": 3, "col": 0, "icon": "dot", "text": "A gate step."},
+    {"id": "tt_g4", "name": "Test Gate Four", "tree": "tt_b", "type": "passive", "row": 4, "col": 0, "icon": "dot", "text": "A gate step."},
+    {"id": "tt_ult", "name": "Test Ultimate", "tree": "tt_b", "type": "ultimate", "row": 5, "col": 2, "icon": "dot", "text": "The ultimate, for the gate."},
+    {"id": "tt_big1", "name": "Test Big One", "tree": "tt_a", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "A big bonus that never holds in a fight, for the budget.", "mods": [{"effect": "damage_bonus_permille", "value": 300, "when": [{"if": "self_hp_below_permille", "value": 1}], "moves": "any"}]},
+    {"id": "tt_big2", "name": "Test Big Two", "tree": "tt_a", "type": "passive", "row": 0, "col": 1, "icon": "dot", "text": "A big bonus that never holds in a fight, for the budget.", "mods": [{"effect": "damage_bonus_permille", "value": 300, "when": [{"if": "self_hp_below_permille", "value": 1}], "moves": "any"}]},
+    {"id": "tt_big3", "name": "Test Big Three", "tree": "tt_a", "type": "passive", "row": 0, "col": 2, "icon": "dot", "text": "A big bonus that never holds in a fight, for the budget.", "mods": [{"effect": "damage_bonus_permille", "value": 300, "when": [{"if": "self_hp_below_permille", "value": 1}], "moves": "any"}]},
+    {"id": "tt_c_self_low", "name": "Test Self Low", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder at low health.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "self_hp_below_permille", "value": 500}], "moves": "any"}]},
+    {"id": "tt_c_mana", "name": "Test Mana", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder with mana in hand.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "self_mana_above_permille", "value": 500}], "moves": "any"}]},
+    {"id": "tt_c_fresh", "name": "Test Fresh", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder at full stamina.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "self_stamina_full"}], "moves": "any"}]},
+    {"id": "tt_c_target_high", "name": "Test Target High", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder on a healthy target.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "target_hp_above_permille", "value": 800}], "moves": "any"}]},
+    {"id": "tt_c_target_guard", "name": "Test Target Guard", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder on a guarding target.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "target_guarding"}], "moves": "any"}]},
+    {"id": "tt_c_far", "name": "Test Far", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder from afar.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "distance_above_mm", "value": 1200}], "moves": "any"}]},
+    {"id": "tt_c_near", "name": "Test Near", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder up close.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "distance_below_mm", "value": 1200}], "moves": "any"}]},
+    {"id": "tt_c_in_combat", "name": "Test In Combat", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder in combat.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "in_combat"}], "moves": "any"}]},
+    {"id": "tt_c_out_combat", "name": "Test Out Of Combat", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Hits harder out of combat.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "when": [{"if": "out_of_combat"}], "moves": "any"}]},
+    {"id": "tt_c_on_skill", "name": "Test On Skill", "tree": "tt_b", "type": "passive", "row": 0, "col": 0, "icon": "dot", "text": "Starting a skill restores stamina.", "mods": [{"effect": "stamina_restore", "value": 10, "on": "skill", "moves": "skills"}]}
+  ]
+}

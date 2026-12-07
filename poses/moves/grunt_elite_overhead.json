@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "move": "grunt_elite_overhead",
+  "kind": "attack",
+  "notes": "The elite's overhead: grunt_overhead's frame data, hitbox, root motion, cooldown and animation, plus super armor on its 36 startup frames, so hits there deal damage and hit-stop but the overhead still comes out on f37; the player has to dodge it. The active frames and recovery have none, so the forward-dodge punish holds. The kind's x1.3 scale and x1.5 damage apply on top (actors.json). Keep the rest equal to grunt_overhead.json. Provisional.",
+  "fps": 60,
+  "phases": { "startup": 36, "active": 4, "recovery": 60 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "push_stagger",
+  "unblockable": true,
+  "hitboxes": [
+    { "frames": [37, 40], "shape": "arc", "reach": [0.0, 2.05], "angles": [-25, 25], "height": [0.0, 2.6], "margin": 0.3, "hit_margin": 0.3, "hit_margin_deg": 17, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [30, 37], "forward": 0.6, "right": 0, "ease": "in" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 24], "max_deg_per_frame": 5 },
+  "carry": null,
+  "armor": [{ "frames": [1, 36], "ignores": ["flinch", "heavy_flinch", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 8, "pose": "g_over_raise", "ease": "out" },
+    { "frame": 30, "pose": "g_over_high", "anticipation": 0.08, "ease": "in_out" },
+    {
+      "frame": 36,
+      "pose": "g_over_drive",
+      "ease": "in",
+      "feet": { "L": { "at": [-0.12, 0, 0.77], "yaw": 8 } },
+      "step": { "L": [30, 36] }
+    },
+    { "frame": 37, "pose": "g_over_cut_a", "ease": "linear" },
+    { "frame": 38, "pose": "g_over_cut_b", "ease": "linear" },
+    { "frame": 39, "pose": "g_over_cut_c", "ease": "linear" },
+    {
+      "frame": 40,
+      "pose": "g_over_impact",
+      "ease": "out",
+      "feet": { "R": { "at": [0.16, 0, 0.42], "yaw": -32 } },
+      "step": { "R": [33, 41] }
+    },
+    { "frame": 48, "pose": "g_over_impact", "ease": "out", "hips": [0.0, -0.25, 0.12], "hands": { "L": "grip" } },
+    { "frame": 75, "pose": "g_over_impact", "ease": "in_out", "hips": [0.0, -0.2, 0.08], "hands": { "L": "grip" } },
+    { "frame": 100, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.2,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 14, "name": "telegraph" },
+    { "frame": 31, "name": "swing_start" },
+    { "frame": 33, "name": "trail_on" },
+    { "frame": 37, "name": "contact" },
+    { "frame": 41, "name": "trail_off" }
+  ]
+}

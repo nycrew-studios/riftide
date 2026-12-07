@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "move": "zzz_sw_vault",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Swordmaster skill (#1437, Vaulting Cleave): leaps forward 4.2 m in a high arc (drop boost 1.35 m) and crashes the blade down into a 2.5 m ember shockwave ring, knocking enemies down. 7 s cooldown.",
+  "fps": 60,
+  "phases": { "startup": 15, "active": 5, "recovery": 22 },
+  "from_idle": true,
+  "facing": "aim",
+  "reaction": "knockdown",
+  "stamina_cost": 0,
+  "mana_cost": 0,
+  "drop": {
+    "frames": [1, 17],
+    "ease": "in_out",
+    "min_height_m": 0.0,
+    "boost_m": 1.35,
+    "lift_frames": 7
+  },
+  "hitboxes": [
+    {
+      "frames": [16, 20],
+      "shape": "arc",
+      "reach": [0.0, 2.25],
+      "angles": [-54, 31],
+      "height": [0.2, 2.0],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 15,
+      "group": 0
+    }
+  ],
+  "hazards": [
+    {
+      "frame": 18,
+      "radius": 2.5,
+      "fuse_frames": 2,
+      "reaction": "knockdown",
+      "hitstop": 6
+    }
+  ],
+  "root_motion": [
+    { "frames": [3, 17], "forward": 4.2, "right": 0.0, "ease": "in_out" }
+  ],
+  "cancel": [
+    { "frames": [21, 42], "into": ["dodge", "roll", "block"] },
+    {
+      "frames": [23, 42],
+      "into": ["light_1", "jump", "backstep_slash", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "ember_bolt", "flame_pillar", "searing_channel"]
+    }
+  ],
+  "move_cancel": 31,
+  "steer": null,
+  "carry": { "fraction": 0.7, "frames": 8 },
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 5, "pose": "air_rise", "ease": "out", "feet": "root" },
+    { "frame": 11, "pose": "air_raise", "ease": "in_out", "feet": "root" },
+    { "frame": 16, "pose": "heavy_hit_a", "ease": "in", "feet": "root" },
+    { "frame": 18, "pose": "heavy_impact", "ease": "linear", "feet": "root" },
+    { "frame": 23, "pose": "hv_follow", "ease": "out", "feet": "root" },
+    { "frame": 42, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik", "step": { "L": [27, 37], "R": [29, 39] } }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.3, "damping": 0.7 }]
+  },
+  "events": [
+    { "frame": 3, "name": "dash" },
+    { "frame": 13, "name": "trail_on" },
+    { "frame": 15, "name": "swing_start" },
+    { "frame": 18, "name": "contact" },
+    { "frame": 18, "name": "ground_impact" },
+    { "frame": 23, "name": "trail_off" }
+  ],
+  "aim_frames": [1, 1]
+}

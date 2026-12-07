@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "notes": "Sides (#586, docs/architecture.md Phase 1 part 3; docs/gdd.md: a PvPvE extraction game). Every actor has a team: 0 the Dungeon (its monsters), 1 to 5 the squads (a solo player is a squad of one); a spawn that names none puts player kinds on 1 and every other kind on 0, today's sides. Two actors' teams pick one row (World::relation, the only place a rule maps a pair to one): hits, a hitbox or a hazard lands on the other (false: the swing passes through, no evade, no hit-stop, no guard); damage_mult multiplies the damage after every other multiplier (0 to 10; friendly fire at half damage would be same_squad hits true, damage_mult 0.5); blocks_body, the two pushboxes part (false: squadmates walk through each other); brain_targets, a brain may pick the other as its target (players have no brains, so only squad_dungeon says true: monsters hunt players, not each other). Without this file the sim keeps the same table. Unknown keys are refused.",
+  "relations": {
+    "same_squad": { "hits": false, "damage_mult": 0.0, "blocks_body": false, "brain_targets": false },
+    "other_squad": { "hits": true, "damage_mult": 1.0, "blocks_body": true, "brain_targets": false },
+    "squad_dungeon": { "hits": true, "damage_mult": 1.0, "blocks_body": true, "brain_targets": true },
+    "dungeon_dungeon": { "hits": false, "damage_mult": 0.0, "blocks_body": true, "brain_targets": false }
+  }
+}

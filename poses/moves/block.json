@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "move": "block",
+  "kind": "guard",
+  "notes": "Block (#2062 clean slate), clip shield_block (+ block_hold while held): the right mouse button (GUARD; Q is a skill key, Pablo 2026-11-29) raises it from f1 (rising over f1-11), it waits at f12 while held and lowers over f13-21 on release; covers the front 180 deg, faces the camera's yaw while held (aim_frames) and strafes at 337 permille of the run (the 8-way guard walk, a walk, not a swing). No parry (#1942); a blocked hit costs 0.65 of its damage in stamina; one the stamina cannot pay breaks the guard into a 30-frame stagger (was 40; New World's, 2026-12-01, #2146). Attacks, the skills, the dodge and the roll cancel out from f1; a press re-raises it during the lowering. The rig/keys/follow_through are the v1 figurine's clip (make anim); the sim never reads them.",
+  "fps": 60,
+  "phases": {"startup": 11, "active": 1, "recovery": 9},
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [1, 21],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "hitboxes": [],
+  "root_motion": [],
+  "cancel": [
+    {"frames": [1, 21], "into": ["light_1", "gap_closer", "guard_break", "spinning_attack", "dodge", "roll"]},
+    {"frames": [13, 21], "into": ["block"]}
+  ],
+  "move_cancel": null,
+  "cast_walk_permille": 337,
+  "guard": {
+    "from_frame": 1,
+    "hold_frame": 12,
+    "arc_deg": 180,
+    "chip_permille": 0,
+    "pushback_m": 0.2,
+    "pushback_frames": 6,
+    "break_reaction": "stagger",
+    "break_stagger_frames": 30,
+    "attack_cancel_from": 1,
+    "reaction_cancels": ["flinch", "push_stagger"]
+  },
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {"frame": 0, "pose": "block_ready"},
+    {"frame": 12, "pose": "block_guard", "ease": "out", "feet": "pose"},
+    {"frame": 21, "pose": "guard", "settle": true, "feet": "pose"}
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [{"bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7}]
+  }
+}

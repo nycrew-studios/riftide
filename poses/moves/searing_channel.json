@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "move": "searing_channel",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "v1 spell 3 (Hiran, 2026-11-08: the Flexible Combat System's channelled magic on the player; provisional numbers), aimed since #594 (Pablo, 2026-11-10: spells aim with the camera and crosshair). Key 4 (SPELL_3), 45 mana, 8 s cooldown. The caster faces the camera's yaw on frame 1 and the hand gathers over frames 1-16; then a 7.5 m beam (a capsule 0.55 m round at chest height) burns ahead over frames 17-64, the caster turning to the camera's yaw every one of those frames so the beam sweeps with the camera, hitting each actor the sides let it hit four times (frames 17, 29, 41 and 53; one hitbox group each) for 28 a time, a flinch and 1 frame of hit-stop: 112 a target. Nothing protects the caster: a hit ends it. The dodge, the roll and the guard cancel out from frame 30; attacks and skills from frame 65; a held movement key walks out from frame 70. With the FCS pack retargeted the clip is FCS MagicChannelAttack_01.",
+  "fps": 60,
+  "phases": { "startup": 16, "active": 48, "recovery": 20 },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [17, 64],
+  "damage": 28,
+  "reaction": "flinch",
+  "hitstop": 1,
+  "cooldown_frames": 480,
+  "stamina_cost": 0,
+  "mana_cost": 45,
+  "hitboxes": [
+    { "frames": [17, 18], "shape": "capsule", "a": [0, 1.2, 0.5], "b": [0, 1.2, 7.5], "radius": 0.55, "group": 0 },
+    { "frames": [29, 30], "shape": "capsule", "a": [0, 1.2, 0.5], "b": [0, 1.2, 7.5], "radius": 0.55, "group": 1 },
+    { "frames": [41, 42], "shape": "capsule", "a": [0, 1.2, 0.5], "b": [0, 1.2, 7.5], "radius": 0.55, "group": 2 },
+    { "frames": [53, 54], "shape": "capsule", "a": [0, 1.2, 0.5], "b": [0, 1.2, 7.5], "radius": 0.55, "group": 3 }
+  ],
+  "root_motion": [],
+  "cancel": [
+    { "frames": [30, 64], "into": ["dodge", "roll", "block"] },
+    {
+      "frames": [65, 84],
+      "into": ["light_1", "staff_1", "backstep_slash", "wz_blink", "wz_nova", "wz_shatter", "wz_tempest", "wz_meteor", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "dodge", "roll", "block", "ember_bolt", "flame_pillar"]
+    }
+  ],
+  "move_cancel": 70,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 12, "pose": "cast_gather", "ease": "out" },
+    { "frame": 17, "pose": "cast_thrust", "ease": "in" },
+    { "frame": 64, "pose": "cast_thrust", "ease": "linear" },
+    { "frame": 84, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [{ "frame": 1, "name": "cast_gather" }, { "frame": 17, "name": "cast_release" }, { "frame": 64, "name": "cast_end" }]
+}

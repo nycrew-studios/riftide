@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "move": "zzzz_as_back",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Assassin skill (#1759, Smoke Retreat): a 4 m back flip, untouchable from frame 2 to 10, throwing a knife (40) as she lands. 5 s cooldown, 15 stamina.",
+  "fps": 60,
+  "phases": {
+    "startup": 3,
+    "active": 12,
+    "recovery": 12
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    1
+  ],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 300,
+  "stamina_cost": 15,
+  "mana_cost": 0,
+  "hitboxes": [],
+  "root_motion": [
+    {
+      "frames": [
+        2,
+        12
+      ],
+      "forward": -4.0,
+      "right": 0.0,
+      "ease": "out"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        1,
+        3
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        18,
+        27
+      ],
+      "into": [
+        "dodge",
+        "roll",
+        "zzzzz_as_guard"
+      ]
+    },
+    {
+      "frames": [
+        19,
+        27
+      ],
+      "into": [
+        "zzzz_as_1",
+        "zzzz_as_step",
+        "zzzz_as_blossom",
+        "zzzz_as_fan",
+        "zzzz_as_vanish",
+        "jump"
+      ]
+    }
+  ],
+  "move_cancel": 22,
+  "steer": null,
+  "carry": {
+    "fraction": 0.7,
+    "frames": 8
+  },
+  "armor": [],
+  "charge": null,
+  "events": [
+    {
+      "frame": 2,
+      "name": "dodge_start"
+    },
+    {
+      "frame": 13,
+      "name": "knife_throw"
+    }
+  ],
+  "invulnerable": [
+    2,
+    10
+  ],
+  "projectiles": [
+    {
+      "frame": 13,
+      "speed_mps": 34,
+      "radius": 0.32,
+      "lifetime_frames": 22,
+      "damage": 40,
+      "reaction": "heavy_flinch",
+      "hitstop": 2,
+      "from_height_m": 1.25,
+      "from_forward_m": 0.55,
+      "yaw_deg": 0.0,
+      "hit_group": 0
+    }
+  ]
+}

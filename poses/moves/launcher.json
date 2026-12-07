@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "move": "launcher",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "New World Sword & Shield Shield Rush (2026-11-23 rebuild, slot `launcher`): grounded shield charge that stuns (tier T4, docs/design/skill-standard.md; a stagger until 2026-12-05, Pablo, #2212), replacing the 1.85 m air-juggle launch. Grit through the startup (f1-16 ignores push_stagger and stagger, New World's Shield Rush \"with grit\"; docs/design/new-world-reactions.md G1, #2148).",
+  "fps": 60,
+  "phases": {
+    "startup": 16,
+    "active": 6,
+    "recovery": 24
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "reaction": "stun",
+  "hitboxes": [
+    {
+      "frames": [17, 22],
+      "shape": "arc",
+      "reach": [0.0, 2.25],
+      "angles": [-60, 60],
+      "height": [0.45, 1.85],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 4.5,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [4, 18],
+      "forward": 2.1,
+      "right": 0.0,
+      "ease": "in_out"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [1, 13],
+      "into": ["dodge", "roll"]
+    },
+    {
+      "frames": [23, 46],
+      "into": ["dodge", "roll", "block"]
+    },
+    {
+      "frames": [27, 46],
+      "into": [
+        "light_1",
+        "jump",
+        "backstep_slash",
+        "gap_closer",
+        "guard_break",
+        "spinning_attack",
+        "finisher",
+        "ember_bolt",
+        "flame_pillar",
+        "searing_channel"
+      ]
+    }
+  ],
+  "move_cancel": 26,
+  "cast_walk_permille": 400,
+  "steer": null,
+  "carry": {
+    "fraction": 0.6,
+    "frames": 8
+  },
+  "armor": [{"frames": [1, 16], "ignores": ["push_stagger", "stagger"]}],
+  "charge": null,
+  "events": [
+    { "frame": 4, "name": "dash" },
+    { "frame": 14, "name": "trail_on" },
+    { "frame": 15, "name": "swing_start" },
+    { "frame": 17, "name": "contact" },
+    { "frame": 25, "name": "trail_off" }
+  ],
+  "aim_frames": [1, 10]
+}

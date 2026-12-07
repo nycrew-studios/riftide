@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "move": "jump",
+  "kind": "jump",
+  "notes": "Jump on Space (#2062 clean slate; the 9CG standing jump, #2060): the impulse on f5 where the clip's toes leave the ground (startup 4), 6.6 m/s up under gravity 19.5 (apex 1.12 m), 40 frames of flight, a 27-frame landing. No air steering (air_steer_mps2 0): the body keeps its take-off momentum, a running jump the run speed. No double jump and no air attacks. Dodge, roll, block, light_1 and the three skills from touchdown (f45), walk out or jump again from f51. Events takeoff and touchdown play the hop and landing sounds (poses/feedback.json audio.events) with no rings or dust. No stamina cost; not on the tempo. The rig/keys/follow_through are the v1 figurine's clip (make anim); the sim never reads them.",
+  "fps": 60,
+  "phases": {"startup": 4, "active": 40, "recovery": 27},
+  "from_idle": true,
+  "facing": "input",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "stamina_cost": 0,
+  "hitboxes": [],
+  "root_motion": [],
+  "cancel": [
+    {
+      "frames": [45, 71],
+      "into": ["dodge", "block", "light_1", "gap_closer", "guard_break", "spinning_attack", "roll"]
+    }
+  ],
+  "move_cancel": 51,
+  "jump": {"takeoff_mps": 6.6, "gravity_mps2": 19.5, "air_steer_mps2": 0.0, "from_move_cancel": true},
+  "armor": [],
+  "charge": null,
+  "events": [{"frame": 5, "name": "takeoff"}, {"frame": 45, "name": "touchdown"}],
+  "rig": "anime_v1",
+  "keys": [
+    {"frame": 0, "pose": "guard"},
+    {
+      "frame": 5,
+      "pose": "fight_base",
+      "ease": "in",
+      "notes": "push-off: full extension onto pointed toes, the free arm swinging forward and up",
+      "hips": [0.01, 0.0, 0.01],
+      "bones": {
+        "Hips": [0, -12, 0],
+        "Spine": [-4, 4, 0],
+        "Chest": [-3, 4, 0],
+        "Neck": [-1, 2, 0],
+        "Head": [-2, 1, 0],
+        "LeftUpperArm": [110, 10, -20],
+        "LeftLowerArm": [30, 0, 0]
+      },
+      "weapon": {"grip": [0.16, 1.24, 0.26], "aim": [-10, 38]},
+      "feet": {
+        "L": {"at": [-0.12, 0, 0.17], "yaw": 8, "root": false, "heel": 55},
+        "R": {"at": [0.16, 0, -0.18], "yaw": -32, "root": false, "heel": 55}
+      }
+    },
+    {
+      "frame": 10,
+      "pose": "fight_base",
+      "ease": "out",
+      "notes": "rising: knees come up into the tuck, the free arm comes down and out",
+      "hips": [0.01, -0.03, 0.0],
+      "bones": {
+        "Hips": [10, -12, 0],
+        "Spine": [5, 4, 0],
+        "Chest": [4, 4, 0],
+        "Neck": [-6, 2, 0],
+        "Head": [-7, 1, 0],
+        "LeftUpperArm": [70, 10, -40],
+        "LeftLowerArm": [45, 0, 0]
+      },
+      "weapon": {"grip": [0.2, 1.18, 0.22], "aim": [0, 34]},
+      "feet": {
+        "L": {"at": [-0.12, 0.22, 0.2], "yaw": 8, "root": true, "heel": 15},
+        "R": {"at": [0.15, 0.25, -0.08], "yaw": -32, "root": true, "heel": 20}
+      }
+    },
+    {
+      "frame": 17,
+      "pose": "fight_base",
+      "ease": "out",
+      "notes": "tuck: knees up, feet about 0.4 m above the root, chest over the knees, sword arm out and back",
+      "hips": [0.01, -0.02, -0.03],
+      "bones": {
+        "Hips": [18, -12, 0],
+        "Spine": [10, 4, 0],
+        "Chest": [8, 4, 0],
+        "Neck": [-14, 2, 0],
+        "Head": [-12, 1, 0],
+        "LeftUpperArm": [50, 10, -60],
+        "LeftLowerArm": [40, 0, 0]
+      },
+      "weapon": {"grip": [0.32, 1.08, 0.04], "aim": [55, 28]},
+      "feet": {
+        "L": {"at": [-0.12, 0.41, 0.24], "yaw": 8, "root": true, "heel": 15},
+        "R": {"at": [0.15, 0.43, 0.0], "yaw": -32, "root": true, "heel": 20}
+      }
+    },
+    {
+      "frame": 29,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "tuck held over the apex, opening a little",
+      "hips": [0.01, -0.03, -0.02],
+      "bones": {
+        "Hips": [16, -12, 0],
+        "Spine": [9, 4, 0],
+        "Chest": [7, 4, 0],
+        "Neck": [-12, 2, 0],
+        "Head": [-11, 1, 0],
+        "LeftUpperArm": [45, 10, -62],
+        "LeftLowerArm": [40, 0, 0]
+      },
+      "weapon": {"grip": [0.3, 1.1, 0.06], "aim": [50, 28]},
+      "feet": {
+        "L": {"at": [-0.12, 0.37, 0.22], "yaw": 8, "root": true, "heel": 15},
+        "R": {"at": [0.15, 0.38, -0.02], "yaw": -32, "root": true, "heel": 20}
+      }
+    },
+    {
+      "frame": 36,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "falling: legs reach down for the floor, the free arm lifts out for balance",
+      "hips": [0.01, -0.02, 0.0],
+      "bones": {
+        "Hips": [7, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [3, 4, 0],
+        "Neck": [-6, 2, 0],
+        "Head": [-6, 1, 0],
+        "LeftUpperArm": [35, 10, -72],
+        "LeftLowerArm": [30, 0, 0]
+      },
+      "weapon": {"grip": [0.2, 1.16, 0.2], "aim": [0, 32]},
+      "feet": {
+        "L": {"at": [-0.12, 0.14, 0.18], "yaw": 8, "root": true, "heel": 15},
+        "R": {"at": [0.16, 0.15, -0.15], "yaw": -32, "root": true, "heel": 20}
+      }
+    },
+    {
+      "frame": 41,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "falling: legs long, toes down, the free arm still out",
+      "hips": [0.01, -0.02, 0.0],
+      "bones": {
+        "Hips": [5, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [3, 4, 0],
+        "Neck": [-5, 2, 0],
+        "Head": [-6, 1, 0],
+        "LeftUpperArm": [35, 10, -68],
+        "LeftLowerArm": [35, 0, 0]
+      },
+      "weapon": {"grip": [0.16, 1.14, 0.26], "aim": [-10, 32]},
+      "feet": {
+        "L": {"at": [-0.12, 0.05, 0.17], "yaw": 8, "root": true, "heel": 20},
+        "R": {"at": [0.16, 0.06, -0.17], "yaw": -32, "root": true, "heel": 25}
+      }
+    },
+    {
+      "frame": 44,
+      "pose": "fight_base",
+      "ease": "in",
+      "notes": "last air frame: soles just over the floor, knees starting to give",
+      "hips": [0.01, -0.07, 0.0],
+      "bones": {
+        "Hips": [8, -12, 0],
+        "Spine": [4, 4, 0],
+        "Chest": [3, 4, 0],
+        "Neck": [-6, 2, 0],
+        "Head": [-6, 1, 0],
+        "LeftUpperArm": [40, 10, -55],
+        "LeftLowerArm": [45, 0, 0]
+      },
+      "weapon": {"grip": [0.15, 1.1, 0.27], "aim": [-10, 30]},
+      "feet": {
+        "L": {"at": [-0.12, 0, 0.17], "yaw": 8, "root": true, "heel": 0},
+        "R": {"at": [0.16, 0, -0.18], "yaw": -32, "root": true, "heel": 0}
+      }
+    },
+    {
+      "frame": 45,
+      "pose": "fight_base",
+      "ease": "linear",
+      "notes": "touchdown: feet plant in the guard stance, knees already bending",
+      "hips": [0.01, -0.17, -0.01],
+      "bones": {
+        "Hips": [13, -12, 0],
+        "Spine": [4, 4, 0],
+        "Chest": [2, 4, 0],
+        "Neck": [-9, 2, 0],
+        "Head": [-9, 1, 0],
+        "LeftUpperArm": [30, 10, -40],
+        "LeftLowerArm": [50, 0, 0]
+      },
+      "weapon": {"grip": [0.15, 1.0, 0.27], "aim": [-10, 28]},
+      "feet": "pose"
+    },
+    {
+      "frame": 47,
+      "pose": "fight_base",
+      "ease": "out",
+      "notes": "bent-knee landing: the deepest frame comes early (an attack can take over from 78), hips 0.30 m down, leaning about 18 deg forward",
+      "hips": [0.01, -0.3, -0.03],
+      "bones": {
+        "Hips": [17, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [1, 4, 0],
+        "Neck": [-12, 2, 0],
+        "Head": [-12, 1, 0],
+        "LeftUpperArm": [12, 10, -22],
+        "LeftLowerArm": [30, 0, 0]
+      },
+      "weapon": {"grip": [0.17, 0.88, 0.24], "aim": [-10, 22]}
+    },
+    {
+      "frame": 49,
+      "pose": "fight_base",
+      "ease": "in_out",
+      "notes": "landing held: the knees start to push back up",
+      "hips": [0.01, -0.29, -0.03],
+      "bones": {
+        "Hips": [15, -12, 0],
+        "Spine": [3, 4, 0],
+        "Chest": [1, 4, 0],
+        "Neck": [-11, 2, 0],
+        "Head": [-11, 1, 0],
+        "LeftUpperArm": [15, 10, -22],
+        "LeftLowerArm": [40, 0, 0]
+      },
+      "weapon": {"grip": [0.17, 0.9, 0.25], "aim": [-10, 22]}
+    },
+    {"frame": 71, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik"}
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [
+      {"bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7},
+      {
+        "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"],
+        "lag_frames": 2.0,
+        "damping": 0.6
+      }
+    ]
+  }
+}

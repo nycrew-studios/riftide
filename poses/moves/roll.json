@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "move": "roll",
+  "kind": "dodge",
+  "notes": "Roll (#2062 clean slate; the evade Shift + a direction sends), clip dodge: 35 frames (not on the tempo), 3.33 m along the command's direction, 25 stamina, invulnerable f3-14. Block, light_1, the three skills and walk out from f30. The rig/keys/follow_through are the v1 figurine's clip (make anim); the sim never reads them.",
+  "fps": 60,
+  "phases": {"startup": 2, "active": 12, "recovery": 21},
+  "from_idle": true,
+  "facing": "command",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 0,
+  "invulnerable": [3, 14],
+  "hitboxes": [],
+  "root_motion": [
+    {"frames": [1, 1], "forward": 0.1864, "right": 0.0, "ease": "linear"},
+    {"frames": [2, 2], "forward": 0.1958, "right": 0.0, "ease": "linear"},
+    {"frames": [3, 3], "forward": 0.1615, "right": 0.0, "ease": "linear"},
+    {"frames": [4, 4], "forward": 0.1454, "right": 0.0, "ease": "linear"},
+    {"frames": [5, 5], "forward": 0.1439, "right": 0.0, "ease": "linear"},
+    {"frames": [6, 6], "forward": 0.145, "right": 0.0, "ease": "linear"},
+    {"frames": [7, 7], "forward": 0.1484, "right": 0.0, "ease": "linear"},
+    {"frames": [8, 8], "forward": 0.159, "right": 0.0, "ease": "linear"},
+    {"frames": [9, 9], "forward": 0.1766, "right": 0.0, "ease": "linear"},
+    {"frames": [10, 10], "forward": 0.187, "right": 0.0, "ease": "linear"},
+    {"frames": [11, 11], "forward": 0.1839, "right": 0.0, "ease": "linear"},
+    {"frames": [12, 12], "forward": 0.1729, "right": 0.0, "ease": "linear"},
+    {"frames": [13, 13], "forward": 0.1634, "right": 0.0, "ease": "linear"},
+    {"frames": [14, 14], "forward": 0.1654, "right": 0.0, "ease": "linear"},
+    {"frames": [15, 15], "forward": 0.1619, "right": 0.0, "ease": "linear"},
+    {"frames": [16, 16], "forward": 0.1646, "right": 0.0, "ease": "linear"},
+    {"frames": [17, 17], "forward": 0.1481, "right": 0.0, "ease": "linear"},
+    {"frames": [18, 18], "forward": 0.1089, "right": 0.0, "ease": "linear"},
+    {"frames": [19, 19], "forward": 0.0911, "right": 0.0, "ease": "linear"},
+    {"frames": [20, 20], "forward": 0.0969, "right": 0.0, "ease": "linear"},
+    {"frames": [21, 21], "forward": 0.1201, "right": 0.0, "ease": "linear"},
+    {"frames": [22, 22], "forward": 0.0455, "right": 0.0, "ease": "linear"},
+    {"frames": [23, 23], "forward": 0.0322, "right": 0.0, "ease": "linear"},
+    {"frames": [24, 24], "forward": 0.02, "right": 0.0, "ease": "linear"},
+    {"frames": [25, 25], "forward": 0.0028, "right": 0.0, "ease": "linear"}
+  ],
+  "cancel": [{"frames": [30, 35], "into": ["light_1", "gap_closer", "guard_break", "spinning_attack", "block"]}],
+  "move_cancel": 30,
+  "armor": [],
+  "charge": null,
+  "events": [{"frame": 1, "name": "dodge_start"}, {"frame": 16, "name": "dodge_land"}],
+  "rig": "anime_v1",
+  "keys": [
+    {"frame": 0, "pose": "guard"},
+    {"frame": 3, "pose": "dodge_lean_push", "ease": "out", "feet": "root", "step": {"L": [0, 3], "R": [0, 3]}},
+    {"frame": 7, "pose": "dodge_lean_dash", "ease": "in_out", "feet": "root"},
+    {"frame": 12, "pose": "dodge_lean_dash", "ease": "in_out", "feet": "root", "hips": [0.0, -0.23, 0.04]},
+    {
+      "frame": 16,
+      "pose": "dodge_lean_land",
+      "ease": "out",
+      "feet": "root",
+      "step": {"L": [12, 15], "R": [13, 16]}
+    },
+    {"frame": 21, "pose": "dodge_lean_skid", "ease": "in_out", "feet": "root"},
+    {
+      "frame": 35,
+      "pose": "guard",
+      "ease": "in_out",
+      "feet": "pose",
+      "path": "ik",
+      "step": {"L": [25, 32], "R": [26, 33]}
+    }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [
+      {"bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7},
+      {
+        "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"],
+        "lag_frames": 2.0,
+        "damping": 0.6
+      }
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "move": "bulwark_bash",
+  "kind": "attack",
+  "notes": "The Remnant Bulwark's bash (v1, docs/v1/design.md Enemies; provisional): LIGHT, a short shove of hilt and shoulder. 22 / 4 / 30, super armor through the startup (frames 1-22), 60 damage and a push_stagger 1 m back (radially away from it, as every hit since #290 Q4; the merge with dev dropped v1's knockback_dir \"facing\", which dev removed). The arc is 1.45 m on the grunt's body (2.1 m at the Bulwark's x1.45), 80 deg wide. 0.4 m of root motion into it. The grunt lunge's crouch and cut, short. The telegraph event on f8 flashes the attack tell 15 frames before the first active frame (New World's heavies have \"longer tells\"; docs/design/new-world-reactions.md P2, F7, #2148; provisional).",
+  "fps": 60,
+  "phases": { "startup": 22, "active": 4, "recovery": 30 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": "push_stagger",
+  "cooldown_frames": 0,
+  "hitboxes": [
+    { "frames": [23, 26], "shape": "arc", "reach": [0.0, 1.45], "angles": [-40, 40], "height": [0.45, 1.9], "margin": 0.08, "hit_margin": 0.3, "hit_margin_deg": 40, "group": 0 }
+  ],
+  "root_motion": [
+    { "frames": [16, 24], "forward": 0.4, "right": 0, "ease": "in_out" }
+  ],
+  "cancel": [],
+  "steer": { "frames": [1, 14], "max_deg_per_frame": 5 },
+  "carry": null,
+  "armor": [{ "frames": [1, 22], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 10, "pose": "g_lunge_crouch", "ease": "out" },
+    { "frame": 19, "pose": "g_lunge_crouch", "anticipation": 0.06, "ease": "in_out" },
+    { "frame": 22, "pose": "g_lunge_dash", "ease": "in" },
+    { "frame": 23, "pose": "g_lunge_cut_a", "ease": "linear" },
+    { "frame": 24, "pose": "g_lunge_cut_b", "ease": "linear" },
+    { "frame": 26, "pose": "g_lunge_cut_c", "ease": "linear" },
+    {
+      "frame": 30,
+      "pose": "g_lunge_follow",
+      "ease": "out",
+      "feet": { "L": { "at": [-0.12, 0, 0.57], "yaw": 8 }, "R": { "at": [0.16, 0, 0.22], "yaw": -32 } },
+      "step": { "L": [18, 25], "R": [20, 28] }
+    },
+    { "frame": 56, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [
+      { "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 },
+      { "bones": ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"], "lag_frames": 2.5, "damping": 0.5 }
+    ]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 8, "name": "telegraph" },
+    { "frame": 20, "name": "swing_start" },
+    { "frame": 21, "name": "trail_on" },
+    { "frame": 23, "name": "contact" },
+    { "frame": 27, "name": "trail_off" }
+  ]
+}

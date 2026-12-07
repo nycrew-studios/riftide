@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "move": "flare_cast",
+  "kind": "attack",
+  "notes": "The Remnant Lamplighter's flare (v1, docs/v1/design.md Enemies; provisional): SKILL_E, from 4 to 13 m. A 40-frame cast with super armor (frames 1-40): the lamp-blade drawn back (the heavy's deep windup) and brought down toward the target; on frame 41 a marrow flare is planted under the target (one hazard, on it: no ring), which bursts 48 ticks later: radius 1.6 m, 60 damage, heavy_flinch. No hitbox of its own. 150-frame cooldown, so the casts come about every 3 s. Telegraph from frame 2.",
+  "fps": 60,
+  "phases": { "startup": 40, "active": 1, "recovery": 30 },
+  "from_idle": true,
+  "facing": "input",
+  "reaction": null,
+  "hitboxes": [],
+  "hazards": [
+    { "frame": 41, "count": 1, "radius": 1.6, "fuse_frames": 48, "reaction": "heavy_flinch", "hitstop": null }
+  ],
+  "root_motion": [],
+  "cancel": [],
+  "steer": { "frames": [1, 30], "max_deg_per_frame": 6 },
+  "carry": null,
+  "armor": [{ "frames": [1, 40], "ignores": ["flinch", "heavy_flinch", "push_stagger", "stagger", "launch", "knockdown"] }],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 4, "pose": "g_slash_windup", "ease": "out" },
+    { "frame": 8, "pose": "heavy_windup", "ease": "in_out", "feet": {"R": {"at": [0.27, 0, -0.24], "yaw": -32}}, "step": {"R": [1, 7]} },
+    { "frame": 24, "pose": "heavy_windup_deep", "ease": "in_out", "feet": {"L": {"at": [-0.12, 0, 0.12], "yaw": 8}} },
+    { "frame": 36, "pose": "hv_rise", "ease": "in_out" },
+    { "frame": 40, "pose": "hv_drive", "ease": "linear" },
+    { "frame": 42, "pose": "heavy_hit_b", "ease": "linear", "feet": {"L": {"at": [-0.29, 0, 0.7], "yaw": 14}, "R": {"heel": 35}}, "step": {"L": [37, 43], "R": [38, 42]} },
+    { "frame": 43, "pose": "heavy_hit_c", "ease": "linear" },
+    { "frame": 44, "pose": "heavy_impact", "ease": "linear" },
+    { "frame": 45, "pose": "hv_follow", "ease": "out" },
+    { "frame": 50, "pose": "hv_follow", "ease": "in_out" },
+    { "frame": 62, "pose": "guard", "ease": "in_out", "hips": [0.06, -0.21, 0.05], "feet": "pose", "path": "ik", "step": {"L": [51, 62], "R": [51, 62]} },
+    { "frame": 71, "pose": "guard", "settle": true }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.2,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [
+    { "frame": 1, "name": "windup" },
+    { "frame": 2, "name": "telegraph" },
+    { "frame": 38, "name": "swing_start" },
+    { "frame": 41, "name": "contact" }
+  ]
+}

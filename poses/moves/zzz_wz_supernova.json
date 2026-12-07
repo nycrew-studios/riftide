@@ -1,0 +1,344 @@
+{
+  "schema": 1,
+  "move": "zzz_wz_supernova",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "Wizard skill (#1437, Supernova Sphere): the 9CG pack's AS_Skill_01_01_Start_Seq + AS_Skill_01_01_End_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "fps": 60,
+  "phases": {
+    "startup": 18,
+    "active": 5,
+    "recovery": 25
+  },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [
+    1,
+    23
+  ],
+  "vs_guard": "break",
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 510,
+  "stamina_cost": 0,
+  "mana_cost": 40,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 19,
+      "speed_mps": 20,
+      "radius": 1.15,
+      "lifetime_frames": 45,
+      "damage": 135,
+      "reaction": "knockdown",
+      "hitstop": 6,
+      "from_height_m": 1.38,
+      "from_forward_m": 0.85,
+      "hit_group": 0,
+      "pierce_count": 2
+    }
+  ],
+  "hazards": [
+    {
+      "frame": 19,
+      "radius": 2.0,
+      "fuse_frames": 3,
+      "damage": 45,
+      "reaction": "push_stagger",
+      "hitstop": 3
+    }
+  ],
+  "root_motion": [
+    {
+      "frames": [
+        1,
+        1
+      ],
+      "forward": 0.05464,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        2,
+        2
+      ],
+      "forward": 0.07553,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.01125,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        15,
+        15
+      ],
+      "forward": -0.39839,
+      "right": -0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        16,
+        16
+      ],
+      "forward": 0.00962,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        17,
+        17
+      ],
+      "forward": 0.03471,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        18,
+        18
+      ],
+      "forward": 0.02349,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        19,
+        19
+      ],
+      "forward": 0.0265,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        20,
+        20
+      ],
+      "forward": 0.05883,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        21,
+        21
+      ],
+      "forward": 0.03072,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        22,
+        22
+      ],
+      "forward": 0.03052,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        23,
+        23
+      ],
+      "forward": 0.04524,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        24,
+        24
+      ],
+      "forward": 0.01502,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        25,
+        25
+      ],
+      "forward": 0.01418,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        26,
+        26
+      ],
+      "forward": 0.02528,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        27,
+        27
+      ],
+      "forward": 0.01083,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        28,
+        28
+      ],
+      "forward": 0.00945,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        29,
+        29
+      ],
+      "forward": 0.01411,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        30,
+        30
+      ],
+      "forward": 0.00428,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        31,
+        31
+      ],
+      "forward": 0.00233,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        32,
+        32
+      ],
+      "forward": 0.00061,
+      "right": 0.0,
+      "ease": "linear"
+    }
+  ],
+  "cancel": [
+    {
+      "frames": [
+        27,
+        48
+      ],
+      "into": [
+        "staff_1",
+        "wz_blink",
+        "wz_nova",
+        "wz_shatter",
+        "wz_tempest",
+        "wz_meteor",
+        "dodge",
+        "roll"
+      ]
+    }
+  ],
+  "move_cancel": 33,
+  "cast_walk_permille": 250,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    {
+      "frame": 0,
+      "pose": "staff_guard"
+    },
+    {
+      "frame": 11,
+      "pose": "wz_comets_gather",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 19,
+      "pose": "wz_comets_release",
+      "ease": "in",
+      "feet": "root"
+    },
+    {
+      "frame": 29,
+      "pose": "wz_comets_follow",
+      "ease": "out",
+      "feet": "root"
+    },
+    {
+      "frame": 48,
+      "pose": "staff_guard",
+      "ease": "in_out",
+      "feet": "pose",
+      "path": "ik"
+    }
+  ],
+  "follow_through": {
+    "chain": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "UpperChest"
+    ],
+    "lag_frames": 0.35,
+    "overlap": [
+      {
+        "bones": [
+          "Neck",
+          "Head"
+        ],
+        "lag_frames": 1.2,
+        "damping": 0.7
+      }
+    ]
+  },
+  "events": [
+    {
+      "frame": 1,
+      "name": "cast_gather"
+    },
+    {
+      "frame": 16,
+      "name": "swing_start"
+    },
+    {
+      "frame": 18,
+      "name": "trail_on"
+    },
+    {
+      "frame": 19,
+      "name": "cast_release"
+    },
+    {
+      "frame": 19,
+      "name": "contact"
+    },
+    {
+      "frame": 25,
+      "name": "trail_off"
+    }
+  ]
+}

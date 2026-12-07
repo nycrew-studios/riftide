@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "move": "guard_break",
+  "kind": "attack",
+  "scales_with": "melee",
+  "notes": "Guard Break (#2062 clean slate: one of the sword player's three skills), clip sword_attack: one heavy blow that breaks any raised guard and stuns an unguarded target (tier T4, docs/design/skill-standard.md; a stagger until 2026-12-05, Pablo, #2212), 16 startup / 4 active (f17-20) / 18 recovery, grit against staggers to f18 (push_stagger and stagger; docs/design/new-world-reactions.md G1, #2148), root travel 0.92 m. It turns to the aim yaw on its first frame (facing aim, Pablo 2026-11-30): the camera's, or with Settings > Camera > Attack direction on Character the held WASD direction, else the facing. Dodge and roll from f1, block from f23, light_1, the jump and the other skills from f33, walk out from f33.",
+  "fps": 60,
+  "phases": {"startup": 16, "active": 4, "recovery": 18},
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [1, 1],
+  "reaction": "stun",
+  "vs_guard": "break",
+  "hitboxes": [
+    {
+      "frames": [17, 20],
+      "shape": "arc",
+      "reach": [0.0, 2.3],
+      "angles": [-75, 75],
+      "height": [0.35, 1.9],
+      "margin": 0.25,
+      "hit_margin": 0.65,
+      "hit_margin_deg": 4.5,
+      "group": 0
+    }
+  ],
+  "root_motion": [
+    {"frames": [1, 16], "forward": 0.123, "right": 0.088, "ease": "linear"},
+    {"frames": [17, 20], "forward": 0.78, "right": 0.013, "ease": "linear"},
+    {"frames": [21, 29], "forward": 0.017, "right": -0.032, "ease": "linear"}
+  ],
+  "cancel": [
+    {"frames": [1, 38], "into": ["dodge", "roll"]},
+    {"frames": [23, 38], "into": ["block"]},
+    {"frames": [33, 38], "into": ["light_1", "jump", "gap_closer", "spinning_attack"]}
+  ],
+  "move_cancel": 33,
+  "armor": [{"frames": [1, 18], "ignores": ["push_stagger", "stagger"]}],
+  "charge": null,
+  "events": [
+    {"frame": 13, "name": "trail_on"},
+    {"frame": 14, "name": "swing_start"},
+    {"frame": 17, "name": "contact"},
+    {"frame": 17, "name": "ground_impact"},
+    {"frame": 23, "name": "trail_off"}
+  ]
+}

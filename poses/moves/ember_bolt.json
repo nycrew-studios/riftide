@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "move": "ember_bolt",
+  "kind": "attack",
+  "scales_with": "arcane",
+  "notes": "v1 spell 1 (Hiran, 2026-11-08: the Flexible Combat System's magic on the player; provisional numbers), aimed since #594 (Pablo, 2026-11-10: spells aim with the camera and crosshair, never at a target). Key 2 (SPELL_1), 20 mana, 1 s cooldown. The caster faces the camera's yaw on frame 1, the free hand gathers over frames 1-14, and on frame 15 it turns to the aim again and throws: a projectile from its chest (1.2 m up, 0.5 m ahead) along the aim (the camera's yaw and pitch on that frame) at 22 m/s, a ball 1 m round, for 39 ticks (about 14 m). The first actor the sides let it hit takes 70 (heavy_flinch, hit-stop 4) unless its i-frames cover it; a raised guard facing it blocks or parries it; rock and the ground end it. Nothing homes. Attacks, skills, the guard, the dodge and the roll cancel out from frame 22; a held movement key walks out from frame 26. With the FCS pack retargeted the clip is FCS Magic_Attack_01.",
+  "fps": 60,
+  "phases": { "startup": 14, "active": 4, "recovery": 18 },
+  "from_idle": true,
+  "facing": "aim",
+  "aim_frames": [15, 15],
+  "damage": 0,
+  "reaction": null,
+  "hitstop": null,
+  "cooldown_frames": 60,
+  "stamina_cost": 0,
+  "mana_cost": 20,
+  "hitboxes": [],
+  "projectiles": [
+    {
+      "frame": 15,
+      "speed_mps": 22,
+      "radius": 1.0,
+      "lifetime_frames": 39,
+      "damage": 70,
+      "reaction": "heavy_flinch",
+      "hitstop": 4,
+      "from_height_m": 1.2,
+      "from_forward_m": 0.5
+    }
+  ],
+  "root_motion": [],
+  "cancel": [
+    {
+      "frames": [22, 36],
+      "into": ["light_1", "staff_1", "backstep_slash", "wz_blink", "wz_nova", "wz_shatter", "wz_tempest", "wz_meteor", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "dodge", "roll", "block", "flame_pillar", "searing_channel"]
+    }
+  ],
+  "move_cancel": 26,
+  "steer": null,
+  "carry": null,
+  "armor": [],
+  "charge": null,
+  "rig": "anime_v1",
+  "keys": [
+    { "frame": 0, "pose": "guard" },
+    { "frame": 10, "pose": "cast_gather", "ease": "out" },
+    { "frame": 15, "pose": "cast_thrust", "ease": "in" },
+    { "frame": 22, "pose": "cast_thrust", "ease": "in_out" },
+    { "frame": 36, "pose": "guard", "ease": "in_out", "feet": "pose", "path": "ik" }
+  ],
+  "follow_through": {
+    "chain": ["Hips", "Spine", "Chest", "UpperChest"],
+    "lag_frames": 0.3,
+    "overlap": [{ "bones": ["Neck", "Head"], "lag_frames": 1.5, "damping": 0.7 }]
+  },
+  "events": [{ "frame": 1, "name": "cast_gather" }, { "frame": 15, "name": "cast_release" }]
+}

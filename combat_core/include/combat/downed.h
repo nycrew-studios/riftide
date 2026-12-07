@@ -1,0 +1,79 @@
+// Downed and revive (#836, #926, Arc Raiders style; decided 2026-11-12, everyone goes down 2026-11-13): the module's
+// data, state and names.
+//
+// In a raid level every player at 0 health goes down instead of dying, solo too. Down, it bleeds a pool of health
+// empty, may crawl, monsters leave it alone, and any hit still on its way drains the pool; any standing player
+// within reach holding F (the raid action `revive`) channels it back up at a quarter health; inside an open seam it
+// extracts; the raid action `give_up` (#1501) ends it at once. The rules are downed.cpp's; every number is poses/raid.json's `down` block.
+//
+// DownState is its own module state beside RaidState (as the raid's is beside State): one entry per player slot,
+// snapshot and restored apart (World::down_snapshot, down_restore), folded into raid_checksum() only once a player
+// has gone down, so no raid script without a down moves its checksum, and no combat checksum moves at all.
+#pragma once
+
+#include "combat/types.h"
+
+#include <cstdint>
+#include <string>
+#include <type_traits>
+
+namespace combat {
+
+// poses/raid.json's `down` block. Ticks are wall-clock at 60 Hz, never tempo-scaled, like the rest of raid.json.
+struct DownDef {
+	int32_t bleed_ticks = 0;          // a fresh pool bleeds empty over this many ticks
+	int32_t hp = 0;                   // the pool's health: each hit drains its damage from it
+	Real crawl_speed_mps = 0;         // a down player's crawl
+	int32_t revive_ticks = 0;         // the revive's channel
+	Real revive_reach_m = 0;          // how close the reviver stands
+	int32_t revive_hp_permille = 0;   // the revived player's health, per mille of its max_hp
+};
+
+// Per player slot (ActorState::player_slot). The pool is in points: hp x bleed_ticks when it goes down, minus hp a
+// tick, minus damage x bleed_ticks a hit; the game shows ceil(pool / bleed_ticks).
+struct DownPlayer {
+	int32_t down = 0;          // 1 while down
+	int32_t pool = 0;          // pool points left
+	int32_t reviver = -1;      // the player slot reviving it, -1 = none
+	int32_t reviving = -1;     // as a reviver: the player slot it revives, -1 = none
+	int32_t channel_ticks = 0; // as a reviver: ticks of its channel so far
+	int32_t downer = -1;       // the actor whose hit put it down
+	int32_t down_tick = 0;     // the tick it went down (the bleed starts on the next one)
+};
+
+struct DownState {
+	DownPlayer players[kMaxPlayers];
+	int32_t ever = 0; // 1 once a player has gone down: from then on the state is in raid_checksum()
+};
+
+static_assert(std::is_trivially_copyable_v<DownState>, "DownState must stay POD");
+static_assert(sizeof(DownPlayer) == 28 && alignof(DownPlayer) == 4);
+// 676: 24 players of 28 and the flag (452 with 16 players, before M34). A layout change moves only the checksums of raid scripts with a down.
+constexpr size_t kDownStateSize = 676;
+static_assert(sizeof(DownState) == kDownStateSize, "DownState's layout changed: update kDownStateSize deliberately");
+
+// How a revive's channel ended: EV_REVIVE_END's detail.
+enum ReviveEnd : int32_t {
+	REVIVE_DONE = 0, // the down player stands
+	REVIVE_RELEASED, // F released (revive_stop)
+	REVIVE_HIT,      // a hit on the reviver
+	REVIVE_MOVED,    // the reviver moved
+	REVIVE_COMMAND,  // the reviver pressed another command
+	REVIVE_REACH,    // the reviver left down.revive_reach_m
+	REVIVE_DOWN,     // the reviver went down or was KO'd
+	REVIVE_GONE,     // the down player died or left
+};
+
+// Why a down player's KO came: EV_DOWN_OUT's detail.
+enum DownOut : int32_t {
+	DOWN_OUT_FINISHED = 0, // an enemy hit emptied the pool
+	DOWN_OUT_BLED_OUT,     // the pool bled empty
+	DOWN_OUT_SQUAD_OUT,    // never emitted since #926 (everyone stays down); kept so the names do not move
+	DOWN_OUT_RAID,         // the raid's timer, a quit or a despawn
+	DOWN_OUT_GAVE_UP,      // #1501: the player gave up (raid action give_up)
+};
+
+const char *revive_end_name(int end);
+const char *down_out_name(int out);
+
+} // namespace combat

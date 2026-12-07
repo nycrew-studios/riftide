@@ -1,0 +1,262 @@
+{
+  "notes": "Committed scripted combo for tests/run.gd and the core replay test, on the training dummy: walking, the sword chain (light_1 to light_4, the launch), the jump and the air string (air_slash, air_slash_2, the air_plunge as armor inside the control limit, recovery_slash on the floor), a partial charge, a back dodge into the finisher with W held (the sword dodge turns the body to its travel), a Shift chord upgrade (the block, Q, into the guard break), the backstep slash, the forward dodge into the spinning attack (Shift + E) and the dodges. Every kind of move in one script, so a change to any move's timing, reach or damage shows in its checksum. Rewritten for #1056 (it opened with light 1-2-3, the launcher and the gap closer; everything after the opening moves 112 ticks later): hits p0:12/0 -> 15/0. (checksum was d50dc959461a551a.) Re-baselined for the classes merge (chars-classes-sword-hunter-wizard: 128 moves, ActorState 1160 bytes, the swordsman's moves as the player's sword moves, the archer and the Astral Cataclysm): hits p0:15/0 p1:0/15 -> p0:14/0 p1:0/14. (checksum was 7bb5d1fc865378b5.) Re-baselined after repairing pilot travel before carrying cancels and front-loading Gap Closer before contact: hits p0:14/0 p1:0/14 -> p0:14/0 p1:0/14. (checksum was fb23eabbbb169c18.) Re-baselined for the Cascadeur sword chain (chars-archer-vfx-rig-sync: the local game's sword moves, the skills' two cancel windows and super armor, light_4's heal, the air string without a vault): hits p0:14/0 p1:0/14 -> p0:9/0 p1:0/9. (checksum was c4baa9f01d5aae5c.) Re-baselined for #1585 (lunges stop at weapon range: the player's lunge_stop on, 0.7 of the reach within 45 degrees): hits p0:9/0 p1:0/9 -> p0:11/0 p1:0/11. (checksum was e371ef1398c2ee55.) Re-baselined for #1585 (Light 1 faster: startup 19 to 10 frames, its hit on the sim's frame 14 instead of 26): hits unchanged (p0:11/0 p1:0/11). (checksum was e8d477913e5a1c4c.) Scenario adjusted for #1585 (Light 4 heavy-flinches instead of launching; the launcher skill keeps its launch): R at 184 in place of the fourth click starts the launcher out of light_3's cancel, which launches the dummy at 208 (13 ticks after light_4 did), so every input from the jump on moves 13 ticks later (the run is 1062 ticks): air_slash and air_slash_2 hit at 240 and 268 (juggle), the dummy lands at 333 and recovery_slash, the heavy, the guard break, the backstep slash and the spinning attack follow at 363, 452, 554, 652 and 705: hits unchanged (p0:11/0 p1:0/11). (checksum was d80151487f2dde04.) Re-baselined for #1585 (the dash twice as long: 36 frames for the same 3 m, i-frames 5-30, cancels from 31): hits unchanged (p0:11/0 p1:0/11). (checksum was 6aa5e86a08b1bb8d.) Re-baselined for M34 (squads of 1 to 4: kMaxPlayers 16 to 24, ActorState 1192 bytes for damage_from by 24 player slots, the raid's down, search, progression and bot arrays by 24; protocol 21); no input changed: hits unchanged (p0:11/0 p1:0/11). (checksum was 440071752930e124.) Re-baselined for New World SwS wiring (grounded SwS bindings, early-startup aim_frames, and backstep_slash update): hits p0:12/0 p1:0/12. (checksum was 070fd81c2228d562.) Re-baselined for earlier SwS move_cancel (2026-11-24: light 20/21/24, heavy 24, backstep 17, skills 24/26/24/29/26; buffered cancels beat move_cancel): hits p0:12/0 p1:0/12. (checksum was ed77e615ff10dfd5.) Re-baselined for SwS cast_walk_permille (2026-11-24: move while attacking 400-650 permille, hold_to_repeat + WASD chains cleanly): hits p0:11/0 p1:0/11. (checksum was a1eef6035c65be1c.) Re-baselined for P1a (#1940, heavy attacks removed; docs/research/skill-loadout.md 7.5): the HEAVY_PRESS / HEAVY_RELEASE inputs are removed and HEAVY_PRESS binds no move: hits p0:11/0 p1:0/11 -> p0:9/0 p1:0/9. (checksum was 76557be0271508c7.) Re-baselined for P2a (#1942, the guard on right mouse and no parry; docs/research/skill-loadout.md 8): the guard's SKILL_Q / SKILL_Q_RELEASE (tick 549) are GUARD / GUARD_RELEASE (renamed only); the guard holds on HELD_GUARD instead of HELD_SKILL_Q, the parry's two ActorState fields are no longer written, and the parked heavies are out of every cancel list (8.6, 7.1): hits unchanged (p0:9/0 p1:0/9). (checksum was 54ec4b93ea3c0a32.) Re-baselined for skills_v2 P3a (Q, E and R are a skill bar's only slots; docs/research/skill-loadout.md 9): no input changed; the kinds' own Q/E/R are 3 of each class's 6 (8.7): wz_blink left the wizard's E, and Astral Step and Assassinate became the wizard's E and the Assassin's R, so the class skills no binding names (GameData::loadout_skill_mask), which the hashed open cancel mask (ActorState::start_allowed) leaves out, changed: hits unchanged (p0:9/0 p1:0/9). (checksum was ad9aecac24f1ec7b.) Re-baselined for skills_v2 P5: Swordmaster cooldown and role tuning (finisher, guard_break, launcher, spinning_attack); hits landed/taken a0:9/0, a1:0/9 → a0:11/0, a1:0/11. (expect_checksum e9e4b4604a8fe32a → fdc1076d7ba871e4.) Re-baselined for skills_v2-together (skills_v2 merged with dev and the Rig v2 player's PRs #2054, #2055, #2051, #2052: the sandbox's light, block, roll, jump and locomotion numbers, #2039, and Leaping Strike, Guard Break and Whirling Blade on its frames, #2040): hits landed/taken unchanged (a0:11/0 a1:0/11). (expect_checksum was fdc1076d7ba871e4.) #2062: the presses moved to the default keys (Q the gap closer, E the guard break, R the spinning attack; #2069's Q and Shift+Q guard break, E gap closer and Shift+E spin). The launcher left the default table, so its R presses are the guard break's E. Re-baselined for #2059, #2060, #2062 on dev after #2069 (the 9CG run at 4.43 m/s and its jump; the sword player's clean slate: no heavy, launcher, finisher, spells, double jump or chords on its default table, attacks face the keys, no air steering; Q the gap closer, E the guard break, R the spinning attack): hits a0:11/0 a1:0/11 -> a0:8/0 a1:0/8. (checksum was 3495a8943a1f3ea9.) Re-baselined for every attack following the camera (Pablo 2026-11-30: light_1-3 turn to the aim yaw on their first frame, facing \"aim\", as the skills; Settings > Camera > Attack direction picks camera or character): no input changed, the facing did: hits unchanged (a0:8/0 a1:0/8). (checksum was 019205b79ae48a9d.) Re-baselined for round A of New World reactions (#2145: #2146 players shrug flinches and heavy flinches, monster heavies and the guard break, now 30 frames, stagger them; #2147 the monsters' stagger limiter; #2148 grit against staggers on Shield Rush, Guard Break, Sovereign Judgement, Unstoppable and Sentinel's Grit; #2149 the 1.0 s sprint lock after a damaging hit; ActorState 1208 bytes): hits unchanged (a0:8/0 a1:0/8). (checksum was 557635b87d18eec0.) Re-baselined for #2212 (the skill standard, Pablo 2026-12-05: crowd control's diminishing returns on one target, the second stagger, stun, knockdown or launch cast inside 8 s holds half as long and the third is refused; Shield Rush and Guard Break stun (90 frames), stagger pushes 1.5 m, the control limit 180, Leaping Strike a heavy flinch, Whirling Blade's last ring a stagger, Reverse Stab 126, Sovereign Judgement 24, 17 and 18; ActorState casts, cc_casts, cc_window and cc_from, ProjectileState 60 bytes): hits unchanged (a0:8/0 a1:0/8). (checksum was b403eb13eac9ab80.)",
+  "spawn": [
+    "player",
+    "dummy"
+  ],
+  "ticks": 1062,
+  "expect_checksum": "fe2029b82af6f380",
+  "inputs": [
+    {
+      "tick": 1,
+      "actor": 0,
+      "move": [
+        0,
+        -1
+      ],
+      "yaw": 0.0
+    },
+    {
+      "tick": 81,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 88,
+      "actor": 0,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 118,
+      "actor": 0,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 148,
+      "actor": 0,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 184,
+      "actor": 0,
+      "commands": ["SKILL_E"]
+    },
+    {
+      "tick": 216,
+      "actor": 0,
+      "commands": [
+        "JUMP"
+      ]
+    },
+    {
+      "tick": 231,
+      "actor": 0,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 255,
+      "actor": 0,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 343,
+      "actor": 0,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 393,
+      "actor": 0,
+      "move": [
+        0,
+        -1
+      ]
+    },
+    {
+      "tick": 413,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 454,
+      "actor": 0,
+      "commands": [
+        "DODGE_BACK"
+      ]
+    },
+    {
+      "tick": 467,
+      "actor": 0,
+      "commands": []
+    },
+    {
+      "tick": 467,
+      "actor": 0,
+      "move": [
+        0,
+        -1
+      ]
+    },
+    {
+      "tick": 483,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 549,
+      "actor": 0,
+      "commands": [
+        "GUARD"
+      ]
+    },
+    {
+      "tick": 550,
+      "actor": 0,
+      "commands": [
+        "SKILL_E"
+      ]
+    },
+    {
+      "tick": 553,
+      "actor": 0,
+      "commands": [
+        "GUARD_RELEASE"
+      ]
+    },
+    {
+      "tick": 594,
+      "actor": 0,
+      "move": [
+        0.7071068,
+        -0.7071068
+      ],
+      "yaw": 0.5
+    },
+    {
+      "tick": 619,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ],
+      "yaw": -0.25
+    },
+    {
+      "tick": 642,
+      "actor": 0,
+      "move": [
+        0,
+        1
+      ]
+    },
+    {
+      "tick": 644,
+      "actor": 0,
+      "commands": [
+        "BACKSTEP_SLASH"
+      ]
+    },
+    {
+      "tick": 662,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ],
+      "yaw": 0.0
+    },
+    {
+      "tick": 682,
+      "actor": 0,
+      "commands": [
+        "DODGE_FORWARD"
+      ]
+    },
+    {
+      "tick": 697,
+      "actor": 0,
+      "commands": [
+        "SKILL_R"
+      ]
+    },
+    {
+      "tick": 782,
+      "actor": 0,
+      "commands": [
+        "DODGE_BACK"
+      ]
+    },
+    {
+      "tick": 783,
+      "actor": 0,
+      "commands": [
+        "DODGE_BACK"
+      ]
+    },
+    {
+      "tick": 812,
+      "actor": 0,
+      "commands": [
+        "DODGE_RIGHT"
+      ]
+    },
+    {
+      "tick": 842,
+      "actor": 0,
+      "commands": [
+        "DODGE_RIGHT"
+      ]
+    },
+    {
+      "tick": 867,
+      "actor": 0,
+      "commands": [
+        "DODGE_RIGHT"
+      ]
+    },
+    {
+      "tick": 892,
+      "actor": 0,
+      "commands": [
+        "DODGE_RIGHT"
+      ]
+    },
+    {
+      "tick": 922,
+      "actor": 0,
+      "move": [
+        1,
+        0
+      ],
+      "yaw": 1.0
+    },
+    {
+      "tick": 1022,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    }
+  ]
+}

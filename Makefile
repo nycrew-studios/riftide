@@ -29,3 +29,14 @@ web-test: native wasm poses map sfx
 
 web-dev: poses map
 	cd web && npm run dev
+
+deploy-pages: wasm poses map sfx web-build
+	rm -rf /tmp/riftide-gh-pages && mkdir -p /tmp/riftide-gh-pages
+	cp -r web/dist/. /tmp/riftide-gh-pages/
+	touch /tmp/riftide-gh-pages/.nojekyll
+	git -C /tmp/riftide-gh-pages init -b gh-pages
+	git -C /tmp/riftide-gh-pages add -A
+	git -C /tmp/riftide-gh-pages commit -m "deploy: update Riftide GitHub Pages build"
+	git -C /tmp/riftide-gh-pages remote add origin https://github.com/pablo-prieto/riftide.git
+	git -C /tmp/riftide-gh-pages push -f origin gh-pages
+	rm -rf /tmp/riftide-gh-pages

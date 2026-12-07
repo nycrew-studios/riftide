@@ -1,0 +1,361 @@
+export type PlayerClassId = 'player' | 'z_archer' | 'wizard';
+
+export const CLASS_META: Record<
+  PlayerClassId,
+  {
+    id: PlayerClassId;
+    title: string;
+    subtitle: string;
+    weaponLabel: string;
+    colorHex: string;
+    accentHex: string;
+    starterWeapon: string;
+    starterShield: string;
+    starterHead: string;
+    starterBody: string;
+    skills: { q: string; e: string; r: string };
+  }
+> = {
+  player: {
+    id: 'player',
+    title: 'Sword & Shield',
+    subtitle: 'Vanguard · Guard & Poise',
+    weaponLabel: 'Charter Sword + Buckler',
+    colorHex: '#d4a656',
+    accentHex: '#e6c278',
+    starterWeapon: 'charter_sword',
+    starterShield: 'delvers_buckler',
+    starterHead: 'iron_barbute',
+    starterBody: 'wardens_brigandine',
+    skills: { q: 'Leaping Strike', e: 'Guard Break', r: 'Whirling Blade' },
+  },
+  z_archer: {
+    id: 'z_archer',
+    title: 'Ranger',
+    subtitle: 'Emerald Huntress · Precision',
+    weaponLabel: 'Huntress Bow + Quiver',
+    colorHex: '#4ec28c',
+    accentHex: '#7de0ae',
+    starterWeapon: 'archer_bow',
+    starterShield: 'issue_quiver',
+    starterHead: 'archer_hood',
+    starterBody: 'archer_outfit',
+    skills: { q: 'Piercing Arrow', e: 'Wind Leap', r: 'Nature Barrage' },
+  },
+  wizard: {
+    id: 'wizard',
+    title: 'Mage',
+    subtitle: 'Arcane Scholar · Pyromancy',
+    weaponLabel: 'Wizard Staff',
+    colorHex: '#7d8eff',
+    accentHex: '#ff8a4c',
+    starterWeapon: 'wizard_staff',
+    starterShield: '',
+    starterHead: 'wizard_headpiece',
+    starterBody: 'wizard_robes',
+    skills: { q: 'Starfall', e: 'Astral Step', r: 'Sanctuary Nova' },
+  },
+};
+
+/** Mirrors combat_core/include/combat/command.h */
+export const CMD = {
+  LIGHT: 0,
+  GUARD: 1,
+  GUARD_RELEASE: 2,
+  SKILL_Q: 3,
+  SKILL_E: 4,
+  SKILL_R: 5,
+  SKILL_SQ: 6,
+  SKILL_SE: 7,
+  SKILL_SR: 8,
+  DODGE_LEFT: 9,
+  DODGE_RIGHT: 10,
+  DODGE_BACK: 11,
+  DODGE_FORWARD: 12,
+  BACKSTEP_SLASH: 13,
+  JUMP: 14,
+  LIGHT_HOLD: 15,
+  LIGHT_RELEASE: 16,
+  WALK_TOGGLE: 17,
+  SPRINT_HOLD: 18,
+  SPRINT_RELEASE: 19,
+  LEAVE: 20,
+  SKILL_RELEASE: 21,
+  TONIC: 22,
+  SPELL_1: 23,
+  SPELL_2: 24,
+  SPELL_3: 25,
+  ROLL_LEFT: 26,
+  ROLL_RIGHT: 27,
+  ROLL_BACK: 28,
+  ROLL_FORWARD: 29,
+  JUMP_RELEASE: 30,
+} as const;
+
+export const HELD = {
+  GUARD: 1 << 0,
+  LIGHT: 1 << 1,
+  WALK: 1 << 2,
+  SPRINT: 1 << 3,
+  SPRINTING: 1 << 4,
+  SPRINT_SPENT: 1 << 5,
+  SKILL: 1 << 6,
+} as const;
+
+/** Mirrors combat_core/include/combat/raid.h */
+export const RAID_OP = {
+  TAKE: 0,
+  DROP: 1,
+  EQUIP: 2,
+  UNEQUIP: 3,
+  TEAR: 4,
+  REVIVE: 5,
+  REVIVE_STOP: 6,
+  OPEN: 7,
+  CLOSE: 8,
+  INTERACT: 9,
+  SPLIT: 10,
+  MERGE: 11,
+  GIVE_UP: 12,
+  SORT: 13,
+} as const;
+
+export const RAID_PLACE = {
+  CHEST: 0,
+  PILE: 1,
+  BAG: 2,
+  WORN: 3,
+  BODY: 4,
+} as const;
+
+export const WORN_SLOT = {
+  WEAPON: 0,
+  HEAD: 1,
+  BODY: 2,
+  SHIELD: 3,
+  LEGS: 4,
+  HANDS: 5,
+  FEET: 6,
+  BACK: 7,
+} as const;
+
+/** Mirrors combat_core/include/combat/events.h EventType */
+export const EV = {
+  MOVE_START: 0,
+  HIT: 1,
+  EVADE: 2,
+  DODGE_FAILED: 3,
+  COOLDOWN_BLOCKED: 4,
+  KO: 5,
+  BLOCKED: 6,
+  GUARD_BREAK: 7,
+  HEAL: 8,
+  PHASE: 9,
+  HAZARD: 10,
+  HAZARD_BURST: 11,
+  MANA_BLOCKED: 12,
+  SPAWN: 13,
+  DESPAWN: 14,
+  BODY: 15,
+  ITEM: 16,
+  ITEM_REFUSED: 17,
+  SEAM_CHANNEL: 18,
+  SEAM_CHANNEL_END: 19,
+  SEAM_OPEN: 20,
+  SEAM_SHUT: 21,
+  SEAM_READY: 22,
+  EXTRACT: 23,
+  RAID_END: 24,
+  PROJECTILE: 25,
+  PROJECTILE_END: 26,
+  DOWN: 27,
+  REVIVE: 28,
+  REVIVED: 29,
+  DOWN_OUT: 30,
+  SEARCH_OPEN: 31,
+  SEARCH_REVEAL: 32,
+  SEARCH_CLOSE: 33,
+} as const;
+
+export const SEAM_STATE = {
+  DORMANT: 0,
+  CHANNELING: 1,
+  OPEN: 2,
+  SHUT: 3,
+} as const;
+
+export const ACTOR_STRIDE = 24;
+export const PROJ_STRIDE = 10;
+export const HAZARD_STRIDE = 8;
+export const EVENT_STRIDE = 12;
+export const SHAPE_STRIDE = 14;
+
+export interface ActorSnapshot {
+  id: number;
+  kindId: number;
+  kind: string;
+  active: boolean;
+  team: number;
+  hp: number;
+  maxHp: number;
+  ko: boolean;
+  x: number;
+  y: number;
+  z: number;
+  faceX: number;
+  faceZ: number;
+  moveId: number;
+  moveName: string;
+  moveFrame: number;
+  moveDuration: number;
+  moveActiveStart: number;
+  moveActiveEnd: number;
+  heldMask: number;
+  stamina: number;
+  mana: number;
+  reactPhase: number;
+  reactFrame: number;
+  wakeState: number;
+  walkSpeed: number;
+}
+
+export interface ProjectileSnapshot {
+  id: number;
+  owner: number;
+  team: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
+  radius: number;
+  kind: number;
+}
+
+export interface HazardSnapshot {
+  id: number;
+  owner: number;
+  team: number;
+  x: number;
+  z: number;
+  radius: number;
+  active: boolean;
+  progress: number;
+}
+
+export interface SimEvent {
+  tick: number;
+  type: number;
+  actor: number;
+  other: number;
+  move: number;
+  value: number;
+  value2: number;
+  reaction: number;
+  detail: number;
+  x: number;
+  z: number;
+  damage: number;
+}
+
+export type ShapeKind = 0 | 1 | 2; // 0=Capsule, 1=Sphere, 2=Arc
+
+export interface DebugShape {
+  actorId: number;
+  isHurtbox: boolean;
+  kind: ShapeKind;
+  ax: number;
+  ay: number;
+  az: number;
+  bx: number;
+  by: number;
+  bz: number;
+  radius: number;
+  inner: number;
+  angleFrom: number;
+  angleTo: number;
+  active: boolean;
+}
+
+export interface ItemSlotInfo {
+  slot: number;
+  itemId: number;
+  name: string;
+  displayName: string;
+  kind: string; // weapon | armor | shield | consumable | valuable | key | unknown
+  wornSlot: string;
+  tier: number;
+  value: number;
+  count: number;
+  revealed: boolean;
+}
+
+export interface SeamInfo {
+  index: number;
+  x: number;
+  z: number;
+  state: number;
+  channelProgress: number;
+  openTicksLeft: number;
+  channeler: number;
+}
+
+export interface ChestContainerInfo {
+  index: number;
+  x: number;
+  z: number;
+  opened: boolean;
+  scanning: boolean;
+  slots: ItemSlotInfo[];
+}
+
+export interface HeroInventoryInfo {
+  worn: Record<string, string>; // slotName -> itemName
+  bag: ItemSlotInfo[];
+  potions: number;
+  damagePermille: number;
+  armourPermille: number;
+  haulValue: number;
+}
+
+export interface FrameInput {
+  moveX: number;
+  moveZ: number;
+  aimYaw: number;
+  cmdMask: number;
+}
+
+export interface SimBridge {
+  ready: boolean;
+  init(posesBundleJson: string): void;
+  loadLevel(arenaJson: string): void;
+  startRaid(classKind: PlayerClassId, seed?: number): number;
+  setInputAndStep(heroId: number, input: FrameInput): void;
+  pushRaidAction(
+    actorId: number,
+    op: number,
+    place: number,
+    index: number,
+    slot: number,
+    seam: number,
+    count?: number
+  ): void;
+  teleportActor?(actorId: number, x: number, z: number): void;
+  getTick(): number;
+  getChecksumHex(): string;
+  getActors(): ActorSnapshot[];
+  getProjectiles(): ProjectileSnapshot[];
+  getHazards(): HazardSnapshot[];
+  getEvents(): SimEvent[];
+  getDebugShapes(): DebugShape[];
+  getActorHitboxes(actorId: number): DebugShape[];
+  lineClear(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r?: number): boolean;
+  getSeams(): SeamInfo[];
+  getChestInfo(heroId: number, chestIdx: number): ChestContainerInfo;
+  getHeroInventory(heroId: number): HeroInventoryInfo;
+  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number };
+  getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen';
+  getMoveName(moveId: number): string;
+  getKindName(kindId: number): string;
+  runReplayScript(scriptJson: string): { tick: number; checksum: string; ok: boolean; error: string };
+}

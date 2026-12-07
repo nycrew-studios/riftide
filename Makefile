@@ -1,0 +1,31 @@
+.PHONY: native wasm poses map sfx web-build web-test web-dev verify
+
+EMSDK_ENV := $(HOME)/.local/emsdk/emsdk_env.sh
+
+native:
+	cmake -S combat_core -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_TESTS=OFF
+	cmake --build build/native --target combat_replay
+
+wasm:
+	bash -c 'source "$(EMSDK_ENV)" && emcmake cmake -S wasm -B wasm/build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build wasm/build'
+	mkdir -p web/public/wasm
+	cp wasm/build/combat_core.js wasm/build/combat_core.wasm web/public/wasm/
+
+poses:
+	cd web && npx tsx tools/pack_poses.ts
+
+map:
+	cd web && npx tsx tools/compile_map.ts && npx tsx tools/check_map.ts
+
+sfx:
+	python3 web/tools/generate_sfx.py
+
+web-build: poses map
+	cd web && npm run build
+
+web-test: native wasm poses map sfx
+	node wasm/verify_determinism.mjs
+	cd web && npm run build && npm run test:unit && npm run test:visual
+
+web-dev: poses map
+	cd web && npm run dev

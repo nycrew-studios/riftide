@@ -1,0 +1,512 @@
+import {
+  ACTOR_STRIDE,
+  EVENT_STRIDE,
+  HAZARD_STRIDE,
+  PROJ_STRIDE,
+  SHAPE_STRIDE,
+  type ActorSnapshot,
+  type ChestContainerInfo,
+  type DebugShape,
+  type FrameInput,
+  type HazardSnapshot,
+  type HeroInventoryInfo,
+  type PlayerClassId,
+  type ProjectileSnapshot,
+  type SeamInfo,
+  type ShapeKind,
+  type SimBridge,
+  type SimEvent,
+} from './types';
+
+interface CombatCoreModule {
+  HEAPF32: Float32Array;
+  HEAP32: Int32Array;
+  HEAPU8: Uint8Array;
+  UTF8ToString(ptr: number): string;
+  stringToUTF8(str: string, outPtr: number, maxBytesToWrite: number): void;
+  lengthBytesUTF8(str: string): number;
+  _malloc(size: number): number;
+  _free(ptr: number): void;
+
+  _cc_init_poses(bundlePtr: number): number;
+  _cc_last_error(): number;
+  _cc_load_level(arenaPtr: number): number;
+  _cc_start_raid(classPtr: number, seed: number): number;
+  _cc_set_input_and_step(
+    heroId: number,
+    moveX: number,
+    moveZ: number,
+    aimYaw: number,
+    cmdMask: number
+  ): void;
+  _cc_push_raid_action(
+    actorId: number,
+    op: number,
+    place: number,
+    index: number,
+    slot: number,
+    seam: number,
+    count: number
+  ): number;
+  _cc_teleport_actor(actorId: number, x: number, z: number): number;
+  _cc_line_clear(
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    r: number
+  ): number;
+  _cc_tick(): number;
+  _cc_checksum_hex(): number;
+
+  _cc_actors_ptr(): number;
+  _cc_actor_count(): number;
+  _cc_projs_ptr(): number;
+  _cc_proj_count(): number;
+  _cc_hazards_ptr(): number;
+  _cc_hazard_count(): number;
+  _cc_events_ptr(): number;
+  _cc_event_count(): number;
+  _cc_shapes_ptr(): number;
+  _cc_shape_count(): number;
+
+  _cc_move_name(moveId: number): number;
+  _cc_kind_name(kindId: number): number;
+  _cc_seams_json(): number;
+  _cc_chest_json(heroId: number, chestIdx: number): number;
+  _cc_inventory_json(heroId: number): number;
+  _cc_cooldowns_json(actorId: number): number;
+  _cc_raid_outcome(heroId: number): number;
+  _cc_run_replay(scriptPtr: number): number;
+}
+
+type ModuleFactory = (opts?: Record<string, unknown>) => Promise<CombatCoreModule>;
+
+export interface WasmBridgeOptions {
+  wasmUrl?: string;
+  nodeMode?: boolean;
+}
+
+function isNodeRuntime(explicit?: boolean): boolean {
+  if (explicit !== undefined) {
+    return explicit;
+  }
+  return (
+    typeof process !== 'undefined' &&
+    typeof process.versions?.node === 'string' &&
+    typeof window === 'undefined'
+  );
+}
+
+async function loadCombatCoreModule(opts?: WasmBridgeOptions): Promise<CombatCoreModule> {
+  const nodeMode = isNodeRuntime(opts?.nodeMode);
+
+  if (nodeMode) {
+    const [{ pathToFileURL }, pathMod] = await Promise.all([
+      import('node:url'),
+      import('node:path'),
+    ]);
+    let jsPath = opts?.wasmUrl;
+    if (!jsPath) {
+      const thisDir = pathMod.dirname(new URL(import.meta.url).pathname);
+      jsPath = pathMod.resolve(thisDir, '../../public/wasm/combat_core.js');
+    }
+    const importHref = jsPath.startsWith('file://') ? jsPath : pathToFileURL(jsPath).href;
+    const modExports = (await import(/* @vite-ignore */ importHref)) as {
+      default: ModuleFactory;
+    };
+    return modExports.default();
+  }
+
+  const rawUrl = opts?.wasmUrl ?? './wasm/combat_core.js';
+  const jsUrl = new URL(rawUrl, window.location.href).href;
+  const baseDir = jsUrl.slice(0, jsUrl.lastIndexOf('/') + 1);
+  const modExports = (await import(/* @vite-ignore */ jsUrl)) as {
+    default: ModuleFactory;
+  };
+  return modExports.default({
+    locateFile: (file: string) => `${baseDir}${file}`,
+  });
+}
+
+class WasmSimBridge implements SimBridge {
+  ready = false;
+  private mod: CombatCoreModule;
+  private moveNameCache = new Map<number, string>();
+  private kindNameCache = new Map<number, string>();
+
+  constructor(mod: CombatCoreModule) {
+    this.mod = mod;
+    this.ready = true;
+  }
+
+  private withCString<T>(text: string, fn: (ptr: number) => T): T {
+    const byteLen = this.mod.lengthBytesUTF8(text) + 1;
+    const ptr = this.mod._malloc(byteLen);
+    if (ptr === 0) {
+      throw new Error(`WASM _malloc(${byteLen}) failed`);
+    }
+    try {
+      this.mod.stringToUTF8(text, ptr, byteLen);
+      return fn(ptr);
+    } finally {
+      this.mod._free(ptr);
+    }
+  }
+
+  private lastError(): string {
+    return this.mod.UTF8ToString(this.mod._cc_last_error());
+  }
+
+  init(posesBundleJson: string): void {
+    this.moveNameCache.clear();
+    this.kindNameCache.clear();
+    const ok = this.withCString(posesBundleJson, (ptr) => this.mod._cc_init_poses(ptr));
+    if (!ok) {
+      throw new Error(`cc_init_poses failed: ${this.lastError()}`);
+    }
+  }
+
+  loadLevel(arenaJson: string): void {
+    const ok = this.withCString(arenaJson, (ptr) => this.mod._cc_load_level(ptr));
+    if (!ok) {
+      throw new Error(`cc_load_level failed: ${this.lastError()}`);
+    }
+  }
+
+  startRaid(classKind: PlayerClassId, seed = 1337): number {
+    const heroId = this.withCString(classKind, (ptr) =>
+      this.mod._cc_start_raid(ptr, seed >>> 0)
+    );
+    if (heroId < 0) {
+      throw new Error(`cc_start_raid("${classKind}") failed: ${this.lastError()}`);
+    }
+    return heroId;
+  }
+
+  setInputAndStep(heroId: number, input: FrameInput): void {
+    this.mod._cc_set_input_and_step(
+      heroId | 0,
+      input.moveX,
+      input.moveZ,
+      input.aimYaw,
+      input.cmdMask >>> 0
+    );
+  }
+
+  pushRaidAction(
+    actorId: number,
+    op: number,
+    place: number,
+    index: number,
+    slot: number,
+    seam: number,
+    count = 0
+  ): void {
+    this.mod._cc_push_raid_action(
+      actorId | 0,
+      op | 0,
+      place | 0,
+      index | 0,
+      slot | 0,
+      seam | 0,
+      count | 0
+    );
+  }
+
+  teleportActor(actorId: number, x: number, z: number): void {
+    this.mod._cc_teleport_actor(actorId | 0, x, z);
+  }
+
+  getTick(): number {
+    return this.mod._cc_tick();
+  }
+
+  getChecksumHex(): string {
+    return this.mod.UTF8ToString(this.mod._cc_checksum_hex());
+  }
+
+  getMoveName(moveId: number): string {
+    if (moveId < 0) {
+      return '';
+    }
+    const cached = this.moveNameCache.get(moveId);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const name = this.mod.UTF8ToString(this.mod._cc_move_name(moveId | 0));
+    this.moveNameCache.set(moveId, name);
+    return name;
+  }
+
+  getKindName(kindId: number): string {
+    if (kindId < 0) {
+      return '';
+    }
+    const cached = this.kindNameCache.get(kindId);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const name = this.mod.UTF8ToString(this.mod._cc_kind_name(kindId | 0));
+    this.kindNameCache.set(kindId, name);
+    return name;
+  }
+
+  getActors(): ActorSnapshot[] {
+    const count = this.mod._cc_actor_count();
+    if (count <= 0) {
+      return [];
+    }
+    const base = this.mod._cc_actors_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const out: ActorSnapshot[] = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const o = base + i * ACTOR_STRIDE;
+      const kindId = f32[o + 1] | 0;
+      const moveId = f32[o + 12] | 0;
+      out[i] = {
+        id: f32[o + 0] | 0,
+        kindId,
+        kind: this.getKindName(kindId),
+        active: f32[o + 2] !== 0,
+        team: f32[o + 3] | 0,
+        hp: f32[o + 4],
+        maxHp: f32[o + 5],
+        ko: f32[o + 6] !== 0,
+        x: f32[o + 7],
+        y: f32[o + 8],
+        z: f32[o + 9],
+        faceX: f32[o + 10],
+        faceZ: f32[o + 11],
+        moveId,
+        moveName: this.getMoveName(moveId),
+        moveFrame: f32[o + 13] | 0,
+        moveDuration: f32[o + 14] | 0,
+        moveActiveStart: f32[o + 15] | 0,
+        moveActiveEnd: f32[o + 16] | 0,
+        heldMask: f32[o + 17] | 0,
+        stamina: f32[o + 18],
+        mana: f32[o + 19],
+        reactPhase: f32[o + 20] | 0,
+        reactFrame: f32[o + 21] | 0,
+        wakeState: f32[o + 22] | 0,
+        walkSpeed: f32[o + 23],
+      };
+    }
+    return out;
+  }
+
+  getProjectiles(): ProjectileSnapshot[] {
+    const count = this.mod._cc_proj_count();
+    if (count <= 0) {
+      return [];
+    }
+    const base = this.mod._cc_projs_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const out: ProjectileSnapshot[] = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const o = base + i * PROJ_STRIDE;
+      out[i] = {
+        id: f32[o + 0] | 0,
+        owner: f32[o + 1] | 0,
+        team: f32[o + 2] | 0,
+        x: f32[o + 3],
+        y: f32[o + 4],
+        z: f32[o + 5],
+        vx: f32[o + 6],
+        vz: f32[o + 7],
+        radius: f32[o + 8],
+        kind: f32[o + 9] | 0,
+      };
+    }
+    return out;
+  }
+
+  getHazards(): HazardSnapshot[] {
+    const count = this.mod._cc_hazard_count();
+    if (count <= 0) {
+      return [];
+    }
+    const base = this.mod._cc_hazards_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const out: HazardSnapshot[] = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const o = base + i * HAZARD_STRIDE;
+      out[i] = {
+        id: f32[o + 0] | 0,
+        owner: f32[o + 1] | 0,
+        team: f32[o + 2] | 0,
+        x: f32[o + 3],
+        z: f32[o + 4],
+        radius: f32[o + 5],
+        active: f32[o + 6] !== 0,
+        progress: f32[o + 7],
+      };
+    }
+    return out;
+  }
+
+  getEvents(): SimEvent[] {
+    const count = this.mod._cc_event_count();
+    if (count <= 0) {
+      return [];
+    }
+    const base = this.mod._cc_events_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const out: SimEvent[] = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const o = base + i * EVENT_STRIDE;
+      out[i] = {
+        tick: f32[o + 0] | 0,
+        type: f32[o + 1] | 0,
+        actor: f32[o + 2] | 0,
+        other: f32[o + 3] | 0,
+        move: f32[o + 4] | 0,
+        value: f32[o + 5] | 0,
+        value2: f32[o + 6] | 0,
+        reaction: f32[o + 7] | 0,
+        detail: f32[o + 8] | 0,
+        x: f32[o + 9],
+        z: f32[o + 10],
+        damage: f32[o + 11],
+      };
+    }
+    return out;
+  }
+
+  getDebugShapes(): DebugShape[] {
+    const count = this.mod._cc_shape_count();
+    if (count <= 0) {
+      return [];
+    }
+    const base = this.mod._cc_shapes_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const out: DebugShape[] = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const o = base + i * SHAPE_STRIDE;
+      out[i] = {
+        actorId: f32[o + 0] | 0,
+        isHurtbox: f32[o + 1] !== 0,
+        kind: (f32[o + 2] | 0) as ShapeKind,
+        ax: f32[o + 3],
+        ay: f32[o + 4],
+        az: f32[o + 5],
+        bx: f32[o + 6],
+        by: f32[o + 7],
+        bz: f32[o + 8],
+        radius: f32[o + 9],
+        inner: f32[o + 10],
+        angleFrom: f32[o + 11],
+        angleTo: f32[o + 12],
+        active: f32[o + 13] !== 0,
+      };
+    }
+    return out;
+  }
+
+  getActorHitboxes(actorId: number): DebugShape[] {
+    const count = this.mod._cc_shape_count();
+    if (count <= 0) {
+      return [];
+    }
+    const base = this.mod._cc_shapes_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const out: DebugShape[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const o = base + i * SHAPE_STRIDE;
+      if ((f32[o + 0] | 0) !== actorId || f32[o + 1] !== 0) {
+        continue;
+      }
+      out.push({
+        actorId,
+        isHurtbox: false,
+        kind: (f32[o + 2] | 0) as ShapeKind,
+        ax: f32[o + 3],
+        ay: f32[o + 4],
+        az: f32[o + 5],
+        bx: f32[o + 6],
+        by: f32[o + 7],
+        bz: f32[o + 8],
+        radius: f32[o + 9],
+        inner: f32[o + 10],
+        angleFrom: f32[o + 11],
+        angleTo: f32[o + 12],
+        active: f32[o + 13] !== 0,
+      });
+    }
+    return out;
+  }
+
+  lineClear(
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    r = 0.05
+  ): boolean {
+    return this.mod._cc_line_clear(x0, y0, z0, x1, y1, z1, r) !== 0;
+  }
+
+  getSeams(): SeamInfo[] {
+    const text = this.mod.UTF8ToString(this.mod._cc_seams_json());
+    return JSON.parse(text) as SeamInfo[];
+  }
+
+  getChestInfo(heroId: number, chestIdx: number): ChestContainerInfo {
+    const text = this.mod.UTF8ToString(this.mod._cc_chest_json(heroId | 0, chestIdx | 0));
+    return JSON.parse(text) as ChestContainerInfo;
+  }
+
+  getHeroInventory(heroId: number): HeroInventoryInfo {
+    const text = this.mod.UTF8ToString(this.mod._cc_inventory_json(heroId | 0));
+    return JSON.parse(text) as HeroInventoryInfo;
+  }
+
+  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number } {
+    const text = this.mod.UTF8ToString(this.mod._cc_cooldowns_json(actorId | 0));
+    return JSON.parse(text) as { q: number; e: number; r: number; tonic: number };
+  }
+
+  getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen' {
+    const code = this.mod._cc_raid_outcome(heroId | 0);
+    if (code === 1) {
+      return 'extracted';
+    }
+    if (code === 2) {
+      return 'fallen';
+    }
+    return 'playing';
+  }
+
+  runReplayScript(scriptJson: string): {
+    tick: number;
+    checksum: string;
+    ok: boolean;
+    error: string;
+  } {
+    const text = this.withCString(scriptJson, (ptr) =>
+      this.mod.UTF8ToString(this.mod._cc_run_replay(ptr))
+    );
+    return JSON.parse(text) as {
+      tick: number;
+      checksum: string;
+      ok: boolean;
+      error: string;
+    };
+  }
+}
+
+export async function createWasmSimBridge(opts?: WasmBridgeOptions): Promise<SimBridge> {
+  const mod = await loadCombatCoreModule(opts);
+  return new WasmSimBridge(mod);
+}

@@ -5,6 +5,7 @@ web/dist/
 web/node_modules/
 web/test-results/
 web/playwright-report/
+web/qa-screenshots/
 web/public/wasm/
 web/public/poses-bundle.json
 web/src/generated/

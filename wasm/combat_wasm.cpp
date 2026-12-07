@@ -1,0 +1,984 @@
+// Emscripten C ABI bridge wrapping combat_core for Riftide Web.
+// Compiled with -ffp-contract=off -fno-fast-math -fno-exceptions -DJSON_NOEXCEPTION.
+#include "combat/defs.h"
+#include "combat/events.h"
+#include "combat/gear_tiers.h"
+#include "combat/raid.h"
+#include "combat/replay.h"
+#include "combat/search.h"
+#include "combat/stacks.h"
+#include "combat/state.h"
+#include "combat/world.h"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#define CC_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+#define CC_EXPORT
+#endif
+
+namespace {
+
+using nlohmann::json;
+
+// Exact strides matching web/src/sim/types.ts
+constexpr int kActorStride = 24;
+constexpr int kProjStride = 10;
+constexpr int kHazardStride = 8;
+constexpr int kEventStride = 12;
+constexpr int kShapeStride = 14;
+constexpr int kMaxEvents = 256;
+constexpr int kMaxShapes = 512;
+
+// Pre-allocated zero-copy flat buffers in WASM linear memory
+float g_actors[combat::kMaxActors * kActorStride] = {};
+int g_actor_count = 0;
+
+float g_projs[combat::kMaxProjectiles * kProjStride] = {};
+int g_proj_count = 0;
+
+float g_hazards[combat::kMaxHazards * kHazardStride] = {};
+int g_hazard_count = 0;
+
+float g_events[kMaxEvents * kEventStride] = {};
+int g_event_count = 0;
+
+float g_shapes[kMaxShapes * kShapeStride] = {};
+int g_shape_count = 0;
+
+// Cached worlds so level load and raid reset are instant
+std::unique_ptr<combat::World> g_base_world;
+std::unique_ptr<combat::World> g_level_world;
+std::unique_ptr<combat::World> g_world;
+
+// Item id -> human-readable display name parsed from poses/items.json
+std::unordered_map<std::string, std::string> g_item_display_names;
+
+// Track hero player_slot from cc_start_raid so outcome queries work after despawn/extraction
+int g_hero_actor_id = -1;
+int g_hero_player_slot = -1;
+
+// Static string buffers returned across the C ABI
+std::string g_last_error;
+std::string g_checksum_str;
+std::string g_json_buf;
+
+// Maps combat_core EventType -> web/src/sim/types.ts EV constants (-1 = skip)
+int map_event_type(int32_t t) {
+	switch (t) {
+		case combat::EV_MOVE_START:       return 0;
+		case combat::EV_HIT:              return 1;
+		case combat::EV_EVADE:            return 2;
+		case combat::EV_DODGE_FAILED:     return 3;
+		case combat::EV_COOLDOWN_BLOCKED: return 4;
+		case combat::EV_KO:               return 5;
+		case combat::EV_BLOCKED:          return 6;
+		case combat::EV_GUARD_BREAK:      return 7;
+		case combat::EV_HEAL:             return 8;
+		case combat::EV_PHASE:            return 9;
+		case combat::EV_HAZARD:           return 10;
+		case combat::EV_HAZARD_BURST:     return 11;
+		case combat::EV_MANA_BLOCKED:     return 12;
+		case combat::EV_SPAWN:            return 13;
+		case combat::EV_DESPAWN:          return 14;
+		case combat::EV_BODY:             return 15;
+		case combat::EV_ITEM:             return 16;
+		case combat::EV_ITEM_REFUSED:     return 17;
+		case combat::EV_SEAM_CHANNEL:     return 18;
+		case combat::EV_SEAM_CHANNEL_END: return 19;
+		case combat::EV_SEAM_OPEN:        return 20;
+		case combat::EV_SEAM_SHUT:        return 21;
+		case combat::EV_SEAM_READY:       return 22;
+		case combat::EV_EXTRACT:          return 23;
+		case combat::EV_RAID_END:         return 24;
+		case combat::EV_PROJECTILE:       return 25;
+		case combat::EV_PROJECTILE_END:   return 26;
+		case combat::EV_DOWN:             return 27;
+		case combat::EV_REVIVE:           return 28;
+		case combat::EV_REVIVED:          return 29;
+		case combat::EV_DOWN_OUT:         return 30;
+		case combat::EV_SEARCH_OPEN:      return 31;
+		case combat::EV_SEARCH_REVEAL:    return 32;
+		case combat::EV_SEARCH_CLOSE:     return 33;
+		default:                          return -1;
+	}
+}
+
+const char *ui_item_kind(const combat::ItemDef &def) {
+	switch (def.kind) {
+		case combat::ITEM_WEAPON:   return "weapon";
+		case combat::ITEM_ARMOUR:
+			return (def.slot == combat::WORN_SHIELD && !def.quiver) ? "shield" : "armor";
+		case combat::ITEM_POTION:   return "consumable";
+		case combat::ITEM_VALUABLE: return "valuable";
+		case combat::ITEM_KEY:      return "key";
+		default:                    return "unknown";
+	}
+}
+
+std::string item_display_name(const std::string &id) {
+	auto it = g_item_display_names.find(id);
+	if (it != g_item_display_names.end() && !it->second.empty()) {
+		return it->second;
+	}
+	return id;
+}
+
+json make_slot_json(int slot_idx, const combat::ItemRef &ref, const std::vector<combat::ItemDef> &defs, bool revealed) {
+	if (!revealed || ref.def < 0 || ref.def >= static_cast<int>(defs.size())) {
+		return json{
+			{"slot", slot_idx},
+			{"itemId", -1},
+			{"name", ""},
+			{"displayName", "???"},
+			{"kind", "unknown"},
+			{"wornSlot", ""},
+			{"tier", 0},
+			{"value", 0},
+			{"count", 1},
+			{"revealed", false},
+		};
+	}
+	const combat::ItemDef &d = defs[ref.def];
+	return json{
+		{"slot", slot_idx},
+		{"itemId", static_cast<int>(ref.def)},
+		{"name", d.id},
+		{"displayName", item_display_name(d.id)},
+		{"kind", ui_item_kind(d)},
+		{"wornSlot", d.slot >= 0 ? combat::worn_slot_name(d.slot) : ""},
+		{"tier", d.tier},
+		{"value", d.value},
+		{"count", combat::item_count(ref)},
+		{"revealed", true},
+	};
+}
+
+void write_shape(int actor_id, bool is_hurtbox, const combat::WorldShape &sh) {
+	if (g_shape_count >= kMaxShapes) {
+		return;
+	}
+	float *dst = g_shapes + g_shape_count * kShapeStride;
+	dst[0] = static_cast<float>(actor_id);
+	dst[1] = is_hurtbox ? 1.0f : 0.0f;
+	dst[2] = static_cast<float>(static_cast<int>(sh.shape));
+	dst[3] = sh.a.x;
+	dst[4] = sh.a.y;
+	dst[5] = sh.a.z;
+	dst[6] = sh.b.x;
+	dst[7] = sh.b.y;
+	dst[8] = sh.b.z;
+	dst[9] = sh.radius;
+	dst[10] = sh.inner;
+	dst[11] = sh.angle_from;
+	dst[12] = sh.angle_to;
+	dst[13] = sh.active ? 1.0f : 0.0f;
+	++g_shape_count;
+}
+
+void snapshot_buffers() {
+	g_actor_count = 0;
+	g_proj_count = 0;
+	g_hazard_count = 0;
+	g_shape_count = 0;
+
+	if (!g_world) {
+		return;
+	}
+
+	const combat::State &st = g_world->state();
+	const combat::GameData &gd = g_world->data();
+	const int move_count = static_cast<int>(gd.moves.size());
+	std::vector<combat::WorldShape> hit_shapes;
+
+	// Actors + DebugShapes
+	for (int i = 0; i < st.actor_count && i < combat::kMaxActors; ++i) {
+		const combat::ActorState &a = st.actors[i];
+		if (!a.active) {
+			continue;
+		}
+		const bool hidden = g_world->hidden(i);
+		float *dst = g_actors + g_actor_count * kActorStride;
+		const bool has_move = a.move >= 0 && a.move < move_count;
+		const combat::MoveDef *md = has_move ? &gd.moves[a.move] : nullptr;
+		const float world_y = a.pos.y + g_world->ground_at(a.pos.x, a.pos.z);
+
+		dst[0] = static_cast<float>(i);
+		dst[1] = static_cast<float>(a.kind);
+		dst[2] = hidden ? 0.0f : 1.0f;
+		dst[3] = static_cast<float>(a.team);
+		dst[4] = static_cast<float>(a.hp);
+		dst[5] = static_cast<float>(a.max_hp);
+		dst[6] = a.ko ? 1.0f : 0.0f;
+		dst[7] = a.pos.x;
+		dst[8] = world_y;
+		dst[9] = a.pos.z;
+		dst[10] = a.face_x;
+		dst[11] = a.face_z;
+		dst[12] = static_cast<float>(a.move);
+		dst[13] = static_cast<float>(a.move_frame);
+		dst[14] = md ? static_cast<float>(md->total()) : 0.0f;
+		dst[15] = md ? static_cast<float>(md->first_active()) : 0.0f;
+		dst[16] = md ? static_cast<float>(md->last_active()) : 0.0f;
+		dst[17] = static_cast<float>(a.held);
+		dst[18] = a.stamina;
+		dst[19] = a.mana;
+		dst[20] = static_cast<float>(a.react_phase);
+		dst[21] = static_cast<float>(a.react_frame);
+		dst[22] = static_cast<float>(a.wake);
+		dst[23] = a.walk_mps;
+		++g_actor_count;
+
+		if (!hidden) {
+			write_shape(i, true, g_world->hurtbox(i));
+			g_world->hitboxes(i, hit_shapes);
+			for (const combat::WorldShape &hs : hit_shapes) {
+				write_shape(i, false, hs);
+			}
+		}
+	}
+
+	// Projectiles
+	for (int i = 0; i < combat::kMaxProjectiles; ++i) {
+		const combat::ProjectileState &pr = st.projectiles[i];
+		if (!pr.active) {
+			continue;
+		}
+		float radius = 0.15f;
+		int proj_kind = 1; // 0 = arrow, 1 = arcane/magic, 2 = other
+		if (pr.move >= 0 && pr.move < move_count) {
+			const combat::MoveDef &md = gd.moves[pr.move];
+			if (pr.def >= 0 && pr.def < static_cast<int>(md.projectiles.size())) {
+				radius = md.projectiles[pr.def].radius;
+			}
+			if (md.scales_with == combat::POWER_ARROW) {
+				proj_kind = 0;
+			} else if (md.scales_with == combat::POWER_ARCANE) {
+				proj_kind = 1;
+			} else {
+				proj_kind = 2;
+			}
+		}
+		float *dst = g_projs + g_proj_count * kProjStride;
+		dst[0] = static_cast<float>(i);
+		dst[1] = static_cast<float>(pr.owner);
+		dst[2] = static_cast<float>(pr.team);
+		dst[3] = pr.pos.x;
+		dst[4] = pr.pos.y;
+		dst[5] = pr.pos.z;
+		dst[6] = pr.vel.x;
+		dst[7] = pr.vel.z;
+		dst[8] = radius;
+		dst[9] = static_cast<float>(proj_kind);
+		++g_proj_count;
+	}
+
+	// Hazards
+	for (int i = 0; i < combat::kMaxHazards; ++i) {
+		const combat::HazardState &h = st.hazards[i];
+		if (!h.active) {
+			continue;
+		}
+		const int team = g_world->valid_actor(h.owner) ? st.actors[h.owner].team : 0;
+		const float radius = g_world->hazard_radius(h);
+		const float progress = h.fuse_total > 0
+			? std::clamp(1.0f - static_cast<float>(h.fuse_left) / static_cast<float>(h.fuse_total), 0.0f, 1.0f)
+			: 1.0f;
+		float *dst = g_hazards + g_hazard_count * kHazardStride;
+		dst[0] = static_cast<float>(i);
+		dst[1] = static_cast<float>(h.owner);
+		dst[2] = static_cast<float>(team);
+		dst[3] = h.x;
+		dst[4] = h.z;
+		dst[5] = radius;
+		dst[6] = 1.0f;
+		dst[7] = progress;
+		++g_hazard_count;
+	}
+}
+
+void drain_events_to_buffer() {
+	g_event_count = 0;
+	if (!g_world) {
+		return;
+	}
+	const combat::State &st = g_world->state();
+	const std::vector<combat::Event> events = g_world->drain_events();
+	for (const combat::Event &e : events) {
+		if (g_event_count >= kMaxEvents) {
+			break;
+		}
+		const int mapped = map_event_type(e.type);
+		if (mapped < 0) {
+			continue;
+		}
+		float ex = e.x;
+		float ez = e.z;
+		if (ex == 0.0f && ez == 0.0f) {
+			if (e.type == combat::EV_HIT && g_world->valid_actor(e.other)) {
+				ex = st.actors[e.other].pos.x;
+				ez = st.actors[e.other].pos.z;
+			} else if (g_world->valid_actor(e.actor)) {
+				ex = st.actors[e.actor].pos.x;
+				ez = st.actors[e.actor].pos.z;
+			}
+		}
+		float *dst = g_events + g_event_count * kEventStride;
+		dst[0] = static_cast<float>(e.tick);
+		dst[1] = static_cast<float>(mapped);
+		dst[2] = static_cast<float>(e.actor);
+		dst[3] = static_cast<float>(e.other);
+		dst[4] = static_cast<float>(e.move);
+		dst[5] = static_cast<float>(e.value);
+		dst[6] = static_cast<float>(e.value2);
+		dst[7] = static_cast<float>(e.reaction);
+		dst[8] = static_cast<float>(e.detail);
+		dst[9] = ex;
+		dst[10] = ez;
+		dst[11] = (e.type == combat::EV_HIT) ? static_cast<float>(e.value) : 0.0f;
+		++g_event_count;
+	}
+}
+
+int resolve_player_slot(int actor_id) {
+	if (!g_world) {
+		return -1;
+	}
+	if (g_world->valid_actor(actor_id)) {
+		const int slot = g_world->state().actors[actor_id].player_slot;
+		if (slot >= 0 && slot < combat::kMaxPlayers) {
+			return slot;
+		}
+	}
+	if (actor_id == g_hero_actor_id && g_hero_player_slot >= 0 && g_hero_player_slot < combat::kMaxPlayers) {
+		return g_hero_player_slot;
+	}
+	return -1;
+}
+
+int command_cooldown_ticks(int actor_id, int cmd) {
+	if (!g_world || !g_world->valid_actor(actor_id)) {
+		return 0;
+	}
+	const combat::ActorState &a = g_world->state().actors[actor_id];
+	std::vector<std::string> names;
+	g_world->actor_command_moves(actor_id, cmd, names);
+	if (names.empty()) {
+		return 0;
+	}
+	const auto &moves = g_world->data().moves;
+	for (const std::string &name : names) {
+		for (int m = 0; m < static_cast<int>(moves.size()) && m < combat::kMaxMoves; ++m) {
+			if (moves[m].name == name) {
+				return std::max(0, a.cooldown[m]);
+			}
+		}
+	}
+	return 0;
+}
+
+bool read_required_str(const json &obj, const char *key, std::string &out) {
+	auto it = obj.find(key);
+	if (it == obj.end() || !it->is_string()) {
+		g_last_error = std::string("poses bundle missing string key \"") + key + "\"";
+		return false;
+	}
+	out = it->get<std::string>();
+	return true;
+}
+
+void read_optional_str(const json &obj, const char *key, std::optional<std::string> &out) {
+	auto it = obj.find(key);
+	if (it != obj.end() && it->is_string()) {
+		out = it->get<std::string>();
+	} else {
+		out.reset();
+	}
+}
+
+void parse_item_display_names(const std::string &items_text) {
+	g_item_display_names.clear();
+	const json root = json::parse(items_text, nullptr, false);
+	if (root.is_discarded() || !root.is_object()) {
+		return;
+	}
+	auto items_it = root.find("items");
+	if (items_it == root.end() || !items_it->is_array()) {
+		return;
+	}
+	for (const json &entry : *items_it) {
+		if (!entry.is_object()) {
+			continue;
+		}
+		auto id_it = entry.find("id");
+		auto name_it = entry.find("name");
+		if (id_it != entry.end() && id_it->is_string() && name_it != entry.end() && name_it->is_string()) {
+			g_item_display_names[id_it->get<std::string>()] = name_it->get<std::string>();
+		}
+	}
+}
+
+} // namespace
+
+extern "C" {
+
+CC_EXPORT const char *cc_last_error() {
+	return g_last_error.c_str();
+}
+
+CC_EXPORT int cc_init_poses(const char *bundle_json) {
+	g_last_error.clear();
+	if (bundle_json == nullptr) {
+		g_last_error = "bundle_json is null";
+		return 0;
+	}
+	const json root = json::parse(bundle_json, nullptr, false);
+	if (root.is_discarded() || !root.is_object()) {
+		g_last_error = "invalid poses bundle JSON";
+		return 0;
+	}
+
+	combat::PoseTexts texts;
+
+	auto moves_it = root.find("moves");
+	if (moves_it == root.end() || !moves_it->is_object()) {
+		g_last_error = "poses bundle missing \"moves\" object";
+		return 0;
+	}
+	for (auto it = moves_it->begin(); it != moves_it->end(); ++it) {
+		if (it.value().is_string()) {
+			texts.moves[it.key()] = it.value().get<std::string>();
+		}
+	}
+
+	if (!read_required_str(root, "reactions", texts.reactions) ||
+		!read_required_str(root, "actors", texts.actors) ||
+		!read_required_str(root, "arena", texts.arena) ||
+		!read_required_str(root, "rules", texts.rules)) {
+		return 0;
+	}
+
+	read_optional_str(root, "sides", texts.sides);
+	read_optional_str(root, "items", texts.items);
+	read_optional_str(root, "raid", texts.raid);
+	read_optional_str(root, "net", texts.net);
+	read_optional_str(root, "progression", texts.progression);
+	read_optional_str(root, "skill_rules", texts.skill_rules);
+	read_optional_str(root, "classes", texts.classes);
+	read_optional_str(root, "balance", texts.balance);
+
+	auto skills_it = root.find("skills");
+	if (skills_it != root.end() && skills_it->is_object()) {
+		for (auto it = skills_it->begin(); it != skills_it->end(); ++it) {
+			if (it.value().is_string()) {
+				texts.skills[it.key()] = it.value().get<std::string>();
+			}
+		}
+	}
+
+	auto world = std::make_unique<combat::World>();
+	std::string err;
+	if (!combat::load_pose_texts(*world, texts, err)) {
+		g_last_error = err;
+		return 0;
+	}
+
+	if (texts.items.has_value()) {
+		parse_item_display_names(*texts.items);
+	} else {
+		g_item_display_names.clear();
+	}
+
+	g_base_world = std::move(world);
+	g_level_world = std::make_unique<combat::World>(*g_base_world);
+	g_world = std::make_unique<combat::World>(*g_base_world);
+	g_hero_actor_id = -1;
+	g_hero_player_slot = -1;
+	g_event_count = 0;
+	snapshot_buffers();
+	return 1;
+}
+
+CC_EXPORT int cc_load_level(const char *arena_json) {
+	g_last_error.clear();
+	if (!g_base_world) {
+		g_last_error = "cc_init_poses must be called before cc_load_level";
+		return 0;
+	}
+	if (arena_json == nullptr) {
+		g_last_error = "arena_json is null";
+		return 0;
+	}
+
+	auto next = std::make_unique<combat::World>(*g_base_world);
+	std::string err;
+	if (!combat::load_level(*next, arena_json, err)) {
+		g_last_error = err;
+		return 0;
+	}
+
+	g_level_world = std::make_unique<combat::World>(*next);
+	g_world = std::move(next);
+	g_hero_actor_id = -1;
+	g_hero_player_slot = -1;
+	g_event_count = 0;
+	snapshot_buffers();
+	return 1;
+}
+
+CC_EXPORT int cc_start_raid(const char *class_kind, uint32_t seed) {
+	g_last_error.clear();
+	if (!g_level_world) {
+		g_last_error = "cc_init_poses must be called before cc_start_raid";
+		return -1;
+	}
+	const std::string kind = (class_kind && class_kind[0] != '\0') ? std::string(class_kind) : std::string("player");
+
+	g_world = std::make_unique<combat::World>(*g_level_world);
+	g_world->set_seed(seed);
+
+	combat::Loadout loadout;
+	loadout.belt[0] = 2; // Non-raid fallback tonic count
+
+	if (g_world->raid_data().ready) {
+		const combat::ItemsDef &items = g_world->raid_data().items;
+		auto set_worn = [&](int slot, const char *id) {
+			if (id == nullptr || id[0] == '\0') {
+				return;
+			}
+			const int def = items.find(id);
+			if (def >= 0) {
+				loadout.worn[slot] = def;
+			}
+		};
+
+		if (kind == "player") {
+			set_worn(combat::WORN_WEAPON, "charter_sword");
+			set_worn(combat::WORN_SHIELD, "delvers_buckler");
+			set_worn(combat::WORN_HEAD, "iron_barbute");
+			set_worn(combat::WORN_BODY, "wardens_brigandine");
+		} else if (kind == "z_archer") {
+			set_worn(combat::WORN_WEAPON, "archer_bow");
+			set_worn(combat::WORN_SHIELD, "issue_quiver");
+			set_worn(combat::WORN_HEAD, "archer_hood");
+			set_worn(combat::WORN_BODY, "archer_outfit");
+		} else if (kind == "wizard") {
+			set_worn(combat::WORN_WEAPON, "wizard_staff");
+			set_worn(combat::WORN_HEAD, "wizard_headpiece");
+			set_worn(combat::WORN_BODY, "wizard_robes");
+		}
+
+		// Place 2 healing potions in bag slot 1 (leaving slot 0 open as the safe slot)
+		const int potion_def = items.find("healing_potion");
+		if (potion_def >= 0 && g_world->raid_data().rules.bag_slots > 1) {
+			loadout.bag[1] = potion_def;
+			loadout.bag_count[1] = 2;
+		}
+	}
+
+	std::optional<combat::SpawnSpot> spot;
+	const combat::ArenaDef &arena = g_world->data().arena;
+	if (arena.has_player_start) {
+		spot = combat::SpawnSpot{arena.start_x, arena.start_z, arena.start_yaw_deg};
+	} else if (g_world->raid_data().level.has_raid &&
+			!g_world->raid_data().level.squad_starts.empty() &&
+			!g_world->raid_data().level.squad_starts[0].empty()) {
+		const combat::RaidSpotDef &rs = g_world->raid_data().level.squad_starts[0][0];
+		spot = combat::SpawnSpot{rs.x, rs.z, rs.yaw_deg};
+	}
+
+	const int hero_id = g_world->spawn(kind, 1, loadout, spot);
+	if (hero_id < 0) {
+		g_last_error = g_world->last_error();
+		return -1;
+	}
+
+	g_hero_actor_id = hero_id;
+	g_hero_player_slot = g_world->state().actors[hero_id].player_slot;
+
+	if (!arena.spawns.empty()) {
+		if (g_world->spawn_level() < 0) {
+			g_last_error = g_world->last_error();
+			return -1;
+		}
+	}
+
+	// Step tick 1 once so raid chests are filled and initial actors settle cleanly
+	if (g_world->raid_data().level.has_raid && g_world->tick() == 0) {
+		g_world->step();
+	}
+
+	drain_events_to_buffer();
+	snapshot_buffers();
+	return hero_id;
+}
+
+CC_EXPORT void cc_set_input_and_step(int hero_id, float move_x, float move_z, float aim_yaw, uint32_t cmd_mask) {
+	if (!g_world) {
+		return;
+	}
+	const uint64_t next_tick = g_world->tick() + 1;
+	if (hero_id >= 0 && g_world->valid_actor(hero_id)) {
+		// Top-down camera: camera_yaw = 0 so move_x/move_z map directly to world East/South (+X/+Z),
+		// camera_pitch = 0 (level), aim_yaw = world aim yaw (det_atan2(-dx, -dz), 0 = -Z North).
+		g_world->set_move_input(hero_id, next_tick, move_x, move_z, 0.0f, 0.0f, aim_yaw, true);
+		for (int b = 0; b < combat::CMD_COUNT; ++b) {
+			if ((cmd_mask & (1u << b)) != 0u) {
+				g_world->push_command(hero_id, next_tick, b);
+			}
+		}
+	}
+	g_world->step();
+	drain_events_to_buffer();
+	snapshot_buffers();
+}
+
+CC_EXPORT int cc_push_raid_action(int actor_id, int op, int place, int index, int slot, int seam, int count) {
+	if (!g_world) {
+		return 0;
+	}
+	combat::RaidAction a;
+	a.op = op;
+	a.place = place;
+	a.index = index;
+	a.slot = slot;
+	a.seam = seam;
+	a.count = count;
+	return g_world->push_raid_action(g_world->tick() + 1, actor_id, a) ? 1 : 0;
+}
+
+CC_EXPORT int cc_teleport_actor(int actor_id, float x, float z) {
+	if (!g_world || !g_world->valid_actor(actor_id)) {
+		return 0;
+	}
+	auto st = std::make_unique<combat::State>(g_world->state());
+	st->actors[actor_id].pos.x = x;
+	st->actors[actor_id].pos.z = z;
+	st->actors[actor_id].pos.y = 0.0f;
+	st->actors[actor_id].vel = combat::Vec3{};
+	st->actors[actor_id].walk_mps = 0.0f;
+	g_world->restore(*st);
+	snapshot_buffers();
+	return 1;
+}
+
+CC_EXPORT int cc_line_clear(float x0, float y0, float z0, float x1, float y1, float z1, float r) {
+	if (!g_world) {
+		return 0;
+	}
+	combat::Vec3 blocked{};
+	return g_world->line_clear(x0, y0, z0, x1, y1, z1, r, blocked) ? 1 : 0;
+}
+
+CC_EXPORT int cc_tick() {
+	return g_world ? static_cast<int>(g_world->tick()) : 0;
+}
+
+CC_EXPORT const char *cc_checksum_hex() {
+	if (!g_world) {
+		g_checksum_str = "0000000000000000";
+		return g_checksum_str.c_str();
+	}
+	g_checksum_str = combat::checksum_hex(g_world->checksum());
+	return g_checksum_str.c_str();
+}
+
+CC_EXPORT float *cc_actors_ptr() { return g_actors; }
+CC_EXPORT int cc_actor_count() { return g_actor_count; }
+
+CC_EXPORT float *cc_projs_ptr() { return g_projs; }
+CC_EXPORT int cc_proj_count() { return g_proj_count; }
+
+CC_EXPORT float *cc_hazards_ptr() { return g_hazards; }
+CC_EXPORT int cc_hazard_count() { return g_hazard_count; }
+
+CC_EXPORT float *cc_events_ptr() { return g_events; }
+CC_EXPORT int cc_event_count() { return g_event_count; }
+
+CC_EXPORT float *cc_shapes_ptr() { return g_shapes; }
+CC_EXPORT int cc_shape_count() { return g_shape_count; }
+
+CC_EXPORT const char *cc_move_name(int move_id) {
+	if (!g_world) {
+		return "";
+	}
+	const auto &moves = g_world->data().moves;
+	if (move_id < 0 || move_id >= static_cast<int>(moves.size())) {
+		return "";
+	}
+	return moves[move_id].name.c_str();
+}
+
+CC_EXPORT const char *cc_kind_name(int kind_id) {
+	if (!g_world) {
+		return "";
+	}
+	const auto &kinds = g_world->data().kinds;
+	if (kind_id < 0 || kind_id >= static_cast<int>(kinds.size())) {
+		return "";
+	}
+	return kinds[kind_id].name.c_str();
+}
+
+CC_EXPORT const char *cc_seams_json() {
+	if (!g_world || !g_world->raid_data().level.has_raid) {
+		g_json_buf = "[]";
+		return g_json_buf.c_str();
+	}
+
+	const combat::RaidLevelDef &level = g_world->raid_data().level;
+	const combat::SeamDef &sdef = g_world->raid_data().rules.seam;
+	const combat::RaidState &raid = g_world->raid_state();
+	const combat::State &st = g_world->state();
+
+	json arr = json::array();
+	for (int n = 0; n < combat::kSeams; ++n) {
+		const combat::SeamState &ss = raid.seams[n];
+		int channeler = -1;
+		float channel_progress = 0.0f;
+
+		for (int i = 0; i < st.actor_count && i < combat::kMaxActors; ++i) {
+			const combat::ActorState &a = st.actors[i];
+			if (!a.active || a.player_slot < 0 || a.player_slot >= combat::kMaxPlayers) {
+				continue;
+			}
+			const combat::RaidPlayerState &rp = raid.players[a.player_slot];
+			if (rp.channel_seam == n) {
+				channeler = i;
+				channel_progress = sdef.channel_ticks > 0
+					? std::clamp(static_cast<float>(rp.channel_ticks) / static_cast<float>(sdef.channel_ticks), 0.0f, 1.0f)
+					: 1.0f;
+				break;
+			}
+		}
+
+		// Map combat::SeamPhase (0=DORMANT, 1=OPEN, 2=SHUT) -> types.ts SEAM_STATE (0=DORMANT, 1=CHANNELING, 2=OPEN, 3=SHUT)
+		int ui_state = 0;
+		int open_ticks_left = 0;
+		if (ss.phase == combat::SEAM_OPEN) {
+			ui_state = 2;
+			open_ticks_left = ss.ticks_left;
+		} else if (ss.phase == combat::SEAM_SHUT) {
+			ui_state = 3;
+			open_ticks_left = 0;
+		} else if (channeler >= 0) {
+			ui_state = 1;
+		} else {
+			ui_state = 0;
+		}
+
+		arr.push_back(json{
+			{"index", n},
+			{"x", level.seams[n].x},
+			{"z", level.seams[n].z},
+			{"state", ui_state},
+			{"channelProgress", channel_progress},
+			{"openTicksLeft", open_ticks_left},
+			{"channeler", channeler},
+		});
+	}
+
+	g_json_buf = arr.dump();
+	return g_json_buf.c_str();
+}
+
+CC_EXPORT const char *cc_chest_json(int hero_id, int chest_idx) {
+	if (!g_world || !g_world->raid_data().ready || chest_idx < 0 || chest_idx >= combat::kMaxChests) {
+		g_json_buf = R"({"index":-1,"x":0,"z":0,"opened":false,"scanning":false,"slots":[]})";
+		return g_json_buf.c_str();
+	}
+
+	const combat::RaidState &raid = g_world->raid_state();
+	const combat::ContainerState &c = raid.chests[chest_idx];
+	const combat::SearchState &search = g_world->search_state();
+	const std::vector<combat::ItemDef> &defs = g_world->raid_data().items.items;
+	const int container_slots = std::min(g_world->raid_data().rules.container_slots, combat::kMaxContainerSlots);
+	const int player_slot = resolve_player_slot(hero_id);
+
+	bool opened = false;
+	bool scanning = false;
+	if (player_slot >= 0) {
+		const combat::SearchOpen &so = search.open[player_slot];
+		const bool is_open_now = (so.place == combat::PLACE_CHEST && so.index == chest_idx);
+		const uint8_t cursor = search.chest[player_slot][chest_idx];
+		opened = is_open_now || cursor > 0;
+		scanning = is_open_now && cursor != combat::kSearchDone;
+	}
+
+	float cx = c.x;
+	float cz = c.z;
+	if (!c.active && chest_idx < static_cast<int>(g_world->raid_data().level.chests.size())) {
+		cx = g_world->raid_data().level.chests[chest_idx].spot.x;
+		cz = g_world->raid_data().level.chests[chest_idx].spot.z;
+	}
+
+	json slots = json::array();
+	if (c.active) {
+		for (int k = 0; k < container_slots; ++k) {
+			if (c.items[k].def < 0) {
+				continue;
+			}
+			const bool revealed = (player_slot >= 0)
+				? g_world->search_revealed(player_slot, combat::PLACE_CHEST, chest_idx, k)
+				: false;
+			slots.push_back(make_slot_json(k, c.items[k], defs, revealed));
+		}
+	}
+
+	json obj{
+		{"index", chest_idx},
+		{"x", cx},
+		{"z", cz},
+		{"opened", opened},
+		{"scanning", scanning},
+		{"slots", std::move(slots)},
+	};
+	g_json_buf = obj.dump();
+	return g_json_buf.c_str();
+}
+
+CC_EXPORT const char *cc_inventory_json(int hero_id) {
+	if (!g_world) {
+		g_json_buf = R"({"worn":{},"bag":[],"potions":0,"damagePermille":1000,"armourPermille":1000,"haulValue":0})";
+		return g_json_buf.c_str();
+	}
+
+	const int player_slot = resolve_player_slot(hero_id);
+	const bool valid = g_world->valid_actor(hero_id);
+	const int damage_permille = valid ? g_world->state().actors[hero_id].damage_permille : 1000;
+	const int armour_permille = valid ? g_world->state().actors[hero_id].armour_permille : 1000;
+
+	json worn = json::object();
+	json bag = json::array();
+	int potions = valid ? g_world->state().actors[hero_id].belt[0] : 0;
+	int haul_value = valid ? g_world->state().actors[hero_id].haul : 0;
+
+	if (player_slot >= 0 && g_world->raid_data().ready) {
+		const combat::RaidPlayerState &rp = g_world->raid_state().players[player_slot];
+		const combat::ItemsDef &items_def = g_world->raid_data().items;
+		const std::vector<combat::ItemDef> &defs = items_def.items;
+		const int bag_slots = std::min(g_world->raid_data().rules.bag_slots, combat::kMaxBagSlots);
+
+		for (int w = 0; w < combat::kWornSlots; ++w) {
+			const combat::ItemRef &r = rp.worn[w];
+			if (r.def >= 0 && r.def < static_cast<int>(defs.size())) {
+				worn[combat::worn_slot_name(w)] = defs[r.def].id;
+				haul_value += defs[r.def].value * combat::item_count(r);
+			}
+		}
+
+		for (int b = 0; b < bag_slots; ++b) {
+			const combat::ItemRef &r = rp.bag[b];
+			if (r.def >= 0 && r.def < static_cast<int>(defs.size())) {
+				bag.push_back(make_slot_json(b, r, defs, true));
+				haul_value += defs[r.def].value * combat::item_count(r);
+			}
+		}
+
+		if (g_world->raid_data().level.has_raid) {
+			potions = combat::potions_carried(items_def, rp, bag_slots);
+		}
+	}
+
+	json obj{
+		{"worn", std::move(worn)},
+		{"bag", std::move(bag)},
+		{"potions", potions},
+		{"damagePermille", damage_permille},
+		{"armourPermille", armour_permille},
+		{"haulValue", haul_value},
+	};
+	g_json_buf = obj.dump();
+	return g_json_buf.c_str();
+}
+
+CC_EXPORT const char *cc_cooldowns_json(int actor_id) {
+	json obj{
+		{"q", command_cooldown_ticks(actor_id, combat::CMD_SKILL_Q)},
+		{"e", command_cooldown_ticks(actor_id, combat::CMD_SKILL_E)},
+		{"r", command_cooldown_ticks(actor_id, combat::CMD_SKILL_R)},
+		{"tonic", command_cooldown_ticks(actor_id, combat::CMD_TONIC)},
+	};
+	g_json_buf = obj.dump();
+	return g_json_buf.c_str();
+}
+
+CC_EXPORT int cc_raid_outcome(int hero_id) {
+	if (!g_world) {
+		return 0;
+	}
+	const int player_slot = resolve_player_slot(hero_id);
+	if (g_world->raid_data().level.has_raid && player_slot >= 0) {
+		const int outcome = g_world->raid_state().players[player_slot].outcome;
+		if (outcome == combat::RAID_EXTRACTED) {
+			return 1;
+		}
+		if (outcome == combat::RAID_DIED || outcome == combat::RAID_TIMED_OUT) {
+			return 2;
+		}
+	}
+	if (g_world->valid_actor(hero_id) && g_world->state().actors[hero_id].ko) {
+		return 2;
+	}
+	return 0;
+}
+
+CC_EXPORT const char *cc_run_replay(const char *script_json) {
+	if (!g_base_world) {
+		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", "poses not initialized"}}.dump();
+		return g_json_buf.c_str();
+	}
+	if (script_json == nullptr) {
+		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", "script_json is null"}}.dump();
+		return g_json_buf.c_str();
+	}
+
+	combat::Script script;
+	std::string err;
+	if (!combat::parse_script(script_json, script, err)) {
+		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", err}}.dump();
+		return g_json_buf.c_str();
+	}
+
+	auto w = std::make_unique<combat::World>(*g_base_world);
+	if (!combat::spawn_script(*w, script, err)) {
+		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", err}}.dump();
+		return g_json_buf.c_str();
+	}
+
+	while (w->tick() < script.ticks) {
+		combat::apply_script_tick(*w, script, w->tick() + 1);
+		if (!w->step()) {
+			g_json_buf = json{
+				{"tick", static_cast<uint64_t>(w->tick())},
+				{"checksum", combat::checksum_hex(w->checksum())},
+				{"ok", false},
+				{"error", w->last_error()},
+			}.dump();
+			return g_json_buf.c_str();
+		}
+		w->drain_events();
+	}
+
+	const std::string hex = combat::checksum_hex(w->checksum());
+	const bool ok = combat::verify_script_checksums(*w, script, err);
+	g_json_buf = json{
+		{"tick", static_cast<uint64_t>(w->tick())},
+		{"checksum", hex},
+		{"ok", ok},
+		{"error", err},
+	}.dump();
+	return g_json_buf.c_str();
+}
+
+} // extern "C"

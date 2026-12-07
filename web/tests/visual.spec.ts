@@ -1,0 +1,289 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+
+const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SHOT_DIR = path.resolve(THIS_DIR, '../qa-screenshots');
+fs.mkdirSync(SHOT_DIR, { recursive: true });
+
+interface ErrorTracker {
+  errors: string[];
+}
+
+function attachErrorTracker(page: Page): ErrorTracker {
+  const tracker: ErrorTracker = { errors: [] };
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      tracker.errors.push(`console.error: ${msg.text()}`);
+    }
+  });
+  page.on('pageerror', (err) => {
+    tracker.errors.push(`pageerror: ${err.message}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      tracker.errors.push(`HTTP ${res.status()}: ${res.url()}`);
+    }
+  });
+  return tracker;
+}
+
+async function waitForRiftide(page: Page): Promise<void> {
+  await page.waitForFunction(() => Boolean((window as unknown as { __riftide?: { ready?: boolean } }).__riftide?.ready), {
+    timeout: 20000,
+  });
+}
+
+test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
+  test('Gate 2: ?debug=colliders top-down overview & zero drift', async ({ page }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?debug=colliders');
+    await waitForRiftide(page);
+
+    await page.evaluate(() => {
+      window.__riftide!.selectClass('player');
+      window.__riftide!.setTorchFog(false);
+      window.__riftide!.setDebugColliders(true);
+      window.__riftide!.setCameraOverview(true);
+      window.__riftide!.stepTicks(2);
+    });
+
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate2-colliders-overview.png') });
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 4: 4-frame combat impact strip (startup, active-1, active, active+2)', async ({ page }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?debug=colliders');
+    await waitForRiftide(page);
+
+    // Position hero right next to Entry Vestibule dummy and strike it
+    const stripMeta = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.setDebugColliders(true);
+
+      const initial = api.getTelemetry();
+      const dummy = initial.actors.find((a) => a.kind === 'dummy');
+      if (!dummy) throw new Error('Dummy not found in Entry Vestibule');
+
+      // Place hero 1.35m south of dummy, facing North toward dummy (aimYaw = 0 -> faceZ = -1)
+      api.teleportHero(dummy.x, dummy.z + 1.35);
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 0 }); // CMD.LIGHT
+      const afterStart = api.getTelemetry();
+      const hero = afterStart.hero!;
+      return {
+        dummyId: dummy.id,
+        dummyHpStart: dummy.hp,
+        moveName: hero.moveName,
+        activeStart: hero.moveActiveStart,
+        activeEnd: hero.moveActiveEnd,
+        curFrame: hero.moveFrame,
+      };
+    });
+
+    expect(stripMeta.activeStart).toBeGreaterThan(2);
+
+    // Frame 1: startup
+    await page.evaluate((targetFrame) => {
+      const api = window.__riftide!;
+      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
+        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      }
+      api.renderNow();
+    }, Math.max(2, Math.floor(stripMeta.activeStart / 2)));
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate4-impact-1-startup.png') });
+
+    // Frame 2: active - 1
+    await page.evaluate((targetFrame) => {
+      const api = window.__riftide!;
+      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
+        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      }
+      api.renderNow();
+    }, stripMeta.activeStart - 1);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate4-impact-2-active-minus1.png') });
+
+    // Frame 3: active (impact frame!)
+    const activeInfo = await page.evaluate((targetFrame) => {
+      const api = window.__riftide!;
+      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
+        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      }
+      api.renderNow();
+      const tel = api.getTelemetry();
+      const activeArcs = tel.activeShapes.filter((s) => !s.isHurtbox && s.active);
+      return {
+        frame: tel.hero!.moveFrame,
+        activeArcCount: activeArcs.length,
+        weaponTip: tel.weaponTipPos,
+        floatActive: tel.floatTextActive,
+      };
+    }, stripMeta.activeStart);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate4-impact-3-active.png') });
+
+    // Frame 4: active + 2 (flash + damage popup visible!)
+    const postInfo = await page.evaluate((targetFrame) => {
+      const api = window.__riftide!;
+      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
+        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      }
+      api.renderNow();
+      const tel = api.getTelemetry();
+      api.setManualStep(false);
+      return {
+        frame: tel.hero!.moveFrame,
+        floatActive: tel.floatTextActive,
+      };
+    }, stripMeta.activeStart + 2);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate4-impact-4-active-plus2.png') });
+
+    expect(activeInfo.activeArcCount).toBeGreaterThan(0);
+    expect(activeInfo.weaponTip).not.toBeNull();
+    expect(activeInfo.floatActive + postInfo.floatActive).toBeGreaterThan(0);
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gates 5 & 8: Hero visibility behind south walls/pillars & draw-call/triangle budget across all 5 rooms', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await waitForRiftide(page);
+
+    await page.evaluate(() => {
+      window.__riftide!.selectClass('player');
+    });
+
+    // Positions directly behind south walls / pillars in each of the 5 rooms
+    const roomChecks = [
+      { slug: 'room0-vestibule', name: 'Entry Vestibule', x: 3.0, z: 16.6 },
+      { slug: 'room1-pillar-hall', name: 'Pillar Hall', x: -3.0, z: 2.2 }, // directly behind SW pillar
+      { slug: 'room2-reliquary', name: 'Reliquary Alcove', x: -13.0, z: 2.6 }, // behind south wall
+      { slug: 'room3-cloister', name: 'Flanking Cloister', x: 15.0, z: 14.5 }, // behind south wall
+      { slug: 'room4-sanctum', name: 'Vault Sanctum', x: -1.0, z: -15.6 }, // behind pillar near boss
+    ];
+
+    for (const rc of roomChecks) {
+      const tel = await page.evaluate(({ x, z }) => {
+        const api = window.__riftide!;
+        api.teleportHero(x, z);
+        api.stepTicks(3);
+        api.renderNow();
+        return api.getTelemetry();
+      }, rc);
+
+      await page.screenshot({ path: path.join(SHOT_DIR, `gate5-${rc.slug}.png`) });
+
+      expect(tel.roomName).toBe(rc.name);
+      expect(tel.heroScreenPos).not.toBeNull();
+      // Hero projected near viewport center, fully on-screen
+      expect(tel.heroScreenPos!.x).toBeGreaterThan(300);
+      expect(tel.heroScreenPos!.x).toBeLessThan(980);
+      expect(tel.heroScreenPos!.y).toBeGreaterThan(150);
+      expect(tel.heroScreenPos!.y).toBeLessThan(570);
+
+      // Gate 8: Draw calls <= 50, triangles <= 40,000 in every room!
+      expect(tel.drawCalls, `Draw calls too high in ${rc.name}: ${tel.drawCalls}`).toBeLessThanOrEqual(50);
+      expect(tel.triangles, `Triangles too high in ${rc.name}: ${tel.triangles}`).toBeLessThanOrEqual(40000);
+    }
+
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 6: 3 viewports (1920x1080, 1280x720, 844x390 ?touch=1), class gear swaps & zero HUD overlap', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+
+    // 1. 1280x720 Class Picker + In-Raid Sword & Shield
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await waitForRiftide(page);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-picker-1280x720.png') });
+
+    await page.click('.class-card[data-class-id="player"]');
+    await page.evaluate(() => {
+      window.__riftide!.stepTicks(6);
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
+
+    // 2. 1920x1080 Full HD + Ranger + Chest loot & live 3D gear equip!
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('z_archer');
+      // Teleport beside Pillar Hall central chest (1, 0), open, loot & equip!
+      api.teleportHero(1.0, 1.4);
+      api.openNearestChestAndEquip();
+      api.stepTicks(4);
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
+
+    // Verify zero overlap between top-left HUD, top-right HUD, and bottom skill bar at 1920x1080
+    const desktopOverlap = await page.evaluate(() => {
+      const rects = ['.hud-tl', '.hud-tr', '.skill-bar']
+        .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
+        .filter((r): r is DOMRect => Boolean(r && r.width > 0 && r.height > 0));
+      for (let i = 0; i < rects.length; i++) {
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i];
+          const b = rects[j];
+          const overlap = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          if (overlap) return true;
+        }
+      }
+      return false;
+    });
+    expect(desktopOverlap).toBe(false);
+
+    // 3. Mage class cast screenshot
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('wizard');
+      api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 0 });
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mage-1280x720.png') });
+
+    // 4. Mobile Landscape 844x390 (?touch=1)
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?touch=1');
+    await waitForRiftide(page);
+    await page.click('.class-card[data-class-id="player"]');
+    await page.evaluate(() => {
+      window.__riftide!.stepTicks(6);
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
+
+    // Verify touch controls visible & zero overlapping rects at 844x390
+    const mobileCheck = await page.evaluate(() => {
+      const selectors = ['.hud-tl', '.hud-tr', '.stick-left', '.stick-right', '.touch-arc'];
+      const rects = selectors.map((sel) => {
+        const r = document.querySelector(sel)?.getBoundingClientRect();
+        return { sel, r };
+      });
+      const missing = rects.filter((x) => !x.r || x.r.width === 0).map((x) => x.sel);
+      const overlaps: string[] = [];
+      for (let i = 0; i < rects.length; i++) {
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i].r;
+          const b = rects[j].r;
+          if (!a || !b) continue;
+          const ov = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          if (ov) overlaps.push(`${rects[i].sel} <-> ${rects[j].sel}`);
+        }
+      }
+      return { missing, overlaps };
+    });
+    expect(mobileCheck.missing).toEqual([]);
+    expect(mobileCheck.overlaps).toEqual([]);
+    expect(tracker.errors).toEqual([]);
+  });
+});

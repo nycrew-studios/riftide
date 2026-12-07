@@ -1,0 +1,290 @@
+import * as THREE from 'three';
+import { CMD, type FrameInput } from './types';
+
+export interface InputCallbacks {
+  onInteract?: () => void;
+  onToggleFog?: () => void;
+  onToggleBag?: () => void;
+  onToggleDebug?: () => void;
+  onPause?: () => void;
+  onQuickSwapClass?: (idx: number) => void;
+}
+
+export class UnifiedInput {
+  readonly isTouchMode: boolean;
+  private readonly keys = new Set<string>();
+  private readonly mouseHeld = new Set<number>();
+  private queuedMask = 0;
+  private guardWasHeld = false;
+  private lightWasHeld = false;
+  private pointerNdc = new THREE.Vector2(0, 0);
+  private pointerActive = false;
+  private aimYaw = 0;
+
+  // Touch state
+  private touchMoveX = 0;
+  private touchMoveZ = 0;
+  private touchAimActive = false;
+  private touchAimX = 0;
+  private touchAimZ = -1;
+  private touchAttackHeld = false;
+  private touchGuardHeld = false;
+
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private readonly hitVec = new THREE.Vector3();
+  private readonly callbacks: InputCallbacks;
+  private enabled = false;
+
+  constructor(canvas: HTMLCanvasElement, callbacks: InputCallbacks = {}) {
+    this.callbacks = callbacks;
+    const params = new URLSearchParams(window.location.search);
+    this.isTouchMode =
+      params.get('touch') === '1' ||
+      (typeof window !== 'undefined' &&
+        'ontouchstart' in window &&
+        window.matchMedia('(pointer: coarse)').matches);
+
+    this.bindDesktop(canvas);
+  }
+
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    if (!on) {
+      this.keys.clear();
+      this.mouseHeld.clear();
+      this.queuedMask = 0;
+      this.touchMoveX = 0;
+      this.touchMoveZ = 0;
+      this.touchAttackHeld = false;
+      this.touchGuardHeld = false;
+    }
+  }
+
+  setTouchMove(nx: number, nz: number): void {
+    this.touchMoveX = Math.max(-1, Math.min(1, nx));
+    this.touchMoveZ = Math.max(-1, Math.min(1, nz));
+  }
+
+  setTouchAim(nx: number, nz: number, active: boolean): void {
+    this.touchAimActive = active;
+    if (active && Math.hypot(nx, nz) > 0.12) {
+      this.touchAimX = nx;
+      this.touchAimZ = nz;
+      this.aimYaw = Math.atan2(-nx, -nz);
+    }
+  }
+
+  setTouchAttack(held: boolean): void {
+    if (held && !this.touchAttackHeld) {
+      this.queueCmd(CMD.LIGHT);
+    }
+    this.touchAttackHeld = held;
+  }
+
+  setTouchGuard(held: boolean): void {
+    if (held && !this.touchGuardHeld) {
+      this.queueCmd(CMD.GUARD);
+    } else if (!held && this.touchGuardHeld) {
+      this.queueCmd(CMD.GUARD_RELEASE);
+    }
+    this.touchGuardHeld = held;
+  }
+
+  queueCmd(cmd: number): void {
+    this.queuedMask |= 1 << cmd;
+  }
+
+  triggerDodge(): void {
+    const mx = this.getMoveX();
+    const mz = this.getMoveZ();
+    if (Math.abs(mx) > Math.abs(mz)) {
+      this.queueCmd(mx < 0 ? CMD.DODGE_LEFT : CMD.DODGE_RIGHT);
+    } else if (mz > 0.25) {
+      this.queueCmd(CMD.DODGE_BACK);
+    } else {
+      this.queueCmd(CMD.DODGE_FORWARD);
+    }
+  }
+
+  private getMoveX(): number {
+    if (Math.abs(this.touchMoveX) > 0.05) return this.touchMoveX;
+    let x = 0;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
+    return x;
+  }
+
+  private getMoveZ(): number {
+    if (Math.abs(this.touchMoveZ) > 0.05) return this.touchMoveZ;
+    let z = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) z -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) z += 1;
+    return z;
+  }
+
+  sample(camera: THREE.Camera, heroX: number, heroZ: number): FrameInput {
+    if (!this.enabled) {
+      return { moveX: 0, moveZ: 0, aimYaw: this.aimYaw, cmdMask: 0 };
+    }
+
+    let moveX = this.getMoveX();
+    let moveZ = this.getMoveZ();
+    const len = Math.hypot(moveX, moveZ);
+    if (len > 1) {
+      moveX /= len;
+      moveZ /= len;
+    }
+
+    // Update aimYaw from pointer raycast (desktop) or right stick / movement (touch)
+    if (this.isTouchMode) {
+      if (this.touchAimActive) {
+        this.aimYaw = Math.atan2(-this.touchAimX, -this.touchAimZ);
+      } else if (len > 0.15) {
+        this.aimYaw = Math.atan2(-moveX, -moveZ);
+      }
+    } else if (this.pointerActive) {
+      this.raycaster.setFromCamera(this.pointerNdc, camera);
+      if (this.raycaster.ray.intersectPlane(this.groundPlane, this.hitVec)) {
+        const dx = this.hitVec.x - heroX;
+        const dz = this.hitVec.z - heroZ;
+        if (dx * dx + dz * dz > 0.04) {
+          this.aimYaw = Math.atan2(-dx, -dz);
+        }
+      }
+    }
+
+    let cmdMask = this.queuedMask;
+    this.queuedMask = 0;
+
+    // Sustained LMB / Touch attack hold
+    const lightHeld = this.mouseHeld.has(0) || this.touchAttackHeld;
+    if (lightHeld) {
+      cmdMask |= 1 << CMD.LIGHT;
+      cmdMask |= 1 << CMD.LIGHT_HOLD;
+    } else if (this.lightWasHeld) {
+      cmdMask |= 1 << CMD.LIGHT_RELEASE;
+    }
+    this.lightWasHeld = lightHeld;
+
+    // Sustained RMB / Touch guard
+    const guardHeld = this.mouseHeld.has(2) || this.touchGuardHeld;
+    if (guardHeld && !this.guardWasHeld) {
+      cmdMask |= 1 << CMD.GUARD;
+    } else if (!guardHeld && this.guardWasHeld) {
+      cmdMask |= 1 << CMD.GUARD_RELEASE;
+    }
+    this.guardWasHeld = guardHeld;
+
+    return {
+      moveX,
+      moveZ,
+      aimYaw: this.aimYaw,
+      cmdMask,
+    };
+  }
+
+  getAimYaw(): number {
+    return this.aimYaw;
+  }
+
+  setAimYaw(yaw: number): void {
+    this.aimYaw = yaw;
+  }
+
+  private bindDesktop(canvas: HTMLCanvasElement): void {
+    window.addEventListener('keydown', (e) => {
+      if (!this.enabled) return;
+      if (
+        ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)
+      ) {
+        e.preventDefault();
+      }
+      const firstPress = !e.repeat;
+      this.keys.add(e.code);
+      if (!firstPress) return;
+
+      switch (e.code) {
+        case 'KeyQ':
+          this.queueCmd(CMD.SKILL_Q);
+          break;
+        case 'KeyE':
+          this.queueCmd(CMD.SKILL_E);
+          break;
+        case 'KeyR':
+          this.queueCmd(CMD.SKILL_R);
+          break;
+        case 'ShiftLeft':
+        case 'ShiftRight':
+        case 'Space':
+          this.triggerDodge();
+          break;
+        case 'KeyH':
+        case 'Digit4':
+          this.queueCmd(CMD.TONIC);
+          break;
+        case 'KeyF':
+          this.callbacks.onInteract?.();
+          break;
+        case 'KeyV':
+          this.callbacks.onToggleFog?.();
+          break;
+        case 'Tab':
+          this.callbacks.onToggleBag?.();
+          break;
+        case 'F3':
+          this.callbacks.onToggleDebug?.();
+          break;
+        case 'Escape':
+          this.callbacks.onPause?.();
+          break;
+        case 'Digit1':
+          this.callbacks.onQuickSwapClass?.(0);
+          break;
+        case 'Digit2':
+          this.callbacks.onQuickSwapClass?.(1);
+          break;
+        case 'Digit3':
+          this.callbacks.onQuickSwapClass?.(2);
+          break;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.mouseHeld.clear();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      this.pointerNdc.set(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      this.pointerActive = true;
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || !this.enabled) return;
+      this.pointerNdc.set(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      this.pointerActive = true;
+      this.mouseHeld.add(e.button);
+      if (e.button === 0) this.queueCmd(CMD.LIGHT);
+      if (e.button === 2) this.queueCmd(CMD.GUARD);
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') return;
+      this.mouseHeld.delete(e.button);
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+}

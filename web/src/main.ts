@@ -1,0 +1,819 @@
+import * as THREE from 'three';
+import './style.css';
+import {
+  CLASS_META,
+  EV,
+  RAID_OP,
+  RAID_PLACE,
+  SEAM_STATE,
+  type ActorSnapshot,
+  type ChestContainerInfo,
+  type DebugShape,
+  type FrameInput,
+  type HeroInventoryInfo,
+  type PlayerClassId,
+  type SeamInfo,
+  type SimEvent,
+} from './sim/types';
+import { createWasmSimBridge } from './sim/wasmBridge';
+import { UnifiedInput } from './sim/input';
+import type { CompiledVisualManifest } from './world/mapTypes';
+import { PALETTE } from './world/palette';
+import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
+import { buildDungeon } from './world/dungeonBuilder';
+import { createFogOfWar } from './world/fogOfWar';
+import { createDebugOverlay, isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
+import { ActorViewManager } from './actors/actorView';
+import { HitFeedbackSystem } from './feedback/hitFeedback';
+import { FloatTextPool } from './feedback/floatText';
+import { AudioEngine } from './feedback/audio';
+import { RaidHud } from './ui/hud';
+
+const FIXED_DT = 1 / 60;
+const CAM_OFFSET = new THREE.Vector3(0, 16.0, 12.2);
+
+interface RiftideDebugApi {
+  ready: boolean;
+  selectClass(cid: PlayerClassId): void;
+  teleportHero(x: number, z: number): void;
+  stepTicks(count: number, input?: Partial<FrameInput>): void;
+  setDebugColliders(on: boolean): void;
+  setCameraOverview(on: boolean): void;
+  setTorchFog(on: boolean): void;
+  setManualStep(on: boolean): void;
+  renderNow(): void;
+  openNearestChestAndEquip(): boolean;
+  getTelemetry(): {
+    drawCalls: number;
+    triangles: number;
+    tick: number;
+    checksum: string;
+    phase: string;
+    roomName: string;
+    hero: ActorSnapshot | null;
+    heroScreenPos: { x: number; y: number } | null;
+    weaponTipPos: { x: number; y: number; z: number } | null;
+    activeShapes: DebugShape[];
+    actors: ActorSnapshot[];
+    seams: SeamInfo[];
+    inventory: HeroInventoryInfo | null;
+    floatTextActive: number;
+    loadedAudioCount: number;
+  };
+}
+
+declare global {
+  interface Window {
+    __riftide?: RiftideDebugApi;
+  }
+}
+
+async function bootstrap(): Promise<void> {
+  const uiRoot = document.getElementById('ui-root')!;
+  const floatLayer = document.getElementById('float-layer')!;
+
+  // 1. Renderer, Scene, Camera, Lighting
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(PALETTE.background);
+  scene.fog = new THREE.Fog(PALETTE.background, 24, 62);
+
+  const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 160);
+
+  const hemi = new THREE.HemisphereLight('#c8d4f0', PALETTE.background, 0.82);
+  scene.add(hemi);
+
+  const sun = new THREE.DirectionalLight('#fff2de', 1.25);
+  sun.position.set(14, 28, 16);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.bias = -0.0005;
+  Object.assign(sun.shadow.camera, {
+    left: -26,
+    right: 26,
+    top: 26,
+    bottom: -26,
+    near: 2,
+    far: 80,
+  });
+  scene.add(sun);
+
+  // 2. Load compiled map assets, poses bundle & combat_core.wasm
+  const [posesBundleText, arenaJsonText, visualManifest, sim] = await Promise.all([
+    fetch('./poses-bundle.json').then((r) => r.text()),
+    fetch('./maps/sunken_vault.arena.json').then((r) => r.text()),
+    fetch('./maps/sunken_vault.visual.json').then((r) => r.json() as Promise<CompiledVisualManifest>),
+    createWasmSimBridge({ wasmUrl: './wasm/combat_core.js' }),
+  ]);
+
+  sim.init(posesBundleText);
+  sim.loadLevel(arenaJsonText);
+
+  // 3. Build 3D World, Cutaway Shader, Fog-of-War, Debug Overlay, Actors, VFX, Audio
+  const cutawayUniforms = createCutawayUniforms(2.6);
+  const dungeon = buildDungeon(visualManifest, cutawayUniforms);
+  scene.add(dungeon.group);
+
+  const fog = createFogOfWar(true);
+  scene.add(fog.group);
+
+  const debugOverlay = createDebugOverlay(visualManifest, isDebugCollidersEnabledFromUrl());
+  scene.add(debugOverlay.group);
+
+  const actorView = new ActorViewManager(scene, 48);
+
+  const vfx = new HitFeedbackSystem();
+  scene.add(vfx.group);
+
+  const floatText = new FloatTextPool(floatLayer);
+
+  const audio = new AudioEngine('./');
+  audio.setLineClear((x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r));
+  void audio.preloadAll();
+
+  // 4. Game State
+  let phase: 'pick' | 'playing' | 'extracted' | 'fallen' = 'pick';
+  let currentClass: PlayerClassId = 'player';
+  let heroId = -1;
+  let kills = 0;
+  let elapsed = 0;
+  let raidStartElapsed = 0;
+  let bannerText: string | null = null;
+  let bannerTimer = 0;
+  let openChestIdx: number | null = null;
+  let bagOpen = false;
+  let overviewMode = false;
+  let manualStepMode = false;
+  let cachedInventory: HeroInventoryInfo | null = null;
+  let cachedSeams: SeamInfo[] = [];
+  let cachedActors: ActorSnapshot[] = [];
+  let cachedShapes: DebugShape[] = [];
+  let invRefreshCounter = 0;
+  let heroStepDist = 0;
+  let lastHeroX = visualManifest.playerStart.x;
+  let lastHeroZ = visualManifest.playerStart.z;
+
+  const camLook = new THREE.Vector3(visualManifest.playerStart.x, 0, visualManifest.playerStart.z);
+  const camKick = new THREE.Vector3();
+  const projVec = new THREE.Vector3();
+
+  const showBanner = (text: string, duration = 2.0) => {
+    bannerText = text;
+    bannerTimer = duration;
+  };
+
+  actorView.setOnGearSwap((x, y, z, colorHex, _slot, itemId) => {
+    vfx.spawnGearSwapBurst(x, y, z, colorHex);
+    floatText.spawn(`EQUIPPED ${itemId.replace(/_/g, ' ').toUpperCase()}`, x, y + 0.9, z, 'equip');
+    audio.play('loot_equip', { volume: 0.95 });
+    showBanner(`EQUIPPED · ${itemId.replace(/_/g, ' ').toUpperCase()}`, 1.8);
+  });
+
+  const findNearestChest = (hero: ActorSnapshot): number | null => {
+    let bestIdx: number | null = null;
+    let bestDist = 2.65;
+    for (const ch of visualManifest.chests) {
+      const d = Math.hypot(hero.x - ch.x, hero.z - ch.z);
+      if (d <= bestDist) {
+        bestDist = d;
+        bestIdx = ch.index;
+      }
+    }
+    return bestIdx;
+  };
+
+  const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => {
+    let best: SeamInfo | null = null;
+    let bestDist = 2.65;
+    for (const sm of cachedSeams) {
+      const d = Math.hypot(hero.x - sm.x, hero.z - sm.z);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = sm;
+      }
+    }
+    return best;
+  };
+
+  const handleInteract = () => {
+    if (phase !== 'playing' || heroId < 0) return;
+    const hero = cachedActors.find((a) => a.id === heroId);
+    if (!hero) return;
+
+    const chestIdx = findNearestChest(hero);
+    if (chestIdx !== null) {
+      openChestIdx = chestIdx;
+      sim.pushRaidAction(heroId, RAID_OP.OPEN, RAID_PLACE.CHEST, chestIdx, -1, -1, 0);
+      audio.play('chest_open', { volume: 0.85 });
+      return;
+    }
+
+    const seam = findNearestSeam(hero);
+    if (seam && seam.state === SEAM_STATE.DORMANT) {
+      sim.pushRaidAction(heroId, RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
+      showBanner('TEARING EXTRACTION RIFT · STAND STILL', 2.4);
+      audio.play('tear_channel', { volume: 0.9 });
+    }
+  };
+
+  const startRaid = (cid: PlayerClassId) => {
+    void audio.unlock();
+    currentClass = cid;
+    heroId = sim.startRaid(cid, 1337);
+    actorView.setHeroId(heroId);
+    phase = 'playing';
+    kills = 0;
+    openChestIdx = null;
+    bagOpen = false;
+    raidStartElapsed = elapsed;
+    invRefreshCounter = 0;
+    cachedActors = sim.getActors();
+    cachedSeams = sim.getSeams();
+    cachedInventory = sim.getHeroInventory(heroId);
+    cachedShapes = sim.getDebugShapes();
+    floatText.clear();
+    input.setEnabled(true);
+
+    const hero = cachedActors.find((a) => a.id === heroId);
+    if (hero) {
+      camLook.set(hero.x, 0, hero.z);
+      lastHeroX = hero.x;
+      lastHeroZ = hero.z;
+    }
+    showBanner(`${CLASS_META[cid].title.toUpperCase()} · ENTER THE SUNKEN VAULT`, 2.2);
+    audio.play('ui_click', { volume: 0.8 });
+  };
+
+  const input = new UnifiedInput(renderer.domElement, {
+    onInteract: handleInteract,
+    onToggleFog: () => {
+      const on = fog.toggleTorchFog();
+      showBanner(on ? 'TORCH FOG · ENABLED' : 'TORCH FOG · OPEN VISION', 1.2);
+    },
+    onToggleBag: () => {
+      bagOpen = !bagOpen;
+      if (!bagOpen) openChestIdx = null;
+    },
+    onToggleDebug: () => {
+      debugOverlay.toggle();
+    },
+    onQuickSwapClass: (idx) => {
+      const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
+      if (phase === 'pick' && classes[idx]) startRaid(classes[idx]);
+    },
+  });
+
+  const hud = new RaidHud(uiRoot, input, {
+    onSelectClass: (cid) => startRaid(cid),
+    onDiveAgain: () => {
+      phase = 'pick';
+      input.setEnabled(false);
+    },
+    onToggleFog: () => {
+      const on = fog.toggleTorchFog();
+      showBanner(on ? 'TORCH FOG · ENABLED' : 'TORCH FOG · OPEN VISION', 1.2);
+    },
+    onToggleBag: () => {
+      bagOpen = !bagOpen;
+      if (!bagOpen) openChestIdx = null;
+    },
+    onInteract: handleInteract,
+    onTakeChestItem: (chestIdx, slot) => {
+      if (heroId < 0) return;
+      sim.pushRaidAction(heroId, RAID_OP.TAKE, RAID_PLACE.CHEST, chestIdx, slot, -1, 0);
+      audio.play('loot_equip', { volume: 0.8 });
+    },
+    onEquipBagSlot: (bagSlot) => {
+      if (heroId < 0) return;
+      sim.pushRaidAction(heroId, RAID_OP.EQUIP, RAID_PLACE.BAG, bagSlot, -1, -1, 0);
+    },
+    onCloseChest: () => {
+      if (openChestIdx !== null && heroId >= 0) {
+        sim.pushRaidAction(heroId, RAID_OP.CLOSE, RAID_PLACE.CHEST, openChestIdx, -1, -1, 0);
+      }
+      openChestIdx = null;
+      bagOpen = false;
+    },
+  });
+
+  // Keyboard shortcuts on Class Picker / Outcome screens
+  window.addEventListener('keydown', (e) => {
+    if (phase === 'pick') {
+      if (e.code === 'Digit1' || e.code === 'Space' || e.code === 'Enter') startRaid('player');
+      else if (e.code === 'Digit2') startRaid('z_archer');
+      else if (e.code === 'Digit3') startRaid('wizard');
+    } else if ((phase === 'extracted' || phase === 'fallen') && (e.code === 'Space' || e.code === 'Enter')) {
+      phase = 'pick';
+      input.setEnabled(false);
+    }
+  });
+
+  // Process discrete combat_core events
+  const processEvents = (events: SimEvent[], actors: ActorSnapshot[]) => {
+    const byId = new Map<number, ActorSnapshot>();
+    for (const a of actors) byId.set(a.id, a);
+
+    for (const ev of events) {
+      const actor = byId.get(ev.actor);
+      const other = byId.get(ev.other);
+      const ex = actor ? actor.x : ev.x;
+      const ez = actor ? actor.z : ev.z;
+
+      switch (ev.type) {
+        case EV.MOVE_START: {
+          const moveName = sim.getMoveName(ev.move);
+          if (moveName.includes('dodge') || moveName.includes('roll') || moveName.includes('step') || moveName.includes('leap')) {
+            audio.playWorld('dodge_whoosh', ex, ez, { volume: 0.7 });
+          } else if (moveName.includes('bow')) {
+            audio.playWorld('bow_twang', ex, ez, { volume: 0.85 });
+          } else if (moveName.includes('staff') || moveName.includes('wz_') || moveName.includes('bolt') || moveName.includes('flare')) {
+            audio.playWorld('firebolt_cast', ex, ez, { volume: 0.85 });
+          } else if (moveName.includes('roar')) {
+            audio.playWorld('boss_roar', ex, ez, { volume: 1.0, priority: true });
+            vfx.spawnShockwaveRing(ex, ez, 4.5, '#ff4d6d');
+          } else if (moveName.includes('tonic')) {
+            audio.playWorld('potion_drink', ex, ez, { volume: 0.9 });
+          } else if (!moveName.includes('block') && !moveName.includes('jump')) {
+            const heavy = moveName.includes('heavy') || moveName.includes('break') || moveName.includes('slam') || moveName.includes('overhead') || moveName.includes('cleave');
+            audio.playWorld(heavy ? 'slash_heavy' : 'slash_light', ex, ez, { volume: 0.75 });
+          }
+          break;
+        }
+
+        case EV.HIT: {
+          const target = other ?? actor;
+          const attacker = actor;
+          const tx = target ? target.x : ev.x;
+          const tz = target ? target.z : ev.z;
+          const dmg = Math.round(ev.damage || ev.value);
+          const heavy = dmg >= 140 || ev.reaction >= 3;
+          const isPlayerHit = target?.id === heroId;
+
+          if (target) {
+            actorView.triggerHitFlash(target.id, 2, heavy ? -0.45 : -0.28);
+            actorView.triggerHitstop(target.id, heavy ? 'heavy' : 'light');
+          }
+          if (attacker) {
+            actorView.triggerHitstop(attacker.id, heavy ? 'heavy' : 'light');
+            const dx = tx - attacker.x;
+            const dz = tz - attacker.z;
+            if (attacker.id === heroId || isPlayerHit) {
+              vfx.triggerCameraKick(dx, dz, heavy ? 0.32 : 0.16);
+            }
+          }
+
+          const hitDx = attacker ? tx - attacker.x : 0;
+          const hitDz = attacker ? tz - attacker.z : 1;
+          vfx.spawnHitSparks(tx, 1.15, tz, hitDx, hitDz, heavy ? '#ffd166' : '#ffffff', heavy ? 14 : 8);
+          floatText.spawn(
+            `${dmg}`,
+            tx,
+            1.75,
+            tz,
+            isPlayerHit ? 'stagger' : heavy ? 'crit' : 'normal'
+          );
+          audio.playWorld(
+            isPlayerHit ? 'player_hurt' : heavy ? 'impact_heavy' : 'impact_flesh',
+            tx,
+            tz,
+            { volume: heavy ? 1.0 : 0.85, priority: isPlayerHit }
+          );
+          break;
+        }
+
+        case EV.BLOCKED: {
+          const target = other ?? actor;
+          if (target) {
+            vfx.spawnHitSparks(target.x, 1.15, target.z, 0, 1, '#9ec5ff', 8);
+            floatText.spawn('BLOCKED', target.x, 1.8, target.z, 'blocked');
+            audio.playWorld('block_clang', target.x, target.z, { volume: 0.9 });
+          }
+          break;
+        }
+
+        case EV.GUARD_BREAK: {
+          const target = other ?? actor;
+          if (target) {
+            actorView.triggerHitFlash(target.id, 3, -0.5);
+            actorView.triggerHitstop(target.id, 'break');
+            vfx.spawnHitSparks(target.x, 1.2, target.z, 0, 1, '#ff595e', 18);
+            vfx.spawnShockwaveRing(target.x, target.z, 2.4, '#ff595e');
+            floatText.spawn('GUARD BREAK!', target.x, 1.95, target.z, 'guard_break');
+            audio.playWorld('guard_break', target.x, target.z, { volume: 1.0, priority: true });
+          }
+          break;
+        }
+
+        case EV.KO: {
+          const victim = actor;
+          if (victim) {
+            if (victim.team === 0 && victim.kind !== 'dummy') {
+              kills++;
+            }
+            actorView.triggerHitstop(victim.id, 'break');
+            vfx.spawnShockwaveRing(victim.x, victim.z, 2.2, '#e63946');
+            floatText.spawn(victim.kind === 'bellwarden' ? 'BOSS SLAIN!' : 'SLAIN', victim.x, 1.9, victim.z, 'stagger');
+            audio.playWorld('enemy_ko', victim.x, victim.z, { volume: 0.95 });
+            if (victim.kind === 'bellwarden') {
+              showBanner('BELLWARDEN SLAIN · CLAIM THE VAULT & EXTRACT!', 3.2);
+            }
+          }
+          break;
+        }
+
+        case EV.HEAL: {
+          if (actor) {
+            floatText.spawn(`+${Math.round(ev.value)}`, actor.x, 1.8, actor.z, 'heal');
+          }
+          break;
+        }
+
+        case EV.HAZARD_BURST: {
+          vfx.spawnShockwaveRing(ev.x, ev.z, 3.2, '#ff8a4c');
+          audio.playWorld('spell_nova', ev.x, ev.z, { volume: 0.95 });
+          break;
+        }
+
+        case EV.SEAM_OPEN: {
+          vfx.spawnShockwaveRing(ev.x, ev.z, 3.8, '#4ec28c');
+          audio.playWorld('tear_open', ev.x, ev.z, { volume: 1.0 });
+          showBanner('EXTRACTION RIFT OPEN · STEP INSIDE TO ESCAPE!', 3.0);
+          break;
+        }
+
+        case EV.EXTRACT: {
+          if (ev.actor === heroId) {
+            audio.play('extract_success', { volume: 1.0 });
+            phase = 'extracted';
+            input.setEnabled(false);
+          }
+          break;
+        }
+
+        case EV.ITEM: {
+          if (ev.actor === heroId) {
+            cachedInventory = sim.getHeroInventory(heroId);
+          }
+          break;
+        }
+
+        case EV.ITEM_REFUSED: {
+          if (ev.actor === heroId) {
+            showBanner('CANNOT EQUIP · CHECK CLASS OR SLOT', 1.4);
+          }
+          break;
+        }
+      }
+    }
+  };
+
+  const getRoomName = (x: number, z: number): string => {
+    for (const r of visualManifest.rooms) {
+      if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+        return r.name;
+      }
+    }
+    return 'Sunken Vault';
+  };
+
+  const stepOneTick = (overrideInput?: FrameInput) => {
+    if (phase !== 'playing' || heroId < 0) return;
+    const prevHero = cachedActors.find((a) => a.id === heroId);
+    const frameInput =
+      overrideInput ??
+      input.sample(
+        camera,
+        prevHero ? prevHero.x : visualManifest.playerStart.x,
+        prevHero ? prevHero.z : visualManifest.playerStart.z
+      );
+
+    sim.setInputAndStep(heroId, frameInput);
+    cachedActors = sim.getActors();
+    cachedShapes = sim.getDebugShapes();
+    cachedSeams = sim.getSeams();
+    const events = sim.getEvents();
+    processEvents(events, cachedActors);
+
+    // Sync projectiles & hazards
+    vfx.syncProjectiles(sim.getProjectiles());
+    vfx.syncHazards(sim.getHazards());
+    vfx.syncCombatShapes(cachedShapes, cachedActors);
+
+    invRefreshCounter++;
+    if (invRefreshCounter >= 6 || events.length > 0) {
+      invRefreshCounter = 0;
+      cachedInventory = sim.getHeroInventory(heroId);
+    }
+
+    const hero = cachedActors.find((a) => a.id === heroId);
+    if (hero) {
+      const moved = Math.hypot(hero.x - lastHeroX, hero.z - lastHeroZ);
+      lastHeroX = hero.x;
+      lastHeroZ = hero.z;
+      heroStepDist += moved;
+      if (heroStepDist > 1.85) {
+        heroStepDist = 0;
+        audio.play('footstep_stone', { volume: 0.28, pitchJitter: 0.14 });
+      }
+      if (openChestIdx !== null) {
+        const ch = visualManifest.chests[openChestIdx];
+        if (ch && Math.hypot(hero.x - ch.x, hero.z - ch.z) > 2.9) {
+          openChestIdx = null;
+        }
+      }
+    }
+
+    const outcome = sim.getRaidOutcome(heroId);
+    if (outcome === 'extracted') {
+      phase = 'extracted';
+      input.setEnabled(false);
+    } else if (outcome === 'fallen') {
+      phase = 'fallen';
+      input.setEnabled(false);
+    }
+  };
+
+  // Visual frame update + render
+  const renderFrame = (dt: number) => {
+    elapsed += dt;
+    if (bannerTimer > 0) {
+      bannerTimer -= dt;
+      if (bannerTimer <= 0) bannerText = null;
+    }
+
+    const hero = cachedActors.find((a) => a.id === heroId) ?? null;
+
+    // Camera positioning (either top-down overview for Gate 2 or smooth hero follow)
+    vfx.update(dt);
+    vfx.getCameraKickOffset(camKick);
+
+    if (overviewMode) {
+      const cx = (visualManifest.bounds.minX + visualManifest.bounds.maxX) * 0.5;
+      const cz = (visualManifest.bounds.minZ + visualManifest.bounds.maxZ) * 0.5;
+      camera.position.set(cx, 54, cz + 0.01);
+      camera.lookAt(cx, 0, cz);
+      scene.fog = null;
+      hemi.intensity = 1.65;
+    } else {
+      if (!scene.fog) scene.fog = new THREE.Fog(PALETTE.background, 24, 62);
+      hemi.intensity = 0.82;
+      const targetX = hero ? hero.x : visualManifest.playerStart.x;
+      const targetZ = hero ? hero.z : visualManifest.playerStart.z;
+      const followAlpha = Math.min(1, dt * 10);
+      camLook.x += (targetX - camLook.x) * followAlpha;
+      camLook.z += (targetZ - camLook.z) * followAlpha;
+      camera.position.set(
+        camLook.x + CAM_OFFSET.x + camKick.x,
+        CAM_OFFSET.y,
+        camLook.z + CAM_OFFSET.z + camKick.z
+      );
+      camera.lookAt(camLook.x + camKick.x * 0.5, 0.5, camLook.z + camKick.z * 0.5);
+    }
+    camera.updateMatrixWorld();
+
+    // Update cutaway shader cylinder (camera -> hero)
+    if (hero) {
+      updateCutawayUniforms(cutawayUniforms, hero.x, hero.y + 0.9, hero.z, camera.position, !overviewMode);
+      audio.setListenerPos(hero.x, 1.1, hero.z);
+    } else {
+      updateCutawayUniforms(
+        cutawayUniforms,
+        visualManifest.playerStart.x,
+        0.9,
+        visualManifest.playerStart.z,
+        camera.position,
+        false
+      );
+    }
+
+    // Update fog of war + LOS cloaking
+    if (hero && phase === 'playing') {
+      const fogRes = fog.updateVisibility(
+        dt,
+        elapsed,
+        sim,
+        hero,
+        input.getAimYaw(),
+        cachedActors,
+        visualManifest.chests,
+        (nx, nz) => {
+          vfx.spawnSoundRipple(nx, nz, '#e63946');
+          audio.playWorld('footstep_stone', nx, nz, { volume: 0.45, occluded: true });
+        }
+      );
+      for (const a of cachedActors) {
+        if (a.id === heroId) {
+          actorView.setActorVisibility(a.id, true, 1.0);
+        } else {
+          const alpha = fogRes.actorVisibility.get(a.id) ?? 1.0;
+          actorView.setActorVisibility(a.id, alpha > 0.08, alpha);
+        }
+      }
+    }
+
+    // Update dungeon (braziers, chests, seams)
+    const chestVisuals = visualManifest.chests.map((c) => ({
+      index: c.index,
+      opened: openChestIdx === c.index,
+      scanning: false,
+    }));
+    dungeon.update(
+      dt,
+      elapsed,
+      cachedSeams,
+      chestVisuals,
+      hero ? { x: hero.x, z: hero.z } : visualManifest.playerStart
+    );
+
+    // Sync actors & debug overlay
+    actorView.sync(cachedActors, dt, elapsed, cachedInventory, camera);
+    debugOverlay.update(cachedShapes, cachedActors);
+
+    // Render 3D scene
+    renderer.render(scene, camera);
+
+    // Update floating combat text
+    floatText.update(dt, camera, window.innerWidth, window.innerHeight);
+
+    // Update HUD
+    let activeChest: ChestContainerInfo | null = null;
+    if (openChestIdx !== null && heroId >= 0) {
+      activeChest = sim.getChestInfo(heroId, openChestIdx);
+    }
+    let interactPrompt: string | null = null;
+    if (hero && phase === 'playing') {
+      const nc = findNearestChest(hero);
+      if (nc !== null && openChestIdx === null) {
+        interactPrompt = `[F] Search ${visualManifest.chests[nc].label}`;
+      } else {
+        const ns = findNearestSeam(hero);
+        if (ns && ns.state === SEAM_STATE.DORMANT) {
+          interactPrompt = `[F] Tear Extraction Rift`;
+        }
+      }
+    }
+
+    const boss = cachedActors.find((a) => a.kind === 'bellwarden');
+    hud.render({
+      phase,
+      classId: currentClass,
+      hero,
+      roomName: hero ? getRoomName(hero.x, hero.z) : 'Entry Vestibule',
+      kills,
+      haulValue: cachedInventory?.haulValue ?? 0,
+      elapsedSec: Math.max(0, elapsed - raidStartElapsed),
+      torchFog: fog.isTorchFogEnabled(),
+      cooldowns: heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 },
+      inventory: cachedInventory,
+      activeChest,
+      bagOpen,
+      interactPrompt,
+      bannerText,
+      seams: cachedSeams,
+      bossAlive: Boolean(boss && !boss.ko),
+      bossHp: boss?.hp ?? 0,
+      bossMaxHp: boss?.maxHp ?? 6000,
+    });
+  };
+
+  // Resize handler
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Expose QA & Telemetry API for Playwright gates
+  window.__riftide = {
+    ready: true,
+    selectClass: (cid) => startRaid(cid),
+    teleportHero: (x, z) => {
+      if (heroId >= 0 && sim.teleportActor) {
+        sim.teleportActor(heroId, x, z);
+        cachedActors = sim.getActors();
+        camLook.set(x, 0, z);
+      }
+    },
+    stepTicks: (count, partialInput) => {
+      const fi: FrameInput = {
+        moveX: partialInput?.moveX ?? 0,
+        moveZ: partialInput?.moveZ ?? 0,
+        aimYaw: partialInput?.aimYaw ?? input.getAimYaw(),
+        cmdMask: partialInput?.cmdMask ?? 0,
+      };
+      input.setAimYaw(fi.aimYaw);
+      for (let i = 0; i < count; i++) {
+        stepOneTick(i === 0 ? fi : { ...fi, cmdMask: 0 });
+      }
+      renderFrame(FIXED_DT);
+    },
+    setDebugColliders: (on) => debugOverlay.setVisible(on),
+    setCameraOverview: (on) => {
+      overviewMode = on;
+      renderFrame(FIXED_DT);
+    },
+    setTorchFog: (on) => {
+      fog.setTorchFog(on);
+      renderFrame(FIXED_DT);
+    },
+    setManualStep: (on) => {
+      manualStepMode = on;
+    },
+    renderNow: () => renderFrame(FIXED_DT),
+    openNearestChestAndEquip: () => {
+      const hero = cachedActors.find((a) => a.id === heroId);
+      if (!hero || heroId < 0) return false;
+      const chIdx = findNearestChest(hero);
+      if (chIdx === null) return false;
+      sim.pushRaidAction(heroId, RAID_OP.OPEN, RAID_PLACE.CHEST, chIdx, -1, -1, 0);
+      for (let i = 0; i < 120; i++) stepOneTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      const info = sim.getChestInfo(heroId, chIdx);
+      const item = info.slots.find((s) => s.revealed);
+      if (!item) return false;
+      sim.pushRaidAction(heroId, RAID_OP.TAKE, RAID_PLACE.CHEST, chIdx, item.slot, -1, 0);
+      stepOneTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      cachedInventory = sim.getHeroInventory(heroId);
+      const equippable = cachedInventory.bag.find((b) => b.wornSlot && b.wornSlot !== 'utility');
+      if (equippable) {
+        sim.pushRaidAction(heroId, RAID_OP.EQUIP, RAID_PLACE.BAG, equippable.slot, -1, -1, 0);
+        stepOneTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+        cachedInventory = sim.getHeroInventory(heroId);
+      }
+      renderFrame(FIXED_DT);
+      return true;
+    },
+    getTelemetry: () => {
+      const hero = cachedActors.find((a) => a.id === heroId) ?? null;
+      let heroScreenPos: { x: number; y: number } | null = null;
+      let weaponTipPos: { x: number; y: number; z: number } | null = null;
+      if (hero) {
+        projVec.set(hero.x, hero.y + 1.0, hero.z).project(camera);
+        heroScreenPos = {
+          x: (projVec.x * 0.5 + 0.5) * window.innerWidth,
+          y: (-projVec.y * 0.5 + 0.5) * window.innerHeight,
+        };
+        const tip = actorView.getWeaponTipPos(heroId);
+        if (tip) weaponTipPos = { x: tip.x, y: tip.y, z: tip.z };
+      }
+      return {
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        tick: sim.getTick(),
+        checksum: sim.getChecksumHex(),
+        phase,
+        roomName: hero ? getRoomName(hero.x, hero.z) : 'Entry Vestibule',
+        hero,
+        heroScreenPos,
+        weaponTipPos,
+        activeShapes: cachedShapes,
+        actors: cachedActors,
+        seams: cachedSeams,
+        inventory: cachedInventory,
+        floatTextActive: floatText.getActiveCount(),
+        loadedAudioCount: audio.getLoadedCount(),
+      };
+    },
+  };
+
+  // Start fixed 60 Hz animation loop
+  let lastTime = performance.now();
+  let accumulator = 0;
+
+  const loop = (now: number) => {
+    requestAnimationFrame(loop);
+    const frameDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+
+    if (phase === 'playing' && !manualStepMode) {
+      accumulator += frameDt;
+      let steps = 0;
+      while (accumulator >= FIXED_DT && steps < 4) {
+        stepOneTick();
+        accumulator -= FIXED_DT;
+        steps++;
+      }
+    } else {
+      accumulator = 0;
+    }
+
+    if (!manualStepMode) {
+      renderFrame(frameDt);
+    }
+  };
+
+  // Initial render behind class picker so dungeon looks alive immediately
+  renderFrame(FIXED_DT);
+  requestAnimationFrame(loop);
+}
+
+bootstrap().catch((err) => {
+  console.error('Riftide failed to initialize:', err);
+  document.body.innerHTML = `<div style="padding:32px;color:#ff8a8a;font-family:monospace"><h2>Riftide Initialization Error</h2><pre>${String(err)}</pre></div>`;
+});

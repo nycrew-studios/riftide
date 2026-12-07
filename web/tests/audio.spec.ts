@@ -1,0 +1,57 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  FEEDBACK_CUE_MAP,
+  resolveFeedbackCue,
+  SFX_CUE_IDS,
+  SFX_MANIFEST,
+} from '../src/feedback/sfxManifest';
+
+const REPO_ROOT = path.resolve(__dirname, '../..');
+const WEB_ROOT = path.resolve(__dirname, '..');
+
+describe('Gate 7: Audio & Feedback Manifest Validation', () => {
+  it('resolves every SFX manifest entry to a valid non-empty Ogg Vorbis file', () => {
+    expect(SFX_CUE_IDS.length).toBeGreaterThanOrEqual(20);
+    let totalBytes = 0;
+
+    for (const id of SFX_CUE_IDS) {
+      const rel = SFX_MANIFEST[id];
+      const fullPath = path.join(WEB_ROOT, 'public', rel);
+      expect(fs.existsSync(fullPath), `Missing audio asset ${rel}`).toBe(true);
+      const buf = fs.readFileSync(fullPath);
+      expect(buf.length, `Empty audio asset ${rel}`).toBeGreaterThan(256);
+      // Ogg magic bytes: "OggS"
+      expect(buf.subarray(0, 4).toString('ascii'), `Invalid Ogg header in ${rel}`).toBe('OggS');
+      totalBytes += buf.length;
+    }
+
+    // Budget: <= 2 MB total
+    expect(totalBytes).toBeLessThanOrEqual(2 * 1024 * 1024);
+  });
+
+  it('maps every reaction & feedback cue key from poses/feedback.json to a valid Ogg asset', () => {
+    const feedback = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, 'poses', 'feedback.json'), 'utf8')
+    );
+
+    const keysToValidate = new Set<string>(Object.keys(FEEDBACK_CUE_MAP));
+    if (feedback.weight?.reactions) {
+      for (const k of Object.keys(feedback.weight.reactions)) keysToValidate.add(k);
+    }
+    if (feedback.audio?.cues) {
+      for (const k of Object.keys(feedback.audio.cues)) keysToValidate.add(k);
+    }
+    if (feedback.sounds) {
+      for (const k of Object.keys(feedback.sounds)) keysToValidate.add(k);
+    }
+
+    for (const key of keysToValidate) {
+      const assetRel = resolveFeedbackCue(key);
+      expect(assetRel, `Unresolved cue key: ${key}`).toBeTruthy();
+      const fullPath = path.join(WEB_ROOT, 'public', assetRel);
+      expect(fs.existsSync(fullPath), `Resolved asset missing for ${key}: ${assetRel}`).toBe(true);
+    }
+  });
+});

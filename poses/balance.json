@@ -7,8 +7,8 @@
     "player": {
       "max_hp": 1000,
       "stamina.max": 100,
-      "stamina.regen_per_s": 40,
-      "stamina.regen_delay_frames": 36,
+      "stamina.regen_per_s": 55,
+      "stamina.regen_delay_frames": 24,
       "mana.max": 100,
       "mana.regen_per_s": 6,
       "stagger_permille": 1000,
@@ -91,7 +91,7 @@
       "cooldown_frames": 180
     },
     "dodge": {
-      "stamina_cost": 25
+      "stamina_cost": 15
     },
     "drink_tonic": {
       "heal.amount": 300
@@ -166,7 +166,7 @@
       "hazards[0].damage": 70
     },
     "roll": {
-      "stamina_cost": 25
+      "stamina_cost": 15
     },
     "spinning_attack": {
       "damage": 20,

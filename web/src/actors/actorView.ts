@@ -118,8 +118,8 @@ export class ActorViewManager {
 
     this.gearMat = createEmissiveInstancedMaterial({
       vertexColors: true,
-      roughness: 0.55,
-      metalness: 0.35,
+      roughness: 0.64,
+      metalness: 0.22,
     });
 
     // Ground contact shadow batch

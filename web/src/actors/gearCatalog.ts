@@ -59,33 +59,42 @@ function buildMergedGear(parts: PartSpec[]): THREE.BufferGeometry {
 // ============================================================================
 
 function makeArmingSword(tier: 1 | 2 | 3): THREE.BufferGeometry {
-  const bladeCol = tier === 1 ? '#b8c2cc' : tier === 2 ? '#dce6f0' : '#f2df9b';
-  const fullerCol = tier === 1 ? '#7c8794' : tier === 2 ? '#9db0c4' : '#b26bff';
-  const guardCol = tier === 1 ? '#5b636e' : tier === 2 ? '#c49849' : '#f2c14e';
+  const bladeCol = tier === 1 ? '#d0dae6' : tier === 2 ? '#e4edf7' : '#f7e5a8';
+  const bolsterCol = tier === 1 ? '#647082' : tier === 2 ? '#8ca0ba' : '#a869f0';
+  const guardCol = tier === 1 ? '#8c7a5b' : tier === 2 ? '#cfa24e' : '#f2c14e';
   const gripCol = tier === 1 ? '#593b24' : tier === 2 ? '#c7bba8' : '#3a224d';
-  const bladeLen = tier === 1 ? 1.05 : tier === 2 ? 1.15 : 1.32;
-  const bladeW = tier === 1 ? 0.11 : tier === 2 ? 0.13 : 0.17;
+  const bladeLen = tier === 1 ? 1.18 : tier === 2 ? 1.28 : 1.44;
+  const bladeW = tier === 1 ? 0.18 : tier === 2 ? 0.20 : 0.23;
+
+  // Crisp faceted diamond-cross-section blade (bold readable silhouette, zero Z-fighting overlap!)
+  const mainBlade = new THREE.CylinderGeometry(bladeW * 0.50, bladeW * 0.68, bladeLen, 4);
+  mainBlade.rotateY(Math.PI * 0.25);
+  mainBlade.scale(1.0, 1.0, 0.42);
+
+  const bladeTip = new THREE.ConeGeometry(bladeW * 0.50, 0.30, 4);
+  bladeTip.rotateY(Math.PI * 0.25);
+  bladeTip.scale(1.0, 1.0, 0.42);
 
   const parts: PartSpec[] = [
     // Pommel
-    { geo: new THREE.OctahedronGeometry(0.075, 0), color: guardCol, pos: [0, -0.16, 0] },
+    { geo: new THREE.OctahedronGeometry(0.085, 0), color: guardCol, pos: [0, -0.18, 0] },
     // Grip
-    { geo: new THREE.CylinderGeometry(0.036, 0.042, 0.28, 6), color: gripCol, pos: [0, 0.0, 0] },
-    // Crossguard
-    { geo: new THREE.BoxGeometry(tier === 3 ? 0.44 : 0.34, 0.075, 0.10), color: guardCol, pos: [0, 0.16, 0] },
-    // Main blade
-    { geo: new THREE.BoxGeometry(bladeW, bladeLen, 0.048), color: bladeCol, pos: [0, 0.18 + bladeLen * 0.5, 0] },
-    // Fuller / rune strip
-    { geo: new THREE.BoxGeometry(bladeW * 0.36, bladeLen * 0.78, 0.056), color: fullerCol, pos: [0, 0.22 + bladeLen * 0.42, 0] },
-    // Tip
-    { geo: new THREE.ConeGeometry(bladeW * 0.62, 0.26, 4), color: bladeCol, pos: [0, 0.18 + bladeLen + 0.13, 0], rot: [0, Math.PI * 0.25, 0] },
+    { geo: new THREE.CylinderGeometry(0.045, 0.050, 0.30, 6), color: gripCol, pos: [0, 0.0, 0] },
+    // Bold Crossguard
+    { geo: new THREE.BoxGeometry(tier === 3 ? 0.50 : 0.42, 0.09, 0.12), color: guardCol, pos: [0, 0.16, 0] },
+    // Clean non-overlapping ricasso/bolster block
+    { geo: new THREE.BoxGeometry(bladeW * 0.88, 0.14, 0.095), color: bolsterCol, pos: [0, 0.25, 0] },
+    // Faceted beveled diamond blade
+    { geo: mainBlade, color: bladeCol, pos: [0, 0.31 + bladeLen * 0.5, 0] },
+    // Faceted blade tip
+    { geo: bladeTip, color: bladeCol, pos: [0, 0.31 + bladeLen + 0.15, 0] },
   ];
 
   if (tier === 3) {
     // Winged gilded quillons for T3-T5 greatswords / foundry blades
     parts.push(
-      { geo: new THREE.ConeGeometry(0.06, 0.18, 4), color: '#ffd966', pos: [0.24, 0.22, 0], rot: [0, 0, -0.45] },
-      { geo: new THREE.ConeGeometry(0.06, 0.18, 4), color: '#ffd966', pos: [-0.24, 0.22, 0], rot: [0, 0, 0.45] }
+      { geo: new THREE.ConeGeometry(0.07, 0.20, 4), color: '#ffd966', pos: [0.27, 0.22, 0], rot: [0, 0, -0.45] },
+      { geo: new THREE.ConeGeometry(0.07, 0.20, 4), color: '#ffd966', pos: [-0.27, 0.22, 0], rot: [0, 0, 0.45] }
     );
   }
   return buildMergedGear(parts);

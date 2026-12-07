@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "tempo": 0.75,
+  "tempo": 1.0,
   "notes": "Actor kinds. tempo 0.75 (#495): every attack and reaction plays at 0.75 speed; move and reaction files keep 60 Hz numbers and the sim stretches them at link time (data.cpp), whole frames with every window's order kept; animgen stretches the clips the same way. The stamina regen pause (#508, stamina.regen_delay_frames) stretches the same way (36 -> 48). Not stretched: the dodge, jumps, hit-stop, speeds, cooldowns, charge thresholds, the parry window, brain timers, the stamina regen rate (per second), mana's regen pause. combat_stance_ticks (#497): in_combat() holds that long after the last attack, block or hit; presentation shows the ready stance meanwhile; outside the checksum; absent = never. hurtbox (what hits test) 0.45 m covers the arms in guard; the pushbox (collision) is 0.35 m. Movement: the sword player's is the Rig v2 sandbox's (#2034 step 2a, #2039; game/sandbox/mocap_moves.gd): run_speed_mps 4.43 (Pablo 2026-11-29, #2059: the 9CG run's planted feet on Rig v2, so they match the ground; was 5.2), walk_speed_mps 2.2, accel 38 and decel 48 m/s^2 (full speed in 9 ticks, stop in 7), at most 745 deg/s (13 rad/s), a key over 120 deg off brakes first; the kinds built on it (wizard, z_archer, z_assassin, z_spear) keep run 3.6 (or their own), walk 1.5, accel 27, decel 36, 720 deg/s as their own keys. WALK_TOGGLE (#174); the gait clips must match. sprint (#175): SPRINT_HOLD held, built up from the run, ends on a move and comes back after it while held; stamina_per_s drains with no regen and ends it at 0, min_stamina to start; absent = cannot sprint. Free since Hiran 2026-11-16 (New World's default sprint: holding W sprints, no stamina, no key of its own): stamina_per_s and min_stamina 0, and a free sprint regenerates as the run does. hit_sprint_lock_frames (P6, #2149; tuned in balance.json fighters, absent 0): a hit that damages the kind (melee, a guard's chip, a hazard, a projectile; not a fully blocked hit) ends its sprint as a reaction does and the sprint cannot start for that many wall-clock ticks (hit-stop included, not stretched by the tempo); a held sprint resumes after it with its build-up. Speeds provisional.",
   "kinds": {
     "player": {
@@ -37,16 +37,16 @@
       "pushbox": {
         "radius": 0.35
       },
-      "run_speed_mps": 4.43,
-      "walk_speed_mps": 2.2,
+      "run_speed_mps": 6.4,
+      "walk_speed_mps": 3.0,
       "movement": {
-        "accel_mps2": 38,
-        "decel_mps2": 48,
-        "turn_deg_per_s": 745,
-        "reverse_deg": 120
+        "accel_mps2": 115,
+        "decel_mps2": 125,
+        "turn_deg_per_s": 10000,
+        "reverse_deg": 180
       },
       "sprint": {
-        "speed_mps": 5.5,
+        "speed_mps": 7.4,
         "accel_mps2": 6,
         "stamina_per_s": 0,
         "min_stamina": 0
@@ -431,13 +431,13 @@
         "chord_frames": 2,
         "double_tap_frames": 12
       },
-      "run_speed_mps": 3.6,
-      "walk_speed_mps": 1.5,
+      "run_speed_mps": 6.3,
+      "walk_speed_mps": 3.0,
       "movement": {
-        "accel_mps2": 27,
-        "decel_mps2": 36,
-        "turn_deg_per_s": 720,
-        "reverse_deg": 120
+        "accel_mps2": 110,
+        "decel_mps2": 120,
+        "turn_deg_per_s": 10000,
+        "reverse_deg": 180
       },
       "shrug": [
         "flinch",
@@ -480,7 +480,7 @@
       "notes": "The Emerald Huntress Archer class: agile precision ranged DPS on the Emerald Huntress rig. 900 health, 120 mana regenerating 8/s, 3.8 m/s nimble run speed, Sharpshooter precision stacks and Camouflage haste/sight-veil.",
       "base": "player",
       "max_hp": 900,
-      "run_speed_mps": 3.8,
+      "run_speed_mps": 6.8,
       "combat_stance_ticks": 36,
       "mana": {
         "max": 120,
@@ -662,12 +662,12 @@
         "chord_frames": 2,
         "double_tap_frames": 12
       },
-      "walk_speed_mps": 1.5,
+      "walk_speed_mps": 3.2,
       "movement": {
-        "accel_mps2": 27,
-        "decel_mps2": 36,
-        "turn_deg_per_s": 720,
-        "reverse_deg": 120
+        "accel_mps2": 120,
+        "decel_mps2": 130,
+        "turn_deg_per_s": 10000,
+        "reverse_deg": 180
       },
       "shrug": [
         "flinch",

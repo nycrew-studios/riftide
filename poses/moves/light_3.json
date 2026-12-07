@@ -5,19 +5,38 @@
   "scales_with": "melee",
   "notes": "Light 3 (#2062 clean slate), clip sword_regular_c, the chain's last cut (loops into light_1): 22 startup / 4 active (f23-26) / 13 recovery. Root step 1.33 m forward; held It turns to the aim yaw on its first frame (facing aim, Pablo 2026-11-30): the camera's, or with Settings > Camera > Attack direction on Character the held WASD direction, else the facing. Dodge and roll from f1, block from f27, light_1 and the three skills from f33, walk out from f33.",
   "fps": 60,
-  "phases": {"startup": 22, "active": 4, "recovery": 13},
+  "phases": {
+    "startup": 9,
+    "active": 5,
+    "recovery": 18
+  },
   "from_idle": false,
   "facing": "aim",
-  "aim_frames": [1, 1],
+  "aim_frames": [
+    1,
+    1
+  ],
   "reaction": "heavy_flinch",
   "cooldown_frames": 0,
   "hitboxes": [
     {
-      "frames": [23, 26],
+      "frames": [
+        10,
+        14
+      ],
       "shape": "arc",
-      "reach": [0.0, 2.35],
-      "angles": [-85, 85],
-      "height": [0.4, 1.85],
+      "reach": [
+        0.0,
+        2.35
+      ],
+      "angles": [
+        -85,
+        85
+      ],
+      "height": [
+        0.4,
+        1.85
+      ],
       "margin": 0.25,
       "hit_margin": 0.65,
       "hit_margin_deg": 4.5,
@@ -25,22 +44,85 @@
     }
   ],
   "root_motion": [
-    {"frames": [1, 10], "forward": 0.685, "right": 0.085, "ease": "linear"},
-    {"frames": [11, 22], "forward": 0.425, "right": 0.032, "ease": "linear"},
-    {"frames": [23, 26], "forward": 0.223, "right": 0.042, "ease": "linear"}
+    {
+      "frames": [
+        1,
+        9
+      ],
+      "forward": 0.53,
+      "right": 0.0,
+      "ease": "out"
+    },
+    {
+      "frames": [
+        10,
+        14
+      ],
+      "forward": 0.15,
+      "right": 0.0,
+      "ease": "linear"
+    }
   ],
   "cancel": [
-    {"frames": [1, 39], "into": ["dodge", "roll"]},
-    {"frames": [27, 39], "into": ["block"]},
-    {"frames": [33, 39], "into": ["light_1", "gap_closer", "guard_break", "spinning_attack"]}
+    {
+      "frames": [
+        1,
+        32
+      ],
+      "into": [
+        "dodge",
+        "roll"
+      ]
+    },
+    {
+      "frames": [
+        10,
+        32
+      ],
+      "into": [
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        15,
+        32
+      ],
+      "into": [
+        "light_1"
+      ]
+    },
+    {
+      "frames": [
+        14,
+        32
+      ],
+      "into": [
+        "gap_closer",
+        "guard_break",
+        "spinning_attack"
+      ]
+    }
   ],
-  "move_cancel": 33,
+  "move_cancel": 20,
   "armor": [],
   "charge": null,
   "events": [
-    {"frame": 19, "name": "swing_start"},
-    {"frame": 21, "name": "trail_on"},
-    {"frame": 23, "name": "contact"},
-    {"frame": 29, "name": "trail_off"}
+    {
+      "frame": 7,
+      "name": "swing_start"
+    },
+    {
+      "frame": 8,
+      "name": "trail_on"
+    },
+    {
+      "frame": 10,
+      "name": "contact"
+    },
+    {
+      "frame": 15,
+      "name": "trail_off"
+    }
   ]
 }

@@ -4,48 +4,168 @@
   "kind": "dodge",
   "notes": "Dodge (#2062 clean slate), clip dodge: the Rig v2 roll, 35 frames (not on the tempo), 3.33 m along the command's direction, 25 stamina, invulnerable f5-29. Block, light_1, the three skills and walk out from f30.",
   "fps": 60,
-  "phases": {"startup": 4, "active": 17, "recovery": 14},
+  "phases": {
+    "startup": 1,
+    "active": 11,
+    "recovery": 8
+  },
   "from_idle": true,
-  "facing": "command",
+  "facing": "input",
   "damage": 0,
   "reaction": null,
   "hitstop": null,
   "cooldown_frames": 0,
-  "invulnerable": [5, 29],
+  "invulnerable": [
+    1,
+    14
+  ],
   "hitboxes": [],
   "root_motion": [
-    {"frames": [1, 1], "forward": 0.1864, "right": 0.0, "ease": "linear"},
-    {"frames": [2, 2], "forward": 0.1958, "right": 0.0, "ease": "linear"},
-    {"frames": [3, 3], "forward": 0.1615, "right": 0.0, "ease": "linear"},
-    {"frames": [4, 4], "forward": 0.1454, "right": 0.0, "ease": "linear"},
-    {"frames": [5, 5], "forward": 0.1439, "right": 0.0, "ease": "linear"},
-    {"frames": [6, 6], "forward": 0.145, "right": 0.0, "ease": "linear"},
-    {"frames": [7, 7], "forward": 0.1484, "right": 0.0, "ease": "linear"},
-    {"frames": [8, 8], "forward": 0.159, "right": 0.0, "ease": "linear"},
-    {"frames": [9, 9], "forward": 0.1766, "right": 0.0, "ease": "linear"},
-    {"frames": [10, 10], "forward": 0.187, "right": 0.0, "ease": "linear"},
-    {"frames": [11, 11], "forward": 0.1839, "right": 0.0, "ease": "linear"},
-    {"frames": [12, 12], "forward": 0.1729, "right": 0.0, "ease": "linear"},
-    {"frames": [13, 13], "forward": 0.1634, "right": 0.0, "ease": "linear"},
-    {"frames": [14, 14], "forward": 0.1654, "right": 0.0, "ease": "linear"},
-    {"frames": [15, 15], "forward": 0.1619, "right": 0.0, "ease": "linear"},
-    {"frames": [16, 16], "forward": 0.1646, "right": 0.0, "ease": "linear"},
-    {"frames": [17, 17], "forward": 0.1481, "right": 0.0, "ease": "linear"},
-    {"frames": [18, 18], "forward": 0.1089, "right": 0.0, "ease": "linear"},
-    {"frames": [19, 19], "forward": 0.0911, "right": 0.0, "ease": "linear"},
-    {"frames": [20, 20], "forward": 0.0969, "right": 0.0, "ease": "linear"},
-    {"frames": [21, 21], "forward": 0.1201, "right": 0.0, "ease": "linear"},
-    {"frames": [22, 22], "forward": 0.0455, "right": 0.0, "ease": "linear"},
-    {"frames": [23, 23], "forward": 0.0322, "right": 0.0, "ease": "linear"},
-    {"frames": [24, 24], "forward": 0.02, "right": 0.0, "ease": "linear"},
-    {"frames": [25, 25], "forward": 0.0028, "right": 0.0, "ease": "linear"}
+    {
+      "frames": [
+        1,
+        1
+      ],
+      "forward": 0.46,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        2,
+        2
+      ],
+      "forward": 0.48,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        3,
+        3
+      ],
+      "forward": 0.46,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        4,
+        4
+      ],
+      "forward": 0.44,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        5,
+        5
+      ],
+      "forward": 0.42,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        6,
+        6
+      ],
+      "forward": 0.38,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        7,
+        7
+      ],
+      "forward": 0.36,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        8,
+        8
+      ],
+      "forward": 0.34,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        9,
+        9
+      ],
+      "forward": 0.3,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        10,
+        10
+      ],
+      "forward": 0.24,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        11,
+        11
+      ],
+      "forward": 0.18,
+      "right": 0.0,
+      "ease": "linear"
+    },
+    {
+      "frames": [
+        12,
+        12
+      ],
+      "forward": 0.14,
+      "right": 0.0,
+      "ease": "linear"
+    }
   ],
   "cancel": [
-    {"frames": [30, 35], "into": ["block"]},
-    {"frames": [30, 35], "into": ["light_1", "gap_closer", "guard_break", "spinning_attack"]}
+    {
+      "frames": [
+        10,
+        20
+      ],
+      "into": [
+        "block"
+      ]
+    },
+    {
+      "frames": [
+        10,
+        20
+      ],
+      "into": [
+        "light_1",
+        "zz_bow_1",
+        "staff_1",
+        "gap_closer",
+        "guard_break",
+        "spinning_attack"
+      ]
+    }
   ],
-  "move_cancel": 30,
+  "move_cancel": 13,
   "armor": [],
   "charge": null,
-  "events": [{"frame": 1, "name": "dodge_start"}, {"frame": 20, "name": "dodge_land"}]
+  "events": [
+    {
+      "frame": 1,
+      "name": "dodge_start"
+    },
+    {
+      "frame": 13,
+      "name": "dodge_end"
+    }
+  ]
 }

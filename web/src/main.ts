@@ -155,6 +155,8 @@ async function bootstrap(): Promise<void> {
   let cachedInventory: HeroInventoryInfo | null = null;
   let cachedSeams: SeamInfo[] = [];
   let cachedActors: ActorSnapshot[] = [];
+  let prevActorPos = new Map<number, { x: number; y: number; z: number; faceX: number; faceZ: number }>();
+  let renderActors: ActorSnapshot[] = [];
   let cachedShapes: DebugShape[] = [];
   let invRefreshCounter = 0;
   let heroStepDist = 0;
@@ -237,6 +239,10 @@ async function bootstrap(): Promise<void> {
     raidStartElapsed = elapsed;
     invRefreshCounter = 0;
     cachedActors = sim.getActors();
+    prevActorPos.clear();
+    for (const a of cachedActors) {
+      prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
+    }
     cachedSeams = sim.getSeams();
     cachedInventory = sim.getHeroInventory(heroId);
     cachedShapes = sim.getDebugShapes();
@@ -539,6 +545,11 @@ async function bootstrap(): Promise<void> {
 
   const stepOneTick = (overrideInput?: FrameInput) => {
     if (phase !== 'playing' || heroId < 0) return;
+    // Snapshot previous actor transforms for smooth 60 Hz -> display refresh interpolation
+    prevActorPos.clear();
+    for (const a of cachedActors) {
+      prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
+    }
     const prevHero = cachedActors.find((a) => a.id === heroId);
     const frameInput =
       overrideInput ??
@@ -594,15 +605,35 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  // Visual frame update + render
-  const renderFrame = (dt: number) => {
+  // Visual frame update + render (interpolates smoothly between 60 Hz sim ticks for 120/144Hz monitors!)
+  const renderFrame = (dt: number, interpAlpha = 1.0) => {
     elapsed += dt;
     if (bannerTimer > 0) {
       bannerTimer -= dt;
       if (bannerTimer <= 0) bannerText = null;
     }
 
-    const hero = cachedActors.find((a) => a.id === heroId) ?? null;
+    const aClamp = Math.max(0, Math.min(1, interpAlpha));
+    renderActors = cachedActors.map((a) => {
+      if (aClamp >= 0.999) return a;
+      const prev = prevActorPos.get(a.id);
+      if (!prev) return a;
+      const distSq = (a.x - prev.x) * (a.x - prev.x) + (a.z - prev.z) * (a.z - prev.z);
+      if (distSq > 6.25) return a; // teleport snap
+      const fx = prev.faceX + (a.faceX - prev.faceX) * aClamp;
+      const fz = prev.faceZ + (a.faceZ - prev.faceZ) * aClamp;
+      const flen = Math.hypot(fx, fz);
+      return {
+        ...a,
+        x: prev.x + (a.x - prev.x) * aClamp,
+        y: prev.y + (a.y - prev.y) * aClamp,
+        z: prev.z + (a.z - prev.z) * aClamp,
+        faceX: flen > 1e-4 ? fx / flen : a.faceX,
+        faceZ: flen > 1e-4 ? fz / flen : a.faceZ,
+      };
+    });
+
+    const hero = renderActors.find((a) => a.id === heroId) ?? null;
 
     // Camera positioning (either top-down overview for Gate 2 or smooth hero follow)
     vfx.update(dt);
@@ -686,9 +717,9 @@ async function bootstrap(): Promise<void> {
       hero ? { x: hero.x, z: hero.z } : visualManifest.playerStart
     );
 
-    // Sync actors & debug overlay
-    actorView.sync(cachedActors, dt, elapsed, cachedInventory, camera);
-    debugOverlay.update(cachedShapes, cachedActors);
+    // Sync interpolated actors & debug overlay
+    actorView.sync(renderActors, dt, elapsed, cachedInventory, camera);
+    debugOverlay.update(cachedShapes, renderActors);
 
     // Render 3D scene
     renderer.render(scene, camera);
@@ -754,6 +785,10 @@ async function bootstrap(): Promise<void> {
       if (heroId >= 0 && sim.teleportActor) {
         sim.teleportActor(heroId, x, z);
         cachedActors = sim.getActors();
+        prevActorPos.clear();
+        for (const a of cachedActors) {
+          prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
+        }
         camLook.set(x, 0, z);
       }
     },
@@ -860,7 +895,8 @@ async function bootstrap(): Promise<void> {
     }
 
     if (!manualStepMode) {
-      renderFrame(frameDt);
+      const alpha = phase === 'playing' && !paused ? Math.min(1, accumulator / FIXED_DT) : 1.0;
+      renderFrame(frameDt, alpha);
     }
   };
 

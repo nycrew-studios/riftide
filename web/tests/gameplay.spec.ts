@@ -149,4 +149,46 @@ describe('Playtest Gameplay Mechanics Suite', () => {
     expect(awakeWestOnly.length).toBe(1);
     expect(awakeWestOnly[0].kind).toBe('grunt');
   });
+
+  it('Hades-grade movement & combat: instant 180-deg reversal, snappy 6-frame light startup, and Dash-Strike cancel', async () => {
+    const sim = await loadSunkenVaultSim();
+    const heroId = sim.startRaid('player', 1337);
+
+    // Run East for 12 ticks, then instantly reverse West -> must immediately move West on tick 1 (zero brake-to-zero lag!)
+    for (let t = 0; t < 12; t++) {
+      sim.setInputAndStep(heroId, { moveX: 1, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    }
+    const peakX = sim.getActors().find((a) => a.id === heroId)!.x;
+    sim.setInputAndStep(heroId, { moveX: -1, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    const afterReverseX = sim.getActors().find((a) => a.id === heroId)!.x;
+    expect(afterReverseX).toBeLessThan(peakX);
+
+    // Snappy melee light_1 -> light_2 -> light_3 combo chaining with <= 7-frame startup
+    const seenMelee = new Set<string>();
+    let light1ActiveStart = 99;
+    for (let t = 0; t < 60; t++) {
+      sim.setInputAndStep(heroId, {
+        moveX: 0,
+        moveZ: 0,
+        aimYaw: 0,
+        cmdMask: t === 0 || t === 11 || t === 22 ? 1 << CMD.LIGHT : 0,
+      });
+      const h = sim.getActors().find((a) => a.id === heroId)!;
+      if (h.moveName) seenMelee.add(h.moveName);
+      if (h.moveName === 'light_1') light1ActiveStart = Math.min(light1ActiveStart, h.moveActiveStart);
+    }
+    expect(light1ActiveStart).toBeLessThanOrEqual(7);
+    expect(seenMelee.has('light_1')).toBe(true);
+    expect(seenMelee.has('light_2')).toBe(true);
+    expect(seenMelee.has('light_3')).toBe(true);
+
+    // Hades Dash-Strike: dodge diagonally (NE) and cancel directly into light_1 at tick 11
+    sim.setInputAndStep(heroId, { moveX: 0.7, moveZ: -0.7, aimYaw: 0, cmdMask: 1 << CMD.DODGE_FORWARD });
+    for (let t = 1; t < 11; t++) {
+      sim.setInputAndStep(heroId, { moveX: 0.7, moveZ: -0.7, aimYaw: 0, cmdMask: 0 });
+    }
+    sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << CMD.LIGHT });
+    const dashStrikeHero = sim.getActors().find((a) => a.id === heroId)!;
+    expect(dashStrikeHero.moveName).toBe('light_1');
+  });
 });

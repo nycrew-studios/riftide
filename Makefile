@@ -37,6 +37,6 @@ deploy-pages: wasm poses map sfx web-build
 	git -C /tmp/riftide-gh-pages init -b gh-pages
 	git -C /tmp/riftide-gh-pages add -A
 	git -C /tmp/riftide-gh-pages commit -m "deploy: update Riftide GitHub Pages build"
-	git -C /tmp/riftide-gh-pages remote add origin https://github.com/pablo-prieto/riftide.git
+	git -C /tmp/riftide-gh-pages remote add origin https://github.com/nycrew-studios/riftide.git
 	git -C /tmp/riftide-gh-pages push -f origin gh-pages
 	rm -rf /tmp/riftide-gh-pages

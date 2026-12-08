@@ -1,0 +1,307 @@
+{
+  "name": "citadel_grounds",
+  "version": 2,
+  "tileSize": 2.0,
+  "wallHeight": 3.2,
+  "wallThickness": 0.8,
+  "gravityMps2": 9.81,
+  "ringRadius": 0,
+  "raidPreset": "test",
+  "playerStart": {
+    "x": 0.0,
+    "z": 26.0,
+    "yawDeg": 0,
+    "roomId": 0
+  },
+  "rooms": [
+    {
+      "id": 0,
+      "name": "South Gatehouse",
+      "role": "start",
+      "gx": -6,
+      "gz": 9,
+      "gw": 12,
+      "gd": 8
+    },
+    {
+      "id": 1,
+      "name": "Grand Contested Hall",
+      "role": "fight",
+      "gx": -6,
+      "gz": -6,
+      "gw": 12,
+      "gd": 12
+    },
+    {
+      "id": 2,
+      "name": "Dragonvault Sanctum",
+      "role": "exit",
+      "gx": -6,
+      "gz": -17,
+      "gw": 12,
+      "gd": 8
+    },
+    {
+      "id": 3,
+      "name": "Southwest Garrison",
+      "role": "side",
+      "gx": -17,
+      "gz": 9,
+      "gw": 8,
+      "gd": 8
+    },
+    {
+      "id": 4,
+      "name": "West Shrine Courtyard",
+      "role": "side",
+      "gx": -17,
+      "gz": -6,
+      "gw": 8,
+      "gd": 12
+    },
+    {
+      "id": 5,
+      "name": "Northwest Treasury",
+      "role": "side",
+      "gx": -17,
+      "gz": -17,
+      "gw": 8,
+      "gd": 8
+    },
+    {
+      "id": 6,
+      "name": "Southeast Barracks",
+      "role": "side",
+      "gx": 9,
+      "gz": 9,
+      "gw": 8,
+      "gd": 8
+    },
+    {
+      "id": 7,
+      "name": "East Reliquary Hall",
+      "role": "side",
+      "gx": 9,
+      "gz": -6,
+      "gw": 8,
+      "gd": 12
+    },
+    {
+      "id": 8,
+      "name": "Northeast Armory",
+      "role": "side",
+      "gx": 9,
+      "gz": -17,
+      "gw": 8,
+      "gd": 8
+    },
+    {
+      "id": 9,
+      "name": "West Spine Hallway",
+      "role": "tunnel",
+      "gx": -9,
+      "gz": -17,
+      "gw": 3,
+      "gd": 34
+    },
+    {
+      "id": 10,
+      "name": "East Spine Hallway",
+      "role": "tunnel",
+      "gx": 6,
+      "gz": -17,
+      "gw": 3,
+      "gd": 34
+    },
+    {
+      "id": 11,
+      "name": "Northwest Crossway",
+      "role": "tunnel",
+      "gx": -17,
+      "gz": -9,
+      "gw": 8,
+      "gd": 3
+    },
+    {
+      "id": 12,
+      "name": "North Central Hallway",
+      "role": "tunnel",
+      "gx": -6,
+      "gz": -9,
+      "gw": 12,
+      "gd": 3
+    },
+    {
+      "id": 13,
+      "name": "Northeast Crossway",
+      "role": "tunnel",
+      "gx": 9,
+      "gz": -9,
+      "gw": 8,
+      "gd": 3
+    },
+    {
+      "id": 14,
+      "name": "Southwest Crossway",
+      "role": "tunnel",
+      "gx": -17,
+      "gz": 6,
+      "gw": 8,
+      "gd": 3
+    },
+    {
+      "id": 15,
+      "name": "South Central Hallway",
+      "role": "tunnel",
+      "gx": -6,
+      "gz": 6,
+      "gw": 12,
+      "gd": 3
+    },
+    {
+      "id": 16,
+      "name": "Southeast Crossway",
+      "role": "tunnel",
+      "gx": 9,
+      "gz": 6,
+      "gw": 8,
+      "gd": 3
+    }
+  ],
+  "doorways": [
+    { "id": "d_gate_shall", "fromRoom": 0, "toRoom": 15, "gx": -2, "gz": 8, "gw": 4, "gd": 2, "axis": "z" },
+    { "id": "d_shall_center", "fromRoom": 15, "toRoom": 1, "gx": -2, "gz": 5, "gw": 4, "gd": 2, "axis": "z" },
+    { "id": "d_center_nhall", "fromRoom": 1, "toRoom": 12, "gx": -2, "gz": -7, "gw": 4, "gd": 2, "axis": "z" },
+    { "id": "d_nhall_sanctum", "fromRoom": 12, "toRoom": 2, "gx": -2, "gz": -10, "gw": 4, "gd": 2, "axis": "z" },
+
+    { "id": "d_center_wspine", "fromRoom": 1, "toRoom": 9, "gx": -7, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+    { "id": "d_center_espine", "fromRoom": 1, "toRoom": 10, "gx": 5, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+
+    { "id": "d_wspine_wshrine", "fromRoom": 9, "toRoom": 4, "gx": -10, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+    { "id": "d_espine_ereliquary", "fromRoom": 10, "toRoom": 7, "gx": 8, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+
+    { "id": "d_gate_wspine", "fromRoom": 0, "toRoom": 9, "gx": -7, "gz": 11, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_gate_espine", "fromRoom": 0, "toRoom": 10, "gx": 5, "gz": 11, "gw": 2, "gd": 3, "axis": "x" },
+
+    { "id": "d_sanctum_wspine", "fromRoom": 2, "toRoom": 9, "gx": -7, "gz": -14, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_sanctum_espine", "fromRoom": 2, "toRoom": 10, "gx": 5, "gz": -14, "gw": 2, "gd": 3, "axis": "x" },
+
+    { "id": "d_sw_garrison_wspine", "fromRoom": 3, "toRoom": 9, "gx": -10, "gz": 11, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_sw_garrison_swcross", "fromRoom": 3, "toRoom": 14, "gx": -15, "gz": 8, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_wshrine_swcross", "fromRoom": 4, "toRoom": 14, "gx": -15, "gz": 5, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_wshrine_nwcross", "fromRoom": 4, "toRoom": 11, "gx": -15, "gz": -7, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_nw_treasury_nwcross", "fromRoom": 5, "toRoom": 11, "gx": -15, "gz": -10, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_nw_treasury_wspine", "fromRoom": 5, "toRoom": 9, "gx": -10, "gz": -14, "gw": 2, "gd": 3, "axis": "x" },
+
+    { "id": "d_se_barracks_espine", "fromRoom": 6, "toRoom": 10, "gx": 8, "gz": 11, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_se_barracks_secross", "fromRoom": 6, "toRoom": 16, "gx": 12, "gz": 8, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_ereliquary_secross", "fromRoom": 7, "toRoom": 16, "gx": 12, "gz": 5, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_ereliquary_necross", "fromRoom": 7, "toRoom": 13, "gx": 12, "gz": -7, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_ne_armory_necross", "fromRoom": 8, "toRoom": 13, "gx": 12, "gz": -10, "gw": 3, "gd": 2, "axis": "z" },
+    { "id": "d_ne_armory_espine", "fromRoom": 8, "toRoom": 10, "gx": 8, "gz": -14, "gw": 2, "gd": 3, "axis": "x" },
+
+    { "id": "d_wspine_nwcross", "fromRoom": 9, "toRoom": 11, "gx": -10, "gz": -9, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_wspine_nhall", "fromRoom": 9, "toRoom": 12, "gx": -7, "gz": -9, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_espine_nhall", "fromRoom": 10, "toRoom": 12, "gx": 5, "gz": -9, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_espine_necross", "fromRoom": 10, "toRoom": 13, "gx": 8, "gz": -9, "gw": 2, "gd": 3, "axis": "x" },
+
+    { "id": "d_wspine_swcross", "fromRoom": 9, "toRoom": 14, "gx": -10, "gz": 6, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_wspine_shall", "fromRoom": 9, "toRoom": 15, "gx": -7, "gz": 6, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_espine_shall", "fromRoom": 10, "toRoom": 15, "gx": 5, "gz": 6, "gw": 2, "gd": 3, "axis": "x" },
+    { "id": "d_espine_secross", "fromRoom": 10, "toRoom": 16, "gx": 8, "gz": 6, "gw": 2, "gd": 3, "axis": "x" }
+  ],
+  "pillars": [
+    { "x": -6.0, "z": -6.0, "radius": 1.0, "height": 3.2, "roomId": 1 },
+    { "x": 6.0, "z": -6.0, "radius": 1.0, "height": 3.2, "roomId": 1 },
+    { "x": -6.0, "z": 6.0, "radius": 1.0, "height": 3.2, "roomId": 1 },
+    { "x": 6.0, "z": 6.0, "radius": 1.0, "height": 3.2, "roomId": 1 },
+    { "x": -6.0, "z": -26.0, "radius": 1.0, "height": 3.2, "roomId": 2 },
+    { "x": 6.0, "z": -26.0, "radius": 1.0, "height": 3.2, "roomId": 2 },
+    { "x": -26.0, "z": -4.0, "radius": 0.9, "height": 3.2, "roomId": 4 },
+    { "x": -26.0, "z": 4.0, "radius": 0.9, "height": 3.2, "roomId": 4 },
+    { "x": 26.0, "z": -4.0, "radius": 0.9, "height": 3.2, "roomId": 7 },
+    { "x": 26.0, "z": 4.0, "radius": 0.9, "height": 3.2, "roomId": 7 },
+    { "x": -26.0, "z": 26.0, "radius": 0.85, "height": 3.2, "roomId": 3 },
+    { "x": 26.0, "z": 26.0, "radius": 0.85, "height": 3.2, "roomId": 6 },
+    { "x": -26.0, "z": -26.0, "radius": 0.85, "height": 3.2, "roomId": 5 },
+    { "x": 26.0, "z": -26.0, "radius": 0.85, "height": 3.2, "roomId": 8 }
+  ],
+  "braziers": [
+    { "x": -5.5, "z": 20.5, "roomId": 0 },
+    { "x": 5.5, "z": 20.5, "roomId": 0 },
+    { "x": -9.5, "z": -9.5, "roomId": 1 },
+    { "x": 9.5, "z": -9.5, "roomId": 1 },
+    { "x": -9.5, "z": 9.5, "roomId": 1 },
+    { "x": 9.5, "z": 9.5, "roomId": 1 },
+    { "x": -9.5, "z": -21.0, "roomId": 2 },
+    { "x": 9.5, "z": -21.0, "roomId": 2 },
+    { "x": -9.5, "z": -31.5, "roomId": 2 },
+    { "x": 9.5, "z": -31.5, "roomId": 2 },
+    { "x": -31.5, "z": 20.5, "roomId": 3 },
+    { "x": -31.5, "z": -9.5, "roomId": 4 },
+    { "x": -31.5, "z": 9.5, "roomId": 4 },
+    { "x": -31.5, "z": -31.5, "roomId": 5 },
+    { "x": 31.5, "z": 20.5, "roomId": 6 },
+    { "x": 31.5, "z": -9.5, "roomId": 7 },
+    { "x": 31.5, "z": 9.5, "roomId": 7 },
+    { "x": 31.5, "z": -31.5, "roomId": 8 },
+    { "x": -15.0, "z": 0.0, "roomId": 9 },
+    { "x": 15.0, "z": 0.0, "roomId": 10 }
+  ],
+  "chests": [
+    {
+      "x": 0.0,
+      "z": 0.0,
+      "yawDeg": 180,
+      "table": "chest_common",
+      "roomId": 1,
+      "label": "Grand Hall Reliquary",
+      "rarity": "common"
+    },
+    {
+      "x": -31.0,
+      "z": 0.0,
+      "yawDeg": 90,
+      "table": "chest_rich",
+      "roomId": 4,
+      "label": "West Shrine Coffer",
+      "rarity": "rare"
+    },
+    {
+      "x": 31.0,
+      "z": 0.0,
+      "yawDeg": -90,
+      "table": "chest_rich",
+      "roomId": 7,
+      "label": "East Reliquary Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": 0.0,
+      "z": -31.5,
+      "yawDeg": 180,
+      "table": "chest_vault",
+      "roomId": 2,
+      "label": "Dragonvault Altar",
+      "rarity": "vault"
+    }
+  ],
+  "spawns": [
+    { "kind": "dummy", "x": -5.0, "z": 26.0, "yawDeg": 90, "roomId": 0 },
+    { "kind": "grunt", "x": -8.5, "z": 0.0, "yawDeg": 110, "roomId": 1, "group": "hall_west" },
+    { "kind": "grunt", "x": 8.5, "z": 0.0, "yawDeg": -110, "roomId": 1, "group": "hall_east" },
+    { "kind": "wretch", "x": 0.0, "z": -7.0, "yawDeg": 180, "roomId": 1, "group": "hall_north" },
+    { "kind": "remnant_bulwark", "x": -22.5, "z": 0.0, "yawDeg": 90, "roomId": 4, "group": "west_shrine" },
+    { "kind": "grunt", "x": -22.0, "z": 26.0, "yawDeg": 60, "roomId": 3, "group": "sw_garrison" },
+    { "kind": "lamplighter", "x": -22.0, "z": -26.0, "yawDeg": 120, "roomId": 5, "group": "nw_treasury" },
+    { "kind": "lamplighter", "x": 22.5, "z": 0.0, "yawDeg": -90, "roomId": 7, "group": "east_ruins" },
+    { "kind": "grunt", "x": 22.0, "z": 26.0, "yawDeg": -60, "roomId": 6, "group": "se_barracks" },
+    { "kind": "wretch", "x": 22.0, "z": -26.0, "yawDeg": -120, "roomId": 8, "group": "ne_armory" },
+    { "kind": "bellwarden", "x": 0.0, "z": -25.0, "yawDeg": 180, "roomId": 2, "group": "sanctum_boss", "isKeeper": true }
+  ],
+  "seams": [
+    { "x": -30.5, "z": -21.5, "yawDeg": 135, "roomId": 5, "label": "Northwest Treasury Rift" },
+    { "x": 30.5, "z": -21.5, "yawDeg": -135, "roomId": 8, "label": "Northeast Armory Rift" },
+    { "x": -8.5, "z": -31.0, "yawDeg": 45, "roomId": 2, "label": "Dragonvault Exit Rift" }
+  ]
+}

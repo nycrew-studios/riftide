@@ -9,6 +9,7 @@ export interface InputCallbacks {
   onPause?: () => void;
   onToggleMute?: () => void;
   onQuickSwapClass?: (idx: number) => void;
+  onZoomDelta?: (delta: number) => void;
 }
 
 export class UnifiedInput {
@@ -193,6 +194,46 @@ export class UnifiedInput {
     this.aimYaw = yaw;
   }
 
+  /**
+   * Computes bounded world-space aim-offset panning (dx, dz) for scouting ahead
+   * without permanently zooming the camera out. Returns (0, 0) when idle.
+   */
+  getAimPan(out: { x: number; z: number }, maxMeters = 2.4): void {
+    if (!this.enabled) {
+      out.x = 0;
+      out.z = 0;
+      return;
+    }
+    if (this.isTouchMode) {
+      if (this.touchAimActive) {
+        out.x = this.touchAimX * maxMeters;
+        out.z = this.touchAimZ * maxMeters;
+      } else {
+        out.x = 0;
+        out.z = 0;
+      }
+      return;
+    }
+    if (!this.pointerActive) {
+      out.x = 0;
+      out.z = 0;
+      return;
+    }
+    const nx = this.pointerNdc.x;
+    const nz = -this.pointerNdc.y;
+    const mag = Math.hypot(nx, nz);
+    const deadzone = 0.22;
+    if (mag <= deadzone) {
+      out.x = 0;
+      out.z = 0;
+      return;
+    }
+    const t = Math.min(1, (mag - deadzone) / (1 - deadzone));
+    const scale = (t * maxMeters) / mag;
+    out.x = nx * scale;
+    out.z = nz * scale;
+  }
+
   private bindDesktop(canvas: HTMLCanvasElement): void {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled) return;
@@ -284,5 +325,16 @@ export class UnifiedInput {
     });
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.enabled) return;
+        e.preventDefault();
+        const step = Math.sign(e.deltaY) * 0.06;
+        if (step !== 0) this.callbacks.onZoomDelta?.(step);
+      },
+      { passive: false }
+    );
   }
 }

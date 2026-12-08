@@ -1,14 +1,27 @@
 :root {
-  --bg: #0c0f16;
-  --panel: rgba(14, 18, 28, 0.84);
-  --border: rgba(212, 175, 106, 0.24);
+  --bg: #08090f;
+  --panel: rgba(12, 15, 24, 0.86);
+  --border: rgba(217, 174, 95, 0.28);
   --fg: #eef2f8;
   --dim: #95a2ba;
-  --gold: #d9ae5f;
-  --crimson: #d94c57;
-  --emerald: #4ec28c;
+  --gold: #e6b85c;
+  --crimson: #e04b5e;
+  --emerald: #3be8b0;
   --arcane: #7d8eff;
-  --amber: #f08a3c;
+  --amber: #ff9a3d;
+}
+
+html[data-theme='vaultbreakers'] {
+  --bg: #17131d;
+  --panel: rgba(22, 18, 16, 0.88);
+  --border: rgba(222, 168, 74, 0.36);
+  --fg: #f5eee4;
+  --dim: #b0a18e;
+  --gold: #f0b848;
+  --crimson: #e04b56;
+  --emerald: #42d992;
+  --arcane: #7c6bff;
+  --amber: #ff942e;
 }
 
 * {

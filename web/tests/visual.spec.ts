@@ -39,7 +39,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   test('Gate 2: ?debug=colliders top-down overview & zero drift', async ({ page }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?debug=colliders');
+    await page.goto('/?map=sunken_vault&debug=colliders');
     await waitForRiftide(page);
 
     await page.evaluate(() => {
@@ -57,7 +57,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   test('Gate 4: 4-frame combat impact strip (startup, active-1, active, active+2)', async ({ page }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?debug=colliders');
+    await page.goto('/?map=sunken_vault&debug=colliders');
     await waitForRiftide(page);
 
     // Position hero right next to Entry Vestibule dummy and strike it
@@ -154,7 +154,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/');
+    await page.goto('/?map=sunken_vault');
     await waitForRiftide(page);
 
     await page.evaluate(() => {
@@ -204,7 +204,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 1. 1280x720 Class Picker + In-Raid Sword & Shield
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/');
+    await page.goto('/?map=sunken_vault');
     await waitForRiftide(page);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-picker-1280x720.png') });
 
@@ -254,7 +254,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 4. Mobile Landscape 844x390 (?touch=1)
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?touch=1');
+    await page.goto('/?map=sunken_vault&touch=1');
     await waitForRiftide(page);
     await page.click('.class-card[data-class-id="player"]');
     await page.evaluate(() => {
@@ -287,7 +287,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 5. Verify Pause / Restart / Main Menu reset flow cleanly
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/');
+    await page.goto('/?map=sunken_vault');
     await waitForRiftide(page);
     await page.click('.class-card[data-class-id="player"]');
     await page.evaluate(() => window.__riftide!.stepTicks(15));
@@ -312,6 +312,59 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const afterClassSwitch = await page.evaluate(() => window.__riftide!.getTelemetry());
     expect(afterClassSwitch.phase).toBe('playing');
     expect(afterClassSwitch.hero?.kind).toBe('z_archer');
+
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 7: Side-by-side Chiaroscuro vs Vaultbreakers apps on 68m x 68m Citadel Grounds', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+
+    for (const app of [
+      { slug: 'chiaroscuro', url: '/' },
+      { slug: 'vaultbreakers', url: '/vaultbreakers.html' },
+    ] as const) {
+      // Desktop 1920x1080 in 24m x 24m Grand Contested Hall (zoomed-out 38m telephoto view)
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.goto(app.url);
+      await waitForRiftide(page);
+      const hallTel = await page.evaluate(() => {
+        const api = window.__riftide!;
+        api.selectClass('player');
+        api.teleportHero(0.0, 3.5);
+        api.stepTicks(4);
+        api.renderNow();
+        return api.getTelemetry();
+      });
+      await page.screenshot({ path: path.join(SHOT_DIR, `compare-${app.slug}-hall-1920x1080.png`) });
+
+      expect(hallTel.roomName).toBe('Grand Contested Hall');
+      expect(hallTel.drawCalls, `[${app.slug}] drawCalls=${hallTel.drawCalls}`).toBeLessThanOrEqual(50);
+      expect(hallTel.triangles, `[${app.slug}] triangles=${hallTel.triangles}`).toBeLessThanOrEqual(40000);
+
+      // Full 68m x 68m zero-void square Citadel Overview (Vaultbreakers)
+      if (app.slug === 'vaultbreakers') {
+        await page.evaluate(() => {
+          window.__riftide!.setCameraOverview(true);
+          window.__riftide!.renderNow();
+        });
+        await page.screenshot({ path: path.join(SHOT_DIR, 'compare-citadel-overview-vaultbreakers.png') });
+      }
+
+      // Mobile Landscape 844x390 (?touch=1) in Grand Contested Hall
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.goto(`${app.url}?touch=1`);
+      await waitForRiftide(page);
+      await page.evaluate(() => {
+        const api = window.__riftide!;
+        api.selectClass('player');
+        api.teleportHero(0.0, 3.5);
+        api.stepTicks(4);
+        api.renderNow();
+      });
+      await page.screenshot({ path: path.join(SHOT_DIR, `compare-${app.slug}-mobile-844x390.png`) });
+    }
 
     expect(tracker.errors).toEqual([]);
   });

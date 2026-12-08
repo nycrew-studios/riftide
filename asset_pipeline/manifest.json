@@ -183,6 +183,78 @@
       "route": "procedural",
       "seed": 863,
       "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "char_knight_01",
+      "priority": 5,
+      "brief": "Playable Sword & Shield adventurer: dark traveler cloak, forged steel cuirass and visored helm, glowing crimson rune blade, iron heater buckler",
+      "archetypes": ["knight"],
+      "dimensions_m": [1.05, 1.45, 2.08],
+      "lod0_ceiling": 4000,
+      "material_families": ["armor_steel", "iron_dark", "leather_gear", "cloth_cloak", "lantern_amber", "enemy_glow"],
+      "route": "character_procedural",
+      "seed": 901,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "char_ranger_01",
+      "priority": 5,
+      "brief": "Playable Ranger adventurer: olive-moss hooded explorer mantle, leather quiver and boots, recurve bow with glowing teal string",
+      "archetypes": ["ranger"],
+      "dimensions_m": [0.95, 0.90, 2.02],
+      "lod0_ceiling": 4000,
+      "material_families": ["cloth_cloak", "cloth_canvas", "stone_moss", "leather_gear", "wood_planks", "crystal_teal"],
+      "route": "character_procedural",
+      "seed": 907,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "char_mage_01",
+      "priority": 5,
+      "brief": "Playable Mage adventurer: pointed Death's Door traveler hat, sweeping robes and shoulder mantle, wooden staff topped with glowing teal crystal",
+      "archetypes": ["mage"],
+      "dimensions_m": [0.95, 0.90, 2.32],
+      "lod0_ceiling": 4000,
+      "material_families": ["cloth_cloak", "cloth_canvas", "iron_dark", "wood_planks", "crystal_teal"],
+      "route": "character_procedural",
+      "seed": 911,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "enemy_skirmisher_01",
+      "priority": 5,
+      "brief": "Rupture Skirmisher enemy: hunched stone-chitin stalker with horned slate mask, glowing coral core, and twin jagged blades",
+      "archetypes": ["skeleton_minion"],
+      "dimensions_m": [0.92, 0.95, 2.08],
+      "lod0_ceiling": 4000,
+      "material_families": ["enemy_chitin", "stone_moss", "iron_dark", "enemy_glow"],
+      "route": "character_procedural",
+      "seed": 919,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "enemy_warden_01",
+      "priority": 5,
+      "brief": "Cavern Warden heavy/boss enemy: hulking moss-crusted stone monolith guardian with horned crest, glowing coral furnace core, and heavy two-handed war maul",
+      "archetypes": ["skeleton_warrior", "barbarian"],
+      "dimensions_m": [1.36, 1.55, 2.26],
+      "lod0_ceiling": 4500,
+      "material_families": ["enemy_chitin", "stone_moss", "iron_dark", "cloth_cloak", "enemy_glow"],
+      "route": "character_procedural",
+      "seed": 929,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "enemy_acolyte_01",
+      "priority": 5,
+      "brief": "Rupture Acolyte caster enemy: tall hooded stone-robed cultist wielding a crooked iron staff with glowing coral rupture orb",
+      "archetypes": ["skeleton_mage"],
+      "dimensions_m": [0.95, 0.95, 2.24],
+      "lod0_ceiling": 4000,
+      "material_families": ["cloth_cloak", "enemy_chitin", "iron_dark", "enemy_glow"],
+      "route": "character_procedural",
+      "seed": 937,
+      "license_status": "original_procedural_cc0_internal"
     }
   ]
 }

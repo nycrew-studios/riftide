@@ -1,0 +1,53 @@
+{
+  "timestamp_utc": "2026-12-08T07:23:23.652Z",
+  "url": "http://127.0.0.1:4195/rupture-camp.html",
+  "shots": {
+    "rupture_camp_01_camp_1920x1080.png": {
+      "room": "Explorer's Landing Camp",
+      "drawCalls": 75,
+      "triangles": 65070,
+      "actors": 11,
+      "tick": 9,
+      "checksum": "6dae926446ec53ed"
+    },
+    "rupture_camp_02_courtyard_knight_1920x1080.png": {
+      "room": "Sunken Flagstone Courtyard",
+      "drawCalls": 89,
+      "triangles": 74007,
+      "actors": 11,
+      "tick": 25,
+      "checksum": "b25ef3ef236218ed"
+    },
+    "rupture_camp_03_crystal_cove_mage_1920x1080.png": {
+      "room": "Teal Crystal Pool Cove",
+      "drawCalls": 88,
+      "triangles": 68660,
+      "actors": 11,
+      "tick": 19,
+      "checksum": "e4429b38171560fc"
+    },
+    "rupture_camp_04_sanctum_ranger_1920x1080.png": {
+      "room": "The Rupture Sanctum",
+      "drawCalls": 66,
+      "triangles": 58528,
+      "actors": 11,
+      "tick": 17,
+      "checksum": "c72290ba6249a4e6"
+    },
+    "rupture_camp_05_laptop_1280x720.png": {
+      "room": "Sunken Flagstone Courtyard",
+      "drawCalls": 85,
+      "triangles": 73671,
+      "actors": 11,
+      "tick": 5,
+      "checksum": "3e933675de569977"
+    },
+    "rupture_camp_06_mobile_844x390.png": {
+      "room": "Sunken Flagstone Courtyard",
+      "drawCalls": 81,
+      "triangles": 71831,
+      "actors": 11
+    }
+  },
+  "errors": []
+}

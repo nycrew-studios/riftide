@@ -18,7 +18,7 @@ import {
 import { createWasmSimBridge } from './sim/wasmBridge';
 import { UnifiedInput } from './sim/input';
 import type { CompiledVisualManifest } from './world/mapTypes';
-import { PALETTE } from './world/palette';
+import { getArtTheme, resolveArtStyle } from './world/artTheme';
 import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
 import { buildDungeon } from './world/dungeonBuilder';
 import { createFogOfWar } from './world/fogOfWar';
@@ -30,7 +30,14 @@ import { AudioEngine } from './feedback/audio';
 import { RaidHud } from './ui/hud';
 
 const FIXED_DT = 1 / 60;
-const CAM_OFFSET = new THREE.Vector3(0, 16.0, 12.2);
+// Zoomed-out 30° telephoto lens: 38.0m horizontal view on 16:9 desktop (spacious 3v3vE framing!)
+// Automatically scales by aspect ratio on ultrawide phones for exact horizontal parity.
+// Scroll wheel allows zooming in (~22m close inspection) or out (~45m wide overview).
+const CAM_FOV = 30;
+const CAM_OFFSET_BASE = new THREE.Vector3(0, 31.5, 25.2);
+const CAM_ZOOM_MIN = 0.58;
+const CAM_ZOOM_MAX = 1.18;
+const CAM_ZOOM_DEFAULT = 1.0;
 
 interface RiftideDebugApi {
   ready: boolean;
@@ -72,44 +79,68 @@ async function bootstrap(): Promise<void> {
   const uiRoot = document.getElementById('ui-root')!;
   const floatLayer = document.getElementById('float-layer')!;
 
-  // 1. Renderer, Scene, Camera, Lighting
+  // Resolve art style ('chiaroscuro' | 'vaultbreakers' | 'deaths_door') and map
+  const styleId = resolveArtStyle('chiaroscuro');
+  const theme = getArtTheme(styleId);
+  document.documentElement.dataset.theme = theme.id;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const requestedMap =
+    urlParams.get('map')?.trim() || document.documentElement.dataset.defaultMap?.trim();
+  const mapId =
+    requestedMap === 'sunken_vault'
+      ? 'sunken_vault'
+      : requestedMap === 'rupture_camp'
+        ? 'rupture_camp'
+        : 'citadel_grounds';
+  const mapTitle =
+    mapId === 'sunken_vault'
+      ? 'THE SUNKEN VAULT'
+      : mapId === 'rupture_camp'
+        ? 'THE RUPTURE CAMP'
+        : 'CITADEL GROUNDS';
+
+  // 1. Renderer, Scene, Camera, Lighting (driven by active ArtThemeConfig)
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = theme.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(PALETTE.background);
-  scene.fog = new THREE.Fog(PALETTE.background, 24, 62);
+  scene.background = new THREE.Color(theme.background);
+  scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
 
-  const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 160);
+  const camera = new THREE.PerspectiveCamera(CAM_FOV, window.innerWidth / window.innerHeight, 0.5, 280);
 
-  const hemi = new THREE.HemisphereLight('#c8d4f0', PALETTE.background, 0.82);
+  const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, theme.hemiIntensity);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight('#fff2de', 1.25);
-  sun.position.set(14, 28, 16);
+  const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
+  sun.position.set(theme.sunPos[0], theme.sunPos[1], theme.sunPos[2]);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0005;
   Object.assign(sun.shadow.camera, {
-    left: -26,
-    right: 26,
-    top: 26,
-    bottom: -26,
+    left: -28,
+    right: 28,
+    top: 28,
+    bottom: -28,
     near: 2,
-    far: 80,
+    far: 95,
   });
   scene.add(sun);
+  scene.add(sun.target);
 
   // 2. Load compiled map assets, poses bundle & combat_core.wasm
   const [posesBundleText, arenaJsonText, visualManifest, sim] = await Promise.all([
     fetch('./poses-bundle.json').then((r) => r.text()),
-    fetch('./maps/sunken_vault.arena.json').then((r) => r.text()),
-    fetch('./maps/sunken_vault.visual.json').then((r) => r.json() as Promise<CompiledVisualManifest>),
+    fetch(`./maps/${mapId}.arena.json`).then((r) => r.text()),
+    fetch(`./maps/${mapId}.visual.json`).then((r) => r.json() as Promise<CompiledVisualManifest>),
     createWasmSimBridge({ wasmUrl: './wasm/combat_core.js' }),
   ]);
 
@@ -117,17 +148,17 @@ async function bootstrap(): Promise<void> {
   sim.loadLevel(arenaJsonText);
 
   // 3. Build 3D World, Cutaway Shader, Fog-of-War, Debug Overlay, Actors, VFX, Audio
-  const cutawayUniforms = createCutawayUniforms(2.6);
-  const dungeon = buildDungeon(visualManifest, cutawayUniforms);
+  const cutawayUniforms = createCutawayUniforms(2.8);
+  const dungeon = buildDungeon(visualManifest, cutawayUniforms, theme);
   scene.add(dungeon.group);
 
-  const fog = createFogOfWar(true);
+  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor);
   scene.add(fog.group);
 
   const debugOverlay = createDebugOverlay(visualManifest, isDebugCollidersEnabledFromUrl());
   scene.add(debugOverlay.group);
 
-  const actorView = new ActorViewManager(scene, 48);
+  const actorView = new ActorViewManager(scene, 48, theme);
 
   const vfx = new HitFeedbackSystem();
   scene.add(vfx.group);
@@ -164,6 +195,10 @@ async function bootstrap(): Promise<void> {
   let lastHeroZ = visualManifest.playerStart.z;
 
   const camLook = new THREE.Vector3(visualManifest.playerStart.x, 0, visualManifest.playerStart.z);
+  const camAimPan = { x: 0, z: 0 };
+  const targetAimPan = { x: 0, z: 0 };
+  let camZoomTarget = CAM_ZOOM_DEFAULT;
+  let camZoom = CAM_ZOOM_DEFAULT;
   const camKick = new THREE.Vector3();
   const projVec = new THREE.Vector3();
 
@@ -255,7 +290,7 @@ async function bootstrap(): Promise<void> {
       lastHeroX = hero.x;
       lastHeroZ = hero.z;
     }
-    showBanner(`${CLASS_META[cid].title.toUpperCase()} · ENTER THE SUNKEN VAULT`, 2.2);
+    showBanner(`${CLASS_META[cid].title.toUpperCase()} · ${mapTitle} (${theme.label.toUpperCase()})`, 2.4);
     audio.play('ui_click', { volume: 0.8 });
   };
 
@@ -300,6 +335,9 @@ async function bootstrap(): Promise<void> {
     onQuickSwapClass: (idx) => {
       const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
       if (phase === 'pick' && classes[idx]) startRaid(classes[idx]);
+    },
+    onZoomDelta: (delta) => {
+      camZoomTarget = Math.max(CAM_ZOOM_MIN, Math.min(CAM_ZOOM_MAX, camZoomTarget + delta));
     },
   });
 
@@ -642,24 +680,52 @@ async function bootstrap(): Promise<void> {
     if (overviewMode) {
       const cx = (visualManifest.bounds.minX + visualManifest.bounds.maxX) * 0.5;
       const cz = (visualManifest.bounds.minZ + visualManifest.bounds.maxZ) * 0.5;
-      camera.position.set(cx, 54, cz + 0.01);
+      const span = Math.max(
+        visualManifest.bounds.maxX - visualManifest.bounds.minX,
+        visualManifest.bounds.maxZ - visualManifest.bounds.minZ
+      );
+      camera.position.set(cx, Math.max(76, span * 1.95), cz + 0.01);
       camera.lookAt(cx, 0, cz);
       scene.fog = null;
       hemi.intensity = 1.65;
     } else {
-      if (!scene.fog) scene.fog = new THREE.Fog(PALETTE.background, 24, 62);
-      hemi.intensity = 0.82;
+      if (!scene.fog) scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
+      hemi.intensity = theme.hemiIntensity;
       const targetX = hero ? hero.x : visualManifest.playerStart.x;
       const targetZ = hero ? hero.z : visualManifest.playerStart.z;
       const followAlpha = Math.min(1, dt * 10);
       camLook.x += (targetX - camLook.x) * followAlpha;
       camLook.z += (targetZ - camLook.z) * followAlpha;
-      camera.position.set(
-        camLook.x + CAM_OFFSET.x + camKick.x,
-        CAM_OFFSET.y,
-        camLook.z + CAM_OFFSET.z + camKick.z
+
+      // Keep directional sun shadow frustum centered on hero across the 78m x 72m citadel
+      sun.position.set(
+        camLook.x + theme.sunPos[0],
+        theme.sunPos[1],
+        camLook.z + theme.sunPos[2]
       );
-      camera.lookAt(camLook.x + camKick.x * 0.5, 0.5, camLook.z + camKick.z * 0.5);
+      sun.target.position.set(camLook.x, 0, camLook.z);
+      sun.target.updateMatrixWorld();
+
+      // Smooth optional scroll-wheel zoom + bounded ±2.4m aim-offset panning
+      camZoom += (camZoomTarget - camZoom) * Math.min(1, dt * 8);
+      input.getAimPan(targetAimPan, 2.4);
+      const panAlpha = Math.min(1, dt * 6);
+      camAimPan.x += (targetAimPan.x - camAimPan.x) * panAlpha;
+      camAimPan.z += (targetAimPan.z - camAimPan.z) * panAlpha;
+
+      // Aspect-parity scaling keeps 38.0m horizontal width fair between 16:9 desktop & ultrawide phones
+      const aspect = Math.max(0.5, window.innerWidth / Math.max(1, window.innerHeight));
+      const aspectParity = Math.min(1.0, (16 / 9) / aspect);
+      const camScale = camZoom * aspectParity;
+
+      const lookX = camLook.x + camAimPan.x;
+      const lookZ = camLook.z + camAimPan.z;
+      camera.position.set(
+        lookX + CAM_OFFSET_BASE.x * camScale + camKick.x,
+        CAM_OFFSET_BASE.y * camScale,
+        lookZ + CAM_OFFSET_BASE.z * camScale + camKick.z
+      );
+      camera.lookAt(lookX + camKick.x * 0.5, 0.72, lookZ + camKick.z * 0.5);
     }
     camera.updateMatrixWorld();
 
@@ -776,6 +842,9 @@ async function bootstrap(): Promise<void> {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
+
+  // Preload optimized CC0 rigged KayKit GLB characters so the first rendered frame shows real models
+  await actorView.preloadCharacters().catch(() => {});
 
   // Expose QA & Telemetry API for Playwright gates
   window.__riftide = {

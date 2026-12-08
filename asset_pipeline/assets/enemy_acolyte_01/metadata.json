@@ -1,0 +1,156 @@
+{
+  "id": "enemy_acolyte_01",
+  "route": "character_procedural",
+  "seed": 937,
+  "brief": "Rupture Acolyte caster enemy: tall hooded stone-robed cultist wielding a crooked iron staff with glowing coral rupture orb",
+  "archetypes": [
+    "skeleton_mage"
+  ],
+  "target_dimensions_m": [
+    0.95,
+    0.95,
+    2.24
+  ],
+  "measured_dimensions_m": [
+    0.924,
+    0.791,
+    2.247
+  ],
+  "material_families": [
+    "cloth_cloak",
+    "enemy_chitin",
+    "iron_dark",
+    "enemy_glow"
+  ],
+  "style_version": "2.0",
+  "rig": {
+    "armature": "enemy_acolyte_01_rig",
+    "bones_count": 18,
+    "animation_clips": [
+      "Idle",
+      "Walking_A",
+      "Running_A",
+      "1H_Melee_Attack_Slice_Horizontal",
+      "1H_Melee_Attack_Slice_Diagonal",
+      "1H_Melee_Attack_Chop",
+      "1H_Melee_Attack_Stab",
+      "2H_Melee_Attack_Slice",
+      "2H_Melee_Attack_Chop",
+      "2H_Ranged_Shoot",
+      "Spellcast_Shoot",
+      "Spellcast_Long",
+      "Dodge_Forward",
+      "Block",
+      "Blocking",
+      "Hit_A",
+      "Death_A"
+    ],
+    "socket_right_hand": "handslot.r"
+  },
+  "source_blend": "asset_pipeline/assets/enemy_acolyte_01/source/asset.blend",
+  "textures": {
+    "cloth_cloak": {
+      "basecolor": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_cloth_cloak_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_cloth_cloak_orm.png",
+      "normal": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_cloth_cloak_normal.png"
+    },
+    "enemy_chitin": {
+      "basecolor": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_enemy_chitin_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_enemy_chitin_orm.png",
+      "normal": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_enemy_chitin_normal.png"
+    },
+    "enemy_glow": {
+      "basecolor": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_enemy_glow_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_enemy_glow_orm.png",
+      "normal": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_enemy_glow_normal.png",
+      "emissive": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_enemy_glow_emissive.png"
+    },
+    "iron_dark": {
+      "basecolor": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_iron_dark_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_iron_dark_orm.png",
+      "normal": "asset_pipeline/assets/enemy_acolyte_01/textures/enemy_acolyte_01_iron_dark_normal.png"
+    }
+  },
+  "texture_total_bytes": 799165,
+  "preview_neutral": "asset_pipeline/assets/enemy_acolyte_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 4000,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/enemy_acolyte_01/runtime/lod0.glb",
+      "web_files": [
+        "web/public/assets_v2/characters/skeleton_mage.glb"
+      ],
+      "triangles": 744,
+      "bytes": 1069408,
+      "sha256": "225db8c48c02159d697f9f01e486a1b3bb3b87a6caad3b47b165a26f41c3810a"
+    }
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 744,
+    "vertices": 889,
+    "materials_count": 4,
+    "textures_count": 13,
+    "images_count": 13,
+    "skins_count": 1,
+    "animations_count": 17,
+    "bounds_gltf_xyz_m": [
+      0.924,
+      2.2,
+      0.854
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      -0.059,
+      0.046
+    ],
+    "bytes": 1069408,
+    "materials": [
+      {
+        "name": "mat_cloth_cloak",
+        "material_family": "cloth_cloak",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_enemy_chitin",
+        "material_family": "enemy_chitin",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_enemy_glow",
+        "material_family": "enemy_glow",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      },
+      {
+        "name": "mat_iron_dark",
+        "material_family": "iron_dark",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

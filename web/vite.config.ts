@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const inputs: Record<string, string> = {
   main: path.resolve(__dirname, 'index.html'),
+  ruptureCamp: path.resolve(__dirname, 'rupture-camp.html'),
   styleLab: path.resolve(__dirname, 'style-lab.html'),
 };
 const vbPath = path.resolve(__dirname, 'vaultbreakers.html');

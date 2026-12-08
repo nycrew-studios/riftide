@@ -1,0 +1,158 @@
+{
+  "id": "enemy_skirmisher_01",
+  "route": "character_procedural",
+  "seed": 919,
+  "brief": "Rupture Skirmisher enemy: hunched stone-chitin stalker with horned slate mask, glowing coral core, and twin jagged blades",
+  "archetypes": [
+    "skeleton_minion"
+  ],
+  "target_dimensions_m": [
+    0.92,
+    0.95,
+    2.08
+  ],
+  "measured_dimensions_m": [
+    0.8,
+    1.166,
+    2.057
+  ],
+  "material_families": [
+    "enemy_chitin",
+    "stone_moss",
+    "iron_dark",
+    "enemy_glow"
+  ],
+  "style_version": "2.0",
+  "rig": {
+    "armature": "enemy_skirmisher_01_rig",
+    "bones_count": 18,
+    "animation_clips": [
+      "Idle",
+      "Walking_A",
+      "Running_A",
+      "1H_Melee_Attack_Slice_Horizontal",
+      "1H_Melee_Attack_Slice_Diagonal",
+      "1H_Melee_Attack_Chop",
+      "1H_Melee_Attack_Stab",
+      "2H_Melee_Attack_Slice",
+      "2H_Melee_Attack_Chop",
+      "2H_Ranged_Shoot",
+      "Spellcast_Shoot",
+      "Spellcast_Long",
+      "Dodge_Forward",
+      "Block",
+      "Blocking",
+      "Hit_A",
+      "Death_A"
+    ],
+    "socket_right_hand": "handslot.r"
+  },
+  "source_blend": "asset_pipeline/assets/enemy_skirmisher_01/source/asset.blend",
+  "textures": {
+    "enemy_chitin": {
+      "basecolor": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_enemy_chitin_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_enemy_chitin_orm.png",
+      "normal": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_enemy_chitin_normal.png"
+    },
+    "iron_dark": {
+      "basecolor": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_iron_dark_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_iron_dark_orm.png",
+      "normal": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_iron_dark_normal.png"
+    },
+    "stone_moss": {
+      "basecolor": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_stone_moss_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_stone_moss_orm.png",
+      "normal": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_stone_moss_normal.png"
+    },
+    "enemy_glow": {
+      "basecolor": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_enemy_glow_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_enemy_glow_orm.png",
+      "normal": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_enemy_glow_normal.png",
+      "emissive": "asset_pipeline/assets/enemy_skirmisher_01/textures/enemy_skirmisher_01_enemy_glow_emissive.png"
+    }
+  },
+  "texture_total_bytes": 859804,
+  "preview_neutral": "asset_pipeline/assets/enemy_skirmisher_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 4000,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/enemy_skirmisher_01/runtime/lod0.glb",
+      "web_files": [
+        "web/public/assets_v2/characters/skeleton_minion.glb"
+      ],
+      "triangles": 1220,
+      "bytes": 1195420,
+      "sha256": "2227347cac8217d0abada44a77c252192c91e578a78d002e5363bf4a37171238"
+    }
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Horizontal pivot center=(0.0, 0.235)m off-center"
+    ],
+    "triangles": 1220,
+    "vertices": 2084,
+    "materials_count": 4,
+    "textures_count": 13,
+    "images_count": 13,
+    "skins_count": 1,
+    "animations_count": 17,
+    "bounds_gltf_xyz_m": [
+      0.8,
+      2.073,
+      1.069
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.235
+    ],
+    "bytes": 1195420,
+    "materials": [
+      {
+        "name": "mat_enemy_chitin",
+        "material_family": "enemy_chitin",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_enemy_glow",
+        "material_family": "enemy_glow",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      },
+      {
+        "name": "mat_iron_dark",
+        "material_family": "iron_dark",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_stone_moss",
+        "material_family": "stone_moss",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

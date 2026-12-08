@@ -150,8 +150,35 @@ Every asset includes a master `.blend` preserving Blender procedural node graphs
 
 ---
 
-## 9. Remaining Manual Review & Next Steps
+## 9. Overnight Continuation — Expanded Kit, Character Pipeline & Playable Rupture Camp
 
-1. **Human visual sign-off:** Open [`comparison_gallery.html`](comparison_gallery.html) or run `cd web && npm run dev` → `/style-lab.html` to confirm `deaths_door` vs `hades_accent` balance and decide whether to adopt `deaths_door` into the main Citadel Grounds / Sunken Vault world renderer.
-2. **License review before shipping AI outputs:** Review upstream license terms for `sd_xl_base_1.0.safetensors` (Open RAIL++-M) and `facebook/dinov3-vitl16-pretrain-lvd1689m` (loaded by TRELLIS.2) before shipping any AI-derived mesh commercially, or keep shipped production static props on the clean `original_procedural_cc0_internal` route.
-3. **Scale-out engineering & `omarchy-mini` offload:** Instance actor rigs/proxies in the 20-actor stress harness, add `gltf-transform` Meshopt + KTX2 compression testing once asset count grows, and run a physical phone thermal benchmark (≥60 s soak) before finalizing mobile quality defaults. Once `feat/asset-pipeline-v2` is approved/pushed and cloned onto linked node `omarchy-mini` (`environmentId: e3a5b6e1-67bf-43d9-bb21-1b866cc01e8e`, 32 CPU cores / 65 GiB RAM / 832.5 GiB free — verified reachable), offload parallel CPU testing (Vitest, TypeScript, C++20 `combat_core` builds/replays, batch Blender CPU builds/bakes, GLB validation) to `omarchy-mini` while keeping GPU inference (SDXL, TRELLIS.2) and RTX 4080 WebGL2 benchmarks on this workstation.
+Following the initial v2.0 Style Lab vertical slice, the overnight pass completed the full end-to-end playable milestone using both this RTX 4080 workstation and linked 32-core node **`omarchy-mini`**:
+
+1. **Expanded Cave Biome Kit (6 new assets built in parallel on `omarchy-mini` Blender 5.2.2 LTS, merged from `feat/mini-cave-kit` @ `738f814`):**
+   - `arch_ruin_01` (1,836 tris), `brazier_fire_01` (1,730 tris), `crate_wood_01` (2,484 tris), `tent_camp_01` (1,404 tris), `stalagmite_01` (564 tris), `mushroom_glow_01` (973 tris) — **6/6 passed with 0 errors, 0 warnings, 100% packed shared ORM**.
+   - Total validated environment kit: **15 GLBs** (14 procedural + 1 local SDXL/TRELLIS.2 AI boulder).
+2. **Rigged & Animated Character Creation Pipeline (`character_procedural` — 6 new characters):**
+   - Built via [`blender/character_rig.py`](../../blender/character_rig.py), [`blender/character_builders.py`](../../blender/character_builders.py), and [`blender/build_character.py`](../../blender/build_character.py) sharing our exact Cycles neutral PBR/ORM bake pipeline, `material_families_v2.json` families, canonical humanoid armature (`handslot.r` socket + `cloak` bone), and **17 named NLA combat/locomotion clips** tick-locked to `combat_core` WASM:
+     - Heroes: `char_knight_01` (1,652 tris → `knight.glb`), `char_ranger_01` (1,252 tris → `ranger.glb`), `char_mage_01` (900 tris → `mage.glb`)
+     - Enemies: `enemy_skirmisher_01` (1,220 tris → `skeleton_minion.glb`), `enemy_warden_01` (1,564 tris → `skeleton_warrior.glb` + `barbarian.glb`), `enemy_acolyte_01` (744 tris → `skeleton_mage.glb`)
+   - All **6/6 passed `validate_glb_asset(..., require_rig=True)` with 0 errors** (verified glTF skins, `handslot.r`, all required clips, and packed shared ORM bindings).
+3. **Playable Sample Map — *The Rupture Camp* (`web/rupture-camp.html`, `web/maps/rupture_camp.map.json`):**
+   - Integrated `deaths_door` art theme ([`web/src/world/artTheme.ts`](../../../web/src/world/artTheme.ts)), shared cutaway-aware stylized shader ([`web/src/world/deathsDoorShader.ts`](../../../web/src/world/deathsDoorShader.ts)), v2.0 GLB kit + recessed caustic teal water pool + drifting mist + floating spores ([`web/src/world/deathsDoorWorld.ts`](../../../web/src/world/deathsDoorWorld.ts)), and our 6 rigged characters ([`web/src/actors/gltfActors.ts`](../../../web/src/actors/gltfActors.ts)) into the full playable `combat_core` WASM extraction RPG.
+   - Authored and compiled `rupture_camp` (60 × 66 m, 9 rooms, 8 doorways, 36 wall segments, 6 pillars, 4 chests, 3 extraction seams, 10 enemy/dummy spawns).
+   - **All 15/15 Vitest unit & WASM gates pass** (including `rupture_camp` visual-collision parity ≤0.01 m, doorway clearance, inflated BFS reachability, and 200-dash WASM containment fuzz with 0 escapes/penetrations).
+   - **Headless RTX 4080 WebGL2 Playwright Visual QA (`playable_screenshots/`):** 6/6 screenshots captured & visually verified across `1920×1080`, `1280×720`, and `844×390 (?touch=1)` — **66–89 draw calls, 58k–74k triangles, 0 console errors, 0 page errors, 0 HTTP ≥400 responses**. Visual QA caught and fixed tunnel rock clipping, tent south-wall spacing, and duplicate primitive pillar overlap before final capture.
+
+### Morning Quick-Play Commands
+```bash
+cd /home/pablo/Dev/riftide/web
+npm run dev:rupture
+# Open http://localhost:5180/rupture-camp.html
+```
+
+---
+
+## 10. Remaining Manual Review & Next Steps
+
+1. **Playtest *The Rupture Camp*:** Launch `npm run dev:rupture` and test Sword & Shield, Ranger, and Mage across Explorer's Landing Camp, Sunken Flagstone Courtyard, Teal Crystal Pool Cove, Collapsed Ruin Vault, and The Rupture Sanctum Boss + Extraction Rift.
+2. **License review before commercial shipping:** Review upstream license terms for `sd_xl_base_1.0.safetensors` (Open RAIL++-M) and `facebook/dinov3-vitl16-pretrain-lvd1689m` (loaded by TRELLIS.2) before shipping `rock_moss_ai_01` commercially; all 20 other assets (14 cave kit props + 6 rigged characters) are 100% `original_procedural_cc0_internal`.
+3. **Next visual/scale polish:** Add organic vertex-blended dirt/moss floor decals, Meshopt + KTX2 compression, physical phone thermal testing, and optional `emsdk` setup on `omarchy-mini` for remote WASM test execution.

@@ -1,0 +1,446 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { HELD, type ActorSnapshot } from '../sim/types';
+import { applyChiaroscuroShader } from '../world/stylizedShader';
+import { applyDeathsDoorShader } from '../world/deathsDoorShader';
+import type { ArtThemeConfig } from '../world/artTheme';
+
+export type KayKitArchetype =
+  | 'knight'
+  | 'ranger'
+  | 'mage'
+  | 'barbarian'
+  | 'skeleton_minion'
+  | 'skeleton_warrior'
+  | 'skeleton_mage';
+
+interface LoadedTemplate {
+  scene: THREE.Group;
+  clips: Map<string, THREE.AnimationClip>;
+}
+
+export interface GltfActorInstance {
+  archetype: KayKitArchetype;
+  root: THREE.Group;
+  model: THREE.Object3D;
+  mixer: THREE.AnimationMixer;
+  actions: Map<string, THREE.AnimationAction>;
+  materials: THREE.MeshStandardMaterial[];
+  outlineMeshes: THREE.SkinnedMesh[];
+  rightHandBone: THREE.Object3D | null;
+  activeClipName: string;
+  baseScale: number;
+  koPlayed: boolean;
+}
+
+const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
+  knight: './models/actors/knight.glb',
+  ranger: './models/actors/ranger.glb',
+  mage: './models/actors/mage.glb',
+  barbarian: './models/actors/barbarian.glb',
+  skeleton_minion: './models/actors/skeleton_minion.glb',
+  skeleton_warrior: './models/actors/skeleton_warrior.glb',
+  skeleton_mage: './models/actors/skeleton_mage.glb',
+};
+
+const DEATHS_DOOR_ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
+  knight: './assets_v2/characters/knight.glb',
+  ranger: './assets_v2/characters/ranger.glb',
+  mage: './assets_v2/characters/mage.glb',
+  barbarian: './assets_v2/characters/barbarian.glb',
+  skeleton_minion: './assets_v2/characters/skeleton_minion.glb',
+  skeleton_warrior: './assets_v2/characters/skeleton_warrior.glb',
+  skeleton_mage: './assets_v2/characters/skeleton_mage.glb',
+};
+
+/** Resolve Riftide actor kind string to the matching CC0 KayKit rigged GLB archetype. */
+export function resolveActorArchetype(kind: string): KayKitArchetype | null {
+  const k = kind.toLowerCase();
+  if (k.includes('dummy')) return null; // Keep wooden training dummy on primitive rig
+  if (k === 'player' || k.includes('knight') || k.includes('paladin')) return 'knight';
+  if (k.includes('archer') || k.includes('ranger') || k.includes('rogue')) return 'ranger';
+  if (k.includes('wizard') || k.includes('mage')) {
+    return k.includes('skeleton') || k.includes('flare') || k.includes('caster')
+      ? 'skeleton_mage'
+      : 'mage';
+  }
+  if (k.includes('bellwarden') || k.includes('boss')) return 'barbarian';
+  if (k.includes('bulwark') || k.includes('warrior') || k.includes('heavy')) return 'skeleton_warrior';
+  if (k.includes('lamp') || k.includes('flare') || k.includes('pyro') || k.includes('caster')) {
+    return 'skeleton_mage';
+  }
+  if (k.includes('grunt') || k.includes('wretch') || k.includes('skeleton')) return 'skeleton_minion';
+  return 'skeleton_minion';
+}
+
+/**
+ * Create a skinned inverted-hull comic ink outline material that pushes vertices
+ * smoothly along their skinned normals (zero floating parts during animation!).
+ */
+function createSkinnedOutlineMaterial(colorHex: string, thickness: number): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(colorHex),
+    side: THREE.BackSide,
+  });
+  mat.customProgramCacheKey = () => `riftide-skinned-ink-${colorHex}-${thickness.toFixed(4)}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uOutlineThick = { value: thickness };
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nuniform float uOutlineThick;'
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed += normalize( objectNormal ) * uOutlineThick;'
+    );
+  };
+  return mat;
+}
+
+/**
+ * Loads, caches, and instantiates CC0 KayKit rigged GLB characters with
+ * Riftide's Style A Chiaroscuro Torch-Ink / Style B Painterly PBR shaders.
+ */
+export class GltfActorLibrary {
+  private readonly loader = new GLTFLoader();
+  private readonly templates = new Map<KayKitArchetype, LoadedTemplate>();
+  private readonly inflight = new Map<KayKitArchetype, Promise<LoadedTemplate | null>>();
+  private readonly theme: ArtThemeConfig;
+  private readonly outlineMat: THREE.MeshBasicMaterial | null;
+
+  constructor(theme: ArtThemeConfig) {
+    this.theme = theme;
+    this.outlineMat = theme.actorInkOutlines
+      ? createSkinnedOutlineMaterial(theme.actorOutlineColor, 0.024)
+      : null;
+  }
+
+  public isLoaded(archetype: KayKitArchetype): boolean {
+    return this.templates.has(archetype);
+  }
+
+  public requestLoad(archetype: KayKitArchetype): Promise<LoadedTemplate | null> {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+      return Promise.resolve(null);
+    }
+    const existing = this.templates.get(archetype);
+    if (existing) return Promise.resolve(existing);
+    const pending = this.inflight.get(archetype);
+    if (pending) return pending;
+
+    const url =
+      this.theme.id === 'deaths_door'
+        ? DEATHS_DOOR_ARCHETYPE_URLS[archetype]
+        : ARCHETYPE_URLS[archetype];
+    const promise = this.loader
+      .loadAsync(url)
+      .then((gltf) => {
+        const clips = new Map<string, THREE.AnimationClip>();
+        for (const clip of gltf.animations) {
+          clips.set(clip.name, clip);
+        }
+        const tpl: LoadedTemplate = { scene: gltf.scene, clips };
+        this.templates.set(archetype, tpl);
+        this.inflight.delete(archetype);
+        return tpl;
+      })
+      .catch(() => {
+        this.inflight.delete(archetype);
+        return null;
+      });
+    this.inflight.set(archetype, promise);
+    return promise;
+  }
+
+  public async preloadCore(): Promise<void> {
+    const archetypes: KayKitArchetype[] = [
+      'knight',
+      'ranger',
+      'mage',
+      'skeleton_minion',
+      'skeleton_warrior',
+      'skeleton_mage',
+      'barbarian',
+    ];
+    await Promise.all(archetypes.map((a) => this.requestLoad(a)));
+  }
+
+  public instantiate(
+    archetype: KayKitArchetype,
+    isHero: boolean,
+    actorScale: number
+  ): GltfActorInstance | null {
+    const tpl = this.templates.get(archetype);
+    if (!tpl) {
+      void this.requestLoad(archetype);
+      return null;
+    }
+
+    const cloned = SkeletonUtils.clone(tpl.scene);
+    const root = new THREE.Group();
+    root.name = `gltf_${archetype}`;
+
+    // KayKit characters are ~2.30m tall; Death's Door v2.0 characters are built natively at ~2.0m heroic scale.
+    const baseScale = (this.theme.id === 'deaths_door' ? 1.0 : 0.89) * actorScale;
+    cloned.scale.setScalar(baseScale);
+    root.add(cloned);
+
+    const materials: THREE.MeshStandardMaterial[] = [];
+    const outlineMeshes: THREE.SkinnedMesh[] = [];
+    const skinnedToOutline: THREE.SkinnedMesh[] = [];
+    let rightHandBone: THREE.Object3D | null = null;
+
+    cloned.traverse((obj) => {
+      if (obj.name === 'handslot.r' || obj.name === 'hand.r') {
+        rightHandBone = obj;
+      }
+      if (!(obj instanceof THREE.Mesh)) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      obj.frustumCulled = false;
+
+      const srcMat = obj.material as THREE.MeshStandardMaterial;
+      if (srcMat && srcMat.isMeshStandardMaterial) {
+        const mat = srcMat.clone();
+        if (this.theme.id === 'deaths_door') {
+          const fam = (srcMat.userData?.material_family as string) || (isHero ? 'cloth_cloak' : 'enemy_chitin');
+          mat.userData = { ...srcMat.userData, material_family: fam };
+          if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+          if (mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+          // Preserve baked glowing weapon/crystal/core emissives on rest state
+          if (fam === 'enemy_glow' || fam === 'crystal_teal' || fam === 'lantern_amber') {
+            mat.userData.baseEmissiveHex = mat.emissive.getHex();
+            mat.userData.baseEmissiveIntensity = Math.max(1.15, mat.emissiveIntensity || 1.25);
+            mat.emissiveIntensity = mat.userData.baseEmissiveIntensity;
+          }
+          applyDeathsDoorShader(mat, {
+            family: fam,
+            mossStrength: fam === 'stone_moss' ? 0.35 : 0.0,
+            worldPatchStrength: 0.0,
+            baseContactHeight: 0.0,
+            rimStrength: isHero ? 0.38 : 0.28,
+            rimColor: isHero ? '#F7EAD6' : '#EA665D',
+            shadowTint: this.theme.shadowTint,
+            variantTag: `dd_char_${isHero ? 'hero' : 'foe'}`,
+          });
+        } else {
+          mat.roughness = this.theme.id === 'vaultbreakers' ? 0.56 : 0.72;
+          mat.metalness = this.theme.id === 'vaultbreakers' ? 0.24 : 0.16;
+          mat.flatShading = this.theme.actorFlatShading;
+          // Slight value hierarchy separation: PvE enemies slightly more muted/cooler than Heroes
+          if (!isHero) {
+            mat.color.multiplyScalar(0.84);
+          }
+          applyChiaroscuroShader(mat, {
+            celStrength: this.theme.actorCelStrength,
+            rimStrength: isHero ? this.theme.actorRimStrength * 1.15 : this.theme.actorRimStrength * 0.55,
+            rimColor: isHero ? this.theme.actorRimColor : '#94a8b8',
+            shadowTint: this.theme.shadowTint,
+            variantTag: `gltf_${this.theme.id}_${isHero ? 'hero' : 'foe'}`,
+          });
+        }
+        obj.material = mat;
+        materials.push(mat);
+      }
+
+      if (obj instanceof THREE.SkinnedMesh && this.outlineMat && (isHero || archetype === 'barbarian')) {
+        skinnedToOutline.push(obj);
+      }
+    });
+
+    // Attach 1 skinned inverted-hull ink outline mesh on Heroes & Bosses (Style A only -> crisp Tier-3 pop & lean mobile budget!)
+    if (this.outlineMat && skinnedToOutline.length > 0) {
+      for (const sm of skinnedToOutline) {
+        const outline = new THREE.SkinnedMesh(sm.geometry, this.outlineMat);
+        outline.name = `${sm.name}_ink`;
+        outline.bind(sm.skeleton, sm.bindMatrix);
+        outline.frustumCulled = false;
+        outline.castShadow = false;
+        outline.receiveShadow = false;
+        sm.parent?.add(outline);
+        outlineMeshes.push(outline);
+      }
+    }
+
+    const mixer = new THREE.AnimationMixer(cloned);
+    const actions = new Map<string, THREE.AnimationAction>();
+    for (const [name, clip] of tpl.clips) {
+      const act = mixer.clipAction(clip);
+      actions.set(name, act);
+    }
+
+    const idleAct = actions.get('Idle');
+    if (idleAct) {
+      idleAct.play();
+    }
+
+    return {
+      archetype,
+      root,
+      model: cloned,
+      mixer,
+      actions,
+      materials,
+      outlineMeshes,
+      rightHandBone,
+      activeClipName: 'Idle',
+      baseScale,
+      koPlayed: false,
+    };
+  }
+
+  public dispose(): void {
+    this.outlineMat?.dispose();
+    this.templates.clear();
+  }
+}
+
+function pickCombatClipName(
+  archetype: KayKitArchetype,
+  actor: ActorSnapshot,
+  actions: Map<string, THREE.AnimationAction>
+): { name: string; tickLocked: boolean; loop: boolean } {
+  const has = (n: string) => actions.has(n);
+  const pick = (...names: string[]) => names.find((n) => has(n)) ?? 'Idle';
+
+  if (actor.ko) {
+    return { name: pick('Death_A'), tickLocked: false, loop: false };
+  }
+
+  if (actor.reactPhase > 0) {
+    return { name: pick('Hit_A'), tickLocked: false, loop: false };
+  }
+
+  const m = (actor.moveName || '').toLowerCase();
+  if (m) {
+    if (m.includes('dodge') || m.includes('roll') || m.includes('dash') || m.includes('evade')) {
+      return { name: pick('Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
+    }
+    if (m.includes('parry') || m.includes('block') || m.includes('guard')) {
+      return { name: pick('Block', 'Blocking'), tickLocked: true, loop: false };
+    }
+    if (m.includes('bow') || m.includes('shot') || m.includes('arrow') || m.includes('shoot') || m.includes('bolt')) {
+      return { name: pick('2H_Ranged_Shoot', '2H_Ranged_Aiming'), tickLocked: true, loop: false };
+    }
+    if (
+      m.includes('cast') ||
+      m.includes('orb') ||
+      m.includes('fire') ||
+      m.includes('nova') ||
+      m.includes('flare') ||
+      m.includes('arcane') ||
+      archetype === 'mage' ||
+      archetype === 'skeleton_mage'
+    ) {
+      if (m.includes('heavy') || m.includes('nova') || m.includes('long')) {
+        return { name: pick('Spellcast_Long', 'Spellcast_Shoot'), tickLocked: true, loop: false };
+      }
+      return { name: pick('Spellcast_Shoot', 'Spellcast_Long'), tickLocked: true, loop: false };
+    }
+    if (archetype === 'barbarian') {
+      if (m.includes('heavy') || m.includes('overhead') || m.includes('slam') || m.includes('toll')) {
+        return { name: pick('2H_Melee_Attack_Chop', '2H_Melee_Attack_Slice'), tickLocked: true, loop: false };
+      }
+      return { name: pick('2H_Melee_Attack_Slice', '2H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+    }
+    if (m.includes('light_3') || m.includes('heavy') || m.includes('overhead') || m.includes('slam') || m.includes('guard_break')) {
+      return { name: pick('1H_Melee_Attack_Chop', '2H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+    }
+    if (m.includes('light_2') || m.includes('backhand') || m.includes('rake')) {
+      return { name: pick('1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal'), tickLocked: true, loop: false };
+    }
+    if (m.includes('stab') || m.includes('thrust') || m.includes('lunge')) {
+      return { name: pick('1H_Melee_Attack_Stab', '1H_Melee_Attack_Slice_Horizontal'), tickLocked: true, loop: false };
+    }
+    return { name: pick('1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+  }
+
+  if ((actor.heldMask & HELD.GUARD) !== 0) {
+    return { name: pick('Blocking', 'Block', 'Idle'), tickLocked: false, loop: true };
+  }
+  if (actor.walkSpeed > 0.35) {
+    const sprint = (actor.heldMask & HELD.SPRINTING) !== 0 || actor.walkSpeed > 3.2;
+    return { name: pick(sprint ? 'Running_A' : 'Walking_A', 'Running_A'), tickLocked: false, loop: true };
+  }
+  return { name: pick('Idle'), tickLocked: false, loop: true };
+}
+
+/** Update rigged GLB animation, transform, hit-flash, poise glow & weapon socket world matrix. */
+export function syncGltfActor(
+  inst: GltfActorInstance,
+  actor: ActorSnapshot,
+  dt: number,
+  hitstopActive: boolean,
+  hitFlash: number,
+  poiseGlow: number,
+  isWindup: boolean,
+  squashScale: { xz: number; y: number }
+): void {
+  const yaw = Math.atan2(actor.faceX, actor.faceZ);
+  inst.root.position.set(actor.x, actor.y, actor.z);
+  inst.root.rotation.set(0, yaw, 0);
+  inst.root.scale.set(squashScale.xz, squashScale.y, squashScale.xz);
+
+  const chosen = pickCombatClipName(inst.archetype, actor, inst.actions);
+  const nextAct = inst.actions.get(chosen.name);
+
+  if (nextAct && chosen.name !== inst.activeClipName) {
+    const prevAct = inst.actions.get(inst.activeClipName);
+    nextAct.reset();
+    nextAct.setLoop(chosen.loop ? THREE.LoopRepeat : THREE.LoopOnce, chosen.loop ? Infinity : 1);
+    nextAct.clampWhenFinished = !chosen.loop;
+    nextAct.enabled = true;
+    nextAct.setEffectiveWeight(1.0);
+    nextAct.play();
+    if (prevAct && prevAct !== nextAct) {
+      prevAct.crossFadeTo(nextAct, chosen.tickLocked ? 0.05 : 0.12, false);
+    }
+    inst.activeClipName = chosen.name;
+  }
+
+  if (nextAct) {
+    if (chosen.tickLocked && actor.moveDuration > 0) {
+      const norm = Math.max(0, Math.min(0.995, actor.moveFrame / Math.max(1, actor.moveDuration)));
+      const clipDur = nextAct.getClip().duration;
+      nextAct.paused = true;
+      nextAct.time = norm * clipDur;
+      inst.mixer.update(0);
+    } else {
+      nextAct.paused = hitstopActive;
+      const speedScale =
+        chosen.name === 'Running_A' || chosen.name === 'Walking_A'
+          ? Math.max(0.75, Math.min(1.65, actor.walkSpeed / 3.8))
+          : 1.0;
+      nextAct.timeScale = speedScale;
+      inst.mixer.update(hitstopActive ? 0 : dt);
+    }
+  }
+
+  // Hit-flash, poise glow & enemy windup tint (preserving baked rune/crystal/visor emissives!)
+  for (const mat of inst.materials) {
+    const baseEmHex = typeof mat.userData?.baseEmissiveHex === 'number' ? mat.userData.baseEmissiveHex : 0x000000;
+    const baseEmInt = typeof mat.userData?.baseEmissiveIntensity === 'number' ? mat.userData.baseEmissiveIntensity : 0.0;
+    if (hitFlash > 0.01) {
+      mat.emissive.setRGB(1, 1, 1);
+      mat.emissiveIntensity = hitFlash * 1.4;
+    } else if (poiseGlow > 0.01) {
+      mat.emissive.setHex(0x9ad8ff);
+      mat.emissiveIntensity = poiseGlow * 0.7;
+    } else if (isWindup) {
+      mat.emissive.setHex(0xff7426);
+      mat.emissiveIntensity = Math.max(0.28, baseEmInt);
+    } else {
+      mat.emissive.setHex(baseEmHex);
+      mat.emissiveIntensity = baseEmInt;
+    }
+  }
+}
+
+export function disposeGltfActorInstance(inst: GltfActorInstance): void {
+  inst.mixer.stopAllAction();
+  for (const m of inst.materials) {
+    m.dispose();
+  }
+  inst.root.parent?.remove(inst.root);
+}

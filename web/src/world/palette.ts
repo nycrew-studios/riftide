@@ -10,38 +10,38 @@ export { createCutawayUniforms };
  * amber brazier fire, emerald-cyan extraction tears, and crimson threat accents.
  */
 export const PALETTE = {
-  background: '#0d1017',
-  fog: '#0d1017',
-  stoneDark: '#1b202d',
-  stoneMid: '#2a3244',
-  stoneLight: '#3c475e',
-  wallBody: '#343e52',
-  wallCap: '#1f2636',
-  pillarStone: '#435069',
-  thresholdStone: '#4c576e',
-  mortar: '#11151f',
-  brass: '#c99c4a',
-  goldBright: '#f2c76e',
-  woodDark: '#4d3626',
-  woodMid: '#6b4c35',
-  ironDark: '#262b36',
-  brazierIron: '#2c313d',
-  amberFlame: '#ff9633',
-  amberCore: '#ffd666',
-  tearEmerald: '#3be8b0',
-  tearCyan: '#63f2ff',
+  background: '#08090f',
+  fog: '#08090f',
+  stoneDark: '#171b27',
+  stoneMid: '#252c3d',
+  stoneLight: '#3b455d',
+  wallBody: '#3f4a63',
+  wallCap: '#252e42',
+  pillarStone: '#4b5875',
+  thresholdStone: '#53607d',
+  mortar: '#0d101a',
+  brass: '#c99844',
+  goldBright: '#f5cb6e',
+  woodDark: '#473123',
+  woodMid: '#634530',
+  ironDark: '#202530',
+  brazierIron: '#252a36',
+  amberFlame: '#ff902b',
+  amberCore: '#ffdc73',
+  tearEmerald: '#2ee8a5',
+  tearCyan: '#5cf0ff',
   tearChannel: '#f5c75d',
-  tearShut: '#3d4554',
-  crimson: '#e04b5e',
-  heroTorch: '#ffad5c',
+  tearShut: '#363e4d',
+  crimson: '#f03e5a',
+  heroTorch: '#ff9e42',
 } as const;
 
 export const ROOM_FLOOR_TINTS: Record<RoomRole, { base: string; alt: string }> = {
-  start: { base: '#3a4254', alt: '#323a4b' }, // Warm slate vestibule
-  fight: { base: '#313a4d', alt: '#2a3243' }, // Cool vaulted hall
-  side: { base: '#35344f', alt: '#2d2c45' }, // Deep indigo reliquary
-  tunnel: { base: '#2c3c45', alt: '#25333b' }, // Mossy slate cloister
-  exit: { base: '#3b3342', alt: '#312a38' }, // Royal obsidian-bronze sanctum
+  start: { base: '#3d465c', alt: '#353e52' }, // Quiet warm slate vestibule
+  fight: { base: '#364056', alt: '#2f384c' }, // Low-noise slate PvP hall
+  side: { base: '#3b3754', alt: '#332f4a' }, // Deep plum reliquary
+  tunnel: { base: '#30414b', alt: '#293841' }, // Shadowy damp cloister
+  exit: { base: '#40364a', alt: '#372e40' }, // Obsidian-bronze sanctum
 };
 
 export function flatMat(
@@ -82,9 +82,9 @@ export function createFlagstoneTexture(): THREE.CanvasTexture | null {
     return seed / 4294967296;
   };
 
-  // 4x4 staggered flagstone blocks per 2.0m tile
-  const rows = 4;
-  const cols = 4;
+  // 3x3 larger hand-painted flagstones per 2.0m tile (cleaner low-noise floor for PvP readability!)
+  const rows = 3;
+  const cols = 3;
   const rowH = size / rows;
   const colW = size / cols;
 
@@ -93,25 +93,38 @@ export function createFlagstoneTexture(): THREE.CanvasTexture | null {
     for (let c = -1; c <= cols; c++) {
       const x = c * colW + offsetX;
       const y = r * rowH;
-      const shade = Math.round(188 + (nextRand() - 0.5) * 34);
-      ctx.fillStyle = `rgb(${shade}, ${shade + 3}, ${shade + 9})`;
-      ctx.fillRect(x + 3, y + 3, colW - 6, rowH - 6);
+      const shade = Math.round(186 + (nextRand() - 0.5) * 26);
+      ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 7})`;
+      ctx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
 
-      // Subtle bevel highlight on top/left edges of each slab
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
-      ctx.fillRect(x + 3, y + 3, colW - 6, 4);
-      ctx.fillRect(x + 3, y + 3, 4, rowH - 6);
+      // Subtle painted bevel catch-light on top/left slab rim
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.08)';
+      ctx.fillRect(x + 4, y + 4, colW - 8, 4);
+      ctx.fillRect(x + 4, y + 4, 4, rowH - 8);
 
-      // Subtle bottom/right shadow
-      ctx.fillStyle = 'rgba(10, 14, 24, 0.22)';
-      ctx.fillRect(x + 3, y + rowH - 7, colW - 6, 4);
-      ctx.fillRect(x + colW - 7, y + 3, 4, rowH - 6);
+      // Crisp dark ink bottom/right recess
+      ctx.fillStyle = 'rgba(8, 10, 18, 0.28)';
+      ctx.fillRect(x + 4, y + rowH - 8, colW - 8, 4);
+      ctx.fillRect(x + colW - 8, y + 4, 4, rowH - 8);
+
+      // Occasional painterly stone fracture line (Curse of the Dead Gods ink crack)
+      if (nextRand() > 0.62) {
+        const cx0 = x + 16 + nextRand() * (colW - 36);
+        const cy0 = y + 14 + nextRand() * (rowH - 28);
+        ctx.strokeStyle = 'rgba(10, 12, 20, 0.42)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx0, cy0);
+        ctx.lineTo(cx0 + (nextRand() - 0.5) * 34, cy0 + (nextRand() - 0.5) * 28);
+        ctx.lineTo(cx0 + (nextRand() - 0.5) * 52, cy0 + (nextRand() - 0.5) * 44);
+        ctx.stroke();
+      }
     }
   }
 
-  // Dark mortar joints
-  ctx.strokeStyle = 'rgba(12, 16, 26, 0.62)';
-  ctx.lineWidth = 5;
+  // Deep inked mortar seams
+  ctx.strokeStyle = 'rgba(7, 9, 15, 0.78)';
+  ctx.lineWidth = 6;
   for (let r = 0; r <= rows; r++) {
     const y = r * rowH;
     ctx.beginPath();
@@ -131,11 +144,6 @@ export function createFlagstoneTexture(): THREE.CanvasTexture | null {
       ctx.stroke();
     }
   }
-
-  // Subtle brass corner inlay framing each 2m tile
-  ctx.strokeStyle = 'rgba(218, 174, 92, 0.22)';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(8, 8, size - 16, size - 16);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

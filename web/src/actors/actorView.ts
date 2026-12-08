@@ -19,6 +19,15 @@ import {
   type GearSlot,
 } from './gearCatalog';
 import { applyPoseToRig, sampleMovePose, type MovePose } from './animTracks';
+import { getArtTheme, type ArtThemeConfig } from '../world/artTheme';
+import {
+  disposeGltfActorInstance,
+  GltfActorLibrary,
+  resolveActorArchetype,
+  syncGltfActor,
+  type GltfActorInstance,
+  type KayKitArchetype,
+} from './gltfActors';
 
 interface GearBatch {
   mesh: THREE.InstancedMesh;
@@ -33,6 +42,8 @@ interface ActorViewRecord {
   kind: string;
   rig: ActorRig;
   palette: ActorPalette;
+  archetype: KayKitArchetype | null;
+  gltf: GltfActorInstance | null;
   weaponKey: string;
   offhandKey: string;
   headKey: string;
@@ -81,8 +92,11 @@ const HITSTOP_SECONDS: Record<HitstopTier, number> = {
 export class ActorViewManager {
   public readonly group = new THREE.Group();
   public readonly rigPool: RigInstancedPool;
+  public readonly gltfLib: GltfActorLibrary;
+  private readonly gltfGroup = new THREE.Group();
 
   private readonly maxActors: number;
+  private readonly theme: ArtThemeConfig;
   private readonly records = new Map<number, ActorViewRecord>();
   private readonly gearBatches = new Map<string, GearBatch>();
   private readonly gearMat: THREE.MeshStandardMaterial;
@@ -108,26 +122,46 @@ export class ActorViewManager {
   private readonly tmpScl = new THREE.Vector3();
   private readonly tmpCol = new THREE.Color();
   private readonly flatQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI * 0.5, 0, 0));
+  private readonly frustum = new THREE.Frustum();
+  private readonly projScreenMat = new THREE.Matrix4();
+  private readonly cullSphere = new THREE.Sphere();
 
-  constructor(parent?: THREE.Object3D, maxActors = 48) {
+  constructor(
+    parent?: THREE.Object3D,
+    maxActors = 48,
+    theme: ArtThemeConfig = getArtTheme('chiaroscuro')
+  ) {
     this.maxActors = maxActors;
+    this.theme = theme;
     this.group.name = 'ActorViewManager';
 
-    this.rigPool = new RigInstancedPool(maxActors);
+    this.rigPool = new RigInstancedPool(maxActors, theme);
     this.group.add(this.rigPool.group);
+
+    this.gltfLib = new GltfActorLibrary(theme);
+    this.gltfGroup.name = 'GltfRiggedActors';
+    this.group.add(this.gltfGroup);
 
     this.gearMat = createEmissiveInstancedMaterial({
       vertexColors: true,
-      roughness: 0.64,
-      metalness: 0.22,
+      roughness: theme.id === 'vaultbreakers' ? 0.48 : 0.60,
+      metalness: theme.id === 'vaultbreakers' ? 0.30 : 0.24,
+      celStrength: theme.actorCelStrength,
+      rimStrength: theme.gearRimStrength,
+      rimColor: theme.gearRimColor,
+      shadowTint: theme.shadowTint,
+      flatShading: theme.actorFlatShading,
+      variantTag: `gear_${theme.id}`,
     });
 
-    // Ground contact shadow batch
-    const shadowGeo = new THREE.CircleGeometry(0.55, 12);
+    // Soft radial contact shadow disc (feathered AO grounding under every actor, 1 draw call)
+    const shadowGeo = new THREE.PlaneGeometry(1.65, 1.65);
+    const shadowTex = this.createContactShadowTexture();
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x05060a,
+      color: 0x05060b,
+      map: shadowTex ?? undefined,
       transparent: true,
-      opacity: 0.42,
+      opacity: shadowTex ? 0.78 : 0.45,
       depthWrite: false,
     });
     this.shadowMesh = new THREE.InstancedMesh(shadowGeo, shadowMat, maxActors);
@@ -136,11 +170,11 @@ export class ActorViewManager {
     this.shadowMesh.visible = false;
     this.group.add(this.shadowMesh);
 
-    // Hero aim ring + forward direction pointer (merged into 1 geometry = 1 DC)
+    // Hero PvP-clarity team ring + forward direction pointer (merged into 1 geometry = 1 DC)
     this.aimMat = new THREE.MeshBasicMaterial({
-      color: 0xd4a656,
+      color: theme.aimRingColor,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.78,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -201,15 +235,35 @@ export class ActorViewManager {
     }
   }
 
+  private createContactShadowTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const half = size * 0.5;
+    const grad = ctx.createRadialGradient(half, half, size * 0.08, half, half, half);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(0.45, 'rgba(255, 255, 255, 0.52)');
+    grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   private buildAimIndicatorGeo(): THREE.BufferGeometry {
-    // Ring on XZ plane + forward chevron at +Z
-    const ring = new THREE.RingGeometry(0.56, 0.66, 24);
+    // Crisp team ring on XZ plane + forward chevron at +Z (sized for 2.05m heroic stance)
+    const ring = new THREE.RingGeometry(0.66, 0.78, 28);
     ring.rotateX(-Math.PI * 0.5);
     const pos = ring.attributes.position;
     const arrowVerts = new Float32Array([
-      -0.16, 0, 0.72,
-      0.16, 0, 0.72,
-      0.0, 0, 1.04,
+      -0.20, 0, 0.84,
+      0.20, 0, 0.84,
+      0.0, 0, 1.22,
     ]);
     const nonIdx = ring.toNonIndexed();
     ring.dispose();
@@ -227,6 +281,10 @@ export class ActorViewManager {
 
   public setHeroId(heroId: number): void {
     this.heroId = heroId;
+  }
+
+  public async preloadCharacters(): Promise<void> {
+    await this.gltfLib.preloadCore();
   }
 
   public setOnGearSwap(cb: GearSwapCallback | null): void {
@@ -264,6 +322,12 @@ export class ActorViewManager {
   public getWeaponTipPos(actorId: number, out = new THREE.Vector3()): THREE.Vector3 | null {
     const rec = this.records.get(actorId);
     if (!rec) return null;
+    if (rec.gltf?.rightHandBone && rec.gltf.root.visible) {
+      rec.gltf.root.updateMatrixWorld(true);
+      rec.gltf.rightHandBone.getWorldPosition(out);
+      out.y += 0.35;
+      return out;
+    }
     return getWeaponTipWorldPos(rec.rig, out);
   }
 
@@ -319,10 +383,14 @@ export class ActorViewManager {
     if (rec && rec.kind === actor.kind) {
       return rec;
     }
+    if (rec?.gltf) {
+      disposeGltfActorInstance(rec.gltf);
+    }
 
     const scale = getActorScale(actor.kind);
     const rig = createActorRig(actor.kind, scale);
-    const palette = getActorPalette(actor.kind);
+    const palette = getActorPalette(actor.kind, this.theme.id);
+    const archetype = resolveActorArchetype(actor.kind);
 
     const weaponKey = resolveGearKey('', 'weapon', actor.kind);
     const offhandKey = resolveGearKey('', 'offhand', actor.kind);
@@ -334,6 +402,8 @@ export class ActorViewManager {
       kind: actor.kind,
       rig,
       palette,
+      archetype,
+      gltf: null,
       weaponKey,
       offhandKey,
       headKey,
@@ -418,6 +488,13 @@ export class ActorViewManager {
     let heroAimVisible = false;
 
     const camQuat = camera ? camera.quaternion : this.tmpQuat.identity();
+    let hasFrustum = false;
+    if (camera) {
+      camera.updateMatrixWorld();
+      this.projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      this.frustum.setFromProjectionMatrix(this.projScreenMat);
+      hasFrustum = true;
+    }
 
     for (const actor of actors) {
       if (!actor.active) continue;
@@ -536,9 +613,16 @@ export class ActorViewManager {
 
       applyPoseToRig(rec.rig, pose, rec.recoilPitch);
 
-      // Visibility / LOS occlusion check (hero is always visible)
+      // Visibility / LOS occlusion + camera frustum culling for off-screen GLTF characters
       const alpha = isHero ? 1.0 : rec.visible ? rec.alpha : 0;
-      if (alpha < 0.05 || (actor.ko && rec.koElapsed > 2.2)) {
+      let offscreen = false;
+      if (hasFrustum && !isHero) {
+        this.cullSphere.set(this.tmpPos.set(actor.x, actor.y + 1.0, actor.z), 1.35 * rec.rig.scale);
+        offscreen = !this.frustum.intersectsSphere(this.cullSphere);
+      }
+      const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
+      if (hidden) {
+        if (rec.gltf) rec.gltf.root.visible = false;
         continue;
       }
 
@@ -550,24 +634,51 @@ export class ActorViewManager {
       const poiseGlow = !actor.ko && pose.isPoiseWindow ? 1.0 : 0.0;
       const isDummy = actor.kind.toLowerCase().includes('dummy');
 
-      this.rigPool.pushActor(rec.rig, rec.palette, {
-        hitFlash,
-        poiseGlow,
-        alpha,
-        isDummy,
-      });
-
-      // Push socketed gear (skip gear on collapsed KO bodies to keep scene crisp & save DCs)
-      if (!actor.ko) {
-        let er = 0, eg = 0, eb = 0, ea = 0;
-        if (hitFlash > 0.01) {
-          er = 1; eg = 1; eb = 1; ea = hitFlash;
-        } else if (poiseGlow > 0.01) {
-          er = 0.847; eg = 0.925; eb = 1.0; ea = 0.68;
+      // Prefer real rigged CC0 KayKit GLB character whenever loaded!
+      if (rec.archetype && !rec.gltf) {
+        const inst = this.gltfLib.instantiate(rec.archetype, isHero, rec.rig.scale);
+        if (inst) {
+          this.gltfGroup.add(inst.root);
+          rec.gltf = inst;
         }
-        this.pushGear(rec.weaponKey, rec.rig.weaponSocket.matrixWorld, er, eg, eb, ea);
-        this.pushGear(rec.offhandKey, rec.rig.offhandSocket.matrixWorld, er, eg, eb, ea);
-        this.pushGear(rec.headKey, rec.rig.headSocket.matrixWorld, er, eg, eb, ea);
+      }
+
+      if (rec.gltf) {
+        rec.gltf.root.visible = true;
+        const squashScale = {
+          xz: rec.rig.root.scale.x / Math.max(0.01, rec.rig.scale),
+          y: rec.rig.root.scale.y / Math.max(0.01, rec.rig.scale),
+        };
+        syncGltfActor(
+          rec.gltf,
+          actor,
+          dt,
+          rec.hitstopLeft > 0,
+          hitFlash,
+          poiseGlow,
+          pose.isWindup,
+          squashScale
+        );
+      } else {
+        this.rigPool.pushActor(rec.rig, rec.palette, {
+          hitFlash,
+          poiseGlow,
+          alpha,
+          isDummy,
+        });
+
+        // Push socketed gear (skip gear on collapsed KO bodies to keep scene crisp & save DCs)
+        if (!actor.ko) {
+          let er = 0, eg = 0, eb = 0, ea = 0;
+          if (hitFlash > 0.01) {
+            er = 1; eg = 1; eb = 1; ea = hitFlash;
+          } else if (poiseGlow > 0.01) {
+            er = 0.847; eg = 0.925; eb = 1.0; ea = 0.68;
+          }
+          this.pushGear(rec.weaponKey, rec.rig.weaponSocket.matrixWorld, er, eg, eb, ea);
+          this.pushGear(rec.offhandKey, rec.rig.offhandSocket.matrixWorld, er, eg, eb, ea);
+          this.pushGear(rec.headKey, rec.rig.headSocket.matrixWorld, er, eg, eb, ea);
+        }
       }
 
       // Ground contact shadow
@@ -641,6 +752,7 @@ export class ActorViewManager {
     // Prune despawned actors
     for (const [id, rec] of this.records) {
       if (rec.lastSeenFrame < this.syncFrame - 2) {
+        if (rec.gltf) disposeGltfActorInstance(rec.gltf);
         this.records.delete(id);
       }
     }
@@ -708,6 +820,10 @@ export class ActorViewManager {
     (this.hpBackMesh.material as THREE.Material).dispose();
     (this.hpGhostMesh.material as THREE.Material).dispose();
     (this.hpFillMesh.material as THREE.Material).dispose();
+    for (const rec of this.records.values()) {
+      if (rec.gltf) disposeGltfActorInstance(rec.gltf);
+    }
+    this.gltfLib.dispose();
     this.records.clear();
   }
 }

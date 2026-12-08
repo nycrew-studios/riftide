@@ -14,10 +14,11 @@ def run_blender_build(
     asset_id: str,
     *,
     raw_glb: Path | None = None,
+    character: bool = False,
     log_path: Path | None = None,
 ) -> dict[str, Any]:
     blender_bin = config.get("blender_bin", "/usr/bin/blender")
-    script = repo_root / "asset_pipeline/blender/build_asset.py"
+    script = repo_root / ("asset_pipeline/blender/build_character.py" if character else "asset_pipeline/blender/build_asset.py")
     tex_res = int(config.get("texture_resolution", 512))
     timeout_s = int(config.get("stage_timeout_seconds", {}).get("build", 240))
 
@@ -35,7 +36,7 @@ def run_blender_build(
         "--tex-res",
         str(tex_res),
     ]
-    if raw_glb is not None:
+    if raw_glb is not None and not character:
         cmd.extend(["--raw-glb", str(raw_glb)])
 
     return run_subprocess(cmd, timeout_s=timeout_s, cwd=repo_root, log_path=log_path)

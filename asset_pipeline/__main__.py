@@ -95,9 +95,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
 
     store.set_stage(args.asset, "generate", "running", input_hash=in_hash)
 
-    if route == "procedural":
-        store.set_stage(args.asset, "generate", "succeeded", input_hash=in_hash, details={"route": "procedural"})
-        print(f"[generate] {args.asset} ready for procedural Blender build")
+    if route in ("procedural", "character_procedural"):
+        store.set_stage(args.asset, "generate", "succeeded", input_hash=in_hash, details={"route": route})
+        print(f"[generate] {args.asset} ready for {route} Blender build")
         return 0
 
     if route == "ai_trellis2":
@@ -169,6 +169,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         cfg,
         args.asset,
         raw_glb=raw_glb,
+        character=(spec["route"] == "character_procedural"),
         log_path=run_dir / "logs" / f"{args.asset}_build.log",
     )
     if res["returncode"] != 0 or not lod0.is_file():
@@ -197,6 +198,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
         lod0_ceiling=spec["lod0_ceiling"],
         expected_families=spec["material_families"],
         license_status=spec["license_status"],
+        require_rig=(spec["route"] == "character_procedural"),
     )
     meta_path = asset_dir / "metadata.json"
     if meta_path.is_file():
@@ -265,7 +267,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sg = sub.add_parser("generate")
     sg.add_argument("--asset", required=True)
-    sg.add_argument("--route", choices=["procedural", "ai_trellis2"], default=None)
+    sg.add_argument("--route", choices=["procedural", "character_procedural", "ai_trellis2"], default=None)
     sg.add_argument("--force", action="store_true")
     sg.add_argument("--dry-run", action="store_true")
     sg.set_defaults(func=cmd_generate)

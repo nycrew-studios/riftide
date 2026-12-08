@@ -1,0 +1,172 @@
+{
+  "id": "char_mage_01",
+  "route": "character_procedural",
+  "seed": 911,
+  "brief": "Playable Mage adventurer: pointed Death's Door traveler hat, sweeping robes and shoulder mantle, wooden staff topped with glowing teal crystal",
+  "archetypes": [
+    "mage"
+  ],
+  "target_dimensions_m": [
+    0.95,
+    0.9,
+    2.32
+  ],
+  "measured_dimensions_m": [
+    0.893,
+    0.814,
+    2.292
+  ],
+  "material_families": [
+    "cloth_cloak",
+    "cloth_canvas",
+    "iron_dark",
+    "wood_planks",
+    "crystal_teal"
+  ],
+  "style_version": "2.0",
+  "rig": {
+    "armature": "char_mage_01_rig",
+    "bones_count": 18,
+    "animation_clips": [
+      "Idle",
+      "Walking_A",
+      "Running_A",
+      "1H_Melee_Attack_Slice_Horizontal",
+      "1H_Melee_Attack_Slice_Diagonal",
+      "1H_Melee_Attack_Chop",
+      "1H_Melee_Attack_Stab",
+      "2H_Melee_Attack_Slice",
+      "2H_Melee_Attack_Chop",
+      "2H_Ranged_Shoot",
+      "Spellcast_Shoot",
+      "Spellcast_Long",
+      "Dodge_Forward",
+      "Block",
+      "Blocking",
+      "Hit_A",
+      "Death_A"
+    ],
+    "socket_right_hand": "handslot.r"
+  },
+  "source_blend": "asset_pipeline/assets/char_mage_01/source/asset.blend",
+  "textures": {
+    "cloth_cloak": {
+      "basecolor": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_cloth_cloak_basecolor.png",
+      "orm": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_cloth_cloak_orm.png",
+      "normal": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_cloth_cloak_normal.png"
+    },
+    "cloth_canvas": {
+      "basecolor": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_cloth_canvas_basecolor.png",
+      "orm": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_cloth_canvas_orm.png",
+      "normal": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_cloth_canvas_normal.png"
+    },
+    "iron_dark": {
+      "basecolor": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_iron_dark_basecolor.png",
+      "orm": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_iron_dark_orm.png",
+      "normal": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_iron_dark_normal.png"
+    },
+    "crystal_teal": {
+      "basecolor": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_crystal_teal_basecolor.png",
+      "orm": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_crystal_teal_orm.png",
+      "normal": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_crystal_teal_normal.png",
+      "emissive": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_crystal_teal_emissive.png"
+    },
+    "wood_planks": {
+      "basecolor": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_wood_planks_basecolor.png",
+      "orm": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_wood_planks_orm.png",
+      "normal": "asset_pipeline/assets/char_mage_01/textures/char_mage_01_wood_planks_normal.png"
+    }
+  },
+  "texture_total_bytes": 1028411,
+  "preview_neutral": "asset_pipeline/assets/char_mage_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 4000,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/char_mage_01/runtime/lod0.glb",
+      "web_files": [
+        "web/public/assets_v2/characters/mage.glb"
+      ],
+      "triangles": 900,
+      "bytes": 1309876,
+      "sha256": "b856a6d97fad57a4a7388a5fa24f61bc8536b311a56d94efe844cbcacc98ca2f"
+    }
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 900,
+    "vertices": 1041,
+    "materials_count": 5,
+    "textures_count": 16,
+    "images_count": 16,
+    "skins_count": 1,
+    "animations_count": 17,
+    "bounds_gltf_xyz_m": [
+      0.893,
+      2.32,
+      0.796
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      -0.035,
+      0.038
+    ],
+    "bytes": 1309876,
+    "materials": [
+      {
+        "name": "mat_cloth_canvas",
+        "material_family": "cloth_canvas",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_cloth_cloak",
+        "material_family": "cloth_cloak",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_crystal_teal",
+        "material_family": "crystal_teal",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      },
+      {
+        "name": "mat_iron_dark",
+        "material_family": "iron_dark",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_wood_planks",
+        "material_family": "wood_planks",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

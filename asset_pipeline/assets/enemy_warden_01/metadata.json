@@ -1,0 +1,176 @@
+{
+  "id": "enemy_warden_01",
+  "route": "character_procedural",
+  "seed": 929,
+  "brief": "Cavern Warden heavy/boss enemy: hulking moss-crusted stone monolith guardian with horned crest, glowing coral furnace core, and heavy two-handed war maul",
+  "archetypes": [
+    "skeleton_warrior",
+    "barbarian"
+  ],
+  "target_dimensions_m": [
+    1.36,
+    1.55,
+    2.26
+  ],
+  "measured_dimensions_m": [
+    1.345,
+    1.843,
+    2.232
+  ],
+  "material_families": [
+    "enemy_chitin",
+    "stone_moss",
+    "iron_dark",
+    "cloth_cloak",
+    "enemy_glow"
+  ],
+  "style_version": "2.0",
+  "rig": {
+    "armature": "enemy_warden_01_rig",
+    "bones_count": 18,
+    "animation_clips": [
+      "Idle",
+      "Walking_A",
+      "Running_A",
+      "1H_Melee_Attack_Slice_Horizontal",
+      "1H_Melee_Attack_Slice_Diagonal",
+      "1H_Melee_Attack_Chop",
+      "1H_Melee_Attack_Stab",
+      "2H_Melee_Attack_Slice",
+      "2H_Melee_Attack_Chop",
+      "2H_Ranged_Shoot",
+      "Spellcast_Shoot",
+      "Spellcast_Long",
+      "Dodge_Forward",
+      "Block",
+      "Blocking",
+      "Hit_A",
+      "Death_A"
+    ],
+    "socket_right_hand": "handslot.r"
+  },
+  "source_blend": "asset_pipeline/assets/enemy_warden_01/source/asset.blend",
+  "textures": {
+    "enemy_chitin": {
+      "basecolor": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_enemy_chitin_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_enemy_chitin_orm.png",
+      "normal": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_enemy_chitin_normal.png"
+    },
+    "cloth_cloak": {
+      "basecolor": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_cloth_cloak_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_cloth_cloak_orm.png",
+      "normal": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_cloth_cloak_normal.png"
+    },
+    "stone_moss": {
+      "basecolor": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_stone_moss_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_stone_moss_orm.png",
+      "normal": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_stone_moss_normal.png"
+    },
+    "iron_dark": {
+      "basecolor": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_iron_dark_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_iron_dark_orm.png",
+      "normal": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_iron_dark_normal.png"
+    },
+    "enemy_glow": {
+      "basecolor": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_enemy_glow_basecolor.png",
+      "orm": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_enemy_glow_orm.png",
+      "normal": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_enemy_glow_normal.png",
+      "emissive": "asset_pipeline/assets/enemy_warden_01/textures/enemy_warden_01_enemy_glow_emissive.png"
+    }
+  },
+  "texture_total_bytes": 992693,
+  "preview_neutral": "asset_pipeline/assets/enemy_warden_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 4500,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/enemy_warden_01/runtime/lod0.glb",
+      "web_files": [
+        "web/public/assets_v2/characters/skeleton_warrior.glb",
+        "web/public/assets_v2/characters/barbarian.glb"
+      ],
+      "triangles": 1564,
+      "bytes": 1361228,
+      "sha256": "2155e906866e2e991819d2cd15bcace1e61eac5dcf84a875aefba92a43f8c822"
+    }
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Horizontal pivot center=(0.0, 0.452)m off-center"
+    ],
+    "triangles": 1564,
+    "vertices": 2636,
+    "materials_count": 5,
+    "textures_count": 16,
+    "images_count": 16,
+    "skins_count": 1,
+    "animations_count": 17,
+    "bounds_gltf_xyz_m": [
+      1.345,
+      2.247,
+      1.775
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.452
+    ],
+    "bytes": 1361228,
+    "materials": [
+      {
+        "name": "mat_cloth_cloak",
+        "material_family": "cloth_cloak",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_enemy_chitin",
+        "material_family": "enemy_chitin",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_enemy_glow",
+        "material_family": "enemy_glow",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      },
+      {
+        "name": "mat_iron_dark",
+        "material_family": "iron_dark",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_stone_moss",
+        "material_family": "stone_moss",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

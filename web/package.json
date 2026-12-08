@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --port 5180",
+    "dev:rupture": "vite --port 5180 --open /rupture-camp.html",
+    "dev:chiaroscuro": "vite --port 5180 --strictPort",
+    "dev:vaultbreakers": "vite --config vite.vaultbreakers.config.ts",
+    "dev:compare": "bash -c 'trap \"kill 0\" EXIT; vite --port 5180 --strictPort & vite --config vite.vaultbreakers.config.ts & wait'",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "compile-map": "tsx tools/compile_map.ts",

@@ -1,0 +1,1288 @@
+{
+  "schema": 1,
+  "notes": "Compiled from web/maps/citadel_grounds.map.json (v2) on 2.0m snap grid.",
+  "ring_radius": 0,
+  "gravity_mps2": 9.81,
+  "pillars": [
+    {
+      "x": -6,
+      "z": -6,
+      "radius": 1,
+      "blocks_hits": true
+    },
+    {
+      "x": 6,
+      "z": -6,
+      "radius": 1,
+      "blocks_hits": true
+    },
+    {
+      "x": -6,
+      "z": 6,
+      "radius": 1,
+      "blocks_hits": true
+    },
+    {
+      "x": 6,
+      "z": 6,
+      "radius": 1,
+      "blocks_hits": true
+    },
+    {
+      "x": -6,
+      "z": -26,
+      "radius": 1,
+      "blocks_hits": true
+    },
+    {
+      "x": 6,
+      "z": -26,
+      "radius": 1,
+      "blocks_hits": true
+    },
+    {
+      "x": -26,
+      "z": -4,
+      "radius": 0.9,
+      "blocks_hits": true
+    },
+    {
+      "x": -26,
+      "z": 4,
+      "radius": 0.9,
+      "blocks_hits": true
+    },
+    {
+      "x": 26,
+      "z": -4,
+      "radius": 0.9,
+      "blocks_hits": true
+    },
+    {
+      "x": 26,
+      "z": 4,
+      "radius": 0.9,
+      "blocks_hits": true
+    },
+    {
+      "x": -26,
+      "z": 26,
+      "radius": 0.85,
+      "blocks_hits": true
+    },
+    {
+      "x": 26,
+      "z": 26,
+      "radius": 0.85,
+      "blocks_hits": true
+    },
+    {
+      "x": -26,
+      "z": -26,
+      "radius": 0.85,
+      "blocks_hits": true
+    },
+    {
+      "x": 26,
+      "z": -26,
+      "radius": 0.85,
+      "blocks_hits": true
+    }
+  ],
+  "walls": [
+    {
+      "points": [
+        [
+          -34,
+          -34
+        ],
+        [
+          34,
+          -34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -34,
+          -18
+        ],
+        [
+          -30,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -24,
+          -18
+        ],
+        [
+          -18,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          -18
+        ],
+        [
+          -4,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          4,
+          -18
+        ],
+        [
+          12,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          -18
+        ],
+        [
+          24,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          30,
+          -18
+        ],
+        [
+          34,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -34,
+          -12
+        ],
+        [
+          -30,
+          -12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -24,
+          -12
+        ],
+        [
+          -18,
+          -12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          -12
+        ],
+        [
+          -4,
+          -12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          4,
+          -12
+        ],
+        [
+          12,
+          -12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          -12
+        ],
+        [
+          24,
+          -12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          30,
+          -12
+        ],
+        [
+          34,
+          -12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -34,
+          12
+        ],
+        [
+          -30,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -24,
+          12
+        ],
+        [
+          -18,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          12
+        ],
+        [
+          -4,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          4,
+          12
+        ],
+        [
+          12,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          12
+        ],
+        [
+          24,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          30,
+          12
+        ],
+        [
+          34,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -34,
+          18
+        ],
+        [
+          -30,
+          18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -24,
+          18
+        ],
+        [
+          -18,
+          18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          18
+        ],
+        [
+          -4,
+          18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          4,
+          18
+        ],
+        [
+          12,
+          18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          18
+        ],
+        [
+          24,
+          18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          30,
+          18
+        ],
+        [
+          34,
+          18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -34,
+          34
+        ],
+        [
+          34,
+          34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -34,
+          -34
+        ],
+        [
+          -34,
+          34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -18,
+          -34
+        ],
+        [
+          -18,
+          -28
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -18,
+          -22
+        ],
+        [
+          -18,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -18,
+          -12
+        ],
+        [
+          -18,
+          -4
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -18,
+          4
+        ],
+        [
+          -18,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -18,
+          18
+        ],
+        [
+          -18,
+          22
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -18,
+          28
+        ],
+        [
+          -18,
+          34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          -34
+        ],
+        [
+          -12,
+          -28
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          -22
+        ],
+        [
+          -12,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          -12
+        ],
+        [
+          -12,
+          -4
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          4
+        ],
+        [
+          -12,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          18
+        ],
+        [
+          -12,
+          22
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          -12,
+          28
+        ],
+        [
+          -12,
+          34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          12,
+          -34
+        ],
+        [
+          12,
+          -28
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          12,
+          -22
+        ],
+        [
+          12,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          12,
+          -12
+        ],
+        [
+          12,
+          -4
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          12,
+          4
+        ],
+        [
+          12,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          12,
+          18
+        ],
+        [
+          12,
+          22
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          12,
+          28
+        ],
+        [
+          12,
+          34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          -34
+        ],
+        [
+          18,
+          -28
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          -22
+        ],
+        [
+          18,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          -12
+        ],
+        [
+          18,
+          -4
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          4
+        ],
+        [
+          18,
+          12
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          18
+        ],
+        [
+          18,
+          22
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          18,
+          28
+        ],
+        [
+          18,
+          34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    },
+    {
+      "points": [
+        [
+          34,
+          -34
+        ],
+        [
+          34,
+          34
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3.2
+    }
+  ],
+  "rooms": [
+    {
+      "id": 0,
+      "role": "start",
+      "min": [
+        -12,
+        18
+      ],
+      "max": [
+        12,
+        34
+      ]
+    },
+    {
+      "id": 1,
+      "role": "fight",
+      "min": [
+        -12,
+        -12
+      ],
+      "max": [
+        12,
+        12
+      ]
+    },
+    {
+      "id": 2,
+      "role": "exit",
+      "min": [
+        -12,
+        -34
+      ],
+      "max": [
+        12,
+        -18
+      ]
+    },
+    {
+      "id": 3,
+      "role": "side",
+      "min": [
+        -34,
+        18
+      ],
+      "max": [
+        -18,
+        34
+      ]
+    },
+    {
+      "id": 4,
+      "role": "side",
+      "min": [
+        -34,
+        -12
+      ],
+      "max": [
+        -18,
+        12
+      ]
+    },
+    {
+      "id": 5,
+      "role": "side",
+      "min": [
+        -34,
+        -34
+      ],
+      "max": [
+        -18,
+        -18
+      ]
+    },
+    {
+      "id": 6,
+      "role": "side",
+      "min": [
+        18,
+        18
+      ],
+      "max": [
+        34,
+        34
+      ]
+    },
+    {
+      "id": 7,
+      "role": "side",
+      "min": [
+        18,
+        -12
+      ],
+      "max": [
+        34,
+        12
+      ]
+    },
+    {
+      "id": 8,
+      "role": "side",
+      "min": [
+        18,
+        -34
+      ],
+      "max": [
+        34,
+        -18
+      ]
+    },
+    {
+      "id": 9,
+      "role": "tunnel",
+      "min": [
+        -18,
+        -34
+      ],
+      "max": [
+        -12,
+        34
+      ]
+    },
+    {
+      "id": 10,
+      "role": "tunnel",
+      "min": [
+        12,
+        -34
+      ],
+      "max": [
+        18,
+        34
+      ]
+    },
+    {
+      "id": 11,
+      "role": "tunnel",
+      "min": [
+        -34,
+        -18
+      ],
+      "max": [
+        -18,
+        -12
+      ]
+    },
+    {
+      "id": 12,
+      "role": "tunnel",
+      "min": [
+        -12,
+        -18
+      ],
+      "max": [
+        12,
+        -12
+      ]
+    },
+    {
+      "id": 13,
+      "role": "tunnel",
+      "min": [
+        18,
+        -18
+      ],
+      "max": [
+        34,
+        -12
+      ]
+    },
+    {
+      "id": 14,
+      "role": "tunnel",
+      "min": [
+        -34,
+        12
+      ],
+      "max": [
+        -18,
+        18
+      ]
+    },
+    {
+      "id": 15,
+      "role": "tunnel",
+      "min": [
+        -12,
+        12
+      ],
+      "max": [
+        12,
+        18
+      ]
+    },
+    {
+      "id": 16,
+      "role": "tunnel",
+      "min": [
+        18,
+        12
+      ],
+      "max": [
+        34,
+        18
+      ]
+    }
+  ],
+  "player_start": {
+    "x": 0,
+    "z": 26,
+    "yaw_deg": 0
+  },
+  "spawns": [
+    {
+      "kind": "dummy",
+      "x": -5,
+      "z": 26,
+      "yaw_deg": 90,
+      "room": 0
+    },
+    {
+      "kind": "grunt",
+      "x": -8.5,
+      "z": 0,
+      "yaw_deg": 110,
+      "room": 1,
+      "group": 0
+    },
+    {
+      "kind": "grunt",
+      "x": 8.5,
+      "z": 0,
+      "yaw_deg": -110,
+      "room": 1,
+      "group": 1
+    },
+    {
+      "kind": "wretch",
+      "x": 0,
+      "z": -7,
+      "yaw_deg": 180,
+      "room": 1,
+      "group": 2
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": -22.5,
+      "z": 0,
+      "yaw_deg": 90,
+      "room": 4,
+      "group": 3
+    },
+    {
+      "kind": "grunt",
+      "x": -22,
+      "z": 26,
+      "yaw_deg": 60,
+      "room": 3,
+      "group": 4
+    },
+    {
+      "kind": "lamplighter",
+      "x": -22,
+      "z": -26,
+      "yaw_deg": 120,
+      "room": 5,
+      "group": 5
+    },
+    {
+      "kind": "lamplighter",
+      "x": 22.5,
+      "z": 0,
+      "yaw_deg": -90,
+      "room": 7,
+      "group": 6
+    },
+    {
+      "kind": "grunt",
+      "x": 22,
+      "z": 26,
+      "yaw_deg": -60,
+      "room": 6,
+      "group": 7
+    },
+    {
+      "kind": "wretch",
+      "x": 22,
+      "z": -26,
+      "yaw_deg": -120,
+      "room": 8,
+      "group": 8
+    },
+    {
+      "kind": "bellwarden",
+      "x": 0,
+      "z": -25,
+      "yaw_deg": 180,
+      "room": 2,
+      "group": 9
+    }
+  ],
+  "raid": {
+    "preset": "test",
+    "squad_starts": [
+      [
+        {
+          "x": 0,
+          "z": 26,
+          "yaw_deg": 0
+        }
+      ]
+    ],
+    "seams": [
+      {
+        "x": -30.5,
+        "z": -21.5,
+        "yaw_deg": 135,
+        "notes": "Northwest Treasury Rift"
+      },
+      {
+        "x": 30.5,
+        "z": -21.5,
+        "yaw_deg": -135,
+        "notes": "Northeast Armory Rift"
+      },
+      {
+        "x": -8.5,
+        "z": -31,
+        "yaw_deg": 45,
+        "notes": "Dragonvault Exit Rift"
+      }
+    ],
+    "chests": [
+      {
+        "x": 0,
+        "z": 0,
+        "yaw_deg": 180,
+        "table": "chest_common",
+        "notes": "Grand Hall Reliquary"
+      },
+      {
+        "x": -31,
+        "z": 0,
+        "yaw_deg": 90,
+        "table": "chest_rich",
+        "notes": "West Shrine Coffer"
+      },
+      {
+        "x": 31,
+        "z": 0,
+        "yaw_deg": -90,
+        "table": "chest_rich",
+        "notes": "East Reliquary Strongbox"
+      },
+      {
+        "x": 0,
+        "z": -31.5,
+        "yaw_deg": 180,
+        "table": "chest_vault",
+        "notes": "Dragonvault Altar"
+      }
+    ]
+  }
+}

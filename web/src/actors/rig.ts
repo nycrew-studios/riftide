@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { applyChiaroscuroShader, createInkOutlineMaterial } from '../world/stylizedShader';
+import { getArtTheme, type ArtStyleId, type ArtThemeConfig } from '../world/artTheme';
 
 export interface ActorPalette {
   armor: string;
@@ -56,118 +58,225 @@ const DEFAULT_PALETTE: ActorPalette = {
 };
 
 const PALETTES: Record<string, ActorPalette> = {
+  // Tier 3 & 4: High-contrast Heroic Player Classes (vivid capes, gleaming steel/gold trim)
   player: {
-    armor: '#48566b',
-    cloth: '#242b36',
-    belt: '#cfa04e',
-    cape: '#2d4b7a',
-    head: '#dfd3c1',
-    pauldron: '#98a6b8',
-    eye: '#ffd873',
+    armor: '#556782',
+    cloth: '#252d3c',
+    belt: '#ebb84d',
+    cape: '#2575e8',
+    head: '#e8dcc8',
+    pauldron: '#b0c1d9',
+    eye: '#ffe47a',
     hasCape: true,
     hasPauldrons: true,
   },
   z_archer: {
-    armor: '#2c5442',
-    cloth: '#1d2d26',
-    belt: '#8c673b',
-    cape: '#246b4c',
-    head: '#e3d5c3',
-    pauldron: '#4b7a62',
-    eye: '#7de0ae',
+    armor: '#2e6e58',
+    cloth: '#1d302a',
+    belt: '#d6a44e',
+    cape: '#1ec489',
+    head: '#eadcc8',
+    pauldron: '#579c80',
+    eye: '#87ffd4',
     hasCape: true,
     hasPauldrons: true,
   },
   wizard: {
-    armor: '#36326b',
-    cloth: '#201d42',
-    belt: '#d4a656',
-    cape: '#4f3a8f',
-    head: '#dfd5cb',
-    pauldron: '#7566b8',
-    eye: '#ff944d',
+    armor: '#4c3f94',
+    cloth: '#231e4a',
+    belt: '#edb953',
+    cape: '#824ef0',
+    head: '#e8dfd6',
+    pauldron: '#8e7ce0',
+    eye: '#ffa74f',
     hasCape: true,
     hasPauldrons: false,
   },
   dummy: {
-    armor: '#9c7c48',
-    cloth: '#634828',
-    belt: '#4a3a26',
-    cape: '#634828',
-    head: '#bfa065',
-    pauldron: '#705432',
+    armor: '#8c744c',
+    cloth: '#57432a',
+    belt: '#423424',
+    cape: '#57432a',
+    head: '#a89060',
+    pauldron: '#665034',
     eye: '#261b10',
     hasCape: false,
     hasPauldrons: false,
   },
+  // Tier 2: Desaturated PvE Dungeon Monsters (sickly moss, ash, bone & tarnished iron)
   grunt: {
-    armor: '#584e4a',
-    cloth: '#2d2624',
-    belt: '#69533c',
-    cape: '#5e2420',
-    head: '#a89f94',
-    pauldron: '#706560',
-    eye: '#ff5238',
+    armor: '#50564b',
+    cloth: '#2a2e28',
+    belt: '#665d48',
+    cape: '#434a3c',
+    head: '#999c8e',
+    pauldron: '#676e60',
+    eye: '#a8d968',
     hasCape: false,
     hasPauldrons: true,
   },
   remnant_bulwark: {
-    armor: '#3e424c',
-    cloth: '#23242a',
-    belt: '#9e763a',
-    cape: '#6b2220',
-    head: '#8e8d88',
-    pauldron: '#787c87',
-    eye: '#ff7030',
+    armor: '#444a46',
+    cloth: '#242926',
+    belt: '#8a7a4f',
+    cape: '#4b5244',
+    head: '#8c9186',
+    pauldron: '#6e756c',
+    eye: '#c8d66b',
     hasCape: true,
     hasPauldrons: true,
   },
   lamplighter: {
-    armor: '#3c3448',
-    cloth: '#231e2c',
-    belt: '#c78c36',
-    cape: '#4d2b40',
-    head: '#b8aa99',
-    pauldron: '#6e5c78',
-    eye: '#ffaa38',
+    armor: '#44424a',
+    cloth: '#25242b',
+    belt: '#9c7d48',
+    cape: '#494d42',
+    head: '#a3a194',
+    pauldron: '#66695e',
+    eye: '#d6b65c',
     hasCape: true,
     hasPauldrons: false,
   },
   wretch: {
-    armor: '#4a3d42',
-    cloth: '#2a2225',
-    belt: '#54463e',
-    cape: '#3b2c30',
-    head: '#99908a',
-    pauldron: '#574a4d',
-    eye: '#c4ff4d',
+    armor: '#4a5244',
+    cloth: '#272c24',
+    belt: '#524e42',
+    cape: '#394035',
+    head: '#8e9684',
+    pauldron: '#576150',
+    eye: '#a6e058',
     hasCape: false,
     hasPauldrons: false,
   },
   bellwarden: {
-    armor: '#3b3742',
-    cloth: '#1d1a24',
-    belt: '#d9a441',
-    cape: '#7a1c24',
-    head: '#9e978e',
-    pauldron: '#b38940',
-    eye: '#ff4422',
+    armor: '#3f4247',
+    cloth: '#1e2024',
+    belt: '#b89448',
+    cape: '#5c4b3a',
+    head: '#99968c',
+    pauldron: '#948255',
+    eye: '#e08b3c',
     hasCape: true,
     hasPauldrons: true,
   },
 };
 
-export function getActorPalette(kind: string): ActorPalette {
+const VAULTBREAKERS_PALETTES: Record<string, ActorPalette> = {
+  // Vaultbreakers-style vibrant Champions (saturated cloaks, bright heroic steel & arcane glow)
+  player: {
+    armor: '#4a6b96',
+    cloth: '#26364d',
+    belt: '#f5be41',
+    cape: '#1696f2',
+    head: '#f0dfca',
+    pauldron: '#c9daf0',
+    eye: '#4ff4ff',
+    hasCape: true,
+    hasPauldrons: true,
+  },
+  z_archer: {
+    armor: '#2e7d63',
+    cloth: '#1c3830',
+    belt: '#e8b34a',
+    cape: '#22d48f',
+    head: '#f2e2cf',
+    pauldron: '#69c29e',
+    eye: '#6efff0',
+    hasCape: true,
+    hasPauldrons: true,
+  },
+  wizard: {
+    armor: '#4d41a8',
+    cloth: '#251f57',
+    belt: '#ff9d3b',
+    cape: '#9e54ff',
+    head: '#f0e6dc',
+    pauldron: '#a58cff',
+    eye: '#4cf2ff',
+    hasCape: true,
+    hasPauldrons: false,
+  },
+  dummy: {
+    armor: '#9c8056',
+    cloth: '#634d30',
+    belt: '#4a3b28',
+    cape: '#634d30',
+    head: '#baa06e',
+    pauldron: '#755c3c',
+    eye: '#261b10',
+    hasCape: false,
+    hasPauldrons: false,
+  },
+  // Corrupted Void/Scrapland monsters (dark charcoal + toxic green / corrupted crimson eyes)
+  grunt: {
+    armor: '#3f454d',
+    cloth: '#24292e',
+    belt: '#665544',
+    cape: '#353e37',
+    head: '#879184',
+    pauldron: '#576166',
+    eye: '#74ff38',
+    hasCape: false,
+    hasPauldrons: true,
+  },
+  remnant_bulwark: {
+    armor: '#373e47',
+    cloth: '#20262b',
+    belt: '#9e7d47',
+    cape: '#4f3045',
+    head: '#80888c',
+    pauldron: '#64707a',
+    eye: '#ff5268',
+    hasCape: true,
+    hasPauldrons: true,
+  },
+  lamplighter: {
+    armor: '#3d394f',
+    cloth: '#232030',
+    belt: '#a68246',
+    cape: '#44594a',
+    head: '#999e92',
+    pauldron: '#666380',
+    eye: '#96ff47',
+    hasCape: true,
+    hasPauldrons: false,
+  },
+  wretch: {
+    armor: '#3d4a3f',
+    cloth: '#232b24',
+    belt: '#4d4a3e',
+    cape: '#323d33',
+    head: '#869482',
+    pauldron: '#4c5e4e',
+    eye: '#8cff40',
+    hasCape: false,
+    hasPauldrons: false,
+  },
+  bellwarden: {
+    armor: '#323642',
+    cloth: '#1b1d26',
+    belt: '#d99e3b',
+    cape: '#6b2848',
+    head: '#8f949e',
+    pauldron: '#a68849',
+    eye: '#ff425e',
+    hasCape: true,
+    hasPauldrons: true,
+  },
+};
+
+export function getActorPalette(kind: string, style: ArtStyleId = 'chiaroscuro'): ActorPalette {
+  const table = style === 'vaultbreakers' ? VAULTBREAKERS_PALETTES : PALETTES;
   const key = kind.toLowerCase();
-  if (PALETTES[key]) return PALETTES[key];
-  if (key.includes('bell') || key.includes('boss')) return PALETTES.bellwarden;
-  if (key.includes('bulwark') || key.includes('brute')) return PALETTES.remnant_bulwark;
-  if (key.includes('lamp')) return PALETTES.lamplighter;
-  if (key.includes('wretch')) return PALETTES.wretch;
-  if (key.includes('grunt')) return PALETTES.grunt;
-  if (key.includes('dummy')) return PALETTES.dummy;
-  if (key.includes('archer') || key.includes('ranger')) return PALETTES.z_archer;
-  if (key.includes('wiz') || key.includes('mage')) return PALETTES.wizard;
+  if (table[key]) return table[key];
+  if (key.includes('bell') || key.includes('boss')) return table.bellwarden;
+  if (key.includes('bulwark') || key.includes('brute')) return table.remnant_bulwark;
+  if (key.includes('lamp')) return table.lamplighter;
+  if (key.includes('wretch')) return table.wretch;
+  if (key.includes('grunt')) return table.grunt;
+  if (key.includes('dummy')) return table.dummy;
+  if (key.includes('archer') || key.includes('ranger')) return table.z_archer;
+  if (key.includes('wiz') || key.includes('mage')) return table.wizard;
   return DEFAULT_PALETTE;
 }
 
@@ -181,9 +290,11 @@ export function getActorScale(kind: string): number {
 }
 
 /**
- * Builds a canonical 14-part articulated hierarchical rig.
- * Local +Z is actor forward; local -X is actor right (matches combat_core right = (-fz, fx)).
- * Unscaled actor stands ~1.72m tall, matching combat_core hitbox height bands (0.4m..1.85m).
+ * Builds a canonical 14-part Stylized Heroic (~5.0-head, ~2.05m visual height) rig.
+ * Local +Z is actor forward; local -X is actor right.
+ * Visual silhouettes (shoulders, head, cape, weapons, shields) are weighted upward
+ * for top-down 30° telephoto readability on Desktop (93px) and Mobile (40px),
+ * while keeping collision capsules smaller & snag-free.
  */
 export function createActorRig(kind = 'player', scale = getActorScale(kind)): ActorRig {
   const root = new THREE.Object3D();
@@ -196,63 +307,66 @@ export function createActorRig(kind = 'player', scale = getActorScale(kind)): Ac
 
   const leftLeg = new THREE.Object3D();
   leftLeg.name = 'leftLeg';
-  leftLeg.position.set(0.17, 0.70, 0);
+  leftLeg.position.set(0.20, 0.74, 0);
   hips.add(leftLeg);
 
   const rightLeg = new THREE.Object3D();
   rightLeg.name = 'rightLeg';
-  rightLeg.position.set(-0.17, 0.70, 0);
+  rightLeg.position.set(-0.20, 0.74, 0);
   hips.add(rightLeg);
 
   const torso = new THREE.Object3D();
   torso.name = 'torso';
-  torso.position.set(0, 0.72, 0);
+  torso.position.set(0, 0.76, 0);
   hips.add(torso);
 
   const cape = new THREE.Object3D();
   cape.name = 'cape';
-  cape.position.set(0, 0.56, -0.22);
-  cape.rotation.x = 0.16;
+  cape.position.set(0, 0.66, -0.25);
+  cape.rotation.x = 0.20;
   torso.add(cape);
 
   const headSocket = new THREE.Object3D();
   headSocket.name = 'headSocket';
-  headSocket.position.set(0, 0.78, 0);
+  headSocket.position.set(0, 0.86, 0);
+  headSocket.scale.setScalar(1.22);
   torso.add(headSocket);
 
   const eyePivot = new THREE.Object3D();
   eyePivot.name = 'eyePivot';
-  eyePivot.position.set(0, 0.03, 0.19);
+  eyePivot.position.set(0, 0.03, 0.205);
   headSocket.add(eyePivot);
 
   const leftArm = new THREE.Object3D();
   leftArm.name = 'leftArm';
-  leftArm.position.set(0.36, 0.58, 0);
+  leftArm.position.set(0.45, 0.66, 0);
   torso.add(leftArm);
 
   const leftPauldron = new THREE.Object3D();
   leftPauldron.name = 'leftPauldron';
-  leftPauldron.position.set(0.03, 0.04, 0);
+  leftPauldron.position.set(0.05, 0.06, 0);
   leftArm.add(leftPauldron);
 
   const offhandSocket = new THREE.Object3D();
   offhandSocket.name = 'offhandSocket';
-  offhandSocket.position.set(0.08, -0.34, 0.18);
+  offhandSocket.position.set(0.10, -0.38, 0.22);
+  offhandSocket.scale.setScalar(1.28);
   leftArm.add(offhandSocket);
 
   const rightArm = new THREE.Object3D();
   rightArm.name = 'rightArm';
-  rightArm.position.set(-0.36, 0.58, 0);
+  rightArm.position.set(-0.45, 0.66, 0);
   torso.add(rightArm);
 
   const rightPauldron = new THREE.Object3D();
   rightPauldron.name = 'rightPauldron';
-  rightPauldron.position.set(-0.03, 0.04, 0);
+  rightPauldron.position.set(-0.05, 0.06, 0);
   rightArm.add(rightPauldron);
 
   const weaponSocket = new THREE.Object3D();
   weaponSocket.name = 'weaponSocket';
-  weaponSocket.position.set(0, -0.46, 0.12);
+  weaponSocket.position.set(0, -0.50, 0.14);
+  weaponSocket.scale.setScalar(1.26);
   rightArm.add(weaponSocket);
 
   return {
@@ -287,69 +401,68 @@ export function getWeaponTipWorldPos(rig: ActorRig, out = new THREE.Vector3()): 
 }
 
 /**
- * Creates a flat-shaded MeshStandardMaterial enhanced with a per-instance
- * `aInstEmissive` (vec4: rgb = override emissive color, a = strength) attribute
- * for zero-extra-draw-call hit-flash (#ffffff) and poise glow (#d8ecff).
+ * Creates a Chiaroscuro Torch-Ink cel-shaded MeshStandardMaterial enhanced with
+ * Fresnel rim lighting and per-instance `aInstEmissive` (hit-flash + poise glow).
  */
 export function createEmissiveInstancedMaterial(opts: {
   vertexColors?: boolean;
   roughness?: number;
   metalness?: number;
+  rimStrength?: number;
+  rimColor?: string;
+  celStrength?: number;
+  shadowTint?: string;
+  flatShading?: boolean;
+  variantTag?: string;
 }): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    flatShading: true,
+    flatShading: opts.flatShading ?? true,
     roughness: opts.roughness ?? 0.72,
-    metalness: opts.metalness ?? 0.22,
+    metalness: opts.metalness ?? 0.18,
     vertexColors: opts.vertexColors ?? false,
   });
 
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute vec4 aInstEmissive;
-varying vec4 vInstEmissive;`
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-vInstEmissive = aInstEmissive;`
-      );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-varying vec4 vInstEmissive;`
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-totalEmissiveRadiance += vInstEmissive.rgb * vInstEmissive.a;
-diffuseColor.rgb = mix(diffuseColor.rgb, vInstEmissive.rgb, clamp(vInstEmissive.a * 0.85, 0.0, 1.0));`
-      );
-  };
-
-  mat.customProgramCacheKey = () =>
-    `riftide_inst_emissive_vc${opts.vertexColors ? 1 : 0}`;
-  return mat;
+  return applyChiaroscuroShader(mat, {
+    instancedEmissive: true,
+    celStrength: opts.celStrength ?? 0.78,
+    rimStrength: opts.rimStrength ?? 0.42,
+    rimColor: opts.rimColor ?? '#ffd9a0',
+    shadowTint: opts.shadowTint ?? '#171936',
+    variantTag: opts.variantTag ?? 'actor',
+  });
 }
 
 interface InstancedBatch {
   mesh: THREE.InstancedMesh;
+  outlineMesh: THREE.InstancedMesh | null;
   emissiveAttr: THREE.InstancedBufferAttribute | null;
   emissiveData: Float32Array | null;
   count: number;
   capacity: number;
 }
 
+function createFlaredCapeGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(0.64, 0.90, 0.075);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < 0) {
+      // Flare the hem outward for a dramatic sweeping silhouette
+      pos.setX(i, pos.getX(i) * 1.36);
+      pos.setZ(i, pos.getZ(i) - 0.06);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function makeBatch(
   geo: THREE.BufferGeometry,
   mat: THREE.Material,
   capacity: number,
-  withEmissive: boolean
+  withEmissive: boolean,
+  outlineMat: THREE.Material | null = null
 ): InstancedBatch {
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.castShadow = false;
@@ -364,6 +477,15 @@ function makeBatch(
   }
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 
+  let outlineMesh: THREE.InstancedMesh | null = null;
+  if (outlineMat) {
+    outlineMesh = new THREE.InstancedMesh(geo, outlineMat, capacity);
+    outlineMesh.castShadow = false;
+    outlineMesh.receiveShadow = false;
+    outlineMesh.frustumCulled = false;
+    outlineMesh.count = 0;
+  }
+
   let emissiveAttr: THREE.InstancedBufferAttribute | null = null;
   let emissiveData: Float32Array | null = null;
   if (withEmissive) {
@@ -373,18 +495,19 @@ function makeBatch(
     geo.setAttribute('aInstEmissive', emissiveAttr);
   }
 
-  return { mesh, emissiveAttr, emissiveData, count: 0, capacity };
+  return { mesh, outlineMesh, emissiveAttr, emissiveData, count: 0, capacity };
 }
 
 /**
- * Renders ALL active actors' 14-part articulated bodies in ONLY 7 draw calls total:
- * 1) torso, 2) belt, 3) limbs (legs + arms), 4) cape, 5) head, 6) pauldrons, 7) glowing eyes.
+ * Renders ALL active actors' 14-part Stylized Heroic articulated bodies + inverted-hull ink outlines:
+ * 7 lit batches + 4 primary silhouette ink-outline batches (torso, cape, head, pauldrons).
  */
 export class RigInstancedPool {
   public readonly group = new THREE.Group();
   public readonly maxActors: number;
 
   private readonly bodyMat: THREE.MeshStandardMaterial;
+  private readonly outlineMat: THREE.MeshBasicMaterial;
   private readonly eyeMat: THREE.MeshBasicMaterial;
 
   private readonly torsoBatch: InstancedBatch;
@@ -399,48 +522,56 @@ export class RigInstancedPool {
   private readonly tmpMat = new THREE.Matrix4();
   private readonly tmpColor = new THREE.Color();
 
-  // Precomputed local bone-to-part offset matrices
-  private readonly offTorso = new THREE.Matrix4().makeTranslation(0, 0.34, 0);
-  private readonly offBelt = new THREE.Matrix4().makeTranslation(0, 0.08, 0);
+  // Precomputed local bone-to-part offset matrices (Stylized Heroic ~2.05m proportions)
+  private readonly offTorso = new THREE.Matrix4().makeTranslation(0, 0.38, 0);
+  private readonly offBelt = new THREE.Matrix4().makeTranslation(0, 0.09, 0);
   private readonly offLeg = new THREE.Matrix4()
-    .makeTranslation(0, -0.34, 0)
+    .makeTranslation(0, -0.36, 0)
     .multiply(new THREE.Matrix4().makeScale(1.0, 1.0, 1.0));
   private readonly offArm = new THREE.Matrix4()
-    .makeTranslation(0, -0.24, 0)
-    .multiply(new THREE.Matrix4().makeScale(0.9, 0.84, 0.9));
-  private readonly offCape = new THREE.Matrix4().makeTranslation(0, -0.36, -0.02);
+    .makeTranslation(0, -0.26, 0)
+    .multiply(new THREE.Matrix4().makeScale(0.95, 0.86, 0.95));
+  private readonly offCape = new THREE.Matrix4().makeTranslation(0, -0.43, -0.02);
   private readonly offHead = new THREE.Matrix4().makeTranslation(0, 0.04, 0);
   private readonly offPauldron = new THREE.Matrix4().makeTranslation(0, 0.02, 0);
-  private readonly offEyeL = new THREE.Matrix4().makeTranslation(0.085, 0, 0);
-  private readonly offEyeR = new THREE.Matrix4().makeTranslation(-0.085, 0, 0);
+  private readonly offEyeL = new THREE.Matrix4().makeTranslation(0.088, 0, 0);
+  private readonly offEyeR = new THREE.Matrix4().makeTranslation(-0.088, 0, 0);
 
-  constructor(maxActors = 48) {
+  constructor(maxActors = 48, theme: ArtThemeConfig = getArtTheme('chiaroscuro')) {
     this.maxActors = maxActors;
     this.group.name = 'RigInstancedPool';
 
     this.bodyMat = createEmissiveInstancedMaterial({
       vertexColors: false,
-      roughness: 0.72,
-      metalness: 0.2,
+      roughness: theme.id === 'vaultbreakers' ? 0.56 : 0.72,
+      metalness: theme.id === 'vaultbreakers' ? 0.24 : 0.18,
+      celStrength: theme.actorCelStrength,
+      rimStrength: theme.actorRimStrength,
+      rimColor: theme.actorRimColor,
+      shadowTint: theme.shadowTint,
+      flatShading: theme.actorFlatShading,
+      variantTag: `actor_${theme.id}`,
     });
+    this.outlineMat = createInkOutlineMaterial(theme.actorOutlineThickness, theme.actorOutlineColor);
+    const activeOutline = theme.actorInkOutlines ? this.outlineMat : null;
     this.eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-    // Low-poly faceted geometries (total ~240 tris per actor)
-    const torsoGeo = new THREE.CylinderGeometry(0.30, 0.23, 0.66, 6);
-    const beltGeo = new THREE.CylinderGeometry(0.26, 0.27, 0.12, 6);
-    const limbGeo = new THREE.BoxGeometry(0.19, 0.64, 0.19);
-    const capeGeo = new THREE.BoxGeometry(0.54, 0.76, 0.06);
-    const headGeo = new THREE.DodecahedronGeometry(0.21, 0);
-    const pauldronGeo = new THREE.DodecahedronGeometry(0.155, 0);
-    const eyeGeo = new THREE.BoxGeometry(0.075, 0.05, 0.05);
+    // Stylized Heroic (~5.0-head) faceted geometries (~280 tris per actor)
+    const torsoGeo = new THREE.CylinderGeometry(0.40, 0.25, 0.74, theme.id === 'vaultbreakers' ? 8 : 6);
+    const beltGeo = new THREE.CylinderGeometry(0.29, 0.30, 0.14, theme.id === 'vaultbreakers' ? 8 : 6);
+    const limbGeo = new THREE.BoxGeometry(0.22, 0.70, 0.22);
+    const capeGeo = createFlaredCapeGeometry();
+    const headGeo = new THREE.DodecahedronGeometry(0.22, theme.id === 'vaultbreakers' ? 1 : 0);
+    const pauldronGeo = new THREE.DodecahedronGeometry(0.205, 0);
+    const eyeGeo = new THREE.BoxGeometry(0.082, 0.052, 0.05);
 
-    this.torsoBatch = makeBatch(torsoGeo, this.bodyMat, maxActors, true);
-    this.beltBatch = makeBatch(beltGeo, this.bodyMat, maxActors, true);
-    this.limbBatch = makeBatch(limbGeo, this.bodyMat, maxActors * 4, true);
-    this.capeBatch = makeBatch(capeGeo, this.bodyMat, maxActors, true);
-    this.headBatch = makeBatch(headGeo, this.bodyMat, maxActors, true);
-    this.pauldronBatch = makeBatch(pauldronGeo, this.bodyMat, maxActors * 2, true);
-    this.eyeBatch = makeBatch(eyeGeo, this.eyeMat, maxActors * 2, false);
+    this.torsoBatch = makeBatch(torsoGeo, this.bodyMat, maxActors, true, activeOutline);
+    this.beltBatch = makeBatch(beltGeo, this.bodyMat, maxActors, true, null);
+    this.limbBatch = makeBatch(limbGeo, this.bodyMat, maxActors * 4, true, activeOutline);
+    this.capeBatch = makeBatch(capeGeo, this.bodyMat, maxActors, true, activeOutline);
+    this.headBatch = makeBatch(headGeo, this.bodyMat, maxActors, true, activeOutline);
+    this.pauldronBatch = makeBatch(pauldronGeo, this.bodyMat, maxActors * 2, true, activeOutline);
+    this.eyeBatch = makeBatch(eyeGeo, this.eyeMat, maxActors * 2, false, null);
 
     this.allBatches = [
       this.torsoBatch,
@@ -454,6 +585,9 @@ export class RigInstancedPool {
 
     for (const b of this.allBatches) {
       this.group.add(b.mesh);
+      if (b.outlineMesh) {
+        this.group.add(b.outlineMesh);
+      }
     }
   }
 
@@ -479,6 +613,9 @@ export class RigInstancedPool {
 
     this.tmpMat.multiplyMatrices(boneWorld, localOffset);
     batch.mesh.setMatrixAt(idx, this.tmpMat);
+    if (batch.outlineMesh) {
+      batch.outlineMesh.setMatrixAt(idx, this.tmpMat);
+    }
 
     if (hitFlash > 0.5) {
       this.tmpColor.setHex(0xffffff);
@@ -563,8 +700,13 @@ export class RigInstancedPool {
     for (const b of this.allBatches) {
       b.mesh.count = b.count;
       b.mesh.visible = b.count > 0;
+      if (b.outlineMesh) {
+        b.outlineMesh.count = b.count;
+        b.outlineMesh.visible = b.count > 0;
+      }
       if (b.count > 0) {
         b.mesh.instanceMatrix.needsUpdate = true;
+        if (b.outlineMesh) b.outlineMesh.instanceMatrix.needsUpdate = true;
         if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
         if (b.emissiveAttr) b.emissiveAttr.needsUpdate = true;
       }
@@ -574,7 +716,10 @@ export class RigInstancedPool {
   public getDrawCallCount(): number {
     let dc = 0;
     for (const b of this.allBatches) {
-      if (b.mesh.visible && b.count > 0) dc++;
+      if (b.mesh.visible && b.count > 0) {
+        dc++;
+        if (b.outlineMesh) dc++;
+      }
     }
     return dc;
   }
@@ -584,6 +729,7 @@ export class RigInstancedPool {
       b.mesh.geometry.dispose();
     }
     this.bodyMat.dispose();
+    this.outlineMat.dispose();
     this.eyeMat.dispose();
   }
 }

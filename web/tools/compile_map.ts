@@ -405,31 +405,39 @@ export function compileMap(source: MapSource): {
 function runCli(): void {
   const thisDir = path.dirname(fileURLToPath(import.meta.url));
   const webRoot = path.resolve(thisDir, '..');
-  const mapPath = path.join(webRoot, 'maps', 'sunken_vault.map.json');
+  const mapsDir = path.join(webRoot, 'maps');
   const outDir = path.join(webRoot, 'public', 'maps');
-
-  const raw = fs.readFileSync(mapPath, 'utf8');
-  const source = JSON.parse(raw) as MapSource;
-  const { arena, visual } = compileMap(source);
-
   fs.mkdirSync(outDir, { recursive: true });
-  const arenaPath = path.join(outDir, `${source.name}.arena.json`);
-  const visualPath = path.join(outDir, `${source.name}.visual.json`);
 
-  fs.writeFileSync(arenaPath, `${JSON.stringify(arena, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(visualPath, `${JSON.stringify(visual, null, 2)}\n`, 'utf8');
+  const mapFiles = fs
+    .readdirSync(mapsDir)
+    .filter((f) => f.endsWith('.map.json'))
+    .sort();
 
-  const width = visual.bounds.maxX - visual.bounds.minX;
-  const depth = visual.bounds.maxZ - visual.bounds.minZ;
-  console.log(
-    `[compile_map] Compiled "${source.name}" (${width.toFixed(1)}m x ${depth.toFixed(1)}m): ` +
-      `${visual.rooms.length} rooms, ${visual.doorways.length} doorways, ` +
-      `${visual.wallSegments.length} wall segments, ${visual.pillars.length} pillars, ` +
-      `${visual.floorTiles.length} floor tiles, ${visual.chests.length} chests, ` +
-      `${visual.seams.length} seams, ${visual.spawns.length} spawns.`
-  );
-  console.log(`[compile_map] -> ${arenaPath}`);
-  console.log(`[compile_map] -> ${visualPath}`);
+  for (const file of mapFiles) {
+    const mapPath = path.join(mapsDir, file);
+    const raw = fs.readFileSync(mapPath, 'utf8');
+    const source = JSON.parse(raw) as MapSource;
+    const { arena, visual } = compileMap(source);
+
+    const arenaPath = path.join(outDir, `${source.name}.arena.json`);
+    const visualPath = path.join(outDir, `${source.name}.visual.json`);
+
+    fs.writeFileSync(arenaPath, `${JSON.stringify(arena, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(visualPath, `${JSON.stringify(visual, null, 2)}\n`, 'utf8');
+
+    const width = visual.bounds.maxX - visual.bounds.minX;
+    const depth = visual.bounds.maxZ - visual.bounds.minZ;
+    console.log(
+      `[compile_map] Compiled "${source.name}" (${width.toFixed(1)}m x ${depth.toFixed(1)}m): ` +
+        `${visual.rooms.length} rooms, ${visual.doorways.length} doorways, ` +
+        `${visual.wallSegments.length} wall segments, ${visual.pillars.length} pillars, ` +
+        `${visual.floorTiles.length} floor tiles, ${visual.chests.length} chests, ` +
+        `${visual.seams.length} seams, ${visual.spawns.length} spawns.`
+    );
+    console.log(`[compile_map] -> ${arenaPath}`);
+    console.log(`[compile_map] -> ${visualPath}`);
+  }
 }
 
 const isMain =

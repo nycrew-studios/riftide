@@ -1,0 +1,80 @@
+{
+  "name": "rupture_camp",
+  "version": 2,
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "wallThickness": 0.8,
+  "gravityMps2": 9.81,
+  "ringRadius": 0,
+  "raidPreset": "test",
+  "playerStart": {
+    "x": 0.0,
+    "z": 24.0,
+    "yawDeg": 0,
+    "roomId": 0
+  },
+  "rooms": [
+    { "id": 0, "name": "Explorer's Landing Camp", "role": "start", "gx": -5, "gz": 8, "gw": 10, "gd": 7 },
+    { "id": 1, "name": "Sunken Flagstone Courtyard", "role": "fight", "gx": -6, "gz": -5, "gw": 12, "gd": 10 },
+    { "id": 2, "name": "Teal Crystal Pool Cove", "role": "side", "gx": -15, "gz": -4, "gw": 7, "gd": 8 },
+    { "id": 3, "name": "Collapsed Ruin Vault", "role": "side", "gx": 8, "gz": -4, "gw": 7, "gd": 8 },
+    { "id": 4, "name": "Whispering Cavern Passage", "role": "tunnel", "gx": -2, "gz": -10, "gw": 4, "gd": 5 },
+    { "id": 5, "name": "The Rupture Sanctum", "role": "exit", "gx": -5, "gz": -18, "gw": 10, "gd": 8 },
+    { "id": 6, "name": "South Ruin Approach", "role": "tunnel", "gx": -2, "gz": 5, "gw": 4, "gd": 3 },
+    { "id": 7, "name": "West Crystal Tunnel", "role": "tunnel", "gx": -8, "gz": -2, "gw": 2, "gd": 4 },
+    { "id": 8, "name": "East Vault Archway", "role": "tunnel", "gx": 6, "gz": -2, "gw": 2, "gd": 4 }
+  ],
+  "doorways": [
+    { "id": "d_start_south", "fromRoom": 0, "toRoom": 6, "gx": -2, "gz": 7, "gw": 4, "gd": 2, "axis": "z" },
+    { "id": "d_south_court", "fromRoom": 6, "toRoom": 1, "gx": -2, "gz": 4, "gw": 4, "gd": 2, "axis": "z" },
+    { "id": "d_court_west", "fromRoom": 1, "toRoom": 7, "gx": -7, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+    { "id": "d_west_cove", "fromRoom": 7, "toRoom": 2, "gx": -9, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+    { "id": "d_court_east", "fromRoom": 1, "toRoom": 8, "gx": 5, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+    { "id": "d_east_vault", "fromRoom": 8, "toRoom": 3, "gx": 7, "gz": -2, "gw": 2, "gd": 4, "axis": "x" },
+    { "id": "d_court_north", "fromRoom": 1, "toRoom": 4, "gx": -2, "gz": -6, "gw": 4, "gd": 2, "axis": "z" },
+    { "id": "d_north_sanctum", "fromRoom": 4, "toRoom": 5, "gx": -2, "gz": -11, "gw": 4, "gd": 2, "axis": "z" }
+  ],
+  "pillars": [
+    { "x": -6.0, "z": -5.0, "radius": 0.95, "height": 3.0, "roomId": 1 },
+    { "x": 6.0, "z": -5.0, "radius": 0.95, "height": 3.0, "roomId": 1 },
+    { "x": -6.0, "z": 5.0, "radius": 0.95, "height": 3.0, "roomId": 1 },
+    { "x": 6.0, "z": 5.0, "radius": 0.95, "height": 3.0, "roomId": 1 },
+    { "x": -6.0, "z": -28.0, "radius": 0.95, "height": 3.0, "roomId": 5 },
+    { "x": 6.0, "z": -28.0, "radius": 0.95, "height": 3.0, "roomId": 5 }
+  ],
+  "braziers": [
+    { "x": -6.0, "z": 20.0, "roomId": 0 },
+    { "x": 6.0, "z": 20.0, "roomId": 0 },
+    { "x": -9.0, "z": 7.0, "roomId": 1 },
+    { "x": 9.0, "z": 7.0, "roomId": 1 },
+    { "x": -9.0, "z": -7.0, "roomId": 1 },
+    { "x": 9.0, "z": -7.0, "roomId": 1 },
+    { "x": -20.0, "z": 4.0, "roomId": 2 },
+    { "x": 20.0, "z": 4.0, "roomId": 3 },
+    { "x": -7.0, "z": -24.0, "roomId": 5 },
+    { "x": 7.0, "z": -24.0, "roomId": 5 }
+  ],
+  "spawns": [
+    { "kind": "dummy", "x": 4.0, "z": 23.0, "yawDeg": 225, "roomId": 0, "group": "camp" },
+    { "kind": "grunt", "x": -3.0, "z": 1.0, "yawDeg": 180, "roomId": 1, "group": "courtyard" },
+    { "kind": "wretch", "x": 3.5, "z": -1.5, "yawDeg": 180, "roomId": 1, "group": "courtyard" },
+    { "kind": "remnant_bulwark", "x": 0.0, "z": -5.5, "yawDeg": 180, "roomId": 1, "group": "courtyard" },
+    { "kind": "lamplighter", "x": -24.0, "z": -2.0, "yawDeg": 90, "roomId": 2, "group": "cove" },
+    { "kind": "grunt", "x": -21.0, "z": 2.5, "yawDeg": 90, "roomId": 2, "group": "cove" },
+    { "kind": "remnant_bulwark", "x": 23.0, "z": 0.0, "yawDeg": 270, "roomId": 3, "group": "vault" },
+    { "kind": "wretch", "x": 21.0, "z": -3.5, "yawDeg": 270, "roomId": 3, "group": "vault" },
+    { "kind": "bellwarden", "x": 0.0, "z": -28.0, "yawDeg": 180, "roomId": 5, "group": "sanctum", "hpMult": 1.35, "isKeeper": true },
+    { "kind": "lamplighter", "x": -4.5, "z": -31.0, "yawDeg": 180, "roomId": 5, "group": "sanctum" }
+  ],
+  "chests": [
+    { "x": -6.0, "z": 25.0, "yawDeg": 45, "table": "chest_common", "roomId": 0, "label": "Camp Supply Chest", "rarity": "common" },
+    { "x": -26.5, "z": 0.0, "yawDeg": 90, "table": "chest_rich", "roomId": 2, "label": "Crystal Cove Chest", "rarity": "rare" },
+    { "x": 26.5, "z": 0.0, "yawDeg": 270, "table": "chest_rich", "roomId": 3, "label": "Ruin Vault Armory", "rarity": "rare" },
+    { "x": 0.0, "z": -33.0, "yawDeg": 180, "table": "chest_vault", "roomId": 5, "label": "Rupture Sanctum Hoard", "rarity": "vault" }
+  ],
+  "seams": [
+    { "x": -26.5, "z": -5.5, "yawDeg": 135, "roomId": 2, "label": "Crystal Cove Rift" },
+    { "x": 26.5, "z": -5.5, "yawDeg": -135, "roomId": 3, "label": "Collapsed Vault Rift" },
+    { "x": 0.0, "z": -30.5, "yawDeg": 180, "roomId": 5, "label": "Rupture Sanctum Rift" }
+  ]
+}

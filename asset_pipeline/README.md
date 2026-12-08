@@ -30,17 +30,28 @@ python3 -m asset_pipeline run --manifest asset_pipeline/manifest.json --resume -
 python3 -m asset_pipeline run --manifest asset_pipeline/manifest.json --only rock_moss_01,chest_iron_01,crystal_teal_01 --force
 python3 -m asset_pipeline run --manifest asset_pipeline/manifest.json --dry-run
 
-# 5. Launch the isolated Three.js Style Lab dev server (leaves existing game intact)
-cd web && npm run dev
-# Open http://localhost:5180/style-lab.html
+# 5. Play the complete Death's Door v2.0 sample map (The Rupture Camp)
+cd web && npm run dev:rupture
+# Opens http://localhost:5180/rupture-camp.html (or visit /style-lab.html for controlled comparison)
 
-# 6. Build web bundle & run existing unit tests
-cd web && npm run build && npm run test:unit
+# 6. Build web bundle & run all unit + WASM map containment fuzz tests
+cd web && npm run compile-map && npm run build && npm run test:unit
 
-# 7. Capture all controlled comparison screenshots & real performance telemetry headlessly
-cd web && npx vite preview --port 4193 &
-node web/tools/capture_style_lab.mjs
+# 7. Capture controlled Style Lab comparisons & playable Rupture Camp QA screenshots headlessly
+cd web && npx vite preview --port 4193 --host 127.0.0.1 &
+STYLE_LAB_URL=http://127.0.0.1:4193/style-lab.html node web/tools/capture_style_lab.mjs
+RUPTURE_URL=http://127.0.0.1:4193/rupture-camp.html node web/tools/capture_rupture_camp.mjs
 ```
+
+---
+
+## Character Creation Pipeline (`character_procedural`)
+
+Characters use the **exact same** `asset_pipeline` CLI, shared `material_families_v2.json` templates (`cloth_cloak`, `cloth_canvas`, `leather_gear`, `armor_steel`, `stone_moss`, `wood_planks`, `iron_dark`, `crystal_teal`, `lantern_amber`, `enemy_chitin`, `enemy_glow`), Cycles neutral PBR/ORM baking, and glTF `extras.material_family` contract, with three character-specific adjustments in [`blender/character_rig.py`](blender/character_rig.py), [`blender/character_builders.py`](blender/character_builders.py), and [`blender/build_character.py`](blender/build_character.py):
+
+1. **Canonical Shared Armature (`RiftideHeroRig`):** All 6 characters (3 hero classes: `char_knight_01`, `char_ranger_01`, `char_mage_01`; 3 cave/rupture enemies: `enemy_skirmisher_01`, `enemy_warden_01`, `enemy_acolyte_01`) share one humanoid bone hierarchy facing `-Y` in Blender (`+Z` in glTF) with `handslot.r` / `handslot.l` weapon sockets and a trailing `cloak` bone.
+2. **Clean Rigid-Weighted Skinning & Per-Family Mesh Merging:** Sculpted low-poly limbs, armor, hoods, and weapons receive clean 1.0 bone vertex weights (eliminating auto-weight pinching) and are merged per material family (`3–6` SkinnedMeshes per character, `744–1,652` triangles each).
+3. **17 Tick-Locked NLA Combat & Locomotion Clips:** Every character GLB exports all 17 named clips expected by [`web/src/actors/gltfActors.ts`](../web/src/actors/gltfActors.ts) (`Idle`, `Walking_A`, `Running_A`, `1H_Melee_Attack_*`, `2H_Melee_Attack_*`, `2H_Ranged_Shoot`, `Spellcast_*`, `Dodge_Forward`, `Block`/`Blocking`, `Hit_A`, `Death_A`) authored with 4-phase combat curves and validated via `validate_glb.py --require-rig`.
 
 ---
 

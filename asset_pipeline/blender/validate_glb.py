@@ -41,6 +41,7 @@ def validate_glb_asset(
     lod0_ceiling: int | None = None,
     expected_families: list[str] | None = None,
     license_status: str | None = None,
+    require_rig: bool = False,
 ) -> dict[str, Any]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -175,6 +176,20 @@ def validate_glb_asset(
     if not license_status:
         warnings.append("Missing license_status metadata")
 
+    # Character rig & animation validation when require_rig=True
+    skins = gltf.get("skins", [])
+    animations = gltf.get("animations", [])
+    anim_names = [a.get("name", "") for a in animations]
+    node_names = {n.get("name", "") for n in nodes}
+    if require_rig:
+        if not skins:
+            errors.append("Character GLB missing glTF skins (not rigged)")
+        if "handslot.r" not in node_names:
+            errors.append("Character GLB missing handslot.r socket node")
+        for req_clip in ("Idle", "Running_A", "1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward", "Hit_A", "Death_A"):
+            if req_clip not in anim_names:
+                errors.append(f"Character GLB missing required animation clip: {req_clip}")
+
     return {
         "status": "passed" if not errors else "failed",
         "errors": errors,
@@ -184,6 +199,8 @@ def validate_glb_asset(
         "materials_count": len(materials),
         "textures_count": len(textures),
         "images_count": len(images),
+        "skins_count": len(skins),
+        "animations_count": len(animations),
         "bounds_gltf_xyz_m": size_gltf,
         "pivot_min_y_m": min_y,
         "pivot_center_xz_m": [center_x, center_z],

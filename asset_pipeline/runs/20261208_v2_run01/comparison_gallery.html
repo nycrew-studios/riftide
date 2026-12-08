@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Riftide v2.0 — Controlled Visual Comparison Gallery</title>
+  <style>
+    :root { --bg: #171d27; --card: #212936; --border: #323e52; --text: #e6ebf2; --muted: #9aa7ba; --accent: #41d4d1; --amber: #f3af65; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; background: var(--bg); color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; line-height: 1.5; }
+    h1 { margin: 0 0 6px; font-size: 24px; color: var(--amber); }
+    h2 { margin: 32px 0 12px; font-size: 17px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    p.meta { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-mobile { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 18px; }
+    figure { margin: 0; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    figure img { display: block; width: 100%; height: auto; background: #10141c; }
+    figcaption { padding: 10px 12px; font-size: 12.5px; color: var(--text); }
+    figcaption span { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+    .tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700; margin-right: 6px; background: #2c384c; color: var(--accent); }
+    .tag.primary { background: var(--accent); color: #102028; }
+    @media (max-width: 1100px) { .grid-3 { grid-template-columns: 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Riftide v2.0 — Controlled Rendering &amp; Asset Cohesion Gallery</h1>
+  <p class="meta">Run ID: <code>20261208_v2_run01</code> · Renderer: Three.js 0.175.0 WebGL2 (ANGLE / NVIDIA GeForce RTX 4080) · Identical geometry, camera, LOD, seed, and locked light placement across all three profiles.</p>
+
+  <h2>1. Bright / Soft Daylight Key — Controlled 3-Profile Comparison (1920×1080)</h2>
+  <div class="grid-3">
+    <figure>
+      <img src="screenshots/pbr_baseline__bright__desktop.png" alt="PBR Baseline Bright" />
+      <figcaption><span class="tag">Control</span><code>pbr_baseline__bright__desktop.png</code><span>Unmodified MeshStandardMaterial · 117 calls · 122,324 tris</span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/deaths_door__bright__desktop.png" alt="Death's Door Bright" />
+      <figcaption><span class="tag primary">Primary Default</span><code>deaths_door__bright__desktop.png</code><span>Soft matte shading, cool slate shadows, warm key lift, subtle mist · 131 calls · 122,338 tris</span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/hades_accent__bright__desktop.png" alt="Hades Accent Bright" />
+      <figcaption><span class="tag">Secondary</span><code>hades_accent__bright__desktop.png</code><span>Higher indigo/violet shadow contrast, crisper highlights &amp; rim · 131 calls · 122,338 tris</span></figcaption>
+    </figure>
+  </div>
+
+  <h2>2. Dark / Cool Cave Lighting — Controlled 3-Profile Comparison (1920×1080)</h2>
+  <div class="grid-3">
+    <figure>
+      <img src="screenshots/pbr_baseline__dark__desktop.png" alt="PBR Baseline Dark" />
+      <figcaption><span class="tag">Control</span><code>pbr_baseline__dark__desktop.png</code><span>Unmodified MeshStandardMaterial · 117 calls · 122,324 tris</span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/deaths_door__dark__desktop.png" alt="Death's Door Dark" />
+      <figcaption><span class="tag primary">Primary Default</span><code>deaths_door__dark__desktop.png</code><span>Readable actors, coral telegraph, warm camp pool &amp; teal crystals · 131 calls · 122,338 tris</span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/hades_accent__dark__desktop.png" alt="Hades Accent Dark" />
+      <figcaption><span class="tag">Secondary</span><code>hades_accent__dark__desktop.png</code><span>Deep violet shadow tint, punchier emissives &amp; actor rim · 131 calls · 122,338 tris</span></figcaption>
+    </figure>
+  </div>
+
+  <h2>3. Gameplay-Scale Framing (Death's Door Primary Candidate)</h2>
+  <div class="grid-2">
+    <figure>
+      <img src="screenshots/gameplay_scale__deaths_door__bright.png" alt="Gameplay Scale Bright" />
+      <figcaption><code>gameplay_scale__deaths_door__bright.png</code><span>30° telephoto Riftide camera framing: clear combat plane, camp chest/lantern, crystal pool &amp; telegraph</span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/gameplay_scale__deaths_door__dark.png" alt="Gameplay Scale Dark" />
+      <figcaption><code>gameplay_scale__deaths_door__dark.png</code><span>Dark cave readability check: hero silhouette, loot beacon, enemy rim &amp; telegraph remain unmistakable</span></figcaption>
+    </figure>
+  </div>
+
+  <h2>4. Asset Cohesion: Procedural vs Local AI (TRELLIS.2) &amp; Neutral Studio Sheet</h2>
+  <div class="grid-2">
+    <figure>
+      <img src="screenshots/ai_vs_procedural_boulder.png" alt="Procedural vs AI Boulder" />
+      <figcaption><code>ai_vs_procedural_boulder.png</code><span>Left: procedural <code>rock_moss_01</code> (852 tris) · Right: local SDXL + TRELLIS.2 <code>rock_moss_ai_01</code> (1,360 tris) sharing identical <code>stone_moss</code> material family</span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/neutral_asset_contact_sheet.png" alt="Neutral Asset Contact Sheet" />
+      <figcaption><code>neutral_asset_contact_sheet.png</code><span>All 9 validated GLB assets (8 procedural + 1 AI) rendered in neutral PBR studio illumination</span></figcaption>
+    </figure>
+  </div>
+
+  <h2>5. Live Biome Palette Swap (Zero Mesh Regeneration) &amp; 20-Actor Stress</h2>
+  <div class="grid-2">
+    <figure>
+      <img src="screenshots/palette_swap__autumn__bright.png" alt="Autumn Palette Swap" />
+      <figcaption><code>palette_swap__autumn__bright.png</code><span>Exact same GLB meshes &amp; neutral PNG maps remapped live from <code>cave_camp_v2</code> to <code>autumn_courtyard_v2</code></span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/stress_20_actors__deaths_door__bright.png" alt="20 Actor Stress" />
+      <figcaption><code>stress_20_actors__deaths_door__bright.png</code><span>5 squads of 4 (20 actor proxies) rendering stress check · 227 calls · 125,582 tris · 16.7ms median</span></figcaption>
+    </figure>
+  </div>
+
+  <h2>6. Mobile Tier Comparison — 390×844 Browser Emulation (LOD1 Bias, No Bloom, 1024 Shadow Map)</h2>
+  <div class="grid-mobile">
+    <figure>
+      <img src="screenshots/deaths_door__bright__mobile.png" alt="Mobile Bright" />
+      <figcaption><code>deaths_door__bright__mobile.png</code><span>Emulated 390×844 mobile viewport · 81 calls · 78,998 tris</span></figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/deaths_door__dark__mobile.png" alt="Mobile Dark" />
+      <figcaption><code>deaths_door__dark__mobile.png</code><span>Emulated 390×844 mobile viewport · 81 calls · 78,998 tris</span></figcaption>
+    </figure>
+  </div>
+</body>
+</html>

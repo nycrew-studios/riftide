@@ -1,0 +1,115 @@
+{
+  "id": "lantern_amber_01",
+  "route": "procedural",
+  "seed": 733,
+  "brief": "Squat iron camp lantern with warm amber glass inset and readable chunky handle silhouette",
+  "target_dimensions_m": [
+    0.35,
+    0.35,
+    0.55
+  ],
+  "measured_dimensions_m": [
+    0.359,
+    0.359,
+    0.544
+  ],
+  "material_families": [
+    "iron_dark",
+    "lantern_amber"
+  ],
+  "style_version": "2.0",
+  "masks": {
+    "orm": "R=AO,G=Roughness,B=Metallic (Linear)",
+    "basecolor": "Neutral Albedo sRGB (zero baked directional shadows)",
+    "normal": "OpenGL Tangent-Space Normal (Linear)",
+    "uv_set": 0
+  },
+  "source_blend": "asset_pipeline/assets/lantern_amber_01/source/asset.blend",
+  "source_raw_glb": null,
+  "input_sha256": null,
+  "textures": {
+    "iron_dark": {
+      "basecolor": "asset_pipeline/assets/lantern_amber_01/textures/lantern_amber_01_iron_dark_basecolor.png",
+      "orm": "asset_pipeline/assets/lantern_amber_01/textures/lantern_amber_01_iron_dark_orm.png",
+      "normal": "asset_pipeline/assets/lantern_amber_01/textures/lantern_amber_01_iron_dark_normal.png"
+    },
+    "lantern_amber": {
+      "basecolor": "asset_pipeline/assets/lantern_amber_01/textures/lantern_amber_01_lantern_amber_basecolor.png",
+      "orm": "asset_pipeline/assets/lantern_amber_01/textures/lantern_amber_01_lantern_amber_orm.png",
+      "normal": "asset_pipeline/assets/lantern_amber_01/textures/lantern_amber_01_lantern_amber_normal.png",
+      "emissive": "asset_pipeline/assets/lantern_amber_01/textures/lantern_amber_01_lantern_amber_emissive.png"
+    }
+  },
+  "texture_total_bytes": 461157,
+  "preview_neutral": "asset_pipeline/assets/lantern_amber_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 800,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/lantern_amber_01/runtime/lod0.glb",
+      "web_file": "web/public/assets_v2/lantern_amber_01/lod0.glb",
+      "triangles": 396,
+      "bytes": 481396,
+      "sha256": "766bee22bb726b93deba28285092eba701ef5a32d5839658fbbe47c18e6df80d"
+    }
+  ],
+  "collision": {
+    "file": "asset_pipeline/assets/lantern_amber_01/runtime/collision.glb",
+    "triangles": 12,
+    "bounds_m": [
+      0.359,
+      0.359,
+      0.544
+    ],
+    "sha256": "5565fb2aa7df5b053a1db9f3933663c05fdf8fca3055cf1c39f7a0bfcb5c32c2"
+  },
+  "object_names": [
+    "lantern_amber_01_iron",
+    "lantern_amber_01_glass"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 396,
+    "vertices": 432,
+    "materials_count": 2,
+    "textures_count": 7,
+    "images_count": 7,
+    "bounds_gltf_xyz_m": [
+      0.359,
+      0.544,
+      0.359
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 481396,
+    "materials": [
+      {
+        "name": "mat_lantern_amber",
+        "material_family": "lantern_amber",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      },
+      {
+        "name": "mat_iron_dark",
+        "material_family": "iron_dark",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

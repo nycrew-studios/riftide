@@ -1,0 +1,124 @@
+{
+  "id": "crystal_teal_01",
+  "route": "procedural",
+  "seed": 211,
+  "brief": "Cluster of tapered teal crystals with three large faceted prisms on dark stone base",
+  "target_dimensions_m": [
+    1.1,
+    0.9,
+    1.5
+  ],
+  "measured_dimensions_m": [
+    1.056,
+    0.828,
+    1.456
+  ],
+  "material_families": [
+    "crystal_teal",
+    "stone_moss"
+  ],
+  "style_version": "2.0",
+  "masks": {
+    "orm": "R=AO,G=Roughness,B=Metallic (Linear)",
+    "basecolor": "Neutral Albedo sRGB (zero baked directional shadows)",
+    "normal": "OpenGL Tangent-Space Normal (Linear)",
+    "uv_set": 0
+  },
+  "source_blend": "asset_pipeline/assets/crystal_teal_01/source/asset.blend",
+  "source_raw_glb": null,
+  "input_sha256": null,
+  "textures": {
+    "stone_moss": {
+      "basecolor": "asset_pipeline/assets/crystal_teal_01/textures/crystal_teal_01_stone_moss_basecolor.png",
+      "orm": "asset_pipeline/assets/crystal_teal_01/textures/crystal_teal_01_stone_moss_orm.png",
+      "normal": "asset_pipeline/assets/crystal_teal_01/textures/crystal_teal_01_stone_moss_normal.png"
+    },
+    "crystal_teal": {
+      "basecolor": "asset_pipeline/assets/crystal_teal_01/textures/crystal_teal_01_crystal_teal_basecolor.png",
+      "orm": "asset_pipeline/assets/crystal_teal_01/textures/crystal_teal_01_crystal_teal_orm.png",
+      "normal": "asset_pipeline/assets/crystal_teal_01/textures/crystal_teal_01_crystal_teal_normal.png",
+      "emissive": "asset_pipeline/assets/crystal_teal_01/textures/crystal_teal_01_crystal_teal_emissive.png"
+    }
+  },
+  "texture_total_bytes": 459138,
+  "preview_neutral": "asset_pipeline/assets/crystal_teal_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 1200,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/crystal_teal_01/runtime/lod0.glb",
+      "web_file": "web/public/assets_v2/crystal_teal_01/lod0.glb",
+      "triangles": 1296,
+      "bytes": 517224,
+      "sha256": "a6cf3253e0fc08cf2682932b6b9ded44686ab850e39a6d71f20c1756806a635d"
+    },
+    {
+      "lod": 1,
+      "ratio": 0.55,
+      "file": "asset_pipeline/assets/crystal_teal_01/runtime/lod1.glb",
+      "web_file": "web/public/assets_v2/crystal_teal_01/lod1.glb",
+      "triangles": 712,
+      "bytes": 495288,
+      "sha256": "19abac37aa70c1c83914b1e6d9884a360af541dc69accd8f0831b4323118933b"
+    }
+  ],
+  "collision": {
+    "file": "asset_pipeline/assets/crystal_teal_01/runtime/collision.glb",
+    "triangles": 12,
+    "bounds_m": [
+      1.056,
+      0.828,
+      1.456
+    ],
+    "sha256": "2a45510ab09a46422316dd8f33accc879af90e8a5065756b96998e48654e1548"
+  },
+  "object_names": [
+    "crystal_teal_01_base",
+    "crystal_teal_01_shards"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 1296,
+    "vertices": 1449,
+    "materials_count": 2,
+    "textures_count": 7,
+    "images_count": 7,
+    "bounds_gltf_xyz_m": [
+      1.056,
+      1.456,
+      0.828
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 517224,
+    "materials": [
+      {
+        "name": "mat_stone_moss",
+        "material_family": "stone_moss",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_crystal_teal",
+        "material_family": "crystal_teal",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      }
+    ]
+  }
+}

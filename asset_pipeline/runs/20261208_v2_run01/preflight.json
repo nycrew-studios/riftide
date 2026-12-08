@@ -1,0 +1,109 @@
+{
+  "run_id": "20261208_v2_run01",
+  "timestamp_utc": "2026-12-08T06:22:00Z",
+  "spec_version": "2.0",
+  "git": {
+    "branch": "feat/asset-pipeline-v2",
+    "base_commit": "9b8c9e0",
+    "dirty_working_tree_preserved": true,
+    "notes": "Created local branch feat/asset-pipeline-v2 from HEAD without resetting or stashing pre-existing user work."
+  },
+  "host": {
+    "os": "Omarchy 4.6.0 (Arch-based Linux)",
+    "kernel": "7.3.6-11-omarchy x86_64",
+    "ram_total_gib": 30,
+    "ram_available_gib": 12,
+    "disk_free_gib": 178,
+    "disk_reserve_gib": 30
+  },
+  "gpu": {
+    "vendor": "NVIDIA",
+    "name": "NVIDIA GeForce RTX 4080",
+    "vram_total_mib": 16376,
+    "vram_free_mib": 13004,
+    "driver_version": "620.73.04"
+  },
+  "installed_tools": {
+    "blender": {
+      "path": "/usr/bin/blender",
+      "version": "5.3.0",
+      "headless_verified": true
+    },
+    "python": {
+      "path": "/usr/bin/python3",
+      "version": "3.14.10"
+    },
+    "node": {
+      "version": "v26.13.1"
+    },
+    "threejs": {
+      "version": "^0.175.0",
+      "location": "web/package.json"
+    },
+    "playwright": {
+      "version": "^1.52.0",
+      "location": "web/package.json"
+    },
+    "comfyui": {
+      "path": "/home/pablo/ComfyUI",
+      "python": "/home/pablo/ComfyUI/.venv/bin/python",
+      "torch": "2.11.0+cu128",
+      "cuda_available": true,
+      "checkpoints": [
+        {
+          "name": "sd_xl_base_1.0.safetensors",
+          "license": "CreativeML Open RAIL++-M (local weights; verify commercial terms before shipping derivatives)"
+        }
+      ]
+    },
+    "trellis2": {
+      "path": "/home/pablo/Dev/tools/TRELLIS.2",
+      "python": "/home/pablo/Dev/tools/mamba/envs/trellis2/bin/python",
+      "torch": "2.6.0+cu124",
+      "cuda_available": true,
+      "cached_weights": [
+        {
+          "repo": "microsoft/TRELLIS.2-4B",
+          "license": "MIT (verify third-party component exceptions in upstream repo)"
+        },
+        {
+          "repo": "ZhengPeng7/BiRefNet",
+          "license": "MIT (used for background matting instead of non-commercial RMBG-2.0)"
+        },
+        {
+          "repo": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+          "license": "Meta DINOv3 license (review before commercial redistribution)"
+        }
+      ],
+      "low_vram_mode_required": true
+    }
+  },
+  "baseline_web_check": {
+    "vitest_unit": {
+      "command": "cd web && npm run test:unit",
+      "status": "passed",
+      "test_files_passed": 4,
+      "tests_passed": 13
+    },
+    "typecheck": {
+      "command": "cd web && npx tsc --noEmit",
+      "status": "passed"
+    },
+    "existing_baseline_screenshot": "web/qa-screenshots/compare-chiaroscuro-hall-1920x1080.png"
+  },
+  "mood_references": {
+    "deaths_door_dir": "asset_pipeline/references/mood/deaths-door",
+    "deaths_door_count": 8,
+    "hades_dir": "asset_pipeline/references/mood/hades",
+    "hades_count": 4,
+    "vaultbreakers_dir": "asset_pipeline/references/mood/vaulbreakers",
+    "vaultbreakers_count": 9,
+    "user_files_modified": false
+  },
+  "route_decision": {
+    "primary_asset_route": "blender_procedural",
+    "ai_comparison_route": "comfyui_sdxl_to_trellis2",
+    "ai_fallback": "blender_studio_concept_to_trellis2_or_procedural_only",
+    "rationale": "Blender 5.3.0 headless provides deterministic, clean sculptural geometry matching Death's Door's economical silhouettes and shared baked material maps. Local ComfyUI (SDXL) + TRELLIS.2-4B (low_vram=True on 16 GiB RTX 4080, MIT BiRefNet matte) are already installed locally and will be tested for one original AI boulder comparison asset (rock_moss_ai_01) processed through the exact same shared stone_moss material family."
+  }
+}

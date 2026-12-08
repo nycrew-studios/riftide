@@ -1,0 +1,24 @@
+{
+  "version": "2.0",
+  "id": "autumn_courtyard_v2",
+  "name": "Warm Autumn Courtyard (Palette Swap Demo)",
+  "description": "Alternate biome palette proving biome look changes require zero mesh regeneration.",
+  "colors": {
+    "stone": "#968A84",
+    "recess": "#4F404B",
+    "highlight": "#C7BDB5",
+    "moss": "#8C6F3E",
+    "wood": "#6E4434",
+    "iron": "#484556",
+    "crystal": "#E08B55",
+    "amber": "#F7B955",
+    "telegraph": "#EA4E49",
+    "loot": "#66E5D4",
+    "water_shallow": "#5E6B59",
+    "water_deep": "#313B38",
+    "background_bright": "#A89382",
+    "background_dark": "#2D232E",
+    "fog_bright": "#B8A290",
+    "fog_dark": "#2D232E"
+  }
+}

@@ -17,3 +17,10 @@ web/src/generated/
 .vscode/
 .idea/
 *.log
+
+# Asset Pipeline intermediates & private third-party mood references (never push copyrighted refs)
+asset_pipeline/references/mood/
+asset_pipeline/assets/*/source/raw.glb
+*.blend1
+**/__pycache__/
+*.pyc

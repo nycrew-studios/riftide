@@ -1,0 +1,24 @@
+{
+  "version": "2.0",
+  "run_id": "20261208_v2_run01",
+  "blender_bin": "/usr/bin/blender",
+  "comfyui_dir": "/home/pablo/ComfyUI",
+  "comfyui_python": "/home/pablo/ComfyUI/.venv/bin/python",
+  "comfyui_checkpoint": "sd_xl_base_1.0.safetensors",
+  "trellis2_dir": "/home/pablo/Dev/tools/TRELLIS.2",
+  "trellis2_python": "/home/pablo/Dev/tools/mamba/envs/trellis2/bin/python",
+  "trellis2_model": "microsoft/TRELLIS.2-4B",
+  "trellis2_rembg": "ZhengPeng7/BiRefNet",
+  "disk_reserve_gib": 30,
+  "stage_timeout_seconds": {
+    "generate_procedural": 180,
+    "generate_ai": 600,
+    "build": 240,
+    "validate": 90
+  },
+  "texture_resolution": 512,
+  "default_palette": "asset_pipeline/style/palette_cave_v2.json",
+  "material_families": "asset_pipeline/style/material_families_v2.json",
+  "profiles": "asset_pipeline/style/profiles_v2.json",
+  "web_runtime_assets_dir": "web/public/assets_v2"
+}

@@ -1,0 +1,1562 @@
+{
+  "timestamp_utc": "2026-12-08T06:46:05.387Z",
+  "url": "http://127.0.0.1:4193/style-lab.html",
+  "browser_backend": "chromium-angle-egl-gpu",
+  "webgl_vendor": "Google Inc. (NVIDIA Corporation)",
+  "webgl_renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4080/PCIe/SSE2, OpenGL ES 3.2)",
+  "environment_note": "Headless /usr/bin/chromium via Playwright on local Linux RTX 4080 desktop; mobile 390x844 is browser viewport/DPR emulation (NOT physical phone thermal testing).",
+  "screenshots": [
+    "pbr_baseline__bright__desktop.png",
+    "deaths_door__bright__desktop.png",
+    "hades_accent__bright__desktop.png",
+    "pbr_baseline__dark__desktop.png",
+    "deaths_door__dark__desktop.png",
+    "hades_accent__dark__desktop.png",
+    "gameplay_scale__deaths_door__bright.png",
+    "gameplay_scale__deaths_door__dark.png",
+    "neutral_asset_contact_sheet.png",
+    "ai_vs_procedural_boulder.png",
+    "palette_swap__autumn__bright.png",
+    "stress_20_actors__deaths_door__bright.png",
+    "deaths_door__bright__mobile.png",
+    "deaths_door__dark__mobile.png"
+  ],
+  "telemetry_by_shot": {
+    "pbr_baseline__bright__desktop.png": {
+      "profile": "pbr_baseline",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "room",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 117,
+      "triangles": 122324,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 14.3,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "deaths_door__bright__desktop.png": {
+      "profile": "deaths_door",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "room",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 131,
+      "triangles": 122338,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 15.9,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "hades_accent__bright__desktop.png": {
+      "profile": "hades_accent",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "room",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 131,
+      "triangles": 122338,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 15.2,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "pbr_baseline__dark__desktop.png": {
+      "profile": "pbr_baseline",
+      "lighting": "dark",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "room",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 117,
+      "triangles": 122324,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 16.2,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "deaths_door__dark__desktop.png": {
+      "profile": "deaths_door",
+      "lighting": "dark",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "room",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 131,
+      "triangles": 122338,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 17.6,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "hades_accent__dark__desktop.png": {
+      "profile": "hades_accent",
+      "lighting": "dark",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "room",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 131,
+      "triangles": 122338,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 19,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "gameplay_scale__deaths_door__bright.png": {
+      "profile": "deaths_door",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "gameplay",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 131,
+      "triangles": 122338,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 20.4,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "gameplay_scale__deaths_door__dark.png": {
+      "profile": "deaths_door",
+      "lighting": "dark",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "gameplay",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 131,
+      "triangles": 122338,
+      "geometries": 40,
+      "textures": 59,
+      "shaderPrograms": 37,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 8.8,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "neutral_asset_contact_sheet.png": {
+      "profile": "pbr_baseline",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "studio",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 33,
+      "triangles": 19106,
+      "geometries": 41,
+      "textures": 59,
+      "shaderPrograms": 40,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 13.7,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "ai_vs_procedural_boulder.png": {
+      "profile": "deaths_door",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "ai_compare",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 19,
+      "triangles": 4440,
+      "geometries": 42,
+      "textures": 59,
+      "shaderPrograms": 42,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 9.7,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "palette_swap__autumn__bright.png": {
+      "profile": "deaths_door",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "autumn_courtyard_v2",
+      "view": "room",
+      "stressActors": false,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 131,
+      "triangles": 122338,
+      "geometries": 42,
+      "textures": 59,
+      "shaderPrograms": 44,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 11,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "stress_20_actors__deaths_door__bright.png": {
+      "profile": "deaths_door",
+      "lighting": "bright",
+      "tier": "desktop",
+      "palette": "cave_camp_v2",
+      "view": "room",
+      "stressActors": true,
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dpr": 1,
+      "drawCalls": 227,
+      "triangles": 125582,
+      "geometries": 106,
+      "textures": 59,
+      "shaderPrograms": 44,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3796088,
+      "jsHeapMb": 13.7,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 852,
+          "bytes": 216972
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 408,
+          "bytes": 254328
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 2052,
+          "bytes": 680356
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 1296,
+          "bytes": 517224
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 1512,
+          "bytes": 504608
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 596,
+          "bytes": 450300
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 1360,
+          "bytes": 340244
+        }
+      }
+    },
+    "deaths_door__bright__mobile.png": {
+      "profile": "deaths_door",
+      "lighting": "bright",
+      "tier": "mobile",
+      "palette": "cave_camp_v2",
+      "view": "gameplay",
+      "stressActors": false,
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 1.25,
+      "drawCalls": 81,
+      "triangles": 78998,
+      "geometries": 39,
+      "textures": 37,
+      "shaderPrograms": 19,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3621620,
+      "jsHeapMb": 13.8,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 442,
+          "bytes": 197516
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 204,
+          "bytes": 240464
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 1128,
+          "bytes": 653404
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 712,
+          "bytes": 495288
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 828,
+          "bytes": 484232
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 326,
+          "bytes": 442136
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 680,
+          "bytes": 276524
+        }
+      }
+    },
+    "deaths_door__dark__mobile.png": {
+      "profile": "deaths_door",
+      "lighting": "dark",
+      "tier": "mobile",
+      "palette": "cave_camp_v2",
+      "view": "gameplay",
+      "stressActors": false,
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 1.25,
+      "drawCalls": 81,
+      "triangles": 78998,
+      "geometries": 39,
+      "textures": 37,
+      "shaderPrograms": 19,
+      "uniqueStylizedProgramVariants": 9,
+      "familiesUsed": [
+        "actor_enemy",
+        "actor_hero",
+        "crystal_teal",
+        "iron_dark",
+        "lantern_amber",
+        "stone_moss",
+        "stone_ruin",
+        "wood_planks"
+      ],
+      "totalPayloadBytes": 3621620,
+      "jsHeapMb": 14.9,
+      "loadedAssetStatus": {
+        "rock_moss_01": {
+          "ok": true,
+          "triangles": 442,
+          "bytes": 197516
+        },
+        "rock_pillar_01": {
+          "ok": true,
+          "triangles": 204,
+          "bytes": 240464
+        },
+        "wall_ruin_01": {
+          "ok": true,
+          "triangles": 1128,
+          "bytes": 653404
+        },
+        "floor_stone_01": {
+          "ok": true,
+          "triangles": 1080,
+          "bytes": 350660
+        },
+        "crystal_teal_01": {
+          "ok": true,
+          "triangles": 712,
+          "bytes": 495288
+        },
+        "chest_iron_01": {
+          "ok": true,
+          "triangles": 828,
+          "bytes": 484232
+        },
+        "barrel_wood_01": {
+          "ok": true,
+          "triangles": 326,
+          "bytes": 442136
+        },
+        "lantern_amber_01": {
+          "ok": true,
+          "triangles": 396,
+          "bytes": 481396
+        },
+        "rock_moss_ai_01": {
+          "ok": true,
+          "triangles": 680,
+          "bytes": 276524
+        }
+      }
+    }
+  },
+  "benchmarks": {
+    "desktop_deaths_door_bright": {
+      "warmupFrames": 60,
+      "sampleFrames": 240,
+      "medianMs": 16.7,
+      "p95Ms": 17,
+      "avgMs": 16.66,
+      "minMs": 16.1,
+      "maxMs": 17.2,
+      "fpsFromMedian": 59.9,
+      "telemetry": {
+        "profile": "deaths_door",
+        "lighting": "bright",
+        "tier": "desktop",
+        "palette": "cave_camp_v2",
+        "view": "room",
+        "stressActors": false,
+        "viewport": [
+          1920,
+          1080
+        ],
+        "dpr": 1,
+        "drawCalls": 131,
+        "triangles": 122338,
+        "geometries": 106,
+        "textures": 59,
+        "shaderPrograms": 44,
+        "uniqueStylizedProgramVariants": 9,
+        "familiesUsed": [
+          "actor_enemy",
+          "actor_hero",
+          "crystal_teal",
+          "iron_dark",
+          "lantern_amber",
+          "stone_moss",
+          "stone_ruin",
+          "wood_planks"
+        ],
+        "totalPayloadBytes": 3796088,
+        "jsHeapMb": 11.2,
+        "loadedAssetStatus": {
+          "rock_moss_01": {
+            "ok": true,
+            "triangles": 852,
+            "bytes": 216972
+          },
+          "rock_pillar_01": {
+            "ok": true,
+            "triangles": 408,
+            "bytes": 254328
+          },
+          "wall_ruin_01": {
+            "ok": true,
+            "triangles": 2052,
+            "bytes": 680356
+          },
+          "floor_stone_01": {
+            "ok": true,
+            "triangles": 1080,
+            "bytes": 350660
+          },
+          "crystal_teal_01": {
+            "ok": true,
+            "triangles": 1296,
+            "bytes": 517224
+          },
+          "chest_iron_01": {
+            "ok": true,
+            "triangles": 1512,
+            "bytes": 504608
+          },
+          "barrel_wood_01": {
+            "ok": true,
+            "triangles": 596,
+            "bytes": 450300
+          },
+          "lantern_amber_01": {
+            "ok": true,
+            "triangles": 396,
+            "bytes": 481396
+          },
+          "rock_moss_ai_01": {
+            "ok": true,
+            "triangles": 1360,
+            "bytes": 340244
+          }
+        }
+      }
+    },
+    "desktop_deaths_door_20actors": {
+      "warmupFrames": 60,
+      "sampleFrames": 240,
+      "medianMs": 16.7,
+      "p95Ms": 16.9,
+      "avgMs": 16.67,
+      "minMs": 16.3,
+      "maxMs": 17.1,
+      "fpsFromMedian": 59.9,
+      "telemetry": {
+        "profile": "deaths_door",
+        "lighting": "bright",
+        "tier": "desktop",
+        "palette": "cave_camp_v2",
+        "view": "room",
+        "stressActors": true,
+        "viewport": [
+          1920,
+          1080
+        ],
+        "dpr": 1,
+        "drawCalls": 227,
+        "triangles": 125582,
+        "geometries": 106,
+        "textures": 59,
+        "shaderPrograms": 44,
+        "uniqueStylizedProgramVariants": 9,
+        "familiesUsed": [
+          "actor_enemy",
+          "actor_hero",
+          "crystal_teal",
+          "iron_dark",
+          "lantern_amber",
+          "stone_moss",
+          "stone_ruin",
+          "wood_planks"
+        ],
+        "totalPayloadBytes": 3796088,
+        "jsHeapMb": 13.5,
+        "loadedAssetStatus": {
+          "rock_moss_01": {
+            "ok": true,
+            "triangles": 852,
+            "bytes": 216972
+          },
+          "rock_pillar_01": {
+            "ok": true,
+            "triangles": 408,
+            "bytes": 254328
+          },
+          "wall_ruin_01": {
+            "ok": true,
+            "triangles": 2052,
+            "bytes": 680356
+          },
+          "floor_stone_01": {
+            "ok": true,
+            "triangles": 1080,
+            "bytes": 350660
+          },
+          "crystal_teal_01": {
+            "ok": true,
+            "triangles": 1296,
+            "bytes": 517224
+          },
+          "chest_iron_01": {
+            "ok": true,
+            "triangles": 1512,
+            "bytes": 504608
+          },
+          "barrel_wood_01": {
+            "ok": true,
+            "triangles": 596,
+            "bytes": 450300
+          },
+          "lantern_amber_01": {
+            "ok": true,
+            "triangles": 396,
+            "bytes": 481396
+          },
+          "rock_moss_ai_01": {
+            "ok": true,
+            "triangles": 1360,
+            "bytes": 340244
+          }
+        }
+      }
+    },
+    "desktop_pbr_baseline_bright": {
+      "warmupFrames": 60,
+      "sampleFrames": 240,
+      "medianMs": 16.7,
+      "p95Ms": 16.9,
+      "avgMs": 16.67,
+      "minMs": 14.5,
+      "maxMs": 19,
+      "fpsFromMedian": 59.9,
+      "telemetry": {
+        "profile": "pbr_baseline",
+        "lighting": "bright",
+        "tier": "desktop",
+        "palette": "cave_camp_v2",
+        "view": "room",
+        "stressActors": false,
+        "viewport": [
+          1920,
+          1080
+        ],
+        "dpr": 1,
+        "drawCalls": 117,
+        "triangles": 122324,
+        "geometries": 106,
+        "textures": 59,
+        "shaderPrograms": 44,
+        "uniqueStylizedProgramVariants": 9,
+        "familiesUsed": [
+          "actor_enemy",
+          "actor_hero",
+          "crystal_teal",
+          "iron_dark",
+          "lantern_amber",
+          "stone_moss",
+          "stone_ruin",
+          "wood_planks"
+        ],
+        "totalPayloadBytes": 3796088,
+        "jsHeapMb": 16.5,
+        "loadedAssetStatus": {
+          "rock_moss_01": {
+            "ok": true,
+            "triangles": 852,
+            "bytes": 216972
+          },
+          "rock_pillar_01": {
+            "ok": true,
+            "triangles": 408,
+            "bytes": 254328
+          },
+          "wall_ruin_01": {
+            "ok": true,
+            "triangles": 2052,
+            "bytes": 680356
+          },
+          "floor_stone_01": {
+            "ok": true,
+            "triangles": 1080,
+            "bytes": 350660
+          },
+          "crystal_teal_01": {
+            "ok": true,
+            "triangles": 1296,
+            "bytes": 517224
+          },
+          "chest_iron_01": {
+            "ok": true,
+            "triangles": 1512,
+            "bytes": 504608
+          },
+          "barrel_wood_01": {
+            "ok": true,
+            "triangles": 596,
+            "bytes": 450300
+          },
+          "lantern_amber_01": {
+            "ok": true,
+            "triangles": 396,
+            "bytes": 481396
+          },
+          "rock_moss_ai_01": {
+            "ok": true,
+            "triangles": 1360,
+            "bytes": 340244
+          }
+        }
+      }
+    },
+    "desktop_hades_accent_dark": {
+      "warmupFrames": 60,
+      "sampleFrames": 240,
+      "medianMs": 16.7,
+      "p95Ms": 16.9,
+      "avgMs": 16.66,
+      "minMs": 15.5,
+      "maxMs": 17.6,
+      "fpsFromMedian": 59.9,
+      "telemetry": {
+        "profile": "hades_accent",
+        "lighting": "dark",
+        "tier": "desktop",
+        "palette": "cave_camp_v2",
+        "view": "room",
+        "stressActors": false,
+        "viewport": [
+          1920,
+          1080
+        ],
+        "dpr": 1,
+        "drawCalls": 131,
+        "triangles": 122338,
+        "geometries": 106,
+        "textures": 59,
+        "shaderPrograms": 44,
+        "uniqueStylizedProgramVariants": 9,
+        "familiesUsed": [
+          "actor_enemy",
+          "actor_hero",
+          "crystal_teal",
+          "iron_dark",
+          "lantern_amber",
+          "stone_moss",
+          "stone_ruin",
+          "wood_planks"
+        ],
+        "totalPayloadBytes": 3796088,
+        "jsHeapMb": 17.2,
+        "loadedAssetStatus": {
+          "rock_moss_01": {
+            "ok": true,
+            "triangles": 852,
+            "bytes": 216972
+          },
+          "rock_pillar_01": {
+            "ok": true,
+            "triangles": 408,
+            "bytes": 254328
+          },
+          "wall_ruin_01": {
+            "ok": true,
+            "triangles": 2052,
+            "bytes": 680356
+          },
+          "floor_stone_01": {
+            "ok": true,
+            "triangles": 1080,
+            "bytes": 350660
+          },
+          "crystal_teal_01": {
+            "ok": true,
+            "triangles": 1296,
+            "bytes": 517224
+          },
+          "chest_iron_01": {
+            "ok": true,
+            "triangles": 1512,
+            "bytes": 504608
+          },
+          "barrel_wood_01": {
+            "ok": true,
+            "triangles": 596,
+            "bytes": 450300
+          },
+          "lantern_amber_01": {
+            "ok": true,
+            "triangles": 396,
+            "bytes": 481396
+          },
+          "rock_moss_ai_01": {
+            "ok": true,
+            "triangles": 1360,
+            "bytes": 340244
+          }
+        }
+      }
+    },
+    "mobile_emulated_deaths_door_20actors": {
+      "warmupFrames": 60,
+      "sampleFrames": 240,
+      "medianMs": 16.7,
+      "p95Ms": 16.9,
+      "avgMs": 16.67,
+      "minMs": 16.3,
+      "maxMs": 17,
+      "fpsFromMedian": 59.9,
+      "telemetry": {
+        "profile": "deaths_door",
+        "lighting": "bright",
+        "tier": "mobile",
+        "palette": "cave_camp_v2",
+        "view": "gameplay",
+        "stressActors": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "dpr": 1.25,
+        "drawCalls": 170,
+        "triangles": 81970,
+        "geometries": 99,
+        "textures": 37,
+        "shaderPrograms": 19,
+        "uniqueStylizedProgramVariants": 9,
+        "familiesUsed": [
+          "actor_enemy",
+          "actor_hero",
+          "crystal_teal",
+          "iron_dark",
+          "lantern_amber",
+          "stone_moss",
+          "stone_ruin",
+          "wood_planks"
+        ],
+        "totalPayloadBytes": 3621620,
+        "jsHeapMb": 10.5,
+        "loadedAssetStatus": {
+          "rock_moss_01": {
+            "ok": true,
+            "triangles": 442,
+            "bytes": 197516
+          },
+          "rock_pillar_01": {
+            "ok": true,
+            "triangles": 204,
+            "bytes": 240464
+          },
+          "wall_ruin_01": {
+            "ok": true,
+            "triangles": 1128,
+            "bytes": 653404
+          },
+          "floor_stone_01": {
+            "ok": true,
+            "triangles": 1080,
+            "bytes": 350660
+          },
+          "crystal_teal_01": {
+            "ok": true,
+            "triangles": 712,
+            "bytes": 495288
+          },
+          "chest_iron_01": {
+            "ok": true,
+            "triangles": 828,
+            "bytes": 484232
+          },
+          "barrel_wood_01": {
+            "ok": true,
+            "triangles": 326,
+            "bytes": 442136
+          },
+          "lantern_amber_01": {
+            "ok": true,
+            "triangles": 396,
+            "bytes": 481396
+          },
+          "rock_moss_ai_01": {
+            "ok": true,
+            "triangles": 680,
+            "bytes": 276524
+          }
+        }
+      }
+    }
+  },
+  "console_errors": [],
+  "page_errors": []
+}

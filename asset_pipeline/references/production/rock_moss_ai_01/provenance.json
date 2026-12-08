@@ -1,0 +1,17 @@
+{
+  "asset_id": "rock_moss_ai_01",
+  "timestamp_utc": "2026-12-08T06:38:15Z",
+  "generator": "ComfyUI local SDXL",
+  "checkpoint": "sd_xl_base_1.0.safetensors",
+  "seed": 137,
+  "resolution": [
+    1024,
+    1024
+  ],
+  "steps": 24,
+  "cfg": 6.5,
+  "prompt": "A single solitary chunky stylized slate boulder centered in frame with wide empty plain grey studio background all around it, one isolated 3D game prop only, simple sculptural silhouette, 6 broad flat beveled stone faces, subtle olive moss cap on top, matte painterly surface, neutral diffuse studio lighting, no ground shadow, no scenery, no other rocks",
+  "output_png": "asset_pipeline/references/production/rock_moss_ai_01/concept_3q.png",
+  "sha256": "dc8ab7229d53a108610a5b3e6da6dc4c10fd0518ecf2220ba3a7bcc8afce227c",
+  "copyrighted_screenshot_used": false
+}

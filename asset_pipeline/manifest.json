@@ -1,0 +1,116 @@
+{
+  "version": "2.0",
+  "biome": "cave_camp_v2",
+  "style_version": "2.0",
+  "assets": [
+    {
+      "id": "rock_moss_01",
+      "priority": 1,
+      "brief": "Chunky asymmetrical slate boulder, 5-8 broad primary faces, soft bevels, moss cap",
+      "dimensions_m": [1.8, 1.3, 1.1],
+      "lod0_ceiling": 1200,
+      "lod_ratios": [1.0, 0.52, 0.26],
+      "material_families": ["stone_moss"],
+      "route": "procedural",
+      "seed": 42,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "chest_iron_01",
+      "priority": 1,
+      "brief": "Original chunky wood chest with forged iron bands and distinct separate lid object",
+      "dimensions_m": [1.1, 0.65, 0.75],
+      "lod0_ceiling": 2000,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["wood_planks", "iron_dark"],
+      "route": "procedural",
+      "seed": 108,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "crystal_teal_01",
+      "priority": 1,
+      "brief": "Cluster of tapered teal crystals with three large faceted prisms on dark stone base",
+      "dimensions_m": [1.1, 0.9, 1.5],
+      "lod0_ceiling": 1200,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["crystal_teal", "stone_moss"],
+      "route": "procedural",
+      "seed": 211,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "rock_pillar_01",
+      "priority": 2,
+      "brief": "Thick tapering natural cave pillar with irregular sculpted tiers and olive moss top patches",
+      "dimensions_m": [1.5, 1.4, 3.8],
+      "lod0_ceiling": 2500,
+      "lod_ratios": [1.0, 0.50, 0.25],
+      "material_families": ["stone_moss"],
+      "route": "procedural",
+      "seed": 307,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "wall_ruin_01",
+      "priority": 2,
+      "brief": "Modular ruined stone wall with chunky beveled courses and broken stepped upper silhouette",
+      "dimensions_m": [4.0, 0.65, 2.6],
+      "lod0_ceiling": 3000,
+      "lod_ratios": [1.0, 0.55, 0.28],
+      "material_families": ["stone_moss", "stone_ruin"],
+      "route": "procedural",
+      "seed": 419,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "floor_stone_01",
+      "priority": 2,
+      "brief": "Modular broad flagstone floor tile with muted low-contrast seams and subtle beveled edges",
+      "dimensions_m": [3.0, 3.0, 0.18],
+      "lod0_ceiling": 1000,
+      "lod_ratios": [1.0],
+      "material_families": ["stone_ruin"],
+      "route": "procedural",
+      "seed": 503,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "barrel_wood_01",
+      "priority": 2,
+      "brief": "Bulging stylized wood barrel with broad staves and two dark forged iron hoops",
+      "dimensions_m": [0.65, 0.65, 0.9],
+      "lod0_ceiling": 1000,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["wood_planks", "iron_dark"],
+      "route": "procedural",
+      "seed": 617,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "lantern_amber_01",
+      "priority": 2,
+      "brief": "Squat iron camp lantern with warm amber glass inset and readable chunky handle silhouette",
+      "dimensions_m": [0.35, 0.35, 0.55],
+      "lod0_ceiling": 800,
+      "lod_ratios": [1.0],
+      "material_families": ["iron_dark", "lantern_amber"],
+      "route": "procedural",
+      "seed": 733,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "rock_moss_ai_01",
+      "priority": 3,
+      "brief": "AI-generated comparison slate boulder from original isolated 3/4 prompt, re-textured with shared stone_moss material family",
+      "dimensions_m": [1.8, 1.3, 1.1],
+      "lod0_ceiling": 1600,
+      "lod_ratios": [1.0, 0.50, 0.25],
+      "material_families": ["stone_moss"],
+      "route": "ai_trellis2",
+      "seed": 137,
+      "prompt": "A single solitary chunky stylized slate boulder centered in frame with wide empty plain grey studio background all around it, one isolated 3D game prop only, simple sculptural silhouette, 6 broad flat beveled stone faces, subtle olive moss cap on top, matte painterly surface, neutral diffuse studio lighting, no ground shadow, no scenery, no other rocks",
+      "license_status": "review_pending_ai_sdxl_trellis2"
+    }
+  ]
+}

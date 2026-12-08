@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Riftide v2.0 — Stylized Material & Comparison Lab</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { width: 100%; height: 100%; overflow: hidden; background: #1e2532; font-family: ui-sans-serif, system-ui, sans-serif; color: #e8ecf2; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      #loading-status {
+        position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: rgba(20, 26, 36, 0.92); font-size: 14px; letter-spacing: 0.04em; z-index: 30;
+      }
+      #control-panel {
+        position: fixed; top: 12px; left: 12px; width: 320px; padding: 12px;
+        background: rgba(20, 25, 35, 0.86); border: 1px solid rgba(169, 179, 196, 0.22);
+        border-radius: 8px; backdrop-filter: blur(8px); z-index: 20; font-size: 12px;
+      }
+      #control-panel h1 { font-size: 13px; font-weight: 700; margin-bottom: 8px; letter-spacing: 0.04em; color: #f3af65; }
+      .row { margin-bottom: 8px; }
+      .row label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #9aa7ba; margin-bottom: 4px; }
+      .btns { display: flex; flex-wrap: wrap; gap: 4px; }
+      button {
+        border: 1px solid rgba(169, 179, 196, 0.28); background: rgba(38, 46, 62, 0.78);
+        color: #dce3ee; padding: 4px 8px; border-radius: 4px; font-size: 11px; cursor: pointer;
+      }
+      button:hover { background: rgba(65, 80, 108, 0.9); }
+      button.active { background: #41d4d1; color: #122029; border-color: #41d4d1; font-weight: 700; }
+      #metrics-readout {
+        margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(169, 179, 196, 0.18);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; line-height: 1.45;
+        color: #c5d1e0; white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loading-status">Initializing Style Lab v2.0…</div>
+    <div id="control-panel">
+      <h1>RIFTIDE v2.0 — STYLE LAB</h1>
+      <div class="row">
+        <label>Style Profile (Same Geometry)</label>
+        <div class="btns">
+          <button data-profile="pbr_baseline">PBR Control</button>
+          <button data-profile="deaths_door">Death's Door</button>
+          <button data-profile="hades_accent">Hades Accent</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Lighting Scenario</label>
+        <div class="btns">
+          <button data-lighting="bright">Bright Key</button>
+          <button data-lighting="dark">Dark Cave</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Quality Tier &amp; Stress</label>
+        <div class="btns">
+          <button data-tier="desktop">Desktop</button>
+          <button data-tier="mobile">Mobile</button>
+          <button id="btn-stress">20 Actors</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Biome Palette (Live Swap)</label>
+        <div class="btns">
+          <button data-palette="cave_camp_v2">Cave Camp</button>
+          <button data-palette="autumn_courtyard_v2">Autumn Swap</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Camera View</label>
+        <div class="btns">
+          <button data-view="room">Room Compare</button>
+          <button data-view="gameplay">Gameplay Scale</button>
+          <button data-view="studio">Neutral Studio</button>
+          <button data-view="ai_compare">AI vs Proc</button>
+        </div>
+      </div>
+      <div id="metrics-readout">Loading telemetry…</div>
+    </div>
+    <script type="module" src="/src/styleLab/styleLabMain.ts"></script>
+  </body>
+</html>

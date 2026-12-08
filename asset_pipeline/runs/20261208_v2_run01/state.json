@@ -1,0 +1,564 @@
+{
+  "version": "2.0",
+  "updated_utc": "2026-12-08T06:42:07Z",
+  "jobs": {
+    "chest_iron_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "87426fbd412d8309813e38006adaf1a08a76fa46c69792ef258c1b636816b6c2",
+        "timestamp_utc": "2026-12-08T06:29:12Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "d0d1c2ccffa020af8ae3895724d77dfbf7e4f7d13901a852c0e888890891b40a",
+        "timestamp_utc": "2026-12-08T06:29:19Z",
+        "details": {
+          "elapsed_s": 7.76
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:19Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 1512,
+          "vertices": 1344,
+          "materials_count": 2,
+          "textures_count": 6,
+          "images_count": 6,
+          "bounds_gltf_xyz_m": [
+            1.083,
+            0.744,
+            0.679
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.009
+          ],
+          "bytes": 504608,
+          "materials": [
+            {
+              "name": "mat_iron_dark",
+              "material_family": "iron_dark",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            },
+            {
+              "name": "mat_wood_planks",
+              "material_family": "wood_planks",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "crystal_teal_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "f01676fadf7cd4e0b869b230be3585a946c24bc189b9b4d8671c38b614f9dc3d",
+        "timestamp_utc": "2026-12-08T06:29:19Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "e05b21a04a63b74332d60b258f39aa8bc77e18e76d7efd371d142f873431008c",
+        "timestamp_utc": "2026-12-08T06:29:24Z",
+        "details": {
+          "elapsed_s": 5.06
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:24Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 1296,
+          "vertices": 1449,
+          "materials_count": 2,
+          "textures_count": 7,
+          "images_count": 7,
+          "bounds_gltf_xyz_m": [
+            1.056,
+            1.456,
+            0.828
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 517224,
+          "materials": [
+            {
+              "name": "mat_stone_moss",
+              "material_family": "stone_moss",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            },
+            {
+              "name": "mat_crystal_teal",
+              "material_family": "crystal_teal",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "rock_moss_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "e40e866484068e14ef8334a426bd13d8cbd01cb9c1c033abc74b2e30178a3f25",
+        "timestamp_utc": "2026-12-08T06:29:24Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "f5aac8057264c9b62fa856f7c7bb13ed6750df2c4a036dd3ab45d031f1df7563",
+        "timestamp_utc": "2026-12-08T06:29:27Z",
+        "details": {
+          "elapsed_s": 2.63
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:27Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 852,
+          "vertices": 1720,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "bounds_gltf_xyz_m": [
+            1.8,
+            1.1,
+            1.3
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 216972,
+          "materials": [
+            {
+              "name": "mat_stone_moss",
+              "material_family": "stone_moss",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "barrel_wood_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "6bc9cd9941395d240dfe4db35698a0a1b23bfc1680920726d48d58d216423cf1",
+        "timestamp_utc": "2026-12-08T06:29:27Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "ff63961e175705e0fc0ea790080618aa5e4a936bcbf8bb3b2493fffa8e63faa2",
+        "timestamp_utc": "2026-12-08T06:29:31Z",
+        "details": {
+          "elapsed_s": 3.9
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:31Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 596,
+          "vertices": 541,
+          "materials_count": 2,
+          "textures_count": 6,
+          "images_count": 6,
+          "bounds_gltf_xyz_m": [
+            0.641,
+            0.891,
+            0.674
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 488040,
+          "materials": [
+            {
+              "name": "mat_iron_dark",
+              "material_family": "iron_dark",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            },
+            {
+              "name": "mat_wood_planks",
+              "material_family": "wood_planks",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "floor_stone_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "bd8807e644dbdc535734779760ccbaae15c537f793dd3b6d93a029cafb16a101",
+        "timestamp_utc": "2026-12-08T06:29:31Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "8423a6222b3d147c8531b671b3e15a0d23a2125a199a8a0b768a92a809ae4d74",
+        "timestamp_utc": "2026-12-08T06:29:34Z",
+        "details": {
+          "elapsed_s": 3.43
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:34Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 1080,
+          "vertices": 960,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "bounds_gltf_xyz_m": [
+            3.0,
+            0.18,
+            3.0
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 350660,
+          "materials": [
+            {
+              "name": "mat_stone_ruin",
+              "material_family": "stone_ruin",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "lantern_amber_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "21e3bc74eefa3aa9d286eb72b57a3336935fd3d1fc73cb9c5f9b725443a124b4",
+        "timestamp_utc": "2026-12-08T06:29:34Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "327e1f354b18b66d9ea14d65311034aefc4f755c9db4c2b71302baa90e47bbf0",
+        "timestamp_utc": "2026-12-08T06:29:39Z",
+        "details": {
+          "elapsed_s": 4.85
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:39Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Triangle count 972 exceeds LOD0 ceiling 800"
+          ],
+          "triangles": 972,
+          "vertices": 864,
+          "materials_count": 2,
+          "textures_count": 7,
+          "images_count": 7,
+          "bounds_gltf_xyz_m": [
+            0.355,
+            0.544,
+            0.355
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 538792,
+          "materials": [
+            {
+              "name": "mat_lantern_amber",
+              "material_family": "lantern_amber",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": true
+            },
+            {
+              "name": "mat_iron_dark",
+              "material_family": "iron_dark",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "rock_pillar_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "793f71a3c6e16ed1fcaffd587b734261dc190acc15b754751cf6165514a02d6a",
+        "timestamp_utc": "2026-12-08T06:29:39Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "5fe9a8bb28e6901ce4fa3f472a68bd37d50bfa8d738eb664cbed589ed4fed519",
+        "timestamp_utc": "2026-12-08T06:29:42Z",
+        "details": {
+          "elapsed_s": 2.43
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:42Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 408,
+          "vertices": 840,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "bounds_gltf_xyz_m": [
+            1.5,
+            3.8,
+            1.4
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 254328,
+          "materials": [
+            {
+              "name": "mat_stone_moss",
+              "material_family": "stone_moss",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "wall_ruin_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "772c9e521c214ad086ee5a2b77e6619a910d98b3e2b9484196db81f3c18c0763",
+        "timestamp_utc": "2026-12-08T06:29:42Z",
+        "details": {
+          "route": "procedural"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "997665698b607ce6854f621a579863a151d24cc04e1860a1813cc7765289a7a5",
+        "timestamp_utc": "2026-12-08T06:29:47Z",
+        "details": {
+          "elapsed_s": 5.02
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:29:47Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 2052,
+          "vertices": 1824,
+          "materials_count": 2,
+          "textures_count": 6,
+          "images_count": 6,
+          "bounds_gltf_xyz_m": [
+            4.0,
+            2.588,
+            0.748
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 677808,
+          "materials": [
+            {
+              "name": "mat_stone_moss",
+              "material_family": "stone_moss",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            },
+            {
+              "name": "mat_stone_ruin",
+              "material_family": "stone_ruin",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "rock_moss_ai_01": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "b69b289e5ef8d2fccc28fd82daa6c741605a0b21ea58a8fa42ab275a8be7b844",
+        "timestamp_utc": "2026-12-08T06:42:02Z",
+        "details": {
+          "route": "ai_trellis2",
+          "raw_glb": "asset_pipeline/assets/rock_moss_ai_01/source/raw.glb",
+          "elapsed_s": 224.07
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "377113a7ec878a8b97290ab5b1a8f5345370806602fc356ef3461c0b1b78529e",
+        "timestamp_utc": "2026-12-08T06:42:07Z",
+        "details": {
+          "elapsed_s": 5.18
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T06:42:07Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 1360,
+          "vertices": 3844,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "bounds_gltf_xyz_m": [
+            1.689,
+            1.193,
+            1.297
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 340244,
+          "materials": [
+            {
+              "name": "mat_stone_moss",
+              "material_family": "stone_moss",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

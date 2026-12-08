@@ -1,0 +1,24 @@
+{
+  "version": "2.0",
+  "id": "cave_camp_v2",
+  "name": "Ruined Cave Camp",
+  "description": "Default v2.0 cave camp palette grounded in Death's Door tonal restraint.",
+  "colors": {
+    "stone": "#777D87",
+    "recess": "#414354",
+    "highlight": "#A9A9AD",
+    "moss": "#64764B",
+    "wood": "#76533E",
+    "iron": "#525C70",
+    "crystal": "#41D4D1",
+    "amber": "#F3AF65",
+    "telegraph": "#EA665D",
+    "loot": "#F7D96E",
+    "water_shallow": "#356F72",
+    "water_deep": "#1E3A47",
+    "background_bright": "#7B8C98",
+    "background_dark": "#252D3B",
+    "fog_bright": "#8EA1A8",
+    "fog_dark": "#252D3B"
+  }
+}

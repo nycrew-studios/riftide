@@ -174,8 +174,8 @@ export const ART_THEMES: Record<ArtStyleId, ArtThemeConfig> = {
     subtitle: 'Sculptural Matte Stone · Cool Atmospheric Shadows · Warm Camp & Teal Rupture',
     background: '#222a38',
     fogColor: '#252d3b',
-    fogNear: 44,
-    fogFar: 108,
+    fogNear: 54,
+    fogFar: 136,
     hemiSky: '#a8bdd4',
     hemiGround: '#323c4e',
     hemiIntensity: 1.05,
@@ -184,12 +184,12 @@ export const ART_THEMES: Record<ArtStyleId, ArtThemeConfig> = {
     sunPos: [18, 32, 16],
     exposure: 1.04,
     defaultTorchFog: false,
-    wallBody: '#777d87',
+    wallBody: '#767a6e',
     wallCap: '#596370',
     pillarStone: '#747a84',
     pillarRune: '#41d4d1',
-    pillarRuneEmissive: 0.55,
-    thresholdStone: '#828791',
+    pillarRuneEmissive: 0.0,
+    thresholdStone: '#787b6f',
     stoneLight: '#6e7580',
     brazierIron: '#485163',
     brazierFlame: '#f3af65',
@@ -201,11 +201,11 @@ export const ART_THEMES: Record<ArtStyleId, ArtThemeConfig> = {
     heroTorchColor: '#f3af65',
     aimRingColor: 0x41d4d1,
     roomFloors: {
-      start: { base: '#787e84', alt: '#71787e' }, // Calm matte slate camp flagstones
-      fight: { base: '#747b83', alt: '#6d747d' }, // Quiet low-contrast combat plaza
-      side: { base: '#6a7779', alt: '#637072' },  // Cool mossy crystal cove stone
-      tunnel: { base: '#616a75', alt: '#5b636e' }, // Shaded cavern passage
-      exit: { base: '#666b7c', alt: '#5f6475' },  // Atmospheric Rupture Sanctum stone
+      start: { base: '#8e927f', alt: '#888c79' }, // Calm weathered olive-slate open-world flagstones
+      fight: { base: '#8a8e7c', alt: '#848876' }, // Quiet low-contrast combat plaza
+      side: { base: '#79857d', alt: '#727e77' },  // Cool mossy crystal shrine stone
+      tunnel: { base: '#727975', alt: '#6b726e' }, // Shaded cavern passage
+      exit: { base: '#797c84', alt: '#72757d' },  // Atmospheric Rupture Sanctum stone
     },
     floorCelStrength: 0.0,
     wallCelStrength: 0.0,
@@ -347,21 +347,29 @@ export function createVaultbreakersFloorTexture(): THREE.CanvasTexture | null {
 }
 
 /**
- * Generates a calm, quiet matte Death's Door flagstone texture:
- * broad low-contrast slate slabs, soft painterly moss/sage washes, restrained mortar grooves.
+ * Generates seamless 1024x1024 organic weathered diagonal flagstone albedo + bump textures
+ * for Death's Door v2.0:
+ *  - Large 45°-rotated weathered stone slabs with hand-chipped wobbly meandering seams
+ *  - Dark recessed cracks with warm sunlit ochre-tan beveled highlight lips
+ *  - Faint weathered sub-stone masonry ghosting & soft olive-slate painterly washes
+ *  - Matching height/bump map so directional light catches chipped slab edges naturally
  */
-export function createDeathsDoorFloorTexture(): THREE.CanvasTexture | null {
+export function createDeathsDoorFloorTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
   if (typeof document === 'undefined') return null;
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
+  const size = 1024;
+  const albedoCanvas = document.createElement('canvas');
+  albedoCanvas.width = size;
+  albedoCanvas.height = size;
+  const ctx = albedoCanvas.getContext('2d');
 
-  // Muted slate-grey grout base
-  ctx.fillStyle = '#a8aeb5';
-  ctx.fillRect(0, 0, size, size);
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d');
+  if (!ctx || !bctx) return null;
 
   let seed = 420819;
   const nextRand = () => {
@@ -369,62 +377,329 @@ export function createDeathsDoorFloorTexture(): THREE.CanvasTexture | null {
     return seed / 4294967296;
   };
 
-  // Large 2x2 calm broad flagstones per 2m tile (Death's Door quiet floor rhythm!)
-  const grid = 2;
-  const step = size / grid;
-  for (let r = 0; r < grid; r++) {
-    for (let c = 0; c < grid; c++) {
-      const x = c * step;
-      const y = r * step;
-      const v = Math.round(212 + (nextRand() - 0.5) * 16);
-      ctx.fillStyle = `rgb(${v - 4}, ${v - 1}, ${v + 4})`;
-      ctx.fillRect(x + 5, y + 5, step - 10, step - 10);
+  // Base warm weathered olive-slate stone tone
+  ctx.fillStyle = '#aeb09c';
+  ctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#c4c4c4';
+  bctx.fillRect(0, 0, size, size);
 
-      // Gentle soft bevel highlight on top-left edge
-      ctx.fillStyle = 'rgba(255, 252, 245, 0.14)';
-      ctx.fillRect(x + 5, y + 5, step - 10, 5);
-      ctx.fillRect(x + 5, y + 5, 5, step - 10);
+  const half = size * 0.25; // 256px half-diagonal -> 512px pitch -> 8 seamless diamond slabs per 1024 tile
+  const wraps: [number, number][] = [];
+  for (const ox of [-size, 0, size]) {
+    for (const oy of [-size, 0, size]) {
+      wraps.push([ox, oy]);
+    }
+  }
 
-      // Subtle cool slate recess along bottom-right edge
-      ctx.fillStyle = 'rgba(54, 62, 78, 0.18)';
-      ctx.fillRect(x + 5, y + step - 10, step - 10, 5);
-      ctx.fillRect(x + step - 10, y + 5, 5, step - 10);
-
-      // Broad calm painterly moss/olive wash in occasional corners (never speckled!)
-      if (nextRand() > 0.45) {
-        const mx = x + 40 + nextRand() * (step - 80);
-        const my = y + 40 + nextRand() * (step - 80);
-        const rad = 52 + nextRand() * 44;
-        const grad = ctx.createRadialGradient(mx, my, 6, mx, my, rad);
-        grad.addColorStop(0, 'rgba(104, 126, 86, 0.16)');
-        grad.addColorStop(1, 'rgba(104, 126, 86, 0.0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(mx, my, rad, 0, Math.PI * 2);
-        ctx.fill();
+  // 1. Paint each of the 8 unique diagonal diamond slabs with subtle tonal shift + faint weathered sub-masonry ghosting
+  const slabCenters: [number, number][] = [];
+  for (let gy = 0; gy < 4; gy++) {
+    for (let gx = 0; gx < 4; gx++) {
+      if ((gx + gy) % 2 === 0) {
+        slabCenters.push([gx * half, gy * half]);
       }
     }
   }
 
-  // Quiet low-contrast mortar seams (keeps combat telegraphs & silhouettes effortlessly readable)
-  ctx.strokeStyle = 'rgba(58, 64, 78, 0.42)';
-  ctx.lineWidth = 6;
-  for (let i = 0; i <= grid; i++) {
-    const p = i * step;
-    ctx.beginPath();
-    ctx.moveTo(0, p);
-    ctx.lineTo(size, p);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(p, 0);
-    ctx.lineTo(p, size);
-    ctx.stroke();
+  const drawWrappedDiamond = (
+    targetCtx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    r: number,
+    drawFn: (dx: number, dy: number) => void
+  ) => {
+    for (const [ox, oy] of wraps) {
+      const px = cx + ox;
+      const py = cy + oy;
+      if (px + r < -20 || px - r > size + 20 || py + r < -20 || py - r > size + 20) continue;
+      targetCtx.save();
+      targetCtx.translate(px, py);
+      drawFn(px, py);
+      targetCtx.restore();
+    }
+  };
+
+  for (const [cx, cy] of slabCenters) {
+    const toneShift = Math.round((nextRand() - 0.5) * 18);
+    const rCol = 176 + toneShift;
+    const gCol = 178 + toneShift + Math.round((nextRand() - 0.5) * 6);
+    const bCol = 156 + toneShift + Math.round((nextRand() - 0.5) * 8);
+
+    // Pre-generate faint weathered sub-stone ghost pavers (rotated 45° inside each big slab)
+    const ghostBlocks: { x: number; y: number; w: number; h: number; alpha: number; dark: boolean }[] = [];
+    const subRows = 4;
+    const subCols = 3;
+    const innerSpan = half * 1.24;
+    const bh = innerSpan / subRows;
+    const bw = innerSpan / subCols;
+    for (let sr = 0; sr < subRows; sr++) {
+      const rowOff = (sr % 2) * (bw * 0.42);
+      for (let sc = -1; sc <= subCols; sc++) {
+        if (nextRand() < 0.25) continue;
+        ghostBlocks.push({
+          x: -innerSpan * 0.5 + sc * bw + rowOff + (nextRand() - 0.5) * 8,
+          y: -innerSpan * 0.5 + sr * bh + (nextRand() - 0.5) * 6,
+          w: bw * (0.76 + nextRand() * 0.18),
+          h: bh * (0.74 + nextRand() * 0.18),
+          alpha: 0.045 + nextRand() * 0.055,
+          dark: nextRand() > 0.35,
+        });
+      }
+    }
+
+    // Painterly organic olive/slate wash blotches
+    const washes: { x: number; y: number; rad: number; warm: boolean; alpha: number }[] = [];
+    for (let w = 0; w < 3; w++) {
+      washes.push({
+        x: (nextRand() - 0.5) * half * 0.9,
+        y: (nextRand() - 0.5) * half * 0.9,
+        rad: 75 + nextRand() * 95,
+        warm: nextRand() > 0.48,
+        alpha: 0.08 + nextRand() * 0.07,
+      });
+    }
+
+    // Sparse delicate pale surface scuffs near slab rims
+    const scuffs: { x0: number; y0: number; dx: number; dy: number }[] = [];
+    for (let s = 0; s < 3; s++) {
+      const ang = nextRand() * Math.PI * 2;
+      const dist = half * (0.58 + nextRand() * 0.22);
+      scuffs.push({
+        x0: Math.cos(ang) * dist,
+        y0: Math.sin(ang) * dist,
+        dx: (nextRand() - 0.5) * 52,
+        dy: (nextRand() - 0.5) * 52,
+      });
+    }
+
+    drawWrappedDiamond(ctx, cx, cy, half + 12, () => {
+      ctx.beginPath();
+      ctx.moveTo(0, -half);
+      ctx.lineTo(half, 0);
+      ctx.lineTo(0, half);
+      ctx.lineTo(-half, 0);
+      ctx.closePath();
+      ctx.fillStyle = `rgb(${rCol}, ${gCol}, ${bCol})`;
+      ctx.fill();
+      ctx.clip();
+
+      // Subtle top-to-bottom natural directional patina gradient inside slab
+      const grad = ctx.createLinearGradient(-half * 0.6, -half * 0.6, half * 0.6, half * 0.6);
+      grad.addColorStop(0.0, 'rgba(214, 214, 190, 0.10)');
+      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.0)');
+      grad.addColorStop(1.0, 'rgba(58, 62, 52, 0.12)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(-half, -half, half * 2, half * 2);
+
+      // Faint weathered sub-stone masonry ghosting (45° aligned inside slab)
+      ctx.save();
+      ctx.rotate(Math.PI * 0.25);
+      for (const gb of ghostBlocks) {
+        ctx.fillStyle = gb.dark
+          ? `rgba(68, 72, 58, ${gb.alpha.toFixed(3)})`
+          : `rgba(218, 216, 192, ${(gb.alpha * 0.75).toFixed(3)})`;
+        ctx.fillRect(gb.x, gb.y, gb.w, gb.h);
+        ctx.strokeStyle = `rgba(52, 56, 46, ${(gb.alpha * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(gb.x, gb.y, gb.w, gb.h);
+      }
+      ctx.restore();
+
+      // Broad calm olive / warm earth washes
+      for (const ws of washes) {
+        const wg = ctx.createRadialGradient(ws.x, ws.y, 8, ws.x, ws.y, ws.rad);
+        const col = ws.warm ? `164, 152, 114` : `98, 116, 86`;
+        wg.addColorStop(0, `rgba(${col}, ${ws.alpha.toFixed(3)})`);
+        wg.addColorStop(1, `rgba(${col}, 0.0)`);
+        ctx.fillStyle = wg;
+        ctx.beginPath();
+        ctx.arc(ws.x, ws.y, ws.rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Delicate pale diagonal surface scuffs
+      ctx.strokeStyle = 'rgba(225, 222, 198, 0.20)';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      for (const sc of scuffs) {
+        ctx.beginPath();
+        ctx.moveTo(sc.x0, sc.y0);
+        ctx.lineTo(sc.x0 + sc.dx, sc.y0 + sc.dy);
+        ctx.stroke();
+      }
+    });
+
+    // Subtle stone relief in bump map for sub-masonry ghosting
+    drawWrappedDiamond(bctx, cx, cy, half + 12, () => {
+      bctx.beginPath();
+      bctx.moveTo(0, -half);
+      bctx.lineTo(half, 0);
+      bctx.lineTo(0, half);
+      bctx.lineTo(-half, 0);
+      bctx.closePath();
+      const bVal = 196 + Math.round(toneShift * 0.45);
+      bctx.fillStyle = `rgb(${bVal}, ${bVal}, ${bVal})`;
+      bctx.fill();
+      bctx.clip();
+
+      bctx.save();
+      bctx.rotate(Math.PI * 0.25);
+      for (const gb of ghostBlocks) {
+        bctx.strokeStyle = 'rgba(130, 130, 130, 0.22)';
+        bctx.lineWidth = 2.5;
+        bctx.strokeRect(gb.x, gb.y, gb.w, gb.h);
+      }
+      bctx.restore();
+    });
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  return tex;
+  // 2. Build organic hand-chipped wobbly seam polylines along all 16 unique diamond edges
+  // Each diamond center (cx, cy) owns its 2 south-facing edges:
+  //   SE edge: (cx + half, cy) -> (cx, cy + half)
+  //   SW edge: (cx - half, cy) -> (cx, cy + half)
+  type Pt = [number, number];
+  const makeOrganicEdge = (x0: number, y0: number, x1: number, y1: number): Pt[] => {
+    const steps = 14;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    const nx = -dy / len;
+    const ny = dx / len;
+    const pts: Pt[] = [];
+    let wobble = 0;
+    const phase = nextRand() * Math.PI * 2;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const env = Math.sin(t * Math.PI); // pinned cleanly to 0 at corners so intersections meet tightly
+      const wave = Math.sin(t * Math.PI * 2.5 + phase) * 5.2;
+      const chip = (nextRand() - 0.5) * 7.5;
+      wobble = wobble * 0.45 + (wave + chip) * 0.55;
+      const disp = wobble * env;
+      pts.push([x0 + dx * t + nx * disp, y0 + dy * t + ny * disp]);
+    }
+    return pts;
+  };
+
+  const seamEdges: { pts: Pt[]; nx: number; ny: number; chips: Pt[] }[] = [];
+  const vertices: Pt[] = [];
+  for (const [cx, cy] of slabCenters) {
+    vertices.push([cx, cy + half]);
+    vertices.push([cx + half, cy]);
+    const pairs: [number, number, number, number][] = [
+      [cx + half, cy, cx, cy + half],
+      [cx - half, cy, cx, cy + half],
+    ];
+    for (const [x0, y0, x1, y1] of pairs) {
+      const pts = makeOrganicEdge(x0, y0, x1, y1);
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const len = Math.hypot(dx, dy);
+      const chips: Pt[] = [];
+      // 1-2 subtle edge chips along each slab seam
+      for (let c = 0; c < 2; c++) {
+        if (nextRand() > 0.35) {
+          const idx = 3 + Math.floor(nextRand() * (pts.length - 6));
+          chips.push(pts[idx]);
+        }
+      }
+      seamEdges.push({ pts, nx: -dy / len, ny: dx / len, chips });
+    }
+  }
+
+  const strokePolylineWrapped = (
+    targetCtx: CanvasRenderingContext2D,
+    pts: Pt[],
+    shiftX: number,
+    shiftY: number,
+    style: string,
+    width: number
+  ) => {
+    targetCtx.strokeStyle = style;
+    targetCtx.lineWidth = width;
+    targetCtx.lineCap = 'round';
+    targetCtx.lineJoin = 'round';
+    for (const [ox, oy] of wraps) {
+      targetCtx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const px = pts[i][0] + ox + shiftX;
+        const py = pts[i][1] + oy + shiftY;
+        if (i === 0) targetCtx.moveTo(px, py);
+        else targetCtx.lineTo(px, py);
+      }
+      targetCtx.stroke();
+    }
+  };
+
+  // Pass A: Soft bevel lip highlights (warm sunlit ochre-tan on lower-right lip, pale olive on upper-left lip)
+  for (const edge of seamEdges) {
+    strokePolylineWrapped(ctx, edge.pts, 4.5, 4.5, 'rgba(202, 180, 128, 0.56)', 6.5);
+    strokePolylineWrapped(ctx, edge.pts, -3.5, -3.5, 'rgba(210, 212, 188, 0.32)', 5.2);
+    // Raised bevel rim in bump map
+    strokePolylineWrapped(bctx, edge.pts, 5.0, 5.0, 'rgba(236, 236, 236, 0.72)', 7.0);
+    strokePolylineWrapped(bctx, edge.pts, -4.5, -4.5, 'rgba(228, 228, 228, 0.62)', 6.5);
+  }
+
+  // Pass B: Soft recessed shadow shoulder & deep dark hand-chipped organic crack core
+  for (const edge of seamEdges) {
+    strokePolylineWrapped(ctx, edge.pts, 0, 0, 'rgba(54, 48, 38, 0.58)', 9.5);
+    strokePolylineWrapped(ctx, edge.pts, 0, 0, 'rgba(26, 24, 21, 0.92)', 4.2);
+
+    strokePolylineWrapped(bctx, edge.pts, 0, 0, 'rgba(72, 72, 72, 0.85)', 11.0);
+    strokePolylineWrapped(bctx, edge.pts, 0, 0, 'rgba(18, 18, 18, 1.0)', 4.8);
+
+    // Subtle edge-chip notches along seams
+    for (const [cx, cy] of edge.chips) {
+      for (const [ox, oy] of wraps) {
+        ctx.fillStyle = 'rgba(34, 30, 25, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(cx + ox, cy + oy, 6.5, 3.8, 0.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        bctx.fillStyle = 'rgba(36, 36, 36, 0.9)';
+        bctx.beginPath();
+        bctx.ellipse(cx + ox, cy + oy, 7.0, 4.2, 0.7, 0, Math.PI * 2);
+        bctx.fill();
+      }
+    }
+  }
+
+  // Pass C: Slightly widened dark weathered notch where 4 slab corners meet (signature Reference-2 look!)
+  for (const [vx, vy] of vertices) {
+    for (const [ox, oy] of wraps) {
+      const px = vx + ox;
+      const py = vy + oy;
+      if (px < -24 || px > size + 24 || py < -24 || py > size + 24) continue;
+      ctx.fillStyle = 'rgba(26, 23, 19, 0.86)';
+      ctx.beginPath();
+      ctx.moveTo(px, py - 9);
+      ctx.lineTo(px + 9, py);
+      ctx.lineTo(px, py + 9);
+      ctx.lineTo(px - 9, py);
+      ctx.closePath();
+      ctx.fill();
+
+      bctx.fillStyle = 'rgba(14, 14, 14, 1.0)';
+      bctx.beginPath();
+      bctx.arc(px, py, 8.5, 0, Math.PI * 2);
+      bctx.fill();
+    }
+  }
+
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.anisotropy = 8;
+
+  return { map, bumpMap };
+}
+
+export function createDeathsDoorFloorTexture(): THREE.CanvasTexture | null {
+  return createDeathsDoorFloorTextures()?.map ?? null;
 }

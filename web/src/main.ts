@@ -35,6 +35,7 @@ const FIXED_DT = 1 / 60;
 // Scroll wheel allows zooming in (~22m close inspection) or out (~45m wide overview).
 const CAM_FOV = 30;
 const CAM_OFFSET_BASE = new THREE.Vector3(0, 31.5, 25.2);
+const CAM_OFFSET_DEATHS_DOOR = new THREE.Vector3(0, 18.8, 28.5); // ~33.4° angled stylized 3/4 perspective
 const CAM_ZOOM_MIN = 0.58;
 const CAM_ZOOM_MAX = 1.18;
 const CAM_ZOOM_DEFAULT = 1.0;
@@ -126,12 +127,12 @@ async function bootstrap(): Promise<void> {
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0005;
   Object.assign(sun.shadow.camera, {
-    left: -28,
-    right: 28,
-    top: 28,
-    bottom: -28,
+    left: theme.id === 'deaths_door' ? -36 : -28,
+    right: theme.id === 'deaths_door' ? 36 : 28,
+    top: theme.id === 'deaths_door' ? 36 : 28,
+    bottom: theme.id === 'deaths_door' ? -36 : -28,
     near: 2,
-    far: 95,
+    far: 105,
   });
   scene.add(sun);
   scene.add(sun.target);
@@ -720,12 +721,17 @@ async function bootstrap(): Promise<void> {
 
       const lookX = camLook.x + camAimPan.x;
       const lookZ = camLook.z + camAimPan.z;
+      const camOffset = theme.id === 'deaths_door' ? CAM_OFFSET_DEATHS_DOOR : CAM_OFFSET_BASE;
       camera.position.set(
-        lookX + CAM_OFFSET_BASE.x * camScale + camKick.x,
-        CAM_OFFSET_BASE.y * camScale,
-        lookZ + CAM_OFFSET_BASE.z * camScale + camKick.z
+        lookX + camOffset.x * camScale + camKick.x,
+        camOffset.y * camScale,
+        lookZ + camOffset.z * camScale + camKick.z
       );
-      camera.lookAt(lookX + camKick.x * 0.5, 0.72, lookZ + camKick.z * 0.5);
+      camera.lookAt(
+        lookX + camKick.x * 0.5,
+        theme.id === 'deaths_door' ? 1.15 : 0.72,
+        lookZ + camKick.z * 0.5
+      );
     }
     camera.updateMatrixWorld();
 

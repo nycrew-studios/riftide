@@ -77,40 +77,6 @@ function createWaterSurfaceTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function styleGlbScene(
-  scene: THREE.Object3D,
-  cutaway?: CutawayUniforms,
-  enableCutaway = false
-): void {
-  scene.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    obj.castShadow = true;
-    obj.receiveShadow = true;
-    const raw = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-    if (raw instanceof THREE.MeshStandardMaterial) {
-      const m = raw.clone();
-      const fam = (raw.userData?.material_family as string) || 'stone_moss';
-      m.userData = { ...raw.userData, material_family: fam };
-      if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
-      if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-      if (fam === 'crystal_teal') {
-        m.emissive.set('#41D4D1');
-        m.emissiveIntensity = 0.95;
-      } else if (fam === 'lantern_amber') {
-        m.emissive.set('#F3AF65');
-        m.emissiveIntensity = 1.65;
-      }
-      applyDeathsDoorShader(m, {
-        family: fam,
-        cutaway: enableCutaway ? cutaway : undefined,
-        rimStrength: fam === 'crystal_teal' ? 0.25 : 0.0,
-        rimColor: fam === 'crystal_teal' ? '#41D4D1' : '#F7EAD6',
-      });
-      obj.material = m;
-    }
-  });
-}
-
 function addInstancedOrCloned(
   parent: THREE.Group,
   template: THREE.Group,
@@ -120,47 +86,56 @@ function addInstancedOrCloned(
 ): void {
   if (placements.length === 0) return;
 
-  const meshes: THREE.Mesh[] = [];
+  template.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(template.matrixWorld).invert();
+  const meshes: { mesh: THREE.Mesh; localMatrix: THREE.Matrix4 }[] = [];
   template.traverse((o) => {
-    if (o instanceof THREE.Mesh) meshes.push(o);
+    if (o instanceof THREE.Mesh) {
+      const localMatrix = new THREE.Matrix4().multiplyMatrices(invRoot, o.matrixWorld);
+      meshes.push({ mesh: o, localMatrix });
+    }
   });
+  if (meshes.length === 0) return;
 
-  // Fast single-draw-call InstancedMesh when asset has 1 mesh primitive
-  if (meshes.length === 1) {
-    const src = meshes[0];
-    const srcMat = (Array.isArray(src.material) ? src.material[0] : src.material) as THREE.MeshStandardMaterial;
-    const mat = srcMat.clone();
-    const fam = (srcMat.userData?.material_family as string) || 'stone_moss';
-    mat.userData = { ...srcMat.userData, material_family: fam };
+  // Emit 1 InstancedMesh per child mesh primitive so multi-material GLBs stay batched in 1-2 draw calls!
+  const dummy = new THREE.Object3D();
+  const instMat = new THREE.Matrix4();
+  for (const { mesh: src, localMatrix } of meshes) {
+    const rawMat = (Array.isArray(src.material) ? src.material[0] : src.material) as THREE.MeshStandardMaterial;
+    if (!rawMat || !rawMat.isMeshStandardMaterial) continue;
+    const mat = rawMat.clone();
+    const fam = (rawMat.userData?.material_family as string) || 'stone_moss';
+    mat.userData = { ...rawMat.userData, material_family: fam };
     if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
     if (mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-    applyDeathsDoorShader(mat, { family: fam, cutaway: enableCutaway ? cutaway : undefined });
+    if (fam === 'crystal_teal') {
+      mat.emissive.set('#41D4D1');
+      mat.emissiveIntensity = 0.95;
+    } else if (fam === 'lantern_amber') {
+      mat.emissive.set('#F3AF65');
+      mat.emissiveIntensity = 1.65;
+    }
+    applyDeathsDoorShader(mat, {
+      family: fam,
+      cutaway: enableCutaway ? cutaway : undefined,
+      rimStrength: fam === 'crystal_teal' ? 0.25 : 0.0,
+      rimColor: fam === 'crystal_teal' ? '#41D4D1' : '#F7EAD6',
+    });
 
     const im = new THREE.InstancedMesh(src.geometry, mat, placements.length);
     im.castShadow = true;
     im.receiveShadow = true;
-    const dummy = new THREE.Object3D();
-    placements.forEach((p, idx) => {
+    for (let idx = 0; idx < placements.length; idx++) {
+      const p = placements[idx];
       dummy.position.set(p.pos[0], p.pos[1], p.pos[2]);
       dummy.rotation.set(0, p.rotY, 0);
       dummy.scale.set(p.scale[0], p.scale[1], p.scale[2]);
       dummy.updateMatrix();
-      im.setMatrixAt(idx, dummy.matrix);
-    });
+      instMat.multiplyMatrices(dummy.matrix, localMatrix);
+      im.setMatrixAt(idx, instMat);
+    }
     im.instanceMatrix.needsUpdate = true;
     parent.add(im);
-    return;
-  }
-
-  // Multi-material prop: clone styled template cleanly
-  const styled = template.clone(true);
-  styleGlbScene(styled, cutaway, enableCutaway);
-  for (const p of placements) {
-    const inst = styled.clone(true);
-    inst.position.set(p.pos[0], p.pos[1], p.pos[2]);
-    inst.rotation.set(0, p.rotY, 0);
-    inst.scale.set(p.scale[0], p.scale[1], p.scale[2]);
-    parent.add(inst);
   }
 }
 
@@ -316,6 +291,9 @@ export function buildDeathsDoorWorld(
   if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
     const loader = new GLTFLoader();
     const assetIds = [
+      'wall_stone_stack_01',
+      'wall_stone_stack_02',
+      'rock_outcrop_01',
       'rock_moss_01',
       'rock_moss_ai_01',
       'rock_pillar_01',
@@ -340,6 +318,55 @@ export function buildDeathsDoorWorld(
     ).then((entries) => {
       const lib = new Map<string, THREE.Group | null>(entries);
 
+      // 0. Sculpted Stacked-Rock Perimeter & Room Walls replacing flat box slabs!
+      const wallA = lib.get('wall_stone_stack_01');
+      const wallB = lib.get('wall_stone_stack_02') ?? wallA;
+      if (wallA) {
+        const spotsA: Placement[] = [];
+        const spotsB: Placement[] = [];
+        let segIdx = 0;
+        for (const seg of manifest.wallSegments) {
+          const dx = seg.bx - seg.ax;
+          const dz = seg.bz - seg.az;
+          const len = Math.hypot(dx, dz);
+          if (len < 0.05) continue;
+          const yaw = -Math.atan2(dz, dx);
+          // Tile cleanly on ~2.0m pitch with gentle scale fit so stacked stones interlock across corners
+          const totalSpan = len + seg.radius * 1.4;
+          const count = Math.max(1, Math.round(totalSpan / 2.0));
+          const stepLen = totalSpan / count;
+          const ux = dx / len;
+          const uz = dz / len;
+          const startX = seg.ax - ux * seg.radius * 0.7;
+          const startZ = seg.az - uz * seg.radius * 0.7;
+          const scaleX = Math.max(0.75, stepLen / 2.04);
+          const scaleZ = Math.max(0.85, (seg.radius * 2.15) / 0.96);
+
+          for (let k = 0; k < count; k++) {
+            const px = startX + ux * ((k + 0.5) * stepLen);
+            const pz = startZ + uz * ((k + 0.5) * stepLen);
+            const hash = Math.abs(Math.imul(segIdx * 31 + k * 17 + 13, 2654435761)) >>> 0;
+            const flip = (hash & 1) === 1 ? Math.PI : 0;
+            const hJitter = 0.95 + ((hash >>> 4) % 12) * 0.01;
+            const placement: Placement = {
+              pos: [px, 0, pz],
+              rotY: yaw + flip,
+              scale: [scaleX, (seg.height / 3.0) * hJitter, scaleZ],
+            };
+            if (((hash >>> 1) & 1) === 0 || !wallB) {
+              spotsA.push(placement);
+            } else {
+              spotsB.push(placement);
+            }
+          }
+          segIdx++;
+        }
+        addInstancedOrCloned(group, wallA, spotsA, cutawayUniforms, true);
+        if (wallB && wallB !== wallA && spotsB.length > 0) {
+          addInstancedOrCloned(group, wallB, spotsB, cutawayUniforms, true);
+        }
+      }
+
       // A. Ruined Stone Arches cleanly framing major room doorways
       const archTpl = lib.get('arch_ruin_01');
       if (archTpl) {
@@ -351,7 +378,8 @@ export function buildDeathsDoorWorld(
           seen.add(key);
           // axis === 'z' connects rooms along Z (walk N/S, arch spans X -> rotY=0); axis === 'x' spans Z -> rotY=PI/2
           const rotY = d.axis === 'z' ? 0 : Math.PI * 0.5;
-          archSpots.push({ pos: [d.x, 0, d.z], rotY, scale: [1.02, 1.0, 1.0] });
+          const widthScale = Math.max(0.95, (d.width + 0.4) / 4.2);
+          archSpots.push({ pos: [d.x, 0, d.z], rotY, scale: [widthScale, Math.min(1.22, 0.95 + widthScale * 0.12), 1.08] });
         }
         addInstancedOrCloned(group, archTpl, archSpots, cutawayUniforms, true);
       }
@@ -367,49 +395,70 @@ export function buildDeathsDoorWorld(
         addInstancedOrCloned(group, brazierTpl, bSpots);
       }
 
-      // C. Sculpted Mossy Pillars sheathing every gameplay pillar for authentic Death's Door stonework
+      // C. Natural Sculpted Rock Outcrops (open grounds) & Mossy Pillars (ruin chambers)
+      const outcropTpl = lib.get('rock_outcrop_01');
       const pillarTpl = lib.get('rock_pillar_01');
-      if (pillarTpl) {
-        const pSpots: Placement[] = manifest.pillars.map((p, i) => ({
-          pos: [p.x, 0, p.z],
-          rotY: i * 1.15,
-          scale: [p.radius * 1.15, 0.92, p.radius * 1.15],
-        }));
-        addInstancedOrCloned(group, pillarTpl, pSpots, cutawayUniforms, true);
+      const outcropSpots: Placement[] = [];
+      const pillarSpots: Placement[] = [];
+      manifest.pillars.forEach((p, i) => {
+        const isChamberPillar = p.roomId !== 0;
+        if (!isChamberPillar && outcropTpl) {
+          outcropSpots.push({
+            pos: [p.x, 0, p.z],
+            rotY: i * 1.37,
+            scale: [p.radius * 1.06, 0.88 + (i % 3) * 0.10, p.radius * 1.06],
+          });
+        } else if (pillarTpl) {
+          pillarSpots.push({
+            pos: [p.x, 0, p.z],
+            rotY: i * 1.15,
+            scale: [p.radius * 1.12, 0.92, p.radius * 1.12],
+          });
+        }
+      });
+      if (outcropTpl && outcropSpots.length > 0) {
+        addInstancedOrCloned(group, outcropTpl, outcropSpots, cutawayUniforms, true);
+      }
+      if (pillarTpl && pillarSpots.length > 0) {
+        addInstancedOrCloned(group, pillarTpl, pillarSpots, cutawayUniforms, true);
       }
 
-      // D. Explorer's Landing Camp (start room): Pitched Canvas Tent + Crates + Barrels + Warm Amber Lanterns
+      // D. Explorer's Landing Camp anchored cleanly around playerStart (clear of south stacked rock wall!)
       const startRoom = manifest.rooms.find((r) => r.role === 'start');
       if (startRoom) {
+        const px = manifest.playerStart.x;
+        const pz = manifest.playerStart.z;
+        const campZ = Math.min(startRoom.maxZ - 4.2, pz + 2.8);
+        const tx = Math.max(startRoom.minX + 3.5, px - 5.2);
+        const tz = campZ;
         const tentTpl = lib.get('tent_camp_01');
-        const tx = startRoom.minX + 3.1;
-        const tz = startRoom.maxZ - 3.3;
         if (tentTpl) {
-          addInstancedOrCloned(group, tentTpl, [{ pos: [tx, 0, tz], rotY: 0.45, scale: [0.88, 0.88, 0.88] }]);
+          addInstancedOrCloned(group, tentTpl, [{ pos: [tx, 0, tz], rotY: 0.42, scale: [0.95, 0.95, 0.95] }]);
         }
         const lanternTpl = lib.get('lantern_amber_01');
         if (lanternTpl) {
           addInstancedOrCloned(group, lanternTpl, [
-            { pos: [tx + 2.2, 0, tz - 0.6], rotY: 0.3, scale: [1.25, 1.25, 1.25] },
-            { pos: [startRoom.maxX - 2.0, 0, startRoom.maxZ - 2.2], rotY: 1.1, scale: [1.25, 1.25, 1.25] },
+            { pos: [tx + 2.4, 0, tz - 0.9], rotY: 0.3, scale: [1.25, 1.25, 1.25] },
+            { pos: [px + 4.4, 0, campZ - 0.8], rotY: 1.1, scale: [1.25, 1.25, 1.25] },
           ]);
-          const campLight = new THREE.PointLight('#F3AF65', 5.5, 12.0, 1.6);
-          campLight.position.set(tx + 2.1, 1.5, tz - 0.5);
+          const campLight = new THREE.PointLight('#F3AF65', 6.2, 14.5, 1.5);
+          campLight.position.set(tx + 2.2, 1.6, tz - 0.8);
           group.add(campLight);
-          accentLights.push({ light: campLight, baseIntensity: 5.5, phase: 0.4 });
+          accentLights.push({ light: campLight, baseIntensity: 6.2, phase: 0.4 });
         }
         const crateTpl = lib.get('crate_wood_01');
         if (crateTpl) {
           addInstancedOrCloned(group, crateTpl, [
-            { pos: [startRoom.maxX - 1.6, 0, startRoom.maxZ - 1.5], rotY: 0.25, scale: [1.05, 1.05, 1.05] },
-            { pos: [startRoom.maxX - 2.5, 0, startRoom.maxZ - 1.3], rotY: -0.18, scale: [0.92, 0.92, 0.92] },
+            { pos: [px + 5.6, 0, campZ + 0.5], rotY: 0.25, scale: [1.05, 1.05, 1.05] },
+            { pos: [px + 4.6, 0, campZ + 0.8], rotY: -0.18, scale: [0.92, 0.92, 0.92] },
+            { pos: [tx - 1.9, 0, tz + 0.6], rotY: 0.62, scale: [0.96, 0.96, 0.96] },
           ]);
         }
         const barrelTpl = lib.get('barrel_wood_01');
         if (barrelTpl) {
           addInstancedOrCloned(group, barrelTpl, [
-            { pos: [startRoom.minX + 1.4, 0, startRoom.minZ + 2.0], rotY: 0.5, scale: [1.1, 1.1, 1.1] },
-            { pos: [startRoom.minX + 2.1, 0, startRoom.minZ + 1.5], rotY: 1.7, scale: [1.0, 1.0, 1.0] },
+            { pos: [tx - 1.6, 0, tz - 1.2], rotY: 0.5, scale: [1.1, 1.1, 1.1] },
+            { pos: [px + 6.4, 0, campZ - 0.3], rotY: 1.7, scale: [1.0, 1.0, 1.0] },
           ]);
         }
       }

@@ -129,8 +129,11 @@ export class GltfActorLibrary {
     const pending = this.inflight.get(archetype);
     if (pending) return pending;
 
+    const useProceduralV2 =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('v2chars') === '1';
     const url =
-      this.theme.id === 'deaths_door'
+      this.theme.id === 'deaths_door' && useProceduralV2
         ? DEATHS_DOOR_ARCHETYPE_URLS[archetype]
         : ARCHETYPE_URLS[archetype];
     const promise = this.loader
@@ -181,8 +184,11 @@ export class GltfActorLibrary {
     const root = new THREE.Group();
     root.name = `gltf_${archetype}`;
 
-    // KayKit characters are ~2.30m tall; Death's Door v2.0 characters are built natively at ~2.0m heroic scale.
-    const baseScale = (this.theme.id === 'deaths_door' ? 1.0 : 0.89) * actorScale;
+    const useProceduralV2 =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('v2chars') === '1';
+    // Smooth sculpted CC0 KayKit characters are ~2.30m tall; scale cleanly to ~2.05m heroic gameplay height.
+    const baseScale = (this.theme.id === 'deaths_door' && useProceduralV2 ? 1.0 : 0.90) * actorScale;
     cloned.scale.setScalar(baseScale);
     root.add(cloned);
 
@@ -208,6 +214,17 @@ export class GltfActorLibrary {
           mat.userData = { ...srcMat.userData, material_family: fam };
           if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
           if (mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+          if (!useProceduralV2) {
+            // Re-tune smooth sculpted CC0 characters into calm matte Death's Door tonal harmony
+            mat.roughness = 0.78;
+            mat.metalness = 0.14;
+            mat.flatShading = false;
+            if (!isHero) {
+              mat.color.multiply(new THREE.Color('#9ea2b0'));
+            } else {
+              mat.color.multiply(new THREE.Color('#ece8df'));
+            }
+          }
           // Preserve baked glowing weapon/crystal/core emissives on rest state
           if (fam === 'enemy_glow' || fam === 'crystal_teal' || fam === 'lantern_amber') {
             mat.userData.baseEmissiveHex = mat.emissive.getHex();
@@ -219,7 +236,7 @@ export class GltfActorLibrary {
             mossStrength: fam === 'stone_moss' ? 0.35 : 0.0,
             worldPatchStrength: 0.0,
             baseContactHeight: 0.0,
-            rimStrength: isHero ? 0.38 : 0.28,
+            rimStrength: isHero ? 0.42 : 0.32,
             rimColor: isHero ? '#F7EAD6' : '#EA665D',
             shadowTint: this.theme.shadowTint,
             variantTag: `dd_char_${isHero ? 'hero' : 'foe'}`,

@@ -5,7 +5,7 @@ import { type CutawayUniforms } from './cutaway';
 import { applyChiaroscuroShader } from './stylizedShader';
 import { applyDeathsDoorShader } from './deathsDoorShader';
 import {
-  createDeathsDoorFloorTexture,
+  createDeathsDoorFloorTextures,
   createVaultbreakersFloorTexture,
   getArtTheme,
   type ArtThemeConfig,
@@ -241,6 +241,11 @@ export function buildDungeon(
   };
 
   const isDeathsDoor = theme.id === 'deaths_door';
+  const ddFloorTex = isDeathsDoor ? createDeathsDoorFloorTextures() : null;
+  if (ddFloorTex) {
+    textures.push(ddFloorTex.map, ddFloorTex.bumpMap);
+  }
+
   const paintedStoneAlbedo = isDeathsDoor
     ? null
     : loadHandPaintedTex(
@@ -257,19 +262,24 @@ export function buildDungeon(
       );
 
   const fallbackFlagstone = isDeathsDoor
-    ? createDeathsDoorFloorTexture()
+    ? ddFloorTex?.map ?? null
     : paintedStoneAlbedo ??
       (theme.id === 'vaultbreakers' ? createVaultbreakersFloorTexture() : createFlagstoneTexture());
-  if (fallbackFlagstone && fallbackFlagstone !== paintedStoneAlbedo) textures.push(fallbackFlagstone);
+  if (fallbackFlagstone && fallbackFlagstone !== paintedStoneAlbedo && fallbackFlagstone !== ddFloorTex?.map) {
+    textures.push(fallbackFlagstone);
+  }
 
-  const floorGeo = trackGeo(new THREE.BoxGeometry(manifest.tileSize, 0.16, manifest.tileSize));
   const floorMatOpts: THREE.MeshStandardMaterialParameters = {
     roughness: isDeathsDoor ? 0.90 : theme.id === 'vaultbreakers' ? 0.84 : 0.88,
     metalness: isDeathsDoor ? 0.02 : 0.05,
     flatShading: !isDeathsDoor && theme.id !== 'vaultbreakers',
+    vertexColors: isDeathsDoor,
   };
   if (fallbackFlagstone) floorMatOpts.map = fallbackFlagstone;
-  if (paintedStoneBump) {
+  if (isDeathsDoor && ddFloorTex?.bumpMap) {
+    floorMatOpts.bumpMap = ddFloorTex.bumpMap;
+    floorMatOpts.bumpScale = 0.065;
+  } else if (paintedStoneBump) {
     floorMatOpts.bumpMap = paintedStoneBump;
     floorMatOpts.bumpScale = theme.id === 'vaultbreakers' ? 0.045 : 0.035;
   }
@@ -277,8 +287,8 @@ export function buildDungeon(
     isDeathsDoor
       ? applyDeathsDoorShader(flatMat('#ffffff', floorMatOpts), {
           family: 'stone_ruin',
-          mossStrength: 0.16,
-          worldPatchStrength: 0.12,
+          mossStrength: 0.14,
+          worldPatchStrength: 0.10,
           baseContactHeight: 0.0,
           shadowTint: theme.shadowTint,
           variantTag: 'dd_floor',
@@ -289,27 +299,89 @@ export function buildDungeon(
           variantTag: `floor_${theme.id}`,
         })
   );
-  const floorMesh = new THREE.InstancedMesh(floorGeo, floorMat, manifest.floorTiles.length);
-  floorMesh.receiveShadow = true;
 
-  for (let i = 0; i < manifest.floorTiles.length; i++) {
-    const tile = manifest.floorTiles[i];
-    dummy.position.set(tile.x, -0.08, tile.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(tile.w / manifest.tileSize, 1, tile.d / manifest.tileSize);
-    dummy.updateMatrix();
-    floorMesh.setMatrixAt(i, dummy.matrix);
+  if (isDeathsDoor) {
+    // Seamless single-draw-call merged floor with continuous world-space XZ UVs (zero 2m tile seams!)
+    const tileCount = manifest.floorTiles.length;
+    const uvScale = 1 / 7.2; // 7.2m world tile -> ~2.55m diagonal weathered stone slabs!
+    const positions = new Float32Array(tileCount * 6 * 3);
+    const normals = new Float32Array(tileCount * 6 * 3);
+    const uvs = new Float32Array(tileCount * 6 * 2);
+    const colors = new Float32Array(tileCount * 6 * 3);
 
-    const tint = theme.roomFloors[tile.role] ?? theme.roomFloors.fight;
-    const checker = (Math.round(tile.x / manifest.tileSize) + Math.round(tile.z / manifest.tileSize)) & 1;
-    // Keep subtle per-room tint without noisy checker contrast when hand-painted stone albedo is active
-    color.set(paintedStoneAlbedo ? tint.base : checker ? tint.alt : tint.base);
-    if (paintedStoneAlbedo) {
-      color.lerp(new THREE.Color('#ffffff'), theme.id === 'vaultbreakers' ? 0.56 : 0.48);
+    for (let i = 0; i < tileCount; i++) {
+      const tile = manifest.floorTiles[i];
+      const x0 = tile.x - tile.w * 0.5;
+      const x1 = tile.x + tile.w * 0.5;
+      const z0 = tile.z - tile.d * 0.5;
+      const z1 = tile.z + tile.d * 0.5;
+      const tint = theme.roomFloors[tile.role] ?? theme.roomFloors.fight;
+      color.set(tint.base);
+
+      // Two CCW upward-facing triangles: (x0,z0)-(x0,z1)-(x1,z1) and (x0,z0)-(x1,z1)-(x1,z0)
+      const verts: [number, number][] = [
+        [x0, z0],
+        [x0, z1],
+        [x1, z1],
+        [x0, z0],
+        [x1, z1],
+        [x1, z0],
+      ];
+      for (let v = 0; v < 6; v++) {
+        const vx = verts[v][0];
+        const vz = verts[v][1];
+        const pIdx = (i * 6 + v) * 3;
+        const uIdx = (i * 6 + v) * 2;
+        positions[pIdx] = vx;
+        positions[pIdx + 1] = 0.0;
+        positions[pIdx + 2] = vz;
+        normals[pIdx] = 0;
+        normals[pIdx + 1] = 1;
+        normals[pIdx + 2] = 0;
+        uvs[uIdx] = vx * uvScale;
+        uvs[uIdx + 1] = vz * uvScale;
+        colors[pIdx] = color.r;
+        colors[pIdx + 1] = color.g;
+        colors[pIdx + 2] = color.b;
+      }
     }
-    floorMesh.setColorAt(i, color);
+
+    const mergedFloorGeo = trackGeo(new THREE.BufferGeometry());
+    mergedFloorGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    mergedFloorGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    mergedFloorGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    mergedFloorGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const ddFloorMesh = new THREE.Mesh(mergedFloorGeo, floorMat);
+    ddFloorMesh.name = 'dungeon_floors_organic';
+    ddFloorMesh.receiveShadow = true;
+    group.add(ddFloorMesh);
+    drawCalls += 1;
+    totalTriangles += tileCount * 2;
+  } else {
+    const floorGeo = trackGeo(new THREE.BoxGeometry(manifest.tileSize, 0.16, manifest.tileSize));
+    const floorMesh = new THREE.InstancedMesh(floorGeo, floorMat, manifest.floorTiles.length);
+    floorMesh.receiveShadow = true;
+
+    for (let i = 0; i < manifest.floorTiles.length; i++) {
+      const tile = manifest.floorTiles[i];
+      dummy.position.set(tile.x, -0.08, tile.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(tile.w / manifest.tileSize, 1, tile.d / manifest.tileSize);
+      dummy.updateMatrix();
+      floorMesh.setMatrixAt(i, dummy.matrix);
+
+      const tint = theme.roomFloors[tile.role] ?? theme.roomFloors.fight;
+      const checker = (Math.round(tile.x / manifest.tileSize) + Math.round(tile.z / manifest.tileSize)) & 1;
+      // Keep subtle per-room tint without noisy checker contrast when hand-painted stone albedo is active
+      color.set(paintedStoneAlbedo ? tint.base : checker ? tint.alt : tint.base);
+      if (paintedStoneAlbedo) {
+        color.lerp(new THREE.Color('#ffffff'), theme.id === 'vaultbreakers' ? 0.56 : 0.48);
+      }
+      floorMesh.setColorAt(i, color);
+    }
+    registerInstanced(floorMesh, 'dungeon_floors');
   }
-  registerInstanced(floorMesh, 'dungeon_floors');
 
   // ---------------------------------------------------------------------------
   // 2 & 3. Beveled half-height walls + dark stone top-caps (2 InstancedMeshes)
@@ -423,8 +495,10 @@ export function buildDungeon(
     dummy.updateMatrix();
     wallCapMesh.setMatrixAt(i, dummy.matrix);
   }
-  registerInstanced(wallMesh, 'dungeon_walls');
-  registerInstanced(wallCapMesh, 'dungeon_wall_caps');
+  if (!isDeathsDoor) {
+    registerInstanced(wallMesh, 'dungeon_walls');
+    registerInstanced(wallCapMesh, 'dungeon_wall_caps');
+  }
 
   // ---------------------------------------------------------------------------
   // 4 & 5. Stone pillars + brass rune rings (2 InstancedMeshes with cutaway)
@@ -490,8 +564,8 @@ export function buildDungeon(
     }
     if (!isDeathsDoor) {
       registerInstanced(pillarMesh, 'dungeon_pillars');
+      registerInstanced(runeMesh, 'dungeon_pillar_runes');
     }
-    registerInstanced(runeMesh, 'dungeon_pillar_runes');
   }
 
   // ---------------------------------------------------------------------------
@@ -540,7 +614,9 @@ export function buildDungeon(
         doorMesh.setColorAt(i * 3 + 1 + side, color);
       }
     }
-    registerInstanced(doorMesh, 'dungeon_doorways');
+    if (!isDeathsDoor) {
+      registerInstanced(doorMesh, 'dungeon_doorways');
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -589,7 +665,9 @@ export function buildDungeon(
       dummy.updateMatrix();
       brazierFlameMesh.setMatrixAt(i, dummy.matrix);
     }
-    registerInstanced(standMesh, 'dungeon_brazier_stands');
+    if (!isDeathsDoor) {
+      registerInstanced(standMesh, 'dungeon_brazier_stands');
+    }
     registerInstanced(brazierFlameMesh, 'dungeon_brazier_flames');
   }
 

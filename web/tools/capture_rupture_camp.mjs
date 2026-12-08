@@ -68,50 +68,57 @@ async function main() {
       console.log(`CAPTURED ${filename} | room="${t.roomName}" calls=${t.drawCalls} tris=${t.triangles} actors=${t.actors.length}`);
     };
 
-    // Shot 1: Explorer's Landing Camp (Knight hero, tent, crates, lanterns, chest)
+    // Shot 1: Explorer's Landing Camp opening straight into The Rupture Grounds (Knight hero, tent, lanterns, crates, rock walls)
     await snap('rupture_camp_01_camp_1920x1080.png', () => {
       const api = window.__riftide;
       api.selectClass('player');
       api.setManualStep(true);
-      api.teleportHero(-1.2, 23.2);
+      api.teleportHero(-0.6, 14.5);
       api.stepTicks(8, { moveX: 0, moveZ: -0.2, aimYaw: 0 });
     });
 
-    // Shot 2: Sunken Flagstone Courtyard active combat (Knight swinging mid-attack!)
+    // Shot 2: Open-world Rupture Grounds combat around natural sculpted rock outcrops (Knight swinging mid-attack!)
     await snap('rupture_camp_02_courtyard_knight_1920x1080.png', () => {
       const api = window.__riftide;
-      api.teleportHero(-0.8, 2.2);
+      api.teleportHero(-1.2, 4.2);
       api.stepTicks(6, { moveX: 0, moveZ: -1, aimYaw: 0 });
       api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: -0.25, cmdMask: 1 << 0 });
     });
 
-    // Shot 3: Teal Crystal Pool Cove (Mage/Wizard hero + crystal pool + mushrooms + Acolyte!)
+    // Shot 3: Teal Crystal Shrine side room (Mage/Wizard hero + crystal pool + mushrooms + stacked rock walls!)
     await snap('rupture_camp_03_crystal_cove_mage_1920x1080.png', () => {
       const api = window.__riftide;
       api.selectClass('wizard');
       api.setManualStep(true);
-      api.teleportHero(-19.5, 0.2);
+      api.teleportHero(-27.0, 0.2);
       api.stepTicks(12, { moveX: -0.5, moveZ: 0, aimYaw: -Math.PI * 0.5 });
       api.stepTicks(6, { moveX: 0, moveZ: 0, aimYaw: -Math.PI * 0.5, cmdMask: 1 << 0 });
     });
 
-    // Shot 4: The Rupture Sanctum (Ranger/z_archer facing Boss Cavern Warden + Extraction Seam!)
+    // Shot 4: The Rupture Sanctum (Ranger/z_archer facing Boss Cavern Warden + sculpted chamber pillars + Extraction Seam!)
     await snap('rupture_camp_04_sanctum_ranger_1920x1080.png', () => {
       const api = window.__riftide;
       api.selectClass('z_archer');
       api.setManualStep(true);
-      api.teleportHero(0.0, -23.5);
+      api.teleportHero(0.0, -22.5);
       api.stepTicks(10, { moveX: 0, moveZ: -0.5, aimYaw: 0 });
       api.stepTicks(6, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 0 });
     });
 
-    // Shot 5: 1280x720 Laptop check
+    // Shot 5: Full open-world layout overview (showing huge open Rupture Grounds + 3 side chambers!)
+    await snap('rupture_camp_07_overview_1920x1080.png', () => {
+      const api = window.__riftide;
+      api.setCameraOverview(true);
+    });
+    await page.evaluate(() => window.__riftide.setCameraOverview(false));
+
+    // Shot 6: 1280x720 Laptop check
     await page.setViewportSize({ width: 1280, height: 720 });
     await snap('rupture_camp_05_laptop_1280x720.png', () => {
       const api = window.__riftide;
       api.selectClass('player');
       api.setManualStep(true);
-      api.teleportHero(0.0, 2.5);
+      api.teleportHero(0.0, 3.5);
       api.stepTicks(4, { moveX: 0, moveZ: -0.2, aimYaw: 0 });
     });
 

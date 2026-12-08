@@ -1,0 +1,132 @@
+{
+  "id": "mushroom_glow_01",
+  "route": "procedural",
+  "seed": 863,
+  "brief": "Cluster of three whimsical Death's Door style glowing teal cave mushrooms on mossy stone",
+  "target_dimensions_m": [
+    0.75,
+    0.7,
+    0.65
+  ],
+  "measured_dimensions_m": [
+    0.735,
+    0.62,
+    0.648
+  ],
+  "material_families": [
+    "crystal_teal",
+    "stone_moss",
+    "stone_ruin"
+  ],
+  "style_version": "2.0",
+  "masks": {
+    "orm": "R=AO,G=Roughness,B=Metallic (Linear)",
+    "basecolor": "Neutral Albedo sRGB (zero baked directional shadows)",
+    "normal": "OpenGL Tangent-Space Normal (Linear)",
+    "uv_set": 0
+  },
+  "source_blend": "asset_pipeline/assets/mushroom_glow_01/source/asset.blend",
+  "source_raw_glb": null,
+  "input_sha256": null,
+  "textures": {
+    "stone_moss": {
+      "basecolor": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_stone_moss_basecolor.png",
+      "orm": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_stone_moss_orm.png",
+      "normal": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_stone_moss_normal.png"
+    },
+    "stone_ruin": {
+      "basecolor": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_stone_ruin_basecolor.png",
+      "orm": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_stone_ruin_orm.png",
+      "normal": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_stone_ruin_normal.png"
+    },
+    "crystal_teal": {
+      "basecolor": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_crystal_teal_basecolor.png",
+      "orm": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_crystal_teal_orm.png",
+      "normal": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_crystal_teal_normal.png",
+      "emissive": "asset_pipeline/assets/mushroom_glow_01/textures/mushroom_glow_01_crystal_teal_emissive.png"
+    }
+  },
+  "texture_total_bytes": 596333,
+  "preview_neutral": "asset_pipeline/assets/mushroom_glow_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 1200,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/mushroom_glow_01/runtime/lod0.glb",
+      "web_file": "web/public/assets_v2/mushroom_glow_01/lod0.glb",
+      "triangles": 973,
+      "bytes": 670640,
+      "sha256": "77bb1c954597ba371b8e700c524053969b25ff56455c520fc5f34a057e762992"
+    }
+  ],
+  "collision": {
+    "file": "asset_pipeline/assets/mushroom_glow_01/runtime/collision.glb",
+    "triangles": 12,
+    "bounds_m": [
+      0.735,
+      0.62,
+      0.648
+    ],
+    "sha256": "bcc7ed185b676e4d96b892005e38ad329f33e89076fa9ef9cbdbfb2d58c4940a"
+  },
+  "object_names": [
+    "mushroom_glow_01_base",
+    "mushroom_glow_01_stalks",
+    "mushroom_glow_01_caps"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 973,
+    "vertices": 1963,
+    "materials_count": 3,
+    "textures_count": 10,
+    "images_count": 10,
+    "bounds_gltf_xyz_m": [
+      0.735,
+      0.648,
+      0.62
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      -0.019,
+      -0.011
+    ],
+    "bytes": 670640,
+    "materials": [
+      {
+        "name": "mat_stone_moss",
+        "material_family": "stone_moss",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_crystal_teal",
+        "material_family": "crystal_teal",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      },
+      {
+        "name": "mat_stone_ruin",
+        "material_family": "stone_ruin",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

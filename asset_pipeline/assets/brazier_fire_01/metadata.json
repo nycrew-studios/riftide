@@ -1,0 +1,141 @@
+{
+  "id": "brazier_fire_01",
+  "route": "procedural",
+  "seed": 823,
+  "brief": "Chunky stone pedestal and forged iron fire brazier bowl with glowing amber coals",
+  "target_dimensions_m": [
+    0.85,
+    0.85,
+    1.15
+  ],
+  "measured_dimensions_m": [
+    0.924,
+    0.924,
+    1.219
+  ],
+  "material_families": [
+    "stone_ruin",
+    "iron_dark",
+    "lantern_amber"
+  ],
+  "style_version": "2.0",
+  "masks": {
+    "orm": "R=AO,G=Roughness,B=Metallic (Linear)",
+    "basecolor": "Neutral Albedo sRGB (zero baked directional shadows)",
+    "normal": "OpenGL Tangent-Space Normal (Linear)",
+    "uv_set": 0
+  },
+  "source_blend": "asset_pipeline/assets/brazier_fire_01/source/asset.blend",
+  "source_raw_glb": null,
+  "input_sha256": null,
+  "textures": {
+    "stone_ruin": {
+      "basecolor": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_stone_ruin_basecolor.png",
+      "orm": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_stone_ruin_orm.png",
+      "normal": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_stone_ruin_normal.png"
+    },
+    "iron_dark": {
+      "basecolor": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_iron_dark_basecolor.png",
+      "orm": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_iron_dark_orm.png",
+      "normal": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_iron_dark_normal.png"
+    },
+    "lantern_amber": {
+      "basecolor": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_lantern_amber_basecolor.png",
+      "orm": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_lantern_amber_orm.png",
+      "normal": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_lantern_amber_normal.png",
+      "emissive": "asset_pipeline/assets/brazier_fire_01/textures/brazier_fire_01_lantern_amber_emissive.png"
+    }
+  },
+  "texture_total_bytes": 653789,
+  "preview_neutral": "asset_pipeline/assets/brazier_fire_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 1800,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/brazier_fire_01/runtime/lod0.glb",
+      "web_file": "web/public/assets_v2/brazier_fire_01/lod0.glb",
+      "triangles": 1730,
+      "bytes": 749644,
+      "sha256": "b2636d82c18c006dcca2ff57b03198b1182256bec8f91fa4b31bc67d18e2212c"
+    },
+    {
+      "lod": 1,
+      "ratio": 0.55,
+      "file": "asset_pipeline/assets/brazier_fire_01/runtime/lod1.glb",
+      "web_file": "web/public/assets_v2/brazier_fire_01/lod1.glb",
+      "triangles": 949,
+      "bytes": 717876,
+      "sha256": "1b654d21ea5e5d1455098fe820836e48b366ff197d7d53ebda4c66e1a7894738"
+    }
+  ],
+  "collision": {
+    "file": "asset_pipeline/assets/brazier_fire_01/runtime/collision.glb",
+    "triangles": 12,
+    "bounds_m": [
+      0.924,
+      0.924,
+      1.219
+    ],
+    "sha256": "7c005c01bbb4ef2bdcbe3a94f0c96cfe2ae6e08364be7e91f491eba3061ccaac"
+  },
+  "object_names": [
+    "brazier_fire_01_stone",
+    "brazier_fire_01_iron",
+    "brazier_fire_01_coals"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 1730,
+    "vertices": 2492,
+    "materials_count": 3,
+    "textures_count": 10,
+    "images_count": 10,
+    "bounds_gltf_xyz_m": [
+      0.924,
+      1.219,
+      0.924
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 749644,
+    "materials": [
+      {
+        "name": "mat_lantern_amber",
+        "material_family": "lantern_amber",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": true
+      },
+      {
+        "name": "mat_iron_dark",
+        "material_family": "iron_dark",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_stone_ruin",
+        "material_family": "stone_ruin",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "id": "arch_ruin_01",
+  "route": "procedural",
+  "seed": 811,
+  "brief": "Sculptural ruined stone doorway arch with beveled jamb blocks and wedged keystone",
+  "target_dimensions_m": [
+    4.2,
+    0.85,
+    3.4
+  ],
+  "measured_dimensions_m": [
+    4.363,
+    0.969,
+    3.37
+  ],
+  "material_families": [
+    "stone_moss",
+    "stone_ruin"
+  ],
+  "style_version": "2.0",
+  "masks": {
+    "orm": "R=AO,G=Roughness,B=Metallic (Linear)",
+    "basecolor": "Neutral Albedo sRGB (zero baked directional shadows)",
+    "normal": "OpenGL Tangent-Space Normal (Linear)",
+    "uv_set": 0
+  },
+  "source_blend": "asset_pipeline/assets/arch_ruin_01/source/asset.blend",
+  "source_raw_glb": null,
+  "input_sha256": null,
+  "textures": {
+    "stone_moss": {
+      "basecolor": "asset_pipeline/assets/arch_ruin_01/textures/arch_ruin_01_stone_moss_basecolor.png",
+      "orm": "asset_pipeline/assets/arch_ruin_01/textures/arch_ruin_01_stone_moss_orm.png",
+      "normal": "asset_pipeline/assets/arch_ruin_01/textures/arch_ruin_01_stone_moss_normal.png"
+    },
+    "stone_ruin": {
+      "basecolor": "asset_pipeline/assets/arch_ruin_01/textures/arch_ruin_01_stone_ruin_basecolor.png",
+      "orm": "asset_pipeline/assets/arch_ruin_01/textures/arch_ruin_01_stone_ruin_orm.png",
+      "normal": "asset_pipeline/assets/arch_ruin_01/textures/arch_ruin_01_stone_ruin_normal.png"
+    }
+  },
+  "texture_total_bytes": 654780,
+  "preview_neutral": "asset_pipeline/assets/arch_ruin_01/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 3500,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/arch_ruin_01/runtime/lod0.glb",
+      "web_file": "web/public/assets_v2/arch_ruin_01/lod0.glb",
+      "triangles": 1836,
+      "bytes": 721904,
+      "sha256": "2c70cd6b4893551d4d58697f057c88b92a76bc349aebb7ee1a39ccc623fc8277"
+    },
+    {
+      "lod": 1,
+      "ratio": 0.55,
+      "file": "asset_pipeline/assets/arch_ruin_01/runtime/lod1.glb",
+      "web_file": "web/public/assets_v2/arch_ruin_01/lod1.glb",
+      "triangles": 1008,
+      "bytes": 698384,
+      "sha256": "d7b9865704636f5422ae4daa3fbe159c4889d5a84cde4dad903cdf566361b398"
+    }
+  ],
+  "collision": {
+    "file": "asset_pipeline/assets/arch_ruin_01/runtime/collision.glb",
+    "triangles": 12,
+    "bounds_m": [
+      4.363,
+      0.969,
+      3.37
+    ],
+    "sha256": "4abb317f652b6d77bef28b2f1212e230393f3243c00c380c995e09b5d78db6f1"
+  },
+  "object_names": [
+    "arch_ruin_01_blocks",
+    "arch_ruin_01_trim"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 1836,
+    "vertices": 1640,
+    "materials_count": 2,
+    "textures_count": 6,
+    "images_count": 6,
+    "bounds_gltf_xyz_m": [
+      4.363,
+      3.37,
+      0.969
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 721904,
+    "materials": [
+      {
+        "name": "mat_stone_moss",
+        "material_family": "stone_moss",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_stone_ruin",
+        "material_family": "stone_ruin",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

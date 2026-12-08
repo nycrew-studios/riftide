@@ -1,13 +1,20 @@
 import * as THREE from 'three';
 import type { CutawayUniforms } from './cutaway';
+import type { LosUniforms } from './losOcclusion';
 
 export interface ChiaroscuroShaderOptions {
   /** Optional Bayer 4x4 camera-to-hero cutaway uniforms for walls & pillars */
   cutaway?: CutawayUniforms;
+  /** Optional Vaultbreakers-style 2D raycasted LOS wall & rock occlusion uniforms */
+  los?: LosUniforms;
+  /** Minimum ambient visibility inside occluded zones (default 0.05) */
+  losMinAmbient?: number;
   /** Enable per-instance vec4 `aInstEmissive` attribute for hit-flash & poise glow */
   instancedEmissive?: boolean;
   /** 0..1 strength of the stepped 2.5-band cel-shading contrast */
   celStrength?: number;
+  /** Subtle painterly world-space warm/cool tonal variation (0..0.25) */
+  painterlyPatch?: number;
   /** World-space height (m) over which base-contact AO darkens architecture */
   baseAoHeight?: number;
   /** 0..1 darkness of base-contact AO at y = 0 */
@@ -58,22 +65,27 @@ export function applyChiaroscuroShader(
   opts: ChiaroscuroShaderOptions = {}
 ): THREE.MeshStandardMaterial {
   const hasCutaway = Boolean(opts.cutaway);
+  const hasLos = Boolean(opts.los);
+  const losMinAmbient = opts.losMinAmbient ?? 0.05;
   const hasInstEmissive = Boolean(opts.instancedEmissive);
   const celStrength = opts.celStrength ?? 0.65;
+  const painterlyPatch = opts.painterlyPatch ?? 0.0;
   const baseAoHeight = opts.baseAoHeight ?? 0.0;
   const baseAoStrength = opts.baseAoStrength ?? 0.0;
   const rimStrength = opts.rimStrength ?? 0.0;
   const rimColor = new THREE.Color(opts.rimColor ?? '#ffd89e');
   const shadowTint = new THREE.Color(opts.shadowTint ?? '#191d38');
 
-  const needsWorldPos = hasCutaway || baseAoHeight > 0.001;
+  const needsWorldPos = hasCutaway || hasLos || baseAoHeight > 0.001 || painterlyPatch > 0.001;
 
   material.customProgramCacheKey = () =>
     [
-      'riftide-chiaroscuro-v2',
+      'riftide-chiaroscuro-v3',
       hasCutaway ? 'cw1' : 'cw0',
+      hasLos ? 'los1' : 'los0',
       hasInstEmissive ? 'ie1' : 'ie0',
       baseAoHeight > 0.001 ? 'ao1' : 'ao0',
+      painterlyPatch > 0.001 ? 'pp1' : 'pp0',
       rimStrength > 0.001 ? 'rm1' : 'rm0',
       material.vertexColors ? 'vc1' : 'vc0',
       opts.variantTag ?? '',
@@ -81,6 +93,7 @@ export function applyChiaroscuroShader(
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uCelStrength = { value: celStrength };
+    shader.uniforms.uPainterlyPatch = { value: painterlyPatch };
     shader.uniforms.uBaseAoHeight = { value: baseAoHeight };
     shader.uniforms.uBaseAoStrength = { value: baseAoStrength };
     shader.uniforms.uRimStrength = { value: rimStrength };
@@ -92,6 +105,13 @@ export function applyChiaroscuroShader(
       shader.uniforms.uCameraPos = opts.cutaway.uCameraPos;
       shader.uniforms.uCutawayRadius = opts.cutaway.uCutawayRadius;
       shader.uniforms.uEnabled = opts.cutaway.uEnabled;
+    }
+    if (opts.los) {
+      shader.uniforms.uLosTex = opts.los.uLosTex;
+      shader.uniforms.uLosBounds = opts.los.uLosBounds;
+      shader.uniforms.uLosEnabled = opts.los.uLosEnabled;
+      shader.uniforms.uLosShroudColor = opts.los.uLosShroudColor;
+      shader.uniforms.uChLosMinAmbient = { value: losMinAmbient };
     }
 
     // ---- Vertex shader injections ----
@@ -135,6 +155,7 @@ export function applyChiaroscuroShader(
     let fCommon = /* glsl */ `
 #include <common>
 uniform float uCelStrength;
+uniform float uPainterlyPatch;
 uniform float uBaseAoHeight;
 uniform float uBaseAoStrength;
 uniform float uRimStrength;
@@ -154,6 +175,15 @@ uniform vec3 uCameraPos;
 uniform float uCutawayRadius;
 uniform float uEnabled;
 ${BAYER_HELPER_GLSL}
+`;
+    }
+    if (hasLos) {
+      fCommon += /* glsl */ `
+uniform sampler2D uLosTex;
+uniform vec4 uLosBounds;
+uniform float uLosEnabled;
+uniform vec3 uLosShroudColor;
+uniform float uChLosMinAmbient;
 `;
     }
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', fCommon);
@@ -200,6 +230,23 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vInstEmissive.rgb, clamp( vInstEmissiv
       );
     }
 
+    if (painterlyPatch > 0.001) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+#include <map_fragment>
+{
+  float wpA = sin( vStylizedWorldPos.x * 0.27 + vStylizedWorldPos.z * 0.19 ) * cos( vStylizedWorldPos.z * 0.23 - vStylizedWorldPos.x * 0.14 );
+  float wpB = sin( ( vStylizedWorldPos.x - vStylizedWorldPos.z ) * 0.15 + vStylizedWorldPos.y * 0.35 );
+  float wpV = clamp( 0.5 + 0.32 * wpA + 0.18 * wpB, 0.0, 1.0 );
+  vec3 warmWash = vec3( 1.07, 1.02, 0.92 );
+  vec3 coolWash = vec3( 0.88, 0.90, 0.96 );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), mix( coolWash, warmWash, wpV ), uPainterlyPatch );
+}
+`
+      );
+    }
+
     // Apply stepped chiaroscuro cel contrast, cool shadow shift, base AO & Fresnel rim right before output
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
@@ -241,6 +288,26 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vInstEmissive.rgb, clamp( vInstEmissiv
     float rim = smoothstep( 0.42, 0.78, 1.0 - ndv );
     outgoingLight += uRimColor * ( rim * uRimStrength );
   }
+${
+  hasLos
+    ? /* glsl */ `
+  // 5. Real-time Vaultbreakers-style LOS wall & rock shadow occlusion
+  if ( uLosEnabled > 0.5 ) {
+    vec2 losUv = vec2(
+      ( vStylizedWorldPos.x - uLosBounds.x ) * uLosBounds.z,
+      1.0 - ( vStylizedWorldPos.z - uLosBounds.y ) * uLosBounds.w
+    );
+    float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
+    float rawLos = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
+    float losVis = smoothstep( 0.04, 0.88, rawLos );
+    // Suppress emissive & rim glow behind walls/rocks so hidden rooms & blind spots stay honest
+    vec3 occludedBase = ( celDirect + coolIndirect ) * uChLosMinAmbient;
+    vec3 shroudCol = mix( uLosShroudColor, occludedBase + uLosShroudColor * 0.45, 0.55 );
+    outgoingLight = mix( shroudCol, outgoingLight, losVis );
+  }
+`
+    : ''
+}
 }
 #include <opaque_fragment>
 `

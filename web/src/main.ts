@@ -125,28 +125,31 @@ async function bootstrap(): Promise<void> {
   const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, theme.hemiIntensity);
   scene.add(hemi);
 
+  const isDeathsDoor = theme.id === 'deaths_door';
+  const isVaultbreakers = theme.id === 'vaultbreakers';
+  const usesModernPolish = isDeathsDoor || isVaultbreakers;
+
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.position.set(theme.sunPos[0], theme.sunPos[1], theme.sunPos[2]);
   sun.castShadow = true;
-  const shadowRes = theme.id === 'deaths_door' ? 2048 : 1024;
+  const shadowRes = usesModernPolish ? 2048 : 1024;
   sun.shadow.mapSize.set(shadowRes, shadowRes);
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = theme.id === 'deaths_door' ? 0.035 : 0.0;
-  sun.shadow.radius = theme.id === 'deaths_door' ? 2.4 : 1.0;
+  sun.shadow.normalBias = usesModernPolish ? 0.035 : 0.0;
+  sun.shadow.radius = usesModernPolish ? 2.4 : 1.0;
   Object.assign(sun.shadow.camera, {
-    left: theme.id === 'deaths_door' ? -36 : -28,
-    right: theme.id === 'deaths_door' ? 36 : 28,
-    top: theme.id === 'deaths_door' ? 36 : 28,
-    bottom: theme.id === 'deaths_door' ? -36 : -28,
+    left: usesModernPolish ? -38 : -28,
+    right: usesModernPolish ? 38 : 28,
+    top: usesModernPolish ? 38 : 28,
+    bottom: usesModernPolish ? -38 : -28,
     near: 2,
     far: 105,
   });
   scene.add(sun);
   scene.add(sun.target);
 
-  const isDeathsDoor = theme.id === 'deaths_door';
   let postFx: PostProcessingPipeline | null = null;
-  if (isDeathsDoor) {
+  if (usesModernPolish) {
     postFx = createPostProcessing(renderer, scene, camera, window.innerWidth, window.innerHeight, true);
   }
 
@@ -161,10 +164,17 @@ async function bootstrap(): Promise<void> {
   sim.init(posesBundleText);
   sim.loadLevel(arenaJsonText);
 
-  // 3. Build 3D World, Cutaway Shader, Vaultbreakers-style LOS Occlusion, Fog-of-War, Debug Overlay, Actors, VFX, Audio
+  // 3. Build 3D World, Cutaway Shader, Vaultbreakers-style LOS Wall+Rock Occlusion, Fog-of-War, Debug Overlay, Actors, VFX, Audio
   const cutawayUniforms = createCutawayUniforms(2.8);
-  const losOcclusion: LosOcclusionController | undefined = isDeathsDoor
-    ? createLosOcclusion(visualManifest.wallSegments, visualManifest.bounds, true, '#0e131d')
+  const losShroudHex = isVaultbreakers ? '#110d17' : '#0e131d';
+  const losOcclusion: LosOcclusionController | undefined = usesModernPolish
+    ? createLosOcclusion(
+        visualManifest.wallSegments,
+        visualManifest.bounds,
+        true,
+        losShroudHex,
+        visualManifest.pillars
+      )
     : undefined;
   if (losOcclusion) {
     losOcclusion.update(visualManifest.playerStart.x, visualManifest.playerStart.z, true);
@@ -172,7 +182,7 @@ async function bootstrap(): Promise<void> {
   const dungeon = buildDungeon(visualManifest, cutawayUniforms, theme, losOcclusion);
   scene.add(dungeon.group);
 
-  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, isDeathsDoor);
+  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, usesModernPolish);
   scene.add(fog.group);
 
   const debugOverlay = createDebugOverlay(visualManifest, isDebugCollidersEnabledFromUrl());
@@ -335,10 +345,10 @@ async function bootstrap(): Promise<void> {
   };
 
   const toggleVisionOverlay = () => {
-    if (isDeathsDoor && losOcclusion) {
+    if (usesModernPolish && losOcclusion) {
       const on = losOcclusion.toggle();
       fog.setWallLosOcclusion(on);
-      showBanner(on ? 'LOS WALL OCCLUSION · ENABLED' : 'LOS WALL OCCLUSION · OPEN VISION', 1.2);
+      showBanner(on ? 'LOS SHADOWS · ENABLED' : 'LOS SHADOWS · OPEN VISION', 1.2);
     } else {
       const on = fog.toggleTorchFog();
       showBanner(on ? 'TORCH FOG · ENABLED' : 'TORCH FOG · OPEN VISION', 1.2);
@@ -372,7 +382,7 @@ async function bootstrap(): Promise<void> {
       if (phase === 'pick' && classes[idx]) startRaid(classes[idx]);
     },
     onZoomDelta: (delta) => {
-      if (isDeathsDoor || cameraTuner.isOpen()) {
+      if (usesModernPolish || cameraTuner.isOpen()) {
         cameraTuner.applyZoomDelta(delta);
       } else {
         camZoomTarget = Math.max(CAM_ZOOM_MIN, Math.min(CAM_ZOOM_MAX, camZoomTarget + delta));
@@ -765,10 +775,10 @@ async function bootstrap(): Promise<void> {
       camAimPan.x += (targetAimPan.x - camAimPan.x) * panAlpha;
       camAimPan.z += (targetAimPan.z - camAimPan.z) * panAlpha;
 
-      // Aspect-parity scaling keeps 38.0m horizontal width fair between 16:9 desktop & ultrawide phones
+      // Aspect-parity scaling keeps horizontal width fair between 16:9 desktop & ultrawide phones
       const aspect = Math.max(0.5, window.innerWidth / Math.max(1, window.innerHeight));
       const aspectParity = Math.min(1.0, (16 / 9) / aspect);
-      const useTuner = isDeathsDoor || cameraTuner.isOpen();
+      const useTuner = usesModernPolish || cameraTuner.isOpen();
       const targetFov = useTuner ? cameraTuner.getFov() : CAM_FOV;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = targetFov;
@@ -898,9 +908,9 @@ async function bootstrap(): Promise<void> {
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
-      torchFog: isDeathsDoor && losOcclusion ? losOcclusion.isEnabled() : fog.isTorchFogEnabled(),
+      torchFog: usesModernPolish && losOcclusion ? losOcclusion.isEnabled() : fog.isTorchFogEnabled(),
       fogButtonLabel:
-        isDeathsDoor && losOcclusion
+        usesModernPolish && losOcclusion
           ? losOcclusion.isEnabled()
             ? 'LOS: ON'
             : 'LOS: OFF'

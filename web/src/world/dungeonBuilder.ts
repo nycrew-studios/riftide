@@ -12,6 +12,7 @@ import {
 } from './artTheme';
 import { buildVaultbreakersProps, type VaultbreakersPropsResult } from './vaultbreakersProps';
 import { buildDeathsDoorWorld, type DeathsDoorWorldResult } from './deathsDoorWorld';
+import { buildExteriorTerrainAndGrounding, type ExteriorTerrainResult } from './exteriorTerrain';
 import { applyLosShader, type LosOcclusionController } from './losOcclusion';
 import { createFlagstoneTexture, flatMat, PALETTE } from './palette';
 
@@ -243,7 +244,9 @@ export function buildDungeon(
   };
 
   const isDeathsDoor = theme.id === 'deaths_door';
-  const losUniforms = isDeathsDoor ? los?.uniforms : undefined;
+  const isVaultbreakers = theme.id === 'vaultbreakers';
+  const useSculptedKit = isDeathsDoor || (isVaultbreakers && manifest.name === 'rupture_camp');
+  const losUniforms = isDeathsDoor || isVaultbreakers ? los?.uniforms : undefined;
 
   // For Death's Door v2.0, load the Cycles-baked 3D sculpted seamless flagstone PBR texture set
   // (albedo + tangent-space normal + packed ORM R=AO, G=Roughness). Fallback to canvas in headless Node tests.
@@ -266,16 +269,16 @@ export function buildDungeon(
   const paintedStoneAlbedo = isDeathsDoor
     ? null
     : loadHandPaintedTex(
-        theme.id === 'vaultbreakers' ? './textures/vb_stone_albedo.png' : './textures/hades_stone_albedo.png',
+        isVaultbreakers ? './textures/vb_stone_albedo.png' : './textures/hades_stone_albedo.png',
         true,
-        0.5
+        isVaultbreakers ? 1.0 : 0.5
       );
   const paintedStoneBump = isDeathsDoor
     ? null
     : loadHandPaintedTex(
-        theme.id === 'vaultbreakers' ? './textures/vb_stone_bump.png' : './textures/hades_stone_bump.png',
+        isVaultbreakers ? './textures/vb_stone_bump.png' : './textures/hades_stone_bump.png',
         false,
-        0.5
+        isVaultbreakers ? 1.0 : 0.5
       );
 
   const fallbackFlagstone = isDeathsDoor
@@ -292,10 +295,10 @@ export function buildDungeon(
   }
 
   const floorMatOpts: THREE.MeshStandardMaterialParameters = {
-    roughness: isDeathsDoor ? (ddBakedOrm ? 1.0 : 0.88) : theme.id === 'vaultbreakers' ? 0.84 : 0.88,
+    roughness: isDeathsDoor ? (ddBakedOrm ? 1.0 : 0.88) : isVaultbreakers ? 0.82 : 0.88,
     metalness: isDeathsDoor ? 0.02 : 0.05,
-    flatShading: !isDeathsDoor && theme.id !== 'vaultbreakers',
-    vertexColors: isDeathsDoor,
+    flatShading: !isDeathsDoor && !isVaultbreakers,
+    vertexColors: isDeathsDoor || isVaultbreakers,
   };
   if (fallbackFlagstone) floorMatOpts.map = fallbackFlagstone;
   if (isDeathsDoor && ddBakedNormal) {
@@ -306,7 +309,7 @@ export function buildDungeon(
     floorMatOpts.bumpScale = 0.065;
   } else if (paintedStoneBump) {
     floorMatOpts.bumpMap = paintedStoneBump;
-    floorMatOpts.bumpScale = theme.id === 'vaultbreakers' ? 0.045 : 0.035;
+    floorMatOpts.bumpScale = isVaultbreakers ? 0.058 : 0.035;
   }
   if (isDeathsDoor && ddBakedOrm) {
     floorMatOpts.roughnessMap = ddBakedOrm;
@@ -327,15 +330,18 @@ export function buildDungeon(
         })
       : applyChiaroscuroShader(flatMat('#ffffff', floorMatOpts), {
           celStrength: theme.floorCelStrength,
+          painterlyPatch: isVaultbreakers ? 0.16 : 0.0,
           shadowTint: theme.shadowTint,
+          los: losUniforms,
+          losMinAmbient: 0.04,
           variantTag: `floor_${theme.id}`,
         })
   );
 
-  if (isDeathsDoor) {
+  if (isDeathsDoor || isVaultbreakers) {
     // Seamless single-draw-call merged floor with continuous world-space XZ UVs (zero 2m tile seams!)
     const tileCount = manifest.floorTiles.length;
-    const uvScale = 1 / 7.2; // 7.2m world tile -> ~2.55m diagonal weathered stone slabs!
+    const uvScale = isDeathsDoor ? 1 / 7.2 : 1 / 7.6;
     const positions = new Float32Array(tileCount * 6 * 3);
     const normals = new Float32Array(tileCount * 6 * 3);
     const uvs = new Float32Array(tileCount * 6 * 2);
@@ -349,6 +355,9 @@ export function buildDungeon(
       const z1 = tile.z + tile.d * 0.5;
       const tint = theme.roomFloors[tile.role] ?? theme.roomFloors.fight;
       color.set(tint.base);
+      if (isVaultbreakers && paintedStoneAlbedo) {
+        color.lerp(new THREE.Color('#ffffff'), 0.42);
+      }
 
       // Two CCW upward-facing triangles: (x0,z0)-(x0,z1)-(x1,z1) and (x0,z0)-(x1,z1)-(x1,z0)
       const verts: [number, number][] = [
@@ -454,9 +463,12 @@ export function buildDungeon(
           {
             cutaway: cutawayUniforms,
             celStrength: theme.wallCelStrength,
+            painterlyPatch: isVaultbreakers ? 0.14 : 0.0,
             baseAoHeight: 0.95,
             baseAoStrength: theme.baseAoStrength,
             shadowTint: theme.shadowTint,
+            los: losUniforms,
+            losMinAmbient: 0.08,
             variantTag: `wall_${theme.id}`,
           }
         )
@@ -489,6 +501,8 @@ export function buildDungeon(
             cutaway: cutawayUniforms,
             celStrength: theme.wallCelStrength * 0.88,
             shadowTint: theme.shadowTint,
+            los: losUniforms,
+            losMinAmbient: 0.08,
             variantTag: `wallcap_${theme.id}`,
           }
         )
@@ -528,7 +542,7 @@ export function buildDungeon(
     dummy.updateMatrix();
     wallCapMesh.setMatrixAt(i, dummy.matrix);
   }
-  if (!isDeathsDoor) {
+  if (!useSculptedKit) {
     registerInstanced(wallMesh, 'dungeon_walls');
     registerInstanced(wallCapMesh, 'dungeon_wall_caps');
   }
@@ -554,6 +568,8 @@ export function buildDungeon(
           rimStrength: theme.pillarRimStrength,
           rimColor: theme.pillarRimColor,
           shadowTint: theme.shadowTint,
+          los: losUniforms,
+          losMinAmbient: 0.06,
           variantTag: `pillar_${theme.id}`,
         }
       )
@@ -575,6 +591,8 @@ export function buildDungeon(
         {
           cutaway: cutawayUniforms,
           celStrength: 0.4,
+          los: losUniforms,
+          losMinAmbient: 0.0,
           variantTag: `rune_${theme.id}`,
         }
       )
@@ -595,7 +613,7 @@ export function buildDungeon(
       dummy.updateMatrix();
       runeMesh.setMatrixAt(i, dummy.matrix);
     }
-    if (!isDeathsDoor) {
+    if (!useSculptedKit) {
       registerInstanced(pillarMesh, 'dungeon_pillars');
       registerInstanced(runeMesh, 'dungeon_pillar_runes');
     }
@@ -610,7 +628,7 @@ export function buildDungeon(
     const thresholdMat = trackMat(
       applyChiaroscuroShader(
         flatMat(theme.thresholdStone, { roughness: 0.78, metalness: 0.14 }),
-        { celStrength: theme.floorCelStrength, shadowTint: theme.shadowTint, variantTag: `threshold_${theme.id}` }
+        { celStrength: theme.floorCelStrength, shadowTint: theme.shadowTint, los: losUniforms, variantTag: `threshold_${theme.id}` }
       )
     );
     // 1 floor threshold slab + 2 low flanking jamb plinths per doorway = 3 instances each
@@ -647,7 +665,7 @@ export function buildDungeon(
         doorMesh.setColorAt(i * 3 + 1 + side, color);
       }
     }
-    if (!isDeathsDoor) {
+    if (!useSculptedKit) {
       registerInstanced(doorMesh, 'dungeon_doorways');
     }
   }
@@ -699,7 +717,7 @@ export function buildDungeon(
       dummy.updateMatrix();
       brazierFlameMesh.setMatrixAt(i, dummy.matrix);
     }
-    if (!isDeathsDoor) {
+    if (!useSculptedKit) {
       registerInstanced(standMesh, 'dungeon_brazier_stands');
     }
     registerInstanced(brazierFlameMesh, 'dungeon_brazier_flames');
@@ -864,16 +882,25 @@ export function buildDungeon(
     registerInstanced(seamBeamMesh, 'dungeon_seam_beams');
   }
 
-  // Optional Vaultbreakers or Death's Door v2.0 environmental dressing
+  // Optional Vaultbreakers / Painted Rupture or Death's Door v2.0 environmental dressing
   let vbProps: VaultbreakersPropsResult | null = null;
   let ddWorld: DeathsDoorWorldResult | null = null;
-  if (theme.id === 'vaultbreakers') {
-    vbProps = buildVaultbreakersProps(manifest, theme);
+  let vbExterior: ExteriorTerrainResult | null = null;
+  if (isVaultbreakers) {
+    vbProps = buildVaultbreakersProps(manifest, theme, losUniforms);
     group.add(vbProps.group);
     drawCalls += vbProps.drawCalls;
     totalTriangles += vbProps.triangles;
-  } else if (theme.id === 'deaths_door') {
-    ddWorld = buildDeathsDoorWorld(manifest, cutawayUniforms, los);
+    if (useSculptedKit) {
+      // Painted Rupture Camp: combine Vaultbreakers foliage/medallions with smoothed painted GLB walls/outcrops/camp/exterior cliffs!
+      ddWorld = buildDeathsDoorWorld(manifest, cutawayUniforms, los, theme);
+      group.add(ddWorld.group);
+    } else {
+      vbExterior = buildExteriorTerrainAndGrounding(manifest, losUniforms, theme.shadowTint, theme);
+      group.add(vbExterior.group);
+    }
+  } else if (isDeathsDoor) {
+    ddWorld = buildDeathsDoorWorld(manifest, cutawayUniforms, los, theme);
     group.add(ddWorld.group);
   }
 
@@ -916,8 +943,9 @@ export function buildDungeon(
         const target = ranked[i];
         const light = brazierLights[i];
         light.position.set(target.b.x, 1.65, target.b.z);
-        const vis = isDeathsDoor && los ? los.sampleVisibility(target.b.x, target.b.z) : 1.0;
-        light.intensity = (7.2 + Math.sin(elapsed * 8.5 + target.idx * 2.1) * 1.1) * vis;
+        const vis = (isDeathsDoor || isVaultbreakers) && los ? los.sampleVisibility(target.b.x, target.b.z) : 1.0;
+        const baseI = isVaultbreakers ? 10.5 : 7.2;
+        light.intensity = (baseI + Math.sin(elapsed * 8.5 + target.idx * 2.1) * 1.4) * vis;
       }
     } else {
       for (let i = 0; i < brazierLights.length; i++) {
@@ -1034,6 +1062,7 @@ export function buildDungeon(
 
   function dispose(): void {
     vbProps?.dispose();
+    vbExterior?.dispose();
     ddWorld?.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();

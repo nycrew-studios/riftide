@@ -24,23 +24,25 @@ export interface CameraTunerController {
   dispose(): void;
 }
 
+const MAX_CAM_DISTANCE = 46.0;
+
 const DEFAULT_PRESETS: Record<ArtStyleId, CameraPreset> = {
-  // ~42° elevated isometric 3/4 view (cleaner tactical readability than 33.4° while preserving stylized depth)
+  // User-tuned ideal tactical camera: pitch=46°, yaw=0°, distance=46m (max), FOV=37°, lookY=1.15m
   deaths_door: {
-    pitchDeg: 42.0,
+    pitchDeg: 46.0,
     yawDeg: 0.0,
-    distance: 33.5,
-    fov: 30.0,
-    lookY: 1.05,
-  },
-  chiaroscuro: {
-    pitchDeg: 51.3,
-    yawDeg: 0.0,
-    distance: 40.3,
-    fov: 30.0,
-    lookY: 0.72,
+    distance: 46.0,
+    fov: 37.0,
+    lookY: 1.15,
   },
   vaultbreakers: {
+    pitchDeg: 46.0,
+    yawDeg: 0.0,
+    distance: 46.0,
+    fov: 37.0,
+    lookY: 1.15,
+  },
+  chiaroscuro: {
     pitchDeg: 51.3,
     yawDeg: 0.0,
     distance: 40.3,
@@ -57,7 +59,7 @@ function sanitizePreset(raw: Partial<CameraPreset>, fallback: CameraPreset): Cam
   return {
     pitchDeg: clamp(Number.isFinite(raw.pitchDeg) ? Number(raw.pitchDeg) : fallback.pitchDeg, 16, 76),
     yawDeg: clamp(Number.isFinite(raw.yawDeg) ? Number(raw.yawDeg) : fallback.yawDeg, -180, 180),
-    distance: clamp(Number.isFinite(raw.distance) ? Number(raw.distance) : fallback.distance, 14, 58),
+    distance: clamp(Number.isFinite(raw.distance) ? Number(raw.distance) : fallback.distance, 14, MAX_CAM_DISTANCE),
     fov: clamp(Number.isFinite(raw.fov) ? Number(raw.fov) : fallback.fov, 20, 58),
     lookY: clamp(Number.isFinite(raw.lookY) ? Number(raw.lookY) : fallback.lookY, 0.0, 2.5),
   };
@@ -86,7 +88,7 @@ export function createCameraTuner(
   styleId: ArtStyleId,
   onChange?: (preset: CameraPreset) => void
 ): CameraTunerController {
-  const storageKey = `riftide_cam_preset_v1_${styleId}`;
+  const storageKey = `riftide_cam_preset_v2_${styleId}`;
   const defaults = { ...(DEFAULT_PRESETS[styleId] ?? DEFAULT_PRESETS.deaths_door) };
 
   let preset: CameraPreset = { ...defaults };
@@ -176,7 +178,7 @@ export function createCameraTuner(
 
   addSlider('pitchDeg', 'Pitch', 16, 76, 0.5, (v) => `${v.toFixed(1)}°`);
   addSlider('yawDeg', 'Yaw', -180, 180, 1, (v) => `${v.toFixed(0)}°`);
-  addSlider('distance', 'Distance', 14, 58, 0.5, (v) => `${v.toFixed(1)}m`);
+  addSlider('distance', 'Distance', 14, MAX_CAM_DISTANCE, 0.5, (v) => `${v.toFixed(1)}m`);
   addSlider('fov', 'FOV', 20, 58, 0.5, (v) => `${v.toFixed(1)}°`);
   addSlider('lookY', 'Look Y', 0.0, 2.5, 0.05, (v) => `${v.toFixed(2)}m`);
   panel.append(rowsWrap);
@@ -311,7 +313,7 @@ export function createCameraTuner(
   }
 
   function applyZoomDelta(delta: number): void {
-    preset.distance = clamp(preset.distance + delta * 18.0, 14, 58);
+    preset.distance = clamp(preset.distance + delta * 18.0, 14, MAX_CAM_DISTANCE);
     syncUI();
     save();
     onChange?.(preset);

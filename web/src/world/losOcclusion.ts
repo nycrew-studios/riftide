@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CompiledVisualManifest, CompiledWallSegment } from './mapTypes';
+import type { CompiledPillar, CompiledVisualManifest, CompiledWallSegment } from './mapTypes';
 
 export interface LosUniforms {
   uLosTex: { value: THREE.Texture };
@@ -34,9 +34,9 @@ interface Seg2D {
 }
 
 const MASK_RES = 512;
-const MAX_SIGHT_RADIUS = 38.0;
-const SOFT_SIGHT_INNER = 26.0;
-const UNIFORM_RAYS = 128;
+const MAX_SIGHT_RADIUS = 44.0;
+const SOFT_SIGHT_INNER = 30.0;
+const UNIFORM_RAYS = 144;
 
 function buildBlockingSegments(walls: readonly CompiledWallSegment[]): Seg2D[] {
   const segs: Seg2D[] = [];
@@ -137,18 +137,52 @@ function createFallbackWhiteTexture(): THREE.DataTexture {
   return tex;
 }
 
+function buildPillarBlockerSegments(
+  ox: number,
+  oz: number,
+  pillars: readonly CompiledPillar[]
+): Seg2D[] {
+  const out: Seg2D[] = [];
+  for (let i = 0; i < pillars.length; i++) {
+    const p = pillars[i];
+    const vx = p.x - ox;
+    const vz = p.z - oz;
+    const d = Math.hypot(vx, vz);
+    const r = Math.max(0.35, p.radius);
+    if (d <= r + 0.15) continue;
+
+    // Place a tangent-width blocker slightly past center (+0.22*r) so the rock/pillar
+    // itself remains fully illuminated while casting a clear dark LOS shadow wedge behind it!
+    const ux = vx / d;
+    const uz = vz / d;
+    const px = -uz;
+    const pz = ux;
+    const cx = p.x + ux * (r * 0.22);
+    const cz = p.z + uz * (r * 0.22);
+    const halfW = r * 0.96;
+    const ax = cx - px * halfW;
+    const az = cz - pz * halfW;
+    const bx = cx + px * halfW;
+    const bz = cz + pz * halfW;
+    out.push({ ax, az, bx, bz, dx: bx - ax, dz: bz - az });
+  }
+  return out;
+}
+
 /**
- * Real-time Vaultbreakers-style 2D raycasted Line-of-Sight (LOS) wall occlusion system.
+ * Real-time Vaultbreakers-style 2D raycasted Line-of-Sight (LOS) wall & rock pillar occlusion system.
  * Generates a soft-feathered world-space visibility texture updated whenever the hero moves
- * and provides shared GLSL uniforms to shroud unseen rooms and areas behind walls.
+ * and provides shared GLSL uniforms to shroud unseen rooms and shadow wedges behind rocks/pillars.
  */
 export function createLosOcclusion(
   wallSegments: readonly CompiledWallSegment[],
   bounds: CompiledVisualManifest['bounds'],
   initialEnabled = true,
-  shroudHex = '#10151f'
+  shroudHex = '#10151f',
+  pillars: readonly CompiledPillar[] = []
 ): LosOcclusionController {
-  const segs = buildBlockingSegments(wallSegments);
+  const wallSegs = buildBlockingSegments(wallSegments);
+  let activeSegs: Seg2D[] = wallSegs;
 
   // Pad world bounds generously so exterior cliffside terrain stays inside [0, 1] UV
   const pad = 28.0;
@@ -220,9 +254,15 @@ export function createLosOcclusion(
     lastHeroX = heroX;
     lastHeroZ = heroZ;
 
+    // Combine static walls with view-aligned rock/pillar tangent blockers so rocks cast real LOS shadows
+    activeSegs =
+      pillars.length > 0
+        ? wallSegs.concat(buildPillarBlockerSegments(heroX, heroZ, pillars))
+        : wallSegs;
+
     if (!ctx || !canvas) return;
 
-    const poly = computeVisibilityPolygon(heroX, heroZ, segs, MAX_SIGHT_RADIUS);
+    const poly = computeVisibilityPolygon(heroX, heroZ, activeSegs, MAX_SIGHT_RADIUS);
     if (poly.length < 6) return;
 
     ctx.save();
@@ -251,14 +291,14 @@ export function createLosOcclusion(
 
     // Soft feathered shadow blur gives organic Vaultbreakers-style LOS penumbra
     ctx.shadowColor = 'rgba(255, 255, 255, 0.95)';
-    ctx.shadowBlur = Math.max(4, pxPerMeter * 1.15);
+    ctx.shadowBlur = Math.max(3, pxPerMeter * 0.95);
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Expand ~0.58m into facing wall crowns so enclosing room walls stay fully lit
-    // while rooms behind them remain completely shrouded in darkness
+    // Expand ~0.46m into facing wall crowns & rock faces so blockers stay warmly lit
+    // while everything beyond walls and behind rocks drops cleanly into dark LOS shadow
     ctx.strokeStyle = grad;
-    ctx.lineWidth = Math.max(2, pxPerMeter * 1.18);
+    ctx.lineWidth = Math.max(2, pxPerMeter * 0.92);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.stroke();
@@ -288,8 +328,8 @@ export function createLosOcclusion(
 
     const rdx = dx / dist;
     const rdz = dz / dist;
-    for (let i = 0; i < segs.length; i++) {
-      const t = intersectRaySegment(lastHeroX, lastHeroZ, rdx, rdz, segs[i]);
+    for (let i = 0; i < activeSegs.length; i++) {
+      const t = intersectRaySegment(lastHeroX, lastHeroZ, rdx, rdz, activeSegs[i]);
       if (t < dist - 0.55) {
         return 0.0;
       }

@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { createLosOcclusion } from '../src/world/losOcclusion';
-import type { CompiledWallSegment } from '../src/world/mapTypes';
+import type { CompiledPillar, CompiledWallSegment } from '../src/world/mapTypes';
 
-describe('LOS wall occlusion', () => {
+describe('LOS wall & pillar occlusion', () => {
   const walls: CompiledWallSegment[] = [
     // Dividing wall along x = -24 with a 6m doorway gap between z = -4 and z = +2
     { ax: -24, az: -18, bx: -24, bz: -4, radius: 0.4, height: 3, topY: 3 },
     { ax: -24, az: 2, bx: -24, bz: 22, radius: 0.4, height: 3, topY: 3 },
   ];
+  const pillars: CompiledPillar[] = [
+    { x: -6.0, z: 1.0, radius: 1.35, height: 2.8, roomId: 0 },
+  ];
   const bounds = { minX: -40, maxX: 40, minZ: -36, maxZ: 22 };
 
   it('occludes rooms behind solid walls and reveals straight through open archways', () => {
-    const los = createLosOcclusion(walls, bounds, true);
+    const los = createLosOcclusion(walls, bounds, true, '#10151f', pillars);
     los.update(-13.5, 6.2, true);
 
     // Same room (clear LOS)
@@ -27,6 +30,21 @@ describe('LOS wall occlusion', () => {
     // Disabling LOS restores full open vision
     los.setEnabled(false);
     expect(los.sampleVisibility(-32, 4.0)).toBe(1.0);
+    los.dispose();
+  });
+
+  it('casts a real LOS shadow behind rock outcrops/pillars matching sim lineClear', () => {
+    const los = createLosOcclusion(walls, bounds, true, '#10151f', pillars);
+    // Stand south of pillar (-6, 1) at (-6, 6)
+    los.update(-6.0, 6.0, true);
+
+    // Space in front of rock is fully visible
+    expect(los.sampleVisibility(-6.0, 3.0)).toBeGreaterThan(0.9);
+    // Space directly behind rock (-6, -4) is cast into LOS shadow
+    expect(los.sampleVisibility(-6.0, -4.0)).toBe(0);
+    // Space to the side of rock (-2, -4) remains visible
+    expect(los.sampleVisibility(-2.0, -4.0)).toBeGreaterThan(0.9);
+
     los.dispose();
   });
 });

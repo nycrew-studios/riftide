@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { CompiledVisualManifest } from './mapTypes';
 import { applyChiaroscuroShader } from './stylizedShader';
 import type { ArtThemeConfig } from './artTheme';
+import type { LosUniforms } from './losOcclusion';
 
 interface ColoredPart {
   geo: THREE.BufferGeometry;
@@ -156,7 +157,8 @@ export interface VaultbreakersPropsResult {
  */
 export function buildVaultbreakersProps(
   manifest: CompiledVisualManifest,
-  theme: ArtThemeConfig
+  theme: ArtThemeConfig,
+  los?: LosUniforms
 ): VaultbreakersPropsResult {
   const group = new THREE.Group();
   group.name = 'vaultbreakers_props';
@@ -236,8 +238,10 @@ export function buildVaultbreakersProps(
     {
       celStrength: theme.wallCelStrength,
       shadowTint: theme.shadowTint,
-      rimStrength: 0.16,
-      rimColor: '#e8c48e',
+      rimStrength: 0.18,
+      rimColor: '#f0c98d',
+      los,
+      losMinAmbient: 0.04,
       variantTag: 'vb_props',
     }
   );
@@ -303,6 +307,8 @@ export function buildVaultbreakersProps(
       {
         celStrength: theme.floorCelStrength,
         shadowTint: theme.shadowTint,
+        los,
+        losMinAmbient: 0.04,
         variantTag: 'vb_dais',
       }
     );

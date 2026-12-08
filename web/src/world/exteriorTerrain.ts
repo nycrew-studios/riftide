@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { CompiledRoom, CompiledVisualManifest } from './mapTypes';
 import type { LosUniforms } from './losOcclusion';
+import type { ArtThemeConfig } from './artTheme';
 import { applyDeathsDoorShader } from './deathsDoorShader';
+import { applyChiaroscuroShader } from './stylizedShader';
 
 export interface ExteriorTerrainResult {
   group: THREE.Group;
@@ -130,10 +132,12 @@ function createRoundedCliffBoulderGeo(): THREE.BufferGeometry {
 export function buildExteriorTerrainAndGrounding(
   manifest: CompiledVisualManifest,
   losUniforms?: LosUniforms,
-  shadowTint = '#2a3852'
+  shadowTint = '#2a3852',
+  theme?: ArtThemeConfig
 ): ExteriorTerrainResult {
   const group = new THREE.Group();
   group.name = 'ExteriorCliffTerrainAndGrounding';
+  const isPainted = theme?.id === 'vaultbreakers';
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -161,10 +165,10 @@ export function buildExteriorTerrainAndGrounding(
   const pos = terrainGeo.getAttribute('position') as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
 
-  const cEarthNear = new THREE.Color('#474c43'); // Weathered mossy cliff earth right outside walls
-  const cRockMid = new THREE.Color('#3b4147');   // Sculpted slate-olive cliff strata
-  const cMossRidge = new THREE.Color('#535c49'); // Subtle olive-moss sunlit cliff shelves
-  const cDeepRim = new THREE.Color('#232a36');   // Atmospheric dark outer rim
+  const cEarthNear = new THREE.Color(isPainted ? '#4b4037' : '#474c43'); // Weathered cliff earth right outside walls
+  const cRockMid = new THREE.Color(isPainted ? '#3a3134' : '#3b4147');   // Sculpted warm twilight / slate cliff strata
+  const cMossRidge = new THREE.Color(isPainted ? '#4f5739' : '#535c49'); // Subtle olive-moss sunlit cliff shelves
+  const cDeepRim = new THREE.Color(isPainted ? '#1d1624' : '#232a36');   // Atmospheric dark outer rim
   const tmpCol = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -216,26 +220,44 @@ export function buildExteriorTerrainAndGrounding(
   terrainGeo.computeVertexNormals();
   geometries.push(terrainGeo);
 
-  const terrainMat = applyDeathsDoorShader(
-    new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      vertexColors: true,
-      roughness: 0.92,
-      metalness: 0.02,
-      flatShading: false,
-    }),
-    {
-      family: 'stone_moss',
-      mossStrength: 0.32,
-      mossUpBias: 0.72,
-      worldPatchStrength: 0.14,
-      baseContactHeight: 0.0,
-      shadowTint,
-      los: losUniforms,
-      losMinAmbient: 0.14, // Keep subtle dark rocky cliff silhouette outside walls (never bare void!)
-      variantTag: 'dd_exterior_terrain',
-    }
-  );
+  const terrainMat = isPainted
+    ? applyChiaroscuroShader(
+        new THREE.MeshStandardMaterial({
+          color: '#ffffff',
+          vertexColors: true,
+          roughness: 0.90,
+          metalness: 0.03,
+          flatShading: false,
+        }),
+        {
+          celStrength: 0.24,
+          painterlyPatch: 0.14,
+          shadowTint,
+          los: losUniforms,
+          losMinAmbient: 0.14,
+          variantTag: 'vb_exterior_terrain',
+        }
+      )
+    : applyDeathsDoorShader(
+        new THREE.MeshStandardMaterial({
+          color: '#ffffff',
+          vertexColors: true,
+          roughness: 0.92,
+          metalness: 0.02,
+          flatShading: false,
+        }),
+        {
+          family: 'stone_moss',
+          mossStrength: 0.32,
+          mossUpBias: 0.72,
+          worldPatchStrength: 0.14,
+          baseContactHeight: 0.0,
+          shadowTint,
+          los: losUniforms,
+          losMinAmbient: 0.14, // Keep subtle dark rocky cliff silhouette outside walls (never bare void!)
+          variantTag: 'dd_exterior_terrain',
+        }
+      );
   materials.push(terrainMat);
 
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
@@ -249,26 +271,47 @@ export function buildExteriorTerrainAndGrounding(
   const boulderGeo = createRoundedCliffBoulderGeo();
   geometries.push(boulderGeo);
 
-  const boulderMat = applyDeathsDoorShader(
-    new THREE.MeshStandardMaterial({
-      color: '#464d56',
-      roughness: 0.91,
-      metalness: 0.03,
-      flatShading: false,
-    }),
-    {
-      family: 'stone_ruin',
-      mossStrength: 0.16,
-      mossUpBias: 0.76,
-      worldPatchStrength: 0.18,
-      baseContactHeight: 0.55,
-      baseContactStrength: 0.32,
-      shadowTint,
-      los: losUniforms,
-      losMinAmbient: 0.13,
-      variantTag: 'dd_exterior_cliffs',
-    }
-  );
+  const boulderMat = isPainted
+    ? applyChiaroscuroShader(
+        new THREE.MeshStandardMaterial({
+          color: '#524744',
+          roughness: 0.88,
+          metalness: 0.04,
+          flatShading: false,
+        }),
+        {
+          celStrength: 0.30,
+          painterlyPatch: 0.14,
+          baseAoHeight: 0.55,
+          baseAoStrength: 0.34,
+          rimStrength: 0.12,
+          rimColor: '#c9a679',
+          shadowTint,
+          los: losUniforms,
+          losMinAmbient: 0.13,
+          variantTag: 'vb_exterior_cliffs',
+        }
+      )
+    : applyDeathsDoorShader(
+        new THREE.MeshStandardMaterial({
+          color: '#464d56',
+          roughness: 0.91,
+          metalness: 0.03,
+          flatShading: false,
+        }),
+        {
+          family: 'stone_ruin',
+          mossStrength: 0.16,
+          mossUpBias: 0.76,
+          worldPatchStrength: 0.18,
+          baseContactHeight: 0.55,
+          baseContactStrength: 0.32,
+          shadowTint,
+          los: losUniforms,
+          losMinAmbient: 0.13,
+          variantTag: 'dd_exterior_cliffs',
+        }
+      );
   materials.push(boulderMat);
 
   interface CliffSpot {
@@ -357,23 +400,39 @@ export function buildExteriorTerrainAndGrounding(
     const curbGeo = new THREE.BoxGeometry(1, 1, 1);
     geometries.push(curbGeo);
 
-    const curbMat = applyDeathsDoorShader(
-      new THREE.MeshStandardMaterial({
-        color: '#5f6356',
-        roughness: 0.90,
-        metalness: 0.02,
-      }),
-      {
-        family: 'stone_ruin',
-        mossStrength: 0.22,
-        worldPatchStrength: 0.10,
-        baseContactHeight: 0.16,
-        baseContactStrength: 0.32,
-        shadowTint,
-        los: losUniforms,
-        variantTag: 'dd_wall_curb',
-      }
-    );
+    const curbMat = isPainted
+      ? applyChiaroscuroShader(
+          new THREE.MeshStandardMaterial({
+            color: '#6b6054',
+            roughness: 0.88,
+            metalness: 0.05,
+          }),
+          {
+            celStrength: 0.28,
+            baseAoHeight: 0.16,
+            baseAoStrength: 0.34,
+            shadowTint,
+            los: losUniforms,
+            variantTag: 'vb_wall_curb',
+          }
+        )
+      : applyDeathsDoorShader(
+          new THREE.MeshStandardMaterial({
+            color: '#5f6356',
+            roughness: 0.90,
+            metalness: 0.02,
+          }),
+          {
+            family: 'stone_ruin',
+            mossStrength: 0.22,
+            worldPatchStrength: 0.10,
+            baseContactHeight: 0.16,
+            baseContactStrength: 0.32,
+            shadowTint,
+            los: losUniforms,
+            variantTag: 'dd_wall_curb',
+          }
+        );
     materials.push(curbMat);
 
     const curbIm = new THREE.InstancedMesh(curbGeo, curbMat, wallCount);

@@ -111,6 +111,78 @@
       "seed": 137,
       "prompt": "A single solitary chunky stylized slate boulder centered in frame with wide empty plain grey studio background all around it, one isolated 3D game prop only, simple sculptural silhouette, 6 broad flat beveled stone faces, subtle olive moss cap on top, matte painterly surface, neutral diffuse studio lighting, no ground shadow, no scenery, no other rocks",
       "license_status": "review_pending_ai_sdxl_trellis2"
+    },
+    {
+      "id": "arch_ruin_01",
+      "priority": 4,
+      "brief": "Sculptural ruined stone doorway arch with beveled jamb blocks and wedged keystone",
+      "dimensions_m": [4.2, 0.85, 3.4],
+      "lod0_ceiling": 3500,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["stone_moss", "stone_ruin"],
+      "route": "procedural",
+      "seed": 811,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "brazier_fire_01",
+      "priority": 4,
+      "brief": "Chunky stone pedestal and forged iron fire brazier bowl with glowing amber coals",
+      "dimensions_m": [0.85, 0.85, 1.15],
+      "lod0_ceiling": 1800,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["stone_ruin", "iron_dark", "lantern_amber"],
+      "route": "procedural",
+      "seed": 823,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "crate_wood_01",
+      "priority": 4,
+      "brief": "Chunky strapped wooden expedition crate with beveled timber frame and forged iron corner brackets",
+      "dimensions_m": [0.85, 0.85, 0.82],
+      "lod0_ceiling": 2600,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["wood_planks", "iron_dark"],
+      "route": "procedural",
+      "seed": 829,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "tent_camp_01",
+      "priority": 4,
+      "brief": "Stylized pitched expedition canvas camp tent with chunky wooden ridge pole and rolled flaps",
+      "dimensions_m": [2.8, 2.4, 2.1],
+      "lod0_ceiling": 2400,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["cloth_canvas", "wood_planks"],
+      "route": "procedural",
+      "seed": 839,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "stalagmite_01",
+      "priority": 4,
+      "brief": "Cluster of three tapered sculpted cave stone stalagmite spires with moss caps",
+      "dimensions_m": [1.2, 1.1, 2.8],
+      "lod0_ceiling": 1500,
+      "lod_ratios": [1.0, 0.50],
+      "material_families": ["stone_moss"],
+      "route": "procedural",
+      "seed": 853,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "mushroom_glow_01",
+      "priority": 4,
+      "brief": "Cluster of three whimsical Death's Door style glowing teal cave mushrooms on mossy stone",
+      "dimensions_m": [0.75, 0.70, 0.65],
+      "lod0_ceiling": 1200,
+      "lod_ratios": [1.0],
+      "material_families": ["crystal_teal", "stone_moss", "stone_ruin"],
+      "route": "procedural",
+      "seed": 863,
+      "license_status": "original_procedural_cc0_internal"
     }
   ]
 }

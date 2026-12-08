@@ -25,11 +25,14 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from geometry_builders import BUILDERS  # noqa: E402
+from cave_kit_builders import CAVE_KIT_BUILDERS  # noqa: E402
 from material_library import (  # noqa: E402
     bake_asset_materials,
     build_procedural_material,
     load_style_configs,
 )
+
+ALL_BUILDERS = {**BUILDERS, **CAVE_KIT_BUILDERS}
 
 
 def parse_args() -> argparse.Namespace:
@@ -375,7 +378,7 @@ def main() -> None:
             mats[primary_fam],
         )
     else:
-        builder = BUILDERS.get(args.asset_id)
+        builder = ALL_BUILDERS.get(args.asset_id)
         if builder is None:
             raise ValueError(f"No procedural builder registered for '{args.asset_id}'")
         objs = builder(spec, mats)

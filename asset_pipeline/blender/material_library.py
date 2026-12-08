@@ -216,11 +216,11 @@ def build_procedural_material(
 
     bsdf.inputs["Metallic"].default_value = fam["baseMetalness"]
 
-    # Very subtle low-frequency bump for stone/wood (restrained normal detail)
-    if family_name in ("stone_moss", "stone_ruin", "wood_planks"):
+    # Very subtle low-frequency bump for stone/wood/cloth/chitin (restrained normal detail)
+    if family_name in ("stone_moss", "stone_ruin", "wood_planks", "cloth_canvas", "cloth_cloak", "enemy_chitin"):
         bump = nt.nodes.new("ShaderNodeBump")
         bump.location = (140, -280)
-        bump.inputs["Strength"].default_value = 0.08 if "stone" in family_name else 0.06
+        bump.inputs["Strength"].default_value = 0.08 if "stone" in family_name or "chitin" in family_name else 0.05
         bump.inputs["Distance"].default_value = 0.015
         nt.links.new(noise_broad.outputs["Fac"], bump.inputs["Height"])
         nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])

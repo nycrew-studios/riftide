@@ -5,6 +5,10 @@
   "description": "Default v2.0 cave camp palette grounded in Death's Door tonal restraint.",
   "colors": {
     "stone": "#777D87",
+    "stone_stack": "#767A6E",
+    "stone_crevice": "#202532",
+    "stone_bevel": "#AAB09F",
+    "lichen_yellow": "#9FA754",
     "recess": "#414354",
     "highlight": "#A9A9AD",
     "moss": "#64764B",

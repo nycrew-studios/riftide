@@ -80,22 +80,29 @@ export function applyDeathsDoorShader(
   const hasInstEmissive = Boolean(opts.instancedEmissive);
 
   const isStoneMoss = family === 'stone_moss';
+  const isStoneStack = family === 'stone_stack';
+  const isStoneCrevice = family === 'stone_crevice';
   const isStoneRuin = family === 'stone_ruin';
-  const mossStrength = opts.mossStrength ?? (isStoneMoss ? 0.52 : isStoneRuin ? 0.14 : 0.0);
-  const mossUpBias = opts.mossUpBias ?? (isStoneMoss ? 0.62 : 0.76);
-  const worldPatchStrength = opts.worldPatchStrength ?? (isStoneMoss || isStoneRuin ? 0.14 : 0.05);
-  const baseContactHeight = opts.baseContactHeight ?? (isStoneMoss ? 0.55 : isStoneRuin ? 0.28 : 0.0);
-  const baseContactStrength = opts.baseContactStrength ?? (isStoneMoss ? 0.26 : isStoneRuin ? 0.12 : 0.0);
+  const mossStrength = opts.mossStrength ?? (isStoneMoss ? 0.52 : isStoneStack ? 0.14 : isStoneRuin ? 0.12 : 0.0);
+  const mossUpBias = opts.mossUpBias ?? (isStoneMoss ? 0.62 : isStoneStack ? 0.72 : 0.76);
+  const worldPatchStrength =
+    opts.worldPatchStrength ?? (isStoneMoss || isStoneStack || isStoneRuin ? 0.12 : 0.05);
+  const baseContactHeight =
+    opts.baseContactHeight ?? (isStoneMoss || isStoneStack ? 0.55 : isStoneRuin ? 0.28 : 0.0);
+  const baseContactStrength =
+    opts.baseContactStrength ?? (isStoneMoss || isStoneStack ? 0.28 : isStoneRuin ? 0.12 : 0.0);
   const rimStrength = opts.rimStrength ?? 0.0;
-  const edgeCatchStrength = opts.edgeCatchStrength ?? (family === 'iron_dark' || family === 'armor_steel' ? 0.24 : 0.14);
-  const shadowTintStrength = opts.shadowTintStrength ?? 0.48;
+  const edgeCatchStrength =
+    opts.edgeCatchStrength ??
+    (isStoneCrevice ? 0.02 : family === 'iron_dark' || family === 'armor_steel' ? 0.24 : isStoneStack ? 0.18 : 0.14);
+  const shadowTintStrength = opts.shadowTintStrength ?? (isStoneCrevice ? 0.62 : 0.48);
 
   const rimColor = new THREE.Color(opts.rimColor ?? '#F6EBDC');
   const shadowTint = new THREE.Color(opts.shadowTint ?? '#2C3B54');
   const warmHighlight = new THREE.Color('#FAF0E0');
-  const mossColor = new THREE.Color('#64764B');
-  const recessColor = new THREE.Color('#414354');
-  const highlightColor = new THREE.Color('#A9A9AD');
+  const mossColor = new THREE.Color(isStoneStack ? '#7d8a4b' : '#64764B');
+  const recessColor = new THREE.Color(isStoneStack || isStoneCrevice ? '#232836' : '#414354');
+  const highlightColor = new THREE.Color(isStoneStack ? '#B2B6A4' : '#A9A9AD');
 
   // Cache key strictly by shared family + structural flags (never per asset ID)
   const cacheKey = [

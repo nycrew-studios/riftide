@@ -185,6 +185,42 @@
       "license_status": "original_procedural_cc0_internal"
     },
     {
+      "id": "wall_stone_stack_01",
+      "priority": 4,
+      "brief": "Modular 2m-pitch sculpted stacked-rock wall segment with chunky beveled olive-grey blocks, deep dark crevices, and subtle lichen flecks",
+      "dimensions_m": [2.16, 0.96, 3.05],
+      "lod0_ceiling": 3400,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["stone_stack", "stone_crevice"],
+      "route": "procedural",
+      "seed": 1011,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "wall_stone_stack_02",
+      "priority": 4,
+      "brief": "Alternate modular 2m-pitch sculpted stacked-rock wall segment with staggered corner boulders and recessed shadow pockets",
+      "dimensions_m": [2.16, 0.96, 3.05],
+      "lod0_ceiling": 3400,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["stone_stack", "stone_crevice"],
+      "route": "procedural",
+      "seed": 1021,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
+      "id": "rock_outcrop_01",
+      "priority": 4,
+      "brief": "Natural stacked cluster of chunky beveled mossy boulders for open-world tactical cover",
+      "dimensions_m": [2.10, 2.00, 2.65],
+      "lod0_ceiling": 2200,
+      "lod_ratios": [1.0, 0.55],
+      "material_families": ["stone_stack", "stone_crevice"],
+      "route": "procedural",
+      "seed": 1031,
+      "license_status": "original_procedural_cc0_internal"
+    },
+    {
       "id": "char_knight_01",
       "priority": 5,
       "brief": "Playable Sword & Shield adventurer: dark traveler cloak, forged steel cuirass and visored helm, glowing crimson rune blade, iron heater buckler",

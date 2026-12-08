@@ -141,8 +141,67 @@ def build_procedural_material(
         nt.links.new(color_out, mix_wood.inputs["A"])
         color_out = mix_wood.outputs["Result"]
 
-    # Upward-facing moss cap on stone_moss / subtle on stone_ruin
-    if fam.get("mossStrength", 0.0) > 0.01:
+    # Upward-facing moss cap on stone_moss / subtle on stone_ruin + organic lichen flecks on stone_stack
+    if family_name == "stone_stack":
+        # 1. Subtle horizontal chartreuse-olive lichen streaks & clustered flecks matching stacked-rock reference
+        lichen_map = nt.nodes.new("ShaderNodeMapping")
+        lichen_map.location = (-780, -320)
+        lichen_map.inputs["Scale"].default_value = (1.6, 1.6, 5.2)  # Slight horizontal streak elongation
+        nt.links.new(tex_coord.outputs["Object"], lichen_map.inputs["Vector"])
+
+        lichen_n1 = nt.nodes.new("ShaderNodeTexNoise")
+        lichen_n1.location = (-580, -300)
+        lichen_n1.inputs["Scale"].default_value = 3.8
+        lichen_n1.inputs["Detail"].default_value = 4.0
+        lichen_n1.inputs["Roughness"].default_value = 0.62
+        nt.links.new(lichen_map.outputs["Vector"], lichen_n1.inputs["Vector"])
+
+        lichen_n2 = nt.nodes.new("ShaderNodeTexNoise")
+        lichen_n2.location = (-580, -500)
+        lichen_n2.inputs["Scale"].default_value = 11.5
+        lichen_n2.inputs["Detail"].default_value = 3.0
+        lichen_n2.inputs["Roughness"].default_value = 0.55
+        nt.links.new(tex_coord.outputs["Object"], lichen_n2.inputs["Vector"])
+
+        lichen_mul = nt.nodes.new("ShaderNodeMath")
+        lichen_mul.operation = "MULTIPLY"
+        lichen_mul.location = (-360, -380)
+        nt.links.new(lichen_n1.outputs["Fac"], lichen_mul.inputs[0])
+        nt.links.new(lichen_n2.outputs["Fac"], lichen_mul.inputs[1])
+
+        lichen_ramp = nt.nodes.new("ShaderNodeValToRGB")
+        lichen_ramp.location = (-160, -380)
+        lichen_ramp.color_ramp.elements[0].position = 0.36
+        lichen_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+        lichen_ramp.color_ramp.elements[1].position = 0.48
+        lichen_ramp.color_ramp.elements[1].color = (0.72, 0.72, 0.72, 1.0)
+        nt.links.new(lichen_mul.outputs["Value"], lichen_ramp.inputs["Fac"])
+
+        mix_lichen = nt.nodes.new("ShaderNodeMix")
+        mix_lichen.data_type = "RGBA"
+        mix_lichen.location = (60, 220)
+        mix_lichen.inputs["B"].default_value = (*moss_rgb, 1.0)
+        nt.links.new(lichen_ramp.outputs["Color"], mix_lichen.inputs["Factor"])
+        nt.links.new(color_out, mix_lichen.inputs["A"])
+        color_out = mix_lichen.outputs["Result"]
+
+        # 2. Slight dark crevice darkening in concave junctions (Pointiness < 0.49)
+        cav_ramp = nt.nodes.new("ShaderNodeValToRGB")
+        cav_ramp.location = (-160, -560)
+        cav_ramp.color_ramp.elements[0].position = 0.43
+        cav_ramp.color_ramp.elements[0].color = (0.58, 0.58, 0.58, 1.0)
+        cav_ramp.color_ramp.elements[1].position = 0.495
+        cav_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+        nt.links.new(geom.outputs["Pointiness"], cav_ramp.inputs["Fac"])
+
+        mix_cav = nt.nodes.new("ShaderNodeMix")
+        mix_cav.data_type = "RGBA"
+        mix_cav.location = (130, 220)
+        mix_cav.inputs["B"].default_value = (*recess_rgb, 1.0)
+        nt.links.new(cav_ramp.outputs["Color"], mix_cav.inputs["Factor"])
+        nt.links.new(color_out, mix_cav.inputs["A"])
+        color_out = mix_cav.outputs["Result"]
+    elif fam.get("mossStrength", 0.0) > 0.01:
         sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
         sep_n.location = (-640, -240)
         nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
@@ -217,7 +276,7 @@ def build_procedural_material(
     bsdf.inputs["Metallic"].default_value = fam["baseMetalness"]
 
     # Very subtle low-frequency bump for stone/wood/cloth/chitin (restrained normal detail)
-    if family_name in ("stone_moss", "stone_ruin", "wood_planks", "cloth_canvas", "cloth_cloak", "enemy_chitin"):
+    if family_name in ("stone_stack", "stone_crevice", "stone_moss", "stone_ruin", "wood_planks", "cloth_canvas", "cloth_cloak", "enemy_chitin"):
         bump = nt.nodes.new("ShaderNodeBump")
         bump.location = (140, -280)
         bump.inputs["Strength"].default_value = 0.08 if "stone" in family_name or "chitin" in family_name else 0.05

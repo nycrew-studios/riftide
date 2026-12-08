@@ -351,6 +351,219 @@ def build_mushroom_glow_01(spec: dict[str, Any], mats: dict[str, bpy.types.Mater
     ]
 
 
+def _add_sculpted_rock_block(
+    bm: bmesh.types.BMesh,
+    size: tuple[float, float, float],
+    center: tuple[float, float, float],
+    rng: random.Random,
+    bevel: float = 0.055,
+    rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> None:
+    """Create a chunky hand-chipped beveled rock block matching stacked-stone masonry."""
+    sub = bmesh.new()
+    sx, sy, sz = size
+    bmesh.ops.create_cube(sub, size=1.0)
+    # Organic slight trapezoidal/asymmetric vertex jitter before chipping
+    for v in sub.verts:
+        v.co.x *= sx * rng.uniform(0.92, 1.06)
+        v.co.y *= sy * rng.uniform(0.92, 1.06)
+        v.co.z *= sz * rng.uniform(0.93, 1.05)
+        if v.co.z > 0:
+            v.co.x *= rng.uniform(0.88, 1.03)
+            v.co.y *= rng.uniform(0.86, 1.02)
+
+    # Oblique corner chips (2-3 chisel planes) for sculpted non-box silhouette
+    for _ in range(rng.randint(2, 3)):
+        nx = rng.choice((-1.0, 1.0)) * rng.uniform(0.55, 1.0)
+        ny = rng.choice((-1.0, 1.0)) * rng.uniform(0.35, 0.85)
+        nz = rng.choice((-1.0, 1.0)) * rng.uniform(0.35, 0.90)
+        n = Vector((nx, ny, nz)).normalized()
+        plane_pt = Vector((
+            n.x * sx * rng.uniform(0.42, 0.56),
+            n.y * sy * rng.uniform(0.42, 0.56),
+            n.z * sz * rng.uniform(0.42, 0.56),
+        ))
+        geom = list(sub.verts) + list(sub.edges) + list(sub.faces)
+        res = bmesh.ops.bisect_plane(
+            sub,
+            geom=geom,
+            plane_co=plane_pt,
+            plane_no=n,
+            clear_outer=True,
+            clear_inner=False,
+        )
+        cut_edges = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+        if cut_edges:
+            try:
+                bmesh.ops.edgeloop_fill(sub, edges=cut_edges)
+            except Exception:
+                bmesh.ops.contextual_create(sub, geom=cut_edges)
+
+    bmesh.ops.recalc_face_normals(sub, faces=sub.faces)
+    _bevel_bmesh(sub, min(bevel, min(sx, sy, sz) * 0.22), segments=1)
+    bmesh.ops.triangulate(sub, faces=sub.faces)
+
+    mat = Matrix.Translation(center) @ Euler(rot_euler, "XYZ").to_matrix().to_4x4()
+    bmesh.ops.transform(sub, matrix=mat, verts=sub.verts)
+
+    vmap = {v: bm.verts.new(v.co) for v in sub.verts}
+    for f in sub.faces:
+        try:
+            bm.faces.new([vmap[v] for v in f.verts])
+        except ValueError:
+            pass
+    sub.free()
+
+
+def _build_stacked_rock_wall(
+    spec: dict[str, Any],
+    mats: dict[str, bpy.types.Material],
+    variant: int = 0,
+) -> list[bpy.types.Object]:
+    """Modular 2m-pitch sculpted stacked-rock wall with deep dark crevices and uneven crown."""
+    w, d, h = spec["dimensions_m"]
+    rng = random.Random(spec["seed"])
+
+    # 1. Recessed dark indigo-charcoal core so deep gaps between rocks read crisply
+    bm_core = bmesh.new()
+    _add_beveled_box(
+        bm_core,
+        (w * 0.90, d * 0.58, h * 0.86),
+        (0.0, 0.0, h * 0.43),
+        bevel=0.04,
+        taper_top=0.94,
+    )
+    m_core = bpy.data.meshes.new(f"{spec['id']}_crevice")
+    bm_core.to_mesh(m_core)
+    bm_core.free()
+
+    # 2. Chunky tightly-stacked sculpted stone blocks across 5 staggered courses
+    bm_rocks = bmesh.new()
+    courses = [
+        # (z_center, course_h, count, y_bulge)
+        (0.32, 0.64, 3 if variant == 0 else 4, 0.04),
+        (0.92, 0.58, 4 if variant == 0 else 3, 0.02),
+        (1.48, 0.56, 3 if variant == 0 else 4, 0.00),
+        (2.04, 0.56, 4 if variant == 0 else 3, -0.02),
+        (2.58, 0.54, 3, -0.04),
+    ]
+
+    usable_w = w * 0.96
+    for row_idx, (zc, ch, count, bulge) in enumerate(courses):
+        # Generate irregular horizontal partition splits for this course
+        weights = [rng.uniform(0.72, 1.38) for _ in range(count)]
+        if variant == 1 and row_idx == 1:
+            weights[0] *= 1.35
+        total_w = sum(weights)
+        x_cursor = -usable_w * 0.5 + (0.06 if (row_idx + variant) % 2 == 0 else -0.06)
+
+        for i, wt in enumerate(weights):
+            bw = (usable_w * wt / total_w) * rng.uniform(0.95, 1.05)
+            bx = x_cursor + bw * 0.5
+            x_cursor += usable_w * wt / total_w
+
+            # Slight vertical stagger on top course for an organic ruined wall silhouette
+            z_jitter = rng.uniform(-0.07, 0.09) if row_idx == len(courses) - 1 else rng.uniform(-0.035, 0.035)
+            bh = ch * rng.uniform(0.90, 1.06)
+            if row_idx == len(courses) - 1:
+                bh *= rng.uniform(0.84, 1.08)
+
+            # Deep through-stone with subtle front/back offset so BOTH sides read sculpted
+            bd = (d + bulge) * rng.uniform(0.86, 1.04)
+            by = rng.uniform(-0.065, 0.065)
+
+            rot = (
+                rng.uniform(-0.065, 0.065),
+                rng.uniform(-0.075, 0.075),
+                rng.uniform(-0.06, 0.06),
+            )
+            _add_sculpted_rock_block(
+                bm_rocks,
+                (max(0.32, bw), max(0.54, bd), max(0.34, bh)),
+                (bx, by, max(bh * 0.5, zc + z_jitter)),
+                rng=rng,
+                bevel=0.055,
+                rot_euler=rot,
+            )
+
+        # Occasional smaller wedged accent stone jutting out slightly (reference-1 pocket detail)
+        if row_idx in (1, 2, 3) and rng.random() > 0.25:
+            side_y = rng.choice((-1.0, 1.0))
+            wx = rng.uniform(-usable_w * 0.34, usable_w * 0.34)
+            _add_sculpted_rock_block(
+                bm_rocks,
+                (rng.uniform(0.36, 0.52), rng.uniform(0.36, 0.48), rng.uniform(0.34, 0.46)),
+                (wx, side_y * (d * 0.28), zc + rng.uniform(-0.08, 0.08)),
+                rng=rng,
+                bevel=0.045,
+                rot_euler=(rng.uniform(-0.09, 0.09), rng.uniform(-0.08, 0.08), rng.uniform(-0.1, 0.1)),
+            )
+
+    # Keep base seated cleanly at z >= 0.0
+    min_z = min(v.co.z for v in bm_rocks.verts)
+    if min_z < 0.0:
+        for v in bm_rocks.verts:
+            if v.co.z < 0.0:
+                v.co.z = 0.0
+
+    m_rocks = bpy.data.meshes.new(f"{spec['id']}_rocks")
+    bm_rocks.to_mesh(m_rocks)
+    bm_rocks.free()
+
+    return [
+        _link_obj(f"{spec['id']}_crevice", m_core, mats["stone_crevice"]),
+        _link_obj(f"{spec['id']}_rocks", m_rocks, mats["stone_stack"], flat_facets=False),
+    ]
+
+
+def build_wall_stone_stack_01(spec: dict[str, Any], mats: dict[str, bpy.types.Material]) -> list[bpy.types.Object]:
+    return _build_stacked_rock_wall(spec, mats, variant=0)
+
+
+def build_wall_stone_stack_02(spec: dict[str, Any], mats: dict[str, bpy.types.Material]) -> list[bpy.types.Object]:
+    return _build_stacked_rock_wall(spec, mats, variant=1)
+
+
+def build_rock_outcrop_01(spec: dict[str, Any], mats: dict[str, bpy.types.Material]) -> list[bpy.types.Object]:
+    """Natural stacked cluster of mossy sculpted boulders for open-world tactical cover."""
+    w, d, h = spec["dimensions_m"]
+    rng = random.Random(spec["seed"])
+
+    bm_core = bmesh.new()
+    _add_beveled_box(bm_core, (w * 0.55, d * 0.52, h * 0.62), (0.0, 0.0, h * 0.31), bevel=0.05, taper_top=0.72)
+    m_core = bpy.data.meshes.new("rock_outcrop_01_crevice")
+    bm_core.to_mesh(m_core)
+    bm_core.free()
+
+    bm = bmesh.new()
+    specs = [
+        # (size, center, rot)
+        ((w * 0.64, d * 0.62, h * 0.44), (-w * 0.14, -d * 0.08, h * 0.22), (0.04, -0.05, 0.25)),
+        ((w * 0.56, d * 0.56, h * 0.38), (w * 0.22, d * 0.12, h * 0.19), (-0.06, 0.05, -0.40)),
+        ((w * 0.46, d * 0.48, h * 0.34), (w * 0.16, -d * 0.22, h * 0.17), (0.07, 0.04, 0.80)),
+        ((w * 0.58, d * 0.54, h * 0.46), (-w * 0.06, d * 0.04, h * 0.56), (-0.05, -0.06, 0.15)),
+        ((w * 0.44, d * 0.42, h * 0.36), (w * 0.15, -d * 0.05, h * 0.52), (0.08, -0.04, -0.60)),
+        ((w * 0.46, d * 0.44, h * 0.38), (-w * 0.02, -d * 0.02, h * 0.82), (0.05, 0.06, 0.52)),
+    ]
+    for sz, pos, rot in specs:
+        _add_sculpted_rock_block(bm, sz, pos, rng=rng, bevel=0.065, rot_euler=rot)
+
+    min_z = min(v.co.z for v in bm.verts)
+    if min_z < 0.0:
+        for v in bm.verts:
+            if v.co.z < 0.0:
+                v.co.z = 0.0
+
+    m_rocks = bpy.data.meshes.new("rock_outcrop_01_rocks")
+    bm.to_mesh(m_rocks)
+    bm.free()
+
+    return [
+        _link_obj("rock_outcrop_01_crevice", m_core, mats["stone_crevice"]),
+        _link_obj("rock_outcrop_01_rocks", m_rocks, mats["stone_stack"], flat_facets=False),
+    ]
+
+
 CAVE_KIT_BUILDERS = {
     "arch_ruin_01": build_arch_ruin_01,
     "brazier_fire_01": build_brazier_fire_01,
@@ -358,4 +571,7 @@ CAVE_KIT_BUILDERS = {
     "tent_camp_01": build_tent_camp_01,
     "stalagmite_01": build_stalagmite_01,
     "mushroom_glow_01": build_mushroom_glow_01,
+    "wall_stone_stack_01": build_wall_stone_stack_01,
+    "wall_stone_stack_02": build_wall_stone_stack_02,
+    "rock_outcrop_01": build_rock_outcrop_01,
 }

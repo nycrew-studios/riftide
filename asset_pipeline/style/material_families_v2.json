@@ -1,6 +1,42 @@
 {
   "version": "2.0",
   "families": {
+    "stone_stack": {
+      "paletteRole": "stone_stack",
+      "recessRole": "stone_crevice",
+      "highlightRole": "stone_bevel",
+      "mossRole": "lichen_yellow",
+      "baseRoughness": 0.88,
+      "baseMetalness": 0.02,
+      "worldPatchScale": 0.25,
+      "worldPatchStrength": 0.14,
+      "mossUpBias": 0.56,
+      "mossStrength": 0.36,
+      "cavityStrength": 0.42,
+      "edgeCatchStrength": 0.24,
+      "baseContactHeight": 0.55,
+      "baseContactStrength": 0.26,
+      "emissiveIntensity": 0.0,
+      "rimStrength": 0.0
+    },
+    "stone_crevice": {
+      "paletteRole": "stone_crevice",
+      "recessRole": "stone_crevice",
+      "highlightRole": "recess",
+      "mossRole": null,
+      "baseRoughness": 0.96,
+      "baseMetalness": 0.0,
+      "worldPatchScale": 0.40,
+      "worldPatchStrength": 0.06,
+      "mossUpBias": 1.0,
+      "mossStrength": 0.0,
+      "cavityStrength": 0.50,
+      "edgeCatchStrength": 0.04,
+      "baseContactHeight": 0.40,
+      "baseContactStrength": 0.30,
+      "emissiveIntensity": 0.0,
+      "rimStrength": 0.0
+    },
     "stone_moss": {
       "paletteRole": "stone",
       "recessRole": "recess",

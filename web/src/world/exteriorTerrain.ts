@@ -95,7 +95,7 @@ function createWallAoTexture(): THREE.CanvasTexture | null {
  * (chunky layered subterranean stone strata — never puffy spheres or jagged spikes).
  */
 function createRoundedCliffBoulderGeo(): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(1.0, 2);
+  const geo = new THREE.IcosahedronGeometry(1.0, 1);
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     let vx = pos.getX(i);
@@ -156,8 +156,8 @@ export function buildExteriorTerrainAndGrounding(
   const spanX = maxX - minX;
   const spanZ = maxZ - minZ;
 
-  const segX = 112;
-  const segZ = 96;
+  const segX = 56;
+  const segZ = 48;
   const terrainGeo = new THREE.PlaneGeometry(spanX, spanZ, segX, segZ);
   terrainGeo.rotateX(-Math.PI * 0.5);
   const cx = (minX + maxX) * 0.5;
@@ -375,7 +375,7 @@ export function buildExteriorTerrainAndGrounding(
   if (spots.length > 0) {
     const cliffIm = new THREE.InstancedMesh(boulderGeo, boulderMat, spots.length);
     cliffIm.name = 'exterior_cliff_formations';
-    cliffIm.castShadow = true;
+    cliffIm.castShadow = false;
     cliffIm.receiveShadow = true;
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();

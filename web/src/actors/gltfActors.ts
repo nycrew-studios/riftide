@@ -29,6 +29,7 @@ export interface GltfActorInstance {
   materials: THREE.MeshStandardMaterial[];
   outlineMeshes: THREE.SkinnedMesh[];
   rightHandBone: THREE.Object3D | null;
+  rangedArrowNode: THREE.Object3D | null;
   activeClipName: string;
   baseScale: number;
   koPlayed: boolean;
@@ -245,13 +246,18 @@ export class GltfActorLibrary {
     const outlineMeshes: THREE.SkinnedMesh[] = [];
     const skinnedToOutline: THREE.SkinnedMesh[] = [];
     let rightHandBone: THREE.Object3D | null = null;
+    let rangedArrowNode: THREE.Object3D | null = null;
 
     cloned.traverse((obj) => {
       if (obj.name === 'handslot.r' || obj.name === 'hand.r') {
         rightHandBone = obj;
       }
+      if (obj.name.toLowerCase().includes('huntress_arrow')) {
+        rangedArrowNode = obj;
+        obj.visible = false; // Passive carry: hide nocked arrow until actively drawing/shooting!
+      }
       if (!(obj instanceof THREE.Mesh)) return;
-      obj.castShadow = true;
+      obj.castShadow = obj instanceof THREE.SkinnedMesh;
       obj.receiveShadow = true;
       obj.frustumCulled = false;
 
@@ -291,9 +297,23 @@ export class GltfActorLibrary {
             variantTag: `dd_char_${isHero ? 'hero' : 'foe'}`,
           });
         } else {
-          mat.roughness = this.theme.id === 'vaultbreakers' ? 0.56 : 0.72;
-          mat.metalness = this.theme.id === 'vaultbreakers' ? 0.24 : 0.16;
+          if (!mat.roughnessMap) {
+            mat.roughness = this.theme.id === 'vaultbreakers' ? 0.56 : 0.72;
+          }
+          if (!mat.metalnessMap) {
+            mat.metalness = this.theme.id === 'vaultbreakers' ? 0.24 : 0.16;
+          }
           mat.flatShading = this.theme.actorFlatShading;
+          // Preserve baked glowing weapon runes / crystals / emerald arrow emissives across Chiaroscuro & Vaultbreakers!
+          if (mat.emissiveMap) {
+            mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+          }
+          if (mat.emissiveMap || mat.emissive.getHex() !== 0) {
+            mat.userData.baseEmissiveHex = mat.emissive.getHex() || 0xffffff;
+            mat.userData.baseEmissiveIntensity = Math.max(1.35, mat.emissiveIntensity || 1.6);
+            mat.emissive.setHex(mat.userData.baseEmissiveHex);
+            mat.emissiveIntensity = mat.userData.baseEmissiveIntensity;
+          }
           // Slight value hierarchy separation: PvE enemies slightly more muted/cooler than Heroes
           if (!isHero) {
             mat.color.multiplyScalar(0.84);
@@ -350,6 +370,7 @@ export class GltfActorLibrary {
       materials,
       outlineMeshes,
       rightHandBone,
+      rangedArrowNode,
       activeClipName: 'Idle',
       baseScale,
       koPlayed: false,
@@ -386,7 +407,16 @@ function pickCombatClipName(
     if (m.includes('parry') || m.includes('block') || m.includes('guard')) {
       return { name: pick('Block', 'Blocking'), tickLocked: true, loop: false };
     }
-    if (m.includes('bow') || m.includes('shot') || m.includes('arrow') || m.includes('shoot') || m.includes('bolt')) {
+    if (
+      m.includes('bow') ||
+      m.includes('shot') ||
+      m.includes('arrow') ||
+      m.includes('shoot') ||
+      m.includes('bolt') ||
+      m.includes('barrage') ||
+      m.includes('pierc') ||
+      archetype === 'ranger'
+    ) {
       return { name: pick('2H_Ranged_Shoot', '2H_Ranged_Aiming'), tickLocked: true, loop: false };
     }
     if (
@@ -457,10 +487,18 @@ export function syncGltfActor(
     nextAct.setLoop(chosen.loop ? THREE.LoopRepeat : THREE.LoopOnce, chosen.loop ? Infinity : 1);
     nextAct.clampWhenFinished = !chosen.loop;
     nextAct.enabled = true;
+    nextAct.setEffectiveTimeScale(1.0);
     nextAct.setEffectiveWeight(1.0);
     nextAct.play();
     if (prevAct && prevAct !== nextAct) {
-      prevAct.crossFadeTo(nextAct, chosen.tickLocked ? 0.05 : 0.12, false);
+      if (chosen.tickLocked) {
+        // Tick-locked combat clips advance with mixer.update(0), so crossFadeTo would freeze at weight=0!
+        // Stop previous clip immediately so combat frames play at 100% weight on the exact sim tick.
+        prevAct.stop();
+      } else {
+        prevAct.paused = false;
+        prevAct.crossFadeTo(nextAct, 0.12, false);
+      }
     }
     inst.activeClipName = chosen.name;
   }
@@ -472,6 +510,12 @@ export function syncGltfActor(
       nextAct.paused = true;
       nextAct.time = norm * clipDur;
       inst.mixer.update(0);
+      if (inst.rangedArrowNode) {
+        // Show nocked arrow ONLY during active bow draw frames (hide cleanly once loosed at norm >= 0.58!)
+        const isBowShoot = chosen.name === '2H_Ranged_Shoot';
+        const isBowAim = chosen.name === '2H_Ranged_Aiming';
+        inst.rangedArrowNode.visible = isBowAim || (isBowShoot && norm < 0.58);
+      }
     } else {
       nextAct.paused = hitstopActive;
       const speedScale =
@@ -480,6 +524,9 @@ export function syncGltfActor(
           : 1.0;
       nextAct.timeScale = speedScale;
       inst.mixer.update(hitstopActive ? 0 : dt);
+      if (inst.rangedArrowNode) {
+        inst.rangedArrowNode.visible = chosen.name === '2H_Ranged_Aiming';
+      }
     }
   }
 

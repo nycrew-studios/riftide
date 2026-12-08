@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ActorSnapshot, ChestContainerInfo, SimBridge } from '../sim/types';
+import { LOL_SIGHT_RADIUS } from './losOcclusion';
 import { PALETTE } from './palette';
 
 export type OccludedNoiseCallback = (x: number, z: number, intensity: number) => void;
@@ -142,6 +143,8 @@ export function createFogOfWar(
   const chestVisibility = new Map<number, number>();
   const discoveredChests = new Set<number>();
   const trackStates = new Map<number, ActorTrackState>();
+  let lastHeroX = Number.NaN;
+  let lastHeroZ = Number.NaN;
 
   function setTorchFog(enabled: boolean): void {
     torchFog = enabled;
@@ -193,6 +196,11 @@ export function createFogOfWar(
     const fwdZ = -Math.cos(aimYaw);
 
     const activeIds = new Set<number>();
+    const heroJumped =
+      Number.isFinite(lastHeroX) &&
+      Math.hypot(hero.x - lastHeroX, hero.z - lastHeroZ) > 2.5;
+    lastHeroX = hero.x;
+    lastHeroZ = hero.z;
 
     for (const actor of actors) {
       activeIds.add(actor.id);
@@ -232,15 +240,20 @@ export function createFogOfWar(
           }
         }
       } else if (wallLosOcclusion) {
-        // Vaultbreakers-style 360° direct Line-of-Sight wall occlusion:
-        // Enemies beyond walls stay 100% hidden until you have clear LOS!
-        targetVis = los && dist <= 38.0 ? 1.0 : 0.0;
+        // League-of-Legends-style 360° finite circular sight radius + direct wall/pillar LOS occlusion:
+        // Enemies outside sight range or behind walls/pillars stay hidden until in active vision!
+        targetVis = los && dist <= LOL_SIGHT_RADIUS ? 1.0 : 0.0;
       }
 
       const prevVis = actorVisibility.get(actor.id) ?? targetVis;
-      const blendRate = targetVis > prevVis ? 14.0 : 8.5;
-      const nextVis = prevVis + (targetVis - prevVis) * Math.min(1, safeDt * blendRate);
-      actorVisibility.set(actor.id, nextVis < 0.01 ? 0 : nextVis > 0.99 ? 1 : nextVis);
+      // League-of-Legends vision: snap hidden immediately on LOS loss or teleport (no ghost enemies behind walls!)
+      if (wallLosOcclusion && !torchFog && (targetVis <= 0.01 || heroJumped)) {
+        actorVisibility.set(actor.id, targetVis);
+      } else {
+        const blendRate = targetVis > prevVis ? 18.0 : 28.0;
+        const nextVis = prevVis + (targetVis - prevVis) * Math.min(1, safeDt * blendRate);
+        actorVisibility.set(actor.id, nextVis < 0.01 ? 0 : nextVis > 0.99 ? 1 : nextVis);
+      }
 
       // Occluded movement / attack sound ripples
       const prevTrack = trackStates.get(actor.id);
@@ -282,20 +295,21 @@ export function createFogOfWar(
       }
     }
 
-    // Update chest LOS visibility (stays dimmed-remembered once spotted when torchFog, hidden behind walls when wallLosOcclusion)
+    // Update chest LOS visibility (stays dimmed-remembered once discovered in LoL/torch FoW, hidden if unseen)
     if (chests) {
       for (const ch of chests) {
         const dist = Math.hypot(ch.x - hero.x, ch.z - hero.z);
+        const sightLim = torchFog ? torchRange + 3.0 : LOL_SIGHT_RADIUS;
         const los =
           (!torchFog && !wallLosOcclusion) ||
           dist < 1.2 ||
-          (dist <= (torchFog ? torchRange + 3.0 : 38.0) &&
+          (dist <= sightLim &&
             sim.lineClear(hero.x, 1.1, hero.z, ch.x, 1.1, ch.z, 0.15));
         if (los) {
           discoveredChests.add(ch.index);
           chestVisibility.set(ch.index, 1.0);
         } else {
-          chestVisibility.set(ch.index, torchFog && discoveredChests.has(ch.index) ? 0.55 : 0.0);
+          chestVisibility.set(ch.index, discoveredChests.has(ch.index) ? 0.55 : 0.0);
         }
       }
     }

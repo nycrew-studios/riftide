@@ -2,68 +2,116 @@
   "id": "char_swordmaster_ai",
   "name": "swordmaster",
   "archetype": "knight",
-  "route": "video_to_trellis2_autorig",
-  "skin_method": "smooth_distance_weights",
-  "triangles": 14000,
+  "route": "qwen_apose_trellis2_kaykit_retarget_socketed_weapons",
+  "skin_method": "anatomical_zone_weights",
+  "triangles": 13647,
   "measured_dims_m": [
-    2.533,
-    1.846,
-    2.114
+    1.357,
+    0.708,
+    2.08
   ],
+  "landmarks": {
+    "H": 2.08,
+    "hips_z": 0.988,
+    "spine_z": 1.175,
+    "chest_z": 1.383,
+    "head_z": 1.643,
+    "head_top_z": 2.007,
+    "leg_x": 0.182,
+    "knee_z": 0.53,
+    "ankle_z": 0.135,
+    "shoulder": [
+      0.2,
+      0.01,
+      1.508
+    ],
+    "elbow": [
+      0.401,
+      -0.019,
+      1.294
+    ],
+    "wrist": [
+      0.573,
+      -0.044,
+      1.11
+    ],
+    "hand_end": [
+      0.639,
+      -0.053,
+      1.041
+    ],
+    "grip": [
+      0.606,
+      -0.049,
+      1.076
+    ],
+    "cloak_y": 0.246
+  },
   "animation_clips": [
-    "Idle",
-    "Walking_A",
-    "Running_A",
-    "1H_Melee_Attack_Slice_Horizontal",
-    "1H_Melee_Attack_Slice_Diagonal",
     "1H_Melee_Attack_Chop",
+    "1H_Melee_Attack_Slice_Diagonal",
+    "1H_Melee_Attack_Slice_Horizontal",
     "1H_Melee_Attack_Stab",
-    "2H_Melee_Attack_Slice",
     "2H_Melee_Attack_Chop",
+    "2H_Melee_Attack_Slice",
+    "2H_Ranged_Aiming",
     "2H_Ranged_Shoot",
-    "Spellcast_Shoot",
-    "Spellcast_Long",
-    "Dodge_Forward",
     "Block",
+    "Block_Hit",
     "Blocking",
+    "Death_A",
+    "Dodge_Forward",
     "Hit_A",
-    "Death_A"
+    "Idle",
+    "Running_A",
+    "Spellcast_Long",
+    "Spellcast_Shoot",
+    "Walking_A"
+  ],
+  "weapons": [
+    "weapon_crimson_runeblade"
   ],
   "outputs": {
     "blend": "asset_pipeline/assets/char_swordmaster_ai/source/asset.blend",
     "glb": "asset_pipeline/assets/char_swordmaster_ai/runtime/lod0.glb",
     "fbx": "asset_pipeline/assets/char_swordmaster_ai/runtime/swordmaster.fbx",
     "web_glb": "web/public/models/actors/knight_heroic.glb",
-    "preview": "asset_pipeline/assets/char_swordmaster_ai/previews/neutral_3q.png"
+    "previews": [
+      "asset_pipeline/assets/char_swordmaster_ai/previews/swordmaster_idle_front.png",
+      "asset_pipeline/assets/char_swordmaster_ai/previews/swordmaster_walk_3q.png",
+      "asset_pipeline/assets/char_swordmaster_ai/previews/swordmaster_attack_3q.png"
+    ]
   },
-  "glb_bytes": 2969496,
-  "fbx_bytes": 3954796,
-  "glb_sha256": "3e893e6061f96835eafd4c614ef0aa340f95c4e89cced63fa3500164d25057a9",
+  "glb_bytes": 2608116,
+  "fbx_bytes": 4559852,
+  "glb_sha256": "e4a922bc792a5c2cd53f6cde5b3cceac3e2bab60ca2d0d65b9b2659b08d1656c",
   "validation": {
     "status": "passed",
     "errors": [],
     "warnings": [
+      "Horizontal pivot center=(0.0, -0.563)m off-center",
       "Material 'Material_0' missing occlusionTexture binding",
+      "Material 'CrimsonRunebladeAtlas' missing occlusionTexture binding",
       "Missing license_status metadata"
     ],
-    "triangles": 14000,
-    "vertices": 12687,
-    "materials_count": 1,
-    "textures_count": 2,
-    "images_count": 2,
+    "triangles": 13647,
+    "vertices": 11784,
+    "materials_count": 2,
+    "textures_count": 5,
+    "images_count": 5,
     "skins_count": 1,
-    "animations_count": 17,
+    "animations_count": 19,
     "bounds_gltf_xyz_m": [
-      2.533,
-      2.08,
-      1.836
+      1.357,
+      2.128,
+      1.635
     ],
-    "pivot_min_y_m": 0.0,
+    "pivot_min_y_m": -0.048,
     "pivot_center_xz_m": [
       0.0,
-      0.0
+      -0.563
     ],
-    "bytes": 2969496,
+    "bytes": 2608116,
     "materials": [
       {
         "name": "Material_0",
@@ -74,6 +122,16 @@
         "orm_packed_shared_texture": false,
         "has_normal": false,
         "has_emissive": false
+      },
+      {
+        "name": "CrimsonRunebladeAtlas",
+        "material_family": "armor_steel",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": true
       }
     ]
   }

@@ -45,6 +45,13 @@ describe('LOS wall & pillar occlusion', () => {
     // Space to the side of rock (-2, -4) remains visible
     expect(los.sampleVisibility(-2.0, -4.0)).toBeGreaterThan(0.9);
 
+    // League-of-Legends finite circular sight distance: points beyond MAX_SIGHT_RADIUS (16.5m) fall into fog even with clear LOS
+    expect(los.sampleVisibility(-6.0 + 18.0, 6.0)).toBe(0);
+    // Soft falloff inside outer penumbra ring (12.5m..16.5m)
+    const midEdge = los.sampleVisibility(-6.0 + 14.5, 6.0);
+    expect(midEdge).toBeGreaterThan(0.1);
+    expect(midEdge).toBeLessThan(0.9);
+
     los.dispose();
   });
 });

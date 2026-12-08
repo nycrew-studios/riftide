@@ -348,9 +348,6 @@ async function bootstrap(): Promise<void> {
     if (losOcclusion) {
       const on = losOcclusion.toggle();
       fog.setWallLosOcclusion(on);
-      if (theme.id === 'chiaroscuro') {
-        fog.setTorchFog(on);
-      }
       showBanner(on ? 'FOG OF WAR · ENABLED' : 'FOG OF WAR · OPEN VISION', 1.2);
     } else {
       const on = fog.toggleTorchFog();

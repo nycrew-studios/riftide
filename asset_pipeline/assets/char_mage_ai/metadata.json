@@ -2,68 +2,116 @@
   "id": "char_mage_ai",
   "name": "mage",
   "archetype": "mage",
-  "route": "video_to_trellis2_autorig",
-  "skin_method": "smooth_distance_weights",
-  "triangles": 12003,
+  "route": "qwen_apose_trellis2_kaykit_retarget_socketed_weapons",
+  "skin_method": "anatomical_zone_weights",
+  "triangles": 15834,
   "measured_dims_m": [
-    1.655,
-    1.389,
-    2.052
+    1.222,
+    0.665,
+    2.06
   ],
+  "landmarks": {
+    "H": 2.06,
+    "hips_z": 0.978,
+    "spine_z": 1.164,
+    "chest_z": 1.37,
+    "head_z": 1.627,
+    "head_top_z": 1.988,
+    "leg_x": 0.196,
+    "knee_z": 0.525,
+    "ankle_z": 0.134,
+    "shoulder": [
+      0.18,
+      0.01,
+      1.493
+    ],
+    "elbow": [
+      0.36,
+      -0.039,
+      1.293
+    ],
+    "wrist": [
+      0.516,
+      -0.081,
+      1.12
+    ],
+    "hand_end": [
+      0.574,
+      -0.097,
+      1.055
+    ],
+    "grip": [
+      0.545,
+      -0.089,
+      1.088
+    ],
+    "cloak_y": 0.183
+  },
   "animation_clips": [
-    "Idle",
-    "Walking_A",
-    "Running_A",
-    "1H_Melee_Attack_Slice_Horizontal",
-    "1H_Melee_Attack_Slice_Diagonal",
     "1H_Melee_Attack_Chop",
+    "1H_Melee_Attack_Slice_Diagonal",
+    "1H_Melee_Attack_Slice_Horizontal",
     "1H_Melee_Attack_Stab",
-    "2H_Melee_Attack_Slice",
     "2H_Melee_Attack_Chop",
+    "2H_Melee_Attack_Slice",
+    "2H_Ranged_Aiming",
     "2H_Ranged_Shoot",
-    "Spellcast_Shoot",
-    "Spellcast_Long",
-    "Dodge_Forward",
     "Block",
+    "Block_Hit",
     "Blocking",
+    "Death_A",
+    "Dodge_Forward",
     "Hit_A",
-    "Death_A"
+    "Idle",
+    "Running_A",
+    "Spellcast_Long",
+    "Spellcast_Shoot",
+    "Walking_A"
+  ],
+  "weapons": [
+    "weapon_arcane_staff"
   ],
   "outputs": {
     "blend": "asset_pipeline/assets/char_mage_ai/source/asset.blend",
     "glb": "asset_pipeline/assets/char_mage_ai/runtime/lod0.glb",
     "fbx": "asset_pipeline/assets/char_mage_ai/runtime/mage.fbx",
     "web_glb": "web/public/models/actors/mage_heroic.glb",
-    "preview": "asset_pipeline/assets/char_mage_ai/previews/neutral_3q.png"
+    "previews": [
+      "asset_pipeline/assets/char_mage_ai/previews/mage_idle_front.png",
+      "asset_pipeline/assets/char_mage_ai/previews/mage_walk_3q.png",
+      "asset_pipeline/assets/char_mage_ai/previews/mage_attack_3q.png"
+    ]
   },
-  "glb_bytes": 3208864,
-  "fbx_bytes": 3884188,
-  "glb_sha256": "876482a4a376c083b5c255122ea33cff2cc4a3354deaf11c8757bd23a50e0a62",
+  "glb_bytes": 2997520,
+  "fbx_bytes": 4922300,
+  "glb_sha256": "8f511328b6c315576ff797a4971394352dc47eaf8c21633ab43441c50837d08e",
   "validation": {
     "status": "passed",
     "errors": [],
     "warnings": [
+      "Ground pivot min_y=-0.08m deviates from 0.0m",
       "Material 'Material_0' missing occlusionTexture binding",
+      "Material 'ArcaneStaffAtlas' missing occlusionTexture binding",
       "Missing license_status metadata"
     ],
-    "triangles": 12003,
-    "vertices": 14542,
-    "materials_count": 1,
-    "textures_count": 2,
-    "images_count": 2,
+    "triangles": 15834,
+    "vertices": 14645,
+    "materials_count": 2,
+    "textures_count": 5,
+    "images_count": 5,
     "skins_count": 1,
-    "animations_count": 17,
+    "animations_count": 19,
     "bounds_gltf_xyz_m": [
-      1.655,
-      2.06,
-      1.462
+      1.222,
+      2.14,
+      1.958
     ],
-    "pivot_min_y_m": 0.0,
+    "pivot_min_y_m": -0.08,
     "pivot_center_xz_m": [
       0.0,
-      0.0
+      -0.082
     ],
-    "bytes": 3208864,
+    "bytes": 2997520,
     "materials": [
       {
         "name": "Material_0",
@@ -74,6 +122,16 @@
         "orm_packed_shared_texture": false,
         "has_normal": false,
         "has_emissive": false
+      },
+      {
+        "name": "ArcaneStaffAtlas",
+        "material_family": "crystal_teal",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": true
       }
     ]
   }

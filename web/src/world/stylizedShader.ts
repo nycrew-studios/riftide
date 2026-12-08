@@ -294,7 +294,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vInstEmissive.rgb, clamp( vInstEmissiv
 ${
   hasLos
     ? /* glsl */ `
-  // 5. League-of-Legends-style soft desaturated Fog-of-War veil (readable terrain, zero hard shadow cones!)
+  // 5. League-of-Legends-style soft desaturated Fog-of-War veil (finite circular sight + wall/pillar occlusion)
   if ( uLosEnabled > 0.5 ) {
     vec2 losUv = vec2(
       ( vStylizedWorldPos.x - uLosBounds.x ) * uLosBounds.z,
@@ -302,14 +302,14 @@ ${
     );
     float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
     float rawLos = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
-    float fowVis = smoothstep( 0.02, 0.96, rawLos );
-    // Soft cool desaturated twilight fog veil (~40% brightness) so static layout stays readable while threats stay hidden
+    float fowVis = smoothstep( 0.05, 0.92, rawLos );
+    // Cool desaturated twilight fog veil (~30% brightness) so static layout stays readable while enemies stay hidden
     vec3 litBase = celDirect + coolIndirect;
     float luma = dot( litBase, vec3( 0.299, 0.587, 0.114 ) );
-    vec3 coolDesat = mix( litBase, vec3( luma ) * vec3( 0.72, 0.80, 1.12 ), 0.65 );
-    float mistWave = 0.92 + 0.08 * sin( vStylizedWorldPos.x * 0.22 + vStylizedWorldPos.z * 0.18 );
-    float fowFloor = max( 0.36, uChLosMinAmbient );
-    vec3 fogVeil = mix( uLosShroudColor, coolDesat * fowFloor * mistWave + uLosShroudColor * 0.55, 0.72 );
+    vec3 coolDesat = mix( litBase, vec3( luma ) * vec3( 0.66, 0.76, 1.16 ), 0.74 );
+    float mistWave = 0.93 + 0.07 * sin( vStylizedWorldPos.x * 0.22 + vStylizedWorldPos.z * 0.18 );
+    float fowFloor = max( 0.30, uChLosMinAmbient );
+    vec3 fogVeil = mix( uLosShroudColor * 0.75, coolDesat * fowFloor * mistWave + uLosShroudColor * 0.38, 0.74 );
     outgoingLight = mix( fogVeil, outgoingLight, fowVis );
   }
 `

@@ -1,0 +1,47 @@
+{
+  "out_dir": "/home/pablo/Dev/riftide/asset_pipeline/references/production/apose_concepts",
+  "jobs": [
+    {
+      "name": "swordmaster_apose",
+      "images": [
+        "/home/pablo/Dev/riftide/asset_pipeline/references/production/char_swordmaster_ai/concept_clean.png"
+      ],
+      "prompt": "Repose this exact stylized dark fantasy hooded swordsman character into a straight upright heroic neutral A-pose facing directly toward the camera, full body from head to boots visible with space around feet. Completely remove the glowing red sword and completely remove the stone pedestal and grass. Both arms relaxed outward at 35 degrees to the sides with empty clean armored gauntlet hands slightly open. Straight proud upright spine and shoulders, no hunching. Keep the exact dark pointed hood, pale masked face shadow, jagged brown-charcoal shoulder mantle, dark fitted tunic, belted waist, and dark dark-iron greaves and boots. Dark tattered cloak hangs cleanly straight down behind the back without flaring wide. Solid flat very dark charcoal studio background, clean soft studio lighting, stylized painterly 3D game character render, no text, no watermark, no dust particles.",
+      "width": 1024,
+      "height": 1024,
+      "seed": 4201,
+      "steps": 8,
+      "cfg": 1.0,
+      "lora": true,
+      "force": true
+    },
+    {
+      "name": "ranger_apose",
+      "images": [
+        "/home/pablo/Dev/riftide/asset_pipeline/references/production/char_ranger_ai/concept_clean.png"
+      ],
+      "prompt": "Repose this exact stylized fantasy hooded emerald ranger character into a straight upright neutral A-pose facing directly toward the camera, full body from head to boots visible with space around feet. Completely remove the bow, completely remove the arrow, and completely remove the round stone pedestal. Both arms relaxed outward at 35 degrees to the sides with empty clean gloved hands slightly open. Make the green ranger cape neatly fitted and draped straight down behind the shoulders and back, hanging vertically close to the body with zero wind-blown horizontal flaring. Keep the exact green hood, archer face, quiver of arrows strapped neatly behind the right shoulder, forest-green and brown leather tunic, leather belt with pouches, dark trousers, and brown leather boots. Solid flat very dark charcoal studio background, clean soft studio lighting, stylized painterly 3D game character render, no text, no watermark, no floating particles.",
+      "width": 1024,
+      "height": 1024,
+      "seed": 4207,
+      "steps": 8,
+      "cfg": 1.0,
+      "lora": true,
+      "force": true
+    },
+    {
+      "name": "mage_apose",
+      "images": [
+        "/home/pablo/Dev/riftide/asset_pipeline/references/production/char_mage_ai/concept_clean.png"
+      ],
+      "prompt": "Repose this exact stylized fantasy hooded indigo-and-gold arcane mage character into a straight upright neutral A-pose facing directly toward the camera, full body from head to boots visible with space around feet. Completely remove the wooden staff, completely remove all glowing blue magic circles and spell beams, and completely remove the stone pedestal. Both arms symmetrical and relaxed outward at 35 degrees to the sides with two clean, symmetrical, anatomically normal empty hands slightly open (no deformed left hand). Keep the exact gold-trimmed midnight-indigo hood, short brown hair framing the stylized face, gold-trimmed navy mantle, indigo split-front scholar robes with rune sash, dark trousers, and brown boots, with the cloak hanging neatly straight down behind the back. Solid flat very dark charcoal studio background, clean soft studio lighting, stylized painterly 3D game character render, no text, no watermark, no sparks.",
+      "width": 1024,
+      "height": 1024,
+      "seed": 4213,
+      "steps": 8,
+      "cfg": 1.0,
+      "lora": true,
+      "force": true
+    }
+  ]
+}

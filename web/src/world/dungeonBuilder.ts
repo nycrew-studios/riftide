@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SEAM_STATE, type SeamInfo } from '../sim/types';
 import type { CompiledVisualManifest } from './mapTypes';
 import { type CutawayUniforms } from './cutaway';
@@ -55,19 +56,24 @@ function mergeSimpleGeometries(geometries: THREE.BufferGeometry[]): THREE.Buffer
 
   const positions = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
 
   let offset = 0;
   for (const g of nonIndexed) {
     const pos = g.getAttribute('position');
     const norm = g.getAttribute('normal');
+    const uv = g.getAttribute('uv');
     for (let i = 0; i < pos.count; i++) {
       const idx = (offset + i) * 3;
+      const uIdx = (offset + i) * 2;
       positions[idx] = pos.getX(i);
       positions[idx + 1] = pos.getY(i);
       positions[idx + 2] = pos.getZ(i);
       normals[idx] = norm.getX(i);
       normals[idx + 1] = norm.getY(i);
       normals[idx + 2] = norm.getZ(i);
+      uvs[uIdx] = uv ? uv.getX(i) : 0;
+      uvs[uIdx + 1] = uv ? uv.getY(i) : 0;
     }
     offset += pos.count;
     g.dispose();
@@ -76,6 +82,7 @@ function mergeSimpleGeometries(geometries: THREE.BufferGeometry[]): THREE.Buffer
   const merged = new THREE.BufferGeometry();
   merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   return merged;
 }
 
@@ -515,7 +522,7 @@ export function buildDungeon(
   wallMesh.receiveShadow = true;
 
   const wallCapMesh = new THREE.InstancedMesh(wallGeo, wallCapMat, wallCount);
-  wallCapMesh.castShadow = true;
+  wallCapMesh.castShadow = false;
   wallCapMesh.receiveShadow = true;
 
   const capHeight = 0.18;
@@ -549,18 +556,43 @@ export function buildDungeon(
   }
 
   // ---------------------------------------------------------------------------
-  // 4 & 5. Stone pillars + brass rune rings (2 InstancedMeshes with cutaway)
+  // 4 & 5. Sculpted Hades stone pillars + recessed carved bronze rune collars
+  //        (2 InstancedMeshes with cutaway, hand-inked stone UVs & Blender GLB swap)
   // ---------------------------------------------------------------------------
   const pillarCount = manifest.pillars.length;
   if (pillarCount > 0) {
+    const pillarStoneAlbedo = isDeathsDoor
+      ? null
+      : loadHandPaintedTex(
+          isVaultbreakers ? './textures/vb_stone_albedo.png' : './textures/hades_stone_albedo.png',
+          true,
+          1.0
+        );
+    const pillarStoneBump = isDeathsDoor
+      ? null
+      : loadHandPaintedTex(
+          isVaultbreakers ? './textures/vb_stone_bump.png' : './textures/hades_stone_bump.png',
+          false,
+          1.0
+        );
+    const pillarMatOpts: THREE.MeshStandardMaterialParameters = {
+      roughness: 0.80,
+      metalness: 0.10,
+      flatShading: theme.id !== 'vaultbreakers',
+    };
+    if (pillarStoneAlbedo) pillarMatOpts.map = pillarStoneAlbedo;
+    if (pillarStoneBump) {
+      pillarMatOpts.bumpMap = pillarStoneBump;
+      pillarMatOpts.bumpScale = 0.055;
+    }
+    const pillarTint = pillarStoneAlbedo
+      ? new THREE.Color(theme.pillarStone).lerp(new THREE.Color('#ffffff'), 0.48)
+      : theme.pillarStone;
+
     const pillarGeo = trackGeo(createUnitPillarGeometry());
     const pillarMat = trackMat(
       applyChiaroscuroShader(
-        flatMat(theme.pillarStone, {
-          roughness: 0.78,
-          metalness: 0.12,
-          flatShading: theme.id !== 'vaultbreakers',
-        }),
+        flatMat(pillarTint, pillarMatOpts),
         {
           cutaway: cutawayUniforms,
           celStrength: theme.wallCelStrength,
@@ -586,19 +618,23 @@ export function buildDungeon(
         flatMat(theme.pillarRune, {
           emissive: theme.pillarRune,
           emissiveIntensity: theme.pillarRuneEmissive,
-          roughness: 0.35,
-          metalness: 0.55,
+          roughness: 0.36,
+          metalness: 0.58,
         }),
         {
           cutaway: cutawayUniforms,
-          celStrength: 0.4,
+          celStrength: 0.42,
+          rimStrength: 0.22,
+          rimColor: '#ffe09e',
           los: losUniforms,
-          losMinAmbient: 0.0,
+          losMinAmbient: 0.04,
           variantTag: `rune_${theme.id}`,
         }
       )
     );
     const runeMesh = new THREE.InstancedMesh(runeGeo, runeMat, pillarCount);
+    runeMesh.castShadow = false;
+    runeMesh.receiveShadow = true;
 
     for (let i = 0; i < pillarCount; i++) {
       const p = manifest.pillars[i];
@@ -617,6 +653,48 @@ export function buildDungeon(
     if (!useSculptedKit) {
       registerInstanced(pillarMesh, 'dungeon_pillars');
       registerInstanced(runeMesh, 'dungeon_pillar_runes');
+
+      // Upgrade in-place to the Blender-sculpted Hades fluted/beveled stone pillar + recessed rune collar
+      if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+        const gltfLoader = new GLTFLoader();
+        void gltfLoader
+          .loadAsync('./models/props/hades_pillar.glb')
+          .then((gltf) => {
+            let sculptedStone: THREE.BufferGeometry | null = null;
+            let sculptedBronze: THREE.BufferGeometry | null = null;
+            gltf.scene.traverse((obj) => {
+              if (!(obj instanceof THREE.Mesh)) return;
+              const n = obj.name.toLowerCase();
+              if (n.includes('stone')) {
+                sculptedStone = obj.geometry.clone();
+              } else if (n.includes('bronze')) {
+                sculptedBronze = obj.geometry.clone();
+              }
+            });
+            if (sculptedStone) {
+              trackGeo(sculptedStone);
+              pillarMesh.geometry = sculptedStone;
+            }
+            if (sculptedBronze) {
+              trackGeo(sculptedBronze);
+              runeMesh.geometry = sculptedBronze;
+              // Sculpted bronze collar is authored in unit [0..1] pillar coordinates matching pillarMesh!
+              const tmpObj = new THREE.Object3D();
+              for (let i = 0; i < pillarCount; i++) {
+                const p = manifest.pillars[i];
+                tmpObj.position.set(p.x, 0, p.z);
+                tmpObj.rotation.set(0, Math.PI / 8, 0);
+                tmpObj.scale.set(p.radius, p.height, p.radius);
+                tmpObj.updateMatrix();
+                runeMesh.setMatrixAt(i, tmpObj.matrix);
+              }
+              runeMesh.instanceMatrix.needsUpdate = true;
+            }
+          })
+          .catch(() => {
+            // Keep textured procedural pillar fallback cleanly if GLB unavailable
+          });
+      }
     }
   }
 
@@ -688,7 +766,7 @@ export function buildDungeon(
       flatMat(theme.brazierIron, { roughness: 0.55, metalness: 0.58 })
     );
     const standMesh = new THREE.InstancedMesh(standGeo, standMat, brazierPositions.length);
-    standMesh.castShadow = true;
+    standMesh.castShadow = false;
     standMesh.receiveShadow = true;
 
     const flameGeo = trackGeo(new THREE.OctahedronGeometry(0.24, 0));
@@ -760,7 +838,7 @@ export function buildDungeon(
     chestBaseMesh.receiveShadow = true;
 
     chestLidMesh = new THREE.InstancedMesh(chestLidGeo, chestMat, chestCount);
-    chestLidMesh.castShadow = true;
+    chestLidMesh.castShadow = false;
     chestLidMesh.receiveShadow = true;
 
     const rarityColors: Record<'common' | 'rare' | 'vault', { base: string; lid: string }> = {

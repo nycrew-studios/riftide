@@ -34,8 +34,11 @@ interface Seg2D {
 }
 
 const MASK_RES = 512;
-const MAX_SIGHT_RADIUS = 44.0;
-const SOFT_SIGHT_INNER = 30.0;
+/** League-of-Legends-proportioned circular champion sight range (~65-70% of 46m tactical viewport width) */
+export const LOL_SIGHT_INNER = 12.5;
+export const LOL_SIGHT_RADIUS = 16.5;
+const MAX_SIGHT_RADIUS = LOL_SIGHT_RADIUS;
+const SOFT_SIGHT_INNER = LOL_SIGHT_INNER;
 const UNIFORM_RAYS = 144;
 
 function buildBlockingSegments(walls: readonly CompiledWallSegment[]): Seg2D[] {
@@ -279,7 +282,7 @@ export function createLosOcclusion(
 
     const grad = ctx.createRadialGradient(hx, hz, innerR, hx, hz, outerR);
     grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.86)');
     grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
 
     ctx.beginPath();
@@ -289,22 +292,22 @@ export function createLosOcclusion(
     }
     ctx.closePath();
 
-    // League-of-Legends-style ultra-soft feathered Fog-of-War penumbra (zero hard shadow lines!)
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.92)';
-    ctx.shadowBlur = Math.max(8, pxPerMeter * 2.45);
+    // League-of-Legends-style soft feathered Fog-of-War penumbra (readable circular edge + wall/pillar shadows)
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.90)';
+    ctx.shadowBlur = Math.max(7, pxPerMeter * 1.95);
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Expand softly across facing wall/rock silhouettes so blockers stay clearly readable
+    // Expand softly across facing wall/pillar silhouettes so blockers remain clearly readable
     ctx.strokeStyle = grad;
-    ctx.lineWidth = Math.max(3, pxPerMeter * 1.15);
+    ctx.lineWidth = Math.max(2.5, pxPerMeter * 0.95);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Second ultra-soft outer feather pass eliminates any crisp geometric edge from rocks or corners
-    ctx.shadowBlur = Math.max(12, pxPerMeter * 3.4);
-    ctx.globalAlpha = 0.55;
+    // Second ultra-soft outer feather pass eliminates harsh geometric seams from corners/pillars
+    ctx.shadowBlur = Math.max(10, pxPerMeter * 2.75);
+    ctx.globalAlpha = 0.45;
     ctx.fill();
     ctx.globalAlpha = 1.0;
 
@@ -441,10 +444,10 @@ if ( uLosEnabled > 0.5 ) {
   );
   float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
   float rawFow = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
-  float fowVis = smoothstep( 0.04, 0.94, rawFow );
+  float fowVis = smoothstep( 0.05, 0.92, rawFow );
   float luma = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
-  vec3 desat = mix( gl_FragColor.rgb, vec3( luma ) * vec3( 0.78, 0.85, 1.08 ), 0.62 );
-  vec3 fogged = mix( uLosShroudColor, desat * max( 0.34, uLosLocalMin ), 0.76 );
+  vec3 desat = mix( gl_FragColor.rgb, vec3( luma ) * vec3( 0.66, 0.76, 1.16 ), 0.74 );
+  vec3 fogged = mix( uLosShroudColor * 0.75, desat * max( 0.30, uLosLocalMin ) + uLosShroudColor * 0.36, 0.74 );
   gl_FragColor.rgb = mix( fogged, gl_FragColor.rgb, fowVis );
 }
 `;

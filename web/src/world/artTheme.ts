@@ -71,7 +71,7 @@ export const ART_THEMES: Record<ArtStyleId, ArtThemeConfig> = {
     sunIntensity: 1.52,
     sunPos: [18, 34, 20],
     exposure: 1.08,
-    defaultTorchFog: true,
+    defaultTorchFog: false,
     wallBody: '#3f4a63',
     wallCap: '#252e42',
     pillarStone: '#4b5875',

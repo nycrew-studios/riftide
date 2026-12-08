@@ -21,8 +21,15 @@ def hex_to_linear_rgb(hex_str: str) -> tuple[float, float, float]:
 
 
 def load_style_configs(repo_root: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    palette_path = repo_root / "asset_pipeline/style/palette_cave_v2.json"
-    families_path = repo_root / "asset_pipeline/style/material_families_v2.json"
+    cfg_path = repo_root / "asset_pipeline/config.json"
+    palette_rel = "asset_pipeline/style/palette_hades_v3.json"
+    families_rel = "asset_pipeline/style/material_families_v3.json"
+    if cfg_path.is_file():
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        palette_rel = cfg.get("default_palette", palette_rel)
+        families_rel = cfg.get("material_families", families_rel)
+    palette_path = repo_root / palette_rel
+    families_path = repo_root / families_rel
     return (
         json.loads(palette_path.read_text(encoding="utf-8")),
         json.loads(families_path.read_text(encoding="utf-8")),
@@ -259,6 +266,49 @@ def build_procedural_material(
         nt.links.new(edge_ramp.outputs["Color"], mix_edge.inputs["Factor"])
         nt.links.new(color_out, mix_edge.inputs["A"])
         color_out = mix_edge.outputs["Result"]
+
+    # Hades / Chiaroscuro v3 hand-inked cavity lines + top-down painterly value gradient
+    ink_strength = float(fam.get("inkCavityStrength", 0.0))
+    if ink_strength > 0.01:
+        ink_ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ink_ramp.location = (-220, -420)
+        ink_ramp.color_ramp.elements[0].position = 0.445
+        ink_ramp.color_ramp.elements[0].color = (min(0.92, ink_strength), min(0.92, ink_strength), min(0.92, ink_strength), 1.0)
+        ink_ramp.color_ramp.elements[1].position = 0.492
+        ink_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+        nt.links.new(geom.outputs["Pointiness"], ink_ramp.inputs["Fac"])
+
+        ink_rgb = hex_to_linear_rgb(colors.get("stone_crevice", "#0c0e1c"))
+        mix_ink = nt.nodes.new("ShaderNodeMix")
+        mix_ink.data_type = "RGBA"
+        mix_ink.location = (250, 220)
+        mix_ink.inputs["B"].default_value = (*ink_rgb, 1.0)
+        nt.links.new(ink_ramp.outputs["Color"], mix_ink.inputs["Factor"])
+        nt.links.new(color_out, mix_ink.inputs["A"])
+        color_out = mix_ink.outputs["Result"]
+
+    grad_strength = float(fam.get("topDownGradient", 0.0))
+    if grad_strength > 0.01:
+        sep_pos = nt.nodes.new("ShaderNodeSeparateXYZ")
+        sep_pos.location = (-440, 420)
+        nt.links.new(tex_coord.outputs["Generated"], sep_pos.inputs["Vector"])
+
+        grad_map = nt.nodes.new("ShaderNodeMapRange")
+        grad_map.location = (-220, 420)
+        grad_map.inputs["From Min"].default_value = 0.0
+        grad_map.inputs["From Max"].default_value = 1.0
+        grad_map.inputs["To Min"].default_value = max(0.45, 1.0 - grad_strength)
+        grad_map.inputs["To Max"].default_value = 1.0 + grad_strength * 0.35
+        nt.links.new(sep_pos.outputs["Z"], grad_map.inputs["Value"])
+
+        mix_grad = nt.nodes.new("ShaderNodeMix")
+        mix_grad.data_type = "RGBA"
+        mix_grad.blend_type = "MULTIPLY"
+        mix_grad.location = (300, 220)
+        mix_grad.inputs["Factor"].default_value = 1.0
+        nt.links.new(color_out, mix_grad.inputs["A"])
+        nt.links.new(grad_map.outputs["Result"], mix_grad.inputs["B"])
+        color_out = mix_grad.outputs["Result"]
 
     nt.links.new(color_out, bsdf.inputs["Base Color"])
 

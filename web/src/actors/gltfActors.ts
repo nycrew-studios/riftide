@@ -44,6 +44,12 @@ const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
   skeleton_mage: './models/actors/skeleton_mage.glb',
 };
 
+const HEROIC_ARCHETYPE_URLS: Partial<Record<KayKitArchetype, string>> = {
+  knight: './models/actors/knight_heroic.glb',
+  ranger: './models/actors/ranger_heroic.glb',
+  mage: './models/actors/mage_heroic.glb',
+};
+
 const DEATHS_DOOR_ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
   knight: './assets_v2/characters/knight.glb',
   ranger: './assets_v2/characters/ranger.glb',
@@ -83,7 +89,7 @@ function createSkinnedOutlineMaterial(colorHex: string, thickness: number): THRE
     color: new THREE.Color(colorHex),
     side: THREE.BackSide,
   });
-  mat.customProgramCacheKey = () => `riftide-skinned-ink-${colorHex}-${thickness.toFixed(4)}`;
+  mat.customProgramCacheKey = () => `riftide-skinned-ink-v2-${colorHex}-${thickness.toFixed(4)}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOutlineThick = { value: thickness };
     shader.vertexShader = shader.vertexShader.replace(
@@ -92,10 +98,46 @@ function createSkinnedOutlineMaterial(colorHex: string, thickness: number): THRE
     );
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\ntransformed += normalize( objectNormal ) * uOutlineThick;'
+      '#include <begin_vertex>\nvec3 safeInkN = length( objectNormal ) > 1e-4 ? normalize( objectNormal ) : vec3( 0.0, 1.0, 0.0 );\ntransformed += safeInkN * uOutlineThick;'
     );
   };
   return mat;
+}
+
+/**
+ * Ensures every imported GLB mesh has finite, unit-length vertex normals so
+ * skinned outlines and HalfFloat HDR UnrealBloomPass never emit/smear NaNs.
+ */
+function sanitizeImportedGltfScene(scene: THREE.Object3D): void {
+  scene.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const geom = obj.geometry as THREE.BufferGeometry | undefined;
+    if (!geom) return;
+    let normalAttr = geom.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    if (!normalAttr) {
+      geom.computeVertexNormals();
+      normalAttr = geom.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    }
+    if (!normalAttr) return;
+    let mutated = false;
+    for (let i = 0; i < normalAttr.count; i++) {
+      const nx = normalAttr.getX(i);
+      const ny = normalAttr.getY(i);
+      const nz = normalAttr.getZ(i);
+      const lenSq = nx * nx + ny * ny + nz * nz;
+      if (!Number.isFinite(lenSq) || lenSq < 1e-6) {
+        normalAttr.setXYZ(i, 0, 1, 0);
+        mutated = true;
+      } else if (Math.abs(lenSq - 1.0) > 0.02) {
+        const inv = 1.0 / Math.sqrt(lenSq);
+        normalAttr.setXYZ(i, nx * inv, ny * inv, nz * inv);
+        mutated = true;
+      }
+    }
+    if (mutated) {
+      normalAttr.needsUpdate = true;
+    }
+  });
 }
 
 /**
@@ -129,16 +171,21 @@ export class GltfActorLibrary {
     const pending = this.inflight.get(archetype);
     if (pending) return pending;
 
-    const useProceduralV2 =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('v2chars') === '1';
-    const url =
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const useProceduralV2 = params?.get('v2chars') === '1';
+    const forceKayKit = params?.get('kaykit') === '1';
+    const heroicUrl = !forceKayKit && !useProceduralV2 ? HEROIC_ARCHETYPE_URLS[archetype] : undefined;
+    const primaryUrl =
       this.theme.id === 'deaths_door' && useProceduralV2
         ? DEATHS_DOOR_ARCHETYPE_URLS[archetype]
-        : ARCHETYPE_URLS[archetype];
+        : heroicUrl ?? ARCHETYPE_URLS[archetype];
+    const fallbackUrl = ARCHETYPE_URLS[archetype];
+
     const promise = this.loader
-      .loadAsync(url)
+      .loadAsync(primaryUrl)
+      .catch(() => (primaryUrl !== fallbackUrl ? this.loader.loadAsync(fallbackUrl) : Promise.reject()))
       .then((gltf) => {
+        sanitizeImportedGltfScene(gltf.scene);
         const clips = new Map<string, THREE.AnimationClip>();
         for (const clip of gltf.animations) {
           clips.set(clip.name, clip);
@@ -184,11 +231,13 @@ export class GltfActorLibrary {
     const root = new THREE.Group();
     root.name = `gltf_${archetype}`;
 
-    const useProceduralV2 =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('v2chars') === '1';
-    // Smooth sculpted CC0 KayKit characters are ~2.30m tall; scale cleanly to ~2.05m heroic gameplay height.
-    const baseScale = (this.theme.id === 'deaths_door' && useProceduralV2 ? 1.0 : 0.90) * actorScale;
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const useProceduralV2 = params?.get('v2chars') === '1';
+    const forceKayKit = params?.get('kaykit') === '1';
+    const isHeroic = !forceKayKit && !useProceduralV2 && Boolean(HEROIC_ARCHETYPE_URLS[archetype]);
+    // Heroic video-reconstructed characters are normalized to ~2.05m; scale cleanly to ~2.30m for 46m camera readability!
+    const baseScale =
+      (isHeroic ? 1.14 : this.theme.id === 'deaths_door' && useProceduralV2 ? 1.0 : 0.90) * actorScale;
     cloned.scale.setScalar(baseScale);
     root.add(cloned);
 

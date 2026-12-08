@@ -138,6 +138,8 @@ export function buildExteriorTerrainAndGrounding(
   const group = new THREE.Group();
   group.name = 'ExteriorCliffTerrainAndGrounding';
   const isPainted = theme?.id === 'vaultbreakers';
+  const isHades = theme?.id === 'chiaroscuro';
+  const useChiaroscuro = isPainted || isHades;
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -165,10 +167,10 @@ export function buildExteriorTerrainAndGrounding(
   const pos = terrainGeo.getAttribute('position') as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
 
-  const cEarthNear = new THREE.Color(isPainted ? '#4b4037' : '#474c43'); // Weathered cliff earth right outside walls
-  const cRockMid = new THREE.Color(isPainted ? '#3a3134' : '#3b4147');   // Sculpted warm twilight / slate cliff strata
-  const cMossRidge = new THREE.Color(isPainted ? '#4f5739' : '#535c49'); // Subtle olive-moss sunlit cliff shelves
-  const cDeepRim = new THREE.Color(isPainted ? '#1d1624' : '#232a36');   // Atmospheric dark outer rim
+  const cEarthNear = new THREE.Color(isHades ? '#262b3d' : isPainted ? '#4b4037' : '#474c43');
+  const cRockMid = new THREE.Color(isHades ? '#1b1e2e' : isPainted ? '#3a3134' : '#3b4147');
+  const cMossRidge = new THREE.Color(isHades ? '#342c44' : isPainted ? '#4f5739' : '#535c49');
+  const cDeepRim = new THREE.Color(isHades ? '#0b0c15' : isPainted ? '#1d1624' : '#232a36');
   const tmpCol = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -220,22 +222,22 @@ export function buildExteriorTerrainAndGrounding(
   terrainGeo.computeVertexNormals();
   geometries.push(terrainGeo);
 
-  const terrainMat = isPainted
+  const terrainMat = useChiaroscuro
     ? applyChiaroscuroShader(
         new THREE.MeshStandardMaterial({
           color: '#ffffff',
           vertexColors: true,
           roughness: 0.90,
-          metalness: 0.03,
-          flatShading: false,
+          metalness: 0.04,
+          flatShading: isHades,
         }),
         {
-          celStrength: 0.24,
+          celStrength: isHades ? 0.55 : 0.24,
           painterlyPatch: 0.14,
           shadowTint,
           los: losUniforms,
-          losMinAmbient: 0.14,
-          variantTag: 'vb_exterior_terrain',
+          losMinAmbient: 0.36,
+          variantTag: isHades ? 'hades_exterior_terrain' : 'vb_exterior_terrain',
         }
       )
     : applyDeathsDoorShader(
@@ -271,25 +273,25 @@ export function buildExteriorTerrainAndGrounding(
   const boulderGeo = createRoundedCliffBoulderGeo();
   geometries.push(boulderGeo);
 
-  const boulderMat = isPainted
+  const boulderMat = useChiaroscuro
     ? applyChiaroscuroShader(
         new THREE.MeshStandardMaterial({
-          color: '#524744',
+          color: isHades ? '#343a50' : '#524744',
           roughness: 0.88,
-          metalness: 0.04,
-          flatShading: false,
+          metalness: 0.06,
+          flatShading: isHades,
         }),
         {
-          celStrength: 0.30,
+          celStrength: isHades ? 0.65 : 0.30,
           painterlyPatch: 0.14,
           baseAoHeight: 0.55,
-          baseAoStrength: 0.34,
-          rimStrength: 0.12,
-          rimColor: '#c9a679',
+          baseAoStrength: 0.42,
+          rimStrength: isHades ? 0.16 : 0.12,
+          rimColor: isHades ? '#8ba4cf' : '#c9a679',
           shadowTint,
           los: losUniforms,
-          losMinAmbient: 0.13,
-          variantTag: 'vb_exterior_cliffs',
+          losMinAmbient: 0.36,
+          variantTag: isHades ? 'hades_exterior_cliffs' : 'vb_exterior_cliffs',
         }
       )
     : applyDeathsDoorShader(
@@ -400,20 +402,20 @@ export function buildExteriorTerrainAndGrounding(
     const curbGeo = new THREE.BoxGeometry(1, 1, 1);
     geometries.push(curbGeo);
 
-    const curbMat = isPainted
+    const curbMat = useChiaroscuro
       ? applyChiaroscuroShader(
           new THREE.MeshStandardMaterial({
-            color: '#6b6054',
+            color: isHades ? '#2a3248' : '#6b6054',
             roughness: 0.88,
-            metalness: 0.05,
+            metalness: 0.08,
           }),
           {
-            celStrength: 0.28,
+            celStrength: isHades ? 0.62 : 0.28,
             baseAoHeight: 0.16,
-            baseAoStrength: 0.34,
+            baseAoStrength: 0.38,
             shadowTint,
             los: losUniforms,
-            variantTag: 'vb_wall_curb',
+            variantTag: isHades ? 'hades_wall_curb' : 'vb_wall_curb',
           }
         )
       : applyDeathsDoorShader(

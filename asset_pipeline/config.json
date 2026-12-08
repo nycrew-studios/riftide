@@ -17,8 +17,8 @@
     "validate": 90
   },
   "texture_resolution": 512,
-  "default_palette": "asset_pipeline/style/palette_cave_v2.json",
-  "material_families": "asset_pipeline/style/material_families_v2.json",
+  "default_palette": "asset_pipeline/style/palette_hades_v3.json",
+  "material_families": "asset_pipeline/style/material_families_v3.json",
   "profiles": "asset_pipeline/style/profiles_v2.json",
   "web_runtime_assets_dir": "web/public/assets_v2"
 }

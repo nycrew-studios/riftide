@@ -188,7 +188,8 @@ export function applyDeathsDoorShader(
   #endif
   ddWp = modelMatrix * ddWp;
   vDdWorldPos = ddWp.xyz;
-  vDdWorldNormal = normalize( mat3( modelMatrix ) * ddWn );
+  vec3 ddModelN = mat3( modelMatrix ) * ddWn;
+  vDdWorldNormal = length( ddModelN ) > 1e-4 ? normalize( ddModelN ) : vec3( 0.0, 1.0, 0.0 );
 }
 `
     );
@@ -322,8 +323,11 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vInstEmissive.rgb, clamp( vInstEmissiv
     shadowMask * uDdShadowTintStrength
   );
 
-  vec3 vDir = normalize( vViewPosition );
-  float ndv = clamp( dot( normalize( normal ), vDir ), 0.0, 1.0 );
+  float vLen = length( vViewPosition );
+  vec3 vDir = vLen > 1e-4 ? ( vViewPosition / vLen ) : vec3( 0.0, 0.0, 1.0 );
+  float nLen = length( normal );
+  vec3 nDir = nLen > 1e-4 ? ( normal / nLen ) : vec3( 0.0, 1.0, 0.0 );
+  float ndv = clamp( dot( nDir, vDir ), 0.0, 1.0 );
   float edgeCatch = smoothstep( 0.48, 0.86, 1.0 - ndv ) * ( 0.35 + 0.65 * litRamp );
   vec3 edgeContrib = uDdHighlightColor * ( edgeCatch * uDdEdgeCatchStrength * 0.20 );
   vec3 rimContrib = uDdRimColor * ( smoothstep( 0.46, 0.82, 1.0 - ndv ) * uDdRimStrength );
@@ -360,6 +364,11 @@ ${
 `
     : ''
 }
+  outgoingLight = vec3(
+    ( outgoingLight.r >= 0.0 && outgoingLight.r <= 64.0 ) ? outgoingLight.r : 0.0,
+    ( outgoingLight.g >= 0.0 && outgoingLight.g <= 64.0 ) ? outgoingLight.g : 0.0,
+    ( outgoingLight.b >= 0.0 && outgoingLight.b <= 64.0 ) ? outgoingLight.b : 0.0
+  );
 }
 #include <opaque_fragment>
 `

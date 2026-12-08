@@ -1,59 +1,59 @@
 {
-  "timestamp_utc": "2026-12-08T16:39:16.406Z",
+  "timestamp_utc": "2026-12-08T17:11:48.491Z",
   "url": "http://127.0.0.1:4195/rupture-camp.html",
   "shots": {
     "rupture_camp_01_camp_1920x1080.png": {
       "room": "The Rupture Grounds",
-      "drawCalls": 147,
-      "triangles": 1010366,
+      "drawCalls": 64,
+      "triangles": 155293,
       "actors": 15,
       "tick": 9,
       "checksum": "28326e5badb2e84c"
     },
     "rupture_camp_02_courtyard_knight_1920x1080.png": {
       "room": "The Rupture Grounds",
-      "drawCalls": 151,
-      "triangles": 1013313,
+      "drawCalls": 72,
+      "triangles": 156426,
       "actors": 15,
       "tick": 17,
       "checksum": "954e152f2b3783fa"
     },
     "rupture_camp_03_crystal_cove_mage_1920x1080.png": {
       "room": "Teal Crystal Shrine",
-      "drawCalls": 130,
-      "triangles": 1001952,
+      "drawCalls": 70,
+      "triangles": 158884,
       "actors": 15,
       "tick": 19,
       "checksum": "e88fdc3460aa791c"
     },
     "rupture_camp_04_sanctum_ranger_1920x1080.png": {
       "room": "The Rupture Sanctum",
-      "drawCalls": 113,
-      "triangles": 987744,
+      "drawCalls": 62,
+      "triangles": 162133,
       "actors": 15,
       "tick": 17,
       "checksum": "4270a07e70cce352"
     },
     "rupture_camp_07_overview_1920x1080.png": {
       "room": "The Rupture Sanctum",
-      "drawCalls": 171,
-      "triangles": 1030468,
+      "drawCalls": 94,
+      "triangles": 183023,
       "actors": 15,
       "tick": 17,
       "checksum": "4270a07e70cce352"
     },
     "rupture_camp_05_laptop_1280x720.png": {
       "room": "The Rupture Grounds",
-      "drawCalls": 160,
-      "triangles": 1023716,
+      "drawCalls": 90,
+      "triangles": 180343,
       "actors": 15,
       "tick": 5,
       "checksum": "18858b1cd50461e8"
     },
     "rupture_camp_06_mobile_844x390.png": {
       "room": "The Rupture Grounds",
-      "drawCalls": 147,
-      "triangles": 1012756,
+      "drawCalls": 76,
+      "triangles": 166485,
       "actors": 15
     }
   },

@@ -127,7 +127,7 @@ async function bootstrap(): Promise<void> {
 
   const isDeathsDoor = theme.id === 'deaths_door';
   const isVaultbreakers = theme.id === 'vaultbreakers';
-  const usesModernPolish = isDeathsDoor || isVaultbreakers;
+  const usesModernPolish = true; // Enable 2048 soft shadows, HDR selective bloom, League-style Fog-of-War & 46° Camera Tuner across all styles!
 
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.position.set(theme.sunPos[0], theme.sunPos[1], theme.sunPos[2]);
@@ -164,9 +164,9 @@ async function bootstrap(): Promise<void> {
   sim.init(posesBundleText);
   sim.loadLevel(arenaJsonText);
 
-  // 3. Build 3D World, Cutaway Shader, Vaultbreakers-style LOS Wall+Rock Occlusion, Fog-of-War, Debug Overlay, Actors, VFX, Audio
+  // 3. Build 3D World, Cutaway Shader, League-of-Legends Soft Fog-of-War, Debug Overlay, Actors, VFX, Audio
   const cutawayUniforms = createCutawayUniforms(2.8);
-  const losShroudHex = isVaultbreakers ? '#110d17' : '#0e131d';
+  const losShroudHex = isVaultbreakers ? '#15101d' : isDeathsDoor ? '#0e131d' : '#101428';
   const losOcclusion: LosOcclusionController | undefined = usesModernPolish
     ? createLosOcclusion(
         visualManifest.wallSegments,
@@ -182,7 +182,7 @@ async function bootstrap(): Promise<void> {
   const dungeon = buildDungeon(visualManifest, cutawayUniforms, theme, losOcclusion);
   scene.add(dungeon.group);
 
-  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, usesModernPolish);
+  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, true);
   scene.add(fog.group);
 
   const debugOverlay = createDebugOverlay(visualManifest, isDebugCollidersEnabledFromUrl());
@@ -345,10 +345,13 @@ async function bootstrap(): Promise<void> {
   };
 
   const toggleVisionOverlay = () => {
-    if (usesModernPolish && losOcclusion) {
+    if (losOcclusion) {
       const on = losOcclusion.toggle();
       fog.setWallLosOcclusion(on);
-      showBanner(on ? 'LOS SHADOWS · ENABLED' : 'LOS SHADOWS · OPEN VISION', 1.2);
+      if (theme.id === 'chiaroscuro') {
+        fog.setTorchFog(on);
+      }
+      showBanner(on ? 'FOG OF WAR · ENABLED' : 'FOG OF WAR · OPEN VISION', 1.2);
     } else {
       const on = fog.toggleTorchFog();
       showBanner(on ? 'TORCH FOG · ENABLED' : 'TORCH FOG · OPEN VISION', 1.2);
@@ -908,13 +911,12 @@ async function bootstrap(): Promise<void> {
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
-      torchFog: usesModernPolish && losOcclusion ? losOcclusion.isEnabled() : fog.isTorchFogEnabled(),
-      fogButtonLabel:
-        usesModernPolish && losOcclusion
-          ? losOcclusion.isEnabled()
-            ? 'LOS: ON'
-            : 'LOS: OFF'
-          : undefined,
+      torchFog: losOcclusion ? losOcclusion.isEnabled() : fog.isTorchFogEnabled(),
+      fogButtonLabel: losOcclusion
+        ? losOcclusion.isEnabled()
+          ? 'FOW: ON'
+          : 'FOW: OFF'
+        : undefined,
       cameraTunerOpen: cameraTuner.isOpen(),
       cooldowns: heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 },
       inventory: cachedInventory,

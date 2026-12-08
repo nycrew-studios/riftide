@@ -283,15 +283,18 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vInstEmissive.rgb, clamp( vInstEmissiv
 
   // 4. Crisp Fresnel rim light so heroic silhouettes pop cleanly inside shadow pools
   if ( uRimStrength > 0.001 ) {
-    vec3 vDir = normalize( vViewPosition );
-    float ndv = clamp( dot( normalize( normal ), vDir ), 0.0, 1.0 );
+    float vLen = length( vViewPosition );
+    vec3 vDir = vLen > 1e-4 ? ( vViewPosition / vLen ) : vec3( 0.0, 0.0, 1.0 );
+    float nLen = length( normal );
+    vec3 nDir = nLen > 1e-4 ? ( normal / nLen ) : vec3( 0.0, 1.0, 0.0 );
+    float ndv = clamp( dot( nDir, vDir ), 0.0, 1.0 );
     float rim = smoothstep( 0.42, 0.78, 1.0 - ndv );
     outgoingLight += uRimColor * ( rim * uRimStrength );
   }
 ${
   hasLos
     ? /* glsl */ `
-  // 5. Real-time Vaultbreakers-style LOS wall & rock shadow occlusion
+  // 5. League-of-Legends-style soft desaturated Fog-of-War veil (readable terrain, zero hard shadow cones!)
   if ( uLosEnabled > 0.5 ) {
     vec2 losUv = vec2(
       ( vStylizedWorldPos.x - uLosBounds.x ) * uLosBounds.z,
@@ -299,15 +302,24 @@ ${
     );
     float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
     float rawLos = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
-    float losVis = smoothstep( 0.04, 0.88, rawLos );
-    // Suppress emissive & rim glow behind walls/rocks so hidden rooms & blind spots stay honest
-    vec3 occludedBase = ( celDirect + coolIndirect ) * uChLosMinAmbient;
-    vec3 shroudCol = mix( uLosShroudColor, occludedBase + uLosShroudColor * 0.45, 0.55 );
-    outgoingLight = mix( shroudCol, outgoingLight, losVis );
+    float fowVis = smoothstep( 0.02, 0.96, rawLos );
+    // Soft cool desaturated twilight fog veil (~40% brightness) so static layout stays readable while threats stay hidden
+    vec3 litBase = celDirect + coolIndirect;
+    float luma = dot( litBase, vec3( 0.299, 0.587, 0.114 ) );
+    vec3 coolDesat = mix( litBase, vec3( luma ) * vec3( 0.72, 0.80, 1.12 ), 0.65 );
+    float mistWave = 0.92 + 0.08 * sin( vStylizedWorldPos.x * 0.22 + vStylizedWorldPos.z * 0.18 );
+    float fowFloor = max( 0.36, uChLosMinAmbient );
+    vec3 fogVeil = mix( uLosShroudColor, coolDesat * fowFloor * mistWave + uLosShroudColor * 0.55, 0.72 );
+    outgoingLight = mix( fogVeil, outgoingLight, fowVis );
   }
 `
     : ''
 }
+  outgoingLight = vec3(
+    ( outgoingLight.r >= 0.0 && outgoingLight.r <= 64.0 ) ? outgoingLight.r : 0.0,
+    ( outgoingLight.g >= 0.0 && outgoingLight.g <= 64.0 ) ? outgoingLight.g : 0.0,
+    ( outgoingLight.b >= 0.0 && outgoingLight.b <= 64.0 ) ? outgoingLight.b : 0.0
+  );
 }
 #include <opaque_fragment>
 `
@@ -344,7 +356,8 @@ export function createInkOutlineMaterial(
         '#include <begin_vertex>',
         /* glsl */ `
 #include <begin_vertex>
-transformed += normalize( normal ) * uOutlineThickness;
+vec3 safeOutN = length( normal ) > 1e-4 ? normalize( normal ) : vec3( 0.0, 1.0, 0.0 );
+transformed += safeOutN * uOutlineThickness;
 `
       );
   };

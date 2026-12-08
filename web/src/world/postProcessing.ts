@@ -41,7 +41,11 @@ varying vec2 vUv;
 
 void main() {
   vec4 texel = texture2D( tDiffuse, vUv );
-  vec3 col = texel.rgb;
+  vec3 col = vec3(
+    ( texel.r >= 0.0 && texel.r <= 64.0 ) ? texel.r : 0.0,
+    ( texel.g >= 0.0 && texel.g <= 64.0 ) ? texel.g : 0.0,
+    ( texel.b >= 0.0 && texel.b <= 64.0 ) ? texel.b : 0.0
+  );
 
   // Subtle warm-highlight / cool-shadow split balance in linear HDR space
   float lum = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );

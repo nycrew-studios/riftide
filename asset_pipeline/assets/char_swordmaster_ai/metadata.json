@@ -1,0 +1,80 @@
+{
+  "id": "char_swordmaster_ai",
+  "name": "swordmaster",
+  "archetype": "knight",
+  "route": "video_to_trellis2_autorig",
+  "skin_method": "smooth_distance_weights",
+  "triangles": 14000,
+  "measured_dims_m": [
+    2.533,
+    1.846,
+    2.114
+  ],
+  "animation_clips": [
+    "Idle",
+    "Walking_A",
+    "Running_A",
+    "1H_Melee_Attack_Slice_Horizontal",
+    "1H_Melee_Attack_Slice_Diagonal",
+    "1H_Melee_Attack_Chop",
+    "1H_Melee_Attack_Stab",
+    "2H_Melee_Attack_Slice",
+    "2H_Melee_Attack_Chop",
+    "2H_Ranged_Shoot",
+    "Spellcast_Shoot",
+    "Spellcast_Long",
+    "Dodge_Forward",
+    "Block",
+    "Blocking",
+    "Hit_A",
+    "Death_A"
+  ],
+  "outputs": {
+    "blend": "asset_pipeline/assets/char_swordmaster_ai/source/asset.blend",
+    "glb": "asset_pipeline/assets/char_swordmaster_ai/runtime/lod0.glb",
+    "fbx": "asset_pipeline/assets/char_swordmaster_ai/runtime/swordmaster.fbx",
+    "web_glb": "web/public/models/actors/knight_heroic.glb",
+    "preview": "asset_pipeline/assets/char_swordmaster_ai/previews/neutral_3q.png"
+  },
+  "glb_bytes": 2969496,
+  "fbx_bytes": 3954796,
+  "glb_sha256": "3e893e6061f96835eafd4c614ef0aa340f95c4e89cced63fa3500164d25057a9",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'Material_0' missing occlusionTexture binding",
+      "Missing license_status metadata"
+    ],
+    "triangles": 14000,
+    "vertices": 12687,
+    "materials_count": 1,
+    "textures_count": 2,
+    "images_count": 2,
+    "skins_count": 1,
+    "animations_count": 17,
+    "bounds_gltf_xyz_m": [
+      2.533,
+      2.08,
+      1.836
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 2969496,
+    "materials": [
+      {
+        "name": "Material_0",
+        "material_family": "cloth_cloak",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

@@ -20,7 +20,9 @@ web/src/generated/
 
 # Asset Pipeline intermediates & private third-party mood references (never push copyrighted refs)
 asset_pipeline/references/mood/
+asset_pipeline/references/production/char_*_ai/
 asset_pipeline/assets/*/source/raw.glb
+asset_pipeline/assets/*/source/raw_trellis2.glb
 *.blend1
 **/__pycache__/
 *.pyc

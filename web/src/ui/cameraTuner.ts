@@ -43,11 +43,11 @@ const DEFAULT_PRESETS: Record<ArtStyleId, CameraPreset> = {
     lookY: 1.15,
   },
   chiaroscuro: {
-    pitchDeg: 51.3,
+    pitchDeg: 46.0,
     yawDeg: 0.0,
-    distance: 40.3,
-    fov: 30.0,
-    lookY: 0.72,
+    distance: 46.0,
+    fov: 37.0,
+    lookY: 1.15,
   },
 };
 

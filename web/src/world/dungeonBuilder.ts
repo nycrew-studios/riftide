@@ -245,8 +245,9 @@ export function buildDungeon(
 
   const isDeathsDoor = theme.id === 'deaths_door';
   const isVaultbreakers = theme.id === 'vaultbreakers';
-  const useSculptedKit = isDeathsDoor || (isVaultbreakers && manifest.name === 'rupture_camp');
-  const losUniforms = isDeathsDoor || isVaultbreakers ? los?.uniforms : undefined;
+  const isChiaroscuro = theme.id === 'chiaroscuro';
+  const useSculptedKit = isDeathsDoor;
+  const losUniforms = los?.uniforms;
 
   // For Death's Door v2.0, load the Cycles-baked 3D sculpted seamless flagstone PBR texture set
   // (albedo + tangent-space normal + packed ORM R=AO, G=Roughness). Fallback to canvas in headless Node tests.
@@ -882,7 +883,7 @@ export function buildDungeon(
     registerInstanced(seamBeamMesh, 'dungeon_seam_beams');
   }
 
-  // Optional Vaultbreakers / Painted Rupture or Death's Door v2.0 environmental dressing
+  // Optional Vaultbreakers, Chiaroscuro/Hades, or Death's Door v2.0 environmental dressing
   let vbProps: VaultbreakersPropsResult | null = null;
   let ddWorld: DeathsDoorWorldResult | null = null;
   let vbExterior: ExteriorTerrainResult | null = null;
@@ -891,14 +892,12 @@ export function buildDungeon(
     group.add(vbProps.group);
     drawCalls += vbProps.drawCalls;
     totalTriangles += vbProps.triangles;
-    if (useSculptedKit) {
-      // Painted Rupture Camp: combine Vaultbreakers foliage/medallions with smoothed painted GLB walls/outcrops/camp/exterior cliffs!
-      ddWorld = buildDeathsDoorWorld(manifest, cutawayUniforms, los, theme);
-      group.add(ddWorld.group);
-    } else {
-      vbExterior = buildExteriorTerrainAndGrounding(manifest, losUniforms, theme.shadowTint, theme);
-      group.add(vbExterior.group);
-    }
+    vbExterior = buildExteriorTerrainAndGrounding(manifest, losUniforms, theme.shadowTint, theme);
+    group.add(vbExterior.group);
+  } else if (isChiaroscuro) {
+    // Surround Chiaroscuro/Hades dungeon with sculpted obsidian-indigo cliffs & wall-to-floor AO grounding
+    vbExterior = buildExteriorTerrainAndGrounding(manifest, losUniforms, theme.shadowTint, theme);
+    group.add(vbExterior.group);
   } else if (isDeathsDoor) {
     ddWorld = buildDeathsDoorWorld(manifest, cutawayUniforms, los, theme);
     group.add(ddWorld.group);
@@ -943,9 +942,9 @@ export function buildDungeon(
         const target = ranked[i];
         const light = brazierLights[i];
         light.position.set(target.b.x, 1.65, target.b.z);
-        const vis = (isDeathsDoor || isVaultbreakers) && los ? los.sampleVisibility(target.b.x, target.b.z) : 1.0;
-        const baseI = isVaultbreakers ? 10.5 : 7.2;
-        light.intensity = (baseI + Math.sin(elapsed * 8.5 + target.idx * 2.1) * 1.4) * vis;
+        const vis = los ? Math.max(0.35, los.sampleVisibility(target.b.x, target.b.z)) : 1.0;
+        const baseI = isVaultbreakers ? 10.5 : isChiaroscuro ? 9.5 : 7.2;
+        light.intensity = (baseI + Math.sin(elapsed * 8.5 + target.idx * 2.1) * 1.3) * vis;
       }
     } else {
       for (let i = 0; i < brazierLights.length; i++) {

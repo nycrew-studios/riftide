@@ -289,19 +289,24 @@ export function createLosOcclusion(
     }
     ctx.closePath();
 
-    // Soft feathered shadow blur gives organic Vaultbreakers-style LOS penumbra
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.95)';
-    ctx.shadowBlur = Math.max(3, pxPerMeter * 0.95);
+    // League-of-Legends-style ultra-soft feathered Fog-of-War penumbra (zero hard shadow lines!)
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.92)';
+    ctx.shadowBlur = Math.max(8, pxPerMeter * 2.45);
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Expand ~0.46m into facing wall crowns & rock faces so blockers stay warmly lit
-    // while everything beyond walls and behind rocks drops cleanly into dark LOS shadow
+    // Expand softly across facing wall/rock silhouettes so blockers stay clearly readable
     ctx.strokeStyle = grad;
-    ctx.lineWidth = Math.max(2, pxPerMeter * 0.92);
+    ctx.lineWidth = Math.max(3, pxPerMeter * 1.15);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.stroke();
+
+    // Second ultra-soft outer feather pass eliminates any crisp geometric edge from rocks or corners
+    ctx.shadowBlur = Math.max(12, pxPerMeter * 3.4);
+    ctx.globalAlpha = 0.55;
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
 
     // Close-range hero clarity halo (guarantees hero feet/base are always 100% lit)
     ctx.shadowBlur = 0;
@@ -435,10 +440,12 @@ if ( uLosEnabled > 0.5 ) {
     1.0 - ( vLosWorldPos.z - uLosBounds.y ) * uLosBounds.w
   );
   float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
-  float losVis = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
-  losVis = smoothstep( 0.04, 0.88, losVis );
-  vec3 occluded = mix( uLosShroudColor, gl_FragColor.rgb * uLosLocalMin + uLosShroudColor * 0.45, 0.55 );
-  gl_FragColor.rgb = mix( occluded, gl_FragColor.rgb, losVis );
+  float rawFow = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
+  float fowVis = smoothstep( 0.04, 0.94, rawFow );
+  float luma = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+  vec3 desat = mix( gl_FragColor.rgb, vec3( luma ) * vec3( 0.78, 0.85, 1.08 ), 0.62 );
+  vec3 fogged = mix( uLosShroudColor, desat * max( 0.34, uLosLocalMin ), 0.76 );
+  gl_FragColor.rgb = mix( fogged, gl_FragColor.rgb, fowVis );
 }
 `;
 

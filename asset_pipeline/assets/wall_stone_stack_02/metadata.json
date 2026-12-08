@@ -1,0 +1,125 @@
+{
+  "id": "wall_stone_stack_02",
+  "route": "procedural",
+  "seed": 1021,
+  "brief": "Alternate modular 2m-pitch sculpted stacked-rock wall segment with staggered corner boulders and recessed shadow pockets",
+  "target_dimensions_m": [
+    2.16,
+    0.96,
+    3.05
+  ],
+  "measured_dimensions_m": [
+    2.21,
+    1.144,
+    2.944
+  ],
+  "material_families": [
+    "stone_stack",
+    "stone_crevice"
+  ],
+  "style_version": "2.0",
+  "masks": {
+    "orm": "R=AO,G=Roughness,B=Metallic (Linear)",
+    "basecolor": "Neutral Albedo sRGB (zero baked directional shadows)",
+    "normal": "OpenGL Tangent-Space Normal (Linear)",
+    "uv_set": 0
+  },
+  "source_blend": "asset_pipeline/assets/wall_stone_stack_02/source/asset.blend",
+  "source_raw_glb": null,
+  "input_sha256": null,
+  "textures": {
+    "stone_crevice": {
+      "basecolor": "asset_pipeline/assets/wall_stone_stack_02/textures/wall_stone_stack_02_stone_crevice_basecolor.png",
+      "orm": "asset_pipeline/assets/wall_stone_stack_02/textures/wall_stone_stack_02_stone_crevice_orm.png",
+      "normal": "asset_pipeline/assets/wall_stone_stack_02/textures/wall_stone_stack_02_stone_crevice_normal.png"
+    },
+    "stone_stack": {
+      "basecolor": "asset_pipeline/assets/wall_stone_stack_02/textures/wall_stone_stack_02_stone_stack_basecolor.png",
+      "orm": "asset_pipeline/assets/wall_stone_stack_02/textures/wall_stone_stack_02_stone_stack_orm.png",
+      "normal": "asset_pipeline/assets/wall_stone_stack_02/textures/wall_stone_stack_02_stone_stack_normal.png"
+    }
+  },
+  "texture_total_bytes": 618942,
+  "preview_neutral": "asset_pipeline/assets/wall_stone_stack_02/previews/neutral_3q.png",
+  "license_status": "original_procedural_cc0_internal",
+  "lod0_ceiling": 3400,
+  "lods": [
+    {
+      "lod": 0,
+      "ratio": 1.0,
+      "file": "asset_pipeline/assets/wall_stone_stack_02/runtime/lod0.glb",
+      "web_file": "web/public/assets_v2/wall_stone_stack_02/lod0.glb",
+      "triangles": 1440,
+      "bytes": 687184,
+      "sha256": "28b3a9b54bf2e4fcb68cd6c331afe5c003c9c7f6efb7c5ea140b77e90451471e"
+    },
+    {
+      "lod": 1,
+      "ratio": 0.55,
+      "file": "asset_pipeline/assets/wall_stone_stack_02/runtime/lod1.glb",
+      "web_file": "web/public/assets_v2/wall_stone_stack_02/lod1.glb",
+      "triangles": 790,
+      "bytes": 662024,
+      "sha256": "603bdcdc7385fbb3c38a0d37501d4f9f3e06fb299dfbe8982824207659563ade"
+    }
+  ],
+  "collision": {
+    "file": "asset_pipeline/assets/wall_stone_stack_02/runtime/collision.glb",
+    "triangles": 12,
+    "bounds_m": [
+      2.21,
+      1.144,
+      2.944
+    ],
+    "sha256": "e67ec3a34b34ed06f2dec07f1e12e229828f2113b7e9b64ad71d5cf57994faa6"
+  },
+  "object_names": [
+    "wall_stone_stack_02_crevice",
+    "wall_stone_stack_02_rocks"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 1440,
+    "vertices": 1747,
+    "materials_count": 2,
+    "textures_count": 6,
+    "images_count": 6,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      2.21,
+      2.944,
+      1.144
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      -0.016,
+      -0.014
+    ],
+    "bytes": 687184,
+    "materials": [
+      {
+        "name": "mat_stone_crevice",
+        "material_family": "stone_crevice",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      },
+      {
+        "name": "mat_stone_stack",
+        "material_family": "stone_stack",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": true,
+        "orm_packed_shared_texture": true,
+        "has_normal": true,
+        "has_emissive": false
+      }
+    ]
+  }
+}

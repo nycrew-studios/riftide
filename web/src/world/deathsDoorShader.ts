@@ -14,12 +14,17 @@
 
 import * as THREE from 'three';
 import type { CutawayUniforms } from './cutaway';
+import type { LosUniforms } from './losOcclusion';
 
 export interface DeathsDoorShaderOptions {
   /** Shared material family tag (from glTF extras or architectural role) */
   family?: string;
   /** Optional Bayer 4x4 camera-to-hero cutaway uniforms for walls & pillars */
   cutaway?: CutawayUniforms;
+  /** Optional Vaultbreakers-style 2D raycasted LOS occlusion shroud uniforms */
+  los?: LosUniforms;
+  /** Minimum ambient visibility inside occluded zones (default 0.05; exterior terrain ~0.14) */
+  losMinAmbient?: number;
   /** Enable per-instance vec4 aInstEmissive for hit-flash & poise glow */
   instancedEmissive?: boolean;
   /** World-space upward moss strength (0..1) */
@@ -77,6 +82,8 @@ export function applyDeathsDoorShader(
 ): THREE.MeshStandardMaterial {
   const family = opts.family ?? ((material.userData?.material_family as string) || 'stone_moss');
   const hasCutaway = Boolean(opts.cutaway);
+  const hasLos = Boolean(opts.los);
+  const losMinAmbient = opts.losMinAmbient ?? 0.05;
   const hasInstEmissive = Boolean(opts.instancedEmissive);
 
   const isStoneMoss = family === 'stone_moss';
@@ -109,6 +116,7 @@ export function applyDeathsDoorShader(
     'riftide-dd-v2',
     family,
     hasCutaway ? 'cw1' : 'cw0',
+    hasLos ? 'los1' : 'los0',
     hasInstEmissive ? 'ie1' : 'ie0',
     mossStrength > 0.01 ? 'ms1' : 'ms0',
     baseContactHeight > 0.01 ? 'bc1' : 'bc0',
@@ -140,6 +148,13 @@ export function applyDeathsDoorShader(
       shader.uniforms.uCameraPos = opts.cutaway.uCameraPos;
       shader.uniforms.uCutawayRadius = opts.cutaway.uCutawayRadius;
       shader.uniforms.uEnabled = opts.cutaway.uEnabled;
+    }
+    if (opts.los) {
+      shader.uniforms.uLosTex = opts.los.uLosTex;
+      shader.uniforms.uLosBounds = opts.los.uLosBounds;
+      shader.uniforms.uLosEnabled = opts.los.uLosEnabled;
+      shader.uniforms.uLosShroudColor = opts.los.uLosShroudColor;
+      shader.uniforms.uDdLosMinAmbient = { value: losMinAmbient };
     }
 
     // ---- Vertex Shader ----
@@ -214,6 +229,15 @@ uniform vec3 uCameraPos;
 uniform float uCutawayRadius;
 uniform float uEnabled;
 ${BAYER_GLSL}
+`;
+    }
+    if (hasLos) {
+      fCommon += /* glsl */ `
+uniform sampler2D uLosTex;
+uniform vec4 uLosBounds;
+uniform float uLosEnabled;
+uniform vec3 uLosShroudColor;
+uniform float uDdLosMinAmbient;
 `;
     }
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', fCommon);
@@ -317,6 +341,25 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vInstEmissive.rgb, clamp( vInstEmissiv
     float gT = smoothstep( 0.0, uDdBaseContactHeight, max( 0.0, vDdWorldPos.y ) );
     outgoingLight *= mix( 1.0 - uDdBaseContactStrength, 1.0, gT );
   }
+${
+  hasLos
+    ? /* glsl */ `
+  if ( uLosEnabled > 0.5 ) {
+    vec2 losUv = vec2(
+      ( vDdWorldPos.x - uLosBounds.x ) * uLosBounds.z,
+      1.0 - ( vDdWorldPos.z - uLosBounds.y ) * uLosBounds.w
+    );
+    float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
+    float rawLos = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
+    float losVis = smoothstep( 0.04, 0.88, rawLos );
+    // Suppress emissive & rim glow inside occluded rooms so crystals/lanterns never leak through walls
+    vec3 occludedBase = ( softDirect + coolIndirect ) * uDdLosMinAmbient;
+    vec3 shroudCol = mix( uLosShroudColor, occludedBase + uLosShroudColor * 0.45, 0.55 );
+    outgoingLight = mix( shroudCol, outgoingLight, losVis );
+  }
+`
+    : ''
+}
 }
 #include <opaque_fragment>
 `

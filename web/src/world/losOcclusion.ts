@@ -1,0 +1,431 @@
+import * as THREE from 'three';
+import type { CompiledVisualManifest, CompiledWallSegment } from './mapTypes';
+
+export interface LosUniforms {
+  uLosTex: { value: THREE.Texture };
+  /** (minX, minZ, invSpanX, invSpanZ) mapping world XZ -> [0,1] UV */
+  uLosBounds: { value: THREE.Vector4 };
+  /** 1.0 when LOS occlusion shroud is active, 0.0 when disabled / overview */
+  uLosEnabled: { value: number };
+  /** Deep atmospheric shroud color for occluded areas */
+  uLosShroudColor: { value: THREE.Color };
+  /** Minimum ambient visibility in fully occluded zones (0.04..0.14) */
+  uLosMinAmbient: { value: number };
+}
+
+export interface LosOcclusionController {
+  uniforms: LosUniforms;
+  setEnabled(enabled: boolean): void;
+  toggle(): boolean;
+  isEnabled(): boolean;
+  update(heroX: number, heroZ: number, force?: boolean): void;
+  /** Fast exact CPU LOS check (returns [0, 1]) for dimming lights, pools & props in unseen rooms */
+  sampleVisibility(x: number, z: number): number;
+  dispose(): void;
+}
+
+interface Seg2D {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  dx: number;
+  dz: number;
+}
+
+const MASK_RES = 512;
+const MAX_SIGHT_RADIUS = 38.0;
+const SOFT_SIGHT_INNER = 26.0;
+const UNIFORM_RAYS = 128;
+
+function buildBlockingSegments(walls: readonly CompiledWallSegment[]): Seg2D[] {
+  const segs: Seg2D[] = [];
+  for (const w of walls) {
+    const dx = w.bx - w.ax;
+    const dz = w.bz - w.az;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.05) continue;
+    // Slight 0.03m endpoint extension eliminates hairline numerical leaks at 90° corners
+    const ux = dx / len;
+    const uz = dz / len;
+    const ax = w.ax - ux * 0.03;
+    const az = w.az - uz * 0.03;
+    const bx = w.bx + ux * 0.03;
+    const bz = w.bz + uz * 0.03;
+    segs.push({ ax, az, bx, bz, dx: bx - ax, dz: bz - az });
+  }
+  return segs;
+}
+
+/**
+ * Ray-segment intersection in 2D XZ plane.
+ * Ray: (ox, oz) + t * (rdx, rdz), t >= 0.
+ * Segment: (ax, az) + u * (sdx, sdz), u in [0, 1].
+ */
+function intersectRaySegment(
+  ox: number,
+  oz: number,
+  rdx: number,
+  rdz: number,
+  seg: Seg2D
+): number {
+  const denom = rdx * seg.dz - rdz * seg.dx;
+  if (Math.abs(denom) < 1e-8) return Infinity;
+  const qpx = seg.ax - ox;
+  const qpz = seg.az - oz;
+  const t = (qpx * seg.dz - qpz * seg.dx) / denom;
+  if (t < 0.0) return Infinity;
+  const u = (qpx * rdz - qpz * rdx) / denom;
+  if (u < -1e-5 || u > 1.0 + 1e-5) return Infinity;
+  return t;
+}
+
+/**
+ * Computes the exact 2D visibility polygon around (ox, oz) against blocking wall segments.
+ * Returns flat [x0, z0, x1, z1, ...] polygon points in CCW/angle-sorted order.
+ */
+export function computeVisibilityPolygon(
+  ox: number,
+  oz: number,
+  segs: readonly Seg2D[],
+  maxRadius = MAX_SIGHT_RADIUS
+): number[] {
+  const angles: number[] = [];
+
+  // Uniform angular ring ensures smooth circular max-sight horizon
+  for (let i = 0; i < UNIFORM_RAYS; i++) {
+    angles.push(-Math.PI + (i / UNIFORM_RAYS) * Math.PI * 2);
+  }
+
+  // Exact angular rays to every wall endpoint (±epsilon) for crisp doorway sightlines
+  const eps = 0.00075;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    const a1 = Math.atan2(s.az - oz, s.ax - ox);
+    const a2 = Math.atan2(s.bz - oz, s.bx - ox);
+    angles.push(a1 - eps, a1, a1 + eps, a2 - eps, a2, a2 + eps);
+  }
+
+  angles.sort((a, b) => a - b);
+
+  const pts: number[] = [];
+  let prevAng = -999;
+  for (let i = 0; i < angles.length; i++) {
+    const ang = angles[i];
+    if (ang - prevAng < 1e-5) continue;
+    prevAng = ang;
+
+    const rdx = Math.cos(ang);
+    const rdz = Math.sin(ang);
+    let bestT = maxRadius;
+
+    for (let j = 0; j < segs.length; j++) {
+      const t = intersectRaySegment(ox, oz, rdx, rdz, segs[j]);
+      if (t < bestT) bestT = t;
+    }
+
+    pts.push(ox + rdx * bestT, oz + rdz * bestT);
+  }
+
+  return pts;
+}
+
+function createFallbackWhiteTexture(): THREE.DataTexture {
+  const data = new Uint8Array([255, 255, 255, 255]);
+  const tex = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Real-time Vaultbreakers-style 2D raycasted Line-of-Sight (LOS) wall occlusion system.
+ * Generates a soft-feathered world-space visibility texture updated whenever the hero moves
+ * and provides shared GLSL uniforms to shroud unseen rooms and areas behind walls.
+ */
+export function createLosOcclusion(
+  wallSegments: readonly CompiledWallSegment[],
+  bounds: CompiledVisualManifest['bounds'],
+  initialEnabled = true,
+  shroudHex = '#10151f'
+): LosOcclusionController {
+  const segs = buildBlockingSegments(wallSegments);
+
+  // Pad world bounds generously so exterior cliffside terrain stays inside [0, 1] UV
+  const pad = 28.0;
+  const minX = bounds.minX - pad;
+  const maxX = bounds.maxX + pad;
+  const minZ = bounds.minZ - pad;
+  const maxZ = bounds.maxZ + pad;
+  const spanX = Math.max(1, maxX - minX);
+  const spanZ = Math.max(1, maxZ - minZ);
+  const invSpanX = 1 / spanX;
+  const invSpanZ = 1 / spanZ;
+
+  let canvas: HTMLCanvasElement | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
+  let maskTex: THREE.Texture;
+
+  if (typeof document !== 'undefined') {
+    canvas = document.createElement('canvas');
+    canvas.width = MASK_RES;
+    canvas.height = MASK_RES;
+    ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, MASK_RES, MASK_RES);
+    }
+    const cTex = new THREE.CanvasTexture(canvas);
+    cTex.colorSpace = THREE.NoColorSpace;
+    cTex.minFilter = THREE.LinearFilter;
+    cTex.magFilter = THREE.LinearFilter;
+    cTex.wrapS = THREE.ClampToEdgeWrapping;
+    cTex.wrapT = THREE.ClampToEdgeWrapping;
+    cTex.generateMipmaps = false;
+    maskTex = cTex;
+  } else {
+    maskTex = createFallbackWhiteTexture();
+  }
+
+  let enabled = initialEnabled;
+  let lastHeroX = Number.NaN;
+  let lastHeroZ = Number.NaN;
+
+  const uniforms: LosUniforms = {
+    uLosTex: { value: maskTex },
+    uLosBounds: { value: new THREE.Vector4(minX, minZ, invSpanX, invSpanZ) },
+    uLosEnabled: { value: initialEnabled ? 1.0 : 0.0 },
+    uLosShroudColor: { value: new THREE.Color(shroudHex) },
+    uLosMinAmbient: { value: 0.055 },
+  };
+
+  function worldToPxX(x: number): number {
+    return (x - minX) * invSpanX * MASK_RES;
+  }
+
+  function worldToPxY(z: number): number {
+    // Three.js CanvasTexture has flipY = true by default -> UV.y = 1 - canvasY / height.
+    // Our shader samples UV = vec2((worldX - minX) * invSpanX, 1.0 - (worldZ - minZ) * invSpanZ),
+    // which maps canvasY = (worldZ - minZ) * invSpanZ * MASK_RES cleanly!
+    return (z - minZ) * invSpanZ * MASK_RES;
+  }
+
+  function update(heroX: number, heroZ: number, force = false): void {
+    uniforms.uLosEnabled.value = enabled ? 1.0 : 0.0;
+    if (!enabled && !force) return;
+
+    const movedSq = (heroX - lastHeroX) ** 2 + (heroZ - lastHeroZ) ** 2;
+    if (!force && Number.isFinite(movedSq) && movedSq < 0.0025) {
+      return;
+    }
+    lastHeroX = heroX;
+    lastHeroZ = heroZ;
+
+    if (!ctx || !canvas) return;
+
+    const poly = computeVisibilityPolygon(heroX, heroZ, segs, MAX_SIGHT_RADIUS);
+    if (poly.length < 6) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, MASK_RES, MASK_RES);
+
+    const hx = worldToPxX(heroX);
+    const hz = worldToPxY(heroZ);
+    const pxPerMeter = MASK_RES / Math.max(spanX, spanZ);
+    const innerR = SOFT_SIGHT_INNER * pxPerMeter;
+    const outerR = MAX_SIGHT_RADIUS * pxPerMeter;
+
+    const grad = ctx.createRadialGradient(hx, hz, innerR, hx, hz, outerR);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+
+    ctx.beginPath();
+    ctx.moveTo(worldToPxX(poly[0]), worldToPxY(poly[1]));
+    for (let i = 2; i < poly.length; i += 2) {
+      ctx.lineTo(worldToPxX(poly[i]), worldToPxY(poly[i + 1]));
+    }
+    ctx.closePath();
+
+    // Soft feathered shadow blur gives organic Vaultbreakers-style LOS penumbra
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.95)';
+    ctx.shadowBlur = Math.max(4, pxPerMeter * 1.15);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Expand ~0.58m into facing wall crowns so enclosing room walls stay fully lit
+    // while rooms behind them remain completely shrouded in darkness
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = Math.max(2, pxPerMeter * 1.18);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Close-range hero clarity halo (guarantees hero feet/base are always 100% lit)
+    ctx.shadowBlur = 0;
+    const halo = ctx.createRadialGradient(hx, hz, pxPerMeter * 0.8, hx, hz, pxPerMeter * 2.8);
+    halo.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    halo.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(hx, hz, pxPerMeter * 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    maskTex.needsUpdate = true;
+  }
+
+  function sampleVisibility(x: number, z: number): number {
+    if (!enabled) return 1.0;
+    if (!Number.isFinite(lastHeroX) || !Number.isFinite(lastHeroZ)) return 1.0;
+    const dx = x - lastHeroX;
+    const dz = z - lastHeroZ;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.8) return 1.0;
+    if (dist > MAX_SIGHT_RADIUS) return 0.0;
+
+    const rdx = dx / dist;
+    const rdz = dz / dist;
+    for (let i = 0; i < segs.length; i++) {
+      const t = intersectRaySegment(lastHeroX, lastHeroZ, rdx, rdz, segs[i]);
+      if (t < dist - 0.55) {
+        return 0.0;
+      }
+    }
+    if (dist <= SOFT_SIGHT_INNER) return 1.0;
+    return Math.max(0, 1 - (dist - SOFT_SIGHT_INNER) / (MAX_SIGHT_RADIUS - SOFT_SIGHT_INNER));
+  }
+
+  function setEnabled(on: boolean): void {
+    enabled = on;
+    uniforms.uLosEnabled.value = on ? 1.0 : 0.0;
+    if (on && Number.isFinite(lastHeroX)) {
+      update(lastHeroX, lastHeroZ, true);
+    }
+  }
+
+  function toggle(): boolean {
+    setEnabled(!enabled);
+    return enabled;
+  }
+
+  function isEnabled(): boolean {
+    return enabled;
+  }
+
+  function dispose(): void {
+    maskTex.dispose();
+  }
+
+  return {
+    uniforms,
+    setEnabled,
+    toggle,
+    isEnabled,
+    update,
+    sampleVisibility,
+    dispose,
+  };
+}
+
+/**
+ * Injects lightweight world-space LOS shroud sampling into any standard/basic Three.js material
+ * that doesn't already go through applyDeathsDoorShader (e.g. chests, water pool, brazier flames, seams).
+ */
+export function applyLosShader<T extends THREE.Material>(
+  material: T,
+  los: LosUniforms,
+  opts: { variantTag?: string; minAmbient?: number } = {}
+): T {
+  const prevCache = material.customProgramCacheKey?.bind(material);
+  const tag = opts.variantTag ?? 'std';
+  const minAmb = opts.minAmbient ?? 0.04;
+  material.customProgramCacheKey = () =>
+    `${prevCache ? prevCache() : material.type}_los_${tag}`;
+
+  const prevCompile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile.call(material, shader, renderer);
+    shader.uniforms.uLosTex = los.uLosTex;
+    shader.uniforms.uLosBounds = los.uLosBounds;
+    shader.uniforms.uLosEnabled = los.uLosEnabled;
+    shader.uniforms.uLosShroudColor = los.uLosShroudColor;
+    shader.uniforms.uLosLocalMin = { value: minAmb };
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying vec3 vLosWorldPos;\n'
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <worldpos_vertex>',
+      /* glsl */ `
+#include <worldpos_vertex>
+{
+  vec4 losWp = vec4( transformed, 1.0 );
+  #ifdef USE_BATCHING
+    losWp = batchingMatrix * losWp;
+  #endif
+  #ifdef USE_INSTANCING
+    losWp = instanceMatrix * losWp;
+  #endif
+  vLosWorldPos = ( modelMatrix * losWp ).xyz;
+}
+`
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      /* glsl */ `
+#include <common>
+varying vec3 vLosWorldPos;
+uniform sampler2D uLosTex;
+uniform vec4 uLosBounds;
+uniform float uLosEnabled;
+uniform vec3 uLosShroudColor;
+uniform float uLosLocalMin;
+`
+    );
+
+    const losSnippet = /* glsl */ `
+if ( uLosEnabled > 0.5 ) {
+  vec2 losUv = vec2(
+    ( vLosWorldPos.x - uLosBounds.x ) * uLosBounds.z,
+    1.0 - ( vLosWorldPos.z - uLosBounds.y ) * uLosBounds.w
+  );
+  float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
+  float losVis = texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB;
+  losVis = smoothstep( 0.04, 0.88, losVis );
+  vec3 occluded = mix( uLosShroudColor, gl_FragColor.rgb * uLosLocalMin + uLosShroudColor * 0.45, 0.55 );
+  gl_FragColor.rgb = mix( occluded, gl_FragColor.rgb, losVis );
+}
+`;
+
+    if (material.transparent) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        /* glsl */ `
+if ( uLosEnabled > 0.5 ) {
+  vec2 losUv = vec2(
+    ( vLosWorldPos.x - uLosBounds.x ) * uLosBounds.z,
+    1.0 - ( vLosWorldPos.z - uLosBounds.y ) * uLosBounds.w
+  );
+  float inB = step( 0.0, losUv.x ) * step( losUv.x, 1.0 ) * step( 0.0, losUv.y ) * step( losUv.y, 1.0 );
+  float losVis = smoothstep( 0.08, 0.85, texture2D( uLosTex, clamp( losUv, 0.0, 1.0 ) ).r * inB );
+  gl_FragColor.rgb = mix( uLosShroudColor * 0.15, gl_FragColor.rgb, losVis );
+  gl_FragColor.a *= losVis;
+}
+#include <dithering_fragment>
+`
+      );
+    } else {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `${losSnippet}\n#include <dithering_fragment>`
+      );
+    }
+  };
+  material.needsUpdate = true;
+  return material;
+}

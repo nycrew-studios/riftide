@@ -22,7 +22,10 @@ import { getArtTheme, resolveArtStyle } from './world/artTheme';
 import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
 import { buildDungeon } from './world/dungeonBuilder';
 import { createFogOfWar } from './world/fogOfWar';
+import { createLosOcclusion, type LosOcclusionController } from './world/losOcclusion';
+import { createPostProcessing, type PostProcessingPipeline } from './world/postProcessing';
 import { createDebugOverlay, isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
+import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
 import { HitFeedbackSystem } from './feedback/hitFeedback';
 import { FloatTextPool } from './feedback/floatText';
@@ -30,12 +33,9 @@ import { AudioEngine } from './feedback/audio';
 import { RaidHud } from './ui/hud';
 
 const FIXED_DT = 1 / 60;
-// Zoomed-out 30° telephoto lens: 38.0m horizontal view on 16:9 desktop (spacious 3v3vE framing!)
-// Automatically scales by aspect ratio on ultrawide phones for exact horizontal parity.
-// Scroll wheel allows zooming in (~22m close inspection) or out (~45m wide overview).
+// Default camera FOV; live pitch/yaw/distance/FOV/lookY are driven by CameraTuner (default ~42° in Death's Door!)
 const CAM_FOV = 30;
 const CAM_OFFSET_BASE = new THREE.Vector3(0, 31.5, 25.2);
-const CAM_OFFSET_DEATHS_DOOR = new THREE.Vector3(0, 18.8, 28.5); // ~33.4° angled stylized 3/4 perspective
 const CAM_ZOOM_MIN = 0.58;
 const CAM_ZOOM_MAX = 1.18;
 const CAM_ZOOM_DEFAULT = 1.0;
@@ -48,6 +48,9 @@ interface RiftideDebugApi {
   setDebugColliders(on: boolean): void;
   setCameraOverview(on: boolean): void;
   setTorchFog(on: boolean): void;
+  setLosOcclusion(on: boolean): void;
+  setCameraTunerOpen(on: boolean): void;
+  getCameraPreset(): CameraPreset;
   setManualStep(on: boolean): void;
   renderNow(): void;
   openNearestChestAndEquip(): boolean;
@@ -110,6 +113,7 @@ async function bootstrap(): Promise<void> {
   renderer.toneMappingExposure = theme.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.info.autoReset = false;
   document.body.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -124,8 +128,11 @@ async function bootstrap(): Promise<void> {
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.position.set(theme.sunPos[0], theme.sunPos[1], theme.sunPos[2]);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.bias = -0.0005;
+  const shadowRes = theme.id === 'deaths_door' ? 2048 : 1024;
+  sun.shadow.mapSize.set(shadowRes, shadowRes);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = theme.id === 'deaths_door' ? 0.035 : 0.0;
+  sun.shadow.radius = theme.id === 'deaths_door' ? 2.4 : 1.0;
   Object.assign(sun.shadow.camera, {
     left: theme.id === 'deaths_door' ? -36 : -28,
     right: theme.id === 'deaths_door' ? 36 : 28,
@@ -136,6 +143,12 @@ async function bootstrap(): Promise<void> {
   });
   scene.add(sun);
   scene.add(sun.target);
+
+  const isDeathsDoor = theme.id === 'deaths_door';
+  let postFx: PostProcessingPipeline | null = null;
+  if (isDeathsDoor) {
+    postFx = createPostProcessing(renderer, scene, camera, window.innerWidth, window.innerHeight, true);
+  }
 
   // 2. Load compiled map assets, poses bundle & combat_core.wasm
   const [posesBundleText, arenaJsonText, visualManifest, sim] = await Promise.all([
@@ -148,12 +161,18 @@ async function bootstrap(): Promise<void> {
   sim.init(posesBundleText);
   sim.loadLevel(arenaJsonText);
 
-  // 3. Build 3D World, Cutaway Shader, Fog-of-War, Debug Overlay, Actors, VFX, Audio
+  // 3. Build 3D World, Cutaway Shader, Vaultbreakers-style LOS Occlusion, Fog-of-War, Debug Overlay, Actors, VFX, Audio
   const cutawayUniforms = createCutawayUniforms(2.8);
-  const dungeon = buildDungeon(visualManifest, cutawayUniforms, theme);
+  const losOcclusion: LosOcclusionController | undefined = isDeathsDoor
+    ? createLosOcclusion(visualManifest.wallSegments, visualManifest.bounds, true, '#0e131d')
+    : undefined;
+  if (losOcclusion) {
+    losOcclusion.update(visualManifest.playerStart.x, visualManifest.playerStart.z, true);
+  }
+  const dungeon = buildDungeon(visualManifest, cutawayUniforms, theme, losOcclusion);
   scene.add(dungeon.group);
 
-  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor);
+  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, isDeathsDoor);
   scene.add(fog.group);
 
   const debugOverlay = createDebugOverlay(visualManifest, isDebugCollidersEnabledFromUrl());
@@ -201,7 +220,10 @@ async function bootstrap(): Promise<void> {
   let camZoomTarget = CAM_ZOOM_DEFAULT;
   let camZoom = CAM_ZOOM_DEFAULT;
   const camKick = new THREE.Vector3();
+  const tunedCamOffset = new THREE.Vector3();
   const projVec = new THREE.Vector3();
+
+  const cameraTuner = createCameraTuner(uiRoot, renderer.domElement, theme.id);
 
   const showBanner = (text: string, duration = 2.0) => {
     bannerText = text;
@@ -312,12 +334,24 @@ async function bootstrap(): Promise<void> {
     audio.play('ui_click', { volume: 0.75 });
   };
 
-  const input = new UnifiedInput(renderer.domElement, {
-    onInteract: handleInteract,
-    onToggleFog: () => {
+  const toggleVisionOverlay = () => {
+    if (isDeathsDoor && losOcclusion) {
+      const on = losOcclusion.toggle();
+      fog.setWallLosOcclusion(on);
+      showBanner(on ? 'LOS WALL OCCLUSION · ENABLED' : 'LOS WALL OCCLUSION · OPEN VISION', 1.2);
+    } else {
       const on = fog.toggleTorchFog();
       showBanner(on ? 'TORCH FOG · ENABLED' : 'TORCH FOG · OPEN VISION', 1.2);
+    }
+  };
+
+  const input = new UnifiedInput(renderer.domElement, {
+    onInteract: handleInteract,
+    onToggleFog: toggleVisionOverlay,
+    onToggleCameraTuner: () => {
+      cameraTuner.toggleOpen();
     },
+    isCameraOrbitUnlocked: () => cameraTuner.isOrbitUnlocked(),
     onToggleBag: () => {
       bagOpen = !bagOpen;
       if (!bagOpen) openChestIdx = null;
@@ -338,7 +372,11 @@ async function bootstrap(): Promise<void> {
       if (phase === 'pick' && classes[idx]) startRaid(classes[idx]);
     },
     onZoomDelta: (delta) => {
-      camZoomTarget = Math.max(CAM_ZOOM_MIN, Math.min(CAM_ZOOM_MAX, camZoomTarget + delta));
+      if (isDeathsDoor || cameraTuner.isOpen()) {
+        cameraTuner.applyZoomDelta(delta);
+      } else {
+        camZoomTarget = Math.max(CAM_ZOOM_MIN, Math.min(CAM_ZOOM_MAX, camZoomTarget + delta));
+      }
     },
   });
 
@@ -352,9 +390,9 @@ async function bootstrap(): Promise<void> {
       const next = !audio.isMuted();
       audio.setMuted(next);
     },
-    onToggleFog: () => {
-      const on = fog.toggleTorchFog();
-      showBanner(on ? 'TORCH FOG · ENABLED' : 'TORCH FOG · OPEN VISION', 1.2);
+    onToggleFog: toggleVisionOverlay,
+    onToggleCameraTuner: () => {
+      cameraTuner.toggleOpen();
     },
     onToggleBag: () => {
       bagOpen = !bagOpen;
@@ -685,13 +723,21 @@ async function bootstrap(): Promise<void> {
         visualManifest.bounds.maxX - visualManifest.bounds.minX,
         visualManifest.bounds.maxZ - visualManifest.bounds.minZ
       );
+      if (Math.abs(camera.fov - CAM_FOV) > 0.05) {
+        camera.fov = CAM_FOV;
+        camera.updateProjectionMatrix();
+      }
       camera.position.set(cx, Math.max(76, span * 1.95), cz + 0.01);
       camera.lookAt(cx, 0, cz);
       scene.fog = null;
       hemi.intensity = 1.65;
+      if (losOcclusion) losOcclusion.uniforms.uLosEnabled.value = 0.0;
     } else {
       if (!scene.fog) scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
       hemi.intensity = theme.hemiIntensity;
+      if (losOcclusion) {
+        losOcclusion.uniforms.uLosEnabled.value = losOcclusion.isEnabled() ? 1.0 : 0.0;
+      }
       const targetX = hero ? hero.x : visualManifest.playerStart.x;
       const targetZ = hero ? hero.z : visualManifest.playerStart.z;
       const followAlpha = Math.min(1, dt * 10);
@@ -709,7 +755,12 @@ async function bootstrap(): Promise<void> {
 
       // Smooth optional scroll-wheel zoom + bounded ±2.4m aim-offset panning
       camZoom += (camZoomTarget - camZoom) * Math.min(1, dt * 8);
-      input.getAimPan(targetAimPan, 2.4);
+      if (cameraTuner.isOrbitUnlocked()) {
+        targetAimPan.x = 0;
+        targetAimPan.z = 0;
+      } else {
+        input.getAimPan(targetAimPan, 2.4);
+      }
       const panAlpha = Math.min(1, dt * 6);
       camAimPan.x += (targetAimPan.x - camAimPan.x) * panAlpha;
       camAimPan.z += (targetAimPan.z - camAimPan.z) * panAlpha;
@@ -717,11 +768,17 @@ async function bootstrap(): Promise<void> {
       // Aspect-parity scaling keeps 38.0m horizontal width fair between 16:9 desktop & ultrawide phones
       const aspect = Math.max(0.5, window.innerWidth / Math.max(1, window.innerHeight));
       const aspectParity = Math.min(1.0, (16 / 9) / aspect);
-      const camScale = camZoom * aspectParity;
+      const useTuner = isDeathsDoor || cameraTuner.isOpen();
+      const targetFov = useTuner ? cameraTuner.getFov() : CAM_FOV;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+      const camScale = (useTuner ? 1.0 : camZoom) * aspectParity;
 
       const lookX = camLook.x + camAimPan.x;
       const lookZ = camLook.z + camAimPan.z;
-      const camOffset = theme.id === 'deaths_door' ? CAM_OFFSET_DEATHS_DOOR : CAM_OFFSET_BASE;
+      const camOffset = useTuner ? cameraTuner.getOffset(tunedCamOffset) : CAM_OFFSET_BASE;
       camera.position.set(
         lookX + camOffset.x * camScale + camKick.x,
         camOffset.y * camScale,
@@ -729,11 +786,19 @@ async function bootstrap(): Promise<void> {
       );
       camera.lookAt(
         lookX + camKick.x * 0.5,
-        theme.id === 'deaths_door' ? 1.15 : 0.72,
+        useTuner ? cameraTuner.getLookY() : 0.72,
         lookZ + camKick.z * 0.5
       );
     }
     camera.updateMatrixWorld();
+
+    // Update 2D raycasted LOS occlusion visibility mask from hero position
+    if (losOcclusion && !overviewMode) {
+      losOcclusion.update(
+        hero ? hero.x : visualManifest.playerStart.x,
+        hero ? hero.z : visualManifest.playerStart.z
+      );
+    }
 
     // Update cutaway shader cylinder (camera -> hero)
     if (hero) {
@@ -793,8 +858,13 @@ async function bootstrap(): Promise<void> {
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera);
     debugOverlay.update(cachedShapes, renderActors);
 
-    // Render 3D scene
-    renderer.render(scene, camera);
+    // Render 3D scene (reset renderer.info once per frame so EffectComposer telemetry stays exact!)
+    renderer.info.reset();
+    if (postFx) {
+      postFx.render();
+    } else {
+      renderer.render(scene, camera);
+    }
 
     // Update floating combat text
     floatText.update(dt, camera, window.innerWidth, window.innerHeight);
@@ -828,7 +898,14 @@ async function bootstrap(): Promise<void> {
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
-      torchFog: fog.isTorchFogEnabled(),
+      torchFog: isDeathsDoor && losOcclusion ? losOcclusion.isEnabled() : fog.isTorchFogEnabled(),
+      fogButtonLabel:
+        isDeathsDoor && losOcclusion
+          ? losOcclusion.isEnabled()
+            ? 'LOS: ON'
+            : 'LOS: OFF'
+          : undefined,
+      cameraTunerOpen: cameraTuner.isOpen(),
       cooldowns: heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 },
       inventory: cachedInventory,
       activeChest,
@@ -847,6 +924,7 @@ async function bootstrap(): Promise<void> {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    postFx?.setSize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
   });
 
   // Preload optimized CC0 rigged KayKit GLB characters so the first rendered frame shows real models
@@ -865,6 +943,7 @@ async function bootstrap(): Promise<void> {
           prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
         }
         camLook.set(x, 0, z);
+        losOcclusion?.update(x, z, true);
       }
     },
     stepTicks: (count, partialInput) => {
@@ -889,6 +968,16 @@ async function bootstrap(): Promise<void> {
       fog.setTorchFog(on);
       renderFrame(FIXED_DT);
     },
+    setLosOcclusion: (on) => {
+      losOcclusion?.setEnabled(on);
+      fog.setWallLosOcclusion(on);
+      renderFrame(FIXED_DT);
+    },
+    setCameraTunerOpen: (on) => {
+      cameraTuner.setOpen(on);
+      renderFrame(FIXED_DT);
+    },
+    getCameraPreset: () => cameraTuner.getPreset(),
     setManualStep: (on) => {
       manualStepMode = on;
     },

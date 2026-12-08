@@ -77,15 +77,20 @@ async function main() {
       api.stepTicks(8, { moveX: 0, moveZ: -0.2, aimYaw: 0 });
     });
 
-    // Shot 2: Open-world Rupture Grounds combat around natural sculpted rock outcrops (Knight swinging mid-attack!)
+    // Shot 2: Standing near the west wall (same spot as user Reference 1!) proving:
+    //  - Zero empty void outside perimeter walls (solid sculpted exterior cliff terrain)
+    //  - Vaultbreakers-style LOS wall occlusion hiding Teal Crystal Shrine behind the wall
+    //  - Smoothed rock_outcrop_01 & wall stones + baked sculpted diagonal flagstone floor
     await snap('rupture_camp_02_courtyard_knight_1920x1080.png', () => {
       const api = window.__riftide;
-      api.teleportHero(-1.2, 4.2);
-      api.stepTicks(6, { moveX: 0, moveZ: -1, aimYaw: 0 });
-      api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: -0.25, cmdMask: 1 << 0 });
+      api.selectClass('z_archer');
+      api.setManualStep(true);
+      api.teleportHero(-13.5, 6.2);
+      api.stepTicks(10, { moveX: 0, moveZ: -0.4, aimYaw: -0.35 });
+      api.stepTicks(6, { moveX: 0, moveZ: 0, aimYaw: -0.35 });
     });
 
-    // Shot 3: Teal Crystal Shrine side room (Mage/Wizard hero + crystal pool + mushrooms + stacked rock walls!)
+    // Shot 3: Teal Crystal Shrine side room (Mage/Wizard hero + glowing crystal pool + bloom + mushrooms + stacked rock walls!)
     await snap('rupture_camp_03_crystal_cove_mage_1920x1080.png', () => {
       const api = window.__riftide;
       api.selectClass('wizard');
@@ -95,15 +100,17 @@ async function main() {
       api.stepTicks(6, { moveX: 0, moveZ: 0, aimYaw: -Math.PI * 0.5, cmdMask: 1 << 0 });
     });
 
-    // Shot 4: The Rupture Sanctum (Ranger/z_archer facing Boss Cavern Warden + sculpted chamber pillars + Extraction Seam!)
+    // Shot 4: The Rupture Sanctum + live Camera Tuner HUD open (proving interactive sliders, orbit toggle & Copy Preset)
     await snap('rupture_camp_04_sanctum_ranger_1920x1080.png', () => {
       const api = window.__riftide;
-      api.selectClass('z_archer');
+      api.selectClass('player');
       api.setManualStep(true);
       api.teleportHero(0.0, -22.5);
       api.stepTicks(10, { moveX: 0, moveZ: -0.5, aimYaw: 0 });
       api.stepTicks(6, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 0 });
+      api.setCameraTunerOpen(true);
     });
+    await page.evaluate(() => window.__riftide.setCameraTunerOpen(false));
 
     // Shot 5: Full open-world layout overview (showing huge open Rupture Grounds + 3 side chambers!)
     await snap('rupture_camp_07_overview_1920x1080.png', () => {

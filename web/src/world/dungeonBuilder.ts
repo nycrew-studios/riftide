@@ -12,6 +12,7 @@ import {
 } from './artTheme';
 import { buildVaultbreakersProps, type VaultbreakersPropsResult } from './vaultbreakersProps';
 import { buildDeathsDoorWorld, type DeathsDoorWorldResult } from './deathsDoorWorld';
+import { applyLosShader, type LosOcclusionController } from './losOcclusion';
 import { createFlagstoneTexture, flatMat, PALETTE } from './palette';
 
 export interface ChestVisualState {
@@ -190,7 +191,8 @@ function geometryTriangles(geo: THREE.BufferGeometry): number {
 export function buildDungeon(
   manifest: CompiledVisualManifest,
   cutawayUniforms: CutawayUniforms,
-  theme: ArtThemeConfig = getArtTheme('chiaroscuro')
+  theme: ArtThemeConfig = getArtTheme('chiaroscuro'),
+  los?: LosOcclusionController
 ): DungeonBuildResult {
   const group = new THREE.Group();
   group.name = `dungeon_${manifest.name}`;
@@ -241,7 +243,22 @@ export function buildDungeon(
   };
 
   const isDeathsDoor = theme.id === 'deaths_door';
-  const ddFloorTex = isDeathsDoor ? createDeathsDoorFloorTextures() : null;
+  const losUniforms = isDeathsDoor ? los?.uniforms : undefined;
+
+  // For Death's Door v2.0, load the Cycles-baked 3D sculpted seamless flagstone PBR texture set
+  // (albedo + tangent-space normal + packed ORM R=AO, G=Roughness). Fallback to canvas in headless Node tests.
+  const ddBakedAlbedo = isDeathsDoor ? loadHandPaintedTex('./textures/dd_floor_albedo.png', true, 1) : null;
+  const ddBakedNormal = isDeathsDoor ? loadHandPaintedTex('./textures/dd_floor_normal.png', false, 1) : null;
+  const ddBakedOrm = isDeathsDoor ? loadHandPaintedTex('./textures/dd_floor_orm.png', false, 1) : null;
+  if (ddBakedAlbedo) ddBakedAlbedo.anisotropy = 8;
+  if (ddBakedNormal) ddBakedNormal.anisotropy = 8;
+  if (ddBakedOrm) {
+    ddBakedOrm.anisotropy = 8;
+    // Share UV0 cleanly for aoMap + roughnessMap
+    ddBakedOrm.channel = 0;
+  }
+
+  const ddFloorTex = isDeathsDoor && !ddBakedAlbedo ? createDeathsDoorFloorTextures() : null;
   if (ddFloorTex) {
     textures.push(ddFloorTex.map, ddFloorTex.bumpMap);
   }
@@ -262,35 +279,50 @@ export function buildDungeon(
       );
 
   const fallbackFlagstone = isDeathsDoor
-    ? ddFloorTex?.map ?? null
+    ? ddBakedAlbedo ?? ddFloorTex?.map ?? null
     : paintedStoneAlbedo ??
       (theme.id === 'vaultbreakers' ? createVaultbreakersFloorTexture() : createFlagstoneTexture());
-  if (fallbackFlagstone && fallbackFlagstone !== paintedStoneAlbedo && fallbackFlagstone !== ddFloorTex?.map) {
+  if (
+    fallbackFlagstone &&
+    fallbackFlagstone !== paintedStoneAlbedo &&
+    fallbackFlagstone !== ddBakedAlbedo &&
+    fallbackFlagstone !== ddFloorTex?.map
+  ) {
     textures.push(fallbackFlagstone);
   }
 
   const floorMatOpts: THREE.MeshStandardMaterialParameters = {
-    roughness: isDeathsDoor ? 0.90 : theme.id === 'vaultbreakers' ? 0.84 : 0.88,
+    roughness: isDeathsDoor ? (ddBakedOrm ? 1.0 : 0.88) : theme.id === 'vaultbreakers' ? 0.84 : 0.88,
     metalness: isDeathsDoor ? 0.02 : 0.05,
     flatShading: !isDeathsDoor && theme.id !== 'vaultbreakers',
     vertexColors: isDeathsDoor,
   };
   if (fallbackFlagstone) floorMatOpts.map = fallbackFlagstone;
-  if (isDeathsDoor && ddFloorTex?.bumpMap) {
+  if (isDeathsDoor && ddBakedNormal) {
+    floorMatOpts.normalMap = ddBakedNormal;
+    floorMatOpts.normalScale = new THREE.Vector2(1.18, 1.18);
+  } else if (isDeathsDoor && ddFloorTex?.bumpMap) {
     floorMatOpts.bumpMap = ddFloorTex.bumpMap;
     floorMatOpts.bumpScale = 0.065;
   } else if (paintedStoneBump) {
     floorMatOpts.bumpMap = paintedStoneBump;
     floorMatOpts.bumpScale = theme.id === 'vaultbreakers' ? 0.045 : 0.035;
   }
+  if (isDeathsDoor && ddBakedOrm) {
+    floorMatOpts.roughnessMap = ddBakedOrm;
+    floorMatOpts.aoMap = ddBakedOrm;
+    floorMatOpts.aoMapIntensity = 0.78;
+  }
   const floorMat = trackMat(
     isDeathsDoor
       ? applyDeathsDoorShader(flatMat('#ffffff', floorMatOpts), {
           family: 'stone_ruin',
-          mossStrength: 0.14,
-          worldPatchStrength: 0.10,
+          mossStrength: 0.08,
+          worldPatchStrength: 0.08,
           baseContactHeight: 0.0,
           shadowTint: theme.shadowTint,
+          los: losUniforms,
+          losMinAmbient: 0.04,
           variantTag: 'dd_floor',
         })
       : applyChiaroscuroShader(flatMat('#ffffff', floorMatOpts), {
@@ -350,6 +382,7 @@ export function buildDungeon(
     mergedFloorGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     mergedFloorGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     mergedFloorGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    mergedFloorGeo.setAttribute('uv1', new THREE.BufferAttribute(uvs, 2));
     mergedFloorGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
     const ddFloorMesh = new THREE.Mesh(mergedFloorGeo, floorMat);
@@ -644,12 +677,13 @@ export function buildDungeon(
       new THREE.MeshStandardMaterial({
         color: theme.brazierCore,
         emissive: theme.brazierFlame,
-        emissiveIntensity: 1.95,
+        emissiveIntensity: 2.1,
         flatShading: true,
         roughness: 0.25,
         metalness: 0.0,
       })
     );
+    if (losUniforms) applyLosShader(flameMat, losUniforms, { variantTag: 'brazier_flame', minAmbient: 0.0 });
     brazierFlameMesh = new THREE.InstancedMesh(flameGeo, flameMat, brazierPositions.length);
 
     for (let i = 0; i < brazierPositions.length; i++) {
@@ -700,6 +734,7 @@ export function buildDungeon(
     const chestMat = trackMat(
       flatMat('#ffffff', { roughness: 0.62, metalness: 0.32 })
     );
+    if (losUniforms) applyLosShader(chestMat, losUniforms, { variantTag: 'chest', minAmbient: 0.0 });
 
     const chestBaseMesh = new THREE.InstancedMesh(chestBaseGeo, chestMat, chestCount);
     chestBaseMesh.castShadow = true;
@@ -759,12 +794,13 @@ export function buildDungeon(
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
         emissive: theme.tearDormant,
-        emissiveIntensity: 1.25,
+        emissiveIntensity: 1.45,
         flatShading: true,
         roughness: 0.20,
         metalness: 0.15,
       })
     );
+    if (losUniforms) applyLosShader(crystalMat, losUniforms, { variantTag: 'seam_crystal', minAmbient: 0.0 });
     seamCrystalMesh = new THREE.InstancedMesh(crystalGeo, crystalMat, seamCount);
 
     // Outer radius 1.50m matches poses/raid.json seam.extract_radius_m
@@ -779,6 +815,7 @@ export function buildDungeon(
         depthWrite: false,
       })
     );
+    if (losUniforms) applyLosShader(ringMat, losUniforms, { variantTag: 'seam_ring' });
     seamRingMesh = new THREE.InstancedMesh(ringGeo, ringMat, seamCount);
 
     const beamGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.58, 4.4, 8, 1, true));
@@ -793,6 +830,7 @@ export function buildDungeon(
         depthWrite: false,
       })
     );
+    if (losUniforms) applyLosShader(beamMat, losUniforms, { variantTag: 'seam_beam' });
     seamBeamMesh = new THREE.InstancedMesh(beamGeo, beamMat, seamCount);
 
     for (let i = 0; i < seamCount; i++) {
@@ -835,7 +873,7 @@ export function buildDungeon(
     drawCalls += vbProps.drawCalls;
     totalTriangles += vbProps.triangles;
   } else if (theme.id === 'deaths_door') {
-    ddWorld = buildDeathsDoorWorld(manifest, cutawayUniforms);
+    ddWorld = buildDeathsDoorWorld(manifest, cutawayUniforms, los);
     group.add(ddWorld.group);
   }
 
@@ -878,7 +916,8 @@ export function buildDungeon(
         const target = ranked[i];
         const light = brazierLights[i];
         light.position.set(target.b.x, 1.65, target.b.z);
-        light.intensity = 7.0 + Math.sin(elapsed * 8.5 + target.idx * 2.1) * 1.1;
+        const vis = isDeathsDoor && los ? los.sampleVisibility(target.b.x, target.b.z) : 1.0;
+        light.intensity = (7.2 + Math.sin(elapsed * 8.5 + target.idx * 2.1) * 1.1) * vis;
       }
     } else {
       for (let i = 0; i < brazierLights.length; i++) {

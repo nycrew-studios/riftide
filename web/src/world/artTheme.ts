@@ -172,17 +172,17 @@ export const ART_THEMES: Record<ArtStyleId, ArtThemeConfig> = {
     id: 'deaths_door',
     label: "Death's Door v2.0",
     subtitle: 'Sculptural Matte Stone · Cool Atmospheric Shadows · Warm Camp & Teal Rupture',
-    background: '#222a38',
-    fogColor: '#252d3b',
-    fogNear: 54,
-    fogFar: 136,
-    hemiSky: '#a8bdd4',
-    hemiGround: '#323c4e',
-    hemiIntensity: 1.05,
-    sunColor: '#fff2dc',
-    sunIntensity: 1.92,
-    sunPos: [18, 32, 16],
-    exposure: 1.04,
+    background: '#19202c',
+    fogColor: '#1b2230',
+    fogNear: 56,
+    fogFar: 138,
+    hemiSky: '#b0c4db',
+    hemiGround: '#2f3848',
+    hemiIntensity: 1.02,
+    sunColor: '#fff1d6',
+    sunIntensity: 1.98,
+    sunPos: [18, 34, 15],
+    exposure: 1.06,
     defaultTorchFog: false,
     wallBody: '#767a6e',
     wallCap: '#596370',
@@ -201,11 +201,11 @@ export const ART_THEMES: Record<ArtStyleId, ArtThemeConfig> = {
     heroTorchColor: '#f3af65',
     aimRingColor: 0x41d4d1,
     roomFloors: {
-      start: { base: '#8e927f', alt: '#888c79' }, // Calm weathered olive-slate open-world flagstones
-      fight: { base: '#8a8e7c', alt: '#848876' }, // Quiet low-contrast combat plaza
-      side: { base: '#79857d', alt: '#727e77' },  // Cool mossy crystal shrine stone
-      tunnel: { base: '#727975', alt: '#6b726e' }, // Shaded cavern passage
-      exit: { base: '#797c84', alt: '#72757d' },  // Atmospheric Rupture Sanctum stone
+      start: { base: '#969a84', alt: '#90947e' }, // Calm weathered olive-sage sculpted flagstones
+      fight: { base: '#929681', alt: '#8c907b' }, // Quiet low-contrast combat plaza
+      side: { base: '#7f8c83', alt: '#78857c' },  // Cool mossy crystal shrine stone
+      tunnel: { base: '#78807b', alt: '#717974' }, // Shaded cavern passage
+      exit: { base: '#7f838b', alt: '#787c84' },  // Atmospheric Rupture Sanctum stone
     },
     floorCelStrength: 0.0,
     wallCelStrength: 0.0,

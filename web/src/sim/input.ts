@@ -6,6 +6,8 @@ export interface InputCallbacks {
   onToggleFog?: () => void;
   onToggleBag?: () => void;
   onToggleDebug?: () => void;
+  onToggleCameraTuner?: () => void;
+  isCameraOrbitUnlocked?: () => boolean;
   onPause?: () => void;
   onToggleMute?: () => void;
   onQuickSwapClass?: (idx: number) => void;
@@ -271,6 +273,9 @@ export class UnifiedInput {
         case 'KeyV':
           this.callbacks.onToggleFog?.();
           break;
+        case 'KeyC':
+          this.callbacks.onToggleCameraTuner?.();
+          break;
         case 'Tab':
           this.callbacks.onToggleBag?.();
           break;
@@ -309,6 +314,7 @@ export class UnifiedInput {
 
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || !this.enabled) return;
+      if (this.callbacks.isCameraOrbitUnlocked?.()) return;
       this.pointerNdc.set(
         (e.clientX / window.innerWidth) * 2 - 1,
         -(e.clientY / window.innerHeight) * 2 + 1

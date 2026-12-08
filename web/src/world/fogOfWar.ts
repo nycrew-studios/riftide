@@ -19,6 +19,8 @@ export interface FogOfWarController {
   setTorchFog(enabled: boolean): void;
   toggleTorchFog(): boolean;
   isTorchFogEnabled(): boolean;
+  setWallLosOcclusion(enabled: boolean): void;
+  isWallLosOcclusionEnabled(): boolean;
   updateVisibility(
     dt: number,
     elapsed: number,
@@ -105,7 +107,8 @@ interface ActorTrackState {
 
 export function createFogOfWar(
   initialTorchFog = true,
-  torchHex: string = PALETTE.heroTorch
+  torchHex: string = PALETTE.heroTorch,
+  initialWallLosOcclusion = false
 ): FogOfWarController {
   const group = new THREE.Group();
   group.name = 'fog_of_war';
@@ -131,6 +134,7 @@ export function createFogOfWar(
   group.add(heroLight);
 
   let torchFog = initialTorchFog;
+  let wallLosOcclusion = initialWallLosOcclusion;
   let fogBlend = initialTorchFog ? 1.0 : 0.0;
 
   const actorVisibility = new Map<number, number>();
@@ -150,6 +154,14 @@ export function createFogOfWar(
 
   function isTorchFogEnabled(): boolean {
     return torchFog;
+  }
+
+  function setWallLosOcclusion(enabled: boolean): void {
+    wallLosOcclusion = enabled;
+  }
+
+  function isWallLosOcclusionEnabled(): boolean {
+    return wallLosOcclusion;
   }
 
   function updateVisibility(
@@ -219,6 +231,10 @@ export function createFogOfWar(
             targetVis = Math.max(0.0, 1.0 - (dist - 9.0) / 7.0) * 0.45;
           }
         }
+      } else if (wallLosOcclusion) {
+        // Vaultbreakers-style 360° direct Line-of-Sight wall occlusion:
+        // Enemies beyond walls stay 100% hidden until you have clear LOS!
+        targetVis = los && dist <= 38.0 ? 1.0 : 0.0;
       }
 
       const prevVis = actorVisibility.get(actor.id) ?? targetVis;
@@ -266,19 +282,20 @@ export function createFogOfWar(
       }
     }
 
-    // Update chest LOS visibility (stays dimmed-remembered once spotted)
+    // Update chest LOS visibility (stays dimmed-remembered once spotted when torchFog, hidden behind walls when wallLosOcclusion)
     if (chests) {
       for (const ch of chests) {
         const dist = Math.hypot(ch.x - hero.x, ch.z - hero.z);
         const los =
-          !torchFog ||
+          (!torchFog && !wallLosOcclusion) ||
           dist < 1.2 ||
-          (dist <= torchRange + 3.0 && sim.lineClear(hero.x, 1.1, hero.z, ch.x, 1.1, ch.z, 0.15));
+          (dist <= (torchFog ? torchRange + 3.0 : 38.0) &&
+            sim.lineClear(hero.x, 1.1, hero.z, ch.x, 1.1, ch.z, 0.15));
         if (los) {
           discoveredChests.add(ch.index);
           chestVisibility.set(ch.index, 1.0);
         } else {
-          chestVisibility.set(ch.index, discoveredChests.has(ch.index) ? 0.55 : 0.0);
+          chestVisibility.set(ch.index, torchFog && discoveredChests.has(ch.index) ? 0.55 : 0.0);
         }
       }
     }
@@ -298,6 +315,8 @@ export function createFogOfWar(
     setTorchFog,
     toggleTorchFog,
     isTorchFogEnabled,
+    setWallLosOcclusion,
+    isWallLosOcclusionEnabled,
     updateVisibility,
     dispose,
   };

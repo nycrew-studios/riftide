@@ -16,6 +16,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CompiledVisualManifest } from './mapTypes';
 import type { CutawayUniforms } from './cutaway';
 import { applyDeathsDoorShader } from './deathsDoorShader';
+import { applyLosShader, type LosOcclusionController, type LosUniforms } from './losOcclusion';
+import { buildExteriorTerrainAndGrounding } from './exteriorTerrain';
 
 export interface DeathsDoorWorldResult {
   group: THREE.Group;
@@ -82,7 +84,9 @@ function addInstancedOrCloned(
   template: THREE.Group,
   placements: Placement[],
   cutaway?: CutawayUniforms,
-  enableCutaway = false
+  enableCutaway = false,
+  los?: LosUniforms,
+  losMinAmbient = 0.05
 ): void {
   if (placements.length === 0) return;
 
@@ -110,14 +114,16 @@ function addInstancedOrCloned(
     if (mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
     if (fam === 'crystal_teal') {
       mat.emissive.set('#41D4D1');
-      mat.emissiveIntensity = 0.95;
+      mat.emissiveIntensity = 1.25;
     } else if (fam === 'lantern_amber') {
       mat.emissive.set('#F3AF65');
-      mat.emissiveIntensity = 1.65;
+      mat.emissiveIntensity = 1.85;
     }
     applyDeathsDoorShader(mat, {
       family: fam,
       cutaway: enableCutaway ? cutaway : undefined,
+      los,
+      losMinAmbient,
       rimStrength: fam === 'crystal_teal' ? 0.25 : 0.0,
       rimColor: fam === 'crystal_teal' ? '#41D4D1' : '#F7EAD6',
     });
@@ -141,14 +147,20 @@ function addInstancedOrCloned(
 
 export function buildDeathsDoorWorld(
   manifest: CompiledVisualManifest,
-  cutawayUniforms: CutawayUniforms
+  cutawayUniforms: CutawayUniforms,
+  los?: LosOcclusionController
 ): DeathsDoorWorldResult {
   const group = new THREE.Group();
   group.name = 'DeathsDoorWorldProps';
+  const losUniforms = los?.uniforms;
+
+  // 0. Solid sculpted exterior cliffside earth, layered flanking rock formations & wall-to-floor grounding
+  const exterior = buildExteriorTerrainAndGrounding(manifest, losUniforms, '#2a3852');
+  group.add(exterior.group);
 
   const mistPlanes: { mesh: THREE.Mesh; baseX: number; baseZ: number; phase: number; amp: number }[] = [];
   const waterMeshes: THREE.Mesh[] = [];
-  const accentLights: { light: THREE.PointLight; baseIntensity: number; phase: number }[] = [];
+  const accentLights: { light: THREE.PointLight; baseIntensity: number; phase: number; x: number; z: number }[] = [];
   let sporePoints: THREE.Points | null = null;
   let sporeBaseY: Float32Array | null = null;
 
@@ -196,13 +208,14 @@ export function buildDeathsDoorWorld(
       map: waterTex,
       color: '#48b8b8',
       emissive: '#1e525c',
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.55,
       roughness: 0.22,
       metalness: 0.14,
       transparent: true,
       opacity: 0.88,
       depthWrite: false,
     });
+    if (losUniforms) applyLosShader(waterMat, losUniforms, { variantTag: 'water_pool' });
     const pool = new THREE.Mesh(new THREE.CircleGeometry(3.35, 32), waterMat);
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(wx, 0.028, wz);
@@ -210,20 +223,21 @@ export function buildDeathsDoorWorld(
     group.add(pool);
     waterMeshes.push(pool);
 
-    const crystalLight = new THREE.PointLight('#41D4D1', 5.2, 13.0, 1.5);
+    const crystalLight = new THREE.PointLight('#3de4e0', 6.8, 14.5, 1.45);
     crystalLight.position.set(wx, 1.9, wz);
     group.add(crystalLight);
-    accentLights.push({ light: crystalLight, baseIntensity: 5.2, phase: 1.2 });
+    accentLights.push({ light: crystalLight, baseIntensity: 6.8, phase: 1.2, x: wx, z: wz });
   }
 
   // 2. Drifting Death's Door Atmospheric Mist Planes over water & perimeter cavern dropoff
-  const mistTex = createSoftMistTexture('rgba(138, 178, 188, 0.22)');
+  const mistTex = createSoftMistTexture('rgba(138, 178, 188, 0.18)');
   const mistMat = new THREE.MeshBasicMaterial({
     map: mistTex,
     transparent: true,
     depthWrite: false,
-    opacity: 0.65,
+    opacity: 0.52,
   });
+  if (losUniforms) applyLosShader(mistMat, losUniforms, { variantTag: 'mist_plane' });
   for (let i = 0; i < manifest.rooms.length; i++) {
     const r = manifest.rooms[i];
     if (r.role === 'tunnel') continue;
@@ -361,9 +375,9 @@ export function buildDeathsDoorWorld(
           }
           segIdx++;
         }
-        addInstancedOrCloned(group, wallA, spotsA, cutawayUniforms, true);
+        addInstancedOrCloned(group, wallA, spotsA, cutawayUniforms, true, losUniforms, 0.08);
         if (wallB && wallB !== wallA && spotsB.length > 0) {
-          addInstancedOrCloned(group, wallB, spotsB, cutawayUniforms, true);
+          addInstancedOrCloned(group, wallB, spotsB, cutawayUniforms, true, losUniforms, 0.08);
         }
       }
 
@@ -381,7 +395,7 @@ export function buildDeathsDoorWorld(
           const widthScale = Math.max(0.95, (d.width + 0.4) / 4.2);
           archSpots.push({ pos: [d.x, 0, d.z], rotY, scale: [widthScale, Math.min(1.22, 0.95 + widthScale * 0.12), 1.08] });
         }
-        addInstancedOrCloned(group, archTpl, archSpots, cutawayUniforms, true);
+        addInstancedOrCloned(group, archTpl, archSpots, cutawayUniforms, true, losUniforms, 0.07);
       }
 
       // B. Sculpted v2.0 Braziers at all manifest brazier locations
@@ -392,7 +406,7 @@ export function buildDeathsDoorWorld(
           rotY: (i * 0.7) % (Math.PI * 2),
           scale: [1.05, 1.05, 1.05],
         }));
-        addInstancedOrCloned(group, brazierTpl, bSpots);
+        addInstancedOrCloned(group, brazierTpl, bSpots, undefined, false, losUniforms, 0.04);
       }
 
       // C. Natural Sculpted Rock Outcrops (open grounds) & Mossy Pillars (ruin chambers)
@@ -417,10 +431,10 @@ export function buildDeathsDoorWorld(
         }
       });
       if (outcropTpl && outcropSpots.length > 0) {
-        addInstancedOrCloned(group, outcropTpl, outcropSpots, cutawayUniforms, true);
+        addInstancedOrCloned(group, outcropTpl, outcropSpots, cutawayUniforms, true, losUniforms, 0.05);
       }
       if (pillarTpl && pillarSpots.length > 0) {
-        addInstancedOrCloned(group, pillarTpl, pillarSpots, cutawayUniforms, true);
+        addInstancedOrCloned(group, pillarTpl, pillarSpots, cutawayUniforms, true, losUniforms, 0.05);
       }
 
       // D. Explorer's Landing Camp anchored cleanly around playerStart (clear of south stacked rock wall!)
@@ -433,18 +447,18 @@ export function buildDeathsDoorWorld(
         const tz = campZ;
         const tentTpl = lib.get('tent_camp_01');
         if (tentTpl) {
-          addInstancedOrCloned(group, tentTpl, [{ pos: [tx, 0, tz], rotY: 0.42, scale: [0.95, 0.95, 0.95] }]);
+          addInstancedOrCloned(group, tentTpl, [{ pos: [tx, 0, tz], rotY: 0.42, scale: [0.95, 0.95, 0.95] }], undefined, false, losUniforms);
         }
         const lanternTpl = lib.get('lantern_amber_01');
         if (lanternTpl) {
           addInstancedOrCloned(group, lanternTpl, [
             { pos: [tx + 2.4, 0, tz - 0.9], rotY: 0.3, scale: [1.25, 1.25, 1.25] },
             { pos: [px + 4.4, 0, campZ - 0.8], rotY: 1.1, scale: [1.25, 1.25, 1.25] },
-          ]);
-          const campLight = new THREE.PointLight('#F3AF65', 6.2, 14.5, 1.5);
-          campLight.position.set(tx + 2.2, 1.6, tz - 0.8);
+          ], undefined, false, losUniforms);
+          const campLight = new THREE.PointLight('#ffaa4f', 7.8, 16.5, 1.45);
+          campLight.position.set(tx + 2.2, 1.75, tz - 0.8);
           group.add(campLight);
-          accentLights.push({ light: campLight, baseIntensity: 6.2, phase: 0.4 });
+          accentLights.push({ light: campLight, baseIntensity: 7.8, phase: 0.4, x: tx + 2.2, z: tz - 0.8 });
         }
         const crateTpl = lib.get('crate_wood_01');
         if (crateTpl) {
@@ -452,14 +466,14 @@ export function buildDeathsDoorWorld(
             { pos: [px + 5.6, 0, campZ + 0.5], rotY: 0.25, scale: [1.05, 1.05, 1.05] },
             { pos: [px + 4.6, 0, campZ + 0.8], rotY: -0.18, scale: [0.92, 0.92, 0.92] },
             { pos: [tx - 1.9, 0, tz + 0.6], rotY: 0.62, scale: [0.96, 0.96, 0.96] },
-          ]);
+          ], undefined, false, losUniforms);
         }
         const barrelTpl = lib.get('barrel_wood_01');
         if (barrelTpl) {
           addInstancedOrCloned(group, barrelTpl, [
             { pos: [tx - 1.6, 0, tz - 1.2], rotY: 0.5, scale: [1.1, 1.1, 1.1] },
             { pos: [px + 6.4, 0, campZ - 0.3], rotY: 1.7, scale: [1.0, 1.0, 1.0] },
-          ]);
+          ], undefined, false, losUniforms);
         }
       }
 
@@ -497,8 +511,8 @@ export function buildDeathsDoorWorld(
         );
       }
 
-      if (crystalTpl) addInstancedOrCloned(group, crystalTpl, crystalSpots);
-      if (mushTpl) addInstancedOrCloned(group, mushTpl, mushSpots);
+      if (crystalTpl) addInstancedOrCloned(group, crystalTpl, crystalSpots, undefined, false, losUniforms, 0.02);
+      if (mushTpl) addInstancedOrCloned(group, mushTpl, mushSpots, undefined, false, losUniforms, 0.02);
 
       // F. Mossy Boulders (both procedural rock_moss_01 AND AI rock_moss_ai_01!), Stalagmites & Vault Crates
       const rockTpl = lib.get('rock_moss_01');
@@ -551,11 +565,11 @@ export function buildDeathsDoorWorld(
         }
       });
 
-      if (rockTpl) addInstancedOrCloned(group, rockTpl, rockSpots);
-      if (aiRockTpl) addInstancedOrCloned(group, aiRockTpl, aiRockSpots);
-      if (stalTpl) addInstancedOrCloned(group, stalTpl, stalSpots);
-      if (crateTpl && extraCrates.length > 0) addInstancedOrCloned(group, crateTpl, extraCrates);
-      if (barrelTpl && extraBarrels.length > 0) addInstancedOrCloned(group, barrelTpl, extraBarrels);
+      if (rockTpl) addInstancedOrCloned(group, rockTpl, rockSpots, undefined, false, losUniforms, 0.11);
+      if (aiRockTpl) addInstancedOrCloned(group, aiRockTpl, aiRockSpots, undefined, false, losUniforms, 0.06);
+      if (stalTpl) addInstancedOrCloned(group, stalTpl, stalSpots, undefined, false, losUniforms, 0.11);
+      if (crateTpl && extraCrates.length > 0) addInstancedOrCloned(group, crateTpl, extraCrates, undefined, false, losUniforms);
+      if (barrelTpl && extraBarrels.length > 0) addInstancedOrCloned(group, barrelTpl, extraBarrels, undefined, false, losUniforms);
     });
   }
 
@@ -570,7 +584,8 @@ export function buildDeathsDoorWorld(
         w.rotation.z = elapsed * 0.06;
       }
       for (const al of accentLights) {
-        al.light.intensity = al.baseIntensity * (0.92 + 0.08 * Math.sin(elapsed * 3.8 + al.phase));
+        const vis = los ? los.sampleVisibility(al.x, al.z) : 1.0;
+        al.light.intensity = al.baseIntensity * vis * (0.92 + 0.08 * Math.sin(elapsed * 3.8 + al.phase));
       }
       if (sporePoints && sporeBaseY) {
         const pos = sporePoints.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -581,6 +596,7 @@ export function buildDeathsDoorWorld(
       }
     },
     dispose() {
+      exterior.dispose();
       group.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.geometry.dispose();

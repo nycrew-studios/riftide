@@ -18,6 +18,7 @@ export interface HudActions {
   onTogglePause: () => void;
   onToggleMute: () => void;
   onToggleFog: () => void;
+  onToggleCameraTuner?: () => void;
   onToggleBag: () => void;
   onInteract: () => void;
   onTakeChestItem: (chestIdx: number, slot: number) => void;
@@ -36,6 +37,8 @@ export interface HudState {
   haulValue: number;
   elapsedSec: number;
   torchFog: boolean;
+  fogButtonLabel?: string;
+  cameraTunerOpen?: boolean;
   cooldowns: { q: number; e: number; r: number; tonic: number };
   inventory: HeroInventoryInfo | null;
   activeChest: ChestContainerInfo | null;
@@ -91,6 +94,7 @@ export class RaidHud {
   private readonly haulVal: HTMLElement;
   private readonly timerVal: HTMLElement;
   private readonly fogBtn: HTMLButtonElement;
+  private readonly camBtn: HTMLButtonElement;
 
   private readonly bossBar: HTMLElement;
   private readonly bossFill: HTMLElement;
@@ -245,6 +249,11 @@ export class RaidHud {
     this.fogBtn.type = 'button';
     this.fogBtn.id = 'fog-toggle-btn';
     this.fogBtn.addEventListener('click', () => this.actions.onToggleFog());
+    this.camBtn = el('button', 'pill-btn', 'Cam');
+    this.camBtn.type = 'button';
+    this.camBtn.id = 'cam-tuner-btn';
+    this.camBtn.title = 'Camera Tuner (C)';
+    this.camBtn.addEventListener('click', () => this.actions.onToggleCameraTuner?.());
     const bagBtn = el('button', 'pill-btn', 'Gear');
     bagBtn.type = 'button';
     bagBtn.id = 'bag-toggle-btn';
@@ -254,7 +263,7 @@ export class RaidHud {
     hudMenuBtn.id = 'hud-menu-btn';
     hudMenuBtn.addEventListener('click', () => this.actions.onTogglePause());
     const btnCol = el('div', 'tr-btns');
-    btnCol.append(this.fogBtn, bagBtn, hudMenuBtn);
+    btnCol.append(this.fogBtn, this.camBtn, bagBtn, hudMenuBtn);
     topRight.append(statsRow, btnCol);
 
     // Boss bar (top center)
@@ -535,7 +544,8 @@ export class RaidHud {
       .padStart(2, '0');
     this.timerVal.textContent = `${mins}:${secs}`;
     this.fogBtn.classList.toggle('active', s.torchFog);
-    this.fogBtn.textContent = s.torchFog ? 'Torch: ON' : 'Torch: OFF';
+    this.fogBtn.textContent = s.fogButtonLabel ?? (s.torchFog ? 'Torch: ON' : 'Torch: OFF');
+    this.camBtn.classList.toggle('active', Boolean(s.cameraTunerOpen));
 
     // Boss bar
     const showBoss = s.bossAlive && s.roomName === 'Vault Sanctum';

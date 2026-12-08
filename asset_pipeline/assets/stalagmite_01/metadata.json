@@ -33,7 +33,7 @@
       "normal": "asset_pipeline/assets/stalagmite_01/textures/stalagmite_01_stone_moss_normal.png"
     }
   },
-  "texture_total_bytes": 218666,
+  "texture_total_bytes": 221045,
   "preview_neutral": "asset_pipeline/assets/stalagmite_01/previews/neutral_3q.png",
   "license_status": "original_procedural_cc0_internal",
   "lod0_ceiling": 1500,
@@ -43,18 +43,18 @@
       "ratio": 1.0,
       "file": "asset_pipeline/assets/stalagmite_01/runtime/lod0.glb",
       "web_file": "web/public/assets_v2/stalagmite_01/lod0.glb",
-      "triangles": 564,
-      "bytes": 260876,
-      "sha256": "ff5c80e36d10d45502b1f2aef8f85f5c5d1bd8d6ca290a898e66b465615f8dec"
+      "triangles": 594,
+      "bytes": 242248,
+      "sha256": "db231b588c8ba6864d6a2724c2dbf165d6bd9cdef87dcd64dae7517da2f32db8"
     },
     {
       "lod": 1,
       "ratio": 0.5,
       "file": "asset_pipeline/assets/stalagmite_01/runtime/lod1.glb",
       "web_file": "web/public/assets_v2/stalagmite_01/lod1.glb",
-      "triangles": 282,
-      "bytes": 241992,
-      "sha256": "da4e832b0edb5f2a86e80aa51480d91afdd42b44d2e0f908a806c837f0350bea"
+      "triangles": 296,
+      "bytes": 233960,
+      "sha256": "9f5087ff3ac29c66f134fc30e81b3d9ecd2f7edf69eda1143e0a14e9dc7359db"
     }
   ],
   "collision": {
@@ -74,11 +74,13 @@
     "status": "passed",
     "errors": [],
     "warnings": [],
-    "triangles": 564,
-    "vertices": 1152,
+    "triangles": 594,
+    "vertices": 490,
     "materials_count": 1,
     "textures_count": 3,
     "images_count": 3,
+    "skins_count": 0,
+    "animations_count": 0,
     "bounds_gltf_xyz_m": [
       1.2,
       2.8,
@@ -89,7 +91,7 @@
       0.0,
       0.0
     ],
-    "bytes": 260876,
+    "bytes": 242248,
     "materials": [
       {
         "name": "mat_stone_moss",

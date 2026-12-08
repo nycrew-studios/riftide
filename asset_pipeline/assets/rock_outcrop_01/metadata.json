@@ -9,9 +9,9 @@
     2.65
   ],
   "measured_dimensions_m": [
-    2.149,
-    1.968,
-    2.7
+    2.093,
+    1.932,
+    2.685
   ],
   "material_families": [
     "stone_stack",
@@ -39,39 +39,39 @@
       "normal": "asset_pipeline/assets/rock_outcrop_01/textures/rock_outcrop_01_stone_stack_normal.png"
     }
   },
-  "texture_total_bytes": 442218,
+  "texture_total_bytes": 391193,
   "preview_neutral": "asset_pipeline/assets/rock_outcrop_01/previews/neutral_3q.png",
   "license_status": "original_procedural_cc0_internal",
-  "lod0_ceiling": 2200,
+  "lod0_ceiling": 2800,
   "lods": [
     {
       "lod": 0,
       "ratio": 1.0,
       "file": "asset_pipeline/assets/rock_outcrop_01/runtime/lod0.glb",
       "web_file": "web/public/assets_v2/rock_outcrop_01/lod0.glb",
-      "triangles": 576,
-      "bytes": 470004,
-      "sha256": "7146e0f6e7dc7f32c55992f168b5dd4b53463828dea4479b1303fd878276df8a"
+      "triangles": 2672,
+      "bytes": 472020,
+      "sha256": "d977874c45c7d240d1fed1d1a4fc29ce1320959292fa638d159fb3918dd7287a"
     },
     {
       "lod": 1,
       "ratio": 0.55,
       "file": "asset_pipeline/assets/rock_outcrop_01/runtime/lod1.glb",
       "web_file": "web/public/assets_v2/rock_outcrop_01/lod1.glb",
-      "triangles": 314,
-      "bytes": 460564,
-      "sha256": "ab13f4790e97b38029254ffcb3830dbd5022b32baadd59db10a31a035f4f863a"
+      "triangles": 1468,
+      "bytes": 440272,
+      "sha256": "0d0b328fa6f3c41e5006357e7b40820c1db2cf2e01b6fb2ad2fcdebf807b15f4"
     }
   ],
   "collision": {
     "file": "asset_pipeline/assets/rock_outcrop_01/runtime/collision.glb",
     "triangles": 12,
     "bounds_m": [
-      2.149,
-      1.968,
-      2.7
+      2.093,
+      1.932,
+      2.685
     ],
-    "sha256": "dc96b543ce541c692dccade2f828218b921d21d0d25506204bc57a0a0a8c36b3"
+    "sha256": "865ec3b2d5a1d98d4bb27fd2abfe4001ac611e52209edf7e0e5c332589cb18d9"
   },
   "object_names": [
     "rock_outcrop_01_crevice",
@@ -81,24 +81,24 @@
     "status": "passed",
     "errors": [],
     "warnings": [],
-    "triangles": 576,
-    "vertices": 646,
+    "triangles": 2672,
+    "vertices": 1910,
     "materials_count": 2,
     "textures_count": 6,
     "images_count": 6,
     "skins_count": 0,
     "animations_count": 0,
     "bounds_gltf_xyz_m": [
-      2.149,
-      2.7,
-      1.968
+      2.093,
+      2.685,
+      1.932
     ],
     "pivot_min_y_m": 0.0,
     "pivot_center_xz_m": [
-      0.054,
-      0.05
+      0.033,
+      0.072
     ],
-    "bytes": 470004,
+    "bytes": 472020,
     "materials": [
       {
         "name": "mat_stone_crevice",

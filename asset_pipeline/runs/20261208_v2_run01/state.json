@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "updated_utc": "2026-12-08T07:16:36Z",
+  "updated_utc": "2026-12-08T15:49:37Z",
   "jobs": {
     "chest_iron_01": {
       "generate": {
@@ -154,16 +154,18 @@
       "validate": {
         "status": "succeeded",
         "input_hash": null,
-        "timestamp_utc": "2026-12-08T06:29:27Z",
+        "timestamp_utc": "2026-12-08T15:49:03Z",
         "details": {
           "status": "passed",
           "errors": [],
           "warnings": [],
-          "triangles": 852,
-          "vertices": 1720,
+          "triangles": 654,
+          "vertices": 440,
           "materials_count": 1,
           "textures_count": 3,
           "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
           "bounds_gltf_xyz_m": [
             1.8,
             1.1,
@@ -174,7 +176,7 @@
             0.0,
             0.0
           ],
-          "bytes": 216972,
+          "bytes": 134160,
           "materials": [
             {
               "name": "mat_stone_moss",
@@ -1140,6 +1142,204 @@
               "has_normal": true,
               "has_emissive": false
             },
+            {
+              "name": "mat_stone_moss",
+              "material_family": "stone_moss",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "rock_outcrop_01": {
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T15:49:37Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 2672,
+          "vertices": 1910,
+          "materials_count": 2,
+          "textures_count": 6,
+          "images_count": 6,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            2.093,
+            2.685,
+            1.932
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.033,
+            0.072
+          ],
+          "bytes": 472020,
+          "materials": [
+            {
+              "name": "mat_stone_crevice",
+              "material_family": "stone_crevice",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            },
+            {
+              "name": "mat_stone_stack",
+              "material_family": "stone_stack",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "wall_stone_stack_01": {
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T15:49:03Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 2268,
+          "vertices": 2016,
+          "materials_count": 2,
+          "textures_count": 6,
+          "images_count": 6,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            2.228,
+            2.966,
+            1.068
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.002,
+            -0.012
+          ],
+          "bytes": 635928,
+          "materials": [
+            {
+              "name": "mat_stone_crevice",
+              "material_family": "stone_crevice",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            },
+            {
+              "name": "mat_stone_stack",
+              "material_family": "stone_stack",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "wall_stone_stack_02": {
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T15:49:03Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 2160,
+          "vertices": 1920,
+          "materials_count": 2,
+          "textures_count": 6,
+          "images_count": 6,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            2.244,
+            2.948,
+            1.114
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.001,
+            0.006
+          ],
+          "bytes": 632728,
+          "materials": [
+            {
+              "name": "mat_stone_crevice",
+              "material_family": "stone_crevice",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            },
+            {
+              "name": "mat_stone_stack",
+              "material_family": "stone_stack",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": true,
+              "orm_packed_shared_texture": true,
+              "has_normal": true,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "stalagmite_01": {
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T15:49:03Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 594,
+          "vertices": 490,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            1.2,
+            2.8,
+            1.1
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 242248,
+          "materials": [
             {
               "name": "mat_stone_moss",
               "material_family": "stone_moss",

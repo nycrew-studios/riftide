@@ -213,7 +213,7 @@
       "priority": 4,
       "brief": "Natural stacked cluster of chunky beveled mossy boulders for open-world tactical cover",
       "dimensions_m": [2.10, 2.00, 2.65],
-      "lod0_ceiling": 2200,
+      "lod0_ceiling": 2800,
       "lod_ratios": [1.0, 0.55],
       "material_families": ["stone_stack", "stone_crevice"],
       "route": "procedural",

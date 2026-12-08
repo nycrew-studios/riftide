@@ -81,8 +81,35 @@ def _create_faceted_rock_mesh(
     if unused:
         bmesh.ops.delete(bm, geom=unused, context="VERTS")
 
+    # Merge coplanar/near-coplanar hull triangles into clean broad sculptural faces
+    # and collapse tiny sliver edges so multi-segment bevels round widely and cleanly
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.dissolve_limit(
+        bm,
+        angle_limit=math.radians(16.0),
+        use_dissolve_boundaries=False,
+        verts=list(bm.verts),
+        edges=list(bm.edges),
+    )
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=min(dims) * 0.035)
+    bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=0.002)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
     _bevel_bmesh(bm, width=bevel_width, segments=2)
+
+    # Gentle Laplacian smoothing for painterly rounded stone shoulders while keeping base flat
+    min_z_pre = min(v.co.z for v in bm.verts)
+    non_base_verts = [v for v in bm.verts if v.co.z > min_z_pre + 0.02]
+    if non_base_verts:
+        bmesh.ops.smooth_vert(
+            bm,
+            verts=non_base_verts,
+            factor=0.30,
+            use_axis_x=True,
+            use_axis_y=True,
+            use_axis_z=True,
+        )
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
     # Normalize exact bounding box and anchor base at Z = 0
     _normalize_bmesh_bounds(bm, dims)
@@ -150,8 +177,8 @@ def _add_beveled_box(
 
 def build_rock_moss_01(spec: dict[str, Any], mats: dict[str, bpy.types.Material]) -> list[bpy.types.Object]:
     dims = tuple(spec["dimensions_m"])
-    mesh = _create_faceted_rock_mesh("rock_moss_01_mesh", dims, seed=spec["seed"], planes=10, bevel_width=0.05)
-    return [_link_obj("rock_moss_01", mesh, mats["stone_moss"], flat_facets=True)]
+    mesh = _create_faceted_rock_mesh("rock_moss_01_mesh", dims, seed=spec["seed"], planes=8, bevel_width=0.065)
+    return [_link_obj("rock_moss_01", mesh, mats["stone_moss"], flat_facets=False)]
 
 
 def build_rock_pillar_01(spec: dict[str, Any], mats: dict[str, bpy.types.Material]) -> list[bpy.types.Object]:

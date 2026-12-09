@@ -296,6 +296,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
     res = validate_glb_asset(
         lod0,
         target_dims_m=spec.get("dimensions_m"),
+        measurements=spec.get("measurements"),
         lod0_ceiling=spec.get("lod0_ceiling"),
         expected_families=spec.get("material_families") if route in ("procedural", "character_procedural", "ai_trellis2") else None,
         license_status=spec.get("license_status"),
@@ -357,6 +358,53 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0 if failures == 0 else 1
 
 
+def cmd_verify_measurements(args: argparse.Namespace) -> int:
+    manifest = load_manifest(Path(args.manifest))
+    only_set = set(args.only.split(",")) if args.only else None
+
+    checked = 0
+    failed = 0
+    for spec in manifest["assets"]:
+        meas = spec.get("measurements")
+        if not meas:
+            continue
+        aid = spec["id"]
+        route = spec["route"]
+        if only_set and aid not in only_set:
+            continue
+        if args.route and route != args.route:
+            continue
+
+        glb_path = (REPO_ROOT / spec["web_out"]) if spec.get("web_out") else (REPO_ROOT / "asset_pipeline/assets" / aid / "runtime/lod0.glb")
+        res = validate_glb_asset(
+            glb_path,
+            measurements=meas,
+            lod0_ceiling=spec.get("lod0_ceiling"),
+            license_status=spec.get("license_status"),
+            require_rig=(route in ("character_procedural", "qwen_apose_trellis2")),
+            require_textures=(route != "hades_prop"),
+            max_primitives=(1 if route == "weapon_glb" else spec.get("max_primitives")),
+            check_ground_pivot=(route not in ("weapon_glb", "hades_prop")),
+        )
+        checked += 1
+        ok = res["status"] == "passed"
+        if not ok:
+            failed += 1
+        bounds_key = "body_bounds_gltf_xyz_m" if "body_bounds_gltf_xyz_m" in meas else "bounds_gltf_xyz_m"
+        measured_b = res.get(bounds_key, res.get("bounds_gltf_xyz_m"))
+        status_str = "PASS" if ok else "FAIL"
+        print(
+            f"[{status_str}] {aid:28s} | space={meas.get('space', '?'):15s} | "
+            f"measured={str(measured_b):22s} | pivot_y={res.get('pivot_min_y_m')} | "
+            f"prims={res.get('primitives_count')} | tris={res.get('triangles')}"
+        )
+        for err in res["errors"]:
+            print(f"       ERROR: {err}")
+
+    print(f"\n[verify-measurements] Checked {checked} asset(s): {checked - failed} passed, {failed} failed.")
+    return 0 if failed == 0 else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python3 -m asset_pipeline", description="Riftide v3.0 unified asset pipeline")
     sub = p.add_subparsers(dest="command", required=True)
@@ -385,6 +433,12 @@ def build_parser() -> argparse.ArgumentParser:
     sv = sub.add_parser("validate")
     sv.add_argument("--asset", required=True)
     sv.set_defaults(func=cmd_validate)
+
+    svm = sub.add_parser("verify-measurements", help="Verify all production GLBs against canonical manifest measurement contracts")
+    svm.add_argument("--manifest", default="asset_pipeline/manifest.json")
+    svm.add_argument("--only", default=None, help="Comma-separated subset of asset IDs")
+    svm.add_argument("--route", choices=ALL_ROUTES, default=None, help="Filter by declarative route")
+    svm.set_defaults(func=cmd_verify_measurements)
 
     sr = sub.add_parser("run")
     sr.add_argument("--manifest", default="asset_pipeline/manifest.json")

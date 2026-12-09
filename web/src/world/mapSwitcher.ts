@@ -9,19 +9,22 @@ import type { CompiledVisualManifest } from './mapTypes';
 import { createDebugOverlay, type DebugColliderOverlay } from '../ui/debugOverlay';
 import type { TacticalMinimap } from '../ui/minimap';
 
-export type MapId = 'citadel_grounds' | 'sunken_vault' | 'rupture_camp';
+export type MapId = 'citadel_grounds' | 'sunken_vault' | 'rupture_camp' | (string & {});
 
 export function normalizeMapId(raw?: string | null): MapId {
   const s = (raw ?? '').trim().toLowerCase();
   if (s === 'sunken_vault' || s.includes('sunken_vault')) return 'sunken_vault';
   if (s === 'rupture_camp' || s.includes('rupture_camp')) return 'rupture_camp';
+  if (s === 'citadel_grounds' || s.includes('citadel_grounds')) return 'citadel_grounds';
+  if (s && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(s)) return s;
   return 'citadel_grounds';
 }
 
 export function getMapTitle(mapId: MapId): string {
   if (mapId === 'sunken_vault') return 'THE SUNKEN VAULT';
   if (mapId === 'rupture_camp') return 'THE RUPTURE CAMP';
-  return 'CITADEL GROUNDS';
+  if (mapId === 'citadel_grounds') return 'CITADEL GROUNDS';
+  return mapId.replace(/[_-]+/g, ' ').toUpperCase();
 }
 
 interface CachedMapAssets {

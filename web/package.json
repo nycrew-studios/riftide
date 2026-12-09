@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5180",
+    "dev:editor": "vite --port 5180 --open /map-editor.html",
     "dev:rupture": "vite --port 5180 --open /rupture-camp.html",
     "dev:chiaroscuro": "vite --port 5180 --strictPort",
     "dev:vaultbreakers": "vite --config vite.vaultbreakers.config.ts",

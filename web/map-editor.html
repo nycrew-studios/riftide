@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230ea5e9'/><path d='M8 8h16v16H8z' fill='none' stroke='white' stroke-width='2.5'/></svg>" />
+    <title>Riftide — 2D/3D Dungeon Map Generator &amp; Editor</title>
+  </head>
+  <body>
+    <div id="editor-app">
+      <!-- Top Toolbar -->
+      <header class="topbar">
+        <span class="brand">MAP STUDIO</span>
+        <select id="map-select" title="Load existing map from web/maps/"></select>
+        <input id="map-name-input" type="text" value="custom_dungeon" size="13" title="Map file ID" />
+        <button id="btn-new-starter" class="btn" title="Generate a valid multi-zone starter dungeon">Starter</button>
+        <button id="btn-new-blank" class="btn" title="Start from a single blank entry room">Blank</button>
+        <span class="topbar-sep"></span>
+        <button id="btn-undo" class="btn" title="Undo (Ctrl+Z)">↶</button>
+        <button id="btn-redo" class="btn" title="Redo (Ctrl+Y)">↷</button>
+        <button id="btn-auto-doors" class="btn" title="Auto-carve doorways between adjacent rooms">Auto-Doors</button>
+        <span class="topbar-sep"></span>
+        <div class="segmented" role="group" aria-label="View mode">
+          <button id="view-2d" class="btn">2D</button>
+          <button id="view-split" class="btn active">Split</button>
+          <button id="view-3d" class="btn">3D</button>
+        </div>
+        <span class="topbar-sep"></span>
+        <button id="btn-save-compile" class="btn btn-primary" title="Save web/maps/<name>.map.json &amp; compile to 3D + combat_core">Save &amp; Compile</button>
+        <button id="btn-play-game" class="btn btn-success" title="Open this map in the playable 3D game">Play ↗</button>
+        <button id="btn-export-png" class="btn" title="Export color-coded 2D semantic blueprint PNG">PNG</button>
+        <button id="btn-download-json" class="btn" title="Download .map.json">JSON</button>
+        <button id="btn-import-json" class="btn" title="Import .map.json">Import</button>
+        <input id="file-import" type="file" accept=".json" hidden />
+      </header>
+
+      <!-- Workspace -->
+      <div class="workspace">
+        <!-- Left Palette -->
+        <aside class="sidebar">
+          <div>
+            <div class="section-hdr">Authoring Tools</div>
+            <div id="tool-grid" class="tool-grid"></div>
+          </div>
+
+          <div>
+            <div class="section-hdr">Region Color Spacing</div>
+            <div id="zone-list" class="zone-list"></div>
+          </div>
+
+          <div>
+            <div class="section-hdr">Enemy Spawn Brush</div>
+            <select id="enemy-kind-select" class="insp-input"></select>
+          </div>
+        </aside>
+
+        <!-- Center 2D / 3D Viewport -->
+        <main id="viewport" class="viewport mode-split">
+          <section id="pane-2d" class="pane pane-2d">
+            <div class="pane-overlay-bar">
+              <span><strong>2D</strong> (2.0m grid)</span>
+              <button id="btn-fit-2d" class="btn" style="padding:2px 6px;font-size:11px;">Fit</button>
+              <label><input id="chk-grid" type="checkbox" checked /> Grid</label>
+              <label><input id="chk-clearance" type="checkbox" checked /> 1.2m Halo</label>
+              <label><input id="chk-labels" type="checkbox" checked /> Labels</label>
+            </div>
+            <canvas id="canvas-2d"></canvas>
+          </section>
+
+          <section id="pane-3d" class="pane pane-3d">
+            <div class="pane-overlay-bar">
+              <span><strong>3D</strong> Live</span>
+              <button id="btn-fit-3d" class="btn" style="padding:2px 6px;font-size:11px;">Fit</button>
+              <select id="style-3d-select" title="3D Art Style">
+                <option value="chiaroscuro">Chiaroscuro</option>
+                <option value="vaultbreakers">Vaultbreakers</option>
+                <option value="deaths_door">Death's Door</option>
+              </select>
+              <label><input id="chk-3d-zones" type="checkbox" checked /> Zone Colors</label>
+              <label><input id="chk-3d-markers" type="checkbox" checked /> Spawns</label>
+            </div>
+            <div id="preview-3d"></div>
+          </section>
+        </main>
+
+        <!-- Right Inspector & Pipeline Validator -->
+        <aside class="sidebar sidebar-right">
+          <div>
+            <div class="section-hdr">Pipeline Validation</div>
+            <div id="validation-panel" class="val-card"></div>
+          </div>
+
+          <div>
+            <div class="section-hdr">Inspector</div>
+            <div id="inspector-panel"></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Status Bar -->
+      <footer class="statusbar">
+        <span id="cursor-readout">Cursor: (0.0m, 0.0m) | Grid (0, 0)</span>
+        <span id="toast">Ready — draw rooms/corridors in 2D to convert live into 3D.</span>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/editor/editorMain.ts"></script>
+  </body>
+</html>

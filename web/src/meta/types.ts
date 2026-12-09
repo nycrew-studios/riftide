@@ -2,7 +2,7 @@ import type { BotRaidConfig, PlayerClassId } from '../sim/types';
 
 export type MetaTabId = 'hall' | 'dive' | 'inventory' | 'skills' | 'skins' | 'merchants' | 'market' | 'settings';
 export type ServerClassId = 'sword' | 'archer' | 'wizard';
-export type MapId = 'citadel_grounds' | 'sunken_vault' | 'rupture_camp';
+export type MapId = 'citadel_grounds' | 'sunken_vault' | 'rupture_camp' | (string & {});
 
 export type WornSlotName =
   | 'weapon'

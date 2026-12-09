@@ -1,9 +1,15 @@
+import type { ZoneType } from './mapZones';
+
 export type RoomRole = 'start' | 'fight' | 'tunnel' | 'side' | 'exit';
 
 export interface MapRoomSource {
   id: number;
   name: string;
   role: RoomRole;
+  /** Optional semantic region classification for 2D/3D pipeline color-coding */
+  zoneType?: ZoneType;
+  /** Optional custom hex color override (defaults to ZONE_PALETTE[zoneType].color) */
+  zoneColor?: string;
   /** Grid coordinates (inclusive min, exclusive max) in 2.0m tile units */
   gx: number;
   gz: number;
@@ -77,6 +83,7 @@ export interface MapSquadSeatSource {
 export interface MapSource {
   name: string;
   version: number;
+  biome?: string;
   tileSize: number;
   wallHeight: number;
   wallThickness: number;
@@ -119,12 +126,16 @@ export interface CompiledFloorTile {
   d: number;
   roomId: number;
   role: RoomRole;
+  zoneType?: ZoneType;
+  zoneColor?: string;
 }
 
 export interface CompiledRoom {
   id: number;
   name: string;
   role: RoomRole;
+  zoneType?: ZoneType;
+  zoneColor?: string;
   minX: number;
   minZ: number;
   maxX: number;
@@ -143,6 +154,7 @@ export interface CompiledDoorway {
 
 export interface CompiledVisualManifest {
   name: string;
+  biome?: string;
   tileSize: number;
   wallHeight: number;
   wallThickness: number;

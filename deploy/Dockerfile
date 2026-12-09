@@ -34,7 +34,7 @@ COPY --from=server-build /src/build/net/combat_server /app/build/net/combat_serv
 COPY --from=web-build /src/web/dist /app/web/dist
 COPY poses /app/poses
 COPY --from=web-build /src/web/public/maps /app/web/public/maps
-COPY deploy/riftide-gateway.mjs deploy/start-online.sh /app/deploy/
+COPY deploy/riftide-gateway.mjs deploy/supabase-jwt.mjs deploy/supabase-store.mjs deploy/start-online.sh /app/deploy/
 RUN chmod +x /app/deploy/start-online.sh && mkdir -p /data && chown -R node:node /app /data
 USER node
 ENV DATA_DIR=/data PORT=8080 LOBBY_PORT=27015 BIND_HOST=127.0.0.1

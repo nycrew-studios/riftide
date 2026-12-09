@@ -1,8 +1,16 @@
 import type { OnlineLobbyState } from '../sim/onlineClient';
+import {
+  deriveHttpOrigin,
+  readInjectedServerAuth,
+  readViteSupabaseEnv,
+  SupabaseAuthController,
+  type ServerAuthInfo,
+} from '../sim/supabaseAuth';
 import { CLASS_META, type PlayerClassId } from '../sim/types';
+import { OnlineAuthBar } from './onlineAuthBar';
 
 export interface OnlinePanelActions {
-  onConnect: (serverUrl: string, callsign: string, joinCode: string) => void;
+  onConnect: (serverUrl: string, callsign: string, joinCode: string, authToken?: string) => void;
   onDisconnect: () => void;
   onSetClass: (cid: PlayerClassId) => void;
   onInvite: (name: string) => void;
@@ -23,9 +31,19 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+function shouldAutoDiscoverOnBoot(defaultServerUrl: string, alreadyKnown: boolean): boolean {
+  if (alreadyKnown) return false;
+  if (typeof window === 'undefined' || !window.location) return false;
+  if (window.location.hash.includes('access_token=') || window.location.hash.includes('error=')) return true;
+  const targetOrigin = deriveHttpOrigin(defaultServerUrl);
+  return Boolean(targetOrigin && targetOrigin !== window.location.origin);
+}
+
 export class OnlineLobbyPanel {
   readonly element: HTMLElement;
   private readonly actions: OnlinePanelActions;
+  private readonly auth: SupabaseAuthController;
+  private readonly authBar: OnlineAuthBar;
   private readonly toggleBtn: HTMLButtonElement;
   private readonly bodyEl: HTMLElement;
   private readonly urlInput: HTMLInputElement;
@@ -42,8 +60,16 @@ export class OnlineLobbyPanel {
   private readonly fillToggle: HTMLInputElement;
   private readonly readyBtn: HTMLButtonElement;
   private readonly queueStatus: HTMLElement;
+
   private expanded = false;
   private isReady = false;
+  private serverAuth: ServerAuthInfo;
+  private discoveredUrl = '';
+  private discoverySeq = 0;
+  private authBusy = false;
+  private authError = '';
+  private authNotice = '';
+  private lastConnected = false;
   private localError = '';
   private invalidField: 'url' | 'name' | 'code' | null = null;
   private invitedTargets = new Set<string>();
@@ -54,6 +80,24 @@ export class OnlineLobbyPanel {
   constructor(parent: HTMLElement, defaultServerUrl: string, autoOpen: boolean, actions: OnlinePanelActions) {
     this.actions = actions;
     this.expanded = autoOpen;
+    this.auth = new SupabaseAuthController();
+    const initialOrigin = deriveHttpOrigin(defaultServerUrl);
+    const injected = readInjectedServerAuth(initialOrigin);
+    const env = readViteSupabaseEnv();
+    if (injected) {
+      this.serverAuth = injected;
+      this.discoveredUrl = defaultServerUrl;
+      if (injected.mode === 'supabase' && injected.supabaseUrl) {
+        this.auth.configure(injected.supabaseUrl, injected.supabaseAnonKey);
+      }
+    } else {
+      this.serverAuth = {
+        mode: env.supabaseUrl && env.supabaseAnonKey ? 'supabase' : 'local_token',
+        supabaseUrl: env.supabaseUrl,
+        supabaseAnonKey: env.supabaseAnonKey,
+        httpOrigin: initialOrigin,
+      };
+    }
 
     this.element = el('div', 'online-panel');
     this.element.id = 'online-panel';
@@ -70,6 +114,25 @@ export class OnlineLobbyPanel {
     header.append(this.toggleBtn);
 
     this.bodyEl = el('div', `online-panel-body${autoOpen ? '' : ' hidden'}`);
+    this.authBar = new OnlineAuthBar(this.auth, {
+      onStatusChange: ({ busy, error, notice }) => {
+        if (busy !== undefined) {
+          this.authBusy = busy;
+          this.authBar.setBusy(busy);
+        }
+        if (error !== undefined) {
+          this.authError = error;
+          this.authNotice = '';
+        }
+        if (notice !== undefined) {
+          this.authNotice = notice;
+          this.authError = '';
+        }
+        this.authBar.refresh();
+        this.syncAuthStatusLine();
+      },
+    });
+    this.authBar.setServerAuth(this.serverAuth);
 
     const savedName =
       (typeof localStorage !== 'undefined' && localStorage.getItem('riftide_callsign')) ||
@@ -80,6 +143,10 @@ export class OnlineLobbyPanel {
     this.urlInput.type = 'text';
     this.urlInput.placeholder = 'ws://localhost:8080/ws/lobby';
     this.urlInput.value = defaultServerUrl;
+    this.urlInput.addEventListener('change', () => {
+      const nextUrl = this.urlInput.value.trim();
+      if (nextUrl && nextUrl !== this.discoveredUrl) void this.refreshServerAuth(nextUrl);
+    });
 
     this.nameInput = el('input', 'online-input small');
     this.nameInput.type = 'text';
@@ -125,7 +192,7 @@ export class OnlineLobbyPanel {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('riftide_callsign', name);
       }
-      this.actions.onConnect(serverUrl, name, code);
+      void this.handleConnect(serverUrl, name, code);
     };
 
     this.urlInput.addEventListener('input', clearLocalError);
@@ -153,7 +220,6 @@ export class OnlineLobbyPanel {
     });
 
     connRow.append(this.urlInput, this.nameInput, this.codeInput, this.connectBtn);
-
     this.statusLine = el('div', 'online-status-line', 'Connect to a live Riftide server to squad up & raid with bot-fill.');
 
     // Connected lobby view
@@ -167,9 +233,7 @@ export class OnlineLobbyPanel {
       opt.textContent = CLASS_META[cid].title;
       this.classSelect.append(opt);
     });
-    this.classSelect.addEventListener('change', () => {
-      this.actions.onSetClass(this.classSelect.value as PlayerClassId);
-    });
+    this.classSelect.addEventListener('change', () => this.actions.onSetClass(this.classSelect.value as PlayerClassId));
 
     this.mapSelect = el('select', 'online-select');
     [
@@ -198,7 +262,6 @@ export class OnlineLobbyPanel {
     });
 
     controlsRow.append(this.classSelect, this.mapSelect, fillLbl, this.readyBtn);
-
     this.queueStatus = el('div', 'online-queue-status', '');
     this.invitesBox = el('div', 'online-invites hidden');
 
@@ -220,35 +283,139 @@ export class OnlineLobbyPanel {
 
     cols.append(squadCol, onlineCol);
     this.connectedBox.append(controlsRow, this.queueStatus, this.invitesBox, cols);
-
-    this.bodyEl.append(connRow, this.statusLine, this.connectedBox);
+    this.bodyEl.append(this.authBar.element, connRow, this.statusLine, this.connectedBox);
     this.element.append(header, this.bodyEl);
     parent.append(this.element);
+
+    const authKnownOnBoot = Boolean(injected || (env.supabaseUrl && env.supabaseAnonKey));
+    void this.initAuthAsync(defaultServerUrl, authKnownOnBoot);
+  }
+
+  private async initAuthAsync(defaultServerUrl: string, authKnownOnBoot: boolean): Promise<void> {
+    if (shouldAutoDiscoverOnBoot(defaultServerUrl, authKnownOnBoot)) {
+      await this.refreshServerAuth(defaultServerUrl);
+    }
+    try {
+      const callbackSession = await this.auth.consumeOAuthCallbackFromUrl();
+      if (callbackSession) {
+        this.authError = '';
+        this.authNotice = `Signed in as ${callbackSession.user.email || callbackSession.user.provider}`;
+        this.expanded = true;
+        this.bodyEl.classList.remove('hidden');
+        this.toggleBtn.textContent = 'Online Squad ▲';
+      }
+    } catch (err) {
+      this.authError = err instanceof Error ? err.message : String(err);
+    }
+    this.authBar.refresh();
+    this.syncAuthStatusLine();
+  }
+
+  private async refreshServerAuth(lobbyWsUrl: string): Promise<ServerAuthInfo> {
+    const seq = ++this.discoverySeq;
+    const info = await this.auth.discoverServerAuth(lobbyWsUrl);
+    if (seq === this.discoverySeq) {
+      this.serverAuth = info;
+      this.discoveredUrl = lobbyWsUrl;
+      this.authBar.setServerAuth(info);
+    }
+    return info;
+  }
+
+  private syncAuthStatusLine(): void {
+    if (this.lastConnected) return;
+    if (this.authBusy) {
+      this.statusLine.textContent = 'Authenticating account…';
+      this.statusLine.className = 'online-status-line';
+    } else if (this.authError) {
+      this.statusLine.textContent = `⚠ ${this.authError}`;
+      this.statusLine.className = 'online-status-line err error';
+    } else if (this.authNotice) {
+      this.statusLine.textContent = this.authNotice;
+      this.statusLine.className = 'online-status-line ok';
+    }
+  }
+
+  private async handleConnect(url: string, name: string, code: string): Promise<void> {
+    if (this.authBusy) return;
+    if (url && this.discoveredUrl !== url) {
+      this.authBusy = true;
+      this.authBar.setBusy(true);
+      this.syncAuthStatusLine();
+      await this.refreshServerAuth(url);
+      this.authBusy = false;
+      this.authBar.setBusy(false);
+    }
+
+    if (this.serverAuth.mode !== 'supabase') {
+      this.authError = '';
+      this.authNotice = '';
+      this.actions.onConnect(url, name, code);
+      return;
+    }
+
+    this.authBusy = true;
+    this.authError = '';
+    this.authNotice = '';
+    this.authBar.setBusy(true);
+    this.syncAuthStatusLine();
+    try {
+      if (!this.auth.getSession()) {
+        await this.auth.signInAnonymously();
+        this.authBar.refresh();
+      }
+      const exchanged = await this.auth.exchangeLobbySession(this.serverAuth.httpOrigin, name);
+      this.authError = '';
+      this.authNotice = '';
+      this.actions.onConnect(url, exchanged.callsign || name, code, exchanged.lobbyToken);
+    } catch (err) {
+      this.authError = err instanceof Error ? err.message : String(err);
+      this.authNotice = '';
+    } finally {
+      this.authBusy = false;
+      this.authBar.setBusy(false);
+      this.syncAuthStatusLine();
+    }
   }
 
   render(state: OnlineLobbyState): void {
     const connected = state.status === 'connected' || state.status === 'in_raid';
-    this.connectedBox.classList.toggle('hidden', !connected);
-    this.connectBtn.textContent = connected ? 'Disconnect' : state.status === 'connecting' ? 'Connecting…' : 'Connect';
-    this.connectBtn.dataset.mode = connected ? 'disconnect' : 'connect';
-    this.urlInput.disabled = connected;
-    this.nameInput.disabled = connected;
-    this.codeInput.disabled = connected;
+    this.lastConnected = connected;
+    if (connected || state.status === 'connecting') {
+      this.authError = '';
+      this.authNotice = '';
+    }
 
-    const activeError = this.localError || state.lastError;
+    this.connectedBox.classList.toggle('hidden', !connected);
+    this.connectBtn.textContent = connected
+      ? 'Disconnect'
+      : state.status === 'connecting' || this.authBusy
+        ? 'Connecting…'
+        : 'Connect';
+    this.connectBtn.dataset.mode = connected ? 'disconnect' : 'connect';
+    this.connectBtn.disabled = this.authBusy;
+    this.urlInput.disabled = connected || this.authBusy;
+    this.nameInput.disabled = connected || this.authBusy;
+    this.codeInput.disabled = connected || this.authBusy;
+
+    const activeError = this.localError || state.lastError || this.authError;
+    const lowerErr = (state.lastError || this.authError).toLowerCase();
     const codeInvalid =
       this.invalidField === 'code' ||
-      (!this.localError && state.lastError.toLowerCase().includes('join code'));
+      (!this.localError && lowerErr.includes('join code'));
     const nameInvalid =
       this.invalidField === 'name' ||
-      (!this.localError && state.lastError.toLowerCase().includes('callsign'));
+      (!this.localError && lowerErr.includes('callsign'));
     this.urlInput.classList.toggle('invalid', this.invalidField === 'url');
     this.nameInput.classList.toggle('invalid', nameInvalid);
     this.codeInput.classList.toggle('invalid', codeInvalid);
 
     if (activeError) {
       this.statusLine.textContent = `⚠ ${activeError}`;
-      this.statusLine.className = 'online-status-line error';
+      this.statusLine.className = 'online-status-line err error';
+    } else if (this.authBusy) {
+      this.statusLine.textContent = 'Authenticating account…';
+      this.statusLine.className = 'online-status-line';
     } else if (state.status === 'in_raid') {
       this.statusLine.textContent = `LIVE RAID · Port ${state.raidPort} · ${state.raidFloor || 'syncing…'}`;
       this.statusLine.className = 'online-status-line ok';
@@ -260,6 +427,9 @@ export class OnlineLobbyPanel {
     } else if (state.status === 'connecting') {
       this.statusLine.textContent = `Connecting to ${state.serverUrl}…`;
       this.statusLine.className = 'online-status-line';
+    } else if (this.authNotice) {
+      this.statusLine.textContent = this.authNotice;
+      this.statusLine.className = 'online-status-line ok';
     } else {
       this.statusLine.textContent = 'Connect to a live Riftide server to squad up & raid with bot-fill.';
       this.statusLine.className = 'online-status-line';
@@ -278,11 +448,10 @@ export class OnlineLobbyPanel {
     this.readyBtn.textContent = this.isReady ? 'Cancel Ready' : 'Ready & Queue';
     this.readyBtn.classList.toggle('active', !this.isReady);
 
-    if (state.queueSquads > 0) {
-      this.queueStatus.textContent = `Queue: ${state.queueSquads} squad(s) · Bot-fill launch in ${state.queueSecondsLeft}s`;
-    } else {
-      this.queueStatus.textContent = 'Ready up to queue · Short lobbies auto-fill with deterministic bot squads';
-    }
+    this.queueStatus.textContent =
+      state.queueSquads > 0
+        ? `Queue: ${state.queueSquads} squad(s) · Bot-fill launch in ${state.queueSecondsLeft}s`
+        : 'Ready up to queue · Short lobbies auto-fill with deterministic bot squads';
 
     // Invites (only rebuild DOM when the list changes so clicks never drop mid-frame)
     const invitesKey = JSON.stringify(state.invites);

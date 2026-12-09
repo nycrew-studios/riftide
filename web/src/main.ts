@@ -884,8 +884,8 @@ async function bootstrap(): Promise<void> {
       bagOpen = false;
     },
     online: {
-      onConnect: (serverUrl, callsign, joinCode) => {
-        onlineClient.connectLobby(serverUrl, callsign, joinCode);
+      onConnect: (serverUrl, callsign, joinCode, authToken) => {
+        onlineClient.connectLobby(serverUrl, callsign, joinCode, authToken);
       },
       onDisconnect: () => {
         onlineClient.disconnectAll();

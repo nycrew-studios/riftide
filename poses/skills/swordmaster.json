@@ -3,76 +3,875 @@
   "notes": "The Swordmaster's two skill trees (skills_v2 step 5, schema 2; docs/research/skill-loadout.md 4, 6.1). The one source of the trees: docs/design/skill-trees/ is generated from this file (make skill-pages) and tools/skills/check_trees.py checks it in make check. root: always learned, 0 points; base_moves are every move the kind binds outside the skill keys (actors.json), never locked. nodes: flat, each in one of the two trees; type active (one move, a role cc or damage; the only bindable type), upgrade (needs its parent active), passive or ultimate (needs skills/rules.json ultimate_gate_points spent in its tree). Every node costs rules.json node_points; a node in row r needs a learned node in row r-1 of its tree. Effects are in mods. Node text describes the upgrade in words, and the skill tooltips show its gameplay values. cd_proposed is the proposed cooldown in seconds (the design pages show it beside the move file's). Ids are unique across every class's file. parked: actives kept as move files only, locked. builds: sample 20-point builds the checker proves legal. marrow_refunds: the gold a pre-#1021 Ledger gets back for each old node id it learned with marrow (SkillTree.refund_marrow).",
   "id": "swordmaster",
   "name": "Swordmaster",
-  "weapon": "Sword and shield",
+  "weapon": "Heavy Longsword (2H)",
   "crest": "shield",
-  "summary": "Grounded sword and shield. Close the gap and punish, or hold the line and control it.",
+  "summary": "Two-handed heavy longsword vanguard. Close the gap, cleave through packs, and punish openings with charged heavy strikes.",
   "source": "docs/research/skill-loadout.md section 5.1",
   "root": {
     "id": "oath",
     "name": "Sword and shield",
     "text": "Always yours, 0 points. No heavy attack and no parry (2026-11-26).",
-    "base_moves": ["light_1", "light_2", "light_3", "block", "dodge", "roll", "jump"],
+    "base_moves": [
+      "light_1",
+      "light_2",
+      "light_3",
+      "block",
+      "dodge",
+      "roll",
+      "jump"
+    ],
     "moves": [
-      { "key": "LMB", "name": "Light chain", "text": "Three cuts, tap or hold to repeat; the third cut finishes the chain." },
-      { "key": "RMB", "name": "Shield block", "text": "Hold: blocks the front 180 degrees; hits cost 0.65 stamina per damage instead of health; the guard breaks at 0 stamina." },
-      { "key": "Shift + dir", "name": "Dodge", "text": "A stamina dodge in the pressed direction." },
-      { "key": "Space", "name": "Jump", "text": "Grounded jump." }
+      {
+        "key": "LMB",
+        "name": "Light chain",
+        "text": "Three cuts, tap or hold to repeat; the third cut finishes the chain."
+      },
+      {
+        "key": "RMB",
+        "name": "Shield block",
+        "text": "Hold: blocks the front 180 degrees; hits cost 0.65 stamina per damage instead of health; the guard breaks at 0 stamina."
+      },
+      {
+        "key": "Shift + dir",
+        "name": "Dodge",
+        "text": "A stamina dodge in the pressed direction."
+      },
+      {
+        "key": "Space",
+        "name": "Jump",
+        "text": "Grounded jump."
+      }
     ]
   },
   "trees": [
-    { "id": "sm_offence", "name": "Swordmaster", "identity": "Offence: gap close, punish, burst" },
-    { "id": "sm_defender", "name": "Defender", "identity": "Control: hold the line, break guards" }
+    {
+      "id": "sm_offence",
+      "name": "Swordmaster",
+      "identity": "Offence: gap close, punish, burst"
+    },
+    {
+      "id": "sm_defender",
+      "name": "Defender",
+      "identity": "Control: hold the line, break guards"
+    }
   ],
   "counters": [
-    {"id": "tactical", "cap": 5, "duration_ticks": 120},
-    {"id": "counter_attack", "cap": 5, "duration_ticks": 300},
-    {"id": "momentum", "cap": 2, "duration_ticks": 0},
-    {"id": "retaliation", "cap": 1, "duration_ticks": 180}
+    {
+      "id": "tactical",
+      "cap": 5,
+      "duration_ticks": 120
+    },
+    {
+      "id": "counter_attack",
+      "cap": 5,
+      "duration_ticks": 300
+    },
+    {
+      "id": "momentum",
+      "cap": 2,
+      "duration_ticks": 0
+    },
+    {
+      "id": "retaliation",
+      "cap": 1,
+      "duration_ticks": 180
+    }
   ],
   "nodes": [
-    { "id": "leaping_strike", "name": "Leaping Strike", "tree": "sm_offence", "type": "active", "role": "damage", "move": "gap_closer", "row": 0, "col": 2, "icon": "leap", "cd_proposed": 6, "text": "Leap at the target and thrust: 65 damage and a heavy flinch." },
-    { "id": "whirling_blade", "name": "Whirling Blade", "tree": "sm_offence", "type": "active", "role": "damage", "move": "spinning_attack", "row": 1, "col": 0, "icon": "spin", "cd_proposed": 10, "text": "Spin with the blade out: four cuts of 20 damage, each a flinch, the last a stagger." },
-    { "id": "reverse_stab", "name": "Reverse Stab", "tree": "sm_offence", "type": "active", "role": "damage", "move": "finisher", "row": 2, "col": 4, "icon": "stab", "cd_proposed": 14, "text": "Thrust upward for 126 damage and a heavy flinch. Deals 1.5 times damage against a staggered or stunned target." },
-    { "id": "final_strike", "name": "Final Strike", "tree": "sm_offence", "type": "upgrade", "parent": "leaping_strike", "row": 1, "col": 2, "icon": "skull", "kind": "num", "text": "Finish a wounded target.", "mods": [{"effect": "damage_bonus_permille", "value": 300, "moves": "parent", "when": [{"if": "target_hp_below_permille", "value": 300}]}] },
-    { "id": "cowardly_punishment", "name": "Cowardly Punishment", "tree": "sm_offence", "type": "upgrade", "parent": "leaping_strike", "row": 2, "col": 2, "icon": "chain", "kind": "status:slow", "text": "Catch the target before it can retreat.", "mods": [{"effect": "apply_status", "status": "slow", "value": 300, "duration_ticks": 180, "on": "hit_landed", "moves": "parent"}] },
-    { "id": "tactical_strike", "name": "Tactical Strike", "tree": "sm_offence", "type": "upgrade", "parent": "whirling_blade", "row": 2, "col": 0, "icon": "hourglass", "kind": "num", "text": "Keep the blade spinning through the crowd.", "mods": [{"effect": "stack_clear", "counter": "tactical", "on": "skill", "moves": "parent"}, {"effect": "cooldown_refund_permille", "value": 50, "moves": "parent", "on": "hit_landed", "once_per_target": true, "scope": "own", "when": [{"if": "stacks_below", "value": 5, "counter": "tactical"}]}, {"effect": "stack_add", "counter": "tactical", "add": 1, "on": "hit_landed", "once_per_target": true, "moves": "parent"}] },
-    { "id": "wide_arc", "name": "Wide Arc", "tree": "sm_offence", "type": "upgrade", "parent": "whirling_blade", "row": 3, "col": 0, "icon": "arc", "kind": "num", "text": "Sweep a wider arc with Whirling Blade.", "mods": [{"effect": "reach_permille", "value": 300, "moves": "parent"}] },
-    { "id": "unstoppable", "name": "Unstoppable", "tree": "sm_offence", "type": "upgrade", "parent": "reverse_stab", "row": 3, "col": 4, "icon": "armour", "kind": "num", "text": "Follow through even when staggers hit you.", "mods": [{"effect": "armour_frames", "value": ["push_stagger", "stagger"], "moves": "parent", "frames": "startup_active"}] },
-    { "id": "tactician", "name": "Tactician", "tree": "sm_offence", "type": "upgrade", "parent": "reverse_stab", "row": 4, "col": 4, "icon": "hourglass", "kind": "num", "text": "Set up your next skill with Reverse Stab.", "mods": [{"effect": "cooldown_refund_permille", "value": 200, "moves": "parent", "on": "hit_landed", "scope": "others", "once_per_use": true}] },
-    { "id": "achilles_heel", "name": "Achilles' Heel", "tree": "sm_offence", "type": "passive", "row": 0, "col": 0, "icon": "sword", "kind": "num", "text": "Put more force into the last cut of the chain.", "mods": [{"effect": "damage_bonus_permille", "value": 150, "moves": ["light_3"]}] },
-    { "id": "confidence", "name": "Confidence", "tree": "sm_offence", "type": "passive", "row": 0, "col": 4, "icon": "heart", "kind": "num", "text": "Strike harder while unhurt.", "mods": [{"effect": "damage_bonus_permille", "value": 150, "moves": "skills", "when": [{"if": "self_hp_above_permille", "value": 1000}]}] },
-    { "id": "opportunist", "name": "Opportunist", "tree": "sm_offence", "type": "passive", "row": 1, "col": 4, "icon": "target", "kind": "num", "text": "Press an enemy while it is off balance.", "mods": [{"effect": "damage_bonus_permille", "value": 100, "moves": "skills", "when": [{"if": "target_in_reaction", "value": ["stagger", "air", "down"]}]}] },
-    { "id": "counter_attack", "name": "Counter Attack", "tree": "sm_offence", "type": "passive", "row": 3, "col": 1, "icon": "stack", "kind": "num", "text": "Build power with every block.", "mods": [{"effect": "stack_add", "counter": "counter_attack", "add": 1, "on": "block", "moves": "any"}, {"effect": "damage_bonus_permille", "value": 30, "moves": "any", "counter": "counter_attack", "per_stack": true}] },
-    { "id": "pressing_edge", "name": "Pressing Edge", "tree": "sm_offence", "type": "passive", "row": 3, "col": 3, "icon": "hourglass", "kind": "num", "text": "Keep up the pressure between skills.", "mods": [{"effect": "cooldown_cut_ticks", "value": 18, "moves": ["light_1", "light_2", "light_3"], "on": "hit_landed", "scope": "bar"}] },
-    { "id": "relentless", "name": "Relentless", "tree": "sm_offence", "type": "passive", "row": 4, "col": 1, "icon": "skull", "kind": "num", "text": "Move on to the next enemy as one falls.", "mods": [{"effect": "cooldown_refund_permille", "value": 300, "moves": "any", "on": "kill", "scope": "bar"}] },
-    { "id": "momentum", "name": "Momentum", "tree": "sm_offence", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "num", "text": "Carry the force of a skill into your light chain.", "mods": [{"effect": "stack_add", "counter": "momentum", "add": 2, "on": "hit_landed", "moves": "skills"}, {"effect": "damage_bonus_permille", "value": 250, "moves": "attacks", "counter": "momentum", "consume": 1, "when": [{"if": "stacks_at_least", "value": 1, "counter": "momentum"}]}] },
-    { "id": "shield_rush", "name": "Shield Rush", "tree": "sm_defender", "type": "active", "role": "cc", "move": "launcher", "row": 0, "col": 2, "icon": "rush", "cd_proposed": 10, "text": "Rush behind your shield for 55 damage and a stun." },
-    { "id": "guard_break", "name": "Guard Break", "tree": "sm_defender", "type": "active", "role": "cc", "move": "guard_break", "row": 1, "col": 0, "icon": "shieldbreak", "cd_proposed": 9, "text": "Break a raised guard with an overhead strike. An unblocked hit deals 55 damage and stuns." },
-    { "id": "sovereign_judgement", "name": "Sovereign Judgement", "tree": "sm_defender", "type": "active", "role": "cc", "move": "zzz_sw_judgement", "row": 2, "col": 4, "icon": "slam", "cd_proposed": 16, "text": "Slam the ground to stagger enemies and raise four pillars that knock them down." },
-    { "id": "improved_rush", "name": "Improved Rush", "tree": "sm_defender", "type": "upgrade", "parent": "shield_rush", "row": 1, "col": 2, "icon": "boot", "kind": "distance", "text": "Close more distance with Shield Rush.", "mods": [{"effect": "move_distance_mm", "value": 1500, "moves": "parent"}] },
-    { "id": "intimidating_rush", "name": "Intimidating Rush", "tree": "sm_defender", "type": "upgrade", "parent": "shield_rush", "row": 2, "col": 2, "icon": "chain", "kind": "status:slow", "text": "Hold the enemy in reach after the rush.", "mods": [{"effect": "apply_status", "status": "slow", "value": 300, "duration_ticks": 240, "on": "hit_landed", "moves": "parent"}] },
-    { "id": "concussive_bash", "name": "Concussive Bash", "tree": "sm_defender", "type": "upgrade", "parent": "guard_break", "row": 2, "col": 0, "icon": "burst", "kind": "num", "text": "Send the target to the ground.", "mods": [{"effect": "reaction", "value": "knockdown", "moves": "parent"}] },
-    { "id": "shatterpoint", "name": "Shatterpoint", "tree": "sm_defender", "type": "upgrade", "parent": "guard_break", "row": 3, "col": 0, "icon": "hourglass", "kind": "num", "text": "Recover faster after breaking a guard.", "mods": [{"effect": "cooldown_refund_permille", "value": 400, "moves": "parent", "on": "guard_break", "scope": "own"}] },
-    { "id": "wider_fault", "name": "Wider Fault", "tree": "sm_defender", "type": "upgrade", "parent": "sovereign_judgement", "row": 3, "col": 4, "icon": "arc", "kind": "num", "text": "Spread the shockwave across more ground.", "mods": [{"effect": "reach_permille", "value": 286, "moves": "parent", "source": "hazard_ring"}] },
-    { "id": "sentinels_grit", "name": "Sentinel's Grit", "tree": "sm_defender", "type": "upgrade", "parent": "sovereign_judgement", "row": 4, "col": 4, "icon": "armour", "kind": "num", "text": "Hold your ground through staggers during the slam.", "mods": [{"effect": "armour_frames", "value": ["push_stagger", "stagger"], "moves": "parent", "frames": "active"}] },
-    { "id": "sturdy_grip", "name": "Sturdy Grip", "tree": "sm_defender", "type": "passive", "row": 0, "col": 0, "icon": "shield", "kind": "num", "text": "Hold your shield with less effort.", "mods": [{"effect": "guard_cost_permille", "value": -150, "moves": "any", "scope": "self"}] },
-    { "id": "bulwark_recovery", "name": "Bulwark Recovery", "tree": "sm_defender", "type": "passive", "row": 0, "col": 4, "icon": "bolt", "kind": "trait:regen_delay_ticks", "text": "Recover your stamina sooner after a block.", "mods": [{"effect": "regen_delay_ticks", "value": -18, "moves": "any"}] },
-    { "id": "invigorating_bulwark", "name": "Invigorating Bulwark", "tree": "sm_defender", "type": "passive", "row": 1, "col": 4, "icon": "bolt", "kind": "num", "text": "Recover stamina when your control skills land.", "mods": [{"effect": "stamina_restore", "value": 15, "moves": ["launcher", "guard_break", "zzz_sw_judgement"], "on": "hit_landed"}] },
-    { "id": "defensive_training", "name": "Defensive Training", "tree": "sm_defender", "type": "passive", "row": 3, "col": 1, "icon": "armour", "kind": "status:fortify", "text": "Brace after catching a blow on the shield.", "mods": [{"effect": "apply_status", "status": "fortify", "value": 100, "duration_ticks": 180, "on": "block", "moves": "any"}] },
-    { "id": "retaliation", "name": "Retaliation", "tree": "sm_defender", "type": "passive", "row": 3, "col": 3, "icon": "sword", "kind": "num", "text": "Answer a blocked hit with a light attack.", "mods": [{"effect": "stack_add", "counter": "retaliation", "add": 1, "on": "block", "moves": "any"}, {"effect": "damage_bonus_permille", "value": 200, "moves": "attacks", "counter": "retaliation", "consume": 1, "when": [{"if": "stacks_at_least", "value": 1, "counter": "retaliation"}]}] },
-    { "id": "final_blow", "name": "Final Blow", "tree": "sm_defender", "type": "passive", "row": 4, "col": 1, "icon": "burst", "kind": "num", "text": "Drive the enemy back with the last cut.", "mods": [{"effect": "reaction", "value": "push_stagger", "moves": ["light_3"]}, {"effect": "damage_bonus_permille", "value": 100, "moves": ["light_3"]}] },
-    { "id": "immovable", "name": "Immovable", "tree": "sm_defender", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "trait:guard_rule", "text": "Hold your guard when a hit would exhaust your stamina.", "mods": [{"effect": "guard_save", "value": 1, "duration_ticks": 900, "moves": "any"}] }
+    {
+      "id": "leaping_strike",
+      "name": "Leaping Strike",
+      "tree": "sm_offence",
+      "type": "active",
+      "role": "damage",
+      "move": "gap_closer",
+      "row": 0,
+      "col": 2,
+      "icon": "leap",
+      "cd_proposed": 6,
+      "text": "Leap at the target and thrust: 65 damage and a heavy flinch."
+    },
+    {
+      "id": "whirling_blade",
+      "name": "Whirling Blade",
+      "tree": "sm_offence",
+      "type": "active",
+      "role": "damage",
+      "move": "spinning_attack",
+      "row": 1,
+      "col": 0,
+      "icon": "spin",
+      "cd_proposed": 10,
+      "text": "Spin with the blade out: four cuts of 20 damage, each a flinch, the last a stagger."
+    },
+    {
+      "id": "reverse_stab",
+      "name": "Reverse Stab",
+      "tree": "sm_offence",
+      "type": "active",
+      "role": "damage",
+      "move": "finisher",
+      "row": 2,
+      "col": 4,
+      "icon": "stab",
+      "cd_proposed": 14,
+      "text": "Thrust upward for 126 damage and a heavy flinch. Deals 1.5 times damage against a staggered or stunned target."
+    },
+    {
+      "id": "final_strike",
+      "name": "Final Strike",
+      "tree": "sm_offence",
+      "type": "upgrade",
+      "parent": "leaping_strike",
+      "row": 1,
+      "col": 2,
+      "icon": "skull",
+      "kind": "num",
+      "text": "Finish a wounded target.",
+      "mods": [
+        {
+          "effect": "damage_bonus_permille",
+          "value": 300,
+          "moves": "parent",
+          "when": [
+            {
+              "if": "target_hp_below_permille",
+              "value": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cowardly_punishment",
+      "name": "Cowardly Punishment",
+      "tree": "sm_offence",
+      "type": "upgrade",
+      "parent": "leaping_strike",
+      "row": 2,
+      "col": 2,
+      "icon": "chain",
+      "kind": "status:slow",
+      "text": "Catch the target before it can retreat.",
+      "mods": [
+        {
+          "effect": "apply_status",
+          "status": "slow",
+          "value": 300,
+          "duration_ticks": 180,
+          "on": "hit_landed",
+          "moves": "parent"
+        }
+      ]
+    },
+    {
+      "id": "tactical_strike",
+      "name": "Tactical Strike",
+      "tree": "sm_offence",
+      "type": "upgrade",
+      "parent": "whirling_blade",
+      "row": 2,
+      "col": 0,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Keep the blade spinning through the crowd.",
+      "mods": [
+        {
+          "effect": "stack_clear",
+          "counter": "tactical",
+          "on": "skill",
+          "moves": "parent"
+        },
+        {
+          "effect": "cooldown_refund_permille",
+          "value": 50,
+          "moves": "parent",
+          "on": "hit_landed",
+          "once_per_target": true,
+          "scope": "own",
+          "when": [
+            {
+              "if": "stacks_below",
+              "value": 5,
+              "counter": "tactical"
+            }
+          ]
+        },
+        {
+          "effect": "stack_add",
+          "counter": "tactical",
+          "add": 1,
+          "on": "hit_landed",
+          "once_per_target": true,
+          "moves": "parent"
+        }
+      ]
+    },
+    {
+      "id": "wide_arc",
+      "name": "Wide Arc",
+      "tree": "sm_offence",
+      "type": "upgrade",
+      "parent": "whirling_blade",
+      "row": 3,
+      "col": 0,
+      "icon": "arc",
+      "kind": "num",
+      "text": "Sweep a wider arc with Whirling Blade.",
+      "mods": [
+        {
+          "effect": "reach_permille",
+          "value": 300,
+          "moves": "parent"
+        }
+      ]
+    },
+    {
+      "id": "unstoppable",
+      "name": "Unstoppable",
+      "tree": "sm_offence",
+      "type": "upgrade",
+      "parent": "reverse_stab",
+      "row": 3,
+      "col": 4,
+      "icon": "armour",
+      "kind": "num",
+      "text": "Follow through even when staggers hit you.",
+      "mods": [
+        {
+          "effect": "armour_frames",
+          "value": [
+            "push_stagger",
+            "stagger"
+          ],
+          "moves": "parent",
+          "frames": "startup_active"
+        }
+      ]
+    },
+    {
+      "id": "tactician",
+      "name": "Tactician",
+      "tree": "sm_offence",
+      "type": "upgrade",
+      "parent": "reverse_stab",
+      "row": 4,
+      "col": 4,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Set up your next skill with Reverse Stab.",
+      "mods": [
+        {
+          "effect": "cooldown_refund_permille",
+          "value": 200,
+          "moves": "parent",
+          "on": "hit_landed",
+          "scope": "others",
+          "once_per_use": true
+        }
+      ]
+    },
+    {
+      "id": "achilles_heel",
+      "name": "Achilles' Heel",
+      "tree": "sm_offence",
+      "type": "passive",
+      "row": 0,
+      "col": 0,
+      "icon": "sword",
+      "kind": "num",
+      "text": "Put more force into the last cut of the chain.",
+      "mods": [
+        {
+          "effect": "damage_bonus_permille",
+          "value": 150,
+          "moves": [
+            "light_3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confidence",
+      "name": "Confidence",
+      "tree": "sm_offence",
+      "type": "passive",
+      "row": 0,
+      "col": 4,
+      "icon": "heart",
+      "kind": "num",
+      "text": "Strike harder while unhurt.",
+      "mods": [
+        {
+          "effect": "damage_bonus_permille",
+          "value": 150,
+          "moves": "skills",
+          "when": [
+            {
+              "if": "self_hp_above_permille",
+              "value": 1000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "opportunist",
+      "name": "Opportunist",
+      "tree": "sm_offence",
+      "type": "passive",
+      "row": 1,
+      "col": 4,
+      "icon": "target",
+      "kind": "num",
+      "text": "Press an enemy while it is off balance.",
+      "mods": [
+        {
+          "effect": "damage_bonus_permille",
+          "value": 100,
+          "moves": "skills",
+          "when": [
+            {
+              "if": "target_in_reaction",
+              "value": [
+                "stagger",
+                "air",
+                "down"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "counter_attack",
+      "name": "Counter Attack",
+      "tree": "sm_offence",
+      "type": "passive",
+      "row": 3,
+      "col": 1,
+      "icon": "stack",
+      "kind": "num",
+      "text": "Build power with every block.",
+      "mods": [
+        {
+          "effect": "stack_add",
+          "counter": "counter_attack",
+          "add": 1,
+          "on": "block",
+          "moves": "any"
+        },
+        {
+          "effect": "damage_bonus_permille",
+          "value": 30,
+          "moves": "any",
+          "counter": "counter_attack",
+          "per_stack": true
+        }
+      ]
+    },
+    {
+      "id": "pressing_edge",
+      "name": "Pressing Edge",
+      "tree": "sm_offence",
+      "type": "passive",
+      "row": 3,
+      "col": 3,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Keep up the pressure between skills.",
+      "mods": [
+        {
+          "effect": "cooldown_cut_ticks",
+          "value": 18,
+          "moves": [
+            "light_1",
+            "light_2",
+            "light_3"
+          ],
+          "on": "hit_landed",
+          "scope": "bar"
+        }
+      ]
+    },
+    {
+      "id": "relentless",
+      "name": "Relentless",
+      "tree": "sm_offence",
+      "type": "passive",
+      "row": 4,
+      "col": 1,
+      "icon": "skull",
+      "kind": "num",
+      "text": "Move on to the next enemy as one falls.",
+      "mods": [
+        {
+          "effect": "cooldown_refund_permille",
+          "value": 300,
+          "moves": "any",
+          "on": "kill",
+          "scope": "bar"
+        }
+      ]
+    },
+    {
+      "id": "momentum",
+      "name": "Momentum",
+      "tree": "sm_offence",
+      "type": "ultimate",
+      "row": 5,
+      "col": 2,
+      "icon": "crown",
+      "kind": "num",
+      "text": "Carry the force of a skill into your light chain.",
+      "mods": [
+        {
+          "effect": "stack_add",
+          "counter": "momentum",
+          "add": 2,
+          "on": "hit_landed",
+          "moves": "skills"
+        },
+        {
+          "effect": "damage_bonus_permille",
+          "value": 250,
+          "moves": "attacks",
+          "counter": "momentum",
+          "consume": 1,
+          "when": [
+            {
+              "if": "stacks_at_least",
+              "value": 1,
+              "counter": "momentum"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shield_rush",
+      "name": "Shield Rush",
+      "tree": "sm_defender",
+      "type": "active",
+      "role": "cc",
+      "move": "launcher",
+      "row": 0,
+      "col": 2,
+      "icon": "rush",
+      "cd_proposed": 10,
+      "text": "Rush behind your shield for 55 damage and a stun."
+    },
+    {
+      "id": "guard_break",
+      "name": "Guard Break",
+      "tree": "sm_defender",
+      "type": "active",
+      "role": "cc",
+      "move": "guard_break",
+      "row": 1,
+      "col": 0,
+      "icon": "shieldbreak",
+      "cd_proposed": 9,
+      "text": "Break a raised guard with an overhead strike. An unblocked hit deals 55 damage and stuns."
+    },
+    {
+      "id": "sovereign_judgement",
+      "name": "Sovereign Judgement",
+      "tree": "sm_defender",
+      "type": "active",
+      "role": "cc",
+      "move": "zzz_sw_judgement",
+      "row": 2,
+      "col": 4,
+      "icon": "slam",
+      "cd_proposed": 16,
+      "text": "Slam the ground to stagger enemies and raise four pillars that knock them down."
+    },
+    {
+      "id": "improved_rush",
+      "name": "Improved Rush",
+      "tree": "sm_defender",
+      "type": "upgrade",
+      "parent": "shield_rush",
+      "row": 1,
+      "col": 2,
+      "icon": "boot",
+      "kind": "distance",
+      "text": "Close more distance with Shield Rush.",
+      "mods": [
+        {
+          "effect": "move_distance_mm",
+          "value": 1500,
+          "moves": "parent"
+        }
+      ]
+    },
+    {
+      "id": "intimidating_rush",
+      "name": "Intimidating Rush",
+      "tree": "sm_defender",
+      "type": "upgrade",
+      "parent": "shield_rush",
+      "row": 2,
+      "col": 2,
+      "icon": "chain",
+      "kind": "status:slow",
+      "text": "Hold the enemy in reach after the rush.",
+      "mods": [
+        {
+          "effect": "apply_status",
+          "status": "slow",
+          "value": 300,
+          "duration_ticks": 240,
+          "on": "hit_landed",
+          "moves": "parent"
+        }
+      ]
+    },
+    {
+      "id": "concussive_bash",
+      "name": "Concussive Bash",
+      "tree": "sm_defender",
+      "type": "upgrade",
+      "parent": "guard_break",
+      "row": 2,
+      "col": 0,
+      "icon": "burst",
+      "kind": "num",
+      "text": "Send the target to the ground.",
+      "mods": [
+        {
+          "effect": "reaction",
+          "value": "knockdown",
+          "moves": "parent"
+        }
+      ]
+    },
+    {
+      "id": "shatterpoint",
+      "name": "Shatterpoint",
+      "tree": "sm_defender",
+      "type": "upgrade",
+      "parent": "guard_break",
+      "row": 3,
+      "col": 0,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Recover faster after breaking a guard.",
+      "mods": [
+        {
+          "effect": "cooldown_refund_permille",
+          "value": 400,
+          "moves": "parent",
+          "on": "guard_break",
+          "scope": "own"
+        }
+      ]
+    },
+    {
+      "id": "wider_fault",
+      "name": "Wider Fault",
+      "tree": "sm_defender",
+      "type": "upgrade",
+      "parent": "sovereign_judgement",
+      "row": 3,
+      "col": 4,
+      "icon": "arc",
+      "kind": "num",
+      "text": "Spread the shockwave across more ground.",
+      "mods": [
+        {
+          "effect": "reach_permille",
+          "value": 286,
+          "moves": "parent",
+          "source": "hazard_ring"
+        }
+      ]
+    },
+    {
+      "id": "sentinels_grit",
+      "name": "Sentinel's Grit",
+      "tree": "sm_defender",
+      "type": "upgrade",
+      "parent": "sovereign_judgement",
+      "row": 4,
+      "col": 4,
+      "icon": "armour",
+      "kind": "num",
+      "text": "Hold your ground through staggers during the slam.",
+      "mods": [
+        {
+          "effect": "armour_frames",
+          "value": [
+            "push_stagger",
+            "stagger"
+          ],
+          "moves": "parent",
+          "frames": "active"
+        }
+      ]
+    },
+    {
+      "id": "sturdy_grip",
+      "name": "Sturdy Grip",
+      "tree": "sm_defender",
+      "type": "passive",
+      "row": 0,
+      "col": 0,
+      "icon": "shield",
+      "kind": "num",
+      "text": "Hold your shield with less effort.",
+      "mods": [
+        {
+          "effect": "guard_cost_permille",
+          "value": -150,
+          "moves": "any",
+          "scope": "self"
+        }
+      ]
+    },
+    {
+      "id": "bulwark_recovery",
+      "name": "Bulwark Recovery",
+      "tree": "sm_defender",
+      "type": "passive",
+      "row": 0,
+      "col": 4,
+      "icon": "bolt",
+      "kind": "trait:regen_delay_ticks",
+      "text": "Recover your stamina sooner after a block.",
+      "mods": [
+        {
+          "effect": "regen_delay_ticks",
+          "value": -18,
+          "moves": "any"
+        }
+      ]
+    },
+    {
+      "id": "invigorating_bulwark",
+      "name": "Invigorating Bulwark",
+      "tree": "sm_defender",
+      "type": "passive",
+      "row": 1,
+      "col": 4,
+      "icon": "bolt",
+      "kind": "num",
+      "text": "Recover stamina when your control skills land.",
+      "mods": [
+        {
+          "effect": "stamina_restore",
+          "value": 15,
+          "moves": [
+            "launcher",
+            "guard_break",
+            "zzz_sw_judgement"
+          ],
+          "on": "hit_landed"
+        }
+      ]
+    },
+    {
+      "id": "defensive_training",
+      "name": "Defensive Training",
+      "tree": "sm_defender",
+      "type": "passive",
+      "row": 3,
+      "col": 1,
+      "icon": "armour",
+      "kind": "status:fortify",
+      "text": "Brace after catching a blow on the shield.",
+      "mods": [
+        {
+          "effect": "apply_status",
+          "status": "fortify",
+          "value": 100,
+          "duration_ticks": 180,
+          "on": "block",
+          "moves": "any"
+        }
+      ]
+    },
+    {
+      "id": "retaliation",
+      "name": "Retaliation",
+      "tree": "sm_defender",
+      "type": "passive",
+      "row": 3,
+      "col": 3,
+      "icon": "sword",
+      "kind": "num",
+      "text": "Answer a blocked hit with a light attack.",
+      "mods": [
+        {
+          "effect": "stack_add",
+          "counter": "retaliation",
+          "add": 1,
+          "on": "block",
+          "moves": "any"
+        },
+        {
+          "effect": "damage_bonus_permille",
+          "value": 200,
+          "moves": "attacks",
+          "counter": "retaliation",
+          "consume": 1,
+          "when": [
+            {
+              "if": "stacks_at_least",
+              "value": 1,
+              "counter": "retaliation"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "final_blow",
+      "name": "Final Blow",
+      "tree": "sm_defender",
+      "type": "passive",
+      "row": 4,
+      "col": 1,
+      "icon": "burst",
+      "kind": "num",
+      "text": "Drive the enemy back with the last cut.",
+      "mods": [
+        {
+          "effect": "reaction",
+          "value": "push_stagger",
+          "moves": [
+            "light_3"
+          ]
+        },
+        {
+          "effect": "damage_bonus_permille",
+          "value": 100,
+          "moves": [
+            "light_3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "immovable",
+      "name": "Immovable",
+      "tree": "sm_defender",
+      "type": "ultimate",
+      "row": 5,
+      "col": 2,
+      "icon": "crown",
+      "kind": "trait:guard_rule",
+      "text": "Hold your guard when a hit would exhaust your stamina.",
+      "mods": [
+        {
+          "effect": "guard_save",
+          "value": 1,
+          "duration_ticks": 900,
+          "moves": "any"
+        }
+      ]
+    }
   ],
   "parked": [
-    { "name": "Crescent Wave", "move": "zzz_sw_wave", "why": "A projectile, off the sword and shield identity." },
-    { "name": "Tempest Flurry", "move": "zzz_sw_flurry", "why": "Overlaps the light chain and Whirling Blade." },
-    { "name": "Phantom Step", "move": "zzz_sw_phantom", "why": "Overlaps the dodge." },
-    { "name": "Vaulting Cleave", "move": "zzz_sw_vault", "why": "Overlaps Leaping Strike and Shield Rush; the alternative third Defender active." },
-    { "name": "Shield Bash", "move": "air_slash", "why": "An air follow-up; the 2026-11-23 line retired air combos (question 9)." }
+    {
+      "name": "Crescent Wave",
+      "move": "zzz_sw_wave",
+      "why": "A projectile, off the sword and shield identity."
+    },
+    {
+      "name": "Tempest Flurry",
+      "move": "zzz_sw_flurry",
+      "why": "Overlaps the light chain and Whirling Blade."
+    },
+    {
+      "name": "Phantom Step",
+      "move": "zzz_sw_phantom",
+      "why": "Overlaps the dodge."
+    },
+    {
+      "name": "Vaulting Cleave",
+      "move": "zzz_sw_vault",
+      "why": "Overlaps Leaping Strike and Shield Rush; the alternative third Defender active."
+    },
+    {
+      "name": "Shield Bash",
+      "move": "air_slash",
+      "why": "An air follow-up; the 2026-11-23 line retired air combos (question 9)."
+    }
   ],
   "builds": [
-    { "name": "Duellist", "level": 20, "nodes": ["leaping_strike", "achilles_heel", "confidence", "whirling_blade", "final_strike", "opportunist", "reverse_stab", "cowardly_punishment", "tactical_strike", "unstoppable", "tactician", "momentum", "shield_rush", "sturdy_grip", "guard_break", "improved_rush", "concussive_bash", "invigorating_bulwark", "sovereign_judgement", "retaliation"], "bar": ["leaping_strike", "guard_break", "reverse_stab"] },
-    { "name": "Bulwark", "level": 20, "nodes": ["shield_rush", "sturdy_grip", "bulwark_recovery", "guard_break", "improved_rush", "invigorating_bulwark", "sovereign_judgement", "concussive_bash", "shatterpoint", "retaliation", "final_blow", "immovable", "leaping_strike", "achilles_heel", "whirling_blade", "final_strike", "opportunist", "reverse_stab", "tactical_strike", "pressing_edge"], "bar": ["shield_rush", "guard_break", "sovereign_judgement"] }
+    {
+      "name": "Duellist",
+      "level": 20,
+      "nodes": [
+        "leaping_strike",
+        "achilles_heel",
+        "confidence",
+        "whirling_blade",
+        "final_strike",
+        "opportunist",
+        "reverse_stab",
+        "cowardly_punishment",
+        "tactical_strike",
+        "unstoppable",
+        "tactician",
+        "momentum",
+        "shield_rush",
+        "sturdy_grip",
+        "guard_break",
+        "improved_rush",
+        "concussive_bash",
+        "invigorating_bulwark",
+        "sovereign_judgement",
+        "retaliation"
+      ],
+      "bar": [
+        "leaping_strike",
+        "guard_break",
+        "reverse_stab"
+      ]
+    },
+    {
+      "name": "Bulwark",
+      "level": 20,
+      "nodes": [
+        "shield_rush",
+        "sturdy_grip",
+        "bulwark_recovery",
+        "guard_break",
+        "improved_rush",
+        "invigorating_bulwark",
+        "sovereign_judgement",
+        "concussive_bash",
+        "shatterpoint",
+        "retaliation",
+        "final_blow",
+        "immovable",
+        "leaping_strike",
+        "achilles_heel",
+        "whirling_blade",
+        "final_strike",
+        "opportunist",
+        "reverse_stab",
+        "tactical_strike",
+        "pressing_edge"
+      ],
+      "bar": [
+        "shield_rush",
+        "guard_break",
+        "sovereign_judgement"
+      ]
+    }
   ],
-  "marrow_refunds": {"third_cut": 60, "backstep_slash": 120, "gap_closer": 60, "guard_break": 140, "spinning_attack": 160, "launcher": 80, "air_slash": 120, "finisher": 220}
+  "marrow_refunds": {
+    "third_cut": 60,
+    "backstep_slash": 120,
+    "gap_closer": 60,
+    "guard_break": 140,
+    "spinning_attack": 160,
+    "launcher": 80,
+    "air_slash": 120,
+    "finisher": 220
+  }
 }

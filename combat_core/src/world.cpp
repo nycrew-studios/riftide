@@ -30,7 +30,7 @@ void reset_move_hits_and_charge(ActorState &s, const MoveDef &md) {
 	s.charging = 0;
 	s.charge_frames = 0;
 	s.charge_level = 0;
-	const int hold_bits = md.charge.hold_on_skill ? HELD_SKILL : 0;
+	const int hold_bits = md.charge.hold_on_skill ? HELD_SKILL : HELD_GUARD;
 	s.charge_released = (md.charge.enabled && (s.held & hold_bits)) ? 0 : 1;
 }
 
@@ -747,7 +747,10 @@ void World::apply_inputs(uint64_t t) {
 				continue;
 			}
 			if (c == CMD_GUARD_RELEASE) {
-				s.held &= ~HELD_GUARD; // not buffered (P2a): right mouse is up, a raised guard lowers
+				s.held &= ~HELD_GUARD; // not buffered: right mouse is up, releases a held heavy charge (or lowers guard)
+				if (s.move >= 0 && data_.moves[s.move].charge.enabled && !data_.moves[s.move].charge.hold_on_skill && !s.charge_released) {
+					release_charge(i, t, false);
+				}
 				continue;
 			}
 			if (c == CMD_LIGHT_HOLD || c == CMD_LIGHT_RELEASE) {

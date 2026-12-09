@@ -84,7 +84,8 @@
           "light_2",
           "light_3",
           "gap_closer",
-          "guard_break"
+          "guard_break",
+          "heavy"
         ],
         "reeling": "drive_standing",
         "downed": {
@@ -115,7 +116,7 @@
         },
         "GUARD": {
           "moves": [
-            "block"
+            "heavy"
           ]
         },
         "SKILL_Q": {
@@ -421,6 +422,11 @@
           "moves": [
             "drink_tonic"
           ]
+        },
+        "GUARD": {
+          "moves": [
+            "staff_heavy"
+          ]
         }
       },
       "input": {
@@ -651,6 +657,11 @@
         "TONIC": {
           "moves": [
             "drink_tonic"
+          ]
+        },
+        "GUARD": {
+          "moves": [
+            "zz_bow_heavy"
           ]
         }
       },

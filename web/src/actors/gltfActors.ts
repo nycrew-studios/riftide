@@ -5,6 +5,7 @@ import { HELD, type ActorSnapshot } from '../sim/types';
 import { applyChiaroscuroShader } from '../world/stylizedShader';
 import { applyDeathsDoorShader } from '../world/deathsDoorShader';
 import type { ArtThemeConfig } from '../world/artTheme';
+import { getGearMeshByKey } from './gearCatalog';
 
 export type KayKitArchetype =
   | 'knight'
@@ -22,6 +23,7 @@ interface LoadedTemplate {
 
 export interface GltfActorInstance {
   archetype: KayKitArchetype;
+  skinId: string;
   root: THREE.Group;
   model: THREE.Object3D;
   mixer: THREE.AnimationMixer;
@@ -29,6 +31,10 @@ export interface GltfActorInstance {
   materials: THREE.MeshStandardMaterial[];
   outlineMeshes: THREE.SkinnedMesh[];
   rightHandBone: THREE.Object3D | null;
+  weaponAttachBone: THREE.Object3D | null;
+  defaultWeaponNode: THREE.Object3D | null;
+  swappedWeaponMesh: THREE.Mesh | null;
+  activeWeaponKey: string;
   rangedArrowNode: THREE.Object3D | null;
   activeClipName: string;
   baseScale: number;
@@ -246,13 +252,26 @@ export class GltfActorLibrary {
     const outlineMeshes: THREE.SkinnedMesh[] = [];
     const skinnedToOutline: THREE.SkinnedMesh[] = [];
     let rightHandBone: THREE.Object3D | null = null;
+    let leftHandBone: THREE.Object3D | null = null;
+    let defaultWeaponNode: THREE.Object3D | null = null;
     let rangedArrowNode: THREE.Object3D | null = null;
 
     cloned.traverse((obj) => {
+      const lowerName = obj.name.toLowerCase();
       if (obj.name === 'handslot.r' || obj.name === 'hand.r') {
         rightHandBone = obj;
       }
-      if (obj.name.toLowerCase().includes('huntress_arrow')) {
+      if (obj.name === 'handslot.l' || obj.name === 'hand.l') {
+        leftHandBone = obj;
+      }
+      if (
+        lowerName === 'weapon_crimson_runeblade' ||
+        lowerName === 'weapon_huntress_bow' ||
+        lowerName === 'weapon_arcane_staff'
+      ) {
+        defaultWeaponNode = obj;
+      }
+      if (lowerName.includes('huntress_arrow')) {
         rangedArrowNode = obj;
         obj.visible = false; // Passive carry: hide nocked arrow until actively drawing/shooting!
       }
@@ -361,8 +380,12 @@ export class GltfActorLibrary {
       idleAct.play();
     }
 
+    const weaponAttachBone =
+      archetype === 'ranger' ? (leftHandBone ?? rightHandBone) : rightHandBone;
+
     return {
       archetype,
+      skinId: `${archetype}:default`,
       root,
       model: cloned,
       mixer,
@@ -370,6 +393,10 @@ export class GltfActorLibrary {
       materials,
       outlineMeshes,
       rightHandBone,
+      weaponAttachBone,
+      defaultWeaponNode,
+      swappedWeaponMesh: null,
+      activeWeaponKey: '',
       rangedArrowNode,
       activeClipName: 'Idle',
       baseScale,
@@ -404,9 +431,6 @@ function pickCombatClipName(
     if (m.includes('dodge') || m.includes('roll') || m.includes('dash') || m.includes('evade')) {
       return { name: pick('Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
     }
-    if (m.includes('parry') || m.includes('block') || m.includes('guard')) {
-      return { name: pick('Block', 'Blocking'), tickLocked: true, loop: false };
-    }
     if (
       m.includes('bow') ||
       m.includes('shot') ||
@@ -426,6 +450,7 @@ function pickCombatClipName(
       m.includes('nova') ||
       m.includes('flare') ||
       m.includes('arcane') ||
+      m.includes('staff') ||
       archetype === 'mage' ||
       archetype === 'skeleton_mage'
     ) {
@@ -434,13 +459,22 @@ function pickCombatClipName(
       }
       return { name: pick('Spellcast_Shoot', 'Spellcast_Long'), tickLocked: true, loop: false };
     }
-    if (archetype === 'barbarian') {
-      if (m.includes('heavy') || m.includes('overhead') || m.includes('slam') || m.includes('toll')) {
+    if (archetype === 'knight' || archetype === 'barbarian') {
+      // Epic 1: 2H Heavy Longsword Swordmaster (all swings use 2-handed melee animations)
+      if (
+        m.includes('heavy') ||
+        m.includes('light_3') ||
+        m.includes('overhead') ||
+        m.includes('slam') ||
+        m.includes('toll') ||
+        m.includes('guard_break') ||
+        m.includes('gap_closer')
+      ) {
         return { name: pick('2H_Melee_Attack_Chop', '2H_Melee_Attack_Slice'), tickLocked: true, loop: false };
       }
       return { name: pick('2H_Melee_Attack_Slice', '2H_Melee_Attack_Chop'), tickLocked: true, loop: false };
     }
-    if (m.includes('light_3') || m.includes('heavy') || m.includes('overhead') || m.includes('slam') || m.includes('guard_break')) {
+    if (m.includes('light_3') || m.includes('heavy') || m.includes('overhead') || m.includes('slam')) {
       return { name: pick('1H_Melee_Attack_Chop', '2H_Melee_Attack_Chop'), tickLocked: true, loop: false };
     }
     if (m.includes('light_2') || m.includes('backhand') || m.includes('rake')) {
@@ -452,9 +486,6 @@ function pickCombatClipName(
     return { name: pick('1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'), tickLocked: true, loop: false };
   }
 
-  if ((actor.heldMask & HELD.GUARD) !== 0) {
-    return { name: pick('Blocking', 'Block', 'Idle'), tickLocked: false, loop: true };
-  }
   if (actor.walkSpeed > 0.35) {
     const sprint = (actor.heldMask & HELD.SPRINTING) !== 0 || actor.walkSpeed > 3.2;
     return { name: pick(sprint ? 'Running_A' : 'Walking_A', 'Running_A'), tickLocked: false, loop: true };
@@ -550,8 +581,63 @@ export function syncGltfActor(
   }
 }
 
+/**
+ * Epic 1 (Arc Raiders rule): Swaps ONLY the socketed weapon mesh on a rigged GLTF character
+ * without touching the character body/armor appearance (reserved for future Skins via skinId).
+ */
+export function syncGltfActorWeapon(
+  inst: GltfActorInstance,
+  weaponKey: string,
+  starterWeaponKey: string,
+  weaponMaterial: THREE.Material
+): void {
+  if (weaponKey === inst.activeWeaponKey) return;
+  inst.activeWeaponKey = weaponKey;
+
+  if (inst.swappedWeaponMesh) {
+    inst.swappedWeaponMesh.parent?.remove(inst.swappedWeaponMesh);
+    inst.swappedWeaponMesh = null;
+  }
+
+  const useDefaultSculpted = !weaponKey || weaponKey === starterWeaponKey;
+  if (useDefaultSculpted) {
+    if (inst.defaultWeaponNode) {
+      inst.defaultWeaponNode.visible = true;
+    }
+    return;
+  }
+
+  const geo = getGearMeshByKey(weaponKey);
+  if (!geo || !inst.weaponAttachBone) {
+    if (inst.defaultWeaponNode) {
+      inst.defaultWeaponNode.visible = true;
+    }
+    return;
+  }
+
+  if (inst.defaultWeaponNode) {
+    inst.defaultWeaponNode.visible = false;
+  }
+
+  const mesh = new THREE.Mesh(geo, weaponMaterial);
+  mesh.name = `socketed_weapon_${weaponKey}`;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  if (inst.defaultWeaponNode) {
+    mesh.position.copy(inst.defaultWeaponNode.position);
+    mesh.rotation.copy(inst.defaultWeaponNode.rotation);
+  }
+  inst.weaponAttachBone.add(mesh);
+  inst.swappedWeaponMesh = mesh;
+}
+
 export function disposeGltfActorInstance(inst: GltfActorInstance): void {
   inst.mixer.stopAllAction();
+  if (inst.swappedWeaponMesh) {
+    inst.swappedWeaponMesh.parent?.remove(inst.swappedWeaponMesh);
+    inst.swappedWeaponMesh = null;
+  }
   for (const m of inst.materials) {
     m.dispose();
   }

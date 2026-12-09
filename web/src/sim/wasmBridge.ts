@@ -5,12 +5,15 @@ import {
   PROJ_STRIDE,
   SHAPE_STRIDE,
   type ActorSnapshot,
+  type BodyContainerInfo,
+  type BotSpawnSpec,
   type ChestContainerInfo,
   type DebugShape,
   type FrameInput,
   type HazardSnapshot,
   type HeroInventoryInfo,
   type PlayerClassId,
+  type PlayerRosterEntry,
   type ProjectileSnapshot,
   type SeamInfo,
   type ShapeKind,
@@ -32,6 +35,7 @@ interface CombatCoreModule {
   _cc_last_error(): number;
   _cc_load_level(arenaPtr: number): number;
   _cc_start_raid(classPtr: number, seed: number): number;
+  _cc_start_raid_ex(classPtr: number, seed: number, botsPtr: number): number;
   _cc_set_input_and_step(
     heroId: number,
     moveX: number,
@@ -79,6 +83,8 @@ interface CombatCoreModule {
   _cc_inventory_json(heroId: number): number;
   _cc_cooldowns_json(actorId: number): number;
   _cc_raid_outcome(heroId: number): number;
+  _cc_players_json(): number;
+  _cc_bodies_json(heroId: number): number;
   _cc_run_replay(scriptPtr: number): number;
 }
 
@@ -176,10 +182,15 @@ class WasmSimBridge implements SimBridge {
     }
   }
 
-  startRaid(classKind: PlayerClassId, seed = 1337): number {
-    const heroId = this.withCString(classKind, (ptr) =>
-      this.mod._cc_start_raid(ptr, seed >>> 0)
-    );
+  startRaid(classKind: PlayerClassId, seed = 1337, bots: BotSpawnSpec[] = []): number {
+    const heroId = this.withCString(classKind, (classPtr) => {
+      if (bots.length === 0) {
+        return this.mod._cc_start_raid(classPtr, seed >>> 0);
+      }
+      return this.withCString(JSON.stringify(bots), (botsPtr) =>
+        this.mod._cc_start_raid_ex(classPtr, seed >>> 0, botsPtr)
+      );
+    });
     if (heroId < 0) {
       throw new Error(`cc_start_raid("${classKind}") failed: ${this.lastError()}`);
     }
@@ -465,6 +476,16 @@ class WasmSimBridge implements SimBridge {
   getChestInfo(heroId: number, chestIdx: number): ChestContainerInfo {
     const text = this.mod.UTF8ToString(this.mod._cc_chest_json(heroId | 0, chestIdx | 0));
     return JSON.parse(text) as ChestContainerInfo;
+  }
+
+  getBodies(heroId: number): BodyContainerInfo[] {
+    const text = this.mod.UTF8ToString(this.mod._cc_bodies_json(heroId | 0));
+    return JSON.parse(text) as BodyContainerInfo[];
+  }
+
+  getPlayers(): PlayerRosterEntry[] {
+    const text = this.mod.UTF8ToString(this.mod._cc_players_json());
+    return JSON.parse(text) as PlayerRosterEntry[];
   }
 
   getHeroInventory(heroId: number): HeroInventoryInfo {

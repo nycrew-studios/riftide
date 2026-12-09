@@ -25,6 +25,7 @@ import {
   GltfActorLibrary,
   resolveActorArchetype,
   syncGltfActor,
+  syncGltfActorWeapon,
   type GltfActorInstance,
   type KayKitArchetype,
 } from './gltfActors';
@@ -40,16 +41,16 @@ interface GearBatch {
 interface ActorViewRecord {
   id: number;
   kind: string;
+  skinId: string;
   rig: ActorRig;
   palette: ActorPalette;
   archetype: KayKitArchetype | null;
   gltf: GltfActorInstance | null;
   weaponKey: string;
+  starterWeaponKey: string;
   offhandKey: string;
   headKey: string;
   lastWornWeapon: string;
-  lastWornOffhand: string;
-  lastWornHead: string;
   hitFlashFrames: number;
   hitstopLeft: number;
   recoilPitch: number;
@@ -100,6 +101,7 @@ export class ActorViewManager {
   private readonly records = new Map<number, ActorViewRecord>();
   private readonly gearBatches = new Map<string, GearBatch>();
   private readonly gearMat: THREE.MeshStandardMaterial;
+  private readonly gltfWeaponMat: THREE.MeshStandardMaterial;
 
   // Ground shadows (1 draw call)
   private readonly shadowMesh: THREE.InstancedMesh;
@@ -107,7 +109,9 @@ export class ActorViewManager {
   private readonly aimGroup = new THREE.Group();
   private readonly aimMesh: THREE.Mesh;
   private readonly aimMat: THREE.MeshBasicMaterial;
-  // Instanced enemy/boss health bars (2 DCs when damaged, +1 DC during active white ghost drain)
+  // Ally & rival player-bot ground team rings (1 draw call when bots present, 0 when solo)
+  private readonly teamRingMesh: THREE.InstancedMesh;
+  // Instanced enemy/boss/bot health bars (2 DCs when damaged, +1 DC during active white ghost drain)
   private readonly hpBackMesh: THREE.InstancedMesh;
   private readonly hpGhostMesh: THREE.InstancedMesh;
   private readonly hpFillMesh: THREE.InstancedMesh;
@@ -154,6 +158,14 @@ export class ActorViewManager {
       variantTag: `gear_${theme.id}`,
     });
 
+    // Dedicated non-instanced material for socketed GLTF weapon swaps (Arc Raiders weapon-only rule)
+    this.gltfWeaponMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.45,
+      metalness: 0.32,
+      flatShading: true,
+    });
+
     // Soft radial contact shadow disc (feathered AO grounding under every actor, 1 draw call)
     const shadowGeo = new THREE.PlaneGeometry(1.65, 1.65);
     const shadowTex = this.createContactShadowTexture();
@@ -185,6 +197,26 @@ export class ActorViewManager {
     this.aimGroup.add(this.aimMesh);
     this.aimGroup.visible = false;
     this.group.add(this.aimGroup);
+
+    // Ally & Rival bot team rings (cyan for squadmates, crimson for rival raiders; 0 DCs when solo)
+    const teamRingGeo = new THREE.RingGeometry(0.62, 0.76, 24);
+    teamRingGeo.rotateX(-Math.PI * 0.5);
+    const teamRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.teamRingMesh = new THREE.InstancedMesh(teamRingGeo, teamRingMat, maxActors);
+    this.teamRingMesh.frustumCulled = false;
+    this.teamRingMesh.count = 0;
+    this.teamRingMesh.visible = false;
+    const initRingCol = new THREE.Color('#44d6c4');
+    for (let i = 0; i < maxActors; i++) {
+      this.teamRingMesh.setColorAt(i, initRingCol);
+    }
+    this.group.add(this.teamRingMesh);
 
     // Enemy/Boss 3D health bars (back + Hades white-drain ghost + foreground fill)
     const barGeo = new THREE.PlaneGeometry(1.0, 0.12);
@@ -281,6 +313,19 @@ export class ActorViewManager {
 
   public setHeroId(heroId: number): void {
     this.heroId = heroId;
+  }
+
+  /**
+   * Epic 1 hook: Assigns a cosmetic skin identifier to an actor without affecting equipment stats.
+   * Full skin catalog & material/mesh overrides plug in cleanly in Epic 7.
+   */
+  public setActorSkin(actorId: number, skinId: string): void {
+    const rec = this.records.get(actorId);
+    if (!rec) return;
+    rec.skinId = skinId;
+    if (rec.gltf) {
+      rec.gltf.skinId = skinId;
+    }
   }
 
   public async preloadCharacters(): Promise<void> {
@@ -392,24 +437,27 @@ export class ActorViewManager {
     const palette = getActorPalette(actor.kind, this.theme.id);
     const archetype = resolveActorArchetype(actor.kind);
 
-    const weaponKey = resolveGearKey('', 'weapon', actor.kind);
+    const classMeta = CLASS_META[actor.kind as PlayerClassId];
+    const starterWeaponId = classMeta?.starterWeapon ?? '';
+    const starterWeaponKey = resolveGearKey(starterWeaponId, 'weapon', actor.kind);
+    const weaponKey = starterWeaponKey;
     const offhandKey = resolveGearKey('', 'offhand', actor.kind);
     const headKey = resolveGearKey('', 'head', actor.kind);
-    rig.weaponTipLocalY = getWeaponTipLength('', actor.kind);
+    rig.weaponTipLocalY = getWeaponTipLength(starterWeaponId, actor.kind);
 
     rec = {
       id: actor.id,
       kind: actor.kind,
+      skinId: `${actor.kind}:default`,
       rig,
       palette,
       archetype,
       gltf: null,
       weaponKey,
+      starterWeaponKey,
       offhandKey,
       headKey,
-      lastWornWeapon: '',
-      lastWornOffhand: '',
-      lastWornHead: '',
+      lastWornWeapon: starterWeaponId,
       hitFlashFrames: 0,
       hitstopLeft: 0,
       recoilPitch: 0,
@@ -428,44 +476,29 @@ export class ActorViewManager {
     return rec;
   }
 
-  private syncHeroGear(
+  /**
+   * Epic 1 (Arc Raiders rule): Only the equipped weapon visually swaps on player characters.
+   * Equipped armor/helm/accessories affect stats in combat_core without altering character body/skin visuals.
+   */
+  private syncPlayerWeapon(
     rec: ActorViewRecord,
     actor: ActorSnapshot,
-    inventory: HeroInventoryInfo
+    wornWeaponId: string,
+    emitBurst: boolean
   ): void {
-    const wornWeapon = inventory.worn.weapon ?? '';
-    const wornOffhand = inventory.worn.shield ?? inventory.worn.offhand ?? '';
-    const wornHead = inventory.worn.head ?? '';
-
     const classMeta = CLASS_META[actor.kind as PlayerClassId];
-    const effWeapon = wornWeapon || classMeta?.starterWeapon || '';
-    const effOffhand = wornOffhand || classMeta?.starterShield || '';
-    const effHead = wornHead || classMeta?.starterHead || '';
-
+    const effWeapon = wornWeaponId || classMeta?.starterWeapon || '';
     const nextWeaponKey = resolveGearKey(effWeapon, 'weapon', actor.kind);
-    const nextOffhandKey = resolveGearKey(effOffhand, 'offhand', actor.kind);
-    const nextHeadKey = resolveGearKey(effHead, 'head', actor.kind);
 
-    // Emit gear-swap burst when an already-initialized hero changes worn gear!
-    if (rec.lastWornWeapon && wornWeapon && wornWeapon !== rec.lastWornWeapon) {
-      const col = getGearDisplayColor(wornWeapon, 'weapon', actor.kind);
-      this.onGearSwap?.(actor.x, actor.y + 1.15, actor.z, col, 'weapon', wornWeapon);
-    }
-    if (rec.lastWornOffhand && wornOffhand && wornOffhand !== rec.lastWornOffhand) {
-      const col = getGearDisplayColor(wornOffhand, 'offhand', actor.kind);
-      this.onGearSwap?.(actor.x, actor.y + 1.1, actor.z, col, 'offhand', wornOffhand);
-    }
-    if (rec.lastWornHead && wornHead && wornHead !== rec.lastWornHead) {
-      const col = getGearDisplayColor(wornHead, 'head', actor.kind);
-      this.onGearSwap?.(actor.x, actor.y + 1.55, actor.z, col, 'head', wornHead);
+    if (emitBurst && rec.lastWornWeapon && wornWeaponId && wornWeaponId !== rec.lastWornWeapon) {
+      const col = getGearDisplayColor(wornWeaponId, 'weapon', actor.kind);
+      this.onGearSwap?.(actor.x, actor.y + 1.15, actor.z, col, 'weapon', wornWeaponId);
     }
 
     rec.lastWornWeapon = effWeapon;
-    rec.lastWornOffhand = effOffhand;
-    rec.lastWornHead = effHead;
     rec.weaponKey = nextWeaponKey;
-    rec.offhandKey = nextOffhandKey;
-    rec.headKey = nextHeadKey;
+    rec.offhandKey = '';
+    rec.headKey = '';
     rec.rig.weaponTipLocalY = getWeaponTipLength(effWeapon, actor.kind);
   }
 
@@ -474,7 +507,8 @@ export class ActorViewManager {
     dt: number,
     elapsedTime: number,
     heroInventory?: HeroInventoryInfo | null,
-    camera?: THREE.Camera | null
+    camera?: THREE.Camera | null,
+    playerWeapons?: Map<number, string>
   ): void {
     this.syncFrame++;
     this.rigPool.beginFrame();
@@ -483,6 +517,7 @@ export class ActorViewManager {
     }
 
     let shadowCount = 0;
+    let teamRingCount = 0;
     let hpCount = 0;
     let hpGhostCount = 0;
     let heroAimVisible = false;
@@ -502,9 +537,12 @@ export class ActorViewManager {
       const rec = this.getOrCreateRecord(actor);
       rec.lastSeenFrame = this.syncFrame;
 
-      const isHero = actor.id === this.heroId || (this.heroId < 0 && actor.team === 1);
+      const isHero = this.heroId >= 0 ? actor.id === this.heroId : actor.team === 1;
+      const isPlayerActor = actor.team >= 1;
       if (isHero && heroInventory) {
-        this.syncHeroGear(rec, actor, heroInventory);
+        this.syncPlayerWeapon(rec, actor, heroInventory.worn.weapon ?? '', true);
+      } else if (isPlayerActor && playerWeapons?.has(actor.id)) {
+        this.syncPlayerWeapon(rec, actor, playerWeapons.get(actor.id) ?? '', false);
       }
 
       // Position & facing (local +Z = forward, matches atan2(faceX, faceZ))
@@ -636,8 +674,9 @@ export class ActorViewManager {
 
       // Prefer real rigged CC0 KayKit GLB character whenever loaded!
       if (rec.archetype && !rec.gltf) {
-        const inst = this.gltfLib.instantiate(rec.archetype, isHero, rec.rig.scale);
+        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale);
         if (inst) {
+          inst.skinId = rec.skinId;
           this.gltfGroup.add(inst.root);
           rec.gltf = inst;
         }
@@ -645,6 +684,9 @@ export class ActorViewManager {
 
       if (rec.gltf) {
         rec.gltf.root.visible = true;
+        if (isPlayerActor) {
+          syncGltfActorWeapon(rec.gltf, rec.weaponKey, rec.starterWeaponKey, this.gltfWeaponMat);
+        }
         const squashScale = {
           xz: rec.rig.root.scale.x / Math.max(0.01, rec.rig.scale),
           y: rec.rig.root.scale.y / Math.max(0.01, rec.rig.scale),
@@ -690,7 +732,7 @@ export class ActorViewManager {
         this.shadowMesh.setMatrixAt(shadowCount++, this.tmpMat);
       }
 
-      // Hero ground aim indicator
+      // Hero ground aim indicator & Ally/Rival player-bot ground team rings
       if (isHero && !actor.ko) {
         heroAimVisible = true;
         this.aimGroup.position.set(actor.x, actor.y + 0.035, actor.z);
@@ -699,11 +741,23 @@ export class ActorViewManager {
         if (meta) {
           this.aimMat.color.set(meta.colorHex);
         }
+      } else if (!isHero && isPlayerActor && !actor.ko && teamRingCount < this.maxActors) {
+        const isAllyBot = actor.team === 1;
+        this.tmpPos.set(actor.x, actor.y + 0.035, actor.z);
+        this.tmpScl.set(1, 1, 1);
+        this.tmpMat.compose(this.tmpPos, this.tmpQuat.identity(), this.tmpScl);
+        this.teamRingMesh.setMatrixAt(teamRingCount, this.tmpMat);
+        this.tmpCol.set(isAllyBot ? '#44d6c4' : '#ff5a52');
+        this.teamRingMesh.setColorAt(teamRingCount, this.tmpCol);
+        teamRingCount++;
       }
 
-      // Damaged enemy or boss health bar (with Hades-style white-drain ghost bar)
+      // Damaged enemy, boss, or active player-bot health bar (with Hades-style white-drain ghost bar)
       const isBoss = actor.kind.toLowerCase().includes('bellwarden') || actor.kind.toLowerCase().includes('boss');
-      if (!isHero && !actor.ko && actor.maxHp > 0 && (actor.hp < actor.maxHp || isBoss) && hpCount < this.maxActors) {
+      const isAllyBot = !isHero && actor.team === 1;
+      const isRivalBot = !isHero && actor.team >= 2;
+      const showHpBar = !isHero && !actor.ko && actor.maxHp > 0 && (actor.hp < actor.maxHp || isBoss || isAllyBot || isRivalBot);
+      if (showHpBar && hpCount < this.maxActors) {
         const ratio = Math.max(0, Math.min(1, actor.hp / actor.maxHp));
         const ghostRatio = Math.max(ratio, Math.min(1, rec.ghostHp / actor.maxHp));
         const barW = isBoss ? 1.9 : 1.05 * Math.min(1.3, rec.rig.scale);
@@ -743,7 +797,17 @@ export class ActorViewManager {
         this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
         this.hpFillMesh.setMatrixAt(hpCount, this.tmpMat);
 
-        this.tmpCol.set(isBoss ? '#ff5533' : ratio < 0.35 ? '#ff3b3b' : '#e04f43');
+        this.tmpCol.set(
+          isAllyBot
+            ? '#44d6c4'
+            : isRivalBot
+              ? '#ff6b4a'
+              : isBoss
+                ? '#ff5533'
+                : ratio < 0.35
+                  ? '#ff3b3b'
+                  : '#e04f43'
+        );
         this.hpFillMesh.setColorAt(hpCount, this.tmpCol);
         hpCount++;
       }
@@ -775,6 +839,13 @@ export class ActorViewManager {
 
     this.aimGroup.visible = heroAimVisible;
 
+    this.teamRingMesh.count = teamRingCount;
+    this.teamRingMesh.visible = teamRingCount > 0;
+    if (teamRingCount > 0) {
+      this.teamRingMesh.instanceMatrix.needsUpdate = true;
+      if (this.teamRingMesh.instanceColor) this.teamRingMesh.instanceColor.needsUpdate = true;
+    }
+
     this.hpBackMesh.count = hpCount;
     this.hpGhostMesh.count = hpGhostCount;
     this.hpFillMesh.count = hpCount;
@@ -799,6 +870,7 @@ export class ActorViewManager {
     }
     if (this.shadowMesh.visible) dc++;
     if (this.aimGroup.visible) dc++;
+    if (this.teamRingMesh.visible) dc++;
     if (this.hpBackMesh.visible) dc++;
     if (this.hpGhostMesh.visible) dc++;
     if (this.hpFillMesh.visible) dc++;
@@ -812,10 +884,13 @@ export class ActorViewManager {
     }
     this.gearBatches.clear();
     this.gearMat.dispose();
+    this.gltfWeaponMat.dispose();
     this.shadowMesh.geometry.dispose();
     (this.shadowMesh.material as THREE.Material).dispose();
     this.aimMesh.geometry.dispose();
     this.aimMat.dispose();
+    this.teamRingMesh.geometry.dispose();
+    (this.teamRingMesh.material as THREE.Material).dispose();
     this.hpBackMesh.geometry.dispose();
     (this.hpBackMesh.material as THREE.Material).dispose();
     (this.hpGhostMesh.material as THREE.Material).dispose();

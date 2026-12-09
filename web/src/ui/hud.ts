@@ -2,9 +2,13 @@ import {
   CLASS_META,
   CMD,
   type ActorSnapshot,
+  type BodyContainerInfo,
+  type BotDifficulty,
+  type BotRaidConfig,
   type ChestContainerInfo,
   type HeroInventoryInfo,
   type PlayerClassId,
+  type PlayerRosterEntry,
   type SeamInfo,
   SEAM_STATE,
 } from '../sim/types';
@@ -12,6 +16,7 @@ import type { UnifiedInput } from '../sim/input';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
+  onBotConfigChange?: (config: BotRaidConfig) => void;
   onDiveAgain: () => void;
   onRestartRaid: () => void;
   onReturnToMenu: () => void;
@@ -22,6 +27,7 @@ export interface HudActions {
   onToggleBag: () => void;
   onInteract: () => void;
   onTakeChestItem: (chestIdx: number, slot: number) => void;
+  onTakeBodyItem?: (bodyIdx: number, slot: number) => void;
   onEquipBagSlot: (bagSlot: number) => void;
   onCloseChest: () => void;
 }
@@ -31,6 +37,8 @@ export interface HudState {
   paused: boolean;
   muted: boolean;
   classId: PlayerClassId;
+  botConfig?: BotRaidConfig;
+  players?: PlayerRosterEntry[];
   hero: ActorSnapshot | null;
   roomName: string;
   kills: number;
@@ -42,6 +50,7 @@ export interface HudState {
   cooldowns: { q: number; e: number; r: number; tonic: number };
   inventory: HeroInventoryInfo | null;
   activeChest: ChestContainerInfo | null;
+  activeBody?: BodyContainerInfo | null;
   bagOpen: boolean;
   interactPrompt: string | null;
   bannerText: string | null;
@@ -89,8 +98,17 @@ export class RaidHud {
   private readonly classBadge: HTMLElement;
   private readonly roomBadge: HTMLElement;
   private readonly gearStrip: HTMLElement;
+  private readonly squadPanel: HTMLElement;
+  private readonly botConfigButtons: Array<{
+    group: 'ally' | 'rival' | 'diff';
+    value: string | number;
+    btn: HTMLButtonElement;
+  }> = [];
+  private botConfig: BotRaidConfig = { allyCount: 1, rivalCount: 2, difficulty: 'normal' };
 
   private readonly killsVal: HTMLElement;
+  private readonly raidersBox: HTMLElement;
+  private readonly raidersVal: HTMLElement;
   private readonly haulVal: HTMLElement;
   private readonly timerVal: HTMLElement;
   private readonly fogBtn: HTMLButtonElement;
@@ -112,6 +130,7 @@ export class RaidHud {
 
   private lastLootSignature = '';
   private lastGearSignature = '';
+  private lastSquadSignature = '';
 
   constructor(container: HTMLElement, input: UnifiedInput, actions: HudActions) {
     this.root = container;
@@ -128,7 +147,7 @@ export class RaidHud {
       el(
         'p',
         'subtitle',
-        'Choose your delve class. Fight through 5 modular chambers, loot & equip live 3D gear upgrades, and tear an extraction rift to escape with your haul.'
+        'Choose your class. Armor boosts your stats while your look stays true for future Skins — only your weapon visibly changes. Battle monsters and rival bot raiders, then tear an extraction rift.'
       )
     );
 
@@ -143,20 +162,69 @@ export class RaidHud {
         <div class="class-key">${i + 1}</div>
         <div class="class-name">${meta.title}</div>
         <div class="class-sub">${meta.subtitle}</div>
-        <div class="class-weapon">${meta.weaponLabel}</div>
+        <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
         <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
       `;
       card.addEventListener('click', () => this.actions.onSelectClass(cid));
       grid.append(card);
     });
     pickerCard.append(grid);
+
+    // Epic 2: Bot Squadmates & Rival Bot Raiders practice bar
+    const botBar = el('div', 'bot-config-bar');
+    const addBotGroup = (
+      label: string,
+      group: 'ally' | 'rival' | 'diff',
+      opts: Array<{ text: string; value: string | number }>
+    ) => {
+      const wrap = el('div', 'bot-group');
+      wrap.append(el('span', 'bot-group-lbl', label));
+      const row = el('div', 'bot-pill-row');
+      for (const opt of opts) {
+        const b = el('button', 'pill-btn bot-opt-btn', opt.text);
+        b.type = 'button';
+        b.dataset.botGroup = group;
+        b.dataset.botVal = String(opt.value);
+        b.addEventListener('click', () => {
+          if (group === 'ally') this.botConfig = { ...this.botConfig, allyCount: Number(opt.value) };
+          if (group === 'rival') this.botConfig = { ...this.botConfig, rivalCount: Number(opt.value) };
+          if (group === 'diff') this.botConfig = { ...this.botConfig, difficulty: opt.value as BotDifficulty };
+          this.syncBotConfigButtons();
+          this.actions.onBotConfigChange?.({ ...this.botConfig });
+        });
+        this.botConfigButtons.push({ group, value: opt.value, btn: b });
+        row.append(b);
+      }
+      wrap.append(row);
+      botBar.append(wrap);
+    };
+    addBotGroup('Squadmates', 'ally', [
+      { text: '0', value: 0 },
+      { text: '1', value: 1 },
+      { text: '2', value: 2 },
+      { text: '3', value: 3 },
+    ]);
+    addBotGroup('Rival Bots', 'rival', [
+      { text: '0', value: 0 },
+      { text: '2', value: 2 },
+      { text: '4', value: 4 },
+      { text: '6', value: 6 },
+    ]);
+    addBotGroup('Bot Skill', 'diff', [
+      { text: 'Easy', value: 'easy' },
+      { text: 'Normal', value: 'normal' },
+      { text: 'Hard', value: 'hard' },
+    ]);
+    this.syncBotConfigButtons();
+    pickerCard.append(botBar);
+
     pickerCard.append(
       el(
         'div',
         'picker-hint',
         this.input.isTouchMode
           ? 'Touch twin-stick enabled · Tap a class to enter the dungeon'
-          : 'WASD Move · Mouse Aim · LMB Attack · RMB Block · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear'
+          : 'WASD Move · Mouse Aim · LMB Light · RMB Heavy · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear'
       )
     );
     this.pickerScreen.append(pickerCard);
@@ -193,7 +261,7 @@ export class RaidHud {
     pauseBtns.append(resumeBtn, restartBtn, menuBtn, this.pauseMuteBtn);
     pauseCard.append(
       pauseBtns,
-      el('div', 'picker-hint', 'WASD Move · Mouse Aim · LMB Light · RMB Block · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear')
+      el('div', 'picker-hint', 'WASD Move · Mouse Aim · LMB Light · RMB Heavy · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear')
     );
     this.pauseScreen.append(pauseCard);
 
@@ -219,7 +287,7 @@ export class RaidHud {
     // Top-left vitals panel
     const topLeft = el('div', 'hud-panel hud-tl');
     const badgeRow = el('div', 'badge-row');
-    this.classBadge = el('span', 'badge class-badge', 'Sword & Shield');
+    this.classBadge = el('span', 'badge class-badge', 'Swordmaster');
     this.roomBadge = el('span', 'badge room-badge', 'Entry Vestibule');
     badgeRow.append(this.classBadge, this.roomBadge);
 
@@ -237,12 +305,19 @@ export class RaidHud {
     this.manaVal = manaRow.val;
 
     this.gearStrip = el('div', 'gear-strip');
-    topLeft.append(badgeRow, hpRow.row, stamRow.row, manaRow.row, this.gearStrip);
+    this.squadPanel = el('div', 'squad-panel hidden');
+    topLeft.append(badgeRow, hpRow.row, stamRow.row, manaRow.row, this.gearStrip, this.squadPanel);
 
     // Top-right raid stats panel
     const topRight = el('div', 'hud-panel hud-tr');
     const statsRow = el('div', 'stats-row');
     this.killsVal = this.makeStat(statsRow, 'Slain', '0');
+    const raidersStat = el('div', 'stat-box hidden');
+    raidersStat.append(el('span', 'stat-k', 'Rivals'));
+    this.raidersVal = el('span', 'stat-v', '0');
+    raidersStat.append(this.raidersVal);
+    statsRow.append(raidersStat);
+    this.raidersBox = raidersStat;
     this.haulVal = this.makeStat(statsRow, 'Haul', '0g');
     this.timerVal = this.makeStat(statsRow, 'Time', '0:00');
     this.fogBtn = el('button', 'pill-btn active', 'Torch');
@@ -406,10 +481,10 @@ export class RaidHud {
     addTouchBtn('R', 'tb-r', () => this.input.queueCmd(CMD.SKILL_R));
     addTouchBtn('DASH', 'tb-dash', () => this.input.triggerDodge());
     addTouchBtn(
-      'BLK',
-      'tb-blk',
-      () => this.input.setTouchGuard(true),
-      () => this.input.setTouchGuard(false)
+      'HVY',
+      'tb-hvy',
+      () => this.input.setTouchHeavy(true),
+      () => this.input.setTouchHeavy(false)
     );
     addTouchBtn('USE', 'tb-use', () => this.actions.onInteract());
 
@@ -459,7 +534,32 @@ export class RaidHud {
     pad.addEventListener('pointercancel', end);
   }
 
+  private syncBotConfigButtons(): void {
+    for (const item of this.botConfigButtons) {
+      const active =
+        (item.group === 'ally' && item.value === this.botConfig.allyCount) ||
+        (item.group === 'rival' && item.value === this.botConfig.rivalCount) ||
+        (item.group === 'diff' && item.value === this.botConfig.difficulty);
+      item.btn.classList.toggle('active', active);
+    }
+  }
+
+  public setBotConfig(config: BotRaidConfig): void {
+    this.botConfig = { ...config };
+    this.syncBotConfigButtons();
+  }
+
   render(s: HudState): void {
+    if (s.botConfig) {
+      const changed =
+        s.botConfig.allyCount !== this.botConfig.allyCount ||
+        s.botConfig.rivalCount !== this.botConfig.rivalCount ||
+        s.botConfig.difficulty !== this.botConfig.difficulty;
+      if (changed) {
+        this.botConfig = { ...s.botConfig };
+        this.syncBotConfigButtons();
+      }
+    }
     const showPick = s.phase === 'pick';
     const showOutcome = s.phase === 'extracted' || s.phase === 'fallen';
     const showPause = s.phase === 'playing' && s.paused;
@@ -521,18 +621,56 @@ export class RaidHud {
       }
     }
 
-    // Equipped gear pill strip
+    // Equipped weapon & tonics strip (Epic 1: weapon-only visuals; armor stats tracked in pack)
     if (s.inventory) {
       const w = s.inventory.worn;
-      const sig = `${w.weapon ?? ''}|${w.shield ?? ''}|${w.head ?? ''}|${s.inventory.potions}`;
+      const sig = `${w.weapon ?? ''}|${s.inventory.potions}|${s.inventory.armourPermille}`;
       if (sig !== this.lastGearSignature) {
         this.lastGearSignature = sig;
         const pretty = (id?: string) => (id ? id.replace(/_/g, ' ') : '—');
         this.gearStrip.innerHTML = `
-          <span class="gear-pill" title="Weapon">⚔ ${pretty(w.weapon)}</span>
-          ${w.shield ? `<span class="gear-pill" title="Offhand">🛡 ${pretty(w.shield)}</span>` : ''}
+          <span class="gear-pill" title="Equipped Weapon (Visible 3D)">⚔ ${pretty(w.weapon)}</span>
           <span class="gear-pill" title="Tonics">🧪 ×${s.inventory.potions}</span>
         `;
+      }
+    }
+
+    // Epic 2: Allied Squadmates panel + Rival Raiders alive counter
+    const players = s.players ?? [];
+    const allies = players.filter((p) => p.isBot && p.team === 1);
+    const rivals = players.filter((p) => p.isBot && p.team >= 2);
+    const rivalsAlive = rivals.filter((p) => p.alive && !p.extracted).length;
+    this.raidersBox.classList.toggle('hidden', rivals.length === 0);
+    if (rivals.length > 0) {
+      this.raidersVal.textContent = `${rivalsAlive}/${rivals.length}`;
+    }
+
+    this.squadPanel.classList.toggle('hidden', allies.length === 0);
+    if (allies.length > 0) {
+      const squadSig = allies
+        .map((a) => `${a.actorId}:${Math.ceil(a.hp)}:${a.alive ? 1 : 0}:${a.downed ? 1 : 0}:${a.extracted ? 1 : 0}`)
+        .join('|');
+      if (squadSig !== this.lastSquadSignature) {
+        this.lastSquadSignature = squadSig;
+        this.squadPanel.innerHTML = allies
+          .map((a) => {
+            const pct = a.maxHp > 0 ? Math.max(0, Math.min(100, (a.hp / a.maxHp) * 100)) : 0;
+            const status = a.extracted
+              ? 'EXTRACTED'
+              : !a.alive
+                ? 'FALLEN'
+                : a.downed
+                  ? 'DOWNED'
+                  : `${Math.ceil(a.hp)} HP`;
+            return `
+              <div class="squad-row${!a.alive ? ' dead' : a.downed ? ' downed' : ''}">
+                <span class="squad-name">${a.name}</span>
+                <div class="squad-track"><div class="squad-fill" style="width:${pct.toFixed(1)}%"></div></div>
+                <span class="squad-stat">${status}</span>
+              </div>
+            `;
+          })
+          .join('');
       }
     }
 
@@ -592,21 +730,28 @@ export class RaidHud {
     if (prompt) this.promptEl.textContent = prompt;
 
     // Loot / Bag drawer
-    const showDrawer = Boolean(s.activeChest || s.bagOpen);
+    const showDrawer = Boolean(s.activeChest || s.activeBody || s.bagOpen);
     this.lootDrawer.classList.toggle('hidden', !showDrawer);
     if (showDrawer) {
-      this.renderLootDrawer(s.activeChest, s.inventory);
+      this.renderLootDrawer(s.activeChest, s.activeBody ?? null, s.inventory);
     }
   }
 
-  private renderLootDrawer(chest: ChestContainerInfo | null, inv: HeroInventoryInfo | null): void {
+  private renderLootDrawer(
+    chest: ChestContainerInfo | null,
+    body: BodyContainerInfo | null,
+    inv: HeroInventoryInfo | null
+  ): void {
     const chestSig = chest
       ? `C:${chest.index}:${chest.scanning}:${chest.slots.map((x) => `${x.slot}-${x.itemId}-${x.revealed}`).join(',')}`
       : 'C:none';
+    const bodySig = body
+      ? `D:${body.index}:${body.scanning}:${body.slots.map((x) => `${x.slot}-${x.itemId}-${x.revealed}`).join(',')}`
+      : 'D:none';
     const bagSig = inv
-      ? `B:${inv.bag.map((x) => `${x.slot}-${x.itemId}-${x.count}`).join(',')}:${inv.worn.weapon ?? ''}:${inv.worn.shield ?? ''}`
+      ? `B:${inv.bag.map((x) => `${x.slot}-${x.itemId}-${x.count}`).join(',')}:${inv.worn.weapon ?? ''}:${inv.worn.head ?? ''}:${inv.worn.body ?? ''}`
       : 'B:none';
-    const sig = `${chestSig}|${bagSig}`;
+    const sig = `${chestSig}|${bodySig}|${bagSig}`;
     if (sig === this.lastLootSignature) return;
     this.lastLootSignature = sig;
 
@@ -631,18 +776,39 @@ export class RaidHud {
           this.lootList.append(row);
         }
       }
+    } else if (body) {
+      this.lootTitle.textContent = body.scanning
+        ? `SEARCHING ${body.ownerName.toUpperCase()}…`
+        : `FALLEN RAIDER · ${body.ownerName.toUpperCase()}`;
+      if (body.slots.length === 0) {
+        this.lootList.append(el('div', 'loot-empty', 'Body has been picked clean'));
+      } else {
+        for (const item of body.slots) {
+          const row = el('div', `loot-row tier-${Math.min(5, Math.max(1, item.tier))}`);
+          if (!item.revealed) {
+            row.innerHTML = `<span class="loot-name dim">Searching kit…</span>`;
+          } else {
+            const nameEl = el('span', 'loot-name', `${item.displayName} (${item.value}g)`);
+            const takeBtn = el('button', 'pill-btn take-btn', 'Take');
+            takeBtn.type = 'button';
+            takeBtn.addEventListener('click', () => this.actions.onTakeBodyItem?.(body.index, item.slot));
+            row.append(nameEl, takeBtn);
+          }
+          this.lootList.append(row);
+        }
+      }
     } else {
-      this.lootTitle.textContent = 'DELVE PACK & 3D GEAR';
+      this.lootTitle.textContent = 'DELVE PACK & LOADOUT';
     }
 
     if (inv && inv.bag.length > 0) {
-      const divider = el('div', 'loot-subhead', 'PACK ITEMS (EQUIP UPDATES 3D RIG LIVE)');
+      const divider = el('div', 'loot-subhead', 'PACK (WEAPON SWAPS 3D RIG · ARMOR BOOSTS STATS)');
       this.lootList.append(divider);
       for (const item of inv.bag) {
         const row = el('div', `loot-row tier-${Math.min(5, Math.max(1, item.tier))}`);
         const label = item.count > 1 ? `${item.displayName} ×${item.count}` : item.displayName;
         row.append(el('span', 'loot-name', `${label} · ${item.value}g`));
-        if (item.wornSlot && item.wornSlot !== 'utility') {
+        if (item.wornSlot && item.wornSlot !== 'utility' && item.kind !== 'shield') {
           const eqBtn = el('button', 'pill-btn equip-btn', 'Equip');
           eqBtn.type = 'button';
           eqBtn.addEventListener('click', () => this.actions.onEquipBagSlot(item.slot));
@@ -650,8 +816,8 @@ export class RaidHud {
         }
         this.lootList.append(row);
       }
-    } else if (!chest) {
-      this.lootList.append(el('div', 'loot-empty', 'Pack empty — open chests in Pillar Hall, Reliquary, or Vault Sanctum'));
+    } else if (!chest && !body) {
+      this.lootList.append(el('div', 'loot-empty', 'Pack empty — loot chests or fallen rival raiders'));
     }
   }
 }

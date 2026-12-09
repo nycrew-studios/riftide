@@ -2,8 +2,25 @@
   "schema": 1,
   "notes": "The raid's rules (#601, epic #600; poses/README.md, raid.json). Every time is in ticks at 60 Hz, wall-clock: the tempo never scales it. bag_slots (at most 50: Dark and Darker's 10 x 5 bag, every item one slot), worn_slots (the sim's seventeen, in order, as Dark and Darker lays them out: the main weapon and the secondary (shield, a shield or a Ranger's quiver) with head and body between them, legs, hands, feet, back, necklace, ring and ring_2, utility to utility_6; decisions.md, 2026-11-14; #2263, 2026-12-06: the second weapon set, weapon_2 and shield_2, is gone, and a save that held one moves its items to the bag), stash_slots (the game's, #607: 240, Dark and Darker's 12 x 20 stash), container_slots (a chest's or a pile's, at most 16), loot_reach_m, pile_merge_m (#602: a drop joins the first pile this close to the feet with a free slot, else starts a new one; 1.0 m), timer_ticks (the raid's length: 72000 = 20 min, stages.md). seam: channel_ticks (the tear: 300, about 5 s, decisions.md), open_ticks (1200, about 20 s, decisions.md), shut_ticks (healed shut, 2 min), first_tear_tick (minute 5), reach_m (to tear, 2.5 m: the town's interact reach), extract_radius_m (1.5 m: a squad of four fits, squadmates passing through each other), sound_m and light_m (the game's; light 0 = seen floor-wide). run_through (#1796, Tarkov's Run Through; docs/areas/items-market.md, decided 2026-11-22): an extraction under min_raid_s of raid time, or (while a floor counts XP, #1020) with under min_raid_xp raid XP earned, brings every item home with its found-in-raid mark cleared, so a fast in-and-out cannot farm marked items for the market; 360 s (the first seam opens at minute 5) and 40 XP, provisional until a playtest; 0 turns a floor off. down (#836, Arc Raiders style, Pablo 2026-11-12): in a squad a player at 0 health goes down while a squadmate stands; bleed_ticks (the pool bleeds empty in 3600 = 60 s, #926), hp (the pool's health, 300: about 2 s of lights finish it), crawl_speed_mps (0.45, 2026-12-01 #2157, Pablo: \"slow it to 0.45\": the Rig v2 crawl clip's own pace, 0.6 m a 1.33 s cycle, so it plays at 1x; was 0.6, 1.34x and hurried), revive_ticks (holding F, 300 = 5 s, as the tear), revive_reach_m (2.0, between extract_radius_m and loot_reach_m), revive_hp_permille (250: it stands with a quarter of max_hp), give_up_hold_ticks (#1501: holding F this long while down gives up, 90 = 1.5 s; the game's hold, the sim acts on the give_up action); provisional but bleed_ticks and revive_ticks, tune after playing. channel_interrupts (#660): the commands that end a channel, the tear's and the revive's, as the player choosing to do something; key releases (LIGHT_RELEASE, GUARD_RELEASE, SKILL_RELEASE, SPRINT_RELEASE), holds (LIGHT_HOLD rides with LIGHT; SPRINT_HOLD moves the actor, which ends it as moved) and the walk flip (WALK_TOGGLE) are not on it and leave a channel running; command.h's names, an unknown one is refused. presets: a level's raid.preset merges one over this file before any override; test (#606, decisions.md): seams from second 0, a 3-minute raid, no Run Through. loop_test (#1854, docs/design/loop-spec.md): the friends' playtest raid, 12 minutes (43200) with the first tear at minute 3 (10800), every other number normal's; for later use; loop_short (#1854, loop-spec's short test map): 8 minutes (28800), first tear at minute 2 (7200), the Beehive Mini's (beehive_mini); test stays for automated checks. Numbers: #600's accepted defaults (Pablo, 2026-11-11). Unknown keys are refused.",
   "bag_slots": 50,
-  "worn_slots": ["weapon", "head", "body", "shield", "legs", "hands", "feet", "back", "necklace", "ring", "ring_2",
-                 "utility", "utility_2", "utility_3", "utility_4", "utility_5", "utility_6"],
+  "worn_slots": [
+    "weapon",
+    "head",
+    "body",
+    "shield",
+    "legs",
+    "hands",
+    "feet",
+    "back",
+    "necklace",
+    "ring",
+    "ring_2",
+    "utility",
+    "utility_2",
+    "utility_3",
+    "utility_4",
+    "utility_5",
+    "utility_6"
+  ],
   "stash_slots": 240,
   "container_slots": 16,
   "loot_reach_m": 2.5,
@@ -21,16 +38,30 @@
   },
   "weight": {
     "notes": "Carry weight (#1333, docs/areas/stats-and-weight.md; combat_core/src/weight.cpp). A player's carried mass is its worn gear, both weapons, the utility slots and the bag, each item's items.json mass_g times its count. Up to and including limit_g (30 kg, every class) nothing slows; above it walk, run and sprint drop to at_limit_permille at once, falling linearly to at_cap_permille at cap_g (42 kg) and staying there (the movement rule is #1334's). Weight never refuses a pickup: bag tiles stay the only refusal. Integers; cap_g above limit_g, at_cap_permille at most at_limit_permille. Unknown keys are refused."
-  },  "bulk": {
-    "body_points": { "light": 1, "medium": 3, "heavy": 5 },
+  },
+  "bulk": {
+    "body_points": {
+      "light": 1,
+      "medium": 3,
+      "heavy": 5
+    },
     "shield_points": 2,
     "bands": [
-      { "min_points": 3, "speed_permille": 970, "stamina_regen_permille": 950, "footstep_permille": 1100 },
-      { "min_points": 5, "speed_permille": 940, "stamina_regen_permille": 900, "footstep_permille": 1200 }
+      {
+        "min_points": 3,
+        "speed_permille": 970,
+        "stamina_regen_permille": 950,
+        "footstep_permille": 1100
+      },
+      {
+        "min_points": 5,
+        "speed_permille": 940,
+        "stamina_regen_permille": 900,
+        "footstep_permille": 1200
+      }
     ],
     "notes": "Armour bulk (#1334, docs/areas/stats-and-weight.md, decided 2026-11-18; combat_core/src/weight.cpp). Points: the chest piece's by its items.json armor_class (light 1, medium 3, heavy 5; only the chest piece counts) plus shield_points for the shield in the secondary slot (#1338; #2263: a Ranger's quiver adds none). Under the first band nothing changes; from a band's min_points run and sprint run at speed_permille (the walk does not), stamina recovers at stamina_regen_permille (after gear bonuses) and footsteps carry footstep_permille as far to other players (#1342; bots still hear only hits). Overweight (weight above) multiplies after the band: the heavy Swordmaster, 3.6 x 0.94 = 3.38 m/s, x 0.75 = 2.54 just over 30 kg, x 0.55 = 1.86 at 42 kg. Dodges, attack root motion, the downed crawl and stamina costs keep their own rules. Unknown keys are refused."
   },
-
   "bots": {
     "notes": "Bot players (#1014, docs/research/bot-players.md 3.1-3.3; combat_core/src/bots.cpp). Perception: sight_m and view_deg (round the bot's camera yaw, no rock between), hear_m (an actor in hit-stop, a hit or a guard just landed, is known whatever the view), memory_ticks (it walks to the last place it knew a target, 5 s). Fight: reach_m (it stands and attacks at this centre distance, inside the light's reach), whiff_m (a whiff swings from no farther), threat_m (an attack started farther away is not answered), guard_hold_ticks (the guard stays up this long after the answered attack's last active frame). levels: the doc's 3.3 proposals, Pablo's accepted defaults on #998 (2026-11-14): reaction_ticks 24 / 15 / 12 (400 / 250 / 200 ms), block (the guard raised at once; no parry since P2a, #1942), dodge (when it does not block), attack_every_ticks (its pause between attacks while free), chain_drop (ends a light chain), punish (attacks into a whiffed or blocked recovery), whiff (an attack due outside reach), finish_downed. Behaviour only: a bot has a player's health and damage; its kit is kits' (#1193), real items its body holds when it dies. Raid loop (#1015, combat_core/src/bots_raid.cpp), with no opponent known: roam_room_ticks and roam_arrive_m (it heads for a room centre, round rock, until this close or this long, then the next room by its rng); loot_every_ticks (one take, or one tear, this often), loot_min_value (it takes potions, and items worth at least this: the best first, so the test chest gives it 6 items, not a bag of junk), loot_stand_m (it walks this close to a chest or body it sees: inside loot_reach_m); heal_below_permille and heal_safe_ticks (it drinks a tonic below half health once nothing has hit it for 1 s, fighting or not); leave_below_permille and extract_after_ticks (below a quarter health, past 10 min or with a full bag it walks to the nearest seam not shut), seam_stand_m (it stands this close to tear it: inside seam.extract_radius_m, so the opening takes it). Down, it crawls to the nearest seam. Skills and the wizard bot (#1016, combat_core/src/bots_cast.cpp; commands by id, so the sword and the wizard share them): levels.*.skill_permille (per attack due in reach, a skill by the level's skills weights among those off cooldown and paid; easy none; the skills are the kind's Q, E and R since skills_v2 P3a, a bot has no bar, and a key that holds a charge is tapped), break_guard_permille (hard: a raised guard seen reaction_ticks ago in reach, the kind's guard breaker, once per guard), close_gap_permille (hard: once per approach from beyond reach_m within gap_m, the gap closer SKILL_E: its 3 m lunge plus reach), aim_error_deg 12 / 6 / 2.5 (the doc's 3.3: a cast's yaw and pitch are each off by up to this, drawn per cast). A caster (its kind's light fires a projectile: the wizard) keeps between keep_min_m and keep_max_m (backing away facing its target, walking at it beyond), blinks away (SKILL_E) from a melee opponent inside blink_m, casts by the casts weights (light, spells) or its skills, each only within cast_range_m (inside each projectile's flight and each hazard's reach), aimed at aim_chest_m above the target's feet (a ground-aimed spell at its feet), and blocks as the sword bot does. Provisional: tune after playing. Unknown keys are refused.",
     "sight_m": 20,
@@ -56,40 +87,150 @@
     "keep_max_m": 9.0,
     "blink_m": 3.0,
     "aim_chest_m": 1.2,
-    "casts": { "LIGHT": 50, "SPELL_1": 20, "SPELL_2": 10, "SPELL_3": 5 },
-    "cast_range_m": { "LIGHT": 14, "SPELL_1": 12, "SPELL_2": 11, "SPELL_3": 6.5, "SKILL_Q": 12, "SKILL_R": 3.0 },
+    "casts": {
+      "LIGHT": 50,
+      "SPELL_1": 20,
+      "SPELL_2": 10,
+      "SPELL_3": 5
+    },
+    "cast_range_m": {
+      "LIGHT": 14,
+      "SPELL_1": 12,
+      "SPELL_2": 11,
+      "SPELL_3": 6.5,
+      "SKILL_Q": 12,
+      "SKILL_R": 3.0
+    },
     "kits": {
       "notes": "#1193: what a bot of each player kind wears and carries into a raid, as real items (combat_core/include/combat/bot_kit.h): its class's weapon and the armour set its figure is drawn in, and a tonic and a trinket in its bag. All of it is on its body when it dies. The sword's warden pieces count as armour (#1335: iron_barbute 2.40 and wardens_brigandine 4.80 with the Warden's limbs, 11.40 in all: it takes 89 % of a hit); the wizard's and the huntress's sets are tier 3 light (7.41: 93 %).",
       "player": {
-        "worn": { "weapon": "charter_sword", "head": "iron_barbute", "body": "wardens_brigandine", "legs": "wardens_greaves", "hands": "wardens_gauntlets", "feet": "wardens_sabatons" },
-        "bag": ["healing_potion", "marrow_shard"]
+        "worn": {
+          "weapon": "charter_longsword",
+          "head": "iron_barbute",
+          "body": "wardens_brigandine",
+          "legs": "wardens_greaves",
+          "hands": "wardens_gauntlets",
+          "feet": "wardens_sabatons"
+        },
+        "bag": [
+          "healing_potion",
+          "marrow_shard"
+        ]
       },
       "wizard": {
-        "worn": { "weapon": "wizard_staff", "head": "wizard_headpiece", "body": "wizard_robes", "legs": "wizard_trousers", "hands": "wizard_cuffs", "feet": "wizard_boots" },
-        "bag": ["healing_potion", "marrow_shard"]
+        "worn": {
+          "weapon": "wizard_staff",
+          "head": "wizard_headpiece",
+          "body": "wizard_robes",
+          "legs": "wizard_trousers",
+          "hands": "wizard_cuffs",
+          "feet": "wizard_boots"
+        },
+        "bag": [
+          "healing_potion",
+          "marrow_shard"
+        ]
       },
       "z_archer": {
-        "worn": { "weapon": "archer_bow", "head": "archer_hood", "body": "archer_outfit", "legs": "archer_breeches", "hands": "archer_bracers", "feet": "archer_boots" },
-        "bag": ["healing_potion", "marrow_shard"]
+        "worn": {
+          "weapon": "archer_bow",
+          "head": "archer_hood",
+          "body": "archer_outfit",
+          "legs": "archer_breeches",
+          "hands": "archer_bracers",
+          "feet": "archer_boots"
+        },
+        "bag": [
+          "healing_potion",
+          "marrow_shard"
+        ]
       },
       "z_assassin": {
-        "worn": { "weapon": "assassin_dagger" },
-        "bag": ["healing_potion", "marrow_shard"]
+        "worn": {
+          "weapon": "assassin_dagger"
+        },
+        "bag": [
+          "healing_potion",
+          "marrow_shard"
+        ]
       },
       "z_spear": {
-        "worn": { "weapon": "spear_warrior_spear" },
-        "bag": ["healing_potion", "marrow_shard"]
+        "worn": {
+          "weapon": "spear_warrior_spear"
+        },
+        "bag": [
+          "healing_potion",
+          "marrow_shard"
+        ]
       }
     },
     "levels": {
-      "easy": { "reaction_ticks": 24, "block_permille": 250, "dodge_permille": 100, "attack_every_ticks": 45, "chain_drop_permille": 500, "punish_permille": 0, "whiff_permille": 300, "finish_downed": false, "skill_permille": 0, "skills": { "SKILL_Q": 0, "SKILL_E": 0, "SKILL_R": 0 }, "break_guard_permille": 0, "close_gap_permille": 0, "aim_error_deg": 12 },
-      "normal": { "reaction_ticks": 15, "block_permille": 500, "dodge_permille": 250, "attack_every_ticks": 25, "chain_drop_permille": 250, "punish_permille": 300, "whiff_permille": 150, "finish_downed": true, "skill_permille": 250, "skills": { "SKILL_Q": 25, "SKILL_E": 20, "SKILL_R": 25 }, "break_guard_permille": 0, "close_gap_permille": 0, "aim_error_deg": 6 },
-      "hard": { "reaction_ticks": 12, "block_permille": 750, "dodge_permille": 400, "attack_every_ticks": 15, "chain_drop_permille": 100, "punish_permille": 700, "whiff_permille": 50, "finish_downed": true, "skill_permille": 350, "skills": { "SKILL_Q": 25, "SKILL_E": 20, "SKILL_R": 25 }, "break_guard_permille": 800, "close_gap_permille": 500, "aim_error_deg": 2.5 }
+      "easy": {
+        "reaction_ticks": 24,
+        "block_permille": 0,
+        "dodge_permille": 150,
+        "attack_every_ticks": 45,
+        "chain_drop_permille": 500,
+        "punish_permille": 0,
+        "whiff_permille": 300,
+        "finish_downed": false,
+        "skill_permille": 0,
+        "skills": {
+          "SKILL_Q": 0,
+          "SKILL_E": 0,
+          "SKILL_R": 0
+        },
+        "break_guard_permille": 0,
+        "close_gap_permille": 0,
+        "aim_error_deg": 12
+      },
+      "normal": {
+        "reaction_ticks": 15,
+        "block_permille": 0,
+        "dodge_permille": 350,
+        "attack_every_ticks": 25,
+        "chain_drop_permille": 250,
+        "punish_permille": 300,
+        "whiff_permille": 150,
+        "finish_downed": true,
+        "skill_permille": 250,
+        "skills": {
+          "SKILL_Q": 25,
+          "SKILL_E": 20,
+          "SKILL_R": 25
+        },
+        "break_guard_permille": 0,
+        "close_gap_permille": 0,
+        "aim_error_deg": 6
+      },
+      "hard": {
+        "reaction_ticks": 12,
+        "block_permille": 0,
+        "dodge_permille": 550,
+        "attack_every_ticks": 15,
+        "chain_drop_permille": 100,
+        "punish_permille": 700,
+        "whiff_permille": 50,
+        "finish_downed": true,
+        "skill_permille": 350,
+        "skills": {
+          "SKILL_Q": 25,
+          "SKILL_E": 20,
+          "SKILL_R": 25
+        },
+        "break_guard_permille": 0,
+        "close_gap_permille": 500,
+        "aim_error_deg": 2.5
+      }
     }
   },
   "search": {
     "notes": "Searching (#1010, Tarkov's per-item scan, Pablo 2026-11-14; combat_core/src/search.cpp): a chest or a body (a monster's or a player's) opens at once within loot_reach_m, then reveals its items one at a time in slot order, each over item_frames (36 = 0.6 s); an empty place scans empty_frames (36) and then shows nothing. Only a revealed item can be taken. Closing it (close, leaving the reach, a hit, a command on channel_interrupts) keeps what was revealed for that player and drops the item being scanned. kind_permille scales both per kind of place (chest, monster_body, player_body; rounded half up, at least 1 frame). References: Tarkov about 0.3-1.5 s an item, Arc Raiders about 1 s. Provisional until Pablo plays it. Unknown keys are refused.",
-    "kind_permille": { "chest": 1000, "monster_body": 1000, "player_body": 1000 }
+    "kind_permille": {
+      "chest": 1000,
+      "monster_body": 1000,
+      "player_body": 1000
+    }
   },
   "objectives": {
     "notes": "The Weeping Falls objectives (#1209, epic #1208; docs/areas/dungeon-falls-objectives.md and its edge cases; combat_core/include/combat/objectives.h). Only a level whose raid block has an objectives block uses them. interact_reach_m (2.0, as down.revive_reach_m; edge case 54: a radius of at least 1.5 m, never a spot): how close a player channels a place. lever_channel_ticks (180 = 3 s, from Dark and Darker's 1-2 s portal opening and our 5 s seam) and door_open_ticks (3600 = 60 s, Adil 2026-11-15: the keep gate closes 60 s after each pull). hold_ticks (1800 = 30 s, Deep Rock Galactic's uplink hold) inside hold_radius_m (6). reliquary_channel_ticks (2700 = 45 s, Hunt's about 3 min banish scaled to a 20 min raid); hit_pause_ticks (60 = 1 s a hit, edge case 25). toll_cooldown_ticks (900 = 15 s, edge cases 30 and 53) and toll_marker_ticks (600 = 10 s, the game's compass mark). sigil_return_ticks (1800 = 30 s, D1) and sigil_pulse_ticks (1800 = 30 s, edge case 6). spawn_cutoff_tick (28800 = minute 8, D6). carry_speed_permille (750: the clapper carrier at 75 % run speed) and carry_toll_ground_ticks (600 = 10 s, edge case 43). Provisional until Adil plays it. Unknown keys are refused.",
@@ -108,13 +249,54 @@
     "carry_speed_permille": 750,
     "carry_toll_ground_ticks": 600
   },
-  "channel_interrupts": ["LIGHT", "GUARD", "SKILL_Q", "SKILL_E", "SKILL_R", "SKILL_SQ", "SKILL_SE", "SKILL_SR",
-    "DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "DODGE_FORWARD", "BACKSTEP_SLASH", "JUMP", "TONIC",
-    "SPELL_1", "SPELL_2", "SPELL_3", "ROLL_LEFT", "ROLL_RIGHT", "ROLL_BACK", "ROLL_FORWARD", "LEAVE"],
+  "channel_interrupts": [
+    "LIGHT",
+    "GUARD",
+    "SKILL_Q",
+    "SKILL_E",
+    "SKILL_R",
+    "SKILL_SQ",
+    "SKILL_SE",
+    "SKILL_SR",
+    "DODGE_LEFT",
+    "DODGE_RIGHT",
+    "DODGE_BACK",
+    "DODGE_FORWARD",
+    "BACKSTEP_SLASH",
+    "JUMP",
+    "TONIC",
+    "SPELL_1",
+    "SPELL_2",
+    "SPELL_3",
+    "ROLL_LEFT",
+    "ROLL_RIGHT",
+    "ROLL_BACK",
+    "ROLL_FORWARD",
+    "LEAVE"
+  ],
   "presets": {
     "normal": {},
-    "test": { "timer_ticks": 10800, "seam": { "first_tear_tick": 0 }, "run_through": { "min_raid_s": 0, "min_raid_xp": 0 } },
-    "loop_test": { "timer_ticks": 43200, "seam": { "first_tear_tick": 10800 } },
-    "loop_short": { "timer_ticks": 28800, "seam": { "first_tear_tick": 7200 } }
+    "test": {
+      "timer_ticks": 10800,
+      "seam": {
+        "first_tear_tick": 0
+      },
+      "run_through": {
+        "min_raid_s": 0,
+        "min_raid_xp": 0
+      }
+    },
+    "loop_test": {
+      "timer_ticks": 43200,
+      "seam": {
+        "first_tear_tick": 10800
+      }
+    },
+    "loop_short": {
+      "timer_ticks": 28800,
+      "seam": {
+        "first_tear_tick": 7200
+      }
+    }
   }
 }

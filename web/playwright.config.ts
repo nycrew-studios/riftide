@@ -1,12 +1,15 @@
 import { defineConfig } from '@playwright/test';
 
+const PORT = Number(process.env.PLAYWRIGHT_PORT || 4173);
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+
 export default defineConfig({
   testDir: './tests',
   testMatch: 'visual.spec.ts',
   timeout: 60000,
   retries: 0,
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: BASE_URL,
     headless: true,
     launchOptions: {
       executablePath: '/usr/bin/chromium',
@@ -19,9 +22,9 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'npx vite preview --port 4173 --host 127.0.0.1',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
+    command: `npx vite preview --port ${PORT} --host 127.0.0.1`,
+    url: BASE_URL,
+    reuseExistingServer: !process.env.CI && !process.env.PLAYWRIGHT_PORT,
     timeout: 30000,
   },
 });

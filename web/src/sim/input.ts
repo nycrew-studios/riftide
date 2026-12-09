@@ -19,7 +19,7 @@ export class UnifiedInput {
   private readonly keys = new Set<string>();
   private readonly mouseHeld = new Set<number>();
   private queuedMask = 0;
-  private guardWasHeld = false;
+  private heavyWasHeld = false;
   private lightWasHeld = false;
   private pointerNdc = new THREE.Vector2(0, 0);
   private pointerActive = false;
@@ -32,7 +32,7 @@ export class UnifiedInput {
   private touchAimX = 0;
   private touchAimZ = -1;
   private touchAttackHeld = false;
-  private touchGuardHeld = false;
+  private touchHeavyHeld = false;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -61,7 +61,7 @@ export class UnifiedInput {
       this.touchMoveX = 0;
       this.touchMoveZ = 0;
       this.touchAttackHeld = false;
-      this.touchGuardHeld = false;
+      this.touchHeavyHeld = false;
     }
   }
 
@@ -86,13 +86,13 @@ export class UnifiedInput {
     this.touchAttackHeld = held;
   }
 
-  setTouchGuard(held: boolean): void {
-    if (held && !this.touchGuardHeld) {
-      this.queueCmd(CMD.GUARD);
-    } else if (!held && this.touchGuardHeld) {
-      this.queueCmd(CMD.GUARD_RELEASE);
+  setTouchHeavy(held: boolean): void {
+    if (held && !this.touchHeavyHeld) {
+      this.queueCmd(CMD.HEAVY);
+    } else if (!held && this.touchHeavyHeld) {
+      this.queueCmd(CMD.HEAVY_RELEASE);
     }
-    this.touchGuardHeld = held;
+    this.touchHeavyHeld = held;
   }
 
   queueCmd(cmd: number): void {
@@ -171,14 +171,14 @@ export class UnifiedInput {
     }
     this.lightWasHeld = lightHeld;
 
-    // Sustained RMB / Touch guard
-    const guardHeld = this.mouseHeld.has(2) || this.touchGuardHeld;
-    if (guardHeld && !this.guardWasHeld) {
-      cmdMask |= 1 << CMD.GUARD;
-    } else if (!guardHeld && this.guardWasHeld) {
-      cmdMask |= 1 << CMD.GUARD_RELEASE;
+    // Sustained RMB / Touch Heavy Attack (supports charge hold + release; no blocking)
+    const heavyHeld = this.mouseHeld.has(2) || this.touchHeavyHeld;
+    if (heavyHeld && !this.heavyWasHeld) {
+      cmdMask |= 1 << CMD.HEAVY;
+    } else if (!heavyHeld && this.heavyWasHeld) {
+      cmdMask |= 1 << CMD.HEAVY_RELEASE;
     }
-    this.guardWasHeld = guardHeld;
+    this.heavyWasHeld = heavyHeld;
 
     return {
       moveX,
@@ -322,7 +322,7 @@ export class UnifiedInput {
       this.pointerActive = true;
       this.mouseHeld.add(e.button);
       if (e.button === 0) this.queueCmd(CMD.LIGHT);
-      if (e.button === 2) this.queueCmd(CMD.GUARD);
+      if (e.button === 2) this.queueCmd(CMD.HEAVY);
     });
 
     window.addEventListener('pointerup', (e) => {

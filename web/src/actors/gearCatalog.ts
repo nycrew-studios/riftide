@@ -58,43 +58,43 @@ function buildMergedGear(parts: PartSpec[]): THREE.BufferGeometry {
 // WEAPONS (grip at origin, blade/shaft extends along local +Y)
 // ============================================================================
 
-function makeArmingSword(tier: 1 | 2 | 3): THREE.BufferGeometry {
-  const bladeCol = tier === 1 ? '#d0dae6' : tier === 2 ? '#e4edf7' : '#f7e5a8';
-  const bolsterCol = tier === 1 ? '#647082' : tier === 2 ? '#8ca0ba' : '#a869f0';
+function makeHeavyLongsword(tier: 1 | 2 | 3): THREE.BufferGeometry {
+  // Two-handed heavy longsword / greatsword proportions (extended grip, bold crossguard, long diamond blade)
+  const bladeCol = tier === 1 ? '#cfd8e4' : tier === 2 ? '#e5eef8' : '#f7e5a8';
+  const bolsterCol = tier === 1 ? '#5e6b7d' : tier === 2 ? '#8ca0ba' : '#a869f0';
   const guardCol = tier === 1 ? '#8c7a5b' : tier === 2 ? '#cfa24e' : '#f2c14e';
-  const gripCol = tier === 1 ? '#593b24' : tier === 2 ? '#c7bba8' : '#3a224d';
-  const bladeLen = tier === 1 ? 1.18 : tier === 2 ? 1.28 : 1.44;
-  const bladeW = tier === 1 ? 0.18 : tier === 2 ? 0.20 : 0.23;
+  const gripCol = tier === 1 ? '#4d311d' : tier === 2 ? '#2c2938' : '#3a224d';
+  const bladeLen = tier === 1 ? 1.42 : tier === 2 ? 1.54 : 1.72;
+  const bladeW = tier === 1 ? 0.21 : tier === 2 ? 0.23 : 0.27;
 
-  // Crisp faceted diamond-cross-section blade (bold readable silhouette, zero Z-fighting overlap!)
-  const mainBlade = new THREE.CylinderGeometry(bladeW * 0.50, bladeW * 0.68, bladeLen, 4);
+  const mainBlade = new THREE.CylinderGeometry(bladeW * 0.48, bladeW * 0.72, bladeLen, 4);
   mainBlade.rotateY(Math.PI * 0.25);
-  mainBlade.scale(1.0, 1.0, 0.42);
+  mainBlade.scale(1.0, 1.0, 0.40);
 
-  const bladeTip = new THREE.ConeGeometry(bladeW * 0.50, 0.30, 4);
+  const bladeTip = new THREE.ConeGeometry(bladeW * 0.48, 0.36, 4);
   bladeTip.rotateY(Math.PI * 0.25);
-  bladeTip.scale(1.0, 1.0, 0.42);
+  bladeTip.scale(1.0, 1.0, 0.40);
 
   const parts: PartSpec[] = [
-    // Pommel
-    { geo: new THREE.OctahedronGeometry(0.085, 0), color: guardCol, pos: [0, -0.18, 0] },
-    // Grip
-    { geo: new THREE.CylinderGeometry(0.045, 0.050, 0.30, 6), color: gripCol, pos: [0, 0.0, 0] },
-    // Bold Crossguard
-    { geo: new THREE.BoxGeometry(tier === 3 ? 0.50 : 0.42, 0.09, 0.12), color: guardCol, pos: [0, 0.16, 0] },
-    // Clean non-overlapping ricasso/bolster block
-    { geo: new THREE.BoxGeometry(bladeW * 0.88, 0.14, 0.095), color: bolsterCol, pos: [0, 0.25, 0] },
-    // Faceted beveled diamond blade
-    { geo: mainBlade, color: bladeCol, pos: [0, 0.31 + bladeLen * 0.5, 0] },
-    // Faceted blade tip
-    { geo: bladeTip, color: bladeCol, pos: [0, 0.31 + bladeLen + 0.15, 0] },
+    // Heavy counterbalance pommel
+    { geo: new THREE.OctahedronGeometry(0.10, 0), color: guardCol, pos: [0, -0.34, 0] },
+    // Extended two-handed leather-wrapped hilt
+    { geo: new THREE.CylinderGeometry(0.048, 0.054, 0.48, 6), color: gripCol, pos: [0, -0.08, 0] },
+    // Wide two-handed crossguard
+    { geo: new THREE.BoxGeometry(tier === 3 ? 0.62 : 0.52, 0.10, 0.13), color: guardCol, pos: [0, 0.18, 0] },
+    // Ricasso / fuller bolster
+    { geo: new THREE.BoxGeometry(bladeW * 0.90, 0.18, 0.10), color: bolsterCol, pos: [0, 0.29, 0] },
+    // Faceted heavy longsword blade
+    { geo: mainBlade, color: bladeCol, pos: [0, 0.38 + bladeLen * 0.5, 0] },
+    // Faceted tip
+    { geo: bladeTip, color: bladeCol, pos: [0, 0.38 + bladeLen + 0.18, 0] },
   ];
 
   if (tier === 3) {
-    // Winged gilded quillons for T3-T5 greatswords / foundry blades
+    // Winged gilded quillons & runic fuller accents for T3-T5 greatswords
     parts.push(
-      { geo: new THREE.ConeGeometry(0.07, 0.20, 4), color: '#ffd966', pos: [0.27, 0.22, 0], rot: [0, 0, -0.45] },
-      { geo: new THREE.ConeGeometry(0.07, 0.20, 4), color: '#ffd966', pos: [-0.27, 0.22, 0], rot: [0, 0, 0.45] }
+      { geo: new THREE.ConeGeometry(0.08, 0.24, 4), color: '#ffd966', pos: [0.33, 0.25, 0], rot: [0, 0, -0.45] },
+      { geo: new THREE.ConeGeometry(0.08, 0.24, 4), color: '#ffd966', pos: [-0.33, 0.25, 0], rot: [0, 0, 0.45] }
     );
   }
   return buildMergedGear(parts);
@@ -359,10 +359,10 @@ function makeLamplighterCowl(): THREE.BufferGeometry {
 const geometryCache = new Map<string, THREE.BufferGeometry>();
 
 const BUILDERS: Record<string, () => THREE.BufferGeometry> = {
-  // Swords
-  sword_t1: () => makeArmingSword(1),
-  sword_t2: () => makeArmingSword(2),
-  sword_t3: () => makeArmingSword(3),
+  // 2H Heavy Longswords / Greatswords
+  sword_t1: () => makeHeavyLongsword(1),
+  sword_t2: () => makeHeavyLongsword(2),
+  sword_t3: () => makeHeavyLongsword(3),
   // Bows
   bow_t1: () => makeBow(false),
   bow_t3: () => makeBow(true),
@@ -422,9 +422,9 @@ const GEAR_COLORS: Record<string, string> = {
 };
 
 const WEAPON_TIP_Y: Record<string, number> = {
-  sword_t1: 1.48,
-  sword_t2: 1.58,
-  sword_t3: 1.75,
+  sword_t1: 1.72,
+  sword_t2: 1.84,
+  sword_t3: 2.02,
   bow_t1: 0.95,
   bow_t3: 1.05,
   staff_t1: 1.68,
@@ -538,6 +538,14 @@ export function resolveGearKey(itemId: string, slot: GearSlot, classOrKind: stri
     if (kind.includes('archer') || kind.includes('ranger')) return 'bow_t1';
     if (kind.includes('wiz') || kind.includes('mage')) return 'staff_t1';
     return 'sword_t1';
+  }
+
+  // Epic 1 (Arc Raiders rule): Player characters NEVER swap offhand/shield or headgear meshes —
+  // character body appearance stays fixed to the class/skin; ONLY equipped weapons visually swap.
+  const isPlayerClass =
+    kind === 'player' || kind === 'z_archer' || kind === 'wizard' || kind === 'sword';
+  if (isPlayerClass) {
+    return '';
   }
 
   if (slot === 'offhand') {

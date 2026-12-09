@@ -368,4 +368,29 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     expect(tracker.errors).toEqual([]);
   });
+
+  test('Gate 9: 2H Swordmaster, Weapon-Only Visuals, Allied Squadmate & Rival Bot Raiders', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=sunken_vault&allies=1&rivals=2&botLevel=normal');
+    await waitForRiftide(page);
+
+    const botTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 1, rivalCount: 2, difficulty: 'normal' });
+      api.setTorchFog(false);
+      api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 1 }); // RMB Heavy Attack!
+      api.renderNow();
+      return api.getTelemetry();
+    });
+
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate9-bots-pvp-1280x720.png') });
+
+    expect(botTel.players.length).toBe(4); // hero + 1 ally + 2 rivals
+    expect(botTel.inventory?.worn.weapon).toBe('charter_longsword');
+    expect(botTel.inventory?.worn.shield).toBeUndefined();
+    expect(tracker.errors).toEqual([]);
+  });
 });

@@ -7,6 +7,7 @@ export const CLASS_META: Record<
     title: string;
     subtitle: string;
     weaponLabel: string;
+    heavyLabel: string;
     colorHex: string;
     accentHex: string;
     starterWeapon: string;
@@ -18,22 +19,24 @@ export const CLASS_META: Record<
 > = {
   player: {
     id: 'player',
-    title: 'Sword & Shield',
-    subtitle: 'Vanguard · Guard & Poise',
-    weaponLabel: 'Charter Sword + Buckler',
+    title: 'Swordmaster',
+    subtitle: '2H Vanguard · Heavy Longsword',
+    weaponLabel: 'Heavy Longsword (2H)',
+    heavyLabel: 'Heavy Cleave',
     colorHex: '#d4a656',
     accentHex: '#e6c278',
-    starterWeapon: 'charter_sword',
-    starterShield: 'delvers_buckler',
+    starterWeapon: 'charter_longsword',
+    starterShield: '',
     starterHead: 'iron_barbute',
     starterBody: 'wardens_brigandine',
-    skills: { q: 'Leaping Strike', e: 'Guard Break', r: 'Whirling Blade' },
+    skills: { q: 'Leaping Strike', e: 'Sunder Break', r: 'Whirling Blade' },
   },
   z_archer: {
     id: 'z_archer',
     title: 'Ranger',
     subtitle: 'Emerald Huntress · Precision',
-    weaponLabel: 'Huntress Bow + Quiver',
+    weaponLabel: 'Huntress Bow',
+    heavyLabel: 'Power Shot',
     colorHex: '#4ec28c',
     accentHex: '#7de0ae',
     starterWeapon: 'archer_bow',
@@ -47,6 +50,7 @@ export const CLASS_META: Record<
     title: 'Mage',
     subtitle: 'Arcane Scholar · Pyromancy',
     weaponLabel: 'Wizard Staff',
+    heavyLabel: 'Arcane Lance',
     colorHex: '#7d8eff',
     accentHex: '#ff8a4c',
     starterWeapon: 'wizard_staff',
@@ -60,6 +64,10 @@ export const CLASS_META: Record<
 /** Mirrors combat_core/include/combat/command.h */
 export const CMD = {
   LIGHT: 0,
+  /** RMB Heavy Attack (reclaimed from legacy GUARD slot 1 — no blocking in Riftide) */
+  HEAVY: 1,
+  HEAVY_RELEASE: 2,
+  /** Legacy numeric aliases kept for replay/test compatibility */
   GUARD: 1,
   GUARD_RELEASE: 2,
   SKILL_Q: 3,
@@ -309,6 +317,55 @@ export interface ChestContainerInfo {
   slots: ItemSlotInfo[];
 }
 
+export interface BodyContainerInfo {
+  index: number;
+  ownerSlot: number;
+  ownerName: string;
+  team: number;
+  x: number;
+  z: number;
+  opened: boolean;
+  scanning: boolean;
+  slots: ItemSlotInfo[];
+}
+
+export type BotDifficulty = 'easy' | 'normal' | 'hard';
+
+export interface BotSpawnSpec {
+  kind: PlayerClassId;
+  team: number;
+  level: BotDifficulty;
+  name: string;
+  x: number;
+  z: number;
+  yawDeg: number;
+}
+
+export interface BotRaidConfig {
+  allyCount: number;
+  rivalCount: number;
+  difficulty: BotDifficulty;
+}
+
+export interface PlayerRosterEntry {
+  actorId: number;
+  playerSlot: number;
+  name: string;
+  team: number;
+  isBot: boolean;
+  botLevel: string;
+  kind: string;
+  weaponId: string;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  downed: boolean;
+  extracted: boolean;
+  botGoal: string;
+  x: number;
+  z: number;
+}
+
 export interface HeroInventoryInfo {
   worn: Record<string, string>; // slotName -> itemName
   bag: ItemSlotInfo[];
@@ -329,7 +386,7 @@ export interface SimBridge {
   ready: boolean;
   init(posesBundleJson: string): void;
   loadLevel(arenaJson: string): void;
-  startRaid(classKind: PlayerClassId, seed?: number): number;
+  startRaid(classKind: PlayerClassId, seed?: number, bots?: BotSpawnSpec[]): number;
   setInputAndStep(heroId: number, input: FrameInput): void;
   pushRaidAction(
     actorId: number,
@@ -352,6 +409,8 @@ export interface SimBridge {
   lineClear(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r?: number): boolean;
   getSeams(): SeamInfo[];
   getChestInfo(heroId: number, chestIdx: number): ChestContainerInfo;
+  getBodies(heroId: number): BodyContainerInfo[];
+  getPlayers(): PlayerRosterEntry[];
   getHeroInventory(heroId: number): HeroInventoryInfo;
   getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number };
   getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen';

@@ -350,9 +350,16 @@ export class GltfActorLibrary {
         }
         obj.material = mat;
         mat.userData.origColorHex = mat.color.getHex();
-        mat.userData.origEmissiveHex = mat.userData.baseEmissiveHex ?? mat.emissive.getHex();
-        mat.userData.origEmissiveIntensity =
-          mat.userData.baseEmissiveIntensity ?? mat.emissiveIntensity;
+        const origEmHex =
+          typeof mat.userData.baseEmissiveHex === 'number'
+            ? mat.userData.baseEmissiveHex
+            : mat.emissive.getHex();
+        const hasBakedEmissive = Boolean(mat.emissiveMap || origEmHex !== 0);
+        mat.userData.hasBakedEmissive = hasBakedEmissive;
+        mat.userData.origEmissiveHex = hasBakedEmissive ? origEmHex : 0x000000;
+        mat.userData.origEmissiveIntensity = hasBakedEmissive
+          ? (mat.userData.baseEmissiveIntensity ?? mat.emissiveIntensity)
+          : 0;
         mat.userData.isWeaponMat =
           lowerName.includes('weapon') ||
           lowerName.includes('sword') ||
@@ -656,9 +663,10 @@ export function syncGltfActorWeapon(
 export function applyGltfActorSkin(inst: GltfActorInstance, skinId: string): void {
   inst.skinId = skinId;
   const skin = getSkinById(skinId);
-  const bodyTint = new THREE.Color(skin?.bodyTintHex ?? '#ffffff');
-  const weaponTint = new THREE.Color(skin?.weaponTintHex ?? '#ffffff');
-  const emissiveColor = skin ? new THREE.Color(skin.emissiveHex) : null;
+  const isDefaultSkin = !skin || skin.id.endsWith(':default');
+  const bodyTint = new THREE.Color(isDefaultSkin ? '#ffffff' : (skin.bodyTintHex ?? '#ffffff'));
+  const weaponTint = new THREE.Color(isDefaultSkin ? '#ffffff' : (skin.weaponTintHex ?? '#ffffff'));
+  const emissiveColor = !isDefaultSkin && skin ? new THREE.Color(skin.emissiveHex) : null;
 
   for (const mat of inst.materials) {
     const origColor =
@@ -667,15 +675,16 @@ export function applyGltfActorSkin(inst: GltfActorInstance, skinId: string): voi
     const isWeapon = Boolean(mat.userData.isWeaponMat);
     mat.color.multiply(isWeapon ? weaponTint : bodyTint);
 
+    const hasBakedEmissive = Boolean(mat.userData.hasBakedEmissive);
     const origEmHex =
       typeof mat.userData.origEmissiveHex === 'number' ? mat.userData.origEmissiveHex : 0x000000;
     const origEmInt =
       typeof mat.userData.origEmissiveIntensity === 'number' ? mat.userData.origEmissiveIntensity : 0;
 
-    if (skin && emissiveColor && isWeapon && skin.emissiveBoost > 0.15) {
+    if (!isDefaultSkin && skin && emissiveColor && isWeapon && skin.emissiveBoost > 0.15) {
       mat.userData.baseEmissiveHex = emissiveColor.getHex();
-      mat.userData.baseEmissiveIntensity = Math.max(origEmInt, skin.emissiveBoost);
-    } else if (skin && emissiveColor && origEmInt > 0.5) {
+      mat.userData.baseEmissiveIntensity = Math.max(origEmInt, skin.emissiveBoost * 0.45);
+    } else if (!isDefaultSkin && skin && emissiveColor && hasBakedEmissive && origEmInt > 0.5) {
       mat.userData.baseEmissiveHex = emissiveColor.getHex();
       mat.userData.baseEmissiveIntensity = origEmInt;
     } else {
@@ -698,9 +707,9 @@ export function applyGltfActorSkin(inst: GltfActorInstance, skinId: string): voi
       const wm = inst.swappedWeaponMesh.material as THREE.MeshStandardMaterial;
       wm.color.setHex((wm.userData.origColorHex as number) ?? 0xffffff);
       wm.color.multiply(weaponTint);
-      if (skin && emissiveColor && skin.emissiveBoost > 0.15) {
+      if (!isDefaultSkin && skin && emissiveColor && skin.emissiveBoost > 0.15) {
         wm.emissive.copy(emissiveColor);
-        wm.emissiveIntensity = skin.emissiveBoost * 0.55;
+        wm.emissiveIntensity = skin.emissiveBoost * 0.45;
       } else {
         wm.emissive.setHex(0x000000);
         wm.emissiveIntensity = 0;

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { applyGltfActorSkin, type GltfActorInstance } from '../src/actors/gltfActors';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { COSMETIC_SKINS, getSkinsForClass, resolveEquippedSkinId } from '../src/meta/skinsCatalog';
@@ -73,5 +75,28 @@ describe('Epic 7: Zero-Stat Cosmetic Skins Locker & Bespoke SVG Iconography', ()
     expect(crest).toContain('<svg');
     expect(crest).toContain('#5a1e24'); // crimson_oath primary color
     expect(crest).toContain('#e86a4c'); // crimson_oath accent color
+  });
+
+  it('applyGltfActorSkin never washes non-emissive body meshes with emissive color on default or custom skins', () => {
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000 });
+    // Three.js defaults emissiveIntensity to 1.0 even when emissive is black!
+    bodyMat.userData = {
+      origColorHex: 0xffffff,
+      hasBakedEmissive: false,
+      origEmissiveHex: 0x000000,
+      origEmissiveIntensity: 0,
+      isWeaponMat: false,
+    };
+    const fakeInst = {
+      skinId: 'archer:default',
+      materials: [bodyMat],
+      swappedWeaponMesh: null,
+    } as unknown as GltfActorInstance;
+
+    for (const skinId of ['archer:default', 'wizard:default', 'sword:default', 'sword:crimson_oath']) {
+      applyGltfActorSkin(fakeInst, skinId);
+      expect(bodyMat.emissive.getHex(), `non-emissive body stayed black for ${skinId}`).toBe(0x000000);
+      expect(bodyMat.emissiveIntensity, `non-emissive intensity stayed 0 for ${skinId}`).toBe(0);
+    }
   });
 });

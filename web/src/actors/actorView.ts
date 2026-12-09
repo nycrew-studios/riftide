@@ -425,7 +425,12 @@ export class ActorViewManager {
     if (rec.gltf?.rightHandBone && rec.gltf.root.visible) {
       rec.gltf.root.updateMatrixWorld(true);
       rec.gltf.rightHandBone.getWorldPosition(out);
-      out.y += 0.35;
+      if (
+        !rec.gltf.rightHandBone.name.includes('Barrel') &&
+        !rec.gltf.rightHandBone.name.includes('Weapon_1')
+      ) {
+        out.y += 0.35;
+      }
       return out;
     }
     return getWeaponTipWorldPos(rec.rig, out);
@@ -816,7 +821,7 @@ export class ActorViewManager {
       // Ground contact shadow
       if (shadowCount < this.maxActors) {
         const sScale = rec.rig.scale * (actor.ko ? 1.15 : 1.0);
-        this.tmpPos.set(rx, 0.02, rz);
+        this.tmpPos.set(rx, ry + 0.03, rz);
         this.tmpScl.set(sScale, sScale, 1);
         this.tmpMat.compose(this.tmpPos, this.flatQuat, this.tmpScl);
         this.shadowMesh.setMatrixAt(shadowCount++, this.tmpMat);

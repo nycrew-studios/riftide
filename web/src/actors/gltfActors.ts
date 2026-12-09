@@ -53,8 +53,8 @@ export interface GltfActorInstance {
 }
 
 const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
-  knight: './models/actors/knight.glb',
-  ranger: './models/actors/ranger.glb',
+  knight: './models/actors/sentinel_riven.glb',
+  ranger: './models/actors/caitlyn.glb',
   mage: './models/actors/mage.glb',
   barbarian: './models/actors/barbarian.glb',
   skeleton_minion: './models/actors/skeleton_minion.glb',
@@ -63,8 +63,8 @@ const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
 };
 
 const HEROIC_ARCHETYPE_URLS: Partial<Record<KayKitArchetype, string>> = {
-  knight: './models/actors/knight_heroic.glb',
-  ranger: './models/actors/ranger_heroic.glb',
+  knight: './models/actors/sentinel_riven.glb',
+  ranger: './models/actors/caitlyn.glb',
   mage: './models/actors/mage_heroic.glb',
   skeleton_minion: './models/actors/skeleton_minion_heroic.glb',
   skeleton_warrior: './models/actors/skeleton_warrior_heroic.glb',
@@ -73,8 +73,8 @@ const HEROIC_ARCHETYPE_URLS: Partial<Record<KayKitArchetype, string>> = {
 };
 
 const DEATHS_DOOR_ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
-  knight: './assets_v2/characters/knight.glb',
-  ranger: './assets_v2/characters/ranger.glb',
+  knight: './models/actors/sentinel_riven.glb',
+  ranger: './models/actors/caitlyn.glb',
   mage: './assets_v2/characters/mage.glb',
   barbarian: './assets_v2/characters/barbarian.glb',
   skeleton_minion: './assets_v2/characters/skeleton_minion.glb',
@@ -262,7 +262,10 @@ export class GltfActorLibrary {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const useProceduralV2 = params?.get('v2chars') === '1';
     const forceKayKit = params?.get('kaykit') === '1';
-    const isHeroic = !forceKayKit && !useProceduralV2 && Boolean(HEROIC_ARCHETYPE_URLS[archetype]);
+    const isHeroic =
+      archetype === 'knight' ||
+      archetype === 'ranger' ||
+      (!forceKayKit && !useProceduralV2 && Boolean(HEROIC_ARCHETYPE_URLS[archetype]));
     // Normalize heroic characters & Rupture Revenant enemies cleanly against actorScale multipliers
     const heroicScaleFactor = !isHeroic
       ? this.theme.id === 'deaths_door' && useProceduralV2
@@ -290,7 +293,9 @@ export class GltfActorLibrary {
     cloned.traverse((obj) => {
       const lowerName = obj.name.toLowerCase();
       const normName = lowerName.replace(/[^a-z0-9]/g, '');
-      if (normName === 'handslotr' || (!rightHandBone && normName === 'handr')) {
+      if (obj.name === 'Buffbone_Cstm_Rifle_Barrel_Loc' || obj.name === 'Buffbone_Glb_Weapon_1') {
+        rightHandBone = obj;
+      } else if (normName === 'handslotr' || (!rightHandBone && (normName === 'handr' || obj.name === 'R_Hand'))) {
         rightHandBone = obj;
       }
       if (normName === 'handslotl' || (!leftHandBone && normName === 'handl')) {
@@ -541,11 +546,104 @@ function pickCombatClipName(
   }
 
   if (actor.reactPhase > 0) {
+    if (actor.reactPhase >= 2 && has('Stunned')) {
+      return { name: 'Stunned', tickLocked: false, loop: true };
+    }
     return { name: pick('Hit_A'), tickLocked: false, loop: false };
   }
 
   const m = (actor.moveName || '').toLowerCase();
   if (m) {
+    // Sentinel Riven / Swordsman dedicated native sword attack & skill clips (sentinel_riven.glb)
+    if (archetype === 'knight') {
+      // Q: Leaping Strike (gap_closer) / Sovereign Judgement -> Spell1C (front-flip leaping sword slam!)
+      if (m.includes('gap_closer') || m.includes('leap') || m.includes('judgement') || m.includes('slam')) {
+        return { name: pick('Spell1C', 'Attack3', '1H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+      }
+      // E: Guard Break -> Spell2 (Ki Burst overhead shockwave stun!)
+      if (m.includes('guard_break') || m.includes('bash')) {
+        return { name: pick('Spell2', 'Attack3', '1H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+      }
+      // R: Whirling Blade (spinning_attack) -> Whirling (Spell1A + Spell1B + Spell4B multi-spin combo!)
+      if (m.includes('spin') || m.includes('whirl') || m.includes('flurry')) {
+        return { name: pick('Whirling', 'Attack1', '1H_Melee_Attack_Slice_Horizontal'), tickLocked: true, loop: false };
+      }
+      // Finisher / Reverse Stab / thrust -> Crit (forward piercing sword thrust!)
+      if (m.includes('finisher') || m.includes('stab') || m.includes('thrust')) {
+        return { name: pick('Crit', 'Attack3', '1H_Melee_Attack_Stab'), tickLocked: true, loop: false };
+      }
+      // Dodge / Roll / Shield Rush (launcher) / Phantom dash -> Spell3 (Valor forward dash!)
+      if (
+        m.includes('dodge') ||
+        m.includes('roll') ||
+        m.includes('dash') ||
+        m.includes('evade') ||
+        m.includes('launcher') ||
+        m.includes('phantom')
+      ) {
+        return { name: pick('Spell3', 'Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
+      }
+      if (m.includes('parry') || m.includes('block') || m.includes('guard')) {
+        return { name: pick('Blocking', 'Block', 'Idle'), tickLocked: false, loop: true };
+      }
+      // Light 3 / Heavy / Overhead -> Attack3 (heavy overhead sword chop!)
+      if (m.includes('light_3') || m.includes('heavy') || m.includes('overhead') || m.includes('cleave')) {
+        return { name: pick('Attack3', 'Attack1', '1H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+      }
+      // Light 2 / Backhand -> Attack2 (reverse diagonal greatsword slash!)
+      if (m.includes('light_2') || m.includes('backhand') || m.includes('rake')) {
+        return { name: pick('Attack2', 'Attack1', '1H_Melee_Attack_Slice_Diagonal'), tickLocked: true, loop: false };
+      }
+      // Light 1 & fallback -> Attack1 (wide horizontal greatsword slash!)
+      return { name: pick('Attack1', '1H_Melee_Attack_Slice_Horizontal'), tickLocked: true, loop: false };
+    }
+
+    // Caitlyn / Ranger dedicated native attack & skill clips (reused directly from caitlyn.glb)
+    if (archetype === 'ranger') {
+      // Q: Piercing Arrow -> Piltover Peacemaker (Spell1)
+      if (m.includes('pierce') || m.includes('pierc')) {
+        return { name: pick('Spell1', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
+      }
+      // E: Wind Leap / Vault / Dodge / Roll / Gale / Hawk -> 90 Caliber Net backward recoil vault (Spell3)
+      if (
+        m.includes('leap') ||
+        m.includes('vault') ||
+        m.includes('dodge') ||
+        m.includes('roll') ||
+        m.includes('dash') ||
+        m.includes('evade') ||
+        m.includes('gale') ||
+        m.includes('hawk')
+      ) {
+        return { name: pick('Spell3', 'Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
+      }
+      // R: Nature Barrage -> Ace in the Hole kneeling sniper shot (Spell4)
+      if (m.includes('barrage')) {
+        return { name: pick('Spell4', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
+      }
+      // Hunter tree: Bramble Snare / Camouflage -> Yordle Snap Trap (Spell2)
+      if (m.includes('snare') || m.includes('camo') || m.includes('trap')) {
+        return { name: pick('Spell2', '2H_Ranged_Aiming'), tickLocked: true, loop: false };
+      }
+      // Combo finisher / Scatter / Cyclone -> Headshot crouched blast (Passive)
+      if (m.includes('bow_5') || m.includes('scatter') || m.includes('cyclone')) {
+        return { name: pick('Passive', 'Crit', 'Attack1', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
+      }
+      // Light chain shot 4 -> Crit rifle blast
+      if (m.includes('bow_4')) {
+        return { name: pick('Crit', 'Attack2', 'Attack1', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
+      }
+      // Light chain shot 2 -> Attack2 (alternating rifle shot + upward kick recoil)
+      if (m.includes('bow_2')) {
+        return { name: pick('Attack2', 'Attack1', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
+      }
+      if (m.includes('parry') || m.includes('block') || m.includes('guard')) {
+        return { name: pick('Blocking', 'Block', 'Idle'), tickLocked: false, loop: true };
+      }
+      // Light chain shots 1, 3 & fallback -> Attack1 (standing rifle shot + recoil)
+      return { name: pick('Attack1', '2H_Ranged_Shoot', '2H_Ranged_Aiming'), tickLocked: true, loop: false };
+    }
+
     if (m.includes('dodge') || m.includes('roll') || m.includes('dash') || m.includes('evade')) {
       return { name: pick('Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
     }
@@ -556,10 +654,9 @@ function pickCombatClipName(
       m.includes('shoot') ||
       m.includes('bolt') ||
       m.includes('barrage') ||
-      m.includes('pierc') ||
-      archetype === 'ranger'
+      m.includes('pierc')
     ) {
-      return { name: pick('2H_Ranged_Shoot', '2H_Ranged_Aiming'), tickLocked: true, loop: false };
+      return { name: pick('Attack1', '2H_Ranged_Shoot', '2H_Ranged_Aiming'), tickLocked: true, loop: false };
     }
     if (
       m.includes('cast') ||
@@ -577,7 +674,7 @@ function pickCombatClipName(
       }
       return { name: pick('Spellcast_Shoot', 'Spellcast_Long'), tickLocked: true, loop: false };
     }
-    if (archetype === 'barbarian' || archetype === 'knight' || archetype === 'skeleton_warrior') {
+    if (archetype === 'barbarian' || archetype === 'skeleton_warrior' || archetype === 'knight') {
       // Epic 1: 2H Heavy Longsword Swordmaster & heavy enemies (all swings use 2-handed melee animations)
       if (
         m.includes('heavy') ||

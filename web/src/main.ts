@@ -29,7 +29,7 @@ import { buildBotSpawns, parseBotConfigFromUrl } from './sim/botRoster';
 import { OnlineClient, type OnlineLobbyState } from './sim/onlineClient';
 import { ActorInterpolator } from './sim/actorInterpolator';
 import { UnifiedInput } from './sim/input';
-import type { CompiledVisualManifest } from './world/mapTypes';
+import { sampleGroundHeight, type CompiledVisualManifest } from './world/mapTypes';
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
 import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
 import { createFogOfWar } from './world/fogOfWar';
@@ -145,13 +145,29 @@ async function bootstrap(): Promise<void> {
   renderer.info.autoReset = false;
   document.body.prepend(renderer.domElement);
 
+  const isGlbMap = initialMapId === 'summoners_rift';
+  const activeBg = isGlbMap ? '#1b2a38' : theme.background;
+  const activeFogColor = isGlbMap ? '#243747' : theme.fogColor;
+  const activeFogNear = isGlbMap ? 105 : theme.fogNear;
+  const activeFogFar = isGlbMap ? 275 : theme.fogFar;
+  const activeHemiIntensity = isGlbMap ? 1.12 : theme.hemiIntensity;
+
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(theme.background);
-  scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
+  scene.background = new THREE.Color(activeBg);
+  scene.fog = new THREE.Fog(activeFogColor, activeFogNear, activeFogFar);
 
-  const camera = new THREE.PerspectiveCamera(CAM_FOV, window.innerWidth / window.innerHeight, 0.5, 280);
+  const camera = new THREE.PerspectiveCamera(
+    CAM_FOV,
+    window.innerWidth / window.innerHeight,
+    0.5,
+    isGlbMap ? 560 : 280
+  );
 
-  const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, theme.hemiIntensity);
+  const hemi = new THREE.HemisphereLight(
+    isGlbMap ? '#eef6ff' : theme.hemiSky,
+    isGlbMap ? '#3e5344' : theme.hemiGround,
+    activeHemiIntensity
+  );
   scene.add(hemi);
 
   const isDeathsDoor = theme.id === 'deaths_door';
@@ -211,8 +227,13 @@ async function bootstrap(): Promise<void> {
     initialManifest,
     initialArenaJson: arenaJsonText,
   });
+  await mapWorld.ready;
 
-  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, true);
+  const fog = createFogOfWar(
+    initialManifest.glbMapUrl ? false : theme.defaultTorchFog,
+    theme.heroTorchColor,
+    !initialManifest.glbMapUrl
+  );
   scene.add(fog.group);
   mapWorld.attachFog(fog);
 
@@ -1471,24 +1492,35 @@ async function bootstrap(): Promise<void> {
       hemi.intensity = 1.65;
       if (activeLos) activeLos.uniforms.uLosEnabled.value = 0.0;
     } else {
-      if (!scene.fog) scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
-      hemi.intensity = theme.hemiIntensity;
+      const mapIsGlb = Boolean(activeManifest.glbMapUrl);
+      if (!scene.fog) {
+        scene.fog = new THREE.Fog(
+          mapIsGlb ? activeFogColor : theme.fogColor,
+          mapIsGlb ? activeFogNear : theme.fogNear,
+          mapIsGlb ? activeFogFar : theme.fogFar
+        );
+      }
+      hemi.intensity = mapIsGlb ? activeHemiIntensity : theme.hemiIntensity;
       if (activeLos) {
         activeLos.uniforms.uLosEnabled.value = activeLos.isEnabled() ? 1.0 : 0.0;
       }
       const targetX = camActor ? camActor.x : activeManifest.playerStart.x;
+      const targetY = camActor
+        ? camActor.y
+        : sampleGroundHeight(activeManifest, activeManifest.playerStart.x, activeManifest.playerStart.z);
       const targetZ = camActor ? camActor.z : activeManifest.playerStart.z;
       const followAlpha = Math.min(1, dt * 10);
       camLook.x += (targetX - camLook.x) * followAlpha;
+      camLook.y += (targetY - camLook.y) * followAlpha;
       camLook.z += (targetZ - camLook.z) * followAlpha;
 
-      // Keep directional sun shadow frustum centered on hero across the 78m x 72m citadel
+      // Keep directional sun shadow frustum centered on hero across the world
       sun.position.set(
         camLook.x + theme.sunPos[0],
-        theme.sunPos[1],
+        camLook.y + theme.sunPos[1],
         camLook.z + theme.sunPos[2]
       );
-      sun.target.position.set(camLook.x, 0, camLook.z);
+      sun.target.position.set(camLook.x, camLook.y, camLook.z);
       sun.target.updateMatrixWorld();
 
       // Smooth optional scroll-wheel zoom (locked on hero — no mouse-driven camera panning)
@@ -1514,12 +1546,12 @@ async function bootstrap(): Promise<void> {
       const camOffset = useTuner ? cameraTuner.getOffset(tunedCamOffset) : CAM_OFFSET_BASE;
       camera.position.set(
         lookX + camOffset.x * camScale + camKick.x,
-        camOffset.y * camScale,
+        camLook.y + camOffset.y * camScale,
         lookZ + camOffset.z * camScale + camKick.z
       );
       camera.lookAt(
         lookX + camKick.x * 0.5,
-        useTuner ? cameraTuner.getLookY() : 0.72,
+        camLook.y + (useTuner ? cameraTuner.getLookY() : 0.72),
         lookZ + camKick.z * 0.5
       );
     }

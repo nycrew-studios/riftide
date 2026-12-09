@@ -1,0 +1,214 @@
+import type { BotRaidConfig } from '../sim/types';
+import { levelFromXp, playerClassToServer } from './catalog';
+import {
+  WORN_SLOT_ORDER,
+  type ContractStateEntry,
+  type FriendEntry,
+  type MapId,
+  type MarketListing,
+  type MarketMailboxEntry,
+  type MetaCatalog,
+  type MetaItemInstance,
+  type MetaSaveState,
+  type RaidSettlementInput,
+  type RaidSettlementReport,
+  type UserSettings,
+  type VendorTaskStateEntry,
+} from './types';
+
+export interface PersistedMetaBlob {
+  save: MetaSaveState;
+  activeMap: MapId;
+  fillSquad: boolean;
+  botConfig: BotRaidConfig;
+  friends: FriendEntry[];
+  friendRequestsIn: string[];
+  friendRequestsOut: string[];
+  dailyKey: number;
+  weeklyKey: number;
+  rerollUsedDay: number;
+  dailyOverrideIds: Record<number, string>;
+  contractState: Record<string, { accepted: boolean; progress: number; claimed: boolean }>;
+  taskState: Record<string, { accepted: boolean; progress: number; claimed: boolean }>;
+  marketListings: MarketListing[];
+  marketMailbox: MarketMailboxEntry[];
+  marketNextId: number;
+  marketSandboxUnlocked: boolean;
+  settings: UserSettings;
+  nextUid: number;
+}
+
+export interface LocalSettlementContext {
+  catalog: MetaCatalog;
+  state: PersistedMetaBlob;
+  allocUid: () => number;
+  addItemToStash: (item: MetaItemInstance) => boolean;
+  buildContractEntries: () => ContractStateEntry[];
+  buildTaskEntries: () => Record<string, VendorTaskStateEntry[]>;
+}
+
+export function applyLocalSettlement(
+  ctx: LocalSettlementContext,
+  input: RaidSettlementInput
+): RaidSettlementReport {
+  const { catalog, state } = ctx;
+  const prog = catalog.progression;
+  const xpBefore = state.save.xp;
+  const levelBefore = state.save.level;
+  const serverClass = playerClassToServer(input.classId);
+
+  let rawXp = 0;
+  if (input.monsterKillsByKind) {
+    for (const [kind, cnt] of Object.entries(input.monsterKillsByKind)) {
+      rawXp += (prog.xpKill[kind] ?? prog.xpKillDefault) * cnt;
+    }
+  } else {
+    rawXp += Math.max(0, input.kills - input.playerKills) * prog.xpKillDefault;
+  }
+  rawXp += input.playerKills * prog.xpPlayer;
+
+  const bagItems = input.bagAfter.filter((x): x is MetaItemInstance => Boolean(x));
+  for (const it of bagItems) {
+    const def = catalog.items.get(it.id);
+    rawXp += def?.rarity === 'rare' ? prog.xpLootRare : prog.xpLootCommon;
+  }
+
+  let xpEarned = 0;
+  if (input.outcome === 'extracted') {
+    const base = rawXp + prog.xpExtract;
+    xpEarned = base + Math.floor((base * prog.xpExtractBonusPermille) / 1000);
+  } else {
+    xpEarned = Math.floor((rawXp * prog.xpKeptOnDeathPermille) / 1000);
+  }
+
+  const xpAfter = xpBefore + xpEarned;
+  const levelAfter = levelFromXp(xpAfter, prog);
+  const skillPointsGained = Math.max(0, (levelAfter - levelBefore) * prog.pointsPerLevel);
+  state.save.xp = xpAfter;
+  state.save.level = levelAfter;
+  state.save.skillPoints += skillPointsGained;
+
+  const keptItems: MetaItemInstance[] = [];
+  const safePocketItems: MetaItemInstance[] = [];
+  const lostItems: MetaItemInstance[] = [];
+  let goldValueKept = 0;
+  let durabilityWorn = false;
+
+  if (input.outcome === 'extracted') {
+    for (const slot of WORN_SLOT_ORDER) {
+      const it = input.wornAfter[slot] ?? state.save.worn[slot];
+      if (!it) continue;
+      const def = catalog.items.get(it.id);
+      const copy: MetaItemInstance = { ...it };
+      if (def && def.value > 0 && catalog.durability.kinds.includes(def.kind)) {
+        const maxD = copy.dur ? copy.dur[1] : catalog.durability.max;
+        const curD = copy.dur ? copy.dur[0] : maxD;
+        copy.dur = [Math.max(0, curD - catalog.durability.wearPerRaid), maxD];
+        durabilityWorn = true;
+      }
+      state.save.worn[slot] = copy;
+      keptItems.push(copy);
+    }
+    for (const it of bagItems) {
+      const def = catalog.items.get(it.id);
+      goldValueKept += (def?.value ?? 0) * it.count;
+      keptItems.push({ ...it });
+      ctx.addItemToStash({ ...it, uid: ctx.allocUid() });
+    }
+    state.save.bag = Array.from({ length: catalog.bagSlots }, () => null);
+  } else {
+    const safe = input.bagAfter[0];
+    if (safe) {
+      const def = catalog.items.get(safe.id);
+      if (def && (def.kind === 'valuable' || def.kind === 'key')) {
+        safePocketItems.push({ ...safe });
+        goldValueKept += def.value * safe.count;
+        ctx.addItemToStash({ ...safe, uid: ctx.allocUid() });
+      } else {
+        lostItems.push({ ...safe });
+      }
+    }
+    for (let i = 1; i < input.bagAfter.length; i++) {
+      const it = input.bagAfter[i];
+      if (it) lostItems.push({ ...it });
+    }
+    for (const slot of WORN_SLOT_ORDER) {
+      const it = input.wornAfter[slot] ?? state.save.worn[slot];
+      if (it) lostItems.push({ ...it });
+      state.save.worn[slot] = null;
+    }
+    state.save.bag = Array.from({ length: catalog.bagSlots }, () => null);
+  }
+
+  const contractUpdates: RaidSettlementReport['contractUpdates'] = [];
+  const hasFirValuable =
+    input.outcome === 'extracted' &&
+    bagItems.some((it) => it.fir && catalog.items.get(it.id)?.kind === 'valuable');
+
+  const deltaFor = (kind: string, what?: string): number => {
+    if (kind === 'extract') return input.outcome === 'extracted' ? 1 : 0;
+    if (kind === 'extract_fir') return hasFirValuable ? 1 : 0;
+    if (kind === 'seams') return input.seamsTorn;
+    if (kind === 'players') return input.playerKills;
+    if (kind === 'kill') {
+      if (what && input.monsterKillsByKind?.[what]) return input.monsterKillsByKind[what];
+      return Math.max(0, input.kills - input.playerKills);
+    }
+    return 0;
+  };
+
+  for (const c of ctx.buildContractEntries()) {
+    if (!c.accepted || c.claimed || c.completed) continue;
+    const d = deltaFor(c.def.kind, c.def.what);
+    if (d > 0) {
+      const next = Math.min(c.def.n, c.progress + d);
+      state.contractState[c.def.id] = { accepted: true, progress: next, claimed: false };
+      contractUpdates.push({
+        title: c.def.title,
+        before: c.progress,
+        after: next,
+        target: c.def.n,
+        completedNow: next >= c.def.n,
+      });
+    }
+  }
+  for (const list of Object.values(ctx.buildTaskEntries())) {
+    for (const t of list) {
+      if (!t.unlocked || !t.accepted || t.claimed || t.completed) continue;
+      const d = deltaFor(t.def.kind, t.def.what);
+      if (d > 0) {
+        const next = Math.min(t.def.n, t.progress + d);
+        state.taskState[t.def.id] = { accepted: true, progress: next, claimed: false };
+        contractUpdates.push({
+          title: t.def.title,
+          before: t.progress,
+          after: next,
+          target: t.def.n,
+          completedNow: next >= t.def.n,
+        });
+      }
+    }
+  }
+
+  return {
+    outcome: input.outcome,
+    mapId: input.mapId,
+    classId: serverClass,
+    elapsedSec: input.elapsedSec,
+    kills: input.kills,
+    playerKills: input.playerKills,
+    damageDealt: input.damageDealt,
+    xpEarned,
+    xpBefore,
+    xpAfter,
+    levelBefore,
+    levelAfter,
+    skillPointsGained,
+    keptItems,
+    safePocketItems,
+    lostItems,
+    goldValueKept,
+    durabilityWorn,
+    contractUpdates,
+  };
+}

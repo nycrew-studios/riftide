@@ -12,6 +12,12 @@ export interface LobbySquadMember {
   leader: boolean;
 }
 
+export interface OnlineFriendEntry {
+  name: string;
+  online: boolean;
+  inRaid: boolean;
+}
+
 export interface OnlineLobbyState {
   status: 'disconnected' | 'connecting' | 'connected' | 'in_raid';
   serverUrl: string;
@@ -20,12 +26,17 @@ export interface OnlineLobbyState {
   fill: boolean;
   invites: string[];
   online: string[];
+  friends: OnlineFriendEntry[];
+  friendRequestsIn: string[];
+  friendRequestsOut: string[];
   queueSquads: number;
   queueSecondsLeft: number;
   lastError: string;
   lastResultSummary: string;
   saveRev: number;
   saveJson: Record<string, unknown> | null;
+  skillsJson: Record<string, unknown> | null;
+  marketJson: Record<string, unknown> | null;
   raidPort: number;
   raidTicket: string;
   raidFloor: string;
@@ -74,6 +85,41 @@ function encodeWsFrame(tag: number, payload: Uint8Array): Uint8Array {
   return out;
 }
 
+export function formatRefusalMessage(about: string, reason: string): string {
+  if (about === 'hello') {
+    if (reason === 'code') {
+      return 'Invalid join code. Check the code and try again.';
+    }
+    if (reason === 'name') {
+      return 'Invalid callsign. Use 3–16 characters (letters, numbers, or underscore).';
+    }
+    if (reason === 'version') {
+      return 'Client version mismatch with server. Refresh the page and try again.';
+    }
+    if (reason.startsWith('data:')) {
+      return `Game data mismatch (${reason.slice(5).trim()}). Refresh the page and try again.`;
+    }
+  }
+  if (about === 'invite') {
+    if (reason === 'leader') return 'Only the squad leader can send invites.';
+    if (reason === 'offline') return 'That player is no longer online.';
+    if (reason === 'in_raid') return 'That player is currently in a raid.';
+    if (reason === 'member') return 'That player is already in your squad.';
+    if (reason === 'full') return 'Your squad is already full.';
+    if (reason === 'self') return 'You cannot invite yourself.';
+  }
+  if (about === 'accept') {
+    if (reason === 'invite') return 'That squad invite is no longer valid.';
+    if (reason === 'offline') return 'The squad leader went offline.';
+    if (reason === 'in_raid') return 'That squad is already in a raid.';
+    if (reason === 'full') return 'That squad is already full.';
+  }
+  if (reason === 'replaced') {
+    return 'Disconnected: another session signed in with this callsign.';
+  }
+  return `${about ? `${about}: ` : ''}${reason}`;
+}
+
 /**
  * Browser & Node WebSocket multiplayer client powered by WASM net::ClientSession,
  * net::EventLedger, and C++20 lobby/account/save codecs (Epic 4C, #10).
@@ -99,6 +145,8 @@ export class OnlineClient {
     count: number;
   } | null = null;
 
+  private accountRid = 1;
+
   private state: OnlineLobbyState = {
     status: 'disconnected',
     serverUrl: '',
@@ -107,12 +155,17 @@ export class OnlineClient {
     fill: true,
     invites: [],
     online: [],
+    friends: [],
+    friendRequestsIn: [],
+    friendRequestsOut: [],
     queueSquads: 0,
     queueSecondsLeft: 0,
     lastError: '',
     lastResultSummary: '',
     saveRev: 0,
     saveJson: null,
+    skillsJson: null,
+    marketJson: null,
     raidPort: 0,
     raidTicket: '',
     raidFloor: '',
@@ -225,7 +278,7 @@ export class OnlineClient {
       case 'refused': {
         const about = String(msg.about ?? '');
         const reason = String(msg.text ?? 'refused');
-        this.state.lastError = `${about ? `${about}: ` : ''}${reason}`;
+        this.state.lastError = formatRefusalMessage(about, reason);
         this.emit();
         break;
       }
@@ -278,6 +331,31 @@ export class OnlineClient {
         }
         break;
       }
+      case 'friends': {
+        this.state.friends = (msg.list as OnlineFriendEntry[]) ?? [];
+        this.state.friendRequestsIn = (msg.requestsIn as string[]) ?? [];
+        this.state.friendRequestsOut = (msg.requestsOut as string[]) ?? [];
+        this.emit();
+        break;
+      }
+      case 'skills': {
+        try {
+          this.state.skillsJson = JSON.parse(String(msg.text ?? '{}')) as Record<string, unknown>;
+        } catch {
+          // ignore malformed skills preview
+        }
+        this.emit();
+        break;
+      }
+      case 'market': {
+        try {
+          this.state.marketJson = JSON.parse(String(msg.text ?? '{}')) as Record<string, unknown>;
+        } catch {
+          // ignore malformed market preview
+        }
+        this.emit();
+        break;
+      }
     }
   }
 
@@ -318,6 +396,45 @@ export class OnlineClient {
 
   setReady(on: boolean, fill: boolean, preset: string): boolean {
     return this.sendLobbyRequest({ type: 'ready', on, fill, preset });
+  }
+
+  sendAccountOp(op: string, args: Record<string, unknown>): boolean {
+    const rid = this.accountRid++;
+    return this.sendLobbyRequest({
+      type: 'account',
+      rid,
+      rev: this.state.saveRev,
+      op,
+      args,
+    });
+  }
+
+  sendSkill(nodeId: string, learn: boolean): boolean {
+    return this.sendLobbyRequest({ type: 'skill', name: nodeId, on: learn });
+  }
+
+  sendSkillBar(slots: string[]): boolean {
+    return this.sendLobbyRequest({ type: 'skill_bar', text: JSON.stringify(slots) });
+  }
+
+  sendFriendRequest(name: string): boolean {
+    return this.sendLobbyRequest({ type: 'friend_request', name: name.trim().toLowerCase() });
+  }
+
+  sendFriendAccept(name: string): boolean {
+    return this.sendLobbyRequest({ type: 'friend_accept', name: name.trim().toLowerCase() });
+  }
+
+  sendFriendDecline(name: string): boolean {
+    return this.sendLobbyRequest({ type: 'friend_decline', name: name.trim().toLowerCase() });
+  }
+
+  sendFriendRemove(name: string): boolean {
+    return this.sendLobbyRequest({ type: 'friend_remove', name: name.trim().toLowerCase() });
+  }
+
+  sendMarketQuery(queryJson = '{}'): boolean {
+    return this.sendLobbyRequest({ type: 'market_query', text: queryJson });
   }
 
   queueRaidAction(

@@ -19,6 +19,15 @@ import type { UnifiedInput } from '../sim/input';
 import { LootDrawer } from './lootDrawer';
 import { OnlineLobbyPanel, type OnlinePanelActions } from './onlinePanel';
 import type { OnlineLobbyState } from '../sim/onlineClient';
+import type {
+  MapId,
+  MetaBackend,
+  MetaTabId,
+  RaidSettlementReport,
+} from '../meta/types';
+import { playerClassToServer } from '../meta/catalog';
+import { MetaHubShell } from './meta/metaShell';
+import { SettlementOverlay } from './meta/settlementView';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -49,6 +58,12 @@ export interface HudActions {
   online?: OnlinePanelActions;
   defaultServerUrl?: string;
   autoOpenOnline?: boolean;
+  metaBackend?: MetaBackend;
+  onMapChange?: (mapId: MapId) => void;
+  onQuickDive?: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
+  onToggleColliders?: () => void;
+  onOpenMetaTab?: (tab: MetaTabId) => void;
+  onTestAudio?: () => void;
 }
 
 export interface HudState {
@@ -84,6 +99,7 @@ export interface HudState {
   bossAlive: boolean;
   bossHp: number;
   bossMaxHp: number;
+  settlement?: RaidSettlementReport | null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -166,6 +182,9 @@ export class RaidHud {
 
   private readonly lootDrawer: LootDrawer;
   private readonly onlinePanel: OnlineLobbyPanel | null;
+  private readonly metaShell: MetaHubShell | null;
+  private readonly settlementOverlay: SettlementOverlay | null;
+  private readonly metaBackend: MetaBackend | null;
   private readonly touchLayer: HTMLElement;
 
   private lastGearSignature = '';
@@ -176,109 +195,130 @@ export class RaidHud {
     this.root = container;
     this.input = input;
     this.actions = actions;
+    this.metaBackend = actions.metaBackend ?? null;
 
-    // 1. Class Picker Overlay
-    this.pickerScreen = el('div', 'screen show', '');
-    this.pickerScreen.id = 'picker-screen';
-    const pickerCard = el('div', 'modal-card picker-card');
-    pickerCard.append(
-      el('div', 'eyebrow', 'THE SUNKEN VAULT · EXTRACTION SLICE'),
-      el('h1', 'brand-title', 'RIFTIDE'),
-      el(
-        'p',
-        'subtitle',
-        'Choose your class. Armor boosts your stats while your look stays true for future Skins — only your weapon visibly changes. Battle monsters and rival bot raiders, then tear an extraction rift.'
-      )
-    );
-
-    const grid = el('div', 'class-grid');
-    (['player', 'z_archer', 'wizard'] as PlayerClassId[]).forEach((cid, i) => {
-      const meta = CLASS_META[cid];
-      const card = el('button', 'class-card');
-      card.type = 'button';
-      card.dataset.classId = cid;
-      card.style.setProperty('--cls-color', meta.colorHex);
-      card.innerHTML = `
-        <div class="class-key">${i + 1}</div>
-        <div class="class-name">${meta.title}</div>
-        <div class="class-sub">${meta.subtitle}</div>
-        <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
-        <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
-      `;
-      card.addEventListener('click', () => this.actions.onSelectClass(cid));
-      grid.append(card);
-    });
-    pickerCard.append(grid);
-
-    // Epic 2: Bot Squadmates & Rival Bot Raiders practice bar
-    const botBar = el('div', 'bot-config-bar');
-    const addBotGroup = (
-      label: string,
-      group: 'ally' | 'rival' | 'diff',
-      opts: Array<{ text: string; value: string | number }>
-    ) => {
-      const wrap = el('div', 'bot-group');
-      wrap.append(el('span', 'bot-group-lbl', label));
-      const row = el('div', 'bot-pill-row');
-      for (const opt of opts) {
-        const b = el('button', 'pill-btn bot-opt-btn', opt.text);
-        b.type = 'button';
-        b.dataset.botGroup = group;
-        b.dataset.botVal = String(opt.value);
-        b.addEventListener('click', () => {
-          if (group === 'ally') this.botConfig = { ...this.botConfig, allyCount: Number(opt.value) };
-          if (group === 'rival') this.botConfig = { ...this.botConfig, rivalCount: Number(opt.value) };
-          if (group === 'diff') this.botConfig = { ...this.botConfig, difficulty: opt.value as BotDifficulty };
-          this.syncBotConfigButtons();
-          this.actions.onBotConfigChange?.({ ...this.botConfig });
-        });
-        this.botConfigButtons.push({ group, value: opt.value, btn: b });
-        row.append(b);
-      }
-      wrap.append(row);
-      botBar.append(wrap);
-    };
-    addBotGroup('Squadmates', 'ally', [
-      { text: '0', value: 0 },
-      { text: '1', value: 1 },
-      { text: '2', value: 2 },
-      { text: '3', value: 3 },
-    ]);
-    addBotGroup('Rival Bots', 'rival', [
-      { text: '0', value: 0 },
-      { text: '2', value: 2 },
-      { text: '4', value: 4 },
-      { text: '6', value: 6 },
-    ]);
-    addBotGroup('Bot Skill', 'diff', [
-      { text: 'Easy', value: 'easy' },
-      { text: 'Normal', value: 'normal' },
-      { text: 'Hard', value: 'hard' },
-    ]);
-    this.syncBotConfigButtons();
-    pickerCard.append(botBar);
-
-    if (actions.online) {
-      this.onlinePanel = new OnlineLobbyPanel(
-        pickerCard,
-        actions.defaultServerUrl ?? 'ws://localhost:8080/ws/lobby',
-        Boolean(actions.autoOpenOnline),
-        actions.online
-      );
-    } else {
+    if (this.metaBackend) {
+      this.metaShell = new MetaHubShell(this.root, this.metaBackend, {
+        defaultServerUrl: actions.defaultServerUrl ?? 'ws://localhost:8080/ws/lobby',
+        autoOpenOnline: Boolean(actions.autoOpenOnline),
+        onLaunchClass: (cid) => this.actions.onSelectClass(cid),
+        onQuickDive: (cid, mapId, bots) => {
+          if (this.actions.onQuickDive) {
+            this.actions.onQuickDive(cid, mapId, bots);
+          } else {
+            this.actions.onSelectClass(cid);
+          }
+        },
+        onMapChange: (mapId) => this.actions.onMapChange?.(mapId),
+        onToggleColliders: actions.onToggleColliders,
+        onTestAudio: actions.onTestAudio,
+      });
+      this.pickerScreen = this.metaShell.element;
       this.onlinePanel = null;
-    }
+    } else {
+      this.metaShell = null;
+      // 1. Legacy Class Picker Overlay (fallback when metaBackend is not supplied)
+      this.pickerScreen = el('div', 'screen show', '');
+      this.pickerScreen.id = 'picker-screen';
+      const pickerCard = el('div', 'modal-card picker-card');
+      pickerCard.append(
+        el('div', 'eyebrow', 'THE SUNKEN VAULT · EXTRACTION SLICE'),
+        el('h1', 'brand-title', 'RIFTIDE'),
+        el(
+          'p',
+          'subtitle',
+          'Choose your class. Armor boosts your stats while your look stays true for future Skins — only your weapon visibly changes. Battle monsters and rival bot raiders, then tear an extraction rift.'
+        )
+      );
 
-    pickerCard.append(
-      el(
-        'div',
-        'picker-hint',
-        this.input.isTouchMode
-          ? 'Touch twin-stick enabled · Tap a class to enter the dungeon'
-          : 'WASD Move · Mouse Aim · LMB Light · RMB Heavy · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear'
-      )
-    );
-    this.pickerScreen.append(pickerCard);
+      const grid = el('div', 'class-grid');
+      (['player', 'z_archer', 'wizard'] as PlayerClassId[]).forEach((cid, i) => {
+        const meta = CLASS_META[cid];
+        const card = el('button', 'class-card');
+        card.type = 'button';
+        card.dataset.classId = cid;
+        card.style.setProperty('--cls-color', meta.colorHex);
+        card.innerHTML = `
+          <div class="class-key">${i + 1}</div>
+          <div class="class-name">${meta.title}</div>
+          <div class="class-sub">${meta.subtitle}</div>
+          <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
+          <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
+        `;
+        card.addEventListener('click', () => this.actions.onSelectClass(cid));
+        grid.append(card);
+      });
+      pickerCard.append(grid);
+
+      const botBar = el('div', 'bot-config-bar');
+      const addBotGroup = (
+        label: string,
+        group: 'ally' | 'rival' | 'diff',
+        opts: Array<{ text: string; value: string | number }>
+      ) => {
+        const wrap = el('div', 'bot-group');
+        wrap.append(el('span', 'bot-group-lbl', label));
+        const row = el('div', 'bot-pill-row');
+        for (const opt of opts) {
+          const b = el('button', 'pill-btn bot-opt-btn', opt.text);
+          b.type = 'button';
+          b.dataset.botGroup = group;
+          b.dataset.botVal = String(opt.value);
+          b.addEventListener('click', () => {
+            if (group === 'ally') this.botConfig = { ...this.botConfig, allyCount: Number(opt.value) };
+            if (group === 'rival') this.botConfig = { ...this.botConfig, rivalCount: Number(opt.value) };
+            if (group === 'diff') this.botConfig = { ...this.botConfig, difficulty: opt.value as BotDifficulty };
+            this.syncBotConfigButtons();
+            this.actions.onBotConfigChange?.({ ...this.botConfig });
+          });
+          this.botConfigButtons.push({ group, value: opt.value, btn: b });
+          row.append(b);
+        }
+        wrap.append(row);
+        botBar.append(wrap);
+      };
+      addBotGroup('Squadmates', 'ally', [
+        { text: '0', value: 0 },
+        { text: '1', value: 1 },
+        { text: '2', value: 2 },
+        { text: '3', value: 3 },
+      ]);
+      addBotGroup('Rival Bots', 'rival', [
+        { text: '0', value: 0 },
+        { text: '2', value: 2 },
+        { text: '4', value: 4 },
+        { text: '6', value: 6 },
+      ]);
+      addBotGroup('Bot Skill', 'diff', [
+        { text: 'Easy', value: 'easy' },
+        { text: 'Normal', value: 'normal' },
+        { text: 'Hard', value: 'hard' },
+      ]);
+      this.syncBotConfigButtons();
+      pickerCard.append(botBar);
+
+      if (actions.online) {
+        this.onlinePanel = new OnlineLobbyPanel(
+          pickerCard,
+          actions.defaultServerUrl ?? 'ws://localhost:8080/ws/lobby',
+          Boolean(actions.autoOpenOnline),
+          actions.online
+        );
+      } else {
+        this.onlinePanel = null;
+      }
+
+      pickerCard.append(
+        el(
+          'div',
+          'picker-hint',
+          this.input.isTouchMode
+            ? 'Touch twin-stick enabled · Tap a class to enter the dungeon'
+            : 'WASD Move · Mouse Aim · LMB Light · RMB Heavy · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear'
+        )
+      );
+      this.pickerScreen.append(pickerCard);
+    }
 
     // 2. Pause / Reset Menu Screen (Esc or Menu button)
     this.pauseScreen = el('div', 'screen');
@@ -316,20 +356,40 @@ export class RaidHud {
     );
     this.pauseScreen.append(pauseCard);
 
-    // 3. Outcome Screen (Extracted / Fallen)
-    this.outcomeScreen = el('div', 'screen');
-    this.outcomeScreen.id = 'outcome-screen';
-    const outCard = el('div', 'modal-card outcome-card');
-    this.outcomeTitle = el('h1', 'brand-title', 'EXTRACTED');
-    this.outcomeSub = el('p', 'subtitle', '');
-    this.outcomeStats = el('div', 'outcome-stats');
-    this.outcomeItems = el('div', 'outcome-items');
-    const diveBtn = el('button', 'action-btn', 'Dive Again');
-    diveBtn.type = 'button';
-    diveBtn.id = 'dive-again-btn';
-    diveBtn.addEventListener('click', () => this.actions.onDiveAgain());
-    outCard.append(this.outcomeTitle, this.outcomeSub, this.outcomeStats, this.outcomeItems, diveBtn);
-    this.outcomeScreen.append(outCard);
+    // 3. Outcome Screen (Extracted / Fallen) — upgraded SettlementOverlay when metaBackend is present
+    if (this.metaBackend) {
+      this.settlementOverlay = new SettlementOverlay(this.root, {
+        onReturnToHall: () => {
+          this.metaShell?.enterHub('dive');
+          this.actions.onReturnToMenu();
+        },
+        onOpenInventory: () => {
+          this.metaShell?.enterHub('inventory');
+          this.actions.onReturnToMenu();
+        },
+        onDiveAgain: () => this.actions.onRestartRaid(),
+      });
+      this.outcomeScreen = this.settlementOverlay.element;
+      this.outcomeTitle = el('h1', 'brand-title', '');
+      this.outcomeSub = el('p', 'subtitle', '');
+      this.outcomeStats = el('div', 'outcome-stats');
+      this.outcomeItems = el('div', 'outcome-items');
+    } else {
+      this.settlementOverlay = null;
+      this.outcomeScreen = el('div', 'screen');
+      this.outcomeScreen.id = 'outcome-screen';
+      const outCard = el('div', 'modal-card outcome-card');
+      this.outcomeTitle = el('h1', 'brand-title', 'EXTRACTED');
+      this.outcomeSub = el('p', 'subtitle', '');
+      this.outcomeStats = el('div', 'outcome-stats');
+      this.outcomeItems = el('div', 'outcome-items');
+      const diveBtn = el('button', 'action-btn', 'Dive Again');
+      diveBtn.type = 'button';
+      diveBtn.id = 'dive-again-btn';
+      diveBtn.addEventListener('click', () => this.actions.onDiveAgain());
+      outCard.append(this.outcomeTitle, this.outcomeSub, this.outcomeStats, this.outcomeItems, diveBtn);
+      this.outcomeScreen.append(outCard);
+    }
 
     // 3. In-Raid HUD Layer
     this.raidLayer = el('div', `raid-hud${this.input.isTouchMode ? ' touch-mode' : ''}`);
@@ -478,7 +538,7 @@ export class RaidHud {
     specLeave.addEventListener('click', () => this.actions.onLeaveSpectate?.());
     this.spectatorPanel.append(this.spectatorName, specPrev, specNext, specLeave);
 
-    // Loot & Gear Drawer (Epic 3 modular component)
+    // Loot & Gear Drawer (Epic 5B upgraded shared grid component)
     this.lootDrawer = new LootDrawer(this.raidLayer, {
       onTakeChestItem: (c, slot) => this.actions.onTakeChestItem(c, slot),
       onTakeBodyItem: (b, slot) => this.actions.onTakeBodyItem?.(b, slot),
@@ -492,6 +552,9 @@ export class RaidHud {
       onSortBag: () => this.actions.onSortBag?.(),
       onClose: () => this.actions.onCloseChest(),
     });
+    if (this.metaBackend) {
+      this.lootDrawer.setCatalog(this.metaBackend.catalog);
+    }
 
     // Touch controls layer
     this.touchLayer = this.buildTouchControls();
@@ -509,7 +572,31 @@ export class RaidHud {
       this.touchLayer
     );
 
-    this.root.append(this.raidLayer, this.pickerScreen, this.pauseScreen, this.outcomeScreen);
+    if (this.metaShell && this.settlementOverlay) {
+      this.root.append(this.raidLayer, this.pauseScreen);
+    } else {
+      this.root.append(this.raidLayer, this.pickerScreen, this.pauseScreen, this.outcomeScreen);
+    }
+  }
+
+  public openMetaTab(tab: MetaTabId): void {
+    this.metaShell?.enterHub(tab);
+  }
+
+  public showClassPicker(): void {
+    this.metaShell?.showClassPicker();
+  }
+
+  public isClassPickerOpen(): boolean {
+    return this.metaShell?.isClassPickerOpen() ?? false;
+  }
+
+  public toggleDebugQuickDive(): void {
+    this.metaShell?.toggleDebugModal();
+  }
+
+  public handleMetaEscape(): boolean {
+    return this.metaShell?.handleEscape() ?? false;
   }
 
   private makeBar(label: string, fillClass: string) {
@@ -674,9 +761,17 @@ export class RaidHud {
     const showPick = s.phase === 'pick';
     const showOutcome = s.phase === 'extracted' || s.phase === 'fallen';
     const showPause = s.phase === 'playing' && s.paused;
-    this.pickerScreen.classList.toggle('show', showPick);
+    if (this.metaShell) {
+      this.metaShell.setVisible(showPick);
+    } else {
+      this.pickerScreen.classList.toggle('show', showPick);
+    }
     this.pauseScreen.classList.toggle('show', showPause);
-    this.outcomeScreen.classList.toggle('show', showOutcome);
+    if (this.settlementOverlay && this.metaBackend) {
+      this.settlementOverlay.render(showOutcome, s.settlement ?? null, this.metaBackend.catalog);
+    } else {
+      this.outcomeScreen.classList.toggle('show', showOutcome);
+    }
     this.raidLayer.classList.toggle('hidden', showPick);
     this.pauseMuteBtn.textContent = s.muted ? 'Audio: MUTED (M)' : 'Audio: ON (M)';
     this.pauseMuteBtn.classList.toggle('active', !s.muted);
@@ -686,6 +781,7 @@ export class RaidHud {
     }
 
     if (showOutcome) {
+      if (this.settlementOverlay) return;
       const ok = s.phase === 'extracted';
       this.outcomeTitle.textContent = ok ? 'EXTRACTED' : 'FALLEN IN THE VAULT';
       this.outcomeTitle.className = `brand-title ${ok ? 'ok' : 'fail'}`;
@@ -893,10 +989,25 @@ export class RaidHud {
       this.bossHpText.textContent = `${Math.ceil(s.bossHp)} / ${Math.ceil(s.bossMaxHp)}`;
     }
 
-    // Skill bar labels & cooldowns
-    this.skillSlots.q.name.textContent = meta.skills.q;
-    this.skillSlots.e.name.textContent = meta.skills.e;
-    this.skillSlots.r.name.textContent = meta.skills.r;
+    // Skill bar labels & cooldowns (uses bound Skill Tree active names when configured in Meta Hub)
+    let labelQ = meta.skills.q;
+    let labelE = meta.skills.e;
+    let labelR = meta.skills.r;
+    if (this.metaBackend) {
+      const snap = this.metaBackend.getSnapshot();
+      const srvCls = playerClassToServer(s.classId);
+      if (snap.save.classId === srvCls) {
+        const tree = this.metaBackend.catalog.skillTrees[srvCls];
+        const nameOf = (id: string, fallback: string) =>
+          (id && tree.nodes.find((n) => n.id === id)?.name) || fallback;
+        labelQ = nameOf(snap.save.skillBar[0], labelQ);
+        labelE = nameOf(snap.save.skillBar[1], labelE);
+        labelR = nameOf(snap.save.skillBar[2], labelR);
+      }
+    }
+    this.skillSlots.q.name.textContent = labelQ;
+    this.skillSlots.e.name.textContent = labelE;
+    this.skillSlots.r.name.textContent = labelR;
     this.skillSlots.tonic.name.textContent = `Tonic (${s.inventory?.potions ?? 0})`;
     const setCd = (slot: { btn: HTMLElement; cd: HTMLElement }, ticks: number) => {
       const onCd = ticks > 0;
@@ -931,6 +1042,7 @@ export class RaidHud {
     if (prompt) this.promptEl.textContent = prompt;
 
     // Loot / Bag / Pile / Body drawer
+    this.lootDrawer.setClassId(s.classId);
     const showDrawer = Boolean((s.activeChest || s.activeBody || s.activePile || s.bagOpen) && !isDowned && !spectating);
     this.lootDrawer.render(
       showDrawer,

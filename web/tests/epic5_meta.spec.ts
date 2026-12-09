@@ -1,0 +1,381 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  computeMarketFee,
+  computeRepairCost,
+  formatSkillMod,
+  parseMetaCatalog,
+} from '../src/meta/catalog';
+import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
+import { HybridMetaBackend } from '../src/meta/onlineBackend';
+import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
+
+const POSES_BUNDLE_PATH = path.resolve(__dirname, '../public/poses-bundle.json');
+
+function createMemoryStorage(): SimpleStorage {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+  };
+}
+
+function loadCatalog() {
+  const raw = fs.readFileSync(POSES_BUNDLE_PATH, 'utf8');
+  return parseMetaCatalog(raw);
+}
+
+describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settlement', () => {
+  it('parses canonical poses-bundle.json into MetaCatalog with items, merchants, contracts, stash, market, and 3 skill trees', () => {
+    const cat = loadCatalog();
+    expect(cat.items.size).toBeGreaterThan(80);
+    expect(cat.merchants.length).toBe(4);
+    expect(cat.dailyContracts.length).toBeGreaterThanOrEqual(5);
+    expect(cat.weeklyContracts.length).toBeGreaterThanOrEqual(3);
+    expect(cat.stash.baseSlots).toBe(240);
+    expect(cat.stash.maxSlots).toBe(480);
+    expect(cat.stash.upgrades.length).toBe(3);
+    expect(cat.market.minLevel).toBe(10);
+    expect(cat.skillTrees.sword.nodes.length).toBeGreaterThan(10);
+    expect(cat.skillTrees.archer.nodes.length).toBeGreaterThan(10);
+    expect(cat.skillTrees.wizard.nodes.length).toBeGreaterThan(10);
+    // Shields must be excluded from merchant stock per Riftide no-block decision
+    const garran = cat.merchantById.get('garran_flint')!;
+    expect(garran.stock.includes('foundry_shield')).toBe(false);
+    expect(garran.stock.includes('delvers_buckler')).toBe(false);
+  });
+
+  it('5B: handles grid move/swap, Safe Pocket Slot 0 rules, stack split/merge, quick-move, sort, Free Kit & Stash Upgrade', () => {
+    const cat = loadCatalog();
+    const storage = createMemoryStorage();
+    const backend = new LocalMetaBackend(cat, storage);
+
+    const s0 = backend.getSnapshot();
+    expect(s0.stashCapacity).toBe(240);
+    expect(s0.save.worn.weapon?.id).toBe('charter_longsword');
+    // Friends & online raiders start empty (no mock players)
+    expect(s0.friends).toEqual([]);
+    expect(s0.onlineRaiders).toEqual([]);
+    expect(backend.sendFriendRequest('real_raider').ok).toBe(true);
+    expect(backend.getSnapshot().friends.map((f) => f.name)).toEqual(['real_raider']);
+    expect(backend.removeFriend('real_raider').ok).toBe(true);
+    expect(backend.getSnapshot().friends).toEqual([]);
+
+    // Safe Pocket (bag:0) rejects potions, accepts valuables
+    const potionIdx = s0.save.stash.findIndex((x) => x?.id === 'healing_potion');
+    const shardIdx = s0.save.stash.findIndex((x) => x?.id === 'marrow_shard');
+    expect(potionIdx).toBeGreaterThanOrEqual(0);
+    expect(shardIdx).toBeGreaterThanOrEqual(0);
+
+    const badSafe = backend.moveSlot(`stash:${potionIdx}`, 'bag:0');
+    expect(badSafe.ok).toBe(false);
+
+    const okSafe = backend.moveSlot(`stash:${shardIdx}`, 'bag:0');
+    expect(okSafe.ok).toBe(true);
+    expect(backend.getSnapshot().save.bag[0]?.id).toBe('marrow_shard');
+
+    // Stack split & merge
+    const splitRes = backend.splitOrPutSlot(`stash:${potionIdx}`, 'bag:2', 2);
+    expect(splitRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.bag[2]?.count).toBe(2);
+    expect(backend.getSnapshot().save.stash[potionIdx]?.count).toBe(3);
+
+    const mergeRes = backend.moveSlot('bag:2', `stash:${potionIdx}`);
+    expect(mergeRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.stash[potionIdx]?.count).toBe(5);
+
+    // Quick-move unequip weapon -> Free Kit restores starter weapon
+    const uneqRes = backend.quickMove('worn:weapon');
+    expect(uneqRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.worn.weapon).toBeNull();
+    const fkRes = backend.takeFreeKit();
+    expect(fkRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.worn.weapon?.id).toBe('charter_longsword');
+
+    // Sort bag preserves Safe Pocket slot 0
+    backend.moveSlot(`stash:${potionIdx}`, 'bag:5');
+    backend.sortContainer('bag');
+    expect(backend.getSnapshot().save.bag[0]?.id).toBe('marrow_shard');
+
+    // Stash upgrade consumes 2000g + 3x marrow_shard and adds 60 slots (240 -> 300)
+    // Put shard back into stash via quickMove (stash:shardIdx was taken by unequipped weapon)
+    expect(backend.quickMove('bag:0').ok).toBe(true);
+    const needGoldFail = backend.upgradeStash();
+    expect(needGoldFail.ok).toBe(false);
+
+    // Give enough gold by selling valuables & testing persistence round-trip
+    for (let i = 0; i < 6; i++) {
+      backend.settleRaid({
+        outcome: 'extracted',
+        mapId: 'sunken_vault',
+        classId: 'player',
+        elapsedSec: 120,
+        kills: 6,
+        playerKills: 1,
+        damageDealt: 1800,
+        seamsTorn: 1,
+        wornAfter: {},
+        bagAfter: [{ id: 'bell_relic', count: 2, fir: true }],
+        haulValue: 1000,
+      });
+    }
+    // Sell bell relics to Hob Tallow to exceed 2000g
+    const snapBeforeSell = backend.getSnapshot();
+    snapBeforeSell.save.stash.forEach((it, idx) => {
+      if (it?.id === 'bell_relic') backend.sellToMerchant('hob_tallow', `stash:${idx}`);
+    });
+    expect(backend.getSnapshot().save.gold).toBeGreaterThanOrEqual(2000);
+    const upRes = backend.upgradeStash();
+    expect(upRes.ok).toBe(true);
+    expect(backend.getSnapshot().stashCapacity).toBe(300);
+
+    // Reload from storage verifies persistence
+    const reloaded = new LocalMetaBackend(cat, storage);
+    expect(reloaded.getSnapshot().stashCapacity).toBe(300);
+  });
+
+  it('5C: enforces skill tree row/parent gates, learns/unlearns nodes, formats mod phrases, and binds Q/E/R bar', () => {
+    const cat = loadCatalog();
+    const backend = new LocalMetaBackend(cat, createMemoryStorage());
+
+    const swTree = cat.skillTrees.sword;
+    const row0 = swTree.nodes.find((n) => n.row === 0 && n.type === 'active')!;
+    const upgradeOfRow0 = swTree.nodes.find((n) => n.type === 'upgrade' && n.parent === row0.id)!;
+    const ultimate = swTree.nodes.find((n) => n.type === 'ultimate')!;
+
+    // Ultimate is locked until 10 points spent in tree
+    expect(backend.learnSkill(ultimate.id).ok).toBe(false);
+
+    // Learn upgrade of row0 (row0 is already learned at start)
+    const learnUp = backend.learnSkill(upgradeOfRow0.id);
+    expect(learnUp.ok).toBe(true);
+    expect(backend.getSnapshot().save.skills).toContain(upgradeOfRow0.id);
+
+    // Cannot unlearn parent while child upgrade is learned
+    expect(backend.unlearnSkill(row0.id).ok).toBe(false);
+    expect(backend.unlearnSkill(upgradeOfRow0.id).ok).toBe(true);
+
+    // Bind active skill to E slot
+    const bindRes = backend.bindSkillBar(1, row0.id);
+    expect(bindRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.skillBar[1]).toBe(row0.id);
+
+    // Format mod phrase cleanly
+    if (upgradeOfRow0.mods.length > 0) {
+      const txt = formatSkillMod(upgradeOfRow0.mods[0], cat.skillRules, swTree.counters, row0.name);
+      expect(txt.length).toBeGreaterThan(4);
+    }
+
+    // Switching class to Ranger moves incompatible gear to stash and equips starter bow + quiver
+    const swClass = backend.setClass('archer');
+    expect(swClass.ok).toBe(true);
+    expect(backend.getSnapshot().save.classId).toBe('archer');
+    expect(backend.getSnapshot().save.worn.weapon?.id).toBe('archer_bow');
+    expect(backend.getSnapshot().save.worn.shield?.id).toBe('issue_quiver');
+  });
+
+  it('5D: supports Merchant Buy, Sell, Repair, Barter & Contracts Reroll/Progress/Claim', () => {
+    const cat = loadCatalog();
+    const backend = new LocalMetaBackend(cat, createMemoryStorage());
+
+    // Buy healing potion from Hob Tallow
+    const gold0 = backend.getSnapshot().save.gold;
+    const buyRes = backend.buyFromMerchant('hob_tallow', 'healing_potion');
+    expect(buyRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.gold).toBe(gold0 - 35);
+    expect(backend.getSnapshot().save.spent.hob_tallow).toBe(35);
+
+    // Repair damaged arming_sword in starter stash (starts at 80/100)
+    const snap = backend.getSnapshot();
+    const swordIdx = snap.save.stash.findIndex((it) => it?.id === 'arming_sword');
+    expect(swordIdx).toBeGreaterThanOrEqual(0);
+    const repQuote = computeRepairCost(cat, snap.save.stash[swordIdx]!);
+    expect(repQuote.canRepair).toBe(true);
+    expect(repQuote.cost).toBeGreaterThan(0);
+
+    const repRes = backend.repairWithMerchant('garran_flint', `stash:${swordIdx}`);
+    expect(repRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.stash[swordIdx]?.dur).toEqual([98, 98]);
+
+    // Daily contract reroll works once per UTC day
+    const firstDailyId = backend.getSnapshot().contracts[0].def.id;
+    const rr1 = backend.rerollDailyContract(0);
+    expect(rr1.ok).toBe(true);
+    expect(backend.getSnapshot().contracts[0].def.id).not.toBe(firstDailyId);
+    expect(backend.rerollDailyContract(1).ok).toBe(false);
+  });
+
+  it('5E: enforces Market level gate, supports Offline Sandbox unlock, Browse/Buy, List with fees, Cancel & Mailbox Claim', () => {
+    const cat = loadCatalog();
+    const backend = new LocalMetaBackend(cat, createMemoryStorage());
+
+    // Level 1 cannot access market until Level 10 or sandbox unlock
+    const listing0 = backend.getSnapshot().market.listings[0];
+    expect(backend.buyMarketListing(listing0.id, 1).ok).toBe(false);
+
+    backend.unlockOfflineMarketSandbox();
+
+    // Buy cheapest listing -> arrives in mailbox -> claim adds to stash
+    const potionListing = backend.getSnapshot().market.listings.find((l) => l.itemId === 'healing_potion')!;
+    const buyRes = backend.buyMarketListing(potionListing.id, 2);
+    expect(buyRes.ok).toBe(true);
+    expect(backend.getSnapshot().market.mailbox.length).toBe(1);
+
+    const claimRes = backend.claimMarketMailbox();
+    expect(claimRes.ok).toBe(true);
+    expect(backend.getSnapshot().market.mailbox.length).toBe(0);
+
+    // List stash item with upfront listing fee & cancel back to mailbox
+    const chaliceIdx = backend.getSnapshot().save.stash.findIndex((it) => it?.id === 'silver_chalice');
+    expect(chaliceIdx).toBeGreaterThanOrEqual(0);
+    const fee = computeMarketFee(cat, 'silver_chalice', 150, 1);
+    expect(fee).toBeGreaterThanOrEqual(cat.market.minFee);
+
+    const listRes = backend.listStashItem(`stash:${chaliceIdx}`, 150, 1);
+    expect(listRes.ok).toBe(true);
+    const myListing = backend.getSnapshot().market.listings.find((l) => l.isMine)!;
+    expect(myListing.unitPrice).toBe(150);
+
+    const cancelRes = backend.cancelMarketListing(myListing.id);
+    expect(cancelRes.ok).toBe(true);
+    expect(backend.getSnapshot().market.mailbox.length).toBe(1);
+  });
+
+  it('5F: settles Extracted & Fallen raids (XP, level-up, Safe Pocket recovery, durability wear) and persists Settings', () => {
+    const cat = loadCatalog();
+    const backend = new LocalMetaBackend(cat, createMemoryStorage());
+
+    // Extracted settlement awards XP, wears durability by 10, deposits bag to stash
+    const repOk = backend.settleRaid({
+      outcome: 'extracted',
+      mapId: 'citadel_grounds',
+      classId: 'player',
+      elapsedSec: 185,
+      kills: 5,
+      playerKills: 1,
+      damageDealt: 1450,
+      seamsTorn: 1,
+      wornAfter: {
+        weapon: { id: 'charter_longsword', count: 1 },
+        body: { id: 'scale_hauberk', count: 1, dur: [100, 100] },
+      },
+      bagAfter: [{ id: 'gilded_seal', count: 1, fir: true }],
+      haulValue: 250,
+    });
+    expect(repOk.xpEarned).toBeGreaterThan(100);
+    expect(repOk.levelAfter).toBeGreaterThanOrEqual(2);
+    expect(repOk.skillPointsGained).toBeGreaterThanOrEqual(1);
+    expect(repOk.durabilityWorn).toBe(true);
+    expect(backend.getSnapshot().save.worn.body?.dur).toEqual([90, 100]);
+
+    // Fallen settlement recovers Safe Pocket Slot 0 valuable, drops unsecured gear
+    const repFail = backend.settleRaid({
+      outcome: 'fallen',
+      mapId: 'sunken_vault',
+      classId: 'player',
+      elapsedSec: 95,
+      kills: 2,
+      playerKills: 0,
+      damageDealt: 420,
+      seamsTorn: 0,
+      wornAfter: {
+        weapon: { id: 'charter_longsword', count: 1 },
+      },
+      bagAfter: [
+        { id: 'bell_relic', count: 1, fir: true },
+        { id: 'healing_potion', count: 2 },
+      ],
+      haulValue: 570,
+    });
+    expect(repFail.safePocketItems.map((i) => i.id)).toEqual(['bell_relic']);
+    expect(repFail.lostItems.some((i) => i.id === 'healing_potion')).toBe(true);
+    expect(backend.getSnapshot().save.worn.weapon).toBeNull();
+
+    // Settings update & reset
+    backend.updateSettings({
+      audio: { masterVolume: 40, sfxVolume: 60, muted: true },
+      accessibility: { reducedMotion: true, highContrastHud: true, showDamageNumbers: false },
+    });
+    expect(backend.getSnapshot().settings.audio.masterVolume).toBe(40);
+    expect(backend.getSnapshot().settings.accessibility.highContrastHud).toBe(true);
+    backend.resetSettings();
+    expect(backend.getSnapshot().settings.audio.masterVolume).toBe(85);
+    expect(backend.getSnapshot().settings.audio.muted).toBe(false);
+  });
+
+  it('HybridMetaBackend hydrates live server SaveStore JSON and forwards account ops when online', () => {
+    const cat = loadCatalog();
+    const local = new LocalMetaBackend(cat, createMemoryStorage());
+
+    const sentOps: Array<{ op: string; args: Record<string, unknown> }> = [];
+    const mockOnline = {
+      getState: (): OnlineLobbyState => ({
+        status: 'disconnected',
+        serverUrl: '',
+        you: '',
+        squad: [],
+        fill: true,
+        invites: [],
+        online: [],
+        friends: [],
+        friendRequestsIn: [],
+        friendRequestsOut: [],
+        queueSquads: 0,
+        queueSecondsLeft: 0,
+        lastError: '',
+        lastResultSummary: '',
+        saveRev: 0,
+        saveJson: null,
+        skillsJson: null,
+        marketJson: null,
+        raidPort: 0,
+        raidTicket: '',
+        raidFloor: '',
+        rejoining: false,
+      }),
+      sendAccountOp: (op: string, args: Record<string, unknown>) => {
+        sentOps.push({ op, args });
+        return true;
+      },
+    } as unknown as OnlineClient;
+
+    const hybrid = new HybridMetaBackend(local, mockOnline);
+    expect(hybrid.getSnapshot().mode).toBe('offline');
+
+    // Simulate live online welcome/save update
+    hybrid.onOnlineLobbyUpdate({
+      ...mockOnline.getState(),
+      status: 'connected',
+      serverUrl: 'wss://play.riftide.gg/ws/lobby',
+      you: 'pablo',
+      saveRev: 42,
+      saveJson: {
+        gold: 4250,
+        level: 12,
+        xp: 2000,
+        skill_points: 5,
+        class: 'wizard',
+        stash_upgrades: 1,
+        kit: { worn: { weapon: { id: 'wizard_staff', count: 1 } }, bag: [] },
+        stash: [{ id: 'gilded_seal', count: 2, fir: true }],
+      },
+      squad: [{ name: 'pablo', ready: true, leader: true }],
+      friends: [{ name: 'adil', online: true, inRaid: false }],
+    });
+
+    const snap = hybrid.getSnapshot();
+    expect(snap.mode).toBe('online');
+    expect(snap.save.callsign).toBe('pablo');
+    expect(snap.save.gold).toBe(4250);
+    expect(snap.save.classId).toBe('wizard');
+    expect(snap.stashCapacity).toBe(300);
+    expect(snap.friends[0].name).toBe('adil');
+
+    // Account op routes to OnlineClient instead of mutating local save
+    hybrid.buyFromMerchant('seren_vey', 'amethyst_rod');
+    expect(sentOps).toEqual([{ op: 'buy', args: { vendor: 'seren_vey', id: 'amethyst_rod' } }]);
+  });
+});

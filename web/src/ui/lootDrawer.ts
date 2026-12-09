@@ -1,3 +1,10 @@
+import { playerClassToServer } from '../meta/catalog';
+import {
+  WORN_SLOT_ORDER,
+  type MetaCatalog,
+  type ServerClassId,
+  type WornSlotName,
+} from '../meta/types';
 import {
   WORN_SLOT,
   type BodyContainerInfo,
@@ -5,7 +12,16 @@ import {
   type FloorPileInfo,
   type HeroInventoryInfo,
   type ItemSlotInfo,
+  type PlayerClassId,
 } from '../sim/types';
+import {
+  createItemTile,
+  createPaperDoll,
+  DRAG_MIME,
+  openStackSplitModal,
+  type GridTileData,
+} from './inventoryGrid';
+import { ItemTooltipHost } from './itemTooltip';
 
 export interface LootDrawerActions {
   onTakeChestItem: (chestIdx: number, slot: number) => void;
@@ -50,28 +66,63 @@ function fmtKg(grams: number): string {
   return `${(grams / 1000).toFixed(1)}kg`;
 }
 
+/**
+ * Upgraded Epic 5B in-raid grid inventory & side-by-side extraction looting drawer.
+ * Shares the exact same tile-grid, worn paper-doll, Safe Pocket, tooltip, and drag-and-drop
+ * primitives (`inventoryGrid.ts` + `itemTooltip.ts`) used in the Meta Hub Inventory tab!
+ */
 export class LootDrawer {
   readonly element: HTMLElement;
   private readonly titleEl: HTMLElement;
+  private readonly hintEl: HTMLElement;
   private readonly bodyEl: HTMLElement;
   private readonly actions: LootDrawerActions;
+  private readonly tooltip: ItemTooltipHost;
+  private catalog: MetaCatalog | null = null;
+  private classId: ServerClassId = 'sword';
+  private selectedLoc: string | null = null;
   private lastSig = '';
+  private activeContainerKind: 'chest' | 'body' | 'pile' | null = null;
+  private activeContainerIdx = -1;
+  private lastInv: HeroInventoryInfo | null = null;
 
   constructor(parent: HTMLElement, actions: LootDrawerActions) {
     this.actions = actions;
-    this.element = el('div', 'hud-panel loot-drawer hidden');
+    this.tooltip = new ItemTooltipHost(document.body);
+
+    this.element = el('div', 'hud-panel loot-drawer loot-grid-drawer hidden');
     this.element.id = 'loot-drawer';
 
     const header = el('div', 'loot-header');
+    const titleWrap = el('div', 'loot-title-wrap');
     this.titleEl = el('span', 'loot-title', 'GEAR & PACK');
+    this.hintEl = el('span', 'loot-header-hint', 'Drag, Click, or Shift/Right-Click to transfer');
+    titleWrap.append(this.titleEl, this.hintEl);
+
     const closeBtn = el('button', 'pill-btn', '×');
     closeBtn.type = 'button';
-    closeBtn.addEventListener('click', () => this.actions.onClose());
-    header.append(this.titleEl, closeBtn);
+    closeBtn.addEventListener('click', () => {
+      this.tooltip.hide();
+      this.actions.onClose();
+    });
+    header.append(titleWrap, closeBtn);
 
-    this.bodyEl = el('div', 'loot-list');
+    this.bodyEl = el('div', 'loot-drawer-content');
     this.element.append(header, this.bodyEl);
     parent.append(this.element);
+  }
+
+  setCatalog(catalog: MetaCatalog | null): void {
+    this.catalog = catalog;
+    this.lastSig = '';
+  }
+
+  setClassId(cid: PlayerClassId): void {
+    const next = playerClassToServer(cid);
+    if (next !== this.classId) {
+      this.classId = next;
+      this.lastSig = '';
+    }
   }
 
   render(
@@ -82,7 +133,29 @@ export class LootDrawer {
     inv: HeroInventoryInfo | null
   ): void {
     this.element.classList.toggle('hidden', !visible);
-    if (!visible) return;
+    if (!visible) {
+      this.tooltip.hide();
+      this.selectedLoc = null;
+      return;
+    }
+
+    const hasContainer = Boolean(chest || body || pile);
+    this.element.classList.toggle('side-by-side', hasContainer);
+    this.lastInv = inv;
+
+    if (chest) {
+      this.activeContainerKind = 'chest';
+      this.activeContainerIdx = chest.index;
+    } else if (body) {
+      this.activeContainerKind = 'body';
+      this.activeContainerIdx = body.index;
+    } else if (pile) {
+      this.activeContainerKind = 'pile';
+      this.activeContainerIdx = pile.index;
+    } else {
+      this.activeContainerKind = null;
+      this.activeContainerIdx = -1;
+    }
 
     const cSig = chest
       ? `C:${chest.index}:${chest.scanning}:${chest.scanningSlot ?? -1}:${Math.round((chest.scanProgress ?? 0) * 20)}:${chest.slots.map((x) => `${x.slot}-${x.itemId}-${x.count}-${x.revealed}`).join(',')}`
@@ -97,109 +170,237 @@ export class LootDrawer {
       ? `B:${inv.carriedGrams ?? 0}:${inv.encumbrance ?? 'light'}:${Object.entries(inv.worn).map(([k, v]) => `${k}=${v}`).join(',')}:${inv.bag.map((x) => `${x.slot}-${x.itemId}-${x.count}-${x.foundInRaid ? 1 : 0}`).join(',')}`
       : 'B:none';
 
-    const sig = `${cSig}|${bSig}|${pSig}|${invSig}`;
+    const sig = `${this.classId}|${this.selectedLoc ?? ''}|${cSig}|${bSig}|${pSig}|${invSig}`;
     if (sig === this.lastSig) return;
     this.lastSig = sig;
 
+    this.tooltip.hide();
     this.bodyEl.innerHTML = '';
 
     if (chest) {
-      this.titleEl.textContent = chest.scanning ? 'SEARCHING CHEST…' : 'VAULT CHEST';
-      this.renderContainerSlots(
-        chest.slots,
-        chest.scanning,
-        chest.scanningSlot ?? -1,
-        chest.scanProgress ?? 0,
-        'Chest is empty',
-        (slot) => this.actions.onTakeChestItem(chest.index, slot)
-      );
-      return;
-    }
-
-    if (body) {
+      this.titleEl.textContent = chest.scanning ? 'SEARCHING CHEST…' : 'VAULT CHEST · LOOTING';
+    } else if (body) {
       const prefix = body.isMonster ? 'SLAIN FOE' : 'FALLEN RAIDER';
       this.titleEl.textContent = body.scanning
         ? `SEARCHING ${body.ownerName.toUpperCase()}…`
         : `${prefix} · ${body.ownerName.toUpperCase()}`;
-      this.renderContainerSlots(
-        body.slots,
-        body.scanning,
-        body.scanningSlot ?? -1,
-        body.scanProgress ?? 0,
-        'Body has been picked clean',
-        (slot) => this.actions.onTakeBodyItem(body.index, slot)
-      );
-      return;
+    } else if (pile) {
+      this.titleEl.textContent = `GROUND LOOT PILE #${pile.index + 1}`;
+    } else {
+      this.titleEl.textContent = 'WORN GEAR, SAFE POCKET & PACK';
     }
 
-    if (pile) {
-      this.titleEl.textContent = `FLOOR LOOT PILE #${pile.index + 1}`;
-      this.renderContainerSlots(
-        pile.slots,
-        false,
-        -1,
-        0,
-        'Pile is empty',
-        (slot) => this.actions.onTakePileItem(pile.index, slot)
+    const cols = el('div', hasContainer ? 'loot-split-cols' : 'loot-single-col');
+
+    if (chest) {
+      cols.append(
+        this.buildContainerPane(
+          'CONTAINER',
+          chest.slots,
+          chest.scanning,
+          chest.scanningSlot ?? -1,
+          chest.scanProgress ?? 0,
+          'Chest is empty',
+          (slot) => this.actions.onTakeChestItem(chest.index, slot)
+        )
       );
-      return;
+    } else if (body) {
+      cols.append(
+        this.buildContainerPane(
+          body.isMonster ? 'MONSTER DROPS' : `${body.ownerName.toUpperCase()}'S KIT`,
+          body.slots,
+          body.scanning,
+          body.scanningSlot ?? -1,
+          body.scanProgress ?? 0,
+          'Body has been picked clean',
+          (slot) => this.actions.onTakeBodyItem(body.index, slot)
+        )
+      );
+    } else if (pile) {
+      cols.append(
+        this.buildContainerPane(
+          'GROUND PICKUP',
+          pile.slots,
+          false,
+          -1,
+          0,
+          'Pile is empty',
+          (slot) => this.actions.onTakePileItem(pile.index, slot)
+        )
+      );
     }
 
-    // Hero Inventory / Pack view
-    this.titleEl.textContent = 'GEAR, SAFE POCKET & PACK';
-    this.renderInventory(inv);
+    cols.append(this.buildHeroPane(inv, hasContainer));
+    this.bodyEl.append(cols);
   }
 
-  private renderContainerSlots(
+  private itemSlotToTile(
+    loc: string,
+    item: ItemSlotInfo,
+    opts: {
+      safePocket?: boolean;
+      scanning?: boolean;
+      scanProgress?: number;
+      hint?: string;
+    } = {}
+  ): GridTileData {
+    const def = this.catalog?.items.get(item.name);
+    const wornSlotName = item.wornSlot as WornSlotName;
+    const wornId = wornSlotName && this.lastInv?.worn[wornSlotName];
+    const compareDef = wornId && wornId !== item.name ? this.catalog?.items.get(wornId) : undefined;
+    return {
+      loc,
+      empty: false,
+      itemId: item.name,
+      name: item.displayName,
+      kind: def?.kind ?? item.kind,
+      slot: def?.slot ?? item.wornSlot,
+      rarity: def?.rarity ?? (item.tier >= 3 ? 'rare' : 'common'),
+      tier: item.tier,
+      value: item.value,
+      count: item.count,
+      maxStack: item.maxStack ?? def?.stack ?? 1,
+      massG: item.massG ?? def?.massG ?? 500,
+      fir: item.foundInRaid,
+      def,
+      compareDef,
+      revealed: item.revealed,
+      scanning: opts.scanning,
+      scanProgress: opts.scanProgress,
+      safePocket: opts.safePocket,
+      selected: this.selectedLoc === loc,
+      hint: opts.hint,
+    };
+  }
+
+  private buildContainerPane(
+    heading: string,
     slots: ItemSlotInfo[],
     scanning: boolean,
     scanningSlot: number,
     scanProgress: number,
     emptyText: string,
     onTake: (slot: number) => void
-  ): void {
+  ): HTMLElement {
+    const pane = el('div', 'loot-pane container-pane');
+    const head = el('div', 'loot-pane-head');
+    head.append(el('span', 'drawer-sec-title', `${heading} (${slots.length})`));
+
+    const revealedSlots = slots.filter((s) => s.revealed);
+    const takeAllBtn = el('button', 'pill-btn active take-all-btn', `Take All (${revealedSlots.length})`);
+    takeAllBtn.type = 'button';
+    takeAllBtn.id = 'loot-take-all-btn';
+    takeAllBtn.disabled = revealedSlots.length === 0;
+    takeAllBtn.addEventListener('click', () => {
+      for (const s of revealedSlots) onTake(s.slot);
+    });
+    head.append(takeAllBtn);
+    pane.append(head);
+
     if (scanning) {
       const scanBar = el('div', 'scan-progress-wrap');
       const pct = Math.round(Math.max(0, Math.min(1, scanProgress)) * 100);
       scanBar.innerHTML = `
-        <div class="scan-progress-lbl"><span>Scanning container…</span><span>${pct}%</span></div>
+        <div class="scan-progress-lbl"><span>Searching…</span><span>${pct}%</span></div>
         <div class="scan-progress-track"><div class="scan-progress-fill" style="width:${pct}%"></div></div>
       `;
-      this.bodyEl.append(scanBar);
+      pane.append(scanBar);
     }
 
     if (slots.length === 0) {
-      this.bodyEl.append(el('div', 'loot-empty', scanning ? 'Searching…' : emptyText));
+      pane.append(el('div', 'loot-empty', scanning ? 'Searching container…' : emptyText));
+      return pane;
+    }
+
+    const grid = el('div', 'inv-grid container-grid');
+    const totalCells = Math.max(12, Math.ceil(slots.length / 4) * 4);
+    const bySlot = new Map<number, ItemSlotInfo>();
+    slots.forEach((s) => bySlot.set(s.slot, s));
+
+    for (let i = 0; i < totalCells; i++) {
+      const item = bySlot.get(i);
+      const loc = `container:${i}`;
+      const tile: GridTileData = item
+        ? this.itemSlotToTile(loc, item, {
+            scanning: scanning && item.slot === scanningSlot,
+            scanProgress,
+            hint: 'Click, Shift-click, Right-click, or Drag to Pack to take',
+          })
+        : { loc, empty: true };
+      const node = createItemTile(tile, {
+        tooltip: this.tooltip,
+        onClick: (t) => {
+          if (!t.empty && t.revealed !== false) onTake(i);
+        },
+        onQuickAction: (t) => {
+          if (!t.empty && t.revealed !== false) onTake(i);
+        },
+      });
+      grid.append(node);
+    }
+    pane.append(grid);
+    return pane;
+  }
+
+  private handleDropInRaid(fromLoc: string, toLoc: string): void {
+    const [fromKind, fromRest] = fromLoc.split(':');
+    const [toKind, toRest] = toLoc.split(':');
+
+    // Drag from container -> bag or worn
+    if (fromKind === 'container') {
+      const cSlot = Number(fromRest);
+      if (this.activeContainerKind === 'chest') this.actions.onTakeChestItem(this.activeContainerIdx, cSlot);
+      else if (this.activeContainerKind === 'body') this.actions.onTakeBodyItem(this.activeContainerIdx, cSlot);
+      else if (this.activeContainerKind === 'pile') this.actions.onTakePileItem(this.activeContainerIdx, cSlot);
       return;
     }
 
-    for (const item of slots) {
-      const row = el('div', `loot-row tier-${Math.min(5, Math.max(1, item.tier))}`);
-      if (!item.revealed) {
-        const isCurrent = scanning && item.slot === scanningSlot;
-        row.innerHTML = `<span class="loot-name dim">${isCurrent ? 'Scanning item…' : 'Unsearched slot'}</span>`;
-      } else {
-        const qty = item.count > 1 ? ` ×${item.count}` : '';
-        const mass = item.massG ? ` · ${fmtKg(item.massG * item.count)}` : '';
-        const fir = item.foundInRaid ? ' <span class="fir-tag">FIR</span>' : '';
-        const nameEl = el('span', 'loot-name');
-        nameEl.innerHTML = `${item.displayName}${qty} <span class="loot-sub">(${item.value}g${mass})</span>${fir}`;
-        const takeBtn = el('button', 'pill-btn take-btn', 'Take');
-        takeBtn.type = 'button';
-        takeBtn.addEventListener('click', () => onTake(item.slot));
-        row.append(nameEl, takeBtn);
+    // Drag to floor drop zone
+    if (toKind === 'drop') {
+      if (fromKind === 'bag') this.actions.onDropBagSlot(Number(fromRest));
+      else if (fromKind === 'worn') {
+        const idx = WORN_SLOT_BY_NAME[fromRest];
+        if (idx !== undefined) this.actions.onDropWornSlot(idx);
       }
-      this.bodyEl.append(row);
+      return;
+    }
+
+    // Bag -> Worn
+    if (fromKind === 'bag' && toKind === 'worn') {
+      this.actions.onEquipBagSlot(Number(fromRest));
+      return;
+    }
+
+    // Worn -> Bag
+    if (fromKind === 'worn' && toKind === 'bag') {
+      const idx = WORN_SLOT_BY_NAME[fromRest];
+      if (idx !== undefined) this.actions.onUnequipWornSlot(idx);
+      return;
+    }
+
+    // Bag -> Bag (move to empty slot or merge onto matching stack)
+    if (fromKind === 'bag' && toKind === 'bag') {
+      const fromSlot = Number(fromRest);
+      const toSlot = Number(toRest);
+      const src = this.lastInv?.bag.find((b) => b.slot === fromSlot);
+      const dst = this.lastInv?.bag.find((b) => b.slot === toSlot);
+      if (!src) return;
+      if (!dst) {
+        this.actions.onSplitBagSlot(fromSlot, toSlot, src.count);
+      } else if (dst.itemId === src.itemId) {
+        this.actions.onMergeBagSlot(fromSlot, toSlot, 0);
+      }
     }
   }
 
-  private renderInventory(inv: HeroInventoryInfo | null): void {
+  private buildHeroPane(inv: HeroInventoryInfo | null, compact: boolean): HTMLElement {
+    const pane = el('div', 'loot-pane hero-pane');
     if (!inv) {
-      this.bodyEl.append(el('div', 'loot-empty', 'No inventory loaded'));
-      return;
+      pane.append(el('div', 'loot-empty', 'No inventory loaded'));
+      return pane;
     }
 
-    // Weight, bulk & durability summary
+    // Weight, bulk & stats summary
     const carried = inv.carriedGrams ?? 0;
     const limit = inv.weightLimitGrams ?? 30000;
     const pct = Math.min(100, Math.round((carried / Math.max(1, limit)) * 100));
@@ -212,134 +413,159 @@ export class LootDrawer {
         <span class="enc-badge enc-${enc}">${enc.toUpperCase()} · ${runPct}% SPD</span>
       </div>
       <div class="weight-track"><div class="weight-fill enc-${enc}" style="width:${pct}%"></div></div>
-      <div class="weight-meta">DMG ${(inv.damagePermille / 10).toFixed(0)}% · ARM ${(inv.armourPermille / 10).toFixed(0)}% · BULK ${inv.bulkPoints ?? 0}</div>
+      <div class="weight-meta">DMG ${(inv.damagePermille / 10).toFixed(0)}% · ARM ${(inv.armourPermille / 10).toFixed(0)}% · BULK ${inv.bulkPoints ?? 0} · HAUL ${inv.haulValue}g</div>
     `;
-    this.bodyEl.append(weightBox);
+    pane.append(weightBox);
 
-    // Safe Pocket (Slot 0)
-    const safeSlotIdx = inv.safeSlot ?? 0;
-    const safeItem = inv.bag.find((b) => b.slot === safeSlotIdx);
-    const safeBox = el('div', 'safe-slot-box');
-    const safeHead = el('div', 'safe-slot-head');
-    safeHead.innerHTML = `<span>🔒 SAFE POCKET (SLOT 0)</span><span class="safe-note">Kept on death</span>`;
-    safeBox.append(safeHead);
-    if (safeItem) {
-      const row = el('div', `loot-row safe-row tier-${Math.min(5, Math.max(1, safeItem.tier))}`);
-      const qty = safeItem.count > 1 ? ` ×${safeItem.count}` : '';
-      const nameEl = el('span', 'loot-name', `${safeItem.displayName}${qty} (${safeItem.value}g)`);
-      const dropBtn = el('button', 'pill-btn danger-btn', 'Drop');
-      dropBtn.type = 'button';
-      dropBtn.addEventListener('click', () => this.actions.onDropBagSlot(safeItem.slot));
-      row.append(nameEl, dropBtn);
-      safeBox.append(row);
-    } else {
-      safeBox.append(el('div', 'loot-empty compact', 'Empty · Move a valuable or key here to protect it'));
-    }
-    this.bodyEl.append(safeBox);
-
-    // Worn Gear section (with simulated durability indicator)
-    const wornEntries = Object.entries(inv.wornItems ?? {});
-    if (wornEntries.length > 0) {
-      this.bodyEl.append(el('div', 'drawer-sec-title', 'WORN LOADOUT (ONLY WEAPON CHANGES 3D LOOK)'));
-      for (const [slotName, item] of wornEntries) {
-        const row = el('div', `loot-row worn-row tier-${Math.min(5, Math.max(1, item.tier))}`);
-        const nameEl = el('span', 'loot-name');
-        nameEl.innerHTML = `<span class="slot-tag">${slotName}</span> ${item.displayName} <span class="dur-tag" title="Gear Durability">100%</span>`;
-        const btns = el('div', 'loot-btn-row');
-        const slotIdx = WORN_SLOT_BY_NAME[slotName];
-        if (slotIdx !== undefined) {
-          const uneqBtn = el('button', 'pill-btn', 'Pack');
-          uneqBtn.type = 'button';
-          uneqBtn.title = 'Unequip to bag';
-          uneqBtn.addEventListener('click', () => this.actions.onUnequipWornSlot(slotIdx));
-          const dropBtn = el('button', 'pill-btn danger-btn', 'Drop');
-          dropBtn.type = 'button';
-          dropBtn.addEventListener('click', () => this.actions.onDropWornSlot(slotIdx));
-          btns.append(uneqBtn, dropBtn);
-        }
-        row.append(nameEl, btns);
-        this.bodyEl.append(row);
+    // Worn Loadout Paper-Doll
+    const wornTiles: Partial<Record<WornSlotName, GridTileData>> = {};
+    for (const slot of WORN_SLOT_ORDER) {
+      const item = inv.wornItems?.[slot];
+      if (item) {
+        wornTiles[slot] = this.itemSlotToTile(`worn:${slot}`, item, {
+          hint: 'Right-click or Drag to Pack to unequip · Drag to Drop Zone to drop',
+        });
       }
     }
+    const doll = createPaperDoll({
+      classId: this.classId,
+      tiles: wornTiles,
+      compact: true,
+      callbacks: {
+        tooltip: this.tooltip,
+        onClick: (tile) => {
+          if (this.selectedLoc && this.selectedLoc.startsWith('bag:')) {
+            this.handleDropInRaid(this.selectedLoc, tile.loc);
+            this.selectedLoc = null;
+            this.lastSig = '';
+          } else if (!tile.empty) {
+            this.selectedLoc = this.selectedLoc === tile.loc ? null : tile.loc;
+            this.lastSig = '';
+          }
+        },
+        onQuickAction: (tile) => {
+          const slotName = tile.loc.split(':')[1];
+          const idx = WORN_SLOT_BY_NAME[slotName];
+          if (idx !== undefined) this.actions.onUnequipWornSlot(idx);
+        },
+        onDropOnTile: (from, to) => this.handleDropInRaid(from, to),
+      },
+    });
 
-    // Pack header + Sort button
-    const bagItems = inv.bag.filter((b) => b.slot !== safeSlotIdx);
+    const packSection = el('div', 'hero-pack-section');
+    // Pack Header + Safe Pocket indicator + Sort + Drop Zone
+    const safeSlotIdx = inv.safeSlot ?? 0;
     const packHead = el('div', 'drawer-sec-head');
-    packHead.append(el('span', 'drawer-sec-title', `PACK (${bagItems.length}/${(inv.bagSlots ?? 50) - 1})`));
+    packHead.append(el('span', 'drawer-sec-title', `PACK & 🔒 SAFE (${inv.bag.length}/${inv.bagSlots ?? 50})`));
+    const headBtns = el('div', 'loot-btn-row');
     const sortBtn = el('button', 'pill-btn', 'Sort');
     sortBtn.type = 'button';
     sortBtn.id = 'sort-bag-btn';
     sortBtn.addEventListener('click', () => this.actions.onSortBag());
-    packHead.append(sortBtn);
-    this.bodyEl.append(packHead);
 
-    if (bagItems.length === 0) {
-      this.bodyEl.append(el('div', 'loot-empty', 'Pack empty · Search chests, bodies, or floor piles'));
-      return;
-    }
-
-    for (const item of bagItems) {
-      const row = el('div', `loot-row tier-${Math.min(5, Math.max(1, item.tier))}`);
-      const qty = item.count > 1 ? ` ×${item.count}` : '';
-      const mass = item.massG ? ` · ${fmtKg(item.massG * item.count)}` : '';
-      const fir = item.foundInRaid ? ' <span class="fir-tag">FIR</span>' : '';
-      const nameEl = el('span', 'loot-name');
-      nameEl.innerHTML = `${item.displayName}${qty} <span class="loot-sub">(${item.value}g${mass})</span>${fir}`;
-
-      const btns = el('div', 'loot-btn-row');
-      if (item.wornSlot && item.wornSlot !== 'utility' && item.kind !== 'shield') {
-        const eqBtn = el('button', 'pill-btn equip-btn', 'Equip');
-        eqBtn.type = 'button';
-        eqBtn.addEventListener('click', () => this.actions.onEquipBagSlot(item.slot));
-        btns.append(eqBtn);
+    const dropZone = el('button', 'pill-btn danger-btn drop-zone-btn', 'Drop');
+    dropZone.type = 'button';
+    dropZone.title = 'Click to drop selected item, or drag any item here';
+    dropZone.addEventListener('click', () => {
+      if (this.selectedLoc) {
+        this.handleDropInRaid(this.selectedLoc, 'drop:0');
+        this.selectedLoc = null;
+        this.lastSig = '';
       }
-      // Move valuable/key into Safe Pocket (slot 0)
-      const isSafeKind = item.kind === 'valuable' || item.kind === 'key';
-      if (isSafeKind && (!safeItem || (safeItem.itemId === item.itemId && (item.maxStack ?? 1) > safeItem.count))) {
-        const safeBtn = el('button', 'pill-btn safe-btn', 'Safe');
-        safeBtn.type = 'button';
-        safeBtn.title = 'Move into Safe Pocket (slot 0)';
-        safeBtn.addEventListener('click', () => {
-          if (!safeItem) {
-            this.actions.onSplitBagSlot(item.slot, safeSlotIdx, item.count);
-          } else {
-            this.actions.onMergeBagSlot(item.slot, safeSlotIdx, 0);
+    });
+    dropZone.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const from = ev.dataTransfer?.getData(DRAG_MIME) || ev.dataTransfer?.getData('text/plain');
+      if (from) this.handleDropInRaid(from, 'drop:0');
+    });
+    headBtns.append(sortBtn, dropZone);
+    packHead.append(headBtns);
+    packSection.append(packHead);
+
+    // Pack Grid (Slot 0 = highlighted Safe Pocket, followed by pack slots — large enough to avoid scrolling)
+    const bagBySlot = new Map<number, ItemSlotInfo>();
+    for (const item of inv.bag) bagBySlot.set(item.slot, item);
+    const highestUsed = inv.bag.reduce((m, it) => Math.max(m, it.slot), 0);
+    const colsPerRow = compact ? 6 : 8;
+    const minSlots = compact ? 24 : 32;
+    const displaySlots = Math.min(
+      inv.bagSlots ?? 50,
+      Math.max(minSlots, Math.ceil((highestUsed + colsPerRow) / colsPerRow) * colsPerRow)
+    );
+
+    const bagGrid = el('div', `inv-grid raid-bag-grid${compact ? ' compact' : ''}`);
+    for (let s = 0; s < displaySlots; s++) {
+      const item = bagBySlot.get(s);
+      const loc = `bag:${s}`;
+      const isSafe = s === safeSlotIdx;
+      const tile: GridTileData = item
+        ? this.itemSlotToTile(loc, item, {
+            safePocket: isSafe,
+            hint:
+              item.wornSlot && item.wornSlot !== 'utility' && item.kind !== 'shield'
+                ? 'Right-click / Shift-click to Equip · Drag to move · Alt-click to Split'
+                : item.count > 1
+                  ? 'Drag to move/merge · Alt-click to Split · Right-click to Drop'
+                  : 'Drag to Safe Pocket (Slot 0) or Drop Zone',
+          })
+        : {
+            loc,
+            empty: true,
+            safePocket: isSafe,
+            slotLabel: isSafe ? 'SAFE 0' : undefined,
+          };
+
+      const node = createItemTile(tile, {
+        tooltip: this.tooltip,
+        onClick: (t, ev) => {
+          if (ev.altKey && !t.empty && (t.count ?? 1) > 1) {
+            openStackSplitModal(this.element, t.name ?? 'Stack', t.count ?? 2, (qty) => {
+              this.actions.onSplitBagSlot(s, -1, qty);
+            });
+            return;
           }
-        });
-        btns.append(safeBtn);
-      }
-      // Stack split
-      if (item.count > 1) {
-        const splitBtn = el('button', 'pill-btn', 'Split');
-        splitBtn.type = 'button';
-        splitBtn.title = 'Split stack in half';
-        splitBtn.addEventListener('click', () =>
-          this.actions.onSplitBagSlot(item.slot, -1, Math.max(1, Math.floor(item.count / 2)))
-        );
-        btns.append(splitBtn);
-      }
-      // Stack merge onto another matching stack with room
-      const maxStack = item.maxStack ?? 1;
-      if (maxStack > 1) {
-        const mergeTarget = bagItems.find(
-          (other) => other.slot !== item.slot && other.itemId === item.itemId && other.count < maxStack
-        );
-        if (mergeTarget) {
-          const mergeBtn = el('button', 'pill-btn', 'Merge');
-          mergeBtn.type = 'button';
-          mergeBtn.title = 'Merge into matching stack';
-          mergeBtn.addEventListener('click', () => this.actions.onMergeBagSlot(item.slot, mergeTarget.slot, 0));
-          btns.append(mergeBtn);
-        }
-      }
-      const dropBtn = el('button', 'pill-btn danger-btn', 'Drop');
-      dropBtn.type = 'button';
-      dropBtn.title = 'Drop onto floor pile';
-      dropBtn.addEventListener('click', () => this.actions.onDropBagSlot(item.slot));
-      btns.append(dropBtn);
-
-      row.append(nameEl, btns);
-      this.bodyEl.append(row);
+          if (this.selectedLoc && this.selectedLoc !== loc) {
+            this.handleDropInRaid(this.selectedLoc, loc);
+            this.selectedLoc = null;
+            this.lastSig = '';
+            return;
+          }
+          if (!t.empty) {
+            this.selectedLoc = this.selectedLoc === loc ? null : loc;
+            this.lastSig = '';
+          }
+        },
+        onQuickAction: (t) => {
+          if (t.empty || !item) return;
+          if (item.wornSlot && item.wornSlot !== 'utility' && item.kind !== 'shield') {
+            this.actions.onEquipBagSlot(s);
+          } else if (
+            !isSafe &&
+            (item.kind === 'valuable' || item.kind === 'key') &&
+            !bagBySlot.has(safeSlotIdx)
+          ) {
+            this.actions.onSplitBagSlot(s, safeSlotIdx, item.count);
+          } else {
+            this.actions.onDropBagSlot(s);
+          }
+        },
+        onDropOnTile: (from, to) => this.handleDropInRaid(from, to),
+      });
+      bagGrid.append(node);
     }
+    packSection.append(bagGrid);
+
+    // Always lay out Worn Paper-Doll and Pack side-by-side so everything fits without scrolling!
+    const splitHero = el('div', `hero-pack-cols${compact ? ' side-by-side-hero' : ''}`);
+    splitHero.append(doll, packSection);
+    pane.append(splitHero);
+
+    return pane;
   }
 }

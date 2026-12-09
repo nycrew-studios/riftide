@@ -1,0 +1,204 @@
+import type { ItemDef, MetaCatalog, MetaItemInstance } from '../meta/types';
+
+export function itemGlyph(def?: ItemDef | null, fallbackKind = '', fallbackSlot = ''): string {
+  const kind = def?.kind ?? fallbackKind;
+  const slot = def?.slot ?? fallbackSlot;
+  if (kind === 'weapon') {
+    if (def?.powers === 'arrow' || def?.id.includes('bow')) return '🏹';
+    if (def?.powers === 'arcane' || def?.id.includes('staff') || def?.id.includes('rod')) return '🪄';
+    return '⚔';
+  }
+  if (def?.quiver || def?.id.includes('quiver')) return '➹';
+  if (kind === 'potion') return '🧪';
+  if (kind === 'key') return '🗝';
+  if (kind === 'valuable') {
+    if (def?.id.includes('chalice')) return '🏆';
+    if (def?.id.includes('seal')) return '🏵';
+    if (def?.id.includes('relic')) return '🔔';
+    return '💎';
+  }
+  switch (slot) {
+    case 'head':
+      return '🪖';
+    case 'body':
+      return '🦺';
+    case 'legs':
+      return '👖';
+    case 'hands':
+      return '🧤';
+    case 'feet':
+      return '🥾';
+    case 'back':
+      return '🧣';
+    case 'necklace':
+      return '📿';
+    case 'ring':
+    case 'ring_2':
+      return '💍';
+    default:
+      return '📦';
+  }
+}
+
+export function shortItemLabel(name: string): string {
+  const clean = name.replace(/^(Charter|Fieldwork|Foundry|Deepwarden|Belfry|Wayfarer|Warden's|Delver's|Amethyst|Verdant)\s+/i, '');
+  if (clean.length <= 11) return clean;
+  return `${clean.slice(0, 10)}…`;
+}
+
+export interface TooltipItemInput {
+  itemId: string;
+  name: string;
+  kind: string;
+  slot: string;
+  rarity: string;
+  tier: number;
+  value: number;
+  count: number;
+  maxStack: number;
+  massG: number;
+  fir?: boolean;
+  dur?: [number, number];
+  def?: ItemDef;
+  compareDef?: ItemDef;
+  hint?: string;
+}
+
+export class ItemTooltipHost {
+  readonly element: HTMLElement;
+  private visible = false;
+
+  constructor(parent: HTMLElement = document.body) {
+    this.element = document.createElement('div');
+    this.element.className = 'inv-tooltip hidden';
+    parent.append(this.element);
+  }
+
+  show(item: TooltipItemInput, clientX: number, clientY: number): void {
+    const def = item.def;
+    const cmp = item.compareDef;
+    const tierBadge = item.tier > 0 ? `T${item.tier}` : '';
+    const rarityLabel = item.rarity.toUpperCase();
+    const massKg = ((item.massG * item.count) / 1000).toFixed(2);
+    const totalVal = item.value * item.count;
+
+    const statRows: string[] = [];
+    if (def?.stats.damage) {
+      const dmgPct = Math.round(def.stats.damage / 10);
+      const delta = cmp?.stats.damage ? Math.round((def.stats.damage - cmp.stats.damage) / 10) : 0;
+      const dStr = delta !== 0 ? ` <span class="tt-delta ${delta > 0 ? 'pos' : 'neg'}">(${delta > 0 ? '+' : ''}${delta}%)</span>` : '';
+      statRows.push(`<div><span>Weapon Power</span><strong>${dmgPct}%${dStr}</strong></div>`);
+    }
+    if (def?.stats.armor) {
+      const arm = (def.stats.armor / 100).toFixed(2);
+      const delta = cmp?.stats.armor ? (def.stats.armor - cmp.stats.armor) / 100 : 0;
+      const dStr = Math.abs(delta) >= 0.01 ? ` <span class="tt-delta ${delta > 0 ? 'pos' : 'neg'}">(${delta > 0 ? '+' : ''}${delta.toFixed(2)})</span>` : '';
+      statRows.push(`<div><span>Armour Rating</span><strong>${arm}${dStr}</strong></div>`);
+    }
+    if (def?.stats.heal) {
+      statRows.push(`<div><span>Restores</span><strong>+${def.stats.heal} HP</strong></div>`);
+    }
+    if (def?.stats.max_hp_permille) {
+      statRows.push(`<div><span>Max Health</span><strong>+${(def.stats.max_hp_permille / 10).toFixed(1)}%</strong></div>`);
+    }
+    if (def?.stats.max_stamina) {
+      statRows.push(`<div><span>Max Stamina</span><strong>+${def.stats.max_stamina}</strong></div>`);
+    }
+    if (def?.stats.stamina_regen_centi) {
+      statRows.push(`<div><span>Stamina Regen</span><strong>+${(def.stats.stamina_regen_centi / 100).toFixed(2)}/s</strong></div>`);
+    }
+    if (def?.stats.max_mana_permille) {
+      statRows.push(`<div><span>Max Mana</span><strong>+${(def.stats.max_mana_permille / 10).toFixed(1)}%</strong></div>`);
+    }
+    if (def?.stats.mana_regen_permille) {
+      statRows.push(`<div><span>Mana Regen</span><strong>+${(def.stats.mana_regen_permille / 10).toFixed(1)}%</strong></div>`);
+    }
+
+    const durHtml = item.dur
+      ? `<div class="tt-dur"><span>Durability</span><strong>${item.dur[0]} / ${item.dur[1]}</strong><div class="tt-dur-bar"><div style="width:${Math.round((item.dur[0] / Math.max(1, item.dur[1])) * 100)}%"></div></div></div>`
+      : '';
+
+    const classTag =
+      def?.ownerClass && def.ownerClass !== 'any'
+        ? `<span class="tt-pill">${def.ownerClass === 'sword' ? 'Swordmaster' : def.ownerClass === 'archer' ? 'Ranger' : 'Mage'}</span>`
+        : '';
+    const slotTag = item.slot && item.slot !== 'none' ? `<span class="tt-pill">${item.slot.toUpperCase()}</span>` : '';
+    const firTag = item.fir ? `<span class="tt-pill fir">FOUND IN RAID</span>` : '';
+    const visTag =
+      item.kind === 'weapon'
+        ? `<span class="tt-pill vis">3D WEAPON MODEL</span>`
+        : item.kind === 'armour'
+          ? `<span class="tt-pill">STATS ONLY</span>`
+          : '';
+
+    this.element.className = `inv-tooltip tier-${Math.min(5, Math.max(1, item.tier || 1))}`;
+    this.element.innerHTML = `
+      <div class="tt-head">
+        <span class="tt-glyph">${itemGlyph(def, item.kind, item.slot)}</span>
+        <div class="tt-title-wrap">
+          <div class="tt-name">${item.name}${item.count > 1 ? ` ×${item.count}` : ''}</div>
+          <div class="tt-sub">${rarityLabel}${tierBadge ? ` · ${tierBadge}` : ''} · ${item.kind.toUpperCase()}</div>
+        </div>
+      </div>
+      <div class="tt-tags">${slotTag}${classTag}${visTag}${firTag}</div>
+      ${statRows.length > 0 ? `<div class="tt-stats">${statRows.join('')}</div>` : ''}
+      ${durHtml}
+      <div class="tt-meta">
+        <span>Value: <strong>${totalVal}g</strong></span>
+        <span>Mass: <strong>${massKg}kg</strong></span>
+        ${item.maxStack > 1 ? `<span>Stack: <strong>${item.count}/${item.maxStack}</strong></span>` : ''}
+      </div>
+      ${def?.text ? `<div class="tt-desc">${def.text}</div>` : ''}
+      ${item.hint ? `<div class="tt-hint">${item.hint}</div>` : ''}
+    `;
+
+    this.visible = true;
+    this.position(clientX, clientY);
+  }
+
+  position(clientX: number, clientY: number): void {
+    if (!this.visible) return;
+    const pad = 14;
+    const w = this.element.offsetWidth || 260;
+    const h = this.element.offsetHeight || 180;
+    let x = clientX + 16;
+    let y = clientY + 14;
+    if (x + w + pad > window.innerWidth) x = Math.max(pad, clientX - w - 16);
+    if (y + h + pad > window.innerHeight) y = Math.max(pad, window.innerHeight - h - pad);
+    this.element.style.left = `${x}px`;
+    this.element.style.top = `${y}px`;
+  }
+
+  hide(): void {
+    if (!this.visible) return;
+    this.visible = false;
+    this.element.classList.add('hidden');
+  }
+}
+
+export function buildTooltipFromInstance(
+  catalog: MetaCatalog | null,
+  inst: MetaItemInstance,
+  compareId?: string | null,
+  hint?: string
+): TooltipItemInput {
+  const def = catalog?.items.get(inst.id);
+  const compareDef = compareId ? catalog?.items.get(compareId) : undefined;
+  return {
+    itemId: inst.id,
+    name: def?.name ?? inst.id.replace(/_/g, ' '),
+    kind: def?.kind ?? 'unknown',
+    slot: def?.slot ?? 'none',
+    rarity: def?.rarity ?? 'common',
+    tier: def?.tier ?? 1,
+    value: def?.value ?? 0,
+    count: inst.count,
+    maxStack: def?.stack ?? 1,
+    massG: def?.massG ?? 500,
+    fir: inst.fir,
+    dur: inst.dur,
+    def,
+    compareDef: compareDef && compareDef.id !== def?.id ? compareDef : undefined,
+    hint,
+  };
+}

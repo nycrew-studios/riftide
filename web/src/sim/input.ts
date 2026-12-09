@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { DEFAULT_KEYBINDS } from '../meta/settingsStore';
+import type { KeybindMap } from '../meta/types';
 import { CMD, type FrameInput } from './types';
 
 export interface InputCallbacks {
@@ -42,6 +44,7 @@ export class UnifiedInput {
   private readonly hitVec = new THREE.Vector3();
   private readonly callbacks: InputCallbacks;
   private enabled = false;
+  private keybinds: KeybindMap = { ...DEFAULT_KEYBINDS };
 
   constructor(canvas: HTMLCanvasElement, callbacks: InputCallbacks = {}) {
     this.callbacks = callbacks;
@@ -53,6 +56,10 @@ export class UnifiedInput {
         window.matchMedia('(pointer: coarse)').matches);
 
     this.bindDesktop(canvas);
+  }
+
+  setKeybinds(kb: KeybindMap): void {
+    this.keybinds = { ...kb };
   }
 
   setEnabled(on: boolean): void {
@@ -132,16 +139,16 @@ export class UnifiedInput {
   private getMoveX(): number {
     if (Math.abs(this.touchMoveX) > 0.05) return this.touchMoveX;
     let x = 0;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
+    if (this.keys.has(this.keybinds.moveLeft) || this.keys.has('ArrowLeft')) x -= 1;
+    if (this.keys.has(this.keybinds.moveRight) || this.keys.has('ArrowRight')) x += 1;
     return x;
   }
 
   private getMoveZ(): number {
     if (Math.abs(this.touchMoveZ) > 0.05) return this.touchMoveZ;
     let z = 0;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) z -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) z += 1;
+    if (this.keys.has(this.keybinds.moveUp) || this.keys.has('ArrowUp')) z -= 1;
+    if (this.keys.has(this.keybinds.moveDown) || this.keys.has('ArrowDown')) z += 1;
     return z;
   }
 
@@ -266,62 +273,44 @@ export class UnifiedInput {
       this.keys.add(e.code);
       if (!firstPress) return;
 
-      switch (e.code) {
-        case 'KeyQ':
-          this.queueCmd(CMD.SKILL_Q);
-          break;
-        case 'KeyE':
-          this.queueCmd(CMD.SKILL_E);
-          break;
-        case 'KeyR':
-          this.queueCmd(CMD.SKILL_R);
-          break;
-        case 'ShiftLeft':
-        case 'ShiftRight':
-        case 'Space':
-          this.triggerDodge();
-          break;
-        case 'KeyH':
-        case 'Digit4':
-          this.queueCmd(CMD.TONIC);
-          break;
-        case 'KeyF':
-          this.interactHeld = true;
-          this.callbacks.onInteract?.();
-          break;
-        case 'BracketLeft':
-          this.callbacks.onSpectateCycle?.(-1);
-          break;
-        case 'BracketRight':
-          this.callbacks.onSpectateCycle?.(1);
-          break;
-        case 'KeyV':
-          this.callbacks.onToggleFog?.();
-          break;
-        case 'KeyC':
-          this.callbacks.onToggleCameraTuner?.();
-          break;
-        case 'Tab':
-          this.callbacks.onToggleBag?.();
-          break;
-        case 'F3':
-          this.callbacks.onToggleDebug?.();
-          break;
-        case 'Digit1':
-          this.callbacks.onQuickSwapClass?.(0);
-          break;
-        case 'Digit2':
-          this.callbacks.onQuickSwapClass?.(1);
-          break;
-        case 'Digit3':
-          this.callbacks.onQuickSwapClass?.(2);
-          break;
+      const kb = this.keybinds;
+      if (e.code === kb.skillQ) {
+        this.queueCmd(CMD.SKILL_Q);
+      } else if (e.code === kb.skillE) {
+        this.queueCmd(CMD.SKILL_E);
+      } else if (e.code === kb.skillR) {
+        this.queueCmd(CMD.SKILL_R);
+      } else if (e.code === kb.dodge || e.code === 'ShiftRight' || e.code === 'Space') {
+        this.triggerDodge();
+      } else if (e.code === kb.tonic || e.code === 'Digit4') {
+        this.queueCmd(CMD.TONIC);
+      } else if (e.code === kb.interact) {
+        this.interactHeld = true;
+        this.callbacks.onInteract?.();
+      } else if (e.code === kb.fog) {
+        this.callbacks.onToggleFog?.();
+      } else if (e.code === kb.camera) {
+        this.callbacks.onToggleCameraTuner?.();
+      } else if (e.code === kb.bag) {
+        this.callbacks.onToggleBag?.();
+      } else if (e.code === 'BracketLeft') {
+        this.callbacks.onSpectateCycle?.(-1);
+      } else if (e.code === 'BracketRight') {
+        this.callbacks.onSpectateCycle?.(1);
+      } else if (e.code === 'F3') {
+        this.callbacks.onToggleDebug?.();
+      } else if (e.code === 'Digit1') {
+        this.callbacks.onQuickSwapClass?.(0);
+      } else if (e.code === 'Digit2') {
+        this.callbacks.onQuickSwapClass?.(1);
+      } else if (e.code === 'Digit3') {
+        this.callbacks.onQuickSwapClass?.(2);
       }
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
-      if (e.code === 'KeyF' && this.interactHeld) {
+      if (e.code === this.keybinds.interact && this.interactHeld) {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();
       }

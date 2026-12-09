@@ -209,6 +209,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-picker-1280x720.png') });
 
     await page.click('.class-card[data-class-id="player"]');
+    await page.click('#dive-quick-btn');
     await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
     });
@@ -257,6 +258,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.goto('/?map=sunken_vault&touch=1');
     await waitForRiftide(page);
     await page.click('.class-card[data-class-id="player"]');
+    await page.click('#dive-quick-btn');
     await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
     });
@@ -290,6 +292,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.goto('/?map=sunken_vault');
     await waitForRiftide(page);
     await page.click('.class-card[data-class-id="player"]');
+    await page.click('#dive-quick-btn');
     await page.evaluate(() => window.__riftide!.stepTicks(15));
     const tickBeforeReset = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
     expect(tickBeforeReset).toBeGreaterThan(10);
@@ -303,12 +306,14 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const tickAfterRestart = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
     expect(tickAfterRestart).toBeLessThan(tickBeforeReset);
 
-    // Open Menu via Esc, return to Main Menu, pick Ranger cleanly
+    // Open Menu via Esc, return to Main Menu, switch class to Ranger cleanly
     await page.keyboard.press('Escape');
     await expect(page.locator('#pause-screen')).toHaveClass(/show/);
     await page.click('#pause-mainmenu-btn');
     await expect(page.locator('#picker-screen')).toHaveClass(/show/);
+    await page.click('#dive-change-class-btn');
     await page.click('.class-card[data-class-id="z_archer"]');
+    await page.click('#dive-quick-btn');
     const afterClassSwitch = await page.evaluate(() => window.__riftide!.getTelemetry());
     expect(afterClassSwitch.phase).toBe('playing');
     expect(afterClassSwitch.hero?.kind).toBe('z_archer');
@@ -402,12 +407,14 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.goto('/');
     await waitForRiftide(page);
 
-    // Expand Online Squad panel on picker and capture screenshot
+    // Pick class (step 1), then expand Online Squad panel on merged Dive screen
+    await page.click('.class-card[data-class-id="player"]');
     await page.click('#online-toggle-btn');
     await expect(page.locator('#online-panel .online-panel-body')).not.toHaveClass(/hidden/);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate10-online-lobby.png') });
 
-    // Enter Citadel Grounds raid, open Gear & Pack drawer, and verify zero overlap with minimap
+    // Enter Citadel Grounds raid, open Gear & Pack drawer, verify zero overlap with minimap,
+    // and verify Escape closes the drawer WITHOUT opening the pause menu!
     await page.evaluate(() => {
       const api = window.__riftide!;
       api.selectClass('player', { allyCount: 1, rivalCount: 2, difficulty: 'normal' });
@@ -424,6 +431,161 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
     });
     expect(drawerMinimapOverlap).toBe(false);
+
+    // Escape must close the open pack drawer without triggering pause menu
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#loot-drawer')).toHaveClass(/hidden/);
+    await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 11: Epic 5 Meta-Game Hub Tabs, Upgraded Side-by-Side In-Raid Grid Inventory & Settlement across viewports', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+
+    // 1. Desktop 1280x720: Step 1 Class Picker -> Merged combat-mmo Dive Tab -> Friends/Debug modals -> All Hub tabs
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=sunken_vault');
+    await waitForRiftide(page);
+    await expect(page.locator('#class-picker-step')).toBeVisible();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-class-picker-1280x720.png') });
+
+    // Pick class -> lands on merged Dive tab (no separate Hall tab, no class cards in Dive, Friends hidden by default)
+    await page.click('.class-card[data-class-id="player"]');
+    await expect(page.locator('.meta-nav-btn[data-meta-tab="hall"]')).toHaveCount(0);
+    await expect(page.locator('.meta-dive-hall-page .class-card')).toHaveCount(0);
+    await expect(page.locator('#dive-quick-btn')).toBeVisible();
+    await expect(page.locator('#friends-modal')).toHaveClass(/hidden/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-1280x720.png') });
+
+    // Friends & Invites opens on demand with zero mock players, and Escape closes it cleanly
+    await page.click('#top-friends-btn');
+    await expect(page.locator('#friends-modal')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#friends-modal .friend-row')).toHaveCount(0);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-friends-modal-1280x720.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#friends-modal')).toHaveClass(/hidden/);
+    await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
+
+    // Debug Quick-Dive panel opens with F3 and closes cleanly on Escape
+    await page.keyboard.press('F3');
+    await expect(page.locator('#debug-quickdive-modal')).not.toHaveClass(/hidden/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-debug-quickdive-1280x720.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#debug-quickdive-modal')).toHaveClass(/hidden/);
+
+    for (const tab of ['inventory', 'skills', 'merchants', 'market', 'settings'] as const) {
+      await page.click(`.meta-nav-btn[data-meta-tab="${tab}"]`);
+      if (tab === 'market') {
+        const unlock = page.locator('#market-sandbox-unlock-btn');
+        if (await unlock.isVisible()) {
+          await unlock.click();
+        }
+      }
+      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`) });
+    }
+
+    // Pressing Escape on Settings tab returns to Dive tab (never opens pause menu)
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveClass(/active/);
+
+    // Also capture Contracts Ledger inside Merchants tab
+    await page.click('.meta-nav-btn[data-meta-tab="merchants"]');
+    await page.click('#merchants-contracts-btn');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-contracts-1280x720.png') });
+
+    // Verify Debug Quick-Dive launches straight into a raid with Mage via F3 modal!
+    await page.keyboard.press('F3');
+    await page.click('[data-debug-dive-class="wizard"]');
+    await expect(page.locator('#picker-screen')).not.toHaveClass(/show/);
+    const quickDiveTel = await page.evaluate(() => window.__riftide!.getTelemetry());
+    expect(quickDiveTel.phase).toBe('playing');
+    expect(quickDiveTel.hero?.kind).toBe('wizard');
+
+    // Verify mouse movement does NOT pan the camera off-center from the hero!
+    await page.mouse.move(1220, 40);
+    await page.evaluate(() => {
+      window.__riftide!.stepTicks(20);
+      window.__riftide!.renderNow();
+    });
+    const posAfterEdgeMouse = await page.evaluate(() => window.__riftide!.getTelemetry().heroScreenPos);
+    expect(posAfterEdgeMouse).not.toBeNull();
+    expect(Math.abs(posAfterEdgeMouse!.x - 640)).toBeLessThan(35);
+    expect(Math.abs(posAfterEdgeMouse!.y - 360)).toBeLessThan(35);
+
+    // 2. Desktop 1280x720 & Full HD 1920x1080: Enlarged Side-by-Side In-Raid Chest Grid + Escape closes drawer
+    const openedChest1280 = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+      api.setManualStep(true);
+      api.teleportHero(1.0, 1.4);
+      return api.openNearestChestDrawer!();
+    });
+    expect(openedChest1280).toBe(true);
+    await expect(page.locator('#loot-drawer')).toHaveClass(/side-by-side/);
+    await expect(page.locator('#loot-take-all-btn')).toBeVisible();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-inraid-chest-grid-1280x720.png') });
+
+    const chestOverlap1280 = await page.evaluate(() => {
+      const a = document.querySelector('#loot-drawer')?.getBoundingClientRect();
+      const b = document.querySelector('#tactical-minimap')?.getBoundingClientRect();
+      if (!a || !b) return true;
+      return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    });
+    expect(chestOverlap1280).toBe(false);
+
+    // Pressing Escape while looting a chest closes the loot drawer and does NOT open pause menu!
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__riftide!.renderNow());
+    await expect(page.locator('#loot-drawer')).toHaveClass(/hidden/);
+    await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
+
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.evaluate(() => {
+      window.__riftide!.openMetaTab!('inventory');
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inventory-1920x1080.png') });
+
+    const openedChest1920 = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+      api.setManualStep(true);
+      api.teleportHero(1.0, 1.4);
+      return api.openNearestChestDrawer!();
+    });
+    expect(openedChest1920).toBe(true);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-inraid-chest-grid-1920x1080.png') });
+    await page.evaluate(() => window.__riftide!.setManualStep(false));
+
+    // Verify zero overlap between side-by-side loot drawer and minimap at 1920x1080
+    const chestOverlap = await page.evaluate(() => {
+      const a = document.querySelector('#loot-drawer')?.getBoundingClientRect();
+      const b = document.querySelector('#tactical-minimap')?.getBoundingClientRect();
+      if (!a || !b) return true;
+      return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    });
+    expect(chestOverlap).toBe(false);
+
+    // 3. Post-Raid Settlement Summary (Extracted)
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(() => {
+      window.__riftide!.triggerSettlement!('extracted');
+    });
+    await expect(page.locator('#outcome-screen')).toHaveClass(/show/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-settlement-extracted-1280x720.png') });
+    await page.click('#settle-hall-btn');
+    await expect(page.locator('#picker-screen')).toHaveClass(/show/);
+
+    // 4. Mobile Landscape 844x390 (?touch=1): Class Picker -> Merged Dive & Inventory responsive layout
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?map=sunken_vault&touch=1');
+    await waitForRiftide(page);
+    await page.click('.class-card[data-class-id="player"]');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
+    await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
+
     expect(tracker.errors).toEqual([]);
   });
 });

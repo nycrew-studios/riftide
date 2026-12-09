@@ -1,0 +1,503 @@
+import type { BotRaidConfig } from '../sim/types';
+import type { OnlineClient, OnlineLobbyState } from '../sim/onlineClient';
+import { computeGearStats, levelFromXp, serverClassToPlayer, stashCapacityFor } from './catalog';
+import { LocalMetaBackend } from './localBackend';
+import {
+  WORN_SLOT_ORDER,
+  type MapId,
+  type MarketListing,
+  type MarketMailboxEntry,
+  type MetaActionResult,
+  type MetaBackend,
+  type MetaCatalog,
+  type MetaItemInstance,
+  type MetaSaveState,
+  type MetaSnapshot,
+  type RaidSettlementInput,
+  type RaidSettlementReport,
+  type ServerClassId,
+  type UserSettings,
+  type WornSlotName,
+} from './types';
+
+function parseServerItem(raw: unknown): MetaItemInstance | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = String(obj.id ?? '');
+  if (!id) return null;
+  const dur =
+    Array.isArray(obj.dur) && obj.dur.length === 2
+      ? ([Number(obj.dur[0]), Number(obj.dur[1])] as [number, number])
+      : undefined;
+  return {
+    id,
+    count: Math.max(1, Number(obj.count ?? 1)),
+    fir: Boolean(obj.fir) || undefined,
+    dur,
+    uid: typeof obj.uid === 'number' ? obj.uid : undefined,
+  };
+}
+
+/**
+ * Seamless MetaBackend that works offline via LocalMetaBackend (`localStorage` + WASM)
+ * and automatically binds to Epic 4's live online `Lobby` / `SaveStore` when connected.
+ */
+export class HybridMetaBackend implements MetaBackend {
+  readonly catalog: MetaCatalog;
+  readonly local: LocalMetaBackend;
+  private readonly online: OnlineClient | null;
+  private readonly listeners = new Set<(snap: MetaSnapshot) => void>();
+  private lobbyState: OnlineLobbyState | null = null;
+
+  constructor(local: LocalMetaBackend, online: OnlineClient | null = null) {
+    this.local = local;
+    this.catalog = local.catalog;
+    this.online = online;
+    if (online) {
+      this.lobbyState = online.getState();
+    }
+    this.local.subscribe(() => this.emit());
+  }
+
+  onOnlineLobbyUpdate(state: OnlineLobbyState): void {
+    this.lobbyState = state;
+    this.emit();
+  }
+
+  private isOnlineConnected(): boolean {
+    return Boolean(
+      this.online &&
+        this.lobbyState &&
+        (this.lobbyState.status === 'connected' || this.lobbyState.status === 'in_raid')
+    );
+  }
+
+  private emit(): void {
+    const snap = this.getSnapshot();
+    for (const fn of this.listeners) fn(snap);
+  }
+
+  private hydrateServerSave(base: MetaSaveState, raw: Record<string, unknown>): MetaSaveState {
+    const clsRaw = String(raw.class ?? base.classId);
+    const classId: ServerClassId =
+      clsRaw === 'archer' || clsRaw === 'wizard' ? clsRaw : 'sword';
+    const xp = typeof raw.xp === 'number' ? raw.xp : base.xp;
+    const level =
+      typeof raw.level === 'number' ? raw.level : levelFromXp(xp, this.catalog.progression);
+    const kit = (raw.kit ?? {}) as Record<string, unknown>;
+    const rawWorn = (kit.worn ?? {}) as Record<string, unknown>;
+    const worn: Partial<Record<WornSlotName, MetaItemInstance | null>> = {};
+    for (const slot of WORN_SLOT_ORDER) {
+      worn[slot] = parseServerItem(rawWorn[slot]);
+    }
+    const rawBag = Array.isArray(kit.bag) ? kit.bag : [];
+    const bag: Array<MetaItemInstance | null> = Array.from(
+      { length: this.catalog.bagSlots },
+      (_, i) => parseServerItem(rawBag[i])
+    );
+    const stashUpgrades = typeof raw.stash_upgrades === 'number' ? raw.stash_upgrades : 0;
+    const cap = stashCapacityFor(this.catalog, stashUpgrades);
+    const rawStash = Array.isArray(raw.stash) ? raw.stash : [];
+    const stash: Array<MetaItemInstance | null> = Array.from({ length: cap }, (_, i) =>
+      parseServerItem(rawStash[i])
+    );
+
+    const spent: Record<string, number> = { ...base.spent };
+    const rep: Record<string, number> = { ...base.rep };
+    for (const m of this.catalog.merchants) {
+      const sk = `spent_${m.id}`;
+      const rk = `rep_${m.id}`;
+      if (typeof raw[sk] === 'number') spent[m.id] = raw[sk] as number;
+      if (typeof raw[rk] === 'number') rep[m.id] = raw[rk] as number;
+    }
+
+    const rawBar = Array.isArray(raw.skill_bar) ? (raw.skill_bar as string[]) : base.skillBar;
+    const skillBar: [string, string, string] = [
+      String(rawBar[0] ?? ''),
+      String(rawBar[1] ?? ''),
+      String(rawBar[2] ?? ''),
+    ];
+
+    return {
+      callsign: this.lobbyState?.you || base.callsign,
+      classId,
+      gold: typeof raw.gold === 'number' ? raw.gold : base.gold,
+      xp,
+      level,
+      skillPoints: typeof raw.skill_points === 'number' ? raw.skill_points : base.skillPoints,
+      skills: Array.isArray(raw.skills) ? (raw.skills as string[]) : base.skills,
+      skillBar,
+      worn,
+      bag,
+      stash,
+      stashUpgrades,
+      spent,
+      rep,
+      rev: this.lobbyState?.saveRev ?? base.rev,
+    };
+  }
+
+  private hydrateServerMarket(raw: Record<string, unknown>, you: string): {
+    listings: MarketListing[];
+    mailbox: MarketMailboxEntry[];
+  } {
+    const rawList = Array.isArray(raw.listings) ? (raw.listings as Array<Record<string, unknown>>) : [];
+    const listings: MarketListing[] = rawList.map((l, idx) => ({
+      id: Number(l.id ?? idx + 1),
+      seller: String(l.seller ?? 'raider'),
+      itemId: String(l.item ?? l.itemId ?? ''),
+      count: Math.max(1, Number(l.count ?? 1)),
+      unitPrice: Number(l.price ?? l.unitPrice ?? 1),
+      dur: Array.isArray(l.dur) && l.dur.length === 2 ? [Number(l.dur[0]), Number(l.dur[1])] : undefined,
+      createdAtMs: Number(l.created ?? Date.now()),
+      expiresAtMs: Number(l.expires ?? Date.now() + 86400_000),
+      isMine: String(l.seller ?? '') === you,
+    }));
+    const rawMail = Array.isArray(raw.mailbox) ? (raw.mailbox as Array<Record<string, unknown>>) : [];
+    const mailbox: MarketMailboxEntry[] = rawMail.map((m, idx) => ({
+      id: Number(m.id ?? idx + 1),
+      kind: typeof m.gold === 'number' && m.gold > 0 ? 'gold' : 'item',
+      gold: typeof m.gold === 'number' ? m.gold : undefined,
+      item: m.item ? parseServerItem(m.item) ?? undefined : undefined,
+      note: String(m.note ?? 'Market delivery'),
+      createdAtMs: Number(m.created ?? Date.now()),
+    }));
+    return { listings, mailbox };
+  }
+
+  getSnapshot(): MetaSnapshot {
+    const snap = this.local.getSnapshot();
+    if (!this.lobbyState || this.lobbyState.status === 'disconnected') {
+      return {
+        ...snap,
+        connectionStatus: this.lobbyState?.status ?? 'disconnected',
+        serverUrl: this.lobbyState?.serverUrl ?? '',
+        lastError: this.lobbyState?.lastError || snap.lastError,
+      };
+    }
+
+    const st = this.lobbyState;
+    const save = st.saveJson ? this.hydrateServerSave(snap.save, st.saveJson) : snap.save;
+    const stashCap = stashCapacityFor(this.catalog, save.stashUpgrades);
+    const stats = computeGearStats(this.catalog, save);
+    const serverMarket = st.marketJson ? this.hydrateServerMarket(st.marketJson, st.you) : null;
+
+    return {
+      ...snap,
+      mode: this.isOnlineConnected() ? 'online' : 'offline',
+      connectionStatus: st.status,
+      serverUrl: st.serverUrl,
+      save,
+      stashCapacity: stashCap,
+      stats,
+      fillSquad: st.fill,
+      squad: st.squad.map((m) => ({ name: m.name, ready: m.ready, leader: m.leader })),
+      invites: [...st.invites],
+      onlineRaiders: [...st.online],
+      friends: st.friends.map((f) => ({ ...f })),
+      friendRequestsIn: [...st.friendRequestsIn],
+      friendRequestsOut: [...st.friendRequestsOut],
+      queueSquads: st.queueSquads,
+      queueSecondsLeft: st.queueSecondsLeft,
+      market: serverMarket
+        ? { listings: serverMarket.listings, mailbox: serverMarket.mailbox, sandboxUnlocked: false }
+        : snap.market,
+      lastError: st.lastError || snap.lastError,
+    };
+  }
+
+  subscribe(listener: (snap: MetaSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  setCallsign(callsign: string): MetaActionResult {
+    return this.local.setCallsign(callsign);
+  }
+  setActiveMap(mapId: MapId): void {
+    this.local.setActiveMap(mapId);
+  }
+  setFillSquad(fill: boolean): void {
+    this.local.setFillSquad(fill);
+  }
+  setBotConfig(cfg: BotRaidConfig): void {
+    this.local.setBotConfig(cfg);
+  }
+
+  connectOnline(serverUrl: string, callsign: string, joinCode = ''): void {
+    this.local.setCallsign(callsign);
+    this.online?.connectLobby(serverUrl, callsign, joinCode);
+  }
+
+  disconnectOnline(): void {
+    this.online?.disconnectAll();
+  }
+
+  inviteToSquad(name: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      const ok = this.online!.invite(name);
+      return ok ? { ok: true, message: `Invited ${name}.` } : { ok: false, error: 'Failed to send invite.' };
+    }
+    return this.local.inviteToSquad(name);
+  }
+
+  acceptSquadInvite(from: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.acceptInvite(from) };
+    }
+    return this.local.acceptSquadInvite();
+  }
+
+  declineSquadInvite(from: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.declineInvite(from) };
+    }
+    return this.local.declineSquadInvite();
+  }
+
+  leaveSquad(): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.leaveSquad() };
+    }
+    return this.local.leaveSquad();
+  }
+
+  setQueueReady(ready: boolean): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      const snap = this.getSnapshot();
+      return { ok: this.online!.setReady(ready, snap.fillSquad, snap.activeMap) };
+    }
+    return this.local.setQueueReady(ready);
+  }
+
+  sendFriendRequest(name: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendFriendRequest(name), message: `Friend request sent to ${name}.` };
+    }
+    return this.local.sendFriendRequest(name);
+  }
+
+  acceptFriendRequest(name: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendFriendAccept(name) };
+    }
+    return this.local.acceptFriendRequest(name);
+  }
+
+  declineFriendRequest(name: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendFriendDecline(name) };
+    }
+    return this.local.declineFriendRequest(name);
+  }
+
+  removeFriend(name: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendFriendRemove(name) };
+    }
+    return this.local.removeFriend(name);
+  }
+
+  moveSlot(fromLoc: string, toLoc: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('move', { from: fromLoc, to: toLoc }) };
+    }
+    return this.local.moveSlot(fromLoc, toLoc);
+  }
+
+  splitOrPutSlot(fromLoc: string, toLoc: string, count: number): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('put', { from: fromLoc, to: toLoc, count }) };
+    }
+    return this.local.splitOrPutSlot(fromLoc, toLoc, count);
+  }
+
+  quickMove(loc: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('quick', { loc }) };
+    }
+    return this.local.quickMove(loc);
+  }
+
+  sortContainer(container: 'stash' | 'bag'): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('sort', { container }) };
+    }
+    return this.local.sortContainer(container);
+  }
+
+  takeFreeKit(): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('free_kit', {}) };
+    }
+    return this.local.takeFreeKit();
+  }
+
+  upgradeStash(): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('stash_upgrade', {}) };
+    }
+    return this.local.upgradeStash();
+  }
+
+  setClass(classId: ServerClassId): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.setClass(serverClassToPlayer(classId)) };
+    }
+    return this.local.setClass(classId);
+  }
+
+  learnSkill(nodeId: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendSkill(nodeId, true) };
+    }
+    return this.local.learnSkill(nodeId);
+  }
+
+  unlearnSkill(nodeId: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendSkill(nodeId, false) };
+    }
+    return this.local.unlearnSkill(nodeId);
+  }
+
+  resetSkills(): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      const snap = this.getSnapshot();
+      for (let i = snap.save.skills.length - 1; i >= 0; i--) {
+        this.online!.sendSkill(snap.save.skills[i], false);
+      }
+      return { ok: true, message: 'Requested skill reset.' };
+    }
+    return this.local.resetSkills();
+  }
+
+  bindSkillBar(slotIndex: 0 | 1 | 2, nodeId: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      const cur = [...this.getSnapshot().save.skillBar];
+      cur[slotIndex] = nodeId;
+      return { ok: this.online!.sendSkillBar([cur[0], cur[1], cur[2], '', '']) };
+    }
+    return this.local.bindSkillBar(slotIndex, nodeId);
+  }
+
+  buyFromMerchant(vendorId: string, itemId: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('buy', { vendor: vendorId, id: itemId }) };
+    }
+    return this.local.buyFromMerchant(vendorId, itemId);
+  }
+
+  sellToMerchant(vendorId: string, fromLoc: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('sell', { vendor: vendorId, from: fromLoc }) };
+    }
+    return this.local.sellToMerchant(vendorId, fromLoc);
+  }
+
+  barterWithMerchant(vendorId: string, barterIndex: number): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('barter', { vendor: vendorId, index: barterIndex }) };
+    }
+    return this.local.barterWithMerchant(vendorId, barterIndex);
+  }
+
+  repairWithMerchant(vendorId: string, loc: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('repair', { vendor: vendorId, loc }) };
+    }
+    return this.local.repairWithMerchant(vendorId, loc);
+  }
+
+  acceptContract(contractId: string): MetaActionResult {
+    return this.local.acceptContract(contractId);
+  }
+
+  rerollDailyContract(slotIndex: number): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('reroll', { slot: slotIndex }) };
+    }
+    return this.local.rerollDailyContract(slotIndex);
+  }
+
+  claimContract(contractId: string): MetaActionResult {
+    return this.local.claimContract(contractId);
+  }
+
+  acceptVendorTask(taskId: string): MetaActionResult {
+    return this.local.acceptVendorTask(taskId);
+  }
+
+  claimVendorTask(taskId: string): MetaActionResult {
+    return this.local.claimVendorTask(taskId);
+  }
+
+  unlockOfflineMarketSandbox(): void {
+    this.local.unlockOfflineMarketSandbox();
+  }
+
+  refreshMarket(query = '{}'): void {
+    if (this.isOnlineConnected()) {
+      this.online!.sendMarketQuery(query);
+    } else {
+      this.local.refreshMarket();
+    }
+  }
+
+  buyMarketListing(listingId: number, count: number): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      const listing = this.getSnapshot().market.listings.find((l) => l.id === listingId);
+      return {
+        ok: this.online!.sendAccountOp('market_buy', {
+          listing: listingId,
+          count,
+          price_seen: listing?.unitPrice ?? 0,
+        }),
+      };
+    }
+    return this.local.buyMarketListing(listingId, count);
+  }
+
+  listStashItem(fromLoc: string, unitPrice: number, count: number): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return {
+        ok: this.online!.sendAccountOp('market_list', {
+          from: fromLoc,
+          price: unitPrice,
+          count,
+        }),
+      };
+    }
+    return this.local.listStashItem(fromLoc, unitPrice, count);
+  }
+
+  cancelMarketListing(listingId: number): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('market_cancel', { listing: listingId }) };
+    }
+    return this.local.cancelMarketListing(listingId);
+  }
+
+  claimMarketMailbox(): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('market_claim', {}) };
+    }
+    return this.local.claimMarketMailbox();
+  }
+
+  settleRaid(input: RaidSettlementInput): RaidSettlementReport {
+    return this.local.settleRaid(input);
+  }
+
+  clearSettlement(): void {
+    this.local.clearSettlement();
+  }
+
+  updateSettings(patch: Partial<UserSettings>): void {
+    this.local.updateSettings(patch);
+  }
+
+  resetSettings(): void {
+    this.local.resetSettings();
+  }
+}

@@ -55,6 +55,12 @@ const optionalFields: Array<[string, string]> = [
   ['classes', 'expedition/classes.json'],
   ['balance', 'balance.json'],
   ['merchants', 'merchants.json'],
+  ['contracts', 'contracts.json'],
+  ['tasks', 'tasks.json'],
+  ['market', 'market.json'],
+  ['stash', 'stash.json'],
+  ['durability', 'durability.json'],
+  ['save', 'save.json'],
 ];
 
 for (const [key, relPath] of optionalFields) {

@@ -33,12 +33,13 @@ import { sampleGroundHeight, type CompiledVisualManifest } from './world/mapType
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
 import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
 import { createFogOfWar } from './world/fogOfWar';
-import { normalizeMapId, WorldMapController } from './world/mapSwitcher';
+import { normalizeMapId, WorldMapController, type MapId } from './world/mapSwitcher';
 import { createPostProcessing, type PostProcessingPipeline } from './world/postProcessing';
 import { LootWorldMarkers } from './world/lootPilesView';
 import { isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
 import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
+import { resolveHeroModelPack, type HeroModelPack } from './actors/gltfActors';
 import { HitFeedbackSystem } from './feedback/hitFeedback';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
@@ -74,6 +75,8 @@ interface RiftideDebugApi {
   setBotConfig(botConfig: BotRaidConfig): void;
   showClassPicker?(): void;
   toggleDebugMenu?(): void;
+  setMap(mapId: MapId): Promise<void>;
+  setHeroModelPack(pack: HeroModelPack): Promise<void>;
   teleportHero(x: number, z: number): void;
   stepTicks(count: number, input?: Partial<FrameInput>): void;
   setDebugColliders(on: boolean): void;
@@ -237,7 +240,8 @@ async function bootstrap(): Promise<void> {
   scene.add(fog.group);
   mapWorld.attachFog(fog);
 
-  const actorView = new ActorViewManager(scene, 48, theme);
+  const initialModelPack = resolveHeroModelPack(urlParams.get('models'));
+  const actorView = new ActorViewManager(scene, 48, theme, initialModelPack);
 
   const lootMarkers = new LootWorldMarkers();
   scene.add(lootMarkers.group);
@@ -573,6 +577,7 @@ async function bootstrap(): Promise<void> {
     void audio.unlock();
     const targetMapId = normalizeMapId(info.floor || mapWorld.defaultMapId);
     await mapWorld.switchToMap(targetMapId, { reloadSimLevel: false });
+    applyMapAtmosphere(Boolean(mapWorld.visualManifest.glbMapUrl));
     if (!onlineClient.isInRaid()) return;
 
     onlineMode = true;
@@ -823,7 +828,51 @@ async function bootstrap(): Promise<void> {
       return `${proto}//${window.location.host}/ws/lobby`;
     })();
 
+  const applyMapAtmosphere = (isGlb: boolean): void => {
+    scene.background = new THREE.Color(isGlb ? '#1b2a38' : theme.background);
+    if (!overviewMode) {
+      scene.fog = new THREE.Fog(
+        isGlb ? '#243747' : theme.fogColor,
+        isGlb ? 105 : theme.fogNear,
+        isGlb ? 275 : theme.fogFar
+      );
+    }
+    hemi.color.set(isGlb ? '#eef6ff' : theme.hemiSky);
+    hemi.groundColor.set(isGlb ? '#3e5344' : theme.hemiGround);
+    hemi.intensity = isGlb ? 1.12 : theme.hemiIntensity;
+    camera.far = isGlb ? 560 : 280;
+    camera.updateProjectionMatrix();
+    fog.setTorchFog(isGlb ? false : theme.defaultTorchFog);
+  };
+
+  let switchingMap = false;
+  const switchSelectedMap = async (targetMapId: MapId): Promise<void> => {
+    if (switchingMap) return;
+    switchingMap = true;
+    try {
+      mapWorld.defaultMapId = targetMapId;
+      await mapWorld.switchToMap(targetMapId, { reloadSimLevel: true });
+      const manifest = mapWorld.visualManifest;
+      applyMapAtmosphere(Boolean(manifest.glbMapUrl));
+      const sy = sampleGroundHeight(manifest, manifest.playerStart.x, manifest.playerStart.z);
+      camLook.set(manifest.playerStart.x, sy, manifest.playerStart.z);
+      lastHeroX = manifest.playerStart.x;
+      lastHeroZ = manifest.playerStart.z;
+      renderFrame(FIXED_DT);
+    } finally {
+      switchingMap = false;
+    }
+  };
+
   const hud = new RaidHud(uiRoot, input, {
+    initialMapId,
+    initialModelPack,
+    onMapChange: (nextMap) => {
+      void switchSelectedMap(nextMap);
+    },
+    onModelPackChange: (nextPack) => {
+      void actorView.setHeroModelPack(nextPack).then(() => renderFrame(FIXED_DT));
+    },
     onSelectClass: (cid) => startRaid(cid),
     onBotConfigChange: (next) => {
       botConfig = { ...next };
@@ -1783,6 +1832,8 @@ async function bootstrap(): Promise<void> {
       paused,
       muted: audio.isMuted(),
       classId: currentClass,
+      mapId: mapWorld.activeMapId,
+      modelPack: actorView.getHeroModelPack(),
       botConfig,
       players: cachedPlayers,
       hero,
@@ -1847,6 +1898,13 @@ async function bootstrap(): Promise<void> {
     },
     toggleDebugMenu: () => {
       hud.toggleDebugQuickDive();
+    },
+    setMap: async (targetMapId) => {
+      await switchSelectedMap(targetMapId);
+    },
+    setHeroModelPack: async (pack) => {
+      await actorView.setHeroModelPack(pack);
+      renderFrame(FIXED_DT);
     },
     teleportHero: (x, z) => {
       if (onlineMode) return;

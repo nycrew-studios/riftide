@@ -12,6 +12,12 @@ services:
       DATA_DIR: "/data"
       JOIN_CODE: "${RIFTIDE_JOIN_CODE:-}"
       QUEUE_WAIT_S: "${RIFTIDE_QUEUE_WAIT_S:-8}"
+      SUPABASE_URL: "${SUPABASE_URL:-}"
+      SUPABASE_ANON_KEY: "${SUPABASE_ANON_KEY:-}"
+      SUPABASE_SERVICE_ROLE_KEY: "${SUPABASE_SERVICE_ROLE_KEY:-}"
+      SUPABASE_JWT_SECRET: "${SUPABASE_JWT_SECRET:-}"
+      SUPABASE_JWKS_URL: "${SUPABASE_JWKS_URL:-}"
+      GAME_TOKEN_SECRET: "${GAME_TOKEN_SECRET:-}"
     volumes:
       - riftide_data:/data
     expose:

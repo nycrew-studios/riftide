@@ -47,6 +47,9 @@ export class DiveTabView {
   private onlineExpanded: boolean;
   private serverUrlDraft: string;
   private joinCodeDraft = '';
+  private onlineError = '';
+  private invalidOnlineField: 'url' | 'code' | null = null;
+  private invitedTargets = new Set<string>();
   private lastSig = '';
 
   constructor(backend: MetaBackend, cb: DiveTabCallbacks) {
@@ -78,6 +81,17 @@ export class DiveTabView {
   }
 
   render(snap: MetaSnapshot): void {
+    const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid';
+    if (!connected) {
+      this.invitedTargets.clear();
+    } else {
+      const squadSet = new Set(snap.squad.map((m) => m.name.toLowerCase()));
+      const onlineSet = new Set(snap.onlineRaiders.map((n) => n.toLowerCase()));
+      for (const t of [...this.invitedTargets]) {
+        if (squadSet.has(t) || !onlineSet.has(t)) this.invitedTargets.delete(t);
+      }
+    }
+
     const sig = JSON.stringify({
       m: snap.mode,
       cs: snap.connectionStatus,
@@ -93,7 +107,9 @@ export class DiveTabView {
       q: [snap.queueSquads, snap.queueSecondsLeft],
       mp: this.mapPickerOpen,
       oe: this.onlineExpanded,
-      err: snap.lastError,
+      err: this.onlineError || snap.lastError,
+      invF: this.invalidOnlineField,
+      invOut: [...this.invitedTargets].sort(),
       c: snap.contracts.map((x) => `${x.def.id}:${x.progress}:${x.claimed}`),
     });
     if (sig === this.lastSig) return;
@@ -477,26 +493,72 @@ export class DiveTabView {
     const body = el('div', `online-panel-body${this.onlineExpanded ? '' : ' hidden'}`);
     const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid';
 
-    const urlInput = el('input', 'online-input');
+    const activeError = this.onlineError || snap.lastError;
+    const codeInvalid =
+      this.invalidOnlineField === 'code' ||
+      (!this.onlineError && snap.lastError.toLowerCase().includes('join code'));
+
+    const urlInput = el('input', `online-input${this.invalidOnlineField === 'url' ? ' invalid' : ''}`);
     urlInput.id = 'online-url-input';
     urlInput.type = 'text';
     urlInput.placeholder = 'ws://localhost:8080/ws/lobby';
-    urlInput.value = snap.serverUrl || this.serverUrlDraft;
+    urlInput.value = this.serverUrlDraft || snap.serverUrl;
     urlInput.disabled = connected;
     urlInput.addEventListener('input', () => {
       this.serverUrlDraft = urlInput.value;
+      if (this.onlineError) {
+        this.onlineError = '';
+        this.invalidOnlineField = null;
+      }
     });
 
     const codeRow = el('div', 'friends-add-row');
-    const codeInput = el('input', 'online-input');
+    const codeInput = el('input', `online-input${codeInvalid ? ' invalid' : ''}`);
     codeInput.id = 'online-code-input';
     codeInput.type = 'text';
-    codeInput.placeholder = 'Join Code (opt)';
+    codeInput.placeholder = 'Join Code *';
+    codeInput.required = true;
+    codeInput.setAttribute('aria-label', 'Join Code (required)');
     codeInput.value = this.joinCodeDraft;
     codeInput.disabled = connected;
     codeInput.addEventListener('input', () => {
       this.joinCodeDraft = codeInput.value;
+      if (this.onlineError) {
+        this.onlineError = '';
+        this.invalidOnlineField = null;
+      }
     });
+
+    const submitConnect = () => {
+      const serverUrl = urlInput.value.trim();
+      const joinCode = codeInput.value.trim();
+      if (!serverUrl) {
+        this.onlineError = 'Enter a server URL (for example wss://…/ws/lobby).';
+        this.invalidOnlineField = 'url';
+        this.render(this.backend.getSnapshot());
+        (this.element.querySelector('#online-url-input') as HTMLInputElement | null)?.focus();
+        return;
+      }
+      if (!joinCode) {
+        this.onlineError = 'Join code is required. Enter the join code to connect.';
+        this.invalidOnlineField = 'code';
+        this.render(this.backend.getSnapshot());
+        (this.element.querySelector('#online-code-input') as HTMLInputElement | null)?.focus();
+        return;
+      }
+      this.onlineError = '';
+      this.invalidOnlineField = null;
+      this.backend.connectOnline(serverUrl, snap.save.callsign, joinCode);
+    };
+
+    for (const input of [urlInput, codeInput]) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !connected) {
+          e.preventDefault();
+          submitConnect();
+        }
+      });
+    }
 
     const connBtn = el(
       'button',
@@ -506,16 +568,21 @@ export class DiveTabView {
     connBtn.type = 'button';
     connBtn.id = 'online-connect-btn';
     connBtn.addEventListener('click', () => {
-      if (connected) this.backend.disconnectOnline();
-      else this.backend.connectOnline(urlInput.value.trim(), snap.save.callsign, codeInput.value.trim());
+      if (connected) {
+        this.onlineError = '';
+        this.invalidOnlineField = null;
+        this.backend.disconnectOnline();
+      } else {
+        submitConnect();
+      }
     });
     codeRow.append(codeInput, connBtn);
 
     const statusLine = el(
       'div',
-      `online-status-line${snap.lastError ? ' error' : ''}`,
-      snap.lastError
-        ? `⚠ ${snap.lastError}`
+      `online-status-line${activeError ? ' error' : ''}`,
+      activeError
+        ? `⚠ ${activeError}`
         : connected
           ? `Connected as ${snap.save.callsign} (Save rev ${snap.save.rev})`
           : 'Offline mode active. Connect to a live server to squad up & sync SaveStore.'
@@ -523,7 +590,26 @@ export class DiveTabView {
     body.append(urlInput, codeRow, statusLine);
 
     if (connected) {
-      const others = snap.onlineRaiders.filter((n) => n !== snap.save.callsign);
+      if (snap.invites.length > 0) {
+        const invBox = el('div', 'online-invites');
+        for (const from of snap.invites) {
+          const row = el('div', 'online-invite-row');
+          row.append(el('span', '', `Squad invite from ${from}`));
+          const acc = el('button', 'pill-btn active', 'Accept');
+          acc.type = 'button';
+          acc.addEventListener('click', () => this.backend.acceptSquadInvite(from));
+          const dec = el('button', 'pill-btn', 'Decline');
+          dec.type = 'button';
+          dec.addEventListener('click', () => this.backend.declineSquadInvite(from));
+          row.append(acc, dec);
+          invBox.append(row);
+        }
+        body.append(invBox);
+      }
+
+      const selfName = snap.save.callsign.trim().toLowerCase();
+      const squadNames = new Set(snap.squad.map((m) => m.name.toLowerCase()));
+      const others = snap.onlineRaiders.filter((n) => n.toLowerCase() !== selfName);
       const list = el('div', 'online-col');
       list.append(el('div', 'online-col-head', `ONLINE RAIDERS (${others.length})`));
       if (others.length === 0) {
@@ -532,10 +618,22 @@ export class DiveTabView {
         for (const name of others) {
           const row = el('div', 'online-row');
           row.append(el('span', '', name));
-          const invBtn = el('button', 'pill-btn', 'Invite');
-          invBtn.type = 'button';
-          invBtn.addEventListener('click', () => this.backend.inviteToSquad(name));
-          row.append(invBtn);
+          if (squadNames.has(name.toLowerCase())) {
+            row.append(el('span', 'online-badge ready', 'IN SQUAD'));
+          } else {
+            const key = name.toLowerCase();
+            const sent = this.invitedTargets.has(key);
+            const invBtn = el('button', `pill-btn${sent ? ' active' : ''}`, sent ? 'Invited ✓' : 'Invite');
+            invBtn.type = 'button';
+            invBtn.addEventListener('click', () => {
+              const res = this.backend.inviteToSquad(name);
+              if (res.ok) {
+                this.invitedTargets.add(key);
+                this.render(this.backend.getSnapshot());
+              }
+            });
+            row.append(invBtn);
+          }
           list.append(row);
         }
       }

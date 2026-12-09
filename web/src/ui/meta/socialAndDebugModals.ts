@@ -27,6 +27,7 @@ export class FriendsDrawerModal {
   private readonly backend: MetaBackend;
   private open = false;
   private friendDraft = '';
+  private lastSig = '';
 
   constructor(parent: HTMLElement, backend: MetaBackend) {
     this.backend = backend;
@@ -47,11 +48,25 @@ export class FriendsDrawerModal {
   setOpen(next: boolean): void {
     this.open = next;
     this.element.classList.toggle('hidden', !next);
-    if (next) this.render(this.backend.getSnapshot());
+    if (next) {
+      this.lastSig = '';
+      this.render(this.backend.getSnapshot());
+    }
   }
 
   render(snap: MetaSnapshot): void {
     if (!this.open) return;
+    const sig = JSON.stringify({
+      m: snap.mode,
+      f: snap.friends,
+      inv: snap.invites,
+      in: snap.friendRequestsIn,
+      out: snap.friendRequestsOut,
+    });
+    if (sig === this.lastSig) return;
+    this.lastSig = sig;
+    const activeEl = document.activeElement as HTMLInputElement | null;
+    const focusedId = activeEl?.id ?? '';
     this.panel.innerHTML = '';
 
     const head = el('div', 'meta-card-head-row');
@@ -78,6 +93,7 @@ export class FriendsDrawerModal {
       const res = this.backend.sendFriendRequest(this.friendDraft);
       if (res.ok) {
         this.friendDraft = '';
+        this.lastSig = '';
         this.render(this.backend.getSnapshot());
       }
     });
@@ -165,6 +181,10 @@ export class FriendsDrawerModal {
     }
     listSec.append(list);
     this.panel.append(listSec);
+    if (focusedId) {
+      const restored = this.panel.querySelector(`#${focusedId}`) as HTMLInputElement | null;
+      restored?.focus();
+    }
   }
 }
 

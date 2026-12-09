@@ -1,0 +1,165 @@
+import type { OAuthProvider, ServerAuthInfo, SupabaseAuthController } from '../sim/supabaseAuth';
+
+export interface OnlineAuthBarCallbacks {
+  onStatusChange: (opts: { busy?: boolean; error?: string; notice?: string }) => void;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/**
+ * Compact Supabase Auth bar rendered above the connection row when serverAuth.mode === 'supabase'.
+ */
+export class OnlineAuthBar {
+  readonly element: HTMLElement;
+  private readonly auth: SupabaseAuthController;
+  private readonly callbacks: OnlineAuthBarCallbacks;
+  private readonly labelEl: HTMLElement;
+  private readonly actionsEl: HTMLElement;
+  private readonly emailRow: HTMLElement;
+  private readonly emailInput: HTMLInputElement;
+  private emailFormOpen = false;
+  private busy = false;
+  private visible = false;
+
+  constructor(auth: SupabaseAuthController, callbacks: OnlineAuthBarCallbacks) {
+    this.auth = auth;
+    this.callbacks = callbacks;
+
+    this.element = el('div', 'online-auth-bar hidden');
+    const row = el('div', 'online-auth-row');
+    this.labelEl = el('span', 'online-auth-label', 'Account: Not signed in');
+    this.actionsEl = el('div', 'online-auth-actions');
+    row.append(this.labelEl, this.actionsEl);
+
+    this.emailRow = el('div', 'online-email-row hidden');
+    this.emailInput = el('input', 'online-input');
+    this.emailInput.type = 'email';
+    this.emailInput.placeholder = 'you@example.com';
+
+    const sendBtn = el('button', 'pill-btn active', 'Send Link');
+    sendBtn.type = 'button';
+    sendBtn.addEventListener('click', () => void this.handleSendMagicLink());
+
+    const cancelBtn = el('button', 'pill-btn', 'Cancel');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', () => {
+      this.emailFormOpen = false;
+      this.refresh();
+    });
+
+    this.emailRow.append(this.emailInput, sendBtn, cancelBtn);
+    this.element.append(row, this.emailRow);
+  }
+
+  setServerAuth(info: ServerAuthInfo): void {
+    this.visible = info.mode === 'supabase';
+    this.refresh();
+  }
+
+  setBusy(busy: boolean): void {
+    this.busy = busy;
+    this.refresh();
+  }
+
+  refresh(): void {
+    this.element.classList.toggle('hidden', !this.visible);
+    if (!this.visible) return;
+
+    const session = this.auth.getSession();
+    this.actionsEl.innerHTML = '';
+
+    const makeBtn = (label: string, onClick: () => void, opts?: { active?: boolean; id?: string }) => {
+      const btn = el('button', `pill-btn mini-btn${opts?.active ? ' active' : ''}`, label);
+      btn.type = 'button';
+      if (opts?.id) btn.id = opts.id;
+      btn.disabled = this.busy;
+      btn.addEventListener('click', onClick);
+      return btn;
+    };
+
+    if (!session) {
+      this.labelEl.textContent = 'Account: Not signed in';
+      this.labelEl.className = 'online-auth-label';
+      this.actionsEl.append(
+        makeBtn('1-Click Guest', () => void this.handleGuestSignIn(), { active: true, id: 'online-auth-guest-btn' }),
+        makeBtn('Discord', () => void this.handleOAuth('discord'), { id: 'online-auth-discord-btn' }),
+        makeBtn('Google', () => void this.handleOAuth('google'), { id: 'online-auth-google-btn' }),
+        makeBtn('Email Link', () => {
+          this.emailFormOpen = !this.emailFormOpen;
+          this.refresh();
+        }, { id: 'online-auth-email-btn' })
+      );
+      this.emailRow.classList.toggle('hidden', !this.emailFormOpen);
+      return;
+    }
+
+    this.emailFormOpen = false;
+    this.emailRow.classList.add('hidden');
+    if (session.user.isAnonymous) {
+      this.labelEl.textContent = `Guest · ${session.user.id.slice(0, 8)}`;
+      this.labelEl.className = 'online-auth-label online-auth-badge';
+      this.actionsEl.append(
+        makeBtn('Link Discord', () => void this.handleOAuth('discord'), { active: true, id: 'online-auth-link-discord-btn' }),
+        makeBtn('Sign Out', () => void this.handleSignOut(), { id: 'online-auth-signout-btn' })
+      );
+    } else {
+      this.labelEl.textContent = `Signed in · ${session.user.email || session.user.provider}`;
+      this.labelEl.className = 'online-auth-label online-auth-badge ok';
+      this.actionsEl.append(makeBtn('Sign Out', () => void this.handleSignOut(), { id: 'online-auth-signout-btn' }));
+    }
+  }
+
+  private async handleGuestSignIn(): Promise<void> {
+    if (this.busy) return;
+    this.callbacks.onStatusChange({ busy: true });
+    try {
+      const session = await this.auth.signInAnonymously();
+      this.callbacks.onStatusChange({
+        busy: false,
+        notice: `Guest session active (${session.user.id.slice(0, 8)}) — ready to connect.`,
+      });
+    } catch (err) {
+      this.callbacks.onStatusChange({ busy: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async handleOAuth(provider: OAuthProvider): Promise<void> {
+    if (this.busy) return;
+    this.callbacks.onStatusChange({ busy: true });
+    try {
+      await this.auth.signInWithOAuth(provider);
+    } catch (err) {
+      this.callbacks.onStatusChange({ busy: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async handleSendMagicLink(): Promise<void> {
+    if (this.busy) return;
+    const email = this.emailInput.value.trim();
+    this.callbacks.onStatusChange({ busy: true });
+    try {
+      await this.auth.sendMagicLink(email);
+      this.emailFormOpen = false;
+      this.emailInput.value = '';
+      this.callbacks.onStatusChange({ busy: false, notice: `Magic link sent to ${email} — check your inbox.` });
+    } catch (err) {
+      this.callbacks.onStatusChange({ busy: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private async handleSignOut(): Promise<void> {
+    if (this.busy) return;
+    this.callbacks.onStatusChange({ busy: true });
+    await this.auth.signOut();
+    this.callbacks.onStatusChange({ busy: false, notice: 'Signed out.' });
+  }
+}

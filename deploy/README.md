@@ -37,3 +37,17 @@ RIFTIDE_DOMAIN=play.yourdomain.com RIFTIDE_JOIN_CODE=OPTIONALCODE \
 - Optionally set `ALLOWED_ORIGINS=https://play.yourdomain.com` (or `--allowed-origins`) on `riftide-gateway.mjs` to restrict WebSocket `Origin` headers.
 
 Persistent saves (`saves/`), append-only journals (`journal/`), raid logs (`raids/`), market state (`state/`), and deterministic raid recordings (`recordings/`) live in the `riftide_data` volume (`/data`).
+
+## Optional Supabase Auth & Authoritative Postgres Persistence
+
+When Supabase environment variables are configured, `riftide-gateway.mjs` switches `/api/server-info` (`auth.mode = "supabase"`) to Supabase Auth + Postgres persistence while keeping `combat_server` authoritative over all gameplay, economy, and combat:
+
+1. Apply `supabase/migrations/20261209000001_riftide_auth_and_economy.sql` to your Supabase project (or run `supabase db push` using `supabase/config.toml`).
+2. Set the optional environment variables on the gateway / Compose environment:
+   - `SUPABASE_URL`: Project URL (e.g. `https://<ref>.supabase.co`)
+   - `SUPABASE_ANON_KEY`: Public anon key exposed via `/api/server-info` (`auth.supabaseAnonKey`)
+   - `SUPABASE_SERVICE_ROLE_KEY`: Server-only key used by `deploy/supabase-store.mjs` to invoke `claim_callsign_for_user`, `sync_authoritative_save`, `ingest_raid_result`, and `economy_ledger` inserts
+   - `SUPABASE_JWT_SECRET`: Optional HS256 JWT secret (asymmetric `ES256`/`RS256` tokens are verified automatically via `${SUPABASE_URL}/auth/v1/.well-known/jwks.json` or `SUPABASE_JWKS_URL`)
+   - `GAME_TOKEN_SECRET`: Secret used to derive deterministic `combat_server` lobby bearer tokens (`POST /api/auth/session`). If omitted, the gateway persists a generated 32-byte hex secret at `$DATA_DIR/state/game_token_secret`.
+
+Clients authenticate with Supabase Auth, then call `POST /api/auth/session` with `Authorization: Bearer <supabase_jwt>` and `{ "callsign": "<name>" }` to claim their callsign and receive a `lobbyToken` for `/ws/lobby`.

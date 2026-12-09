@@ -50,7 +50,7 @@ export interface WorldMapControllerOptions {
  * and cleanly disposes & rebuilds them when switching maps (e.g. online squad floor selection).
  */
 export class WorldMapController {
-  readonly defaultMapId: MapId;
+  defaultMapId: MapId;
   activeMapId: MapId;
   activeMapTitle: string;
   visualManifest: CompiledVisualManifest;

@@ -772,6 +772,34 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-06-mobile-844x390.png') });
 
+    // 8. Picker Map & Hero Model Pack UI toggles: Summoner's Rift + League vs Citadel Grounds + Base Heroes
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await waitForRiftide(page);
+    await expect(page.locator('#arena-model-bar [data-map-option="summoners_rift"]')).toHaveClass(/active/);
+    await expect(page.locator('#arena-model-bar [data-model-pack="league"]')).toHaveClass(/active/);
+    await expect(page.locator('[data-model-tag="player"]')).toContainText('Sentinel Riven');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'picker-01-league-sr.png') });
+
+    // Click Citadel Grounds + Base Heroes on picker, then launch Swordmaster into the dungeon
+    await page.click('#arena-model-bar [data-map-option="citadel_grounds"]');
+    await page.click('#arena-model-bar [data-model-pack="base"]');
+    await expect(page.locator('#arena-model-bar [data-map-option="citadel_grounds"]')).toHaveClass(/active/);
+    await expect(page.locator('#arena-model-bar [data-model-pack="base"]')).toHaveClass(/active/);
+    await expect(page.locator('[data-model-tag="player"]')).toContainText('Base Knight');
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'picker-02-base-dungeon.png') });
+
+    await page.click('.class-card[data-class-id="player"]');
+    const switchedTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(switchedTel.phase).toBe('playing');
+    expect(switchedTel.roomName).not.toBe('Mid Lane');
+
     expect(tracker.errors).toEqual([]);
   });
 });

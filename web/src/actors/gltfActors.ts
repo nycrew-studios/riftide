@@ -41,9 +41,17 @@ export interface GltfActorInstance {
   koPlayed: boolean;
 }
 
+export type HeroModelPack = 'league' | 'base';
+
+export function resolveHeroModelPack(raw?: string | null): HeroModelPack {
+  const s = (raw ?? '').trim().toLowerCase();
+  if (s === 'base' || s === 'original' || s === 'heroic' || s === 'default') return 'base';
+  return 'league';
+}
+
 const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
-  knight: './models/actors/sentinel_riven.glb',
-  ranger: './models/actors/caitlyn.glb',
+  knight: './models/actors/knight.glb',
+  ranger: './models/actors/ranger.glb',
   mage: './models/actors/mage.glb',
   barbarian: './models/actors/barbarian.glb',
   skeleton_minion: './models/actors/skeleton_minion.glb',
@@ -51,15 +59,21 @@ const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
   skeleton_mage: './models/actors/skeleton_mage.glb',
 };
 
-const HEROIC_ARCHETYPE_URLS: Partial<Record<KayKitArchetype, string>> = {
+const LEAGUE_HEROIC_URLS: Partial<Record<KayKitArchetype, string>> = {
   knight: './models/actors/sentinel_riven.glb',
   ranger: './models/actors/caitlyn.glb',
   mage: './models/actors/mage_heroic.glb',
 };
 
+const BASE_HEROIC_URLS: Partial<Record<KayKitArchetype, string>> = {
+  knight: './models/actors/knight_heroic.glb',
+  ranger: './models/actors/ranger_heroic.glb',
+  mage: './models/actors/mage_heroic.glb',
+};
+
 const DEATHS_DOOR_ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
-  knight: './models/actors/sentinel_riven.glb',
-  ranger: './models/actors/caitlyn.glb',
+  knight: './assets_v2/characters/knight.glb',
+  ranger: './assets_v2/characters/ranger.glb',
   mage: './assets_v2/characters/mage.glb',
   barbarian: './assets_v2/characters/barbarian.glb',
   skeleton_minion: './assets_v2/characters/skeleton_minion.glb',
@@ -153,35 +167,54 @@ function sanitizeImportedGltfScene(scene: THREE.Object3D): void {
  */
 export class GltfActorLibrary {
   private readonly loader = new GLTFLoader();
-  private readonly templates = new Map<KayKitArchetype, LoadedTemplate>();
-  private readonly inflight = new Map<KayKitArchetype, Promise<LoadedTemplate | null>>();
+  private readonly templates = new Map<string, LoadedTemplate>();
+  private readonly inflight = new Map<string, Promise<LoadedTemplate | null>>();
   private readonly theme: ArtThemeConfig;
   private readonly outlineMat: THREE.MeshBasicMaterial | null;
+  private heroModelPack: HeroModelPack;
 
-  constructor(theme: ArtThemeConfig) {
+  constructor(theme: ArtThemeConfig, initialPack: HeroModelPack = 'league') {
     this.theme = theme;
+    this.heroModelPack = initialPack;
     this.outlineMat = theme.actorInkOutlines
       ? createSkinnedOutlineMaterial(theme.actorOutlineColor, 0.024)
       : null;
   }
 
+  public getHeroModelPack(): HeroModelPack {
+    return this.heroModelPack;
+  }
+
+  public setHeroModelPack(pack: HeroModelPack): void {
+    this.heroModelPack = pack;
+  }
+
+  private cacheKey(archetype: KayKitArchetype): string {
+    if (archetype === 'knight' || archetype === 'ranger' || archetype === 'mage') {
+      return `${archetype}:${this.heroModelPack}`;
+    }
+    return archetype;
+  }
+
   public isLoaded(archetype: KayKitArchetype): boolean {
-    return this.templates.has(archetype);
+    return this.templates.has(this.cacheKey(archetype));
   }
 
   public requestLoad(archetype: KayKitArchetype): Promise<LoadedTemplate | null> {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') {
       return Promise.resolve(null);
     }
-    const existing = this.templates.get(archetype);
+    const key = this.cacheKey(archetype);
+    const existing = this.templates.get(key);
     if (existing) return Promise.resolve(existing);
-    const pending = this.inflight.get(archetype);
+    const pending = this.inflight.get(key);
     if (pending) return pending;
 
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const useProceduralV2 = params?.get('v2chars') === '1';
     const forceKayKit = params?.get('kaykit') === '1';
-    const heroicUrl = !forceKayKit && !useProceduralV2 ? HEROIC_ARCHETYPE_URLS[archetype] : undefined;
+    const packUrls = this.heroModelPack === 'league' ? LEAGUE_HEROIC_URLS : BASE_HEROIC_URLS;
+    const heroicUrl = !forceKayKit && !useProceduralV2 ? packUrls[archetype] : undefined;
     const primaryUrl =
       this.theme.id === 'deaths_door' && useProceduralV2
         ? DEATHS_DOOR_ARCHETYPE_URLS[archetype]
@@ -198,15 +231,15 @@ export class GltfActorLibrary {
           clips.set(clip.name, clip);
         }
         const tpl: LoadedTemplate = { scene: gltf.scene, clips };
-        this.templates.set(archetype, tpl);
-        this.inflight.delete(archetype);
+        this.templates.set(key, tpl);
+        this.inflight.delete(key);
         return tpl;
       })
       .catch(() => {
-        this.inflight.delete(archetype);
+        this.inflight.delete(key);
         return null;
       });
-    this.inflight.set(archetype, promise);
+    this.inflight.set(key, promise);
     return promise;
   }
 
@@ -223,13 +256,19 @@ export class GltfActorLibrary {
     await Promise.all(archetypes.map((a) => this.requestLoad(a)));
   }
 
+  public async preloadHeroes(): Promise<void> {
+    await Promise.all(
+      (['knight', 'ranger', 'mage'] as KayKitArchetype[]).map((a) => this.requestLoad(a))
+    );
+  }
+
   public instantiate(
     archetype: KayKitArchetype,
     isHero: boolean,
     actorScale: number,
     isLocalHero = isHero
   ): GltfActorInstance | null {
-    const tpl = this.templates.get(archetype);
+    const tpl = this.templates.get(this.cacheKey(archetype));
     if (!tpl) {
       void this.requestLoad(archetype);
       return null;
@@ -242,11 +281,9 @@ export class GltfActorLibrary {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const useProceduralV2 = params?.get('v2chars') === '1';
     const forceKayKit = params?.get('kaykit') === '1';
-    const isHeroic =
-      archetype === 'knight' ||
-      archetype === 'ranger' ||
-      (!forceKayKit && !useProceduralV2 && Boolean(HEROIC_ARCHETYPE_URLS[archetype]));
-    // Heroic characters (Sentinel Riven swordsman, Caitlyn ranger, Mage) are normalized to ~2.04m; scale cleanly to ~2.33m for 46m camera readability!
+    const packUrls = this.heroModelPack === 'league' ? LEAGUE_HEROIC_URLS : BASE_HEROIC_URLS;
+    const isHeroic = !forceKayKit && !useProceduralV2 && Boolean(packUrls[archetype]);
+    // Heroic characters (League GLBs + Base Heroic GLBs) are normalized to ~2.04m; scale cleanly to ~2.33m for 46m camera readability!
     const baseScale =
       (isHeroic ? 1.14 : this.theme.id === 'deaths_door' && useProceduralV2 ? 1.0 : 0.90) * actorScale;
     cloned.scale.setScalar(baseScale);
@@ -439,7 +476,7 @@ function pickCombatClipName(
   const m = (actor.moveName || '').toLowerCase();
   if (m) {
     // Sentinel Riven / Swordsman dedicated native sword attack & skill clips (sentinel_riven.glb)
-    if (archetype === 'knight') {
+    if (archetype === 'knight' && (has('Spell1C') || has('Spell2') || has('Whirling'))) {
       // Q: Leaping Strike (gap_closer) / Sovereign Judgement -> Spell1C (front-flip leaping sword slam!)
       if (m.includes('gap_closer') || m.includes('leap') || m.includes('judgement') || m.includes('slam')) {
         return { name: pick('Spell1C', 'Attack3', '1H_Melee_Attack_Chop'), tickLocked: true, loop: false };
@@ -483,7 +520,7 @@ function pickCombatClipName(
     }
 
     // Caitlyn / Ranger dedicated native attack & skill clips (reused directly from caitlyn.glb)
-    if (archetype === 'ranger') {
+    if (archetype === 'ranger' && has('Spell1')) {
       // Q: Piercing Arrow -> Piltover Peacemaker (Spell1)
       if (m.includes('pierce') || m.includes('pierc')) {
         return { name: pick('Spell1', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
@@ -558,8 +595,8 @@ function pickCombatClipName(
       }
       return { name: pick('Spellcast_Shoot', 'Spellcast_Long'), tickLocked: true, loop: false };
     }
-    if (archetype === 'barbarian') {
-      // 2H Heavy melee animations for Barbarian
+    if (archetype === 'knight' || archetype === 'barbarian') {
+      // Epic 1: 2H Heavy Longsword Swordmaster (Base Heroes) & Barbarian 2H melee animations
       if (
         m.includes('heavy') ||
         m.includes('light_3') ||

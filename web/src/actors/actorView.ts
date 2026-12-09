@@ -27,6 +27,7 @@ import {
   syncGltfActor,
   syncGltfActorWeapon,
   type GltfActorInstance,
+  type HeroModelPack,
   type KayKitArchetype,
 } from './gltfActors';
 
@@ -140,7 +141,8 @@ export class ActorViewManager {
   constructor(
     parent?: THREE.Object3D,
     maxActors = 48,
-    theme: ArtThemeConfig = getArtTheme('chiaroscuro')
+    theme: ArtThemeConfig = getArtTheme('chiaroscuro'),
+    initialModelPack: HeroModelPack = 'league'
   ) {
     this.maxActors = maxActors;
     this.theme = theme;
@@ -149,7 +151,7 @@ export class ActorViewManager {
     this.rigPool = new RigInstancedPool(maxActors, theme);
     this.group.add(this.rigPool.group);
 
-    this.gltfLib = new GltfActorLibrary(theme);
+    this.gltfLib = new GltfActorLibrary(theme, initialModelPack);
     this.gltfGroup.name = 'GltfRiggedActors';
     this.group.add(this.gltfGroup);
 
@@ -320,6 +322,32 @@ export class ActorViewManager {
 
   public setHeroId(heroId: number): void {
     this.heroId = heroId;
+  }
+
+  public getHeroModelPack(): HeroModelPack {
+    return this.gltfLib.getHeroModelPack();
+  }
+
+  public async setHeroModelPack(pack: HeroModelPack): Promise<void> {
+    if (this.gltfLib.getHeroModelPack() === pack) return;
+    this.gltfLib.setHeroModelPack(pack);
+    await this.gltfLib.preloadHeroes();
+    for (const rec of this.records.values()) {
+      if (rec.archetype === 'knight' || rec.archetype === 'ranger' || rec.archetype === 'mage') {
+        if (rec.gltf) {
+          this.gltfGroup.remove(rec.gltf.root);
+          disposeGltfActorInstance(rec.gltf);
+          rec.gltf = null;
+        }
+        const scale = getActorScale(rec.kind);
+        const isHero = rec.id === this.heroId;
+        const inst = this.gltfLib.instantiate(rec.archetype, isHero || rec.kind === 'player' || rec.kind === 'z_archer' || rec.kind === 'wizard', scale, isHero);
+        if (inst) {
+          this.gltfGroup.add(inst.root);
+          rec.gltf = inst;
+        }
+      }
+    }
   }
 
   public applyCorrections(

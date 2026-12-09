@@ -3,25 +3,28 @@ import type { SimBridge } from '../sim/types';
 import type { ArtThemeConfig } from './artTheme';
 import type { CutawayUniforms } from './cutaway';
 import { buildDungeon, type DungeonBuildResult } from './dungeonBuilder';
+import { buildSummonersRiftWorld } from './summonersRiftWorld';
 import type { FogOfWarController } from './fogOfWar';
 import { createLosOcclusion, type LosOcclusionController } from './losOcclusion';
 import type { CompiledVisualManifest } from './mapTypes';
 import { createDebugOverlay, type DebugColliderOverlay } from '../ui/debugOverlay';
 import type { TacticalMinimap } from '../ui/minimap';
 
-export type MapId = 'citadel_grounds' | 'sunken_vault' | 'rupture_camp';
+export type MapId = 'summoners_rift' | 'citadel_grounds' | 'sunken_vault' | 'rupture_camp';
 
 export function normalizeMapId(raw?: string | null): MapId {
   const s = (raw ?? '').trim().toLowerCase();
   if (s === 'sunken_vault' || s.includes('sunken_vault')) return 'sunken_vault';
   if (s === 'rupture_camp' || s.includes('rupture_camp')) return 'rupture_camp';
-  return 'citadel_grounds';
+  if (s === 'citadel_grounds' || s.includes('citadel_grounds')) return 'citadel_grounds';
+  return 'summoners_rift';
 }
 
 export function getMapTitle(mapId: MapId): string {
   if (mapId === 'sunken_vault') return 'THE SUNKEN VAULT';
   if (mapId === 'rupture_camp') return 'THE RUPTURE CAMP';
-  return 'CITADEL GROUNDS';
+  if (mapId === 'citadel_grounds') return 'CITADEL GROUNDS';
+  return "SUMMONER'S RIFT";
 }
 
 interface CachedMapAssets {
@@ -43,7 +46,7 @@ export interface WorldMapControllerOptions {
 }
 
 /**
- * Owns the active 3D dungeon, LOS occlusion mask, and collider debug overlay,
+ * Owns the active 3D dungeon / GLB map, LOS occlusion mask, and collider debug overlay,
  * and cleanly disposes & rebuilds them when switching maps (e.g. online squad floor selection).
  */
 export class WorldMapController {
@@ -54,6 +57,7 @@ export class WorldMapController {
   dungeon: DungeonBuildResult;
   losOcclusion: LosOcclusionController | undefined;
   debugOverlay: DebugColliderOverlay;
+  ready: Promise<void>;
 
   private readonly scene: THREE.Scene;
   private readonly sim: SimBridge;
@@ -82,27 +86,36 @@ export class WorldMapController {
       arenaJson: opts.initialArenaJson,
     });
 
-    this.losOcclusion = this.usesModernPolish
-      ? createLosOcclusion(
-          opts.initialManifest.wallSegments,
-          opts.initialManifest.bounds,
-          true,
-          this.losShroudHex,
-          opts.initialManifest.pillars
-        )
-      : undefined;
+    const isGlbMap = Boolean(opts.initialManifest.glbMapUrl);
+    this.losOcclusion =
+      this.usesModernPolish && !isGlbMap
+        ? createLosOcclusion(
+            opts.initialManifest.wallSegments,
+            opts.initialManifest.bounds,
+            true,
+            this.losShroudHex,
+            opts.initialManifest.pillars
+          )
+        : undefined;
     this.losOcclusion?.update(
       opts.initialManifest.playerStart.x,
       opts.initialManifest.playerStart.z,
       true
     );
 
-    this.dungeon = buildDungeon(
-      opts.initialManifest,
-      this.cutawayUniforms,
-      this.theme,
-      this.losOcclusion
-    );
+    if (isGlbMap) {
+      const srWorld = buildSummonersRiftWorld(opts.initialManifest);
+      this.dungeon = srWorld;
+      this.ready = srWorld.ready;
+    } else {
+      this.dungeon = buildDungeon(
+        opts.initialManifest,
+        this.cutawayUniforms,
+        this.theme,
+        this.losOcclusion
+      );
+      this.ready = Promise.resolve();
+    }
     this.scene.add(this.dungeon.group);
 
     this.debugOverlay = createDebugOverlay(opts.initialManifest, opts.initialDebugVisible);
@@ -133,18 +146,27 @@ export class WorldMapController {
     this.activeMapTitle = getMapTitle(mapId);
     this.visualManifest = manifest;
 
-    this.losOcclusion = this.usesModernPolish
-      ? createLosOcclusion(
-          manifest.wallSegments,
-          manifest.bounds,
-          wasLosEnabled,
-          this.losShroudHex,
-          manifest.pillars
-        )
-      : undefined;
+    const isGlbMap = Boolean(manifest.glbMapUrl);
+    this.losOcclusion =
+      this.usesModernPolish && !isGlbMap
+        ? createLosOcclusion(
+            manifest.wallSegments,
+            manifest.bounds,
+            wasLosEnabled,
+            this.losShroudHex,
+            manifest.pillars
+          )
+        : undefined;
     this.losOcclusion?.update(manifest.playerStart.x, manifest.playerStart.z, true);
 
-    this.dungeon = buildDungeon(manifest, this.cutawayUniforms, this.theme, this.losOcclusion);
+    if (isGlbMap) {
+      const srWorld = buildSummonersRiftWorld(manifest);
+      this.dungeon = srWorld;
+      this.ready = srWorld.ready;
+    } else {
+      this.dungeon = buildDungeon(manifest, this.cutawayUniforms, this.theme, this.losOcclusion);
+      this.ready = Promise.resolve();
+    }
     this.scene.add(this.dungeon.group);
 
     this.debugOverlay = createDebugOverlay(manifest, wasDebugVisible);
@@ -153,6 +175,8 @@ export class WorldMapController {
     this.minimap?.setManifest(manifest);
     if (this.losOcclusion) {
       this.fog?.setWallLosOcclusion(wasLosEnabled);
+    } else {
+      this.fog?.setWallLosOcclusion(false);
     }
   }
 
@@ -214,6 +238,7 @@ export class WorldMapController {
 
     if (targetId !== this.activeMapId) {
       this.rebuildWorld(targetId, entry.visualManifest);
+      await this.ready;
     } else {
       this.losOcclusion?.update(
         entry.visualManifest.playerStart.x,

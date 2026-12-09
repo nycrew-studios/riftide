@@ -151,13 +151,13 @@ async function loadCombatCoreModule(opts?: WasmBridgeOptions): Promise<CombatCor
   const nodeMode = isNodeRuntime(opts?.nodeMode);
 
   if (nodeMode) {
-    const [{ pathToFileURL }, pathMod] = await Promise.all([
+    const [{ fileURLToPath, pathToFileURL }, pathMod] = await Promise.all([
       import('node:url'),
       import('node:path'),
     ]);
     let jsPath = opts?.wasmUrl;
     if (!jsPath) {
-      const thisDir = pathMod.dirname(new URL(import.meta.url).pathname);
+      const thisDir = pathMod.dirname(fileURLToPath(import.meta.url));
       jsPath = pathMod.resolve(thisDir, '../../public/wasm/combat_core.js');
     }
     const importHref = jsPath.startsWith('file://') ? jsPath : pathToFileURL(jsPath).href;

@@ -133,11 +133,38 @@ export interface CompiledDoorway {
   toRoom: number;
 }
 
+export interface GroundHeightGrid {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  cols: number;
+  rows: number;
+  heights: number[];
+}
+
+export interface MapStructureInstance {
+  kind: 'turret_order' | 'turret_chaos' | 'inhibitor_order' | 'inhibitor_chaos' | 'nexus_order' | 'nexus_chaos';
+  x: number;
+  y: number;
+  z: number;
+  yawDeg: number;
+  scale: number;
+  colliderRadius: number;
+  label: string;
+}
+
 export interface CompiledVisualManifest {
   name: string;
   tileSize: number;
   wallHeight: number;
   wallThickness: number;
+  /** Optional external full-world GLB map (e.g., Summoner's Rift) */
+  glbMapUrl?: string;
+  /** Optional bilinear terrain heightfield for ground snapping props/shadows/VFX */
+  groundHeightGrid?: GroundHeightGrid;
+  /** Optional GLB structures (Turrets, Inhibitors, Nexuses) placed in world space */
+  structures?: MapStructureInstance[];
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
   rooms: CompiledRoom[];
@@ -149,4 +176,24 @@ export interface CompiledVisualManifest {
   chests: Array<MapChestSource & { index: number }>;
   seams: Array<MapSeamSource & { index: number }>;
   spawns: MapSpawnSource[];
+}
+
+export function sampleGroundHeight(manifest: CompiledVisualManifest, x: number, z: number): number {
+  const g = manifest.groundHeightGrid;
+  if (!g || g.cols < 2 || g.rows < 2 || g.heights.length < g.cols * g.rows) {
+    return 0;
+  }
+  const u = Math.max(0, Math.min(1, (x - g.minX) / Math.max(1e-5, g.maxX - g.minX)));
+  const v = Math.max(0, Math.min(1, (z - g.minZ) / Math.max(1e-5, g.maxZ - g.minZ)));
+  const fx = u * (g.cols - 1);
+  const fz = v * (g.rows - 1);
+  const x0 = Math.min(g.cols - 2, Math.floor(fx));
+  const z0 = Math.min(g.rows - 2, Math.floor(fz));
+  const tx = fx - x0;
+  const tz = fz - z0;
+  const h00 = g.heights[z0 * g.cols + x0];
+  const h10 = g.heights[z0 * g.cols + x0 + 1];
+  const h01 = g.heights[(z0 + 1) * g.cols + x0];
+  const h11 = g.heights[(z0 + 1) * g.cols + x0 + 1];
+  return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
 }

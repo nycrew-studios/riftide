@@ -1,7 +1,7 @@
 .git
-build/
-data/
-wasm/build/
+/build/
+/data/
+/wasm/build/
 web/node_modules/
 web/dist/
 web/test-results/

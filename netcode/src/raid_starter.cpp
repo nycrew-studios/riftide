@@ -5,14 +5,19 @@
 #include "combat/replay.h"
 
 #include <algorithm>
+#include <arpa/inet.h>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <netinet/in.h>
 #include <nlohmann/json.hpp>
 #include <signal.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
+#include <thread>
 #include <unistd.h>
 
 namespace net {
@@ -160,6 +165,31 @@ bool level_of(const StarterConfig &config, const std::string &preset, std::strin
 	return true;
 }
 
+bool tcp_port_available(std::string_view bind_host, uint16_t port) {
+	sockaddr_in addr{};
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(port);
+	if (bind_host.empty() || bind_host == "0.0.0.0") {
+		addr.sin_addr.s_addr = htonl(INADDR_ANY);
+	} else if (bind_host == "localhost") {
+		addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	} else {
+		const std::string host_str(bind_host);
+		if (::inet_pton(AF_INET, host_str.c_str(), &addr.sin_addr) != 1) {
+			return false;
+		}
+	}
+	const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) {
+		return false;
+	}
+	int one = 1;
+	::setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	const bool ok = (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) == 0);
+	::close(fd);
+	return ok;
+}
+
 } // namespace
 
 bool load_starter_config(const std::string &net_json_path, StarterConfig &out, std::string &err) {
@@ -206,8 +236,12 @@ ProcessRaidStarter::ProcessRaidStarter(FileSaveStore &saves, StarterConfig confi
 
 ProcessRaidStarter::~ProcessRaidStarter() {
 	for (const Raid &raid : raids_) {
-		close(raid.fd);
-		close(raid.in_fd);
+		if (raid.fd >= 0) {
+			close(raid.fd);
+		}
+		if (raid.in_fd >= 0) {
+			close(raid.in_fd);
+		}
 	}
 }
 
@@ -229,7 +263,8 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 	Raid raid;
 	raid.lobby_raid = request.raid;
 	for (uint32_t p = config_.first_port; p <= config_.last_port && raid.port == 0; ++p) {
-		if (std::none_of(raids_.begin(), raids_.end(), [p](const Raid &r) { return r.port == p; })) {
+		if (std::none_of(raids_.begin(), raids_.end(), [p](const Raid &r) { return r.port == p; }) &&
+				(setup_.transport != "ws" || tcp_port_available(setup_.bind_host, static_cast<uint16_t>(p)))) {
 			raid.port = static_cast<uint16_t>(p);
 		}
 	}
@@ -349,6 +384,9 @@ bool ProcessRaidStarter::spawn(Raid &raid, const std::string &roster_path, std::
 	}
 	if (!setup_.transport.empty()) {
 		args.insert(args.end(), {"--transport", setup_.transport});
+	}
+	if (!setup_.bind_host.empty()) {
+		args.insert(args.end(), {"--bind", setup_.bind_host});
 	}
 	std::vector<char *> argv;
 	for (std::string &a : args) {
@@ -503,13 +541,57 @@ void ProcessRaidStarter::finish(Raid &raid, int status, std::vector<RaidReport> 
 			setup_.log(id + ": " + t.name + "'s kit given back");
 		}
 	}
-	if (!raid.ended) {
+	if (raid.ended) {
+		if (!setup_.keep_rosters) {
+			std::error_code ec;
+			std::filesystem::remove(setup_.roster_dir + "/" + std::to_string(raid.raid_id) + ".json", ec);
+		}
+	} else {
 		setup_.log(id + " end: the process exited " + std::to_string(code) + " without an end");
 		RaidReport report;
 		report.raid = raid.lobby_raid;
 		report.kind = RaidReport::Kind::kEnd;
 		report.text = json{{"crashed", code}}.dump();
 		reports.push_back(std::move(report));
+	}
+}
+
+void ProcessRaidStarter::shutdown() {
+	for (const Raid &raid : raids_) {
+		if (raid.pid > 0) {
+			::kill(raid.pid, SIGTERM);
+		}
+	}
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+	std::vector<RaidReport> reports;
+	while (!raids_.empty() && std::chrono::steady_clock::now() < deadline) {
+		reports.clear();
+		poll(reports);
+		if (!raids_.empty()) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+	}
+	if (!raids_.empty()) {
+		for (Raid &raid : raids_) {
+			if (raid.pid > 0) {
+				::kill(raid.pid, SIGKILL);
+			}
+			int status = 0;
+			if (raid.pid > 0) {
+				::waitpid(raid.pid, &status, 0);
+			}
+			reports.clear();
+			finish(raid, status, reports);
+			if (raid.fd >= 0) {
+				close(raid.fd);
+				raid.fd = -1;
+			}
+			if (raid.in_fd >= 0) {
+				close(raid.in_fd);
+				raid.in_fd = -1;
+			}
+		}
+		raids_.clear();
 	}
 }
 

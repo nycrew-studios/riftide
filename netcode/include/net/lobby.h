@@ -110,6 +110,8 @@ struct AccountOp {
 class SaveStore {
 public:
 	virtual ~SaveStore() = default;
+	// Per-account bearer token verification (optional; default true for in-memory test fakes).
+	virtual bool verify_token(std::string_view /*name*/, std::string_view /*token*/) { return true; }
 	virtual std::string open(std::string_view name) = 0;
 	// The profile message (#874): sets a choice field of `name`'s save; "" when done, else the refusal's reason.
 	virtual std::string set_choice(std::string_view name, std::string_view field, std::string_view value) = 0;

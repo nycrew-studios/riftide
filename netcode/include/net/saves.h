@@ -181,6 +181,9 @@ public:
 	void set_developer(DevGrant grant) { developer_ = std::move(grant); }
 	bool developer() const { return developer_.has_value(); }
 
+	// Verifies (or stages on first login) the per-account bearer token hash in saves/<name>.json.
+	bool verify_token(std::string_view name, std::string_view token) override;
+
 	// Loads `name`'s save (or starts it), sets last_seen, writes it; the save's JSON text (with "mode" on a developer
 	// lobby), or "" when it cannot be written.
 	std::string open(std::string_view name) override;
@@ -287,6 +290,7 @@ private:
 	std::unique_ptr<Journal> journal_;
 	std::string market_path_;
 	std::unique_ptr<MarketState> market_;
+	std::map<std::string, std::string> pending_auth_hash_;
 	bool write_market(const nlohmann::json *pending, std::string &err) const;
 	// #1994 (src/saves_uids.cpp): the last account uid handed out, found by a scan of the saves and the market the
 	// first time one is needed; the lobby is the only writer, so no other file keeps it.

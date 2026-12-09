@@ -183,24 +183,78 @@ class WasmSimBridge implements SimBridge {
   private mod: CombatCoreModule;
   private moveNameCache = new Map<number, string>();
   private kindNameCache = new Map<number, string>();
+  private scratchPtr = 0;
+  private scratchCap = 0;
+  private scratchOffset = 0;
 
   constructor(mod: CombatCoreModule) {
     this.mod = mod;
     this.ready = true;
   }
 
-  private withCString<T>(text: string, fn: (ptr: number) => T): T {
-    const byteLen = this.mod.lengthBytesUTF8(text) + 1;
+  private ensureScratch(bytes: number): number {
+    if (bytes <= this.scratchCap && this.scratchPtr !== 0) {
+      return this.scratchPtr;
+    }
+    const nextCap = Math.max(16384, Math.ceil(bytes / 4096) * 4096);
+    const nextPtr = this.mod._malloc(nextCap);
+    if (nextPtr === 0) {
+      throw new Error(`WASM _malloc(${nextCap}) failed`);
+    }
+    if (this.scratchPtr !== 0) {
+      this.mod._free(this.scratchPtr);
+    }
+    this.scratchPtr = nextPtr;
+    this.scratchCap = nextCap;
+    return this.scratchPtr;
+  }
+
+  private withScratch<T>(byteLen: number, fn: (ptr: number) => T): T {
+    if (byteLen <= 0) {
+      return fn(0);
+    }
+    const aligned = (byteLen + 7) & ~7;
+    if (aligned > 65536) {
+      const ptr = this.mod._malloc(byteLen);
+      if (ptr === 0) {
+        throw new Error(`WASM _malloc(${byteLen}) failed`);
+      }
+      try {
+        return fn(ptr);
+      } finally {
+        this.mod._free(ptr);
+      }
+    }
+    if (this.scratchOffset === 0) {
+      this.ensureScratch(aligned);
+    }
+    if (this.scratchPtr !== 0 && this.scratchOffset + aligned <= this.scratchCap) {
+      const prevOffset = this.scratchOffset;
+      const ptr = this.scratchPtr + prevOffset;
+      this.scratchOffset = prevOffset + aligned;
+      try {
+        return fn(ptr);
+      } finally {
+        this.scratchOffset = prevOffset;
+      }
+    }
     const ptr = this.mod._malloc(byteLen);
     if (ptr === 0) {
       throw new Error(`WASM _malloc(${byteLen}) failed`);
     }
     try {
-      this.mod.stringToUTF8(text, ptr, byteLen);
       return fn(ptr);
     } finally {
       this.mod._free(ptr);
     }
+  }
+
+  private withCString<T>(text: string, fn: (ptr: number) => T): T {
+    const byteLen = this.mod.lengthBytesUTF8(text) + 1;
+    return this.withScratch(byteLen, (ptr) => {
+      this.mod.stringToUTF8(text, ptr, byteLen);
+      return fn(ptr);
+    });
   }
 
   private lastError(): string {
@@ -593,17 +647,12 @@ class WasmSimBridge implements SimBridge {
 
   netOnPacket(peerId: number, channel: number, bytes: Uint8Array): void {
     const len = bytes.byteLength;
-    const ptr = len > 0 ? this.mod._malloc(len) : 0;
-    try {
+    this.withScratch(len, (ptr) => {
       if (len > 0 && ptr !== 0) {
         this.mod.HEAPU8.set(bytes, ptr);
       }
       this.mod._cc_net_on_packet(peerId | 0, channel | 0, ptr, len | 0);
-    } finally {
-      if (ptr !== 0) {
-        this.mod._free(ptr);
-      }
-    }
+    });
   }
 
   netSetRttMs(peerId: number, rttMs: number): void {
@@ -647,18 +696,13 @@ class WasmSimBridge implements SimBridge {
 
   netDecodeLobbyMessage(bytes: Uint8Array): Record<string, unknown> {
     const len = bytes.byteLength;
-    const ptr = len > 0 ? this.mod._malloc(len) : 0;
-    try {
+    return this.withScratch(len, (ptr) => {
       if (len > 0 && ptr !== 0) {
         this.mod.HEAPU8.set(bytes, ptr);
       }
       const text = this.mod.UTF8ToString(this.mod._cc_net_decode_lobby_msg(ptr, len | 0));
       return JSON.parse(text) as Record<string, unknown>;
-    } finally {
-      if (ptr !== 0) {
-        this.mod._free(ptr);
-      }
-    }
+    });
   }
 
   netRaidJoin(host: string, port: number, ticket: string): number {

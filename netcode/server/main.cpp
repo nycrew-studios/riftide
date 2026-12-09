@@ -50,6 +50,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -73,10 +74,27 @@ constexpr const char *kRecordingDir = "recordings";
 constexpr const char *kRaidLogDir = "raids"; // #1886: the raid log, raids/<raid_id>.jsonl (raid_log_file.h)
 constexpr const char *kJournalDir = "journal"; // #1888: journal/<date>.jsonl beside saves/ (journal.h)
 constexpr const char *kMarketFile = "state/market.json"; // #1798: the market's listings and mailboxes (market.h)
+constexpr size_t kMaxPendingTicketBytes = 64 * 1024;
+
+volatile sig_atomic_t g_stop_requested = 0;
+
+void handle_stop_signal(int) {
+	g_stop_requested = 1;
+}
+
+void install_signal_handlers() {
+	struct sigaction sa{};
+	sa.sa_handler = handle_stop_signal;
+	sigemptyset(&sa.sa_mask);
+	sa.sa_flags = 0;
+	::sigaction(SIGINT, &sa, nullptr);
+	::sigaction(SIGTERM, &sa, nullptr);
+}
 
 struct Args {
 	std::string roster;
 	int64_t port = -1;
+	std::string bind = "0.0.0.0";
 	std::string poses = "poses";
 	std::string director;
 	std::string netsim;
@@ -84,9 +102,9 @@ struct Args {
 };
 
 int usage() {
-	std::fprintf(stderr, "usage: combat_server lobby --port N --saves dir [--poses dir] [--join-code C] "
+	std::fprintf(stderr, "usage: combat_server lobby --port N --saves dir [--bind host] [--poses dir] [--join-code C] "
 						 "[--netsim profile] [--transport enet|ws] [--queue-wait S] [--mode developer]\n"
-						 "       combat_server raid --roster file.json --port N [--poses dir] [--director file.json] "
+						 "       combat_server raid --roster file.json --port N [--bind host] [--poses dir] [--director file.json] "
 						 "[--netsim profile] [--transport enet|ws]\n");
 	return 2;
 }
@@ -107,6 +125,8 @@ bool parse_args(int argc, char **argv, Args &out) {
 			out.roster = value;
 		} else if (key == "--port") {
 			out.port = parse_port(value);
+		} else if (key == "--bind" && !value.empty()) {
+			out.bind = value;
 		} else if (key == "--poses") {
 			out.poses = value;
 		} else if (key == "--director") {
@@ -188,6 +208,12 @@ public:
 				open_ = false;
 				break;
 			}
+			if (pending_.size() + static_cast<size_t>(got) > kMaxPendingTicketBytes) {
+				std::fprintf(stderr, "combat_server: standard input ticket buffer exceeded 64 KiB; closing\n");
+				pending_.clear();
+				open_ = false;
+				break;
+			}
 			pending_.append(buffer, static_cast<size_t>(got));
 		}
 		for (size_t end = pending_.find('\n'); end != std::string::npos; end = pending_.find('\n')) {
@@ -213,11 +239,11 @@ private:
 // Each fact goes to the raid log, then to the lobby (report_fact); a log line the disk refuses is reported on
 // standard error and the raid goes on.
 int run(RaidHost &host, Transport &base_transport, RaidLogFile &log) {
-	constexpr int64_t kTickUs = 1000000 / combat::kTickRate;
 	int status = 0;
-	int64_t next_us = base_transport.clock().now_us();
+	int64_t origin_us = base_transport.clock().now_us();
+	uint64_t step_idx = 0;
 	TicketLines tickets;
-	while (!host.finished()) {
+	while (!host.finished() && !g_stop_requested) {
 		tickets.read(host);
 		host.tick();
 		for (const RaidFact &f : host.take_facts()) {
@@ -230,12 +256,15 @@ int run(RaidHost &host, Transport &base_transport, RaidLogFile &log) {
 				status = 1;
 			}
 		}
-		next_us += kTickUs;
+		++step_idx;
+		const int64_t target_us =
+				origin_us + static_cast<int64_t>((step_idx * 1000000ULL) / static_cast<uint64_t>(combat::kTickRate));
 		const int64_t now_us = base_transport.clock().now_us();
-		if (next_us > now_us) {
-			std::this_thread::sleep_for(std::chrono::microseconds(next_us - now_us));
-		} else {
-			next_us = now_us; // late: catch up through the host's own steps, not a burst of calls
+		if (target_us > now_us) {
+			std::this_thread::sleep_for(std::chrono::microseconds(target_us - now_us));
+		} else if (now_us - target_us > 100000) {
+			origin_us = now_us; // late by >100ms: re-anchor instead of bursting
+			step_idx = 0;
 		}
 	}
 	std::vector<NetEvent> flush; // the disconnects go out
@@ -252,6 +281,7 @@ int fail(const std::string &message) {
 
 struct LobbyArgs {
 	int64_t port = -1;
+	std::string bind = "0.0.0.0";
 	std::string saves;
 	std::string poses = "poses";
 	std::string join_code;
@@ -267,6 +297,8 @@ bool parse_lobby_args(int argc, char **argv, LobbyArgs &out) {
 		const std::string value = argv[i + 1];
 		if (key == "--port") {
 			out.port = parse_port(value);
+		} else if (key == "--bind" && !value.empty()) {
+			out.bind = value;
 		} else if (key == "--saves") {
 			out.saves = value;
 		} else if (key == "--poses") {
@@ -311,6 +343,9 @@ class LoggedSaves final : public SaveStore {
 public:
 	explicit LoggedSaves(FileSaveStore &saves) :
 			saves_(saves) {}
+	bool verify_token(std::string_view name, std::string_view token) override {
+		return saves_.verify_token(name, token);
+	}
 	std::string open(std::string_view name) override {
 		std::string summary = saves_.open(name);
 		log_line("login " + std::string(name) + (summary.empty() ? " (the save could not be written)" : ""));
@@ -409,6 +444,7 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 	setup.poses_dir = args.poses;
 	setup.netsim = args.netsim;
 	setup.transport = args.transport;
+	setup.bind_host = args.bind;
 	setup.roster_dir = "rosters";
 	setup.unix_now = unix_now;
 	setup.log = log_line;
@@ -419,8 +455,8 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 	uint16_t bound_port = 0;
 	if (args.transport == "ws") {
 		ws = std::make_unique<WsTransport>();
-		if (!ws->available() || !ws->listen(static_cast<uint16_t>(args.port))) {
-			return fail("cannot listen (ws) on port " + std::to_string(args.port));
+		if (!ws->available() || !ws->listen_on(args.bind, static_cast<uint16_t>(args.port))) {
+			return fail("cannot listen (ws) on " + args.bind + ":" + std::to_string(args.port));
 		}
 		bound_port = ws->local_port();
 		base_transport = ws.get();
@@ -455,18 +491,22 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 		}
 		lobby.pin(pinned, text);
 	}
-	log_line("lobby (" + args.transport + ") on port " + std::to_string(bound_port) + ", saves in " + args.saves +
+	log_line("lobby (" + args.transport + ") on " + args.bind + ":" + std::to_string(bound_port) + ", saves in " + args.saves +
 			(args.developer ? ", developer mode (never the public lobby)" : ""));
 	constexpr auto kPollEvery = std::chrono::milliseconds(5);
-	while (true) {
+	while (!g_stop_requested) {
 		lobby.update();
 		std::this_thread::sleep_for(kPollEvery);
 	}
+	log_line("lobby shutting down; draining active raids");
+	starter.shutdown();
+	return 0;
 }
 
 } // namespace
 
 int main(int argc, char **argv) {
+	install_signal_handlers();
 	if (argc >= 2 && std::strcmp(argv[1], "lobby") == 0) {
 		LobbyArgs lobby_args;
 		return parse_lobby_args(argc, argv, lobby_args) ? run_lobby(lobby_args, argv[0]) : usage();
@@ -487,8 +527,8 @@ int main(int argc, char **argv) {
 	uint16_t bound_port = 0;
 	if (args.transport == "ws") {
 		ws = std::make_unique<WsTransport>();
-		if (!ws->available() || !ws->listen(static_cast<uint16_t>(args.port))) {
-			return fail("cannot listen (ws) on port " + std::to_string(args.port));
+		if (!ws->available() || !ws->listen_on(args.bind, static_cast<uint16_t>(args.port))) {
+			return fail("cannot listen (ws) on " + args.bind + ":" + std::to_string(args.port));
 		}
 		bound_port = ws->local_port();
 		base_transport = ws.get();

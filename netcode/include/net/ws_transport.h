@@ -26,8 +26,11 @@ constexpr uint8_t kWsTagUnreliable = 0x01;
 constexpr uint8_t kWsTagPing = 0x02;
 constexpr uint8_t kWsTagPong = 0x03;
 
-constexpr size_t kMaxWsPeers = 64;
+constexpr size_t kMaxWsPeers = 512;
 constexpr size_t kMaxWsPendingUnreliable = 4; // drop oldest queued ch1 packets beyond this to prevent bufferbloat
+constexpr uint32_t kWsHandshakeTimeoutMs = 5000; // server-side handshake deadline (defeats Slowloris)
+constexpr size_t kMaxWsPendingReliableBytes = 2 * 1024 * 1024; // 2 MiB per-peer reliable outbound cap
+constexpr size_t kMaxWsInBufBytes = 2 * (kMaxPacketBytes + 64); // per-peer inbound buffer cap
 
 class WsTransport final : public Transport {
 public:
@@ -40,6 +43,7 @@ public:
 	uint16_t local_port() const { return local_port_; }
 
 	bool listen(uint16_t port) override;
+	bool listen_on(std::string_view bind_host, uint16_t port);
 	PeerId connect(std::string_view host, uint16_t port) override;
 	void poll(std::vector<NetEvent> &events) override;
 	bool send(PeerId peer, uint8_t channel, std::span<const uint8_t> bytes) override;
@@ -77,6 +81,7 @@ private:
 
 		std::deque<OutFrame> out_reliable;
 		std::deque<OutFrame> out_unreliable;
+		size_t out_reliable_bytes = 0;
 		std::vector<uint8_t> active_out;
 		size_t active_out_off = 0;
 
@@ -88,15 +93,16 @@ private:
 		bool has_rtt = false;
 		bool emitted_connected = false;
 		bool close_frame_queued = false;
+		bool overflowed = false;
 	};
 
 	void accept_new(int64_t now_us);
-	void service_peer(Peer &p, int64_t now_us, std::vector<NetEvent> &events, bool &remove);
+	void service_peer(Peer &p, int64_t now_us, short revents, std::vector<NetEvent> &events, bool &remove);
 	bool handle_server_handshake(Peer &p, int64_t now_us, std::vector<NetEvent> &events);
 	bool handle_client_handshake(Peer &p, int64_t now_us, std::vector<NetEvent> &events);
 	bool parse_frames(Peer &p, int64_t now_us, std::vector<NetEvent> &events);
 	void handle_app_message(Peer &p, int64_t now_us, std::span<const uint8_t> msg, std::vector<NetEvent> &events);
-	void queue_ws_frame(Peer &p, uint8_t opcode, uint8_t channel, std::span<const uint8_t> payload, bool prefix_tag, uint8_t tag);
+	bool queue_ws_frame(Peer &p, uint8_t opcode, uint8_t channel, std::span<const uint8_t> payload, bool prefix_tag, uint8_t tag);
 	bool flush_outbound(Peer &p);
 	void close_peer(Peer &p, std::vector<NetEvent> &events);
 

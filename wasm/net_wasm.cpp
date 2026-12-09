@@ -428,6 +428,10 @@ CC_EXPORT int cc_net_raid_advance(
 		for (const net::DeliveredEvent &de : delivered) {
 			if (!de.retract) {
 				events.push_back(de.event);
+			} else if (de.event.type == combat::EV_KO) {
+				combat::Event ev = de.event;
+				ev.detail = -999;
+				events.push_back(ev);
 			}
 		}
 		g_last_retracts = g_ledger->retracts();

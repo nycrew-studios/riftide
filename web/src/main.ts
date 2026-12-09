@@ -24,16 +24,16 @@ import {
 import { createWasmSimBridge } from './sim/wasmBridge';
 import { buildBotSpawns, parseBotConfigFromUrl } from './sim/botRoster';
 import { OnlineClient, type OnlineLobbyState } from './sim/onlineClient';
+import { ActorInterpolator } from './sim/actorInterpolator';
 import { UnifiedInput } from './sim/input';
 import type { CompiledVisualManifest } from './world/mapTypes';
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
 import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
-import { buildDungeon } from './world/dungeonBuilder';
 import { createFogOfWar } from './world/fogOfWar';
-import { createLosOcclusion, type LosOcclusionController } from './world/losOcclusion';
+import { normalizeMapId, WorldMapController } from './world/mapSwitcher';
 import { createPostProcessing, type PostProcessingPipeline } from './world/postProcessing';
 import { LootWorldMarkers } from './world/lootPilesView';
-import { createDebugOverlay, isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
+import { isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
 import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
 import { HitFeedbackSystem } from './feedback/hitFeedback';
@@ -107,18 +107,7 @@ async function bootstrap(): Promise<void> {
   const urlParams = new URLSearchParams(window.location.search);
   const requestedMap =
     urlParams.get('map')?.trim() || document.documentElement.dataset.defaultMap?.trim();
-  const mapId =
-    requestedMap === 'sunken_vault'
-      ? 'sunken_vault'
-      : requestedMap === 'rupture_camp'
-        ? 'rupture_camp'
-        : 'citadel_grounds';
-  const mapTitle =
-    mapId === 'sunken_vault'
-      ? 'THE SUNKEN VAULT'
-      : mapId === 'rupture_camp'
-        ? 'THE RUPTURE CAMP'
-        : 'CITADEL GROUNDS';
+  const initialMapId = normalizeMapId(requestedMap);
 
   // 1. Renderer, Scene, Camera, Lighting (driven by active ArtThemeConfig)
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -170,10 +159,10 @@ async function bootstrap(): Promise<void> {
   }
 
   // 2. Load compiled map assets, poses bundle & combat_core.wasm
-  const [posesBundleText, arenaJsonText, visualManifest, sim] = await Promise.all([
+  const [posesBundleText, arenaJsonText, initialManifest, sim] = await Promise.all([
     fetch('./poses-bundle.json').then((r) => r.text()),
-    fetch(`./maps/${mapId}.arena.json`).then((r) => r.text()),
-    fetch(`./maps/${mapId}.visual.json`).then((r) => r.json() as Promise<CompiledVisualManifest>),
+    fetch(`./maps/${initialMapId}.arena.json`).then((r) => r.text()),
+    fetch(`./maps/${initialMapId}.visual.json`).then((r) => r.json() as Promise<CompiledVisualManifest>),
     createWasmSimBridge({ wasmUrl: './wasm/combat_core.js' }),
   ]);
 
@@ -183,26 +172,22 @@ async function bootstrap(): Promise<void> {
   // 3. Build 3D World, Cutaway Shader, League-of-Legends Soft Fog-of-War, Debug Overlay, Actors, VFX, Audio
   const cutawayUniforms = createCutawayUniforms(2.8);
   const losShroudHex = isVaultbreakers ? '#15101d' : isDeathsDoor ? '#0e131d' : '#101428';
-  const losOcclusion: LosOcclusionController | undefined = usesModernPolish
-    ? createLosOcclusion(
-        visualManifest.wallSegments,
-        visualManifest.bounds,
-        true,
-        losShroudHex,
-        visualManifest.pillars
-      )
-    : undefined;
-  if (losOcclusion) {
-    losOcclusion.update(visualManifest.playerStart.x, visualManifest.playerStart.z, true);
-  }
-  const dungeon = buildDungeon(visualManifest, cutawayUniforms, theme, losOcclusion);
-  scene.add(dungeon.group);
+  const mapWorld = new WorldMapController({
+    scene,
+    sim,
+    theme,
+    cutawayUniforms,
+    usesModernPolish,
+    losShroudHex,
+    initialDebugVisible: isDebugCollidersEnabledFromUrl(),
+    defaultMapId: initialMapId,
+    initialManifest,
+    initialArenaJson: arenaJsonText,
+  });
 
   const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, true);
   scene.add(fog.group);
-
-  const debugOverlay = createDebugOverlay(visualManifest, isDebugCollidersEnabledFromUrl());
-  scene.add(debugOverlay.group);
+  mapWorld.attachFog(fog);
 
   const actorView = new ActorViewManager(scene, 48, theme);
 
@@ -250,6 +235,7 @@ async function bootstrap(): Promise<void> {
   let cachedPiles: FloorPileInfo[] = [];
   let cachedRaidStatus: RaidStatusInfo | null = null;
   let cachedNetStatus: NetRaidStatus | null = null;
+  let cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
   let onlineLobbyState: OnlineLobbyState | null = null;
   let spectateActorId: number | null = null;
   let giveUpHoldTicks = 0;
@@ -257,15 +243,14 @@ async function bootstrap(): Promise<void> {
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
   const actorVisMap = new Map<number, boolean>();
-  let prevActorPos = new Map<number, { x: number; y: number; z: number; faceX: number; faceZ: number }>();
-  let renderActors: ActorSnapshot[] = [];
+  const actorInterpolator = new ActorInterpolator();
   let cachedShapes: DebugShape[] = [];
   let invRefreshCounter = 0;
   let heroStepDist = 0;
-  let lastHeroX = visualManifest.playerStart.x;
-  let lastHeroZ = visualManifest.playerStart.z;
+  let lastHeroX = mapWorld.visualManifest.playerStart.x;
+  let lastHeroZ = mapWorld.visualManifest.playerStart.z;
 
-  const camLook = new THREE.Vector3(visualManifest.playerStart.x, 0, visualManifest.playerStart.z);
+  const camLook = new THREE.Vector3(mapWorld.visualManifest.playerStart.x, 0, mapWorld.visualManifest.playerStart.z);
   const camAimPan = { x: 0, z: 0 };
   const targetAimPan = { x: 0, z: 0 };
   let camZoomTarget = CAM_ZOOM_DEFAULT;
@@ -307,7 +292,7 @@ async function bootstrap(): Promise<void> {
   const findNearestChest = (hero: ActorSnapshot): number | null => {
     let bestIdx: number | null = null;
     let bestDist = 2.65;
-    for (const ch of visualManifest.chests) {
+    for (const ch of mapWorld.visualManifest.chests) {
       const d = Math.hypot(hero.x - ch.x, hero.z - ch.z);
       if (d <= bestDist) {
         bestDist = d;
@@ -470,12 +455,16 @@ async function bootstrap(): Promise<void> {
     void audio.unlock();
     onlineMode = false;
     cachedNetStatus = null;
+    if (mapWorld.activeMapId !== mapWorld.defaultMapId) {
+      mapWorld.switchToCachedMap(mapWorld.defaultMapId, { reloadSimLevel: true });
+    }
     currentClass = cid;
     const activeBotCfg = overrideBots ?? botConfig;
-    const botSpecs = buildBotSpawns(visualManifest, activeBotCfg, 1337);
+    const botSpecs = buildBotSpawns(mapWorld.visualManifest, activeBotCfg, 1337);
     heroId = sim.startRaid(cid, 1337, botSpecs);
     heroTeam = 1;
     actorView.setHeroId(heroId);
+    actorView.clearCorrections();
     phase = 'playing';
     paused = false;
     kills = 0;
@@ -491,14 +480,14 @@ async function bootstrap(): Promise<void> {
     invRefreshCounter = 0;
     cachedActors = sim.getActors();
     refreshPlayerMeta();
-    prevActorPos.clear();
+    actorInterpolator.capture(cachedActors);
     actorVisMap.clear();
     for (const a of cachedActors) {
-      prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
       actorVisMap.set(a.id, true);
     }
     cachedSeams = sim.getSeams();
     cachedInventory = sim.getHeroInventory(heroId);
+    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 };
     cachedShapes = sim.getDebugShapes();
     floatText.clear();
     botNameplates.clear();
@@ -510,20 +499,26 @@ async function bootstrap(): Promise<void> {
       camLook.set(hero.x, 0, hero.z);
       lastHeroX = hero.x;
       lastHeroZ = hero.z;
+      mapWorld.losOcclusion?.update(hero.x, hero.z, true);
     }
     const botNote =
       botSpecs.length > 0
         ? ` · ${activeBotCfg.allyCount} ALLY / ${activeBotCfg.rivalCount} RIVAL BOTS`
         : '';
-    showBanner(`${CLASS_META[cid].title.toUpperCase()} · ${mapTitle}${botNote}`, 2.4);
+    showBanner(`${CLASS_META[cid].title.toUpperCase()} · ${mapWorld.activeMapTitle}${botNote}`, 2.4);
     audio.play('ui_click', { volume: 0.8 });
   };
 
-  const enterOnlineRaid = (info: { localActor: number; floor: string }) => {
+  const enterOnlineRaid = async (info: { localActor: number; floor: string }) => {
     void audio.unlock();
+    const targetMapId = normalizeMapId(info.floor || mapWorld.defaultMapId);
+    await mapWorld.switchToMap(targetMapId, { reloadSimLevel: false });
+    if (!onlineClient.isInRaid()) return;
+
     onlineMode = true;
     heroId = info.localActor;
     actorView.setHeroId(heroId);
+    actorView.clearCorrections();
     phase = 'playing';
     paused = false;
     kills = 0;
@@ -547,27 +542,28 @@ async function bootstrap(): Promise<void> {
       camLook.set(hero.x, 0, hero.z);
       lastHeroX = hero.x;
       lastHeroZ = hero.z;
+      mapWorld.losOcclusion?.update(hero.x, hero.z, true);
     }
-    prevActorPos.clear();
+    actorInterpolator.capture(cachedActors);
+    actorVisMap.clear();
     for (const a of cachedActors) {
-      prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
       actorVisMap.set(a.id, true);
     }
     cachedSeams = sim.getSeams();
     cachedInventory = sim.getHeroInventory(heroId);
+    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 };
     cachedShapes = sim.getDebugShapes();
     minimap.clearPings();
     input.setEnabled(true);
-    showBanner(`ONLINE RAID LIVE · ${(info.floor || mapId).replace(/_/g, ' ').toUpperCase()}`, 2.6);
+    showBanner(`ONLINE RAID LIVE · ${mapWorld.activeMapTitle}`, 2.6);
+    onlineClient.notifyFloorLoaded();
   };
 
   const onlineClient = new OnlineClient(sim, {
     onLobbyChange: (st) => {
       onlineLobbyState = st;
     },
-    onRaidReady: (info) => {
-      enterOnlineRaid(info);
-    },
+    onRaidReady: (info) => enterOnlineRaid(info),
     onRaidDropped: (reason) => {
       if (onlineMode && phase === 'playing') {
         showBanner(`ONLINE DISCONNECTED · ${reason} (RECONNECT TO REJOIN)`, 3.5);
@@ -589,6 +585,10 @@ async function bootstrap(): Promise<void> {
     }
     onlineMode = false;
     cachedNetStatus = null;
+    cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
+    if (mapWorld.activeMapId !== mapWorld.defaultMapId) {
+      mapWorld.switchToCachedMap(mapWorld.defaultMapId, { reloadSimLevel: true });
+    }
     paused = false;
     phase = 'pick';
     openChestIdx = null;
@@ -597,6 +597,7 @@ async function bootstrap(): Promise<void> {
     bagOpen = false;
     spectateActorId = null;
     giveUpHoldTicks = 0;
+    actorView.clearCorrections();
     input.setEnabled(false);
     floatText.clear();
     botNameplates.clear();
@@ -612,8 +613,8 @@ async function bootstrap(): Promise<void> {
   };
 
   const toggleVisionOverlay = () => {
-    if (losOcclusion) {
-      const on = losOcclusion.toggle();
+    if (mapWorld.losOcclusion) {
+      const on = mapWorld.losOcclusion.toggle();
       fog.setWallLosOcclusion(on);
       showBanner(on ? 'FOG OF WAR · ENABLED' : 'FOG OF WAR · OPEN VISION', 1.2);
     } else {
@@ -640,7 +641,7 @@ async function bootstrap(): Promise<void> {
       }
     },
     onToggleDebug: () => {
-      debugOverlay.toggle();
+      mapWorld.debugOverlay.toggle();
     },
     onPause: () => {
       setPaused(!paused);
@@ -663,7 +664,8 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  const minimap = new TacticalMinimap(uiRoot, visualManifest, input.isTouchMode);
+  const minimap = new TacticalMinimap(uiRoot, mapWorld.visualManifest, input.isTouchMode);
+  mapWorld.attachMinimap(minimap);
 
   const defaultServerUrl =
     urlParams.get('server')?.trim() ||
@@ -932,6 +934,12 @@ async function bootstrap(): Promise<void> {
 
         case EV.KO: {
           const victim = actor;
+          if (ev.detail === -999) {
+            if (victim && (victim.team === 0 || victim.team >= 2) && victim.kind !== 'dummy') {
+              kills = Math.max(0, kills - 1);
+            }
+            break;
+          }
           if (victim) {
             if ((victim.team === 0 || victim.team >= 2) && victim.kind !== 'dummy') {
               kills++;
@@ -1088,22 +1096,10 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  const getRoomName = (x: number, z: number): string => {
-    for (const r of visualManifest.rooms) {
-      if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
-        return r.name;
-      }
-    }
-    return 'Sunken Vault';
-  };
-
   const stepOneTick = (overrideInput?: FrameInput) => {
     if (phase !== 'playing' || heroId < 0) return;
     // Snapshot previous actor transforms for smooth 60 Hz -> display refresh interpolation
-    prevActorPos.clear();
-    for (const a of cachedActors) {
-      prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
-    }
+    actorInterpolator.capture(cachedActors);
     const prevHero = cachedActors.find((a) => a.id === heroId);
     const frameInput =
       overrideInput ??
@@ -1111,8 +1107,8 @@ async function bootstrap(): Promise<void> {
         ? { moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 }
         : input.sample(
             camera,
-            prevHero ? prevHero.x : visualManifest.playerStart.x,
-            prevHero ? prevHero.z : visualManifest.playerStart.z
+            prevHero ? prevHero.x : mapWorld.visualManifest.playerStart.x,
+            prevHero ? prevHero.z : mapWorld.visualManifest.playerStart.z
           ));
 
     // Hold [F] while downed to Give Up immediately
@@ -1129,12 +1125,16 @@ async function bootstrap(): Promise<void> {
 
     if (onlineMode && onlineClient.isInRaid()) {
       cachedNetStatus = onlineClient.stepRaidTick(frameInput);
+      if (cachedNetStatus && cachedNetStatus.corrections.length > 0) {
+        actorView.applyCorrections(cachedNetStatus.corrections);
+      }
     } else {
       sim.setInputAndStep(heroId, frameInput);
     }
     cachedActors = sim.getActors();
     cachedShapes = sim.getDebugShapes();
     cachedSeams = sim.getSeams();
+    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 };
     const events = sim.getEvents();
     processEvents(events, cachedActors);
 
@@ -1171,7 +1171,7 @@ async function bootstrap(): Promise<void> {
         audio.play('footstep_stone', { volume: 0.28, pitchJitter: 0.14 });
       }
       if (openChestIdx !== null) {
-        const ch = visualManifest.chests[openChestIdx];
+        const ch = mapWorld.visualManifest.chests[openChestIdx];
         if (ch && Math.hypot(hero.x - ch.x, hero.z - ch.z) > 2.9) {
           openChestIdx = null;
         }
@@ -1222,40 +1222,24 @@ async function bootstrap(): Promise<void> {
       if (bannerTimer <= 0) bannerText = null;
     }
 
-    const aClamp = Math.max(0, Math.min(1, interpAlpha));
-    renderActors = cachedActors.map((a) => {
-      if (aClamp >= 0.999) return a;
-      const prev = prevActorPos.get(a.id);
-      if (!prev) return a;
-      const distSq = (a.x - prev.x) * (a.x - prev.x) + (a.z - prev.z) * (a.z - prev.z);
-      if (distSq > 6.25) return a; // teleport snap
-      const fx = prev.faceX + (a.faceX - prev.faceX) * aClamp;
-      const fz = prev.faceZ + (a.faceZ - prev.faceZ) * aClamp;
-      const flen = Math.hypot(fx, fz);
-      return {
-        ...a,
-        x: prev.x + (a.x - prev.x) * aClamp,
-        y: prev.y + (a.y - prev.y) * aClamp,
-        z: prev.z + (a.z - prev.z) * aClamp,
-        faceX: flen > 1e-4 ? fx / flen : a.faceX,
-        faceZ: flen > 1e-4 ? fz / flen : a.faceZ,
-      };
-    });
+    const renderActors = actorInterpolator.interpolate(cachedActors, interpAlpha);
 
     const hero = renderActors.find((a) => a.id === heroId) ?? null;
     const camActor =
       (spectateActorId !== null ? renderActors.find((a) => a.id === spectateActorId) : null) ?? hero;
+    const activeManifest = mapWorld.visualManifest;
+    const activeLos = mapWorld.losOcclusion;
 
     // Camera positioning (either top-down overview for Gate 2 or smooth hero/spectator follow)
     vfx.update(dt);
     vfx.getCameraKickOffset(camKick);
 
     if (overviewMode) {
-      const cx = (visualManifest.bounds.minX + visualManifest.bounds.maxX) * 0.5;
-      const cz = (visualManifest.bounds.minZ + visualManifest.bounds.maxZ) * 0.5;
+      const cx = (activeManifest.bounds.minX + activeManifest.bounds.maxX) * 0.5;
+      const cz = (activeManifest.bounds.minZ + activeManifest.bounds.maxZ) * 0.5;
       const span = Math.max(
-        visualManifest.bounds.maxX - visualManifest.bounds.minX,
-        visualManifest.bounds.maxZ - visualManifest.bounds.minZ
+        activeManifest.bounds.maxX - activeManifest.bounds.minX,
+        activeManifest.bounds.maxZ - activeManifest.bounds.minZ
       );
       if (Math.abs(camera.fov - CAM_FOV) > 0.05) {
         camera.fov = CAM_FOV;
@@ -1265,15 +1249,15 @@ async function bootstrap(): Promise<void> {
       camera.lookAt(cx, 0, cz);
       scene.fog = null;
       hemi.intensity = 1.65;
-      if (losOcclusion) losOcclusion.uniforms.uLosEnabled.value = 0.0;
+      if (activeLos) activeLos.uniforms.uLosEnabled.value = 0.0;
     } else {
       if (!scene.fog) scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
       hemi.intensity = theme.hemiIntensity;
-      if (losOcclusion) {
-        losOcclusion.uniforms.uLosEnabled.value = losOcclusion.isEnabled() ? 1.0 : 0.0;
+      if (activeLos) {
+        activeLos.uniforms.uLosEnabled.value = activeLos.isEnabled() ? 1.0 : 0.0;
       }
-      const targetX = camActor ? camActor.x : visualManifest.playerStart.x;
-      const targetZ = camActor ? camActor.z : visualManifest.playerStart.z;
+      const targetX = camActor ? camActor.x : activeManifest.playerStart.x;
+      const targetZ = camActor ? camActor.z : activeManifest.playerStart.z;
       const followAlpha = Math.min(1, dt * 10);
       camLook.x += (targetX - camLook.x) * followAlpha;
       camLook.z += (targetZ - camLook.z) * followAlpha;
@@ -1327,10 +1311,10 @@ async function bootstrap(): Promise<void> {
     camera.updateMatrixWorld();
 
     // Update 2D raycasted LOS occlusion visibility mask from active camera actor
-    if (losOcclusion && !overviewMode) {
-      losOcclusion.update(
-        camActor ? camActor.x : visualManifest.playerStart.x,
-        camActor ? camActor.z : visualManifest.playerStart.z
+    if (activeLos && !overviewMode) {
+      activeLos.update(
+        camActor ? camActor.x : activeManifest.playerStart.x,
+        camActor ? camActor.z : activeManifest.playerStart.z
       );
     }
 
@@ -1341,9 +1325,9 @@ async function bootstrap(): Promise<void> {
     } else {
       updateCutawayUniforms(
         cutawayUniforms,
-        visualManifest.playerStart.x,
+        activeManifest.playerStart.x,
         0.9,
-        visualManifest.playerStart.z,
+        activeManifest.playerStart.z,
         camera.position,
         false
       );
@@ -1358,7 +1342,7 @@ async function bootstrap(): Promise<void> {
         camActor,
         spectateActorId !== null ? Math.atan2(camActor.faceX, camActor.faceZ) : input.getAimYaw(),
         cachedActors,
-        visualManifest.chests,
+        activeManifest.chests,
         (nx, nz) => {
           vfx.spawnSoundRipple(nx, nz, '#e63946');
           audio.playWorld('footstep_stone', nx, nz, { volume: 0.45, occluded: true });
@@ -1379,23 +1363,23 @@ async function bootstrap(): Promise<void> {
     }
 
     // Update dungeon (braziers, chests, seams) & world loot pile/body markers
-    const chestVisuals = visualManifest.chests.map((c) => ({
+    const chestVisuals = activeManifest.chests.map((c) => ({
       index: c.index,
       opened: openChestIdx === c.index,
       scanning: false,
     }));
-    dungeon.update(
+    mapWorld.dungeon.update(
       dt,
       elapsed,
       cachedSeams,
       chestVisuals,
-      camActor ? { x: camActor.x, z: camActor.z } : visualManifest.playerStart
+      camActor ? { x: camActor.x, z: camActor.z } : activeManifest.playerStart
     );
     lootMarkers.sync(cachedPiles, cachedBodies, elapsed);
 
     // Sync interpolated actors & debug overlay
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
-    debugOverlay.update(cachedShapes, renderActors);
+    mapWorld.debugOverlay.update(cachedShapes, renderActors);
 
     // Render 3D scene (reset renderer.info once per frame so EffectComposer telemetry stays exact!)
     renderer.info.reset();
@@ -1460,7 +1444,7 @@ async function bootstrap(): Promise<void> {
           } else {
             const nc = findNearestChest(hero);
             if (nc !== null && openChestIdx === null) {
-              interactPrompt = `[F] Search ${visualManifest.chests[nc].label}`;
+              interactPrompt = `[F] Search ${activeManifest.chests[nc].label}`;
             } else {
               const ns = findNearestSeam(hero);
               if (ns && ns.state === SEAM_STATE.DORMANT) {
@@ -1491,7 +1475,7 @@ async function bootstrap(): Promise<void> {
       players: cachedPlayers,
       hero,
       heroTeam,
-      roomName: camActor ? getRoomName(camActor.x, camActor.z) : 'Entry Vestibule',
+      roomName: camActor ? mapWorld.getRoomName(camActor.x, camActor.z) : 'Entry Vestibule',
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
@@ -1500,14 +1484,14 @@ async function bootstrap(): Promise<void> {
       spectateTarget,
       netStatus: cachedNetStatus,
       onlineLobby: onlineLobbyState,
-      torchFog: losOcclusion ? losOcclusion.isEnabled() : fog.isTorchFogEnabled(),
-      fogButtonLabel: losOcclusion
-        ? losOcclusion.isEnabled()
+      torchFog: activeLos ? activeLos.isEnabled() : fog.isTorchFogEnabled(),
+      fogButtonLabel: activeLos
+        ? activeLos.isEnabled()
           ? 'FOW: ON'
           : 'FOW: OFF'
         : undefined,
       cameraTunerOpen: cameraTuner.isOpen(),
-      cooldowns: heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 },
+      cooldowns: cachedCooldowns,
       inventory: cachedInventory,
       activeChest,
       activeBody,
@@ -1543,15 +1527,13 @@ async function bootstrap(): Promise<void> {
       hud.setBotConfig(botConfig);
     },
     teleportHero: (x, z) => {
+      if (onlineMode) return;
       if (heroId >= 0 && sim.teleportActor) {
         sim.teleportActor(heroId, x, z);
         cachedActors = sim.getActors();
-        prevActorPos.clear();
-        for (const a of cachedActors) {
-          prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
-        }
+        actorInterpolator.capture(cachedActors);
         camLook.set(x, 0, z);
-        losOcclusion?.update(x, z, true);
+        mapWorld.losOcclusion?.update(x, z, true);
       }
     },
     stepTicks: (count, partialInput) => {
@@ -1567,7 +1549,7 @@ async function bootstrap(): Promise<void> {
       }
       renderFrame(FIXED_DT);
     },
-    setDebugColliders: (on) => debugOverlay.setVisible(on),
+    setDebugColliders: (on) => mapWorld.debugOverlay.setVisible(on),
     setCameraOverview: (on) => {
       overviewMode = on;
       renderFrame(FIXED_DT);
@@ -1577,7 +1559,7 @@ async function bootstrap(): Promise<void> {
       renderFrame(FIXED_DT);
     },
     setLosOcclusion: (on) => {
-      losOcclusion?.setEnabled(on);
+      mapWorld.losOcclusion?.setEnabled(on);
       fog.setWallLosOcclusion(on);
       renderFrame(FIXED_DT);
     },
@@ -1625,20 +1607,36 @@ async function bootstrap(): Promise<void> {
         const tip = actorView.getWeaponTipPos(heroId);
         if (tip) weaponTipPos = { x: tip.x, y: tip.y, z: tip.z };
       }
+      const isProdOnline = onlineMode && !import.meta.env.DEV;
+      const telemetryActors = isProdOnline
+        ? cachedActors.filter(
+            (a) => a.id === heroId || a.team === heroTeam || (actorVisMap.get(a.id) ?? false)
+          )
+        : cachedActors;
+      const telemetryPlayers = isProdOnline
+        ? cachedPlayers.filter(
+            (p) => p.actorId === heroId || p.team === heroTeam || (actorVisMap.get(p.actorId) ?? false)
+          )
+        : cachedPlayers;
+      const telemetryBodies = isProdOnline
+        ? cachedBodies.filter(
+            (b) => Math.hypot(b.x - (hero?.x ?? 0), b.z - (hero?.z ?? 0)) <= 14
+          )
+        : cachedBodies;
       return {
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         tick: sim.getTick(),
         checksum: sim.getChecksumHex(),
         phase,
-        roomName: hero ? getRoomName(hero.x, hero.z) : 'Entry Vestibule',
+        roomName: hero ? mapWorld.getRoomName(hero.x, hero.z) : 'Entry Vestibule',
         hero,
         heroScreenPos,
         weaponTipPos,
         activeShapes: cachedShapes,
-        actors: cachedActors,
-        players: cachedPlayers,
-        bodies: cachedBodies,
+        actors: telemetryActors,
+        players: telemetryPlayers,
+        bodies: telemetryBodies,
         piles: cachedPiles,
         seams: cachedSeams,
         raidStatus: cachedRaidStatus,

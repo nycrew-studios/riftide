@@ -52,7 +52,9 @@ struct StarterSetup {
 	std::string poses_dir;            // passed on as --poses; the level is read from its parent
 	std::string netsim;               // passed on as --netsim when not empty
 	std::string transport;            // passed on as --transport ("enet" or "ws") when not empty
+	std::string bind_host;            // passed on as --bind when not empty
 	std::string roster_dir;           // where the rosters are written
+	bool keep_rosters = false;        // tests may inspect rosters/<raid_id>.json after clean exit
 	std::function<int64_t()> unix_now; // seconds
 	std::function<void(const std::string &)> log; // one line a raid start, result and end
 };
@@ -67,6 +69,7 @@ public:
 	void start(const RaidRequest &request) override;
 	void poll(std::vector<RaidReport> &reports) override;
 	bool reissue(uint32_t raid, const std::string &name, uint16_t &port, uint64_t &ticket) override;
+	void shutdown();
 
 	size_t running() const { return raids_.size(); }
 

@@ -192,6 +192,7 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
       let lobbyProc: ChildProcess | null = null;
       let gwProc: ChildProcess | null = null;
       let client1: OnlineClient | null = null;
+      let rogueClient: OnlineClient | null = null;
       let client2: OnlineClient | null = null;
 
       try {
@@ -202,6 +203,8 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
             'lobby',
             '--transport',
             'ws',
+            '--bind',
+            '127.0.0.1',
             '--port',
             String(lobbyPort),
             '--saves',
@@ -219,7 +222,7 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
         lobbyProc.stdout?.on('data', (chunk) => {
           const text = chunk.toString();
           lobbyLogs += text;
-          if (text.includes('lobby (ws) on port')) lobbyReady = true;
+          if (text.includes('lobby (ws) on ')) lobbyReady = true;
         });
         lobbyProc.stderr?.on('data', (chunk) => {
           lobbyLogs += chunk.toString();
@@ -248,12 +251,18 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
         });
         await waitForCondition(() => gwReady, 5000);
 
-        // Verify /api/health endpoint
+        // Verify /api/health endpoint and gateway path hardening
         const healthRes = await fetch(`http://127.0.0.1:${gatewayPort}/api/health`);
         expect(healthRes.status).toBe(200);
         const healthJson = (await healthRes.json()) as { ok: boolean; lobbyPath: string };
         expect(healthJson.ok).toBe(true);
         expect(healthJson.lobbyPath).toBe('/ws/lobby');
+
+        const badUriRes = await fetch(`http://127.0.0.1:${gatewayPort}/%E0%A4%A`);
+        expect(badUriRes.status).toBe(400);
+
+        const missingWasmRes = await fetch(`http://127.0.0.1:${gatewayPort}/wasm/nonexistent.wasm`);
+        expect(missingWasmRes.status).toBe(404);
 
         // 3. Connect WASM OnlineClient to gateway /ws/lobby
         const { sim: sim1 } = await loadMap('citadel_grounds');
@@ -314,7 +323,35 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
         expect(netStatus!.confirmedTick).toBeGreaterThanOrEqual(20);
         const preDisconnectTick = netStatus!.confirmedTick;
 
-        // 4. Mid-raid disconnect + Rejoin with a brand-new WASM instance using the same callsign!
+        // 3b. Bearer-token hijack protection: rogue client with wrong token must be refused and NOT steal 'kael'
+        const { sim: simRogue } = await loadMap('citadel_grounds');
+        let rogueState: OnlineLobbyState | null = null;
+        let rogueEnteredRaid = false;
+        rogueClient = new OnlineClient(simRogue, {
+          onLobbyChange: (s) => {
+            rogueState = s;
+          },
+          onRaidReady: () => {
+            rogueEnteredRaid = true;
+          },
+          onRaidDropped: () => {},
+          onRaidResult: () => {},
+        });
+        rogueClient.connectLobby(lobbyUrl, 'kael', '', 'rogue_wrong_token_00000000000000');
+        await waitForCondition(
+          () => Boolean(rogueState?.lastError && rogueState.lastError.toLowerCase().includes('auth')),
+          5000,
+          () => {
+            client1!.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+          }
+        );
+        expect(rogueState!.lastError.toLowerCase()).toContain('auth');
+        expect(rogueState!.status).not.toBe('connected');
+        expect(rogueState!.status).not.toBe('in_raid');
+        expect(rogueEnteredRaid).toBe(false);
+        rogueClient.disconnectAll();
+
+        // 4. Mid-raid disconnect + Rejoin with a brand-new WASM instance using the same callsign & saved token!
         client1.disconnectAll();
         await sleep(150);
 
@@ -357,6 +394,7 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
         expect(lobbyLogs.length).toBeGreaterThan(0);
       } finally {
         client1?.disconnectAll();
+        rogueClient?.disconnectAll();
         client2?.disconnectAll();
         if (gwProc && !gwProc.killed) gwProc.kill('SIGTERM');
         if (lobbyProc && !lobbyProc.killed) lobbyProc.kill('SIGTERM');

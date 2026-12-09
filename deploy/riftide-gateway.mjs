@@ -20,6 +20,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 
+function parseOrigins(raw) {
+  if (!raw) return [];
+  return String(raw)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function parseArgs(argv) {
   const cfg = {
     host: process.env.HOST || '0.0.0.0',
@@ -31,6 +39,7 @@ function parseArgs(argv) {
     distDir: process.env.DIST_DIR || path.join(REPO_ROOT, 'web/dist'),
     tlsCert: process.env.TLS_CERT || '',
     tlsKey: process.env.TLS_KEY || '',
+    allowedOrigins: parseOrigins(process.env.ALLOWED_ORIGINS),
   };
   for (let i = 2; i < argv.length; i++) {
     const k = argv[i];
@@ -44,6 +53,7 @@ function parseArgs(argv) {
     else if (k === '--dist' && v) { cfg.distDir = path.resolve(v); i++; }
     else if (k === '--tls-cert' && v) { cfg.tlsCert = v; i++; }
     else if (k === '--tls-key' && v) { cfg.tlsKey = v; i++; }
+    else if (k === '--allowed-origins' && v !== undefined) { cfg.allowedOrigins = parseOrigins(v); i++; }
   }
   return cfg;
 }
@@ -68,53 +78,158 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
+const MAPS = ['sunken_vault', 'citadel_grounds', 'rupture_camp'];
+
+function probeTcp(host, port, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const socket = net.connect({ host, port });
+    const finish = (up) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(up);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
+function sendText(res, status, text, method = 'GET') {
+  res.writeHead(status, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (method === 'HEAD') {
+    res.end();
+  } else {
+    res.end(text);
+  }
+}
+
+function cacheControlFor(distRoot, filePath, ext) {
+  if (ext === '.html') return 'no-cache';
+  const relFromDist = path.relative(distRoot, filePath).split(path.sep).join('/');
+  if (relFromDist.startsWith('assets/')) {
+    return 'public, max-age=31536000, immutable';
+  }
+  return 'public, max-age=3600';
+}
+
 export function createGatewayServer(cfg) {
   const distRoot = path.resolve(cfg.distDir);
+  const allowedOrigins = Array.isArray(cfg.allowedOrigins)
+    ? cfg.allowedOrigins.map((s) => String(s).trim()).filter(Boolean)
+    : parseOrigins(cfg.allowedOrigins);
+
+  const serveFile = (req, res, filePath) => {
+    fs.stat(filePath, (statErr, stat) => {
+      if (statErr || !stat.isFile()) {
+        sendText(res, 404, 'Not found (run `npm run build` in web/ first)', req.method);
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const headers = {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Content-Length': stat.size,
+        'Cache-Control': cacheControlFor(distRoot, filePath, ext),
+        'X-Content-Type-Options': 'nosniff',
+      };
+      if (req.method === 'HEAD') {
+        res.writeHead(200, headers);
+        res.end();
+        return;
+      }
+      const stream = fs.createReadStream(filePath);
+      stream.on('open', () => {
+        res.writeHead(200, headers);
+        stream.pipe(res);
+      });
+      stream.on('error', () => {
+        if (!res.headersSent) {
+          sendText(res, 500, 'Internal Server Error', req.method);
+        } else {
+          res.destroy();
+        }
+      });
+      res.on('close', () => {
+        stream.destroy();
+      });
+    });
+  };
 
   const requestHandler = (req, res) => {
-    const reqUrl = new URL(req.url || '/', 'http://localhost');
-    if (reqUrl.pathname === '/api/health' || reqUrl.pathname === '/api/server-info') {
-      const payload = JSON.stringify({
-        ok: true,
-        lobbyPath: '/ws/lobby',
-        raidPathPrefix: '/ws/raid/',
-        raidPorts: [cfg.raidPortMin, cfg.raidPortMax],
-        maps: ['sunken_vault', 'citadel_grounds', 'rupture_camp'],
-      });
-      res.writeHead(200, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
-      });
-      res.end(payload);
+    let reqUrl;
+    try {
+      reqUrl = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      sendText(res, 400, 'Bad Request', req.method);
       return;
     }
 
-    let relPath = decodeURIComponent(reqUrl.pathname);
+    if (reqUrl.pathname === '/api/health' || reqUrl.pathname === '/api/server-info') {
+      const isHealth = reqUrl.pathname === '/api/health';
+      probeTcp(cfg.lobbyHost, cfg.lobbyPort, 1500).then((lobbyUp) => {
+        const status = isHealth ? (lobbyUp ? 200 : 503) : 200;
+        const payload = JSON.stringify({
+          ok: lobbyUp,
+          lobbyUp,
+          lobbyPath: '/ws/lobby',
+          raidPathPrefix: '/ws/raid/',
+          raidPorts: [cfg.raidPortMin, cfg.raidPortMax],
+          maps: MAPS,
+        });
+        res.writeHead(status, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+        } else {
+          res.end(payload);
+        }
+      });
+      return;
+    }
+
+    let relPath;
+    try {
+      relPath = decodeURIComponent(reqUrl.pathname);
+    } catch (err) {
+      if (err instanceof URIError) {
+        sendText(res, 400, 'Bad Request', req.method);
+        return;
+      }
+      throw err;
+    }
+    if (relPath.includes('\0')) {
+      sendText(res, 400, 'Bad Request', req.method);
+      return;
+    }
     if (relPath === '/' || relPath === '') {
       relPath = '/index.html';
     }
-    const candidate = path.resolve(distRoot, '.' + relPath);
-    if (!candidate.startsWith(distRoot)) {
-      res.writeHead(403);
-      res.end('Forbidden');
+    const trimmed = relPath.replace(/^\/+/, '');
+    const candidate = path.resolve(distRoot, trimmed || 'index.html');
+    if (candidate !== distRoot && !candidate.startsWith(distRoot + path.sep)) {
+      sendText(res, 403, 'Forbidden', req.method);
       return;
     }
 
     fs.stat(candidate, (err, stat) => {
-      const target = !err && stat.isFile() ? candidate : path.join(distRoot, 'index.html');
-      fs.readFile(target, (readErr, data) => {
-        if (readErr) {
-          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-          res.end('Not found (run `npm run build` in web/ first)');
-          return;
-        }
-        const ext = path.extname(target).toLowerCase();
-        res.writeHead(200, {
-          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-          'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
-        });
-        res.end(data);
-      });
+      if (!err && stat.isFile()) {
+        serveFile(req, res, candidate);
+        return;
+      }
+      const ext = path.extname(relPath).toLowerCase();
+      if (ext === '' || relPath.toLowerCase().endsWith('.html')) {
+        serveFile(req, res, path.join(distRoot, 'index.html'));
+        return;
+      }
+      sendText(res, 404, 'Not Found', req.method);
     });
   };
 
@@ -131,7 +246,24 @@ export function createGatewayServer(cfg) {
 
   // Raw TCP tunnel for RFC 6455 WebSocket upgrades to combat_server lobby & raid processes
   server.on('upgrade', (req, clientSocket, head) => {
-    const reqUrl = new URL(req.url || '/', 'http://localhost');
+    if (allowedOrigins.length > 0) {
+      const origin = req.headers.origin;
+      if (!origin || !allowedOrigins.includes(origin)) {
+        clientSocket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        clientSocket.destroy();
+        return;
+      }
+    }
+
+    let reqUrl;
+    try {
+      reqUrl = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      clientSocket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+      clientSocket.destroy();
+      return;
+    }
+
     let targetPort = 0;
 
     if (reqUrl.pathname === '/ws/lobby' || reqUrl.pathname === '/ws/lobby/') {
@@ -152,7 +284,10 @@ export function createGatewayServer(cfg) {
       return;
     }
 
+    let connected = false;
     const upstream = net.connect(targetPort, cfg.lobbyHost, () => {
+      connected = true;
+      upstream.setTimeout(0);
       // Forward the original HTTP Upgrade request verbatim to combat_server WsTransport
       let rawReq = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
@@ -167,15 +302,24 @@ export function createGatewayServer(cfg) {
       upstream.pipe(clientSocket);
     });
 
+    upstream.setTimeout(5000);
     upstream.setNoDelay(true);
     clientSocket.setNoDelay(true);
+    clientSocket.setKeepAlive(true, 15000);
+    upstream.setKeepAlive(true, 15000);
 
     const teardown = () => {
       if (!clientSocket.destroyed) clientSocket.destroy();
       if (!upstream.destroyed) upstream.destroy();
     };
+    upstream.on('timeout', () => {
+      if (!connected && !clientSocket.destroyed) {
+        clientSocket.write('HTTP/1.1 504 Gateway Timeout\r\nConnection: close\r\n\r\n');
+      }
+      teardown();
+    });
     upstream.on('error', () => {
-      if (!clientSocket.destroyed) {
+      if (!connected && !clientSocket.destroyed) {
         clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
       }
       teardown();

@@ -9,16 +9,24 @@
   "trellis2_python": "/home/pablo/Dev/tools/mamba/envs/trellis2/bin/python",
   "trellis2_model": "microsoft/TRELLIS.2-4B",
   "trellis2_rembg": "ZhengPeng7/BiRefNet",
+  "qwen_edit_script": "/home/pablo/Dev/tools/comfy_qwen_edit.py",
+  "qwen_comfy_python": "/home/pablo/Dev/tools/mamba/envs/comfy/bin/python",
   "disk_reserve_gib": 30,
   "stage_timeout_seconds": {
     "generate_procedural": 180,
     "generate_ai": 600,
+    "generate_qwen": 360,
     "build": 240,
+    "build_apose": 360,
+    "build_weapon": 120,
+    "build_hades_prop": 180,
     "validate": 90
   },
   "texture_resolution": 512,
   "default_palette": "asset_pipeline/style/palette_hades_v3.json",
   "material_families": "asset_pipeline/style/material_families_v3.json",
   "profiles": "asset_pipeline/style/profiles_v2.json",
-  "web_runtime_assets_dir": "web/public/assets_v2"
+  "web_runtime_assets_dir": "web/public/assets_v2",
+  "web_models_dir": "web/public/models",
+  "web_textures_dir": "web/public/textures"
 }

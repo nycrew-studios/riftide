@@ -1,0 +1,139 @@
+{
+  "id": "enemy_lantern_acolyte_ai",
+  "name": "lantern_acolyte",
+  "archetype": "skeleton_mage",
+  "pose_profile": "lantern_acolyte",
+  "route": "qwen_apose_trellis2",
+  "unarmed": false,
+  "skin_method": "anatomical_zone_weights",
+  "triangles": 7261,
+  "measured_dims_m": [
+    1.181,
+    0.61,
+    2.1
+  ],
+  "landmarks": {
+    "H": 2.1,
+    "hips_z": 0.997,
+    "spine_z": 1.186,
+    "chest_z": 1.396,
+    "head_z": 1.659,
+    "head_top_z": 2.026,
+    "leg_x": 0.235,
+    "knee_z": 0.535,
+    "ankle_z": 0.136,
+    "shoulder": [
+      0.178,
+      0.01,
+      1.522
+    ],
+    "elbow": [
+      0.348,
+      -0.029,
+      1.322
+    ],
+    "wrist": [
+      0.494,
+      -0.063,
+      1.149
+    ],
+    "hand_end": [
+      0.55,
+      -0.076,
+      1.084
+    ],
+    "grip": [
+      0.522,
+      -0.069,
+      1.116
+    ],
+    "cloak_y": 0.179
+  },
+  "animation_clips": [
+    "1H_Melee_Attack_Chop",
+    "1H_Melee_Attack_Slice_Diagonal",
+    "1H_Melee_Attack_Slice_Horizontal",
+    "1H_Melee_Attack_Stab",
+    "2H_Melee_Attack_Chop",
+    "2H_Melee_Attack_Slice",
+    "2H_Ranged_Aiming",
+    "2H_Ranged_Shoot",
+    "Block",
+    "Block_Hit",
+    "Blocking",
+    "Death_A",
+    "Dodge_Forward",
+    "Hit_A",
+    "Idle",
+    "Running_A",
+    "Spellcast_Long",
+    "Spellcast_Shoot",
+    "Walking_A"
+  ],
+  "weapons": [
+    "weapon_acolyte_censer_staff"
+  ],
+  "outputs": {
+    "blend": "asset_pipeline/assets/enemy_lantern_acolyte_ai/source/asset.blend",
+    "glb": "asset_pipeline/assets/enemy_lantern_acolyte_ai/runtime/lod0.glb",
+    "fbx": "asset_pipeline/assets/enemy_lantern_acolyte_ai/runtime/lantern_acolyte.fbx",
+    "web_glb": "web/public/models/actors/skeleton_mage_heroic.glb",
+    "previews": [
+      "asset_pipeline/assets/enemy_lantern_acolyte_ai/previews/lantern_acolyte_idle_front.png",
+      "asset_pipeline/assets/enemy_lantern_acolyte_ai/previews/lantern_acolyte_walk_3q.png",
+      "asset_pipeline/assets/enemy_lantern_acolyte_ai/previews/lantern_acolyte_attack_3q.png"
+    ]
+  },
+  "glb_bytes": 2438704,
+  "fbx_bytes": 4418220,
+  "glb_sha256": "8aa6da5d959ee5c063093bd6426d827cdeefca9cf9273b25f0f2bab208848996",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'Material_0' missing occlusionTexture binding",
+      "Material 'AcolyteCenserStaffAtlas' missing occlusionTexture binding"
+    ],
+    "triangles": 7261,
+    "vertices": 6403,
+    "primitives_count": 2,
+    "materials_count": 2,
+    "textures_count": 5,
+    "images_count": 5,
+    "skins_count": 1,
+    "animations_count": 19,
+    "bounds_gltf_xyz_m": [
+      1.181,
+      2.141,
+      1.617
+    ],
+    "pivot_min_y_m": -0.041,
+    "pivot_center_xz_m": [
+      0.0,
+      -0.033
+    ],
+    "bytes": 2438704,
+    "materials": [
+      {
+        "name": "Material_0",
+        "material_family": "enemy_chitin",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      },
+      {
+        "name": "AcolyteCenserStaffAtlas",
+        "material_family": "enemy_glow",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": true
+      }
+    ]
+  }
+}

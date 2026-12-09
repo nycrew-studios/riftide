@@ -26,6 +26,7 @@ asset_pipeline/references/production/apose_concepts/
 asset_pipeline/assets/*/source/raw.glb
 asset_pipeline/assets/*/source/raw_trellis2.glb
 asset_pipeline/assets/*/source/raw_trellis2_apose.glb
+asset_pipeline/runs/*/logs/
 *.blend1
 **/__pycache__/
 *.pyc

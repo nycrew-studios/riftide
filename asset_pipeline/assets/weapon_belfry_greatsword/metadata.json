@@ -1,0 +1,48 @@
+{
+  "id": "weapon_belfry_greatsword",
+  "weapon_id": "weapon_belfry_greatsword",
+  "route": "weapon_glb",
+  "socket_bone": "handslot.r",
+  "triangles": 390,
+  "glb_bytes": 31928,
+  "glb_sha256": "555e836b84c6eb31bc7b4b739abb43e33b66605ef25a409befcad981ca071e7f",
+  "web_glb": "web/public/models/weapons/weapon_belfry_greatsword.glb",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'BelfryGreatswordAtlas' missing occlusionTexture binding"
+    ],
+    "triangles": 390,
+    "vertices": 812,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 3,
+    "images_count": 3,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.69,
+      2.414,
+      0.108
+    ],
+    "pivot_min_y_m": -0.346,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 31928,
+    "materials": [
+      {
+        "name": "BelfryGreatswordAtlas",
+        "material_family": "armor_steel",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": true
+      }
+    ]
+  }
+}

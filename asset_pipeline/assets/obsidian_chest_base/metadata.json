@@ -1,0 +1,50 @@
+{
+  "id": "obsidian_chest_base",
+  "builder": "obsidian_chest_base",
+  "route": "hades_prop",
+  "triangles": 60,
+  "submeshes": [
+    "obsidian_chest_base"
+  ],
+  "glb_bytes": 5540,
+  "glb_sha256": "977ebb28eb717c2784b62bf066ede04eb4e6114cd3a7f0fb0f08f6051bb2c7cb",
+  "web_outputs": [
+    "web/public/models/biomes/obsidian_citadel/chest_base.glb"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 60,
+    "vertices": 120,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 0,
+    "images_count": 0,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      1.1,
+      0.44,
+      0.655
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.008
+    ],
+    "bytes": 5540,
+    "materials": [
+      {
+        "name": "ObsidianChestMat",
+        "material_family": "stone_ruin",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

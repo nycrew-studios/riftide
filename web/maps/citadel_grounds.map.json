@@ -1,6 +1,7 @@
 {
   "name": "citadel_grounds",
   "version": 3,
+  "biome": "obsidian_citadel",
   "tileSize": 2.0,
   "wallHeight": 3.2,
   "wallThickness": 0.8,

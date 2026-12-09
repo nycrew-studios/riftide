@@ -1,0 +1,50 @@
+{
+  "id": "obsidian_brazier",
+  "builder": "obsidian_brazier",
+  "route": "hades_prop",
+  "triangles": 144,
+  "submeshes": [
+    "obsidian_brazier"
+  ],
+  "glb_bytes": 10624,
+  "glb_sha256": "7bfb0527dc8e131ae470b388f6d6f48793a4360c59efe58e5c91daee1bd1de49",
+  "web_outputs": [
+    "web/public/models/biomes/obsidian_citadel/brazier.glb"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 144,
+    "vertices": 264,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 0,
+    "images_count": 0,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.92,
+      1.0,
+      0.92
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 10624,
+    "materials": [
+      {
+        "name": "ObsidianBrazierMat",
+        "material_family": "iron_dark",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

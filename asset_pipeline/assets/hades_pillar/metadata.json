@@ -1,0 +1,62 @@
+{
+  "id": "hades_pillar",
+  "builder": "hades_pillar",
+  "route": "hades_prop",
+  "triangles": 708,
+  "submeshes": [
+    "hades_pillar_stone",
+    "hades_pillar_bronze"
+  ],
+  "glb_bytes": 49552,
+  "glb_sha256": "ab272e7d686923d9971286bcc2d76b54f4fedeed28080057eac33cd1dc17017c",
+  "web_outputs": [
+    "web/public/models/biomes/obsidian_citadel/pillar.glb",
+    "web/public/models/props/hades_pillar.glb"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 708,
+    "vertices": 1344,
+    "primitives_count": 2,
+    "materials_count": 2,
+    "textures_count": 0,
+    "images_count": 0,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      2.183,
+      1.0,
+      2.203
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.003,
+      0.004
+    ],
+    "bytes": 49552,
+    "materials": [
+      {
+        "name": "HadesPillarBronze",
+        "material_family": null,
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      },
+      {
+        "name": "HadesPillarStone",
+        "material_family": null,
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

@@ -1,10 +1,13 @@
-"""Blender 5.3.0 A-Pose Hero Auto-Rigger, KayKit Animation Retargeter & Socketed Weapon Pipeline.
+"""Blender 5.3.0 A-Pose Character Auto-Rigger, KayKit Animation Retargeter & Weapon Socket Pipeline.
 
-Takes a clean upright unarmed A-pose TRELLIS.2 hero mesh, fits a landmark-aligned KayKit-compatible
-humanoid skeleton, binds with Blender bone-heat + anatomical weight cleanup (zero cloak/leg welding),
-retargets all 19 artist-authored KayKit locomotion & combat clips with world-space T-to-A alignment,
-applies class-specific passive vs. active weapon poses, sockets clean Blender weapons, exports
-GLB + FBX, and renders a 4-pose QA contact strip (Idle, Walk, Attack, Side).
+Works declaratively for BOTH heroes and enemies via manifest.json (`qwen_apose_trellis2` route):
+  - Imports clean upright unarmed A-pose TRELLIS.2 mesh
+  - Fits landmark-aligned KayKit-compatible humanoid skeleton (preserving handslot.r & handslot.l)
+  - Binds with anatomical region-guarded weights (zero cape/leg welding)
+  - Retargets all KayKit locomotion & combat clips with world-space T-to-A alignment
+  - Applies profile-specific passive vs. active weapon poses (`apose_pose_profiles.py`)
+  - Optionally sockets 1-draw-call weapons directly (`--socket-weapons`) OR exports unarmed
+    (`--unarmed`) for live runtime weapon swaps while still rendering posed QA strips!
 """
 
 from __future__ import annotations
@@ -25,14 +28,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from apose_pose_profiles import (  # noqa: E402
+    ATTACK_PREVIEW_CLIPS,
+    _set_bone_world_rot,
+    apply_pose_profile,
+)
 from build_asset import clear_scene, sha256_file, triangle_count, world_bounds  # noqa: E402
 from validate_glb import validate_glb_asset  # noqa: E402
-from weapon_builders import (  # noqa: E402
-    build_arcane_staff,
-    build_crimson_runeblade,
-    build_huntress_arrow,
-    build_huntress_bow,
-)
+from weapon_builders import build_weapon_by_id  # noqa: E402
 
 SHARED_BONES_TOPO = [
     "hips",
@@ -64,12 +67,19 @@ def parse_args() -> argparse.Namespace:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--repo-root", required=True)
-    p.add_argument("--name", required=True, choices=["swordmaster", "ranger", "mage"])
-    p.add_argument("--archetype", required=True, choices=["knight", "ranger", "mage"])
+    p.add_argument("--asset-id", default="")
+    p.add_argument("--name", required=True)
+    p.add_argument("--archetype", required=True)
+    p.add_argument("--pose-profile", default="")
     p.add_argument("--raw-glb", required=True)
     p.add_argument("--kaykit-glb", required=True)
     p.add_argument("--target-height", type=float, default=2.06)
     p.add_argument("--yaw-deg", type=float, default=0.0)
+    p.add_argument("--socket-weapons", default="", help="Comma-separated weapon IDs baked into exported GLB")
+    p.add_argument("--preview-weapons", default="", help="Comma-separated weapon IDs mounted only for QA render")
+    p.add_argument("--unarmed", action="store_true", help="Export runtime GLB without baked weapon meshes")
+    p.add_argument("--web-out", default="", help="Optional relative web GLB output path")
+    p.add_argument("--material-family", default="cloth_cloak")
     return p.parse_args(argv)
 
 
@@ -78,6 +88,7 @@ def import_clean_apose_mesh(
     name: str,
     target_height: float,
     yaw_deg: float,
+    material_family: str = "cloth_cloak",
 ) -> bpy.types.Object:
     bpy.ops.import_scene.gltf(filepath=str(raw_glb))
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -91,7 +102,7 @@ def import_clean_apose_mesh(
     if len(meshes) > 1:
         bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
-    obj.name = f"hero_{name}_body"
+    obj.name = f"char_{name}_body"
 
     for o in list(bpy.context.scene.objects):
         if o != obj:
@@ -104,7 +115,6 @@ def import_clean_apose_mesh(
     bm.from_mesh(obj.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
 
-    # Keep only main hero mesh (remove any floating dust specks)
     visited: set[bmesh.types.BMFace] = set()
     islands: list[set[bmesh.types.BMFace]] = []
     for f in bm.faces:
@@ -140,19 +150,16 @@ def import_clean_apose_mesh(
     bm.to_mesh(obj.data)
     bm.free()
 
-    # Rotate to face Blender -Y (glTF +Z)
     if abs(yaw_deg) > 0.01:
         rot_m = Euler((0.0, 0.0, math.radians(yaw_deg)), "XYZ").to_matrix().to_4x4()
         for v in obj.data.vertices:
             v.co = rot_m @ v.co
         obj.data.update()
 
-    # Normalize to target height, grounded at Z=0, centered in X, torso centered in Y
     mins, maxs = world_bounds([obj])
     span_z = max(maxs.z - mins.z, 1e-4)
     scale_uni = target_height / span_z
     cx = (mins.x + maxs.x) * 0.5
-    # Center Y on chest/head core (ignore cape trailing behind in +Y)
     head_ys = [v.co.y for v in obj.data.vertices if v.co.z > mins.z + span_z * 0.78]
     cy = (sum(head_ys) / len(head_ys)) if head_ys else (mins.y + maxs.y) * 0.5
 
@@ -166,7 +173,7 @@ def import_clean_apose_mesh(
         poly.use_smooth = True
     for mat in obj.data.materials:
         if mat:
-            mat["material_family"] = "cloth_cloak"
+            mat["material_family"] = material_family
             mat["style_version"] = "3.0_hades"
 
     return obj
@@ -177,16 +184,14 @@ def measure_apose_landmarks(mesh_obj: bpy.types.Object) -> dict[str, Any]:
     verts = [v.co for v in mesh_obj.data.vertices]
     H = max(v.z for v in verts)
 
-    # 1. Leg X offset from shin/boot band (z in 5%..30% of H, front/mid Y so cape is excluded)
     leg_l_xs = [v.x for v in verts if 0.05 * H < v.z < 0.28 * H and v.x > 0.03 and v.y < 0.08]
     leg_r_xs = [-v.x for v in verts if 0.05 * H < v.z < 0.28 * H and v.x < -0.03 and v.y < 0.08]
     leg_xs = leg_l_xs + leg_r_xs
     leg_x = (sum(leg_xs) / len(leg_xs)) if leg_xs else 0.145
-    leg_x = max(0.11, min(0.20, leg_x))
+    leg_x = max(0.11, min(0.24, leg_x))
 
-    # 2. Outermost wrist / hand tips in A-pose (highest |x| vertices between 35% and 78% H)
-    outer_l = sorted([v for v in verts if 0.36 * H < v.z < 0.78 * H and v.x > 0.28], key=lambda v: v.x, reverse=True)
-    outer_r = sorted([v for v in verts if 0.36 * H < v.z < 0.78 * H and v.x < -0.28], key=lambda v: v.x)
+    outer_l = sorted([v for v in verts if 0.34 * H < v.z < 0.78 * H and v.x > 0.28], key=lambda v: v.x, reverse=True)
+    outer_r = sorted([v for v in verts if 0.34 * H < v.z < 0.78 * H and v.x < -0.28], key=lambda v: v.x)
 
     def _avg_top(pts: list[Vector], n: int = 32) -> Vector:
         sub = pts[: max(1, min(n, len(pts)))]
@@ -199,12 +204,11 @@ def measure_apose_landmarks(mesh_obj: bpy.types.Object) -> dict[str, Any]:
         hand_tip_z = (tip_l.z + tip_r.z) * 0.5
         hand_tip_y = (tip_l.y + tip_r.y) * 0.5
     else:
-        hand_tip_x = 0.66
+        hand_tip_x = 0.66 * (H / 2.06)
         hand_tip_z = 0.45 * H
         hand_tip_y = -0.02
 
-    # Pull wrist slightly inward from fingertips along arm vector
-    shoulder_x = max(0.17, min(0.24, hand_tip_x * 0.30))
+    shoulder_x = max(0.17, min(0.32, hand_tip_x * 0.31))
     shoulder_z = 0.725 * H
     shoulder_y = 0.01
 
@@ -215,10 +219,8 @@ def measure_apose_landmarks(mesh_obj: bpy.types.Object) -> dict[str, Any]:
     elbow_pos = Vector((shoulder_x, shoulder_y, shoulder_z)) + arm_dir * (arm_len * 0.43)
     wrist_pos = Vector((shoulder_x, shoulder_y, shoulder_z)) + arm_dir * (arm_len * 0.80)
     hand_end = Vector((shoulder_x, shoulder_y, shoulder_z)) + arm_dir * (arm_len * 0.94)
-    # Grip center inside palm (between wrist and fingertips)
     grip_pos = Vector((shoulder_x, shoulder_y, shoulder_z)) + arm_dir * (arm_len * 0.87)
 
-    # Back cape Y extent
     back_ys = sorted([v.y for v in verts if 0.25 * H < v.z < 0.70 * H], reverse=True)
     cloak_y = back_ys[min(len(back_ys) - 1, 50)] if back_ys else 0.18
 
@@ -237,11 +239,11 @@ def measure_apose_landmarks(mesh_obj: bpy.types.Object) -> dict[str, Any]:
         "wrist": wrist_pos,
         "hand_end": hand_end,
         "grip": grip_pos,
-        "cloak_y": max(0.12, min(0.28, cloak_y * 0.72)),
+        "cloak_y": max(0.12, min(0.32, cloak_y * 0.72)),
     }
 
 
-def create_fitted_hero_armature(name: str, lm: dict[str, Any]) -> bpy.types.Object:
+def create_fitted_armature(name: str, lm: dict[str, Any]) -> bpy.types.Object:
     """Create a KayKit-named humanoid armature fitted to exact A-pose mesh landmarks."""
     arm_data = bpy.data.armatures.new(name)
     arm_obj = bpy.data.objects.new(name, arm_data)
@@ -269,19 +271,16 @@ def create_fitted_hero_armature(name: str, lm: dict[str, Any]) -> bpy.types.Obje
             b.use_connect = connected
         return b
 
-    # Spine chain (facing -Y)
     add_bone("root", (0.0, 0.0, 0.0), (0.0, 0.0, 0.22), deform=False)
     add_bone("hips", (0.0, 0.0, lm["hips_z"]), (0.0, 0.0, lm["spine_z"]), parent="root")
     add_bone("spine", (0.0, 0.0, lm["spine_z"]), (0.0, 0.0, lm["chest_z"]), parent="hips", connected=True)
     add_bone("chest", (0.0, 0.0, lm["chest_z"]), (0.0, 0.0, lm["head_z"]), parent="spine", connected=True)
     add_bone("head", (0.0, 0.0, lm["head_z"]), (0.0, 0.0, lm["head_top_z"]), parent="chest", connected=True)
 
-    # Rear cape/cloak chain (upper + lower for natural hanging drape)
     cy = lm["cloak_y"]
     add_bone("cloak", (0.0, cy * 0.85, lm["shoulder"].z - 0.06), (0.0, cy * 1.05, lm["hips_z"] * 0.85), parent="chest")
     add_bone("cloak_lower", (0.0, cy * 1.05, lm["hips_z"] * 0.85), (0.0, cy * 1.15, 0.14 * H), parent="cloak", connected=True)
 
-    # Left (+X) and Right (-X) arms
     for side, sx in (("l", 1.0), ("r", -1.0)):
         sh = Vector((lm["shoulder"].x * sx, lm["shoulder"].y, lm["shoulder"].z))
         el = Vector((lm["elbow"].x * sx, lm["elbow"].y + 0.012, lm["elbow"].z))
@@ -289,23 +288,13 @@ def create_fitted_hero_armature(name: str, lm: dict[str, Any]) -> bpy.types.Obje
         he = Vector((lm["hand_end"].x * sx, lm["hand_end"].y, lm["hand_end"].z))
         gr = Vector((lm["grip"].x * sx, lm["grip"].y, lm["grip"].z))
 
-        # Subtle wrist intermediary bone matching KayKit hierarchy
         wr_mid = wr.lerp(he, 0.35)
         add_bone(f"upperarm.{side}", sh, el, parent="chest")
         add_bone(f"lowerarm.{side}", el, wr, parent=f"upperarm.{side}", connected=True)
         add_bone(f"wrist.{side}", wr, wr_mid, parent=f"lowerarm.{side}", connected=True)
         add_bone(f"hand.{side}", wr_mid, he, parent=f"wrist.{side}", connected=True)
-        # Weapon socket pointing forward (-Y) just like KayKit handslot!
-        add_bone(
-            f"handslot.{side}",
-            gr,
-            gr + Vector((0.0, -0.12, 0.0)),
-            parent=f"hand.{side}",
-            connected=False,
-            deform=False,
-        )
+        add_bone(f"handslot.{side}", gr, gr + Vector((0.0, -0.12, 0.0)), parent=f"hand.{side}", connected=False, deform=False)
 
-    # Left (+X) and Right (-X) legs
     lx = lm["leg_x"]
     for side, sx in (("l", 1.0), ("r", -1.0)):
         hip_p = Vector((lx * sx, 0.0, lm["hips_z"] * 0.96))
@@ -313,18 +302,14 @@ def create_fitted_hero_armature(name: str, lm: dict[str, Any]) -> bpy.types.Obje
         ank_p = Vector((lx * sx, 0.012, lm["ankle_z"]))
         ball_p = Vector((lx * sx, -0.095, 0.024))
         toe_p = Vector((lx * sx, -0.21, 0.024))
-
         add_bone(f"upperleg.{side}", hip_p, knee_p, parent="hips")
         add_bone(f"lowerleg.{side}", knee_p, ank_p, parent=f"upperleg.{side}", connected=True)
         add_bone(f"foot.{side}", ank_p, ball_p, parent=f"lowerleg.{side}", connected=True)
         add_bone(f"toes.{side}", ball_p, toe_p, parent=f"foot.{side}", connected=True)
 
-    # Align bone rolls cleanly along global -Y / +Z so rotations are symmetric left/right
     for b in eb:
         if "arm" in b.name or "wrist" in b.name or "hand." in b.name:
             b.align_roll(Vector((0.0, 0.0, 1.0)))
-        elif "leg" in b.name:
-            b.align_roll(Vector((0.0, -1.0, 0.0)))
         else:
             b.align_roll(Vector((0.0, -1.0, 0.0)))
 
@@ -332,7 +317,7 @@ def create_fitted_hero_armature(name: str, lm: dict[str, Any]) -> bpy.types.Obje
     return arm_obj
 
 
-def pt_seg_dist(p: Vector, a: Vector, b: Vector) -> float:
+def _pt_seg_dist(p: Vector, a: Vector, b: Vector) -> float:
     ab = b - a
     l2 = ab.length_squared
     if l2 < 1e-8:
@@ -342,14 +327,7 @@ def pt_seg_dist(p: Vector, a: Vector, b: Vector) -> float:
 
 
 def bind_mesh_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Object, lm: dict[str, Any]) -> str:
-    """Bind A-pose mesh with anatomical region-guarded smooth weights (plus bone-heat blend if clean).
-
-    Guarantees:
-      - Rear cape/cloak never welds onto thighs/shins during walking!
-      - Left & right legs strictly stay on their own side (zero inner-thigh stretch!)
-      - Arms strictly bind to shoulder/elbow/hand without pulling chest or cloak!
-      - 100% vertex coverage, max 4 influences per vertex.
-    """
+    """Bind A-pose mesh with anatomical region-guarded smooth weights."""
     mesh = mesh_obj.data
     H = lm["H"]
     mesh_obj.vertex_groups.clear()
@@ -371,39 +349,22 @@ def bind_mesh_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Objec
     cloak_thresh_y = max(0.068, lm["cloak_y"] * 0.42)
 
     def arm_dist(p: Vector, blist: list[str]) -> float:
-        return min(pt_seg_dist(p, *bone_segs[bn]) for bn in blist)
+        return min(_pt_seg_dist(p, *bone_segs[bn]) for bn in blist)
 
     for v in mesh.vertices:
         co = v.co
-        # Classify anatomical zone strictly so waist pouches/belt tabs/hips NEVER bleed onto arms,
-        # and rear cape NEVER welds onto legs!
         d_arm_l = arm_dist(co, arm_l_bones)
         d_arm_r = arm_dist(co, arm_r_bones)
-        d_torso = min(pt_seg_dist(co, *bone_segs[bn]) for bn in torso_bones)
+        d_torso = min(_pt_seg_dist(co, *bone_segs[bn]) for bn in torso_bones)
         is_rear_cloak = (
             co.y > cloak_thresh_y
             and co.z < sh_z + 0.04
             and abs(co.x) < max(0.36, sh_x * 1.75)
             and min(d_arm_l, d_arm_r) > 0.15
         )
-
-        # Arm zone: must be outside torso/waist core (farther out in X at waist height, or near shoulder)
-        # and genuinely closer to the arm chain than to the spine/hips!
         arm_x_thresh = sh_x * (1.02 if co.z > sh_z - 0.14 else 1.38)
-        in_arm_l = (
-            co.x > arm_x_thresh
-            and d_arm_l < 0.22
-            and d_arm_l < d_torso * 0.92
-            and co.z > 0.34 * H
-            and co.z < sh_z + 0.14
-        )
-        in_arm_r = (
-            co.x < -arm_x_thresh
-            and d_arm_r < 0.22
-            and d_arm_r < d_torso * 0.92
-            and co.z > 0.34 * H
-            and co.z < sh_z + 0.14
-        )
+        in_arm_l = co.x > arm_x_thresh and d_arm_l < 0.25 and d_arm_l < d_torso * 0.92 and 0.34 * H < co.z < sh_z + 0.14
+        in_arm_r = co.x < -arm_x_thresh and d_arm_r < 0.25 and d_arm_r < d_torso * 0.92 and 0.34 * H < co.z < sh_z + 0.14
 
         if is_rear_cloak:
             allowed = cloak_bones + ["chest", "spine"]
@@ -412,7 +373,6 @@ def bind_mesh_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Objec
         elif in_arm_r:
             allowed = arm_r_bones + (["chest"] if co.x > -sh_x * 1.55 and co.z > sh_z - 0.18 else [])
         elif co.z < hips_z + 0.04:
-            # Below hips: split strictly into left leg / right leg + hips pelvis transition
             if co.x > 0.018:
                 allowed = leg_l_bones + (["hips"] if co.z > hips_z - 0.14 else [])
             elif co.x < -0.018:
@@ -420,13 +380,16 @@ def bind_mesh_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Objec
             else:
                 allowed = ["hips", "upperleg.l", "upperleg.r"]
         else:
-            allowed = torso_bones + (["upperarm.l"] if co.x > sh_x * 0.95 and co.z > sh_z - 0.14 else []) + (["upperarm.r"] if co.x < -sh_x * 0.95 and co.z > sh_z - 0.14 else [])
+            allowed = (
+                torso_bones
+                + (["upperarm.l"] if co.x > sh_x * 0.95 and co.z > sh_z - 0.14 else [])
+                + (["upperarm.r"] if co.x < -sh_x * 0.95 and co.z > sh_z - 0.14 else [])
+            )
 
         scored: list[tuple[float, str]] = []
         for bn in allowed:
             a, b = bone_segs[bn]
-            d = pt_seg_dist(co, a, b)
-            # Mild midline guard inside pelvis/skirt transition
+            d = _pt_seg_dist(co, a, b)
             if bn.endswith(".l") and co.x < -0.01:
                 d += 0.25
             elif bn.endswith(".r") and co.x > 0.01:
@@ -435,13 +398,11 @@ def bind_mesh_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Objec
 
         scored.sort(key=lambda item: item[0])
         top = scored[:3]
-        # Sharper power falloff (d^3) keeps joints crisp without rubbery wobble
         inv_w = [1.0 / max(0.0002, (d + 0.025) ** 3) for d, _ in top]
         total = sum(inv_w)
         for (_, bn), w in zip(top, inv_w):
             vgroups[bn].add([v.index], w / total, "REPLACE")
 
-    # Apply 2 gentle smoothing passes inside Blender weight tools (respecting groups)
     mesh_obj.parent = arm_obj
     mod = mesh_obj.modifiers.new(name="Armature", type="ARMATURE")
     mod.object = arm_obj
@@ -449,291 +410,13 @@ def bind_mesh_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Objec
     return "anatomical_zone_weights"
 
 
-def _set_bone_world_rot(
-    arm_obj: bpy.types.Object,
-    bname: str,
-    desired_world_mat3: Matrix,
-) -> None:
-    """Solve exact local pose_bone.rotation_quaternion so bone attains desired_world_mat3."""
-    pb = arm_obj.pose.bones[bname]
-    b = arm_obj.data.bones[bname]
-    pb.rotation_mode = "QUATERNION"
-
-    if b.parent:
-        parent_pb = arm_obj.pose.bones[b.parent.name]
-        parent_pose_w = parent_pb.matrix.to_3x3()
-        rest_rel = b.parent.matrix_local.to_3x3().inverted() @ b.matrix_local.to_3x3()
-        base_w = parent_pose_w @ rest_rel
-    else:
-        base_w = b.matrix_local.to_3x3()
-
-    local_rot = base_w.inverted() @ desired_world_mat3
-    pb.rotation_quaternion = local_rot.to_quaternion().normalized()
-    bpy.context.view_layer.update()
-
-
-def _world_rot_euler(x_deg: float, y_deg: float, z_deg: float) -> Matrix:
-    return Euler((math.radians(x_deg), math.radians(y_deg), math.radians(z_deg)), "XYZ").to_matrix()
-
-
-def _apply_world_delta_euler(
-    arm_obj: bpy.types.Object,
-    bname: str,
-    x_deg: float,
-    y_deg: float,
-    z_deg: float,
-) -> None:
-    """Apply a clean world-space delta Euler rotation on top of the bone's upright rest orientation."""
-    rest_w = arm_obj.data.bones[bname].matrix_local.to_3x3()
-    delta_w = _world_rot_euler(x_deg, y_deg, z_deg)
-    _set_bone_world_rot(arm_obj, bname, delta_w @ rest_w)
-
-
-def _point_bone_world_dir(
-    arm_obj: bpy.types.Object,
-    bname: str,
-    target_dir: Vector,
-    up_hint: Vector = Vector((0.0, -1.0, 0.0)),
-) -> None:
-    """Orient a pose bone in armature space so its +Y (head->tail) axis points along target_dir."""
-    y_ax = target_dir.normalized()
-    x_ax = up_hint.cross(y_ax)
-    if x_ax.length < 1e-4:
-        x_ax = Vector((1.0, 0.0, 0.0)).cross(y_ax)
-    x_ax.normalize()
-    z_ax = x_ax.cross(y_ax).normalized()
-    # Blender Bone local matrix columns are (X, Y=along bone, Z)
-    mat3 = Matrix((
-        (x_ax.x, y_ax.x, z_ax.x),
-        (x_ax.y, y_ax.y, z_ax.y),
-        (x_ax.z, y_ax.z, z_ax.z),
-    ))
-    _set_bone_world_rot(arm_obj, bname, mat3)
-
-
-def apply_class_pose_overrides(
-    arm_obj: bpy.types.Object,
-    hero_name: str,
-    clip_name: str,
-    t_norm: float,
-    lm: dict[str, Any],
-) -> None:
-    """Apply clean class-specific passive vs. active upper-body weapon & posture overrides."""
-    is_loco = clip_name in ("Idle", "Walking_A", "Running_A")
-    phase = t_norm * math.tau
-    swing = math.sin(phase) if clip_name in ("Walking_A", "Running_A") else math.sin(phase) * 0.12
-    swing_amp = 0.24 if clip_name == "Running_A" else (0.16 if clip_name == "Walking_A" else 0.03)
-
-    # 1. Dynamic subtle cloak drape trailing behind chest (never sticking horizontally!)
-    if "cloak" in arm_obj.pose.bones:
-        base_trail = 12.0 if clip_name == "Running_A" else (6.0 if clip_name == "Walking_A" else 1.5)
-        if clip_name == "Dodge_Forward":
-            base_trail = 24.0
-        sway_z = math.sin(phase) * (4.0 if clip_name in ("Walking_A", "Running_A") else 1.0)
-        _apply_world_delta_euler(arm_obj, "cloak", base_trail + abs(swing) * 2.5, 0.0, sway_z)
-    if "cloak_lower" in arm_obj.pose.bones:
-        trail2 = 16.0 if clip_name == "Running_A" else (8.0 if clip_name == "Walking_A" else 2.0)
-        _apply_world_delta_euler(arm_obj, "cloak_lower", trail2, 0.0, -math.sin(phase - 0.5) * 3.0)
-
-    # 2. SWORDMASTER: proud upright heroic stance + clean passive sword carry at right side
-    if hero_name == "swordmaster":
-        if is_loco:
-            # Ensure upright heroic spine/chest (no hunch!)
-            lean_x = 7.0 if clip_name == "Running_A" else (3.0 if clip_name == "Walking_A" else 0.5)
-            twist_z = math.sin(phase) * (5.5 if clip_name in ("Walking_A", "Running_A") else 0.8)
-            _apply_world_delta_euler(arm_obj, "spine", lean_x * 0.45, 0.0, twist_z * 0.4)
-            _apply_world_delta_euler(arm_obj, "chest", lean_x, 0.0, twist_z)
-            _apply_world_delta_euler(arm_obj, "head", 0.0, 0.0, -twist_z * 0.35)
-
-            # Right arm carries crimson runeblade cleanly down & slightly outward at right side
-            r_arm_dir = Vector((-0.30, -0.14 + swing * swing_amp * 0.45, -0.94))
-            r_fore_dir = Vector((-0.24, -0.34 + swing * swing_amp * 0.55, -0.90))
-            _point_bone_world_dir(arm_obj, "upperarm.r", r_arm_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "wrist.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "hand.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            # Orient handslot.r so the broadsword points cleanly forward-and-slightly-down-outward
-            _point_bone_world_dir(arm_obj, "handslot.r", Vector((-0.28, -0.82, -0.48)), Vector((0.0, 0.0, 1.0)))
-
-            # Left arm swings naturally at left side
-            l_arm_dir = Vector((0.24, -0.04 - swing * swing_amp, -0.97))
-            l_fore_dir = Vector((0.18, -0.26 - swing * swing_amp * 1.15, -0.94))
-            _point_bone_world_dir(arm_obj, "upperarm.l", l_arm_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "wrist.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "hand.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-        else:
-            # Keep weapon handslot aligned cleanly along forearm-forward direction during slashes
-            pb_hand = arm_obj.pose.bones["hand.r"]
-            h_fwd = (pb_hand.matrix.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
-            h_up = (pb_hand.matrix.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
-            _point_bone_world_dir(arm_obj, "handslot.r", (h_fwd * 0.72 + h_up * 0.68).normalized(), h_fwd)
-
-    # 3. RANGER: passive lowered bow at left side while idle/walking/running; active draw & shoot on attack!
-    elif hero_name == "ranger":
-        if is_loco:
-            lean_x = 8.0 if clip_name == "Running_A" else (3.5 if clip_name == "Walking_A" else 1.0)
-            twist_z = math.sin(phase) * (6.0 if clip_name in ("Walking_A", "Running_A") else 0.8)
-            _apply_world_delta_euler(arm_obj, "spine", lean_x * 0.45, 0.0, twist_z * 0.4)
-            _apply_world_delta_euler(arm_obj, "chest", lean_x, 0.0, twist_z)
-            _apply_world_delta_euler(arm_obj, "head", 0.0, 0.0, -twist_z * 0.35)
-
-            # PASSIVE LEFT ARM: hangs naturally clear of waist pouch holding bow lowered beside thigh
-            l_arm_dir = Vector((0.36, -0.06 - swing * swing_amp * 0.50, -0.93))
-            l_fore_dir = Vector((0.30, -0.26 - swing * swing_amp * 0.60, -0.91))
-            _point_bone_world_dir(arm_obj, "upperarm.l", l_arm_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "wrist.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "hand.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-            # Hold recurve bow lowered cleanly outside left leg (belly gently forward, clear of cloak!)
-            _point_bone_world_dir(arm_obj, "handslot.l", Vector((0.20, -0.94, -0.24)), Vector((0.22, 0.0, 0.97)))
-
-            # PASSIVE RIGHT ARM: empty hand swinging freely clear of belt pouch at right side
-            r_arm_dir = Vector((-0.34, -0.04 + swing * swing_amp, -0.94))
-            r_fore_dir = Vector((-0.26, -0.24 + swing * swing_amp * 1.15, -0.93))
-            _point_bone_world_dir(arm_obj, "upperarm.r", r_arm_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "wrist.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "hand.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "handslot.r", Vector((0.0, -1.0, 0.0)), Vector((0.0, 0.0, 1.0)))
-
-        elif clip_name in ("2H_Ranged_Shoot", "2H_Ranged_Aiming"):
-            # ACTIVE BOW DRAW & LOOSE:
-            # 0.00..0.45: raise bow + pull right string hand back to cheek
-            # 0.45..0.60: full draw hold (aiming straight forward -Y)
-            # 0.60..0.78: crisp arrow loose recoil
-            # 0.78..1.00: smooth return toward passive carry
-            if clip_name == "2H_Ranged_Aiming":
-                draw = 1.0
-                raise_t = 1.0
-                recoil = 0.0
-            else:
-                if t_norm < 0.35:
-                    raise_t = min(1.0, t_norm / 0.28)
-                    draw = t_norm / 0.35
-                    recoil = 0.0
-                elif t_norm < 0.56:
-                    raise_t = 1.0
-                    draw = 1.0
-                    recoil = 0.0
-                elif t_norm < 0.74:
-                    raise_t = 1.0
-                    draw = 0.0
-                    recoil = (t_norm - 0.56) / 0.18
-                else:
-                    ret = (t_norm - 0.74) / 0.26
-                    raise_t = max(0.0, 1.0 - ret)
-                    draw = 0.0
-                    recoil = max(0.0, 1.0 - ret * 1.4)
-
-            # Slight archer side-stance twist (~28 deg toward right so left shoulder aims at target -Y)
-            archer_yaw = -28.0 * raise_t
-            _apply_world_delta_euler(arm_obj, "spine", 2.0, 0.0, archer_yaw * 0.45)
-            _apply_world_delta_euler(arm_obj, "chest", 3.0 - 5.0 * recoil, 0.0, archer_yaw)
-            _apply_world_delta_euler(arm_obj, "head", 0.0, 0.0, -archer_yaw * 0.85)
-
-            # Left bow arm extends straight forward along -Y at shoulder height!
-            l_upper_idle = Vector((0.26, -0.06, -0.96))
-            l_upper_aim = Vector((0.06, -0.98, 0.06))
-            l_fore_aim = Vector((0.02, -0.99, 0.04))
-            _point_bone_world_dir(arm_obj, "upperarm.l", l_upper_idle.lerp(l_upper_aim, raise_t), Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.l", l_upper_idle.lerp(l_fore_aim, raise_t), Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "wrist.l", l_upper_idle.lerp(l_fore_aim, raise_t), Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "hand.l", l_upper_idle.lerp(l_fore_aim, raise_t), Vector((0.0, 0.0, 1.0)))
-            # Keep bow vertical and facing dead ahead (-Y)
-            _point_bone_world_dir(arm_obj, "handslot.l", Vector((0.0, -1.0, 0.0)), Vector((0.0, 0.0, 1.0)))
-
-            # Right draw arm pulls string neatly across to cheek/bowline, aiming arrow straight forward (-Y)!
-            r_upper_draw = Vector((-0.52 - 0.14 * recoil, -0.35 + 0.42 * draw + 0.35 * recoil, 0.06 + 0.08 * draw))
-            r_fore_draw = Vector((0.82 - 0.25 * recoil, -0.54 + 0.18 * recoil, 0.06))
-            r_idle = Vector((-0.24, -0.06, -0.96))
-            _point_bone_world_dir(arm_obj, "upperarm.r", r_idle.lerp(r_upper_draw, raise_t), Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.r", r_idle.lerp(r_fore_draw, raise_t), Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "wrist.r", r_idle.lerp(Vector((0.0, -1.0, 0.0)), raise_t), Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "hand.r", r_idle.lerp(Vector((0.0, -1.0, 0.0)), raise_t), Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "handslot.r", Vector((0.0, -1.0, 0.0)), Vector((0.0, 0.0, 1.0)))
-
-    # 4. MAGE: passive upright staff in RIGHT HAND ONLY; active forward cast pointing staff with RIGHT HAND ONLY!
-    elif hero_name == "mage":
-        if is_loco:
-            lean_x = 6.5 if clip_name == "Running_A" else (2.5 if clip_name == "Walking_A" else 0.8)
-            twist_z = math.sin(phase) * (4.5 if clip_name in ("Walking_A", "Running_A") else 0.6)
-            _apply_world_delta_euler(arm_obj, "spine", lean_x * 0.45, 0.0, twist_z * 0.35)
-            _apply_world_delta_euler(arm_obj, "chest", lean_x, 0.0, twist_z)
-            _apply_world_delta_euler(arm_obj, "head", 0.0, 0.0, -twist_z * 0.35)
-
-            # PASSIVE RIGHT ARM: holds arcane staff upright cleanly beside the mage's right side
-            bob = swing * (0.08 if clip_name in ("Walking_A", "Running_A") else 0.02)
-            r_arm_dir = Vector((-0.28, -0.18 + bob, -0.94))
-            r_fore_dir = Vector((-0.14, -0.78 + bob, -0.58))
-            _point_bone_world_dir(arm_obj, "upperarm.r", r_arm_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "wrist.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "hand.r", r_fore_dir, Vector((0.0, -1.0, 0.0)))
-            # Keep staff strictly upright (+Z in world, gentle 8° forward tilt while running!)
-            staff_tilt_y = -0.16 if clip_name == "Running_A" else (-0.08 if clip_name == "Walking_A" else -0.04)
-            _point_bone_world_dir(arm_obj, "handslot.r", Vector((-0.05, staff_tilt_y, 1.0)), Vector((0.0, -1.0, 0.0)))
-
-            # PASSIVE LEFT ARM: completely free, clean anatomical hand relaxed & swinging naturally at left side!
-            l_arm_dir = Vector((0.25, -0.05 - swing * swing_amp, -0.96))
-            l_fore_dir = Vector((0.18, -0.26 - swing * swing_amp * 1.15, -0.94))
-            _point_bone_world_dir(arm_obj, "upperarm.l", l_arm_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "wrist.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "hand.l", l_fore_dir, Vector((0.0, -1.0, 0.0)))
-
-        elif clip_name in ("Spellcast_Shoot", "Spellcast_Long"):
-            # ACTIVE ONE-HANDED SPELLCAST:
-            # 0.00..0.32: windup (raise staff slightly back-right)
-            # 0.32..0.68: thrust & point staff straight forward along -Y with RIGHT HAND ONLY!
-            # 0.68..1.00: smooth recovery back to upright carry
-            if t_norm < 0.30:
-                w = t_norm / 0.30
-                chest_x = -8.0 * w
-                chest_z = -18.0 * w
-                r_up = Vector((-0.28, -0.18, -0.94)).lerp(Vector((-0.42, -0.35, -0.55)), w)
-                r_fo = Vector((-0.14, -0.78, -0.58)).lerp(Vector((-0.25, -0.68, 0.45)), w)
-                staff_dir = Vector((-0.05, -0.05, 1.0)).lerp(Vector((-0.12, -0.45, 0.88)), w)
-            elif t_norm < 0.68:
-                c = min(1.0, (t_norm - 0.30) / 0.16)
-                chest_x = -8.0 + 18.0 * c
-                chest_z = -18.0 + 30.0 * c
-                r_up = Vector((-0.42, -0.35, -0.55)).lerp(Vector((-0.14, -0.96, 0.14)), c)
-                r_fo = Vector((-0.25, -0.68, 0.45)).lerp(Vector((-0.06, -0.99, 0.06)), c)
-                # Point staff forward along -Y (slight upward 12° cast pitch!)
-                staff_dir = Vector((-0.12, -0.45, 0.88)).lerp(Vector((-0.04, -0.97, 0.22)), c)
-            else:
-                r = (t_norm - 0.68) / 0.32
-                chest_x = 10.0 * (1.0 - r)
-                chest_z = 12.0 * (1.0 - r)
-                r_up = Vector((-0.14, -0.96, 0.14)).lerp(Vector((-0.28, -0.18, -0.94)), r)
-                r_fo = Vector((-0.06, -0.99, 0.06)).lerp(Vector((-0.14, -0.78, -0.58)), r)
-                staff_dir = Vector((-0.04, -0.97, 0.22)).lerp(Vector((-0.05, -0.04, 1.0)), r)
-
-            _apply_world_delta_euler(arm_obj, "spine", chest_x * 0.45, 0.0, chest_z * 0.4)
-            _apply_world_delta_euler(arm_obj, "chest", chest_x, 0.0, chest_z)
-            _apply_world_delta_euler(arm_obj, "head", 0.0, 0.0, -chest_z * 0.5)
-
-            _point_bone_world_dir(arm_obj, "upperarm.r", r_up, Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.r", r_fo, Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "wrist.r", r_fo, Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "hand.r", r_fo, Vector((0.0, 0.0, 1.0)))
-            _point_bone_world_dir(arm_obj, "handslot.r", staff_dir, Vector((0.0, 0.0, 1.0)))
-
-            # Left arm balanced cleanly at left side (NEVER touching the staff!)
-            _point_bone_world_dir(arm_obj, "upperarm.l", Vector((0.46, 0.18, -0.86)), Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "lowerarm.l", Vector((0.42, -0.12, -0.89)), Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "wrist.l", Vector((0.38, -0.16, -0.90)), Vector((0.0, -1.0, 0.0)))
-            _point_bone_world_dir(arm_obj, "hand.l", Vector((0.38, -0.16, -0.90)), Vector((0.0, -1.0, 0.0)))
-
-
 def retarget_kaykit_animations(
     target_arm: bpy.types.Object,
     kaykit_glb: Path,
-    hero_name: str,
+    pose_profile: str,
     lm: dict[str, Any],
 ) -> list[str]:
-    """Import KayKit GLB temporarily, retarget all 19 clips cleanly onto target_arm, and remove KayKit."""
+    """Import KayKit GLB temporarily, retarget all clips onto target_arm, and remove KayKit."""
     before_objs = set(bpy.data.objects)
     before_acts = set(bpy.data.actions)
 
@@ -745,7 +428,6 @@ def retarget_kaykit_animations(
 
     src_actions = [a for a in bpy.data.actions if a not in before_acts]
 
-    # Precompute source & target rest matrices and shortest-arc T-pose alignment per bone
     src_rest_m: dict[str, Matrix] = {}
     tgt_rest_m: dict[str, Matrix] = {}
     q_tpose_align: dict[str, Matrix] = {}
@@ -755,19 +437,15 @@ def retarget_kaykit_animations(
         if bname in src_arm.data.bones and bname in target_arm.data.bones:
             sb = src_arm.data.bones[bname]
             tb = target_arm.data.bones[bname]
-            sm = sb.matrix_local.to_3x3()
-            tm = tb.matrix_local.to_3x3()
+            src_rest_m[bname] = sb.matrix_local.to_3x3()
+            tgt_rest_m[bname] = tb.matrix_local.to_3x3()
             s_dir = (sb.tail_local - sb.head_local).normalized()
             t_dir = (tb.tail_local - tb.head_local).normalized()
-            q_diff = t_dir.rotation_difference(s_dir).to_matrix()
-            src_rest_m[bname] = sm
-            tgt_rest_m[bname] = tm
-            q_tpose_align[bname] = q_diff
+            q_tpose_align[bname] = t_dir.rotation_difference(s_dir).to_matrix()
             shared.append(bname)
 
     src_hip_z = max(0.1, src_arm.data.bones["hips"].head_local.z)
     tgt_hip_z = max(0.1, target_arm.data.bones["hips"].head_local.z)
-    # Keep hip motion amplitude gentle & grounded on realistic taller legs
     hip_scale = min(1.35, (tgt_hip_z / src_hip_z) * 0.55)
 
     if not target_arm.animation_data:
@@ -785,10 +463,9 @@ def retarget_kaykit_animations(
             src_arm.animation_data_create()
         src_arm.animation_data.action = src_act
 
-        tgt_act = bpy.data.actions.new(name=f"hero_{clip_name}")
+        tgt_act = bpy.data.actions.new(name=f"char_{clip_name}")
         target_arm.animation_data.action = tgt_act
 
-        # Reset target pose bones
         for pb in target_arm.pose.bones:
             pb.rotation_mode = "QUATERNION"
             pb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0, 0.0))
@@ -797,43 +474,36 @@ def retarget_kaykit_animations(
         for frame in range(f_start, f_end + 1):
             bpy.context.scene.frame_set(frame)
             bpy.context.view_layer.update()
-
             t_norm = (frame - f_start) / float(max(1, f_end - f_start))
 
-            # 1. Transfer hips location (scaled cleanly, feet grounded)
             src_hips_pb = src_arm.pose.bones["hips"]
             src_hips_rest_p = src_arm.data.bones["hips"].head_local
             src_hips_delta = src_hips_pb.matrix.translation - src_hips_rest_p
             tgt_hips_pb = target_arm.pose.bones["hips"]
             if clip_name in ("Idle", "Walking_A", "Running_A"):
-                # Keep XY locked to root origin & subtle grounded Z bounce
                 tgt_hips_pb.location = Vector((0.0, max(-0.06, min(0.06, src_hips_delta.z * hip_scale)), 0.0))
             else:
-                tgt_hips_pb.location = Vector((
-                    src_hips_delta.x * hip_scale * 0.4,
-                    src_hips_delta.z * hip_scale * 0.75,
-                    -src_hips_delta.y * hip_scale * 0.4,
-                ))
+                tgt_hips_pb.location = Vector(
+                    (
+                        src_hips_delta.x * hip_scale * 0.4,
+                        src_hips_delta.z * hip_scale * 0.75,
+                        -src_hips_delta.y * hip_scale * 0.4,
+                    )
+                )
             bpy.context.view_layer.update()
 
-            # 2. Transfer world-space bone rotations in strict parent->child order
             for bname in shared:
                 src_pb = src_arm.pose.bones[bname]
-                r_src_pose = src_pb.matrix.to_3x3()
-                r_delta = r_src_pose @ src_rest_m[bname].inverted()
-                # Subtle damping on leg stride swing for realistic heroic proportions (KayKit chibi legs swing slightly wider)
+                r_delta = src_pb.matrix.to_3x3() @ src_rest_m[bname].inverted()
                 if bname.startswith("upperleg.") and clip_name in ("Walking_A", "Running_A"):
-                    q_d = r_delta.to_quaternion()
-                    q_d = Quaternion((1.0, 0.0, 0.0, 0.0)).slerp(q_d, 0.84)
+                    q_d = Quaternion((1.0, 0.0, 0.0, 0.0)).slerp(r_delta.to_quaternion(), 0.84)
                     r_delta = q_d.to_matrix()
                 desired_w = r_delta @ q_tpose_align[bname] @ tgt_rest_m[bname]
                 _set_bone_world_rot(target_arm, bname, desired_w)
 
-            # 3. Apply class-specific passive vs. active upper-body weapon & cloak overrides
-            apply_class_pose_overrides(target_arm, hero_name, clip_name, t_norm, lm)
+            apply_pose_profile(target_arm, pose_profile, clip_name, t_norm, lm)
             bpy.context.view_layer.update()
 
-            # 4. Insert clean keyframes on all target pose bones
             for pb in target_arm.pose.bones:
                 if pb.name == "root":
                     continue
@@ -844,7 +514,6 @@ def retarget_kaykit_animations(
                 if pb.name == "hips":
                     pb.keyframe_insert(data_path="location", frame=frame)
 
-        # Push onto named NLA track using exact clip_name expected by gltfActors.ts!
         track = target_arm.animation_data.nla_tracks.new()
         track.name = clip_name
         strip = track.strips.new(clip_name, f_start, tgt_act)
@@ -854,7 +523,6 @@ def retarget_kaykit_animations(
         target_arm.animation_data.action = None
         baked_names.append(clip_name)
 
-    # Clean up temporary KayKit objects & actions
     for o in new_objs:
         if o.name in bpy.data.objects:
             bpy.data.objects.remove(o, do_unlink=True)
@@ -865,71 +533,32 @@ def retarget_kaykit_animations(
     return baked_names
 
 
-def attach_class_weapons(arm_obj: bpy.types.Object, hero_name: str) -> list[bpy.types.Object]:
-    """Build and socket clean undeformed Blender weapons onto handslot.r / handslot.l."""
+def socket_weapons_to_armature(arm_obj: bpy.types.Object, weapon_ids: list[str]) -> list[bpy.types.Object]:
+    """Build and socket clean 1-draw-call weapons onto handslot.r / handslot.l."""
     attached: list[bpy.types.Object] = []
-
-    def _socket_to_bone(
-        w_obj: bpy.types.Object,
-        bone_name: str,
-        local_euler_deg: tuple[float, float, float],
-        local_offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
-        scale: float = 1.0,
-    ) -> None:
-        # Bake weapon local orientation into mesh vertices so bone-parenting is 100% clean in glTF!
-        # Bone local +Y points along handslot (head -> tail).
-        rot_m = Euler(tuple(math.radians(a) for a in local_euler_deg), "XYZ").to_matrix().to_4x4()
-        xform = Matrix.Translation(Vector(local_offset)) @ rot_m @ Matrix.Scale(scale, 4)
+    for wid in weapon_ids:
+        w_obj, spec = build_weapon_by_id(wid)
+        bone_name = spec["bone"]
+        rot_m = Euler(tuple(math.radians(a) for a in spec["euler_deg"]), "XYZ").to_matrix().to_4x4()
+        xform = Matrix.Translation(Vector(spec["offset"])) @ rot_m @ Matrix.Scale(float(spec["scale"]), 4)
         for v in w_obj.data.vertices:
             v.co = xform @ v.co
         w_obj.data.update()
 
-        # Parent directly to armature with bone weight = 1.0 on bone_name (exports cleanly as skinned child in glTF!)
-        # Wait: parenting object to bone via parent_type='BONE' exports as glTF child node of that joint,
-        # which lets gltfActors.ts find `weapon_huntress_arrow` as its own THREE.Object3D node and toggle `.visible`!
         w_obj.parent = arm_obj
         w_obj.parent_type = "BONE"
         w_obj.parent_bone = bone_name
-        # Undo Blender's bone-tail offset (Blender BONE parent places origin at tail = +bone.length along local Y)
         bone_len = arm_obj.data.bones[bone_name].length
         w_obj.matrix_parent_inverse = Matrix.Translation((0.0, -bone_len, 0.0))
         w_obj.location = Vector((0.0, 0.0, 0.0))
         w_obj.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
         w_obj.scale = Vector((1.0, 1.0, 1.0))
         attached.append(w_obj)
-
-    if hero_name == "swordmaster":
-        # Sword authored with blade along +Z -> rotate -90° around X so blade extends along bone +Y (handslot forward)
-        sword = build_crimson_runeblade("weapon_crimson_runeblade")
-        _socket_to_bone(sword, "handslot.r", local_euler_deg=(-90.0, 0.0, 0.0), local_offset=(0.0, 0.02, 0.0), scale=1.08)
-
-    elif hero_name == "ranger":
-        # Bow authored with limbs along ±Z and belly facing -Y -> rotate 180° around Z so belly faces bone +Y (handslot forward)
-        # and limbs extend vertically along bone +Z/-Z!
-        bow = build_huntress_bow("weapon_huntress_bow")
-        _socket_to_bone(bow, "handslot.l", local_euler_deg=(0.0, 0.0, 180.0), local_offset=(0.03, 0.04, 0.0), scale=1.02)
-
-        # Arrow authored pointing along -Y -> rotate 180° around Z so arrowhead points along bone +Y (forward!)
-        # Slight inward offset seats arrow nock cleanly into draw hand and shaft across bow belly!
-        arrow = build_huntress_arrow("weapon_huntress_arrow")
-        _socket_to_bone(arrow, "handslot.r", local_euler_deg=(0.0, 0.0, 180.0), local_offset=(0.08, 0.34, 0.02), scale=1.0)
-
-    elif hero_name == "mage":
-        # Staff authored vertically along +Z -> rotate -90° around X so staff shaft extends along bone +Y
-        # (Remember: in apply_class_pose_overrides we point handslot.r's +Y axis UPWARD for passive carry
-        # and FORWARD for active spellcast!)
-        staff = build_arcane_staff("weapon_arcane_staff")
-        _socket_to_bone(staff, "handslot.r", local_euler_deg=(-90.0, 0.0, 0.0), local_offset=(0.0, 0.0, 0.0), scale=1.02)
-
     return attached
 
 
-def render_pose_strip(
-    arm_obj: bpy.types.Object,
-    hero_name: str,
-    out_dir: Path,
-) -> list[Path]:
-    """Render 3 key pose previews (Idle, Walking_A mid-stride, Active Attack) via EEVEE/Workbench."""
+def render_pose_strip(arm_obj: bpy.types.Object, name: str, pose_profile: str, out_dir: Path) -> list[Path]:
+    """Render 3 key pose previews (Idle, Walking_A mid-stride, Active Attack)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
@@ -962,19 +591,13 @@ def render_pose_strip(
     fill_obj.location = Vector((-2.2, -2.5, 2.2))
     bpy.context.collection.objects.link(fill_obj)
 
-    attack_clip = {
-        "swordmaster": ("1H_Melee_Attack_Slice_Horizontal", 0.48),
-        "ranger": ("2H_Ranged_Shoot", 0.45),
-        "mage": ("Spellcast_Shoot", 0.50),
-    }[hero_name]
-
+    atk_clip, atk_frac = ATTACK_PREVIEW_CLIPS.get(pose_profile, ("1H_Melee_Attack_Slice_Horizontal", 0.48))
     views = [
-        ("idle_front", "Idle", 0.25, Vector((1.2, -3.4, 2.1)), Vector((0.0, 0.0, 1.05))),
-        ("walk_3q", "Walking_A", 0.25, Vector((2.6, -2.4, 2.0)), Vector((0.0, 0.0, 1.05))),
-        ("attack_3q", attack_clip[0], attack_clip[1], Vector((1.8, -3.1, 2.2)), Vector((0.0, 0.0, 1.05))),
+        ("idle_front", "Idle", 0.25, Vector((1.2, -3.6, 2.1)), Vector((0.0, 0.0, 1.05))),
+        ("walk_3q", "Walking_A", 0.25, Vector((2.7, -2.5, 2.0)), Vector((0.0, 0.0, 1.05))),
+        ("attack_3q", atk_clip, atk_frac, Vector((1.9, -3.3, 2.2)), Vector((0.0, 0.0, 1.05))),
     ]
 
-    # Mute all NLA tracks while evaluating one track at a time
     tracks = list(arm_obj.animation_data.nla_tracks) if arm_obj.animation_data else []
     rendered: list[Path] = []
     for tag, clip_name, frac, cam_pos, target in views:
@@ -985,22 +608,19 @@ def render_pose_strip(
             st = tr_match.strips[0]
             f = int(round(st.frame_start + (st.frame_end - st.frame_start) * frac))
             scene.frame_set(f)
-        # Hide arrow during non-shoot previews
         arr = bpy.data.objects.get("weapon_huntress_arrow")
         if arr:
             arr.hide_render = clip_name not in ("2H_Ranged_Shoot", "2H_Ranged_Aiming")
 
         cam_obj.location = cam_pos
-        direction = target - cam_pos
-        cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        cam_obj.rotation_euler = (target - cam_pos).to_track_quat("-Z", "Y").to_euler()
         bpy.context.view_layer.update()
 
-        out_png = out_dir / f"{hero_name}_{tag}.png"
+        out_png = out_dir / f"{name}_{tag}.png"
         scene.render.filepath = str(out_png)
         bpy.ops.render.render(write_still=True)
         rendered.append(out_png)
 
-    # Restore all tracks unmuted and remove temporary camera/lights
     for tr in tracks:
         tr.mute = False
     arr = bpy.data.objects.get("weapon_huntress_arrow")
@@ -1014,7 +634,9 @@ def render_pose_strip(
 def main() -> None:
     args = parse_args()
     repo_root = Path(args.repo_root).resolve()
-    asset_id = f"char_{args.name}_ai"
+    asset_id = args.asset_id or f"char_{args.name}_ai"
+    pose_profile = args.pose_profile or args.name
+
     asset_dir = repo_root / "asset_pipeline/assets" / asset_id
     source_dir = asset_dir / "source"
     runtime_dir = asset_dir / "runtime"
@@ -1029,12 +651,15 @@ def main() -> None:
         args.name,
         args.target_height,
         args.yaw_deg,
+        material_family=args.material_family,
     )
     lm = measure_apose_landmarks(mesh_obj)
-    arm_obj = create_fitted_hero_armature(f"{asset_id}_rig", lm)
+    arm_obj = create_fitted_armature(f"{asset_id}_rig", lm)
     skin_method = bind_mesh_clean_weights(mesh_obj, arm_obj, lm)
-    clip_names = retarget_kaykit_animations(arm_obj, Path(args.kaykit_glb).resolve(), args.name, lm)
-    weapon_objs = attach_class_weapons(arm_obj, args.name)
+    clip_names = retarget_kaykit_animations(arm_obj, Path(args.kaykit_glb).resolve(), pose_profile, lm)
+
+    socket_ids = [] if args.unarmed else [w.strip() for w in args.socket_weapons.split(",") if w.strip()]
+    weapon_objs = socket_weapons_to_armature(arm_obj, socket_ids)
 
     try:
         bpy.ops.file.pack_all()
@@ -1043,7 +668,6 @@ def main() -> None:
     blend_path = source_dir / "asset.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
-    # Export rigged + animated GLB (body + armature + clean socketed weapons!)
     lod0_path = runtime_dir / "lod0.glb"
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
@@ -1066,7 +690,6 @@ def main() -> None:
         export_all_influences=False,
     )
 
-    # Export FBX (clean humanoid rig + NLA strips, Cascadeur/Mixamo compatible!)
     fbx_path = runtime_dir / f"{args.name}.fbx"
     bpy.ops.export_scene.fbx(
         filepath=str(fbx_path),
@@ -1082,18 +705,22 @@ def main() -> None:
         axis_up="Y",
     )
 
-    web_dst = web_actors_dir / f"{args.archetype}_heroic.glb"
+    web_dst = (repo_root / args.web_out) if args.web_out else (web_actors_dir / f"{args.archetype}_heroic.glb")
+    web_dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(lod0_path, web_dst)
 
-    # Measure clean REST pose bounds before rendering posed strips
     arm_obj.data.pose_position = "REST"
     bpy.context.view_layer.update()
     mins, maxs = world_bounds([mesh_obj])
     arm_obj.data.pose_position = "POSE"
     bpy.context.view_layer.update()
 
-    # Render multi-pose QA verification previews (Idle, Mid-Walk, Attack)
-    previews = render_pose_strip(arm_obj, args.name, previews_dir)
+    # Temporarily mount preview weapons when rendering QA strip for unarmed characters
+    preview_ids = [w.strip() for w in args.preview_weapons.split(",") if w.strip()]
+    temp_preview_objs = socket_weapons_to_armature(arm_obj, preview_ids) if (args.unarmed and preview_ids) else []
+    previews = render_pose_strip(arm_obj, args.name, pose_profile, previews_dir)
+    for o in temp_preview_objs:
+        bpy.data.objects.remove(o, do_unlink=True)
 
     all_meshes = [mesh_obj] + weapon_objs
     tris = triangle_count(all_meshes)
@@ -1102,7 +729,9 @@ def main() -> None:
         "id": asset_id,
         "name": args.name,
         "archetype": args.archetype,
-        "route": "qwen_apose_trellis2_kaykit_retarget_socketed_weapons",
+        "pose_profile": pose_profile,
+        "route": "qwen_apose_trellis2",
+        "unarmed": bool(args.unarmed),
         "skin_method": skin_method,
         "triangles": tris,
         "measured_dims_m": [round(maxs.x - mins.x, 3), round(maxs.y - mins.y, 3), round(maxs.z - mins.z, 3)],
@@ -1123,7 +752,7 @@ def main() -> None:
     }
     (asset_dir / "metadata.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(
-        f"APOSE_HERO_OK {asset_id} tris={tris} dims={meta['measured_dims_m']} "
+        f"APOSE_CHAR_OK {asset_id} unarmed={args.unarmed} tris={tris} dims={meta['measured_dims_m']} "
         f"clips={len(clip_names)} glb={meta['glb_bytes']}B val={val['status']}"
     )
 

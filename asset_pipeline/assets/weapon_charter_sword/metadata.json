@@ -1,0 +1,48 @@
+{
+  "id": "weapon_charter_sword",
+  "weapon_id": "weapon_charter_sword",
+  "route": "weapon_glb",
+  "socket_bone": "handslot.r",
+  "triangles": 286,
+  "glb_bytes": 23356,
+  "glb_sha256": "50ba1078f82e7a8959d911ad29db40f99667369f1ede73d64bdcfa932b8d6949",
+  "web_glb": "web/public/models/weapons/weapon_charter_sword.glb",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'CharterSwordAtlas' missing occlusionTexture binding"
+    ],
+    "triangles": 286,
+    "vertices": 596,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 2,
+    "images_count": 2,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.436,
+      1.932,
+      0.102
+    ],
+    "pivot_min_y_m": -0.324,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 23356,
+    "materials": [
+      {
+        "name": "CharterSwordAtlas",
+        "material_family": "armor_steel",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

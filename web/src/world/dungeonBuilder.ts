@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SEAM_STATE, type SeamInfo } from '../sim/types';
 import type { CompiledVisualManifest } from './mapTypes';
 import { type CutawayUniforms } from './cutaway';
@@ -14,6 +13,11 @@ import {
 import { buildVaultbreakersProps, type VaultbreakersPropsResult } from './vaultbreakersProps';
 import { buildDeathsDoorWorld, type DeathsDoorWorldResult } from './deathsDoorWorld';
 import { buildExteriorTerrainAndGrounding, type ExteriorTerrainResult } from './exteriorTerrain';
+import {
+  attachModularBiomeKit,
+  resolveBiomeKit,
+  type BiomeKitExtraResult,
+} from './biomeKit';
 import { applyLosShader, type LosOcclusionController } from './losOcclusion';
 import { createFlagstoneTexture, flatMat, PALETTE } from './palette';
 
@@ -278,17 +282,18 @@ export function buildDungeon(
     textures.push(ddFloorTex.map, ddFloorTex.bumpMap);
   }
 
+  const biomeKitCfg = resolveBiomeKit(manifest.biome);
   const paintedStoneAlbedo = isDeathsDoor
     ? null
     : loadHandPaintedTex(
-        isVaultbreakers ? './textures/vb_stone_albedo.png' : './textures/hades_stone_albedo.png',
+        isVaultbreakers ? './textures/vb_stone_albedo.png' : biomeKitCfg.textures.floorAlbedo,
         true,
         isVaultbreakers ? 1.0 : 0.5
       );
   const paintedStoneBump = isDeathsDoor
     ? null
     : loadHandPaintedTex(
-        isVaultbreakers ? './textures/vb_stone_bump.png' : './textures/hades_stone_bump.png',
+        isVaultbreakers ? './textures/vb_stone_bump.png' : biomeKitCfg.textures.floorBump,
         false,
         isVaultbreakers ? 1.0 : 0.5
       );
@@ -564,18 +569,20 @@ export function buildDungeon(
   //        (2 InstancedMeshes with cutaway, hand-inked stone UVs & Blender GLB swap)
   // ---------------------------------------------------------------------------
   const pillarCount = manifest.pillars.length;
+  let pillarMeshRef: THREE.InstancedMesh | null = null;
+  let runeMeshRef: THREE.InstancedMesh | null = null;
   if (pillarCount > 0) {
     const pillarStoneAlbedo = isDeathsDoor
       ? null
       : loadHandPaintedTex(
-          isVaultbreakers ? './textures/vb_stone_albedo.png' : './textures/hades_stone_albedo.png',
+          isVaultbreakers ? './textures/vb_stone_albedo.png' : biomeKitCfg.textures.stoneAlbedo,
           true,
           1.0
         );
     const pillarStoneBump = isDeathsDoor
       ? null
       : loadHandPaintedTex(
-          isVaultbreakers ? './textures/vb_stone_bump.png' : './textures/hades_stone_bump.png',
+          isVaultbreakers ? './textures/vb_stone_bump.png' : biomeKitCfg.textures.stoneBump,
           false,
           1.0
         );
@@ -655,50 +662,8 @@ export function buildDungeon(
       runeMesh.setMatrixAt(i, dummy.matrix);
     }
     if (!useSculptedKit) {
-      registerInstanced(pillarMesh, 'dungeon_pillars');
-      registerInstanced(runeMesh, 'dungeon_pillar_runes');
-
-      // Upgrade in-place to the Blender-sculpted Hades fluted/beveled stone pillar + recessed rune collar
-      if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-        const gltfLoader = new GLTFLoader();
-        void gltfLoader
-          .loadAsync('./models/props/hades_pillar.glb')
-          .then((gltf) => {
-            let sculptedStone: THREE.BufferGeometry | null = null;
-            let sculptedBronze: THREE.BufferGeometry | null = null;
-            gltf.scene.traverse((obj) => {
-              if (!(obj instanceof THREE.Mesh)) return;
-              const n = obj.name.toLowerCase();
-              if (n.includes('stone')) {
-                sculptedStone = obj.geometry.clone();
-              } else if (n.includes('bronze')) {
-                sculptedBronze = obj.geometry.clone();
-              }
-            });
-            if (sculptedStone) {
-              trackGeo(sculptedStone);
-              pillarMesh.geometry = sculptedStone;
-            }
-            if (sculptedBronze) {
-              trackGeo(sculptedBronze);
-              runeMesh.geometry = sculptedBronze;
-              // Sculpted bronze collar is authored in unit [0..1] pillar coordinates matching pillarMesh!
-              const tmpObj = new THREE.Object3D();
-              for (let i = 0; i < pillarCount; i++) {
-                const p = manifest.pillars[i];
-                tmpObj.position.set(p.x, 0, p.z);
-                tmpObj.rotation.set(0, Math.PI / 8, 0);
-                tmpObj.scale.set(p.radius, p.height, p.radius);
-                tmpObj.updateMatrix();
-                runeMesh.setMatrixAt(i, tmpObj.matrix);
-              }
-              runeMesh.instanceMatrix.needsUpdate = true;
-            }
-          })
-          .catch(() => {
-            // Keep textured procedural pillar fallback cleanly if GLB unavailable
-          });
-      }
+      pillarMeshRef = registerInstanced(pillarMesh, 'dungeon_pillars');
+      runeMeshRef = registerInstanced(runeMesh, 'dungeon_pillar_runes');
     }
   }
 
@@ -706,6 +671,7 @@ export function buildDungeon(
   // 6. Doorway stone thresholds & flanking plinths (1 InstancedMesh)
   // ---------------------------------------------------------------------------
   const doorCount = manifest.doorways.length;
+  let doorMeshRef: THREE.InstancedMesh | null = null;
   if (doorCount > 0) {
     const thresholdGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
     const thresholdMat = trackMat(
@@ -749,7 +715,7 @@ export function buildDungeon(
       }
     }
     if (!useSculptedKit) {
-      registerInstanced(doorMesh, 'dungeon_doorways');
+      doorMeshRef = registerInstanced(doorMesh, 'dungeon_doorways');
     }
   }
 
@@ -763,12 +729,18 @@ export function buildDungeon(
     roomId: b.roomId,
   }));
 
+  let brazierStandMeshRef: THREE.InstancedMesh | null = null;
+  let brazierStandMatRef: THREE.Material | null = null;
   let brazierFlameMesh: THREE.InstancedMesh | null = null;
   if (brazierPositions.length > 0) {
     const standGeo = trackGeo(createBrazierStandGeometry());
     const standMat = trackMat(
-      flatMat(theme.brazierIron, { roughness: 0.55, metalness: 0.58 })
+      applyChiaroscuroShader(
+        flatMat(theme.brazierIron, { roughness: 0.55, metalness: 0.58 }),
+        { celStrength: 0.42, shadowTint: theme.shadowTint, los: losUniforms, losMinAmbient: 0.04, variantTag: `brazier_${theme.id}` }
+      )
     );
+    brazierStandMatRef = standMat;
     const standMesh = new THREE.InstancedMesh(standGeo, standMat, brazierPositions.length);
     standMesh.castShadow = false;
     standMesh.receiveShadow = true;
@@ -801,7 +773,7 @@ export function buildDungeon(
       brazierFlameMesh.setMatrixAt(i, dummy.matrix);
     }
     if (!useSculptedKit) {
-      registerInstanced(standMesh, 'dungeon_brazier_stands');
+      brazierStandMeshRef = registerInstanced(standMesh, 'dungeon_brazier_stands');
     }
     registerInstanced(brazierFlameMesh, 'dungeon_brazier_flames');
   }
@@ -827,6 +799,7 @@ export function buildDungeon(
   // ---------------------------------------------------------------------------
   const chestCount = manifest.chests.length;
   let chestBaseMesh: THREE.InstancedMesh | null = null;
+  let chestBaseMeshRef: THREE.InstancedMesh | null = null;
   let chestLidMesh: THREE.InstancedMesh | null = null;
   const chestOpenAnim = new Float32Array(chestCount);
   const chestBaseColors: THREE.Color[] = [];
@@ -886,7 +859,7 @@ export function buildDungeon(
       chestLidMesh.setColorAt(i, lidC);
     }
 
-    registerInstanced(chestBaseMesh, 'dungeon_chest_bases');
+    chestBaseMeshRef = registerInstanced(chestBaseMesh, 'dungeon_chest_bases');
     registerInstanced(chestLidMesh, 'dungeon_chest_lids');
   }
 
@@ -979,6 +952,30 @@ export function buildDungeon(
   let vbProps: VaultbreakersPropsResult | null = null;
   let ddWorld: DeathsDoorWorldResult | null = null;
   let vbExterior: ExteriorTerrainResult | null = null;
+  let biomeKitExtra: BiomeKitExtraResult | null = null;
+
+  if (!useSculptedKit) {
+    biomeKitExtra = attachModularBiomeKit(
+      manifest,
+      {
+        wallMesh,
+        wallCapMesh,
+        pillarMesh: pillarMeshRef,
+        runeMesh: runeMeshRef,
+        doorMesh: doorMeshRef,
+        brazierStandMesh: brazierStandMeshRef,
+        chestBaseMesh: chestBaseMeshRef,
+        chestLidMesh,
+        stoneMat: wallMat,
+        bronzeMat: brazierStandMatRef ?? wallCapMat,
+      },
+      cutawayUniforms,
+      theme,
+      losUniforms
+    );
+    group.add(biomeKitExtra.group);
+  }
+
   if (isVaultbreakers) {
     vbProps = buildVaultbreakersProps(manifest, theme, losUniforms);
     group.add(vbProps.group);
@@ -1177,6 +1174,7 @@ export function buildDungeon(
   }
 
   function dispose(): void {
+    biomeKitExtra?.dispose();
     vbProps?.dispose();
     vbExterior?.dispose();
     ddWorld?.dispose();
@@ -1190,7 +1188,7 @@ export function buildDungeon(
     group,
     update,
     getBrazierPositions: () => brazierPositions,
-    getDrawCallCount: () => drawCalls,
+    getDrawCallCount: () => drawCalls + (biomeKitExtra?.drawCalls ?? 0),
     getTriangleCount: () => Math.round(totalTriangles),
     dispose,
   };

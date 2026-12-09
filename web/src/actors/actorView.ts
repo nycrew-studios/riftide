@@ -31,6 +31,7 @@ import {
   type KayKitArchetype,
 } from './gltfActors';
 import { getSkinById } from '../meta/skinsCatalog';
+import { resolveHeroWeaponLoadout } from './weaponGltf';
 
 interface GearBatch {
   mesh: THREE.InstancedMesh;
@@ -767,7 +768,12 @@ export class ActorViewManager {
 
       if (rec.gltf) {
         rec.gltf.root.visible = true;
-        if (isPlayerActor) {
+        if (isHero && rec.gltf.isHeroic) {
+          const classMeta = CLASS_META[actor.kind as PlayerClassId];
+          const effW = rec.lastWornWeapon || classMeta?.starterWeapon || '';
+          const effO = rec.offhandKey || classMeta?.starterShield || '';
+          this.gltfLib.syncActorWeapons(rec.gltf, resolveHeroWeaponLoadout(effW, effO, actor.kind));
+        } else if (isPlayerActor) {
           syncGltfActorWeapon(rec.gltf, rec.weaponKey, rec.starterWeaponKey, this.gltfWeaponMat);
         }
         const squashScale = {
@@ -945,6 +951,18 @@ export class ActorViewManager {
       this.hpGhostMesh.instanceMatrix.needsUpdate = true;
       if (this.hpGhostMesh.instanceColor) this.hpGhostMesh.instanceColor.needsUpdate = true;
     }
+  }
+
+  public getHeroMountedWeapons(): { right: string | null; left: string | null } {
+    for (const rec of this.records.values()) {
+      if (rec.id === this.heroId || (this.heroId < 0 && rec.gltf?.isHeroic)) {
+        return {
+          right: rec.gltf?.mountedRight?.weaponId ?? null,
+          left: rec.gltf?.mountedLeft?.weaponId ?? null,
+        };
+      }
+    }
+    return { right: null, left: null };
   }
 
   public getDrawCallCount(): number {

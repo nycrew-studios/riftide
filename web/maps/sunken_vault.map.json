@@ -1,6 +1,7 @@
 {
   "name": "sunken_vault",
   "version": 2,
+  "biome": "obsidian_citadel",
   "tileSize": 2.0,
   "wallHeight": 2.4,
   "wallThickness": 0.8,

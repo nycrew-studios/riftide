@@ -1,0 +1,48 @@
+{
+  "id": "weapon_shortbow",
+  "weapon_id": "weapon_shortbow",
+  "route": "weapon_glb",
+  "socket_bone": "handslot.l",
+  "triangles": 256,
+  "glb_bytes": 19460,
+  "glb_sha256": "0478fc290cd2992108cca71eb1e080999e0baac3ae83b33078c3ea5424112cfa",
+  "web_glb": "web/public/models/weapons/weapon_shortbow.glb",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'ShortbowAtlas' missing occlusionTexture binding"
+    ],
+    "triangles": 256,
+    "vertices": 480,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 2,
+    "images_count": 2,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.056,
+      0.256,
+      1.247
+    ],
+    "pivot_min_y_m": -0.15,
+    "pivot_center_xz_m": [
+      0.03,
+      0.0
+    ],
+    "bytes": 19460,
+    "materials": [
+      {
+        "name": "ShortbowAtlas",
+        "material_family": "wood",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

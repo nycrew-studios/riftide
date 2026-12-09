@@ -1,0 +1,48 @@
+{
+  "id": "weapon_huntress_bow",
+  "weapon_id": "weapon_huntress_bow",
+  "route": "weapon_glb",
+  "socket_bone": "handslot.l",
+  "triangles": 256,
+  "glb_bytes": 19476,
+  "glb_sha256": "3f7c926ca27d1005eef31583a150dc99d001f92b37cbcb5d3b716175ee255847",
+  "web_glb": "web/public/models/weapons/weapon_huntress_bow.glb",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'HuntressBowAtlas' missing occlusionTexture binding"
+    ],
+    "triangles": 256,
+    "vertices": 480,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 2,
+    "images_count": 2,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.057,
+      0.261,
+      1.438
+    ],
+    "pivot_min_y_m": -0.154,
+    "pivot_center_xz_m": [
+      0.03,
+      0.0
+    ],
+    "bytes": 19476,
+    "materials": [
+      {
+        "name": "HuntressBowAtlas",
+        "material_family": "wood",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

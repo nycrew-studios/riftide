@@ -1,0 +1,48 @@
+{
+  "id": "weapon_lampwood_staff",
+  "weapon_id": "weapon_lampwood_staff",
+  "route": "weapon_glb",
+  "socket_bone": "handslot.r",
+  "triangles": 552,
+  "glb_bytes": 42596,
+  "glb_sha256": "e83c7fd26e3302a0faa1e7294e995952068214af9313a5ee31d7b8e2152712b0",
+  "web_glb": "web/public/models/weapons/weapon_lampwood_staff.glb",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'LampwoodStaffAtlas' missing occlusionTexture binding"
+    ],
+    "triangles": 552,
+    "vertices": 1116,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 3,
+    "images_count": 3,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.156,
+      1.913,
+      0.156
+    ],
+    "pivot_min_y_m": -0.88,
+    "pivot_center_xz_m": [
+      0.0,
+      -0.0
+    ],
+    "bytes": 42596,
+    "materials": [
+      {
+        "name": "LampwoodStaffAtlas",
+        "material_family": "crystal_teal",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": true
+      }
+    ]
+  }
+}

@@ -7,6 +7,12 @@ import { applyDeathsDoorShader } from '../world/deathsDoorShader';
 import type { ArtThemeConfig } from '../world/artTheme';
 import { getGearMeshByKey } from './gearCatalog';
 import { getSkinById } from '../meta/skinsCatalog';
+import {
+  WeaponGltfLibrary,
+  type HeroWeaponLoadout,
+  type MountedWeaponInstance,
+  type WeaponGlbId,
+} from './weaponGltf';
 
 export type KayKitArchetype =
   | 'knight'
@@ -25,6 +31,7 @@ interface LoadedTemplate {
 export interface GltfActorInstance {
   archetype: KayKitArchetype;
   skinId: string;
+  isHeroic: boolean;
   root: THREE.Group;
   model: THREE.Object3D;
   mixer: THREE.AnimationMixer;
@@ -32,6 +39,9 @@ export interface GltfActorInstance {
   materials: THREE.MeshStandardMaterial[];
   outlineMeshes: THREE.SkinnedMesh[];
   rightHandBone: THREE.Object3D | null;
+  leftHandBone: THREE.Object3D | null;
+  mountedRight: MountedWeaponInstance | null;
+  mountedLeft: MountedWeaponInstance | null;
   weaponAttachBone: THREE.Object3D | null;
   defaultWeaponNode: THREE.Object3D | null;
   swappedWeaponMesh: THREE.Mesh | null;
@@ -56,6 +66,10 @@ const HEROIC_ARCHETYPE_URLS: Partial<Record<KayKitArchetype, string>> = {
   knight: './models/actors/knight_heroic.glb',
   ranger: './models/actors/ranger_heroic.glb',
   mage: './models/actors/mage_heroic.glb',
+  skeleton_minion: './models/actors/skeleton_minion_heroic.glb',
+  skeleton_warrior: './models/actors/skeleton_warrior_heroic.glb',
+  skeleton_mage: './models/actors/skeleton_mage_heroic.glb',
+  barbarian: './models/actors/barbarian_heroic.glb',
 };
 
 const DEATHS_DOOR_ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
@@ -158,9 +172,11 @@ export class GltfActorLibrary {
   private readonly inflight = new Map<KayKitArchetype, Promise<LoadedTemplate | null>>();
   private readonly theme: ArtThemeConfig;
   private readonly outlineMat: THREE.MeshBasicMaterial | null;
+  public readonly weapons: WeaponGltfLibrary;
 
   constructor(theme: ArtThemeConfig) {
     this.theme = theme;
+    this.weapons = new WeaponGltfLibrary(theme);
     this.outlineMat = theme.actorInkOutlines
       ? createSkinnedOutlineMaterial(theme.actorOutlineColor, 0.024)
       : null;
@@ -221,7 +237,10 @@ export class GltfActorLibrary {
       'skeleton_mage',
       'barbarian',
     ];
-    await Promise.all(archetypes.map((a) => this.requestLoad(a)));
+    await Promise.all([
+      ...archetypes.map((a) => this.requestLoad(a)),
+      this.weapons.preloadCore(),
+    ]);
   }
 
   public instantiate(
@@ -244,9 +263,19 @@ export class GltfActorLibrary {
     const useProceduralV2 = params?.get('v2chars') === '1';
     const forceKayKit = params?.get('kaykit') === '1';
     const isHeroic = !forceKayKit && !useProceduralV2 && Boolean(HEROIC_ARCHETYPE_URLS[archetype]);
-    // Heroic video-reconstructed characters are normalized to ~2.05m; scale cleanly to ~2.30m for 46m camera readability!
-    const baseScale =
-      (isHeroic ? 1.14 : this.theme.id === 'deaths_door' && useProceduralV2 ? 1.0 : 0.90) * actorScale;
+    // Normalize heroic characters & Rupture Revenant enemies cleanly against actorScale multipliers
+    const heroicScaleFactor = !isHeroic
+      ? this.theme.id === 'deaths_door' && useProceduralV2
+        ? 1.0
+        : 0.90
+      : archetype === 'barbarian'
+        ? 0.86
+        : archetype === 'skeleton_warrior'
+          ? 0.90
+          : archetype === 'skeleton_mage'
+            ? 1.04
+            : 1.14;
+    const baseScale = heroicScaleFactor * actorScale;
     cloned.scale.setScalar(baseScale);
     root.add(cloned);
 
@@ -260,10 +289,11 @@ export class GltfActorLibrary {
 
     cloned.traverse((obj) => {
       const lowerName = obj.name.toLowerCase();
-      if (obj.name === 'handslot.r' || obj.name === 'hand.r') {
+      const normName = lowerName.replace(/[^a-z0-9]/g, '');
+      if (normName === 'handslotr' || (!rightHandBone && normName === 'handr')) {
         rightHandBone = obj;
       }
-      if (obj.name === 'handslot.l' || obj.name === 'hand.l') {
+      if (normName === 'handslotl' || (!leftHandBone && normName === 'handl')) {
         leftHandBone = obj;
       }
       if (
@@ -336,16 +366,20 @@ export class GltfActorLibrary {
             mat.emissive.setHex(mat.userData.baseEmissiveHex);
             mat.emissiveIntensity = mat.userData.baseEmissiveIntensity;
           }
-          // Slight value hierarchy separation: PvE enemies slightly more muted/cooler than Heroes
+          // Value hierarchy & hostile silhouette pop: Rupture Revenants carry dark obsidian armor + warm coral rim!
           if (!isHero) {
-            mat.color.multiplyScalar(0.84);
+            mat.color.multiplyScalar(isHeroic ? 1.08 : 0.84);
           }
           applyChiaroscuroShader(mat, {
             celStrength: this.theme.actorCelStrength,
-            rimStrength: isHero ? this.theme.actorRimStrength * 1.15 : this.theme.actorRimStrength * 0.55,
-            rimColor: isHero ? this.theme.actorRimColor : '#94a8b8',
+            rimStrength: isHero
+              ? this.theme.actorRimStrength * 1.15
+              : isHeroic
+                ? this.theme.actorRimStrength * 0.95
+                : this.theme.actorRimStrength * 0.55,
+            rimColor: isHero ? this.theme.actorRimColor : isHeroic ? '#ff745c' : '#94a8b8',
             shadowTint: this.theme.shadowTint,
-            variantTag: `gltf_${this.theme.id}_${isHero ? 'hero' : 'foe'}`,
+            variantTag: `gltf_${this.theme.id}_${isHero ? 'hero' : isHeroic ? 'revenant' : 'foe'}`,
           });
         }
         obj.material = mat;
@@ -405,6 +439,7 @@ export class GltfActorLibrary {
     return {
       archetype,
       skinId: `${archetype}:default`,
+      isHeroic,
       root,
       model: cloned,
       mixer,
@@ -412,6 +447,9 @@ export class GltfActorLibrary {
       materials,
       outlineMeshes,
       rightHandBone,
+      leftHandBone,
+      mountedRight: null,
+      mountedLeft: null,
       weaponAttachBone,
       defaultWeaponNode,
       swappedWeaponMesh: null,
@@ -423,8 +461,69 @@ export class GltfActorLibrary {
     };
   }
 
+  /**
+   * Dynamically mount or swap standalone 1-draw-call weapon & shield GLBs onto
+   * `handslot.r` / `handslot.l` of an unarmed heroic character in real time.
+   */
+  public syncActorWeapons(inst: GltfActorInstance, loadout: HeroWeaponLoadout): void {
+    if (!inst.isHeroic) return;
+    this.mountSlot(inst, 'right', loadout.rightHand, loadout.isRangedArrow);
+    this.mountSlot(inst, 'left', loadout.leftHand, false);
+  }
+
+  private mountSlot(
+    inst: GltfActorInstance,
+    side: 'right' | 'left',
+    targetId: WeaponGlbId | null,
+    isRangedArrow: boolean
+  ): void {
+    const cur = side === 'right' ? inst.mountedRight : inst.mountedLeft;
+    if ((cur?.weaponId ?? null) === targetId) {
+      if (side === 'right' && isRangedArrow && cur) {
+        inst.rangedArrowNode = cur.root;
+      }
+      return;
+    }
+
+    // Detach previous mounted weapon
+    if (cur) {
+      cur.root.parent?.remove(cur.root);
+      for (const m of cur.materials) {
+        const idx = inst.materials.indexOf(m);
+        if (idx >= 0) inst.materials.splice(idx, 1);
+        m.dispose();
+      }
+      if (side === 'right') {
+        if (inst.rangedArrowNode === cur.root) inst.rangedArrowNode = null;
+        inst.mountedRight = null;
+      } else {
+        inst.mountedLeft = null;
+      }
+    }
+
+    if (!targetId) return;
+    const bone = side === 'right' ? inst.rightHandBone : inst.leftHandBone;
+    if (!bone) return;
+
+    const next = this.weapons.instantiate(targetId);
+    if (!next) return; // Still loading asynchronously; will mount on next sync tick!
+
+    bone.add(next.root);
+    inst.materials.push(...next.materials);
+    if (side === 'right') {
+      inst.mountedRight = next;
+      if (isRangedArrow) {
+        next.root.visible = false;
+        inst.rangedArrowNode = next.root;
+      }
+    } else {
+      inst.mountedLeft = next;
+    }
+  }
+
   public dispose(): void {
     this.outlineMat?.dispose();
+    this.weapons.dispose();
     this.templates.clear();
   }
 }
@@ -478,8 +577,8 @@ function pickCombatClipName(
       }
       return { name: pick('Spellcast_Shoot', 'Spellcast_Long'), tickLocked: true, loop: false };
     }
-    if (archetype === 'knight' || archetype === 'barbarian') {
-      // Epic 1: 2H Heavy Longsword Swordmaster (all swings use 2-handed melee animations)
+    if (archetype === 'barbarian' || archetype === 'knight' || archetype === 'skeleton_warrior') {
+      // Epic 1: 2H Heavy Longsword Swordmaster & heavy enemies (all swings use 2-handed melee animations)
       if (
         m.includes('heavy') ||
         m.includes('light_3') ||
@@ -487,7 +586,8 @@ function pickCombatClipName(
         m.includes('slam') ||
         m.includes('toll') ||
         m.includes('guard_break') ||
-        m.includes('gap_closer')
+        m.includes('gap_closer') ||
+        m.includes('cleave')
       ) {
         return { name: pick('2H_Melee_Attack_Chop', '2H_Melee_Attack_Slice'), tickLocked: true, loop: false };
       }

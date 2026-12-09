@@ -32,8 +32,8 @@
 ## Path to Closed Beta (Infrastructure → Base Gameplay → Polish)
 
 ### Phase 1 — Core Infrastructure *(Always Needed First)*
-- **Epic 9 ([#23](https://github.com/nycrew-studios/riftide/issues/23)):** **Unified Auth Convergence, Live Supabase Cutover & Online Meta-Game Parity**
-  - Wire Supabase Auth into `MetaHubShell` (`ClassPickerView` + `DiveTabView`), launch live Supabase project + RLS audit, and verify 2-account online parity (Stash, Market, Friends, Merchants/Contracts, Mid-Raid Rejoin).
+- **Epic 9 ([#23](https://github.com/nycrew-studios/riftide/issues/23)):** **Unified Auth, Multi-Character Roster, Live Supabase Cutover & Online Meta Parity**
+  - Split `accounts` (auth, shared Stash/Gold/Friends/Skins) + `characters` (per-character name, class, level, XP, skill tree, worn kit & bag), upgrade Step 1 into Character Select/Create/Delete with Supabase Guest/Discord/Google login inside `MetaHubShell`, launch live Supabase + RLS audit, and verify 2-account online parity (Stash, Market, Friends, Merchants/Contracts, Mid-Raid Rejoin).
 - **Epic 10 ([#24](https://github.com/nycrew-studios/riftide/issues/24)):** **Production Hosting, CI/CD Deploy Pipeline, Telemetry & Load Soak**
   - Public HTTPS/WSS + Caddy Auto-TLS, CI-matched WASM + `combat_server` artifact deploys, graceful raid-draining restarts, automated backups, Beta telemetry (`raid_runs`) + in-game Bug Report modal, and 6+ concurrent raid soak test.
 

@@ -557,6 +557,21 @@ export class ActorViewManager {
         rec.koElapsed = 0;
       }
 
+      // Early LOS occlusion + camera frustum culling BEFORE pose/rig math for offscreen/unseen actors
+      const alpha = isHero ? 1.0 : rec.visible ? rec.alpha : 0;
+      let offscreen = false;
+      if (hasFrustum && !isHero) {
+        this.cullSphere.set(this.tmpPos.set(actor.x, actor.y + 1.0, actor.z), 1.35 * rec.rig.scale);
+        offscreen = !this.frustum.intersectsSphere(this.cullSphere);
+      }
+      const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
+      if (hidden) {
+        if (rec.gltf) rec.gltf.root.visible = false;
+        rec.lastHp = actor.hp;
+        rec.ghostHp = actor.hp;
+        continue;
+      }
+
       // Update recoil pitch damping
       rec.recoilPitch *= Math.exp(-dt * 14);
       if (Math.abs(rec.recoilPitch) < 0.002) rec.recoilPitch = 0;
@@ -651,19 +666,6 @@ export class ActorViewManager {
 
       applyPoseToRig(rec.rig, pose, rec.recoilPitch);
 
-      // Visibility / LOS occlusion + camera frustum culling for off-screen GLTF characters
-      const alpha = isHero ? 1.0 : rec.visible ? rec.alpha : 0;
-      let offscreen = false;
-      if (hasFrustum && !isHero) {
-        this.cullSphere.set(this.tmpPos.set(actor.x, actor.y + 1.0, actor.z), 1.35 * rec.rig.scale);
-        offscreen = !this.frustum.intersectsSphere(this.cullSphere);
-      }
-      const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
-      if (hidden) {
-        if (rec.gltf) rec.gltf.root.visible = false;
-        continue;
-      }
-
       // Hit-flash (2-frame pure white) and uninterruptible poise highlight
       const hitFlash = rec.hitFlashFrames > 0 ? 1.0 : 0.0;
       if (rec.hitFlashFrames > 0) {
@@ -674,7 +676,7 @@ export class ActorViewManager {
 
       // Prefer real rigged CC0 KayKit GLB character whenever loaded!
       if (rec.archetype && !rec.gltf) {
-        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale);
+        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale, isHero);
         if (inst) {
           inst.skinId = rec.skinId;
           this.gltfGroup.add(inst.root);

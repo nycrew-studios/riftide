@@ -1,0 +1,188 @@
+{
+  "expect_raid_checksum": "0be304de8f221a2b",
+  "expect_checksum": "c7b02e54c6c3bcad",
+  "notes": "#1796, Run Through, on raid_xp.json's run (netcode/tests/fixtures/levels/raid_test.json, seed 23, xp_floor weeping_falls): player 0 KOs a grunt and an elite (35 XP), takes the charter_sword and the foundry_blade from chest 0 (found in raid, 7 XP: 42 earned), drops and retakes the sword from a pile, tears seam 0 on 425 and extracts on 724 (12.1 s). The test preset has no Run Through (both floors 0); this script's tuning sets run_through.min_raid_s to 600 (10 minutes): 724 ticks is under 36000, a Run Through by time. combat_replay prints raid player 0 extracted, run_through time, and every home item unmarked (no fir). New for #1796: raid_xp.json's inputs, hits as there. Re-baselined for #1994 (an ItemRef of 8 bytes with its instance id, RaidState 40496): the combat checksum unchanged. (raid checksum was 4d7283ec6a241737.) Re-baselined for #1999 (the safe slot: a take, an unequip or a split never fills bag 0, so an item that went there goes to the first free slot after it; the drop or equip that read it reads that slot, so every event is unchanged) (raid checksum was ade8fa1b5adb8cee.) Re-baselined for #2039 (the Rig v2 sandbox's sword timings into poses/moves: lights 15/5/33, 15/5/33 and 29/6/17 sim frames with their _rec tails and cancels, the block's 16-frame raise and 1.75 m/s guard walk facing the camera, the roll for the dodge and the roll, the jump at 6.6 m/s under its own 19.5 m/s^2, the sword player's run 5.2 m/s, walk 2.2, accel 38, decel 48, 745 deg/s): hits unchanged (none). (checksum was 3e9f9822251d78d1; raid checksum was 3c86f8afdb52c8ee.) Re-baselined for #2059, #2060, #2062 on dev after #2069 (the 9CG run at 4.43 m/s and its jump; the sword player's clean slate: no heavy, launcher, finisher, spells, double jump or chords on its default table, attacks face the keys, no air steering; Q the gap closer, E the guard break, R the spinning attack): hits unchanged (a0:0/0 a1:0/0 a2:0/0). (checksum was 8f04964ef595bf2d.) Re-baselined for every attack following the camera (Pablo 2026-11-30: light_1-3 turn to the aim yaw on their first frame, facing \"aim\", as the skills; Settings > Camera > Attack direction picks camera or character): no input changed, the facing did: hits unchanged (none). (checksum was 470e26b18335131f.) Re-baselined for round A of New World reactions (#2145: #2146 players shrug flinches and heavy flinches, monster heavies and the guard break, now 30 frames, stagger them; #2147 the monsters' stagger limiter; #2148 grit against staggers on Shield Rush, Guard Break, Sovereign Judgement, Unstoppable and Sentinel's Grit; #2149 the 1.0 s sprint lock after a damaging hit; ActorState 1208 bytes): hits unchanged (a1:0/0 a2:0/0 a3:0/0). (checksum was 8f04964ef595bf2d.) Re-baselined for #2212 (the skill standard, Pablo 2026-12-05: crowd control's diminishing returns on one target, the second stagger, stun, knockdown or launch cast inside 8 s holds half as long and the third is refused; Shield Rush and Guard Break stun (90 frames), stagger pushes 1.5 m, the control limit 180, Leaping Strike a heavy flinch, Whirling Blade's last ring a stagger, Reverse Stab 126, Sovereign Judgement 24, 17 and 18; ActorState casts, cc_casts, cc_window and cc_from, ProjectileState 60 bytes): hits unchanged (a1:0/0 a2:0/0 a3:0/0). (checksum was cdec625ab6e457ed.)",
+  "level": "netcode/tests/fixtures/levels/raid_test.json",
+  "seed": 23,
+  "xp_floor": "weeping_falls",
+  "spawn": [
+    {
+      "kind": "player",
+      "team": 1,
+      "at": [
+        0,
+        -12,
+        0
+      ],
+      "loadout": {
+        "max_hp": 100000
+      }
+    }
+  ],
+  "world": [
+    {
+      "tick": 5,
+      "notes": "a grunt 1.5 m north, facing the player",
+      "spawn": {
+        "kind": "grunt",
+        "x": 0,
+        "z": -13.5,
+        "yaw_deg": 180,
+        "hp_mult": 0.01
+      }
+    },
+    {
+      "tick": 5,
+      "notes": "an elite 1.5 m south, facing the player",
+      "spawn": {
+        "kind": "grunt_elite",
+        "x": 0,
+        "z": -10.5,
+        "yaw_deg": 0,
+        "hp_mult": 0.01
+      }
+    }
+  ],
+  "ticks": 905,
+  "inputs": [
+    {
+      "tick": 10,
+      "actor": 0,
+      "commands": [
+        "LIGHT"
+      ],
+      "notes": "light_1 KOs the grunt"
+    },
+    {
+      "tick": 100,
+      "actor": 0,
+      "move": [
+        0,
+        1
+      ],
+      "notes": "a step south: faces the elite"
+    },
+    {
+      "tick": 104,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 106,
+      "actor": 0,
+      "yaw": 3.14159,
+      "commands": [
+        "LIGHT"
+      ],
+      "notes": "light_1 KOs the elite (the camera turned south on it, #1585)"
+    },
+    {
+      "tick": 200,
+      "actor": 0,
+      "move": [
+        1,
+        0
+      ],
+      "yaw": 0.0,
+      "notes": "east into the chest's reach"
+    },
+    {
+      "tick": 230,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 355,
+      "actor": 0,
+      "move": [
+        -1,
+        0
+      ],
+      "notes": "back west to x 0"
+    },
+    {
+      "tick": 385,
+      "actor": 0,
+      "move": [
+        0,
+        -1
+      ],
+      "notes": "north to 2 m from seam 0"
+    },
+    {
+      "tick": 422,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 730,
+      "actor": 0,
+      "move": [
+        0,
+        -1
+      ],
+      "notes": "step into the open seam"
+    }
+  ],
+  "raid": [
+    {
+      "tick": 231,
+      "actor": 0,
+      "op": "open",
+      "from": "chest:0",
+      "notes": "#1010: slot 0 is revealed on 266, slot 2 on 338"
+    },
+    {
+      "tick": 340,
+      "actor": 0,
+      "op": "take",
+      "from": "chest:0",
+      "slot": 0,
+      "notes": "charter_sword (common, 2 XP) -> bag 0"
+    },
+    {
+      "tick": 342,
+      "actor": 0,
+      "op": "take",
+      "from": "chest:0",
+      "slot": 2,
+      "notes": "foundry_blade (rare, 5 XP) -> bag 1"
+    },
+    {
+      "tick": 345,
+      "actor": 0,
+      "op": "drop",
+      "from": "bag:1",
+      "notes": "the charter_sword onto pile 0"
+    },
+    {
+      "tick": 350,
+      "actor": 0,
+      "op": "take",
+      "from": "pile:0",
+      "notes": "taken back from the pile: no XP"
+    },
+    {
+      "tick": 425,
+      "actor": 0,
+      "op": "tear",
+      "seam": 0
+    }
+  ],
+  "tuning": {
+    "raid": {
+      "run_through": {
+        "min_raid_s": 600
+      }
+    }
+  }
+}

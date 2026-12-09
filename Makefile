@@ -1,10 +1,17 @@
-.PHONY: native wasm poses map sfx web-build web-test web-dev verify
+.PHONY: native net-build net-test wasm poses map sfx web-build web-test web-dev verify
 
 EMSDK_ENV := $(HOME)/.local/emsdk/emsdk_env.sh
 
 native:
 	cmake -S combat_core -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_TESTS=OFF
 	cmake --build build/native --target combat_replay
+
+net-build:
+	cmake -S netcode -B build/net -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_NET_TESTS=ON
+	cmake --build build/net --target combat_server combat_net_tests
+
+net-test: net-build
+	ctest --test-dir build/net --output-on-failure -j$$(nproc)
 
 wasm:
 	bash -c 'source "$(EMSDK_ENV)" && emcmake cmake -S wasm -B wasm/build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build wasm/build'

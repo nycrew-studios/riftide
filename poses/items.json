@@ -1139,7 +1139,7 @@
     "wayfarer_mage_hands", "wayfarer_mage_feet", "charter_mage_head", "charter_mage_body",
     "charter_mage_legs", "charter_mage_hands", "charter_mage_feet", "fieldwork_plate_mantle",
     "fieldwork_mail_mantle", "charter_plate_mantle", "charter_mail_mantle", "fieldwork_ranger_mantle",
-    "charter_ranger_mantle", "fieldwork_mage_mantle", "charter_mage_mantle", "fieldwork_longsword", "fieldwork_greatsword", "charter_longsword", "charter_greatsword", "foundry_arming_sword", "foundry_greatsword"
+    "charter_ranger_mantle", "fieldwork_mage_mantle", "charter_mage_mantle", "fieldwork_longsword", "fieldwork_greatsword", "charter_longsword", "charter_greatsword", "foundry_arming_sword", "foundry_greatsword", "fieldwork_quiver", "charter_quiver", "foundry_quiver"
   ],
   "loadout_permille": { "min": 0, "max": 10000 },
   "gear_tiers": {

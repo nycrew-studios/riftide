@@ -33,13 +33,13 @@ interface Seg2D {
   dz: number;
 }
 
-const MASK_RES = 512;
+const MASK_RES = 256;
 /** League-of-Legends-proportioned circular champion sight range (~65-70% of 46m tactical viewport width) */
 export const LOL_SIGHT_INNER = 12.5;
 export const LOL_SIGHT_RADIUS = 16.5;
 const MAX_SIGHT_RADIUS = LOL_SIGHT_RADIUS;
 const SOFT_SIGHT_INNER = LOL_SIGHT_INNER;
-const UNIFORM_RAYS = 144;
+const UNIFORM_RAYS = 96;
 
 function buildBlockingSegments(walls: readonly CompiledWallSegment[]): Seg2D[] {
   const segs: Seg2D[] = [];
@@ -206,7 +206,8 @@ export function createLosOcclusion(
     canvas = document.createElement('canvas');
     canvas.width = MASK_RES;
     canvas.height = MASK_RES;
-    ctx = canvas.getContext('2d');
+    // willReadFrequently avoids Firefox/Zen Remote Accelerated Canvas2D GPU->CPU readback stalls on texImage2D!
+    ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (ctx) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, MASK_RES, MASK_RES);
@@ -226,6 +227,7 @@ export function createLosOcclusion(
   let enabled = initialEnabled;
   let lastHeroX = Number.NaN;
   let lastHeroZ = Number.NaN;
+  let lastUploadMs = -1000;
 
   const uniforms: LosUniforms = {
     uLosTex: { value: maskTex },
@@ -251,9 +253,14 @@ export function createLosOcclusion(
     if (!enabled && !force) return;
 
     const movedSq = (heroX - lastHeroX) ** 2 + (heroZ - lastHeroZ) ** 2;
-    if (!force && Number.isFinite(movedSq) && movedSq < 0.0025) {
+    if (!force && Number.isFinite(movedSq) && movedSq < 0.01) {
       return;
     }
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (!force && Number.isFinite(movedSq) && movedSq < 1.0 && nowMs - lastUploadMs < 40) {
+      return;
+    }
+    lastUploadMs = nowMs;
     lastHeroX = heroX;
     lastHeroZ = heroZ;
 
@@ -270,7 +277,6 @@ export function createLosOcclusion(
 
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.shadowBlur = 0;
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, MASK_RES, MASK_RES);
 
@@ -292,27 +298,24 @@ export function createLosOcclusion(
     }
     ctx.closePath();
 
-    // League-of-Legends-style soft feathered Fog-of-War penumbra (readable circular edge + wall/pillar shadows)
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.90)';
-    ctx.shadowBlur = Math.max(7, pxPerMeter * 1.95);
+    // Fast GPU-bilinear feathered Fog-of-War (zero CPU shadowBlur passes!)
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Expand softly across facing wall/pillar silhouettes so blockers remain clearly readable
+    // Two lightweight translucent edge strokes soften wall/pillar silhouettes without CPU Gaussian blur
     ctx.strokeStyle = grad;
-    ctx.lineWidth = Math.max(2.5, pxPerMeter * 0.95);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.58;
+    ctx.lineWidth = Math.max(2.0, pxPerMeter * 1.15);
     ctx.stroke();
 
-    // Second ultra-soft outer feather pass eliminates harsh geometric seams from corners/pillars
-    ctx.shadowBlur = Math.max(10, pxPerMeter * 2.75);
-    ctx.globalAlpha = 0.45;
-    ctx.fill();
+    ctx.globalAlpha = 0.26;
+    ctx.lineWidth = Math.max(4.0, pxPerMeter * 2.35);
+    ctx.stroke();
     ctx.globalAlpha = 1.0;
 
     // Close-range hero clarity halo (guarantees hero feet/base are always 100% lit)
-    ctx.shadowBlur = 0;
     const halo = ctx.createRadialGradient(hx, hz, pxPerMeter * 0.8, hx, hz, pxPerMeter * 2.8);
     halo.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
     halo.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');

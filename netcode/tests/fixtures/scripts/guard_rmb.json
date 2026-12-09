@@ -1,0 +1,44 @@
+{
+  "notes": "The guard on right mouse, no parry (P2a, #1942; docs/research/skill-loadout.md 8; was block_parry.json, whose every parry is now a block). The player stands at its spawn (0, 2, facing -Z, camera yaw 0); the grunt (0, -6) attacks on its brain. Tick 1: GUARD raises the block on the first tick (move_start block on tick 1), GUARD_RELEASE lowers it on tick 30 before anything reaches it. Tick 64: GUARD again, held; the grunt's lunge lands on tick 70, 6 ticks into the raise (inside the old 12-tick parry window): blocked for 17 stamina (EV_BLOCKED, no EV_PARRIED, the grunt not push-staggered). Held, it blocks every following hit (lunge, slashes for 13, overheads for 33: 16 blocked in all, ticks 70 to 1072) while the regen pauses after each, until the slash on tick 1119 costs more than the stamina left and breaks the guard (EV_GUARD_BREAK, the 40-frame stagger, no damage). GUARD_RELEASE on tick 1130 lets the button go during the stagger; the grunt's slash on tick 1166 lands (p0:0/1 p1:1/0, 20 damage). A net test runs it online (game/tests/net_guard_rmb_test.gd). Re-baselined for skills_v2 P3a (Q, E and R are a skill bar's only slots; docs/research/skill-loadout.md 9): no input changed; the kinds' own Q/E/R are 3 of each class's 6 (8.7): wz_blink left the wizard's E, and Astral Step and Assassinate became the wizard's E and the Assassin's R, so the class skills no binding names (GameData::loadout_skill_mask), which the hashed open cancel mask (ActorState::start_allowed) leaves out, changed: hits unchanged (p0:0/1 p1:1/0). (checksum was d21f4302a1a4193b.) Re-baselined for skills_v2-together (skills_v2 merged with dev and the Rig v2 player's PRs #2054, #2055, #2051, #2052: the sandbox's light, block, roll, jump and locomotion numbers, #2039, and Leaping Strike, Guard Break and Whirling Blade on its frames, #2040): hits landed/taken unchanged (a0:0/1 a1:1/0). (expect_checksum was fa5e4c20ef31aaf3.) Re-baselined for #2059, #2060, #2062 on dev after #2069 (the 9CG run at 4.43 m/s and its jump; the sword player's clean slate: no heavy, launcher, finisher, spells, double jump or chords on its default table, attacks face the keys, no air steering; Q the gap closer, E the guard break, R the spinning attack): hits unchanged (a0:0/1 a1:1/0). (checksum was 162cb571effb7e8f.) Re-baselined for player stagger 0 (2026-12-01, poses/balance.json fighters.player stagger_permille): hits unchanged (a0:0/1 a1:1/0). (checksum was bcf2ff6bc0174ce3.) Re-baselined for round A of New World reactions (#2145: #2146 players shrug flinches and heavy flinches, monster heavies and the guard break, now 30 frames, stagger them; #2147 the monsters' stagger limiter; #2148 grit against staggers on Shield Rush, Guard Break, Sovereign Judgement, Unstoppable and Sentinel's Grit; #2149 the 1.0 s sprint lock after a damaging hit; ActorState 1208 bytes): hits unchanged (a0:0/1 a1:1/0). (checksum was 23e6a705264576ea.) Re-baselined for #2212 (the skill standard, Pablo 2026-12-05: crowd control's diminishing returns on one target, the second stagger, stun, knockdown or launch cast inside 8 s holds half as long and the third is refused; Shield Rush and Guard Break stun (90 frames), stagger pushes 1.5 m, the control limit 180, Leaping Strike a heavy flinch, Whirling Blade's last ring a stagger, Reverse Stab 126, Sovereign Judgement 24, 17 and 18; ActorState casts, cc_casts, cc_window and cc_from, ProjectileState 60 bytes): hits unchanged (a0:0/1 a1:1/0). (checksum was 04214180b29f02be.)",
+  "spawn": [
+    "player",
+    "grunt"
+  ],
+  "ticks": 1200,
+  "expect_checksum": "47c9d65bcbefeea8",
+  "inputs": [
+    {
+      "tick": 1,
+      "actor": 0,
+      "commands": [
+        "GUARD"
+      ],
+      "move": [
+        0,
+        0
+      ],
+      "yaw": 0.0
+    },
+    {
+      "tick": 30,
+      "actor": 0,
+      "commands": [
+        "GUARD_RELEASE"
+      ]
+    },
+    {
+      "tick": 64,
+      "actor": 0,
+      "commands": [
+        "GUARD"
+      ]
+    },
+    {
+      "tick": 1130,
+      "actor": 0,
+      "commands": [
+        "GUARD_RELEASE"
+      ]
+    }
+  ]
+}

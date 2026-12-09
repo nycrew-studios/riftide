@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "gravity_mps2": 9.81,
+  "player_start": { "x": 0, "z": -2, "yaw_deg": 0 },
+  "raid": {
+    "preset": "test",
+    "seams": [
+      { "x": 0, "z": -30, "yaw_deg": 0 },
+      { "x": 30, "z": 0, "yaw_deg": 90 },
+      { "x": -30, "z": 0, "yaw_deg": -90 }
+    ],
+    "chests": [{ "x": 20, "z": 20, "table": "chest_common" }],
+    "objectives": {
+      "doors": [{ "points": [[-2, 0], [2, 0]], "radius": 0.1, "portcullis_height_m": 2.8 }],
+      "places": [
+        { "kind": "lever", "x": 0, "z": 1.5, "door": 0, "side": 0 },
+        { "kind": "lever", "x": 0, "z": -1.5, "door": 0, "side": 1 }
+      ]
+    }
+  }
+}

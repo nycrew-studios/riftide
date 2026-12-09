@@ -11,15 +11,19 @@ import {
   type BotRaidConfig,
   type ChestContainerInfo,
   type DebugShape,
+  type FloorPileInfo,
   type FrameInput,
   type HeroInventoryInfo,
+  type NetRaidStatus,
   type PlayerClassId,
   type PlayerRosterEntry,
+  type RaidStatusInfo,
   type SeamInfo,
   type SimEvent,
 } from './sim/types';
 import { createWasmSimBridge } from './sim/wasmBridge';
 import { buildBotSpawns, parseBotConfigFromUrl } from './sim/botRoster';
+import { OnlineClient, type OnlineLobbyState } from './sim/onlineClient';
 import { UnifiedInput } from './sim/input';
 import type { CompiledVisualManifest } from './world/mapTypes';
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
@@ -28,6 +32,7 @@ import { buildDungeon } from './world/dungeonBuilder';
 import { createFogOfWar } from './world/fogOfWar';
 import { createLosOcclusion, type LosOcclusionController } from './world/losOcclusion';
 import { createPostProcessing, type PostProcessingPipeline } from './world/postProcessing';
+import { LootWorldMarkers } from './world/lootPilesView';
 import { createDebugOverlay, isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
 import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
@@ -36,6 +41,7 @@ import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
 import { RaidHud } from './ui/hud';
 import { BotNameplateLayer } from './ui/botOverlay';
+import { TacticalMinimap } from './ui/minimap';
 
 const FIXED_DT = 1 / 60;
 // Default camera FOV; live pitch/yaw/distance/FOV/lookY are driven by CameraTuner (default ~42° in Death's Door!)
@@ -74,7 +80,9 @@ interface RiftideDebugApi {
     actors: ActorSnapshot[];
     players: PlayerRosterEntry[];
     bodies: BodyContainerInfo[];
+    piles: FloorPileInfo[];
     seams: SeamInfo[];
+    raidStatus: RaidStatusInfo | null;
     inventory: HeroInventoryInfo | null;
     floatTextActive: number;
     loadedAudioCount: number;
@@ -114,7 +122,7 @@ async function bootstrap(): Promise<void> {
 
   // 1. Renderer, Scene, Camera, Lighting (driven by active ArtThemeConfig)
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -140,11 +148,11 @@ async function bootstrap(): Promise<void> {
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.position.set(theme.sunPos[0], theme.sunPos[1], theme.sunPos[2]);
   sun.castShadow = true;
-  const shadowRes = usesModernPolish ? 2048 : 1024;
+  const shadowRes = 1024;
   sun.shadow.mapSize.set(shadowRes, shadowRes);
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = usesModernPolish ? 0.035 : 0.0;
-  sun.shadow.radius = usesModernPolish ? 2.4 : 1.0;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = usesModernPolish ? 0.04 : 0.0;
+  sun.shadow.radius = usesModernPolish ? 2.0 : 1.0;
   Object.assign(sun.shadow.camera, {
     left: usesModernPolish ? -38 : -28,
     right: usesModernPolish ? 38 : 28,
@@ -198,6 +206,9 @@ async function bootstrap(): Promise<void> {
 
   const actorView = new ActorViewManager(scene, 48, theme);
 
+  const lootMarkers = new LootWorldMarkers();
+  scene.add(lootMarkers.group);
+
   const vfx = new HitFeedbackSystem();
   scene.add(vfx.group);
 
@@ -211,6 +222,7 @@ async function bootstrap(): Promise<void> {
   // 4. Game State
   let phase: 'pick' | 'playing' | 'extracted' | 'fallen' = 'pick';
   let paused = false;
+  let onlineMode = false;
   let currentClass: PlayerClassId = 'player';
   let botConfig: BotRaidConfig = parseBotConfigFromUrl(window.location.search) ?? {
     allyCount: 1,
@@ -218,6 +230,7 @@ async function bootstrap(): Promise<void> {
     difficulty: 'normal',
   };
   let heroId = -1;
+  let heroTeam = 1;
   let kills = 0;
   let elapsed = 0;
   let raidStartElapsed = 0;
@@ -225,6 +238,7 @@ async function bootstrap(): Promise<void> {
   let bannerTimer = 0;
   let openChestIdx: number | null = null;
   let openBodyIdx: number | null = null;
+  let openPileIdx: number | null = null;
   let bagOpen = false;
   let overviewMode = false;
   let manualStepMode = false;
@@ -233,6 +247,14 @@ async function bootstrap(): Promise<void> {
   let cachedActors: ActorSnapshot[] = [];
   let cachedPlayers: PlayerRosterEntry[] = [];
   let cachedBodies: BodyContainerInfo[] = [];
+  let cachedPiles: FloorPileInfo[] = [];
+  let cachedRaidStatus: RaidStatusInfo | null = null;
+  let cachedNetStatus: NetRaidStatus | null = null;
+  let onlineLobbyState: OnlineLobbyState | null = null;
+  let spectateActorId: number | null = null;
+  let giveUpHoldTicks = 0;
+  let warned3m = false;
+  let warned1m = false;
   const playerWeapons = new Map<number, string>();
   const actorVisMap = new Map<number, boolean>();
   let prevActorPos = new Map<number, { x: number; y: number; z: number; faceX: number; faceZ: number }>();
@@ -266,6 +288,22 @@ async function bootstrap(): Promise<void> {
     showBanner(`EQUIPPED · ${itemId.replace(/_/g, ' ').toUpperCase()}`, 1.8);
   });
 
+  const dispatchRaidAction = (
+    op: number,
+    place: number,
+    index: number,
+    slot: number,
+    seam: number,
+    count = 0
+  ) => {
+    if (heroId < 0) return;
+    if (onlineMode && onlineClient.isInRaid()) {
+      onlineClient.queueRaidAction(op, place, index, slot, seam, count);
+    } else {
+      sim.pushRaidAction(heroId, op, place, index, slot, seam, count);
+    }
+  };
+
   const findNearestChest = (hero: ActorSnapshot): number | null => {
     let bestIdx: number | null = null;
     let bestDist = 2.65;
@@ -293,11 +331,25 @@ async function bootstrap(): Promise<void> {
     return best;
   };
 
+  const findNearestPile = (hero: ActorSnapshot): FloorPileInfo | null => {
+    let best: FloorPileInfo | null = null;
+    let bestDist = 2.65;
+    for (const pile of cachedPiles) {
+      if (pile.slots.length === 0) continue;
+      const d = Math.hypot(hero.x - pile.x, hero.z - pile.z);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = pile;
+      }
+    }
+    return best;
+  };
+
   const findNearestDownedAlly = (hero: ActorSnapshot): PlayerRosterEntry | null => {
     let best: PlayerRosterEntry | null = null;
-    let bestDist = 2.5;
+    let bestDist = 2.25;
     for (const p of cachedPlayers) {
-      if (!p.isBot || p.team !== 1 || !p.downed || !p.alive) continue;
+      if (p.actorId === heroId || p.team !== heroTeam || !p.downed || !p.alive) continue;
       const d = Math.hypot(hero.x - p.x, hero.z - p.z);
       if (d <= bestDist) {
         bestDist = d;
@@ -320,23 +372,48 @@ async function bootstrap(): Promise<void> {
     return best;
   };
 
+  const getLivingSquadmates = (): PlayerRosterEntry[] =>
+    cachedPlayers.filter((p) => p.team === heroTeam && p.actorId !== heroId && p.alive && !p.extracted);
+
+  const cycleSpectator = (delta: number) => {
+    const alive = getLivingSquadmates();
+    if (alive.length === 0) {
+      spectateActorId = null;
+      return;
+    }
+    const idx = alive.findIndex((p) => p.actorId === spectateActorId);
+    const nextIdx = idx < 0 ? 0 : (idx + delta + alive.length) % alive.length;
+    spectateActorId = alive[nextIdx].actorId;
+  };
+
   const handleInteract = () => {
-    if (phase !== 'playing' || heroId < 0) return;
+    if (phase !== 'playing' || heroId < 0 || spectateActorId !== null) return;
     const hero = cachedActors.find((a) => a.id === heroId);
     if (!hero) return;
+    if (cachedRaidStatus?.heroDowned) return; // Hold-F handled per tick for Give Up
 
     const downedAlly = findNearestDownedAlly(hero);
     if (downedAlly) {
-      sim.pushRaidAction(heroId, RAID_OP.REVIVE, -1, downedAlly.actorId, -1, -1, 0);
-      showBanner(`REVIVING ${downedAlly.name}…`, 2.0);
+      dispatchRaidAction(RAID_OP.REVIVE, -1, downedAlly.actorId, -1, -1, 0);
+      showBanner(`REVIVING ${downedAlly.name} · HOLD F`, 2.0);
+      return;
+    }
+
+    const pile = findNearestPile(hero);
+    if (pile) {
+      openChestIdx = null;
+      openBodyIdx = null;
+      openPileIdx = pile.index;
+      audio.play('chest_open', { volume: 0.75 });
       return;
     }
 
     const body = findNearestBody(hero);
     if (body) {
       openChestIdx = null;
+      openPileIdx = null;
       openBodyIdx = body.index;
-      sim.pushRaidAction(heroId, RAID_OP.OPEN, RAID_PLACE.BODY, body.index, -1, -1, 0);
+      dispatchRaidAction(RAID_OP.OPEN, RAID_PLACE.BODY, body.index, -1, -1, 0);
       audio.play('chest_open', { volume: 0.85 });
       return;
     }
@@ -344,44 +421,72 @@ async function bootstrap(): Promise<void> {
     const chestIdx = findNearestChest(hero);
     if (chestIdx !== null) {
       openBodyIdx = null;
+      openPileIdx = null;
       openChestIdx = chestIdx;
-      sim.pushRaidAction(heroId, RAID_OP.OPEN, RAID_PLACE.CHEST, chestIdx, -1, -1, 0);
+      dispatchRaidAction(RAID_OP.OPEN, RAID_PLACE.CHEST, chestIdx, -1, -1, 0);
       audio.play('chest_open', { volume: 0.85 });
       return;
     }
 
     const seam = findNearestSeam(hero);
     if (seam && seam.state === SEAM_STATE.DORMANT) {
-      sim.pushRaidAction(heroId, RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
+      const firstTick = cachedRaidStatus?.firstTearTick ?? 0;
+      if (sim.getTick() < firstTick) {
+        const waitSec = Math.ceil((firstTick - sim.getTick()) / 60);
+        showBanner(`EXTRACTION RIFT UNLOCKS IN ${waitSec}s`, 1.8);
+        return;
+      }
+      dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
       showBanner('TEARING EXTRACTION RIFT · STAND STILL', 2.4);
       audio.play('tear_channel', { volume: 0.9 });
+    }
+  };
+
+  const handleInteractRelease = () => {
+    giveUpHoldTicks = 0;
+    if (phase !== 'playing' || heroId < 0) return;
+    if (cachedRaidStatus && cachedRaidStatus.heroRevivingSlot >= 0) {
+      dispatchRaidAction(RAID_OP.REVIVE_STOP, -1, 0, -1, -1, 0);
     }
   };
 
   const refreshPlayerMeta = () => {
     cachedPlayers = sim.getPlayers();
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
+    cachedPiles = sim.getPiles();
+    cachedRaidStatus = heroId >= 0 ? sim.getRaidStatus(heroId) : null;
     playerWeapons.clear();
     for (const p of cachedPlayers) {
       if (p.weaponId) {
         playerWeapons.set(p.actorId, p.weaponId);
+      }
+      if (p.actorId === heroId) {
+        heroTeam = p.team;
       }
     }
   };
 
   const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig) => {
     void audio.unlock();
+    onlineMode = false;
+    cachedNetStatus = null;
     currentClass = cid;
     const activeBotCfg = overrideBots ?? botConfig;
     const botSpecs = buildBotSpawns(visualManifest, activeBotCfg, 1337);
     heroId = sim.startRaid(cid, 1337, botSpecs);
+    heroTeam = 1;
     actorView.setHeroId(heroId);
     phase = 'playing';
     paused = false;
     kills = 0;
     openChestIdx = null;
     openBodyIdx = null;
+    openPileIdx = null;
     bagOpen = false;
+    spectateActorId = null;
+    giveUpHoldTicks = 0;
+    warned3m = false;
+    warned1m = false;
     raidStartElapsed = elapsed;
     invRefreshCounter = 0;
     cachedActors = sim.getActors();
@@ -397,6 +502,7 @@ async function bootstrap(): Promise<void> {
     cachedShapes = sim.getDebugShapes();
     floatText.clear();
     botNameplates.clear();
+    minimap.clearPings();
     input.setEnabled(true);
 
     const hero = cachedActors.find((a) => a.id === heroId);
@@ -413,23 +519,96 @@ async function bootstrap(): Promise<void> {
     audio.play('ui_click', { volume: 0.8 });
   };
 
+  const enterOnlineRaid = (info: { localActor: number; floor: string }) => {
+    void audio.unlock();
+    onlineMode = true;
+    heroId = info.localActor;
+    actorView.setHeroId(heroId);
+    phase = 'playing';
+    paused = false;
+    kills = 0;
+    openChestIdx = null;
+    openBodyIdx = null;
+    openPileIdx = null;
+    bagOpen = false;
+    spectateActorId = null;
+    giveUpHoldTicks = 0;
+    warned3m = false;
+    warned1m = false;
+    raidStartElapsed = elapsed;
+    cachedActors = sim.getActors();
+    refreshPlayerMeta();
+    const hero = cachedActors.find((a) => a.id === heroId);
+    if (hero) {
+      heroTeam = hero.team;
+      if (hero.kind === 'z_archer' || hero.kind === 'wizard' || hero.kind === 'player') {
+        currentClass = hero.kind;
+      }
+      camLook.set(hero.x, 0, hero.z);
+      lastHeroX = hero.x;
+      lastHeroZ = hero.z;
+    }
+    prevActorPos.clear();
+    for (const a of cachedActors) {
+      prevActorPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
+      actorVisMap.set(a.id, true);
+    }
+    cachedSeams = sim.getSeams();
+    cachedInventory = sim.getHeroInventory(heroId);
+    cachedShapes = sim.getDebugShapes();
+    minimap.clearPings();
+    input.setEnabled(true);
+    showBanner(`ONLINE RAID LIVE · ${(info.floor || mapId).replace(/_/g, ' ').toUpperCase()}`, 2.6);
+  };
+
+  const onlineClient = new OnlineClient(sim, {
+    onLobbyChange: (st) => {
+      onlineLobbyState = st;
+    },
+    onRaidReady: (info) => {
+      enterOnlineRaid(info);
+    },
+    onRaidDropped: (reason) => {
+      if (onlineMode && phase === 'playing') {
+        showBanner(`ONLINE DISCONNECTED · ${reason} (RECONNECT TO REJOIN)`, 3.5);
+      }
+    },
+    onRaidResult: (res) => {
+      const out = String(res.outcome ?? '');
+      if (onlineMode && phase === 'playing') {
+        phase = out === 'extracted' ? 'extracted' : 'fallen';
+        input.setEnabled(false);
+      }
+    },
+  });
+  onlineLobbyState = onlineClient.getState();
+
+  const returnToMainMenu = () => {
+    if (onlineMode && onlineClient.isInRaid()) {
+      onlineClient.quitRaid();
+    }
+    onlineMode = false;
+    cachedNetStatus = null;
+    paused = false;
+    phase = 'pick';
+    openChestIdx = null;
+    openBodyIdx = null;
+    openPileIdx = null;
+    bagOpen = false;
+    spectateActorId = null;
+    giveUpHoldTicks = 0;
+    input.setEnabled(false);
+    floatText.clear();
+    botNameplates.clear();
+    minimap.clearPings();
+    audio.play('ui_click', { volume: 0.75 });
+  };
+
   const setPaused = (next: boolean) => {
     if (phase !== 'playing') return;
     paused = next;
     input.setEnabled(!paused);
     audio.play('ui_click', { volume: 0.65 });
-  };
-
-  const returnToMainMenu = () => {
-    paused = false;
-    phase = 'pick';
-    openChestIdx = null;
-    openBodyIdx = null;
-    bagOpen = false;
-    input.setEnabled(false);
-    floatText.clear();
-    botNameplates.clear();
-    audio.play('ui_click', { volume: 0.75 });
   };
 
   const toggleVisionOverlay = () => {
@@ -445,6 +624,8 @@ async function bootstrap(): Promise<void> {
 
   const input = new UnifiedInput(renderer.domElement, {
     onInteract: handleInteract,
+    onInteractRelease: handleInteractRelease,
+    onSpectateCycle: cycleSpectator,
     onToggleFog: toggleVisionOverlay,
     onToggleCameraTuner: () => {
       cameraTuner.toggleOpen();
@@ -455,6 +636,7 @@ async function bootstrap(): Promise<void> {
       if (!bagOpen) {
         openChestIdx = null;
         openBodyIdx = null;
+        openPileIdx = null;
       }
     },
     onToggleDebug: () => {
@@ -481,6 +663,19 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  const minimap = new TacticalMinimap(uiRoot, visualManifest, input.isTouchMode);
+
+  const defaultServerUrl =
+    urlParams.get('server')?.trim() ||
+    (() => {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const port = window.location.port;
+      if (port === '5173' || port === '4173') {
+        return `ws://${window.location.hostname || '127.0.0.1'}:8080/ws/lobby`;
+      }
+      return `${proto}//${window.location.host}/ws/lobby`;
+    })();
+
   const hud = new RaidHud(uiRoot, input, {
     onSelectClass: (cid) => startRaid(cid),
     onBotConfigChange: (next) => {
@@ -503,40 +698,109 @@ async function bootstrap(): Promise<void> {
       if (!bagOpen) {
         openChestIdx = null;
         openBodyIdx = null;
+        openPileIdx = null;
       }
     },
     onInteract: handleInteract,
+    onGiveUp: () => {
+      if (phase !== 'playing' || !cachedRaidStatus?.heroDowned) return;
+      dispatchRaidAction(RAID_OP.GIVE_UP, -1, 0, -1, -1, 0);
+      giveUpHoldTicks = 0;
+    },
+    onSpectateCycle: (delta) => cycleSpectator(delta),
+    onLeaveSpectate: () => {
+      spectateActorId = null;
+      phase = 'fallen';
+      input.setEnabled(false);
+    },
     onTakeChestItem: (chestIdx, slot) => {
-      if (heroId < 0) return;
-      sim.pushRaidAction(heroId, RAID_OP.TAKE, RAID_PLACE.CHEST, chestIdx, slot, -1, 0);
+      dispatchRaidAction(RAID_OP.TAKE, RAID_PLACE.CHEST, chestIdx, slot, -1, 0);
       audio.play('loot_equip', { volume: 0.8 });
     },
     onTakeBodyItem: (bodyIdx, slot) => {
-      if (heroId < 0) return;
-      sim.pushRaidAction(heroId, RAID_OP.TAKE, RAID_PLACE.BODY, bodyIdx, slot, -1, 0);
+      dispatchRaidAction(RAID_OP.TAKE, RAID_PLACE.BODY, bodyIdx, slot, -1, 0);
+      audio.play('loot_equip', { volume: 0.8 });
+    },
+    onTakePileItem: (pileIdx, slot) => {
+      dispatchRaidAction(RAID_OP.TAKE, RAID_PLACE.PILE, pileIdx, slot, -1, 0);
       audio.play('loot_equip', { volume: 0.8 });
     },
     onEquipBagSlot: (bagSlot) => {
-      if (heroId < 0) return;
-      sim.pushRaidAction(heroId, RAID_OP.EQUIP, RAID_PLACE.BAG, bagSlot, -1, -1, 0);
+      dispatchRaidAction(RAID_OP.EQUIP, RAID_PLACE.BAG, bagSlot, -1, -1, 0);
+    },
+    onUnequipWornSlot: (wornSlotIdx) => {
+      dispatchRaidAction(RAID_OP.UNEQUIP, RAID_PLACE.WORN, wornSlotIdx, -1, -1, 0);
+      audio.play('ui_click', { volume: 0.65 });
+    },
+    onDropBagSlot: (bagSlot) => {
+      dispatchRaidAction(RAID_OP.DROP, RAID_PLACE.BAG, bagSlot, -1, -1, 0);
+      audio.play('ui_click', { volume: 0.65 });
+    },
+    onDropWornSlot: (wornSlotIdx) => {
+      dispatchRaidAction(RAID_OP.DROP, RAID_PLACE.WORN, wornSlotIdx, -1, -1, 0);
+      audio.play('ui_click', { volume: 0.65 });
+    },
+    onSplitBagSlot: (bagSlot, targetSlot, count) => {
+      dispatchRaidAction(RAID_OP.SPLIT, RAID_PLACE.BAG, bagSlot, targetSlot, -1, count);
+      audio.play('ui_click', { volume: 0.65 });
+    },
+    onMergeBagSlot: (fromSlot, toSlot, count) => {
+      dispatchRaidAction(RAID_OP.MERGE, RAID_PLACE.BAG, fromSlot, toSlot, -1, count);
+      audio.play('ui_click', { volume: 0.65 });
+    },
+    onSortBag: () => {
+      dispatchRaidAction(RAID_OP.SORT, RAID_PLACE.BAG, 0, -1, -1, 0);
+      audio.play('ui_click', { volume: 0.65 });
     },
     onCloseChest: () => {
-      if (openChestIdx !== null && heroId >= 0) {
-        sim.pushRaidAction(heroId, RAID_OP.CLOSE, RAID_PLACE.CHEST, openChestIdx, -1, -1, 0);
+      if (openChestIdx !== null) {
+        dispatchRaidAction(RAID_OP.CLOSE, RAID_PLACE.CHEST, openChestIdx, -1, -1, 0);
       }
-      if (openBodyIdx !== null && heroId >= 0) {
-        sim.pushRaidAction(heroId, RAID_OP.CLOSE, RAID_PLACE.BODY, openBodyIdx, -1, -1, 0);
+      if (openBodyIdx !== null) {
+        dispatchRaidAction(RAID_OP.CLOSE, RAID_PLACE.BODY, openBodyIdx, -1, -1, 0);
       }
       openChestIdx = null;
       openBodyIdx = null;
+      openPileIdx = null;
       bagOpen = false;
     },
+    online: {
+      onConnect: (serverUrl, callsign, joinCode) => {
+        onlineClient.connectLobby(serverUrl, callsign, joinCode);
+      },
+      onDisconnect: () => {
+        onlineClient.disconnectAll();
+      },
+      onSetClass: (cid) => {
+        currentClass = cid;
+        onlineClient.setClass(cid);
+      },
+      onInvite: (name) => {
+        onlineClient.invite(name);
+      },
+      onAcceptInvite: (from) => {
+        onlineClient.acceptInvite(from);
+      },
+      onDeclineInvite: (from) => {
+        onlineClient.declineInvite(from);
+      },
+      onLeaveSquad: () => {
+        onlineClient.leaveSquad();
+      },
+      onSetReady: (on, fill, preset) => {
+        onlineClient.setReady(on, fill, preset);
+      },
+    },
+    defaultServerUrl,
+    autoOpenOnline: urlParams.has('server'),
   });
   hud.setBotConfig(botConfig);
 
   // Keyboard shortcuts on Class Picker / Pause / Outcome screens (single authoritative handler for Esc & M)
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.code === 'Escape' && phase === 'playing') {
       e.preventDefault();
       setPaused(!paused);
@@ -636,6 +900,7 @@ async function bootstrap(): Promise<void> {
                   ? 'impact_heavy'
                   : 'impact_flesh';
           audio.playWorld(hitCue, tx, tz, { volume: heavy ? 0.95 : 0.8, priority: isPlayerHit });
+          minimap.addPing(tx, tz, 'combat');
           break;
         }
 
@@ -686,6 +951,7 @@ async function bootstrap(): Promise<void> {
               'stagger'
             );
             audio.playWorld('enemy_ko', victim.x, victim.z, { volume: 0.95 });
+            minimap.addPing(victim.x, victim.z, 'combat');
             if (victim.kind === 'bellwarden') {
               showBanner('BELLWARDEN SLAIN · CLAIM THE VAULT & EXTRACT!', 3.2);
             } else if (isRivalRaider) {
@@ -706,13 +972,93 @@ async function bootstrap(): Promise<void> {
         case EV.HAZARD_BURST: {
           vfx.spawnShockwaveRing(ev.x, ev.z, 3.2, '#ff8a4c');
           audio.playWorld('spell_nova', ev.x, ev.z, { volume: 0.95 });
+          minimap.addPing(ev.x, ev.z, 'combat');
           break;
         }
 
         case EV.SEAM_OPEN: {
           vfx.spawnShockwaveRing(ev.x, ev.z, 3.8, '#4ec28c');
           audio.playWorld('tear_open', ev.x, ev.z, { volume: 1.0 });
+          minimap.addPing(ev.x, ev.z, 'seam');
           showBanner('EXTRACTION RIFT OPEN · STEP INSIDE TO ESCAPE!', 3.0);
+          break;
+        }
+
+        case EV.SEAM_CHANNEL_END: {
+          if (ev.actor === heroId && ev.detail !== 0) {
+            showBanner('RIFT CHANNEL INTERRUPTED · STAY CLEAR OF DAMAGE & MOVEMENT', 2.2);
+          }
+          break;
+        }
+
+        case EV.SEAM_SHUT: {
+          showBanner('EXTRACTION RIFT COLLAPSED', 2.0);
+          break;
+        }
+
+        case EV.SEAM_READY: {
+          showBanner('EXTRACTION RIFTS UNLOCKED · SEEK GREEN MARKERS', 2.6);
+          break;
+        }
+
+        case EV.DOWN: {
+          const victim = actor;
+          if (victim) {
+            minimap.addPing(victim.x, victim.z, 'combat');
+            if (victim.id === heroId) {
+              showBanner('DOWNED · CRAWL TO COVER OR CALL SQUAD FOR REVIVE', 3.0);
+              audio.play('player_hurt', { volume: 1.0, priority: true });
+            } else if (victim.team === heroTeam) {
+              const allyEntry = cachedPlayers.find((p) => p.actorId === victim.id);
+              showBanner(`${allyEntry?.name ?? 'SQUADMATE'} DOWNED · HOLD [F] TO REVIVE!`, 2.8);
+            }
+          }
+          break;
+        }
+
+        case EV.REVIVED: {
+          if (actor) {
+            floatText.spawn('REVIVED!', actor.x, 1.9, actor.z, 'heal');
+            audio.playWorld('potion_drink', actor.x, actor.z, { volume: 0.9 });
+            if (actor.id === heroId) {
+              showBanner('BACK IN THE FIGHT!', 2.0);
+            }
+          }
+          break;
+        }
+
+        case EV.REVIVE_END: {
+          if (ev.actor === heroId && ev.detail !== 0) {
+            showBanner('REVIVE INTERRUPTED', 1.8);
+          }
+          break;
+        }
+
+        case EV.DOWN_OUT: {
+          if (ev.actor === heroId) {
+            showBanner('BLED OUT · SAFE POCKET ITEMS SECURED', 2.4);
+          }
+          break;
+        }
+
+        case EV.SEARCH_REVEAL: {
+          if (ev.actor === heroId) {
+            audio.play('ui_click', { volume: 0.35, pitchJitter: 0.12 });
+          }
+          break;
+        }
+
+        case EV.MANA_BLOCKED: {
+          if (ev.actor === heroId) {
+            showBanner('NOT ENOUGH MANA', 1.1);
+          }
+          break;
+        }
+
+        case EV.COOLDOWN_BLOCKED: {
+          if (ev.actor === heroId) {
+            showBanner('SKILL ON COOLDOWN', 0.9);
+          }
           break;
         }
 
@@ -734,7 +1080,7 @@ async function bootstrap(): Promise<void> {
 
         case EV.ITEM_REFUSED: {
           if (ev.actor === heroId) {
-            showBanner('CANNOT EQUIP · CHECK CLASS OR SLOT', 1.4);
+            showBanner('CANNOT EQUIP OR STORE · CHECK CLASS, SLOT, OR SAFE POCKET RULES', 1.6);
           }
           break;
         }
@@ -761,13 +1107,31 @@ async function bootstrap(): Promise<void> {
     const prevHero = cachedActors.find((a) => a.id === heroId);
     const frameInput =
       overrideInput ??
-      input.sample(
-        camera,
-        prevHero ? prevHero.x : visualManifest.playerStart.x,
-        prevHero ? prevHero.z : visualManifest.playerStart.z
-      );
+      (spectateActorId !== null
+        ? { moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 }
+        : input.sample(
+            camera,
+            prevHero ? prevHero.x : visualManifest.playerStart.x,
+            prevHero ? prevHero.z : visualManifest.playerStart.z
+          ));
 
-    sim.setInputAndStep(heroId, frameInput);
+    // Hold [F] while downed to Give Up immediately
+    if (cachedRaidStatus?.heroDowned && input.isInteractHeld()) {
+      giveUpHoldTicks++;
+      const needTicks = cachedRaidStatus.giveUpHoldTicks || 90;
+      if (giveUpHoldTicks >= needTicks) {
+        giveUpHoldTicks = 0;
+        dispatchRaidAction(RAID_OP.GIVE_UP, -1, 0, -1, -1, 0);
+      }
+    } else {
+      giveUpHoldTicks = 0;
+    }
+
+    if (onlineMode && onlineClient.isInRaid()) {
+      cachedNetStatus = onlineClient.stepRaidTick(frameInput);
+    } else {
+      sim.setInputAndStep(heroId, frameInput);
+    }
     cachedActors = sim.getActors();
     cachedShapes = sim.getDebugShapes();
     cachedSeams = sim.getSeams();
@@ -784,6 +1148,16 @@ async function bootstrap(): Promise<void> {
       invRefreshCounter = 0;
       cachedInventory = sim.getHeroInventory(heroId);
       refreshPlayerMeta();
+    }
+
+    if (cachedRaidStatus && cachedRaidStatus.raidTickEnd > 0 && cachedRaidStatus.tick > 60) {
+      if (!warned3m && cachedRaidStatus.raidTicksLeft <= 90 * 60 && cachedRaidStatus.raidTicksLeft > 30 * 60) {
+        warned3m = true;
+        showBanner('90 SECONDS REMAINING · REACH AN EXTRACTION RIFT!', 3.0);
+      } else if (!warned1m && cachedRaidStatus.raidTicksLeft <= 30 * 60 && cachedRaidStatus.raidTicksLeft > 0) {
+        warned1m = true;
+        showBanner('30 SECONDS REMAINING · RIFT COLLAPSE IMMINENT!', 3.4);
+      }
     }
 
     const hero = cachedActors.find((a) => a.id === heroId);
@@ -808,15 +1182,35 @@ async function bootstrap(): Promise<void> {
           openBodyIdx = null;
         }
       }
+      if (openPileIdx !== null) {
+        const pl = cachedPiles.find((p) => p.index === openPileIdx);
+        if (!pl || pl.slots.length === 0 || Math.hypot(hero.x - pl.x, hero.z - pl.z) > 2.9) {
+          openPileIdx = null;
+        }
+      }
     }
 
     const outcome = sim.getRaidOutcome(heroId);
     if (outcome === 'extracted') {
+      spectateActorId = null;
       phase = 'extracted';
       input.setEnabled(false);
     } else if (outcome === 'fallen') {
-      phase = 'fallen';
-      input.setEnabled(false);
+      const livingSquad = getLivingSquadmates();
+      if (livingSquad.length > 0 && !(cachedRaidStatus?.raidOver)) {
+        if (spectateActorId === null || !livingSquad.some((p) => p.actorId === spectateActorId)) {
+          spectateActorId = livingSquad[0].actorId;
+          openChestIdx = null;
+          openBodyIdx = null;
+          openPileIdx = null;
+          bagOpen = false;
+          showBanner(`FALLEN · SPECTATING ${livingSquad[0].name}`, 2.6);
+        }
+      } else {
+        spectateActorId = null;
+        phase = 'fallen';
+        input.setEnabled(false);
+      }
     }
   };
 
@@ -849,8 +1243,10 @@ async function bootstrap(): Promise<void> {
     });
 
     const hero = renderActors.find((a) => a.id === heroId) ?? null;
+    const camActor =
+      (spectateActorId !== null ? renderActors.find((a) => a.id === spectateActorId) : null) ?? hero;
 
-    // Camera positioning (either top-down overview for Gate 2 or smooth hero follow)
+    // Camera positioning (either top-down overview for Gate 2 or smooth hero/spectator follow)
     vfx.update(dt);
     vfx.getCameraKickOffset(camKick);
 
@@ -876,8 +1272,8 @@ async function bootstrap(): Promise<void> {
       if (losOcclusion) {
         losOcclusion.uniforms.uLosEnabled.value = losOcclusion.isEnabled() ? 1.0 : 0.0;
       }
-      const targetX = hero ? hero.x : visualManifest.playerStart.x;
-      const targetZ = hero ? hero.z : visualManifest.playerStart.z;
+      const targetX = camActor ? camActor.x : visualManifest.playerStart.x;
+      const targetZ = camActor ? camActor.z : visualManifest.playerStart.z;
       const followAlpha = Math.min(1, dt * 10);
       camLook.x += (targetX - camLook.x) * followAlpha;
       camLook.z += (targetZ - camLook.z) * followAlpha;
@@ -893,7 +1289,7 @@ async function bootstrap(): Promise<void> {
 
       // Smooth optional scroll-wheel zoom + bounded ±2.4m aim-offset panning
       camZoom += (camZoomTarget - camZoom) * Math.min(1, dt * 8);
-      if (cameraTuner.isOrbitUnlocked()) {
+      if (cameraTuner.isOrbitUnlocked() || spectateActorId !== null) {
         targetAimPan.x = 0;
         targetAimPan.z = 0;
       } else {
@@ -930,18 +1326,18 @@ async function bootstrap(): Promise<void> {
     }
     camera.updateMatrixWorld();
 
-    // Update 2D raycasted LOS occlusion visibility mask from hero position
+    // Update 2D raycasted LOS occlusion visibility mask from active camera actor
     if (losOcclusion && !overviewMode) {
       losOcclusion.update(
-        hero ? hero.x : visualManifest.playerStart.x,
-        hero ? hero.z : visualManifest.playerStart.z
+        camActor ? camActor.x : visualManifest.playerStart.x,
+        camActor ? camActor.z : visualManifest.playerStart.z
       );
     }
 
-    // Update cutaway shader cylinder (camera -> hero)
-    if (hero) {
-      updateCutawayUniforms(cutawayUniforms, hero.x, hero.y + 0.9, hero.z, camera.position, !overviewMode);
-      audio.setListenerPos(hero.x, 1.1, hero.z);
+    // Update cutaway shader cylinder (camera -> active actor)
+    if (camActor) {
+      updateCutawayUniforms(cutawayUniforms, camActor.x, camActor.y + 0.9, camActor.z, camera.position, !overviewMode);
+      audio.setListenerPos(camActor.x, 1.1, camActor.z);
     } else {
       updateCutawayUniforms(
         cutawayUniforms,
@@ -954,22 +1350,23 @@ async function bootstrap(): Promise<void> {
     }
 
     // Update fog of war + LOS cloaking
-    if (hero && phase === 'playing') {
+    if (camActor && phase === 'playing') {
       const fogRes = fog.updateVisibility(
         dt,
         elapsed,
         sim,
-        hero,
-        input.getAimYaw(),
+        camActor,
+        spectateActorId !== null ? Math.atan2(camActor.faceX, camActor.faceZ) : input.getAimYaw(),
         cachedActors,
         visualManifest.chests,
         (nx, nz) => {
           vfx.spawnSoundRipple(nx, nz, '#e63946');
           audio.playWorld('footstep_stone', nx, nz, { volume: 0.45, occluded: true });
+          minimap.addPing(nx, nz, 'sound');
         }
       );
       for (const a of cachedActors) {
-        if (a.id === heroId || a.team === 1) {
+        if (a.id === heroId || a.team === heroTeam) {
           actorView.setActorVisibility(a.id, true, 1.0);
           actorVisMap.set(a.id, true);
         } else {
@@ -981,7 +1378,7 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    // Update dungeon (braziers, chests, seams)
+    // Update dungeon (braziers, chests, seams) & world loot pile/body markers
     const chestVisuals = visualManifest.chests.map((c) => ({
       index: c.index,
       opened: openChestIdx === c.index,
@@ -992,8 +1389,9 @@ async function bootstrap(): Promise<void> {
       elapsed,
       cachedSeams,
       chestVisuals,
-      hero ? { x: hero.x, z: hero.z } : visualManifest.playerStart
+      camActor ? { x: camActor.x, z: camActor.z } : visualManifest.playerStart
     );
+    lootMarkers.sync(cachedPiles, cachedBodies, elapsed);
 
     // Sync interpolated actors & debug overlay
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
@@ -1023,6 +1421,19 @@ async function bootstrap(): Promise<void> {
       botNameplates.clear();
     }
 
+    // Update tactical minimap
+    minimap.update(dt, elapsed, {
+      visible: phase === 'playing',
+      hero,
+      heroTeam,
+      aimYaw: input.getAimYaw(),
+      players: cachedPlayers,
+      seams: cachedSeams,
+      bodies: cachedBodies,
+      piles: cachedPiles,
+      spectateActorId,
+    });
+
     // Update HUD
     let activeChest: ChestContainerInfo | null = null;
     if (openChestIdx !== null && heroId >= 0) {
@@ -1030,29 +1441,45 @@ async function bootstrap(): Promise<void> {
     }
     const activeBody: BodyContainerInfo | null =
       openBodyIdx !== null ? cachedBodies.find((b) => b.index === openBodyIdx) ?? null : null;
+    const activePile: FloorPileInfo | null =
+      openPileIdx !== null ? cachedPiles.find((p) => p.index === openPileIdx) ?? null : null;
 
     let interactPrompt: string | null = null;
-    if (hero && phase === 'playing') {
+    if (hero && phase === 'playing' && spectateActorId === null && !cachedRaidStatus?.heroDowned) {
       const da = findNearestDownedAlly(hero);
       if (da) {
-        interactPrompt = `[F] Revive ${da.name}`;
+        interactPrompt = `[HOLD F] Revive ${da.name}`;
       } else {
-        const nb = findNearestBody(hero);
-        if (nb && openBodyIdx === null) {
-          interactPrompt = `[F] Loot ${nb.ownerName}`;
+        const np = findNearestPile(hero);
+        if (np && openPileIdx === null) {
+          interactPrompt = `[F] Loot Floor Pile (${np.slots.length})`;
         } else {
-          const nc = findNearestChest(hero);
-          if (nc !== null && openChestIdx === null) {
-            interactPrompt = `[F] Search ${visualManifest.chests[nc].label}`;
+          const nb = findNearestBody(hero);
+          if (nb && openBodyIdx === null) {
+            interactPrompt = `[F] Search ${nb.ownerName}`;
           } else {
-            const ns = findNearestSeam(hero);
-            if (ns && ns.state === SEAM_STATE.DORMANT) {
-              interactPrompt = `[F] Tear Extraction Rift`;
+            const nc = findNearestChest(hero);
+            if (nc !== null && openChestIdx === null) {
+              interactPrompt = `[F] Search ${visualManifest.chests[nc].label}`;
+            } else {
+              const ns = findNearestSeam(hero);
+              if (ns && ns.state === SEAM_STATE.DORMANT) {
+                interactPrompt = `[F] Tear Extraction Rift`;
+              }
             }
           }
         }
       }
     }
+
+    const spectateTarget =
+      spectateActorId !== null
+        ? cachedPlayers.find((p) => p.actorId === spectateActorId) ?? null
+        : null;
+    const giveUpProgress =
+      cachedRaidStatus?.heroDowned && giveUpHoldTicks > 0
+        ? Math.min(1, giveUpHoldTicks / Math.max(1, cachedRaidStatus.giveUpHoldTicks || 90))
+        : 0;
 
     const boss = cachedActors.find((a) => a.kind === 'bellwarden');
     hud.render({
@@ -1063,10 +1490,16 @@ async function bootstrap(): Promise<void> {
       botConfig,
       players: cachedPlayers,
       hero,
-      roomName: hero ? getRoomName(hero.x, hero.z) : 'Entry Vestibule',
+      heroTeam,
+      roomName: camActor ? getRoomName(camActor.x, camActor.z) : 'Entry Vestibule',
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
+      raidStatus: cachedRaidStatus,
+      giveUpProgress,
+      spectateTarget,
+      netStatus: cachedNetStatus,
+      onlineLobby: onlineLobbyState,
       torchFog: losOcclusion ? losOcclusion.isEnabled() : fog.isTorchFogEnabled(),
       fogButtonLabel: losOcclusion
         ? losOcclusion.isEnabled()
@@ -1078,6 +1511,7 @@ async function bootstrap(): Promise<void> {
       inventory: cachedInventory,
       activeChest,
       activeBody,
+      activePile,
       bagOpen,
       interactPrompt,
       bannerText,
@@ -1205,7 +1639,9 @@ async function bootstrap(): Promise<void> {
         actors: cachedActors,
         players: cachedPlayers,
         bodies: cachedBodies,
+        piles: cachedPiles,
         seams: cachedSeams,
+        raidStatus: cachedRaidStatus,
         inventory: cachedInventory,
         floatTextActive: floatText.getActiveCount(),
         loadedAudioCount: audio.getLoadedCount(),
@@ -1230,6 +1666,10 @@ async function bootstrap(): Promise<void> {
         accumulator -= FIXED_DT;
         steps++;
       }
+    } else if (phase === 'pick' && onlineClient.isInRaid()) {
+      // Pump online raid handshake (kJoined -> kSnapshot) while transitioning out of lobby
+      onlineClient.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      accumulator = 0;
     } else {
       accumulator = 0;
     }

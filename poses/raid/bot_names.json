@@ -1,0 +1,4 @@
+{
+  "notes": "The names a raid's bots wear (#1017, RaidNames.bot_name): a raid with n bots takes n names in this order from a start drawn from the raid's seed. Their name plates add the bot mark (RaidNames.BOT_MARK), so a name here never has to say it. Past the list a name comes round again with its lap (\"Garrick 2\"; RaidNames.bot_name offline, raid_starter.cpp online): a raid has up to 19 bots offline and 16 online (M34, squads of four).",
+  "names": ["Garrick", "Ysolde", "Brannoch", "Tamsin", "Osric", "Hedda", "Corwin", "Mirelle"]
+}

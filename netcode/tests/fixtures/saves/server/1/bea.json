@@ -1,0 +1,172 @@
+{
+	"body": "female",
+	"class": "sword",
+	"contracts": {
+		"daily": [
+			{
+				"i": 5,
+				"n": 0,
+				"paid": false
+			},
+			{
+				"i": 4,
+				"n": 0,
+				"paid": false
+			},
+			{
+				"i": 3,
+				"n": 0,
+				"paid": false
+			}
+		],
+		"day": 20787,
+		"rerolled": -1,
+		"tasks": {
+			"garran_flint": {
+				"n": 0,
+				"step": 0
+			},
+			"hob_tallow": {
+				"n": 0,
+				"step": 1
+			},
+			"mara_thorn": {
+				"n": 1,
+				"step": 0
+			},
+			"seren_vey": {
+				"n": 0,
+				"step": 0
+			}
+		},
+		"week": 2970,
+		"weekly": [
+			{
+				"i": 0,
+				"n": 0,
+				"paid": false
+			}
+		]
+	},
+	"created": "2026-11-30T00:53:20Z",
+	"escrow": null,
+	"friends": [],
+	"gold": 300,
+	"kit": {
+		"bag": [],
+		"belt": [],
+		"worn": {
+			"back": null,
+			"body": null,
+			"feet": null,
+			"hands": null,
+			"head": null,
+			"legs": null,
+			"necklace": null,
+			"ring": null,
+			"ring_2": null,
+			"shield": null,
+			"shield_2": null,
+			"utility": null,
+			"utility_2": null,
+			"utility_3": null,
+			"utility_4": null,
+			"utility_5": null,
+			"utility_6": null,
+			"weapon": {
+				"fir": false,
+				"id": "charter_sword",
+				"uid": 1
+			},
+			"weapon_2": null
+		}
+	},
+	"last_raid": {
+		"contracts": [
+			{
+				"gold": 0,
+				"item": "healing_potion",
+				"rep": 3,
+				"task": true,
+				"title": "Bring home a valuable found in raid",
+				"vendor": "hob_tallow"
+			}
+		],
+		"items": [
+			{
+				"count": 1,
+				"fir": false,
+				"id": "charter_sword",
+				"where": "worn:weapon"
+			},
+			{
+				"count": 1,
+				"fir": true,
+				"id": "silver_chalice",
+				"where": "stash:0"
+			},
+			{
+				"count": 2,
+				"fir": true,
+				"id": "healing_potion",
+				"where": "stash:1"
+			}
+		],
+		"lost": [],
+		"outcome": "extracted",
+		"raid_id": 7,
+		"shown": false,
+		"tick": 5400,
+		"xp": {
+			"gained": 140,
+			"level": 2,
+			"level_before": 1,
+			"total": 140
+		}
+	},
+	"last_seen": "2026-11-30T00:53:20Z",
+	"level": 2,
+	"name": "bea",
+	"rep_garran_flint": 0,
+	"rep_hob_tallow": 3,
+	"rep_mara_thorn": 0,
+	"rep_seren_vey": 0,
+	"requests_in": [],
+	"requests_out": [],
+	"rev": 3,
+	"skill_bar": [
+		"",
+		"",
+		"",
+		"",
+		""
+	],
+	"skill_points": 2,
+	"skills": [],
+	"skills_epoch": 1,
+	"spent_garran_flint": 0,
+	"spent_hob_tallow": 0,
+	"spent_mara_thorn": 0,
+	"spent_seren_vey": 0,
+	"stash": [
+		{
+			"fir": true,
+			"id": "silver_chalice",
+			"uid": 2
+		},
+		{
+			"count": 2,
+			"fir": true,
+			"id": "healing_potion",
+			"uid": 3
+		},
+		{
+			"fir": false,
+			"id": "healing_potion",
+			"uid": 4
+		}
+	],
+	"stash_upgrades": 0,
+	"version": 1,
+	"xp": 140
+}

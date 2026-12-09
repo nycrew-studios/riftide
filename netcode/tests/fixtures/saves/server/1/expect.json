@@ -1,0 +1,30 @@
+{
+  "ana.json": {
+    "/version": 1,
+    "/gold": 520,
+    "/level": 3,
+    "/xp": 260,
+    "/skill_points": 3,
+    "/skills_epoch": 1,
+    "/class": "sword",
+    "/kit/worn/weapon/id": "foundry_blade",
+    "/kit/worn/head": null,
+    "/kit/bag/0/id": "marrow_shard",
+    "/kit/belt/0": 2,
+    "/stash/0/id": "arming_sword",
+    "/stash/2/id": "leather_cap",
+    "/stash/3/id": "silver_chalice"
+  },
+  "bea.json": {
+    "/version": 1,
+    "/gold": 300,
+    "/level": 2,
+    "/xp": 140,
+    "/class": "sword",
+    "/kit/worn/weapon/id": "charter_sword",
+    "/stash/0/id": "silver_chalice",
+    "/stash/1/count": 2,
+    "/last_raid/outcome": "extracted",
+    "/rep_hob_tallow": 3
+  }
+}

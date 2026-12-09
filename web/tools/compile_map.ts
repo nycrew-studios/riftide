@@ -314,6 +314,113 @@ export function compileMap(source: MapSource): {
     return out;
   });
 
+  // Generate 5 multi-squad spawn zones x 4 seats each (matching poses/net.json squads=5, squad_size=4).
+  // Every seat uses exact half-meter coordinates (float32-exact) and avoids walls & pillars.
+  const seatClear = (sx: number, sz: number, room?: CompiledRoom): boolean => {
+    if (room) {
+      const wallPad = 1.25;
+      if (
+        sx < room.minX + wallPad ||
+        sx > room.maxX - wallPad ||
+        sz < room.minZ + wallPad ||
+        sz > room.maxZ - wallPad
+      ) {
+        return false;
+      }
+    }
+    for (const p of compiledPillars) {
+      if (Math.hypot(sx - p.x, sz - p.z) < p.radius + 0.9) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const snapHalf = (v: number): number => Math.round(v * 2) / 2;
+
+  const makeSquadSeats = (
+    cx: number,
+    cz: number,
+    yawDeg: number,
+    room?: CompiledRoom
+  ): Array<{ x: number; z: number; yaw_deg: number }> => {
+    const baseX = snapHalf(cx);
+    const baseZ = snapHalf(cz);
+    const snappedYaw = Math.round(yawDeg);
+    const candidates: Array<[number, number]> = [
+      [0, 0],
+      [-1.5, 0],
+      [1.5, 0],
+      [0, 1.5],
+      [0, -1.5],
+      [-1.5, 1.5],
+      [1.5, 1.5],
+      [-1.5, -1.5],
+      [1.5, -1.5],
+      [-2.5, 0],
+      [2.5, 0],
+      [0, 2.5],
+      [0, -2.5],
+      [-2.5, 2],
+      [2.5, 2],
+      [-2.5, -2],
+      [2.5, -2],
+    ];
+    const picked: Array<{ x: number; z: number; yaw_deg: number }> = [];
+    for (const [ox, oz] of candidates) {
+      const sx = snapHalf(baseX + ox);
+      const sz = snapHalf(baseZ + oz);
+      if (seatClear(sx, sz, room)) {
+        picked.push({ x: sx, z: sz, yaw_deg: snappedYaw });
+        if (picked.length === 4) break;
+      }
+    }
+    // Fallback grid scan inside room if room center was tightly pillared
+    if (picked.length < 4 && room) {
+      for (let gz = Math.ceil(room.minZ + 1.5); gz <= Math.floor(room.maxZ - 1.5) && picked.length < 4; gz += 1.5) {
+        for (let gx = Math.ceil(room.minX + 1.5); gx <= Math.floor(room.maxX - 1.5) && picked.length < 4; gx += 1.5) {
+          const sx = snapHalf(gx);
+          const sz = snapHalf(gz);
+          if (
+            seatClear(sx, sz, room) &&
+            !picked.some((p) => Math.hypot(p.x - sx, p.z - sz) < 1.1)
+          ) {
+            picked.push({ x: sx, z: sz, yaw_deg: snappedYaw });
+          }
+        }
+      }
+    }
+    while (picked.length < 4) {
+      picked.push({ x: baseX + picked.length * 0.5, z: baseZ, yaw_deg: snappedYaw });
+    }
+    return picked;
+  };
+
+  const startRoom = compiledRooms.find(
+    (r) =>
+      source.playerStart.x >= r.minX &&
+      source.playerStart.x <= r.maxX &&
+      source.playerStart.z >= r.minZ &&
+      source.playerStart.z <= r.maxZ
+  );
+  const otherRooms = compiledRooms
+    .filter((r) => r !== startRoom && r.maxX - r.minX >= 5 && r.maxZ - r.minZ >= 5)
+    .sort((a, b) => {
+      const da = Math.hypot((a.minX + a.maxX) * 0.5 - source.playerStart.x, (a.minZ + a.maxZ) * 0.5 - source.playerStart.z);
+      const db = Math.hypot((b.minX + b.maxX) * 0.5 - source.playerStart.x, (b.minZ + b.maxZ) * 0.5 - source.playerStart.z);
+      return db - da;
+    });
+  const squadStarts: Array<Array<{ x: number; z: number; yaw_deg: number }>> = [
+    makeSquadSeats(source.playerStart.x, source.playerStart.z, source.playerStart.yawDeg, startRoom),
+  ];
+  for (let s = 1; s < 5; s++) {
+    const room = otherRooms.length > 0 ? otherRooms[(s - 1) % otherRooms.length] : startRoom;
+    const rx = room ? (room.minX + room.maxX) * 0.5 : source.playerStart.x;
+    const rz = room ? (room.minZ + room.maxZ) * 0.5 : source.playerStart.z;
+    const yawToCenter = (Math.atan2(-rx, -rz) * 180) / Math.PI;
+    squadStarts.push(makeSquadSeats(rx, rz, yawToCenter, room));
+  }
+
   // 7. Build combat_core ArenaDef + Raid JSON (strict schema match to combat_core/src/data.cpp)
   const arena: ArenaJson = {
     schema: 1,
@@ -350,15 +457,7 @@ export function compileMap(source: MapSource): {
     spawns: arenaSpawns,
     raid: {
       preset: source.raidPreset,
-      squad_starts: [
-        [
-          {
-            x: round3(source.playerStart.x),
-            z: round3(source.playerStart.z),
-            yaw_deg: round3(source.playerStart.yawDeg),
-          },
-        ],
-      ],
+      squad_starts: squadStarts,
       seams: source.seams.map((s) => ({
         x: round3(s.x),
         z: round3(s.z),

@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "notes": "Developer mode (#1360; game/dev_mode.gd, read by the game only, so it moves no checksum). A character created with the name dev-mode (offline, or on a lobby started in developer mode, #1363) gets, once on create: the level cap (progression.json max_level, every skill point earned), the gold below, and its class's full kit in the stash. gold: the Ledger's gold (items.json starting_gold is 300; an arming sword is worth 150). normal_maps: the raid presets (raid.gd FLOORS) the map list offers in normal mode, the first one picked (Weeping Falls is the rooms layout, #1403; the Beehive is the hive, #1811; Old Town the river valley of terrain M33, Pablo 2026-11-24); every other preset (the older floor and the generated one, the Seam Test) shows in developer mode only.",
+  "gold": 100000,
+  "normal_maps": ["weeping_falls_rooms", "beehive", "old_town"]
+}

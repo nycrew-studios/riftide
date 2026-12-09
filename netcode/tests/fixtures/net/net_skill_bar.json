@@ -1,0 +1,4 @@
+{"raid_id": 928, "seed": 11, "level": "netcode/tests/fixtures/levels/raid_loot.json",
+ "players": [{"name": "ana", "ticket": 101, "team": 1, "at": [0, 0, 0],
+              "loadout": {"skill_bar": ["zzz_sw_judgement", "launcher", "gap_closer", "", ""]}},
+             {"name": "bo", "ticket": 202, "team": 2, "at": [6, 0, 0]}]}

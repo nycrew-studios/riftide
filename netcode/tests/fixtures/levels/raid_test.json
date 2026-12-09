@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "notes": "The test raid (#606, decisions.md 2026-11-10: seams can be torn from second 0, the spawn is beside a seam, and a chest beside it holds one of every item). Two rooms of the kit's 48 m cells (poses/dungeon/kit.json), walled by rock lines 0.3 m thick, joined by one 12 m opening. The start room is x -24 to 24, z -24 to 24; the fight room is x -24 to 24, z -72 to -24, behind the opening in the wall on z = -24 (x -6 to 6); the line z = -24 belongs to the start room. The player starts at (0, -12) facing north (-Z), 12 m from the opening. Seam 0 stands 4 m in front of it at (0, -16), beyond the 2.5 m tear reach, so the player steps up first; a chest with the all_items table (one of every item in file order) stands 3 m to its east at (3, -12), just past loot_reach_m (2.5 m), so one short step east reaches it. Seam 1 is the start room's far end (0, 22), seam 2 the fight room's (0, -70). The fight room holds one pack, group 0, asleep and facing south: an elite grunt at (0, -38) and two grunts at (-3, -34) and (3, -34), 10 to 14 m past the opening. They wake when a player is inside the fight room and never leash, so a player who walks in and stands is KO'd in about 20 s (three grunts take 17.6 s on pack_ttk.json). The test preset: seams tearable from tick 0 and a 3-minute raid. game/tests/scripts/raid_extract.json and raid_die.json play it.",
+  "gravity_mps2": 9.81, "room_wake": true,
+  "rooms": [
+    { "id": 0, "role": "start", "min": [-24, -24], "max": [24, 24] },
+    { "id": 1, "role": "fight", "min": [-24, -72], "max": [24, -24] }
+  ],
+  "walls": [
+    { "points": [[-24, -72], [24, -72], [24, 24], [-24, 24]], "closed": true, "radius": 0.3 },
+    { "points": [[-24, -24], [-6, -24]], "closed": false, "radius": 0.3 },
+    { "points": [[6, -24], [24, -24]], "closed": false, "radius": 0.3 }
+  ],
+  "player_start": { "x": 0, "z": -12, "yaw_deg": 0 },
+  "raid": {
+    "preset": "test",
+    "seams": [
+      { "x": 0, "z": -16, "yaw_deg": 0 },
+      { "x": 0, "z": 22, "yaw_deg": 0 },
+      { "x": 0, "z": -70, "yaw_deg": 180 }
+    ],
+    "chests": [
+      { "x": 3, "z": -12, "yaw_deg": -90, "table": "all_items" }
+    ]
+  },
+  "spawns": [
+    { "kind": "grunt", "x": -3, "z": -34, "yaw_deg": 180, "room": 1, "group": 0, "no_leash": true },
+    { "kind": "grunt", "x": 3, "z": -34, "yaw_deg": 180, "room": 1, "group": 0, "no_leash": true },
+    { "kind": "grunt_elite", "x": 0, "z": -38, "yaw_deg": 180, "room": 1, "group": 0, "no_leash": true }
+  ]
+}

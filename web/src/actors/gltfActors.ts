@@ -226,7 +226,8 @@ export class GltfActorLibrary {
   public instantiate(
     archetype: KayKitArchetype,
     isHero: boolean,
-    actorScale: number
+    actorScale: number,
+    isLocalHero = isHero
   ): GltfActorInstance | null {
     const tpl = this.templates.get(archetype);
     if (!tpl) {
@@ -276,7 +277,8 @@ export class GltfActorLibrary {
         obj.visible = false; // Passive carry: hide nocked arrow until actively drawing/shooting!
       }
       if (!(obj instanceof THREE.Mesh)) return;
-      obj.castShadow = obj instanceof THREE.SkinnedMesh;
+      // Avoid 15K-tri shadow-pass skinning on non-local heroic bots (they already have grounded contact shadow discs)
+      obj.castShadow = obj instanceof THREE.SkinnedMesh && (!isHeroic || isLocalHero);
       obj.receiveShadow = true;
       obj.frustumCulled = false;
 
@@ -349,7 +351,7 @@ export class GltfActorLibrary {
         materials.push(mat);
       }
 
-      if (obj instanceof THREE.SkinnedMesh && this.outlineMat && (isHero || archetype === 'barbarian')) {
+      if (obj instanceof THREE.SkinnedMesh && this.outlineMat && (isLocalHero || archetype === 'barbarian')) {
         skinnedToOutline.push(obj);
       }
     });

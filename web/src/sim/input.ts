@@ -3,6 +3,8 @@ import { CMD, type FrameInput } from './types';
 
 export interface InputCallbacks {
   onInteract?: () => void;
+  onInteractRelease?: () => void;
+  onSpectateCycle?: (delta: number) => void;
   onToggleFog?: () => void;
   onToggleBag?: () => void;
   onToggleDebug?: () => void;
@@ -33,6 +35,7 @@ export class UnifiedInput {
   private touchAimZ = -1;
   private touchAttackHeld = false;
   private touchHeavyHeld = false;
+  private interactHeld = false;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -62,6 +65,21 @@ export class UnifiedInput {
       this.touchMoveZ = 0;
       this.touchAttackHeld = false;
       this.touchHeavyHeld = false;
+      this.interactHeld = false;
+    }
+  }
+
+  isInteractHeld(): boolean {
+    return this.interactHeld;
+  }
+
+  setTouchInteract(held: boolean): void {
+    if (held && !this.interactHeld) {
+      this.interactHeld = true;
+      this.callbacks.onInteract?.();
+    } else if (!held && this.interactHeld) {
+      this.interactHeld = false;
+      this.callbacks.onInteractRelease?.();
     }
   }
 
@@ -268,7 +286,14 @@ export class UnifiedInput {
           this.queueCmd(CMD.TONIC);
           break;
         case 'KeyF':
+          this.interactHeld = true;
           this.callbacks.onInteract?.();
+          break;
+        case 'BracketLeft':
+          this.callbacks.onSpectateCycle?.(-1);
+          break;
+        case 'BracketRight':
+          this.callbacks.onSpectateCycle?.(1);
           break;
         case 'KeyV':
           this.callbacks.onToggleFog?.();
@@ -296,11 +321,19 @@ export class UnifiedInput {
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === 'KeyF' && this.interactHeld) {
+        this.interactHeld = false;
+        this.callbacks.onInteractRelease?.();
+      }
     });
 
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseHeld.clear();
+      if (this.interactHeld) {
+        this.interactHeld = false;
+        this.callbacks.onInteractRelease?.();
+      }
     });
 
     canvas.addEventListener('pointermove', (e) => {

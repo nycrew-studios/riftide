@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "notes": "#1998, decided (docs/design/economy-plan.md 4.7): contracts are the per-raid goal. Each player holds daily.count dailies and weekly.count weeklies, drawn from these pools by their name and the UTC day (the week from Monday); a new day (week) draws afresh. A goal is {id, title, kind, what?, n, vendor, gold, rep}: kind kill (what: a monster kind, poses/actors.json), players, seams, extract, or extract_fir (what: an item kind found in raid, poses/items.json); every settled raid moves it, whatever the outcome, and a Run Through extraction counts for neither extract kind. Done, it pays gold and rep (reputation with vendor: the save's rep_<vendor>, loyalty's third condition, merchants.json) once. Once a UTC day one daily not done may be rerolled for daily.reroll_gold (sink:reroll). A daily pays 150 to 300 gold and 1 rep, a weekly 1,000 and 5. netcode/include/net/contracts.h. Provisional until a playtest.",
+  "daily": {
+    "count": 3,
+    "reroll_gold": 100,
+    "pool": [
+      {"id": "grunts_6", "title": "Kill 6 grunts", "kind": "kill", "what": "grunt", "n": 6, "vendor": "garran_flint", "gold": 200, "rep": 1},
+      {"id": "elites_2", "title": "Kill 2 elite grunts", "kind": "kill", "what": "grunt_elite", "n": 2, "vendor": "garran_flint", "gold": 250, "rep": 1},
+      {"id": "wretches_4", "title": "Kill 4 wretches", "kind": "kill", "what": "wretch", "n": 4, "vendor": "mara_thorn", "gold": 200, "rep": 1},
+      {"id": "lamplighters_2", "title": "Kill 2 lamplighters", "kind": "kill", "what": "lamplighter", "n": 2, "vendor": "seren_vey", "gold": 250, "rep": 1},
+      {"id": "bulwark_1", "title": "Kill a remnant bulwark", "kind": "kill", "what": "remnant_bulwark", "n": 1, "vendor": "mara_thorn", "gold": 300, "rep": 1},
+      {"id": "seams_2", "title": "Tear 2 seams", "kind": "seams", "n": 2, "vendor": "seren_vey", "gold": 200, "rep": 1},
+      {"id": "player_1", "title": "Kill a player", "kind": "players", "n": 1, "vendor": "garran_flint", "gold": 300, "rep": 1},
+      {"id": "extract_1", "title": "Extract once", "kind": "extract", "n": 1, "vendor": "hob_tallow", "gold": 150, "rep": 1},
+      {"id": "extract_2", "title": "Extract twice", "kind": "extract", "n": 2, "vendor": "mara_thorn", "gold": 250, "rep": 1},
+      {"id": "valuable_1", "title": "Extract with a valuable found in raid", "kind": "extract_fir", "what": "valuable", "n": 1, "vendor": "hob_tallow", "gold": 200, "rep": 1}
+    ]
+  },
+  "weekly": {
+    "count": 1,
+    "pool": [
+      {"id": "grunts_40", "title": "Kill 40 grunts", "kind": "kill", "what": "grunt", "n": 40, "vendor": "garran_flint", "gold": 1000, "rep": 5},
+      {"id": "seams_10", "title": "Tear 10 seams", "kind": "seams", "n": 10, "vendor": "seren_vey", "gold": 1000, "rep": 5},
+      {"id": "players_5", "title": "Kill 5 players", "kind": "players", "n": 5, "vendor": "mara_thorn", "gold": 1000, "rep": 5},
+      {"id": "extract_8", "title": "Extract 8 times", "kind": "extract", "n": 8, "vendor": "hob_tallow", "gold": 1000, "rep": 5},
+      {"id": "valuables_5", "title": "Extract 5 times with a valuable found in raid", "kind": "extract_fir", "what": "valuable", "n": 5, "vendor": "hob_tallow", "gold": 1000, "rep": 5}
+    ]
+  }
+}

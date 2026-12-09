@@ -1,0 +1,50 @@
+{
+	"version": 1,
+	"name": "ana",
+	"created": "2026-11-12T23:00:00Z",
+	"last_seen": "2026-11-13T21:14:05Z",
+	"escrow": null,
+	"gold": 520,
+	"stash": [
+		{
+			"id": "arming_sword",
+			"fir": true
+		},
+		{
+			"id": "healing_potion",
+			"fir": false
+		},
+		null,
+		{
+			"id": "silver_chalice",
+			"fir": true
+		}
+	],
+	"kit": {
+		"worn": {
+			"weapon": {
+				"id": "foundry_blade",
+				"fir": true
+			},
+			"head": {
+				"id": "leather_cap",
+				"fir": false
+			},
+			"body": null
+		},
+		"bag": [
+			{
+				"id": "marrow_shard",
+				"fir": true
+			},
+			null
+		],
+		"belt": [
+			2
+		]
+	},
+	"level": 3,
+	"xp": 260,
+	"skill_points": 2,
+	"skills": []
+}

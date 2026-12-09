@@ -771,7 +771,7 @@ export class ActorViewManager {
         if (isHero && rec.gltf.isHeroic) {
           const classMeta = CLASS_META[actor.kind as PlayerClassId];
           const effW = rec.lastWornWeapon || classMeta?.starterWeapon || '';
-          const effO = rec.lastWornOffhand || classMeta?.starterShield || '';
+          const effO = rec.offhandKey || classMeta?.starterShield || '';
           this.gltfLib.syncActorWeapons(rec.gltf, resolveHeroWeaponLoadout(effW, effO, actor.kind));
         } else if (isPlayerActor) {
           syncGltfActorWeapon(rec.gltf, rec.weaponKey, rec.starterWeaponKey, this.gltfWeaponMat);

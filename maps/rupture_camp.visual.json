@@ -1,0 +1,6390 @@
+{
+  "name": "rupture_camp",
+  "tileSize": 2,
+  "wallHeight": 3,
+  "wallThickness": 0.8,
+  "bounds": {
+    "minX": -40,
+    "maxX": 40,
+    "minZ": -36,
+    "maxZ": 22
+  },
+  "playerStart": {
+    "x": 0,
+    "z": 14.5,
+    "yawDeg": 0,
+    "roomId": 0
+  },
+  "rooms": [
+    {
+      "id": 0,
+      "name": "The Rupture Grounds",
+      "role": "start",
+      "minX": -24,
+      "minZ": -18,
+      "maxX": 24,
+      "maxZ": 22
+    },
+    {
+      "id": 1,
+      "name": "Teal Crystal Shrine",
+      "role": "side",
+      "minX": -40,
+      "minZ": -10,
+      "maxX": -24,
+      "maxZ": 8
+    },
+    {
+      "id": 2,
+      "name": "Collapsed Ruin Vault",
+      "role": "side",
+      "minX": 24,
+      "minZ": -10,
+      "maxX": 40,
+      "maxZ": 8
+    },
+    {
+      "id": 3,
+      "name": "The Rupture Sanctum",
+      "role": "exit",
+      "minX": -12,
+      "minZ": -36,
+      "maxX": 12,
+      "maxZ": -18
+    }
+  ],
+  "floorTiles": [
+    {
+      "x": -23,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 17,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 19,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -23,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -21,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -19,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -17,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -15,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -13,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -11,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -9,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -7,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -5,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -3,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -1,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 1,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 3,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 5,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 7,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 9,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 11,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 13,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 15,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 17,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 19,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 21,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": 23,
+      "z": 21,
+      "w": 2,
+      "d": 2,
+      "roomId": 0,
+      "role": "start"
+    },
+    {
+      "x": -39,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -39,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -37,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -35,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -33,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -31,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -29,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -27,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": -25,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 1,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": -5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": -3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": -1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": 1,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": 3,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 31,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 33,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 35,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 37,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": 39,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 2,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -35,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -33,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -31,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -29,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -27,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -25,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -23,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -11,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -9,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -7,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -5,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -3,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": -1,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 1,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 3,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 5,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 7,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 9,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    },
+    {
+      "x": 11,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 3,
+      "role": "exit"
+    }
+  ],
+  "wallSegments": [
+    {
+      "ax": -12,
+      "az": -36,
+      "bx": 12,
+      "bz": -36,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -24,
+      "az": -18,
+      "bx": -4,
+      "bz": -18,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": 4,
+      "az": -18,
+      "bx": 24,
+      "bz": -18,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -40,
+      "az": -10,
+      "bx": -24,
+      "bz": -10,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": 24,
+      "az": -10,
+      "bx": 40,
+      "bz": -10,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -40,
+      "az": 8,
+      "bx": -24,
+      "bz": 8,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": 24,
+      "az": 8,
+      "bx": 40,
+      "bz": 8,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -24,
+      "az": 22,
+      "bx": 24,
+      "bz": 22,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -40,
+      "az": -10,
+      "bx": -40,
+      "bz": 8,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -24,
+      "az": -18,
+      "bx": -24,
+      "bz": -4,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -24,
+      "az": 2,
+      "bx": -24,
+      "bz": 22,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": -12,
+      "az": -36,
+      "bx": -12,
+      "bz": -18,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": 12,
+      "az": -36,
+      "bx": 12,
+      "bz": -18,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": 24,
+      "az": -18,
+      "bx": 24,
+      "bz": -4,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": 24,
+      "az": 2,
+      "bx": 24,
+      "bz": 22,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    },
+    {
+      "ax": 40,
+      "az": -10,
+      "bx": 40,
+      "bz": 8,
+      "radius": 0.4,
+      "height": 3,
+      "topY": 3
+    }
+  ],
+  "pillars": [
+    {
+      "x": -11,
+      "z": 8,
+      "radius": 1.25,
+      "height": 2.7,
+      "roomId": 0
+    },
+    {
+      "x": 11,
+      "z": 8,
+      "radius": 1.25,
+      "height": 2.7,
+      "roomId": 0
+    },
+    {
+      "x": -6,
+      "z": 1,
+      "radius": 1.35,
+      "height": 2.8,
+      "roomId": 0
+    },
+    {
+      "x": 8,
+      "z": -1,
+      "radius": 1.3,
+      "height": 2.8,
+      "roomId": 0
+    },
+    {
+      "x": -13,
+      "z": -7,
+      "radius": 1.25,
+      "height": 2.7,
+      "roomId": 0
+    },
+    {
+      "x": 2,
+      "z": -9,
+      "radius": 1.35,
+      "height": 2.8,
+      "roomId": 0
+    },
+    {
+      "x": 14,
+      "z": -8,
+      "radius": 1.2,
+      "height": 2.6,
+      "roomId": 0
+    },
+    {
+      "x": -6.5,
+      "z": -27,
+      "radius": 1,
+      "height": 3,
+      "roomId": 3
+    },
+    {
+      "x": 6.5,
+      "z": -27,
+      "radius": 1,
+      "height": 3,
+      "roomId": 3
+    }
+  ],
+  "doorways": [
+    {
+      "id": "d_grounds_west",
+      "x": -24,
+      "z": -1,
+      "width": 6,
+      "axis": "x",
+      "fromRoom": 0,
+      "toRoom": 1
+    },
+    {
+      "id": "d_grounds_east",
+      "x": 24,
+      "z": -1,
+      "width": 6,
+      "axis": "x",
+      "fromRoom": 0,
+      "toRoom": 2
+    },
+    {
+      "id": "d_grounds_north",
+      "x": 0,
+      "z": -18,
+      "width": 8,
+      "axis": "z",
+      "fromRoom": 0,
+      "toRoom": 3
+    }
+  ],
+  "braziers": [
+    {
+      "x": -6,
+      "z": 13,
+      "roomId": 0
+    },
+    {
+      "x": 6,
+      "z": 13,
+      "roomId": 0
+    },
+    {
+      "x": -18,
+      "z": -1,
+      "roomId": 0
+    },
+    {
+      "x": 18,
+      "z": -1,
+      "roomId": 0
+    },
+    {
+      "x": -5,
+      "z": -14.5,
+      "roomId": 0
+    },
+    {
+      "x": 5,
+      "z": -14.5,
+      "roomId": 0
+    },
+    {
+      "x": -27.5,
+      "z": 4.5,
+      "roomId": 1
+    },
+    {
+      "x": 27.5,
+      "z": 4.5,
+      "roomId": 2
+    },
+    {
+      "x": -8.5,
+      "z": -22,
+      "roomId": 3
+    },
+    {
+      "x": 8.5,
+      "z": -22,
+      "roomId": 3
+    }
+  ],
+  "chests": [
+    {
+      "x": -5.5,
+      "z": 14.2,
+      "yawDeg": 45,
+      "table": "chest_common",
+      "roomId": 0,
+      "label": "Camp Supply Chest",
+      "rarity": "common",
+      "index": 0
+    },
+    {
+      "x": -37.5,
+      "z": -1,
+      "yawDeg": 90,
+      "table": "chest_rich",
+      "roomId": 1,
+      "label": "Crystal Shrine Chest",
+      "rarity": "rare",
+      "index": 1
+    },
+    {
+      "x": 37.5,
+      "z": -1,
+      "yawDeg": 270,
+      "table": "chest_rich",
+      "roomId": 2,
+      "label": "Ruin Vault Armory",
+      "rarity": "rare",
+      "index": 2
+    },
+    {
+      "x": 0,
+      "z": -33.5,
+      "yawDeg": 180,
+      "table": "chest_vault",
+      "roomId": 3,
+      "label": "Rupture Sanctum Hoard",
+      "rarity": "vault",
+      "index": 3
+    }
+  ],
+  "seams": [
+    {
+      "x": -36.5,
+      "z": -7,
+      "yawDeg": 135,
+      "roomId": 1,
+      "label": "Crystal Shrine Rift",
+      "index": 0
+    },
+    {
+      "x": 36.5,
+      "z": -7,
+      "yawDeg": -135,
+      "roomId": 2,
+      "label": "Collapsed Vault Rift",
+      "index": 1
+    },
+    {
+      "x": 6,
+      "z": -32.5,
+      "yawDeg": 180,
+      "roomId": 3,
+      "label": "Rupture Sanctum Rift",
+      "index": 2
+    }
+  ],
+  "spawns": [
+    {
+      "kind": "dummy",
+      "x": 4.8,
+      "z": 14,
+      "yawDeg": 225,
+      "roomId": 0,
+      "group": "camp"
+    },
+    {
+      "kind": "grunt",
+      "x": -4,
+      "z": 6,
+      "yawDeg": 180,
+      "roomId": 0,
+      "group": "grounds_south"
+    },
+    {
+      "kind": "wretch",
+      "x": 3.5,
+      "z": 5,
+      "yawDeg": 180,
+      "roomId": 0,
+      "group": "grounds_south"
+    },
+    {
+      "kind": "grunt",
+      "x": -14,
+      "z": -1,
+      "yawDeg": 135,
+      "roomId": 0,
+      "group": "grounds_west"
+    },
+    {
+      "kind": "lamplighter",
+      "x": -10,
+      "z": -4.5,
+      "yawDeg": 160,
+      "roomId": 0,
+      "group": "grounds_west"
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": 12,
+      "z": 2,
+      "yawDeg": 210,
+      "roomId": 0,
+      "group": "grounds_east"
+    },
+    {
+      "kind": "wretch",
+      "x": 15,
+      "z": -3,
+      "yawDeg": 220,
+      "roomId": 0,
+      "group": "grounds_east"
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": -2.5,
+      "z": -11.5,
+      "yawDeg": 180,
+      "roomId": 0,
+      "group": "grounds_north"
+    },
+    {
+      "kind": "lamplighter",
+      "x": -32,
+      "z": -3,
+      "yawDeg": 90,
+      "roomId": 1,
+      "group": "shrine"
+    },
+    {
+      "kind": "grunt",
+      "x": -29,
+      "z": 3,
+      "yawDeg": 90,
+      "roomId": 1,
+      "group": "shrine"
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": 31,
+      "z": 1,
+      "yawDeg": 270,
+      "roomId": 2,
+      "group": "vault"
+    },
+    {
+      "kind": "wretch",
+      "x": 34,
+      "z": -4,
+      "yawDeg": 270,
+      "roomId": 2,
+      "group": "vault"
+    },
+    {
+      "kind": "bellwarden",
+      "x": 0,
+      "z": -27,
+      "yawDeg": 180,
+      "roomId": 3,
+      "group": "sanctum",
+      "hpMult": 1.35,
+      "isKeeper": true
+    },
+    {
+      "kind": "lamplighter",
+      "x": -5,
+      "z": -31.5,
+      "yawDeg": 180,
+      "roomId": 3,
+      "group": "sanctum"
+    }
+  ]
+}

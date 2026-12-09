@@ -1,0 +1,655 @@
+{
+  "schema": 1,
+  "notes": "Compiled from web/maps/rupture_camp.map.json (v3) on 2.0m snap grid.",
+  "ring_radius": 0,
+  "gravity_mps2": 9.81,
+  "pillars": [
+    {
+      "x": -11,
+      "z": 8,
+      "radius": 1.25,
+      "blocks_hits": true
+    },
+    {
+      "x": 11,
+      "z": 8,
+      "radius": 1.25,
+      "blocks_hits": true
+    },
+    {
+      "x": -6,
+      "z": 1,
+      "radius": 1.35,
+      "blocks_hits": true
+    },
+    {
+      "x": 8,
+      "z": -1,
+      "radius": 1.3,
+      "blocks_hits": true
+    },
+    {
+      "x": -13,
+      "z": -7,
+      "radius": 1.25,
+      "blocks_hits": true
+    },
+    {
+      "x": 2,
+      "z": -9,
+      "radius": 1.35,
+      "blocks_hits": true
+    },
+    {
+      "x": 14,
+      "z": -8,
+      "radius": 1.2,
+      "blocks_hits": true
+    },
+    {
+      "x": -6.5,
+      "z": -27,
+      "radius": 1,
+      "blocks_hits": true
+    },
+    {
+      "x": 6.5,
+      "z": -27,
+      "radius": 1,
+      "blocks_hits": true
+    }
+  ],
+  "walls": [
+    {
+      "points": [
+        [
+          -12,
+          -36
+        ],
+        [
+          12,
+          -36
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -24,
+          -18
+        ],
+        [
+          -4,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          4,
+          -18
+        ],
+        [
+          24,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -40,
+          -10
+        ],
+        [
+          -24,
+          -10
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          24,
+          -10
+        ],
+        [
+          40,
+          -10
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -40,
+          8
+        ],
+        [
+          -24,
+          8
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          24,
+          8
+        ],
+        [
+          40,
+          8
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -24,
+          22
+        ],
+        [
+          24,
+          22
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -40,
+          -10
+        ],
+        [
+          -40,
+          8
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -24,
+          -18
+        ],
+        [
+          -24,
+          -4
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -24,
+          2
+        ],
+        [
+          -24,
+          22
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          -12,
+          -36
+        ],
+        [
+          -12,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          12,
+          -36
+        ],
+        [
+          12,
+          -18
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          24,
+          -18
+        ],
+        [
+          24,
+          -4
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          24,
+          2
+        ],
+        [
+          24,
+          22
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    },
+    {
+      "points": [
+        [
+          40,
+          -10
+        ],
+        [
+          40,
+          8
+        ]
+      ],
+      "closed": false,
+      "radius": 0.4,
+      "blocks_hits": true,
+      "top_y": 3
+    }
+  ],
+  "rooms": [
+    {
+      "id": 0,
+      "role": "start",
+      "min": [
+        -24,
+        -18
+      ],
+      "max": [
+        24,
+        22
+      ]
+    },
+    {
+      "id": 1,
+      "role": "side",
+      "min": [
+        -40,
+        -10
+      ],
+      "max": [
+        -24,
+        8
+      ]
+    },
+    {
+      "id": 2,
+      "role": "side",
+      "min": [
+        24,
+        -10
+      ],
+      "max": [
+        40,
+        8
+      ]
+    },
+    {
+      "id": 3,
+      "role": "exit",
+      "min": [
+        -12,
+        -36
+      ],
+      "max": [
+        12,
+        -18
+      ]
+    }
+  ],
+  "player_start": {
+    "x": 0,
+    "z": 14.5,
+    "yaw_deg": 0
+  },
+  "spawns": [
+    {
+      "kind": "dummy",
+      "x": 4.8,
+      "z": 14,
+      "yaw_deg": 225,
+      "room": 0,
+      "group": 0
+    },
+    {
+      "kind": "grunt",
+      "x": -4,
+      "z": 6,
+      "yaw_deg": 180,
+      "room": 0,
+      "group": 1
+    },
+    {
+      "kind": "wretch",
+      "x": 3.5,
+      "z": 5,
+      "yaw_deg": 180,
+      "room": 0,
+      "group": 1
+    },
+    {
+      "kind": "grunt",
+      "x": -14,
+      "z": -1,
+      "yaw_deg": 135,
+      "room": 0,
+      "group": 2
+    },
+    {
+      "kind": "lamplighter",
+      "x": -10,
+      "z": -4.5,
+      "yaw_deg": 160,
+      "room": 0,
+      "group": 2
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": 12,
+      "z": 2,
+      "yaw_deg": 210,
+      "room": 0,
+      "group": 3
+    },
+    {
+      "kind": "wretch",
+      "x": 15,
+      "z": -3,
+      "yaw_deg": 220,
+      "room": 0,
+      "group": 3
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": -2.5,
+      "z": -11.5,
+      "yaw_deg": 180,
+      "room": 0,
+      "group": 4
+    },
+    {
+      "kind": "lamplighter",
+      "x": -32,
+      "z": -3,
+      "yaw_deg": 90,
+      "room": 1,
+      "group": 5
+    },
+    {
+      "kind": "grunt",
+      "x": -29,
+      "z": 3,
+      "yaw_deg": 90,
+      "room": 1,
+      "group": 5
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": 31,
+      "z": 1,
+      "yaw_deg": 270,
+      "room": 2,
+      "group": 6
+    },
+    {
+      "kind": "wretch",
+      "x": 34,
+      "z": -4,
+      "yaw_deg": 270,
+      "room": 2,
+      "group": 6
+    },
+    {
+      "kind": "bellwarden",
+      "x": 0,
+      "z": -27,
+      "yaw_deg": 180,
+      "room": 3,
+      "group": 7,
+      "hp_mult": 1.35
+    },
+    {
+      "kind": "lamplighter",
+      "x": -5,
+      "z": -31.5,
+      "yaw_deg": 180,
+      "room": 3,
+      "group": 7
+    }
+  ],
+  "raid": {
+    "preset": "test",
+    "squad_starts": [
+      [
+        {
+          "x": 0,
+          "z": 14.5,
+          "yaw_deg": 0
+        },
+        {
+          "x": -1.5,
+          "z": 14.5,
+          "yaw_deg": 0
+        },
+        {
+          "x": 1.5,
+          "z": 14.5,
+          "yaw_deg": 0
+        },
+        {
+          "x": 0,
+          "z": 16,
+          "yaw_deg": 0
+        }
+      ],
+      [
+        {
+          "x": 0,
+          "z": -27,
+          "yaw_deg": 0
+        },
+        {
+          "x": -1.5,
+          "z": -27,
+          "yaw_deg": 0
+        },
+        {
+          "x": 1.5,
+          "z": -27,
+          "yaw_deg": 0
+        },
+        {
+          "x": 0,
+          "z": -25.5,
+          "yaw_deg": 0
+        }
+      ],
+      [
+        {
+          "x": -32,
+          "z": -1,
+          "yaw_deg": 88
+        },
+        {
+          "x": -33.5,
+          "z": -1,
+          "yaw_deg": 88
+        },
+        {
+          "x": -30.5,
+          "z": -1,
+          "yaw_deg": 88
+        },
+        {
+          "x": -32,
+          "z": 0.5,
+          "yaw_deg": 88
+        }
+      ],
+      [
+        {
+          "x": 32,
+          "z": -1,
+          "yaw_deg": -88
+        },
+        {
+          "x": 30.5,
+          "z": -1,
+          "yaw_deg": -88
+        },
+        {
+          "x": 33.5,
+          "z": -1,
+          "yaw_deg": -88
+        },
+        {
+          "x": 32,
+          "z": 0.5,
+          "yaw_deg": -88
+        }
+      ],
+      [
+        {
+          "x": 0,
+          "z": -27,
+          "yaw_deg": 0
+        },
+        {
+          "x": -1.5,
+          "z": -27,
+          "yaw_deg": 0
+        },
+        {
+          "x": 1.5,
+          "z": -27,
+          "yaw_deg": 0
+        },
+        {
+          "x": 0,
+          "z": -25.5,
+          "yaw_deg": 0
+        }
+      ]
+    ],
+    "seams": [
+      {
+        "x": -36.5,
+        "z": -7,
+        "yaw_deg": 135,
+        "notes": "Crystal Shrine Rift"
+      },
+      {
+        "x": 36.5,
+        "z": -7,
+        "yaw_deg": -135,
+        "notes": "Collapsed Vault Rift"
+      },
+      {
+        "x": 6,
+        "z": -32.5,
+        "yaw_deg": 180,
+        "notes": "Rupture Sanctum Rift"
+      }
+    ],
+    "chests": [
+      {
+        "x": -5.5,
+        "z": 14.2,
+        "yaw_deg": 45,
+        "table": "chest_common",
+        "notes": "Camp Supply Chest"
+      },
+      {
+        "x": -37.5,
+        "z": -1,
+        "yaw_deg": 90,
+        "table": "chest_rich",
+        "notes": "Crystal Shrine Chest"
+      },
+      {
+        "x": 37.5,
+        "z": -1,
+        "yaw_deg": 270,
+        "table": "chest_rich",
+        "notes": "Ruin Vault Armory"
+      },
+      {
+        "x": 0,
+        "z": -33.5,
+        "yaw_deg": 180,
+        "table": "chest_vault",
+        "notes": "Rupture Sanctum Hoard"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Riftide · The Sunken Vault",
+  "short_name": "Riftide",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0c0f16",
+  "theme_color": "#0c0f16"
+}

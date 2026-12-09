@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "notes": "The level of the downed and revive scripts (#836, game/tests/scripts/raid_down_*.json): open ground, no rooms, walls or monsters, on the test preset (a 3-minute raid). No player_start: each script places its players with \"at\". The three seams stand 30 m out, out of the way: nobody tears or extracts here.",
+  "gravity_mps2": 9.81,
+  "raid": {
+    "preset": "test",
+    "seams": [
+      { "x": 30, "z": 0 },
+      { "x": -30, "z": 0 },
+      { "x": 0, "z": 30 }
+    ]
+  }
+}

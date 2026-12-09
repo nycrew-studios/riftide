@@ -1,0 +1,40 @@
+services:
+  riftide:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      PORT: "8080"
+      LOBBY_PORT: "27015"
+      BIND_HOST: "127.0.0.1"
+      DATA_DIR: "/data"
+      JOIN_CODE: "${RIFTIDE_JOIN_CODE:-}"
+      QUEUE_WAIT_S: "${RIFTIDE_QUEUE_WAIT_S:-8}"
+    volumes:
+      - riftide_data:/data
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      riftide:
+        condition: service_healthy
+    environment:
+      RIFTIDE_DOMAIN: "${RIFTIDE_DOMAIN:-localhost}"
+      RIFTIDE_UPSTREAM: "riftide:8080"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  riftide_data:
+  caddy_data:
+  caddy_config:

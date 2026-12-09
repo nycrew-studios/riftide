@@ -21,7 +21,7 @@
         ],
         "skill_cancels": [
           "gap_closer",
-          "guard_break",
+          "zzz_sw_judgement",
           "spinning_attack",
           "launcher",
           "finisher"
@@ -126,7 +126,7 @@
         },
         "SKILL_E": {
           "moves": [
-            "guard_break"
+            "zzz_sw_judgement"
           ]
         },
         "SKILL_R": {

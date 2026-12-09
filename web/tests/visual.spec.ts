@@ -226,9 +226,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
 
-    // Verify zero overlap between top-left HUD, top-right HUD, and bottom skill bar at 1920x1080
+    // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
     const desktopOverlap = await page.evaluate(() => {
-      const rects = ['.hud-tl', '.hud-tr', '.skill-bar']
+      const rects = ['.hud-tl', '.hud-tr', '.skill-bar', '#tactical-minimap']
         .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
         .filter((r): r is DOMRect => Boolean(r && r.width > 0 && r.height > 0));
       for (let i = 0; i < rects.length; i++) {
@@ -262,9 +262,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
 
-    // Verify touch controls visible & zero overlapping rects at 844x390
+    // Verify touch controls + minimap visible & zero overlapping rects at 844x390
     const mobileCheck = await page.evaluate(() => {
-      const selectors = ['.hud-tl', '.hud-tr', '.stick-left', '.stick-right', '.touch-arc'];
+      const selectors = ['.hud-tl', '.hud-tr', '#tactical-minimap', '.stick-left', '.stick-right', '.touch-arc'];
       const rects = selectors.map((sel) => {
         const r = document.querySelector(sel)?.getBoundingClientRect();
         return { sel, r };
@@ -391,6 +391,39 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(botTel.players.length).toBe(4); // hero + 1 ally + 2 rivals
     expect(botTel.inventory?.worn.weapon).toBe('charter_longsword');
     expect(botTel.inventory?.worn.shield).toBeUndefined();
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 10: Epic 3 Loot/Safe-Pocket/Weight Drawer, Minimap & Epic 4C Online Lobby UI', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await waitForRiftide(page);
+
+    // Expand Online Squad panel on picker and capture screenshot
+    await page.click('#online-toggle-btn');
+    await expect(page.locator('#online-panel .online-panel-body')).not.toHaveClass(/hidden/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate10-online-lobby.png') });
+
+    // Enter Citadel Grounds raid, open Gear & Pack drawer, and verify zero overlap with minimap
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 1, rivalCount: 2, difficulty: 'normal' });
+      api.stepTicks(8);
+    });
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#loot-drawer')).not.toHaveClass(/hidden/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate10-loot-minimap.png') });
+
+    const drawerMinimapOverlap = await page.evaluate(() => {
+      const a = document.querySelector('#loot-drawer')?.getBoundingClientRect();
+      const b = document.querySelector('#tactical-minimap')?.getBoundingClientRect();
+      if (!a || !b) return true;
+      return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    });
+    expect(drawerMinimapOverlap).toBe(false);
     expect(tracker.errors).toEqual([]);
   });
 });

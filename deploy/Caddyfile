@@ -1,0 +1,22 @@
+# Production HTTPS/WSS reverse proxy for Riftide (Epic 4D, #11).
+# Set RIFTIDE_DOMAIN (e.g. play.riftide.example) for automatic Let's Encrypt TLS.
+# Defaults upstream to riftide:8080 for Docker Compose; set RIFTIDE_UPSTREAM=127.0.0.1:8080 for bare-metal Caddy.
+{$RIFTIDE_DOMAIN:localhost} {
+	encode gzip zstd
+
+	# Lobby and dynamic raid WebSocket routes (/ws/lobby*, /ws/raid/*)
+	@ws path /ws/lobby /ws/lobby/* /ws/raid/*
+	handle @ws {
+		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080}
+	}
+
+	# API health and server-info endpoints (/api/*)
+	handle /api/* {
+		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080}
+	}
+
+	# Static web client
+	handle {
+		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080}
+	}
+}

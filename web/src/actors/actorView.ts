@@ -64,7 +64,14 @@ interface ActorViewRecord {
   frozenPose: MovePose | null;
   koElapsed: number;
   lastSeenFrame: number;
+  corrOx: number;
+  corrOy: number;
+  corrOz: number;
+  corrOyaw: number;
 }
+
+const CORRECTION_BLEND_DURATION = 6 / 60; // 0.10s (poses/net.json view.blend_ticks = 6)
+const CORRECTION_SNAP_DIST_SQ = 4.0; // 2.0m^2 (poses/net.json view.snap_m = 2.0)
 
 export type HitstopTier = 'light' | 'heavy' | 'break';
 
@@ -315,6 +322,35 @@ export class ActorViewManager {
     this.heroId = heroId;
   }
 
+  public applyCorrections(
+    corrections: ReadonlyArray<{ actor: number; dx: number; dy: number; dz: number; dyaw: number }>
+  ): void {
+    for (const c of corrections) {
+      const rec = this.records.get(c.actor);
+      if (!rec) continue;
+      rec.corrOx += c.dx;
+      rec.corrOy += c.dy;
+      rec.corrOz += c.dz;
+      rec.corrOyaw += c.dyaw;
+      const distSq = rec.corrOx * rec.corrOx + rec.corrOy * rec.corrOy + rec.corrOz * rec.corrOz;
+      if (distSq > CORRECTION_SNAP_DIST_SQ) {
+        rec.corrOx = 0;
+        rec.corrOy = 0;
+        rec.corrOz = 0;
+        rec.corrOyaw = 0;
+      }
+    }
+  }
+
+  public clearCorrections(): void {
+    for (const rec of this.records.values()) {
+      rec.corrOx = 0;
+      rec.corrOy = 0;
+      rec.corrOz = 0;
+      rec.corrOyaw = 0;
+    }
+  }
+
   /**
    * Epic 1 hook: Assigns a cosmetic skin identifier to an actor without affecting equipment stats.
    * Full skin catalog & material/mesh overrides plug in cleanly in Epic 7.
@@ -471,6 +507,10 @@ export class ActorViewManager {
       frozenPose: null,
       koElapsed: 0,
       lastSeenFrame: this.syncFrame,
+      corrOx: 0,
+      corrOy: 0,
+      corrOz: 0,
+      corrOyaw: 0,
     };
     this.records.set(actor.id, rec);
     return rec;
@@ -545,9 +585,32 @@ export class ActorViewManager {
         this.syncPlayerWeapon(rec, actor, playerWeapons.get(actor.id) ?? '', false);
       }
 
+      // Decay misprediction rollback smoothing offsets linearly over 0.10s (poses/net.json blend_ticks = 6)
+      if (rec.corrOx !== 0 || rec.corrOy !== 0 || rec.corrOz !== 0 || rec.corrOyaw !== 0) {
+        const decay = Math.max(0, 1 - dt / CORRECTION_BLEND_DURATION);
+        rec.corrOx *= decay;
+        rec.corrOy *= decay;
+        rec.corrOz *= decay;
+        rec.corrOyaw *= decay;
+        if (
+          Math.abs(rec.corrOx) < 1e-4 &&
+          Math.abs(rec.corrOy) < 1e-4 &&
+          Math.abs(rec.corrOz) < 1e-4 &&
+          Math.abs(rec.corrOyaw) < 1e-4
+        ) {
+          rec.corrOx = 0;
+          rec.corrOy = 0;
+          rec.corrOz = 0;
+          rec.corrOyaw = 0;
+        }
+      }
+
       // Position & facing (local +Z = forward, matches atan2(faceX, faceZ))
-      const yaw = Math.atan2(actor.faceX, actor.faceZ);
-      rec.rig.root.position.set(actor.x, actor.y, actor.z);
+      const rx = actor.x + rec.corrOx;
+      const ry = actor.y + rec.corrOy;
+      const rz = actor.z + rec.corrOz;
+      const yaw = Math.atan2(actor.faceX, actor.faceZ) + rec.corrOyaw;
+      rec.rig.root.position.set(rx, ry, rz);
       rec.rig.root.rotation.set(0, yaw, 0);
 
       // Update KO fall animation
@@ -555,6 +618,21 @@ export class ActorViewManager {
         rec.koElapsed += dt;
       } else {
         rec.koElapsed = 0;
+      }
+
+      // Early LOS occlusion + camera frustum culling BEFORE pose/rig math for offscreen/unseen actors
+      const alpha = isHero ? 1.0 : rec.visible ? rec.alpha : 0;
+      let offscreen = false;
+      if (hasFrustum && !isHero) {
+        this.cullSphere.set(this.tmpPos.set(rx, ry + 1.0, rz), 1.35 * rec.rig.scale);
+        offscreen = !this.frustum.intersectsSphere(this.cullSphere);
+      }
+      const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
+      if (hidden) {
+        if (rec.gltf) rec.gltf.root.visible = false;
+        rec.lastHp = actor.hp;
+        rec.ghostHp = actor.hp;
+        continue;
       }
 
       // Update recoil pitch damping
@@ -651,19 +729,6 @@ export class ActorViewManager {
 
       applyPoseToRig(rec.rig, pose, rec.recoilPitch);
 
-      // Visibility / LOS occlusion + camera frustum culling for off-screen GLTF characters
-      const alpha = isHero ? 1.0 : rec.visible ? rec.alpha : 0;
-      let offscreen = false;
-      if (hasFrustum && !isHero) {
-        this.cullSphere.set(this.tmpPos.set(actor.x, actor.y + 1.0, actor.z), 1.35 * rec.rig.scale);
-        offscreen = !this.frustum.intersectsSphere(this.cullSphere);
-      }
-      const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
-      if (hidden) {
-        if (rec.gltf) rec.gltf.root.visible = false;
-        continue;
-      }
-
       // Hit-flash (2-frame pure white) and uninterruptible poise highlight
       const hitFlash = rec.hitFlashFrames > 0 ? 1.0 : 0.0;
       if (rec.hitFlashFrames > 0) {
@@ -674,7 +739,7 @@ export class ActorViewManager {
 
       // Prefer real rigged CC0 KayKit GLB character whenever loaded!
       if (rec.archetype && !rec.gltf) {
-        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale);
+        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale, isHero);
         if (inst) {
           inst.skinId = rec.skinId;
           this.gltfGroup.add(inst.root);
@@ -699,7 +764,8 @@ export class ActorViewManager {
           hitFlash,
           poiseGlow,
           pose.isWindup,
-          squashScale
+          squashScale,
+          { x: rx, y: ry, z: rz, yaw }
         );
       } else {
         this.rigPool.pushActor(rec.rig, rec.palette, {
@@ -726,7 +792,7 @@ export class ActorViewManager {
       // Ground contact shadow
       if (shadowCount < this.maxActors) {
         const sScale = rec.rig.scale * (actor.ko ? 1.15 : 1.0);
-        this.tmpPos.set(actor.x, 0.02, actor.z);
+        this.tmpPos.set(rx, 0.02, rz);
         this.tmpScl.set(sScale, sScale, 1);
         this.tmpMat.compose(this.tmpPos, this.flatQuat, this.tmpScl);
         this.shadowMesh.setMatrixAt(shadowCount++, this.tmpMat);
@@ -735,7 +801,7 @@ export class ActorViewManager {
       // Hero ground aim indicator & Ally/Rival player-bot ground team rings
       if (isHero && !actor.ko) {
         heroAimVisible = true;
-        this.aimGroup.position.set(actor.x, actor.y + 0.035, actor.z);
+        this.aimGroup.position.set(rx, ry + 0.035, rz);
         this.aimGroup.rotation.y = yaw;
         const meta = CLASS_META[actor.kind as PlayerClassId];
         if (meta) {
@@ -743,7 +809,7 @@ export class ActorViewManager {
         }
       } else if (!isHero && isPlayerActor && !actor.ko && teamRingCount < this.maxActors) {
         const isAllyBot = actor.team === 1;
-        this.tmpPos.set(actor.x, actor.y + 0.035, actor.z);
+        this.tmpPos.set(rx, ry + 0.035, rz);
         this.tmpScl.set(1, 1, 1);
         this.tmpMat.compose(this.tmpPos, this.tmpQuat.identity(), this.tmpScl);
         this.teamRingMesh.setMatrixAt(teamRingCount, this.tmpMat);
@@ -762,10 +828,10 @@ export class ActorViewManager {
         const ghostRatio = Math.max(ratio, Math.min(1, rec.ghostHp / actor.maxHp));
         const barW = isBoss ? 1.9 : 1.05 * Math.min(1.3, rec.rig.scale);
         const barH = isBoss ? 1.05 : 0.72;
-        const barY = actor.y + 2.15 * rec.rig.scale;
+        const barY = ry + 2.15 * rec.rig.scale;
 
         // Background bar
-        this.tmpPos.set(actor.x, barY, actor.z);
+        this.tmpPos.set(rx, barY, rz);
         this.tmpScl.set(barW + 0.08, isBoss ? 1.35 : 1.0, 1);
         this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
         this.hpBackMesh.setMatrixAt(hpCount, this.tmpMat);
@@ -775,9 +841,9 @@ export class ActorViewManager {
           const ghostW = Math.max(0.02, barW * ghostRatio);
           const ghostShift = -(barW - ghostW) * 0.5;
           this.tmpPos.set(ghostShift, 0, 0.003).applyQuaternion(camQuat);
-          this.tmpPos.x += actor.x;
+          this.tmpPos.x += rx;
           this.tmpPos.y += barY;
-          this.tmpPos.z += actor.z;
+          this.tmpPos.z += rz;
           this.tmpScl.set(ghostW, barH, 1);
           this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
           this.hpGhostMesh.setMatrixAt(hpGhostCount, this.tmpMat);
@@ -790,9 +856,9 @@ export class ActorViewManager {
         const fillW = Math.max(0.02, barW * ratio);
         const shift = -(barW - fillW) * 0.5;
         this.tmpPos.set(shift, 0, 0.006).applyQuaternion(camQuat);
-        this.tmpPos.x += actor.x;
+        this.tmpPos.x += rx;
         this.tmpPos.y += barY;
-        this.tmpPos.z += actor.z;
+        this.tmpPos.z += rz;
         this.tmpScl.set(fillW, barH, 1);
         this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
         this.hpFillMesh.setMatrixAt(hpCount, this.tmpMat);

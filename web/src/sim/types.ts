@@ -29,7 +29,7 @@ export const CLASS_META: Record<
     starterShield: '',
     starterHead: 'iron_barbute',
     starterBody: 'wardens_brigandine',
-    skills: { q: 'Leaping Strike', e: 'Sunder Break', r: 'Whirling Blade' },
+    skills: { q: 'Leaping Strike', e: 'Sovereign Slam', r: 'Whirling Blade' },
   },
   z_archer: {
     id: 'z_archer',
@@ -183,6 +183,8 @@ export const EV = {
   SEARCH_OPEN: 31,
   SEARCH_REVEAL: 32,
   SEARCH_CLOSE: 33,
+  REVIVE_END: 34,
+  PASSIVE: 35,
 } as const;
 
 export const SEAM_STATE = {
@@ -295,6 +297,10 @@ export interface ItemSlotInfo {
   tier: number;
   value: number;
   count: number;
+  maxStack?: number;
+  massG?: number;
+  foundInRaid?: boolean;
+  uid?: number;
   revealed: boolean;
 }
 
@@ -314,6 +320,8 @@ export interface ChestContainerInfo {
   z: number;
   opened: boolean;
   scanning: boolean;
+  scanningSlot?: number;
+  scanProgress?: number;
   slots: ItemSlotInfo[];
 }
 
@@ -321,12 +329,49 @@ export interface BodyContainerInfo {
   index: number;
   ownerSlot: number;
   ownerName: string;
+  isMonster?: boolean;
   team: number;
   x: number;
   z: number;
   opened: boolean;
   scanning: boolean;
+  scanningSlot?: number;
+  scanProgress?: number;
   slots: ItemSlotInfo[];
+}
+
+export interface FloorPileInfo {
+  index: number;
+  x: number;
+  z: number;
+  slots: ItemSlotInfo[];
+}
+
+export interface ActiveStatusInfo {
+  type: string;
+  permille: number;
+  ticksLeft: number;
+}
+
+export interface RaidStatusInfo {
+  tick: number;
+  raidTickEnd: number;
+  raidTicksLeft: number;
+  firstTearTick: number;
+  raidOver: boolean;
+  heroDowned: boolean;
+  heroBleedRatio: number;
+  heroBleedSeconds: number;
+  heroBeingRevivedProgress: number;
+  heroRevivingSlot: number;
+  heroRevivingProgress: number;
+  giveUpHoldTicks: number;
+  charging: boolean;
+  chargeLevel: number;
+  chargeProgress: number;
+  precisionStacks: number;
+  camoTicks: number;
+  statuses: ActiveStatusInfo[];
 }
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
@@ -360,6 +405,8 @@ export interface PlayerRosterEntry {
   maxHp: number;
   alive: boolean;
   downed: boolean;
+  bleedRatio?: number;
+  reviveProgress?: number;
   extracted: boolean;
   botGoal: string;
   x: number;
@@ -368,11 +415,55 @@ export interface PlayerRosterEntry {
 
 export interface HeroInventoryInfo {
   worn: Record<string, string>; // slotName -> itemName
+  wornItems?: Record<string, ItemSlotInfo>;
   bag: ItemSlotInfo[];
+  bagSlots?: number;
+  safeSlot?: number;
   potions: number;
   damagePermille: number;
   armourPermille: number;
   haulValue: number;
+  carriedGrams?: number;
+  weightLimitGrams?: number;
+  weightCapGrams?: number;
+  bulkPoints?: number;
+  runPermille?: number;
+  walkPermille?: number;
+  staminaRegenPermille?: number;
+  encumbrance?: 'light' | 'medium' | 'heavy' | 'overweight';
+}
+
+export interface NetCorrection {
+  actor: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  dyaw: number;
+}
+
+export interface NetRaidStatus {
+  active: boolean;
+  ready: boolean;
+  dropped: boolean;
+  stalled: boolean;
+  localActor: number;
+  presentTick: number;
+  confirmedTick: number;
+  floor: string;
+  rttMs: number;
+  mismatches: number;
+  resyncs: number;
+  snapshots: number;
+  retracts: number;
+  corrections: NetCorrection[];
+  players: Array<{ actor: number; slot: number; team: number; name: string }>;
+}
+
+export interface NetOutboundFrame {
+  peer: number;
+  channel: number;
+  disconnect: boolean;
+  bytes: Uint8Array;
 }
 
 export interface FrameInput {
@@ -410,6 +501,8 @@ export interface SimBridge {
   getSeams(): SeamInfo[];
   getChestInfo(heroId: number, chestIdx: number): ChestContainerInfo;
   getBodies(heroId: number): BodyContainerInfo[];
+  getPiles(): FloorPileInfo[];
+  getRaidStatus(heroId: number): RaidStatusInfo;
   getPlayers(): PlayerRosterEntry[];
   getHeroInventory(heroId: number): HeroInventoryInfo;
   getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number };
@@ -417,4 +510,23 @@ export interface SimBridge {
   getMoveName(moveId: number): string;
   getKindName(kindId: number): string;
   runReplayScript(scriptJson: string): { tick: number; checksum: string; ok: boolean; error: string };
+  // Epic 4C: Netcode WASM hooks (ClientSession, EventLedger, Lobby/Account codecs)
+  netSetTimeUs?(nowUs: number): void;
+  netOnConnected?(peerId: number): void;
+  netOnDisconnected?(peerId: number): void;
+  netOnPacket?(peerId: number, channel: number, bytes: Uint8Array): void;
+  netSetRttMs?(peerId: number, rttMs: number): void;
+  netPopOutbound?(): NetOutboundFrame | null;
+  netEncodeHello?(name: string, joinCode: string): Uint8Array;
+  netEncodeLobbyRequest?(req: Record<string, unknown>): Uint8Array;
+  netDecodeLobbyMessage?(bytes: Uint8Array): Record<string, unknown>;
+  netRaidJoin?(host: string, port: number, ticket: string): number;
+  netRaidLoaded?(): boolean;
+  netRaidQuit?(): boolean;
+  netRaidClose?(): void;
+  netRaidAdvance?(
+    input: FrameInput,
+    raidAction?: { op: number; place: number; index: number; slot: number; seam: number; count: number } | null
+  ): number;
+  netRaidStatus?(): NetRaidStatus;
 }

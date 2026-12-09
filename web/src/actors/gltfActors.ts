@@ -226,7 +226,8 @@ export class GltfActorLibrary {
   public instantiate(
     archetype: KayKitArchetype,
     isHero: boolean,
-    actorScale: number
+    actorScale: number,
+    isLocalHero = isHero
   ): GltfActorInstance | null {
     const tpl = this.templates.get(archetype);
     if (!tpl) {
@@ -276,7 +277,8 @@ export class GltfActorLibrary {
         obj.visible = false; // Passive carry: hide nocked arrow until actively drawing/shooting!
       }
       if (!(obj instanceof THREE.Mesh)) return;
-      obj.castShadow = obj instanceof THREE.SkinnedMesh;
+      // Avoid 15K-tri shadow-pass skinning on non-local heroic bots (they already have grounded contact shadow discs)
+      obj.castShadow = obj instanceof THREE.SkinnedMesh && (!isHeroic || isLocalHero);
       obj.receiveShadow = true;
       obj.frustumCulled = false;
 
@@ -349,7 +351,7 @@ export class GltfActorLibrary {
         materials.push(mat);
       }
 
-      if (obj instanceof THREE.SkinnedMesh && this.outlineMat && (isHero || archetype === 'barbarian')) {
+      if (obj instanceof THREE.SkinnedMesh && this.outlineMat && (isLocalHero || archetype === 'barbarian')) {
         skinnedToOutline.push(obj);
       }
     });
@@ -502,10 +504,14 @@ export function syncGltfActor(
   hitFlash: number,
   poiseGlow: number,
   isWindup: boolean,
-  squashScale: { xz: number; y: number }
+  squashScale: { xz: number; y: number },
+  renderTransform?: { x: number; y: number; z: number; yaw: number }
 ): void {
-  const yaw = Math.atan2(actor.faceX, actor.faceZ);
-  inst.root.position.set(actor.x, actor.y, actor.z);
+  const rx = renderTransform ? renderTransform.x : actor.x;
+  const ry = renderTransform ? renderTransform.y : actor.y;
+  const rz = renderTransform ? renderTransform.z : actor.z;
+  const yaw = renderTransform ? renderTransform.yaw : Math.atan2(actor.faceX, actor.faceZ);
+  inst.root.position.set(rx, ry, rz);
   inst.root.rotation.set(0, yaw, 0);
   inst.root.scale.set(squashScale.xz, squashScale.y, squashScale.xz);
 

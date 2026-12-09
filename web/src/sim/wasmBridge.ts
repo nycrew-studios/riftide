@@ -9,12 +9,16 @@ import {
   type BotSpawnSpec,
   type ChestContainerInfo,
   type DebugShape,
+  type FloorPileInfo,
   type FrameInput,
   type HazardSnapshot,
   type HeroInventoryInfo,
+  type NetOutboundFrame,
+  type NetRaidStatus,
   type PlayerClassId,
   type PlayerRosterEntry,
   type ProjectileSnapshot,
+  type RaidStatusInfo,
   type SeamInfo,
   type ShapeKind,
   type SimBridge,
@@ -85,7 +89,44 @@ interface CombatCoreModule {
   _cc_raid_outcome(heroId: number): number;
   _cc_players_json(): number;
   _cc_bodies_json(heroId: number): number;
+  _cc_piles_json(): number;
+  _cc_raid_status_json(heroId: number): number;
   _cc_run_replay(scriptPtr: number): number;
+
+  // Epic 4C: Netcode WASM exports
+  _cc_net_set_time_us(nowUs: number): void;
+  _cc_net_on_connected(peerId: number): void;
+  _cc_net_on_disconnected(peerId: number): void;
+  _cc_net_on_packet(peerId: number, channel: number, ptr: number, len: number): void;
+  _cc_net_set_rtt_ms(peerId: number, rttMs: number): void;
+  _cc_net_pop_outbound(): number;
+  _cc_net_out_peer(): number;
+  _cc_net_out_channel(): number;
+  _cc_net_out_disconnect(): number;
+  _cc_net_out_ptr(): number;
+  _cc_net_out_len(): number;
+  _cc_net_codec_ptr(): number;
+  _cc_net_encode_hello(namePtr: number, codePtr: number): number;
+  _cc_net_encode_lobby_json(jsonPtr: number): number;
+  _cc_net_decode_lobby_msg(ptr: number, len: number): number;
+  _cc_net_raid_join(hostPtr: number, port: number, ticketPtr: number): number;
+  _cc_net_raid_loaded(): number;
+  _cc_net_raid_quit(): number;
+  _cc_net_raid_close(): void;
+  _cc_net_raid_advance(
+    moveX: number,
+    moveZ: number,
+    aimYaw: number,
+    cmdMask: number,
+    hasRaidAction: number,
+    op: number,
+    place: number,
+    index: number,
+    slot: number,
+    seam: number,
+    count: number
+  ): number;
+  _cc_net_raid_status_json(): number;
 }
 
 type ModuleFactory = (opts?: Record<string, unknown>) => Promise<CombatCoreModule>;
@@ -142,24 +183,78 @@ class WasmSimBridge implements SimBridge {
   private mod: CombatCoreModule;
   private moveNameCache = new Map<number, string>();
   private kindNameCache = new Map<number, string>();
+  private scratchPtr = 0;
+  private scratchCap = 0;
+  private scratchOffset = 0;
 
   constructor(mod: CombatCoreModule) {
     this.mod = mod;
     this.ready = true;
   }
 
-  private withCString<T>(text: string, fn: (ptr: number) => T): T {
-    const byteLen = this.mod.lengthBytesUTF8(text) + 1;
+  private ensureScratch(bytes: number): number {
+    if (bytes <= this.scratchCap && this.scratchPtr !== 0) {
+      return this.scratchPtr;
+    }
+    const nextCap = Math.max(16384, Math.ceil(bytes / 4096) * 4096);
+    const nextPtr = this.mod._malloc(nextCap);
+    if (nextPtr === 0) {
+      throw new Error(`WASM _malloc(${nextCap}) failed`);
+    }
+    if (this.scratchPtr !== 0) {
+      this.mod._free(this.scratchPtr);
+    }
+    this.scratchPtr = nextPtr;
+    this.scratchCap = nextCap;
+    return this.scratchPtr;
+  }
+
+  private withScratch<T>(byteLen: number, fn: (ptr: number) => T): T {
+    if (byteLen <= 0) {
+      return fn(0);
+    }
+    const aligned = (byteLen + 7) & ~7;
+    if (aligned > 65536) {
+      const ptr = this.mod._malloc(byteLen);
+      if (ptr === 0) {
+        throw new Error(`WASM _malloc(${byteLen}) failed`);
+      }
+      try {
+        return fn(ptr);
+      } finally {
+        this.mod._free(ptr);
+      }
+    }
+    if (this.scratchOffset === 0) {
+      this.ensureScratch(aligned);
+    }
+    if (this.scratchPtr !== 0 && this.scratchOffset + aligned <= this.scratchCap) {
+      const prevOffset = this.scratchOffset;
+      const ptr = this.scratchPtr + prevOffset;
+      this.scratchOffset = prevOffset + aligned;
+      try {
+        return fn(ptr);
+      } finally {
+        this.scratchOffset = prevOffset;
+      }
+    }
     const ptr = this.mod._malloc(byteLen);
     if (ptr === 0) {
       throw new Error(`WASM _malloc(${byteLen}) failed`);
     }
     try {
-      this.mod.stringToUTF8(text, ptr, byteLen);
       return fn(ptr);
     } finally {
       this.mod._free(ptr);
     }
+  }
+
+  private withCString<T>(text: string, fn: (ptr: number) => T): T {
+    const byteLen = this.mod.lengthBytesUTF8(text) + 1;
+    return this.withScratch(byteLen, (ptr) => {
+      this.mod.stringToUTF8(text, ptr, byteLen);
+      return fn(ptr);
+    });
   }
 
   private lastError(): string {
@@ -483,6 +578,16 @@ class WasmSimBridge implements SimBridge {
     return JSON.parse(text) as BodyContainerInfo[];
   }
 
+  getPiles(): FloorPileInfo[] {
+    const text = this.mod.UTF8ToString(this.mod._cc_piles_json());
+    return JSON.parse(text) as FloorPileInfo[];
+  }
+
+  getRaidStatus(heroId: number): RaidStatusInfo {
+    const text = this.mod.UTF8ToString(this.mod._cc_raid_status_json(heroId | 0));
+    return JSON.parse(text) as RaidStatusInfo;
+  }
+
   getPlayers(): PlayerRosterEntry[] {
     const text = this.mod.UTF8ToString(this.mod._cc_players_json());
     return JSON.parse(text) as PlayerRosterEntry[];
@@ -524,6 +629,126 @@ class WasmSimBridge implements SimBridge {
       ok: boolean;
       error: string;
     };
+  }
+
+  // ---- Epic 4C: Netcode WASM Bridge ----
+
+  netSetTimeUs(nowUs: number): void {
+    this.mod._cc_net_set_time_us(nowUs);
+  }
+
+  netOnConnected(peerId: number): void {
+    this.mod._cc_net_on_connected(peerId | 0);
+  }
+
+  netOnDisconnected(peerId: number): void {
+    this.mod._cc_net_on_disconnected(peerId | 0);
+  }
+
+  netOnPacket(peerId: number, channel: number, bytes: Uint8Array): void {
+    const len = bytes.byteLength;
+    this.withScratch(len, (ptr) => {
+      if (len > 0 && ptr !== 0) {
+        this.mod.HEAPU8.set(bytes, ptr);
+      }
+      this.mod._cc_net_on_packet(peerId | 0, channel | 0, ptr, len | 0);
+    });
+  }
+
+  netSetRttMs(peerId: number, rttMs: number): void {
+    this.mod._cc_net_set_rtt_ms(peerId | 0, rttMs | 0);
+  }
+
+  netPopOutbound(): NetOutboundFrame | null {
+    if (!this.mod._cc_net_pop_outbound()) {
+      return null;
+    }
+    const peer = this.mod._cc_net_out_peer();
+    const channel = this.mod._cc_net_out_channel();
+    const disconnect = this.mod._cc_net_out_disconnect() !== 0;
+    const ptr = this.mod._cc_net_out_ptr();
+    const len = this.mod._cc_net_out_len();
+    const bytes = len > 0 && ptr !== 0 ? this.mod.HEAPU8.slice(ptr, ptr + len) : new Uint8Array(0);
+    return { peer, channel, disconnect, bytes };
+  }
+
+  netEncodeHello(name: string, joinCode: string): Uint8Array {
+    const len = this.withCString(name, (nPtr) =>
+      this.withCString(joinCode, (cPtr) => this.mod._cc_net_encode_hello(nPtr, cPtr))
+    );
+    if (len <= 0) {
+      throw new Error(`cc_net_encode_hello failed: ${this.lastError()}`);
+    }
+    const ptr = this.mod._cc_net_codec_ptr();
+    return this.mod.HEAPU8.slice(ptr, ptr + len);
+  }
+
+  netEncodeLobbyRequest(req: Record<string, unknown>): Uint8Array {
+    const len = this.withCString(JSON.stringify(req), (ptr) =>
+      this.mod._cc_net_encode_lobby_json(ptr)
+    );
+    if (len <= 0) {
+      throw new Error(`cc_net_encode_lobby_json failed: ${this.lastError()}`);
+    }
+    const ptr = this.mod._cc_net_codec_ptr();
+    return this.mod.HEAPU8.slice(ptr, ptr + len);
+  }
+
+  netDecodeLobbyMessage(bytes: Uint8Array): Record<string, unknown> {
+    const len = bytes.byteLength;
+    return this.withScratch(len, (ptr) => {
+      if (len > 0 && ptr !== 0) {
+        this.mod.HEAPU8.set(bytes, ptr);
+      }
+      const text = this.mod.UTF8ToString(this.mod._cc_net_decode_lobby_msg(ptr, len | 0));
+      return JSON.parse(text) as Record<string, unknown>;
+    });
+  }
+
+  netRaidJoin(host: string, port: number, ticket: string): number {
+    const peerId = this.withCString(host, (hPtr) =>
+      this.withCString(ticket, (tPtr) => this.mod._cc_net_raid_join(hPtr, port | 0, tPtr))
+    );
+    if (peerId <= 0) {
+      throw new Error(`cc_net_raid_join failed: ${this.lastError()}`);
+    }
+    return peerId;
+  }
+
+  netRaidLoaded(): boolean {
+    return this.mod._cc_net_raid_loaded() !== 0;
+  }
+
+  netRaidQuit(): boolean {
+    return this.mod._cc_net_raid_quit() !== 0;
+  }
+
+  netRaidClose(): void {
+    this.mod._cc_net_raid_close();
+  }
+
+  netRaidAdvance(
+    input: FrameInput,
+    raidAction?: { op: number; place: number; index: number; slot: number; seam: number; count: number } | null
+  ): number {
+    return this.mod._cc_net_raid_advance(
+      input.moveX,
+      input.moveZ,
+      input.aimYaw,
+      input.cmdMask >>> 0,
+      raidAction ? 1 : 0,
+      raidAction ? raidAction.op | 0 : 0,
+      raidAction ? raidAction.place | 0 : -1,
+      raidAction ? raidAction.index | 0 : 0,
+      raidAction ? raidAction.slot | 0 : -1,
+      raidAction ? raidAction.seam | 0 : -1,
+      raidAction ? raidAction.count | 0 : 0
+    );
+  }
+
+  netRaidStatus(): NetRaidStatus {
+    const text = this.mod.UTF8ToString(this.mod._cc_net_raid_status_json());
+    return JSON.parse(text) as NetRaidStatus;
   }
 }
 

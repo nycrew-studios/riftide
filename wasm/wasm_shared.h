@@ -1,0 +1,48 @@
+// Shared internal bridge between combat_wasm.cpp (offline/sim snapshot ABI)
+// and net_wasm.cpp (Epic 4C ClientSession, EventLedger & Lobby codecs).
+#pragma once
+
+#include "combat/events.h"
+#include "combat/replay.h"
+#include "combat/world.h"
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#define CC_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+#define CC_EXPORT
+#endif
+
+namespace cc_wasm {
+
+struct RosterEntry {
+	int actor_id = -1;
+	int player_slot = -1;
+	int team = 1;
+	bool is_bot = false;
+	std::string bot_level;
+	std::string kind;
+	std::string name;
+};
+
+// Stored by cc_init_poses for net::make_hello, net::pin_text, and net::ClientSession.
+const combat::PoseTexts &pose_texts();
+const std::string &merchants_text();
+bool poses_initialized();
+
+// Active world pointer: points to ClientSession::world() when online raid is active, else offline g_world.
+void set_online_world(const combat::World *world, int hero_actor_id, int hero_player_slot,
+		const std::vector<RosterEntry> &roster);
+void clear_online_world();
+
+// Refresh flat float buffers (actors, projectiles, hazards, shapes) from active world,
+// and write events from an explicit list (e.g. EventLedger drained events).
+void snapshot_active_world();
+void write_events_buffer(const combat::World &w, const std::vector<combat::Event> &events);
+void set_last_error(const std::string &err);
+
+} // namespace cc_wasm

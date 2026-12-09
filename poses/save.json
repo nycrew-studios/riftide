@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "notes": "The online save's fields (#684, docs/architecture-online.md section 11; netcode/include/net/saves.h). One row a field: adding a saved thing is one row here, and a field added later appears in every existing save with its default at the next load. The server writes saves/<name>.json; its header (version, name, created, last_seen) and escrow (null, or the kit while a raid holds it: {raid_id, kit}) are not rows. version: a stage 1 save of another version is moved aside, not migrated. Kinds: int; id_list (ids_from: a poses/ file's list, or files' lists, of ids or {id}); item_list (items {id, fir} or null, at most capacity_from); kit ({worn: {slot: item or null}, bag: [item or null] at most capacity_from, belt: [counts]}, the worn slots slots_from). choice (#874): one of values, a list of names; the lobby's profile message changes it. A choice with classes_from (#1003) is the save's class: the classes' ids are its values, the first its default; a new save's kit is its class's starting_kit, and the kit's worn weapon follows the class (netcode/include/net/saves.h). default_from reads the default from a poses/ file; a kit's is item ids. name_list (#1269): player names, sorted, each once; friends, requests_in (who asked this player) and requests_out (whom they asked) are the lobby's friends system's, changed by its friend_request, friend_accept, friend_decline and friend_remove messages only. stash's capacity_from is stash.json's max_slots, every slot a save may grow into; the slots it may use are raid.json's stash_slots and each upgrade it made (stash_upgrades, #1999). Phase 5 (#626) changes gold, stash, level, xp, skill_points and skills; phase 3 stores them. A row with per ({file, key}: a poses/ file's list of ids or {id}) is one row an id, its name's {id} the id: spent_{id} (gold spent with a vendor, #1996) and rep_{id} (reputation with it, #1998) for each of merchants.json's merchants, so a vendor added there has its rows. The rows the server's code reads by name are listed in netcode/include/net/save_rows.h, and the server refuses a save.json without one of them (#2081). skills_epoch (skills_v2 step 5, docs/research/skill-loadout.md 6.6): a new save starts at skills/rules.json's skills_epoch; at every load a save below it (or without the row) has skills and skill_bar cleared and its skill_points refunded, gold, stash and kit kept, so re-authored trees leave no old build; an unknown id in skills or skill_bar (a retired node) is dropped at load, never a reason to move the save aside.",
+  "version": 1,
+  "fields": [
+    {"name": "gold", "kind": "int", "default_from": {"file": "items.json", "key": "starting_gold"}},
+    {"name": "stash", "kind": "item_list", "default": [], "ids_from": {"file": "items.json", "key": "items"},
+     "capacity_from": {"file": "stash.json", "key": "max_slots"}},
+    {"name": "kit", "kind": "kit", "default": {"worn": {}, "bag": [], "belt": []},
+     "ids_from": {"file": "items.json", "key": "items"}, "capacity_from": {"file": "raid.json", "key": "bag_slots"},
+     "slots_from": {"file": "raid.json", "key": "worn_slots"}},
+    {"name": "level", "kind": "int", "default": 1},
+    {"name": "xp", "kind": "int", "default": 0},
+    {"name": "skill_points", "kind": "int", "default": 0},
+    {"name": "skills", "kind": "id_list", "default": [],
+     "ids_from": {"files": ["skills/swordmaster.json", "skills/wizard.json", "skills/archer.json", "skills/assassin.json", "skills/spear.json"], "key": "nodes"}},
+    {"name": "skill_bar", "kind": "id_list", "slots": 5, "default": ["", "", "", "", ""],
+     "ids_from": {"files": ["skills/swordmaster.json", "skills/wizard.json", "skills/archer.json", "skills/assassin.json", "skills/spear.json"], "key": "nodes"}},
+    {"name": "skills_epoch", "kind": "int", "default_from": {"file": "skills/rules.json", "key": "skills_epoch"}},
+    {"name": "body", "kind": "choice", "values": ["female", "male"], "default": "female"},
+    {"name": "class", "kind": "choice", "classes_from": {"file": "expedition/classes.json", "key": "classes"}},
+    {"name": "friends", "kind": "name_list", "default": []},
+    {"name": "requests_in", "kind": "name_list", "default": []},
+    {"name": "requests_out", "kind": "name_list", "default": []},
+    {"name": "spent_{id}", "kind": "int", "default": 0, "per": {"file": "merchants.json", "key": "merchants"}},
+    {"name": "rep_{id}", "kind": "int", "default": 0, "per": {"file": "merchants.json", "key": "merchants"}},
+    {"name": "stash_upgrades", "kind": "int", "default": 0}
+  ]
+}

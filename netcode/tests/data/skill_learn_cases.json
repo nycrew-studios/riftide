@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "notes": "The skill-learning cases both copies of the tree rules run (docs/research/skill-loadout.md 6.6): netcode/tests/skill_learn_cases_test.cpp (the server's net::change_skill), game/tests/skill_learn_cases_test.gd (the offline SkillGates) and tools/skills/tests/test_learn_cases.py (the tree checker's gates), so the three cannot drift. The tree and rules are inline, so re-authoring poses/skills never changes a case. A case: points earned (level 1 x points), learned before, op learn or unlearn (id \"\" unlearns the whole path), id; refusal \"\" (done, learned becomes learned_after, in that order) or the exact words, learned untouched. rules.caps holds rules.json's seven caps (skills_v2 step 7 and the #2069 review's increase cap; the per-hit caps the sim applies, checked by every reader); there is no build damage budget (2026-11-29, Pablo; docs/decisions.md).",
+  "rules": {
+    "node_points": 1, "row_gate": "previous_row", "ultimate_gate_points": 4,
+    "caps": { "hit_damage_bonus_permille": 300, "damage_taken_floor_permille": 800, "cooldown_floor_permille": 700, "cost_floor_permille": 700, "speed_bonus_permille": 250, "reach_bonus_permille": 300, "increase_cap_permille": 500 }
+  },
+  "tree": {
+    "schema": 2,
+    "id": "case",
+    "root": {"id": "case_root", "base_moves": ["m_light"]},
+    "trees": [
+      { "id": "t_alpha", "name": "Alpha", "identity": "Case tree" },
+      { "id": "t_beta", "name": "Beta", "identity": "Case tree" }
+    ],
+    "nodes": [
+      { "id": "a_strike", "name": "Alpha Strike", "tree": "t_alpha", "type": "active", "role": "damage", "move": "m_strike", "row": 0, "col": 2 },
+      { "id": "a_guard", "name": "Alpha Guard", "tree": "t_alpha", "type": "passive", "row": 0, "col": 0 },
+      { "id": "a_edge", "name": "Alpha Edge", "tree": "t_alpha", "type": "upgrade", "parent": "a_strike", "row": 1, "col": 2 },
+      { "id": "a_bolt", "name": "Alpha Bolt", "tree": "t_alpha", "type": "active", "role": "cc", "move": "m_bolt", "row": 1, "col": 0 },
+      { "id": "a_focus", "name": "Alpha Focus", "tree": "t_alpha", "type": "passive", "row": 1, "col": 4 },
+      { "id": "a_will", "name": "Alpha Will", "tree": "t_alpha", "type": "passive", "row": 2, "col": 1 },
+      { "id": "a_crown", "name": "Alpha Crown", "tree": "t_alpha", "type": "ultimate", "row": 3, "col": 2 },
+      { "id": "b_rush", "name": "Beta Rush", "tree": "t_beta", "type": "active", "role": "damage", "move": "m_rush", "row": 0, "col": 2 },
+      { "id": "b_reach", "name": "Beta Reach", "tree": "t_beta", "type": "upgrade", "parent": "b_rush", "row": 1, "col": 2 }
+    ],
+    "parked": []
+  },
+  "cases": [
+    { "name": "row 0 is open", "op": "learn", "id": "a_strike", "points": 1, "learned": [], "refusal": "", "learned_after": ["a_strike"] },
+    { "name": "row 1 needs a learned node in row 0", "op": "learn", "id": "a_bolt", "points": 1, "learned": [], "refusal": "Learn a skill in row 1 of Alpha first." },
+    { "name": "the row gate counts its own tree only", "op": "learn", "id": "a_bolt", "points": 2, "learned": ["b_rush"], "refusal": "Learn a skill in row 1 of Alpha first." },
+    { "name": "any row-0 node opens row 1", "op": "learn", "id": "a_bolt", "points": 2, "learned": ["a_guard"], "refusal": "", "learned_after": ["a_guard", "a_bolt"] },
+    { "name": "an upgrade needs its parent, checked before the row gate", "op": "learn", "id": "a_edge", "points": 1, "learned": [], "refusal": "Learn Alpha Strike first." },
+    { "name": "an upgrade needs its parent even with the row open", "op": "learn", "id": "a_edge", "points": 2, "learned": ["a_guard"], "refusal": "Learn Alpha Strike first." },
+    { "name": "an upgrade under its learned parent", "op": "learn", "id": "a_edge", "points": 2, "learned": ["a_strike"], "refusal": "", "learned_after": ["a_strike", "a_edge"] },
+    { "name": "the ultimate one point short", "op": "learn", "id": "a_crown", "points": 4, "learned": ["a_strike", "a_edge", "a_will"], "refusal": "Spend 4 points in Alpha first (3 now)." },
+    { "name": "the other tree's points do not count", "op": "learn", "id": "a_crown", "points": 5, "learned": ["a_strike", "a_edge", "a_will", "b_rush"], "refusal": "Spend 4 points in Alpha first (3 now)." },
+    { "name": "the ultimate at its gate", "op": "learn", "id": "a_crown", "points": 5, "learned": ["a_strike", "a_edge", "a_focus", "a_will"], "refusal": "", "learned_after": ["a_strike", "a_edge", "a_focus", "a_will", "a_crown"] },
+    { "name": "the ultimate needs the row above too", "op": "learn", "id": "a_crown", "points": 5, "learned": ["a_strike", "a_edge", "a_focus", "a_guard"], "refusal": "Learn a skill in row 3 of Alpha first." },
+    { "name": "no point left", "op": "learn", "id": "a_guard", "points": 1, "learned": ["a_strike"], "refusal": "Not enough skill points (need 1, have 0)." },
+    { "name": "already learned", "op": "learn", "id": "a_strike", "points": 2, "learned": ["a_strike"], "refusal": "Already learned." },
+    { "name": "an unknown id", "op": "learn", "id": "nope", "points": 1, "learned": [], "refusal": "No such teaching." },
+    { "name": "unlearn a row-0 node a row-1 node stands on", "op": "unlearn", "id": "a_strike", "points": 2, "learned": ["a_strike", "a_bolt"], "refusal": "Unlearn Alpha Bolt first." },
+    { "name": "unlearn a row-0 node while another holds the row", "op": "unlearn", "id": "a_strike", "points": 3, "learned": ["a_strike", "a_guard", "a_bolt"], "refusal": "", "learned_after": ["a_guard", "a_bolt"] },
+    { "name": "unlearn a parent under its upgrade", "op": "unlearn", "id": "a_strike", "points": 3, "learned": ["a_strike", "a_guard", "a_edge"], "refusal": "Unlearn Alpha Edge first." },
+    { "name": "unlearn names every node it would strand, in tree order", "op": "unlearn", "id": "a_strike", "points": 3, "learned": ["a_strike", "a_bolt", "a_edge"], "refusal": "Unlearn Alpha Edge and Alpha Bolt first." },
+    { "name": "unlearn below the ultimate's gate", "op": "unlearn", "id": "a_focus", "points": 5, "learned": ["a_strike", "a_edge", "a_focus", "a_will", "a_crown"], "refusal": "Unlearn Alpha Crown first." },
+    { "name": "unlearn above the ultimate's gate", "op": "unlearn", "id": "a_guard", "points": 6, "learned": ["a_strike", "a_guard", "a_edge", "a_focus", "a_will", "a_crown"], "refusal": "", "learned_after": ["a_strike", "a_edge", "a_focus", "a_will", "a_crown"] },
+    { "name": "unlearn the ultimate itself", "op": "unlearn", "id": "a_crown", "points": 5, "learned": ["a_strike", "a_edge", "a_focus", "a_will", "a_crown"], "refusal": "", "learned_after": ["a_strike", "a_edge", "a_focus", "a_will"] },
+    { "name": "unlearn a node not learned", "op": "unlearn", "id": "a_guard", "points": 2, "learned": ["a_strike"], "refusal": "Not learned." },
+    { "name": "unlearn an unknown id", "op": "unlearn", "id": "nope", "points": 1, "learned": [], "refusal": "No such teaching." },
+    { "name": "unlearn everything", "op": "unlearn", "id": "", "points": 2, "learned": ["a_strike", "b_rush"], "refusal": "", "learned_after": [] },
+    { "name": "unlearn everything with nothing learned", "op": "unlearn", "id": "", "points": 1, "learned": [], "refusal": "Nothing to unlearn." }
+  ]
+}

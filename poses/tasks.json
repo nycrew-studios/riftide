@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "notes": "#1998, decided (docs/design/economy-plan.md 4.7): trader task chains are the season goal. Each vendor's tasks are done in order, one at a time; a task is a contract's goal (poses/contracts.json's kinds) with a fixed target, and pays rep (3 to 10, reputation with its vendor first) and item, unmarked into the stash's first free slot (with the stash full it waits, done, for a settle with room). Provisional until a playtest.",
+  "vendors": {
+    "garran_flint": [
+      {"id": "garran_1", "title": "Clear the stairs: kill 10 grunts", "kind": "kill", "what": "grunt", "n": 10, "rep": 3, "item": "healing_potion"},
+      {"id": "garran_2", "title": "Break their best: kill 4 elite grunts", "kind": "kill", "what": "grunt_elite", "n": 4, "rep": 5, "item": "silver_chalice"},
+      {"id": "garran_3", "title": "Prove it on a rival: kill 2 players", "kind": "players", "n": 2, "rep": 7, "item": "gilded_seal"},
+      {"id": "garran_4", "title": "Bring down 3 remnant bulwarks", "kind": "kill", "what": "remnant_bulwark", "n": 3, "rep": 10, "item": "bell_relic"}
+    ],
+    "seren_vey": [
+      {"id": "seren_1", "title": "Tear a seam", "kind": "seams", "n": 1, "rep": 3, "item": "healing_potion"},
+      {"id": "seren_2", "title": "Snuff 3 lamplighters", "kind": "kill", "what": "lamplighter", "n": 3, "rep": 5, "item": "silver_chalice"},
+      {"id": "seren_3", "title": "Tear 5 seams", "kind": "seams", "n": 5, "rep": 7, "item": "gilded_seal"},
+      {"id": "seren_4", "title": "Kill 2 bellwardens", "kind": "kill", "what": "bellwarden", "n": 2, "rep": 10, "item": "bell_relic"}
+    ],
+    "mara_thorn": [
+      {"id": "mara_1", "title": "Extract twice", "kind": "extract", "n": 2, "rep": 3, "item": "healing_potion"},
+      {"id": "mara_2", "title": "Thin the wretches: kill 8", "kind": "kill", "what": "wretch", "n": 8, "rep": 5, "item": "silver_chalice"},
+      {"id": "mara_3", "title": "Extract 5 times", "kind": "extract", "n": 5, "rep": 7, "item": "gilded_seal"},
+      {"id": "mara_4", "title": "Kill 4 players", "kind": "players", "n": 4, "rep": 10, "item": "bell_relic"}
+    ],
+    "hob_tallow": [
+      {"id": "hob_1", "title": "Bring home a valuable found in raid", "kind": "extract_fir", "what": "valuable", "n": 1, "rep": 3, "item": "healing_potion"},
+      {"id": "hob_2", "title": "Extract 3 times", "kind": "extract", "n": 3, "rep": 5, "item": "silver_chalice"},
+      {"id": "hob_3", "title": "Bring home valuables found in raid 4 times", "kind": "extract_fir", "what": "valuable", "n": 4, "rep": 7, "item": "gilded_seal"},
+      {"id": "hob_4", "title": "Extract 10 times", "kind": "extract", "n": 10, "rep": 10, "item": "bell_relic"}
+    ]
+  }
+}

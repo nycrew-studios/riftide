@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "notes": "The level of game/tests/scripts/wander.json and combat_core/tests/wander_test.cpp (terrain milestone 32, combat_core/include/combat/wander.h): one 48 m room, x and z -24 to 24, with a 20 m rock wall across its middle (z 0, x -10 to 10). The player starts in the south-west corner at (-20, 20). Two sword grunts sleep in the player's room, each its own group, each with its own wander route: grunt 1 north of the wall (spawn (10, -12)), grunt 2 in the south-east (spawn (14, 14)), both more than their 15 m sight from the start. Without wander rules both would wake on the first tick (the player is in their room); with them they walk their routes and wake only on sight.",
+  "gravity_mps2": 9.81,
+  "rooms": [
+    { "id": 0, "role": "fight", "min": [-24, -24], "max": [24, 24] }
+  ],
+  "walls": [
+    { "points": [[-24, -24], [24, -24], [24, 24], [-24, 24]], "closed": true, "radius": 0.3 },
+    { "points": [[-10, 0], [10, 0]], "closed": false, "radius": 0.3 }
+  ],
+  "player_start": { "x": -20, "z": 20, "yaw_deg": 0 },
+  "spawns": [
+    { "kind": "grunt", "x": 10, "z": -12, "yaw_deg": 180, "room": 0, "group": 0,
+      "wander": [[10, -12], [18, -18], [-6, -18], [-14, -8], [4, -6]] },
+    { "kind": "grunt", "x": 14, "z": 14, "yaw_deg": 0, "room": 0, "group": 1,
+      "wander": [[14, 14], [19, 5], [7, 9], [10, 20]] }
+  ]
+}

@@ -116,7 +116,7 @@ export function createPostProcessing(
 
   const sceneRT = new THREE.WebGLRenderTarget(curW, curH, {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: 0,
   });
   const bloomA = new THREE.WebGLRenderTarget(bloomW, bloomH, {
     type: THREE.HalfFloatType,

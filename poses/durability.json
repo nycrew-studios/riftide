@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "notes": "Durability and repairs (#1995; decided 2026-11-27, docs/gdd.md Durability, docs/design/economy-plan.md 4.3): the economy's main sink. An item of one of kinds worth more than 0 (the free kit never wears) has max points new, kept in its save as \"dur\": [now, max] once it is not new. Each extraction wears every worn piece that came home by wear_per_raid; a death loses the kit, so nothing wears. At 0 it is broken: the lobby refuses a ready until a merchant who deals in it repairs it (the account op repair), for ceil(value x repair_permille_per_point x points / 1000) gold (a raid's 10 points: 6 % of its value), back to its max less max_loss_per_repair, so an item always extracted and repaired lasts about 45 raids and a kit about ten at a 50 % extract rate. A listed item sells as worn as it is (state/market.json keeps its dur). Read by the server (netcode/src/durability.cpp) and the game (game/raid/durability.gd). Provisional until a playtest.",
+  "max": 100,
+  "wear_per_raid": 10,
+  "repair_permille_per_point": 6,
+  "max_loss_per_repair": 2,
+  "kinds": ["weapon", "armour"]
+}

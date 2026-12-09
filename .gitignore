@@ -1,6 +1,7 @@
 # Build outputs
-build/
-wasm/build/
+/build/
+/data/
+/wasm/build/
 web/dist/
 web/node_modules/
 web/test-results/

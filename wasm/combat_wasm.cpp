@@ -1,15 +1,21 @@
 // Emscripten C ABI bridge wrapping combat_core for Riftide Web.
 // Compiled with -ffp-contract=off -fno-fast-math -fno-exceptions -DJSON_NOEXCEPTION.
+#include "wasm_shared.h"
+
+#include "combat/archer.h"
 #include "combat/bots.h"
 #include "combat/defs.h"
 #include "combat/downed.h"
 #include "combat/events.h"
 #include "combat/gear_tiers.h"
+#include "combat/monster_drops.h"
 #include "combat/raid.h"
 #include "combat/replay.h"
 #include "combat/search.h"
 #include "combat/stacks.h"
 #include "combat/state.h"
+#include "combat/status.h"
+#include "combat/weight.h"
 #include "combat/world.h"
 
 #include <nlohmann/json.hpp>
@@ -21,13 +27,6 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-
-#ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
-#define CC_EXPORT EMSCRIPTEN_KEEPALIVE
-#else
-#define CC_EXPORT
-#endif
 
 namespace {
 
@@ -59,27 +58,28 @@ float g_shapes[kMaxShapes * kShapeStride] = {};
 int g_shape_count = 0;
 
 // Cached worlds so level load and raid reset are instant
+combat::PoseTexts g_pose_texts;
+std::string g_merchants_text;
+bool g_poses_ready = false;
+
 std::unique_ptr<combat::World> g_base_world;
 std::unique_ptr<combat::World> g_level_world;
 std::unique_ptr<combat::World> g_world;
+const combat::World *g_online_world = nullptr;
 
 // Item id -> human-readable display name parsed from poses/items.json
 std::unordered_map<std::string, std::string> g_item_display_names;
 
-// Track hero player_slot from cc_start_raid so outcome queries work after despawn/extraction
+// Track hero player_slot from cc_start_raid or online ClientSession
 int g_hero_actor_id = -1;
 int g_hero_player_slot = -1;
 
-struct RosterMeta {
-	int actor_id = -1;
-	int player_slot = -1;
-	int team = 1;
-	bool is_bot = false;
-	std::string bot_level;
-	std::string kind;
-	std::string name;
-};
+using RosterMeta = cc_wasm::RosterEntry;
 std::vector<RosterMeta> g_roster;
+
+const combat::World *active_world() {
+	return g_online_world != nullptr ? g_online_world : g_world.get();
+}
 
 const char *bot_goal_name(int goal) {
 	switch (goal) {
@@ -134,6 +134,8 @@ int map_event_type(int32_t t) {
 		case combat::EV_SEARCH_OPEN:      return 31;
 		case combat::EV_SEARCH_REVEAL:    return 32;
 		case combat::EV_SEARCH_CLOSE:     return 33;
+		case combat::EV_REVIVE_END:       return 34;
+		case combat::EV_PASSIVE:          return 35;
 		default:                          return -1;
 	}
 }
@@ -170,6 +172,10 @@ json make_slot_json(int slot_idx, const combat::ItemRef &ref, const std::vector<
 			{"tier", 0},
 			{"value", 0},
 			{"count", 1},
+			{"maxStack", 1},
+			{"massG", 0},
+			{"foundInRaid", false},
+			{"uid", 0},
 			{"revealed", false},
 		};
 	}
@@ -184,6 +190,10 @@ json make_slot_json(int slot_idx, const combat::ItemRef &ref, const std::vector<
 		{"tier", d.tier},
 		{"value", d.value},
 		{"count", combat::item_count(ref)},
+		{"maxStack", std::max(1, d.stack)},
+		{"massG", d.mass_g},
+		{"foundInRaid", (ref.flags & combat::ITEM_FOUND_IN_RAID) != 0},
+		{"uid", ref.uid},
 		{"revealed", true},
 	};
 }
@@ -216,12 +226,13 @@ void snapshot_buffers() {
 	g_hazard_count = 0;
 	g_shape_count = 0;
 
-	if (!g_world) {
+	const combat::World *w = active_world();
+	if (!w) {
 		return;
 	}
 
-	const combat::State &st = g_world->state();
-	const combat::GameData &gd = g_world->data();
+	const combat::State &st = w->state();
+	const combat::GameData &gd = w->data();
 	const int move_count = static_cast<int>(gd.moves.size());
 	std::vector<combat::WorldShape> hit_shapes;
 
@@ -231,11 +242,11 @@ void snapshot_buffers() {
 		if (!a.active) {
 			continue;
 		}
-		const bool hidden = g_world->hidden(i);
+		const bool hidden = w->hidden(i);
 		float *dst = g_actors + g_actor_count * kActorStride;
 		const bool has_move = a.move >= 0 && a.move < move_count;
 		const combat::MoveDef *md = has_move ? &gd.moves[a.move] : nullptr;
-		const float world_y = a.pos.y + g_world->ground_at(a.pos.x, a.pos.z);
+		const float world_y = a.pos.y + w->ground_at(a.pos.x, a.pos.z);
 
 		dst[0] = static_cast<float>(i);
 		dst[1] = static_cast<float>(a.kind);
@@ -264,8 +275,8 @@ void snapshot_buffers() {
 		++g_actor_count;
 
 		if (!hidden) {
-			write_shape(i, true, g_world->hurtbox(i));
-			g_world->hitboxes(i, hit_shapes);
+			write_shape(i, true, w->hurtbox(i));
+			w->hitboxes(i, hit_shapes);
 			for (const combat::WorldShape &hs : hit_shapes) {
 				write_shape(i, false, hs);
 			}
@@ -313,8 +324,8 @@ void snapshot_buffers() {
 		if (!h.active) {
 			continue;
 		}
-		const int team = g_world->valid_actor(h.owner) ? st.actors[h.owner].team : 0;
-		const float radius = g_world->hazard_radius(h);
+		const int team = w->valid_actor(h.owner) ? st.actors[h.owner].team : 0;
+		const float radius = w->hazard_radius(h);
 		const float progress = h.fuse_total > 0
 			? std::clamp(1.0f - static_cast<float>(h.fuse_left) / static_cast<float>(h.fuse_total), 0.0f, 1.0f)
 			: 1.0f;
@@ -331,13 +342,9 @@ void snapshot_buffers() {
 	}
 }
 
-void drain_events_to_buffer() {
+void write_events_from(const combat::World &w, const std::vector<combat::Event> &events) {
 	g_event_count = 0;
-	if (!g_world) {
-		return;
-	}
-	const combat::State &st = g_world->state();
-	const std::vector<combat::Event> events = g_world->drain_events();
+	const combat::State &st = w.state();
 	for (const combat::Event &e : events) {
 		if (g_event_count >= kMaxEvents) {
 			break;
@@ -349,10 +356,10 @@ void drain_events_to_buffer() {
 		float ex = e.x;
 		float ez = e.z;
 		if (ex == 0.0f && ez == 0.0f) {
-			if (e.type == combat::EV_HIT && g_world->valid_actor(e.other)) {
+			if (e.type == combat::EV_HIT && w.valid_actor(e.other)) {
 				ex = st.actors[e.other].pos.x;
 				ez = st.actors[e.other].pos.z;
-			} else if (g_world->valid_actor(e.actor)) {
+			} else if (w.valid_actor(e.actor)) {
 				ex = st.actors[e.actor].pos.x;
 				ez = st.actors[e.actor].pos.z;
 			}
@@ -374,12 +381,22 @@ void drain_events_to_buffer() {
 	}
 }
 
-int resolve_player_slot(int actor_id) {
+void drain_events_to_buffer() {
+	g_event_count = 0;
 	if (!g_world) {
+		return;
+	}
+	const std::vector<combat::Event> events = g_world->drain_events();
+	write_events_from(*g_world, events);
+}
+
+int resolve_player_slot(int actor_id) {
+	const combat::World *w = active_world();
+	if (!w) {
 		return -1;
 	}
-	if (g_world->valid_actor(actor_id)) {
-		const int slot = g_world->state().actors[actor_id].player_slot;
+	if (w->valid_actor(actor_id)) {
+		const int slot = w->state().actors[actor_id].player_slot;
 		if (slot >= 0 && slot < combat::kMaxPlayers) {
 			return slot;
 		}
@@ -391,16 +408,17 @@ int resolve_player_slot(int actor_id) {
 }
 
 int command_cooldown_ticks(int actor_id, int cmd) {
-	if (!g_world || !g_world->valid_actor(actor_id)) {
+	const combat::World *w = active_world();
+	if (!w || !w->valid_actor(actor_id)) {
 		return 0;
 	}
-	const combat::ActorState &a = g_world->state().actors[actor_id];
+	const combat::ActorState &a = w->state().actors[actor_id];
 	std::vector<std::string> names;
-	g_world->actor_command_moves(actor_id, cmd, names);
+	w->actor_command_moves(actor_id, cmd, names);
 	if (names.empty()) {
 		return 0;
 	}
-	const auto &moves = g_world->data().moves;
+	const auto &moves = w->data().moves;
 	for (const std::string &name : names) {
 		for (int m = 0; m < static_cast<int>(moves.size()) && m < combat::kMaxMoves; ++m) {
 			if (moves[m].name == name) {
@@ -453,6 +471,38 @@ void parse_item_display_names(const std::string &items_text) {
 }
 
 } // namespace
+
+namespace cc_wasm {
+
+const combat::PoseTexts &pose_texts() { return g_pose_texts; }
+const std::string &merchants_text() { return g_merchants_text; }
+bool poses_initialized() { return g_poses_ready; }
+
+void set_online_world(const combat::World *world, int hero_actor_id, int hero_player_slot,
+		const std::vector<RosterEntry> &roster) {
+	g_online_world = world;
+	g_hero_actor_id = hero_actor_id;
+	g_hero_player_slot = hero_player_slot;
+	g_roster = roster;
+}
+
+void clear_online_world() {
+	g_online_world = nullptr;
+}
+
+void snapshot_active_world() {
+	snapshot_buffers();
+}
+
+void write_events_buffer(const combat::World &w, const std::vector<combat::Event> &events) {
+	write_events_from(w, events);
+}
+
+void set_last_error(const std::string &err) {
+	g_last_error = err;
+}
+
+} // namespace cc_wasm
 
 extern "C" {
 
@@ -523,6 +573,15 @@ CC_EXPORT int cc_init_poses(const char *bundle_json) {
 		g_item_display_names.clear();
 	}
 
+	g_pose_texts = texts;
+	g_merchants_text.clear();
+	auto merch_it = root.find("merchants");
+	if (merch_it != root.end() && merch_it->is_string()) {
+		g_merchants_text = merch_it->get<std::string>();
+	}
+	g_poses_ready = true;
+	g_online_world = nullptr;
+
 	g_base_world = std::move(world);
 	g_level_world = std::make_unique<combat::World>(*g_base_world);
 	g_world = std::make_unique<combat::World>(*g_base_world);
@@ -570,6 +629,7 @@ CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char
 	}
 	const std::string kind = (class_kind && class_kind[0] != '\0') ? std::string(class_kind) : std::string("player");
 
+	g_online_world = nullptr;
 	g_world = std::make_unique<combat::World>(*g_level_world);
 	g_world->set_seed(seed);
 	g_roster.clear();
@@ -764,23 +824,26 @@ CC_EXPORT int cc_teleport_actor(int actor_id, float x, float z) {
 }
 
 CC_EXPORT int cc_line_clear(float x0, float y0, float z0, float x1, float y1, float z1, float r) {
-	if (!g_world) {
+	const combat::World *w = active_world();
+	if (!w) {
 		return 0;
 	}
 	combat::Vec3 blocked{};
-	return g_world->line_clear(x0, y0, z0, x1, y1, z1, r, blocked) ? 1 : 0;
+	return w->line_clear(x0, y0, z0, x1, y1, z1, r, blocked) ? 1 : 0;
 }
 
 CC_EXPORT int cc_tick() {
-	return g_world ? static_cast<int>(g_world->tick()) : 0;
+	const combat::World *w = active_world();
+	return w ? static_cast<int>(w->tick()) : 0;
 }
 
 CC_EXPORT const char *cc_checksum_hex() {
-	if (!g_world) {
+	const combat::World *w = active_world();
+	if (!w) {
 		g_checksum_str = "0000000000000000";
 		return g_checksum_str.c_str();
 	}
-	g_checksum_str = combat::checksum_hex(g_world->checksum());
+	g_checksum_str = combat::checksum_hex(w->checksum());
 	return g_checksum_str.c_str();
 }
 
@@ -800,10 +863,11 @@ CC_EXPORT float *cc_shapes_ptr() { return g_shapes; }
 CC_EXPORT int cc_shape_count() { return g_shape_count; }
 
 CC_EXPORT const char *cc_move_name(int move_id) {
-	if (!g_world) {
+	const combat::World *w = active_world();
+	if (!w) {
 		return "";
 	}
-	const auto &moves = g_world->data().moves;
+	const auto &moves = w->data().moves;
 	if (move_id < 0 || move_id >= static_cast<int>(moves.size())) {
 		return "";
 	}
@@ -811,10 +875,11 @@ CC_EXPORT const char *cc_move_name(int move_id) {
 }
 
 CC_EXPORT const char *cc_kind_name(int kind_id) {
-	if (!g_world) {
+	const combat::World *w = active_world();
+	if (!w) {
 		return "";
 	}
-	const auto &kinds = g_world->data().kinds;
+	const auto &kinds = w->data().kinds;
 	if (kind_id < 0 || kind_id >= static_cast<int>(kinds.size())) {
 		return "";
 	}
@@ -822,15 +887,16 @@ CC_EXPORT const char *cc_kind_name(int kind_id) {
 }
 
 CC_EXPORT const char *cc_seams_json() {
-	if (!g_world || !g_world->raid_data().level.has_raid) {
+	const combat::World *w = active_world();
+	if (!w || !w->raid_data().level.has_raid) {
 		g_json_buf = "[]";
 		return g_json_buf.c_str();
 	}
 
-	const combat::RaidLevelDef &level = g_world->raid_data().level;
-	const combat::SeamDef &sdef = g_world->raid_data().rules.seam;
-	const combat::RaidState &raid = g_world->raid_state();
-	const combat::State &st = g_world->state();
+	const combat::RaidLevelDef &level = w->raid_data().level;
+	const combat::SeamDef &sdef = w->raid_data().rules.seam;
+	const combat::RaidState &raid = w->raid_state();
+	const combat::State &st = w->state();
 
 	json arr = json::array();
 	for (int n = 0; n < combat::kSeams; ++n) {
@@ -861,7 +927,7 @@ CC_EXPORT const char *cc_seams_json() {
 			open_ticks_left = ss.ticks_left;
 		} else if (ss.phase == combat::SEAM_SHUT) {
 			ui_state = 3;
-			open_ticks_left = 0;
+			open_ticks_left = ss.ticks_left;
 		} else if (channeler >= 0) {
 			ui_state = 1;
 		} else {
@@ -884,33 +950,42 @@ CC_EXPORT const char *cc_seams_json() {
 }
 
 CC_EXPORT const char *cc_chest_json(int hero_id, int chest_idx) {
-	if (!g_world || !g_world->raid_data().ready || chest_idx < 0 || chest_idx >= combat::kMaxChests) {
-		g_json_buf = R"({"index":-1,"x":0,"z":0,"opened":false,"scanning":false,"slots":[]})";
+	const combat::World *w = active_world();
+	if (!w || !w->raid_data().ready || chest_idx < 0 || chest_idx >= combat::kMaxChests) {
+		g_json_buf = R"({"index":-1,"x":0,"z":0,"opened":false,"scanning":false,"scanningSlot":-1,"scanProgress":0,"slots":[]})";
 		return g_json_buf.c_str();
 	}
 
-	const combat::RaidState &raid = g_world->raid_state();
+	const combat::RaidState &raid = w->raid_state();
 	const combat::ContainerState &c = raid.chests[chest_idx];
-	const combat::SearchState &search = g_world->search_state();
-	const std::vector<combat::ItemDef> &defs = g_world->raid_data().items.items;
-	const int container_slots = std::min(g_world->raid_data().rules.container_slots, combat::kMaxContainerSlots);
+	const combat::SearchState &search = w->search_state();
+	const combat::SearchDef &sdef = w->search_data();
+	const std::vector<combat::ItemDef> &defs = w->raid_data().items.items;
+	const int container_slots = std::min(w->raid_data().rules.container_slots, combat::kMaxContainerSlots);
 	const int player_slot = resolve_player_slot(hero_id);
 
 	bool opened = false;
 	bool scanning = false;
+	int scanning_slot = -1;
+	float scan_progress = 0.0f;
 	if (player_slot >= 0) {
 		const combat::SearchOpen &so = search.open[player_slot];
 		const bool is_open_now = (so.place == combat::PLACE_CHEST && so.index == chest_idx);
 		const uint8_t cursor = search.chest[player_slot][chest_idx];
 		opened = is_open_now || cursor > 0;
 		scanning = is_open_now && cursor != combat::kSearchDone;
+		if (scanning) {
+			scanning_slot = so.slot;
+			const int total_f = sdef.loaded ? sdef.frames(combat::SEARCH_CHEST, so.slot < 0) : 36;
+			scan_progress = total_f > 0 ? std::clamp(static_cast<float>(so.ticks) / static_cast<float>(total_f), 0.0f, 1.0f) : 1.0f;
+		}
 	}
 
 	float cx = c.x;
 	float cz = c.z;
-	if (!c.active && chest_idx < static_cast<int>(g_world->raid_data().level.chests.size())) {
-		cx = g_world->raid_data().level.chests[chest_idx].spot.x;
-		cz = g_world->raid_data().level.chests[chest_idx].spot.z;
+	if (!c.active && chest_idx < static_cast<int>(w->raid_data().level.chests.size())) {
+		cx = w->raid_data().level.chests[chest_idx].spot.x;
+		cz = w->raid_data().level.chests[chest_idx].spot.z;
 	}
 
 	json slots = json::array();
@@ -920,7 +995,7 @@ CC_EXPORT const char *cc_chest_json(int hero_id, int chest_idx) {
 				continue;
 			}
 			const bool revealed = (player_slot >= 0)
-				? g_world->search_revealed(player_slot, combat::PLACE_CHEST, chest_idx, k)
+				? w->search_revealed(player_slot, combat::PLACE_CHEST, chest_idx, k)
 				: false;
 			slots.push_back(make_slot_json(k, c.items[k], defs, revealed));
 		}
@@ -932,6 +1007,8 @@ CC_EXPORT const char *cc_chest_json(int hero_id, int chest_idx) {
 		{"z", cz},
 		{"opened", opened},
 		{"scanning", scanning},
+		{"scanningSlot", scanning_slot},
+		{"scanProgress", scan_progress},
 		{"slots", std::move(slots)},
 	};
 	g_json_buf = obj.dump();
@@ -939,31 +1016,42 @@ CC_EXPORT const char *cc_chest_json(int hero_id, int chest_idx) {
 }
 
 CC_EXPORT const char *cc_inventory_json(int hero_id) {
-	if (!g_world) {
-		g_json_buf = R"({"worn":{},"bag":[],"potions":0,"damagePermille":1000,"armourPermille":1000,"haulValue":0})";
+	const combat::World *w = active_world();
+	if (!w) {
+		g_json_buf = R"({"worn":{},"wornItems":{},"bag":[],"bagSlots":50,"safeSlot":0,"potions":0,"damagePermille":1000,"armourPermille":1000,"haulValue":0,"carriedGrams":0,"weightLimitGrams":30000,"weightCapGrams":42000,"bulkPoints":0,"runPermille":1000,"walkPermille":1000,"staminaRegenPermille":1000,"encumbrance":"light"})";
 		return g_json_buf.c_str();
 	}
 
 	const int player_slot = resolve_player_slot(hero_id);
-	const bool valid = g_world->valid_actor(hero_id);
-	const int damage_permille = valid ? g_world->state().actors[hero_id].damage_permille : 1000;
-	const int armour_permille = valid ? g_world->state().actors[hero_id].armour_permille : 1000;
+	const bool valid = w->valid_actor(hero_id);
+	const int damage_permille = valid ? w->state().actors[hero_id].damage_permille : 1000;
+	const int armour_permille = valid ? w->state().actors[hero_id].armour_permille : 1000;
 
 	json worn = json::object();
+	json worn_items = json::object();
 	json bag = json::array();
-	int potions = valid ? g_world->state().actors[hero_id].belt[0] : 0;
-	int haul_value = valid ? g_world->state().actors[hero_id].haul : 0;
+	int potions = valid ? w->state().actors[hero_id].belt[0] : 0;
+	int haul_value = valid ? w->state().actors[hero_id].haul : 0;
+	int bag_slots = 50;
+	combat::CarryStats cs{};
+	int32_t limit_g = 30000;
+	int32_t cap_g = 42000;
 
-	if (player_slot >= 0 && g_world->raid_data().ready) {
-		const combat::RaidPlayerState &rp = g_world->raid_state().players[player_slot];
-		const combat::ItemsDef &items_def = g_world->raid_data().items;
+	if (player_slot >= 0 && w->raid_data().ready) {
+		const combat::RaidPlayerState &rp = w->raid_state().players[player_slot];
+		const combat::ItemsDef &items_def = w->raid_data().items;
 		const std::vector<combat::ItemDef> &defs = items_def.items;
-		const int bag_slots = std::min(g_world->raid_data().rules.bag_slots, combat::kMaxBagSlots);
+		bag_slots = std::min(w->raid_data().rules.bag_slots, combat::kMaxBagSlots);
+		limit_g = w->raid_data().rules.weight.limit_g;
+		cap_g = w->raid_data().rules.weight.cap_g;
+		cs = combat::carry_stats(w->raid_data(), rp.worn, rp.bag);
 
-		for (int w = 0; w < combat::kWornSlots; ++w) {
-			const combat::ItemRef &r = rp.worn[w];
+		for (int wi = 0; wi < combat::kWornSlots; ++wi) {
+			const combat::ItemRef &r = rp.worn[wi];
 			if (r.def >= 0 && r.def < static_cast<int>(defs.size())) {
-				worn[combat::worn_slot_name(w)] = defs[r.def].id;
+				const char *sname = combat::worn_slot_name(wi);
+				worn[sname] = defs[r.def].id;
+				worn_items[sname] = make_slot_json(wi, r, defs, true);
 				haul_value += defs[r.def].value * combat::item_count(r);
 			}
 		}
@@ -976,18 +1064,38 @@ CC_EXPORT const char *cc_inventory_json(int hero_id) {
 			}
 		}
 
-		if (g_world->raid_data().level.has_raid) {
+		if (w->raid_data().level.has_raid) {
 			potions = combat::potions_carried(items_def, rp, bag_slots);
 		}
 	}
 
+	const char *enc = "light";
+	if (limit_g > 0 && cs.carried_g > limit_g) {
+		enc = "overweight";
+	} else if (cs.bulk_points >= 5) {
+		enc = "heavy";
+	} else if (cs.bulk_points >= 3) {
+		enc = "medium";
+	}
+
 	json obj{
 		{"worn", std::move(worn)},
+		{"wornItems", std::move(worn_items)},
 		{"bag", std::move(bag)},
+		{"bagSlots", bag_slots},
+		{"safeSlot", combat::kSafeBagSlot},
 		{"potions", potions},
 		{"damagePermille", damage_permille},
 		{"armourPermille", armour_permille},
 		{"haulValue", haul_value},
+		{"carriedGrams", cs.carried_g},
+		{"weightLimitGrams", limit_g},
+		{"weightCapGrams", cap_g},
+		{"bulkPoints", cs.bulk_points},
+		{"runPermille", cs.run_permille},
+		{"walkPermille", cs.walk_permille},
+		{"staminaRegenPermille", cs.stamina_regen_permille},
+		{"encumbrance", enc},
 	};
 	g_json_buf = obj.dump();
 	return g_json_buf.c_str();
@@ -1005,12 +1113,13 @@ CC_EXPORT const char *cc_cooldowns_json(int actor_id) {
 }
 
 CC_EXPORT int cc_raid_outcome(int hero_id) {
-	if (!g_world) {
+	const combat::World *w = active_world();
+	if (!w) {
 		return 0;
 	}
 	const int player_slot = resolve_player_slot(hero_id);
-	if (g_world->raid_data().level.has_raid && player_slot >= 0) {
-		const int outcome = g_world->raid_state().players[player_slot].outcome;
+	if (w->raid_data().level.has_raid && player_slot >= 0) {
+		const int outcome = w->raid_state().players[player_slot].outcome;
 		if (outcome == combat::RAID_EXTRACTED) {
 			return 1;
 		}
@@ -1018,29 +1127,34 @@ CC_EXPORT int cc_raid_outcome(int hero_id) {
 			return 2;
 		}
 	}
-	if (g_world->valid_actor(hero_id) && g_world->state().actors[hero_id].ko) {
+	if (w->valid_actor(hero_id) && w->state().actors[hero_id].ko) {
 		return 2;
 	}
 	return 0;
 }
 
 CC_EXPORT const char *cc_players_json() {
-	if (!g_world) {
+	const combat::World *w = active_world();
+	if (!w) {
 		g_json_buf = "[]";
 		return g_json_buf.c_str();
 	}
-	const combat::State &st = g_world->state();
-	const bool raid_ready = g_world->raid_data().ready;
-	const combat::RaidState &raid = g_world->raid_state();
-	const combat::BotsState &bots = g_world->bots_state();
+	const combat::State &st = w->state();
+	const bool raid_ready = w->raid_data().ready;
+	const combat::RaidState &raid = w->raid_state();
+	const combat::DownState &down = w->down_state();
+	const combat::DownDef &ddef = w->raid_data().rules.down;
+	const combat::BotsState &bots = w->bots_state();
 
 	json arr = json::array();
 	for (const RosterMeta &rm : g_roster) {
-		const bool valid = g_world->valid_actor(rm.actor_id);
+		const bool valid = w->valid_actor(rm.actor_id);
 		const combat::ActorState *a = valid ? &st.actors[rm.actor_id] : nullptr;
 		const bool alive = valid && a->active && !a->ko;
-		const bool downed = valid && g_world->is_down(rm.actor_id);
+		const bool downed = valid && w->is_down(rm.actor_id);
 		bool extracted = false;
+		float bleed_ratio = 0.0f;
+		float revive_progress = 0.0f;
 		std::string weapon_id;
 		std::string goal = "fight";
 
@@ -1048,12 +1162,22 @@ CC_EXPORT const char *cc_players_json() {
 			const combat::RaidPlayerState &rp = raid.players[rm.player_slot];
 			extracted = (rp.outcome == combat::RAID_EXTRACTED);
 			const combat::ItemRef &wref = rp.worn[combat::WORN_WEAPON];
-			const auto &defs = g_world->raid_data().items.items;
+			const auto &defs = w->raid_data().items.items;
 			if (wref.def >= 0 && wref.def < static_cast<int>(defs.size())) {
 				weapon_id = defs[wref.def].id;
 			}
 			if (rm.is_bot && bots.players[rm.player_slot].bot) {
 				goal = bot_goal_name(bots.raid[rm.player_slot].goal);
+			}
+			if (downed && ddef.hp > 0 && ddef.bleed_ticks > 0) {
+				const combat::DownPlayer &dp = down.players[rm.player_slot];
+				const float max_pool = static_cast<float>(ddef.hp) * static_cast<float>(ddef.bleed_ticks);
+				bleed_ratio = max_pool > 0.0f ? std::clamp(static_cast<float>(dp.pool) / max_pool, 0.0f, 1.0f) : 0.0f;
+				if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers && ddef.revive_ticks > 0) {
+					revive_progress = std::clamp(
+						static_cast<float>(down.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
+						0.0f, 1.0f);
+				}
 			}
 		}
 
@@ -1070,6 +1194,8 @@ CC_EXPORT const char *cc_players_json() {
 			{"maxHp", a ? a->max_hp : 0},
 			{"alive", alive},
 			{"downed", downed},
+			{"bleedRatio", bleed_ratio},
+			{"reviveProgress", revive_progress},
 			{"extracted", extracted},
 			{"botGoal", goal},
 			{"x", a ? a->pos.x : 0.0f},
@@ -1081,65 +1207,250 @@ CC_EXPORT const char *cc_players_json() {
 }
 
 CC_EXPORT const char *cc_bodies_json(int hero_id) {
-	if (!g_world || !g_world->raid_data().ready) {
+	const combat::World *w = active_world();
+	if (!w || !w->raid_data().ready) {
 		g_json_buf = "[]";
 		return g_json_buf.c_str();
 	}
-	const combat::State &st = g_world->state();
-	const combat::RaidState &raid = g_world->raid_state();
-	const combat::SearchState &search = g_world->search_state();
-	const std::vector<combat::ItemDef> &defs = g_world->raid_data().items.items;
+	const combat::State &st = w->state();
+	const combat::RaidState &raid = w->raid_state();
+	const combat::DropsState &drops = w->drops_state();
+	const combat::SearchState &search = w->search_state();
+	const combat::SearchDef &sdef = w->search_data();
+	const std::vector<combat::ItemDef> &defs = w->raid_data().items.items;
+	const auto &kinds = w->data().kinds;
 	const int hero_slot = resolve_player_slot(hero_id);
 
 	json arr = json::array();
 	for (int i = 0; i < st.body_count && i < combat::kMaxBodies; ++i) {
 		const combat::BodyState &b = st.bodies[i];
-		if (!b.active || b.player_slot < 0 || b.player_slot >= combat::kMaxPlayers) {
+		if (!b.active) {
 			continue;
 		}
-		std::string owner_name = "Fallen Raider";
-		for (const RosterMeta &rm : g_roster) {
-			if (rm.player_slot == b.player_slot) {
-				owner_name = rm.name;
-				break;
+		const bool is_player_body = (b.player_slot >= 0 && b.player_slot < combat::kMaxPlayers);
+		std::string owner_name = "Slain Foe";
+		if (is_player_body) {
+			owner_name = "Fallen Raider";
+			for (const RosterMeta &rm : g_roster) {
+				if (rm.player_slot == b.player_slot) {
+					owner_name = rm.name;
+					break;
+				}
+			}
+		} else if (b.kind >= 0 && b.kind < static_cast<int>(kinds.size())) {
+			owner_name = kinds[b.kind].name;
+			for (char &ch : owner_name) {
+				if (ch == '_') ch = ' ';
+			}
+			if (!owner_name.empty() && owner_name[0] >= 'a' && owner_name[0] <= 'z') {
+				owner_name[0] = static_cast<char>(owner_name[0] - 'a' + 'A');
 			}
 		}
 
 		bool opened = false;
 		bool scanning = false;
+		int scanning_slot = -1;
+		float scan_progress = 0.0f;
 		if (hero_slot >= 0) {
 			const combat::SearchOpen &so = search.open[hero_slot];
 			const bool is_open_now = (so.place == combat::PLACE_BODY && so.index == i);
 			const uint8_t cursor = search.body[hero_slot][i];
 			opened = is_open_now || cursor > 0;
 			scanning = is_open_now && cursor != combat::kSearchDone;
+			if (scanning) {
+				scanning_slot = so.slot;
+				const int skind = is_player_body ? combat::SEARCH_PLAYER_BODY : combat::SEARCH_MONSTER_BODY;
+				const int total_f = sdef.loaded ? sdef.frames(skind, so.slot < 0) : 36;
+				scan_progress = total_f > 0 ? std::clamp(static_cast<float>(so.ticks) / static_cast<float>(total_f), 0.0f, 1.0f) : 1.0f;
+			}
 		}
 
-		const combat::RaidPlayerState &rp = raid.players[b.player_slot];
 		json slots = json::array();
-		for (int k = 0; k < combat::kHeldSlots; ++k) {
-			if (rp.held[k].def < 0) {
-				continue;
+		if (is_player_body) {
+			const combat::RaidPlayerState &rp = raid.players[b.player_slot];
+			for (int k = 0; k < combat::kHeldSlots; ++k) {
+				if (rp.held[k].def < 0) {
+					continue;
+				}
+				const bool revealed = (hero_slot >= 0)
+					? w->search_revealed(hero_slot, combat::PLACE_BODY, i, k)
+					: false;
+				slots.push_back(make_slot_json(k, rp.held[k], defs, revealed));
 			}
-			const bool revealed = (hero_slot >= 0)
-				? g_world->search_revealed(hero_slot, combat::PLACE_BODY, i, k)
-				: false;
-			slots.push_back(make_slot_json(k, rp.held[k], defs, revealed));
+		} else {
+			const combat::DropBody &db = drops.bodies[i];
+			for (int k = 0; k < combat::kDropSlots; ++k) {
+				if (db.items[k].def < 0) {
+					continue;
+				}
+				const bool revealed = (hero_slot >= 0)
+					? w->search_revealed(hero_slot, combat::PLACE_BODY, i, k)
+					: false;
+				slots.push_back(make_slot_json(k, db.items[k], defs, revealed));
+			}
+		}
+
+		// Skip empty monster bodies so the HUD isn't cluttered by monsters that rolled no drops
+		if (!is_player_body && slots.empty()) {
+			continue;
 		}
 
 		arr.push_back(json{
 			{"index", i},
 			{"ownerSlot", b.player_slot},
 			{"ownerName", owner_name},
+			{"isMonster", !is_player_body},
 			{"team", b.team},
 			{"x", b.x},
 			{"z", b.z},
 			{"opened", opened},
 			{"scanning", scanning},
+			{"scanningSlot", scanning_slot},
+			{"scanProgress", scan_progress},
 			{"slots", std::move(slots)},
 		});
 	}
 	g_json_buf = arr.dump();
+	return g_json_buf.c_str();
+}
+
+CC_EXPORT const char *cc_piles_json() {
+	const combat::World *w = active_world();
+	if (!w || !w->raid_data().ready) {
+		g_json_buf = "[]";
+		return g_json_buf.c_str();
+	}
+	const combat::RaidState &raid = w->raid_state();
+	const std::vector<combat::ItemDef> &defs = w->raid_data().items.items;
+	const int container_slots = std::min(w->raid_data().rules.container_slots, combat::kMaxContainerSlots);
+
+	json arr = json::array();
+	for (int i = 0; i < combat::kMaxPiles; ++i) {
+		const combat::ContainerState &p = raid.piles[i];
+		if (!p.active) {
+			continue;
+		}
+		json slots = json::array();
+		for (int k = 0; k < container_slots; ++k) {
+			if (p.items[k].def < 0) {
+				continue;
+			}
+			slots.push_back(make_slot_json(k, p.items[k], defs, true));
+		}
+		if (slots.empty()) {
+			continue;
+		}
+		arr.push_back(json{
+			{"index", i},
+			{"x", p.x},
+			{"z", p.z},
+			{"slots", std::move(slots)},
+		});
+	}
+	g_json_buf = arr.dump();
+	return g_json_buf.c_str();
+}
+
+CC_EXPORT const char *cc_raid_status_json(int hero_id) {
+	const combat::World *w = active_world();
+	if (!w) {
+		g_json_buf = R"({"tick":0,"raidTickEnd":0,"raidTicksLeft":0,"firstTearTick":0,"raidOver":false,"heroDowned":false,"heroBleedRatio":0,"heroBleedSeconds":0,"heroBeingRevivedProgress":0,"heroRevivingSlot":-1,"heroRevivingProgress":0,"giveUpHoldTicks":90,"charging":false,"chargeLevel":0,"chargeProgress":0,"precisionStacks":0,"camoTicks":0,"statuses":[]})";
+		return g_json_buf.c_str();
+	}
+	const combat::RaidState &raid = w->raid_state();
+	const combat::RaidRulesDef &rules = w->raid_data().rules;
+	const int64_t tick = static_cast<int64_t>(w->tick());
+	const int64_t end_tick = raid.raid_tick_end > 0 ? raid.raid_tick_end : rules.timer_ticks;
+	const int64_t ticks_left = std::max<int64_t>(0, end_tick - tick);
+
+	bool hero_downed = false;
+	float bleed_ratio = 0.0f;
+	float bleed_secs = 0.0f;
+	float being_revived_progress = 0.0f;
+	int reviving_slot = -1;
+	float reviving_progress = 0.0f;
+	bool charging = false;
+	int charge_level = 0;
+	float charge_progress = 0.0f;
+	int precision_stacks = 0;
+	int camo_ticks = 0;
+	json statuses = json::array();
+
+	const int hero_slot = resolve_player_slot(hero_id);
+	if (hero_slot >= 0 && hero_slot < combat::kMaxPlayers) {
+		const combat::DownState &ds = w->down_state();
+		const combat::DownDef &ddef = rules.down;
+		const combat::DownPlayer &dp = ds.players[hero_slot];
+		hero_downed = (dp.down != 0);
+		if (hero_downed && ddef.hp > 0 && ddef.bleed_ticks > 0) {
+			const float max_pool = static_cast<float>(ddef.hp) * static_cast<float>(ddef.bleed_ticks);
+			bleed_ratio = max_pool > 0.0f ? std::clamp(static_cast<float>(dp.pool) / max_pool, 0.0f, 1.0f) : 0.0f;
+			bleed_secs = static_cast<float>(dp.pool) / (static_cast<float>(ddef.hp) * static_cast<float>(combat::kTickRate));
+			if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers && ddef.revive_ticks > 0) {
+				being_revived_progress = std::clamp(
+					static_cast<float>(ds.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
+					0.0f, 1.0f);
+			}
+		}
+		if (dp.reviving >= 0 && dp.reviving < combat::kMaxPlayers && ddef.revive_ticks > 0) {
+			reviving_slot = dp.reviving;
+			reviving_progress = std::clamp(
+				static_cast<float>(dp.channel_ticks) / static_cast<float>(ddef.revive_ticks),
+				0.0f, 1.0f);
+		}
+	}
+
+	if (w->valid_actor(hero_id)) {
+		const combat::ActorState &a = w->state().actors[hero_id];
+		if (a.charging != 0 && a.move >= 0 && a.move < static_cast<int>(w->data().moves.size())) {
+			const combat::MoveDef &md = w->data().moves[a.move];
+			charging = true;
+			charge_level = a.charge_level;
+			const int max_f = std::max(1, md.charge.max_hold_frames);
+			charge_progress = std::clamp(static_cast<float>(a.charge_frames) / static_cast<float>(max_f), 0.0f, 1.0f);
+		}
+		const combat::ArcherActorState &as = w->archer_state().actors[hero_id];
+		if (as.generation == a.generation) {
+			precision_stacks = as.precision_stacks;
+			camo_ticks = as.camo_ticks;
+		}
+		const combat::StatusState &ss = w->status_state();
+		if (ss.ever != 0) {
+			const combat::StatusActor &sa = ss.actors[hero_id];
+			const char *names[combat::kStatusTypes] = {"slow", "fortify"};
+			for (int s = 0; s < combat::kStatusTypes; ++s) {
+				if (sa.live[s].expires > w->tick()) {
+					statuses.push_back(json{
+						{"type", names[s]},
+						{"permille", sa.live[s].permille},
+						{"ticksLeft", static_cast<int>(sa.live[s].expires - w->tick())},
+					});
+				}
+			}
+		}
+	}
+
+	json obj{
+		{"tick", tick},
+		{"raidTickEnd", end_tick},
+		{"raidTicksLeft", ticks_left},
+		{"firstTearTick", rules.seam.first_tear_tick},
+		{"raidOver", raid.raid_over != 0},
+		{"heroDowned", hero_downed},
+		{"heroBleedRatio", bleed_ratio},
+		{"heroBleedSeconds", bleed_secs},
+		{"heroBeingRevivedProgress", being_revived_progress},
+		{"heroRevivingSlot", reviving_slot},
+		{"heroRevivingProgress", reviving_progress},
+		{"giveUpHoldTicks", 90},
+		{"charging", charging},
+		{"chargeLevel", charge_level},
+		{"chargeProgress", charge_progress},
+		{"precisionStacks", precision_stacks},
+		{"camoTicks", camo_ticks},
+		{"statuses", std::move(statuses)},
+	};
+	g_json_buf = obj.dump();
 	return g_json_buf.c_str();
 }
 

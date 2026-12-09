@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Riftide — Path to Closed Beta Roadmap</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      color: var(--foreground, #eef2f8);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .roadmap {
+      width: 100%;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* Top KPI summary bar */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi {
+      background: var(--card, rgba(20, 24, 34, 0.92));
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+      border-radius: var(--radius, 10px);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted-foreground, #9aa4b8);
+    }
+
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--muted-foreground, #9aa4b8);
+    }
+
+    .kpi.done .kpi-val { color: var(--success, #34d399); }
+    .kpi.infra .kpi-val { color: var(--info, #60a5fa); }
+    .kpi.gameplay .kpi-val { color: var(--warning, #fbbf24); }
+    .kpi.polish .kpi-val { color: var(--chart-5, #a78bfa); }
+
+    /* Phase Container Cards */
+    .phase {
+      background: var(--card, rgba(20, 24, 34, 0.92));
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+      border-radius: var(--radius, 10px);
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phase::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+    }
+
+    .phase.p0::before { background: var(--success, #34d399); }
+    .phase.p1::before { background: var(--info, #60a5fa); }
+    .phase.p2::before { background: var(--warning, #fbbf24); }
+    .phase.p3::before { background: var(--chart-5, #a78bfa); }
+    .phase.beta::before { background: var(--primary, #e6b85c); }
+
+    .phase-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .phase-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .phase-num {
+      font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .p0 .phase-num {
+      color: var(--success, #34d399);
+      background: color-mix(in srgb, var(--success, #34d399) 14%, transparent);
+      border-color: color-mix(in srgb, var(--success, #34d399) 35%, transparent);
+    }
+
+    .p1 .phase-num {
+      color: var(--info, #60a5fa);
+      background: color-mix(in srgb, var(--info, #60a5fa) 14%, transparent);
+      border-color: color-mix(in srgb, var(--info, #60a5fa) 35%, transparent);
+    }
+
+    .p2 .phase-num {
+      color: var(--warning, #fbbf24);
+      background: var(--warning-surface, rgba(251, 191, 36, 0.14));
+      border-color: color-mix(in srgb, var(--warning, #fbbf24) 35%, transparent);
+    }
+
+    .p3 .phase-num {
+      color: var(--chart-5, #a78bfa);
+      background: color-mix(in srgb, var(--chart-5, #a78bfa) 14%, transparent);
+      border-color: color-mix(in srgb, var(--chart-5, #a78bfa) 35%, transparent);
+    }
+
+    .beta .phase-num {
+      color: var(--primary, #e6b85c);
+      background: color-mix(in srgb, var(--primary, #e6b85c) 16%, transparent);
+      border-color: color-mix(in srgb, var(--primary, #e6b85c) 40%, transparent);
+    }
+
+    .phase-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .phase-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted-foreground, #9aa4b8);
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--secondary, rgba(255, 255, 255, 0.06));
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    }
+
+    /* Phase 0 Shipped Pills */
+    .shipped-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .shipped-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: var(--secondary, rgba(255, 255, 255, 0.05));
+      border: 1px solid color-mix(in srgb, var(--success, #34d399) 28%, var(--border, rgba(255, 255, 255, 0.1)));
+      font-size: 11.5px;
+      font-weight: 600;
+      min-width: 0;
+    }
+
+    .shipped-pill .chk {
+      color: var(--success, #34d399);
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .shipped-pill .id {
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 10px;
+      color: var(--muted-foreground, #9aa4b8);
+      flex-shrink: 0;
+    }
+
+    .shipped-pill .lbl {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Epic Cards inside Phases 1-3 */
+    .epic-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .epic-card {
+      background: var(--secondary, rgba(255, 255, 255, 0.04));
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.11));
+      border-radius: calc(var(--radius, 10px) - 2px);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .epic-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .epic-id {
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted-foreground, #9aa4b8);
+    }
+
+    .epic-id a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .epic-id a:hover {
+      text-decoration: underline;
+    }
+
+    .epic-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--code-background, rgba(0, 0, 0, 0.25));
+      color: var(--muted-foreground, #9aa4b8);
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    }
+
+    .epic-name {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .epic-list {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11.5px;
+      color: var(--muted-foreground, #b2bccf);
+    }
+
+    .epic-list strong {
+      color: var(--foreground, #eef2f8);
+      font-weight: 600;
+    }
+
+    /* Exit Gate Footer per Phase */
+    .gate-bar {
+      margin-top: 10px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--code-background, rgba(0, 0, 0, 0.22));
+      border: 1px dashed var(--border, rgba(255, 255, 255, 0.16));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted-foreground, #a5b0c4);
+    }
+
+    .gate-k {
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--foreground, #eef2f8);
+      flex-shrink: 0;
+    }
+
+    /* Directional Phase Flow Arrow Connectors */
+    .flow-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    .flow-arrow-svg {
+      display: block;
+      width: 28px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .flow-caption {
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted-foreground, #9aa4b8);
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--secondary, rgba(255, 255, 255, 0.05));
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    }
+
+    /* Beta Launch Target Metrics */
+    .beta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .beta-metric {
+      background: var(--secondary, rgba(255, 255, 255, 0.05));
+      border: 1px solid color-mix(in srgb, var(--primary, #e6b85c) 32%, var(--border, rgba(255, 255, 255, 0.1)));
+      border-radius: 7px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .bm-val {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--primary, #e6b85c);
+    }
+
+    .bm-lbl {
+      font-size: 11px;
+      color: var(--muted-foreground, #9aa4b8);
+      line-height: 1.3;
+    }
+
+    /* Responsive mobile stacking */
+    @media (max-width: 600px) {
+      .kpi-strip,
+      .shipped-grid,
+      .epic-grid,
+      .beta-grid {
+        grid-template-columns: 1fr;
+      }
+      .kpi-strip,
+      .shipped-grid,
+      .beta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="roadmap">
+    <!-- Top Progress Strip -->
+    <div class="kpi-strip">
+      <div class="kpi done">
+        <span class="kpi-label">Shipped Alpha</span>
+        <span class="kpi-val">8 / 8</span>
+        <span class="kpi-sub">Epics #1–#8 live on main</span>
+      </div>
+      <div class="kpi infra">
+        <span class="kpi-label">Phase 1 · Infra</span>
+        <span class="kpi-val">2 Epics</span>
+        <span class="kpi-sub">#23 Auth · #24 Prod Ops</span>
+      </div>
+      <div class="kpi gameplay">
+        <span class="kpi-label">Phase 2 · Core</span>
+        <span class="kpi-val">2 Epics</span>
+        <span class="kpi-sub">#25 UX · #26 Balance</span>
+      </div>
+      <div class="kpi polish">
+        <span class="kpi-label">Phase 3 · Polish</span>
+        <span class="kpi-val">2 Epics</span>
+        <span class="kpi-sub">#27 Audio/3D · #28 Mobile</span>
+      </div>
+    </div>
+
+    <!-- PHASE 0: SHIPPED FOUNDATION -->
+    <section class="phase p0">
+      <div class="phase-head">
+        <div class="phase-title-group">
+          <span class="phase-num">Phase 0 · Complete</span>
+          <h2 class="phase-title">Playable Multiplayer Foundation (Friends-Tested)</h2>
+        </div>
+        <span class="phase-tag">main @ f7c1d38</span>
+      </div>
+      <div class="shipped-grid">
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#1</span><span class="lbl">2H Sword &amp; Rig</span></div>
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#2</span><span class="lbl">Bot Raiders</span></div>
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#3</span><span class="lbl">Extraction Loop</span></div>
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#4</span><span class="lbl">Online WS Server</span></div>
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#5</span><span class="lbl">Meta Hub &amp; Grid</span></div>
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#6</span><span class="lbl">3 Maps &amp; Pacing</span></div>
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#7</span><span class="lbl">Painted UI/Skins</span></div>
+        <div class="shipped-pill"><span class="chk">✓</span><span class="id">#19</span><span class="lbl">Supabase &amp; DB</span></div>
+      </div>
+    </section>
+
+    <!-- ARROW 0 -> 1 -->
+    <div class="flow-connector" aria-hidden="true">
+      <svg class="flow-arrow-svg" viewBox="0 0 28 30" fill="none">
+        <line x1="14" y1="2" x2="14" y2="21" stroke="var(--info, #60a5fa)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M7 16L14 25L21 16" stroke="var(--info, #60a5fa)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="flow-caption">Next · Lock In Core Infrastructure First</span>
+    </div>
+
+    <!-- PHASE 1: INFRASTRUCTURE FIRST -->
+    <section class="phase p1">
+      <div class="phase-head">
+        <div class="phase-title-group">
+          <span class="phase-num">Phase 1 · Priority 1</span>
+          <h2 class="phase-title">Core Infrastructure &amp; Live Operations</h2>
+        </div>
+        <span class="phase-tag">Always Needed · Zero Throwaway Work</span>
+      </div>
+      <div class="epic-grid">
+        <article class="epic-card">
+          <div class="epic-top">
+            <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/23">EPIC 9 · #23</a></span>
+            <span class="epic-badge">Auth + Economy</span>
+          </div>
+          <h3 class="epic-name">Unified Hub Auth, Live Supabase &amp; Online Meta Parity</h3>
+          <ul class="epic-list">
+            <li>Wire <strong>Guest → Discord / Google / Email</strong> login into <code>ClassPicker</code> &amp; <code>DiveTab</code></li>
+            <li>Launch live Supabase Postgres + audit <strong>RLS lockdown</strong> (server-only mutations)</li>
+            <li>Verify 2-account online parity: <strong>Stash, Market, Friends, Contracts, Rejoin</strong></li>
+          </ul>
+        </article>
+        <article class="epic-card">
+          <div class="epic-top">
+            <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/24">EPIC 10 · #24</a></span>
+            <span class="epic-badge">DevOps + Telemetry</span>
+          </div>
+          <h3 class="epic-name">Production Hosting, CI/CD Pipeline &amp; Load Soak</h3>
+          <ul class="epic-list">
+            <li>Public <strong>HTTPS/WSS + Caddy Auto-TLS</strong> with CI-matched WASM &amp; server builds</li>
+            <li><strong>Graceful raid-draining</strong> restarts, automated DB/save backups &amp; <code>/healthz</code> alerts</li>
+            <li>Beta telemetry (<code>raid_runs</code>), in-game <strong>Bug Report</strong> modal &amp; <strong>6-raid soak test</strong></li>
+          </ul>
+        </article>
+      </div>
+      <div class="gate-bar">
+        <span class="gate-k">Phase 1 Gate</span>
+        <span>Live HTTPS/WSS domain · Verified Supabase RLS · 2-player online Market/Friends/Rejoin pass · 6 simultaneous raids stable</span>
+      </div>
+    </section>
+
+    <!-- ARROW 1 -> 2 -->
+    <div class="flow-connector" aria-hidden="true">
+      <svg class="flow-arrow-svg" viewBox="0 0 28 30" fill="none">
+        <line x1="14" y1="2" x2="14" y2="21" stroke="var(--warning, #fbbf24)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M7 16L14 25L21 16" stroke="var(--warning, #fbbf24)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="flow-caption">Next · Lock In Base Gameplay Loop</span>
+    </div>
+
+    <!-- PHASE 2: BASE GAMEPLAY READINESS -->
+    <section class="phase p2">
+      <div class="phase-head">
+        <div class="phase-title-group">
+          <span class="phase-num">Phase 2 · Priority 2</span>
+          <h2 class="phase-title">Base Gameplay Readiness &amp; Balance</h2>
+        </div>
+        <span class="phase-tag">Always Needed · Core Extraction Feel</span>
+      </div>
+      <div class="epic-grid">
+        <article class="epic-card">
+          <div class="epic-top">
+            <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/25">EPIC 11 · #25</a></span>
+            <span class="epic-badge">UX + Pacing</span>
+          </div>
+          <h3 class="epic-name">In-Raid Readability, Extraction Flow &amp; Onboarding</h3>
+          <ul class="epic-list">
+            <li>Off-screen <strong>Extraction Rift edge-compass</strong> (direction, distance &amp; open timer)</li>
+            <li>Compact <strong>Kill Feed / Event Ticker</strong> &amp; clear low-HP / bleedout escalation</li>
+            <li>Tuned <strong>6–10 min live raid timer</strong> + dismissible <strong>60s first-raid controls guide</strong></li>
+          </ul>
+        </article>
+        <article class="epic-card">
+          <div class="epic-top">
+            <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/26">EPIC 12 · #26</a></span>
+            <span class="epic-badge">Combat + Skills</span>
+          </div>
+          <h3 class="epic-name">Core Combat Feel, Live Skill-Tree Parity &amp; Balance</h3>
+          <ul class="epic-list">
+            <li>Guarantee learned <strong>Skill Tree perks &amp; Q/E/R binds</strong> match across WASM &amp; server</li>
+            <li>Tune <strong>Swordmaster / Ranger / Mage</strong> TTK, RMB Heavy charge, stamina &amp; stagger</li>
+            <li>Calibrate bot squad difficulty curves &amp; 3-map rotation via headless sim telemetry</li>
+          </ul>
+        </article>
+      </div>
+      <div class="gate-bar">
+        <span class="gate-k">Phase 2 Gate</span>
+        <span>40–60% extraction rate · &lt;10% timeout deaths · 3-class win rates within ±8% · Skill-tree parity proven online</span>
+      </div>
+    </section>
+
+    <!-- ARROW 2 -> 3 -->
+    <div class="flow-connector" aria-hidden="true">
+      <svg class="flow-arrow-svg" viewBox="0 0 28 30" fill="none">
+        <line x1="14" y1="2" x2="14" y2="21" stroke="var(--chart-5, #a78bfa)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M7 16L14 25L21 16" stroke="var(--chart-5, #a78bfa)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="flow-caption">After Core Is Solid · Polish Game &amp; Mechanics</span>
+    </div>
+
+    <!-- PHASE 3: POLISH & MECHANICS DEPTH -->
+    <section class="phase p3">
+      <div class="phase-head">
+        <div class="phase-title-group">
+          <span class="phase-num">Phase 3 · Polish</span>
+          <h2 class="phase-title">Audio, Presentation, Mobile &amp; Mechanics Depth</h2>
+        </div>
+        <span class="phase-tag">Post-Core Polish · Beta Shine</span>
+      </div>
+      <div class="epic-grid">
+        <article class="epic-card">
+          <div class="epic-top">
+            <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/27">EPIC 13 · #27</a></span>
+            <span class="epic-badge">Audio + 3D Hub</span>
+          </div>
+          <h3 class="epic-name">Audio Landscape, Spatial Mix &amp; 3D Hub Previews</h3>
+          <ul class="epic-list">
+            <li>Per-map <strong>ambient soundscapes</strong>, layered impact foley &amp; rift-tension audio beds</li>
+            <li>Live <strong>3D hero previews</strong> in Dive lineup, Inventory Paper-Doll &amp; Skins locker</li>
+            <li>Expand unlockable zero-stat <strong>Cosmetic Skins</strong> tied to milestones &amp; contracts</li>
+          </ul>
+        </article>
+        <article class="epic-card">
+          <div class="epic-top">
+            <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/28">EPIC 14 · #28</a></span>
+            <span class="epic-badge">Mobile + Runway</span>
+          </div>
+          <h3 class="epic-name">Mobile Ergonomics, Perf &amp; Post-Beta Runway</h3>
+          <ul class="epic-list">
+            <li>Physical-phone <strong>844×390 touch playtest</strong> (sticks, heavy charge, 1-tap loot)</li>
+            <li><strong>Meshopt / KTX2</strong> compression &amp; graphics quality tiers in Settings</li>
+            <li>Evaluate <strong>WebRTC / WebTransport</strong> from WAN data + spec post-Beta biomes/weapons</li>
+          </ul>
+        </article>
+      </div>
+      <div class="gate-bar">
+        <span class="gate-k">Phase 3 Gate</span>
+        <span>&le;50 draw calls · 60 FPS desktop / 30+ FPS mobile · Spatial audio mix verified · Zero visual regressions across 3 viewports</span>
+      </div>
+    </section>
+
+    <!-- ARROW 3 -> BETA -->
+    <div class="flow-connector" aria-hidden="true">
+      <svg class="flow-arrow-svg" viewBox="0 0 28 30" fill="none">
+        <line x1="14" y1="2" x2="14" y2="21" stroke="var(--primary, #e6b85c)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M7 16L14 25L21 16" stroke="var(--primary, #e6b85c)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="flow-caption">Ship Milestone · Closed Beta Release</span>
+    </div>
+
+    <!-- CLOSED BETA LAUNCH EXIT CRITERIA -->
+    <section class="phase beta">
+      <div class="phase-head">
+        <div class="phase-title-group">
+          <span class="phase-num">Target · Closed Beta</span>
+          <h2 class="phase-title">Release Exit Criteria</h2>
+        </div>
+        <span class="phase-tag">Public Friends &amp; Community Beta</span>
+      </div>
+      <div class="beta-grid">
+        <div class="beta-metric">
+          <span class="bm-val">0 P0 Dupes</span>
+          <span class="bm-lbl">ACID Postgres ledger, RLS locked, clean mid-raid rejoin</span>
+        </div>
+        <div class="beta-metric">
+          <span class="bm-val">40–60% Extract</span>
+          <span class="bm-lbl">&lt;10% timeout deaths, 3 classes within ±8% win rate</span>
+        </div>
+        <div class="beta-metric">
+          <span class="bm-val">60 / 30+ FPS</span>
+          <span class="bm-lbl">&le;50 draw calls across 1080p, 720p &amp; 844×390 touch</span>
+        </div>
+        <div class="beta-metric">
+          <span class="bm-val">&lt;5 Min Loop</span>
+          <span class="bm-lbl">Guest/Discord login → Dive → Loot → Extract → Stash</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

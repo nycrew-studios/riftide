@@ -134,6 +134,9 @@ export function formatRefusalMessage(about: string, reason: string): string {
     if (reason === 'code') {
       return 'Invalid join code. Check the code and try again.';
     }
+    if (reason === 'auth') {
+      return 'Authentication failed: callsign is claimed by another session. Choose a different callsign.';
+    }
     if (reason === 'name') {
       return 'Invalid callsign. Use 3–16 characters (letters, numbers, or underscore).';
     }

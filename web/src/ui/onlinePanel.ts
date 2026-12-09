@@ -44,6 +44,12 @@ export class OnlineLobbyPanel {
   private readonly queueStatus: HTMLElement;
   private expanded = false;
   private isReady = false;
+  private localError = '';
+  private invalidField: 'url' | 'name' | 'code' | null = null;
+  private invitedTargets = new Set<string>();
+  private lastInvitesKey = '';
+  private lastSquadKey = '';
+  private lastOnlineKey = '';
 
   constructor(parent: HTMLElement, defaultServerUrl: string, autoOpen: boolean, actions: OnlinePanelActions) {
     this.actions = actions;
@@ -83,21 +89,66 @@ export class OnlineLobbyPanel {
 
     this.codeInput = el('input', 'online-input tiny');
     this.codeInput.type = 'text';
-    this.codeInput.placeholder = 'Code (opt)';
+    this.codeInput.id = 'online-code-input';
+    this.codeInput.placeholder = 'Join Code *';
+    this.codeInput.required = true;
+    this.codeInput.setAttribute('aria-label', 'Join Code (required)');
     this.codeInput.maxLength = 24;
+
+    const clearLocalError = () => {
+      this.localError = '';
+      this.invalidField = null;
+    };
+    const submitConnect = () => {
+      const serverUrl = this.urlInput.value.trim();
+      const name = this.nameInput.value.trim().toLowerCase();
+      const code = this.codeInput.value.trim();
+      if (!serverUrl) {
+        this.localError = 'Enter a server URL (for example wss://…/ws/lobby).';
+        this.invalidField = 'url';
+        this.urlInput.focus();
+        return;
+      }
+      if (!name) {
+        this.localError = 'Enter a callsign (3–16 characters).';
+        this.invalidField = 'name';
+        this.nameInput.focus();
+        return;
+      }
+      if (!code) {
+        this.localError = 'Join code is required. Enter the join code to connect.';
+        this.invalidField = 'code';
+        this.codeInput.focus();
+        return;
+      }
+      clearLocalError();
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('riftide_callsign', name);
+      }
+      this.actions.onConnect(serverUrl, name, code);
+    };
+
+    this.urlInput.addEventListener('input', clearLocalError);
+    this.nameInput.addEventListener('input', clearLocalError);
+    this.codeInput.addEventListener('input', clearLocalError);
+    for (const input of [this.urlInput, this.nameInput, this.codeInput]) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && this.connectBtn.dataset.mode !== 'disconnect') {
+          e.preventDefault();
+          submitConnect();
+        }
+      });
+    }
 
     this.connectBtn = el('button', 'pill-btn active', 'Connect');
     this.connectBtn.type = 'button';
     this.connectBtn.id = 'online-connect-btn';
     this.connectBtn.addEventListener('click', () => {
       if (this.connectBtn.dataset.mode === 'disconnect') {
+        clearLocalError();
         this.actions.onDisconnect();
       } else {
-        const name = this.nameInput.value.trim().toLowerCase();
-        if (typeof localStorage !== 'undefined' && name) {
-          localStorage.setItem('riftide_callsign', name);
-        }
-        this.actions.onConnect(this.urlInput.value.trim(), name, this.codeInput.value.trim());
+        submitConnect();
       }
     });
 
@@ -184,9 +235,20 @@ export class OnlineLobbyPanel {
     this.nameInput.disabled = connected;
     this.codeInput.disabled = connected;
 
-    if (state.lastError) {
-      this.statusLine.textContent = `⚠ ${state.lastError}`;
-      this.statusLine.className = 'online-status-line err';
+    const activeError = this.localError || state.lastError;
+    const codeInvalid =
+      this.invalidField === 'code' ||
+      (!this.localError && state.lastError.toLowerCase().includes('join code'));
+    const nameInvalid =
+      this.invalidField === 'name' ||
+      (!this.localError && state.lastError.toLowerCase().includes('callsign'));
+    this.urlInput.classList.toggle('invalid', this.invalidField === 'url');
+    this.nameInput.classList.toggle('invalid', nameInvalid);
+    this.codeInput.classList.toggle('invalid', codeInvalid);
+
+    if (activeError) {
+      this.statusLine.textContent = `⚠ ${activeError}`;
+      this.statusLine.className = 'online-status-line error';
     } else if (state.status === 'in_raid') {
       this.statusLine.textContent = `LIVE RAID · Port ${state.raidPort} · ${state.raidFloor || 'syncing…'}`;
       this.statusLine.className = 'online-status-line ok';
@@ -203,7 +265,13 @@ export class OnlineLobbyPanel {
       this.statusLine.className = 'online-status-line';
     }
 
-    if (!connected) return;
+    if (!connected) {
+      this.invitedTargets.clear();
+      this.lastInvitesKey = '';
+      this.lastSquadKey = '';
+      this.lastOnlineKey = '';
+      return;
+    }
 
     const me = state.squad.find((m) => m.name === state.you);
     this.isReady = Boolean(me?.ready);
@@ -216,50 +284,77 @@ export class OnlineLobbyPanel {
       this.queueStatus.textContent = 'Ready up to queue · Short lobbies auto-fill with deterministic bot squads';
     }
 
-    // Invites
-    this.invitesBox.classList.toggle('hidden', state.invites.length === 0);
-    this.invitesBox.innerHTML = '';
-    for (const from of state.invites) {
-      const row = el('div', 'online-invite-row');
-      row.append(el('span', '', `Squad invite from ${from}`));
-      const acc = el('button', 'pill-btn active', 'Accept');
-      acc.type = 'button';
-      acc.addEventListener('click', () => this.actions.onAcceptInvite(from));
-      const dec = el('button', 'pill-btn', 'Decline');
-      dec.type = 'button';
-      dec.addEventListener('click', () => this.actions.onDeclineInvite(from));
-      row.append(acc, dec);
-      this.invitesBox.append(row);
+    // Invites (only rebuild DOM when the list changes so clicks never drop mid-frame)
+    const invitesKey = JSON.stringify(state.invites);
+    if (invitesKey !== this.lastInvitesKey) {
+      this.lastInvitesKey = invitesKey;
+      this.invitesBox.classList.toggle('hidden', state.invites.length === 0);
+      this.invitesBox.innerHTML = '';
+      for (const from of state.invites) {
+        const row = el('div', 'online-invite-row');
+        row.append(el('span', '', `Squad invite from ${from}`));
+        const acc = el('button', 'pill-btn active', 'Accept');
+        acc.type = 'button';
+        acc.addEventListener('click', () => this.actions.onAcceptInvite(from));
+        const dec = el('button', 'pill-btn', 'Decline');
+        dec.type = 'button';
+        dec.addEventListener('click', () => this.actions.onDeclineInvite(from));
+        row.append(acc, dec);
+        this.invitesBox.append(row);
+      }
     }
 
     // Squad members
-    this.squadList.innerHTML = '';
-    for (const m of state.squad) {
-      const row = el('div', 'online-member-row');
-      row.append(
-        el('span', '', `${m.leader ? '★ ' : ''}${m.name}`),
-        el('span', `online-badge ${m.ready ? 'ready' : ''}`, m.ready ? 'READY' : 'WAIT')
-      );
-      this.squadList.append(row);
+    const squadKey = JSON.stringify(state.squad);
+    if (squadKey !== this.lastSquadKey) {
+      this.lastSquadKey = squadKey;
+      this.squadList.innerHTML = '';
+      for (const m of state.squad) {
+        const row = el('div', 'online-member-row');
+        row.append(
+          el('span', '', `${m.leader ? '★ ' : ''}${m.name}`),
+          el('span', `online-badge ${m.ready ? 'ready' : ''}`, m.ready ? 'READY' : 'WAIT')
+        );
+        this.squadList.append(row);
+      }
     }
 
     // Online players
-    this.onlineList.innerHTML = '';
     const squadNames = new Set(state.squad.map((m) => m.name));
+    const onlineSet = new Set(state.online);
+    for (const name of [...this.invitedTargets]) {
+      if (squadNames.has(name) || !onlineSet.has(name)) {
+        this.invitedTargets.delete(name);
+      }
+    }
     const others = state.online.filter((n) => n !== state.you);
-    if (others.length === 0) {
-      this.onlineList.append(el('div', 'online-empty', 'No other players online yet (bots will fill!)'));
-    } else {
-      for (const name of others) {
-        const row = el('div', 'online-member-row');
-        row.append(el('span', '', name));
-        if (!squadNames.has(name)) {
-          const invBtn = el('button', 'pill-btn', 'Invite');
-          invBtn.type = 'button';
-          invBtn.addEventListener('click', () => this.actions.onInvite(name));
-          row.append(invBtn);
+    const onlineKey = JSON.stringify({
+      others,
+      squad: [...squadNames].sort(),
+      invited: [...this.invitedTargets].sort(),
+    });
+    if (onlineKey !== this.lastOnlineKey) {
+      this.lastOnlineKey = onlineKey;
+      this.onlineList.innerHTML = '';
+      if (others.length === 0) {
+        this.onlineList.append(el('div', 'online-empty', 'No other players online yet (bots will fill!)'));
+      } else {
+        for (const name of others) {
+          const row = el('div', 'online-member-row');
+          row.append(el('span', '', name));
+          if (!squadNames.has(name)) {
+            const sent = this.invitedTargets.has(name);
+            const invBtn = el('button', `pill-btn${sent ? ' active' : ''}`, sent ? 'Invited ✓' : 'Invite');
+            invBtn.type = 'button';
+            invBtn.addEventListener('click', () => {
+              this.invitedTargets.add(name);
+              this.lastOnlineKey = '';
+              this.actions.onInvite(name);
+            });
+            row.append(invBtn);
+          }
+          this.onlineList.append(row);
         }
-        this.onlineList.append(row);
       }
     }
   }

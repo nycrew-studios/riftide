@@ -133,6 +133,8 @@ export class HybridMetaBackend implements MetaBackend {
       stashUpgrades,
       spent,
       rep,
+      equippedSkins: base.equippedSkins,
+      unlockedSkins: base.unlockedSkins,
       rev: this.lobbyState?.saveRev ?? base.rev,
     };
   }
@@ -499,5 +501,13 @@ export class HybridMetaBackend implements MetaBackend {
 
   resetSettings(): void {
     this.local.resetSettings();
+  }
+
+  equipSkin(skinId: string): MetaActionResult {
+    return this.local.equipSkin(skinId);
+  }
+
+  unlockSkin(skinId: string): MetaActionResult {
+    return this.local.unlockSkin(skinId);
   }
 }

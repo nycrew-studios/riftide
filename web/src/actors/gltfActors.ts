@@ -6,6 +6,7 @@ import { applyChiaroscuroShader } from '../world/stylizedShader';
 import { applyDeathsDoorShader } from '../world/deathsDoorShader';
 import type { ArtThemeConfig } from '../world/artTheme';
 import { getGearMeshByKey } from './gearCatalog';
+import { getSkinById } from '../meta/skinsCatalog';
 
 export type KayKitArchetype =
   | 'knight'
@@ -348,6 +349,15 @@ export class GltfActorLibrary {
           });
         }
         obj.material = mat;
+        mat.userData.origColorHex = mat.color.getHex();
+        mat.userData.origEmissiveHex = mat.userData.baseEmissiveHex ?? mat.emissive.getHex();
+        mat.userData.origEmissiveIntensity =
+          mat.userData.baseEmissiveIntensity ?? mat.emissiveIntensity;
+        mat.userData.isWeaponMat =
+          lowerName.includes('weapon') ||
+          lowerName.includes('sword') ||
+          lowerName.includes('bow') ||
+          lowerName.includes('staff');
         materials.push(mat);
       }
 
@@ -636,6 +646,67 @@ export function syncGltfActorWeapon(
   }
   inst.weaponAttachBone.add(mesh);
   inst.swappedWeaponMesh = mesh;
+  applyGltfActorSkin(inst, inst.skinId);
+}
+
+/**
+ * Epic 7: Applies a zero-stat cosmetic skin's body & weapon tint palette to a rigged GLTF actor.
+ * Uses cached original base colors so switching skins multiple times never compounds or drifts.
+ */
+export function applyGltfActorSkin(inst: GltfActorInstance, skinId: string): void {
+  inst.skinId = skinId;
+  const skin = getSkinById(skinId);
+  const bodyTint = new THREE.Color(skin?.bodyTintHex ?? '#ffffff');
+  const weaponTint = new THREE.Color(skin?.weaponTintHex ?? '#ffffff');
+  const emissiveColor = skin ? new THREE.Color(skin.emissiveHex) : null;
+
+  for (const mat of inst.materials) {
+    const origColor =
+      typeof mat.userData.origColorHex === 'number' ? mat.userData.origColorHex : mat.color.getHex();
+    mat.color.setHex(origColor);
+    const isWeapon = Boolean(mat.userData.isWeaponMat);
+    mat.color.multiply(isWeapon ? weaponTint : bodyTint);
+
+    const origEmHex =
+      typeof mat.userData.origEmissiveHex === 'number' ? mat.userData.origEmissiveHex : 0x000000;
+    const origEmInt =
+      typeof mat.userData.origEmissiveIntensity === 'number' ? mat.userData.origEmissiveIntensity : 0;
+
+    if (skin && emissiveColor && isWeapon && skin.emissiveBoost > 0.15) {
+      mat.userData.baseEmissiveHex = emissiveColor.getHex();
+      mat.userData.baseEmissiveIntensity = Math.max(origEmInt, skin.emissiveBoost);
+    } else if (skin && emissiveColor && origEmInt > 0.5) {
+      mat.userData.baseEmissiveHex = emissiveColor.getHex();
+      mat.userData.baseEmissiveIntensity = origEmInt;
+    } else {
+      mat.userData.baseEmissiveHex = origEmHex;
+      mat.userData.baseEmissiveIntensity = origEmInt;
+    }
+    mat.emissive.setHex(mat.userData.baseEmissiveHex as number);
+    mat.emissiveIntensity = mat.userData.baseEmissiveIntensity as number;
+  }
+
+  if (inst.swappedWeaponMesh) {
+    const m = inst.swappedWeaponMesh.material;
+    if (m instanceof THREE.MeshStandardMaterial) {
+      if (!m.userData.isClonedForSkin) {
+        const cloned = m.clone();
+        cloned.userData.isClonedForSkin = true;
+        cloned.userData.origColorHex = cloned.color.getHex();
+        inst.swappedWeaponMesh.material = cloned;
+      }
+      const wm = inst.swappedWeaponMesh.material as THREE.MeshStandardMaterial;
+      wm.color.setHex((wm.userData.origColorHex as number) ?? 0xffffff);
+      wm.color.multiply(weaponTint);
+      if (skin && emissiveColor && skin.emissiveBoost > 0.15) {
+        wm.emissive.copy(emissiveColor);
+        wm.emissiveIntensity = skin.emissiveBoost * 0.55;
+      } else {
+        wm.emissive.setHex(0x000000);
+        wm.emissiveIntensity = 0;
+      }
+    }
+  }
 }
 
 export function disposeGltfActorInstance(inst: GltfActorInstance): void {

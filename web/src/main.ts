@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import './style.css';
 import './ui/meta/meta.css';
+import './ui/meta/themeRevamp.css';
+import './ui/meta/skinsLocker.css';
 import {
   CLASS_META,
   EV,
@@ -44,6 +46,7 @@ import { RaidHud } from './ui/hud';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
 import { parseMetaCatalog, playerClassToServer } from './meta/catalog';
+import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
 import {
@@ -83,6 +86,7 @@ interface RiftideDebugApi {
   openNearestChestAndEquip(): boolean;
   openNearestChestDrawer?(): boolean;
   openMetaTab?(tab: MetaTabId): void;
+  setHeroSkin?(skinId: string): boolean;
   triggerSettlement?(outcome: 'extracted' | 'fallen'): RaidSettlementReport | null;
   getTelemetry(): {
     drawCalls: number;
@@ -1568,6 +1572,13 @@ async function bootstrap(): Promise<void> {
 
     // Sync interpolated actors & debug overlay
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
+    if (heroId >= 0) {
+      const srvCls = playerClassToServer(currentClass);
+      const wantSkin = resolveEquippedSkinId(srvCls, metaBackend.getSnapshot().save.equippedSkins);
+      if (actorView.getActorSkin(heroId) !== wantSkin) {
+        actorView.setActorSkin(heroId, wantSkin);
+      }
+    }
     mapWorld.debugOverlay.update(cachedShapes, renderActors);
 
     // Render 3D scene (reset renderer.info once per frame so EffectComposer telemetry stays exact!)
@@ -1765,6 +1776,14 @@ async function bootstrap(): Promise<void> {
     setCameraTunerOpen: (on) => {
       cameraTuner.setOpen(on);
       renderFrame(FIXED_DT);
+    },
+    setHeroSkin: (skinId: string) => {
+      const res = metaBackend.equipSkin(skinId);
+      if (res.ok && heroId >= 0) {
+        actorView.setActorSkin(heroId, skinId);
+        renderFrame(FIXED_DT);
+      }
+      return res.ok;
     },
     getCameraPreset: () => cameraTuner.getPreset(),
     setManualStep: (on) => {

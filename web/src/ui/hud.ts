@@ -28,6 +28,7 @@ import type {
 import { playerClassToServer } from '../meta/catalog';
 import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
+import { UI_ICONS } from './icons';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -807,7 +808,7 @@ export class RaidHud {
             items.map((it) => `<span class="haul-chip">${it.displayName}${it.count > 1 ? ` ×${it.count}` : ''} (${it.value}g)</span>`).join('')
           : `<div class="haul-label">Escaped safely with equipped gear</div>`
         : safeItem && safeItem.kind === 'valuable'
-          ? `<div class="haul-label">🔒 SAFE POCKET RECOVERED</div><span class="haul-chip">${safeItem.displayName} (${safeItem.value}g)</span>`
+          ? `<div class="haul-label meta-head-with-ico">${UI_ICONS.lock(12)} SAFE POCKET RECOVERED</div><span class="haul-chip">${safeItem.displayName} (${safeItem.value}g)</span>`
           : `<div class="haul-label">Unsecured bag lost in the dungeon</div>`;
       return;
     }
@@ -850,13 +851,19 @@ export class RaidHud {
       if (sig !== this.lastGearSignature) {
         this.lastGearSignature = sig;
         const pretty = (id?: string) => (id ? id.replace(/_/g, ' ') : '—');
+        const weaponIco =
+          s.classId === 'z_archer'
+            ? UI_ICONS.bow(13)
+            : s.classId === 'wizard'
+              ? UI_ICONS.staff(13)
+              : UI_ICONS.sword(13);
         const encBadge =
           enc === 'overweight'
-            ? `<span class="gear-pill warn" title="Overweight: slowed movement">⚖ ${kg}kg HEAVY</span>`
-            : `<span class="gear-pill" title="Carry Weight">⚖ ${kg}kg</span>`;
+            ? `<span class="gear-pill warn" title="Overweight: slowed movement">${UI_ICONS.weight(13)} ${kg}kg HEAVY</span>`
+            : `<span class="gear-pill" title="Carry Weight">${UI_ICONS.weight(13)} ${kg}kg</span>`;
         this.gearStrip.innerHTML = `
-          <span class="gear-pill" title="Equipped Weapon (Visible 3D)">⚔ ${pretty(w.weapon)}</span>
-          <span class="gear-pill" title="Tonics">🧪 ×${s.inventory.potions}</span>
+          <span class="gear-pill" title="Equipped Weapon (Visible 3D)">${weaponIco} ${pretty(w.weapon)}</span>
+          <span class="gear-pill" title="Tonics">${UI_ICONS.potion(13)} ×${s.inventory.potions}</span>
           ${encBadge}
         `;
       }

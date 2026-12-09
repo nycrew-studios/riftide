@@ -503,8 +503,14 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#debug-quickdive-modal')).toHaveClass(/hidden/);
 
-    for (const tab of ['inventory', 'skills', 'merchants', 'market', 'settings'] as const) {
+    for (const tab of ['inventory', 'skills', 'skins', 'merchants', 'market', 'settings'] as const) {
       await page.click(`.meta-nav-btn[data-meta-tab="${tab}"]`);
+      if (tab === 'skins') {
+        // Equip Crimson Oathbreaker cosmetic skin (free artisan variant) and verify live preview updates!
+        await page.click('.skin-card[data-skin-id="sword:crimson_oath"]');
+        await page.click('#skins-primary-action-btn');
+        await expect(page.locator('#skins-primary-action-btn')).toBeDisabled();
+      }
       if (tab === 'market') {
         const unlock = page.locator('#market-sandbox-unlock-btn');
         if (await unlock.isVisible()) {

@@ -1,43 +1,8 @@
 import type { ItemDef, MetaCatalog, MetaItemInstance } from '../meta/types';
+import { itemIconSvg } from './icons';
 
 export function itemGlyph(def?: ItemDef | null, fallbackKind = '', fallbackSlot = ''): string {
-  const kind = def?.kind ?? fallbackKind;
-  const slot = def?.slot ?? fallbackSlot;
-  if (kind === 'weapon') {
-    if (def?.powers === 'arrow' || def?.id.includes('bow')) return '🏹';
-    if (def?.powers === 'arcane' || def?.id.includes('staff') || def?.id.includes('rod')) return '🪄';
-    return '⚔';
-  }
-  if (def?.quiver || def?.id.includes('quiver')) return '➹';
-  if (kind === 'potion') return '🧪';
-  if (kind === 'key') return '🗝';
-  if (kind === 'valuable') {
-    if (def?.id.includes('chalice')) return '🏆';
-    if (def?.id.includes('seal')) return '🏵';
-    if (def?.id.includes('relic')) return '🔔';
-    return '💎';
-  }
-  switch (slot) {
-    case 'head':
-      return '🪖';
-    case 'body':
-      return '🦺';
-    case 'legs':
-      return '👖';
-    case 'hands':
-      return '🧤';
-    case 'feet':
-      return '🥾';
-    case 'back':
-      return '🧣';
-    case 'necklace':
-      return '📿';
-    case 'ring':
-    case 'ring_2':
-      return '💍';
-    default:
-      return '📦';
-  }
+  return itemIconSvg(def, fallbackKind, fallbackSlot, 20);
 }
 
 export function shortItemLabel(name: string): string {

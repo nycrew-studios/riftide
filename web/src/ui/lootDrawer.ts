@@ -22,6 +22,7 @@ import {
   type GridTileData,
 } from './inventoryGrid';
 import { ItemTooltipHost } from './itemTooltip';
+import { UI_ICONS } from './icons';
 
 export interface LootDrawerActions {
   onTakeChestItem: (chestIdx: number, slot: number) => void;
@@ -456,7 +457,9 @@ export class LootDrawer {
     // Pack Header + Safe Pocket indicator + Sort + Drop Zone
     const safeSlotIdx = inv.safeSlot ?? 0;
     const packHead = el('div', 'drawer-sec-head');
-    packHead.append(el('span', 'drawer-sec-title', `PACK & 🔒 SAFE (${inv.bag.length}/${inv.bagSlots ?? 50})`));
+    const packTitle = el('span', 'drawer-sec-title meta-head-with-ico');
+    packTitle.innerHTML = `PACK & ${UI_ICONS.lock(12)} SAFE (${inv.bag.length}/${inv.bagSlots ?? 50})`;
+    packHead.append(packTitle);
     const headBtns = el('div', 'loot-btn-row');
     const sortBtn = el('button', 'pill-btn', 'Sort');
     sortBtn.type = 'button';

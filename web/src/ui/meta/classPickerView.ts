@@ -1,6 +1,8 @@
 import { playerClassToServer } from '../../meta/catalog';
+import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot } from '../../meta/types';
 import { CLASS_META, type PlayerClassId } from '../../sim/types';
+import { renderHeroCrestSvg } from '../icons';
 
 export interface ClassPickerCallbacks {
   onClassPicked: (cid: PlayerClassId) => void;
@@ -79,13 +81,17 @@ export class ClassPickerView {
       btn.type = 'button';
       btn.dataset.classId = cid;
       btn.style.setProperty('--cls-color', meta.colorHex);
+      const skinId = resolveEquippedSkinId(srvId, snap.save.equippedSkins);
       btn.innerHTML = `
-        <div class="class-key">${idx + 1}</div>
+        <div class="class-card-top">
+          <div class="class-card-crest">${renderHeroCrestSvg(srvId, skinId, 58)}</div>
+          <div class="class-key">${idx + 1}</div>
+        </div>
         <div class="class-name">${meta.title}</div>
         <div class="class-sub">${meta.subtitle}</div>
         <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
         <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
-        <div class="cp-enter-hint">Click to Enter Hall as ${meta.title} →</div>
+        <div class="cp-enter-hint">Enter Guildhall as ${meta.title} →</div>
       `;
       btn.addEventListener('click', () => {
         if (nameInput.value.trim() && nameInput.value.trim() !== snap.save.callsign) {

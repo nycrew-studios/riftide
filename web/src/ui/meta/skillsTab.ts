@@ -11,6 +11,7 @@ import type {
   ServerClassId,
   SkillNodeDef,
 } from '../../meta/types';
+import { UI_ICONS } from '../icons';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -24,10 +25,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const NODE_TYPE_GLYPH: Record<string, string> = {
-  active: '★',
-  upgrade: '◆',
-  passive: '●',
-  ultimate: '✦',
+  active: UI_ICONS.skillActive(13),
+  upgrade: UI_ICONS.skillUpgrade(13),
+  passive: UI_ICONS.skillPassive(13),
+  ultimate: UI_ICONS.skillUltimate(13),
 };
 
 export class SkillsTabView {

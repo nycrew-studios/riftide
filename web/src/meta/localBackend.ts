@@ -40,6 +40,11 @@ import {
 import { applyLocalSettlement, type PersistedMetaBlob } from './localSettlement';
 import { createDefaultSettings, mergeSettings } from './settingsStore';
 import {
+  DEFAULT_EQUIPPED_SKINS,
+  DEFAULT_UNLOCKED_SKINS,
+  getSkinById,
+} from './skinsCatalog';
+import {
   WORN_SLOT_ORDER,
   type ContractDef,
   type ContractStateEntry,
@@ -118,6 +123,13 @@ export class LocalMetaBackend implements MetaBackend {
                 stash: Array.isArray(parsed.save.stash) ? parsed.save.stash : base.save.stash,
                 spent: { ...base.save.spent, ...(parsed.save.spent ?? {}) },
                 rep: { ...base.save.rep, ...(parsed.save.rep ?? {}) },
+                equippedSkins: {
+                  ...DEFAULT_EQUIPPED_SKINS,
+                  ...(parsed.save.equippedSkins ?? {}),
+                },
+                unlockedSkins: Array.isArray(parsed.save.unlockedSkins)
+                  ? Array.from(new Set([...DEFAULT_UNLOCKED_SKINS, ...parsed.save.unlockedSkins]))
+                  : [...DEFAULT_UNLOCKED_SKINS],
               },
               settings: mergeSettings(base.settings, parsed.settings ?? {}),
             };
@@ -415,6 +427,32 @@ export class LocalMetaBackend implements MetaBackend {
     }
     this.state.save.skillBar[slotIndex] = nodeId;
     return this.ok(`Bound ${node.name} to [${['Q', 'E', 'R'][slotIndex]}].`);
+  }
+
+  equipSkin(skinId: string): MetaActionResult {
+    const def = getSkinById(skinId);
+    if (!def) return this.fail(`Unknown cosmetic skin "${skinId}".`);
+    if (!this.state.save.unlockedSkins.includes(def.id)) {
+      return this.fail(`Unlock ${def.name} (${def.unlockGold}g) before equipping.`);
+    }
+    this.state.save.equippedSkins[def.classId] = def.id;
+    return this.ok(`Equipped ${def.name} cosmetic (zero stat change).`);
+  }
+
+  unlockSkin(skinId: string): MetaActionResult {
+    const def = getSkinById(skinId);
+    if (!def) return this.fail(`Unknown cosmetic skin "${skinId}".`);
+    if (this.state.save.unlockedSkins.includes(def.id)) {
+      this.state.save.equippedSkins[def.classId] = def.id;
+      return this.ok(`${def.name} equipped.`);
+    }
+    if (this.state.save.gold < def.unlockGold) {
+      return this.fail(`Need ${def.unlockGold}g to unlock ${def.name} (have ${this.state.save.gold}g).`);
+    }
+    this.state.save.gold -= def.unlockGold;
+    this.state.save.unlockedSkins.push(def.id);
+    this.state.save.equippedSkins[def.classId] = def.id;
+    return this.ok(`Unlocked & equipped ${def.name} for ${def.unlockGold}g.`);
   }
 
   buyFromMerchant(vendorId: string, itemId: string): MetaActionResult { return localBuyFromMerchant(this.econCtx(), vendorId, itemId); }

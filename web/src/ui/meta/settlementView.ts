@@ -6,6 +6,7 @@ import {
   type RaidSettlementReport,
 } from '../../meta/types';
 import { itemGlyph } from '../itemTooltip';
+import { UI_ICONS } from '../icons';
 
 export interface SettlementCallbacks {
   onReturnToHall: () => void;
@@ -95,9 +96,16 @@ export class SettlementOverlay {
     this.card.append(stats);
 
     // Items Kept vs Safe Pocket vs Lost
-    const makeChipList = (title: string, cls: string, items: MetaItemInstance[], emptyText: string) => {
+    const makeChipList = (
+      titleHtml: string,
+      cls: string,
+      items: MetaItemInstance[],
+      emptyText: string
+    ) => {
       const box = el('div', `settle-items-box ${cls}`);
-      box.append(el('div', 'haul-label', `${title} (${items.length})`));
+      const lbl = el('div', 'haul-label meta-head-with-ico');
+      lbl.innerHTML = `${titleHtml} (${items.length})`;
+      box.append(lbl);
       if (items.length === 0) {
         box.append(el('div', 'online-dim', emptyText));
       } else {
@@ -105,7 +113,7 @@ export class SettlementOverlay {
         for (const it of items) {
           const def = catalog.items.get(it.id);
           const chip = el('span', `haul-chip ${cls}`);
-          chip.textContent = `${itemGlyph(def)} ${def?.name ?? it.id}${it.count > 1 ? ` ×${it.count}` : ''}`;
+          chip.innerHTML = `${itemGlyph(def)} <span>${def?.name ?? it.id}${it.count > 1 ? ` ×${it.count}` : ''}</span>`;
           chips.append(chip);
         }
         box.append(chips);
@@ -125,7 +133,7 @@ export class SettlementOverlay {
       }
     } else {
       itemsGrid.append(
-        makeChipList('🔒 SAFE POCKET RECOVERED', 'safe', report.safePocketItems, 'No valuables in Safe Pocket'),
+        makeChipList(`${UI_ICONS.lock(12)} SAFE POCKET RECOVERED`, 'safe', report.safePocketItems, 'No valuables in Safe Pocket'),
         makeChipList('LOST IN THE DUNGEON', 'lost', report.lostItems, 'No unsecured gear lost')
       );
     }

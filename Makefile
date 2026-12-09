@@ -1,4 +1,4 @@
-.PHONY: native net-build net-test wasm poses map sfx web-build web-test web-dev verify
+.PHONY: native net-build net-test wasm poses map gdd sfx web-build web-test web-dev verify
 
 EMSDK_ENV := $(HOME)/.local/emsdk/emsdk_env.sh
 
@@ -24,10 +24,13 @@ poses:
 map:
 	cd web && npx tsx tools/compile_map.ts && npx tsx tools/check_map.ts
 
+gdd:
+	cd web && npx tsx tools/build_gdd.ts
+
 sfx:
 	python3 web/tools/generate_sfx.py
 
-web-build: poses map
+web-build: poses map gdd
 	cd web && npm run build
 
 web-test: native wasm poses map sfx

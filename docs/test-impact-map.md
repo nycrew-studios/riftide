@@ -1,0 +1,60 @@
+# Riftide — Code Impact & Path-Scoped Test Map
+
+> **Core Rule:** Never compile or run test suites for areas untouched by a change. Both local verification (`make test-changed` / `cd web && npm run test:changed`) and GitHub Actions CI ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) resolve changed paths through one single source of truth: [web/tools/test_impact.ts](../web/tools/test_impact.ts).
+
+---
+
+## 1. Dependency Architecture ("What Touches What")
+
+```mermaid
+flowchart TD
+    Core["combat_core/ & poses/ (non-feedback)"] --> Native["build/native/combat_replay\n• verify_determinism.mjs\n• wasm.spec.ts"]
+    Core --> Net["netcode/ (combat_server + ctest)"]
+    Core --> Wasm["wasm/ (combat_core.wasm)"]
+    Net --> Online["deploy/ + supabase/ + web/src/sim/online*\n• epics3_4.spec.ts\n• supabase_auth.spec.ts"]
+    Wasm --> Maps["web/maps/ + mapCompiler.ts\n• map.spec.ts · raidPacing.spec.ts"]
+    Wasm --> Client["web/src/{actors,meta,ui,world,main.ts}\n• epics1_2 · epic5_meta · epic7_skins_ui\n• visual.spec.ts (Playwright when visual/UI touched)"]
+    Assets["asset_pipeline/ + *.glb"] --> AssetGate["verify-measurements + weaponGltf.spec.ts"]
+    Audio["poses/feedback.json + web/src/feedback/"] --> AudioGate["audio.spec.ts"]
+    Editor["web/src/editor/ + losOcclusion.ts"] --> EditorGate["mapEditor.spec.ts + losOcclusion.spec.ts"]
+    GDD["docs/gdd* + AGENTS.md + CLAUDE.md + build_gdd.ts"] --> GddGate["check-gdd + gdd.spec.ts"]
+    Docs["README.md + non-GDD docs/*.md + moodboard"] --> Zero["0 Builds · 0 Tests"]
+```
+
+---
+
+## 2. Canonical Area → Build → Test Matrix
+
+| Area ID | Touched Paths | Required Build Steps | Tests Executed |
+|---|---|---|---|
+| **`docs-only`** | `README.md`, `docs/*.md` *(except `gdd*` & `test-impact-map.md`)*, `art-study/**`, `deploy/README.md`, `asset_pipeline/*.md`, `asset_pipeline/*.html`, `.gitignore`, `.dockerignore` | **None** | **None (`0` tests)** |
+| **`gdd-governance`** | `docs/gdd.md`, `docs/gdd-changes.md`, `docs/gdd.html`, `AGENTS.md`, `CLAUDE.md`, `web/tools/build_gdd.ts`, `web/tests/gdd.spec.ts` | **None** | `npm run check-gdd`<br>`tests/gdd.spec.ts` |
+| **`test-impact`** | `docs/test-impact-map.md`, `web/tools/test_impact.ts`, `web/tests/testImpact.spec.ts` | `tsc --noEmit` | `tests/testImpact.spec.ts` |
+| **`assets-glb`** | `asset_pipeline/**/*.py`, `asset_pipeline/manifest.json`, `asset_pipeline/config.json`, `asset_pipeline/style/**`, `asset_pipeline/assets/**`, `web/public/assets/**/*.glb`, `web/src/actors/weaponGltf.ts`, `web/tests/weaponGltf.spec.ts` | `tsc --noEmit` | `python3 -m asset_pipeline verify-measurements` *(when `asset_pipeline/` or `.glb` touched)*<br>`tests/weaponGltf.spec.ts` |
+| **`audio-sfx`** | `poses/feedback.json`, `web/src/feedback/**`, `web/tools/generate_sfx.py`, `web/public/sfx/**`, `web/tests/audio.spec.ts` | `sfx` *(if `generate_sfx.py` touched)*, `tsc --noEmit` | `tests/audio.spec.ts` |
+| **`editor-and-los`** | `web/src/editor/**`, `web/src/world/losOcclusion.ts`, `web/src/world/mapZones.ts`, `web/tools/mapEditorPlugin.ts`, `web/map-editor.html`, `web/tests/mapEditor.spec.ts`, `web/tests/losOcclusion.spec.ts` | `tsc --noEmit` *(+ `vite build` if HTML/plugin touched)* | `tests/mapEditor.spec.ts`<br>`tests/losOcclusion.spec.ts` |
+| **`maps-and-pacing`** | `web/maps/**`, `web/src/world/mapCompiler.ts`, `web/src/world/mapTypes.ts`, `web/tools/compile_map.ts`, `web/tools/check_map.ts`, `web/tools/mapSquadChecks.ts`, `web/tests/map.spec.ts`, `web/tests/raidPacing.spec.ts` | `wasm` *(if missing)*, `poses`, `map` | `tests/mapEditor.spec.ts`<br>`tests/map.spec.ts`<br>`tests/raidPacing.spec.ts` |
+| **`web-meta`** | `web/src/meta/**`, `web/tests/epic5_meta.spec.ts` | `wasm` *(if missing)*, `poses`, `tsc --noEmit` | `tests/epic5_meta.spec.ts`<br>`tests/epic7_skins_ui.spec.ts` |
+| **`web-visual-ui`** | `web/src/actors/**` *(other)*, `web/src/ui/**`, `web/src/world/**` *(other)*, `web/src/styleLab/**`, `web/src/main.ts`, `web/src/style.css`, `web/*.html`, `web/vite*.ts`, `web/tests/epic7_skins_ui.spec.ts`, `web/tests/visual.spec.ts` | `wasm` *(if missing)*, `poses`, `map`, `npm run build` | `tests/weaponGltf.spec.ts`, `tests/losOcclusion.spec.ts`, `tests/epics1_2.spec.ts`, `tests/epic7_skins_ui.spec.ts`<br>+ **Headless 3-Viewport Playwright (`npm run test:visual`)** locally |
+| **`online-gateway-auth`** | `deploy/**` *(non-README)*, `supabase/**`, `web/src/sim/onlineClient.ts`, `web/src/sim/supabaseAuth.ts`, `web/src/sim/onlineAuthBar.ts`, `web/tests/epics3_4.spec.ts`, `web/tests/supabase_auth.spec.ts` | `combat_server` binary, `wasm` *(if missing)*, `poses`, `map`, `tsc --noEmit` | `tests/epics3_4.spec.ts`<br>`tests/supabase_auth.spec.ts`<br>`tests/epic5_meta.spec.ts` |
+| **`netcode-cpp`** | `netcode/**` | `net-build` (`combat_server` + `combat_net_tests`), `wasm` *(if missing)*, `poses`, `map` | `ctest --test-dir build/net`<br>`tests/epics3_4.spec.ts`<br>`tests/supabase_auth.spec.ts` |
+| **`wasm-bridge`** | `wasm/**`, `web/src/sim/**` *(core sim bridge/types/bots/input)*, `web/tools/pack_poses.ts`, `web/tests/wasm.spec.ts`, `web/tests/gameplay.spec.ts`, `web/tests/epics1_2.spec.ts` | `native` (`combat_replay`), `combat_server`, `wasm`, `poses`, `map`, `npm run build` | `node wasm/verify_determinism.mjs`<br>All WASM-backed Vitest suites *(skips C++ `netcode` `ctest`)* |
+| **`combat-core`** | `combat_core/**`, `poses/**` *(non-feedback)*, `replays/**` | `native`, `net-build`, `wasm`, `poses`, `map`, `npm run build` | `ctest --test-dir build/net`<br>`node wasm/verify_determinism.mjs`<br>All sim, map, meta & online Vitest suites |
+| **`build-infra`** | `.github/workflows/ci.yml`, `Makefile`, `web/package*.json`, `web/tsconfig.json`, `web/vitest.config.ts`, `web/playwright.config.ts` | Full affected toolchain | Full CI verification so build-pipeline edits prove every target works |
+
+---
+
+## 3. Daily Usage Commands
+
+```bash
+# Inspect which areas, builds, and exact test files your current git changes touch:
+make test-plan
+# (or: cd web && npm run test:plan)
+
+# Build and run ONLY the tests touched by your current branch / working tree:
+make test-changed
+# (or: cd web && npm run test:changed)
+
+# Preview the exact impact plan for arbitrary file paths:
+cd web && npx tsx tools/test_impact.ts --plan --files docs/gdd.md
+```

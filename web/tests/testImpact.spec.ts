@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { classifyFile, resolveImpactPlan } from '../tools/test_impact';
+
+describe('Path-scoped test impact map (what touches what)', () => {
+  it('runs zero builds and zero tests for pure non-GDD documentation changes', () => {
+    const plan = resolveImpactPlan([
+      'README.md',
+      'docs/roadmap.md',
+      'asset_pipeline/riftide_asset_moodboard.html',
+      'deploy/README.md',
+    ]);
+
+    expect(plan.areas).toEqual(['docs-only']);
+    expect(plan.checkGdd).toBe(false);
+    expect(plan.verifyAssetMeasurements).toBe(false);
+    expect(plan.typecheckWeb).toBe(false);
+    expect(plan.viteBuildWeb).toBe(false);
+    expect(plan.runNetcodeCtest).toBe(false);
+    expect(plan.needsWasmBinary).toBe(false);
+    expect(plan.pureVitestFiles).toEqual([]);
+    expect(plan.wasmVitestFiles).toEqual([]);
+    expect(plan.runPlaywrightVisual).toBe(false);
+  });
+
+  it('scopes GDD and agent-rule edits strictly to check-gdd + gdd.spec.ts', () => {
+    const plan = resolveImpactPlan(['docs/gdd.md', 'docs/gdd-changes.md', 'AGENTS.md', 'CLAUDE.md']);
+
+    expect(plan.areas).toEqual(['gdd-governance']);
+    expect(plan.checkGdd).toBe(true);
+    expect(plan.pureVitestFiles).toEqual(['tests/gdd.spec.ts']);
+    expect(plan.wasmVitestFiles).toEqual([]);
+    expect(plan.runNetcodeCtest).toBe(false);
+    expect(plan.needsWasmBinary).toBe(false);
+    expect(plan.runPlaywrightVisual).toBe(false);
+  });
+
+  it('scopes 3D asset pipeline and GLB changes to verify-measurements + weaponGltf.spec.ts', () => {
+    const plan = resolveImpactPlan([
+      'asset_pipeline/manifest.json',
+      'web/public/assets/weapons/weapon_charter_sword.glb',
+    ]);
+
+    expect(plan.verifyAssetMeasurements).toBe(true);
+    expect(plan.pureVitestFiles).toEqual(['tests/weaponGltf.spec.ts']);
+    expect(plan.wasmVitestFiles).toEqual([]);
+    expect(plan.runNetcodeCtest).toBe(false);
+  });
+
+  it('keeps poses/feedback.json scoped to audio.spec.ts without rebuilding combat_core', () => {
+    expect(classifyFile('poses/feedback.json')).toBe('audio-sfx');
+    const plan = resolveImpactPlan(['poses/feedback.json']);
+
+    expect(plan.pureVitestFiles).toEqual(['tests/audio.spec.ts']);
+    expect(plan.wasmVitestFiles).toEqual([]);
+    expect(plan.runNetcodeCtest).toBe(false);
+    expect(plan.needsWasmBinary).toBe(false);
+  });
+
+  it('scopes Map Studio editor and pure LOS changes to pure TS specs without C++/WASM', () => {
+    const plan = resolveImpactPlan(['web/src/editor/editorState.ts', 'web/src/world/losOcclusion.ts']);
+
+    expect(plan.pureVitestFiles).toEqual(['tests/losOcclusion.spec.ts', 'tests/mapEditor.spec.ts']);
+    expect(plan.wasmVitestFiles).toEqual([]);
+    expect(plan.needsWasmBinary).toBe(false);
+    expect(plan.runNetcodeCtest).toBe(false);
+  });
+
+  it('scopes map JSON edits to map compilation and map/pacing WASM tests without netcode', () => {
+    const plan = resolveImpactPlan(['web/maps/sunken_vault.map.json']);
+
+    expect(plan.compileAndCheckMaps).toBe(true);
+    expect(plan.needsWasmBinary).toBe(true);
+    expect(plan.pureVitestFiles).toEqual(['tests/mapEditor.spec.ts']);
+    expect(plan.wasmVitestFiles).toEqual(['tests/map.spec.ts', 'tests/raidPacing.spec.ts']);
+    expect(plan.runNetcodeCtest).toBe(false);
+    expect(plan.needsCombatServerBinary).toBe(false);
+  });
+
+  it('distinguishes C++ netcode changes from JS gateway/Supabase changes', () => {
+    const netPlan = resolveImpactPlan(['netcode/src/lobby.cpp']);
+    expect(netPlan.runNetcodeCtest).toBe(true);
+    expect(netPlan.needsCombatServerBinary).toBe(true);
+    expect(netPlan.verifyWasmDeterminism).toBe(false);
+    expect(netPlan.wasmVitestFiles).toEqual([
+      'tests/epic5_meta.spec.ts',
+      'tests/epics3_4.spec.ts',
+      'tests/supabase_auth.spec.ts',
+    ]);
+
+    const gatewayPlan = resolveImpactPlan(['deploy/riftide-gateway.mjs', 'supabase/config.toml']);
+    expect(gatewayPlan.runNetcodeCtest).toBe(false);
+    expect(gatewayPlan.needsCombatServerBinary).toBe(true);
+    expect(gatewayPlan.wasmVitestFiles).toEqual([
+      'tests/epic5_meta.spec.ts',
+      'tests/epics3_4.spec.ts',
+      'tests/supabase_auth.spec.ts',
+    ]);
+  });
+
+  it('triggers Playwright visual QA only when visual/UI/renderer files are touched', () => {
+    const metaPlan = resolveImpactPlan(['web/src/meta/localBackend.ts']);
+    expect(metaPlan.runPlaywrightVisual).toBe(false);
+
+    const uiPlan = resolveImpactPlan(['web/src/ui/hud.ts', 'web/src/style.css']);
+    expect(uiPlan.runPlaywrightVisual).toBe(true);
+    expect(uiPlan.viteBuildWeb).toBe(true);
+    expect(uiPlan.runNetcodeCtest).toBe(false);
+  });
+
+  it('fans out combat_core C++ edits to native replay determinism, netcode ctest, and WASM suites', () => {
+    const corePlan = resolveImpactPlan(['combat_core/src/hits.cpp']);
+
+    expect(corePlan.forceRebuildNativeReplay).toBe(true);
+    expect(corePlan.forceRebuildWasm).toBe(true);
+    expect(corePlan.runNetcodeCtest).toBe(true);
+    expect(corePlan.verifyWasmDeterminism).toBe(true);
+    expect(corePlan.wasmVitestFiles.length).toBe(9);
+  });
+
+  it('keeps web/package.json changes scoped to web builds & tests without C++ netcode ctest or Python GLBs', () => {
+    const webCfgPlan = resolveImpactPlan(['web/package.json']);
+
+    expect(webCfgPlan.runNetcodeCtest).toBe(false);
+    expect(webCfgPlan.verifyAssetMeasurements).toBe(false);
+    expect(webCfgPlan.viteBuildWeb).toBe(true);
+  });
+});

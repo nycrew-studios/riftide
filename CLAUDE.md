@@ -1,6 +1,11 @@
 # CLAUDE.md — Riftide Repository Guide
 
-See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `combat_core` C++20 WASM sim, single-source `web/maps/*.map.json`, headless Vitest + Playwright verification across `1920x1080`, `1280x720`, and `844x390 ?touch=1`, and modular files `<600` lines).
+See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `combat_core` C++20 WASM sim, single-source `web/maps/*.map.json`, path-scoped verification via `make test-changed`, headless Vitest + Playwright across `1920x1080`, `1280x720`, and `844x390 ?touch=1` only when those areas are touched, and modular files `<600` lines).
+
+## Path-Scoped Testing & Impact Map
+
+- **Only Test What Was Touched:** Consult [docs/test-impact-map.md](docs/test-impact-map.md) and run `make test-plan` / `make test-changed` (`cd web && npm run test:changed`, backed by [web/tools/test_impact.ts](web/tools/test_impact.ts) and shared with [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+- **Zero Wasted Builds:** Pure documentation changes run `0` builds and `0` tests; GDD edits run only `check-gdd` + `tests/gdd.spec.ts`; C++ `netcode`, `combat_core` WASM, asset measurement validation, and 3-viewport Playwright visual tests run **only** when files in their dependency graph are modified.
 
 ## Canonical Game Design Document (GDD) & Change History
 

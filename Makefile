@@ -1,4 +1,4 @@
-.PHONY: native net-build net-test wasm poses map gdd sfx web-build web-test web-dev verify
+.PHONY: native net-build net-test wasm poses map gdd sfx web-build web-test test-plan test-changed web-dev verify
 
 EMSDK_ENV := $(HOME)/.local/emsdk/emsdk_env.sh
 
@@ -36,6 +36,12 @@ web-build: poses map gdd
 web-test: native wasm poses map sfx
 	node wasm/verify_determinism.mjs
 	cd web && npm run build && npm run test:unit && npm run test:visual
+
+test-plan:
+	cd web && npx tsx tools/test_impact.ts --plan
+
+test-changed:
+	cd web && npx tsx tools/test_impact.ts --run
 
 web-dev: poses map
 	cd web && npm run dev

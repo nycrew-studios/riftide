@@ -1021,6 +1021,18 @@ canvas {
   color: #ffd080;
 }
 
+.bot-nameplate.looting {
+  background: rgba(10, 48, 46, 0.92);
+  border-color: #36f2cf;
+  color: #84ffea;
+  box-shadow: 0 0 10px rgba(54, 242, 207, 0.45);
+}
+
+.squad-row.looting .squad-stat {
+  color: #36f2cf;
+  font-weight: 800;
+}
+
 @media (max-width: 900px) and (max-height: 450px) {
   .bot-config-bar {
     margin-top: 6px;

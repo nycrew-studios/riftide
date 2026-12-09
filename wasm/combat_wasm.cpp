@@ -1145,6 +1145,7 @@ CC_EXPORT const char *cc_players_json() {
 	const combat::DownState &down = w->down_state();
 	const combat::DownDef &ddef = w->raid_data().rules.down;
 	const combat::BotsState &bots = w->bots_state();
+	const combat::SearchState &search = w->search_state();
 
 	json arr = json::array();
 	for (const RosterMeta &rm : g_roster) {
@@ -1157,10 +1158,17 @@ CC_EXPORT const char *cc_players_json() {
 		float revive_progress = 0.0f;
 		std::string weapon_id;
 		std::string goal = "fight";
+		int looting_place = combat::PLACE_NONE;
+		int looting_index = -1;
 
 		if (raid_ready && rm.player_slot >= 0 && rm.player_slot < combat::kMaxPlayers) {
 			const combat::RaidPlayerState &rp = raid.players[rm.player_slot];
 			extracted = (rp.outcome == combat::RAID_EXTRACTED);
+			const combat::SearchOpen &so = search.open[rm.player_slot];
+			if (alive && !downed && (so.place == combat::PLACE_CHEST || so.place == combat::PLACE_BODY)) {
+				looting_place = so.place;
+				looting_index = so.index;
+			}
 			const combat::ItemRef &wref = rp.worn[combat::WORN_WEAPON];
 			const auto &defs = w->raid_data().items.items;
 			if (wref.def >= 0 && wref.def < static_cast<int>(defs.size())) {
@@ -1198,6 +1206,8 @@ CC_EXPORT const char *cc_players_json() {
 			{"reviveProgress", revive_progress},
 			{"extracted", extracted},
 			{"botGoal", goal},
+			{"lootingPlace", looting_place},
+			{"lootingIndex", looting_index},
 			{"x", a ? a->pos.x : 0.0f},
 			{"z", a ? a->pos.z : 0.0f},
 		});

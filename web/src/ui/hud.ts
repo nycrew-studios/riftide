@@ -1,6 +1,7 @@
 import {
   CLASS_META,
   CMD,
+  RAID_PLACE,
   type ActorSnapshot,
   type BodyContainerInfo,
   type BotDifficulty,
@@ -904,22 +905,32 @@ export class RaidHud {
     this.squadPanel.classList.toggle('hidden', allies.length === 0);
     if (allies.length > 0) {
       const squadSig = allies
-        .map((a) => `${a.actorId}:${Math.ceil(a.hp)}:${a.alive ? 1 : 0}:${a.downed ? 1 : 0}:${a.extracted ? 1 : 0}`)
+        .map(
+          (a) =>
+            `${a.actorId}:${Math.ceil(a.hp)}:${a.alive ? 1 : 0}:${a.downed ? 1 : 0}:${a.extracted ? 1 : 0}:${a.lootingPlace ?? -1}`
+        )
         .join('|');
       if (squadSig !== this.lastSquadSignature) {
         this.lastSquadSignature = squadSig;
         this.squadPanel.innerHTML = allies
           .map((a) => {
             const pct = a.maxHp > 0 ? Math.max(0, Math.min(100, (a.hp / a.maxHp) * 100)) : 0;
+            const isLooting =
+              a.alive &&
+              !a.downed &&
+              !a.extracted &&
+              (a.lootingPlace === RAID_PLACE.CHEST || a.lootingPlace === RAID_PLACE.BODY);
             const status = a.extracted
               ? 'EXTRACTED'
               : !a.alive
                 ? 'FALLEN'
                 : a.downed
                   ? 'DOWNED'
-                  : `${Math.ceil(a.hp)} HP`;
+                  : isLooting
+                    ? 'LOOTING'
+                    : `${Math.ceil(a.hp)} HP`;
             return `
-              <div class="squad-row${!a.alive ? ' dead' : a.downed ? ' downed' : ''}">
+              <div class="squad-row${!a.alive ? ' dead' : a.downed ? ' downed' : isLooting ? ' looting' : ''}">
                 <span class="squad-name">${a.name}</span>
                 <div class="squad-track"><div class="squad-fill" style="width:${pct.toFixed(1)}%"></div></div>
                 <span class="squad-stat">${status}</span>

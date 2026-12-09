@@ -3,6 +3,8 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyGltfActorSkin, type GltfActorInstance } from '../src/actors/gltfActors';
+import { createWasmSimBridge } from '../src/sim/wasmBridge';
+import { RAID_OP, RAID_PLACE } from '../src/sim/types';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { COSMETIC_SKINS, getSkinsForClass, resolveEquippedSkinId } from '../src/meta/skinsCatalog';
@@ -98,5 +100,52 @@ describe('Epic 7: Zero-Stat Cosmetic Skins Locker & Bespoke SVG Iconography', ()
       expect(bodyMat.emissive.getHex(), `non-emissive body stayed black for ${skinId}`).toBe(0x000000);
       expect(bodyMat.emissiveIntensity, `non-emissive intensity stayed 0 for ${skinId}`).toBe(0);
     }
+  });
+
+  it('exposes active chest lootingPlace and lootingIndex on player roster entries for teammate looting feedback', async () => {
+    const arenaText = fs.readFileSync(
+      path.join(WEB_ROOT, 'public', 'maps', 'sunken_vault.arena.json'),
+      'utf8'
+    );
+    const quietArena = JSON.parse(arenaText);
+    quietArena.spawns = [];
+
+    const sim = await createWasmSimBridge({ nodeMode: true });
+    sim.init(posesBundle);
+    sim.loadLevel(JSON.stringify(quietArena));
+
+    const heroId = sim.startRaid('player', 7070, [
+      { kind: 'z_archer', team: 1, level: 'normal', name: '[BOT] Lyra', x: 2.0, z: -18.8, yawDeg: 0 },
+    ]);
+    const players0 = sim.getPlayers();
+    const ally = players0.find((p) => p.actorId !== heroId)!;
+    expect(ally).toBeDefined();
+
+    // Open chest 0 (1.0, -0.5) as the hero and verify roster reports lootingPlace=CHEST, lootingIndex=0
+    sim.teleportActor!(heroId, 1.0, 0.8);
+    sim.pushRaidAction(heroId, RAID_OP.OPEN, RAID_PLACE.CHEST, 0, -1, -1, 0);
+    sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    const heroRosterOpen = sim.getPlayers().find((p) => p.actorId === heroId)!;
+    expect(heroRosterOpen.lootingPlace).toBe(RAID_PLACE.CHEST);
+    expect(heroRosterOpen.lootingIndex).toBe(0);
+
+    // Close chest -> lootingPlace resets to -1
+    sim.pushRaidAction(heroId, RAID_OP.CLOSE, RAID_PLACE.CHEST, 0, -1, -1, 0);
+    sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    const heroRosterClosed = sim.getPlayers().find((p) => p.actorId === heroId)!;
+    expect(heroRosterClosed.lootingPlace).toBe(-1);
+    expect(heroRosterClosed.lootingIndex).toBe(-1);
+
+    // Step forward and confirm bot teammate [BOT] Lyra opens chest 2 (Vault Altar) and exposes lootingPlace=CHEST
+    let sawAllyLooting = false;
+    for (let t = 0; t < 180; t++) {
+      sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      const allyNow = sim.getPlayers().find((p) => p.actorId === ally.actorId);
+      if (allyNow && allyNow.lootingPlace === RAID_PLACE.CHEST && allyNow.lootingIndex === 2) {
+        sawAllyLooting = true;
+        break;
+      }
+    }
+    expect(sawAllyLooting).toBe(true);
   });
 });

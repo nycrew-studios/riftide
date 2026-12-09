@@ -1,0 +1,596 @@
+import { execFileSync, execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const WEB_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(WEB_ROOT, '..');
+
+export type AreaId =
+  | 'docs-only'
+  | 'gdd-governance'
+  | 'test-impact'
+  | 'assets-glb'
+  | 'audio-sfx'
+  | 'editor-and-los'
+  | 'maps-and-pacing'
+  | 'web-meta'
+  | 'web-visual-ui'
+  | 'online-gateway-auth'
+  | 'netcode-cpp'
+  | 'wasm-bridge'
+  | 'combat-core'
+  | 'web-config'
+  | 'build-infra';
+
+export interface ImpactPlan {
+  files: string[];
+  areas: AreaId[];
+  checkGdd: boolean;
+  verifyAssetMeasurements: boolean;
+  generateSfx: boolean;
+  typecheckWeb: boolean;
+  viteBuildWeb: boolean;
+  packPoses: boolean;
+  compileAndCheckMaps: boolean;
+  needsWasmBinary: boolean;
+  forceRebuildWasm: boolean;
+  needsNativeReplayBinary: boolean;
+  forceRebuildNativeReplay: boolean;
+  verifyWasmDeterminism: boolean;
+  needsCombatServerBinary: boolean;
+  forceRebuildCombatServer: boolean;
+  runNetcodeCtest: boolean;
+  pureVitestFiles: string[];
+  wasmVitestFiles: string[];
+  runPlaywrightVisual: boolean;
+}
+
+const PURE_TESTS = {
+  gdd: 'tests/gdd.spec.ts',
+  impact: 'tests/testImpact.spec.ts',
+  weaponGltf: 'tests/weaponGltf.spec.ts',
+  audio: 'tests/audio.spec.ts',
+  los: 'tests/losOcclusion.spec.ts',
+  mapEditor: 'tests/mapEditor.spec.ts',
+} as const;
+
+const WASM_TESTS = {
+  wasm: 'tests/wasm.spec.ts',
+  gameplay: 'tests/gameplay.spec.ts',
+  epics1_2: 'tests/epics1_2.spec.ts',
+  epics3_4: 'tests/epics3_4.spec.ts',
+  epic5_meta: 'tests/epic5_meta.spec.ts',
+  epic7_skins: 'tests/epic7_skins_ui.spec.ts',
+  map: 'tests/map.spec.ts',
+  raidPacing: 'tests/raidPacing.spec.ts',
+  supabaseAuth: 'tests/supabase_auth.spec.ts',
+} as const;
+
+export function classifyFile(rawPath: string): AreaId {
+  const f = rawPath.replace(/\\/g, '/').replace(/^\.\//, '');
+
+  // 1. GDD & Agent Governance
+  if (
+    f === 'AGENTS.md' ||
+    f === 'CLAUDE.md' ||
+    f === 'docs/gdd.md' ||
+    f === 'docs/gdd-changes.md' ||
+    f === 'docs/gdd.html' ||
+    f === 'web/tools/build_gdd.ts' ||
+    f === 'web/tests/gdd.spec.ts'
+  ) {
+    return 'gdd-governance';
+  }
+
+  // 2. Test Impact Map & Resolver itself
+  if (
+    f === 'docs/test-impact-map.md' ||
+    f === 'web/tools/test_impact.ts' ||
+    f === 'web/tests/testImpact.spec.ts'
+  ) {
+    return 'test-impact';
+  }
+
+  // 3. Pure Non-Code Docs & Reference Pages (0 builds, 0 tests)
+  if (
+    f === 'README.md' ||
+    f === '.gitignore' ||
+    f === '.dockerignore' ||
+    f === 'deploy/README.md' ||
+    f === 'asset_pipeline/README.md' ||
+    f === 'asset_pipeline/style_bible.md' ||
+    f === 'asset_pipeline/riftide_asset_moodboard.html' ||
+    f.startsWith('art-study/') ||
+    f.startsWith('docs/') ||
+    f.startsWith('web/qa-screenshots/')
+  ) {
+    return 'docs-only';
+  }
+
+  // 4. CI & Top-Level Build Infrastructure
+  if (f.startsWith('.github/workflows/') || f === 'Makefile') {
+    return 'build-infra';
+  }
+
+  // 4b. Web Package / TS / Vitest Config (Web-scoped, never C++ ctest)
+  if (
+    f === 'web/package.json' ||
+    f === 'web/package-lock.json' ||
+    f === 'web/tsconfig.json' ||
+    f === 'web/vitest.config.ts' ||
+    f === 'web/playwright.config.ts'
+  ) {
+    return 'web-config';
+  }
+
+  // 5. 3D Asset Pipeline & GLBs
+  if (
+    f.startsWith('asset_pipeline/') ||
+    (f.startsWith('web/public/assets/') && f.endsWith('.glb')) ||
+    f === 'web/src/actors/weaponGltf.ts' ||
+    f === 'web/tests/weaponGltf.spec.ts'
+  ) {
+    return 'assets-glb';
+  }
+
+  // 6. Audio & Feedback Foley
+  if (
+    f === 'poses/feedback.json' ||
+    f.startsWith('web/src/feedback/') ||
+    f === 'web/tools/generate_sfx.py' ||
+    f.startsWith('web/public/sfx/') ||
+    f === 'web/tests/audio.spec.ts'
+  ) {
+    return 'audio-sfx';
+  }
+
+  // 7. Map Studio Editor & Pure TS LOS / Zone Helpers
+  if (
+    f.startsWith('web/src/editor/') ||
+    f === 'web/src/world/losOcclusion.ts' ||
+    f === 'web/src/world/mapZones.ts' ||
+    f === 'web/tools/mapEditorPlugin.ts' ||
+    f === 'web/map-editor.html' ||
+    f === 'web/tests/mapEditor.spec.ts' ||
+    f === 'web/tests/losOcclusion.spec.ts'
+  ) {
+    return 'editor-and-los';
+  }
+
+  // 8. Dungeon Maps, Map Compiler & Raid Pacing
+  if (
+    f.startsWith('web/maps/') ||
+    f.startsWith('web/public/maps/') ||
+    f === 'web/src/world/mapCompiler.ts' ||
+    f === 'web/src/world/mapTypes.ts' ||
+    f === 'web/tools/compile_map.ts' ||
+    f === 'web/tools/check_map.ts' ||
+    f === 'web/tools/mapSquadChecks.ts' ||
+    f === 'web/tests/map.spec.ts' ||
+    f === 'web/tests/raidPacing.spec.ts'
+  ) {
+    return 'maps-and-pacing';
+  }
+
+  // 9. Authoritative C++ Netcode
+  if (f.startsWith('netcode/')) {
+    return 'netcode-cpp';
+  }
+
+  // 10. Gateway, Supabase & Online Client Auth/Transport
+  if (
+    f.startsWith('deploy/') ||
+    f.startsWith('supabase/') ||
+    f === 'web/src/sim/onlineClient.ts' ||
+    f === 'web/src/sim/supabaseAuth.ts' ||
+    f === 'web/src/sim/onlineAuthBar.ts' ||
+    f === 'web/tests/epics3_4.spec.ts' ||
+    f === 'web/tests/supabase_auth.spec.ts'
+  ) {
+    return 'online-gateway-auth';
+  }
+
+  // 11. Foundational Deterministic Sim (`combat_core`, `poses/`, `replays/`)
+  if (f.startsWith('combat_core/') || f.startsWith('poses/') || f.startsWith('replays/')) {
+    return 'combat-core';
+  }
+
+  // 12. WASM Bridge & Sim-Side Helpers
+  if (
+    f.startsWith('wasm/') ||
+    f.startsWith('web/public/wasm/') ||
+    f.startsWith('web/src/sim/') ||
+    f === 'web/tools/pack_poses.ts' ||
+    f === 'web/public/poses-bundle.json' ||
+    f === 'web/tests/wasm.spec.ts' ||
+    f === 'web/tests/gameplay.spec.ts' ||
+    f === 'web/tests/epics1_2.spec.ts'
+  ) {
+    return 'wasm-bridge';
+  }
+
+  // 13. Meta-Game Domain Logic (`web/src/meta/`)
+  if (f.startsWith('web/src/meta/') || f === 'web/tests/epic5_meta.spec.ts') {
+    return 'web-meta';
+  }
+
+  // 14. Web Visual Renderer, Actors, UI, Shaders & Entry HTML
+  return 'web-visual-ui';
+}
+
+export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
+  const files = Array.from(
+    new Set(
+      rawFiles
+        .map((f) => f.trim().replace(/\\/g, '/').replace(/^\.\//, ''))
+        .filter(Boolean)
+    )
+  ).sort();
+
+  const areaSet = new Set<AreaId>();
+  for (const f of files) {
+    areaSet.add(classifyFile(f));
+  }
+
+  const has = (a: AreaId): boolean => areaSet.has(a);
+  const fullInfra = has('build-infra');
+  const fullWeb = fullInfra || has('web-config');
+  const fullCore = fullInfra || has('combat-core');
+
+  const pureTests = new Set<string>();
+  const wasmTests = new Set<string>();
+
+  const plan: ImpactPlan = {
+    files,
+    areas: Array.from(areaSet),
+    checkGdd: false,
+    verifyAssetMeasurements: false,
+    generateSfx: false,
+    typecheckWeb: false,
+    viteBuildWeb: false,
+    packPoses: false,
+    compileAndCheckMaps: false,
+    needsWasmBinary: false,
+    forceRebuildWasm: false,
+    needsNativeReplayBinary: false,
+    forceRebuildNativeReplay: false,
+    verifyWasmDeterminism: false,
+    needsCombatServerBinary: false,
+    forceRebuildCombatServer: false,
+    runNetcodeCtest: false,
+    pureVitestFiles: [],
+    wasmVitestFiles: [],
+    runPlaywrightVisual: false,
+  };
+
+  if (has('gdd-governance') || fullWeb) {
+    plan.checkGdd = true;
+    pureTests.add(PURE_TESTS.gdd);
+  }
+
+  if (has('test-impact') || fullWeb) {
+    plan.typecheckWeb = true;
+    pureTests.add(PURE_TESTS.impact);
+  }
+
+  if (has('assets-glb') || fullWeb) {
+    plan.typecheckWeb = true;
+    pureTests.add(PURE_TESTS.weaponGltf);
+    if (
+      fullInfra ||
+      files.some((f) => f.startsWith('asset_pipeline/') || f.endsWith('.glb'))
+    ) {
+      plan.verifyAssetMeasurements = true;
+    }
+  }
+
+  if (has('audio-sfx') || fullWeb) {
+    plan.typecheckWeb = true;
+    pureTests.add(PURE_TESTS.audio);
+    if (fullInfra || files.includes('web/tools/generate_sfx.py')) {
+      plan.generateSfx = true;
+    }
+  }
+
+  if (has('editor-and-los') || fullWeb) {
+    plan.typecheckWeb = true;
+    pureTests.add(PURE_TESTS.mapEditor);
+    pureTests.add(PURE_TESTS.los);
+    if (files.some((f) => f === 'web/map-editor.html' || f === 'web/tools/mapEditorPlugin.ts')) {
+      plan.viteBuildWeb = true;
+    }
+  }
+
+  if (has('maps-and-pacing') || fullCore) {
+    plan.typecheckWeb = true;
+    plan.packPoses = true;
+    plan.compileAndCheckMaps = true;
+    plan.needsWasmBinary = true;
+    pureTests.add(PURE_TESTS.mapEditor);
+    wasmTests.add(WASM_TESTS.map);
+    wasmTests.add(WASM_TESTS.raidPacing);
+  }
+
+  if (has('web-meta') || fullCore) {
+    plan.typecheckWeb = true;
+    plan.packPoses = true;
+    plan.needsWasmBinary = true;
+    wasmTests.add(WASM_TESTS.epic5_meta);
+    wasmTests.add(WASM_TESTS.epic7_skins);
+  }
+
+  if (has('web-visual-ui') || fullInfra) {
+    plan.typecheckWeb = true;
+    plan.viteBuildWeb = true;
+    plan.packPoses = true;
+    plan.compileAndCheckMaps = true;
+    plan.needsWasmBinary = true;
+    pureTests.add(PURE_TESTS.weaponGltf);
+    pureTests.add(PURE_TESTS.los);
+    wasmTests.add(WASM_TESTS.epics1_2);
+    wasmTests.add(WASM_TESTS.epic7_skins);
+    if (has('web-visual-ui')) {
+      plan.runPlaywrightVisual = true;
+    }
+  }
+
+  if (has('online-gateway-auth') || has('netcode-cpp') || fullCore) {
+    plan.typecheckWeb = true;
+    plan.packPoses = true;
+    plan.compileAndCheckMaps = true;
+    plan.needsWasmBinary = true;
+    plan.needsCombatServerBinary = true;
+    wasmTests.add(WASM_TESTS.epics3_4);
+    wasmTests.add(WASM_TESTS.supabaseAuth);
+    wasmTests.add(WASM_TESTS.epic5_meta);
+  }
+
+  if (has('netcode-cpp') || fullCore) {
+    plan.forceRebuildCombatServer = true;
+    plan.runNetcodeCtest = true;
+  }
+
+  if (has('wasm-bridge') || fullCore || fullWeb) {
+    plan.typecheckWeb = true;
+    plan.viteBuildWeb = true;
+    plan.packPoses = true;
+    plan.compileAndCheckMaps = true;
+    plan.needsWasmBinary = true;
+    plan.needsNativeReplayBinary = true;
+    plan.needsCombatServerBinary = true;
+    if (has('wasm-bridge') || fullCore) {
+      plan.verifyWasmDeterminism = true;
+    }
+    if (fullCore || files.some((f) => f.startsWith('wasm/'))) {
+      plan.forceRebuildWasm = true;
+    }
+    if (fullCore) {
+      plan.forceRebuildNativeReplay = true;
+    }
+    for (const t of Object.values(WASM_TESTS)) {
+      wasmTests.add(t);
+    }
+  }
+
+  plan.pureVitestFiles = Array.from(pureTests).sort();
+  plan.wasmVitestFiles = Array.from(wasmTests).sort();
+  return plan;
+}
+
+function detectGitChangedFiles(baseRef?: string, headRef?: string): string[] {
+  if (baseRef && headRef) {
+    const safeBase = /^0+$/.test(baseRef) ? `${headRef}~1` : baseRef;
+    const out = execFileSync('git', ['diff', '--name-only', safeBase, headRef], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    return out.split('\n').filter(Boolean);
+  }
+
+  const changed = new Set<string>();
+  // 1. Working tree + staged + untracked files
+  const statusOut = execFileSync('git', ['status', '--porcelain'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  });
+  for (const line of statusOut.split('\n')) {
+    if (!line.trim()) continue;
+    const raw = line.slice(3).trim();
+    const arrowIdx = raw.indexOf(' -> ');
+    changed.add(arrowIdx >= 0 ? raw.slice(arrowIdx + 4) : raw);
+  }
+
+  // 2. Branch commits relative to origin/main (if on a feature branch)
+  const branch = execFileSync('git', ['branch', '--show-current'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  }).trim();
+
+  if (branch && branch !== 'main') {
+    try {
+      const diffOut = execFileSync('git', ['diff', '--name-only', 'origin/main...HEAD'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      });
+      for (const f of diffOut.split('\n')) {
+        if (f.trim()) changed.add(f.trim());
+      }
+    } catch {
+      // ignore if origin/main unavailable
+    }
+  } else if (changed.size === 0) {
+    // Clean main checkout: inspect last commit
+    const lastOut = execFileSync('git', ['diff', '--name-only', 'HEAD~1', 'HEAD'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    for (const f of lastOut.split('\n')) {
+      if (f.trim()) changed.add(f.trim());
+    }
+  }
+
+  return Array.from(changed);
+}
+
+function runShell(cmd: string, cwd = REPO_ROOT): void {
+  console.log(`\n▶ ${cmd}`);
+  execSync(cmd, { cwd, stdio: 'inherit' });
+}
+
+function executePlan(plan: ImpactPlan, opts: { skipVisual: boolean }): void {
+  const hasAnyWork =
+    plan.checkGdd ||
+    plan.verifyAssetMeasurements ||
+    plan.runNetcodeCtest ||
+    plan.typecheckWeb ||
+    plan.viteBuildWeb ||
+    plan.verifyWasmDeterminism ||
+    plan.pureVitestFiles.length > 0 ||
+    plan.wasmVitestFiles.length > 0 ||
+    plan.runPlaywrightVisual;
+
+  if (!hasAnyWork) {
+    console.log('✓ Only non-code documentation touched — 0 builds and 0 tests required.');
+    return;
+  }
+
+  if (plan.checkGdd) {
+    runShell('npm run check-gdd', WEB_ROOT);
+  }
+  if (plan.verifyAssetMeasurements) {
+    runShell('python3 -m asset_pipeline verify-measurements', REPO_ROOT);
+  }
+  if (plan.generateSfx) {
+    runShell('make sfx', REPO_ROOT);
+  }
+
+  const nativeBin = path.join(REPO_ROOT, 'build', 'native', 'combat_replay');
+  if (plan.forceRebuildNativeReplay || (plan.needsNativeReplayBinary && !fs.existsSync(nativeBin))) {
+    runShell('make native', REPO_ROOT);
+  }
+
+  const serverBin = path.join(REPO_ROOT, 'build', 'net', 'combat_server');
+  if (plan.runNetcodeCtest) {
+    runShell('make net-test', REPO_ROOT);
+  } else if (plan.forceRebuildCombatServer || (plan.needsCombatServerBinary && !fs.existsSync(serverBin))) {
+    runShell('make net-build', REPO_ROOT);
+  }
+
+  const wasmBin = path.join(WEB_ROOT, 'public', 'wasm', 'combat_core.wasm');
+  if (plan.forceRebuildWasm || (plan.needsWasmBinary && !fs.existsSync(wasmBin))) {
+    runShell('make wasm', REPO_ROOT);
+  }
+
+  if (plan.packPoses) {
+    runShell('make poses', REPO_ROOT);
+  }
+  if (plan.compileAndCheckMaps) {
+    runShell('make map', REPO_ROOT);
+  }
+  if (plan.verifyWasmDeterminism) {
+    runShell('node wasm/verify_determinism.mjs', REPO_ROOT);
+  }
+
+  if (plan.viteBuildWeb) {
+    runShell('npm run build', WEB_ROOT);
+  } else if (plan.typecheckWeb) {
+    runShell('npx tsc --noEmit', WEB_ROOT);
+  }
+
+  const allVitest = Array.from(new Set([...plan.pureVitestFiles, ...plan.wasmVitestFiles]));
+  if (allVitest.length > 0) {
+    runShell(`npx vitest run ${allVitest.join(' ')}`, WEB_ROOT);
+  }
+
+  if (plan.runPlaywrightVisual && !opts.skipVisual) {
+    runShell('npm run test:visual', WEB_ROOT);
+  }
+}
+
+function writeGithubOutputs(plan: ImpactPlan): void {
+  const runWebFast =
+    plan.checkGdd ||
+    plan.verifyAssetMeasurements ||
+    (plan.pureVitestFiles.length > 0 && plan.wasmVitestFiles.length === 0) ||
+    (plan.typecheckWeb && plan.wasmVitestFiles.length === 0);
+
+  const runWasmSim = plan.wasmVitestFiles.length > 0 || plan.verifyWasmDeterminism;
+
+  const kv: Record<string, string> = {
+    areas: plan.areas.join(','),
+    run_netcode: String(plan.runNetcodeCtest),
+    run_web_fast: String(runWebFast),
+    check_gdd: String(plan.checkGdd),
+    verify_assets: String(plan.verifyAssetMeasurements),
+    typecheck_fast: String(plan.typecheckWeb && !runWasmSim),
+    vite_build_fast: String(plan.viteBuildWeb && !runWasmSim),
+    pure_vitest_files: plan.pureVitestFiles.join(' '),
+    run_wasm_sim: String(runWasmSim),
+    needs_native_replay: String(plan.needsNativeReplayBinary),
+    needs_combat_server: String(plan.needsCombatServerBinary),
+    verify_determinism: String(plan.verifyWasmDeterminism),
+    vite_build_sim: String(plan.viteBuildWeb),
+    all_sim_vitest_files: Array.from(
+      new Set([...(runWebFast ? [] : plan.pureVitestFiles), ...plan.wasmVitestFiles])
+    ).join(' '),
+  };
+
+  const outPath = process.env.GITHUB_OUTPUT;
+  const lines = Object.entries(kv).map(([k, v]) => `${k}=${v}`);
+  if (outPath) {
+    fs.appendFileSync(outPath, `${lines.join('\n')}\n`, 'utf8');
+  }
+  console.log(lines.join('\n'));
+}
+
+function main(): void {
+  const argv = process.argv.slice(2);
+  let mode: 'plan' | 'run' | 'github-outputs' = 'plan';
+  let baseRef: string | undefined;
+  let headRef: string | undefined;
+  let skipVisual = false;
+  const explicitFiles: string[] = [];
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--run') mode = 'run';
+    else if (arg === '--plan') mode = 'plan';
+    else if (arg === '--github-outputs') mode = 'github-outputs';
+    else if (arg === '--skip-visual') skipVisual = true;
+    else if (arg === '--base') baseRef = argv[++i];
+    else if (arg === '--head') headRef = argv[++i];
+    else if (arg === '--files') {
+      while (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+        explicitFiles.push(argv[++i]);
+      }
+    }
+  }
+
+  const files = explicitFiles.length > 0 ? explicitFiles : detectGitChangedFiles(baseRef, headRef);
+  const plan = resolveImpactPlan(files);
+
+  if (mode === 'github-outputs') {
+    writeGithubOutputs(plan);
+    return;
+  }
+
+  console.log('=== Riftide Test Impact Plan ===');
+  console.log(`Changed files (${plan.files.length}): ${plan.files.join(', ') || '(none)'}`);
+  console.log(`Touched areas: ${plan.areas.join(', ') || '(none)'}`);
+  console.log(
+    `Checks: checkGdd=${plan.checkGdd} | assets=${plan.verifyAssetMeasurements} | netcodeCtest=${plan.runNetcodeCtest} | wasmDeterminism=${plan.verifyWasmDeterminism} | playwrightVisual=${plan.runPlaywrightVisual}`
+  );
+  console.log(`Pure Vitest: ${plan.pureVitestFiles.join(', ') || '(none)'}`);
+  console.log(`WASM/Sim Vitest: ${plan.wasmVitestFiles.join(', ') || '(none)'}`);
+
+  if (mode === 'run') {
+    executePlan(plan, { skipVisual });
+  }
+}
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  main();
+}

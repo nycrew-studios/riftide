@@ -20,6 +20,8 @@
     "pack-poses": "tsx tools/pack_poses.ts",
     "test:unit": "vitest run",
     "test:visual": "playwright test",
+    "test:plan": "tsx tools/test_impact.ts --plan",
+    "test:changed": "tsx tools/test_impact.ts --run",
     "test": "vitest run && playwright test"
   },
   "dependencies": {

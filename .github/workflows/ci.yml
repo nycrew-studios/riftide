@@ -6,8 +6,105 @@ on:
   pull_request:
 
 jobs:
+  detect-changes:
+    name: Detect Touched Areas & Scoped Test Plan
+    runs-on: ubuntu-24.04
+    outputs:
+      areas: ${{ steps.impact.outputs.areas }}
+      run_netcode: ${{ steps.impact.outputs.run_netcode }}
+      run_web_fast: ${{ steps.impact.outputs.run_web_fast }}
+      check_gdd: ${{ steps.impact.outputs.check_gdd }}
+      verify_assets: ${{ steps.impact.outputs.verify_assets }}
+      typecheck_fast: ${{ steps.impact.outputs.typecheck_fast }}
+      vite_build_fast: ${{ steps.impact.outputs.vite_build_fast }}
+      pure_vitest_files: ${{ steps.impact.outputs.pure_vitest_files }}
+      run_wasm_sim: ${{ steps.impact.outputs.run_wasm_sim }}
+      needs_native_replay: ${{ steps.impact.outputs.needs_native_replay }}
+      needs_combat_server: ${{ steps.impact.outputs.needs_combat_server }}
+      verify_determinism: ${{ steps.impact.outputs.verify_determinism }}
+      vite_build_sim: ${{ steps.impact.outputs.vite_build_sim }}
+      all_sim_vitest_files: ${{ steps.impact.outputs.all_sim_vitest_files }}
+    steps:
+      - name: Checkout repository with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compute path-scoped test impact plan
+        id: impact
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+            HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+            HEAD_SHA="${{ github.sha }}"
+          fi
+          node --experimental-strip-types web/tools/test_impact.ts --github-outputs --base "$BASE_SHA" --head "$HEAD_SHA"
+
+  fast-checks:
+    name: Fast Area Checks (GDD / Assets / Pure TS)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_web_fast == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify 3D GLB measurement contracts
+        if: needs.detect-changes.outputs.verify_assets == 'true'
+        run: python3 -m asset_pipeline verify-measurements
+
+      - name: Setup Node.js 22
+        if: >-
+          needs.detect-changes.outputs.check_gdd == 'true' ||
+          needs.detect-changes.outputs.typecheck_fast == 'true' ||
+          needs.detect-changes.outputs.vite_build_fast == 'true' ||
+          needs.detect-changes.outputs.pure_vitest_files != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        if: >-
+          needs.detect-changes.outputs.check_gdd == 'true' ||
+          needs.detect-changes.outputs.typecheck_fast == 'true' ||
+          needs.detect-changes.outputs.vite_build_fast == 'true' ||
+          needs.detect-changes.outputs.pure_vitest_files != ''
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify canonical GDD HTML sync
+        if: needs.detect-changes.outputs.check_gdd == 'true'
+        working-directory: web
+        run: npm run check-gdd
+
+      - name: Build or typecheck web TypeScript
+        if: needs.detect-changes.outputs.vite_build_fast == 'true' || needs.detect-changes.outputs.typecheck_fast == 'true'
+        working-directory: web
+        run: |
+          if [ "${{ needs.detect-changes.outputs.vite_build_fast }}" = "true" ]; then
+            npm run build
+          else
+            npx tsc --noEmit
+          fi
+
+      - name: Run scoped pure TypeScript Vitest specs
+        if: needs.detect-changes.outputs.pure_vitest_files != ''
+        working-directory: web
+        run: npx vitest run ${{ needs.detect-changes.outputs.pure_vitest_files }}
+
   netcode:
     name: Netcode C++20 & Tests
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_netcode == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -27,7 +124,9 @@ jobs:
         run: ctest --test-dir build/net --output-on-failure -j"$(nproc)"
 
   wasm-and-web:
-    name: WASM Determinism & Web Unit Tests
+    name: Scoped WASM & Web Integration Tests
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_wasm_sim == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -50,10 +149,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build
 
-      - name: Build native combat_replay and combat_server
+      - name: Build native combat_replay (when determinism/replay touched)
+        if: needs.detect-changes.outputs.needs_native_replay == 'true'
         run: |
           cmake -S combat_core -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_TESTS=OFF
           cmake --build build/native --target combat_replay -j"$(nproc)"
+
+      - name: Build combat_server fixture (when online/server tests touched)
+        if: needs.detect-changes.outputs.needs_combat_server == 'true'
+        run: |
           cmake -S netcode -B build/net -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_NET_TESTS=OFF
           cmake --build build/net --target combat_server -j"$(nproc)"
 
@@ -61,6 +165,8 @@ jobs:
         run: |
           emcmake cmake -S wasm -B wasm/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build wasm/build -j"$(nproc)"
+          mkdir -p web/public/wasm
+          cp wasm/build/combat_core.js wasm/build/combat_core.wasm web/public/wasm/
 
       - name: Install web dependencies
         working-directory: web
@@ -74,12 +180,19 @@ jobs:
           npx tsx tools/check_map.ts
 
       - name: Verify native vs WASM determinism
+        if: needs.detect-changes.outputs.verify_determinism == 'true'
         run: node wasm/verify_determinism.mjs
 
-      - name: Build web client
+      - name: Build or typecheck web client
         working-directory: web
-        run: npm run build
+        run: |
+          if [ "${{ needs.detect-changes.outputs.vite_build_sim }}" = "true" ]; then
+            npm run build
+          else
+            npx tsc --noEmit
+          fi
 
-      - name: Run web unit tests
+      - name: Run scoped web & WASM Vitest specs
+        if: needs.detect-changes.outputs.all_sim_vitest_files != ''
         working-directory: web
-        run: npm run test:unit
+        run: npx vitest run ${{ needs.detect-changes.outputs.all_sim_vitest_files }}

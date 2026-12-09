@@ -1,6 +1,7 @@
 import {
   CLASS_META,
   CMD,
+  RAID_PLACE,
   type ActorSnapshot,
   type BodyContainerInfo,
   type BotDifficulty,
@@ -28,6 +29,7 @@ import type {
 import { playerClassToServer } from '../meta/catalog';
 import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
+import { UI_ICONS } from './icons';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -807,7 +809,7 @@ export class RaidHud {
             items.map((it) => `<span class="haul-chip">${it.displayName}${it.count > 1 ? ` ×${it.count}` : ''} (${it.value}g)</span>`).join('')
           : `<div class="haul-label">Escaped safely with equipped gear</div>`
         : safeItem && safeItem.kind === 'valuable'
-          ? `<div class="haul-label">🔒 SAFE POCKET RECOVERED</div><span class="haul-chip">${safeItem.displayName} (${safeItem.value}g)</span>`
+          ? `<div class="haul-label meta-head-with-ico">${UI_ICONS.lock(12)} SAFE POCKET RECOVERED</div><span class="haul-chip">${safeItem.displayName} (${safeItem.value}g)</span>`
           : `<div class="haul-label">Unsecured bag lost in the dungeon</div>`;
       return;
     }
@@ -850,13 +852,19 @@ export class RaidHud {
       if (sig !== this.lastGearSignature) {
         this.lastGearSignature = sig;
         const pretty = (id?: string) => (id ? id.replace(/_/g, ' ') : '—');
+        const weaponIco =
+          s.classId === 'z_archer'
+            ? UI_ICONS.bow(13)
+            : s.classId === 'wizard'
+              ? UI_ICONS.staff(13)
+              : UI_ICONS.sword(13);
         const encBadge =
           enc === 'overweight'
-            ? `<span class="gear-pill warn" title="Overweight: slowed movement">⚖ ${kg}kg HEAVY</span>`
-            : `<span class="gear-pill" title="Carry Weight">⚖ ${kg}kg</span>`;
+            ? `<span class="gear-pill warn" title="Overweight: slowed movement">${UI_ICONS.weight(13)} ${kg}kg HEAVY</span>`
+            : `<span class="gear-pill" title="Carry Weight">${UI_ICONS.weight(13)} ${kg}kg</span>`;
         this.gearStrip.innerHTML = `
-          <span class="gear-pill" title="Equipped Weapon (Visible 3D)">⚔ ${pretty(w.weapon)}</span>
-          <span class="gear-pill" title="Tonics">🧪 ×${s.inventory.potions}</span>
+          <span class="gear-pill" title="Equipped Weapon (Visible 3D)">${weaponIco} ${pretty(w.weapon)}</span>
+          <span class="gear-pill" title="Tonics">${UI_ICONS.potion(13)} ×${s.inventory.potions}</span>
           ${encBadge}
         `;
       }
@@ -897,22 +905,32 @@ export class RaidHud {
     this.squadPanel.classList.toggle('hidden', allies.length === 0);
     if (allies.length > 0) {
       const squadSig = allies
-        .map((a) => `${a.actorId}:${Math.ceil(a.hp)}:${a.alive ? 1 : 0}:${a.downed ? 1 : 0}:${a.extracted ? 1 : 0}`)
+        .map(
+          (a) =>
+            `${a.actorId}:${Math.ceil(a.hp)}:${a.alive ? 1 : 0}:${a.downed ? 1 : 0}:${a.extracted ? 1 : 0}:${a.lootingPlace ?? -1}`
+        )
         .join('|');
       if (squadSig !== this.lastSquadSignature) {
         this.lastSquadSignature = squadSig;
         this.squadPanel.innerHTML = allies
           .map((a) => {
             const pct = a.maxHp > 0 ? Math.max(0, Math.min(100, (a.hp / a.maxHp) * 100)) : 0;
+            const isLooting =
+              a.alive &&
+              !a.downed &&
+              !a.extracted &&
+              (a.lootingPlace === RAID_PLACE.CHEST || a.lootingPlace === RAID_PLACE.BODY);
             const status = a.extracted
               ? 'EXTRACTED'
               : !a.alive
                 ? 'FALLEN'
                 : a.downed
                   ? 'DOWNED'
-                  : `${Math.ceil(a.hp)} HP`;
+                  : isLooting
+                    ? 'LOOTING'
+                    : `${Math.ceil(a.hp)} HP`;
             return `
-              <div class="squad-row${!a.alive ? ' dead' : a.downed ? ' downed' : ''}">
+              <div class="squad-row${!a.alive ? ' dead' : a.downed ? ' downed' : isLooting ? ' looting' : ''}">
                 <span class="squad-name">${a.name}</span>
                 <div class="squad-track"><div class="squad-fill" style="width:${pct.toFixed(1)}%"></div></div>
                 <span class="squad-stat">${status}</span>

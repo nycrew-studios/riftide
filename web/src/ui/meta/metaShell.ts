@@ -9,6 +9,7 @@ import { MarketTabView } from './marketTab';
 import { MerchantsTabView } from './merchantsTab';
 import { SettingsTabView } from './settingsTab';
 import { SkillsTabView } from './skillsTab';
+import { SkinsTabView } from './skinsTab';
 import { DebugQuickDiveModal, FriendsDrawerModal } from './socialAndDebugModals';
 
 export interface MetaShellCallbacks {
@@ -25,6 +26,7 @@ const NAV_TABS: Array<{ id: MetaTabId; label: string }> = [
   { id: 'dive', label: 'Dive' },
   { id: 'inventory', label: 'Inventory' },
   { id: 'skills', label: 'Class & Skills' },
+  { id: 'skins', label: 'Locker' },
   { id: 'merchants', label: 'Merchants' },
   { id: 'market', label: 'Market' },
   { id: 'settings', label: 'Settings' },
@@ -61,6 +63,7 @@ export class MetaHubShell {
   private readonly diveView: DiveTabView;
   private readonly inventoryView: InventoryTabView;
   private readonly skillsView: SkillsTabView;
+  private readonly skinsView: SkinsTabView;
   private readonly merchantsView: MerchantsTabView;
   private readonly marketView: MarketTabView;
   private readonly settingsView: SettingsTabView;
@@ -147,6 +150,9 @@ export class MetaHubShell {
     });
     this.inventoryView = new InventoryTabView(backend, this.tooltip);
     this.skillsView = new SkillsTabView(backend);
+    this.skinsView = new SkinsTabView(backend, {
+      onSkinEquipped: () => cb.onTestAudio?.(),
+    });
     this.merchantsView = new MerchantsTabView(backend, this.tooltip);
     this.marketView = new MarketTabView(backend);
     this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio });
@@ -155,6 +161,7 @@ export class MetaHubShell {
       this.diveView.element,
       this.inventoryView.element,
       this.skillsView.element,
+      this.skinsView.element,
       this.merchantsView.element,
       this.marketView.element,
       this.settingsView.element
@@ -272,6 +279,7 @@ export class MetaHubShell {
     this.diveView.element.classList.toggle('hidden', this.activeTab !== 'dive');
     this.inventoryView.element.classList.toggle('hidden', this.activeTab !== 'inventory');
     this.skillsView.element.classList.toggle('hidden', this.activeTab !== 'skills');
+    this.skinsView.element.classList.toggle('hidden', this.activeTab !== 'skins');
     this.merchantsView.element.classList.toggle('hidden', this.activeTab !== 'merchants');
     this.marketView.element.classList.toggle('hidden', this.activeTab !== 'market');
     this.settingsView.element.classList.toggle('hidden', this.activeTab !== 'settings');
@@ -330,6 +338,9 @@ export class MetaHubShell {
         break;
       case 'skills':
         this.skillsView.render(snap);
+        break;
+      case 'skins':
+        this.skinsView.render(snap);
         break;
       case 'merchants':
         this.merchantsView.render(snap);

@@ -30,17 +30,17 @@ export const MAP_DEFS: MapDef[] = [
     subtitle: '68m × 68m Open Fortress Courtyard',
     tierLabel: 'T2–T3 · Contested PvPvE',
     recommendedGear: 'Charter / Foundry',
-    extractNote: '4 Rifts · Multi-Squad Spawn Ring',
-    description: 'Central Grand Contested Hall flanked by shrines and bastions. High rival raider activity and rich reliquary chests.',
+    extractNote: '3 Rifts · 12m Raid · Unlocks @ 3:00',
+    description: 'Central Grand Contested Hall flanked by shrines, starter caches, and the Bellwarden Dragonvault. Five perimeter squad starts with fair sightlines.',
   },
   {
     id: 'sunken_vault',
     name: 'Sunken Vault',
-    subtitle: '5-Room Catacomb & Boss Sanctum',
+    subtitle: 'Catacomb Wings & Boss Sanctum',
     tierLabel: 'T1–T3 · Bellwarden Lair',
     recommendedGear: 'Starter / Fieldwork',
-    extractNote: '2 Rifts · Bellwarden Boss Chamber',
-    description: 'Tight dungeon corridors leading to the Pillar Hall and Vault Sanctum. Ideal for learning combat pacing and boss kills.',
+    extractNote: '3 Rifts · 3m Quick Raid · Open Immediately',
+    description: 'Perimeter crypt alcoves converging on the Pillar Hall, Reliquary, and Vault Sanctum. Built for fast onboarding, combat pacing, and boss runs.',
   },
   {
     id: 'rupture_camp',
@@ -48,8 +48,8 @@ export const MAP_DEFS: MapDef[] = [
     subtitle: 'Outpost Perimeter & Ambush Lanes',
     tierLabel: 'T2 · Fast Skirmish',
     recommendedGear: 'Fieldwork / Charter',
-    extractNote: '2 Rifts · Rapid Flank Routes',
-    description: 'Broken palisades, supply caches, and tight sightlines built for rapid squad skirmishes and quick extraction runs.',
+    extractNote: '3 Rifts · 8m Skirmish · Unlocks @ 2:00',
+    description: 'Twin southern outposts, crystal shrines, and a central boulder yard tuned for rapid multi-squad skirmishes and quadrant extractions.',
   },
 ];
 

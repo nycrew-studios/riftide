@@ -21,6 +21,7 @@ import {
 import { applyPoseToRig, sampleMovePose, type MovePose } from './animTracks';
 import { getArtTheme, type ArtThemeConfig } from '../world/artTheme';
 import {
+  applyGltfActorSkin,
   disposeGltfActorInstance,
   GltfActorLibrary,
   resolveActorArchetype,
@@ -29,6 +30,7 @@ import {
   type GltfActorInstance,
   type KayKitArchetype,
 } from './gltfActors';
+import { getSkinById } from '../meta/skinsCatalog';
 
 interface GearBatch {
   mesh: THREE.InstancedMesh;
@@ -352,16 +354,32 @@ export class ActorViewManager {
   }
 
   /**
-   * Epic 1 hook: Assigns a cosmetic skin identifier to an actor without affecting equipment stats.
-   * Full skin catalog & material/mesh overrides plug in cleanly in Epic 7.
+   * Epic 1 & 7: Assigns a zero-stat cosmetic skin to an actor and applies its palette
+   * to both the rigged GLTF model and procedural fallback rig without affecting equipment stats.
    */
   public setActorSkin(actorId: number, skinId: string): void {
     const rec = this.records.get(actorId);
     if (!rec) return;
     rec.skinId = skinId;
-    if (rec.gltf) {
-      rec.gltf.skinId = skinId;
+    const skin = getSkinById(skinId);
+    if (skin) {
+      rec.palette = {
+        ...getActorPalette(rec.kind),
+        armor: skin.palette.primary,
+        cloth: skin.palette.primary,
+        cape: skin.palette.secondary,
+        belt: skin.palette.accent,
+        pauldron: skin.palette.accent,
+        eye: skin.palette.emissiveTint,
+      };
     }
+    if (rec.gltf) {
+      applyGltfActorSkin(rec.gltf, skinId);
+    }
+  }
+
+  public getActorSkin(actorId: number): string {
+    return this.records.get(actorId)?.skinId ?? '';
   }
 
   public async preloadCharacters(): Promise<void> {
@@ -741,7 +759,7 @@ export class ActorViewManager {
       if (rec.archetype && !rec.gltf) {
         const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale, isHero);
         if (inst) {
-          inst.skinId = rec.skinId;
+          applyGltfActorSkin(inst, rec.skinId);
           this.gltfGroup.add(inst.root);
           rec.gltf = inst;
         }

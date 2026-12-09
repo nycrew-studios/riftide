@@ -1,5 +1,6 @@
 import { WORN_SLOT_LABELS, type ItemDef, type ServerClassId, type WornSlotName } from '../meta/types';
 import { itemGlyph, shortItemLabel, type ItemTooltipHost, type TooltipItemInput } from './itemTooltip';
+import { renderHeroCrestSvg, UI_ICONS } from './icons';
 
 export interface GridTileData {
   loc: string;
@@ -68,7 +69,7 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
       : `<span class="tile-scan-q dim">?</span>`;
   } else if (tile.empty) {
     btn.innerHTML = `
-      ${tile.safePocket ? '<span class="tile-safe-tag">🔒 SAFE</span>' : ''}
+      ${tile.safePocket ? `<span class="tile-safe-tag">${UI_ICONS.lock(10)} SAFE</span>` : ''}
       ${tile.slotLabel ? `<span class="tile-empty-lbl">${tile.slotLabel}</span>` : ''}
     `;
   } else {
@@ -76,7 +77,7 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
     const shortName = shortItemLabel(tile.name ?? tile.itemId ?? '');
     const countHtml = (tile.count ?? 1) > 1 ? `<span class="tile-qty">×${tile.count}</span>` : '';
     const firHtml = tile.fir ? '<span class="tile-fir" title="Found in Raid">FIR</span>' : '';
-    const safeHtml = tile.safePocket ? '<span class="tile-safe-tag">🔒</span>' : '';
+    const safeHtml = tile.safePocket ? `<span class="tile-safe-tag">${UI_ICONS.lock(10)}</span>` : '';
     const tierHtml = tile.tier && tile.tier > 0 ? `<span class="tile-tier">T${tile.tier}</span>` : '';
     const badgeHtml = tile.badgeText ? `<span class="tile-extra-badge">${tile.badgeText}</span>` : '';
     let durHtml = '';
@@ -173,6 +174,7 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
 
 export interface PaperDollOptions {
   classId: ServerClassId;
+  skinId?: string;
   tiles: Partial<Record<WornSlotName, GridTileData>>;
   compact?: boolean;
   callbacks: GridTileCallbacks;
@@ -216,13 +218,12 @@ export function createPaperDoll(opts: PaperDollOptions): HTMLElement {
   const midCol = document.createElement('div');
   midCol.className = 'doll-mid';
   const clsName = opts.classId === 'sword' ? 'SWORDMASTER' : opts.classId === 'archer' ? 'RANGER' : 'MAGE';
-  const clsIcon = opts.classId === 'sword' ? '⚔' : opts.classId === 'archer' ? '🏹' : '🪄';
   const silhouette = document.createElement('div');
   silhouette.className = 'doll-figure';
   silhouette.innerHTML = `
-    <div class="doll-fig-icon">${clsIcon}</div>
+    <div class="doll-fig-icon">${renderHeroCrestSvg(opts.classId, opts.skinId, opts.compact ? 68 : 82)}</div>
     <div class="doll-fig-cls">${clsName}</div>
-    <div class="doll-fig-note">Weapon changes 3D rig<br/>Armour drives stats</div>
+    <div class="doll-fig-note">Weapon swaps 3D rig<br/>Armour drives stats</div>
   `;
   const midRow = document.createElement('div');
   midRow.className = 'doll-mid-slots';

@@ -3,6 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CompiledVisualManifest, MapSource } from '../src/world/mapTypes';
 import type { ArenaJson } from './compile_map';
+import { checkSquadAndSeamInvariants, type SquadAndSeamStats } from './mapSquadChecks';
+
+export const ALL_RAID_MAPS = ['citadel_grounds', 'sunken_vault', 'rupture_camp'] as const;
 
 export interface ActorRadiusInfo {
   kind: string;
@@ -25,6 +28,12 @@ export interface MapInvariantStats {
   reachableSpawns: number;
   reachableChests: number;
   reachableSeams: number;
+  squadCount: number;
+  totalSquadSeats: number;
+  reachableSquadSeats: number;
+  minInterSquadDistM: number;
+  spawnToSpawnLosPairs: number;
+  minSeamSeparationM: number;
 }
 
 export interface MapInvariantResult {
@@ -454,6 +463,12 @@ export function checkMapInvariants(
     }
   }
 
+  const squadSeamStats: SquadAndSeamStats = checkSquadAndSeamInvariants(
+    arenaJson,
+    isTargetReachable,
+    errors
+  );
+
   return {
     ok: errors.length === 0,
     errors,
@@ -472,6 +487,7 @@ export function checkMapInvariants(
       reachableSpawns,
       reachableChests,
       reachableSeams,
+      ...squadSeamStats,
     },
   };
 }
@@ -577,71 +593,86 @@ export async function runWasmDashContainmentFuzz(
 async function runCli(): Promise<void> {
   const thisDir = path.dirname(fileURLToPath(import.meta.url));
   const webRoot = path.resolve(thisDir, '..');
-
-  const mapSource = JSON.parse(
-    fs.readFileSync(path.join(webRoot, 'maps', 'sunken_vault.map.json'), 'utf8')
-  ) as MapSource;
-  const arenaJsonText = fs.readFileSync(
-    path.join(webRoot, 'public', 'maps', 'sunken_vault.arena.json'),
-    'utf8'
-  );
-  const arenaJson = JSON.parse(arenaJsonText) as ArenaJson;
-  const visualJson = JSON.parse(
-    fs.readFileSync(path.join(webRoot, 'public', 'maps', 'sunken_vault.visual.json'), 'utf8')
-  ) as CompiledVisualManifest;
-
-  const result = checkMapInvariants(mapSource, arenaJson, visualJson);
-  const s = result.stats;
-
-  console.log('[check_map] === Sunken Vault Map Invariant Report ===');
-  console.log(
-    `  Max actor pushbox radius : ${s.maxPushRadius.toFixed(4)}m (${s.maxPushKind}), hurtbox radius: ${s.maxHurtRadius.toFixed(4)}m`
-  );
-  console.log(
-    `  Min doorway clearance    : ${s.minDoorwayClearanceM.toFixed(3)}m (req push >= ${s.requiredPushDoorwayM.toFixed(3)}m, hurt >= ${s.requiredHurtDoorwayM.toFixed(3)}m)`
-  );
-  console.log(
-    `  Min pillar-to-pillar gap : ${s.minPillarToPillarClearanceM.toFixed(3)}m (req >= 1.200m)`
-  );
-  console.log(
-    `  Min pillar-to-wall gap   : ${s.minPillarToWallClearanceM.toFixed(3)}m (req >= 1.200m)`
-  );
-  console.log(
-    `  Visual-collision drift   : ${s.maxVisualCollisionDriftM.toFixed(4)}m (req <= 0.010m)`
-  );
-  console.log(
-    `  Inflated 0.25m BFS       : ${s.bfsReachedCells}/${s.bfsWalkableCells} cells reached`
-  );
-  console.log(
-    `  Reachable targets        : ${s.reachableSpawns}/${arenaJson.spawns.length} spawns, ` +
-      `${s.reachableChests}/${arenaJson.raid.chests.length} chests, ` +
-      `${s.reachableSeams}/${arenaJson.raid.seams.length} seams`
-  );
-
-  // Run 200-dash WASM containment fuzz if poses bundle + WASM exist
   const posesPath = path.join(webRoot, 'public', 'poses-bundle.json');
   const wasmPath = path.join(webRoot, 'public', 'wasm', 'combat_core.wasm');
-  let fuzzOk = true;
-  if (fs.existsSync(posesPath) && fs.existsSync(wasmPath)) {
-    const posesBundleText = fs.readFileSync(posesPath, 'utf8');
-    const fuzz = await runWasmDashContainmentFuzz(visualJson, arenaJsonText, posesBundleText, 200);
-    console.log(
-      `  WASM 200-dash fuzz       : ${fuzz.dashesRun} dashes, escaped=${fuzz.escapedCount}, maxPillarOverlap=${Math.max(0, fuzz.maxPillarOverlapM).toFixed(4)}m`
+  const hasWasm = fs.existsSync(posesPath) && fs.existsSync(wasmPath);
+  const posesBundleText = hasWasm ? fs.readFileSync(posesPath, 'utf8') : '';
+
+  const allErrors: string[] = [];
+
+  for (const mapName of ALL_RAID_MAPS) {
+    const mapSource = JSON.parse(
+      fs.readFileSync(path.join(webRoot, 'maps', `${mapName}.map.json`), 'utf8')
+    ) as MapSource;
+    const arenaJsonText = fs.readFileSync(
+      path.join(webRoot, 'public', 'maps', `${mapName}.arena.json`),
+      'utf8'
     );
-    if (!fuzz.ok) {
-      fuzzOk = false;
-      result.errors.push(...fuzz.errors);
+    const arenaJson = JSON.parse(arenaJsonText) as ArenaJson;
+    const visualJson = JSON.parse(
+      fs.readFileSync(path.join(webRoot, 'public', 'maps', `${mapName}.visual.json`), 'utf8')
+    ) as CompiledVisualManifest;
+
+    const result = checkMapInvariants(mapSource, arenaJson, visualJson);
+    const s = result.stats;
+
+    console.log(`[check_map] === ${mapName} Map Invariant Report ===`);
+    console.log(
+      `  Max actor pushbox radius : ${s.maxPushRadius.toFixed(4)}m (${s.maxPushKind}), hurtbox radius: ${s.maxHurtRadius.toFixed(4)}m`
+    );
+    console.log(
+      `  Min doorway clearance    : ${s.minDoorwayClearanceM.toFixed(3)}m (req push >= ${s.requiredPushDoorwayM.toFixed(3)}m, hurt >= ${s.requiredHurtDoorwayM.toFixed(3)}m)`
+    );
+    console.log(
+      `  Min pillar-to-pillar gap : ${s.minPillarToPillarClearanceM.toFixed(3)}m (req >= 1.200m)`
+    );
+    console.log(
+      `  Min pillar-to-wall gap   : ${s.minPillarToWallClearanceM.toFixed(3)}m (req >= 1.200m)`
+    );
+    console.log(
+      `  Visual-collision drift   : ${s.maxVisualCollisionDriftM.toFixed(4)}m (req <= 0.010m)`
+    );
+    console.log(
+      `  Inflated 0.25m BFS       : ${s.bfsReachedCells}/${s.bfsWalkableCells} cells reached`
+    );
+    console.log(
+      `  Reachable targets        : ${s.reachableSpawns}/${arenaJson.spawns.length} spawns, ` +
+        `${s.reachableChests}/${arenaJson.raid.chests.length} chests, ` +
+        `${s.reachableSeams}/${arenaJson.raid.seams.length} seams`
+    );
+    console.log(
+      `  Multi-squad starts       : ${s.squadCount} squads (${s.reachableSquadSeats}/${s.totalSquadSeats} seats reachable), ` +
+        `minInterSquadDist=${s.minInterSquadDistM.toFixed(2)}m, spawnToSpawnLOS=${s.spawnToSpawnLosPairs}`
+    );
+    console.log(
+      `  Extraction seam spread   : minSeamSeparation=${s.minSeamSeparationM.toFixed(2)}m (req >= 20.00m)`
+    );
+
+    if (hasWasm) {
+      const fuzz = await runWasmDashContainmentFuzz(visualJson, arenaJsonText, posesBundleText, 200);
+      console.log(
+        `  WASM 200-dash fuzz       : ${fuzz.dashesRun} dashes, escaped=${fuzz.escapedCount}, maxPillarOverlap=${Math.max(0, fuzz.maxPillarOverlapM).toFixed(4)}m`
+      );
+      if (!fuzz.ok) {
+        result.errors.push(...fuzz.errors);
+      }
+    }
+
+    for (const err of result.errors) {
+      allErrors.push(`[${mapName}] ${err}`);
     }
   }
 
-  if (!result.ok || !fuzzOk) {
+  if (allErrors.length > 0) {
     console.error('[check_map] FAILED with errors:');
-    for (const err of result.errors) {
+    for (const err of allErrors) {
       console.error(`  - ${err}`);
     }
     process.exit(1);
   }
-  console.log('[check_map] ALL INVARIANTS + 200-DASH WASM FUZZ PASSED.');
+  console.log(
+    `[check_map] ALL INVARIANTS + MULTI-SQUAD LOS + 200-DASH WASM FUZZ PASSED (${ALL_RAID_MAPS.length}/3 maps).`
+  );
 }
 
 const isMain =

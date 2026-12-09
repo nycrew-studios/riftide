@@ -1,6 +1,8 @@
 import { playerClassToServer } from '../../meta/catalog';
-import type { MetaBackend, MetaSnapshot } from '../../meta/types';
+import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
+import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
 import { CLASS_META, type PlayerClassId } from '../../sim/types';
+import { renderHeroCrestSvg } from '../icons';
 
 export interface ClassPickerCallbacks {
   onClassPicked: (cid: PlayerClassId) => void;
@@ -27,11 +29,17 @@ export class ClassPickerView {
   private readonly backend: MetaBackend;
   private readonly cb: ClassPickerCallbacks;
   private readonly nameInput: HTMLInputElement;
-  private readonly classBtns: Array<{ srvId: string; btn: HTMLButtonElement }> = [];
+  private readonly classBtns: Array<{
+    srvId: ServerClassId;
+    btn: HTMLButtonElement;
+    crestEl: HTMLElement | null;
+    lastSkinId: string;
+  }> = [];
 
   constructor(backend: MetaBackend, cb: ClassPickerCallbacks) {
     this.backend = backend;
     this.cb = cb;
+    const initSnap = this.backend.getSnapshot();
     this.element = el('div', 'class-picker-stage');
     this.element.id = 'class-picker-step';
 
@@ -67,13 +75,17 @@ export class ClassPickerView {
       btn.type = 'button';
       btn.dataset.classId = cid;
       btn.style.setProperty('--cls-color', meta.colorHex);
+      const skinId = resolveEquippedSkinId(srvId, initSnap.save.equippedSkins);
       btn.innerHTML = `
-        <div class="class-key">${idx + 1}</div>
+        <div class="class-card-top">
+          <div class="class-card-crest">${renderHeroCrestSvg(srvId, skinId, 58)}</div>
+          <div class="class-key">${idx + 1}</div>
+        </div>
         <div class="class-name">${meta.title}</div>
         <div class="class-sub">${meta.subtitle}</div>
         <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
         <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
-        <div class="cp-enter-hint">Click to Enter Hall as ${meta.title} →</div>
+        <div class="cp-enter-hint">Enter Guildhall as ${meta.title} →</div>
       `;
       btn.addEventListener('click', () => {
         const curCallsign = this.backend.getSnapshot().save.callsign;
@@ -83,7 +95,12 @@ export class ClassPickerView {
         this.backend.setClass(srvId);
         this.cb.onClassPicked(cid);
       });
-      this.classBtns.push({ srvId, btn });
+      this.classBtns.push({
+        srvId,
+        btn,
+        crestEl: btn.querySelector('.class-card-crest'),
+        lastSkinId: skinId,
+      });
       grid.append(btn);
     });
     card.append(grid);
@@ -108,6 +125,11 @@ export class ClassPickerView {
     }
     for (const entry of this.classBtns) {
       entry.btn.classList.toggle('selected-class', entry.srvId === snap.save.classId);
+      const nextSkinId = resolveEquippedSkinId(entry.srvId, snap.save.equippedSkins);
+      if (entry.crestEl && nextSkinId !== entry.lastSkinId) {
+        entry.lastSkinId = nextSkinId;
+        entry.crestEl.innerHTML = renderHeroCrestSvg(entry.srvId, nextSkinId, 58);
+      }
     }
   }
 }

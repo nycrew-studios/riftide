@@ -1,6 +1,7 @@
 import { computeMarketFee } from '../../meta/catalog';
 import type { MarketListing, MetaBackend, MetaSnapshot } from '../../meta/types';
 import { itemGlyph } from '../itemTooltip';
+import { UI_ICONS } from '../icons';
 
 type MarketSubPage = 'browse' | 'sell' | 'listings' | 'mail';
 type MarketCategory = 'all' | 'weapon' | 'armour' | 'potion' | 'valuable';
@@ -66,7 +67,7 @@ export class MarketTabView {
     if (locked) {
       const lockCard = el('div', 'meta-card market-lock-card');
       lockCard.innerHTML = `
-        <div class="ml-icon">🔒</div>
+        <div class="ml-icon">${UI_ICONS.lock(36)}</div>
         <div class="ml-title">PLAYER MARKET UNLOCKS AT LEVEL ${minLvl}</div>
         <div class="ml-sub">Your current level is <strong>Level ${snap.save.level}</strong>. Extract from raids to earn XP and unlock player-to-player trading.</div>
         <div class="ml-rules">Listing fee: ${this.backend.catalog.market.feePermille / 10}% (min ${this.backend.catalog.market.minFee}g) · Max ${this.backend.catalog.market.listingSlots} active listings · ${this.backend.catalog.market.listingHours}h duration</div>
@@ -438,7 +439,7 @@ export class MarketTabView {
         const row = el('div', 'barter-row');
         row.innerHTML = `
           <div class="barter-give">
-            <span class="mic-glyph">${m.kind === 'gold' ? '🪙' : itemGlyph(def)}</span>
+            <span class="mic-glyph">${m.kind === 'gold' ? UI_ICONS.chalice(20) : itemGlyph(def)}</span>
             <div>
               <div class="mic-name">${m.kind === 'gold' ? `+${m.gold}g Earnings` : `${def?.name ?? m.item?.id} ×${m.item?.count ?? 1}`}</div>
               <div class="mic-sub">${m.note}</div>

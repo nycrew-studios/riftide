@@ -1,6 +1,7 @@
 import { canEquipInSlot, currentUtcDay, currentUtcWeek, stashCapacityFor } from './rules';
 import type { PersistedMetaBlob } from './localSettlement';
 import { createDefaultSettings } from './settingsStore';
+import { DEFAULT_EQUIPPED_SKINS, DEFAULT_UNLOCKED_SKINS } from './skinsCatalog';
 import {
   WORN_SLOT_ORDER,
   type MarketListing,
@@ -104,6 +105,8 @@ export function buildInitialLocalBlob(catalog: MetaCatalog, savedCallsign: strin
       stashUpgrades: 0,
       spent,
       rep,
+      equippedSkins: { ...DEFAULT_EQUIPPED_SKINS },
+      unlockedSkins: [...DEFAULT_UNLOCKED_SKINS],
       rev: 1,
     },
     activeMap: 'citadel_grounds',

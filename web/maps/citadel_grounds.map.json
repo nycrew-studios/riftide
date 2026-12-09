@@ -1,18 +1,50 @@
 {
   "name": "citadel_grounds",
-  "version": 2,
+  "version": 3,
   "tileSize": 2.0,
   "wallHeight": 3.2,
   "wallThickness": 0.8,
   "gravityMps2": 9.81,
   "ringRadius": 0,
-  "raidPreset": "test",
+  "raidPreset": "loop_test",
   "playerStart": {
     "x": 0.0,
-    "z": 26.0,
+    "z": 29.5,
     "yawDeg": 0,
     "roomId": 0
   },
+  "squadStarts": [
+    [
+      { "x": 0.0, "z": 29.5, "yawDeg": 0, "roomId": 0 },
+      { "x": -2.0, "z": 30.0, "yawDeg": 0, "roomId": 0 },
+      { "x": 2.0, "z": 30.0, "yawDeg": 0, "roomId": 0 },
+      { "x": 0.0, "z": 31.5, "yawDeg": 0, "roomId": 0 }
+    ],
+    [
+      { "x": -30.5, "z": 29.5, "yawDeg": 45, "roomId": 3 },
+      { "x": -31.5, "z": 31.0, "yawDeg": 45, "roomId": 3 },
+      { "x": -28.5, "z": 31.0, "yawDeg": 45, "roomId": 3 },
+      { "x": -29.0, "z": 29.5, "yawDeg": 45, "roomId": 3 }
+    ],
+    [
+      { "x": 30.5, "z": 29.5, "yawDeg": -45, "roomId": 6 },
+      { "x": 31.5, "z": 31.0, "yawDeg": -45, "roomId": 6 },
+      { "x": 28.5, "z": 31.0, "yawDeg": -45, "roomId": 6 },
+      { "x": 29.0, "z": 29.5, "yawDeg": -45, "roomId": 6 }
+    ],
+    [
+      { "x": -21.0, "z": -30.0, "yawDeg": 135, "roomId": 5 },
+      { "x": -22.5, "z": -31.5, "yawDeg": 135, "roomId": 5 },
+      { "x": -20.0, "z": -31.5, "yawDeg": 135, "roomId": 5 },
+      { "x": -22.5, "z": -29.5, "yawDeg": 135, "roomId": 5 }
+    ],
+    [
+      { "x": 21.0, "z": -30.0, "yawDeg": -135, "roomId": 8 },
+      { "x": 22.5, "z": -31.5, "yawDeg": -135, "roomId": 8 },
+      { "x": 20.0, "z": -31.5, "yawDeg": -135, "roomId": 8 },
+      { "x": 22.5, "z": -29.5, "yawDeg": -135, "roomId": 8 }
+    ]
+  ],
   "rooms": [
     {
       "id": 0,
@@ -253,10 +285,10 @@
       "x": 0.0,
       "z": 0.0,
       "yawDeg": 180,
-      "table": "chest_common",
+      "table": "chest_rich",
       "roomId": 1,
       "label": "Grand Hall Reliquary",
-      "rarity": "common"
+      "rarity": "rare"
     },
     {
       "x": -31.0,
@@ -284,24 +316,68 @@
       "roomId": 2,
       "label": "Dragonvault Altar",
       "rarity": "vault"
+    },
+    {
+      "x": -9.5,
+      "z": 30.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 0,
+      "label": "Gatehouse Supply Crate",
+      "rarity": "common"
+    },
+    {
+      "x": -31.5,
+      "z": 20.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 3,
+      "label": "Garrison Munitions Box",
+      "rarity": "common"
+    },
+    {
+      "x": 31.5,
+      "z": 20.5,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 6,
+      "label": "Barracks Footlocker",
+      "rarity": "common"
+    },
+    {
+      "x": -31.5,
+      "z": -31.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 5,
+      "label": "Treasury Outer Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": 31.5,
+      "z": -31.5,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 8,
+      "label": "Armory Rack Chest",
+      "rarity": "common"
     }
   ],
   "spawns": [
-    { "kind": "dummy", "x": -5.0, "z": 26.0, "yawDeg": 90, "roomId": 0 },
     { "kind": "grunt", "x": -8.5, "z": 0.0, "yawDeg": 110, "roomId": 1, "group": "hall_west" },
     { "kind": "grunt", "x": 8.5, "z": 0.0, "yawDeg": -110, "roomId": 1, "group": "hall_east" },
-    { "kind": "wretch", "x": 0.0, "z": -7.0, "yawDeg": 180, "roomId": 1, "group": "hall_north" },
+    { "kind": "wretch", "x": 0.0, "z": -7.5, "yawDeg": 180, "roomId": 1, "group": "hall_north" },
     { "kind": "remnant_bulwark", "x": -22.5, "z": 0.0, "yawDeg": 90, "roomId": 4, "group": "west_shrine" },
-    { "kind": "grunt", "x": -22.0, "z": 26.0, "yawDeg": 60, "roomId": 3, "group": "sw_garrison" },
-    { "kind": "lamplighter", "x": -22.0, "z": -26.0, "yawDeg": 120, "roomId": 5, "group": "nw_treasury" },
+    { "kind": "grunt", "x": -21.5, "z": 21.0, "yawDeg": 45, "roomId": 3, "group": "sw_garrison" },
+    { "kind": "lamplighter", "x": -29.5, "z": -21.0, "yawDeg": 135, "roomId": 5, "group": "nw_treasury" },
     { "kind": "lamplighter", "x": 22.5, "z": 0.0, "yawDeg": -90, "roomId": 7, "group": "east_ruins" },
-    { "kind": "grunt", "x": 22.0, "z": 26.0, "yawDeg": -60, "roomId": 6, "group": "se_barracks" },
-    { "kind": "wretch", "x": 22.0, "z": -26.0, "yawDeg": -120, "roomId": 8, "group": "ne_armory" },
+    { "kind": "grunt", "x": 21.5, "z": 21.0, "yawDeg": -45, "roomId": 6, "group": "se_barracks" },
+    { "kind": "wretch", "x": 29.5, "z": -21.0, "yawDeg": -135, "roomId": 8, "group": "ne_armory" },
     { "kind": "bellwarden", "x": 0.0, "z": -25.0, "yawDeg": 180, "roomId": 2, "group": "sanctum_boss", "isKeeper": true }
   ],
   "seams": [
-    { "x": -30.5, "z": -21.5, "yawDeg": 135, "roomId": 5, "label": "Northwest Treasury Rift" },
-    { "x": 30.5, "z": -21.5, "yawDeg": -135, "roomId": 8, "label": "Northeast Armory Rift" },
-    { "x": -8.5, "z": -31.0, "yawDeg": 45, "roomId": 2, "label": "Dragonvault Exit Rift" }
+    { "x": -31.0, "z": 9.0, "yawDeg": 45, "roomId": 4, "label": "West Shrine Rift" },
+    { "x": 31.0, "z": 9.0, "yawDeg": -45, "roomId": 7, "label": "East Reliquary Rift" },
+    { "x": -8.5, "z": -31.0, "yawDeg": 135, "roomId": 2, "label": "Dragonvault Exit Rift" }
   ]
 }

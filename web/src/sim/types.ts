@@ -409,6 +409,10 @@ export interface PlayerRosterEntry {
   reviveProgress?: number;
   extracted: boolean;
   botGoal: string;
+  /** RAID_PLACE.CHEST (0) or RAID_PLACE.BODY (4) while actively searching/looting, else -1 */
+  lootingPlace?: number;
+  /** Index of chest or body currently being searched/looted, else -1 */
+  lootingIndex?: number;
   x: number;
   z: number;
 }

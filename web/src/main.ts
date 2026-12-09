@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import './style.css';
 import './ui/meta/meta.css';
+import './ui/meta/themeRevamp.css';
+import './ui/meta/skinsLocker.css';
 import {
   CLASS_META,
   EV,
@@ -44,6 +46,7 @@ import { RaidHud } from './ui/hud';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
 import { parseMetaCatalog, playerClassToServer } from './meta/catalog';
+import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
 import {
@@ -83,6 +86,7 @@ interface RiftideDebugApi {
   openNearestChestAndEquip(): boolean;
   openNearestChestDrawer?(): boolean;
   openMetaTab?(tab: MetaTabId): void;
+  setHeroSkin?(skinId: string): boolean;
   triggerSettlement?(outcome: 'extracted' | 'fallen'): RaidSettlementReport | null;
   getTelemetry(): {
     drawCalls: number;
@@ -1551,12 +1555,61 @@ async function bootstrap(): Promise<void> {
       }
     }
 
+    // Compute active chest & body looting states (teammates, local hero, and visible rivals)
+    type LooterInfo = { who: 'self' | 'ally' | 'rival'; name: string };
+    const chestLooters = new Map<number, LooterInfo>();
+    const bodyLooters = new Map<number, LooterInfo>();
+    const rankWho = (w: LooterInfo['who']) => (w === 'ally' ? 3 : w === 'self' ? 2 : 1);
+    const recordLooter = (
+      map: Map<number, LooterInfo>,
+      idx: number,
+      who: LooterInfo['who'],
+      name: string
+    ) => {
+      if (idx < 0) return;
+      const cur = map.get(idx);
+      if (!cur || rankWho(who) >= rankWho(cur.who)) {
+        map.set(idx, { who, name });
+      }
+    };
+
+    if (openChestIdx !== null) {
+      recordLooter(chestLooters, openChestIdx, 'self', 'You');
+    }
+    if (openBodyIdx !== null) {
+      recordLooter(bodyLooters, openBodyIdx, 'self', 'You');
+    }
+    for (const p of cachedPlayers) {
+      if (!p.alive || p.downed || p.extracted) continue;
+      const place = p.lootingPlace ?? -1;
+      const idx = p.lootingIndex ?? -1;
+      if (idx < 0 || (place !== RAID_PLACE.CHEST && place !== RAID_PLACE.BODY)) continue;
+      if (p.actorId === heroId) {
+        if (place === RAID_PLACE.CHEST) recordLooter(chestLooters, idx, 'self', p.name);
+        else recordLooter(bodyLooters, idx, 'self', p.name);
+        continue;
+      }
+      const isAlly = p.team === heroTeam;
+      if (!isAlly && !(actorVisMap.get(p.actorId) ?? false)) continue;
+      const who: LooterInfo['who'] = isAlly ? 'ally' : 'rival';
+      if (place === RAID_PLACE.CHEST) recordLooter(chestLooters, idx, who, p.name);
+      else recordLooter(bodyLooters, idx, who, p.name);
+    }
+
     // Update dungeon (braziers, chests, seams) & world loot pile/body markers
-    const chestVisuals = activeManifest.chests.map((c) => ({
-      index: c.index,
-      opened: openChestIdx === c.index,
-      scanning: false,
-    }));
+    const activeChestHalos: Array<{ x: number; z: number; who: 'self' | 'ally' | 'rival' }> = [];
+    const chestVisuals = activeManifest.chests.map((c) => {
+      const looter = chestLooters.get(c.index);
+      if (looter) {
+        activeChestHalos.push({ x: c.x, z: c.z, who: looter.who });
+      }
+      return {
+        index: c.index,
+        opened: openChestIdx === c.index || Boolean(looter),
+        scanning: Boolean(looter),
+        lootingBy: looter ? looter.who : ('none' as const),
+      };
+    });
     mapWorld.dungeon.update(
       dt,
       elapsed,
@@ -1564,10 +1617,21 @@ async function bootstrap(): Promise<void> {
       chestVisuals,
       camActor ? { x: camActor.x, z: camActor.z } : activeManifest.playerStart
     );
-    lootMarkers.sync(cachedPiles, cachedBodies, elapsed);
+    const bodyLootWho = new Map<number, 'self' | 'ally' | 'rival'>();
+    for (const [bIdx, info] of bodyLooters) {
+      bodyLootWho.set(bIdx, info.who);
+    }
+    lootMarkers.sync(cachedPiles, cachedBodies, elapsed, bodyLootWho, activeChestHalos);
 
     // Sync interpolated actors & debug overlay
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
+    if (heroId >= 0) {
+      const srvCls = playerClassToServer(currentClass);
+      const wantSkin = resolveEquippedSkinId(srvCls, metaBackend.getSnapshot().save.equippedSkins);
+      if (actorView.getActorSkin(heroId) !== wantSkin) {
+        actorView.setActorSkin(heroId, wantSkin);
+      }
+    }
     mapWorld.debugOverlay.update(cachedShapes, renderActors);
 
     // Render 3D scene (reset renderer.info once per frame so EffectComposer telemetry stays exact!)
@@ -1588,7 +1652,8 @@ async function bootstrap(): Promise<void> {
         camera,
         window.innerWidth,
         window.innerHeight,
-        (id) => actorVisMap.get(id) ?? true
+        (id) => actorVisMap.get(id) ?? true,
+        heroTeam
       );
     } else {
       botNameplates.clear();
@@ -1629,11 +1694,15 @@ async function bootstrap(): Promise<void> {
         } else {
           const nb = findNearestBody(hero);
           if (nb && openBodyIdx === null) {
-            interactPrompt = `[F] Search ${nb.ownerName}`;
+            const bl = bodyLooters.get(nb.index);
+            const tag = bl && bl.who === 'ally' ? ` · LOOTED BY ${bl.name}` : '';
+            interactPrompt = `[F] Search ${nb.ownerName}${tag}`;
           } else {
             const nc = findNearestChest(hero);
             if (nc !== null && openChestIdx === null) {
-              interactPrompt = `[F] Search ${activeManifest.chests[nc].label}`;
+              const cl = chestLooters.get(nc);
+              const tag = cl && cl.who === 'ally' ? ` · LOOTED BY ${cl.name}` : '';
+              interactPrompt = `[F] Search ${activeManifest.chests[nc].label}${tag}`;
             } else {
               const ns = findNearestSeam(hero);
               if (ns && ns.state === SEAM_STATE.DORMANT) {
@@ -1765,6 +1834,14 @@ async function bootstrap(): Promise<void> {
     setCameraTunerOpen: (on) => {
       cameraTuner.setOpen(on);
       renderFrame(FIXED_DT);
+    },
+    setHeroSkin: (skinId: string) => {
+      const res = metaBackend.equipSkin(skinId);
+      if (res.ok && heroId >= 0) {
+        actorView.setActorSkin(heroId, skinId);
+        renderFrame(FIXED_DT);
+      }
+      return res.ok;
     },
     getCameraPreset: () => cameraTuner.getPreset(),
     setManualStep: (on) => {

@@ -155,9 +155,19 @@ export function buildBotSpawns(
   const pickClass = (i: number): PlayerClassId =>
     LAUNCH_CLASSES[(Math.floor(rng() * LAUNCH_CLASSES.length) + i) % LAUNCH_CLASSES.length];
 
-  // 1. Allied squadmates (team 1) gathered around playerStart
+  const authoredSquads = Array.isArray(manifest.squadStarts) ? manifest.squadStarts : [];
+
+  // 1. Allied squadmates (team 1) gathered around playerStart (prefer authored squadStarts[0][1..3])
+  const allySeats = authoredSquads[0]?.slice(1) ?? [];
   for (let i = 0; i < allyCount; i++) {
-    const spot = gatherAround(start.x, start.z, start.x, start.z - 6, manifest, taken, 1.8);
+    const authored = allySeats[i];
+    const spot =
+      authored && isSpotClear(authored.x, authored.z, manifest, taken, 0.9, 1.1, 0)
+        ? (() => {
+            taken.push({ x: authored.x, z: authored.z });
+            return authored;
+          })()
+        : gatherAround(start.x, start.z, start.x, start.z - 6, manifest, taken, 1.8);
     specs.push({
       kind: pickClass(i),
       team: 1,
@@ -169,12 +179,41 @@ export function buildBotSpawns(
     });
   }
 
-  // 2. Rival bot squads (teams 2..N, up to 2 bots per rival squad for lively multi-squad PvP)
+  // 2. Rival bot squads (teams 2..5, prefer authored perimeter squadStarts[1..4])
   if (rivalCount > 0) {
     const rivalSquadSize = rivalCount >= 4 ? 2 : 1;
     const rivalSquadCount = Math.ceil(rivalCount / rivalSquadSize);
 
-    // Sort candidate room anchors farthest from playerStart first
+    if (authoredSquads.length >= 5) {
+      const rivalSquadPools = authoredSquads.slice(1); // 4 perimeter rival squads
+      for (let i = 0; i < rivalCount; i++) {
+        const squadIdx = Math.floor(i / rivalSquadSize);
+        const seatIdx = i % rivalSquadSize;
+        const pool = rivalSquadPools[squadIdx % rivalSquadPools.length];
+        const team = 2 + squadIdx;
+        const authored = pool[seatIdx % pool.length];
+        const spot =
+          authored && isSpotClear(authored.x, authored.z, manifest, taken, 0.9, 1.0, 0)
+            ? (() => {
+                taken.push({ x: authored.x, z: authored.z });
+                return authored;
+              })()
+            : gatherAround(pool[0].x, pool[0].z, 0, 0, manifest, taken, 1.6);
+
+        specs.push({
+          kind: pickClass(allyCount + i),
+          team,
+          level: difficulty,
+          name: nextName(),
+          x: spot.x,
+          z: spot.z,
+          yawDeg: spot.yawDeg,
+        });
+      }
+      return specs;
+    }
+
+    // Fallback: sort candidate room anchors farthest from playerStart first
     const roomAnchors = manifest.rooms
       .map((r) => ({
         x: (r.minX + r.maxX) * 0.5,

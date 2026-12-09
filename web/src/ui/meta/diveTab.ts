@@ -1,4 +1,5 @@
 import { serverClassToPlayer, xpProgressInLevel } from '../../meta/catalog';
+import { getSkinById, resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import {
   MAP_DEFS,
   type MapId,
@@ -7,6 +8,7 @@ import {
   type MetaTabId,
 } from '../../meta/types';
 import type { BotDifficulty, PlayerClassId } from '../../sim/types';
+import { renderHeroCrestSvg, UI_ICONS } from '../icons';
 
 export interface DiveTabCallbacks {
   defaultServerUrl: string;
@@ -95,6 +97,7 @@ export class DiveTabView {
       cs: snap.connectionStatus,
       rev: snap.save.rev,
       cls: snap.save.classId,
+      skin: resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins),
       map: snap.activeMap,
       fill: snap.fillSquad,
       bots: snap.botConfig,
@@ -149,9 +152,10 @@ export class DiveTabView {
     changeClsBtn.id = 'dive-change-class-btn';
     changeClsBtn.addEventListener('click', () => this.cb.onChangeClassStep());
 
-    const quickDiveBtn = el('button', 'action-btn dive-quick-btn', `⚡ Quick Dive (${activeMapDef.name})`);
+    const quickDiveBtn = el('button', 'action-btn dive-quick-btn');
     quickDiveBtn.type = 'button';
     quickDiveBtn.id = 'dive-quick-btn';
+    quickDiveBtn.innerHTML = `${UI_ICONS.lightning(14)}<span>Quick Dive (${activeMapDef.name})</span>`;
     quickDiveBtn.addEventListener('click', () => {
       this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId));
     });
@@ -212,7 +216,8 @@ export class DiveTabView {
     const weaponDef = snap.save.worn.weapon
       ? this.backend.catalog.items.get(snap.save.worn.weapon.id)
       : null;
-    const clsGlyph = snap.save.classId === 'sword' ? '⚔' : snap.save.classId === 'archer' ? '🏹' : '🪄';
+    const equippedSkinId = resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins);
+    const equippedSkin = getSkinById(equippedSkinId);
 
     // Party Lineup row: Squadmate Left | YOU (Center, larger) | Squadmate Right
     const lineupRow = el('div', 'cm-lineup-row');
@@ -229,9 +234,14 @@ export class DiveTabView {
           : snap.fillSquad
             ? 'Open · Bot-Fill'
             : 'Empty Slot';
+      const mateGlyph = mate
+        ? UI_ICONS.botAlly(34)
+        : snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount
+          ? UI_ICONS.botAlly(34)
+          : '<span class="cm-open-plus">+</span>';
       fig.innerHTML = `
         <div class="cm-figure-stage mate">
-          <div class="cm-figure-glyph">${mate ? '🛡' : snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount ? '🤖' : '+'}</div>
+          <div class="cm-figure-glyph">${mateGlyph}</div>
           <div class="cm-ground-shadow"></div>
         </div>
         <div class="cm-nameplate">
@@ -243,9 +253,14 @@ export class DiveTabView {
     };
 
     const heroFig = el('div', 'cm-lineup-member player');
+    if (equippedSkin) {
+      heroFig.style.setProperty('--hero-skin-accent', equippedSkin.palette.accent);
+      heroFig.style.setProperty('--hero-skin-glow', equippedSkin.palette.emissiveTint);
+    }
     heroFig.innerHTML = `
       <div class="cm-figure-stage player">
-        <div class="cm-figure-glyph player">${clsGlyph}</div>
+        <div class="cm-figure-glyph player">${renderHeroCrestSvg(snap.save.classId, equippedSkinId, 114)}</div>
+        <div class="cm-skin-chip">${equippedSkin?.name ?? 'Charter Vanguard'}</div>
         <div class="cm-weapon-chip">${weaponDef ? weaponDef.name : 'Unarmed (Free Kit)'}</div>
         <div class="cm-ground-shadow"></div>
       </div>
@@ -255,6 +270,11 @@ export class DiveTabView {
         <div class="cm-np-xp"><div style="width:${xp.pct}%"></div></div>
       </div>
     `;
+    const skinLinkBtn = el('button', 'cm-locker-shortcut');
+    skinLinkBtn.type = 'button';
+    skinLinkBtn.innerHTML = `${UI_ICONS.wardrobe(13)}<span>Customize Skin</span>`;
+    skinLinkBtn.addEventListener('click', () => this.cb.onSwitchTab('skins'));
+    heroFig.append(skinLinkBtn);
 
     lineupRow.append(makeMateSlot(1, others[0]), heroFig, makeMateSlot(2, others[1]));
     col.append(lineupRow);

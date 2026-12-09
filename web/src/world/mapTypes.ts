@@ -67,6 +67,13 @@ export interface MapSeamSource {
   label: string;
 }
 
+export interface MapSquadSeatSource {
+  x: number;
+  z: number;
+  yawDeg: number;
+  roomId?: number;
+}
+
 export interface MapSource {
   name: string;
   version: number;
@@ -77,6 +84,7 @@ export interface MapSource {
   ringRadius: number;
   raidPreset: string;
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
+  squadStarts?: MapSquadSeatSource[][];
   rooms: MapRoomSource[];
   doorways: MapDoorwaySource[];
   pillars: MapPillarSource[];
@@ -140,6 +148,7 @@ export interface CompiledVisualManifest {
   wallThickness: number;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
+  squadStarts: Array<Array<{ x: number; z: number; yawDeg: number }>>;
   rooms: CompiledRoom[];
   floorTiles: CompiledFloorTile[];
   wallSegments: CompiledWallSegment[];

@@ -17,10 +17,14 @@ import { buildExteriorTerrainAndGrounding, type ExteriorTerrainResult } from './
 import { applyLosShader, type LosOcclusionController } from './losOcclusion';
 import { createFlagstoneTexture, flatMat, PALETTE } from './palette';
 
+export type LooterRelation = 'none' | 'self' | 'ally' | 'rival';
+
 export interface ChestVisualState {
   index: number;
   opened: boolean;
   scanning?: boolean;
+  /** Highlights chest & swings lid open when self, an ally, or a visible rival is actively looting it */
+  lootingBy?: LooterRelation;
 }
 
 export interface DungeonBuildResult {
@@ -822,8 +826,16 @@ export function buildDungeon(
   // 9 & 10. Interactive Chests: bases + hinged lids (2 InstancedMeshes)
   // ---------------------------------------------------------------------------
   const chestCount = manifest.chests.length;
+  let chestBaseMesh: THREE.InstancedMesh | null = null;
   let chestLidMesh: THREE.InstancedMesh | null = null;
   const chestOpenAnim = new Float32Array(chestCount);
+  const chestBaseColors: THREE.Color[] = [];
+  const chestLidColors: THREE.Color[] = [];
+  const chestLootDirty = new Uint8Array(chestCount);
+  const tmpChestColor = new THREE.Color();
+  const lootAllyColor = new THREE.Color('#36f2cf');
+  const lootSelfColor = new THREE.Color('#ffd166');
+  const lootRivalColor = new THREE.Color('#ff5a5f');
 
   if (chestCount > 0) {
     const chestBaseGeo = trackGeo(createChestBaseGeometry());
@@ -833,7 +845,7 @@ export function buildDungeon(
     );
     if (losUniforms) applyLosShader(chestMat, losUniforms, { variantTag: 'chest', minAmbient: 0.0 });
 
-    const chestBaseMesh = new THREE.InstancedMesh(chestBaseGeo, chestMat, chestCount);
+    chestBaseMesh = new THREE.InstancedMesh(chestBaseGeo, chestMat, chestCount);
     chestBaseMesh.castShadow = true;
     chestBaseMesh.receiveShadow = true;
 
@@ -851,14 +863,17 @@ export function buildDungeon(
       const ch = manifest.chests[i];
       const yawRad = (ch.yawDeg * Math.PI) / 180;
       const palette = rarityColors[ch.rarity] ?? rarityColors.common;
+      const baseC = new THREE.Color(palette.base);
+      const lidC = new THREE.Color(palette.lid);
+      chestBaseColors.push(baseC);
+      chestLidColors.push(lidC);
 
       dummy.position.set(ch.x, 0, ch.z);
       dummy.rotation.set(0, yawRad, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       chestBaseMesh.setMatrixAt(i, dummy.matrix);
-      color.set(palette.base);
-      chestBaseMesh.setColorAt(i, color);
+      chestBaseMesh.setColorAt(i, baseC);
 
       // Hinge sits at local (0, 0.44, -0.30) rotated by yawRad
       const hingeX = ch.x - Math.sin(yawRad) * 0.30;
@@ -868,8 +883,7 @@ export function buildDungeon(
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       chestLidMesh.setMatrixAt(i, dummy.matrix);
-      color.set(palette.lid);
-      chestLidMesh.setColorAt(i, color);
+      chestLidMesh.setColorAt(i, lidC);
     }
 
     registerInstanced(chestBaseMesh, 'dungeon_chest_bases');
@@ -1030,13 +1044,17 @@ export function buildDungeon(
       }
     }
 
-    // 3. Animate hinged chest lids
-    if (chestLidMesh && chestStates) {
+    // 3. Animate hinged chest lids & dynamic looting color highlight (ally/self/rival)
+    if (chestLidMesh && chestBaseMesh && chestStates) {
       let dirty = false;
+      let colorDirty = false;
       const step = Math.min(1, dt * 6.5);
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.5);
       for (let i = 0; i < chestCount; i++) {
         const st = chestStates[i];
-        const targetOpen = st && st.opened ? 1 : 0;
+        const looter = st?.lootingBy ?? 'none';
+        const isBeingLooted = looter !== 'none';
+        const targetOpen = (st && st.opened) || isBeingLooted ? 1 : 0;
         const prev = chestOpenAnim[i];
         if (Math.abs(targetOpen - prev) > 0.001) {
           chestOpenAnim[i] = prev + (targetOpen - prev) * step;
@@ -1052,8 +1070,29 @@ export function buildDungeon(
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         chestLidMesh.setMatrixAt(i, dummy.matrix);
+
+        if (isBeingLooted) {
+          const tint =
+            looter === 'ally' ? lootAllyColor : looter === 'rival' ? lootRivalColor : lootSelfColor;
+          const mixAmt = 0.58 + 0.32 * pulse;
+          tmpChestColor.copy(chestBaseColors[i]).lerp(tint, mixAmt);
+          chestBaseMesh.setColorAt(i, tmpChestColor);
+          tmpChestColor.copy(chestLidColors[i]).lerp(tint, mixAmt);
+          chestLidMesh.setColorAt(i, tmpChestColor);
+          chestLootDirty[i] = 1;
+          colorDirty = true;
+        } else if (chestLootDirty[i]) {
+          chestBaseMesh.setColorAt(i, chestBaseColors[i]);
+          chestLidMesh.setColorAt(i, chestLidColors[i]);
+          chestLootDirty[i] = 0;
+          colorDirty = true;
+        }
       }
       if (dirty) chestLidMesh.instanceMatrix.needsUpdate = true;
+      if (colorDirty) {
+        if (chestBaseMesh.instanceColor) chestBaseMesh.instanceColor.needsUpdate = true;
+        if (chestLidMesh.instanceColor) chestLidMesh.instanceColor.needsUpdate = true;
+      }
     }
 
     // 4. Animate extraction tears according to live SeamInfo state

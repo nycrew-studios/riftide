@@ -12,6 +12,8 @@ import {
   type GridTileData,
 } from '../inventoryGrid';
 import type { ItemTooltipHost } from '../itemTooltip';
+import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
+import { UI_ICONS } from '../icons';
 
 type StashFilterId = 'all' | 'weapons' | 'armour' | 'supplies' | 'valuables';
 
@@ -267,6 +269,7 @@ export class InventoryTabView {
     dollCard.append(
       createPaperDoll({
         classId: snap.save.classId,
+        skinId: resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins),
         tiles: wornTiles,
         compact: true,
         callbacks: {
@@ -306,9 +309,9 @@ export class InventoryTabView {
     const bagCard = el('div', 'meta-card inv-bag-card');
     const bagHead = el('div', 'meta-card-head-row');
     const bagUsed = snap.save.bag.filter(Boolean).length;
-    bagHead.append(
-      el('span', 'meta-card-head', `EXPEDITION PACK & 🔒 SAFE POCKET (${bagUsed}/${snap.save.bag.length})`)
-    );
+    const bagTitle = el('span', 'meta-card-head meta-head-with-ico');
+    bagTitle.innerHTML = `EXPEDITION PACK & ${UI_ICONS.lock(12)} SAFE POCKET (${bagUsed}/${snap.save.bag.length})`;
+    bagHead.append(bagTitle);
     const sortBagBtn = el('button', 'pill-btn', 'Sort Pack');
     sortBagBtn.type = 'button';
     sortBagBtn.addEventListener('click', () => this.backend.sortContainer('bag'));

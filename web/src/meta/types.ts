@@ -1,6 +1,6 @@
 import type { BotRaidConfig, PlayerClassId } from '../sim/types';
 
-export type MetaTabId = 'hall' | 'dive' | 'inventory' | 'skills' | 'merchants' | 'market' | 'settings';
+export type MetaTabId = 'hall' | 'dive' | 'inventory' | 'skills' | 'skins' | 'merchants' | 'market' | 'settings';
 export type ServerClassId = 'sword' | 'archer' | 'wizard';
 export type MapId = 'citadel_grounds' | 'sunken_vault' | 'rupture_camp';
 
@@ -414,6 +414,8 @@ export interface MetaSaveState {
   stashUpgrades: number;
   spent: Record<string, number>;
   rep: Record<string, number>;
+  equippedSkins: Record<ServerClassId, string>;
+  unlockedSkins: string[];
   rev: number;
 }
 
@@ -553,6 +555,10 @@ export interface MetaBackend {
   unlearnSkill(nodeId: string): MetaActionResult;
   resetSkills(): MetaActionResult;
   bindSkillBar(slotIndex: 0 | 1 | 2, nodeId: string): MetaActionResult;
+
+  // 7A: Cosmetic Skins Locker (zero gameplay stats)
+  equipSkin(skinId: string): MetaActionResult;
+  unlockSkin(skinId: string): MetaActionResult;
 
   // 5D: Merchants & Contracts
   buyFromMerchant(vendorId: string, itemId: string): MetaActionResult;

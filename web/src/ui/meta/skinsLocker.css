@@ -1,0 +1,360 @@
+/* =============================================================================
+ * Epic 7A: Cosmetic Skins Locker Tab (.meta-skins-page)
+ * ============================================================================= */
+.meta-skins-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.skins-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.skins-class-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skins-cls-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: rgba(255, 245, 225, 0.04);
+  border: 1px solid rgba(217, 174, 95, 0.2);
+  color: var(--parchment-dim);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.skins-cls-tab:hover {
+  color: var(--parchment);
+  border-color: rgba(242, 207, 131, 0.5);
+}
+
+.skins-cls-tab.active {
+  background: rgba(217, 174, 95, 0.2);
+  border-color: var(--brass-bright);
+  color: #fff8e6;
+}
+
+.sk-active-dot {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(66, 217, 146, 0.2);
+  color: #5ee6a8;
+  border: 1px solid rgba(66, 217, 146, 0.45);
+}
+
+.skins-rule-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(76, 230, 186, 0.08);
+  border: 1px solid rgba(76, 230, 186, 0.28);
+  color: #9bf0d6;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.skins-locker-grid {
+  display: grid;
+  grid-template-columns: minmax(290px, 370px) 1fr;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.skins-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  overflow: auto;
+  border-color: color-mix(in srgb, var(--skin-accent, #d9ae5f) 55%, transparent);
+}
+
+.skins-status-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 174, 95, 0.35);
+  color: var(--brass-bright);
+  background: rgba(217, 174, 95, 0.12);
+}
+
+.skins-status-pill.equipped {
+  border-color: rgba(66, 217, 146, 0.55);
+  color: #6df0b5;
+  background: rgba(66, 217, 146, 0.16);
+}
+
+.skins-preview-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0 8px;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(217, 174, 95, 0.14), rgba(10, 9, 14, 0.92) 72%);
+  border: 1px solid rgba(217, 174, 95, 0.2);
+}
+
+.skins-pedestal-aura {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--skin-glow, #e6b85c), transparent 68%);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.skins-crest-wrap {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
+}
+
+.skins-pedestal-shadow {
+  width: 118px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.72), transparent 72%);
+  margin-top: -6px;
+}
+
+.skins-preview-name {
+  margin: 2px 0 0;
+  font-size: 20px;
+  color: #fff7e6;
+  text-align: center;
+}
+
+.skins-preview-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--skin-accent, var(--brass-bright));
+  text-align: center;
+}
+
+.skins-preview-lore {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--parchment-dim);
+  text-align: center;
+}
+
+.skins-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.skins-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  color: var(--parchment-dim);
+}
+
+.skins-swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.skins-preview-actions {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.skins-equip-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 12px;
+}
+
+.skins-equip-btn.is-equipped {
+  border-color: rgba(66, 217, 146, 0.5);
+  background: rgba(66, 217, 146, 0.14);
+  color: #7ff5bf;
+  cursor: default;
+}
+
+.skins-catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.skins-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.skin-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(28, 25, 36, 0.9) 0%, rgba(15, 14, 21, 0.95) 100%);
+  border: 1px solid rgba(217, 174, 95, 0.22);
+  color: var(--parchment);
+  cursor: pointer;
+  text-align: center;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.skin-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--skin-accent, var(--brass-bright));
+}
+
+.skin-card.selected {
+  border-color: var(--skin-accent, var(--brass-bright));
+  box-shadow: 0 0 18px rgba(217, 174, 95, 0.22), inset 0 1px 0 rgba(255, 245, 220, 0.25);
+}
+
+.skin-card.rarity-relic {
+  border-color: rgba(242, 207, 131, 0.44);
+}
+
+.skin-card.equipped {
+  box-shadow: 0 0 0 1px rgba(66, 217, 146, 0.55), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.skin-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.skin-rarity-tag {
+  color: var(--skin-accent, var(--brass-bright));
+}
+
+.skin-own-tag {
+  font-family: var(--font-mono);
+  color: var(--parchment-dim);
+}
+
+.skin-card.equipped .skin-own-tag {
+  color: #6df0b5;
+}
+
+.skin-card-crest {
+  margin: 2px 0;
+}
+
+.skin-card-name {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff6e5;
+}
+
+.skin-card-sub {
+  font-size: 10px;
+  color: var(--parchment-dim);
+}
+
+.skin-card-bars {
+  margin-top: 4px;
+  width: 100%;
+  height: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.skin-card-bars span {
+  display: block;
+  height: 100%;
+}
+
+/* Mobile landscape 844x390 responsiveness for Skins Locker */
+@media (max-width: 920px), (max-height: 460px) {
+  .skins-locker-grid {
+    grid-template-columns: 230px 1fr;
+    gap: 8px;
+  }
+
+  .skins-top-bar {
+    padding: 6px 10px;
+  }
+
+  .skins-rule-badge {
+    display: none;
+  }
+
+  .skins-preview-stage {
+    padding: 6px 0 4px;
+  }
+
+  .skins-preview-stage .hero-crest-svg {
+    width: 82px;
+    height: 82px;
+  }
+
+  .skins-preview-name {
+    font-size: 15px;
+  }
+
+  .skins-preview-lore {
+    font-size: 10px;
+  }
+
+  .skins-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 6px;
+  }
+}

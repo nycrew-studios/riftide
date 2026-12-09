@@ -27,6 +27,12 @@ describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
       expect(result.stats.reachableSpawns).toBe(arenaJson.spawns.length);
       expect(result.stats.reachableChests).toBe(arenaJson.raid.chests.length);
       expect(result.stats.reachableSeams).toBe(arenaJson.raid.seams.length);
+      expect(result.stats.squadCount).toBe(5);
+      expect(result.stats.totalSquadSeats).toBe(20);
+      expect(result.stats.reachableSquadSeats).toBe(20);
+      expect(result.stats.minInterSquadDistM).toBeGreaterThanOrEqual(14.0);
+      expect(result.stats.spawnToSpawnLosPairs).toBe(0);
+      expect(result.stats.minSeamSeparationM).toBeGreaterThanOrEqual(20.0);
     });
 
     it(`[${mapName}] passes 200-dash containment fuzz test in combat_core.wasm without escaping walls or penetrating pillars`, async () => {

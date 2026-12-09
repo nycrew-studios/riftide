@@ -11,10 +11,122 @@
   },
   "playerStart": {
     "x": 0,
-    "z": 26,
+    "z": 29.5,
     "yawDeg": 0,
     "roomId": 0
   },
+  "squadStarts": [
+    [
+      {
+        "x": 0,
+        "z": 29.5,
+        "yawDeg": 0
+      },
+      {
+        "x": -2,
+        "z": 30,
+        "yawDeg": 0
+      },
+      {
+        "x": 2,
+        "z": 30,
+        "yawDeg": 0
+      },
+      {
+        "x": 0,
+        "z": 31.5,
+        "yawDeg": 0
+      }
+    ],
+    [
+      {
+        "x": -30.5,
+        "z": 29.5,
+        "yawDeg": 45
+      },
+      {
+        "x": -31.5,
+        "z": 31,
+        "yawDeg": 45
+      },
+      {
+        "x": -28.5,
+        "z": 31,
+        "yawDeg": 45
+      },
+      {
+        "x": -29,
+        "z": 29.5,
+        "yawDeg": 45
+      }
+    ],
+    [
+      {
+        "x": 30.5,
+        "z": 29.5,
+        "yawDeg": -45
+      },
+      {
+        "x": 31.5,
+        "z": 31,
+        "yawDeg": -45
+      },
+      {
+        "x": 28.5,
+        "z": 31,
+        "yawDeg": -45
+      },
+      {
+        "x": 29,
+        "z": 29.5,
+        "yawDeg": -45
+      }
+    ],
+    [
+      {
+        "x": -21,
+        "z": -30,
+        "yawDeg": 135
+      },
+      {
+        "x": -22.5,
+        "z": -31.5,
+        "yawDeg": 135
+      },
+      {
+        "x": -20,
+        "z": -31.5,
+        "yawDeg": 135
+      },
+      {
+        "x": -22.5,
+        "z": -29.5,
+        "yawDeg": 135
+      }
+    ],
+    [
+      {
+        "x": 21,
+        "z": -30,
+        "yawDeg": -135
+      },
+      {
+        "x": 22.5,
+        "z": -31.5,
+        "yawDeg": -135
+      },
+      {
+        "x": 20,
+        "z": -31.5,
+        "yawDeg": -135
+      },
+      {
+        "x": 22.5,
+        "z": -29.5,
+        "yawDeg": -135
+      }
+    ]
+  ],
   "rooms": [
     {
       "id": 0,
@@ -10387,10 +10499,10 @@
       "x": 0,
       "z": 0,
       "yawDeg": 180,
-      "table": "chest_common",
+      "table": "chest_rich",
       "roomId": 1,
       "label": "Grand Hall Reliquary",
-      "rarity": "common",
+      "rarity": "rare",
       "index": 0
     },
     {
@@ -10422,42 +10534,85 @@
       "label": "Dragonvault Altar",
       "rarity": "vault",
       "index": 3
+    },
+    {
+      "x": -9.5,
+      "z": 30.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 0,
+      "label": "Gatehouse Supply Crate",
+      "rarity": "common",
+      "index": 4
+    },
+    {
+      "x": -31.5,
+      "z": 20.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 3,
+      "label": "Garrison Munitions Box",
+      "rarity": "common",
+      "index": 5
+    },
+    {
+      "x": 31.5,
+      "z": 20.5,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 6,
+      "label": "Barracks Footlocker",
+      "rarity": "common",
+      "index": 6
+    },
+    {
+      "x": -31.5,
+      "z": -31.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 5,
+      "label": "Treasury Outer Coffer",
+      "rarity": "common",
+      "index": 7
+    },
+    {
+      "x": 31.5,
+      "z": -31.5,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 8,
+      "label": "Armory Rack Chest",
+      "rarity": "common",
+      "index": 8
     }
   ],
   "seams": [
     {
-      "x": -30.5,
-      "z": -21.5,
-      "yawDeg": 135,
-      "roomId": 5,
-      "label": "Northwest Treasury Rift",
+      "x": -31,
+      "z": 9,
+      "yawDeg": 45,
+      "roomId": 4,
+      "label": "West Shrine Rift",
       "index": 0
     },
     {
-      "x": 30.5,
-      "z": -21.5,
-      "yawDeg": -135,
-      "roomId": 8,
-      "label": "Northeast Armory Rift",
+      "x": 31,
+      "z": 9,
+      "yawDeg": -45,
+      "roomId": 7,
+      "label": "East Reliquary Rift",
       "index": 1
     },
     {
       "x": -8.5,
       "z": -31,
-      "yawDeg": 45,
+      "yawDeg": 135,
       "roomId": 2,
       "label": "Dragonvault Exit Rift",
       "index": 2
     }
   ],
   "spawns": [
-    {
-      "kind": "dummy",
-      "x": -5,
-      "z": 26,
-      "yawDeg": 90,
-      "roomId": 0
-    },
     {
       "kind": "grunt",
       "x": -8.5,
@@ -10477,7 +10632,7 @@
     {
       "kind": "wretch",
       "x": 0,
-      "z": -7,
+      "z": -7.5,
       "yawDeg": 180,
       "roomId": 1,
       "group": "hall_north"
@@ -10492,17 +10647,17 @@
     },
     {
       "kind": "grunt",
-      "x": -22,
-      "z": 26,
-      "yawDeg": 60,
+      "x": -21.5,
+      "z": 21,
+      "yawDeg": 45,
       "roomId": 3,
       "group": "sw_garrison"
     },
     {
       "kind": "lamplighter",
-      "x": -22,
-      "z": -26,
-      "yawDeg": 120,
+      "x": -29.5,
+      "z": -21,
+      "yawDeg": 135,
       "roomId": 5,
       "group": "nw_treasury"
     },
@@ -10516,17 +10671,17 @@
     },
     {
       "kind": "grunt",
-      "x": 22,
-      "z": 26,
-      "yawDeg": -60,
+      "x": 21.5,
+      "z": 21,
+      "yawDeg": -45,
       "roomId": 6,
       "group": "se_barracks"
     },
     {
       "kind": "wretch",
-      "x": 22,
-      "z": -26,
-      "yawDeg": -120,
+      "x": 29.5,
+      "z": -21,
+      "yawDeg": -135,
       "roomId": 8,
       "group": "ne_armory"
     },

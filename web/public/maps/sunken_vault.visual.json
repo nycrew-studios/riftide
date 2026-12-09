@@ -5,7 +5,7 @@
   "wallThickness": 0.8,
   "bounds": {
     "minX": -18,
-    "maxX": 20,
+    "maxX": 30,
     "minZ": -22,
     "maxZ": 18
   },
@@ -15,6 +15,118 @@
     "yawDeg": 0,
     "roomId": 0
   },
+  "squadStarts": [
+    [
+      {
+        "x": 3,
+        "z": 14.5,
+        "yawDeg": 0
+      },
+      {
+        "x": 1.5,
+        "z": 16,
+        "yawDeg": 0
+      },
+      {
+        "x": 4.5,
+        "z": 16,
+        "yawDeg": 0
+      },
+      {
+        "x": 3,
+        "z": 16.5,
+        "yawDeg": 0
+      }
+    ],
+    [
+      {
+        "x": -14.5,
+        "z": 13,
+        "yawDeg": 0
+      },
+      {
+        "x": -16.5,
+        "z": 14,
+        "yawDeg": 0
+      },
+      {
+        "x": -13.5,
+        "z": 14.5,
+        "yawDeg": 0
+      },
+      {
+        "x": -16.5,
+        "z": 12,
+        "yawDeg": 0
+      }
+    ],
+    [
+      {
+        "x": -14.5,
+        "z": -19.5,
+        "yawDeg": 135
+      },
+      {
+        "x": -16,
+        "z": -20.5,
+        "yawDeg": 135
+      },
+      {
+        "x": -13,
+        "z": -20.5,
+        "yawDeg": 135
+      },
+      {
+        "x": -16,
+        "z": -18.5,
+        "yawDeg": 135
+      }
+    ],
+    [
+      {
+        "x": 22,
+        "z": 7.5,
+        "yawDeg": 180
+      },
+      {
+        "x": 23.5,
+        "z": 7.5,
+        "yawDeg": 180
+      },
+      {
+        "x": 25,
+        "z": 7.5,
+        "yawDeg": 180
+      },
+      {
+        "x": 22,
+        "z": 8.5,
+        "yawDeg": 180
+      }
+    ],
+    [
+      {
+        "x": 26.5,
+        "z": -13.5,
+        "yawDeg": -135
+      },
+      {
+        "x": 28,
+        "z": -14.5,
+        "yawDeg": -135
+      },
+      {
+        "x": 25,
+        "z": -14.5,
+        "yawDeg": -135
+      },
+      {
+        "x": 28,
+        "z": -12.5,
+        "yawDeg": -135
+      }
+    ]
+  ],
   "rooms": [
     {
       "id": 0,
@@ -60,6 +172,42 @@
       "minZ": -22,
       "maxX": 10,
       "maxZ": -8
+    },
+    {
+      "id": 5,
+      "name": "Southwest Crypt",
+      "role": "side",
+      "minX": -18,
+      "minZ": 4,
+      "maxX": -8,
+      "maxZ": 16
+    },
+    {
+      "id": 6,
+      "name": "Northwest Ossuary",
+      "role": "side",
+      "minX": -18,
+      "minZ": -22,
+      "maxX": -6,
+      "maxZ": -10
+    },
+    {
+      "id": 7,
+      "name": "Southeast Alcove",
+      "role": "side",
+      "minX": 20,
+      "minZ": 6,
+      "maxX": 30,
+      "maxZ": 16
+    },
+    {
+      "id": 8,
+      "name": "Northeast Watchroom",
+      "role": "side",
+      "minX": 20,
+      "minZ": -16,
+      "maxX": 30,
+      "maxZ": -6
     }
   ],
   "floorTiles": [
@@ -2166,11 +2314,939 @@
       "d": 2,
       "roomId": 4,
       "role": "exit"
+    },
+    {
+      "x": -17,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": 5,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 5,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -7,
+      "z": -21,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -7,
+      "z": -19,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -7,
+      "z": -17,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -7,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -7,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -17,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -15,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -13,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -11,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -9,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": -7,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 6,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 7,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 9,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 11,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 13,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": 15,
+      "w": 2,
+      "d": 2,
+      "roomId": 7,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -15,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -13,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -11,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -9,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 21,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 23,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 25,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 27,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
+    },
+    {
+      "x": 29,
+      "z": -7,
+      "w": 2,
+      "d": 2,
+      "roomId": 8,
+      "role": "side"
     }
   ],
   "wallSegments": [
     {
-      "ax": -6,
+      "ax": -18,
       "az": -22,
       "bx": 10,
       "bz": -22,
@@ -2181,8 +3257,17 @@
     {
       "ax": 10,
       "az": -16,
-      "bx": 20,
+      "bx": 30,
       "bz": -16,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": -18,
+      "az": -10,
+      "bx": -6,
+      "bz": -10,
       "radius": 0.4,
       "height": 2.4,
       "topY": 2.4
@@ -2215,10 +3300,37 @@
       "topY": 2.4
     },
     {
+      "ax": 20,
+      "az": -6,
+      "bx": 30,
+      "bz": -6,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
       "ax": -18,
+      "az": 4,
+      "bx": -16,
+      "bz": 4,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": -10,
       "az": 4,
       "bx": -8,
       "bz": 4,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": 20,
+      "az": 6,
+      "bx": 30,
+      "bz": 6,
       "radius": 0.4,
       "height": 2.4,
       "topY": 2.4
@@ -2242,9 +3354,18 @@
       "topY": 2.4
     },
     {
+      "ax": -18,
+      "az": 16,
+      "bx": -8,
+      "bz": 16,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
       "ax": 10,
       "az": 16,
-      "bx": 20,
+      "bx": 30,
       "bz": 16,
       "radius": 0.4,
       "height": 2.4,
@@ -2261,9 +3382,18 @@
     },
     {
       "ax": -18,
+      "az": -22,
+      "bx": -18,
+      "bz": -10,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": -18,
       "az": -6,
       "bx": -18,
-      "bz": 4,
+      "bz": 16,
       "radius": 0.4,
       "height": 2.4,
       "topY": 2.4
@@ -2281,7 +3411,7 @@
       "ax": -8,
       "az": 2,
       "bx": -8,
-      "bz": 8,
+      "bz": 16,
       "radius": 0.4,
       "height": 2.4,
       "topY": 2.4
@@ -2289,6 +3419,15 @@
     {
       "ax": -6,
       "az": -22,
+      "bx": -6,
+      "bz": -18,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": -6,
+      "az": -12,
       "bx": -6,
       "bz": -8,
       "radius": 0.4,
@@ -2344,6 +3483,33 @@
       "ax": 20,
       "az": -16,
       "bx": 20,
+      "bz": -12,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": 20,
+      "az": -6,
+      "bx": 20,
+      "bz": 10,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": 30,
+      "az": -16,
+      "bx": 30,
+      "bz": -6,
+      "radius": 0.4,
+      "height": 2.4,
+      "topY": 2.4
+    },
+    {
+      "ax": 30,
+      "az": 6,
+      "bx": 30,
       "bz": 16,
       "radius": 0.4,
       "height": 2.4,
@@ -2448,6 +3614,42 @@
       "axis": "x",
       "fromRoom": 3,
       "toRoom": 4
+    },
+    {
+      "id": "d_reliquary_swcrypt",
+      "x": -13,
+      "z": 4,
+      "width": 6,
+      "axis": "z",
+      "fromRoom": 2,
+      "toRoom": 5
+    },
+    {
+      "id": "d_nwossuary_sanctum",
+      "x": -6,
+      "z": -15,
+      "width": 6,
+      "axis": "x",
+      "fromRoom": 6,
+      "toRoom": 4
+    },
+    {
+      "id": "d_cloister_sealcove",
+      "x": 20,
+      "z": 13,
+      "width": 6,
+      "axis": "x",
+      "fromRoom": 3,
+      "toRoom": 7
+    },
+    {
+      "id": "d_cloister_newatch",
+      "x": 20,
+      "z": -9,
+      "width": 6,
+      "axis": "x",
+      "fromRoom": 3,
+      "toRoom": 8
     }
   ],
   "braziers": [
@@ -2510,6 +3712,26 @@
       "x": 4.5,
       "z": -20.6,
       "roomId": 4
+    },
+    {
+      "x": -16.5,
+      "z": 10,
+      "roomId": 5
+    },
+    {
+      "x": -16.5,
+      "z": -12,
+      "roomId": 6
+    },
+    {
+      "x": 28.5,
+      "z": 14.5,
+      "roomId": 7
+    },
+    {
+      "x": 28.5,
+      "z": -8,
+      "roomId": 8
     }
   ],
   "chests": [
@@ -2542,6 +3764,46 @@
       "label": "Bellwarden Vault Altar",
       "rarity": "vault",
       "index": 2
+    },
+    {
+      "x": -15.5,
+      "z": 7.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 5,
+      "label": "Crypt Starter Cache",
+      "rarity": "common",
+      "index": 3
+    },
+    {
+      "x": -15.5,
+      "z": -12,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 6,
+      "label": "Ossuary Footlocker",
+      "rarity": "common",
+      "index": 4
+    },
+    {
+      "x": 27.5,
+      "z": 14,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 7,
+      "label": "Southeast Alcove Crate",
+      "rarity": "common",
+      "index": 5
+    },
+    {
+      "x": 27.5,
+      "z": -8,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 8,
+      "label": "Watchroom Supply Box",
+      "rarity": "common",
+      "index": 6
     }
   ],
   "seams": [
@@ -2573,8 +3835,8 @@
   "spawns": [
     {
       "kind": "dummy",
-      "x": 0,
-      "z": 12.5,
+      "x": -0.4,
+      "z": 13.5,
       "yawDeg": 90,
       "roomId": 0
     },
@@ -2625,6 +3887,14 @@
       "yawDeg": 180,
       "roomId": 3,
       "group": "cloister_north"
+    },
+    {
+      "kind": "wretch",
+      "x": -10.5,
+      "z": -14,
+      "yawDeg": 90,
+      "roomId": 6,
+      "group": "ossuary_patrol"
     },
     {
       "kind": "bellwarden",

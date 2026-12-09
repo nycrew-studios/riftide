@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "notes": "Compiled from web/maps/citadel_grounds.map.json (v2) on 2.0m snap grid.",
+  "notes": "Compiled from web/maps/citadel_grounds.map.json (v3) on 2.0m snap grid.",
   "ring_radius": 0,
   "gravity_mps2": 9.81,
   "pillars": [
@@ -1131,17 +1131,10 @@
   ],
   "player_start": {
     "x": 0,
-    "z": 26,
+    "z": 29.5,
     "yaw_deg": 0
   },
   "spawns": [
-    {
-      "kind": "dummy",
-      "x": -5,
-      "z": 26,
-      "yaw_deg": 90,
-      "room": 0
-    },
     {
       "kind": "grunt",
       "x": -8.5,
@@ -1161,7 +1154,7 @@
     {
       "kind": "wretch",
       "x": 0,
-      "z": -7,
+      "z": -7.5,
       "yaw_deg": 180,
       "room": 1,
       "group": 2
@@ -1176,17 +1169,17 @@
     },
     {
       "kind": "grunt",
-      "x": -22,
-      "z": 26,
-      "yaw_deg": 60,
+      "x": -21.5,
+      "z": 21,
+      "yaw_deg": 45,
       "room": 3,
       "group": 4
     },
     {
       "kind": "lamplighter",
-      "x": -22,
-      "z": -26,
-      "yaw_deg": 120,
+      "x": -29.5,
+      "z": -21,
+      "yaw_deg": 135,
       "room": 5,
       "group": 5
     },
@@ -1200,17 +1193,17 @@
     },
     {
       "kind": "grunt",
-      "x": 22,
-      "z": 26,
-      "yaw_deg": -60,
+      "x": 21.5,
+      "z": 21,
+      "yaw_deg": -45,
       "room": 6,
       "group": 7
     },
     {
       "kind": "wretch",
-      "x": 22,
-      "z": -26,
-      "yaw_deg": -120,
+      "x": 29.5,
+      "z": -21,
+      "yaw_deg": -135,
       "room": 8,
       "group": 8
     },
@@ -1224,136 +1217,136 @@
     }
   ],
   "raid": {
-    "preset": "test",
+    "preset": "loop_test",
     "squad_starts": [
       [
         {
           "x": 0,
-          "z": 26,
+          "z": 29.5,
           "yaw_deg": 0
         },
         {
-          "x": -1.5,
-          "z": 26,
+          "x": -2,
+          "z": 30,
           "yaw_deg": 0
         },
         {
-          "x": 1.5,
-          "z": 26,
-          "yaw_deg": 0
-        },
-        {
-          "x": 0,
-          "z": 27.5,
-          "yaw_deg": 0
-        }
-      ],
-      [
-        {
-          "x": -27.5,
-          "z": -24.5,
-          "yaw_deg": 45
-        },
-        {
-          "x": -24.5,
-          "z": -24.5,
-          "yaw_deg": 45
-        },
-        {
-          "x": -27.5,
-          "z": -27.5,
-          "yaw_deg": 45
-        },
-        {
-          "x": -24.5,
-          "z": -27.5,
-          "yaw_deg": 45
-        }
-      ],
-      [
-        {
-          "x": 24.5,
-          "z": -24.5,
-          "yaw_deg": -45
-        },
-        {
-          "x": 27.5,
-          "z": -24.5,
-          "yaw_deg": -45
-        },
-        {
-          "x": 24.5,
-          "z": -27.5,
-          "yaw_deg": -45
-        },
-        {
-          "x": 27.5,
-          "z": -27.5,
-          "yaw_deg": -45
-        }
-      ],
-      [
-        {
-          "x": 0,
-          "z": -26,
-          "yaw_deg": 0
-        },
-        {
-          "x": -1.5,
-          "z": -26,
-          "yaw_deg": 0
-        },
-        {
-          "x": 1.5,
-          "z": -26,
+          "x": 2,
+          "z": 30,
           "yaw_deg": 0
         },
         {
           "x": 0,
-          "z": -24.5,
+          "z": 31.5,
           "yaw_deg": 0
         }
       ],
       [
         {
-          "x": -26,
-          "z": -15,
-          "yaw_deg": 60
+          "x": -30.5,
+          "z": 29.5,
+          "yaw_deg": 45
         },
         {
-          "x": -27.5,
-          "z": -15,
-          "yaw_deg": 60
+          "x": -31.5,
+          "z": 31,
+          "yaw_deg": 45
         },
         {
-          "x": -24.5,
-          "z": -15,
-          "yaw_deg": 60
+          "x": -28.5,
+          "z": 31,
+          "yaw_deg": 45
         },
         {
-          "x": -26,
-          "z": -13.5,
-          "yaw_deg": 60
+          "x": -29,
+          "z": 29.5,
+          "yaw_deg": 45
+        }
+      ],
+      [
+        {
+          "x": 30.5,
+          "z": 29.5,
+          "yaw_deg": -45
+        },
+        {
+          "x": 31.5,
+          "z": 31,
+          "yaw_deg": -45
+        },
+        {
+          "x": 28.5,
+          "z": 31,
+          "yaw_deg": -45
+        },
+        {
+          "x": 29,
+          "z": 29.5,
+          "yaw_deg": -45
+        }
+      ],
+      [
+        {
+          "x": -21,
+          "z": -30,
+          "yaw_deg": 135
+        },
+        {
+          "x": -22.5,
+          "z": -31.5,
+          "yaw_deg": 135
+        },
+        {
+          "x": -20,
+          "z": -31.5,
+          "yaw_deg": 135
+        },
+        {
+          "x": -22.5,
+          "z": -29.5,
+          "yaw_deg": 135
+        }
+      ],
+      [
+        {
+          "x": 21,
+          "z": -30,
+          "yaw_deg": -135
+        },
+        {
+          "x": 22.5,
+          "z": -31.5,
+          "yaw_deg": -135
+        },
+        {
+          "x": 20,
+          "z": -31.5,
+          "yaw_deg": -135
+        },
+        {
+          "x": 22.5,
+          "z": -29.5,
+          "yaw_deg": -135
         }
       ]
     ],
     "seams": [
       {
-        "x": -30.5,
-        "z": -21.5,
-        "yaw_deg": 135,
-        "notes": "Northwest Treasury Rift"
+        "x": -31,
+        "z": 9,
+        "yaw_deg": 45,
+        "notes": "West Shrine Rift"
       },
       {
-        "x": 30.5,
-        "z": -21.5,
-        "yaw_deg": -135,
-        "notes": "Northeast Armory Rift"
+        "x": 31,
+        "z": 9,
+        "yaw_deg": -45,
+        "notes": "East Reliquary Rift"
       },
       {
         "x": -8.5,
         "z": -31,
-        "yaw_deg": 45,
+        "yaw_deg": 135,
         "notes": "Dragonvault Exit Rift"
       }
     ],
@@ -1362,7 +1355,7 @@
         "x": 0,
         "z": 0,
         "yaw_deg": 180,
-        "table": "chest_common",
+        "table": "chest_rich",
         "notes": "Grand Hall Reliquary"
       },
       {
@@ -1385,6 +1378,41 @@
         "yaw_deg": 180,
         "table": "chest_vault",
         "notes": "Dragonvault Altar"
+      },
+      {
+        "x": -9.5,
+        "z": 30.5,
+        "yaw_deg": 90,
+        "table": "chest_common",
+        "notes": "Gatehouse Supply Crate"
+      },
+      {
+        "x": -31.5,
+        "z": 20.5,
+        "yaw_deg": 90,
+        "table": "chest_common",
+        "notes": "Garrison Munitions Box"
+      },
+      {
+        "x": 31.5,
+        "z": 20.5,
+        "yaw_deg": -90,
+        "table": "chest_common",
+        "notes": "Barracks Footlocker"
+      },
+      {
+        "x": -31.5,
+        "z": -31.5,
+        "yaw_deg": 90,
+        "table": "chest_common",
+        "notes": "Treasury Outer Coffer"
+      },
+      {
+        "x": 31.5,
+        "z": -31.5,
+        "yaw_deg": -90,
+        "table": "chest_common",
+        "notes": "Armory Rack Chest"
       }
     ]
   }

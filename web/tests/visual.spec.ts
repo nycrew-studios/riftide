@@ -371,6 +371,34 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await page.screenshot({ path: path.join(SHOT_DIR, `compare-${app.slug}-mobile-844x390.png`) });
     }
 
+    // Epic 6: Verify draw-call (<= 50) & triangle (<= 150k) budgets across Rupture Camp on Desktop + Mobile
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=rupture_camp');
+    await waitForRiftide(page);
+    const ruptureTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.teleportHero(0.0, 2.0);
+      api.stepTicks(6);
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate7-rupture-camp-1280x720.png') });
+    expect(ruptureTel.drawCalls, `[rupture_camp] drawCalls=${ruptureTel.drawCalls}`).toBeLessThanOrEqual(50);
+    expect(ruptureTel.triangles, `[rupture_camp] triangles=${ruptureTel.triangles}`).toBeLessThanOrEqual(150000);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?map=rupture_camp&touch=1');
+    await waitForRiftide(page);
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.teleportHero(0.0, 2.0);
+      api.stepTicks(4);
+      api.renderNow();
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate7-rupture-camp-mobile-844x390.png') });
+
     expect(tracker.errors).toEqual([]);
   });
 

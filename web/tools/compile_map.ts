@@ -396,29 +396,67 @@ export function compileMap(source: MapSource): {
     return picked;
   };
 
-  const startRoom = compiledRooms.find(
-    (r) =>
-      source.playerStart.x >= r.minX &&
-      source.playerStart.x <= r.maxX &&
-      source.playerStart.z >= r.minZ &&
-      source.playerStart.z <= r.maxZ
-  );
-  const otherRooms = compiledRooms
-    .filter((r) => r !== startRoom && r.maxX - r.minX >= 5 && r.maxZ - r.minZ >= 5)
-    .sort((a, b) => {
-      const da = Math.hypot((a.minX + a.maxX) * 0.5 - source.playerStart.x, (a.minZ + a.maxZ) * 0.5 - source.playerStart.z);
-      const db = Math.hypot((b.minX + b.maxX) * 0.5 - source.playerStart.x, (b.minZ + b.maxZ) * 0.5 - source.playerStart.z);
-      return db - da;
+  let squadStarts: Array<Array<{ x: number; z: number; yaw_deg: number }>>;
+  if (Array.isArray(source.squadStarts) && source.squadStarts.length > 0) {
+    if (source.squadStarts.length !== 5) {
+      throw new Error(
+        `Map "${source.name}" squadStarts must define exactly 5 squads matching poses/net.json (got ${source.squadStarts.length})`
+      );
+    }
+    squadStarts = source.squadStarts.map((squad, squadIdx) => {
+      if (!Array.isArray(squad) || squad.length !== 4) {
+        throw new Error(
+          `Map "${source.name}" squadStarts[${squadIdx}] must define exactly 4 seats (got ${squad?.length ?? 0})`
+        );
+      }
+      return squad.map((seat, seatIdx) => {
+        const sx = snapHalf(seat.x);
+        const sz = snapHalf(seat.z);
+        const yawDeg = Math.round(seat.yawDeg);
+        const seatRoom =
+          seat.roomId !== undefined
+            ? compiledRooms.find((r) => r.id === seat.roomId)
+            : compiledRooms.find(
+                (r) => sx >= r.minX && sx <= r.maxX && sz >= r.minZ && sz <= r.maxZ
+              );
+        if (!seatRoom) {
+          throw new Error(
+            `Map "${source.name}" squadStarts[${squadIdx}][${seatIdx}] (${sx}, ${sz}) is outside every room`
+          );
+        }
+        if (!seatClear(sx, sz, seatRoom)) {
+          throw new Error(
+            `Map "${source.name}" squadStarts[${squadIdx}][${seatIdx}] (${sx}, ${sz}) violates wall/pillar clearance in room ${seatRoom.id}`
+          );
+        }
+        return { x: sx, z: sz, yaw_deg: yawDeg };
+      });
     });
-  const squadStarts: Array<Array<{ x: number; z: number; yaw_deg: number }>> = [
-    makeSquadSeats(source.playerStart.x, source.playerStart.z, source.playerStart.yawDeg, startRoom),
-  ];
-  for (let s = 1; s < 5; s++) {
-    const room = otherRooms.length > 0 ? otherRooms[(s - 1) % otherRooms.length] : startRoom;
-    const rx = room ? (room.minX + room.maxX) * 0.5 : source.playerStart.x;
-    const rz = room ? (room.minZ + room.maxZ) * 0.5 : source.playerStart.z;
-    const yawToCenter = (Math.atan2(-rx, -rz) * 180) / Math.PI;
-    squadStarts.push(makeSquadSeats(rx, rz, yawToCenter, room));
+  } else {
+    const startRoom = compiledRooms.find(
+      (r) =>
+        source.playerStart.x >= r.minX &&
+        source.playerStart.x <= r.maxX &&
+        source.playerStart.z >= r.minZ &&
+        source.playerStart.z <= r.maxZ
+    );
+    const otherRooms = compiledRooms
+      .filter((r) => r !== startRoom && r.maxX - r.minX >= 5 && r.maxZ - r.minZ >= 5)
+      .sort((a, b) => {
+        const da = Math.hypot((a.minX + a.maxX) * 0.5 - source.playerStart.x, (a.minZ + a.maxZ) * 0.5 - source.playerStart.z);
+        const db = Math.hypot((b.minX + b.maxX) * 0.5 - source.playerStart.x, (b.minZ + b.maxZ) * 0.5 - source.playerStart.z);
+        return db - da;
+      });
+    squadStarts = [
+      makeSquadSeats(source.playerStart.x, source.playerStart.z, source.playerStart.yawDeg, startRoom),
+    ];
+    for (let s = 1; s < 5; s++) {
+      const room = otherRooms.length > 0 ? otherRooms[(s - 1) % otherRooms.length] : startRoom;
+      const rx = room ? (room.minX + room.maxX) * 0.5 : source.playerStart.x;
+      const rz = room ? (room.minZ + room.maxZ) * 0.5 : source.playerStart.z;
+      const yawToCenter = (Math.atan2(-rx, -rz) * 180) / Math.PI;
+      squadStarts.push(makeSquadSeats(rx, rz, yawToCenter, room));
+    }
   }
 
   // 7. Build combat_core ArenaDef + Raid JSON (strict schema match to combat_core/src/data.cpp)
@@ -487,6 +525,7 @@ export function compileMap(source: MapSource): {
       maxZ: round3(maxGz * tileSize),
     },
     playerStart: { ...source.playerStart },
+    squadStarts: squadStarts.map((sq) => sq.map((s) => ({ x: s.x, z: s.z, yawDeg: s.yaw_deg }))),
     rooms: compiledRooms,
     floorTiles,
     wallSegments,

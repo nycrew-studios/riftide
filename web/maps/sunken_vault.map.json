@@ -1,6 +1,6 @@
 {
   "name": "sunken_vault",
-  "version": 1,
+  "version": 2,
   "tileSize": 2.0,
   "wallHeight": 2.4,
   "wallThickness": 0.8,
@@ -13,6 +13,38 @@
     "yawDeg": 0,
     "roomId": 0
   },
+  "squadStarts": [
+    [
+      { "x": 3.0, "z": 14.5, "yawDeg": 0, "roomId": 0 },
+      { "x": 1.5, "z": 16.0, "yawDeg": 0, "roomId": 0 },
+      { "x": 4.5, "z": 16.0, "yawDeg": 0, "roomId": 0 },
+      { "x": 3.0, "z": 16.5, "yawDeg": 0, "roomId": 0 }
+    ],
+    [
+      { "x": -14.5, "z": 13.0, "yawDeg": 0, "roomId": 5 },
+      { "x": -16.5, "z": 14.0, "yawDeg": 0, "roomId": 5 },
+      { "x": -13.5, "z": 14.5, "yawDeg": 0, "roomId": 5 },
+      { "x": -16.5, "z": 12.0, "yawDeg": 0, "roomId": 5 }
+    ],
+    [
+      { "x": -14.5, "z": -19.5, "yawDeg": 135, "roomId": 6 },
+      { "x": -16.0, "z": -20.5, "yawDeg": 135, "roomId": 6 },
+      { "x": -13.0, "z": -20.5, "yawDeg": 135, "roomId": 6 },
+      { "x": -16.0, "z": -18.5, "yawDeg": 135, "roomId": 6 }
+    ],
+    [
+      { "x": 22.0, "z": 7.5, "yawDeg": 180, "roomId": 7 },
+      { "x": 23.5, "z": 7.5, "yawDeg": 180, "roomId": 7 },
+      { "x": 25.0, "z": 7.5, "yawDeg": 180, "roomId": 7 },
+      { "x": 22.0, "z": 8.5, "yawDeg": 180, "roomId": 7 }
+    ],
+    [
+      { "x": 26.5, "z": -13.5, "yawDeg": -135, "roomId": 8 },
+      { "x": 28.0, "z": -14.5, "yawDeg": -135, "roomId": 8 },
+      { "x": 25.0, "z": -14.5, "yawDeg": -135, "roomId": 8 },
+      { "x": 28.0, "z": -12.5, "yawDeg": -135, "roomId": 8 }
+    ]
+  ],
   "rooms": [
     {
       "id": 0,
@@ -58,6 +90,42 @@
       "gz": -11,
       "gw": 8,
       "gd": 7
+    },
+    {
+      "id": 5,
+      "name": "Southwest Crypt",
+      "role": "side",
+      "gx": -9,
+      "gz": 2,
+      "gw": 5,
+      "gd": 6
+    },
+    {
+      "id": 6,
+      "name": "Northwest Ossuary",
+      "role": "side",
+      "gx": -9,
+      "gz": -11,
+      "gw": 6,
+      "gd": 6
+    },
+    {
+      "id": 7,
+      "name": "Southeast Alcove",
+      "role": "side",
+      "gx": 10,
+      "gz": 3,
+      "gw": 5,
+      "gd": 5
+    },
+    {
+      "id": 8,
+      "name": "Northeast Watchroom",
+      "role": "side",
+      "gx": 10,
+      "gz": -8,
+      "gw": 5,
+      "gd": 5
     }
   ],
   "doorways": [
@@ -117,6 +185,46 @@
       "toRoom": 4,
       "gx": 4,
       "gz": -8,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_reliquary_swcrypt",
+      "fromRoom": 2,
+      "toRoom": 5,
+      "gx": -8,
+      "gz": 1,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_nwossuary_sanctum",
+      "fromRoom": 6,
+      "toRoom": 4,
+      "gx": -4,
+      "gz": -9,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_cloister_sealcove",
+      "fromRoom": 3,
+      "toRoom": 7,
+      "gx": 9,
+      "gz": 5,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_cloister_newatch",
+      "fromRoom": 3,
+      "toRoom": 8,
+      "gx": 9,
+      "gz": -6,
       "gw": 2,
       "gd": 3,
       "axis": "x"
@@ -226,6 +334,26 @@
       "x": 4.5,
       "z": -20.6,
       "roomId": 4
+    },
+    {
+      "x": -16.5,
+      "z": 10.0,
+      "roomId": 5
+    },
+    {
+      "x": -16.5,
+      "z": -12.0,
+      "roomId": 6
+    },
+    {
+      "x": 28.5,
+      "z": 14.5,
+      "roomId": 7
+    },
+    {
+      "x": 28.5,
+      "z": -8.0,
+      "roomId": 8
     }
   ],
   "chests": [
@@ -255,13 +383,49 @@
       "roomId": 4,
       "label": "Bellwarden Vault Altar",
       "rarity": "vault"
+    },
+    {
+      "x": -15.5,
+      "z": 7.5,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 5,
+      "label": "Crypt Starter Cache",
+      "rarity": "common"
+    },
+    {
+      "x": -15.5,
+      "z": -12.0,
+      "yawDeg": 90,
+      "table": "chest_common",
+      "roomId": 6,
+      "label": "Ossuary Footlocker",
+      "rarity": "common"
+    },
+    {
+      "x": 27.5,
+      "z": 14.0,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 7,
+      "label": "Southeast Alcove Crate",
+      "rarity": "common"
+    },
+    {
+      "x": 27.5,
+      "z": -8.0,
+      "yawDeg": -90,
+      "table": "chest_common",
+      "roomId": 8,
+      "label": "Watchroom Supply Box",
+      "rarity": "common"
     }
   ],
   "spawns": [
     {
       "kind": "dummy",
-      "x": 0.0,
-      "z": 12.5,
+      "x": -0.4,
+      "z": 13.5,
       "yawDeg": 90,
       "roomId": 0
     },
@@ -312,6 +476,14 @@
       "yawDeg": 180,
       "roomId": 3,
       "group": "cloister_north"
+    },
+    {
+      "kind": "wretch",
+      "x": -10.5,
+      "z": -14.0,
+      "yawDeg": 90,
+      "roomId": 6,
+      "group": "ossuary_patrol"
     },
     {
       "kind": "bellwarden",

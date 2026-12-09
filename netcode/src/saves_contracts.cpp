@@ -12,6 +12,7 @@ namespace net {
 using nlohmann::json;
 
 std::string save_detail::sent_text(const FileSaveStore &store, json save) {
+	save.erase(kAuthHashKey);
 	if (store.developer()) {
 		save[kModeKey] = kDeveloper;
 	}

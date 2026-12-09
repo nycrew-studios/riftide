@@ -45,9 +45,53 @@ export interface OnlineLobbyState {
 
 export interface OnlineClientCallbacks {
   onLobbyChange: (state: OnlineLobbyState) => void;
-  onRaidReady: (info: { localActor: number; floor: string; players: NetRaidStatus['players'] }) => void;
+  onRaidReady: (info: {
+    localActor: number;
+    floor: string;
+    players: NetRaidStatus['players'];
+  }) => void | Promise<void>;
   onRaidDropped: (reason: string) => void;
   onRaidResult: (result: Record<string, unknown>) => void;
+}
+
+const MAX_QUEUED_RAID_ACTIONS = 32;
+const memoryAuthTokens = new Map<string, string>();
+
+export function getOrCreateAuthToken(callsign: string, explicitToken?: string): string {
+  if (explicitToken !== undefined) {
+    return explicitToken;
+  }
+  const cleanName = callsign.trim().toLowerCase();
+  const storageKey = `riftide_auth_token_${cleanName}`;
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const existing = localStorage.getItem(storageKey);
+      if (existing && existing.length > 0) {
+        return existing;
+      }
+    } catch {
+      // Ignore storage access restrictions and fall back to in-memory map
+    }
+  }
+  const memExisting = memoryAuthTokens.get(cleanName);
+  if (memExisting) {
+    return memExisting;
+  }
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  memoryAuthTokens.set(cleanName, hex);
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(storageKey, hex);
+    } catch {
+      // Ignore quota / private browsing errors
+    }
+  }
+  return hex;
 }
 
 export function classIdToServerClass(cid: PlayerClassId): 'sword' | 'archer' | 'wizard' {
@@ -134,16 +178,17 @@ export class OnlineClient {
   private raidStartTimeMs = 0;
   private raidLoadedSent = false;
   private raidReadyNotified = false;
+  private raidSessionSeq = 0;
   private raidRttMs = 20;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
-  private pendingRaidAction: {
+  private pendingRaidActions: Array<{
     op: number;
     place: number;
     index: number;
     slot: number;
     seam: number;
     count: number;
-  } | null = null;
+  }> = [];
 
   private accountRid = 1;
 
@@ -189,7 +234,7 @@ export class OnlineClient {
     this.callbacks.onLobbyChange(this.getState());
   }
 
-  connectLobby(serverUrl: string, callsign: string, joinCode = ''): void {
+  connectLobby(serverUrl: string, callsign: string, joinCode = '', authToken?: string): void {
     this.disconnectAll();
     const cleanUrl = serverUrl.trim();
     const cleanName = callsign.trim().toLowerCase();
@@ -205,7 +250,9 @@ export class OnlineClient {
 
     let helloBytes: Uint8Array;
     try {
-      helloBytes = this.sim.netEncodeHello!(cleanName, joinCode.trim());
+      const token = getOrCreateAuthToken(cleanName, authToken);
+      const wireJoinCode = token ? `${joinCode.trim()}:${token}` : joinCode.trim();
+      helloBytes = this.sim.netEncodeHello!(cleanName, wireJoinCode);
     } catch (err) {
       this.state.status = 'disconnected';
       this.state.lastError = String(err);
@@ -445,7 +492,17 @@ export class OnlineClient {
     seam: number,
     count = 0
   ): void {
-    this.pendingRaidAction = { op, place, index, slot, seam, count };
+    if (this.pendingRaidActions.length >= MAX_QUEUED_RAID_ACTIONS) {
+      return;
+    }
+    this.pendingRaidActions.push({ op, place, index, slot, seam, count });
+  }
+
+  notifyFloorLoaded(): void {
+    if (!this.isInRaid() || this.raidLoadedSent) return;
+    this.raidLoadedSent = true;
+    this.sim.netRaidLoaded!();
+    this.flushOutbound();
   }
 
   joinRaid(port: number, ticket: string): void {
@@ -453,10 +510,11 @@ export class OnlineClient {
     const raidUrl = resolveRaidWsUrl(this.state.serverUrl, port);
     const u = new URL(raidUrl);
 
+    this.raidSessionSeq++;
     this.raidStartTimeMs = performance.now();
     this.raidLoadedSent = false;
     this.raidReadyNotified = false;
-    this.pendingRaidAction = null;
+    this.pendingRaidActions.length = 0;
 
     this.sim.netSetTimeUs!(0);
     this.raidPeerId = this.sim.netRaidJoin!(u.hostname || '127.0.0.1', port, ticket);
@@ -540,23 +598,39 @@ export class OnlineClient {
   stepRaidTick(input: FrameInput): NetRaidStatus | null {
     if (!this.isInRaid()) return null;
     this.sim.netSetTimeUs!(Math.max(0, (performance.now() - this.raidStartTimeMs) * 1000));
-    const action = this.pendingRaidAction;
-    this.pendingRaidAction = null;
-    this.sim.netRaidAdvance!(input, action);
+    const action = this.pendingRaidActions[0] ?? null;
+    const stepped = this.sim.netRaidAdvance!(input, action);
     const status = this.sim.netRaidStatus!();
-
-    if (status.ready && !this.raidLoadedSent) {
-      this.raidLoadedSent = true;
-      this.sim.netRaidLoaded!();
+    if (action !== null && (stepped > 0 || status.presentTick > 0)) {
+      this.pendingRaidActions.shift();
     }
+
     if (status.ready && !this.raidReadyNotified) {
       this.raidReadyNotified = true;
       this.state.raidFloor = status.floor;
-      this.callbacks.onRaidReady({
+      const sessionSeq = this.raidSessionSeq;
+      const maybePromise = this.callbacks.onRaidReady({
         localActor: status.localActor,
         floor: status.floor,
         players: status.players,
       });
+      if (maybePromise && typeof (maybePromise as Promise<void>).then === 'function') {
+        void (maybePromise as Promise<void>).then(
+          () => {
+            if (sessionSeq === this.raidSessionSeq) {
+              this.notifyFloorLoaded();
+            }
+          },
+          (err) => {
+            console.error('onRaidReady rejected:', err);
+            if (sessionSeq === this.raidSessionSeq) {
+              this.notifyFloorLoaded();
+            }
+          }
+        );
+      } else {
+        this.notifyFloorLoaded();
+      }
     }
     this.flushOutbound();
     return status;
@@ -607,6 +681,7 @@ export class OnlineClient {
   }
 
   private closeRaidSocket(): void {
+    this.raidSessionSeq++;
     this.clearPingTimer();
     this.raidPeerId = 0;
     if (this.raidWs) {

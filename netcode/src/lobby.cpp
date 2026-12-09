@@ -231,8 +231,16 @@ void Lobby::on_hello(PeerId peer, const LobbyMessage &hello) {
 		turn_away(peer, "name");
 		return;
 	}
-	if (!config_.join_code.empty() && hello.hello.join_code != config_.join_code) {
+	const std::string_view raw_code = hello.hello.join_code;
+	const size_t colon = raw_code.find(':');
+	const std::string_view code_part = (colon == std::string_view::npos) ? raw_code : raw_code.substr(0, colon);
+	const std::string_view token_part = (colon == std::string_view::npos) ? std::string_view{} : raw_code.substr(colon + 1);
+	if (!config_.join_code.empty() && code_part != config_.join_code) {
 		turn_away(peer, "code");
+		return;
+	}
+	if (!saves_.verify_token(name, token_part)) {
+		turn_away(peer, "auth");
 		return;
 	}
 	const auto it = players_.find(name);

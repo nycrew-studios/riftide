@@ -38,14 +38,15 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export class TacticalMinimap {
   readonly element: HTMLElement;
   private readonly svg: SVGSVGElement;
+  private readonly staticLayer: SVGGElement;
   private readonly dynamicLayer: SVGGElement;
   private readonly heroGroup: SVGGElement;
-  private readonly manifest: CompiledVisualManifest;
+  private manifest: CompiledVisualManifest;
   private readonly size: number;
   private readonly pad = 8;
-  private readonly scale: number;
-  private readonly offsetX: number;
-  private readonly offsetZ: number;
+  private scale = 1;
+  private offsetX = 0;
+  private offsetZ = 0;
   private readonly pings: MinimapPing[] = [];
   private accumDt = 1.0; // draw immediately on first visible frame
   private lastVisible = false;
@@ -69,18 +70,10 @@ export class TacticalMinimap {
     this.svg.setAttribute('height', String(this.size));
     this.svg.setAttribute('class', 'minimap-canvas');
 
-    const b = manifest.bounds;
-    const spanX = Math.max(1, b.maxX - b.minX);
-    const spanZ = Math.max(1, b.maxZ - b.minZ);
-    const drawSpan = this.size - this.pad * 2;
-    this.scale = drawSpan / Math.max(spanX, spanZ);
-    const usedW = spanX * this.scale;
-    const usedH = spanZ * this.scale;
-    this.offsetX = (this.size - usedW) * 0.5 - b.minX * this.scale;
-    this.offsetZ = (this.size - usedH) * 0.5 - b.minZ * this.scale;
+    this.computeLayout(manifest);
 
-    const staticLayer = document.createElementNS(SVG_NS, 'g');
-    staticLayer.innerHTML = this.buildStaticSvg();
+    this.staticLayer = document.createElementNS(SVG_NS, 'g');
+    this.staticLayer.innerHTML = this.buildStaticSvg();
 
     this.dynamicLayer = document.createElementNS(SVG_NS, 'g');
 
@@ -91,9 +84,32 @@ export class TacticalMinimap {
       `<path d="M0,0 L15.6,-9 A18,18 0 0,1 15.6,9 Z" fill="rgba(230,184,92,0.18)"/>` +
       `<polygon points="5.2,0 -3.2,-3.2 -1.6,0 -3.2,3.2" fill="#ffe28a" stroke="#090b12" stroke-width="1"/>`;
 
-    this.svg.append(staticLayer, this.dynamicLayer, this.heroGroup);
+    this.svg.append(this.staticLayer, this.dynamicLayer, this.heroGroup);
     this.element.append(label, this.svg);
     parent.append(this.element);
+  }
+
+  private computeLayout(manifest: CompiledVisualManifest): void {
+    const b = manifest.bounds;
+    const spanX = Math.max(1, b.maxX - b.minX);
+    const spanZ = Math.max(1, b.maxZ - b.minZ);
+    const drawSpan = this.size - this.pad * 2;
+    this.scale = drawSpan / Math.max(spanX, spanZ);
+    const usedW = spanX * this.scale;
+    const usedH = spanZ * this.scale;
+    this.offsetX = (this.size - usedW) * 0.5 - b.minX * this.scale;
+    this.offsetZ = (this.size - usedH) * 0.5 - b.minZ * this.scale;
+  }
+
+  setManifest(manifest: CompiledVisualManifest): void {
+    this.manifest = manifest;
+    this.computeLayout(manifest);
+    this.staticLayer.innerHTML = this.buildStaticSvg();
+    this.pings.length = 0;
+    this.lastDynMarkup = '';
+    this.dynamicLayer.innerHTML = '';
+    this.heroGroup.setAttribute('visibility', 'hidden');
+    this.accumDt = 1.0;
   }
 
   private toX(wx: number): number {

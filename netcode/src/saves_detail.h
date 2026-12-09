@@ -49,6 +49,7 @@ uint64_t save_rev(const nlohmann::json &save);
 std::string sent_text(const FileSaveStore &store, nlohmann::json save);
 inline constexpr const char *kModeKey = "mode";
 inline constexpr const char *kDeveloper = "developer";
+inline constexpr const char *kAuthHashKey = "auth_hash";
 const SaveField &kit_field(const SaveRules &rules);
 nlohmann::json empty_kit(const SaveField &f);
 // A kit; a worn slot it lacks is filled with null in place.

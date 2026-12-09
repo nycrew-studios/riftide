@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  netcode:
+    name: Netcode C++20 & Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build libgtest-dev
+
+      - name: Configure and build netcode
+        run: |
+          cmake -S netcode -B build/net -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_NET_TESTS=ON
+          cmake --build build/net --target combat_server combat_net_tests -j"$(nproc)"
+
+      - name: Run netcode tests
+        run: ctest --test-dir build/net --output-on-failure -j"$(nproc)"
+
+  wasm-and-web:
+    name: WASM Determinism & Web Unit Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Setup Emscripten 7.0.3
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '7.0.3'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build
+
+      - name: Build native combat_replay and combat_server
+        run: |
+          cmake -S combat_core -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_TESTS=OFF
+          cmake --build build/native --target combat_replay -j"$(nproc)"
+          cmake -S netcode -B build/net -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_NET_TESTS=OFF
+          cmake --build build/net --target combat_server -j"$(nproc)"
+
+      - name: Build WASM module
+        run: |
+          emcmake cmake -S wasm -B wasm/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build wasm/build -j"$(nproc)"
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      - name: Pack poses and compile/check maps
+        working-directory: web
+        run: |
+          npx tsx tools/pack_poses.ts
+          npx tsx tools/compile_map.ts
+          npx tsx tools/check_map.ts
+
+      - name: Verify native vs WASM determinism
+        run: node wasm/verify_determinism.mjs
+
+      - name: Build web client
+        working-directory: web
+        run: npm run build
+
+      - name: Run web unit tests
+        working-directory: web
+        run: npm run test:unit

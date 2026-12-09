@@ -222,8 +222,25 @@ WsTransport::~WsTransport() {
 }
 
 bool WsTransport::listen(uint16_t port) {
+	return listen_on("0.0.0.0", port);
+}
+
+bool WsTransport::listen_on(std::string_view bind_host, uint16_t port) {
 	if (is_open_) {
 		return false;
+	}
+	sockaddr_in addr{};
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(port);
+	if (bind_host.empty() || bind_host == "0.0.0.0") {
+		addr.sin_addr.s_addr = htonl(INADDR_ANY);
+	} else if (bind_host == "localhost") {
+		addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	} else {
+		const std::string host_str(bind_host);
+		if (::inet_pton(AF_INET, host_str.c_str(), &addr.sin_addr) != 1) {
+			return false;
+		}
 	}
 	const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
 	if (fd < 0) {
@@ -235,11 +252,7 @@ bool WsTransport::listen(uint16_t port) {
 		::close(fd);
 		return false;
 	}
-	sockaddr_in addr{};
-	addr.sin_family = AF_INET;
-	addr.sin_addr.s_addr = htonl(INADDR_ANY);
-	addr.sin_port = htons(port);
-	if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0 || ::listen(fd, 64) < 0) {
+	if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0 || ::listen(fd, 128) < 0) {
 		::close(fd);
 		return false;
 	}
@@ -330,6 +343,7 @@ PeerId WsTransport::connect(std::string_view host, uint16_t port) {
 			"Connection: Upgrade\r\n"
 			"Sec-WebSocket-Key: " + key + "\r\n"
 			"Sec-WebSocket-Version: 13\r\n\r\n";
+	p.out_reliable_bytes += req.size();
 	p.out_reliable.push_back(OutFrame{kChannelReliable, std::vector<uint8_t>(req.begin(), req.end())});
 	p.state = in_progress ? PeerState::kTcpConnecting : PeerState::kHandshake;
 
@@ -341,12 +355,20 @@ void WsTransport::accept_new(int64_t now_us) {
 	if (listen_fd_ < 0) {
 		return;
 	}
-	while (peers_.size() < kMaxWsPeers) {
+	int overflow_dropped = 0;
+	while (true) {
 		sockaddr_in addr{};
 		socklen_t len = sizeof(addr);
 		const int cfd = ::accept(listen_fd_, reinterpret_cast<sockaddr *>(&addr), &len);
 		if (cfd < 0) {
 			break;
+		}
+		if (peers_.size() >= kMaxWsPeers) {
+			::close(cfd);
+			if (++overflow_dropped >= 16) {
+				break;
+			}
+			continue;
 		}
 		if (!set_nonblocking_nodelay(cfd)) {
 			::close(cfd);
@@ -365,7 +387,7 @@ void WsTransport::accept_new(int64_t now_us) {
 	}
 }
 
-void WsTransport::queue_ws_frame(Peer &p, uint8_t opcode, uint8_t channel,
+bool WsTransport::queue_ws_frame(Peer &p, uint8_t opcode, uint8_t channel,
 		std::span<const uint8_t> payload, bool prefix_tag, uint8_t tag) {
 	const size_t total_len = payload.size() + (prefix_tag ? 1u : 0u);
 	std::vector<uint8_t> frame;
@@ -411,9 +433,15 @@ void WsTransport::queue_ws_frame(Peer &p, uint8_t opcode, uint8_t channel,
 			p.out_unreliable.pop_front();
 		}
 		p.out_unreliable.push_back(OutFrame{channel, std::move(frame)});
-	} else {
-		p.out_reliable.push_back(OutFrame{channel, std::move(frame)});
+		return true;
 	}
+	if (p.out_reliable_bytes + frame.size() > kMaxWsPendingReliableBytes) {
+		p.overflowed = true;
+		return false;
+	}
+	p.out_reliable_bytes += frame.size();
+	p.out_reliable.push_back(OutFrame{channel, std::move(frame)});
+	return true;
 }
 
 bool WsTransport::flush_outbound(Peer &p) {
@@ -424,6 +452,9 @@ bool WsTransport::flush_outbound(Peer &p) {
 			if (!p.out_reliable.empty()) {
 				p.active_out = std::move(p.out_reliable.front().raw);
 				p.out_reliable.pop_front();
+				p.out_reliable_bytes = (p.out_reliable_bytes >= p.active_out.size())
+						? (p.out_reliable_bytes - p.active_out.size())
+						: 0;
 			} else if (!p.out_unreliable.empty()) {
 				p.active_out = std::move(p.out_unreliable.front().raw);
 				p.out_unreliable.pop_front();
@@ -462,6 +493,7 @@ bool WsTransport::handle_server_handshake(Peer &p, int64_t now_us, std::vector<N
 			"Upgrade: websocket\r\n"
 			"Connection: Upgrade\r\n"
 			"Sec-WebSocket-Accept: " + accept + "\r\n\r\n";
+	p.out_reliable_bytes += resp.size();
 	p.out_reliable.push_front(OutFrame{kChannelReliable, std::vector<uint8_t>(resp.begin(), resp.end())});
 	p.in_buf.erase(p.in_buf.begin(), p.in_buf.begin() + static_cast<std::ptrdiff_t>(header_end));
 	p.state = PeerState::kOpen;
@@ -530,9 +562,23 @@ bool WsTransport::parse_frames(Peer &p, int64_t now_us, std::vector<NetEvent> &e
 		const uint8_t *d = p.in_buf.data() + consumed;
 		const size_t avail = p.in_buf.size() - consumed;
 		const bool fin = (d[0] & 0x80u) != 0;
+		if ((d[0] & 0x70u) != 0) {
+			return false; // RFC 6455: RSV1..3 must be 0 when no extension negotiated
+		}
 		const uint8_t opcode = static_cast<uint8_t>(d[0] & 0x0Fu);
 		const bool masked = (d[1] & 0x80u) != 0;
+		// RFC 6455 §5.1: client->server frames MUST be masked; server->client MUST NOT be masked.
+		if (!p.is_client && !masked) {
+			return false;
+		}
+		if (p.is_client && masked) {
+			return false;
+		}
 		uint64_t len = d[1] & 0x7Fu;
+		// RFC 6455 §5.5: control frames must not be fragmented and payload len <= 125.
+		if ((opcode & 0x08u) != 0 && (!fin || len > 125u)) {
+			return false;
+		}
 		size_t hdr = 2u;
 
 		if (len == 126u) {
@@ -566,7 +612,6 @@ bool WsTransport::parse_frames(Peer &p, int64_t now_us, std::vector<NetEvent> &e
 			break;
 		}
 
-		// Server requires masked frames from clients; client receives unmasked from server.
 		std::vector<uint8_t> payload(static_cast<size_t>(len));
 		if (len > 0) {
 			const uint8_t *src = d + hdr;
@@ -592,7 +637,9 @@ bool WsTransport::parse_frames(Peer &p, int64_t now_us, std::vector<NetEvent> &e
 			return false;
 		}
 		if (opcode == 0x09u) { // RFC 6455 Ping -> reply Pong
-			queue_ws_frame(p, 0x0Au, kChannelReliable, payload, false, 0);
+			if (!queue_ws_frame(p, 0x0Au, kChannelReliable, payload, false, 0)) {
+				return false;
+			}
 			continue;
 		}
 		if (opcode == 0x0Au) { // RFC 6455 Pong
@@ -611,12 +658,18 @@ bool WsTransport::parse_frames(Peer &p, int64_t now_us, std::vector<NetEvent> &e
 				p.frag_buf.clear();
 				p.in_frag = false;
 			}
-		} else if (opcode == 0x02u || opcode == 0x01u) {
+		} else if (opcode == 0x01u) {
+			// WsTransport is strictly binary RFC 6455; reject text frames cleanly.
+			return false;
+		} else if (opcode == 0x02u) {
+			if (p.in_frag) {
+				return false; // interleaved data frame before continuation finished
+			}
 			if (!fin) {
 				p.in_frag = true;
 				p.frag_opcode = opcode;
 				p.frag_buf = std::move(payload);
-			} else if (opcode == 0x02u) {
+			} else {
 				handle_app_message(p, now_us, payload, events);
 			}
 		} else {
@@ -626,7 +679,7 @@ bool WsTransport::parse_frames(Peer &p, int64_t now_us, std::vector<NetEvent> &e
 	if (consumed > 0) {
 		p.in_buf.erase(p.in_buf.begin(), p.in_buf.begin() + static_cast<std::ptrdiff_t>(consumed));
 	}
-	return true;
+	return !p.overflowed;
 }
 
 void WsTransport::close_peer(Peer &p, std::vector<NetEvent> &events) {
@@ -639,12 +692,14 @@ void WsTransport::close_peer(Peer &p, std::vector<NetEvent> &events) {
 	}
 }
 
-void WsTransport::service_peer(Peer &p, int64_t now_us, std::vector<NetEvent> &events, bool &remove) {
+void WsTransport::service_peer(Peer &p, int64_t now_us, short revents, std::vector<NetEvent> &events, bool &remove) {
 	remove = false;
+	if (p.overflowed || (revents & POLLNVAL) != 0) {
+		remove = true;
+		return;
+	}
 	if (p.state == PeerState::kTcpConnecting) {
-		pollfd pfd{p.fd, POLLOUT, 0};
-		const int pr = ::poll(&pfd, 1, 0);
-		if (pr > 0) {
+		if ((revents & (POLLOUT | POLLERR | POLLHUP)) != 0) {
 			int so_err = 0;
 			socklen_t slen = sizeof(so_err);
 			if (::getsockopt(p.fd, SOL_SOCKET, SO_ERROR, &so_err, &slen) < 0 || so_err != 0) {
@@ -652,45 +707,65 @@ void WsTransport::service_peer(Peer &p, int64_t now_us, std::vector<NetEvent> &e
 				return;
 			}
 			p.state = PeerState::kHandshake;
-		} else if (now_us - p.created_us >= int64_t{p.timeout_ms} * 1000) {
+			if (!flush_outbound(p)) {
+				remove = true;
+				return;
+			}
+		} else {
+			const uint32_t limit_ms = p.is_client ? p.timeout_ms : kWsHandshakeTimeoutMs;
+			if (now_us - p.created_us >= int64_t{limit_ms} * 1000) {
+				remove = true;
+			}
+			return;
+		}
+	}
+
+	const auto has_outbound = [&p]() {
+		return p.active_out_off < p.active_out.size() || !p.out_reliable.empty() || !p.out_unreliable.empty();
+	};
+
+	// Flush outbound writes when socket is writable
+	if ((revents & POLLOUT) != 0 && has_outbound()) {
+		if (!flush_outbound(p)) {
 			remove = true;
 			return;
-		} else {
-			return;
 		}
 	}
 
-	// Flush outbound writes first
-	if (!flush_outbound(p)) {
-		remove = true;
-		return;
-	}
-
-	// Read all available inbound bytes
-	uint8_t tmp[16384];
-	while (true) {
-		const ssize_t got = ::recv(p.fd, tmp, sizeof(tmp), 0);
-		if (got > 0) {
-			p.in_buf.insert(p.in_buf.end(), tmp, tmp + got);
-			p.last_recv_us = now_us;
-			continue;
-		}
-		if (got == 0) {
-			// Peer closed TCP; process any buffered frames before closing
-			if (p.state == PeerState::kOpen) {
-				parse_frames(p, now_us, events);
+	// Read inbound bytes only when socket is readable / errored / hung up
+	bool read_any = false;
+	if ((revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
+		uint8_t tmp[16384];
+		while (true) {
+			const ssize_t got = ::recv(p.fd, tmp, sizeof(tmp), 0);
+			if (got > 0) {
+				if (p.in_buf.size() + static_cast<size_t>(got) > kMaxWsInBufBytes) {
+					remove = true;
+					return;
+				}
+				p.in_buf.insert(p.in_buf.end(), tmp, tmp + got);
+				p.last_recv_us = now_us;
+				read_any = true;
+				continue;
+			}
+			if (got == 0) {
+				// Peer closed TCP; process any buffered frames before closing
+				if (p.state == PeerState::kOpen && !p.in_buf.empty()) {
+					parse_frames(p, now_us, events);
+				}
+				remove = true;
+				return;
+			}
+			if (errno == EAGAIN || errno == EWOULDBLOCK) {
+				break;
 			}
 			remove = true;
 			return;
 		}
-		if (errno == EAGAIN || errno == EWOULDBLOCK) {
-			break;
-		}
-		remove = true;
-		return;
 	}
 
-	if (p.state == PeerState::kHandshake) {
+	bool queued_here = false;
+	if (p.state == PeerState::kHandshake && (read_any || !p.in_buf.empty())) {
 		const bool ok = p.is_client
 				? handle_client_handshake(p, now_us, events)
 				: handle_server_handshake(p, now_us, events);
@@ -701,34 +776,51 @@ void WsTransport::service_peer(Peer &p, int64_t now_us, std::vector<NetEvent> &e
 	}
 
 	if (p.state == PeerState::kOpen) {
-		if (!parse_frames(p, now_us, events)) {
-			remove = true;
-			return;
+		if (!p.in_buf.empty()) {
+			const size_t before_rel = p.out_reliable.size();
+			if (!parse_frames(p, now_us, events)) {
+				remove = true;
+				return;
+			}
+			if (p.out_reliable.size() != before_rel) {
+				queued_here = true;
+			}
 		}
 		// Periodic binary ping for RTT & silence detection
 		if (now_us - p.last_ping_us >= kPingIntervalUs) {
 			p.last_ping_us = now_us;
 			uint8_t ts[8];
 			write_u64_le(ts, static_cast<uint64_t>(now_us));
-			queue_ws_frame(p, 0x02u, kChannelReliable, ts, true, kWsTagPing);
+			if (!queue_ws_frame(p, 0x02u, kChannelReliable, ts, true, kWsTagPing)) {
+				remove = true;
+				return;
+			}
+			queued_here = true;
 		}
-		if (!flush_outbound(p)) {
+		if (p.overflowed) {
 			remove = true;
 			return;
+		}
+		if (queued_here && has_outbound()) {
+			if (!flush_outbound(p)) {
+				remove = true;
+				return;
+			}
 		}
 	} else if (p.state == PeerState::kClosing) {
-		if (!flush_outbound(p)) {
-			remove = true;
-			return;
-		}
-		if (p.active_out.empty() && p.out_reliable.empty()) {
+		if (p.active_out_off >= p.active_out.size() && p.out_reliable.empty()) {
 			remove = true;
 			return;
 		}
 	}
 
-	// Enforce silence timeout
-	if (now_us - p.last_recv_us >= int64_t{p.timeout_ms} * 1000) {
+	// Enforce handshake deadline (Slowloris guard) on server peers, or silence timeout
+	if (!p.is_client && (p.state == PeerState::kHandshake || p.state == PeerState::kTcpConnecting)) {
+		if (now_us - p.created_us >= int64_t{kWsHandshakeTimeoutMs} * 1000) {
+			remove = true;
+			return;
+		}
+	} else if (now_us - p.last_recv_us >= int64_t{p.timeout_ms} * 1000) {
 		remove = true;
 		return;
 	}
@@ -741,14 +833,54 @@ void WsTransport::poll(std::vector<NetEvent> &events) {
 		pending_events_.clear();
 	}
 	const int64_t now_us = clock_.now_us();
-	accept_new(now_us);
+
+	std::vector<pollfd> pfds;
+	std::vector<PeerId> poll_peers;
+	pfds.reserve(peers_.size() + (listen_fd_ >= 0 ? 1u : 0u));
+	poll_peers.reserve(peers_.size());
+
+	const bool has_listen = (listen_fd_ >= 0);
+	if (has_listen) {
+		pfds.push_back(pollfd{listen_fd_, POLLIN, 0});
+	}
+	for (const auto &[id, p] : peers_) {
+		if (p.fd < 0) {
+			continue;
+		}
+		short ev = 0;
+		if (p.state == PeerState::kTcpConnecting) {
+			ev = POLLOUT;
+		} else {
+			ev = POLLIN;
+			if (p.active_out_off < p.active_out.size() || !p.out_reliable.empty() || !p.out_unreliable.empty()) {
+				ev |= POLLOUT;
+			}
+		}
+		pfds.push_back(pollfd{p.fd, ev, 0});
+		poll_peers.push_back(id);
+	}
+
+	int pr = 0;
+	if (!pfds.empty()) {
+		pr = ::poll(pfds.data(), pfds.size(), 0);
+	}
+
+	if (has_listen && pr > 0 && (pfds[0].revents & POLLIN) != 0) {
+		accept_new(now_us);
+	}
 
 	std::vector<PeerId> dead;
-	for (auto &[id, p] : peers_) {
+	const size_t offset = has_listen ? 1u : 0u;
+	for (size_t i = 0; i < poll_peers.size(); ++i) {
+		auto it = peers_.find(poll_peers[i]);
+		if (it == peers_.end()) {
+			continue;
+		}
+		const short revents = (pr > 0) ? pfds[offset + i].revents : 0;
 		bool remove = false;
-		service_peer(p, now_us, events, remove);
+		service_peer(it->second, now_us, revents, events, remove);
 		if (remove) {
-			dead.push_back(id);
+			dead.push_back(it->first);
 		}
 	}
 	for (PeerId id : dead) {
@@ -765,11 +897,13 @@ bool WsTransport::send(PeerId peer, uint8_t channel, std::span<const uint8_t> by
 		return false;
 	}
 	auto it = peers_.find(peer);
-	if (it == peers_.end() || it->second.state == PeerState::kClosing) {
+	if (it == peers_.end() || it->second.state == PeerState::kClosing || it->second.overflowed) {
 		return false;
 	}
 	const uint8_t tag = (channel == kChannelReliable) ? kWsTagReliable : kWsTagUnreliable;
-	queue_ws_frame(it->second, 0x02u, channel, bytes, true, tag);
+	if (!queue_ws_frame(it->second, 0x02u, channel, bytes, true, tag)) {
+		return false;
+	}
 	if (it->second.state == PeerState::kOpen) {
 		flush_outbound(it->second);
 	}

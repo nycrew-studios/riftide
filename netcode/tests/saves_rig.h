@@ -86,6 +86,7 @@ struct Saves : ::testing::Test {
 		setup.command = {"/bin/sh", "-c", script, "raid"};
 		setup.poses_dir = repo_dir::poses();
 		setup.roster_dir = (dir / "rosters").string();
+		setup.keep_rosters = true;
 		setup.unix_now = [this] { return now; };
 		setup.log = [this](const std::string &line) { log.push_back(line); };
 		ProcessRaidStarter raids(saves, starter, setup);

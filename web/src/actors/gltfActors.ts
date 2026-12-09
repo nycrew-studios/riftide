@@ -504,10 +504,14 @@ export function syncGltfActor(
   hitFlash: number,
   poiseGlow: number,
   isWindup: boolean,
-  squashScale: { xz: number; y: number }
+  squashScale: { xz: number; y: number },
+  renderTransform?: { x: number; y: number; z: number; yaw: number }
 ): void {
-  const yaw = Math.atan2(actor.faceX, actor.faceZ);
-  inst.root.position.set(actor.x, actor.y, actor.z);
+  const rx = renderTransform ? renderTransform.x : actor.x;
+  const ry = renderTransform ? renderTransform.y : actor.y;
+  const rz = renderTransform ? renderTransform.z : actor.z;
+  const yaw = renderTransform ? renderTransform.yaw : Math.atan2(actor.faceX, actor.faceZ);
+  inst.root.position.set(rx, ry, rz);
   inst.root.rotation.set(0, yaw, 0);
   inst.root.scale.set(squashScale.xz, squashScale.y, squashScale.xz);
 

@@ -31,4 +31,9 @@ RIFTIDE_DOMAIN=play.yourdomain.com RIFTIDE_JOIN_CODE=OPTIONALCODE \
   docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
+- `deploy/Dockerfile` builds `combat_server`, `combat_core.js` / `combat_core.wasm` (Emscripten `7.0.3`), packed poses/maps, and `web/dist` in multi-stage builds and runs as non-root `node`.
+- `riftide` exposes port `8080` only on the internal Compose network (`expose: "8080"`), binds `combat_server` to `BIND_HOST=127.0.0.1` behind `riftide-gateway.mjs`, and health-checks `/api/health` (returns `200` when the lobby TCP port is reachable, `503` otherwise; `/api/server-info` always returns `200` with `lobbyUp`).
+- `caddy` waits for `riftide` (`condition: service_healthy`), serves ports `80`/`443` with automatic TLS, and proxies `/ws/lobby*`, `/ws/raid/*`, `/api/*`, and static assets to `{$RIFTIDE_UPSTREAM:riftide:8080}` (override `RIFTIDE_UPSTREAM=127.0.0.1:8080` when running Caddy on bare metal).
+- Optionally set `ALLOWED_ORIGINS=https://play.yourdomain.com` (or `--allowed-origins`) on `riftide-gateway.mjs` to restrict WebSocket `Origin` headers.
+
 Persistent saves (`saves/`), append-only journals (`journal/`), raid logs (`raids/`), market state (`state/`), and deterministic raid recordings (`recordings/`) live in the `riftide_data` volume (`/data`).

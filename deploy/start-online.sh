@@ -86,6 +86,7 @@ node "$REPO_ROOT/deploy/riftide-gateway.mjs" \
   --port "$PORT" \
   --lobby-host "$GATEWAY_LOBBY_HOST" \
   --lobby-port "$LOBBY_PORT" \
+  --data-dir "$DATA_DIR" \
   --dist "$REPO_ROOT/web/dist" &
 GATEWAY_PID=$!
 

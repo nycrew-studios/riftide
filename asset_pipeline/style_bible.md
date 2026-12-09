@@ -1,7 +1,8 @@
 # Riftide Style Bible — Version 2.0
 
 **Visual Direction:** *Death's Door*-inspired 3D stylized fantasy (primary), *Hades II*-inspired cool/warm color contrast and selective magic accents (secondary), *Vaultbreakers*-inspired combat spacing and readability (gameplay layout only).  
-**Core Production Law:** 500 cohesive, moderately detailed assets unified by shared stylized shader families, lighting, and biome palettes outweigh individually hyper-sculpted assets that fight each other.
+**Core Production Law:** 500 cohesive, moderately detailed assets unified by shared stylized shader families, lighting, and biome palettes outweigh individually hyper-sculpted assets that fight each other.  
+**Live Visual Mood Board:** Open [riftide_asset_moodboard.html](riftide_asset_moodboard.html) for the canonical single-page visual reference of all current heroes, Rupture Revenant foes, 1-draw-call runtime weapons, Obsidian Citadel biome kit pieces, and in-engine keyframes (all reproducible from [manifest.json](manifest.json)).
 
 ---
 

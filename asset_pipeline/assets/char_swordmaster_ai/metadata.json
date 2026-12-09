@@ -2,50 +2,52 @@
   "id": "char_swordmaster_ai",
   "name": "swordmaster",
   "archetype": "knight",
-  "route": "qwen_apose_trellis2_kaykit_retarget_socketed_weapons",
+  "pose_profile": "swordmaster",
+  "route": "qwen_apose_trellis2",
+  "unarmed": true,
   "skin_method": "anatomical_zone_weights",
-  "triangles": 13647,
+  "triangles": 13281,
   "measured_dims_m": [
-    1.357,
-    0.708,
-    2.08
+    1.344,
+    0.701,
+    2.06
   ],
   "landmarks": {
-    "H": 2.08,
-    "hips_z": 0.988,
-    "spine_z": 1.175,
-    "chest_z": 1.383,
-    "head_z": 1.643,
-    "head_top_z": 2.007,
-    "leg_x": 0.182,
-    "knee_z": 0.53,
-    "ankle_z": 0.135,
+    "H": 2.06,
+    "hips_z": 0.978,
+    "spine_z": 1.164,
+    "chest_z": 1.37,
+    "head_z": 1.627,
+    "head_top_z": 1.988,
+    "leg_x": 0.181,
+    "knee_z": 0.525,
+    "ankle_z": 0.134,
     "shoulder": [
-      0.2,
+      0.205,
       0.01,
-      1.508
+      1.493
     ],
     "elbow": [
-      0.401,
+      0.4,
       -0.019,
-      1.294
+      1.282
     ],
     "wrist": [
-      0.573,
-      -0.044,
-      1.11
+      0.569,
+      -0.043,
+      1.1
     ],
     "hand_end": [
-      0.639,
+      0.633,
       -0.053,
-      1.041
+      1.031
     ],
     "grip": [
-      0.606,
-      -0.049,
-      1.076
+      0.601,
+      -0.048,
+      1.065
     ],
-    "cloak_y": 0.246
+    "cloak_y": 0.243
   },
   "animation_clips": [
     "1H_Melee_Attack_Chop",
@@ -68,9 +70,7 @@
     "Spellcast_Shoot",
     "Walking_A"
   ],
-  "weapons": [
-    "weapon_crimson_runeblade"
-  ],
+  "weapons": [],
   "outputs": {
     "blend": "asset_pipeline/assets/char_swordmaster_ai/source/asset.blend",
     "glb": "asset_pipeline/assets/char_swordmaster_ai/runtime/lod0.glb",
@@ -82,36 +82,34 @@
       "asset_pipeline/assets/char_swordmaster_ai/previews/swordmaster_attack_3q.png"
     ]
   },
-  "glb_bytes": 2608116,
-  "fbx_bytes": 4559852,
-  "glb_sha256": "e4a922bc792a5c2cd53f6cde5b3cceac3e2bab60ca2d0d65b9b2659b08d1656c",
+  "glb_bytes": 2575704,
+  "fbx_bytes": 4453196,
+  "glb_sha256": "77a4a81c4e5034a9ad209810f9f9184fc3605da179f2746a791a611282bb08c1",
   "validation": {
     "status": "passed",
     "errors": [],
     "warnings": [
-      "Horizontal pivot center=(0.0, -0.563)m off-center",
-      "Material 'Material_0' missing occlusionTexture binding",
-      "Material 'CrimsonRunebladeAtlas' missing occlusionTexture binding",
-      "Missing license_status metadata"
+      "Material 'Material_0' missing occlusionTexture binding"
     ],
-    "triangles": 13647,
-    "vertices": 11784,
-    "materials_count": 2,
-    "textures_count": 5,
-    "images_count": 5,
+    "triangles": 13281,
+    "vertices": 11020,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 2,
+    "images_count": 2,
     "skins_count": 1,
     "animations_count": 19,
     "bounds_gltf_xyz_m": [
-      1.357,
-      2.128,
-      1.635
+      1.344,
+      2.06,
+      0.701
     ],
-    "pivot_min_y_m": -0.048,
+    "pivot_min_y_m": 0.0,
     "pivot_center_xz_m": [
       0.0,
-      -0.563
+      -0.099
     ],
-    "bytes": 2608116,
+    "bytes": 2575704,
     "materials": [
       {
         "name": "Material_0",
@@ -122,16 +120,6 @@
         "orm_packed_shared_texture": false,
         "has_normal": false,
         "has_emissive": false
-      },
-      {
-        "name": "CrimsonRunebladeAtlas",
-        "material_family": "armor_steel",
-        "has_baseColor": true,
-        "has_metallicRoughness": true,
-        "has_occlusion": false,
-        "orm_packed_shared_texture": false,
-        "has_normal": false,
-        "has_emissive": true
       }
     ]
   }

@@ -1,6 +1,7 @@
 {
   "name": "rupture_camp",
   "version": 4,
+  "biome": "obsidian_citadel",
   "tileSize": 2.0,
   "wallHeight": 3.0,
   "wallThickness": 0.8,

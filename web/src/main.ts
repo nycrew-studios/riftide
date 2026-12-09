@@ -106,6 +106,7 @@ interface RiftideDebugApi {
     seams: SeamInfo[];
     raidStatus: RaidStatusInfo | null;
     inventory: HeroInventoryInfo | null;
+    heroWeapons: { right: string | null; left: string | null };
     floatTextActive: number;
     loadedAudioCount: number;
   };
@@ -1941,6 +1942,7 @@ async function bootstrap(): Promise<void> {
         seams: cachedSeams,
         raidStatus: cachedRaidStatus,
         inventory: cachedInventory,
+        heroWeapons: actorView.getHeroMountedWeapons(),
         floatTextActive: floatText.getActiveCount(),
         loadedAudioCount: audio.getLoadedCount(),
       };

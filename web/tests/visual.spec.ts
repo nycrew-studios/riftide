@@ -202,7 +202,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   }) => {
     const tracker = attachErrorTracker(page);
 
-    // 1. 1280x720 Class Picker + In-Raid Sword & Shield
+    // 1. 1280x720 Class Picker + In-Raid Two-Handed Swordmaster (no shield!)
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/?map=sunken_vault');
     await waitForRiftide(page);
@@ -210,21 +210,27 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     await page.click('.class-card[data-class-id="player"]');
     await page.click('#dive-quick-btn');
-    await page.evaluate(() => {
+    const swordmasterWeapons = await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
+      return window.__riftide!.getTelemetry().heroWeapons;
     });
+    expect(swordmasterWeapons.right).toBe('weapon_charter_sword');
+    expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
 
     // 2. 1920x1080 Full HD + Ranger + Chest loot & live 3D gear equip!
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.evaluate(() => {
+    const rangerWeapons = await page.evaluate(() => {
       const api = window.__riftide!;
       api.selectClass('z_archer');
       // Teleport beside Pillar Hall central chest (1, 0), open, loot & equip!
       api.teleportHero(1.0, 1.4);
       api.openNearestChestAndEquip();
       api.stepTicks(4);
+      return api.getTelemetry().heroWeapons;
     });
+    expect(rangerWeapons.left).toMatch(/^weapon_(shortbow|huntress_bow|belfry_warbow)$/);
+    expect(rangerWeapons.right).toBe('weapon_huntress_arrow');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
 
     // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
@@ -246,11 +252,14 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 3. Mage class cast screenshot
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.evaluate(() => {
+    const mageWeapons = await page.evaluate(() => {
       const api = window.__riftide!;
       api.selectClass('wizard');
       api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 0 });
+      return api.getTelemetry().heroWeapons;
     });
+    expect(mageWeapons.right).toMatch(/^weapon_(lampwood_staff|arcane_staff|belfry_staff)$/);
+    expect(mageWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mage-1280x720.png') });
 
     // 4. Mobile Landscape 844x390 (?touch=1)

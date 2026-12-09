@@ -1,0 +1,50 @@
+{
+  "id": "obsidian_rubble_scatter",
+  "builder": "obsidian_rubble_scatter",
+  "route": "hades_prop",
+  "triangles": 44,
+  "submeshes": [
+    "obsidian_rubble"
+  ],
+  "glb_bytes": 4300,
+  "glb_sha256": "12a5eaa9e64244206e0941cdb32892355530b97f62ba856b14b2455f764f9b84",
+  "web_outputs": [
+    "web/public/models/biomes/obsidian_citadel/rubble_scatter.glb"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 44,
+    "vertices": 84,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 0,
+    "images_count": 0,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.973,
+      0.279,
+      0.602
+    ],
+    "pivot_min_y_m": -0.019,
+    "pivot_center_xz_m": [
+      0.027,
+      -0.006
+    ],
+    "bytes": 4300,
+    "materials": [
+      {
+        "name": "ObsidianStone",
+        "material_family": "stone_ruin",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

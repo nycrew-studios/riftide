@@ -42,6 +42,9 @@ def validate_glb_asset(
     expected_families: list[str] | None = None,
     license_status: str | None = None,
     require_rig: bool = False,
+    require_textures: bool = True,
+    max_primitives: int | None = None,
+    check_ground_pivot: bool = True,
 ) -> dict[str, Any]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -69,6 +72,7 @@ def validate_glb_asset(
 
     total_tris = 0
     total_verts = 0
+    total_primitives = 0
     has_uv0 = True
     has_normals = True
     bmin = [1e9, 1e9, 1e9]
@@ -76,6 +80,7 @@ def validate_glb_asset(
 
     for m in meshes:
         for prim in m.get("primitives", []):
+            total_primitives += 1
             attrs = prim.get("attributes", {})
             pos_idx = attrs.get("POSITION")
             if pos_idx is None:
@@ -110,15 +115,18 @@ def validate_glb_asset(
     if not has_uv0:
         errors.append("Missing TEXCOORD_0 UV attribute")
 
+    if max_primitives is not None and total_primitives > max_primitives:
+        errors.append(f"Primitive/draw-call count {total_primitives} exceeds budget {max_primitives}")
+
     # glTF is Y-up: X=width, Y=height, Z=depth
     size_gltf = [round(bmax[i] - bmin[i], 3) for i in range(3)]
     min_y = round(bmin[1], 3)
     center_x = round((bmin[0] + bmax[0]) * 0.5, 3)
     center_z = round((bmin[2] + bmax[2]) * 0.5, 3)
 
-    if abs(min_y) > 0.06:
+    if check_ground_pivot and abs(min_y) > 0.06:
         warnings.append(f"Ground pivot min_y={min_y}m deviates from 0.0m")
-    if abs(center_x) > 0.15 or abs(center_z) > 0.15:
+    if check_ground_pivot and (abs(center_x) > 0.15 or abs(center_z) > 0.15):
         warnings.append(f"Horizontal pivot center=({center_x}, {center_z})m off-center")
 
     if lod0_ceiling is not None and total_tris > int(lod0_ceiling * 1.15):
@@ -149,12 +157,13 @@ def validate_glb_asset(
             and has_occ
             and pbr["metallicRoughnessTexture"].get("index") == mat["occlusionTexture"].get("index")
         )
-        if not has_base:
-            errors.append(f"Material '{mat.get('name')}' missing baseColorTexture")
-        if not has_mr:
-            errors.append(f"Material '{mat.get('name')}' missing metallicRoughnessTexture")
-        if not has_occ:
-            warnings.append(f"Material '{mat.get('name')}' missing occlusionTexture binding")
+        if require_textures:
+            if not has_base:
+                errors.append(f"Material '{mat.get('name')}' missing baseColorTexture")
+            if not has_mr:
+                errors.append(f"Material '{mat.get('name')}' missing metallicRoughnessTexture")
+            if not has_occ:
+                warnings.append(f"Material '{mat.get('name')}' missing occlusionTexture binding")
         mat_details.append(
             {
                 "name": mat.get("name"),
@@ -186,6 +195,8 @@ def validate_glb_asset(
             errors.append("Character GLB missing glTF skins (not rigged)")
         if "handslot.r" not in node_names:
             errors.append("Character GLB missing handslot.r socket node")
+        if "handslot.l" not in node_names:
+            errors.append("Character GLB missing handslot.l socket node")
         for req_clip in ("Idle", "Running_A", "1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward", "Hit_A", "Death_A"):
             if req_clip not in anim_names:
                 errors.append(f"Character GLB missing required animation clip: {req_clip}")
@@ -196,6 +207,7 @@ def validate_glb_asset(
         "warnings": warnings,
         "triangles": total_tris,
         "vertices": total_verts,
+        "primitives_count": total_primitives,
         "materials_count": len(materials),
         "textures_count": len(textures),
         "images_count": len(images),

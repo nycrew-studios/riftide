@@ -1,0 +1,61 @@
+{
+  "id": "obsidian_wall_segment",
+  "builder": "obsidian_wall_segment",
+  "route": "hades_prop",
+  "triangles": 84,
+  "submeshes": [
+    "obsidian_wall_stone",
+    "obsidian_wall_bronze"
+  ],
+  "glb_bytes": 8260,
+  "glb_sha256": "3f516cd50255b92a0e50239ff5d6ab7d04a6158d696aaad499f1312dd990dfa1",
+  "web_outputs": [
+    "web/public/models/biomes/obsidian_citadel/wall_segment.glb"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 84,
+    "vertices": 168,
+    "primitives_count": 2,
+    "materials_count": 2,
+    "textures_count": 0,
+    "images_count": 0,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      1.003,
+      1.0,
+      1.12
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 8260,
+    "materials": [
+      {
+        "name": "ObsidianBronze",
+        "material_family": "iron_dark",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      },
+      {
+        "name": "ObsidianStone",
+        "material_family": "stone_ruin",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

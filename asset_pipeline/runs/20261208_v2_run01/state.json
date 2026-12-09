@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "updated_utc": "2026-12-08T15:49:37Z",
+  "updated_utc": "2026-12-08T22:51:44Z",
   "jobs": {
     "chest_iron_01": {
       "generate": {
@@ -1349,6 +1349,1801 @@
               "orm_packed_shared_texture": true,
               "has_normal": true,
               "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "hades_pillar": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "c06a5aab9d0f406763995a6d633c04334ded6f3fc58f6ef1cce15998b27bb7f0",
+        "timestamp_utc": "2026-12-08T22:39:10Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "202a3ea2ed0aeb32d2b1d15aba95df760dea9eda1b46e67829e9e3622d3da3df",
+        "timestamp_utc": "2026-12-08T22:39:11Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:11Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 708,
+          "vertices": 1344,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            2.183,
+            1.0,
+            2.203
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.003,
+            0.004
+          ],
+          "bytes": 49552,
+          "materials": [
+            {
+              "name": "HadesPillarBronze",
+              "material_family": null,
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "HadesPillarStone",
+              "material_family": null,
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "weapon_arcane_staff": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "59226333201659892799ead7c9bf031ed18d30505d8001ae1dd3ea31770654d0",
+        "timestamp_utc": "2026-12-08T22:25:23Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "95e9bc4bddf7444a3ff951b667d67640caa482fec92587a196fb368c4455035a",
+        "timestamp_utc": "2026-12-08T22:25:23Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:23Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'ArcaneStaffAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 552,
+          "vertices": 1116,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.159,
+            1.958,
+            0.159
+          ],
+          "pivot_min_y_m": -0.898,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.0
+          ],
+          "bytes": 42584,
+          "materials": [
+            {
+              "name": "ArcaneStaffAtlas",
+              "material_family": "crystal_teal",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_belfry_greatsword": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "c04ff61ef17e5e3b92db1a348b5c40a258bde37b9e43f3951386e9f9c2390293",
+        "timestamp_utc": "2026-12-08T22:31:21Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "3da090e3da31eda6c289aeb6921d35144a30734abef45d10ffc2aec3303c3aa2",
+        "timestamp_utc": "2026-12-08T22:31:21Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:31:21Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'BelfryGreatswordAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 390,
+          "vertices": 812,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.69,
+            2.414,
+            0.108
+          ],
+          "pivot_min_y_m": -0.346,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 31928,
+          "materials": [
+            {
+              "name": "BelfryGreatswordAtlas",
+              "material_family": "armor_steel",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_belfry_staff": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "0d9b943c1c4e5823acf9e9909ac6feb702537f67849760678159a8655a17667e",
+        "timestamp_utc": "2026-12-08T22:25:24Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "36a563fd1c518efe5b6c0953a969907dc73aa93bc08fa3dcb223f607895dc482",
+        "timestamp_utc": "2026-12-08T22:25:24Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:24Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'BelfryStaffAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 816,
+          "vertices": 1692,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.304,
+            2.011,
+            0.309
+          ],
+          "pivot_min_y_m": -0.915,
+          "pivot_center_xz_m": [
+            -0.0,
+            -0.0
+          ],
+          "bytes": 62596,
+          "materials": [
+            {
+              "name": "BelfryStaffAtlas",
+              "material_family": "crystal_teal",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_belfry_warbow": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "3c59b89efb45c0c38223cb06ec2da35e39e9d511cbc695dc8599379f2aca849e",
+        "timestamp_utc": "2026-12-08T22:25:24Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "0e257aa6d59ff5bc02e904007866a8179fd10fe8ffe88511b271488bb13f2770",
+        "timestamp_utc": "2026-12-08T22:25:25Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:25Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'BelfryWarbowAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 256,
+          "vertices": 480,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.058,
+            0.266,
+            1.664
+          ],
+          "pivot_min_y_m": -0.158,
+          "pivot_center_xz_m": [
+            0.03,
+            0.0
+          ],
+          "bytes": 20464,
+          "materials": [
+            {
+              "name": "BelfryWarbowAtlas",
+              "material_family": "wood",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_buckler_shield": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "6a9dc34b362f2380ce6a856971f422ff451591e548cce13fc85efcd5afde3689",
+        "timestamp_utc": "2026-12-08T22:26:43Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "011d70d0b7538068527a6a28c625864ce54d73fddc943e7f037132daf5cf562a",
+        "timestamp_utc": "2026-12-08T22:26:43Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:26:43Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'BucklerShieldAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 200,
+          "vertices": 384,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.554,
+            0.158,
+            0.582
+          ],
+          "pivot_min_y_m": 0.01,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 16064,
+          "materials": [
+            {
+              "name": "BucklerShieldAtlas",
+              "material_family": "armor_steel",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "weapon_charter_sword": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "2dc1032c12ecffc2433ee0881f4b2afad5ae6b18bdd7a518b2f7b57d82cfc791",
+        "timestamp_utc": "2026-12-08T22:31:21Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "8c1a23a03ec1fd3d879dd76cd3c4bc17a616fd878f045a19c0bd39ec74af3cab",
+        "timestamp_utc": "2026-12-08T22:31:22Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:31:22Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'CharterSwordAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 286,
+          "vertices": 596,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.436,
+            1.932,
+            0.102
+          ],
+          "pivot_min_y_m": -0.324,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 23356,
+          "materials": [
+            {
+              "name": "CharterSwordAtlas",
+              "material_family": "armor_steel",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "weapon_crimson_runeblade": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "2d3a4529e349492067d2a01e09b216d35a151bb8b1a05644f28104d78d5ab362",
+        "timestamp_utc": "2026-12-08T22:31:22Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "650cd5865ac9ae7a174e8829965613d1e86a3b7254f27d9ac1c28157500f8aa6",
+        "timestamp_utc": "2026-12-08T22:31:22Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:31:22Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'CrimsonRunebladeAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 366,
+          "vertices": 764,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.465,
+            2.088,
+            0.104
+          ],
+          "pivot_min_y_m": -0.332,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 30248,
+          "materials": [
+            {
+              "name": "CrimsonRunebladeAtlas",
+              "material_family": "armor_steel",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_gilded_aegis": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "47e53cf46f8386b80bf60f1b7db001f3e2d515e79e7d66187b5f367d2cfbc244",
+        "timestamp_utc": "2026-12-08T22:26:43Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "c69702d7a19269331c520da2b52b2ecce5b3a74af01d288bc524240674a54283",
+        "timestamp_utc": "2026-12-08T22:26:44Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:26:44Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'GildedAegisAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 308,
+          "vertices": 636,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.562,
+            0.166,
+            0.848
+          ],
+          "pivot_min_y_m": 0.009,
+          "pivot_center_xz_m": [
+            -0.0,
+            -0.01
+          ],
+          "bytes": 25748,
+          "materials": [
+            {
+              "name": "GildedAegisAtlas",
+              "material_family": "armor_steel",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_heater_shield": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "9694b46a40f68ead3cf83860cbdd166c73cdbfd17ee4df1ac3b8137ddabcc032",
+        "timestamp_utc": "2026-12-08T22:26:44Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "4082d8d825c55f50126077021e0b8f5f02da47c4140758ba16d2271c0b9a7f0d",
+        "timestamp_utc": "2026-12-08T22:26:44Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:26:44Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'HeaterShieldAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 308,
+          "vertices": 636,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.472,
+            0.163,
+            0.724
+          ],
+          "pivot_min_y_m": 0.01,
+          "pivot_center_xz_m": [
+            -0.0,
+            -0.009
+          ],
+          "bytes": 24772,
+          "materials": [
+            {
+              "name": "HeaterShieldAtlas",
+              "material_family": "armor_steel",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "weapon_huntress_arrow": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "de01939d5b2e27c3faaf5f3977db4f8bc2778da9fdbacc05492f7f395dcfa69a",
+        "timestamp_utc": "2026-12-08T22:25:27Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "5242b4ba39e778c20b9955ea765e16f814ad46c65f541491992d799d3e80bc87",
+        "timestamp_utc": "2026-12-08T22:25:28Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:28Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'HuntressArrowAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 68,
+          "vertices": 132,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.065,
+            0.855,
+            0.064
+          ],
+          "pivot_min_y_m": -0.0,
+          "pivot_center_xz_m": [
+            0.08,
+            0.024
+          ],
+          "bytes": 8168,
+          "materials": [
+            {
+              "name": "HuntressArrowAtlas",
+              "material_family": "crystal_teal",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_huntress_bow": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "b52a0bc2f1b47bb60229bcf2eb644e57f5c1e2258f241ddc1fa68fe097dcad69",
+        "timestamp_utc": "2026-12-08T22:25:28Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "8add5f550c5a1da7eb079f214bfcaef52f63393dd6b8c4eaac13bb65acf8c58d",
+        "timestamp_utc": "2026-12-08T22:25:28Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:28Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'HuntressBowAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 256,
+          "vertices": 480,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.057,
+            0.261,
+            1.438
+          ],
+          "pivot_min_y_m": -0.154,
+          "pivot_center_xz_m": [
+            0.03,
+            0.0
+          ],
+          "bytes": 19476,
+          "materials": [
+            {
+              "name": "HuntressBowAtlas",
+              "material_family": "wood",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "weapon_lampwood_staff": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "8c51bdefe817e3fad91c8c86ba4931fd61a37f0b2e78b69d4a50b46611ea300d",
+        "timestamp_utc": "2026-12-08T22:25:28Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "3f09345d9c885bf5edaee8781afeb3ddce36914a154bdeef92c572a2681e226f",
+        "timestamp_utc": "2026-12-08T22:25:29Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:29Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'LampwoodStaffAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 552,
+          "vertices": 1116,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 3,
+          "images_count": 3,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.156,
+            1.913,
+            0.156
+          ],
+          "pivot_min_y_m": -0.88,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.0
+          ],
+          "bytes": 42596,
+          "materials": [
+            {
+              "name": "LampwoodStaffAtlas",
+              "material_family": "crystal_teal",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_shortbow": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "96562b723931b46cb0295f14d7551f2a44d829d3baffcd4c833c9417e361c255",
+        "timestamp_utc": "2026-12-08T22:25:29Z",
+        "details": {
+          "route": "weapon_glb"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "fdcafb15643b7b38bc4f029fe7bc657930be653eddc035f03c83288a9b2ced31",
+        "timestamp_utc": "2026-12-08T22:25:29Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:29Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'ShortbowAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 256,
+          "vertices": 480,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.056,
+            0.256,
+            1.247
+          ],
+          "pivot_min_y_m": -0.15,
+          "pivot_center_xz_m": [
+            0.03,
+            0.0
+          ],
+          "bytes": 19460,
+          "materials": [
+            {
+              "name": "ShortbowAtlas",
+              "material_family": "wood",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "char_mage_ai": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "4caca7a3e2ff4ecc7223e4cb1f3cb2edf03d52d3c0dd69068adf5948946b1638",
+        "timestamp_utc": "2026-12-08T22:25:29Z",
+        "details": {
+          "route": "qwen_apose_trellis2",
+          "raw_glb": "asset_pipeline/assets/char_mage_ai/source/raw_trellis2_apose.glb",
+          "reused_existing": true
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "bd27f661556d5c44f14c757000564f0991b585d379e3b9e167ea6d562b13c02b",
+        "timestamp_utc": "2026-12-08T22:25:35Z",
+        "details": {
+          "elapsed_s": 5.23
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:35Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'Material_0' missing occlusionTexture binding"
+          ],
+          "triangles": 15282,
+          "vertices": 13529,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 1,
+          "animations_count": 19,
+          "bounds_gltf_xyz_m": [
+            1.222,
+            2.06,
+            0.665
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.025
+          ],
+          "bytes": 2954504,
+          "materials": [
+            {
+              "name": "Material_0",
+              "material_family": "cloth_cloak",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "char_ranger_ai": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "677cbebfee28e5076c9a7ef6c9cf3c5cfd9866b0fb0cf68d47f1e293e5114467",
+        "timestamp_utc": "2026-12-08T22:25:35Z",
+        "details": {
+          "route": "qwen_apose_trellis2",
+          "raw_glb": "asset_pipeline/assets/char_ranger_ai/source/raw_trellis2_apose.glb",
+          "reused_existing": true
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "8e98ef289eef014e7677a971359d4f62d96ac3b7f82f89e38dd2e97abdec8619",
+        "timestamp_utc": "2026-12-08T22:25:40Z",
+        "details": {
+          "elapsed_s": 5.2
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:25:40Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'Material_0' missing occlusionTexture binding"
+          ],
+          "triangles": 15505,
+          "vertices": 14238,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 1,
+          "animations_count": 19,
+          "bounds_gltf_xyz_m": [
+            1.181,
+            2.04,
+            0.629
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.026
+          ],
+          "bytes": 2968252,
+          "materials": [
+            {
+              "name": "Material_0",
+              "material_family": "cloth_cloak",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "char_swordmaster_ai": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "daad34057980d2aa44ee96571f2ce89df2cbac1c78a5a6fd8c681eca96f99162",
+        "timestamp_utc": "2026-12-08T22:25:40Z",
+        "details": {
+          "route": "qwen_apose_trellis2",
+          "raw_glb": "asset_pipeline/assets/char_swordmaster_ai/source/raw_trellis2_apose.glb",
+          "reused_existing": true
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "2971c9caa62e21933fb78c011b0d1667ce2ff4a5e022b4cf34335da542a3894d",
+        "timestamp_utc": "2026-12-08T22:32:04Z",
+        "details": {
+          "elapsed_s": 5.36
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:32:04Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'Material_0' missing occlusionTexture binding"
+          ],
+          "triangles": 13281,
+          "vertices": 11020,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 2,
+          "images_count": 2,
+          "skins_count": 1,
+          "animations_count": 19,
+          "bounds_gltf_xyz_m": [
+            1.344,
+            2.06,
+            0.701
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.099
+          ],
+          "bytes": 2575704,
+          "materials": [
+            {
+              "name": "Material_0",
+              "material_family": "cloth_cloak",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "obsidian_brazier": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "2823c870a126fc1020c4f89e6b64dae7b63bf55a4ed9626a5612054e0fb780ca",
+        "timestamp_utc": "2026-12-08T22:39:11Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "9d2ab442b4711b46814d216e718753b0bf82265e6d9db2cf05ead4911edc14a2",
+        "timestamp_utc": "2026-12-08T22:39:11Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:11Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 144,
+          "vertices": 264,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.92,
+            1.0,
+            0.92
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 10624,
+          "materials": [
+            {
+              "name": "ObsidianBrazierMat",
+              "material_family": "iron_dark",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "obsidian_chest_base": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "4b8d4ef137a6668978fbf68234067c34e6512eb88bf0b14fb3dfe803f1fd4564",
+        "timestamp_utc": "2026-12-08T22:39:11Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "89d6e0a576d801004cc9e01b18999f9001e918ab8311da528127e5f3a42e178f",
+        "timestamp_utc": "2026-12-08T22:39:12Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:12Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 60,
+          "vertices": 120,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            1.1,
+            0.44,
+            0.655
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.008
+          ],
+          "bytes": 5540,
+          "materials": [
+            {
+              "name": "ObsidianChestMat",
+              "material_family": "stone_ruin",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "obsidian_chest_lid": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "105a787530127a8b385bd085052c12fd4fc583c825c061d364cb0a21c3672ae3",
+        "timestamp_utc": "2026-12-08T22:39:12Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "19045a801ba86c07c0667e5c40b34d3e5249fb537d7e6382cea49be051d8c170",
+        "timestamp_utc": "2026-12-08T22:39:12Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:12Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 60,
+          "vertices": 120,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            1.1,
+            0.24,
+            0.67
+          ],
+          "pivot_min_y_m": -0.02,
+          "pivot_center_xz_m": [
+            0.0,
+            0.305
+          ],
+          "bytes": 5564,
+          "materials": [
+            {
+              "name": "ObsidianChestLidMat",
+              "material_family": "stone_ruin",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "obsidian_corner_column": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "025aa7fccb976555cae4f1a446cf0d751ec69419a55b2a25cdad4c97b2eefbd7",
+        "timestamp_utc": "2026-12-08T22:39:12Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "c78babb86c866964e3358a9fa27108512149ff30409ac8e0bded42b3d285f5cc",
+        "timestamp_utc": "2026-12-08T22:39:13Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:13Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 76,
+          "vertices": 144,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            1.33,
+            1.1,
+            1.33
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 7496,
+          "materials": [
+            {
+              "name": "ObsidianBronze",
+              "material_family": "iron_dark",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "ObsidianStone",
+              "material_family": "stone_ruin",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "obsidian_doorway_arch": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "29ccca65038b76ccbc5d5643aa9bb67b07cd85e308f81bbb701c3efc1a729701",
+        "timestamp_utc": "2026-12-08T22:39:13Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "3006cd3fe39609185e28bb0a9b584725bc12882732fd87f642396ce454fbf46b",
+        "timestamp_utc": "2026-12-08T22:39:13Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:13Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 144,
+          "vertices": 288,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            1.28,
+            1.118,
+            1.26
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 12472,
+          "materials": [
+            {
+              "name": "ObsidianBronze",
+              "material_family": "iron_dark",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "ObsidianStone",
+              "material_family": "stone_ruin",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "obsidian_rubble_scatter": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "9e316bf76d7bc143ce83ab96506f603dfcbc72907dd9c306b44ef8c667cd01e9",
+        "timestamp_utc": "2026-12-08T22:39:13Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "927eea85ad86fa37fa2aef271f5e4e0768a97aa65a2dfc0325f12ced922038c9",
+        "timestamp_utc": "2026-12-08T22:39:14Z",
+        "details": {
+          "elapsed_s": 0.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:14Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 44,
+          "vertices": 84,
+          "primitives_count": 1,
+          "materials_count": 1,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            0.973,
+            0.279,
+            0.602
+          ],
+          "pivot_min_y_m": -0.019,
+          "pivot_center_xz_m": [
+            0.027,
+            -0.006
+          ],
+          "bytes": 4300,
+          "materials": [
+            {
+              "name": "ObsidianStone",
+              "material_family": "stone_ruin",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "obsidian_wall_segment": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "700d73e057a4d6ca97467e27f4daeee430498ad4887aa4f28c65a865f1fc9e0b",
+        "timestamp_utc": "2026-12-08T22:39:14Z",
+        "details": {
+          "route": "hades_prop"
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "83ccfc87393ef8a46cb939e82271980e006d8cd970144c3736fd4d0b2fcc094f",
+        "timestamp_utc": "2026-12-08T22:39:14Z",
+        "details": {
+          "elapsed_s": 0.49
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:39:14Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [],
+          "triangles": 84,
+          "vertices": 168,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 0,
+          "images_count": 0,
+          "skins_count": 0,
+          "animations_count": 0,
+          "bounds_gltf_xyz_m": [
+            1.003,
+            1.0,
+            1.12
+          ],
+          "pivot_min_y_m": 0.0,
+          "pivot_center_xz_m": [
+            0.0,
+            0.0
+          ],
+          "bytes": 8260,
+          "materials": [
+            {
+              "name": "ObsidianBronze",
+              "material_family": "iron_dark",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "ObsidianStone",
+              "material_family": "stone_ruin",
+              "has_baseColor": false,
+              "has_metallicRoughness": false,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            }
+          ]
+        }
+      }
+    },
+    "enemy_ash_stalker_ai": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "b1f7caf71e558161b84d2b9ccb346475c1cf3a509fd74083c34cec2f86b66240",
+        "timestamp_utc": "2026-12-08T22:43:54Z",
+        "details": {
+          "route": "qwen_apose_trellis2",
+          "raw_glb": "asset_pipeline/assets/enemy_ash_stalker_ai/source/raw_trellis2_apose.glb",
+          "elapsed_s": 90.67
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "f44eed0d937a634be296c224ed8a8def8bdca8c617f39f2de7a9b9a3b91d908e",
+        "timestamp_utc": "2026-12-08T22:44:01Z",
+        "details": {
+          "elapsed_s": 6.48
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:44:01Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Horizontal pivot center=(0.0, -0.407)m off-center",
+            "Material 'Material_0' missing occlusionTexture binding",
+            "Material 'StalkerCleaverAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 8135,
+          "vertices": 7954,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 5,
+          "images_count": 5,
+          "skins_count": 1,
+          "animations_count": 19,
+          "bounds_gltf_xyz_m": [
+            1.228,
+            2.011,
+            1.261
+          ],
+          "pivot_min_y_m": -0.031,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.407
+          ],
+          "bytes": 3311096,
+          "materials": [
+            {
+              "name": "Material_0",
+              "material_family": "enemy_chitin",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "StalkerCleaverAtlas",
+              "material_family": "enemy_glow",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "enemy_greatbell_warden_ai": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "2ee9b9cfae24ab68ae1d42be3b1bccf1d1fed906654847057deb6bbb53dd6849",
+        "timestamp_utc": "2026-12-08T22:46:23Z",
+        "details": {
+          "route": "qwen_apose_trellis2",
+          "raw_glb": "asset_pipeline/assets/enemy_greatbell_warden_ai/source/raw_trellis2_apose.glb",
+          "elapsed_s": 87.38
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "f68af56f58f44fa80938ebcfc53ad96ce4a7163d44c75344dfa76bf5977e3238",
+        "timestamp_utc": "2026-12-08T22:46:30Z",
+        "details": {
+          "elapsed_s": 6.45
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:46:30Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Ground pivot min_y=-0.497m deviates from 0.0m",
+            "Horizontal pivot center=(0.0, -0.776)m off-center",
+            "Material 'Material_0' missing occlusionTexture binding",
+            "Material 'GreatbellHammerAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 9687,
+          "vertices": 8851,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 5,
+          "images_count": 5,
+          "skins_count": 1,
+          "animations_count": 19,
+          "bounds_gltf_xyz_m": [
+            1.342,
+            2.877,
+            2.354
+          ],
+          "pivot_min_y_m": -0.497,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.776
+          ],
+          "bytes": 3223452,
+          "materials": [
+            {
+              "name": "Material_0",
+              "material_family": "enemy_chitin",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "GreatbellHammerAtlas",
+              "material_family": "enemy_glow",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "enemy_ironclad_bulwark_ai": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "59efcca0268bb36bd683a86c5da8d3caaec03ab67b8607bb023bd614b7c79bfa",
+        "timestamp_utc": "2026-12-08T22:48:59Z",
+        "details": {
+          "route": "qwen_apose_trellis2",
+          "raw_glb": "asset_pipeline/assets/enemy_ironclad_bulwark_ai/source/raw_trellis2_apose.glb",
+          "elapsed_s": 94.81
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "24eed3a868d4a030781f461e43c69f818467449cfdaeea17ca374157bf216d93",
+        "timestamp_utc": "2026-12-08T22:49:06Z",
+        "details": {
+          "elapsed_s": 6.17
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:49:06Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Ground pivot min_y=-0.154m deviates from 0.0m",
+            "Horizontal pivot center=(0.0, -0.571)m off-center",
+            "Material 'Material_0' missing occlusionTexture binding",
+            "Material 'BulwarkMaulAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 8235,
+          "vertices": 8268,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 5,
+          "images_count": 5,
+          "skins_count": 1,
+          "animations_count": 19,
+          "bounds_gltf_xyz_m": [
+            1.417,
+            2.334,
+            1.781
+          ],
+          "pivot_min_y_m": -0.154,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.571
+          ],
+          "bytes": 2972688,
+          "materials": [
+            {
+              "name": "Material_0",
+              "material_family": "enemy_chitin",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "BulwarkMaulAtlas",
+              "material_family": "enemy_glow",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
+            }
+          ]
+        }
+      }
+    },
+    "enemy_lantern_acolyte_ai": {
+      "generate": {
+        "status": "succeeded",
+        "input_hash": "342a9d70591123243d68387e0a6d1f01e92180fd1e13c03e9d271b633d9d3acf",
+        "timestamp_utc": "2026-12-08T22:51:37Z",
+        "details": {
+          "route": "qwen_apose_trellis2",
+          "raw_glb": "asset_pipeline/assets/enemy_lantern_acolyte_ai/source/raw_trellis2_apose.glb",
+          "elapsed_s": 92.19
+        }
+      },
+      "build": {
+        "status": "succeeded",
+        "input_hash": "c02ce13236be78d1145c10376b001b57462ce0dd45bbcafb92168b3f3f9ae413",
+        "timestamp_utc": "2026-12-08T22:51:44Z",
+        "details": {
+          "elapsed_s": 7.51
+        }
+      },
+      "validate": {
+        "status": "succeeded",
+        "input_hash": null,
+        "timestamp_utc": "2026-12-08T22:51:44Z",
+        "details": {
+          "status": "passed",
+          "errors": [],
+          "warnings": [
+            "Material 'Material_0' missing occlusionTexture binding",
+            "Material 'AcolyteCenserStaffAtlas' missing occlusionTexture binding"
+          ],
+          "triangles": 7261,
+          "vertices": 6403,
+          "primitives_count": 2,
+          "materials_count": 2,
+          "textures_count": 5,
+          "images_count": 5,
+          "skins_count": 1,
+          "animations_count": 19,
+          "bounds_gltf_xyz_m": [
+            1.181,
+            2.141,
+            1.617
+          ],
+          "pivot_min_y_m": -0.041,
+          "pivot_center_xz_m": [
+            0.0,
+            -0.033
+          ],
+          "bytes": 2438704,
+          "materials": [
+            {
+              "name": "Material_0",
+              "material_family": "enemy_chitin",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": false
+            },
+            {
+              "name": "AcolyteCenserStaffAtlas",
+              "material_family": "enemy_glow",
+              "has_baseColor": true,
+              "has_metallicRoughness": true,
+              "has_occlusion": false,
+              "orm_packed_shared_texture": false,
+              "has_normal": false,
+              "has_emissive": true
             }
           ]
         }

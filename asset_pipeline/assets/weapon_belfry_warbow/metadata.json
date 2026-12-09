@@ -1,0 +1,48 @@
+{
+  "id": "weapon_belfry_warbow",
+  "weapon_id": "weapon_belfry_warbow",
+  "route": "weapon_glb",
+  "socket_bone": "handslot.l",
+  "triangles": 256,
+  "glb_bytes": 20464,
+  "glb_sha256": "0a7f41d1d36d4583f77f5a358651915f85694bb685c6371a1ead8c67747e7c8d",
+  "web_glb": "web/public/models/weapons/weapon_belfry_warbow.glb",
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [
+      "Material 'BelfryWarbowAtlas' missing occlusionTexture binding"
+    ],
+    "triangles": 256,
+    "vertices": 480,
+    "primitives_count": 1,
+    "materials_count": 1,
+    "textures_count": 3,
+    "images_count": 3,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      0.058,
+      0.266,
+      1.664
+    ],
+    "pivot_min_y_m": -0.158,
+    "pivot_center_xz_m": [
+      0.03,
+      0.0
+    ],
+    "bytes": 20464,
+    "materials": [
+      {
+        "name": "BelfryWarbowAtlas",
+        "material_family": "wood",
+        "has_baseColor": true,
+        "has_metallicRoughness": true,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": true
+      }
+    ]
+  }
+}

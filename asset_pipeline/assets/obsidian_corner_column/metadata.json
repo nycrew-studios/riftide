@@ -1,0 +1,61 @@
+{
+  "id": "obsidian_corner_column",
+  "builder": "obsidian_corner_column",
+  "route": "hades_prop",
+  "triangles": 76,
+  "submeshes": [
+    "obsidian_corner_stone",
+    "obsidian_corner_bronze"
+  ],
+  "glb_bytes": 7496,
+  "glb_sha256": "f5d2aedf4d956494f83e2cd0f1e13d6ded17e642e6a8b5c1bc55c398b2758497",
+  "web_outputs": [
+    "web/public/models/biomes/obsidian_citadel/corner_column.glb"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 76,
+    "vertices": 144,
+    "primitives_count": 2,
+    "materials_count": 2,
+    "textures_count": 0,
+    "images_count": 0,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      1.33,
+      1.1,
+      1.33
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 7496,
+    "materials": [
+      {
+        "name": "ObsidianBronze",
+        "material_family": "iron_dark",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      },
+      {
+        "name": "ObsidianStone",
+        "material_family": "stone_ruin",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

@@ -577,9 +577,8 @@ export function resolveGearKey(itemId: string, slot: GearSlot, classOrKind: stri
       return 'quiver_t1';
     }
 
-    // Class fallback (wizard has no offhand by default)
+    // Class fallback (two-handed Swordmaster & Wizard have no offhand)
     if (kind.includes('archer') || kind.includes('ranger')) return 'quiver_t1';
-    if (kind === 'player' || kind === 'sword') return 'shield_buckler';
     return '';
   }
 

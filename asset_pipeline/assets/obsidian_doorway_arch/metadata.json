@@ -1,0 +1,61 @@
+{
+  "id": "obsidian_doorway_arch",
+  "builder": "obsidian_doorway_arch",
+  "route": "hades_prop",
+  "triangles": 144,
+  "submeshes": [
+    "obsidian_arch_stone",
+    "obsidian_arch_bronze"
+  ],
+  "glb_bytes": 12472,
+  "glb_sha256": "53d753ce22b8f794a892090ce57dff9ce1027c36b9cfcd595666b8133b600328",
+  "web_outputs": [
+    "web/public/models/biomes/obsidian_citadel/doorway_arch.glb"
+  ],
+  "validation": {
+    "status": "passed",
+    "errors": [],
+    "warnings": [],
+    "triangles": 144,
+    "vertices": 288,
+    "primitives_count": 2,
+    "materials_count": 2,
+    "textures_count": 0,
+    "images_count": 0,
+    "skins_count": 0,
+    "animations_count": 0,
+    "bounds_gltf_xyz_m": [
+      1.28,
+      1.118,
+      1.26
+    ],
+    "pivot_min_y_m": 0.0,
+    "pivot_center_xz_m": [
+      0.0,
+      0.0
+    ],
+    "bytes": 12472,
+    "materials": [
+      {
+        "name": "ObsidianBronze",
+        "material_family": "iron_dark",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      },
+      {
+        "name": "ObsidianStone",
+        "material_family": "stone_ruin",
+        "has_baseColor": false,
+        "has_metallicRoughness": false,
+        "has_occlusion": false,
+        "orm_packed_shared_texture": false,
+        "has_normal": false,
+        "has_emissive": false
+      }
+    ]
+  }
+}

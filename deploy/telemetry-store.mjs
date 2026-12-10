@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CANONICAL_CLASS_IDS, CANONICAL_RARITY, MACRO_RAID_LIMITS } from './phase1-contract.mjs';
+import { buildSupabaseServiceHeaders } from './supabase-jwt.mjs';
 
 const CALLSIGN_RE = /^[a-z0-9_-]{3,16}$/;
 export const FPS_BUCKET_KEYS = Object.freeze(['lt30', 'f30_45', 'f45_55', 'f55_60', 'gt60']);
@@ -422,11 +423,7 @@ export function createTelemetryStore({
     try {
       const res = await fetchImpl(`${cleanSbUrl}/rest/v1/rpc/${rpcName}`, {
         method: 'POST',
-        headers: {
-          apikey: cleanKey,
-          Authorization: `Bearer ${cleanKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers: buildSupabaseServiceHeaders(cleanKey),
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(8000),
       });

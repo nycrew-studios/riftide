@@ -453,4 +453,19 @@ describe('Epic 10: Gateway Healthz, Webhook Alerts, Graceful Drain & Telemetry',
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it('builds apikey-only headers for sb_secret_ keys and Bearer headers for legacy JWT service_role keys', async () => {
+    // @ts-expect-error -- runtime ESM helper outside web/ tsconfig root
+    const { buildSupabaseServiceHeaders } = (await import('../../deploy/supabase-jwt.mjs')) as {
+      buildSupabaseServiceHeaders: (k: string) => Record<string, string>;
+    };
+
+    const opaque = buildSupabaseServiceHeaders('sb_secret_test_key_123');
+    expect(opaque.apikey).toBe('sb_secret_test_key_123');
+    expect(opaque.Authorization).toBeUndefined();
+
+    const legacy = buildSupabaseServiceHeaders('eyJhbGciOiJIUzI1NiJ9.payload.sig');
+    expect(legacy.apikey).toBe('eyJhbGciOiJIUzI1NiJ9.payload.sig');
+    expect(legacy.Authorization).toBe('Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig');
+  });
 });

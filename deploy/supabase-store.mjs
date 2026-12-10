@@ -15,6 +15,7 @@ import {
   isValidItemLocation,
   resolveSharedItemExtractedFlag,
 } from './phase1-contract.mjs';
+import { buildSupabaseServiceHeaders } from './supabase-jwt.mjs';
 
 const CALLSIGN_RE = /^[a-z0-9_-]{3,16}$/;
 const DEFAULT_SYNC_INTERVAL_MS = 3000;
@@ -215,7 +216,7 @@ export function createSupabaseStore(opts = {}) {
   async function postgrest(pathname, body, extraHeaders = {}) {
     const res = await fetch(`${supabaseUrl}${pathname}`, {
       method: 'POST',
-      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json', ...extraHeaders },
+      headers: buildSupabaseServiceHeaders(serviceRoleKey, extraHeaders),
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10000),
     });

@@ -225,6 +225,25 @@ export function deriveServerLobbyToken(userId, callsign, secret) {
 }
 
 /**
+ * Build PostgREST/RPC headers supporting both opaque `sb_secret_` keys (apikey only)
+ * and legacy JWT service_role keys (apikey + Authorization Bearer).
+ * @param {string} key
+ * @param {Record<string, string>} [extraHeaders]
+ */
+export function buildSupabaseServiceHeaders(key, extraHeaders = {}) {
+  const clean = typeof key === 'string' ? key.trim() : '';
+  const headers = {
+    apikey: clean,
+    'Content-Type': 'application/json',
+    ...extraHeaders,
+  };
+  if (clean && !clean.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${clean}`;
+  }
+  return headers;
+}
+
+/**
  * Clear the in-memory JWKS cache (for tests or key rotation).
  */
 export function clearJwksCache() {

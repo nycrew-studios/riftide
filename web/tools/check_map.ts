@@ -3,9 +3,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CompiledVisualManifest, MapSource } from '../src/world/mapTypes';
 import type { ArenaJson } from './compile_map';
-import { checkSquadAndSeamInvariants, type SquadAndSeamStats } from './mapSquadChecks';
+import {
+  checkSoloStartInvariants,
+  checkSquadAndSeamInvariants,
+  type SoloStartStats,
+  type SquadAndSeamStats,
+} from './mapSquadChecks';
+import { MACRO_RAID_LIMITS } from '../src/shared/phase1Contract';
 
-export const ALL_RAID_MAPS = ['citadel_grounds', 'sunken_vault', 'rupture_camp', 'rupture_valley', 'rupture_reaches'] as const;
+export const ALL_RAID_MAPS = [
+  'citadel_grounds',
+  'sunken_vault',
+  'rupture_camp',
+  'rupture_valley',
+  'rupture_reaches',
+  'obsidian_citadel',
+] as const;
+
+export const MACRO_OPEN_ENTRY_MAPS = new Set<string>(['rupture_valley', 'obsidian_citadel']);
 
 export interface ActorRadiusInfo {
   kind: string;
@@ -13,7 +28,7 @@ export interface ActorRadiusInfo {
   hurtRadius: number;
 }
 
-export interface MapInvariantStats {
+export interface MapInvariantStats extends SquadAndSeamStats, SoloStartStats {
   maxPushRadius: number;
   maxHurtRadius: number;
   maxPushKind: string;
@@ -28,12 +43,9 @@ export interface MapInvariantStats {
   reachableSpawns: number;
   reachableChests: number;
   reachableSeams: number;
-  squadCount: number;
-  totalSquadSeats: number;
-  reachableSquadSeats: number;
-  minInterSquadDistM: number;
-  spawnToSpawnLosPairs: number;
-  minSeamSeparationM: number;
+  widthM: number;
+  depthM: number;
+  poiCount: number;
 }
 
 export interface MapInvariantResult {
@@ -331,41 +343,65 @@ export function checkMapInvariants(
   const walkable = new Uint8Array(cols * rows);
   const visited = new Uint8Array(cols * rows);
 
-  const inAnyRoom = (x: number, z: number): boolean => {
-    for (const r of visualJson.rooms) {
-      if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return true;
+  // Mark cells inside rooms first, then carve out wall & pillar AABBs (O(rooms + walls + pillars))
+  for (const r of visualJson.rooms) {
+    const xStart = Math.max(0, Math.floor((r.minX - minX) / cellM));
+    const xEnd = Math.min(cols - 1, Math.ceil((r.maxX - minX) / cellM));
+    const zStart = Math.max(0, Math.floor((r.minZ - minZ) / cellM));
+    const zEnd = Math.min(rows - 1, Math.ceil((r.maxZ - minZ) / cellM));
+    for (let iz = zStart; iz <= zEnd; iz++) {
+      const cz = minZ + (iz + 0.5) * cellM;
+      if (cz < r.minZ || cz > r.maxZ) continue;
+      for (let ix = xStart; ix <= xEnd; ix++) {
+        const cx = minX + (ix + 0.5) * cellM;
+        if (cx < r.minX || cx > r.maxX) continue;
+        walkable[iz * cols + ix] = 1;
+      }
     }
-    return false;
-  };
+  }
+
+  for (const w of arenaJson.walls) {
+    const [[ax, az], [bx, bz]] = w.points;
+    const pad = w.radius + maxPushRadius;
+    const xStart = Math.max(0, Math.floor((Math.min(ax, bx) - pad - minX) / cellM));
+    const xEnd = Math.min(cols - 1, Math.ceil((Math.max(ax, bx) + pad - minX) / cellM));
+    const zStart = Math.max(0, Math.floor((Math.min(az, bz) - pad - minZ) / cellM));
+    const zEnd = Math.min(rows - 1, Math.ceil((Math.max(az, bz) + pad - minZ) / cellM));
+    for (let iz = zStart; iz <= zEnd; iz++) {
+      const cz = minZ + (iz + 0.5) * cellM;
+      for (let ix = xStart; ix <= xEnd; ix++) {
+        const idx = iz * cols + ix;
+        if (!walkable[idx]) continue;
+        const cx = minX + (ix + 0.5) * cellM;
+        if (pointToSegmentDist(cx, cz, ax, az, bx, bz) < pad) {
+          walkable[idx] = 0;
+        }
+      }
+    }
+  }
+
+  for (const p of arenaJson.pillars) {
+    const pad = p.radius + maxPushRadius;
+    const xStart = Math.max(0, Math.floor((p.x - pad - minX) / cellM));
+    const xEnd = Math.min(cols - 1, Math.ceil((p.x + pad - minX) / cellM));
+    const zStart = Math.max(0, Math.floor((p.z - pad - minZ) / cellM));
+    const zEnd = Math.min(rows - 1, Math.ceil((p.z + pad - minZ) / cellM));
+    for (let iz = zStart; iz <= zEnd; iz++) {
+      const cz = minZ + (iz + 0.5) * cellM;
+      for (let ix = xStart; ix <= xEnd; ix++) {
+        const idx = iz * cols + ix;
+        if (!walkable[idx]) continue;
+        const cx = minX + (ix + 0.5) * cellM;
+        if (Math.hypot(cx - p.x, cz - p.z) < pad) {
+          walkable[idx] = 0;
+        }
+      }
+    }
+  }
 
   let walkableCount = 0;
-  for (let iz = 0; iz < rows; iz++) {
-    const cz = minZ + (iz + 0.5) * cellM;
-    for (let ix = 0; ix < cols; ix++) {
-      const cx = minX + (ix + 0.5) * cellM;
-      if (!inAnyRoom(cx, cz)) continue;
-
-      let blocked = false;
-      for (const w of arenaJson.walls) {
-        const [[ax, az], [bx, bz]] = w.points;
-        if (pointToSegmentDist(cx, cz, ax, az, bx, bz) < w.radius + maxPushRadius) {
-          blocked = true;
-          break;
-        }
-      }
-      if (blocked) continue;
-
-      for (const p of arenaJson.pillars) {
-        if (Math.hypot(cx - p.x, cz - p.z) < p.radius + maxPushRadius) {
-          blocked = true;
-          break;
-        }
-      }
-      if (blocked) continue;
-
-      walkable[iz * cols + ix] = 1;
-      walkableCount++;
-    }
+  for (let i = 0; i < walkable.length; i++) {
+    if (walkable[i]) walkableCount++;
   }
 
   const toCell = (x: number, z: number): [number, number] => [
@@ -469,6 +505,68 @@ export function checkMapInvariants(
     errors
   );
 
+  const soloStats: SoloStartStats = checkSoloStartInvariants(
+    mapSource.soloStarts,
+    arenaJson,
+    isTargetReachable,
+    errors,
+    { minSoloStarts: MACRO_RAID_LIMITS.SOLOS_PLAYERS, minInterSoloDistM: 14.0 }
+  );
+
+  const widthM = maxX - minX;
+  const depthM = maxZ - minZ;
+  const poiCount = mapSource.pois?.length ?? 0;
+
+  if (MACRO_OPEN_ENTRY_MAPS.has(mapSource.name)) {
+    if (widthM < 220 || depthM < 220) {
+      errors.push(`Macro map "${mapSource.name}" footprint ${widthM}m x ${depthM}m must be >= 220m x 220m.`);
+    }
+    if (poiCount < 6 || poiCount > 8) {
+      errors.push(`Macro map "${mapSource.name}" must define 6-8 named POIs (got ${poiCount}).`);
+    } else {
+      const roomIds = new Set(visualJson.rooms.map((r) => r.id));
+      for (const poi of mapSource.pois ?? []) {
+        if (!poi.name.trim()) errors.push(`Macro map "${mapSource.name}" POI "${poi.id}" has empty name.`);
+        for (const rid of poi.roomIds) {
+          if (!roomIds.has(rid)) errors.push(`POI "${poi.id}" references missing room ${rid}.`);
+        }
+      }
+    }
+    if (!mapSource.soloStarts || mapSource.soloStarts.length < MACRO_RAID_LIMITS.SOLOS_PLAYERS) {
+      errors.push(
+        `Macro map "${mapSource.name}" must define >= ${MACRO_RAID_LIMITS.SOLOS_PLAYERS} soloStarts.`
+      );
+    }
+    if (!mapSource.metadata) {
+      errors.push(`Macro map "${mapSource.name}" must define metadata.`);
+    } else if (mapSource.name === 'obsidian_citadel') {
+      if (
+        mapSource.metadata.tier !== 'high_risk' ||
+        mapSource.metadata.verifiedRaiderRequired !== true ||
+        mapSource.metadata.allowBotFill !== false
+      ) {
+        errors.push(
+          `"obsidian_citadel" metadata must be { tier: 'high_risk', verifiedRaiderRequired: true, allowBotFill: false }.`
+        );
+      }
+    } else if (mapSource.name === 'rupture_valley') {
+      if (
+        mapSource.metadata.tier !== 'frontier' ||
+        mapSource.metadata.verifiedRaiderRequired !== false ||
+        mapSource.metadata.allowBotFill !== true
+      ) {
+        errors.push(
+          `"rupture_valley" metadata must be { tier: 'frontier', verifiedRaiderRequired: false, allowBotFill: true }.`
+        );
+      }
+    }
+    const earlyCount = mapSource.seams.filter((s) => s.tier === 'early').length;
+    const lateCount = mapSource.seams.filter((s) => s.tier === 'late').length;
+    if (earlyCount < 1 || lateCount < 1) {
+      errors.push(`Macro map "${mapSource.name}" seams must include staggered early and late tiers.`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,
@@ -487,7 +585,11 @@ export function checkMapInvariants(
       reachableSpawns,
       reachableChests,
       reachableSeams,
+      widthM,
+      depthM,
+      poiCount,
       ...squadSeamStats,
+      ...soloStats,
     },
   };
 }
@@ -647,6 +749,12 @@ async function runCli(): Promise<void> {
     console.log(
       `  Extraction seam spread   : minSeamSeparation=${s.minSeamSeparationM.toFixed(2)}m (req >= 20.00m)`
     );
+    if (s.soloStartCount > 0 || s.poiCount > 0) {
+      console.log(
+        `  Macro footprint / POIs   : ${s.widthM.toFixed(0)}m x ${s.depthM.toFixed(0)}m, ${s.poiCount} POIs, ` +
+          `${s.reachableSoloStarts}/${s.soloStartCount} soloStarts (minDist=${s.minInterSoloDistM.toFixed(2)}m, los=${s.soloSpawnToSpawnLosPairs})`
+      );
+    }
 
     if (hasWasm) {
       const fuzz = await runWasmDashContainmentFuzz(visualJson, arenaJsonText, posesBundleText, 200);

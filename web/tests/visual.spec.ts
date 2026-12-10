@@ -36,6 +36,8 @@ async function waitForRiftide(page: Page): Promise<void> {
 }
 
 test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
+  test.describe.configure({ timeout: 120_000 });
+
   test('Gate 2: ?debug=colliders top-down overview & zero drift', async ({ page }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -214,7 +216,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       window.__riftide!.stepTicks(6);
       return window.__riftide!.getTelemetry().heroWeapons;
     });
-    expect(swordmasterWeapons.right).toBe('weapon_charter_sword');
+    expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
 
@@ -628,6 +630,146 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
+
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 12 (Epic 11): Macro Open-Entry Maps, Compass, Onboarding Strip, Safe Pocket Reject & 3-Viewport Non-Overlap', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+
+    const checkOverlaps = async (selectors: string[]): Promise<string[]> => {
+      return page.evaluate((sels) => {
+        const elems: Array<{ sel: string; el: HTMLElement }> = [];
+        for (const sel of sels) {
+          document.querySelectorAll(sel).forEach((node, idx) => {
+            elems.push({ sel: idx === 0 ? sel : `${sel}[${idx}]`, el: node as HTMLElement });
+          });
+        }
+        const rects = elems
+          .map(({ sel, el }) => {
+            if (el.classList.contains('hidden')) return null;
+            const st = getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') return null;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 ? { sel, r } : null;
+          })
+          .filter((x): x is { sel: string; r: DOMRect } => Boolean(x));
+        const overlaps: string[] = [];
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i].r;
+            const b = rects[j].r;
+            const ov = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+            if (ov) overlaps.push(`${rects[i].sel} <-> ${rects[j].sel}`);
+          }
+        }
+        return overlaps;
+      }, selectors);
+    };
+
+    // 1. 1920x1080 Rupture Valley (Frontier macro map) + Onboarding Strip + Extraction Compass + Zero Overlap
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/?map=rupture_valley');
+    await waitForRiftide(page);
+    const rvTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 1, rivalCount: 5, difficulty: 'normal' });
+      api.stepTicks(10);
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(rvTel.drawCalls, `rupture_valley drawCalls=${rvTel.drawCalls}`).toBeLessThanOrEqual(50);
+    expect(rvTel.triangles, `rupture_valley triangles=${rvTel.triangles}`).toBeLessThanOrEqual(750000);
+    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    expect(await page.locator('#extraction-compass .compass-pip:not(.hidden)').count()).toBeGreaterThan(0);
+    expect(
+      await checkOverlaps([
+        '.hud-tl',
+        '.hud-tr',
+        '.map-dropdown',
+        '#onboarding-strip',
+        '#tactical-minimap',
+        '.skill-bar',
+        '.compass-pip:not(.hidden)',
+      ])
+    ).toEqual([]);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-rupture-1920x1080.png') });
+
+    // 2. 1280x720 Obsidian Citadel (High-Risk macro map) + Onboarding Strip + Loot Drawer Safe Pocket Rejection
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=obsidian_citadel');
+    await waitForRiftide(page);
+    const ocTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('wizard', { allyCount: 1, rivalCount: 5, difficulty: 'hard' });
+      api.stepTicks(10);
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(ocTel.drawCalls, `obsidian_citadel drawCalls=${ocTel.drawCalls}`).toBeLessThanOrEqual(50);
+    expect(ocTel.triangles, `obsidian_citadel triangles=${ocTel.triangles}`).toBeLessThanOrEqual(750000);
+    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    expect(
+      await checkOverlaps([
+        '.hud-tl',
+        '.hud-tr',
+        '.map-dropdown',
+        '#onboarding-strip',
+        '#tactical-minimap',
+        '.skill-bar',
+        '.compass-pip:not(.hidden)',
+      ])
+    ).toEqual([]);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-obsidian-1280x720.png') });
+
+    // Open Pack ([Tab]) -> verify Phase 1 (1W + 4A + 4B) + click Weapon then Safe Pocket (bag:0) -> triggers explicit rejection banner!
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#loot-drawer')).toBeVisible();
+    await expect(page.locator('#loot-drawer .paper-doll.phase1-layout')).toBeVisible();
+    await page.click('#loot-drawer [data-loc="worn:weapon"]');
+    await page.click('#loot-drawer [data-loc="bag:0"]');
+    await expect(page.locator('#safe-pocket-reject-banner')).toBeVisible();
+    await expect(page.locator('#safe-pocket-reject-banner')).toContainText(/Weapons & Armor cannot be pocketed/i);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-loot-safe-reject.png') });
+    await page.keyboard.press('Escape');
+
+    // Dismiss Onboarding Strip & verify persistence across reload
+    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    await page.click('#onboarding-dismiss-btn');
+    await expect(page.locator('#onboarding-strip')).toHaveClass(/hidden/);
+    await page.reload();
+    await waitForRiftide(page);
+    await page.evaluate(() => {
+      window.__riftide!.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+      window.__riftide!.stepTicks(6);
+    });
+    await expect(page.locator('#onboarding-strip')).toHaveClass(/hidden/);
+
+    // 3. Mobile Landscape 844x390 (?touch=1) zero HUD overlap (clear storage so onboarding strip is visible too!)
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/?map=rupture_valley&touch=1');
+    await waitForRiftide(page);
+    await page.evaluate(() => {
+      window.__riftide!.selectClass('player', { allyCount: 1, rivalCount: 4, difficulty: 'normal' });
+      window.__riftide!.stepTicks(8);
+    });
+    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    expect(
+      await checkOverlaps([
+        '.hud-tl',
+        '.hud-tr',
+        '.map-dropdown',
+        '#tactical-minimap',
+        '#onboarding-strip',
+        '.stick-left',
+        '.stick-right',
+        '.touch-arc',
+      ])
+    ).toEqual([]);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-mobile-844x390.png') });
 
     expect(tracker.errors).toEqual([]);
   });

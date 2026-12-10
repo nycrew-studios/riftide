@@ -1,4 +1,5 @@
 import type { ArenaJson } from './compile_map';
+import type { MapSquadSeatSource } from '../src/world/mapTypes';
 
 export interface SquadAndSeamStats {
   squadCount: number;
@@ -7,6 +8,13 @@ export interface SquadAndSeamStats {
   minInterSquadDistM: number;
   spawnToSpawnLosPairs: number;
   minSeamSeparationM: number;
+}
+
+export interface SoloStartStats {
+  soloStartCount: number;
+  reachableSoloStarts: number;
+  minInterSoloDistM: number;
+  soloSpawnToSpawnLosPairs: number;
 }
 
 /**
@@ -200,5 +208,80 @@ export function checkSquadAndSeamInvariants(
     minInterSquadDistM: Number.isFinite(minInterSquadDistM) ? minInterSquadDistM : 0,
     spawnToSpawnLosPairs,
     minSeamSeparationM: Number.isFinite(minSeamSeparationM) ? minSeamSeparationM : 0,
+  };
+}
+
+/**
+ * Validates macro Solo spawn pads: count >= minSoloStarts, BFS reachability,
+ * >= 4.0m away from monsters, >= minInterSoloDistM apart, and 0 direct spawn-to-spawn LOS.
+ */
+export function checkSoloStartInvariants(
+  soloStarts: readonly MapSquadSeatSource[] | undefined,
+  arenaJson: ArenaJson,
+  isTargetReachable: (x: number, z: number, toleranceM?: number) => boolean,
+  errors: string[],
+  options: {
+    minSoloStarts?: number;
+    minInterSoloDistM?: number;
+  } = {}
+): SoloStartStats {
+  if (!soloStarts || soloStarts.length === 0) {
+    return {
+      soloStartCount: 0,
+      reachableSoloStarts: 0,
+      minInterSoloDistM: 0,
+      soloSpawnToSpawnLosPairs: 0,
+    };
+  }
+
+  const minSoloStarts = options.minSoloStarts ?? 12;
+  const reqSoloDist = options.minInterSoloDistM ?? 14.0;
+  let reachableSoloStarts = 0;
+
+  if (soloStarts.length < minSoloStarts) {
+    errors.push(`soloStarts must define at least ${minSoloStarts} pads (got ${soloStarts.length}).`);
+  }
+
+  for (let i = 0; i < soloStarts.length; i++) {
+    const pad = soloStarts[i];
+    if (isTargetReachable(pad.x, pad.z, 0.35)) {
+      reachableSoloStarts++;
+    } else {
+      errors.push(`SoloStart[${i}] at (${pad.x}, ${pad.z}) is NOT reachable by inflated BFS.`);
+    }
+    for (const sp of arenaJson.spawns) {
+      if (sp.kind === 'dummy') continue;
+      const dMonster = Math.hypot(pad.x - sp.x, pad.z - sp.z);
+      if (dMonster < 4.0) {
+        errors.push(
+          `SoloStart[${i}] (${pad.x}, ${pad.z}) is too close (${dMonster.toFixed(2)}m < 4.0m) to ${sp.kind} at (${sp.x}, ${sp.z}).`
+        );
+      }
+    }
+  }
+
+  let minInterSoloDistM = Infinity;
+  let soloSpawnToSpawnLosPairs = 0;
+  for (let i = 0; i < soloStarts.length; i++) {
+    for (let j = i + 1; j < soloStarts.length; j++) {
+      const d = Math.hypot(soloStarts[i].x - soloStarts[j].x, soloStarts[i].z - soloStarts[j].z);
+      if (d < minInterSoloDistM) minInterSoloDistM = d;
+      if (d < reqSoloDist) {
+        errors.push(
+          `SoloStart[${i}] and SoloStart[${j}] distance ${d.toFixed(2)}m < ${reqSoloDist.toFixed(1)}m.`
+        );
+      }
+      if (!isLineOfSightBlocked(soloStarts[i].x, soloStarts[i].z, soloStarts[j].x, soloStarts[j].z, arenaJson)) {
+        soloSpawnToSpawnLosPairs++;
+        errors.push(`SoloStart[${i}] and SoloStart[${j}] have direct unobstructed spawn-to-spawn line-of-sight.`);
+      }
+    }
+  }
+
+  return {
+    soloStartCount: soloStarts.length,
+    reachableSoloStarts,
+    minInterSoloDistM: Number.isFinite(minInterSoloDistM) ? minInterSoloDistM : 0,
+    soloSpawnToSpawnLosPairs,
   };
 }

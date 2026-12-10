@@ -1685,6 +1685,504 @@ canvas {
 /* The hub (Dive/Inventory/... tabs) has its own map picker and a top nav bar: step aside while it is open. */
 body:has(.meta-shell-screen.show .meta-shell-frame:not(.hidden)) .map-dropdown { display: none; }
 @media (max-width: 900px), (max-height: 460px) {
-  .map-dropdown { top: 4px; left: 40%; padding: 2px 4px 2px 8px; font-size: 9px; }
-  .map-dropdown-select { min-width: 130px; font-size: 11px; padding: 2px 6px; }
+  .map-dropdown { top: 6px; left: 228px; transform: none; max-width: 205px; padding: 2px 4px 2px 8px; font-size: 9px; }
+  .map-dropdown-select { min-width: 112px; max-width: 152px; font-size: 10px; padding: 2px 5px; }
 }
+
+/* ============================================================================
+   Epic 11: Canonical Gear-Tier Cues, Extraction Compass, Kill Feed,
+   60s Onboarding Strip, and <2s Loot/Safe Pocket UI (scoped high specificity
+   so meta.css cascade order never overrides in-raid rarity/pocket feedback)
+   ============================================================================ */
+
+#gear-tier-pip-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.gear-tier-pip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: rgba(10, 12, 18, 0.88);
+  border: 1px solid currentColor;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Low-HP & Bleedout radial danger pulse (behind interactive panels) */
+#low-hp-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(160, 18, 28, 0) 48%, rgba(185, 22, 34, 0.65) 100%);
+  transition: opacity 0.16s ease-out;
+}
+
+/* Off-screen Extraction Rift Edge Compass */
+#extraction-compass {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.compass-pip {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(11, 15, 22, 0.86);
+  border: 1px solid rgba(154, 163, 178, 0.45);
+  color: #dce3ef;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+
+.compass-pip .compass-chevron {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.compass-pip.phase-open {
+  border-color: rgba(78, 194, 140, 0.85);
+  color: #8af4c2;
+  background: rgba(10, 26, 22, 0.9);
+}
+
+.compass-pip.phase-closing {
+  border-color: rgba(245, 182, 66, 0.95);
+  color: #ffd57a;
+  background: rgba(34, 22, 10, 0.92);
+}
+
+.compass-pip.phase-channeling {
+  border-color: rgba(92, 164, 255, 0.9);
+  color: #a8d1ff;
+}
+
+/* Escalation banner (5m / 2m / 60s / 30s) */
+#raid-escalation-banner {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(18, 14, 16, 0.92);
+  border: 1px solid rgba(245, 182, 66, 0.72);
+  color: #ffe3a8;
+  pointer-events: none;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+#raid-escalation-banner.sev-crit {
+  border-color: rgba(255, 76, 88, 0.92);
+  background: rgba(36, 11, 16, 0.94);
+  color: #ffc2c8;
+}
+
+#raid-escalation-banner .esc-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+#raid-escalation-banner .esc-detail {
+  font-size: 10px;
+  opacity: 0.9;
+}
+
+/* Compact Kill Feed & Event Ticker */
+#kill-feed {
+  position: fixed;
+  top: 66px;
+  right: 14px;
+  width: 245px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.kf-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(11, 14, 21, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 10px;
+  font-weight: 700;
+  color: #dce3ef;
+}
+
+.kf-row .kf-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9aa3b2;
+  flex-shrink: 0;
+}
+
+.kf-row.kind-kill .kf-dot,
+.kf-row.kind-boss .kf-dot {
+  background: #ff5c66;
+}
+
+.kf-row.kind-down .kf-dot {
+  background: #f5b642;
+}
+
+.kf-row.kind-revive .kf-dot,
+.kf-row.kind-extract .kf-dot,
+.kf-row.kind-rift .kf-dot {
+  background: #4ec28c;
+}
+
+/* 60s First-Raid Onboarding Strip */
+#onboarding-strip {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 680px));
+  z-index: 8;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(12, 16, 24, 0.88);
+  border: 1px solid rgba(217, 174, 95, 0.48);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.onb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.onb-title {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #f5b642;
+}
+
+.onb-timer {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 800;
+  color: #9aa3b2;
+}
+
+.onb-dismiss-btn {
+  border: 1px solid rgba(217, 174, 95, 0.45);
+  background: rgba(217, 174, 95, 0.15);
+  color: #ffe8b8;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.onb-dismiss-btn:hover {
+  background: rgba(217, 174, 95, 0.3);
+}
+
+.onb-tips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.onb-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.onb-key {
+  font-size: 9px;
+  font-weight: 900;
+  color: #5ca4ff;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.onb-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  color: #f4efe6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.onb-det {
+  font-size: 9px;
+  color: #a9b4c4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Mobile Touch Mode Layout Overrides (844x390 zero-overlap safe) */
+.touch-mode .hud-tr {
+  padding: 5px 7px;
+  gap: 6px;
+}
+
+.touch-mode .stats-row {
+  gap: 8px;
+}
+
+.touch-mode .hud-tr .pill-btn {
+  padding: 3px 6px;
+  font-size: 9px;
+}
+
+.touch-mode #onboarding-strip {
+  top: auto;
+  bottom: 10px;
+  left: 132px;
+  transform: none;
+  width: min(414px, calc(100vw - 442px));
+  padding: 4px 7px;
+  gap: 3px;
+}
+
+.touch-mode:has(#onboarding-strip:not(.hidden)) .interact-prompt {
+  bottom: 84px;
+}
+
+.touch-mode .onb-tips {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.touch-mode .onb-tip {
+  padding: 2px 5px;
+}
+
+.touch-mode .onb-det {
+  display: none;
+}
+
+.touch-mode #kill-feed {
+  top: 108px;
+  left: 10px;
+  right: auto;
+  width: 210px;
+}
+
+.touch-mode #raid-escalation-banner {
+  top: 34px;
+  padding: 4px 10px;
+}
+
+#raid-hud:has(#onboarding-strip:not(.hidden)) .raid-banner,
+#raid-hud:has(#onboarding-strip:not(.hidden)) #raid-escalation-banner {
+  top: 148px;
+}
+
+.touch-mode #raid-hud:has(#onboarding-strip:not(.hidden)) .raid-banner {
+  top: 96px;
+}
+
+#raid-hud:has(.boss-bar:not(.hidden)) #onboarding-strip {
+  display: none;
+}
+
+/* Canonical 5-Rarity Borders, Extracted Badges, Durability Lives & Phase 1 Paper-Doll */
+#loot-drawer .inv-tile.rarity-1 {
+  border-color: rgba(154, 163, 178, 0.55);
+}
+
+#loot-drawer .inv-tile.rarity-2 {
+  border-color: rgba(78, 194, 140, 0.78);
+  box-shadow: inset 0 0 10px rgba(78, 194, 140, 0.16);
+}
+
+#loot-drawer .inv-tile.rarity-3 {
+  border-color: rgba(92, 164, 255, 0.84);
+  box-shadow: inset 0 0 12px rgba(92, 164, 255, 0.22);
+}
+
+#loot-drawer .inv-tile.rarity-4 {
+  border-color: rgba(180, 116, 255, 0.9);
+  box-shadow: inset 0 0 14px rgba(180, 116, 255, 0.26);
+}
+
+#loot-drawer .inv-tile.rarity-5 {
+  border-color: rgba(245, 182, 66, 0.96);
+  box-shadow: inset 0 0 16px rgba(245, 182, 66, 0.34);
+}
+
+#loot-drawer .tile-fir.tile-ext {
+  background: rgba(78, 194, 140, 0.24);
+  border: 1px solid rgba(78, 194, 140, 0.7);
+  color: #a4f9d0;
+  font-weight: 900;
+}
+
+.tile-dur-pips {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dur-pip {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dur-pip.alive {
+  background: #4ec28c;
+}
+
+.tile-dur-pips.low .dur-pip.alive {
+  background: #ff5c66;
+}
+
+.dur-frac {
+  font-size: 8px;
+  font-weight: 800;
+  color: #c7d0dd;
+  margin-left: 2px;
+}
+
+/* Phase 1 <2s Readable Paper-Doll (1 Weapon + 4 Armor + 4 Belt) */
+#loot-drawer .paper-doll.phase1-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phase1-doll-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.phase1-gear-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.phase1-belt-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.phase1-belt-title {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #9aa3b2;
+}
+
+.phase1-belt-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.loot-quick-summary {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.loot-quick-summary.rarity-2 { color: #4ec28c; border-color: rgba(78, 194, 140, 0.6); }
+.loot-quick-summary.rarity-3 { color: #5ca4ff; border-color: rgba(92, 164, 255, 0.6); }
+.loot-quick-summary.rarity-4 { color: #b474ff; border-color: rgba(180, 116, 255, 0.7); }
+.loot-quick-summary.rarity-5 { color: #f5b642; border-color: rgba(245, 182, 66, 0.8); }
+
+/* Safe Pocket Explicit Rejection Banner + Shake Feedback */
+#safe-pocket-reject-banner {
+  margin: 0 12px 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 76, 88, 0.88);
+  background: rgba(84, 14, 24, 0.92);
+  color: #ffd0d5;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+#loot-drawer .inv-tile.drag-forbidden,
+#loot-drawer .inv-tile.safe-pocket-rejected {
+  border-color: #ff4757 !important;
+  box-shadow: 0 0 0 2px rgba(255, 71, 87, 0.55), inset 0 0 12px rgba(255, 71, 87, 0.4) !important;
+  animation: safeRejectShake 0.28s ease-in-out;
+}
+
+@keyframes safeRejectShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.inv-tooltip .tt-pill.safe-ok {
+  color: #8bf3c4;
+  border-color: rgba(78, 194, 140, 0.45);
+}
+
+.inv-tooltip .tt-pill.safe-no {
+  color: #ffa6b0;
+  border-color: rgba(255, 76, 88, 0.45);
+}
+

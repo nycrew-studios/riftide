@@ -38,8 +38,11 @@ function runCli(): void {
 
     const width = visual.bounds.maxX - visual.bounds.minX;
     const depth = visual.bounds.maxZ - visual.bounds.minZ;
+    const macroTag = visual.metadata
+      ? ` [${visual.metadata.tier}, pois=${visual.pois?.length ?? 0}, soloStarts=${visual.soloStarts?.length ?? 0}, botFill=${visual.metadata.allowBotFill}]`
+      : '';
     console.log(
-      `[compile_map] Compiled "${source.name}" (${width.toFixed(1)}m x ${depth.toFixed(1)}m): ` +
+      `[compile_map] Compiled "${source.name}" (${width.toFixed(1)}m x ${depth.toFixed(1)}m)${macroTag}: ` +
         `${visual.rooms.length} rooms, ${visual.doorways.length} doorways, ` +
         `${visual.wallSegments.length} wall segments, ${visual.pillars.length} pillars, ` +
         `${visual.floorTiles.length} floor tiles, ${visual.chests.length} chests, ` +

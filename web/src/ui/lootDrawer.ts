@@ -1,3 +1,4 @@
+import { isSafePocketAllowedKind, RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
 import { playerClassToServer } from '../meta/catalog';
 import {
   WORN_SLOT_ORDER,
@@ -19,10 +20,58 @@ import {
   createPaperDoll,
   DRAG_MIME,
   openStackSplitModal,
+  resolveCanonicalRarityId,
+  type BeltSlotSpec,
   type GridTileData,
 } from './inventoryGrid';
 import { ItemTooltipHost } from './itemTooltip';
 import { UI_ICONS } from './icons';
+
+export interface SafePocketCheckResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+export function checkSafePocketItem(
+  item: { kind?: string; name?: string; displayName?: string } | null | undefined
+): SafePocketCheckResult {
+  if (!item) return { allowed: true };
+  const kind = item.kind ?? '';
+  if (!isSafePocketAllowedKind(kind)) {
+    const label = item.displayName || item.name || 'Item';
+    return {
+      allowed: false,
+      reason: `SAFE POCKET REJECTED: ${label} (${kind.toUpperCase()}) — Weapons & Armor cannot be pocketed.`,
+    };
+  }
+  return { allowed: true };
+}
+
+export interface ContainerScanSummary {
+  totalGold: number;
+  revealedCount: number;
+  highestRarity: CanonicalRarityId;
+  highestLabel: string;
+}
+
+export function summarizeContainerForQuickScan(slots: ItemSlotInfo[]): ContainerScanSummary {
+  let totalGold = 0;
+  let revealedCount = 0;
+  let highestRarity: CanonicalRarityId = 1;
+  for (const s of slots) {
+    if (!s.revealed) continue;
+    revealedCount++;
+    totalGold += s.value * s.count;
+    const rid = resolveCanonicalRarityId(undefined, s.tier);
+    if (rid > highestRarity) highestRarity = rid;
+  }
+  return {
+    totalGold,
+    revealedCount,
+    highestRarity,
+    highestLabel: RARITY_TIERS[highestRarity].label,
+  };
+}
 
 export interface LootDrawerActions {
   onTakeChestItem: (chestIdx: number, slot: number) => void;
@@ -76,6 +125,7 @@ export class LootDrawer {
   readonly element: HTMLElement;
   private readonly titleEl: HTMLElement;
   private readonly hintEl: HTMLElement;
+  private readonly rejectBannerEl: HTMLElement;
   private readonly bodyEl: HTMLElement;
   private readonly actions: LootDrawerActions;
   private readonly tooltip: ItemTooltipHost;
@@ -85,7 +135,9 @@ export class LootDrawer {
   private lastSig = '';
   private activeContainerKind: 'chest' | 'body' | 'pile' | null = null;
   private activeContainerIdx = -1;
+  private activeContainerSlots: ItemSlotInfo[] = [];
   private lastInv: HeroInventoryInfo | null = null;
+  private safePocketRejectUntil = 0;
 
   constructor(parent: HTMLElement, actions: LootDrawerActions) {
     this.actions = actions;
@@ -97,7 +149,7 @@ export class LootDrawer {
     const header = el('div', 'loot-header');
     const titleWrap = el('div', 'loot-title-wrap');
     this.titleEl = el('span', 'loot-title', 'GEAR & PACK');
-    this.hintEl = el('span', 'loot-header-hint', 'Drag, Click, or Shift/Right-Click to transfer');
+    this.hintEl = el('span', 'loot-header-hint', 'Weapons & Armor stay risk-on · Safe Pocket accepts keys & valuables');
     titleWrap.append(this.titleEl, this.hintEl);
 
     const closeBtn = el('button', 'pill-btn', '×');
@@ -108,8 +160,12 @@ export class LootDrawer {
     });
     header.append(titleWrap, closeBtn);
 
+    this.rejectBannerEl = el('div', 'safe-pocket-reject-banner hidden');
+    this.rejectBannerEl.id = 'safe-pocket-reject-banner';
+    this.rejectBannerEl.setAttribute('role', 'alert');
+
     this.bodyEl = el('div', 'loot-drawer-content');
-    this.element.append(header, this.bodyEl);
+    this.element.append(header, this.rejectBannerEl, this.bodyEl);
     parent.append(this.element);
   }
 
@@ -144,18 +200,28 @@ export class LootDrawer {
     this.element.classList.toggle('side-by-side', hasContainer);
     this.lastInv = inv;
 
+    if (this.safePocketRejectUntil > 0 && Date.now() > this.safePocketRejectUntil) {
+      this.safePocketRejectUntil = 0;
+      this.rejectBannerEl.classList.add('hidden');
+      this.element.querySelector('.inv-tile.safe-pocket')?.classList.remove('safe-pocket-rejected');
+    }
+
     if (chest) {
       this.activeContainerKind = 'chest';
       this.activeContainerIdx = chest.index;
+      this.activeContainerSlots = chest.slots;
     } else if (body) {
       this.activeContainerKind = 'body';
       this.activeContainerIdx = body.index;
+      this.activeContainerSlots = body.slots;
     } else if (pile) {
       this.activeContainerKind = 'pile';
       this.activeContainerIdx = pile.index;
+      this.activeContainerSlots = pile.slots;
     } else {
       this.activeContainerKind = null;
       this.activeContainerIdx = -1;
+      this.activeContainerSlots = [];
     }
 
     const cSig = chest
@@ -287,6 +353,16 @@ export class LootDrawer {
     const head = el('div', 'loot-pane-head');
     head.append(el('span', 'drawer-sec-title', `${heading} (${slots.length})`));
 
+    const summary = summarizeContainerForQuickScan(slots);
+    const scanPill =
+      summary.revealedCount > 0
+        ? el(
+            'span',
+            `loot-quick-summary rarity-${summary.highestRarity}`,
+            `${summary.highestLabel.toUpperCase()} · ${summary.totalGold}g`
+          )
+        : null;
+    if (scanPill) head.append(scanPill);
     const revealedSlots = slots.filter((s) => s.revealed);
     const takeAllBtn = el('button', 'pill-btn active take-all-btn', `Take All (${revealedSlots.length})`);
     takeAllBtn.type = 'button';
@@ -343,9 +419,59 @@ export class LootDrawer {
     return pane;
   }
 
+  private resolveLocItem(loc: string): { kind?: string; name?: string; displayName?: string } | null {
+    const [kind, rest] = loc.split(':');
+    if (kind === 'bag') {
+      return this.lastInv?.bag.find((b) => b.slot === Number(rest)) ?? null;
+    }
+    if (kind === 'worn') {
+      const item = this.lastInv?.wornItems?.[rest];
+      if (item) return item;
+      const wId = this.lastInv?.worn[rest];
+      if (!wId) return null;
+      const def = this.catalog?.items.get(wId);
+      return { kind: def?.kind ?? (rest === 'weapon' ? 'weapon' : 'armour'), name: wId, displayName: def?.name ?? wId };
+    }
+    if (kind === 'container') {
+      return this.activeContainerSlots.find((s) => s.slot === Number(rest)) ?? null;
+    }
+    return null;
+  }
+
+  private canDropLoc(fromLoc: string, toLoc: string): boolean {
+    const [toKind, toRest] = toLoc.split(':');
+    const safeIdx = this.lastInv?.safeSlot ?? 0;
+    if (toKind === 'bag' && Number(toRest) === safeIdx) {
+      return checkSafePocketItem(this.resolveLocItem(fromLoc)).allowed;
+    }
+    return true;
+  }
+
+  public triggerSafePocketRejection(reason: string): void {
+    this.rejectBannerEl.textContent = reason;
+    this.rejectBannerEl.classList.remove('hidden');
+    this.safePocketRejectUntil = Date.now() + 3500;
+    const safeNode = this.element.querySelector('.inv-tile.safe-pocket');
+    if (safeNode) {
+      safeNode.classList.remove('safe-pocket-rejected');
+      // Force style flush to restart shake feedback cleanly on repeated drops
+      void (safeNode as HTMLElement).offsetWidth;
+      safeNode.classList.add('safe-pocket-rejected');
+    }
+  }
+
   private handleDropInRaid(fromLoc: string, toLoc: string): void {
     const [fromKind, fromRest] = fromLoc.split(':');
     const [toKind, toRest] = toLoc.split(':');
+    const safeIdx = this.lastInv?.safeSlot ?? 0;
+
+    if (toKind === 'bag' && Number(toRest) === safeIdx) {
+      const check = checkSafePocketItem(this.resolveLocItem(fromLoc));
+      if (!check.allowed) {
+        this.triggerSafePocketRejection(check.reason!);
+        return;
+      }
+    }
 
     // Drag from container -> bag or worn
     if (fromKind === 'container') {
@@ -428,10 +554,34 @@ export class LootDrawer {
         });
       }
     }
+    const beltItems = inv.bag.filter(
+      (b) =>
+        b.slot !== (inv.safeSlot ?? 0) &&
+        (b.kind === 'consumable' || b.wornSlot === 'utility')
+    );
+    const beltSlots: BeltSlotSpec[] = [0, 1, 2, 3].map((i) => {
+      const bItem = beltItems[i];
+      if (bItem) {
+        return {
+          loc: `bag:${bItem.slot}`,
+          label: `BELT ${i + 1}`,
+          tile: this.itemSlotToTile(`bag:${bItem.slot}`, bItem, {
+            hint: 'Tactical Belt slot · Click/Drag to reorganize',
+          }),
+        };
+      }
+      return {
+        loc: `belt:${i}`,
+        label: i === 0 ? 'FLARE' : i === 1 ? 'SMOKE' : i === 2 ? 'TONIC' : 'UTILITY',
+      };
+    });
+
     const doll = createPaperDoll({
       classId: this.classId,
       tiles: wornTiles,
       compact: true,
+      mode: 'raid_phase1',
+      beltSlots,
       callbacks: {
         tooltip: this.tooltip,
         onClick: (tile) => {
@@ -450,6 +600,7 @@ export class LootDrawer {
           if (idx !== undefined) this.actions.onUnequipWornSlot(idx);
         },
         onDropOnTile: (from, to) => this.handleDropInRaid(from, to),
+        onCanDropOnTile: (from, to) => this.canDropLoc(from, to),
       },
     });
 
@@ -559,6 +710,7 @@ export class LootDrawer {
           }
         },
         onDropOnTile: (from, to) => this.handleDropInRaid(from, to),
+        onCanDropOnTile: (from, to) => this.canDropLoc(from, to),
       });
       bagGrid.append(node);
     }

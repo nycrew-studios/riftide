@@ -1,5 +1,23 @@
+import { isSafePocketAllowedKind, RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
 import type { ItemDef, MetaCatalog, MetaItemInstance } from '../meta/types';
 import { itemIconSvg } from './icons';
+
+function tooltipRarityId(rarity: string, tier: number): CanonicalRarityId {
+  const r = rarity.toLowerCase();
+  if (r === 'mythic') return 5;
+  if (tier >= 1) {
+    const t = Math.round(tier);
+    if (t <= 1) return 1;
+    if (t === 2) return 2;
+    if (t === 3) return 3;
+    if (t === 4) return 4;
+    return 5;
+  }
+  if (r === 'rare') return 4;
+  if (r === 'magic') return 3;
+  if (r === 'uncommon') return 2;
+  return 1;
+}
 
 export function itemGlyph(def?: ItemDef | null, fallbackKind = '', fallbackSlot = ''): string {
   return itemIconSvg(def, fallbackKind, fallbackSlot, 20);
@@ -42,8 +60,6 @@ export class ItemTooltipHost {
   show(item: TooltipItemInput, clientX: number, clientY: number): void {
     const def = item.def;
     const cmp = item.compareDef;
-    const tierBadge = item.tier > 0 ? `T${item.tier}` : '';
-    const rarityLabel = item.rarity.toUpperCase();
     const massKg = ((item.massG * item.count) / 1000).toFixed(2);
     const totalVal = item.value * item.count;
 
@@ -80,32 +96,38 @@ export class ItemTooltipHost {
     }
 
     const durHtml = item.dur
-      ? `<div class="tt-dur"><span>Durability</span><strong>${item.dur[0]} / ${item.dur[1]}</strong><div class="tt-dur-bar"><div style="width:${Math.round((item.dur[0] / Math.max(1, item.dur[1])) * 100)}%"></div></div></div>`
+      ? `<div class="tt-dur"><span>${item.dur[1] <= 8 ? 'Durability Lives' : 'Durability'}</span><strong>${item.dur[0]} / ${item.dur[1]}${item.dur[1] <= 8 ? ' Lives' : ''}</strong><div class="tt-dur-bar"><div style="width:${Math.round((item.dur[0] / Math.max(1, item.dur[1])) * 100)}%"></div></div></div>`
       : '';
 
+    const rarityId = tooltipRarityId(item.rarity, item.tier);
+    const rarityDef = RARITY_TIERS[rarityId];
     const classTag =
       def?.ownerClass && def.ownerClass !== 'any'
         ? `<span class="tt-pill">${def.ownerClass === 'sword' ? 'Swordmaster' : def.ownerClass === 'archer' ? 'Ranger' : 'Mage'}</span>`
         : '';
     const slotTag = item.slot && item.slot !== 'none' ? `<span class="tt-pill">${item.slot.toUpperCase()}</span>` : '';
-    const firTag = item.fir ? `<span class="tt-pill fir">FOUND IN RAID</span>` : '';
+    const firTag = item.fir
+      ? `<span class="tt-pill fir">EXTRACTED · MARKET OK</span>`
+      : '';
+    const pocketOk = isSafePocketAllowedKind(item.kind);
+    const pocketTag = `<span class="tt-pill ${pocketOk ? 'safe-ok' : 'safe-no'}">${pocketOk ? 'SAFE POCKET OK' : 'NO SAFE POCKET'}</span>`;
     const visTag =
       item.kind === 'weapon'
-        ? `<span class="tt-pill vis">3D WEAPON MODEL</span>`
-        : item.kind === 'armour'
-          ? `<span class="tt-pill">STATS ONLY</span>`
+        ? `<span class="tt-pill vis">3D WEAPON</span>`
+        : item.kind === 'armour' || item.kind === 'armor'
+          ? `<span class="tt-pill">4-SLOT UNIVERSAL STATS</span>`
           : '';
 
-    this.element.className = `inv-tooltip tier-${Math.min(5, Math.max(1, item.tier || 1))}`;
+    this.element.className = `inv-tooltip tier-${Math.min(5, Math.max(1, item.tier || rarityId))} rarity-${rarityId}`;
     this.element.innerHTML = `
       <div class="tt-head">
         <span class="tt-glyph">${itemGlyph(def, item.kind, item.slot)}</span>
         <div class="tt-title-wrap">
           <div class="tt-name">${item.name}${item.count > 1 ? ` ×${item.count}` : ''}</div>
-          <div class="tt-sub">${rarityLabel}${tierBadge ? ` · ${tierBadge}` : ''} · ${item.kind.toUpperCase()}</div>
+          <div class="tt-sub" style="color:${rarityDef.colorHex}">${rarityDef.label.toUpperCase()} · T${item.tier > 0 ? item.tier : rarityId} · ${item.kind.toUpperCase()}</div>
         </div>
       </div>
-      <div class="tt-tags">${slotTag}${classTag}${visTag}${firTag}</div>
+      <div class="tt-tags">${slotTag}${classTag}${visTag}${firTag}${pocketTag}</div>
       ${statRows.length > 0 ? `<div class="tt-stats">${statRows.join('')}</div>` : ''}
       ${durHtml}
       <div class="tt-meta">

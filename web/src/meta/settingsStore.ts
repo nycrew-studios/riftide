@@ -1,5 +1,34 @@
 import type { KeybindMap, UserSettings } from './types';
 
+export interface Epic11UserSettings extends UserSettings {
+  onboardingDismissed?: boolean;
+}
+
+export const ONBOARDING_DISMISSED_STORAGE_KEY = 'riftide.onboardingDismissed.v1';
+
+export function readOnboardingDismissed(settings?: UserSettings | null): boolean {
+  const fromSettings = (settings as Epic11UserSettings | null | undefined)?.onboardingDismissed;
+  if (typeof fromSettings === 'boolean') return fromSettings;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(ONBOARDING_DISMISSED_STORAGE_KEY) === '1';
+    }
+  } catch {
+    // Ignore storage access errors in headless/private contexts
+  }
+  return false;
+}
+
+export function writeOnboardingDismissed(dismissed: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(ONBOARDING_DISMISSED_STORAGE_KEY, dismissed ? '1' : '0');
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export const DEFAULT_KEYBINDS: KeybindMap = {
   moveUp: 'KeyW',
   moveDown: 'KeyS',
@@ -43,7 +72,7 @@ export function formatKeyCode(code: string): string {
   return code.toUpperCase();
 }
 
-export function createDefaultSettings(): UserSettings {
+export function createDefaultSettings(): Epic11UserSettings {
   return {
     keybinds: { ...DEFAULT_KEYBINDS },
     audio: {
@@ -63,14 +92,22 @@ export function createDefaultSettings(): UserSettings {
       highContrastHud: false,
       showDamageNumbers: true,
     },
+    onboardingDismissed: false,
   };
 }
 
-export function mergeSettings(base: UserSettings, patch: Partial<UserSettings>): UserSettings {
+export function mergeSettings(
+  base: UserSettings,
+  patch: Partial<Epic11UserSettings>
+): Epic11UserSettings {
+  const baseExt = base as Epic11UserSettings;
+  const onboardingDismissed =
+    patch.onboardingDismissed ?? baseExt.onboardingDismissed ?? false;
   return {
     keybinds: { ...base.keybinds, ...(patch.keybinds ?? {}) },
     audio: { ...base.audio, ...(patch.audio ?? {}) },
     graphics: { ...base.graphics, ...(patch.graphics ?? {}) },
     accessibility: { ...base.accessibility, ...(patch.accessibility ?? {}) },
+    onboardingDismissed,
   };
 }

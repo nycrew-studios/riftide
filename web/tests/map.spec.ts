@@ -2,12 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkMapInvariants, runWasmDashContainmentFuzz } from '../tools/check_map';
+import { getMapPolicy, normalizeMapId } from '../src/world/mapSwitcher';
 import type { CompiledVisualManifest, MapSource } from '../src/world/mapTypes';
 
 const WEB_ROOT = path.resolve(__dirname, '..');
 
 describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
-  for (const mapName of ['sunken_vault', 'citadel_grounds', 'rupture_camp'] as const) {
+  for (const mapName of [
+    'sunken_vault',
+    'citadel_grounds',
+    'rupture_camp',
+    'rupture_valley',
+    'obsidian_citadel',
+  ] as const) {
     it(`[${mapName}] passes visual-collision parity (<= 0.01m), doorway clearance (>= 2.4x), and inflated BFS reachability`, () => {
       const mapSource = JSON.parse(
         fs.readFileSync(path.join(WEB_ROOT, 'maps', `${mapName}.map.json`), 'utf8')
@@ -51,6 +58,53 @@ describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
       expect(fuzz.dashesRun).toBe(200);
       expect(fuzz.escapedCount).toBe(0);
       expect(fuzz.maxPillarOverlapM).toBeLessThanOrEqual(0.05);
+    });
+  }
+});
+
+describe('Epic 11: Macro Open-Entry Maps (220m+, POIs, SoloStarts, Policies & Staggered Tears)', () => {
+  for (const spec of [
+    {
+      mapName: 'rupture_valley' as const,
+      expectedTier: 'frontier',
+      verifiedRaiderRequired: false,
+      allowBotFill: true,
+      minSoloStarts: 24,
+    },
+    {
+      mapName: 'obsidian_citadel' as const,
+      expectedTier: 'high_risk',
+      verifiedRaiderRequired: true,
+      allowBotFill: false,
+      minSoloStarts: 12,
+    },
+  ]) {
+    it(`[${spec.mapName}] validates 220m+ footprint, 6-8 named POIs, staggered seams, soloStarts, and map policy`, () => {
+      expect(normalizeMapId(spec.mapName)).toBe(spec.mapName);
+      const mapSource = JSON.parse(
+        fs.readFileSync(path.join(WEB_ROOT, 'maps', `${spec.mapName}.map.json`), 'utf8')
+      ) as MapSource;
+      const visualJson = JSON.parse(
+        fs.readFileSync(path.join(WEB_ROOT, 'public', 'maps', `${spec.mapName}.visual.json`), 'utf8')
+      ) as CompiledVisualManifest;
+
+      const width = visualJson.bounds.maxX - visualJson.bounds.minX;
+      const height = visualJson.bounds.maxZ - visualJson.bounds.minZ;
+      expect(width).toBeGreaterThanOrEqual(220);
+      expect(height).toBeGreaterThanOrEqual(220);
+
+      expect(visualJson.pois?.length).toBeGreaterThanOrEqual(6);
+      expect(visualJson.pois?.length).toBeLessThanOrEqual(8);
+      expect(visualJson.soloStarts?.length).toBeGreaterThanOrEqual(spec.minSoloStarts);
+
+      const seamUnlocks = mapSource.seams.map((s) => s.unlockSec ?? 0);
+      expect(Math.max(...seamUnlocks)).toBeGreaterThan(Math.min(...seamUnlocks));
+
+      const policy = getMapPolicy(spec.mapName, visualJson);
+      expect(policy.tier).toBe(spec.expectedTier);
+      expect(policy.verifiedRaiderRequired).toBe(spec.verifiedRaiderRequired);
+      expect(policy.allowBotFill).toBe(spec.allowBotFill);
+      expect(policy.openGearEntry).toBe(true);
     });
   }
 });

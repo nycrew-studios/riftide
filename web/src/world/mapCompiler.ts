@@ -6,6 +6,7 @@ import type {
   CompiledVisualManifest,
   CompiledWallSegment,
   MapDoorwaySource,
+  MapPoiDef,
   MapSource,
 } from './mapTypes';
 import { resolveZoneMeta } from './mapZones';
@@ -517,10 +518,47 @@ export function compileMap(source: MapSource): {
     },
   };
 
-  // 8. Build CompiledVisualManifest
+  // 8. Validate optional soloStarts & POIs, then build CompiledVisualManifest
+  let soloStarts: Array<{ x: number; z: number; yawDeg: number; roomId?: number }> | undefined;
+  if (Array.isArray(source.soloStarts) && source.soloStarts.length > 0) {
+    soloStarts = source.soloStarts.map((seat, idx) => {
+      const sx = snapHalf(seat.x);
+      const sz = snapHalf(seat.z);
+      const yawDeg = Math.round(seat.yawDeg);
+      const seatRoom =
+        seat.roomId !== undefined
+          ? compiledRooms.find((r) => r.id === seat.roomId)
+          : compiledRooms.find((r) => sx >= r.minX && sx <= r.maxX && sz >= r.minZ && sz <= r.maxZ);
+      if (!seatRoom) {
+        throw new Error(`Map "${source.name}" soloStarts[${idx}] (${sx}, ${sz}) is outside every room`);
+      }
+      if (!seatClear(sx, sz, seatRoom)) {
+        throw new Error(
+          `Map "${source.name}" soloStarts[${idx}] (${sx}, ${sz}) violates wall/pillar clearance in room ${seatRoom.id}`
+        );
+      }
+      return { x: sx, z: sz, yawDeg, roomId: seatRoom.id };
+    });
+  }
+
+  let pois: MapPoiDef[] | undefined;
+  if (Array.isArray(source.pois) && source.pois.length > 0) {
+    const validRoomIds = new Set(compiledRooms.map((r) => r.id));
+    pois = source.pois.map((poi) => {
+      for (const rid of poi.roomIds) {
+        if (!validRoomIds.has(rid)) {
+          throw new Error(`Map "${source.name}" POI "${poi.id}" references invalid roomId ${rid}`);
+        }
+      }
+      return { ...poi, roomIds: [...poi.roomIds] };
+    });
+  }
+
   const visual: CompiledVisualManifest = {
     name: source.name,
     biome: source.biome ?? 'obsidian_citadel',
+    ...(source.metadata ? { metadata: { ...source.metadata } } : {}),
+    ...(pois ? { pois } : {}),
     tileSize,
     wallHeight,
     wallThickness,
@@ -532,6 +570,7 @@ export function compileMap(source: MapSource): {
     },
     playerStart: { ...source.playerStart },
     squadStarts: squadStarts.map((sq) => sq.map((s) => ({ x: s.x, z: s.z, yawDeg: s.yaw_deg }))),
+    ...(soloStarts ? { soloStarts } : {}),
     rooms: compiledRooms,
     floorTiles,
     wallSegments,

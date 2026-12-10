@@ -65,6 +65,8 @@
 #include "net/protocol.h"
 #include "net/transport.h"
 
+#include "combat/phase1_contract.h"
+
 #include <map>
 #include <set>
 #include <string>
@@ -75,7 +77,26 @@ namespace net {
 
 // ---- The lobby. ----
 
-// poses/net.json's "lobby" object: every key required, nothing else allowed. The join code is the server's own.
+struct QueueRule {
+	uint32_t squad_size = 0;      // max players per team/squad (1 = Solos, 3 = Trios)
+	uint32_t min_squads = 0;      // min teams required when bot_fill is disabled (0 = use squads)
+	uint32_t squads = 0;          // target teams per raid (12 = Solos, 5 = Trios)
+	uint32_t queue_wait_s = 0;    // timer limit before launching (0 = LobbyConfig::queue_wait_s)
+	uint32_t raid_duration_s = 0; // target match duration in seconds (720..900 for macro queues)
+	bool open_gear_entry = true;  // true = bypass gear brackets (Zero-to-Hero)
+	bool fill_squad = false;      // whether random squad fill is supported
+};
+
+struct LevelPolicy {
+	std::string tier;             // "frontier", "high_risk", or "legacy"
+	std::string queue;            // key into LobbyConfig::queues (e.g. "macro_solos", "macro_trios")
+	bool allow_bot_fill = true;   // Frontier allows off-peak bot-fill; High-Risk strictly refuses it
+	bool verified_raider_required = false;
+	bool open_gear_entry = true;
+	std::string floor;            // normalized map id passed to roster/client
+};
+
+// poses/net.json's "lobby" object: required core fields plus optional Epic 11 queue/policy maps.
 struct LobbyConfig {
 	uint32_t squads = 0;       // queued squads that start a raid at once; also the most a raid takes
 	uint32_t squad_size = 0;   // members a squad holds at most
@@ -89,9 +110,16 @@ struct LobbyConfig {
 	// one more bracket each side for every merge_s the queue has waited. No bounds: one bracket for all.
 	std::vector<int64_t> bracket_bounds;
 	uint32_t bracket_merge_s = 0;
+	bool open_gear_entry = false;
+	std::map<std::string, QueueRule> queues;
+	std::map<std::string, LevelPolicy> level_policies;
 };
 bool parse_lobby_config(std::string_view json_text, LobbyConfig &out, std::string &error);
 bool load_lobby_config(const std::string &path, LobbyConfig &out, std::string &error);
+bool resolve_queue_rule(const LobbyConfig &config, const std::string &preset, std::string &queue_id, QueueRule &out);
+const LevelPolicy *resolve_level_policy(const LobbyConfig &config, const std::string &preset);
+bool preset_allows_bot_fill(const LobbyConfig &config, const std::string &preset);
+bool preset_uses_open_gear_entry(const LobbyConfig &config, const std::string &preset);
 
 // A save's friends lists (#1269): names as the lobby canonicalised them, sorted.
 struct FriendLists {

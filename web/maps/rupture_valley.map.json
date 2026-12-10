@@ -1,150 +1,408 @@
 {
   "name": "rupture_valley",
-  "version": 1,
+  "version": 2,
   "biome": "obsidian_citadel",
+  "metadata": {
+    "tier": "frontier",
+    "verifiedRaiderRequired": false,
+    "allowBotFill": true,
+    "openGearEntry": true,
+    "targetPlayersSolos": 12,
+    "targetSquadsTrios": [
+      4,
+      5
+    ],
+    "targetDurationSec": [
+      720,
+      900
+    ]
+  },
+  "pois": [
+    {
+      "id": "rupture_heart_sanctum",
+      "name": "The Rupture Heart (Boss Sanctum)",
+      "category": "boss_sanctum",
+      "x": 0,
+      "z": 0,
+      "roomIds": [
+        0
+      ],
+      "lootTierHint": "Rare · Bellwarden Altar"
+    },
+    {
+      "id": "north_bell_chapel",
+      "name": "North Bell Chapel",
+      "category": "contested_vault",
+      "x": 0,
+      "z": -51,
+      "roomIds": [
+        12,
+        11
+      ],
+      "lootTierHint": "Magic–Rare"
+    },
+    {
+      "id": "south_bell_chapel",
+      "name": "South Bell Chapel",
+      "category": "contested_vault",
+      "x": 0,
+      "z": 51,
+      "roomIds": [
+        60,
+        59
+      ],
+      "lootTierHint": "Magic–Rare"
+    },
+    {
+      "id": "southeast_hollow_grove",
+      "name": "Southeast Hollow Grove",
+      "category": "flank_lane",
+      "x": 47,
+      "z": 47,
+      "roomIds": [
+        44
+      ],
+      "lootTierHint": "Uncommon–Rare"
+    },
+    {
+      "id": "northwest_hollow_grove",
+      "name": "Northwest Hollow Grove",
+      "category": "flank_lane",
+      "x": -47,
+      "z": -47,
+      "roomIds": [
+        92
+      ],
+      "lootTierHint": "Uncommon–Rare"
+    },
+    {
+      "id": "northeast_watchtower_keep",
+      "name": "Northeast Watchtower Keep",
+      "category": "contested_vault",
+      "x": 84,
+      "z": -88,
+      "roomIds": [
+        23,
+        24
+      ],
+      "lootTierHint": "Common–Rare · Early Tear"
+    },
+    {
+      "id": "southwest_watchtower_keep",
+      "name": "Southwest Watchtower Keep",
+      "category": "contested_vault",
+      "x": -84,
+      "z": 88,
+      "roomIds": [
+        71,
+        72
+      ],
+      "lootTierHint": "Common–Rare · Early Tear"
+    },
+    {
+      "id": "collapsed_rift_plaza",
+      "name": "Collapsed Rift Vault & Plazas",
+      "category": "extraction",
+      "x": 23,
+      "z": 0,
+      "roomIds": [
+        21,
+        45,
+        69,
+        93
+      ],
+      "lootTierHint": "Rare Vault · Late Central Tear"
+    }
+  ],
   "tileSize": 2,
   "wallHeight": 3.2,
   "wallThickness": 0.8,
   "gravityMps2": 9.81,
   "ringRadius": 0,
-  "raidPreset": "normal",
+  "raidPreset": "loop_test",
   "playerStart": {
-    "x": -45.5,
+    "x": 42.5,
     "z": -99,
     "yawDeg": 180,
-    "roomId": 2
+    "roomId": 8
   },
   "squadStarts": [
     [
       {
-        "x": -45.5,
+        "x": 42.5,
         "z": -99,
         "yawDeg": 180,
-        "roomId": 2
+        "roomId": 8
       },
-      {
-        "x": -42.5,
-        "z": -99,
-        "yawDeg": 180,
-        "roomId": 2
-      },
-      {
-        "x": -44,
-        "z": -97.5,
-        "yawDeg": 180,
-        "roomId": 2
-      },
-      {
-        "x": -44,
-        "z": -100.5,
-        "yawDeg": 180,
-        "roomId": 2
-      }
-    ],
-    [
       {
         "x": 45.5,
-        "z": 99,
-        "yawDeg": 0,
-        "roomId": 50
-      },
-      {
-        "x": 42.5,
-        "z": 99,
-        "yawDeg": 0,
-        "roomId": 50
+        "z": -99,
+        "yawDeg": 180,
+        "roomId": 8
       },
       {
         "x": 44,
+        "z": -97.5,
+        "yawDeg": 180,
+        "roomId": 8
+      },
+      {
+        "x": 44,
+        "z": -100.5,
+        "yawDeg": 180,
+        "roomId": 8
+      }
+    ],
+    [
+      {
+        "x": -42.5,
+        "z": 99,
+        "yawDeg": 0,
+        "roomId": 56
+      },
+      {
+        "x": -45.5,
+        "z": 99,
+        "yawDeg": 0,
+        "roomId": 56
+      },
+      {
+        "x": -44,
         "z": 97.5,
         "yawDeg": 0,
-        "roomId": 50
+        "roomId": 56
       },
       {
-        "x": 44,
+        "x": -44,
         "z": 100.5,
         "yawDeg": 0,
-        "roomId": 50
+        "roomId": 56
       }
     ],
     [
       {
-        "x": -99,
-        "z": 45.5,
-        "yawDeg": -90,
-        "roomId": 74
-      },
-      {
-        "x": -99,
+        "x": 99,
         "z": 42.5,
-        "yawDeg": -90,
-        "roomId": 74
-      },
-      {
-        "x": -97.5,
-        "z": 44,
-        "yawDeg": -90,
-        "roomId": 74
-      },
-      {
-        "x": -100.5,
-        "z": 44,
-        "yawDeg": -90,
-        "roomId": 74
-      }
-    ],
-    [
-      {
-        "x": 99,
-        "z": -1.5,
         "yawDeg": 90,
-        "roomId": 29
+        "roomId": 32
       },
       {
         "x": 99,
-        "z": 1.5,
+        "z": 45.5,
         "yawDeg": 90,
-        "roomId": 29
+        "roomId": 32
       },
       {
         "x": 97.5,
-        "z": 0,
+        "z": 44,
         "yawDeg": 90,
-        "roomId": 29
+        "roomId": 32
       },
       {
         "x": 100.5,
-        "z": 0,
+        "z": 44,
         "yawDeg": 90,
-        "roomId": 29
+        "roomId": 32
       }
     ],
     [
       {
-        "x": -42.5,
-        "z": 99,
-        "yawDeg": 0,
-        "roomId": 56
+        "x": -99,
+        "z": 1.5,
+        "yawDeg": -90,
+        "roomId": 77
       },
       {
-        "x": -45.5,
-        "z": 99,
-        "yawDeg": 0,
-        "roomId": 56
+        "x": -99,
+        "z": -1.5,
+        "yawDeg": -90,
+        "roomId": 77
       },
       {
-        "x": -44,
-        "z": 97.5,
-        "yawDeg": 0,
-        "roomId": 56
+        "x": -97.5,
+        "z": 0,
+        "yawDeg": -90,
+        "roomId": 77
       },
       {
-        "x": -44,
-        "z": 100.5,
-        "yawDeg": 0,
-        "roomId": 56
+        "x": -100.5,
+        "z": 0,
+        "yawDeg": -90,
+        "roomId": 77
+      }
+    ],
+    [
+      {
+        "x": 99,
+        "z": -45.5,
+        "yawDeg": 90,
+        "roomId": 26
+      },
+      {
+        "x": 99,
+        "z": -42.5,
+        "yawDeg": 90,
+        "roomId": 26
+      },
+      {
+        "x": 97.5,
+        "z": -44,
+        "yawDeg": 90,
+        "roomId": 26
+      },
+      {
+        "x": 100.5,
+        "z": -44,
+        "yawDeg": 90,
+        "roomId": 26
       }
     ]
+  ],
+  "soloStarts": [
+    {
+      "x": 56,
+      "z": -99,
+      "yawDeg": 180,
+      "roomId": 9
+    },
+    {
+      "x": -56,
+      "z": 99,
+      "yawDeg": 0,
+      "roomId": 57
+    },
+    {
+      "x": 99,
+      "z": -56,
+      "yawDeg": 90,
+      "roomId": 25
+    },
+    {
+      "x": -99,
+      "z": 56,
+      "yawDeg": -90,
+      "roomId": 73
+    },
+    {
+      "x": 32,
+      "z": -99,
+      "yawDeg": 180,
+      "roomId": 7
+    },
+    {
+      "x": -32,
+      "z": 99,
+      "yawDeg": 0,
+      "roomId": 55
+    },
+    {
+      "x": 99,
+      "z": -32,
+      "yawDeg": 90,
+      "roomId": 27
+    },
+    {
+      "x": -99,
+      "z": 32,
+      "yawDeg": -90,
+      "roomId": 75
+    },
+    {
+      "x": 12,
+      "z": -99,
+      "yawDeg": 180,
+      "roomId": 6
+    },
+    {
+      "x": -12,
+      "z": 99,
+      "yawDeg": 0,
+      "roomId": 54
+    },
+    {
+      "x": 99,
+      "z": 32,
+      "yawDeg": 90,
+      "roomId": 31
+    },
+    {
+      "x": 32,
+      "z": 99,
+      "yawDeg": 0,
+      "roomId": 51
+    },
+    {
+      "x": 99,
+      "z": 12,
+      "yawDeg": 90,
+      "roomId": 30
+    },
+    {
+      "x": 12,
+      "z": 99,
+      "yawDeg": 0,
+      "roomId": 52
+    },
+    {
+      "x": 99,
+      "z": -12,
+      "yawDeg": 90,
+      "roomId": 28
+    },
+    {
+      "x": -99,
+      "z": 12,
+      "yawDeg": -90,
+      "roomId": 76
+    },
+    {
+      "x": 99,
+      "z": 56,
+      "yawDeg": 90,
+      "roomId": 33
+    },
+    {
+      "x": 56,
+      "z": 99,
+      "yawDeg": 0,
+      "roomId": 49
+    },
+    {
+      "x": -12,
+      "z": -99,
+      "yawDeg": 180,
+      "roomId": 4
+    },
+    {
+      "x": -99,
+      "z": -12,
+      "yawDeg": -90,
+      "roomId": 78
+    },
+    {
+      "x": -32,
+      "z": -99,
+      "yawDeg": 180,
+      "roomId": 3
+    },
+    {
+      "x": -99,
+      "z": -32,
+      "yawDeg": -90,
+      "roomId": 79
+    },
+    {
+      "x": -56,
+      "z": -99,
+      "yawDeg": 180,
+      "roomId": 1
+    },
+    {
+      "x": -99,
+      "z": -56,
+      "yawDeg": -90,
+      "roomId": 81
+    }
   ],
   "rooms": [
     {
@@ -4729,7 +4987,8 @@
       "table": "chest_vault",
       "roomId": 21,
       "label": "Collapsed Rift Vault",
-      "rarity": "vault"
+      "rarity": "vault",
+      "lootTier": "rare"
     }
   ],
   "spawns": [
@@ -5313,25 +5572,31 @@
   ],
   "seams": [
     {
+      "x": 82,
+      "z": -93,
+      "yawDeg": 139,
+      "roomId": 23,
+      "label": "Northeast Watchtower Tear",
+      "tier": "early",
+      "unlockSec": 180
+    },
+    {
+      "x": -82,
+      "z": 93,
+      "yawDeg": 319,
+      "roomId": 71,
+      "label": "Southwest Watchtower Tear",
+      "tier": "early",
+      "unlockSec": 180
+    },
+    {
       "x": 23,
       "z": 23,
       "yawDeg": 45,
       "roomId": 45,
-      "label": "Southeast Rift"
-    },
-    {
-      "x": -23,
-      "z": 23,
-      "yawDeg": 315,
-      "roomId": 69,
-      "label": "Southwest Rift"
-    },
-    {
-      "x": -23,
-      "z": -23,
-      "yawDeg": 225,
-      "roomId": 93,
-      "label": "Northwest Rift"
+      "label": "Rupture Heart Central Tear",
+      "tier": "late",
+      "unlockSec": 420
     }
   ]
 }

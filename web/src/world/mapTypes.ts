@@ -1,6 +1,27 @@
 import type { ZoneType } from './mapZones';
 
 export type RoomRole = 'start' | 'fight' | 'tunnel' | 'side' | 'exit';
+export type MapTier = 'frontier' | 'high_risk';
+
+export interface MapMetadata {
+  tier: MapTier;
+  verifiedRaiderRequired: boolean;
+  allowBotFill: boolean;
+  openGearEntry?: boolean;
+  targetPlayersSolos?: number;
+  targetSquadsTrios?: [number, number];
+  targetDurationSec?: [number, number];
+}
+
+export interface MapPoiDef {
+  id: string;
+  name: string;
+  category: 'spawn_ring' | 'flank_lane' | 'contested_vault' | 'boss_sanctum' | 'reliquary' | 'extraction';
+  x: number;
+  z: number;
+  roomIds: number[];
+  lootTierHint: string;
+}
 
 export interface MapRoomSource {
   id: number;
@@ -51,6 +72,7 @@ export interface MapChestSource {
   roomId: number;
   label: string;
   rarity: 'common' | 'rare' | 'vault';
+  lootTier?: 'common' | 'uncommon' | 'magic' | 'rare' | 'mythic';
 }
 
 export interface MapSpawnSource {
@@ -71,6 +93,8 @@ export interface MapSeamSource {
   yawDeg: number;
   roomId: number;
   label: string;
+  tier?: 'early' | 'late';
+  unlockSec?: number;
 }
 
 export interface MapSquadSeatSource {
@@ -84,6 +108,8 @@ export interface MapSource {
   name: string;
   version: number;
   biome?: string;
+  metadata?: MapMetadata;
+  pois?: MapPoiDef[];
   tileSize: number;
   wallHeight: number;
   wallThickness: number;
@@ -92,6 +118,7 @@ export interface MapSource {
   raidPreset: string;
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
   squadStarts?: MapSquadSeatSource[][];
+  soloStarts?: MapSquadSeatSource[];
   rooms: MapRoomSource[];
   doorways: MapDoorwaySource[];
   pillars: MapPillarSource[];
@@ -155,12 +182,15 @@ export interface CompiledDoorway {
 export interface CompiledVisualManifest {
   name: string;
   biome?: string;
+  metadata?: MapMetadata;
+  pois?: MapPoiDef[];
   tileSize: number;
   wallHeight: number;
   wallThickness: number;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
   squadStarts: Array<Array<{ x: number; z: number; yawDeg: number }>>;
+  soloStarts?: Array<{ x: number; z: number; yawDeg: number; roomId?: number }>;
   rooms: CompiledRoom[];
   floorTiles: CompiledFloorTile[];
   wallSegments: CompiledWallSegment[];

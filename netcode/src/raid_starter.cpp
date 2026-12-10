@@ -148,6 +148,50 @@ std::vector<BotSeat> bot_seats(const std::string &poses_dir, const SaveRules &ru
 
 // The level a request plays and its floor (#1479): a preset's from the levels table (false: the table does not know
 // it), else net.json's level and the preset naming that file ("" when none does).
+std::string floor_name_of_preset(std::string_view preset) {
+	constexpr std::string_view kSolos = "_solos";
+	constexpr std::string_view kTrios = "_trios";
+	if (preset.size() > kSolos.size() && preset.substr(preset.size() - kSolos.size()) == kSolos) {
+		return std::string(preset.substr(0, preset.size() - kSolos.size()));
+	}
+	if (preset.size() > kTrios.size() && preset.substr(preset.size() - kTrios.size()) == kTrios) {
+		return std::string(preset.substr(0, preset.size() - kTrios.size()));
+	}
+	return std::string(preset);
+}
+
+bool load_visual_solo_starts(const std::string &poses_dir, const std::string &level_file,
+		std::vector<combat::RaidSpotDef> &out) {
+	out.clear();
+	constexpr std::string_view kArenaExt = ".arena.json";
+	if (level_file.size() <= kArenaExt.size() ||
+			level_file.substr(level_file.size() - kArenaExt.size()) != kArenaExt) {
+		return false;
+	}
+	const std::string visual_file = level_file.substr(0, level_file.size() - kArenaExt.size()) + ".visual.json";
+	std::string text;
+	std::string err;
+	if (!combat::read_text_file(poses_dir + "/../" + visual_file, text, err)) {
+		return false;
+	}
+	const json doc = json::parse(text, nullptr, false);
+	if (!doc.is_object() || !doc.contains("soloStarts") || !doc["soloStarts"].is_array()) {
+		return false;
+	}
+	for (const json &s : doc["soloStarts"]) {
+		if (s.is_object() && s.contains("x") && s.contains("z") && s["x"].is_number() && s["z"].is_number()) {
+			combat::RaidSpotDef spot;
+			spot.x = centimetres(s["x"].get<double>());
+			spot.z = centimetres(s["z"].get<double>());
+			spot.yaw_deg = s.contains("yawDeg") && s["yawDeg"].is_number()
+					? static_cast<int32_t>(std::llround(s["yawDeg"].get<double>()))
+					: 0;
+			out.push_back(spot);
+		}
+	}
+	return !out.empty();
+}
+
 bool level_of(const StarterConfig &config, const std::string &preset, std::string &level, std::string &floor) {
 	if (!preset.empty()) {
 		const auto it = config.levels.find(preset);
@@ -155,13 +199,13 @@ bool level_of(const StarterConfig &config, const std::string &preset, std::strin
 			return false;
 		}
 		level = it->second;
-		floor = preset;
+		floor = floor_name_of_preset(preset);
 		return true;
 	}
 	level = config.level;
 	const auto named = std::find_if(config.levels.begin(), config.levels.end(),
 			[&config](const auto &row) { return row.second == config.level; });
-	floor = named != config.levels.end() ? named->first : std::string();
+	floor = named != config.levels.end() ? floor_name_of_preset(named->first) : std::string();
 	return true;
 }
 
@@ -288,7 +332,16 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 	for (const RaidSquad &squad : request.squads) {
 		count += squad.names.size();
 	}
-	const size_t bots = size_t{request.bot_squads} * request.bot_squad_size;
+	LobbyConfig starter_policy;
+	std::string policy_err;
+	const bool has_policy_cfg = !setup_.poses_dir.empty() &&
+			load_lobby_config(setup_.poses_dir + "/net.json", starter_policy, policy_err);
+	const bool high_risk_floor = floor == "obsidian_citadel" ||
+			request.preset.rfind("obsidian_citadel", 0) == 0;
+	const bool bots_allowed = !high_risk_floor && (!has_policy_cfg || preset_allows_bot_fill(starter_policy, request.preset));
+	const uint32_t effective_bot_squads = bots_allowed ? request.bot_squads : 0;
+	const uint32_t effective_bot_squad_size = bots_allowed ? request.bot_squad_size : 0;
+	const size_t bots = size_t{effective_bot_squads} * effective_bot_squad_size;
 	std::vector<std::string> escrowed;
 	json players = json::array();
 	for (const RaidSquad &squad : request.squads) {
@@ -327,23 +380,52 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 		}
 	}
 	// #1019: bot squads after the people's teams, with no save, escrow or ticket the lobby hears of.
-	const std::vector<BotSeat> seats = bot_seats(setup_.poses_dir, saves_.rules(), seed, bots);
+	const std::vector<BotSeat> seats = bots > 0
+			? bot_seats(setup_.poses_dir, saves_.rules(), seed, bots)
+			: std::vector<BotSeat>{};
 	const std::string level_name = combat::bot_level_name(request.bot_level);
-	for (size_t k = 0; k < seats.size(); ++k) { // no "at": the raid stands each squad in a far room (start_raid_world)
-		players.push_back(json{{"name", seats[k].name}, {"ticket", new_ticket()},
-				{"team", request.squads.size() + 1 + k / request.bot_squad_size}, {"kind", seats[k].kind},
-				{"bot", level_name}, {"kit", true}});
-		raid.bots.insert(seats[k].name);
+	if (bots > 0 && effective_bot_squad_size > 0) {
+		for (size_t k = 0; k < seats.size(); ++k) { // no "at": the raid stands each squad in a far room (start_raid_world)
+			players.push_back(json{{"name", seats[k].name}, {"ticket", new_ticket()},
+					{"team", request.squads.size() + 1 + k / effective_bot_squad_size}, {"kind", seats[k].kind},
+					{"bot", level_name}, {"kit", true}});
+			raid.bots.insert(seats[k].name);
+		}
 	}
-	if (!entries.squad_starts.empty()) {
+	std::vector<combat::RaidSpotDef> solo_starts;
+	const bool all_solos = !request.squads.empty() && std::all_of(request.squads.begin(), request.squads.end(),
+			[](const RaidSquad &sq) { return sq.names.size() == 1; });
+	const bool is_solos_preset = request.preset.size() >= 6 &&
+			request.preset.substr(request.preset.size() - 6) == "_solos";
+	if ((is_solos_preset || (all_solos && request.squads.size() > entries.squad_starts.size())) &&
+			load_visual_solo_starts(setup_.poses_dir, level, solo_starts) &&
+			solo_starts.size() >= players.size()) {
+		size_t solo_idx = 0;
+		for (auto &player : players) {
+			if (player.value("bot", "").empty()) {
+				const auto &seat = solo_starts[solo_idx++];
+				player["at"] = json::array({seat.x, seat.z, seat.yaw_deg});
+			}
+		}
+	} else if (!entries.squad_starts.empty()) {
 		std::vector<size_t> occupied(entries.squad_starts.size(), 0);
 		for (auto &player : players) {
-			const size_t team = player.at("team").get<size_t>() - 1;
-			if (team >= occupied.size() || occupied[team] >= entries.squad_starts[team].size()) {
+			const size_t raw_team = player.at("team").get<size_t>() - 1;
+			size_t slot_team = raw_team;
+			if (raw_team >= occupied.size() && request.squads.size() > occupied.size()) {
+				for (size_t offset = 0; offset < occupied.size(); ++offset) {
+					const size_t candidate = (raw_team + offset) % occupied.size();
+					if (occupied[candidate] < entries.squad_starts[candidate].size()) {
+						slot_team = candidate;
+						break;
+					}
+				}
+			}
+			if (slot_team >= occupied.size() || occupied[slot_team] >= entries.squad_starts[slot_team].size()) {
 				refuse(request, escrowed, "no authored squad seat for " + player.at("name").get<std::string>());
 				return;
 			}
-			const auto &seat = entries.squad_starts[team][occupied[team]++];
+			const auto &seat = entries.squad_starts[slot_team][occupied[slot_team]++];
 			player["at"] = json::array({seat.x, seat.z, seat.yaw_deg});
 		}
 	}
@@ -372,7 +454,7 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 	setup_.log("raid " + std::to_string(raid.raid_id) + " start: " + (floor.empty() ? level : floor) + ", port " +
 			std::to_string(raid.port) + ", seed " +
 			std::to_string(seed) + ", " + names +
-			(bots > 0 ? "; " + std::to_string(request.bot_squads) + " bot squads (" + level_name + ")" : ""));
+			(bots > 0 ? "; " + std::to_string(effective_bot_squads) + " bot squads (" + level_name + ")" : ""));
 	raids_.push_back(std::move(raid));
 }
 

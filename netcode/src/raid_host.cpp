@@ -28,6 +28,8 @@ bool read_config_field(const nlohmann::json &raid, const char *key, uint32_t lo,
 
 constexpr uint32_t kRing = combat::kInputRing;
 constexpr uint64_t kUsPerSecond = 1000000;
+constexpr uint64_t kRevealCoalesceTicks = 15; // a non-urgent reveal or hide waits at most this long for its snapshot
+constexpr uint64_t kCulledResyncTicks = 60;   // culled mode: every peer gets a redacted snapshot at least this often
 
 #ifndef __EMSCRIPTEN__
 bool is_world_record_visible(
@@ -824,6 +826,10 @@ void RaidHost::send_ticks() {
 			apply_actor_visibility_linger(*world_, confirmed, eff_los, peer.has_visibility, peer.last_visibility,
 					peer.actor_vis_until, vis);
 			const bool has_new = !peer.has_visibility || visibility_has_new_reveals(peer.last_visibility, vis);
+			const bool has_lost = peer.has_visibility && visibility_has_actor_losses(peer.last_visibility, vis);
+			if (has_new || has_lost) {
+				peer.view_change_pending = true; // until a snapshot carries it, even past the coalesce window
+			}
 			const bool urgent = !peer.has_visibility || (has_new && is_urgent_reveal(*world_, peer.last_visibility, vis));
 			const bool seam_phase_changed = peer.has_seam_phase && [&] {
 				const combat::RaidState &rs = world_->raid_state();
@@ -834,10 +840,14 @@ void RaidHost::send_ticks() {
 				}
 				return false;
 			}();
-			const bool coalesced_due = has_new &&
-					(peer.last_reveal_snap_tick == 0 || confirmed >= peer.last_reveal_snap_tick + 15);
-			if (urgent || seam_phase_changed || coalesced_due || confirmed - peer.base > config_.resync_after_ticks) {
-				if (has_new && peer.has_visibility) {
+			const bool coalesced_due = peer.view_change_pending &&
+					(peer.last_reveal_snap_tick == 0 || confirmed >= peer.last_reveal_snap_tick + kRevealCoalesceTicks);
+			// The hash is off in culled mode, so this cadence is what bounds any drift (desync review C4).
+			const bool cadence_due = peer.snapshot_tick < 0 ||
+					confirmed >= static_cast<uint64_t>(peer.snapshot_tick) + kCulledResyncTicks;
+			if (urgent || seam_phase_changed || coalesced_due || cadence_due ||
+					confirmed - peer.base > config_.resync_after_ticks) {
+				if (peer.view_change_pending && peer.has_visibility) {
 					++counters_.reveal_snapshots;
 					peer.last_reveal_snap_tick = confirmed;
 				}
@@ -918,6 +928,8 @@ void RaidHost::send_ticks() {
 
 void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precomputed_vis) {
 	ByteWriter w;
+	PeerVisibility sent_vis;
+	bool culled = false;
 	write_id(w, MessageId::kSnapshot);
 #ifndef __EMSCRIPTEN__
 	if (config_.los_culling) {
@@ -965,8 +977,8 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 				st_ptr ? &sc.storeys : nullptr, active_objectives(*world_), active_skill_bar(*world_),
 				bt_ptr ? &sc.bots : nullptr, ar_ptr ? &sc.archer : nullptr, wa_ptr ? &sc.wander : nullptr,
 				active_passives(*world_), su_ptr ? &sc.statuses : nullptr);
-		peer.last_visibility = vis;
-		peer.has_visibility = true;
+		sent_vis = vis;
+		culled = true;
 	} else {
 		encode_snapshot(world_->state(), world_->raid_state(), world_->down_state(), world_->drops_state(),
 				world_->search_state(), w, active_storeys(*world_), active_objectives(*world_), active_skill_bar(*world_),
@@ -988,6 +1000,11 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 			peer.last_seam_phase[static_cast<size_t>(s)] = static_cast<uint8_t>(rs.seams[s].phase);
 		}
 		peer.has_seam_phase = true;
+		if (culled) { // only what reached the peer counts as seen (desync review C1)
+			peer.last_visibility = sent_vis;
+			peer.has_visibility = true;
+			peer.view_change_pending = false;
+		}
 	}
 }
 

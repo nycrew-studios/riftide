@@ -328,6 +328,15 @@ void compute_peer_visibility(const combat::World &world, int viewer_actor, const
 	}
 }
 
+bool visibility_has_actor_losses(const PeerVisibility &prev, const PeerVisibility &curr) {
+	for (int w = 0; w < combat::kActorMaskWords; ++w) {
+		if ((prev.actors.words[w] & ~curr.actors.words[w]) != 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool visibility_has_new_reveals(const PeerVisibility &prev, const PeerVisibility &curr) {
 	for (int w = 0; w < combat::kActorMaskWords; ++w) {
 		const uint32_t added = curr.actors.words[w] & ~prev.actors.words[w];

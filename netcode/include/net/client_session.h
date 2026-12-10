@@ -87,6 +87,9 @@ struct SinkFrame {
 	uint64_t confirmed_tick = 0;
 	uint64_t present_tick = 0;
 	const combat::State &state; // the predicted world after this advance
+	// A snapshot replaced the confirmed world up to this tick since the last frame (0: none). Ticks at or before it
+	// were never stepped, so an event predicted there can neither match nor be retracted (desync review H3).
+	uint64_t skipped_through = 0;
 };
 
 class EventSink {
@@ -223,6 +226,7 @@ private:
 	std::array<TickSlot, kRecordRing> ring_;
 	std::map<uint64_t, InputRecord> history_; // the local actor's records the host has not confirmed, by tick
 	uint64_t newest_confirmed_ = 0;           // the newest confirmed_through of any tick packet
+	uint64_t snapshot_skipped_through_ = 0;   // a mid-raid snapshot replaced the confirmed world to here (H3)
 	uint64_t present_ = 0;
 	uint64_t advances_ = 0;
 	uint64_t last_tick_packet_ = 0;  // the advance the newest tick packet arrived in

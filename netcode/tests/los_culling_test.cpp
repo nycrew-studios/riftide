@@ -592,4 +592,66 @@ TEST(LosCulling, PortalActivationBroadcastsChargingSnapshotAcrossWalls) {
 	EXPECT_EQ(bo.state.actors[0].active, 0) << "Ana must remain occluded even as seam 1 phase broadcasts";
 }
 
+// Desync review C4/C3: in culled mode the hash is off, so a client's drift (a ghost left running on latched
+// inputs, a refused teammate take, a spawn in another slot) only ends when a snapshot lands. Peers that ack every
+// tick never fall resync_after_ticks behind, so the host must still send each one a redacted snapshot at a steady
+// cadence (about once a second).
+TEST(LosCulling, AnAckingCulledPeerStillGetsAResyncSnapshotEverySecond) {
+	Roster roster;
+	roster.raid_id = 94;
+	roster.seed = 53;
+	roster.level = culling_level_json();
+	roster.texts = pose_texts();
+	roster.players.push_back({"ana", 1, 101, {}, combat::SpawnSpot{-14, -15.5f, 0}});
+	roster.players.push_back({"bo", 2, 202, {}, combat::SpawnSpot{-15, -42, 0}});
+
+	VirtualClock clock;
+	LoopNetwork net_loop(clock);
+	std::unique_ptr<LoopTransport> server_wire = net_loop.endpoint();
+	RaidConfig cfg = base_raid_config();
+	cfg.los_culling = true;
+	RaidHost host(*server_wire, cfg);
+	ASSERT_TRUE(server_wire->listen(7423));
+	std::string err;
+	ASSERT_TRUE(host.start(roster, err)) << err;
+
+	auto ana_ptr = std::make_unique<CulledTestClient>();
+	ana_ptr->wire = net_loop.endpoint();
+	ana_ptr->ticket = 101;
+	auto bo_ptr = std::make_unique<CulledTestClient>();
+	bo_ptr->wire = net_loop.endpoint();
+	bo_ptr->ticket = 202;
+	CulledTestClient &ana = *ana_ptr;
+	CulledTestClient &bo = *bo_ptr;
+	ana.peer = ana.wire->connect("loop", 7423);
+	bo.peer = bo.wire->connect("loop", 7423);
+	for (int i = 0; i < 10 && (!ana.has_snapshot || !bo.has_snapshot); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(ana.has_snapshot && bo.has_snapshot);
+	ana.send_loaded();
+	bo.send_loaded();
+	for (int i = 0; i < 10 && !host.stepping(); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(host.stepping());
+
+	const uint64_t before = ana.snapshots;
+	for (int i = 0; i < 150; ++i) {
+		InputRecord idle_a;
+		idle_a.tick = host.world().tick() + 2;
+		idle_a.actor = 0;
+		ana.send_input(host.world().tick(), idle_a);
+		InputRecord idle_b;
+		idle_b.tick = host.world().tick() + 2;
+		idle_b.actor = 1;
+		bo.send_input(host.world().tick(), idle_b);
+		step_both(clock, host, ana, bo);
+	}
+	// 150 ticks = 2.5 s: at least two cadence snapshots, and not one per tick.
+	EXPECT_GE(ana.snapshots - before, 2u);
+	EXPECT_LE(ana.snapshots - before, 4u);
+	EXPECT_EQ(ana.state.actors[1].active, 0) << "the cadence snapshot is still redacted";
+}
+
 } // namespace net

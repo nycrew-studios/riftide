@@ -156,7 +156,8 @@ int ClientSession::advance(const LocalInput &input) {
 	stats_.lead_ticks = static_cast<int64_t>(present_) - static_cast<int64_t>(newest_confirmed_ + clock_rtt_ticks() / 2);
 	stats_.window_ticks = present_ > confirmed_tick() ? present_ - confirmed_tick() : 0;
 	stats_.mismatches = counters_.mismatches;
-	sink_.deliver(SinkFrame{final_events, predicted, confirmed_tick(), present_, predicted_->state()});
+	sink_.deliver(SinkFrame{final_events, predicted, confirmed_tick(), present_, predicted_->state(), snapshot_skipped_through_});
+	snapshot_skipped_through_ = 0;
 	return steps;
 }
 
@@ -410,6 +411,9 @@ void ClientSession::on_snapshot(ByteReader &r) {
 		w->bots_restore(*bots); // #1019: and every bot brain, its draws and its raid loop where the host's are
 		w->archer_restore(*archer); // #1019: and every archer's camouflage and precision
 		w->wander_restore(*wander);
+	}
+	if (ready_) { // mid-raid: ticks up to this one are replaced, never stepped (desync review H3)
+		snapshot_skipped_through_ = std::max(snapshot_skipped_through_, state->tick);
 	}
 	if (!ready_) { // the join's snapshot: the game builds the floor before its loaded (#890)
 		transport_.set_timeout_ms(host_, kLoadingTimeoutMs);

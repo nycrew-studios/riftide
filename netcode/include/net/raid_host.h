@@ -244,6 +244,7 @@ private:
 		bool has_visibility = false;
 		uint64_t actor_vis_until[combat::kMaxActors] = {};
 		uint64_t last_reveal_snap_tick = 0;
+		bool view_change_pending = false; // a reveal or hide not yet carried by a snapshot (culled mode)
 		std::array<uint8_t, combat::kSeams> last_seam_phase{};
 		bool has_seam_phase = false;
 	};

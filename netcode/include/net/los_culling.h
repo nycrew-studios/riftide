@@ -86,6 +86,9 @@ void compute_peer_visibility(const combat::World &world, int viewer_actor, const
 
 // True if any actor, chest, body, corpse inventory, or ground pile transitioned from hidden -> visible.
 bool visibility_has_new_reveals(const PeerVisibility &prev, const PeerVisibility &curr);
+// True when an actor visible in `prev` is hidden in `curr`: its records stop, so the client must be told (a ghost
+// otherwise keeps running on its latched inputs).
+bool visibility_has_actor_losses(const PeerVisibility &prev, const PeerVisibility &curr);
 
 // Redacts non-visible enemies, unopened chest inventories, unsearched corpse inventories, and non-visible drops/piles
 // from mutable per-peer copies of the authoritative simulation states.

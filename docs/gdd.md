@@ -1,16 +1,16 @@
 # Riftide — Canonical Game Design Document (GDD)
 
-> **High Concept:** A cross-platform (**Web · Steam · iOS/Android**) top-down 3D PvEvP action-extraction game combining **MOBA champion combat, teamfights, and vision play** (*League of Legends*, *Dota 2*) with **high-stakes full-loot extraction, durability-driven player markets, and permanent Hideout progression** (*Escape from Tarkov*, *Arc Raiders*).
+> **High Concept:** A **PC-first (Steam · Web)** top-down 3D PvEvP action-extraction game combining **MOBA champion combat, teamfights, and vision play** (*League of Legends*, *Dota 2*) with **high-stakes full-loot extraction, death-driven gear turnover, and permanent Sanctuary progression** (*Escape from Tarkov*, *Arc Raiders*)—with **iOS/Android** deferred until the PC loop and dedicated touch ergonomics are proven.
 
 ---
 
 ## 1. Core Design Pillars
 
-1. **MOBA Readability & Skill Ceiling:** Fixed, iconic class kits with crisp telegraphs, line-of-sight Fog of War, and no hidden skill trees. Mechanical spacing, dodging, vision control, and squad focus-fire always beat raw stat-checking.
-2. **Thrilling Stakes Without Misery Spirals:** Dying costs your equipped loadout and backpack loot, creating genuine extraction heartbeat—while an infinite free Common starter kit, Safe Pocket, and unlooted-gear Insurance ensure you can always dive back in immediately.
-3. **Zero-Friction Class Switching (`1 Class = 1 Hero`):** One account owns every unlocked Hero Class backed by a **100% Shared Vault, Gold, and Hideout**. Looting an off-class Mythic weapon makes you excited to either play that class next raid or sell it on the Player Market.
-4. **Self-Sustaining Economy Without Mandatory Wipes:** Tarkov-style **Max-Durability Decay** permanently retires aging top-tier gear over time, keeping loot drops exciting and the **Player-to-Player Market** healthy forever—paired with **Voluntary Prestige Expeditions** instead of forced wipes.
-5. **Scalable by Construction:** Universal non-visual armor, dynamic 1-draw-call 3D weapons, deterministic C++20 WASM combat ([combat_core/](../combat_core)), and decoupled visual profiles ([asset_pipeline/style_bible.md](../asset_pipeline/style_bible.md)) let a compact team ship new Heroes, Maps, Perks, and Visual Themes rapidly.
+1. **MOBA Readability & Skill Ceiling:** Fixed, iconic class kits with crisp telegraphs, server-culled line-of-sight Fog of War, rarity-tinted visual gear cues, and no hidden skill trees. Mechanical spacing, dodging, vision control, and squad focus-fire always beat raw stat-checking.
+2. **Thrilling Stakes Without Misery Spirals:** Dying costs your equipped loadout and backpack loot, creating genuine extraction heartbeat—while an infinite free Common starter kit, Safe Pocket, and physical squad recovery ensure you can always dive back in immediately without pre-raid insurance chores.
+3. **Zero-Friction Class Switching (`1 Class = 1 Hero`):** One account owns every unlocked Hero Class backed by a **100% Shared Vault, Gold, and Sanctuary Hideout**. Looting an off-class Mythic weapon makes you excited to either play that class next raid or sell it on the Player Market.
+4. **Healthy Economy via Death-Only Durability & Soft Seasons:** Gear never degrades while you survive and win—items only lose **Durability Lives** when a wearer dies in raid, retiring after `3–4` PvP deaths. Paired with **3–4 Month Soft Seasons ("Rift Cycles")** that reset Vault gear, Gold, and the Market while keeping **Sanctuary Hideout, Class Mastery, and Cosmetics permanent**, every season launches fair without punishing casual progression.
+5. **Scalable by Construction:** Universal non-visual armor (with lightweight tier trim/aura cues), dynamic 1-draw-call 3D weapons, server-authoritative deterministic C++20 WASM combat ([combat_core/](../combat_core)), and decoupled visual profiles ([asset_pipeline/style_bible.md](../asset_pipeline/style_bible.md)) let a compact team ship new Heroes, Maps, Perks, and Seasons rapidly.
 
 ---
 
@@ -18,10 +18,10 @@
 
 ```mermaid
 flowchart LR
-    Sanctuary["Sanctuary (Hideout)\n• 1-Click Switch Hero Class\n• Equip from Shared Vault / Free Kit\n• Repair, Insure & Trade on Market"] --> Queue["Dive Into Rift\n• Open Gear Entry (Any Map)\n• Solos Queue OR Trios Queue\n• 21–30 Raiders · 15–20 Min Match"]
+    Sanctuary["Sanctuary (Hideout)\n• 1-Click Switch Hero Class\n• Equip from Shared Vault / Free Kit\n• Trade Extracted Loot on Market"] --> Queue["Dive Into Rift\n• Open Gear Entry (Any Map)\n• Solos (12) OR Trios (4–5 Squads)\n• 12–15 Raiders · 12–15 Min Match"]
     Queue --> Raid["Macro PvEvP Raid\n• Clear Camps, Chests & Bosses\n• MOBA Vision, Flanking & Teamfights\n• Contest Timed Extraction Tears"]
-    Raid -->|"Extract Alive"| Win["Post-Raid Settlement\n• Keep All Looted Gear & Relics\n• Full XP + Extraction Multiplier\n• Upgrade Hideout & List on Market"]
-    Raid -->|"Eliminated"| Loss["Fallen Settlement\n• Keep Safe Pocket + Partial XP\n• Unextracted Insured Gear Returns\n• Squadmates May Carry Your Gear Out"]
+    Raid -->|"Extract Alive"| Win["Post-Raid Settlement\n• Keep All Looted Gear (Extracted Tag)\n• Full XP + Extraction Multiplier\n• Upgrade Sanctuary & List on Market"]
+    Raid -->|"Eliminated"| Loss["Fallen Settlement\n• Keep Safe Pocket (Non-Extracted) + Partial XP\n• Dropped Gear Loses 1 Durability Life\n• Squadmates May Carry Your Gear Out"]
     Win --> Sanctuary
     Loss --> Sanctuary
 ```
@@ -34,8 +34,8 @@ flowchart LR
 * **Single Raider Identity:** Players have one account Callsign—no creating, naming, or deleting multiple alt character slots.
 * **Instant Hero Switching:** All launch classes (**Swordmaster**, **Ranger**, **Mage**) live in a 1-click Hero Switcher inside the Sanctuary. Future classes (*Assassin*, *Spearman*, etc.) plug straight into this roster.
 * **Shared vs. Per-Class State:**
-  * **Account-Shared:** Vault (Stash), Gold, Hideout station levels, Player Market listings, Faction Quests, Friends, and unlocked Cosmetic Skins.
-  * **Per-Class ("Mannequin" Persistence):** Currently equipped worn loadout + backpack, Class Mastery Level (`1 → 20`) & XP, and active `skinId`. Switching from Swordmaster to Mage swaps your active 3D hero without dumping your Swordmaster's equipped kit into the Vault.
+  * **Account-Shared:** Vault (Stash), Gold, Sanctuary Hideout station levels, Player Market listings, Seasonal Faction Quests, Friends, and unlocked Cosmetic Skins.
+  * **Per-Class ("Mannequin" Persistence):** Currently equipped worn loadout + Tactical Belt, Class Mastery Level (`1 → 20`) & XP, and active `skinId`. Switching from Swordmaster to Mage swaps your active 3D hero cleanly while depositing carried backpack loot into the Shared Vault (preventing off-class mule hoarding).
 
 ### 3.2 Fixed MOBA Ability Kits (No Skill Trees, No Blocking)
 * **100% Locked Class Kits:** Skill trees, shields, and `GUARD` blocking are retired. Every class has its complete combat kit unlocked at **Level 1** so raid #1 feels great and enemy silhouettes remain 100% predictable in PvP:
@@ -51,28 +51,29 @@ flowchart LR
 
 ### 3.3 Combat Pacing, TTK & The "Face-Check" Rule
 * **1v1 Duels (`~5–7 seconds`):** Long enough for spacing, dodging skillshots, baiting cooldowns, and outplaying higher-tier gear.
-* **3v1 Focus-Fire Collapse (`~2–3 seconds`):** Overextending alone through a choke or face-checking Fog of War into a coordinated 3-man combo is swiftly lethal. Positioning, line-of-sight (`World::line_clear()`), wall-occluded footstep audio, and Vision Flares are core survival tools.
-* **Downed State & Physical Squad Recovery:**
+* **3v1 Focus-Fire Collapse (`~2–3 seconds`):** Overextending alone through a choke or face-checking Fog of War into a coordinated 3-man combo is swiftly lethal. Positioning, line-of-sight (`World::line_clear()`), wall-occluded footstep audio, and **Level-1 accessible Vision Flares** are core survival tools.
+* **Downed State & Physical Squad Recovery / Friend Sharing:**
   * In Trios, fatal damage puts a player into a **Downed** state first (revivable by teammates if they win or smoke off the fight).
-  * **No Magic Soul Shards:** Once fully eliminated, all worn and carried items remain on the physical body. Surviving teammates can loot a friend's prized weapon into their own bag/hands (sacrificing personal carry space) to extract and hand it back next raid.
+  * **No Magic Soul Shards:** Once fully eliminated, all worn and carried items remain on the physical body. Surviving teammates can loot a friend's prized weapon into their own bag/hands (sacrificing personal carry space) to extract and hand it back next raid, or freely gift/share items with friends in raid.
+  * **Anti-Laundering Sharing Rule:** Gear looted *together inside the same raid* keeps the `Extracted` (Found-in-Raid) Market tag when the receiving friend extracts. Gear *brought in from a player's Vault* and dropped for a squadmate can be equipped and used freely, but loses the `Extracted` tag so it cannot be flipped on the Player Market.
 
 ---
 
-## 4. Gear, Unified Universal Armor, Perks & Durability
+## 4. Gear, Unified Universal Armor, Perks & Death-Only Durability
 
-### 4.1 Streamlined Equipment Loadout
-Character body appearance stays locked to the class silhouette + cosmetic `skinId`; **only the equipped Primary Weapon swaps visually in 3D**. Armor uses **one unified weight line** (no Light/Medium/Heavy sub-types) and no Relic/Trinket bloat:
+### 4.1 Streamlined Equipment Loadout & Visual Gear-Tier Readability
+Character body geometry stays locked to the class silhouette + cosmetic `skinId`, and **only the equipped Primary Weapon swaps in 3D**—while a **lightweight rarity-tinted trim/aura cue** (shoulder/collar trim or subtle belt glow plus an enemy nameplate tier pip) communicates equipped armor/gear tier at a glance for instant MOBA threat and loot readability. Armor uses **one unified weight line** (no Light/Medium/Heavy sub-types) and no Relic/Trinket bloat:
 
 | Slot Group | Count | Restriction | Details |
 |---|---:|---|---|
 | **Primary Weapon** | `1` | **Class-Unique** | 2H Greatswords (*Swordmaster*), Bows (*Ranger*), Staves (*Mage*). Swaps live in 3D (`handslot.r` / `handslot.l`). |
 | **Armor** | `4` | **Universal (All Classes)** | `Helmet`, `Chest-piece`, `Gloves`, `Boots`. Unified base mitigation per tier; differentiated by randomized Perks. |
-| **Tactical Belt** | `4` | **Universal (All Classes)** | Quick-use consumables & MOBA gadgets: Healing Potions, Stamina/Haste Stims, **Vision Flares** (reveal Fog of War), **Smoke Vials** (break LOS for revives/extracts). |
+| **Tactical Belt** | `4` | **Universal (All Classes)** | Quick-use consumables & MOBA gadgets unlocked from **Level 1**: Healing Potions, Stamina/Haste Stims, **Vision Flares** (reveal Fog of War), **Smoke Vials** (break LOS for revives/extracts). |
 | **Backpack** | Grid/Slots | **Universal** | Holds looted gear, valuables, consumables, and spare weapons. |
-| **Safe Pocket** | `1 → 3` | **Universal (No Gear)** | Upgraded via Hideout. Retains quest items, keys, valuables, and consumables on death. **Weapons and Armor cannot enter the Safe Pocket.** |
+| **Safe Pocket** | `1 → 3` | **Universal (No Gear)** | Upgraded via Sanctuary Hideout. Retains quest items, keys, valuables, and consumables on death, **but items saved via Safe Pocket on death lose their `Extracted` tag** (cannot be listed on the Player Market or turned in for extract-required quests). **Weapons and Armor cannot enter the Safe Pocket.** |
 
 ### 4.2 Rarity Tiers & Compressed Power Curve
-* **Skill > Gear Compression:** Raw base EHP/Damage scaling from **Common (T1)** to **Mythic (T5)** is capped within a **~25–30% total band**. Higher tiers excite players primarily through **Randomized Deterministic Perks** evaluated inside `combat_core`:
+* **Skill > Gear Compression:** Total effective combat power from **Common (T1)** to **Mythic (T5)** is tightly budgeted—base EHP/Damage scales within a **~25–30% total band**, and **Randomized Deterministic Perks** (evaluated inside `combat_core`) primarily shape build tempo and situational utility rather than creating runaway stat-checks. Mobility affixes (such as `+Move Speed` and `+Move Speed after Dodge`) carry strict per-character caps so ranged kiting never invalidates melee classes.
 
 | Tier | Rarity | Base Stat Step | Random Perks | Special Rule |
 |---:|---|---|---:|---|
@@ -82,73 +83,76 @@ Character body appearance stays locked to the class silhouette + cosmetic `skinI
 | **T4** | **Rare** (Purple) | `~1.21×` | `3` | Can roll conditional combat perks (e.g., post-dodge haste, cooldown cut). |
 | **T5** | **Mythic** (Gold/Crimson) | `~1.28×` (Cap) | `3 + 1 Signature` | Includes **1 Named MOBA-Item Passive** (e.g., *Spellblade*, *Phantom Step*, *Rift Executioner*). |
 
-* **Initial Core Perk Pool (~10–12 High-Impact Affixes):** `+Max Health`, `+Armor Rating`, `+Move Speed`, `+Stamina Max`, `+Stamina Regen`, `-Skill Cooldown %`, `+Light Attack Damage %`, `+Heavy Attack Damage %`, `+Life on Kill`, `+Move Speed after Dodge`. *(Tank vs. glass-cannon vs. ability-haste builds emerge naturally from perk rolls without armor sub-types.)*
+* **Initial Core Perk Pool (~10–12 High-Impact Affixes):** `+Max Health`, `+Armor Rating`, `+Move Speed` *(strictly capped)*, `+Stamina Max`, `+Stamina Regen`, `-Skill Cooldown %`, `+Light Attack Damage %`, `+Heavy Attack Damage %`, `+Life on Kill`, `+Move Speed after Dodge` *(capped duration)*. *(Tank vs. glass-cannon vs. ability-haste builds emerge naturally from perk rolls without armor sub-types.)*
 
-### 4.3 Tarkov-Style Gear Durability & Max-Durability Decay
-* **Why Durability Matters:** Prevents top players from hoarding one god-roll kit forever and continuously clears old items from the economy so the Player Market never hyper-inflates.
+### 4.3 Death-Only Gear Durability ("Durability Lives")
+* **Reward Surviving, Retire Fallen Gear:** Players are never taxed or punished for *using* their favorite Mythic while winning fights. Gear experiences **zero durability decay during normal PvE/PvP combat and successful extractions**.
 * **How It Works:**
-  1. Weapons and Armor start at `100 / 100` Durability and lose Current Durability when dealing/absorbing combat hits or dying.
-  2. Repairing between raids costs **Gold** and **permanently reduces Max Durability** *(e.g., `55 / 100` repairs to `86 / 86` → next cycle `72 / 72` → `54 / 54`)*.
-  3. Below low-durability thresholds, effectiveness degrades until the piece is worn out and **scrapped for a clean Gold refund**, forcing constant gear rotation.
+  1. Weapons and Armor spawn with **`3` or `4` Durability Lives** (e.g., `3 / 3` or `4 / 4`).
+  2. **Death-Only Loss:** An item loses **1 Durability Life** *only* when the player wearing it is **eliminated in a raid**—whether looted by a killer or carried out by a squadmate.
+  3. When an item loses its final life (`0` remaining) on death, it **shatters into a clean Gold scrap payout** rather than remaining lootable.
+  4. **Why This Works:** A god-roll Mythic lasts *indefinitely* in the hands of a skilled survivor (eliminating gear fear), yet naturally exits the economy after changing hands `3–4` times across PvP deaths—keeping loot drops and the Player Market healthy throughout each season.
 
 ---
 
-## 5. Death, Pure Insurance & Player-Driven Economy
+## 5. Death Floor, Found-in-Raid Rules & Player-Driven Economy
 
-### 5.1 Death & Pure Tarkov Insurance ("Rift Ward")
-* **Infinite Free Floor:** Any class entering a raid without a weapon/chest receives the free `0g` Common Charter Kit automatically—eliminating naked-run misery.
-* **Pre-Raid Insurance:** Players may pay **~15% of an item's Gold value** before diving to insure worn pieces:
-  * **Unextracted Only:** If you die to PvE, hide a piece, or your killer's bag is too full to carry your armor out, **unextracted insured items return to your Sanctuary mailbox** after raid settlement.
-  * **No Payout If Stolen:** If *any* rival player extracts with your insured item, **it is permanently theirs and Insurance returns nothing** (zero item duplication, zero inflation).
+### 5.1 Simple Death Floor (Zero Insurance Friction)
+* **No Pre-Raid Insurance:** Tarkov-style pre-raid insurance menus, mailbox wait timers, and Trios bush-hiding ("insurance fraud") are intentionally omitted.
+* **Three-Part Safety Floor:**
+  1. **Infinite Free Starter Kit:** Any class entering a raid without a weapon/chest receives the free `0g` Common Charter Kit automatically—eliminating naked-run misery.
+  2. **Safe Pocket (`1 → 3` slots):** Protects keys, consumables, and personal valuables on death (stripped of the `Extracted` Market tag).
+  3. **Physical Squad Recovery:** Surviving Trios teammates can carry a fallen friend's gear out of the raid (minus 1 Durability Life from the death) to hand back next match. Any gear left behind when the raid closes is permanently removed from the economy.
 
-### 5.2 Player-to-Player Market & Crafting-Free Economy
-* **No Multi-Material Crafting Bloat:** There is no complex salvage-and-craft ingredient matrix. Unwanted or worn-out gear simply sells to Merchants/Market or scraps directly for **Gold**.
-* **Authoritative Player Market:** Players list and buy random-perk armor, off-class Rare/Mythic weapons, keys, consumables, and Hideout upgrade valuables for Gold. Listing slot caps and transaction tax (`15% → 6%`) are governed by the player's **Trade Post** station in the Hideout.
-* **NPC Merchants:** Provide baseline potions/gadgets, gear repair, insurance, quest turn-ins, and **Class-Level Weapon Requisitions**.
+### 5.2 Found-in-Raid (`Extracted`) Tag, Player Market & Crafting-Free Economy
+* **No Multi-Material Crafting Bloat:** There is no complex salvage-and-craft ingredient matrix. Unwanted gear simply sells to Merchants/Market or scraps directly for **Gold**.
+* **`Extracted` (Found-in-Raid) Requirement:** Only items **extracted alive from a raid** retain the `Extracted` tag required to list on the **Player Market** or complete extract-required story quests. Items kept in a Safe Pocket upon death or brought into a raid from a player's Vault lose the `Extracted` tag—killing zero-risk suicide farming, Market flipping, and RMT laundering.
+* **Authoritative Player Market:** Verified Raider accounts list and buy `Extracted` random-perk armor, off-class Rare/Mythic weapons, keys, consumables, and Sanctuary upgrade valuables for Gold. Listing slot caps and transaction tax (`15% → 6%`) are governed by the player's **Trade Post** station in the Sanctuary.
+* **NPC Merchants:** Provide Level-1 access to baseline potions and tactical gadgets (Vision Flares, Smoke Vials), gear scrapping, quest turn-ins, and **Class-Level Weapon Requisitions** (up to Rare tier so Mythics stay exciting raid drops & Market chases).
 
 ---
 
 ## 6. Progression: Class Mastery, Sanctuary Hideout & Quests
 
-### 6.1 Class Mastery (`Level 1 → 20` Per Class — Zero PvP Stat Inflation)
-* Leveling a class **never** grants raw base HP or damage over a Level 1 player, and **looted/bought gear never has a level requirement to equip**.
+### 6.1 Class Mastery (`Level 1 → 20` Per Class — Permanent & Zero PvP Stat Inflation)
+* Leveling a class **never** grants raw base HP or damage over a Level 1 player, **never resets across Seasons**, and **looted/bought gear never has a level requirement to equip**.
 * Deterministic Raid XP ([combat_core/include/combat/progression.h](../combat_core/include/combat/progression.h)) rewards monster KOs, player takedowns, first-time chest/body loot, a **flat + percentage Extraction Bonus**, or partial kept XP (`~40%`) on death.
 * **Class Level Unlock Track:**
-  * **Lv 5 / 10 / 15 / 20:** Unlocks purchasing **Uncommon / Magic / Rare / Base-Mythic** weapons for that class directly from the Armory Merchant (giving reliable fallback access while raid drops & Market hold multi-perk god-rolls).
+  * **Lv 5 / 10 / 15:** Unlocks purchasing baseline **Uncommon / Magic / Rare** weapons for that class directly from the Armory Merchant (giving reliable fallback access while raid drops & Market hold multi-perk Rare/Mythic god-rolls).
   * **Even Levels:** Gold & consumable milestone caches + class emblems.
-  * **Lv 20 (Max Cap):** Unlocks the **Class Mastery Cosmetic Skin (`skinId`)** & Mastery Weapon Skin; overflow XP accrues unlimited **Champion Mastery Ranks**.
+  * **Lv 20 (Max Cap):** Unlocks the earnable-only **Class Mastery Cosmetic Skin (`skinId`)** & Mastery Weapon Skin; overflow XP accrues unlimited **Champion Mastery Ranks**.
 
-### 6.2 The Sanctuary (6-Station Crafting-Free Hideout)
-Your **Sanctuary** is your permanent, account-wide ratchet of progress. Stations upgrade using **Gold + Found-in-Raid Valuables / Boss Trophies** (stuffable into your Safe Pocket):
+### 6.2 The Sanctuary (Permanent 6-Station Crafting-Free Hideout)
+Your **Sanctuary** is your **permanent, account-wide ratchet of progress**—it **never resets between Seasons** and grants **zero direct PvP combat stats**. Stations upgrade using **Gold + Found-in-Raid Valuables / Boss Trophies**:
 
-| Hideout Station | Tiers | Permanent Account-Wide Benefit |
+| Hideout Station | Tiers | Permanent Account-Wide Benefit (Zero PvP Stat Creep) |
 |---|---:|---|
 | **1. The Vault** | `1 → 4` | Expands Shared Stash capacity (`60 → 100 → 150 → 220 slots`). |
-| **2. Ward Shrine** | `1 → 3` | Expands **Safe Pocket (`1 → 2 → 3 slots`)** and reduces Insurance fees/timers. |
-| **3. Armory Bench** | `1 → 3` | Reduces **Max-Durability loss per repair** (making prized Rare/Mythics last longer) + boosts scrap Gold return. |
+| **2. Ward Shrine** | `1 → 3` | Expands **Safe Pocket (`1 → 2 → 3 slots`)** and increases post-death kept XP (`40% → 48% → 55%`). |
+| **3. Armory Bench** | `1 → 3` | Boosts **Gold scrap return** on unwanted gear and discounts Armory Merchant requisitions. |
 | **4. Trade Post** | `1 → 3` | Unlocks concurrent **Player Market listing slots (`2 → 5 → 10`)** and lowers Market tax (`15% → 10% → 6%`). |
-| **5. Apothecary** | `1 → 3` | Unlocks & discounts Healing Potions, Stims, **Vision Flares**, and **Smoke Vials**. |
-| **6. Scout Roost** | `1 → 3` | Dispatches passive real-time NPC scavengers (`2h / 8h` timers) returning free consumables, valuables, and occasional gear drops. |
+| **5. Apothecary** | `1 → 3` | Discounts Healing Potions, Stims, **Vision Flares**, and **Smoke Vials** *(all unlocked at Level 1 for every player)*. |
+| **6. Scout Roost** | `1 → 3` | Dispatches passive real-time NPC scavengers (`2h / 8h` timers) returning non-Market consumables and Sanctuary upgrade curios. |
 
 ### 6.3 Story, Factions & High-Impact Quests
-* **World Premise:** The **Riftide** shattered reality into unstable 15–20 minute pocket ruins rich in relics and haunted by Rupture Revenants. Your Sanctuary sits on the fracture's rim.
+* **World Premise:** The **Riftide** shattered reality into unstable pocket ruins rich in relics and haunted by Rupture Revenants. Your Sanctuary sits on the fracture's rim.
 * **4 Faction Contacts (*Hades*-Style Concise Dialogue Beats):**
   1. *The Charter Warden* (order, Vault & Ward Shrine progression)
-  2. *The Foundry Smith* (weapons, Armory repair mastery, boss hunting)
+  2. *The Foundry Smith* (weapons, Armory Bench mastery, boss hunting)
   3. *The Rift Scholar* (lore anomalies, Apothecary gadgets, dungeon keys)
   4. *The Black-Market Broker* (Trade Post upgrades, PvP bounties, high-risk heists)
-* **In-Raid Story Quests:** Focus on interactive flashpoints (*"Activate the Sunken Bell Altar, survive the 20s acoustic wave, and extract with the Resonant Core"*) rather than tedious grind counters. Rewards grant **Merchant stock unlocks, Boss Keys, Hideout relics, and Skins**.
+* **In-Raid Story Quests:** Focus on interactive flashpoints (*"Activate the Sunken Bell Altar, survive the 20s acoustic wave, and extract alive with the Resonant Core"*) rather than tedious grind counters. Rewards grant **Merchant stock unlocks, Boss Keys, Sanctuary relics, and Skins**.
 
 ---
 
 ## 7. Macro Raid Maps, Matchmaking & Difficulty Escalation
 
 ### 7.1 Match Structure & Fair Queues
-* **Raid Duration:** **`15–20 minutes`** per match.
-* **Lobby Size:** **`21–30 players`** per raid (`combat_core` `kMaxPlayers = 32`).
+* **Raid Duration:** **`12–15 minutes`** per match.
+* **Lobby Size:** **`12–15 players`** per raid (`combat_core` supports `kMaxPlayers = 32` ceiling, tuned to `12–15` for fast queues and clean skirmish pacing without constant third-partying).
 * **Two Dedicated Queues:**
-  1. **Solos Queue:** `18–24` solo raiders (fair 1v1v1 tactical ecosystem).
-  2. **Trios Queue:** `7–10` squads of 3 (classic MOBA 3-man teamcomp skirmishes; supports squad-fill and deterministic bot-squad fill during off-peak concurrency).
+  1. **Solos Queue:** **`12` solo raiders** (clean 1v1 / 1v1v1 tactical ecosystem with breathing room between POIs).
+  2. **Trios Queue:** **`4–5` squads of 3 (`12–15` players)** (classic MOBA 3-man teamcomp skirmishes; supports squad-fill and optional off-peak bot-fill on Frontier maps only so High-Risk economies cannot be bot-farmed).
 
 ### 7.2 Open Gear Entry & Multi-POI Macro Maps
 * **Any Gear Allowed Anywhere:** Zero gear-score bans—preserving "Zero-to-Hero" giant-slayer jackpots and instant matchmaking. Natural economic gravity pulls Mythic squads toward harder maps where high-tier chests and Bosses justify the risk.
@@ -156,18 +160,40 @@ Your **Sanctuary** is your permanent, account-wide ratchet of progress. Stations
   * **6–8 Named POIs per Map:** Outer perimeter spawn camps, flanking jungle/ruin lanes with LOS blockers, mid-tier contested vaults, and a central high-danger Boss Sanctum.
   * **Staggered & Contested Extraction Tears:** Outer early tears vs. central/late channeled tears that emit localized audio/visual pulses while opening, inviting clutch last-stand teamfights.
 * **Map Difficulty Ladder:**
-  * **Frontier Maps** *(e.g., Sunken Ruins / Rupture Valley)*: Moderate PvE, accessible sightlines and extracts, Common–Magic heavy tables with central Rare chests.
-  * **High-Risk Maps** *(e.g., Obsidian Citadel)*: Lethal Rupture Revenant elite packs, tighter chokes, Keyed Reliquaries, and Pinnacle Vault Bosses dropping Rare & Mythic loot + T3 Hideout trophies.
+  * **Frontier Maps** *(e.g., Sunken Ruins / Rupture Valley)*: Open to all accounts (including free Web/Steam players), moderate PvE, accessible sightlines and extracts, Common–Magic heavy tables with central Rare chests.
+  * **High-Risk Maps** *(e.g., Obsidian Citadel)*: Requires a **Verified Raider** account; lethal Rupture Revenant elite packs, tighter chokes, Keyed Reliquaries, and Pinnacle Vault Bosses dropping Rare & Mythic loot + T3 Sanctuary trophies.
   * **Dynamic "Rift Storms" (Live Modifiers):** Rotating 45-minute map conditions (*Eclipse Fog* shrinking vision radius so Vision Flares shine, *Citadel Boss Awakening*, *Relic Surge*).
 
 ---
 
-## 8. Endgame & Live-Ops Retention (No Mandatory Wipes)
+## 8. Soft Seasons, Monetization & Anti-Cheat Integrity
 
-1. **Voluntary Prestige ("Rift Expeditions"):** No player is ever forcibly wiped. Once a player maxes core Hideout stations and reaches Lv 20 on a class, they can voluntarily donate an endgame stockpile to launch an **Expedition**—resetting their Vault & Hideout for permanent **Prestige Hero Skins, Nameplate Frames, Titles, and +1 Bonus Stash Tab**.
-2. **God-Roll Perk & Mythic Chase:** Hunting and trading 3-perk + Signature-Passive Mythic combinations to perfect distinct MOBA builds (*Cooldown-Reset Assassin Ranger*, *Juggernaut Frontline Mage*).
-3. **Keyed Pinnacle Bosses (PvEvP Flashpoints):** Multi-phase mechanical bosses requiring looted/bought Boss Sigils—fighting dodgeable boss patterns while guarding doorways against rival squads.
-4. **Horizontal Live-Ops Expansion:** Plug-and-play cadence of **New Hero Classes** (requiring only 1 hero rig + 5 weapon GLBs + 1 fixed kit), **New Maps**, **New Mythic Passives**, and **Cosmetic Skins**.
+### 8.1 Soft Seasonal Wipes ("Rift Cycles" — Every 3–4 Months)
+Rather than fracturing queues into separate Seasonal/Eternal servers or forcing casual players to re-grind their Sanctuary Hideout from scratch, Riftide runs unified **3–4 Month Rift Cycles**:
+
+| Resets Each Season (Fresh Economy & Wipe-Day Hype) | Stays Permanent Forever (Respects Player Time) |
+|---|---|
+| • Vault Gear & Equipped Loadouts<br>• Gold & Active Player Market Listings<br>• Seasonal Faction Quests & Competitive Rank | • **Sanctuary Hideout Stations** (all 6 station tiers)<br>• **Unlocked Hero Classes & Class Mastery (`1 → 20`)**<br>• **All Cosmetics, Mastery Skins, Prestige Titles & Season Rewards** |
+
+* **Why This Works:** Day 1 of every Season gives every player a fair, fresh-loot start and triggers major player-return spikes alongside a new Hero, Map, Rift Storm, or Mythic Passive set—while Death-Only Durability keeps the Market clean *within* the season and permanent Sanctuary/Mastery progression respects casual players' time.
+* **Optional Seasonal Prestige Milestones:** Players who complete endgame Seasonal Expeditions earn permanent **Prestige Skins, Nameplate Frames, and Titles** without deleting their Sanctuary.
+
+### 8.2 Fair Monetization (Zero Pay-to-Win)
+* **Strict No-P2W Pledge:** Riftide never sells Gold, combat gear, extra Safe Pocket slots, or power consumables.
+* **Revenue Pillars:**
+  1. **Seasonal Packs / Battle Pass (`~$10` per Rift Cycle):** Themed Hero Skins, Weapon Skins, Extraction Tear VFX, Emotes, Titles, and Sanctuary courtyard themes earned through play.
+  2. **Cosmetic Shop:** Curated Hero Skins (`skinId`), Weapon Skins, and VFX packs. **Class Lv 20 Mastery Skins** and **Seasonal Prestige Skins** remain strictly earnable in-game only.
+  3. **One-Time Verified Raider Pass (`~$10–$15`, optional F2P upgrade / Steam Verified path):** Unlocks High-Risk Maps, Player Market listings, and Seasonal Ranked (bundled with the current Season Pack), serving simultaneously as a clean monetization ramp and an anti-cheat/anti-RMT barrier while keeping Frontier maps free-to-try on Web and Steam.
+
+### 8.3 Competitive Integrity & Anti-Cheat Architecture
+1. **Server-Authoritative `combat_core`:** Clients transmit inputs only (movement, aim, ability triggers); the server executes deterministic `combat_core` ticks—preventing speedhacks, cooldown spoofing, damage manipulation, and item duplication across Web and Steam alike.
+2. **Server-Side LOS / Fog-of-War Culling:** The server uses `World::line_clear()` to withhold enemy coordinates and unopened container/body inventories until revealed by LOS, hearing radius, or Vision Flares—making wallhacks, ESP, and loot-radar impossible even in browser DevTools.
+3. **Anti-RMT & Account Friction:** High-Risk Maps and Player Market trading require a **Verified Raider** account; only `Extracted` items can be listed on the Market; Vault-brought gear shared with friends remains usable in combat without Market-laundering eligibility; server telemetry flags anomalous drop-trading patterns.
+
+### 8.4 Horizontal Endgame & Live-Ops Expansion
+1. **God-Roll Perk & Mythic Chase:** Hunting and trading `Extracted` 3-perk + Signature-Passive Mythic combinations each Season (*Cooldown-Reset Assassin Ranger*, *Juggernaut Frontline Mage*).
+2. **Keyed Pinnacle Bosses (PvEvP Flashpoints):** Multi-phase mechanical bosses requiring looted/bought Boss Sigils—fighting dodgeable boss patterns while guarding doorways against rival squads.
+3. **Plug-and-Play Seasonal Releases:** New Hero Classes (1 hero rig + 5 weapon GLBs + 1 fixed kit), New Macro Maps, New Mythic Passives, and New Rift Storms.
 
 ---
 
@@ -177,7 +203,7 @@ Locked baseline per [asset_pipeline/style_bible.md](../asset_pipeline/style_bibl
 
 * **Current Visual Pillars:**
   1. ***Death's Door* Sculptural Matte Geometry:** Broad beveled planes (`0.78–0.92` roughness), clean silhouettes at 80–150px, zero noisy micro-grit or heavy environment ink outlines.
-  2. ***Hades II × League's Summoner's Rift* Value Hierarchy:** Calm, low-contrast walkable ground planes so 30-player MOBA skillshots, `#EA665D` telegraphs, `#41D4D1` Rift tears, Mythic weapons, and Hero Skins pop instantaneously at 60 FPS across Web, Steam, and Mobile.
+  2. ***Hades II × League's Summoner's Rift* Value Hierarchy:** Calm, low-contrast walkable ground planes so MOBA skillshots, `#EA665D` telegraphs, `#41D4D1` Rift tears, rarity trim/aura gear cues, Mythic weapons, and Hero Skins pop instantaneously at 60 FPS across Steam and Web.
   3. ***Vaultbreakers* ~46° Framing & Real-Time LOS Fog of War:** Soft directional shadows + real-time wall/pillar occlusion shadows.
 * **Built-In Flexibility Contract (Easy Future Tone/Style Shifts):**
   * **Hot-Swappable Palettes & Shader Profiles:** Colors, lighting contrast, shadow tinting, and material families live in JSON configs (`palette_*.json`, `material_families_*.json`, `profiles_v2.json`) rather than baked textures.
@@ -191,13 +217,13 @@ Locked baseline per [asset_pipeline/style_bible.md](../asset_pipeline/style_bibl
 
 | Phase | Goal | Scope Shipped |
 |---|---|---|
-| **Phase 1: Core Loop Foundation** | Playable online MOBA-Extraction beta | • **Hero Roster (`account_classes`)** for `Swordmaster`, `Ranger`, `Mage` + 1-click switch + Shared Vault/Gold<br>• Fixed MOBA kits (retire skill tree) + infinite free Charter Kit<br>• `1 Weapon + 4 Unified Universal Armor + 4 Belt + 1 Safe Pocket`<br>• 5 Rarities (`Common..Mythic`), ~10 deterministic Perks, Durability & Max-Durability Repair Decay<br>• Pure Tarkov Insurance + Player-to-Player Market + Merchants<br>• `Solos` & `Trios` queues (`kMaxPlayers = 32`, `15–20 min` raids) across 2 open-entry maps (with bot-fill) |
-| **Phase 2: Sanctuary & Tactical Depth** | Mid-term retention & MOBA vision play | • **6-Station Hideout UI** (Vault, Ward Shrine `1→3` Safe Pocket, Armory Bench, Trade Post, Apothecary, Scout Roost)<br>• **Vision Flares** & **Smoke Vials** tactical belt gadgets<br>• **4 Faction Contacts** & interactive in-raid Quest chains + Class Lv `1→20` Merchant weapon unlocks |
-| **Phase 3: Macro Endgame & World Events** | Hour-100+ PvEvP replayability | • Expanded Named Mythic Passives & Keyed Pinnacle Boss Sanctums<br>• Rotating **Rift Storm** live map modifiers<br>• Walkable 3D Sanctuary courtyard with live DPS target dummy |
-| **Phase 4: Prestige & Live-Ops Scale** | Infinite non-wipe longevity | • **Voluntary Prestige Expeditions** & Class Lv 20 Mastery / Cosmetic Skins Locker<br>• Ongoing **New Hero Classes**, new Macro Maps, and High-Stakes Ranked Trials |
+| **Phase 1: Core Loop Foundation** | Playable online PC (Steam + Web) MOBA-Extraction beta | • **Hero Roster (`account_classes`)** for `Swordmaster`, `Ranger`, `Mage` + 1-click switch + Shared Vault/Gold<br>• Fixed MOBA kits (retire skill tree) + infinite free Charter Kit + **Level-1 Vision Flares & Smoke Vials**<br>• `1 Weapon + 4 Unified Universal Armor (with rarity trim/aura cue) + 4 Belt + 1 Safe Pocket`<br>• 5 Rarities (`Common..Mythic`), ~10 deterministic Perks (capped mobility), **Death-Only Durability Lives (`3–4`)**<br>• `Extracted` (Found-in-Raid) tag + Player-to-Player Market + Merchants + Server-side LOS culling<br>• `Solos (12)` & `Trios (4–5 squads)` queues (`12–15 min` raids) across 2 open-entry maps |
+| **Phase 2: Sanctuary & Progression** | Mid-term retention & Faction storytelling | • **Permanent 6-Station Sanctuary UI** (Vault, Ward Shrine `1→3` Safe Pocket, Armory Bench, Trade Post, Apothecary discounts, Scout Roost)<br>• **4 Faction Contacts** & interactive in-raid Quest chains + Class Lv `1→20` Merchant weapon unlocks & Mastery Skins<br>• **Verified Raider** account gate for High-Risk Maps & Market listings |
+| **Phase 3: Macro Endgame & World Events** | Hour-100+ PvEvP replayability | • Expanded Named Mythic Passives & Keyed Pinnacle Boss Sanctums<br>• Rotating **Rift Storm** live map modifiers<br>• Walkable 3D Sanctuary courtyard with live DPS target dummy & themes |
+| **Phase 4: Rift Cycles & Live-Ops Scale** | Sustainable seasonal cadence & platform expansion | • **3–4 Month Soft Seasons ("Rift Cycles")**, Season Packs, Cosmetic Shop & Seasonal Prestige Milestones<br>• Ongoing **New Hero Classes**, new Macro Maps, and High-Stakes Ranked Trials<br>• Optional **iOS/Android** evaluation with dedicated touch UX & input-fair matchmaking once PC loop is proven |
 
 ### 10.2 Canonical Data Schema Blueprint (Aligning Epic #9 / #23)
 Setting up this schema once in Phase 1 supports Phases 2–4 with zero breaking migrations:
-* **`accounts`:** `id (uuid PK)`, `callsign (citext UNIQUE)`, `gold (bigint)`, `stash_slots (int)`, `safe_pocket_slots (int)`, `hideout_stations (jsonb)`, `quest_state (jsonb)`, `unlocked_skins (text[])`, `prestige_rank (int)`, `active_class_id (text)`.
-* **`account_classes`:** `(account_id, class_id) PK` (`'sword' | 'archer' | 'wizard' | ...`), `level (1..20)`, `xp (bigint)`, `mastery_xp (bigint)`, `skin_id (text)`, `escrow_raid_id (uuid nullable)`.
-* **`inventory_items`:** `uid (uuid PK)`, `owner_id (uuid FK)`, `location ('stash' | 'market' | 'mailbox' | 'class_worn' | 'class_bag' | 'safe_pocket' | 'escrow')`, `class_id (text nullable)`, `slot_index (int)`, `def_id (text)`, `rarity (int 1..5)`, `durability (int)`, `max_durability (int)`, `perks (int[])`, `mythic_passive_id (int nullable)`, `insured (bool)`.
+* **`accounts`:** `id (uuid PK)`, `callsign (citext UNIQUE)`, `verified_raider (bool)`, `gold (bigint)`, `stash_slots (int)`, `safe_pocket_slots (int)`, `hideout_stations (jsonb)`, `quest_state (jsonb)`, `unlocked_skins (text[])`, `prestige_rank (int)`, `active_class_id (text)`, `season_id (text)`.
+* **`account_classes`:** `(account_id, class_id) PK` (internal IDs `'sword' | 'archer' | 'wizard' | ...` mapping to Swordmaster / Ranger / Mage), `level (1..20)`, `xp (bigint)`, `mastery_xp (bigint)`, `skin_id (text)`, `escrow_raid_id (uuid nullable)`.
+* **`inventory_items`:** `uid (uuid PK)`, `owner_id (uuid FK)`, `location ('stash' | 'market' | 'mailbox' | 'class_worn' | 'class_bag' | 'safe_pocket' | 'escrow')`, `class_id (text nullable)`, `slot_index (int)`, `def_id (text)`, `rarity (int 1..5)`, `lives_remaining (int)`, `max_lives (int)`, `extracted (bool)`, `perks (int[])`, `mythic_passive_id (int nullable)`.

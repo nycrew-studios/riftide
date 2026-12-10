@@ -654,4 +654,39 @@ TEST(LosCulling, AnAckingCulledPeerStillGetsAResyncSnapshotEverySecond) {
 	EXPECT_EQ(ana.state.actors[1].active, 0) << "the cadence snapshot is still redacted";
 }
 
+// Desync review C2: in-sim bots move only through their brain (World::run_bots), never through streamed records. A
+// snapshot that blanks a visible rival bot's brain froze it on the client. Visible bots keep their brain (the 1 s
+// culled resync bounds what it cannot see); hidden ones stay blank.
+TEST(LosCulling, AVisibleRivalBotKeepsItsBrainAndAHiddenOneDoesNot) {
+	combat::World world;
+	std::string err;
+	ASSERT_TRUE(load_raid_world(world, pose_texts(), culling_level_json(), 19, err)) << err;
+	const int ana = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-15.0f, -42.0f, 0});
+	const int seen_bot = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{-15.0f, -54.0f, 0});
+	const int hidden_bot = world.spawn("player", 3, combat::Loadout{}, combat::SpawnSpot{18.0f, -20.0f, 0});
+	ASSERT_TRUE(world.set_bot(seen_bot, 1));
+	ASSERT_TRUE(world.set_bot(hidden_bot, 1));
+	ASSERT_TRUE(world.step());
+	const int seen_slot = world.state().actors[seen_bot].player_slot;
+	const int hidden_slot = world.state().actors[hidden_bot].player_slot;
+	ASSERT_NE(world.bots_state().players[seen_slot].bot, 0);
+	ASSERT_NE(world.bots_state().players[hidden_slot].bot, 0);
+
+	LosCullingConfig cfg;
+	PeerVisibility vis;
+	compute_peer_visibility(world, ana, cfg, vis, 1);
+	ASSERT_TRUE(vis.actors.test(seen_bot));
+	ASSERT_FALSE(vis.actors.test(hidden_bot));
+
+	combat::State st = world.state();
+	combat::RaidState rs = world.raid_state();
+	combat::DownState ds = world.down_state();
+	combat::DropsState dr = world.drops_state();
+	combat::SearchState se = world.search_state();
+	combat::BotsState bots = world.bots_state();
+	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se, nullptr, &bots);
+	EXPECT_NE(bots.players[seen_slot].bot, 0) << "a visible rival bot must keep moving on the client";
+	EXPECT_EQ(bots.players[hidden_slot].bot, 0) << "a hidden bot's brain stays redacted";
+}
+
 } // namespace net

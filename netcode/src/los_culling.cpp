@@ -479,7 +479,9 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 				std::fill_n(raid.players[p].bag, combat::kMaxBagSlots, combat::ItemRef{});
 			}
 
-			if (bots && (!actor_visible || !same_team)) {
+			// A visible bot keeps its brain, rival or not: bots move only through it, so blanking it froze them on the
+			// client (desync review C2). The culled resync bounds what the brain cannot see from here.
+			if (bots && !actor_visible) {
 				bots->players[p] = combat::BotPlayer{};
 				bots->raid[p] = combat::BotRaid{};
 				bots->cast[p] = combat::BotCast{};

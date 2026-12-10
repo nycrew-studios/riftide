@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -25,6 +26,11 @@ net::BridgeTransport g_bridge;
 std::unique_ptr<net::EventLedger> g_ledger;
 std::unique_ptr<net::ClientSession> g_session;
 bool g_synced_roster = false;
+// Desync review M4: with LOS culling, players hidden at the join's snapshot are inactive there, so the roster read
+// "player" / not-a-bot for them. Re-read it whenever a later snapshot lands, keeping what was last seen of an actor
+// that is hidden at that moment.
+uint64_t g_roster_snapshots = 0;
+std::map<int, std::pair<std::string, bool>> g_roster_seen; // actor -> (kind name, is_bot), last seen active
 
 net::BridgeOutbound g_cur_out;
 std::vector<uint8_t> g_codec_buf;
@@ -63,14 +69,20 @@ void sync_online_world_binding() {
 	for (const net::RaidPlayer &rp : h.players) {
 		std::string kind_name = "player";
 		bool is_bot = false;
+		const auto seen = g_roster_seen.find(rp.actor);
+		if (seen != g_roster_seen.end()) {
+			kind_name = seen->second.first;
+			is_bot = seen->second.second;
+		}
 		if (rp.actor >= 0 && rp.actor < st.actor_count && st.actors[rp.actor].active) {
 			const int k = st.actors[rp.actor].kind;
 			if (k >= 0 && k < static_cast<int>(kinds.size())) {
 				kind_name = kinds[k].name;
 			}
-		}
-		if (rp.slot >= 0 && rp.slot < combat::kMaxPlayers) {
-			is_bot = w.bots_state().players[rp.slot].bot != 0;
+			if (rp.slot >= 0 && rp.slot < combat::kMaxPlayers) {
+				is_bot = is_bot || w.bots_state().players[rp.slot].bot != 0;
+			}
+			g_roster_seen[rp.actor] = {kind_name, is_bot};
 		}
 		roster.push_back(cc_wasm::RosterEntry{
 				rp.actor,
@@ -84,6 +96,7 @@ void sync_online_world_binding() {
 	}
 	cc_wasm::set_online_world(&w, &g_session->confirmed_world(), h.actor, h.player_slot, roster);
 	g_synced_roster = true;
+	g_roster_snapshots = g_session->counters().snapshots;
 }
 
 } // namespace
@@ -349,6 +362,8 @@ CC_EXPORT int cc_net_raid_join(const char *host, int port, const char *ticket_st
 	g_ledger.reset();
 	g_bridge.reset();
 	g_synced_roster = false;
+	g_roster_snapshots = 0;
+	g_roster_seen.clear();
 	g_last_retracts = 0;
 
 	g_ledger = std::make_unique<net::EventLedger>(ecfg);
@@ -420,7 +435,7 @@ CC_EXPORT int cc_net_raid_advance(
 
 	const int stepped = g_session->advance(in);
 	if (g_session->ready()) {
-		if (!g_synced_roster) {
+		if (!g_synced_roster || g_session->counters().snapshots != g_roster_snapshots) {
 			sync_online_world_binding();
 		}
 		const std::vector<net::DeliveredEvent> delivered = g_ledger->drain();

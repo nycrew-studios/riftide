@@ -1049,7 +1049,8 @@ export class RaidHud {
       const rows = isMoba
         ? [
             ['RMB', 'Move / Target'],
-            ['A', 'Auto-Attack Nearest'],
+            ['LMB', 'Attack (on cursor)'],
+            ['A', 'Attack-Move on Cursor'],
             ['Q W E R', 'Combat Skills'],
             ['1–5', 'Consumables'],
             ['S', 'Stop Movement'],
@@ -1074,7 +1075,7 @@ export class RaidHud {
         )
         .join('');
       this.skillBarHint.innerHTML = isMoba
-        ? `<strong>RMB</strong> Move / Target · <strong>A</strong> Auto-Nearest · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
+        ? `<strong>RMB</strong> Move · <strong>LMB</strong> Attack · <strong>A</strong> Attack-Move · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
         : `<strong>WASD</strong> Move · <strong>LMB</strong> Light · <strong>RMB</strong> Heavy · <strong>F</strong> Chests & Loot`;
     }
 

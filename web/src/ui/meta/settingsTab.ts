@@ -94,7 +94,7 @@ export class SettingsTabView {
     schemeSel.className = 'meta-select';
     schemeSel.id = 'settings-control-scheme';
     for (const o of [
-      { val: 'moba', text: 'MOBA Point & Click (RMB Move/AA · QWER)' },
+      { val: 'moba', text: 'MOBA Point & Click (RMB Move · LMB Attack · QWER)' },
       { val: 'wasd', text: 'Classic WASD (WASD Move · LMB/RMB · QER)' },
     ]) {
       const opt = document.createElement('option');

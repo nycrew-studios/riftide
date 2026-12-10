@@ -206,7 +206,7 @@ export class MobaController {
   /**
    * League Right-Click (strictly Move / Auto-Attack — never opens chests or loot; use dedicated F key!):
    * - RMB on Enemy -> Lock target & chase into auto-attack range
-   * - Shift + RMB on Ground -> Attack-Move toward clicked ground point
+   * - Shift + RMB on Ground -> Attack-Move on Cursor (issueAttackOnCursor), as LMB
    * - RMB on Ground -> Walk to clicked ground point
    */
   issueRightClick(
@@ -226,11 +226,7 @@ export class MobaController {
     }
 
     if (attackMoveModifier) {
-      this.orderKind = 'attack_move';
-      this.targetActorId = null;
-      this.destX = worldX;
-      this.destZ = worldZ;
-      return this.emitPulse('attack_move', worldX, worldZ);
+      return this.issueAttackOnCursor(worldX, worldZ, ctx);
     }
 
     this.orderKind = 'move';
@@ -299,6 +295,33 @@ export class MobaController {
     return null;
   }
 
+  /**
+   * League Attack-Move on Cursor (plain LMB, A + LMB, and the A key at the cursor):
+   * - an enemy under the cursor -> lock it and attack;
+   * - else, of the enemies already in auto-attack range (with a clear shot), the one closest to the cursor, so a
+   *   click picks the target you meant rather than whatever stands nearest the hero;
+   * - else march toward the cursor in attack-move stance, attacking the first enemy that comes in range.
+   */
+  issueAttackOnCursor(worldX: number, worldZ: number, ctx: MobaWorldContext): MobaClickPulse {
+    this.attackMoveArmed = false;
+    this.stuckSec = 0;
+
+    const target =
+      this.pickHostileAt(worldX, worldZ, ctx.actors, ctx.hero.id, ctx.heroTeam) ??
+      this.findHostileInRangeNearest(ctx, worldX, worldZ);
+    if (target) {
+      this.orderKind = 'attack_target';
+      this.targetActorId = target.id;
+      return this.emitPulse('attack', target.x, target.z, target.id);
+    }
+
+    this.orderKind = 'attack_move';
+    this.targetActorId = null;
+    this.destX = worldX;
+    this.destZ = worldZ;
+    return this.emitPulse('attack_move', worldX, worldZ);
+  }
+
   /** Confirmed Attack-Move command toward a world point. */
   issueAttackMove(worldX: number, worldZ: number, ctx: MobaWorldContext): MobaClickPulse {
     this.attackMoveArmed = false;
@@ -332,14 +355,20 @@ export class MobaController {
   }
 
   private findNearestHostileInRange(ctx: MobaWorldContext): ActorSnapshot | null {
+    return this.findHostileInRangeNearest(ctx, ctx.hero.x, ctx.hero.z);
+  }
+
+  /** Of the live hostiles in auto-attack range with a clear shot, the one nearest (x, z). */
+  private findHostileInRangeNearest(ctx: MobaWorldContext, x: number, z: number): ActorSnapshot | null {
     const baseRange = getAutoAttackRange(ctx.heroClass);
     let best: ActorSnapshot | null = null;
     let bestDist = Infinity;
     for (const a of ctx.actors) {
       if (!isLiveHostile(a, ctx.hero.id, ctx.heroTeam)) continue;
-      const dist = Math.hypot(a.x - ctx.hero.x, a.z - ctx.hero.z);
-      const effectiveRange = baseRange + getActorTargetPadding(a);
-      if (dist <= effectiveRange && dist < bestDist && this.hasClearShot(ctx, a)) {
+      const fromHero = Math.hypot(a.x - ctx.hero.x, a.z - ctx.hero.z);
+      if (fromHero > baseRange + getActorTargetPadding(a)) continue;
+      const dist = Math.hypot(a.x - x, a.z - z);
+      if (dist < bestDist && this.hasClearShot(ctx, a)) {
         best = a;
         bestDist = dist;
       }

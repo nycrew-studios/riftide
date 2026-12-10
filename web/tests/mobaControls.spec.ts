@@ -178,6 +178,41 @@ describe('MOBA Point-and-Click Controls (League-style)', () => {
     expect(resume.moveX).toBeCloseTo(1, 3);
   });
 
+  it('LMB / A attack on the cursor: the enemy under it, else the in-range one nearest it, else attack-move there', () => {
+    const ctrl = new MobaController();
+    const ranger = makeActor({ id: 1, team: 0, kind: 'z_archer', x: 0, z: 0 });
+    const near = makeActor({ id: 4, team: 1, kind: 'remnant_skirmisher', x: 4, z: 0 });
+    const aimed = makeActor({ id: 5, team: 1, kind: 'remnant_skirmisher', x: -7, z: 0 });
+    const far = makeActor({ id: 6, team: 1, kind: 'remnant_skirmisher', x: 30, z: 0 });
+    const ctx = makeCtx(ranger, [near, aimed, far]);
+
+    // Clicking right on an enemy attacks that one, even out of range (it chases)
+    expect(ctrl.issueAttackOnCursor(30, 0, ctx).targetId).toBe(6);
+    expect(ctrl.getOrderKind()).toBe('attack_target');
+
+    // Clicking open ground west: of the two in range, the one nearest the cursor, not the one nearest the hero
+    const pulse = ctrl.issueAttackOnCursor(-9, 1.5, ctx);
+    expect(pulse.kind).toBe('attack');
+    expect(pulse.targetId).toBe(5);
+    const shot = ctrl.computeSteering(ctx, 0);
+    expect(shot.autoAttack).toBe(true);
+    expect(shot.lockedTargetId).toBe(5);
+
+    // Nothing in range: march toward the click in attack-move stance
+    near.ko = true;
+    near.hp = 0;
+    aimed.ko = true;
+    aimed.hp = 0;
+    const march = ctrl.issueAttackOnCursor(0, 12, ctx);
+    expect(march.kind).toBe('attack_move');
+    expect(ctrl.getOrderKind()).toBe('attack_move');
+    expect(ctrl.computeSteering(ctx, 0).moveZ).toBeCloseTo(1, 3);
+
+    // Shift + RMB on ground is the same order
+    const shiftRmb = ctrl.issueRightClick(0, -12, ctx, true);
+    expect(shiftRmb.kind).toBe('attack_move');
+  });
+
   it('A key (issueAttackNearest) immediately auto-attacks the nearest target, or chases if out of range', () => {
     const ctrl = new MobaController();
     const ranger = makeActor({ id: 1, team: 0, kind: 'z_archer', x: 0, z: 0 });

@@ -987,7 +987,7 @@ async function bootstrap(): Promise<void> {
     if (showToast) {
       showBanner(
         scheme === 'moba'
-          ? 'CONTROLS · MOBA (RMB MOVE/AA · QWER · 1–5)'
+          ? 'CONTROLS · MOBA (RMB MOVE · LMB ATTACK · QWER · 1–5)'
           : 'CONTROLS · CLASSIC WASD (WASD · LMB/RMB · 1–5)',
         1.8
       );

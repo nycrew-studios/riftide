@@ -286,20 +286,23 @@ export class UnifiedInput {
           if (!this.raycastGround(camera, this.clickNdc, planeY, this.clickVec)) continue;
           if (click.button === 2) {
             this.moba.issueRightClick(this.clickVec.x, this.clickVec.z, mobaCtx, click.shift);
-          } else if (click.button === 0 && this.moba.isAttackMoveArmed()) {
-            this.moba.issueAttackMove(this.clickVec.x, this.clickVec.z, mobaCtx);
+          } else if (click.button === 0) {
+            // League LMB: attack-move on cursor, armed by A or not (an enemy under it is attacked outright)
+            this.moba.issueAttackOnCursor(this.clickVec.x, this.clickVec.z, mobaCtx);
           }
         }
         this.pendingMobaClicks.length = 0;
       }
 
-      // Process `A` (Quick Attack Nearest Target) immediately on the same tick
+      // `A` (quick attack-move) on the same tick: on the cursor, as League's Attack Move on Cursor, so it takes the
+      // enemy you point at rather than whichever stands nearest; with no cursor, the nearest enemy
       if (this.pendingMobaAttackNearest) {
         this.pendingMobaAttackNearest = false;
-        this.moba.issueAttackNearest(
-          mobaCtx,
-          hasCursorWorld ? { x: this.hitVec.x, z: this.hitVec.z } : undefined
-        );
+        if (hasCursorWorld) {
+          this.moba.issueAttackOnCursor(this.hitVec.x, this.hitVec.z, mobaCtx);
+        } else {
+          this.moba.issueAttackNearest(mobaCtx);
+        }
       }
 
       // Holding RMB on ground continuously steers toward cursor (classic LoL hold-to-move)

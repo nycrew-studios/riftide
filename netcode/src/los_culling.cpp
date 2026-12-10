@@ -534,10 +534,18 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 			// A visible rival keeps its bag: its carry weight sets its speed and its potions its heals, both of which
 			// the client re-simulates (desync review C4).
 
-			// A visible bot keeps its brain, rival or not: bots move only through it, so blanking it froze them on the
-			// client (desync review C2). The culled resync bounds what the brain cannot see from here.
-			if (bots && !actor_visible) {
+			// The host runs every bot's brain in a culled raid and streams its inputs (culling hardening), so a peer
+			// needs none of it, and its target, memory and goal would tell of what the peer cannot see. A visible bot
+			// keeps only who it is (the roster reads it).
+			if (bots) {
+				const combat::BotPlayer who = bots->players[p];
 				bots->players[p] = combat::BotPlayer{};
+				if (actor_visible) {
+					bots->players[p].bot = who.bot;
+					bots->players[p].level = who.level;
+					bots->players[p].actor = who.actor;
+					bots->players[p].generation = who.generation;
+				}
 				bots->raid[p] = combat::BotRaid{};
 				bots->cast[p] = combat::BotCast{};
 			}

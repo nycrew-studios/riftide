@@ -654,10 +654,9 @@ TEST(LosCulling, AnAckingCulledPeerStillGetsAResyncSnapshotEverySecond) {
 	EXPECT_EQ(ana.state.actors[1].active, 0) << "the cadence snapshot is still redacted";
 }
 
-// Desync review C2: in-sim bots move only through their brain (World::run_bots), never through streamed records. A
-// snapshot that blanks a visible rival bot's brain froze it on the client. Visible bots keep their brain (the 1 s
-// culled resync bounds what it cannot see); hidden ones stay blank.
-TEST(LosCulling, AVisibleRivalBotKeepsItsBrainAndAHiddenOneDoesNot) {
+// Desync review C2, closed by the culling hardening: in a culled raid the host runs every bot's brain and streams its
+// inputs as records, so no snapshot needs to carry a brain. A visible bot keeps who it is; a hidden one, nothing.
+TEST(LosCulling, AVisibleBotKeepsOnlyWhoItIsAndAHiddenOneNothing) {
 	combat::World world;
 	std::string err;
 	ASSERT_TRUE(load_raid_world(world, pose_texts(), culling_level_json(), 19, err)) << err;
@@ -685,8 +684,13 @@ TEST(LosCulling, AVisibleRivalBotKeepsItsBrainAndAHiddenOneDoesNot) {
 	combat::SearchState se = world.search_state();
 	combat::BotsState bots = world.bots_state();
 	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se, nullptr, &bots);
-	EXPECT_NE(bots.players[seen_slot].bot, 0) << "a visible rival bot must keep moving on the client";
-	EXPECT_EQ(bots.players[hidden_slot].bot, 0) << "a hidden bot's brain stays redacted";
+	// The host drives every bot in a culled raid: a peer gets who a visible bot is, never what its brain knows.
+	EXPECT_NE(bots.players[seen_slot].bot, 0) << "the roster still tells a visible bot";
+	EXPECT_EQ(bots.players[seen_slot].actor, seen_bot);
+	EXPECT_EQ(bots.players[seen_slot].rng, 0u) << "a visible bot's brain is not the peer's";
+	EXPECT_EQ(bots.players[seen_slot].target, -1);
+	EXPECT_EQ(bots.raid[seen_slot].goal, combat::BOT_GOAL_NONE);
+	EXPECT_EQ(bots.players[hidden_slot].bot, 0) << "a hidden bot is not even named";
 }
 
 // Desync review C4: a visible rival keeps its bag (its carry weight and potions are re-simulated), a hidden one does

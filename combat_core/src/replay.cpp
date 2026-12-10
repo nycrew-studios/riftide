@@ -336,7 +336,7 @@ bool parse_script(std::string_view text, Script &out, std::string &err) {
 	for (auto it = root.begin(); it != root.end(); ++it) {
 		const std::string &k = it.key();
 		if (k != "spawn" && k != "ticks" && k != "expect_checksum" && k != "expect_raid_checksum" && k != "traversal" && k != "expect_traversal_checksum" && k != "inputs" && k != "level" && k != "world" && k != "seed" &&
-				k != "raid" && k != "tuning" && k != "xp_floor" && k != "moves" && k != "bind" && k != "queue_sequence" && k != "kind_patch" && k != "skill_tree" && k != "notes") {
+				k != "raid" && k != "tuning" && k != "xp_floor" && k != "moves" && k != "bind" && k != "queue_sequence" && k != "kind_patch" && k != "skill_tree" && k != "notes" && k != "bots_external") {
 			err = "script: unknown key \"" + k + "\"";
 			return false;
 		}
@@ -604,6 +604,13 @@ bool parse_script(std::string_view text, Script &out, std::string &err) {
 		}
 		out.xp_floor = floor->get<std::string>();
 	}
+	if (auto ext = root.find("bots_external"); ext != root.end()) {
+		if (!ext->is_boolean()) {
+			err = "script: \"bots_external\" must be true or false";
+			return false;
+		}
+		out.bots_external = ext->get<bool>();
+	}
 	if (out.ticks == 0) {
 		out.ticks = last_tick + 120;
 	}
@@ -611,6 +618,13 @@ bool parse_script(std::string_view text, Script &out, std::string &err) {
 }
 
 int apply_script_tick(World &world, const Script &script, uint64_t tick) {
+	if (world.bots_external() && tick == world.tick() + 1) {
+		// A culled raid's recording: the host ran the bots' brains before each step and pushed what they chose as
+		// the inputs below. The brains run here too, on the same whole world, so their own state follows the host's
+		// (raid_checksum folds it in); what they chose is dropped, the recorded inputs standing in for it.
+		std::vector<World::BotInput> chosen;
+		world.think_bots(chosen);
+	}
 	auto it = std::lower_bound(script.entries.begin(), script.entries.end(), tick,
 			[](const ScriptEntry &e, uint64_t t) { return e.tick < t; });
 	// Merge every entry for this tick per actor, then push once.
@@ -801,6 +815,7 @@ bool spawn_script(World &world, const Script &script, std::string &err) {
 	if (!script.xp_floor.empty() && !world.set_xp_floor(script.xp_floor, err)) { // #1020
 		return false;
 	}
+	world.set_bots_external(script.bots_external); // a culled raid's recording: its bots' inputs are in "inputs"
 	world.set_seed(script.seed); // #674: before any spawn, so every actor's stream and the chest rolls follow it
 	for (size_t i = 0; i < script.spawn.size(); ++i) {
 		const int team = i < script.spawn_team.size() ? script.spawn_team[i] : -1;

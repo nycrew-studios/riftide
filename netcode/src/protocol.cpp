@@ -138,7 +138,8 @@ bool valid_world_record(const WorldRecord &r) {
 	const combat::WorldSpawn &s = r.spawn;
 	if (r.type == combat::WCMD_SPAWN) {
 		return r.kind >= 0 && static_cast<size_t>(r.kind) < kMaxKinds && std::isfinite(s.x) && std::isfinite(s.z) &&
-				std::isfinite(s.yaw_deg) && std::isfinite(s.hp_mult) && std::isfinite(s.damage_mult);
+				std::isfinite(s.yaw_deg) && std::isfinite(s.hp_mult) && std::isfinite(s.damage_mult) && s.slot >= -1 &&
+				s.slot < combat::kMaxActors && s.generation >= -1;
 	}
 	return r.type == combat::WCMD_DESPAWN && r.actor >= 0 && r.actor < combat::kMaxActors;
 }
@@ -317,7 +318,8 @@ bool operator==(const WorldRecord &a, const WorldRecord &b) {
 	const combat::WorldSpawn &t = b.spawn;
 	return a.tick == b.tick && a.type == b.type && a.kind == b.kind && a.actor == b.actor && s.kind == t.kind &&
 			s.x == t.x && s.z == t.z && s.yaw_deg == t.yaw_deg && s.team == t.team && s.hp_mult == t.hp_mult &&
-			s.damage_mult == t.damage_mult && s.group == t.group && s.room == t.room && s.flags == t.flags;
+			s.damage_mult == t.damage_mult && s.group == t.group && s.room == t.room && s.flags == t.flags &&
+			s.slot == t.slot && s.generation == t.generation;
 }
 
 bool make_world_record(const combat::World &world, uint64_t tick, const combat::WorldCommand &cmd, WorldRecord &out) {
@@ -381,6 +383,8 @@ bool encode_world_records(std::span<const WorldRecord> records, ByteWriter &w) {
 			w.write_zigzag(s.group);
 			w.write_zigzag(s.room);
 			w.write_zigzag(s.flags);
+			w.write_zigzag(s.slot);       // the server's (culling hardening), -1 = the lowest free one
+			w.write_zigzag(s.generation); // likewise, -1 = the slot's next
 		} else {
 			w.write_zigzag(r.actor);
 		}
@@ -413,7 +417,8 @@ bool decode_world_records(ByteReader &rd, std::vector<WorldRecord> &out) {
 			s.hp_mult = read_real(rd);
 			s.damage_mult = read_real(rd);
 			if (!read_int(rd, kMinInt, kMaxInt, s.group) || !read_int(rd, kMinInt, kMaxInt, s.room) ||
-					!read_int(rd, kMinInt, kMaxInt, s.flags)) {
+					!read_int(rd, kMinInt, kMaxInt, s.flags) || !read_int(rd, -1, combat::kMaxActors - 1, s.slot) ||
+					!read_int(rd, -1, kMaxInt, s.generation)) {
 				return false;
 			}
 		} else if (r.type == combat::WCMD_DESPAWN) {

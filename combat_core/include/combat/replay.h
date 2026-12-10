@@ -100,6 +100,7 @@ struct Script {
 	std::vector<ScriptRaidEntry> raid;   // #601: sorted by tick, then file order
 	std::string tuning; // #601, #623: the raid override file the run was played with, as JSON text; "" = none
 	std::string xp_floor; // #1020: the floor id XP is counted on (World::set_xp_floor); "" = none, nothing counted
+	bool bots_external = false; // "bots_external": the bots move only by the script's inputs (World::set_bots_external)
 	// skills_v2 step 7: "skill_tree": {"kind", "path"}, a tree file (relative to the repo root) that replaces the kind's
 	// passive table (World::load_passive_tree, in load_script_level); "" = the poses/skills/ trees.
 	std::string skill_tree_kind;

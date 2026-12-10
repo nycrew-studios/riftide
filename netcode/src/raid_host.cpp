@@ -1,6 +1,7 @@
 // The raid host (#677): see net/raid_host.h.
 #include "net/raid_host.h"
 #include "net/team_ping.h"
+#include "net/view_hash.h"
 
 #include "combat/command.h"
 #include "combat/defs.h"
@@ -36,8 +37,10 @@ constexpr uint64_t kCulledResyncTicks = 60;   // culled mode: every peer gets a 
 bool is_world_record_visible(
 		const combat::World &world, const PeerVisibility &vis, const LosCullingConfig &cfg, const WorldRecord &wr) {
 	if (wr.type == combat::WCMD_DESPAWN) {
-		return wr.actor == vis.viewer_actor ||
-				(wr.actor >= 0 && wr.actor < combat::kMaxActors && vis.actors.test(wr.actor));
+		// Every peer gets every despawn (culling hardening): the actor has already left this tick's visibility, so a
+		// test against it dropped the despawn of an actor the peer could see, which then lingered on as a ghost. A
+		// hidden actor's slot is empty on the peer, where the despawn changes nothing.
+		return true;
 	}
 	if (wr.type == combat::WCMD_SPAWN) {
 		if (!cfg.solo_ffa && vis.viewer_team > 0 && wr.spawn.team == vis.viewer_team) {
@@ -417,6 +420,9 @@ bool RaidHost::start(const Roster &roster, std::string &err) {
 			p.spot = combat::SpawnSpot{a.pos.x, a.pos.z, 0};
 		}
 	}
+#ifndef __EMSCRIPTEN__
+	world->set_bots_external(config_.los_culling); // culled: the bots' brains run here only (push_bot_inputs)
+#endif
 	world_ = std::move(world);
 	director_ = std::move(director);
 	ticket_used_.assign(roster.players.size(), false);
@@ -794,14 +800,19 @@ void RaidHost::step_one() {
 		}
 	}
 	TickLog log;
+	std::vector<size_t> applied; // the world records the world took, in its apply order
 	if (const auto d = director_.find(t); d != director_.end()) {
 		for (const WorldRecord &r : d->second) {
-			counters_.not_applied += apply(*world_, r) ? 0 : 1;
+			if (apply(*world_, r)) {
+				applied.push_back(log.world.size());
+			} else {
+				++counters_.not_applied;
+			}
 			log.world.push_back(r);
 		}
 		director_.erase(d);
 	}
-	push_quits(t, log);
+	push_quits(t, log, applied);
 	if (const auto e = early_.find(t); e != early_.end()) {
 		for (const auto &[actor, slot] : e->second) { // by actor: the order every client applies them in
 			counters_.not_applied += apply(*world_, slot.record) ? 0 : 1;
@@ -813,7 +824,20 @@ void RaidHost::step_one() {
 		}
 		early_.erase(e);
 	}
+	if (world_->bots_external()) {
+		push_bot_inputs(log);
+	}
 	world_->step();
+	// Each spawn's record names the slot and generation it got here: a culled peer's world cannot work them out.
+	for (const combat::World::SpawnPlacement &pl : world_->spawn_placements()) {
+		if (pl.index >= 0 && static_cast<size_t>(pl.index) < applied.size()) {
+			WorldRecord &r = log.world[applied[static_cast<size_t>(pl.index)]];
+			if (r.type == combat::WCMD_SPAWN) {
+				r.spawn.slot = pl.slot;
+				r.spawn.generation = pl.generation;
+			}
+		}
+	}
 	// Outcomes are read from the raid state (send_results), not from events; the counter only counts them (#1902).
 	counter_.observe(*world_, world_->drain_events());
 	const Steady::time_point stepped = timing_ ? Steady::now() : Steady::time_point{};
@@ -906,7 +930,16 @@ void RaidHost::send_ticks() {
 		p.confirmed_through = confirmed;
 		p.base = peer.base;
 		p.culled_view = use_culling;
-		p.hash = use_culling ? 0u : static_cast<uint32_t>(recording_.back().hash);
+#ifndef __EMSCRIPTEN__
+		// Culled, the view hash over what the peer sees; none while its view changes, as the peer's world has yet
+		// to hear of it (the snapshot that carries it is pending).
+		p.hash = !use_culling ? static_cast<uint32_t>(recording_.back().hash)
+				: peer.view_change_pending ? 0u
+										  : view_hash(world_->state(), &vis.actors);
+		counters_.view_hashes += use_culling && p.hash != 0 ? 1 : 0;
+#else
+		p.hash = static_cast<uint32_t>(recording_.back().hash);
+#endif
 		const bool watcher_done = runs_[static_cast<size_t>(peer.player)].done;
 		p.margin = watcher_done ? static_cast<int32_t>(config_.input_margin_ticks) : margin(peer);
 		p.late_inputs = peer.late;
@@ -1129,7 +1162,7 @@ void RaidHost::let_go(int64_t now_us) {
 	}
 }
 
-void RaidHost::push_quits(uint64_t tick, TickLog &log) {
+void RaidHost::push_quits(uint64_t tick, TickLog &log, std::vector<size_t> &applied) {
 	for (size_t p = 0; p < runs_.size(); ++p) {
 		const Run &run = runs_[p];
 		if (run.quit_tick != tick || run.done || world_->raid_state().players[run.slot].outcome != combat::RAID_RUNNING) {
@@ -1140,9 +1173,38 @@ void RaidHost::push_quits(uint64_t tick, TickLog &log) {
 		quit.actor = static_cast<int>(p);
 		WorldRecord r;
 		if (make_world_record(*world_, tick, quit, r)) {
-			counters_.not_applied += apply(*world_, r) ? 0 : 1;
+			if (apply(*world_, r)) {
+				applied.push_back(log.world.size());
+			} else {
+				++counters_.not_applied;
+			}
 			log.world.push_back(r);
 		}
+	}
+}
+
+void RaidHost::push_bot_inputs(TickLog &log) {
+	world_->think_bots(bot_scratch_);
+	const uint64_t t = world_->tick() + 1;
+	for (const combat::World::BotInput &b : bot_scratch_) {
+		InputRecord r;
+		r.tick = t;
+		r.actor = b.actor;
+		// Quantised as a player's, and applied here as the record: the host steps exactly what the clients replay.
+		quantise(r, b.move_x, b.move_z, b.yaw, b.pitch, b.aim_yaw, b.has_aim_yaw);
+		r.commands = b.commands & kCommandMask;
+		if (b.has_raid_action) {
+			r.has_raid_action = true;
+			r.raid_action = b.raid_action;
+			ByteWriter probe;
+			if (!encode_inputs(std::span<const InputRecord>(&r, 1), t - 1, probe)) { // a record cannot carry it
+				r.has_raid_action = false;
+				r.raid_action = combat::RaidAction{};
+			}
+		}
+		counters_.not_applied += apply(*world_, r) ? 0 : 1;
+		log.inputs.push_back(r);
+		++counters_.bot_records;
 	}
 }
 
@@ -1223,6 +1285,7 @@ bool RaidHost::recording_script(std::string &out, std::string &err) const {
 	for (const RosterPlayer &p : roster_.players) {
 		rec.players.push_back(combat::RecordingPlayer{p.name, p.team, p.loadout, p.spot, p.kind, p.bot, p.bot >= 0 && p.kit});
 	}
+	rec.bots_external = world_->bots_external();
 	for (const TickLog &log : recording_) {
 		for (const WorldRecord &r : log.world) {
 			rec.world.push_back(combat::RecordingWorld{r.tick, r.type, r.kind, r.spawn, r.actor});

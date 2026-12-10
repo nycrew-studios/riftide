@@ -278,6 +278,9 @@ bool write_recording(const World &world, const Recording &rec, std::string &out,
 	if (!rec.xp_floor.empty()) { // #1864: counting on, raid_checksum() folds the progression state
 		out += "  \"xp_floor\": " + json(rec.xp_floor).dump() + ",\n";
 	}
+	if (rec.bots_external) {
+		out += "  \"bots_external\": true,\n";
+	}
 	write_list(out, "spawn", spawn, false);
 	out += "  \"ticks\": " + std::to_string(ticks) + ",\n";
 	write_list(out, "inputs", inputs, false);

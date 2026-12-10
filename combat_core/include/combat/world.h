@@ -116,6 +116,11 @@ struct WorldSpawn {
 	int group = 0;
 	int room = -1;
 	int flags = 0;
+	// The slot and generation the authority placed it in (culling hardening): -1 = the lowest free slot and the
+	// slot's next generation, as offline. A culled client's world lacks the actors it cannot see, so its lowest free
+	// slot is not the server's; the server's record names both, and whatever the client held there gives way.
+	int slot = -1;
+	int generation = -1;
 };
 
 struct WorldCommand {
@@ -237,6 +242,14 @@ public:
 	// tick before the brains, in push order. False outside the window, with all kWorldCommandRing entries taken,
 	// or for an unknown type. A spawn that cannot happen is refused when it applies (event spawn_refused).
 	bool push_world_command(uint64_t tick, const WorldCommand &cmd);
+	// Where the last stepped tick's world spawns landed, in apply order: `index` is the spawn's place among that
+	// tick's world commands (as spawn_refused's), then its slot and generation. The server stamps them on its records.
+	struct SpawnPlacement {
+		int index = 0;
+		int slot = -1;
+		int generation = 0;
+	};
+	const std::vector<SpawnPlacement> &spawn_placements() const { return spawn_placements_; }
 	// The seed every actor's rng mixes with its id (#208; default 0), and the raid's chest rolls. Reseeds the
 	// live actors and every later spawn. A replay script's "seed" sets it before any spawn (#674); the game uses 0.
 	// It is not in the snapshot: a world that restores one sets the same seed first (the raid sends it at join).
@@ -412,6 +425,26 @@ public:
 	BotsState bots_snapshot() const { return bots_; }
 	void bots_restore(const BotsState &s) { bots_ = s; }
 	const BotsDef &bots_data() const { return bots_def_; }
+	// Server-driven bots (culling hardening, bots_external.cpp). With it on, step() runs no bot brain: a bot moves
+	// only by the inputs pushed for it, like a remote player. The server, whose world sees everything, calls
+	// think_bots() before each step to run the brains for tick() + 1 and gets each standing bot's input back,
+	// taken out of the pending inputs so it can push them again as records (quantised) that every client replays.
+	// A culled client never runs a brain that would read the world it cannot see. Not state: set it on every world.
+	struct BotInput {
+		int actor = -1;
+		Real move_x = 0;
+		Real move_z = 0;
+		Real yaw = 0;
+		Real pitch = 0;
+		bool has_aim_yaw = false;
+		Real aim_yaw = 0;
+		uint32_t commands = 0;
+		bool has_raid_action = false; // the first raid action the brain chose this tick; it is not pushed
+		RaidAction raid_action;
+	};
+	void set_bots_external(bool on) { bots_external_ = on; }
+	bool bots_external() const { return bots_external_; }
+	void think_bots(std::vector<BotInput> &out);
 	// Progression (#1020, progression.h): poses/progression.json, the floor that turns counting on (before tick 1; false
 	// with err without the data or after it), the counts, and a player slot's XP for its result.
 	bool load_progression(std::string_view json, std::string &err);
@@ -544,7 +577,7 @@ private:
 	// spawn, and a settled KO'd actor turned into a body.
 	int free_slot() const;
 	int free_slots() const;
-	int place_actor(int slot, const ActorState &s, uint64_t t);
+	int place_actor(int slot, const ActorState &s, uint64_t t, int generation = -1);
 	void despawn_at(int i, uint64_t t);
 	bool despawn_actor(int actor, uint64_t t); // despawn() at tick t (#674: a WCMD_DESPAWN applies at its tick)
 	void apply_world_commands(uint64_t t);
@@ -742,6 +775,7 @@ private:
 	void roll_drops();
 	// Bot players (#1014, bots.cpp): after the brains, each standing bot in actor id order writes its input.
 	void run_bots(uint64_t t);
+	void bot_raid_action(uint64_t t, int i, const RaidAction &a); // pushed, or kept for think_bots' caller
 	void bot_tick(int i, BotPlayer &b, PendingInput &in, uint64_t t);
 	bool bot_perceives(int i, int j) const;
 	bool bot_may_target(int i, int j, const BotLevelDef &lv) const;
@@ -916,6 +950,9 @@ private:
 	ObjectivesLevelDef objectives_level_;  // #1209: the level's raid.objectives block
 	PendingRaidAction raid_actions_[kRaidActionRing];
 	uint64_t raid_action_seq_ = 0;
+	std::vector<SpawnPlacement> spawn_placements_; // the last tick's, see spawn_placements()
+	bool bots_external_ = false;                   // set_bots_external()
+	std::vector<BotInput> *bot_sink_ = nullptr;     // think_bots(): where run_bots reports each bot it drove
 };
 
 // FNV-1a over raw bytes; seed lets callers chain hashes.

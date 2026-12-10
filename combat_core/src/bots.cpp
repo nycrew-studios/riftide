@@ -335,7 +335,7 @@ bool World::is_bot(int actor) const {
 // The tick
 
 void World::run_bots(uint64_t t) {
-	if (bots_.ever == 0) {
+	if (bots_.ever == 0 || (bots_external_ && bot_sink_ == nullptr)) { // external: only think_bots() runs them
 		return;
 	}
 	for (int i = 0; i < state_.actor_count; ++i) {
@@ -362,6 +362,11 @@ void World::run_bots(uint64_t t) {
 		PendingInput *p = pending_for(i, t);
 		if (p == nullptr) {
 			continue;
+		}
+		if (bot_sink_ != nullptr) {
+			BotInput in;
+			in.actor = i;
+			bot_sink_->push_back(in);
 		}
 		// The bot's input replaces any script input, as a brain's does.
 		p->has_move = true;

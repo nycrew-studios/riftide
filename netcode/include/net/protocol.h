@@ -69,7 +69,9 @@ namespace net {
 // and Immovable. 32: the snapshot's and the hash's ActorState grows to 1208 bytes for the sprint lock (#2149) and the
 // stagger limiter (#2147). 33: Epic 12 fixed MOBA kits, 32 players, 9 worn slots, 16-byte ItemRef (rarity/lives/perks/mythic), gadgets in RaidState.
 // 34: the raid's team ping (net/team_ping.h), either way.
-constexpr uint32_t kProtocolVersion = 34;
+// 35: culling hardening: a spawn record names the server's slot and generation; a culled tick packet's hash is the
+// view hash (net/view_hash.h), 0 while the view is changing; bots in a culled raid arrive as input records.
+constexpr uint32_t kProtocolVersion = 35;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.

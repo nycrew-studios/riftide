@@ -218,8 +218,10 @@ struct HostCopy {
 };
 
 struct Rig {
-	// `edit` changes the test roster before the host starts.
-	explicit Rig(const std::string &netsim, const std::function<void(Roster &)> &edit = {}) {
+	// `edit` changes the test roster before the host starts; `config` is the host's.
+	explicit Rig(const std::string &netsim, const std::function<void(Roster &)> &edit = {},
+			const RaidConfig &config = raid_config())
+			: host(*server, config) {
 		if (edit) {
 			edit(roster);
 		}
@@ -367,7 +369,7 @@ struct Rig {
 	LoopNetwork network{clock};
 	std::unique_ptr<LoopTransport> server = network.endpoint();
 	Roster roster = test_roster();
-	RaidHost host{*server, raid_config()};
+	RaidHost host;
 	NetProfiles profiles;
 	std::optional<NetSimConfig> profile;
 	std::vector<std::unique_ptr<Player>> players;

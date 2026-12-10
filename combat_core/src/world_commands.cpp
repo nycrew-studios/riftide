@@ -39,6 +39,7 @@ bool World::push_world_command(uint64_t tick, const WorldCommand &cmd) {
 // The world commands stamped t, in push order. After the descent's end (#198) a spawn is dropped unapplied; a despawn
 // still applies, as World::despawn does (a player can always leave).
 void World::apply_world_commands(uint64_t t) {
+	spawn_placements_.clear();
 	int order[kWorldCommandRing];
 	int n = 0;
 	for (int k = 0; k < kWorldCommandRing; ++k) {

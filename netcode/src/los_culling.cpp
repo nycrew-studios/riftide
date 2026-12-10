@@ -252,16 +252,30 @@ void compute_peer_visibility(const combat::World &world, int viewer_actor, const
 	const combat::SearchState &search = world.search_state();
 	const int32_t vslot = viewer_active ? out.viewer_slot : -1;
 
+	// A chest's items are seen by whoever is in reach and has searched or opened it: the viewer, or a teammate, whose
+	// takes the client re-simulates and would refuse from an emptied chest (desync review C4).
+	std::vector<std::pair<int32_t, int32_t>> lookers; // (actor, player slot)
 	if (viewer_active && vslot >= 0 && vslot < combat::kMaxPlayers) {
-		const combat::ActorState &viewer = st.actors[viewer_actor];
+		lookers.emplace_back(viewer_actor, vslot);
+	}
+	if (!cfg.solo_ffa && effective_team > 0) {
+		for (int p = 0; p < combat::kMaxPlayers; ++p) {
+			const int a = p == vslot ? -1 : find_actor_for_slot(st, p);
+			if (a >= 0 && st.actors[a].active && st.actors[a].ko == 0 && st.actors[a].team == effective_team) {
+				lookers.emplace_back(a, p);
+			}
+		}
+	}
+	for (const auto &[looker, lslot] : lookers) {
+		const combat::ActorState &who = st.actors[looker];
 		for (int c = 0; c < combat::kMaxChests; ++c) {
 			const combat::ContainerState &chest = raid.chests[c];
-			if (chest.active == 0) {
+			if (chest.active == 0 || out.chest_items_visible[c]) {
 				continue;
 			}
-			const bool in_reach = dist_sq_xz(viewer.pos.x, viewer.pos.z, chest.x, chest.z) <= loot_r2;
-			const bool open_now = search.open[vslot].place == combat::PLACE_CHEST && search.open[vslot].index == c;
-			const bool searched = search.chest[vslot][c] > 0;
+			const bool in_reach = dist_sq_xz(who.pos.x, who.pos.z, chest.x, chest.z) <= loot_r2;
+			const bool open_now = search.open[lslot].place == combat::PLACE_CHEST && search.open[lslot].index == c;
+			const bool searched = search.chest[lslot][c] > 0;
 			if (in_reach && (open_now || searched)) {
 				out.chest_items_visible[c] = true;
 			}
@@ -326,6 +340,37 @@ void compute_peer_visibility(const combat::World &world, int viewer_actor, const
 			out.pile_visible[i] = true;
 		}
 	}
+
+	const auto seen_by_observers = [&](const combat::Vec3 &pt) {
+		if (point_in_flare(pt, effective_team, cfg)) {
+			return true;
+		}
+		for (const combat::Vec3 &obs_eye : observer_eyes) {
+			if (visual_los_clear(world, obs_eye, pt, cfg)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	const auto owner_hidden = [&](int32_t owner) {
+		return owner < 0 || owner >= combat::kMaxActors || !out.actors.test(owner);
+	};
+	for (int k = 0; k < combat::kMaxProjectiles; ++k) {
+		const combat::ProjectileState &pr = st.projectiles[k];
+		if (pr.active != 0 && owner_hidden(pr.owner) && seen_by_observers(pr.pos)) {
+			out.projectile_visible[k] = true;
+		}
+	}
+	for (int k = 0; k < combat::kMaxHazards; ++k) {
+		const combat::HazardState &hz = st.hazards[k];
+		if (hz.active == 0 || !owner_hidden(hz.owner)) {
+			continue;
+		}
+		const combat::Vec3 hz_pos{hz.x, world.ground_at(hz.x, hz.z) + combat::Real(0.5), hz.z};
+		if (seen_by_observers(hz_pos)) {
+			out.hazard_visible[k] = true;
+		}
+	}
 }
 
 bool visibility_has_actor_losses(const PeerVisibility &prev, const PeerVisibility &curr) {
@@ -362,6 +407,16 @@ bool visibility_has_new_reveals(const PeerVisibility &prev, const PeerVisibility
 	}
 	for (int i = 0; i < combat::kMaxPiles; ++i) {
 		if (curr.pile_visible[i] && !prev.pile_visible[i]) {
+			return true;
+		}
+	}
+	for (int k = 0; k < combat::kMaxProjectiles; ++k) {
+		if (curr.projectile_visible[k] && !prev.projectile_visible[k]) {
+			return true;
+		}
+	}
+	for (int k = 0; k < combat::kMaxHazards; ++k) {
+		if (curr.hazard_visible[k] && !prev.hazard_visible[k]) {
 			return true;
 		}
 	}
@@ -475,9 +530,9 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 				raid.players[p].channel_seam = -1;
 				raid.players[p].channel_ticks = 0;
 				down.players[p] = combat::DownPlayer{};
-			} else if (!same_team) {
-				std::fill_n(raid.players[p].bag, combat::kMaxBagSlots, combat::ItemRef{});
 			}
+			// A visible rival keeps its bag: its carry weight sets its speed and its potions its heals, both of which
+			// the client re-simulates (desync review C4).
 
 			// A visible bot keeps its brain, rival or not: bots move only through it, so blanking it froze them on the
 			// client (desync review C2). The culled resync bounds what the brain cannot see from here.
@@ -491,9 +546,11 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 				std::fill_n(raid.players[p].held, combat::kHeldSlots, combat::ItemRef{});
 			}
 
-			search.open[p] = combat::SearchOpen{};
-			std::fill_n(search.chest[p], combat::kMaxChests, uint8_t{0});
-			std::fill_n(search.body[p], combat::kMaxBodies, uint8_t{0});
+			if (!same_team) { // a teammate's searches stay: its takes need them on the client too (C4)
+				search.open[p] = combat::SearchOpen{};
+				std::fill_n(search.chest[p], combat::kMaxChests, uint8_t{0});
+				std::fill_n(search.body[p], combat::kMaxBodies, uint8_t{0});
+			}
 		}
 	}
 

@@ -710,8 +710,11 @@ async function bootstrap(): Promise<void> {
 
   const enterOnlineRaid = async (info: { localActor: number; floor: string }) => {
     void audio.unlock();
+    const sessionSeq = onlineClient.getRaidSessionSeq();
     const targetMapId = normalizeMapId(info.floor || mapWorld.defaultMapId);
     await mapWorld.switchToMap(targetMapId, { reloadSimLevel: false });
+    // The map load awaited: a raid that dropped or was replaced meanwhile is not this one (desync review L3).
+    if (onlineClient.getRaidSessionSeq() !== sessionSeq) return;
     if (localMetaBackend.getSnapshot().activeMap !== targetMapId) {
       localMetaBackend.setActiveMap(targetMapId);
     }

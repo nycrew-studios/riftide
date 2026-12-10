@@ -71,6 +71,10 @@ struct PeerVisibility {
 	bool body_items_visible[combat::kMaxBodies] = {};
 	bool player_held_visible[combat::kMaxPlayers] = {};
 	bool pile_visible[combat::kMaxPiles] = {};
+	// A projectile or hazard whose owner is hidden but which is itself in sight (desync review M3): the client cannot
+	// simulate its spawn, so its appearance must bring a snapshot like any other reveal.
+	bool projectile_visible[combat::kMaxProjectiles] = {};
+	bool hazard_visible[combat::kMaxHazards] = {};
 };
 
 // True if segment [a, b] intersects the vertical cylinder [smoke.y, smoke.y + smoke.height_m] of radius smoke.radius_m.

@@ -246,6 +246,11 @@ export class OnlineClient {
     return this.state.status === 'in_raid' && this.raidPeerId > 0;
   }
 
+  /** Bumped by every joinRaid: work that awaited across a join compares it to tell a stale raid (desync review L3). */
+  getRaidSessionSeq(): number {
+    return this.raidSessionSeq;
+  }
+
   isReconnectingRaid(): boolean {
     return this.state.status === 'reconnecting_raid';
   }

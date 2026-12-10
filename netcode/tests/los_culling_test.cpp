@@ -689,4 +689,56 @@ TEST(LosCulling, AVisibleRivalBotKeepsItsBrainAndAHiddenOneDoesNot) {
 	EXPECT_EQ(bots.players[hidden_slot].bot, 0) << "a hidden bot's brain stays redacted";
 }
 
+// Desync review C4: a visible rival keeps its bag (its carry weight and potions are re-simulated), a hidden one does
+// not; a teammate keeps its searches (its takes are re-simulated), a rival does not.
+TEST(LosCulling, VisibleRivalsKeepTheirBagsAndTeammatesTheirSearches) {
+	combat::World world;
+	std::string err;
+	ASSERT_TRUE(load_raid_world(world, pose_texts(), culling_level_json(), 19, err)) << err;
+	const int ana = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-15.0f, -42.0f, 0});
+	const int cy = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-14.0f, -43.0f, 0});
+	const int seen = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{-15.0f, -54.0f, 0});
+	const int hidden = world.spawn("player", 3, combat::Loadout{}, combat::SpawnSpot{18.0f, -20.0f, 0});
+	ASSERT_TRUE(world.step());
+	const auto slot = [&](int a) { return world.state().actors[a].player_slot; };
+
+	LosCullingConfig cfg;
+	PeerVisibility vis;
+	compute_peer_visibility(world, ana, cfg, vis, 1);
+	ASSERT_TRUE(vis.actors.test(seen));
+	ASSERT_FALSE(vis.actors.test(hidden));
+
+	combat::State st = world.state();
+	combat::RaidState rs = world.raid_state();
+	combat::DownState ds = world.down_state();
+	combat::DropsState dr = world.drops_state();
+	combat::SearchState se = world.search_state();
+	for (int a : {cy, seen, hidden}) {
+		rs.players[slot(a)].bag[0].def = 0;
+		se.open[slot(a)] = combat::SearchOpen{combat::PLACE_CHEST, 0, -1, 0};
+		se.chest[slot(a)][0] = 1;
+	}
+	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se);
+	EXPECT_EQ(rs.players[slot(seen)].bag[0].def, 0) << "a visible rival's bag stays";
+	EXPECT_EQ(rs.players[slot(hidden)].bag[0].def, -1) << "a hidden rival's bag is redacted";
+	EXPECT_EQ(se.open[slot(cy)].place, combat::PLACE_CHEST) << "a teammate's open chest stays";
+	EXPECT_EQ(se.chest[slot(cy)][0], 1);
+	EXPECT_EQ(se.open[slot(seen)].place, combat::PLACE_NONE) << "a rival's searches are redacted";
+	EXPECT_EQ(se.chest[slot(seen)][0], 0);
+}
+
+// Desync review M3: a projectile or hazard of a hidden owner coming into sight is a reveal (its own snapshot).
+TEST(LosCulling, AProjectileOrHazardComingIntoSightIsAReveal) {
+	PeerVisibility prev;
+	PeerVisibility curr;
+	EXPECT_FALSE(visibility_has_new_reveals(prev, curr));
+	curr.projectile_visible[3] = true;
+	EXPECT_TRUE(visibility_has_new_reveals(prev, curr));
+	prev.projectile_visible[3] = true;
+	EXPECT_FALSE(visibility_has_new_reveals(prev, curr)) << "still in sight: nothing new";
+	curr.hazard_visible[1] = true;
+	EXPECT_TRUE(visibility_has_new_reveals(prev, curr));
+	EXPECT_FALSE(visibility_has_actor_losses(prev, curr)) << "a projectile leaving sight is no actor loss";
+}
+
 } // namespace net

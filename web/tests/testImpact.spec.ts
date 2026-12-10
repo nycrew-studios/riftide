@@ -81,7 +81,9 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(netPlan.runNetcodeCtest).toBe(true);
     expect(netPlan.needsCombatServerBinary).toBe(true);
     expect(netPlan.verifyWasmDeterminism).toBe(false);
+    // The gateway spec spawns combat_server, so it runs with these (where CI builds the server), not as a pure spec.
     expect(netPlan.wasmVitestFiles).toEqual([
+      'tests/epic10_gateway_telemetry.spec.ts',
       'tests/epic5_meta.spec.ts',
       'tests/epic9_economy_roster.spec.ts',
       'tests/epics3_4.spec.ts',
@@ -92,6 +94,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(gatewayPlan.runNetcodeCtest).toBe(false);
     expect(gatewayPlan.needsCombatServerBinary).toBe(true);
     expect(gatewayPlan.wasmVitestFiles).toEqual([
+      'tests/epic10_gateway_telemetry.spec.ts',
       'tests/epic5_meta.spec.ts',
       'tests/epic9_economy_roster.spec.ts',
       'tests/epics3_4.spec.ts',
@@ -116,7 +119,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(corePlan.forceRebuildWasm).toBe(true);
     expect(corePlan.runNetcodeCtest).toBe(true);
     expect(corePlan.verifyWasmDeterminism).toBe(true);
-    expect(corePlan.wasmVitestFiles.length).toBe(11);
+    expect(corePlan.wasmVitestFiles.length).toBe(12);
   });
 
   it('keeps web/package.json changes scoped to web builds & tests without C++ netcode ctest or Python GLBs', () => {

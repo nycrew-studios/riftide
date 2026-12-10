@@ -10,6 +10,7 @@ import {
 } from '../../meta/types';
 import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseAuth';
 import type { BotDifficulty, PlayerClassId } from '../../sim/types';
+import { heroSplashUrl, mapArtUrl } from '../art';
 import { renderHeroCrestSvg, UI_ICONS } from '../icons';
 import { OnlineAuthBar } from '../onlineAuthBar';
 import { buildDiveOnlinePanel } from './diveOnlinePanel';
@@ -338,11 +339,14 @@ export class DiveTabView {
       heroFig.style.setProperty('--hero-skin-glow', equippedSkin.palette.emissiveTint);
     }
     heroFig.innerHTML = `
-      <div class="cm-figure-stage player">
-        <div class="cm-figure-glyph player">${renderHeroCrestSvg(snap.save.classId, equippedSkinId, 114)}</div>
-        <div class="cm-skin-chip">${equippedSkin?.name ?? 'Charter Vanguard'}</div>
-        <div class="cm-weapon-chip">${weaponDef ? weaponDef.name : 'Free Charter Kit (0g)'}</div>
-        <div class="cm-ground-shadow"></div>
+      <div class="cm-figure-stage player has-art">
+        <img class="cm-hero-art" src="${heroSplashUrl(snap.save.classId)}" alt="" draggable="false" />
+        <div class="cm-hero-shade"></div>
+        <div class="cm-hero-crest" title="Equipped skin crest">${renderHeroCrestSvg(snap.save.classId, equippedSkinId, 46)}</div>
+        <div class="cm-hero-chips">
+          <div class="cm-skin-chip">${equippedSkin?.name ?? 'Charter Vanguard'}</div>
+          <div class="cm-weapon-chip">${weaponDef ? weaponDef.name : 'Free Charter Kit (0g)'}</div>
+        </div>
       </div>
       <div class="cm-nameplate player">
         <div class="cm-np-name">${snap.save.callsign}</div>
@@ -404,10 +408,20 @@ export class DiveTabView {
 
     card.append(el('div', 'cm-exp-tick'), el('div', 'cm-exp-heading', 'Expedition'));
 
-    const destBtn = el('button', 'cm-dest-row');
+    // Destination row ("Selected Map ◆ <Map Name>") — opens Map Picker modal
+    const destBtn = el('button', 'cm-dest-row has-art');
     destBtn.type = 'button';
     destBtn.id = 'dive-select-map-btn';
-    destBtn.innerHTML = `<span class="cm-dest-cap">Selected Map</span><span class="cm-dest-val"><span class="cm-diamond">◆</span> ${activeMapDef.name}</span>`;
+    destBtn.title = 'Choose destination map';
+    destBtn.innerHTML = `
+      <img class="cm-dest-art" src="${mapArtUrl(activeMapDef.id)}" alt="" draggable="false" />
+      <span class="cm-dest-shade"></span>
+      <span class="cm-dest-text">
+        <span class="cm-dest-cap">Selected Map</span>
+        <span class="cm-dest-val"><span class="cm-diamond">◆</span> ${activeMapDef.name}</span>
+      </span>
+      <span class="cm-dest-change">Change ▸</span>
+    `;
     destBtn.addEventListener('click', () => {
       this.mapPickerOpen = true;
       this.lastSig = '';
@@ -494,13 +508,24 @@ export class DiveTabView {
 
     const grid = el('div', 'dive-map-grid');
     for (const m of MAP_DEFS) {
-      const btn = el('button', `dive-map-card${snap.activeMap === m.id ? ' selected' : ''}`);
+      const selected = snap.activeMap === m.id;
+      const btn = el('button', `dive-map-card${selected ? ' selected' : ''}`);
       btn.type = 'button';
       btn.dataset.mapId = m.id;
       btn.innerHTML = `
-        <div class="dm-head"><span class="dm-name">${m.name}</span><span class="dm-tier">${m.tierLabel}</span></div>
-        <div class="dm-sub">${m.subtitle}</div><div class="dm-desc">${m.description}</div>
-        <div class="dm-foot"><span>Gear: <strong>${m.recommendedGear}</strong></span><span>${m.extractNote}</span></div>
+        <div class="dm-art">
+          <img src="${mapArtUrl(m.id)}" alt="" draggable="false" loading="lazy" />
+          <span class="dm-tier">${m.tierLabel}</span>
+          ${selected ? '<span class="dm-selected-tag">✓ Selected</span>' : ''}
+        </div>
+        <div class="dm-body">
+          <div class="dm-head">
+            <span class="dm-name">${m.name}</span>
+          </div>
+          <div class="dm-sub">${m.subtitle}</div>
+          <div class="dm-desc">${m.description}</div>
+          <div class="dm-foot"><span>Gear: <strong>${m.recommendedGear}</strong></span><span>${m.extractNote}</span></div>
+        </div>
       `;
       btn.addEventListener('click', () => {
         this.backend.setActiveMap(m.id);

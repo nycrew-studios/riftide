@@ -35,8 +35,11 @@ export const DEFAULT_KEYBINDS: KeybindMap = {
   moveLeft: 'KeyA',
   moveRight: 'KeyD',
   skillQ: 'KeyQ',
+  skillW: 'KeyW',
   skillE: 'KeyE',
   skillR: 'KeyR',
+  attackMove: 'KeyA',
+  stopMove: 'KeyS',
   tonic: 'KeyH',
   dodge: 'ShiftLeft',
   interact: 'KeyF',
@@ -47,14 +50,17 @@ export const DEFAULT_KEYBINDS: KeybindMap = {
 };
 
 export const KEYBIND_LABELS: Array<{ key: keyof KeybindMap; label: string }> = [
-  { key: 'moveUp', label: 'Move North' },
-  { key: 'moveDown', label: 'Move South' },
-  { key: 'moveLeft', label: 'Move West' },
-  { key: 'moveRight', label: 'Move East' },
-  { key: 'skillQ', label: 'Skill Slot 1 (Q)' },
-  { key: 'skillE', label: 'Skill Slot 2 (E)' },
-  { key: 'skillR', label: 'Skill Slot 3 (R)' },
-  { key: 'tonic', label: 'Drink Tonic' },
+  { key: 'skillQ', label: 'Skill Q' },
+  { key: 'skillW', label: 'Skill W (MOBA Mode)' },
+  { key: 'skillE', label: 'Skill E' },
+  { key: 'skillR', label: 'Skill R' },
+  { key: 'attackMove', label: 'Auto-Attack Nearest (MOBA Mode)' },
+  { key: 'stopMove', label: 'Stop / Hold (MOBA Mode)' },
+  { key: 'moveUp', label: 'Move North (WASD Mode)' },
+  { key: 'moveDown', label: 'Move South (WASD Mode)' },
+  { key: 'moveLeft', label: 'Move West (WASD Mode)' },
+  { key: 'moveRight', label: 'Move East (WASD Mode)' },
+  { key: 'tonic', label: 'Quick Tonic (also 1–5 Belt)' },
   { key: 'dodge', label: 'Dodge / Dash' },
   { key: 'interact', label: 'Interact / Loot / Rift' },
   { key: 'bag', label: 'Toggle Gear & Pack' },
@@ -74,6 +80,7 @@ export function formatKeyCode(code: string): string {
 
 export function createDefaultSettings(): Epic11UserSettings {
   return {
+    controlScheme: 'moba',
     keybinds: { ...DEFAULT_KEYBINDS },
     audio: {
       masterVolume: 85,
@@ -104,6 +111,10 @@ export function mergeSettings(
   const onboardingDismissed =
     patch.onboardingDismissed ?? baseExt.onboardingDismissed ?? false;
   return {
+    controlScheme:
+      patch.controlScheme === 'wasd' || patch.controlScheme === 'moba'
+        ? patch.controlScheme
+        : base.controlScheme,
     keybinds: { ...base.keybinds, ...(patch.keybinds ?? {}) },
     audio: { ...base.audio, ...(patch.audio ?? {}) },
     graphics: { ...base.graphics, ...(patch.graphics ?? {}) },

@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { DEFAULT_KEYBINDS } from '../meta/settingsStore';
-import type { KeybindMap } from '../meta/types';
+import type { ControlScheme, KeybindMap } from '../meta/types';
+import {
+  MobaController,
+  type MobaWorldContext,
+} from './mobaControls';
 import { CMD, type FrameInput } from './types';
 
 export interface InputCallbacks {
@@ -16,19 +20,37 @@ export interface InputCallbacks {
   onToggleMute?: () => void;
   onQuickSwapClass?: (idx: number) => void;
   onUseUtility?: (beltIndex: number) => void;
+  onUseConsumable?: (slotIndex: number) => void;
   onZoomDelta?: (delta: number) => void;
+}
+
+interface PendingMobaClick {
+  button: number;
+  shift: boolean;
+  ndcX: number;
+  ndcY: number;
 }
 
 export class UnifiedInput {
   readonly isTouchMode: boolean;
+  private readonly canvas: HTMLCanvasElement;
   private readonly keys = new Set<string>();
   private readonly mouseHeld = new Set<number>();
   private queuedMask = 0;
   private heavyWasHeld = false;
   private lightWasHeld = false;
+  private mobaHeavyKeyHeld = false;
   private pointerNdc = new THREE.Vector2(0, 0);
   private pointerActive = false;
   private aimYaw = 0;
+
+  // Control scheme (League point-and-click vs classic WASD)
+  private controlScheme: ControlScheme = 'moba';
+  private readonly moba = new MobaController();
+  private pendingMobaClicks: PendingMobaClick[] = [];
+  private pendingMobaAttackNearest = false;
+  private skillCastThisTick = false;
+  private mobaAutoWasActive = false;
 
   // Touch state
   private touchMoveX = 0;
@@ -43,11 +65,14 @@ export class UnifiedInput {
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly hitVec = new THREE.Vector3();
+  private readonly clickVec = new THREE.Vector3();
+  private readonly clickNdc = new THREE.Vector2();
   private readonly callbacks: InputCallbacks;
   private enabled = false;
   private keybinds: KeybindMap = { ...DEFAULT_KEYBINDS };
 
   constructor(canvas: HTMLCanvasElement, callbacks: InputCallbacks = {}) {
+    this.canvas = canvas;
     this.callbacks = callbacks;
     const params = new URLSearchParams(window.location.search);
     this.isTouchMode =
@@ -56,7 +81,35 @@ export class UnifiedInput {
         'ontouchstart' in window &&
         window.matchMedia('(pointer: coarse)').matches);
 
+    const urlScheme = params.get('controls');
+    if (urlScheme === 'wasd' || urlScheme === 'moba') {
+      this.controlScheme = urlScheme;
+    }
+
     this.bindDesktop(canvas);
+  }
+
+  getControlScheme(): ControlScheme {
+    return this.controlScheme;
+  }
+
+  isMobaActive(): boolean {
+    return !this.isTouchMode && this.controlScheme === 'moba';
+  }
+
+  setControlScheme(scheme: ControlScheme): void {
+    if (this.controlScheme === scheme) return;
+    this.controlScheme = scheme;
+    this.moba.reset();
+    this.pendingMobaClicks.length = 0;
+    this.pendingMobaAttackNearest = false;
+    this.mobaHeavyKeyHeld = false;
+    this.mobaAutoWasActive = false;
+    this.canvas.style.cursor = '';
+  }
+
+  getMobaController(): MobaController {
+    return this.moba;
   }
 
   setKeybinds(kb: KeybindMap): void {
@@ -74,6 +127,12 @@ export class UnifiedInput {
       this.touchAttackHeld = false;
       this.touchHeavyHeld = false;
       this.interactHeld = false;
+      this.mobaHeavyKeyHeld = false;
+      this.mobaAutoWasActive = false;
+      this.pendingMobaClicks.length = 0;
+      this.pendingMobaAttackNearest = false;
+      this.moba.reset();
+      this.canvas.style.cursor = '';
     }
   }
 
@@ -123,9 +182,37 @@ export class UnifiedInput {
 
   queueCmd(cmd: number): void {
     this.queuedMask |= 1 << cmd;
+    if (
+      cmd === CMD.SKILL_Q ||
+      cmd === CMD.SKILL_E ||
+      cmd === CMD.SKILL_R ||
+      cmd === CMD.HEAVY ||
+      cmd === CMD.HEAVY_RELEASE
+    ) {
+      this.skillCastThisTick = true;
+      if (this.isMobaActive()) {
+        this.moba.onSkillOrDodge();
+      }
+    }
+  }
+
+  /** Programmatic League right-click helper (also used by automated tests). */
+  triggerMobaRightClickWorld(
+    worldX: number,
+    worldZ: number,
+    ctx: MobaWorldContext,
+    attackMoveModifier = false
+  ): void {
+    this.moba.issueRightClick(worldX, worldZ, ctx, attackMoveModifier);
   }
 
   triggerDodge(): void {
+    if (this.isMobaActive()) {
+      this.moba.onSkillOrDodge();
+      this.skillCastThisTick = true;
+      this.queueCmd(CMD.DODGE_FORWARD);
+      return;
+    }
     const mx = this.getMoveX();
     const mz = this.getMoveZ();
     if (Math.abs(mx) > Math.abs(mz)) {
@@ -153,11 +240,117 @@ export class UnifiedInput {
     return z;
   }
 
-  sample(camera: THREE.Camera, heroX: number, heroZ: number): FrameInput {
+  private raycastGround(
+    camera: THREE.Camera,
+    ndc: THREE.Vector2,
+    planeY: number,
+    out: THREE.Vector3
+  ): boolean {
+    this.groundPlane.constant = -planeY;
+    this.raycaster.setFromCamera(ndc, camera);
+    return this.raycaster.ray.intersectPlane(this.groundPlane, out) !== null;
+  }
+
+  sample(
+    camera: THREE.Camera,
+    heroX: number,
+    heroZ: number,
+    mobaCtx?: MobaWorldContext
+  ): FrameInput {
     if (!this.enabled) {
       return { moveX: 0, moveZ: 0, aimYaw: this.aimYaw, cmdMask: 0 };
     }
 
+    const planeY = mobaCtx?.hero.y ?? 0;
+
+    // ─── LEAGUE OF LEGENDS / MOBA POINT-AND-CLICK MODE ──────────────────
+    if (this.isMobaActive() && mobaCtx) {
+      let hasCursorWorld = false;
+      let cursorAimYaw = this.aimYaw;
+      if (this.pointerActive && this.raycastGround(camera, this.pointerNdc, planeY, this.hitVec)) {
+        hasCursorWorld = true;
+        const dx = this.hitVec.x - heroX;
+        const dz = this.hitVec.z - heroZ;
+        if (dx * dx + dz * dz > 0.04) {
+          cursorAimYaw = Math.atan2(-dx, -dz);
+        }
+        this.moba.updateHover(this.hitVec.x, this.hitVec.z, mobaCtx);
+      }
+
+      // Process discrete mouse clicks queued since previous 60Hz tick
+      if (this.pendingMobaClicks.length > 0) {
+        for (const click of this.pendingMobaClicks) {
+          this.clickNdc.set(click.ndcX, click.ndcY);
+          if (!this.raycastGround(camera, this.clickNdc, planeY, this.clickVec)) continue;
+          if (click.button === 2) {
+            this.moba.issueRightClick(this.clickVec.x, this.clickVec.z, mobaCtx, click.shift);
+          } else if (click.button === 0 && this.moba.isAttackMoveArmed()) {
+            this.moba.issueAttackMove(this.clickVec.x, this.clickVec.z, mobaCtx);
+          }
+        }
+        this.pendingMobaClicks.length = 0;
+      }
+
+      // Process `A` (Quick Attack Nearest Target) immediately on the same tick
+      if (this.pendingMobaAttackNearest) {
+        this.pendingMobaAttackNearest = false;
+        this.moba.issueAttackNearest(
+          mobaCtx,
+          hasCursorWorld ? { x: this.hitVec.x, z: this.hitVec.z } : undefined
+        );
+      }
+
+      // Holding RMB on ground continuously steers toward cursor (classic LoL hold-to-move)
+      if (this.mouseHeld.has(2) && hasCursorWorld) {
+        this.moba.issueMoveDrag(this.hitVec.x, this.hitVec.z);
+      }
+
+      const steering = this.moba.computeSteering(mobaCtx, cursorAimYaw, 1 / 60);
+
+      let cmdMask = this.queuedMask;
+      this.queuedMask = 0;
+
+      // Auto-attack when in range of targeted enemy or Attack-Move target
+      if (steering.autoAttack) {
+        cmdMask |= 1 << CMD.LIGHT;
+        cmdMask |= 1 << CMD.LIGHT_HOLD;
+      } else if (this.mobaAutoWasActive) {
+        cmdMask |= 1 << CMD.LIGHT_RELEASE;
+      }
+      this.mobaAutoWasActive = steering.autoAttack;
+
+      // W skill (Heavy / Chargeable) hold-and-release support
+      const heavyHeld = this.mobaHeavyKeyHeld;
+      if (heavyHeld && !this.heavyWasHeld) {
+        cmdMask |= 1 << CMD.HEAVY;
+      } else if (!heavyHeld && this.heavyWasHeld) {
+        cmdMask |= 1 << CMD.HEAVY_RELEASE;
+      }
+      this.heavyWasHeld = heavyHeld;
+
+      // Quick-cast Q/W/E/R and Dodge ALWAYS aim toward the mouse cursor
+      const finalAimYaw =
+        this.skillCastThisTick || heavyHeld ? cursorAimYaw : steering.aimYaw;
+      this.skillCastThisTick = false;
+      this.aimYaw = finalAimYaw;
+
+      // Update tactical pointer cursor (crosshair when Attack-Move armed or hovering hostile)
+      const wantCrosshair =
+        this.moba.isAttackMoveArmed() || this.moba.getHoveredHostileId() != null;
+      const desiredCursor = wantCrosshair ? 'crosshair' : '';
+      if (this.canvas.style.cursor !== desiredCursor) {
+        this.canvas.style.cursor = desiredCursor;
+      }
+
+      return {
+        moveX: steering.moveX,
+        moveZ: steering.moveZ,
+        aimYaw: finalAimYaw,
+        cmdMask,
+      };
+    }
+
+    // ─── CLASSIC WASD + MOUSE AIM (AND MOBILE TOUCH) MODE ───────────────
     let moveX = this.getMoveX();
     let moveZ = this.getMoveZ();
     const len = Math.hypot(moveX, moveZ);
@@ -166,26 +359,26 @@ export class UnifiedInput {
       moveZ /= len;
     }
 
-    // Update aimYaw from pointer raycast (desktop) or right stick / movement (touch)
     if (this.isTouchMode) {
       if (this.touchAimActive) {
         this.aimYaw = Math.atan2(-this.touchAimX, -this.touchAimZ);
       } else if (len > 0.15) {
         this.aimYaw = Math.atan2(-moveX, -moveZ);
       }
-    } else if (this.pointerActive) {
-      this.raycaster.setFromCamera(this.pointerNdc, camera);
-      if (this.raycaster.ray.intersectPlane(this.groundPlane, this.hitVec)) {
-        const dx = this.hitVec.x - heroX;
-        const dz = this.hitVec.z - heroZ;
-        if (dx * dx + dz * dz > 0.04) {
-          this.aimYaw = Math.atan2(-dx, -dz);
-        }
+    } else if (
+      this.pointerActive &&
+      this.raycastGround(camera, this.pointerNdc, planeY, this.hitVec)
+    ) {
+      const dx = this.hitVec.x - heroX;
+      const dz = this.hitVec.z - heroZ;
+      if (dx * dx + dz * dz > 0.04) {
+        this.aimYaw = Math.atan2(-dx, -dz);
       }
     }
 
     let cmdMask = this.queuedMask;
     this.queuedMask = 0;
+    this.skillCastThisTick = false;
 
     // Sustained LMB / Touch attack hold
     const lightHeld = this.mouseHeld.has(0) || this.touchAttackHeld;
@@ -223,11 +416,11 @@ export class UnifiedInput {
   }
 
   /**
-   * Computes bounded world-space aim-offset panning (dx, dz) for scouting ahead
-   * without permanently zooming the camera out. Returns (0, 0) when idle.
+   * Bounded world-space aim-offset panning (dx, dz) for WASD / touch scouting.
+   * Disabled in MOBA mode so the ground under the cursor stays rock-steady when clicking.
    */
   getAimPan(out: { x: number; z: number }, maxMeters = 2.4): void {
-    if (!this.enabled) {
+    if (!this.enabled || this.isMobaActive()) {
       out.x = 0;
       out.z = 0;
       return;
@@ -275,16 +468,47 @@ export class UnifiedInput {
       if (!firstPress) return;
 
       const kb = this.keybinds;
+      const mobaMode = this.isMobaActive();
+
       if (e.code === kb.skillQ) {
         this.queueCmd(CMD.SKILL_Q);
+      } else if (mobaMode && e.code === kb.skillW) {
+        this.mobaHeavyKeyHeld = true;
+        this.skillCastThisTick = true;
+        this.moba.onSkillOrDodge();
       } else if (e.code === kb.skillE) {
         this.queueCmd(CMD.SKILL_E);
       } else if (e.code === kb.skillR) {
         this.queueCmd(CMD.SKILL_R);
-      } else if (e.code === kb.dodge || e.code === 'ShiftRight' || e.code === 'Space') {
+      } else if (mobaMode && e.code === kb.stopMove) {
+        this.moba.stop();
+      } else if (mobaMode && e.code === kb.attackMove) {
+        this.pendingMobaAttackNearest = true;
+      } else if (
+        e.code === 'Space' ||
+        (!mobaMode && (e.code === kb.dodge || e.code === 'ShiftRight')) ||
+        (mobaMode && e.code === kb.dodge && e.code !== 'ShiftLeft' && e.code !== 'ShiftRight')
+      ) {
         this.triggerDodge();
       } else if (e.code === kb.tonic) {
         this.queueCmd(CMD.TONIC);
+      } else if (
+        e.code === 'Digit1' ||
+        e.code === 'Digit2' ||
+        e.code === 'Digit3' ||
+        e.code === 'Digit4' ||
+        e.code === 'Digit5'
+      ) {
+        const slotIndex = Number(e.code.charAt(5)) - 1;
+        if (this.callbacks.onUseConsumable) {
+          this.callbacks.onUseConsumable(slotIndex);
+        } else if (slotIndex < 4 && this.callbacks.onUseUtility) {
+          this.callbacks.onUseUtility(slotIndex);
+        } else if (slotIndex < 3 && this.callbacks.onQuickSwapClass) {
+          this.callbacks.onQuickSwapClass(slotIndex);
+        } else if (slotIndex === 0 || slotIndex === 3) {
+          this.queueCmd(CMD.TONIC);
+        }
       } else if (e.code === kb.interact) {
         this.interactHeld = true;
         this.callbacks.onInteract?.();
@@ -300,35 +524,14 @@ export class UnifiedInput {
         this.callbacks.onSpectateCycle?.(1);
       } else if (e.code === 'F3') {
         this.callbacks.onToggleDebug?.();
-      } else if (e.code === 'Digit1') {
-        if (this.callbacks.onUseUtility) {
-          this.callbacks.onUseUtility(0);
-        } else {
-          this.callbacks.onQuickSwapClass?.(0);
-        }
-      } else if (e.code === 'Digit2') {
-        if (this.callbacks.onUseUtility) {
-          this.callbacks.onUseUtility(1);
-        } else {
-          this.callbacks.onQuickSwapClass?.(1);
-        }
-      } else if (e.code === 'Digit3') {
-        if (this.callbacks.onUseUtility) {
-          this.callbacks.onUseUtility(2);
-        } else {
-          this.callbacks.onQuickSwapClass?.(2);
-        }
-      } else if (e.code === 'Digit4') {
-        if (this.callbacks.onUseUtility) {
-          this.callbacks.onUseUtility(3);
-        } else {
-          this.queueCmd(CMD.TONIC);
-        }
       }
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === this.keybinds.skillW && this.mobaHeavyKeyHeld) {
+        this.mobaHeavyKeyHeld = false;
+      }
       if (e.code === this.keybinds.interact && this.interactHeld) {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();
@@ -338,6 +541,7 @@ export class UnifiedInput {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseHeld.clear();
+      this.mobaHeavyKeyHeld = false;
       if (this.interactHeld) {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();
@@ -356,12 +560,24 @@ export class UnifiedInput {
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || !this.enabled) return;
       if (this.callbacks.isCameraOrbitUnlocked?.()) return;
-      this.pointerNdc.set(
-        (e.clientX / window.innerWidth) * 2 - 1,
-        -(e.clientY / window.innerHeight) * 2 + 1
-      );
+      const ndcX = (e.clientX / window.innerWidth) * 2 - 1;
+      const ndcY = -(e.clientY / window.innerHeight) * 2 + 1;
+      this.pointerNdc.set(ndcX, ndcY);
       this.pointerActive = true;
       this.mouseHeld.add(e.button);
+
+      if (this.isMobaActive()) {
+        if (e.button === 0 || e.button === 2) {
+          this.pendingMobaClicks.push({
+            button: e.button,
+            shift: e.shiftKey,
+            ndcX,
+            ndcY,
+          });
+        }
+        return;
+      }
+
       if (e.button === 0) this.queueCmd(CMD.LIGHT);
       if (e.button === 2) this.queueCmd(CMD.HEAVY);
     });

@@ -3,7 +3,11 @@ import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
 import type { SupabaseAuthController } from '../../sim/supabaseAuth';
 import { CLASS_META, type PlayerClassId } from '../../sim/types';
+import { heroSplashUrl, skillArtImg, slotSkillArtId, UI_ART, type SkillSlot } from '../art';
 import { renderHeroCrestSvg } from '../icons';
+
+/** Corner medallion that keeps the equipped cosmetic skin visible on top of the splash art. */
+const CREST_PX = 40;
 
 export interface ClassPickerCallbacks {
   auth?: SupabaseAuthController;
@@ -51,13 +55,18 @@ export class ClassPickerView {
     this.element.id = 'class-picker-step';
 
     const card = el('div', 'modal-card class-picker-card');
+    const emblem = el('img', 'cp-emblem');
+    emblem.src = UI_ART.emblem;
+    emblem.alt = '';
+    emblem.draggable = false;
     card.append(
-      el('div', 'eyebrow', '1 CLASS = 1 HERO · SHARED VAULT & SANCTUARY'),
+      emblem,
+      el('div', 'eyebrow', '1 CLASS = 1 HERO · CHOOSE YOUR CHAMPION'),
       el('h1', 'brand-title', 'RIFTIDE'),
       el(
         'p',
         'subtitle',
-        'Pick your active Hero Class to enter the Sanctuary. Weapons swap your 3D rig & fixed MOBA kit; Shared Vault & Gold travel across all 3 Heroes.'
+        'Pick your Hero to enter the Sanctuary. Master Q W E R abilities, raid rival squads, and share your Vault & Gold across all 3 Heroes.'
       )
     );
 
@@ -78,6 +87,11 @@ export class ClassPickerView {
     this.authStrip.id = 'cp-auth-strip';
     card.append(this.authStrip);
 
+    const ROLE_TAGS: Record<PlayerClassId, string> = {
+      player: 'MELEE VANGUARD',
+      z_archer: 'RANGED MARKSMAN',
+      wizard: 'ARCANE CASTER',
+    };
     const grid = el('div', 'class-grid cp-class-grid');
     (['player', 'z_archer', 'wizard'] as PlayerClassId[]).forEach((cid, idx) => {
       const meta = CLASS_META[cid];
@@ -87,16 +101,27 @@ export class ClassPickerView {
       btn.dataset.classId = cid;
       btn.style.setProperty('--cls-color', meta.colorHex);
       const skinId = resolveEquippedSkinId(srvId, initSnap.save.equippedSkins);
+      const skillChip = (slot: SkillSlot, label: string) =>
+        `<span class="cp-sk-chip">${skillArtImg(slotSkillArtId(cid, slot), 30)}<b>${slot.toUpperCase()}</b><span class="cp-sk-name">${label}</span></span>`;
       btn.innerHTML = `
+        <img class="class-card-art" src="${heroSplashUrl(srvId)}" alt="" draggable="false" />
+        <div class="class-card-shade"></div>
         <div class="class-card-top">
-          <div class="class-card-crest">${renderHeroCrestSvg(srvId, skinId, 58)}</div>
+          <div class="class-card-crest" title="Equipped skin crest">${renderHeroCrestSvg(srvId, skinId, CREST_PX)}</div>
           <div class="class-key">${idx + 1}</div>
         </div>
-        <div class="class-name">${meta.title}</div>
-        <div class="class-sub">${meta.subtitle}</div>
-        <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
-        <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
-        <div class="cp-enter-hint">Enter Sanctuary as ${meta.title} (Charter Kit 0g) →</div>
+        <div class="class-card-body">
+          <div class="class-role-tag">${ROLE_TAGS[cid]}</div>
+          <div class="class-name">${meta.title}</div>
+          <div class="class-sub">${meta.subtitle}</div>
+          <div class="class-skills-chips">
+            ${skillChip('q', meta.skills.q)}
+            ${skillChip('w', meta.heavyLabel)}
+            ${skillChip('e', meta.skills.e)}
+            ${skillChip('r', meta.skills.r)}
+          </div>
+          <div class="cp-enter-hint">Play as ${meta.title} →</div>
+        </div>
       `;
       btn.addEventListener('click', () => {
         const curCallsign = this.backend.getSnapshot().save.callsign;
@@ -205,7 +230,7 @@ export class ClassPickerView {
       const nextSkinId = resolveEquippedSkinId(entry.srvId, snap.save.equippedSkins);
       if (entry.crestEl && nextSkinId !== entry.lastSkinId) {
         entry.lastSkinId = nextSkinId;
-        entry.crestEl.innerHTML = renderHeroCrestSvg(entry.srvId, nextSkinId, 58);
+        entry.crestEl.innerHTML = renderHeroCrestSvg(entry.srvId, nextSkinId, CREST_PX);
       }
     }
   }

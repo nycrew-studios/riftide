@@ -3,8 +3,14 @@ import './style.css';
 import './ui/meta/meta.css';
 import './ui/meta/themeRevamp.css';
 import './ui/meta/skinsLocker.css';
+import './ui/aaaTheme.css';
+import './ui/aaaThemeMenus.css';
+import './ui/artTheme.css';
+import './ui/artThemeLobby.css';
+import './ui/artThemeHud.css';
 import {
   CLASS_META,
+  CMD,
   EV,
   RAID_OP,
   RAID_PLACE,
@@ -30,6 +36,8 @@ import { buildBotSpawns, parseBotConfigFromUrl } from './sim/botRoster';
 import { OnlineClient, type OnlineLobbyState } from './sim/onlineClient';
 import { ActorInterpolator } from './sim/actorInterpolator';
 import { UnifiedInput } from './sim/input';
+import { buildConsumableBelt } from './sim/consumables';
+import type { MobaWorldContext } from './sim/mobaControls';
 import { sampleGroundHeight, type CompiledVisualManifest } from './world/mapTypes';
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
 import { resolveAtmosphere } from './world/atmosphere';
@@ -45,10 +53,12 @@ import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
 import { resolveHeroModelPack, type HeroModelPack } from './actors/gltfActors';
 import { HitFeedbackSystem } from './feedback/hitFeedback';
+import { MobaGroundMarkers } from './feedback/mobaMarkers';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
 import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
 import { RaidHud } from './ui/hud';
+import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
 import { parseMetaCatalog, playerClassToServer } from './meta/catalog';
@@ -59,6 +69,7 @@ import { HybridMetaBackend } from './meta/onlineBackend';
 import { readInjectedServerAuth } from './sim/supabaseAuth';
 import {
   WORN_SLOT_ORDER,
+  type ControlScheme,
   type MetaItemInstance,
   type MetaTabId,
   type RaidSettlementReport,
@@ -82,8 +93,13 @@ interface RiftideDebugApi {
   toggleDebugMenu?(): void;
   setMap(mapId: MapId): Promise<void>;
   setHeroModelPack(pack: HeroModelPack): Promise<void>;
+  getControlScheme(): ControlScheme;
+  setControlScheme(scheme: ControlScheme): void;
+  mobaRightClick(worldX: number, worldZ: number, attackMove?: boolean): void;
+  useConsumable(slotIndex: number): boolean;
   teleportHero(x: number, z: number): void;
   stepTicks(count: number, input?: Partial<FrameInput>): void;
+  stepLiveInputTicks(count: number): void;
   setDebugColliders(on: boolean): void;
   setCameraOverview(on: boolean): void;
   setTorchFog(on: boolean): void;
@@ -130,6 +146,7 @@ declare global {
 async function bootstrap(): Promise<void> {
   const uiRoot = document.getElementById('ui-root')!;
   const floatLayer = document.getElementById('float-layer')!;
+  preloadUiArt();
 
   // Resolve the map and the active art style ('chiaroscuro' | 'vaultbreakers' | 'deaths_door')
   const urlParams = new URLSearchParams(window.location.search);
@@ -251,6 +268,8 @@ async function bootstrap(): Promise<void> {
 
   const lootMarkers = new LootWorldMarkers();
   scene.add(lootMarkers.group);
+  const mobaMarkers = new MobaGroundMarkers(scene);
+  mobaMarkers.setGroundHeightSampler((x, z) => sampleGroundHeight(mapWorld.visualManifest, x, z));
 
   const vfx = new HitFeedbackSystem();
   scene.add(vfx.group);
@@ -795,11 +814,63 @@ async function bootstrap(): Promise<void> {
     }
   };
 
+  const setControlScheme = (scheme: ControlScheme, showToast = true) => {
+    input.setControlScheme(scheme);
+    if (metaBackend.getSnapshot().settings.controlScheme !== scheme) {
+      metaBackend.updateSettings({ controlScheme: scheme });
+    }
+    if (showToast) {
+      showBanner(
+        scheme === 'moba'
+          ? 'CONTROLS · MOBA (RMB MOVE/AA · QWER · 1–5)'
+          : 'CONTROLS · CLASSIC WASD (WASD · LMB/RMB · 1–5)',
+        1.8
+      );
+    }
+  };
+
+  const toggleControlScheme = () => {
+    setControlScheme(input.getControlScheme() === 'moba' ? 'wasd' : 'moba', true);
+  };
+
+  const useConsumableSlot = (slotIndex: number): boolean => {
+    if (phase !== 'playing' || heroId < 0) return false;
+    const belt = buildConsumableBelt(cachedInventory);
+    const slot = belt[slotIndex];
+    if (!slot || slot.kind === 'empty' || slot.count <= 0) {
+      audio.play('ui_click', { volume: 0.35 });
+      return false;
+    }
+    if (slot.kind === 'tonic' || slot.kind === 'consumable') {
+      input.queueCmd(CMD.TONIC);
+      return true;
+    }
+    return false;
+  };
+
+  const buildMobaContext = (hero: ActorSnapshot): MobaWorldContext => ({
+    hero,
+    actors: cachedActors,
+    heroTeam,
+    heroClass: currentClass,
+    lineClear: (x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r),
+  });
+
   const input = new UnifiedInput(renderer.domElement, {
     onInteract: handleInteract,
     onInteractRelease: handleInteractRelease,
     onSpectateCycle: cycleSpectator,
     onToggleFog: toggleVisionOverlay,
+    onUseConsumable: (slotIdx) => {
+      if (phase === 'pick') {
+        const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
+        if (classes[slotIdx]) startRaid(classes[slotIdx]);
+        return;
+      }
+      if (!useConsumableSlot(slotIdx) && phase === 'playing' && heroId >= 0 && slotIdx < 4) {
+        dispatchRaidAction(RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + slotIdx, -1, -1, 700);
+      }
+    },
     onToggleCameraTuner: () => {
       cameraTuner.toggleOpen();
     },
@@ -868,9 +939,12 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  // Apply persisted UserSettings (Keybinds, Audio, Graphics, Accessibility) live
+  // Apply persisted UserSettings (Control Scheme, Keybinds, Audio, Graphics, Accessibility) live
   const applyMetaSettings = (snap = metaBackend.getSnapshot()) => {
     const st = snap.settings;
+    if (!urlParams.has('controls')) {
+      input.setControlScheme(st.controlScheme);
+    }
     input.setKeybinds(st.keybinds);
     audio.setMuted(st.audio.muted);
     audio.setMasterVolume((st.audio.masterVolume / 100) * (st.audio.sfxVolume / 100));
@@ -959,6 +1033,10 @@ async function bootstrap(): Promise<void> {
       audio.setMuted(next);
     },
     onToggleFog: toggleVisionOverlay,
+    onToggleControlScheme: toggleControlScheme,
+    onUseConsumable: (slotIdx) => {
+      useConsumableSlot(slotIdx);
+    },
     onToggleCameraTuner: () => {
       cameraTuner.toggleOpen();
     },
@@ -1464,7 +1542,8 @@ async function bootstrap(): Promise<void> {
         : input.sample(
             camera,
             prevHero ? prevHero.x : mapWorld.visualManifest.playerStart.x,
-            prevHero ? prevHero.z : mapWorld.visualManifest.playerStart.z
+            prevHero ? prevHero.z : mapWorld.visualManifest.playerStart.z,
+            prevHero ? buildMobaContext(prevHero) : undefined
           ));
 
     // Hold [F] while downed to Give Up immediately
@@ -1570,7 +1649,7 @@ async function bootstrap(): Promise<void> {
   };
 
   // Visual frame update + render (interpolates smoothly between 60 Hz sim ticks for 120/144Hz monitors!)
-  const renderFrame = (dt: number, interpAlpha = 1.0) => {
+  const renderFrame = (dt: number, interpAlpha = 1.0, skipWorldDraw = false) => {
     elapsed += dt;
     if (bannerTimer > 0) {
       bannerTimer -= dt;
@@ -1803,12 +1882,29 @@ async function bootstrap(): Promise<void> {
     }
     mapWorld.debugOverlay.update(cachedShapes, renderActors);
 
+    // Sync League-style point-and-click ground indicators (move/attack pulses, target reticle, AA range)
+    const mobaCtrl = input.getMobaController();
+    mobaMarkers.update({
+      enabled: phase === 'playing' && input.isMobaActive() && spectateActorId === null,
+      dtSec: dt,
+      timeSec: elapsed,
+      hero,
+      heroClass: currentClass,
+      actors: renderActors,
+      lastPulse: mobaCtrl.getLastPulse(),
+      lockedTargetId: mobaCtrl.getLockedTargetId(),
+      hoveredHostileId: mobaCtrl.getHoveredHostileId(),
+      attackMoveArmed: mobaCtrl.isAttackMoveArmed(),
+    });
+
     // Render 3D scene (reset renderer.info once per frame so EffectComposer telemetry stays exact!)
-    renderer.info.reset();
-    if (postFx) {
-      postFx.render();
-    } else {
-      renderer.render(scene, camera);
+    if (!skipWorldDraw) {
+      renderer.info.reset();
+      if (postFx) {
+        postFx.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     }
 
     // Update floating combat text & projected bot nameplates
@@ -1914,6 +2010,7 @@ async function bootstrap(): Promise<void> {
       netStatus: cachedNetStatus,
       onlineLobby: onlineLobbyState,
       torchFog: activeLos ? activeLos.isEnabled() : fog.isTorchFogEnabled(),
+      controlScheme: input.getControlScheme(),
       fogButtonLabel: activeLos
         ? activeLos.isEnabled()
           ? 'FOW: ON'
@@ -1972,6 +2069,17 @@ async function bootstrap(): Promise<void> {
       await actorView.setHeroModelPack(pack);
       renderFrame(FIXED_DT);
     },
+    getControlScheme: () => input.getControlScheme(),
+    setControlScheme: (scheme) => {
+      setControlScheme(scheme, false);
+      renderFrame(FIXED_DT);
+    },
+    mobaRightClick: (worldX, worldZ, attackMove = false) => {
+      const h = cachedActors.find((a) => a.id === heroId);
+      if (!h) return;
+      input.triggerMobaRightClickWorld(worldX, worldZ, buildMobaContext(h), attackMove);
+    },
+    useConsumable: (slotIndex) => useConsumableSlot(slotIndex),
     teleportHero: (x, z) => {
       if (onlineMode) return;
       if (heroId >= 0 && sim.teleportActor) {
@@ -1992,6 +2100,12 @@ async function bootstrap(): Promise<void> {
       input.setAimYaw(fi.aimYaw);
       for (let i = 0; i < count; i++) {
         stepOneTick(i === 0 ? fi : { ...fi, cmdMask: 0 });
+      }
+      renderFrame(FIXED_DT);
+    },
+    stepLiveInputTicks: (count) => {
+      for (let i = 0; i < count; i++) {
+        stepOneTick();
       }
       renderFrame(FIXED_DT);
     },
@@ -2154,7 +2268,9 @@ async function bootstrap(): Promise<void> {
 
     if (!manualStepMode) {
       const alpha = phase === 'playing' && !paused ? Math.min(1, accumulator / FIXED_DT) : 1.0;
-      renderFrame(frameDt, alpha);
+      // The Guildhall's painted backdrop is opaque, so drawing the 3D world underneath it only
+      // burns GPU time. Explicit renders (renderNow / stepTicks / map switches) still always draw.
+      renderFrame(frameDt, alpha, phase === 'pick' && hud.isWorldCovered());
     }
   };
 

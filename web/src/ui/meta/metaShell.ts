@@ -7,6 +7,7 @@ import {
   SupabaseAuthController,
 } from '../../sim/supabaseAuth';
 import type { BotRaidConfig, PlayerClassId } from '../../sim/types';
+import { UI_ART } from '../art';
 import { ItemTooltipHost } from '../itemTooltip';
 import { AccountAuthModal } from './accountAuthModal';
 import { ClassPickerView } from './classPickerView';
@@ -108,6 +109,15 @@ export class MetaHubShell {
     this.element = el('div', 'screen show meta-shell-screen');
     this.element.id = 'picker-screen';
 
+    // Painted backdrops: title key art behind the Class Picker, Guildhall interior behind the Hub
+    const backdrop = el('div', 'meta-backdrop');
+    const titleLayer = el('div', 'meta-backdrop-layer scene-title');
+    titleLayer.style.backgroundImage = `url(${UI_ART.bgTitle})`;
+    const hallLayer = el('div', 'meta-backdrop-layer scene-guildhall');
+    hallLayer.style.backgroundImage = `url(${UI_ART.bgGuildhall})`;
+    backdrop.append(titleLayer, hallLayer, el('div', 'meta-backdrop-vignette'));
+    this.element.append(backdrop);
+
     // Step 1: Class Picker Entry Screen (before entering the Hub)
     this.classPickerView = new ClassPickerView(backend, {
       auth: this.auth,
@@ -146,7 +156,7 @@ export class MetaHubShell {
     // Top Navigation Bar (Hall & Dive merged into a single 'Dive' home tab)
     const topBar = el('header', 'meta-top-bar');
     const brand = el('div', 'meta-brand');
-    brand.innerHTML = `<span class="meta-brand-title">RIFTIDE</span><span class="meta-brand-ver">GUILDHALL</span>`;
+    brand.innerHTML = `<img class="meta-brand-emblem" src="${UI_ART.emblem}" alt="" draggable="false" /><span class="meta-brand-title">RIFTIDE</span><span class="meta-brand-ver">GUILDHALL</span>`;
 
     const nav = el('nav', 'meta-nav');
     for (const t of NAV_TABS) {
@@ -381,6 +391,11 @@ export class MetaHubShell {
     return this.visible && this.showingClassPicker;
   }
 
+  /** True while the shell (and its opaque painted backdrop) is covering the 3D canvas. */
+  isVisible(): boolean {
+    return this.visible;
+  }
+
   showClassPicker(): void {
     this.showingClassPicker = true;
     this.friendsModal.setOpen(false);
@@ -455,6 +470,10 @@ export class MetaHubShell {
     const normalized: MetaTabId = tab === 'hall' ? 'dive' : tab;
     this.showingClassPicker = false;
     this.activeTab = normalized;
+    const focused = document.activeElement as HTMLElement | null;
+    if (focused && focused.classList.contains('meta-nav-btn')) {
+      focused.blur();
+    }
     this.tooltip.hide();
     this.syncTabVisibility();
     if (normalized === 'market') {
@@ -466,6 +485,12 @@ export class MetaHubShell {
   private syncTabVisibility(): void {
     this.classPickerView.element.classList.toggle('hidden', !this.showingClassPicker);
     this.hubFrame.classList.toggle('hidden', this.showingClassPicker);
+    // Drives which painted backdrop is shown and how strongly it is dimmed behind dense tabs
+    this.element.dataset.scene = this.showingClassPicker
+      ? 'picker'
+      : this.activeTab === 'dive'
+        ? 'hall'
+        : 'hub';
 
     for (const [id, btn] of this.navBtns) {
       btn.classList.toggle('active', id === this.activeTab);

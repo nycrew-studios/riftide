@@ -318,14 +318,19 @@ export interface SquadMemberView {
   classId?: ServerClassId;
 }
 
+export type ControlScheme = 'moba' | 'wasd';
+
 export interface KeybindMap {
   moveUp: string;
   moveDown: string;
   moveLeft: string;
   moveRight: string;
   skillQ: string;
+  skillW: string;
   skillE: string;
   skillR: string;
+  attackMove: string;
+  stopMove: string;
   tonic: string;
   dodge: string;
   interact: string;
@@ -336,6 +341,7 @@ export interface KeybindMap {
 }
 
 export interface UserSettings {
+  controlScheme: ControlScheme;
   keybinds: KeybindMap;
   audio: {
     masterVolume: number; // 0..100

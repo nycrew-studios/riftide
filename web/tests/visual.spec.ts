@@ -1147,4 +1147,180 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     expect(tracker.errors).toEqual([]);
   });
+
+  test('Gate 12: MOBA Point-and-Click (RMB + QWER + 1-5 Consumables) & Live WASD Toggle', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/?map=summoners_rift&models=league');
+    await waitForRiftide(page);
+
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.teleportHero(-4.0, 4.0);
+      api.stepLiveInputTicks(4);
+      api.renderNow();
+    });
+
+    // 1. Default mode is MOBA with Q/W/E/R skill slots and 5-slot 1-5 consumable belt
+    expect(await page.evaluate(() => window.__riftide!.getControlScheme())).toBe('moba');
+    await expect(page.locator('#ctrl-scheme-btn')).toHaveText('MOBA');
+    const skillKeysMoba = await page.locator('.skill-slot .sk-key').allTextContents();
+    expect(skillKeysMoba).toEqual(['Q', 'W', 'E', 'R']);
+    const beltKeys = await page.locator('#consumable-belt .cb-key').allTextContents();
+    expect(beltKeys).toEqual(['1', '2', '3', '4', '5']);
+
+    // 2. Right-click ground destination moves hero toward clicked spot & renders green pulse
+    const moveRes = await page.evaluate(() => {
+      const api = window.__riftide!;
+      const before = api.getTelemetry().hero!;
+      api.mobaRightClick(before.x + 5.0, before.z, false);
+      api.stepLiveInputTicks(24);
+      api.renderNow();
+      const after = api.getTelemetry().hero!;
+      return { beforeX: before.x, afterX: after.x };
+    });
+    expect(moveRes.afterX).toBeGreaterThan(moveRes.beforeX + 0.8);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'moba-01-hud-and-click-1920.png') });
+
+    // 3. Pressing W in MOBA mode casts Heavy skill, and pressing 1 triggers Consumable Slot 1
+    await page.keyboard.down('KeyW');
+    await page.evaluate(() => window.__riftide!.stepLiveInputTicks(6));
+    await page.keyboard.up('KeyW');
+    await page.evaluate(() => window.__riftide!.stepLiveInputTicks(4));
+    const afterW = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.moveName);
+    expect(afterW).not.toBe('idle');
+
+    // Verify consumable belt slot 1 has starter Healing Potions and triggers cleanly via hotkey 1
+    await page.evaluate(() => window.__riftide!.stepLiveInputTicks(50));
+    const potsBefore = await page.evaluate(
+      () => window.__riftide!.getTelemetry().inventory?.potions ?? 0
+    );
+    expect(potsBefore).toBeGreaterThan(0);
+    await expect(page.locator('#consumable-belt .consumable-slot').first()).not.toHaveClass(/empty/);
+    await expect(page.locator('#consumable-belt .consumable-slot .cb-count').first()).toHaveText(
+      `×${potsBefore}`
+    );
+    expect(await page.evaluate(() => window.__riftide!.useConsumable(0))).toBe(true);
+    expect(await page.evaluate(() => window.__riftide!.useConsumable(4))).toBe(false);
+    await page.keyboard.press('Digit1');
+    await page.evaluate(() => window.__riftide!.stepLiveInputTicks(6));
+
+    // 4. Right-click enemy auto-attack chase & strike against a live rival bot in open Mid Lane
+    const aaRes = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 0, rivalCount: 1, difficulty: 'easy' });
+      api.setManualStep(true);
+      api.stepLiveInputTicks(2);
+      const tel = api.getTelemetry();
+      const hero = tel.hero!;
+      const foes = tel.actors.filter(
+        (a) => a.id !== hero.id && a.active && !a.ko && a.team !== hero.team
+      );
+      if (foes.length === 0) return { found: false, attacked: false, moved: false, moveName: '', dist: 99 };
+      const target = foes[0];
+      // Place hero 4.2m from rival bot (outside Swordmaster 2.35m melee AA range) and right-click directly on them
+      api.teleportHero(target.x + 4.2, target.z);
+      api.stepLiveInputTicks(2);
+      const startX = api.getTelemetry().hero!.x;
+      api.mobaRightClick(target.x, target.z, false);
+      let sawAttack = false;
+      let moveName = '';
+      for (let i = 0; i < 90; i++) {
+        api.stepLiveInputTicks(1);
+        const h = api.getTelemetry().hero!;
+        if (h.moveName && h.moveName !== 'idle') {
+          sawAttack = true;
+          moveName = h.moveName;
+          break;
+        }
+      }
+      const endHero = api.getTelemetry().hero!;
+      const endTarget = api.getTelemetry().actors.find((a) => a.id === target.id);
+      const dist = endTarget ? Math.hypot(endTarget.x - endHero.x, endTarget.z - endHero.z) : 99;
+      return { found: true, attacked: sawAttack, moved: endHero.x < startX - 0.5, moveName, dist };
+    });
+    expect(aaRes.found).toBe(true);
+    expect(aaRes.moved).toBe(true);
+    expect(aaRes.attacked, `moveName=${aaRes.moveName} dist=${aaRes.dist.toFixed(2)}`).toBe(true);
+
+    // 4b. Pressing `A` in MOBA mode immediately auto-attacks the nearest hostile target (zero extra clicks!)
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('z_archer', { allyCount: 0, rivalCount: 1, difficulty: 'easy' });
+      api.setManualStep(true);
+      api.stepLiveInputTicks(2);
+      const tel = api.getTelemetry();
+      const hero = tel.hero!;
+      const foe = tel.actors.find(
+        (a) => a.id !== hero.id && a.active && !a.ko && a.team !== hero.team
+      )!;
+      api.teleportHero(foe.x + 5.0, foe.z);
+      api.stepLiveInputTicks(2);
+    });
+    await page.keyboard.press('KeyA');
+    const aKeyMove = await page.evaluate(() => {
+      const api = window.__riftide!;
+      for (let i = 0; i < 15; i++) {
+        api.stepLiveInputTicks(1);
+        const h = api.getTelemetry().hero!;
+        if (h.moveName && h.moveName !== 'idle') return h.moveName;
+      }
+      return 'idle';
+    });
+    expect(aKeyMove).not.toBe('idle');
+
+    // 4c. Right-clicking on/near a chest in MOBA mode moves cleanly and NEVER opens the chest drawer (F is dedicated)
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.teleportHero(-1.0, 0.0);
+      api.stepLiveInputTicks(2);
+      // Right-click straight onto center area / chest spot
+      api.mobaRightClick(1.0, 0.0, false);
+      api.stepLiveInputTicks(20);
+      api.renderNow();
+    });
+    await expect(page.locator('#loot-drawer.open')).toHaveCount(0);
+
+    // 5. Toggle live to Classic WASD via top-right HUD button at 1280x720 (verify zero overlap)
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.click('#ctrl-scheme-btn');
+    await page.evaluate(() => window.__riftide!.renderNow());
+    expect(await page.evaluate(() => window.__riftide!.getControlScheme())).toBe('wasd');
+    await expect(page.locator('#ctrl-scheme-btn')).toHaveText('WASD');
+    const skillKeysWasd = await page.locator('.skill-slot .sk-key').allTextContents();
+    expect(skillKeysWasd).toEqual(['Q', 'RMB', 'E', 'R']);
+
+    // Verify WASD movement works in WASD mode (teleport to open center Mid Lane first)
+    const beforeWasdX = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.teleportHero(-4.0, 4.0);
+      api.stepLiveInputTicks(4);
+      return api.getTelemetry().hero!.x;
+    });
+    await page.keyboard.down('KeyD');
+    await page.evaluate(() => window.__riftide!.stepLiveInputTicks(20));
+    await page.keyboard.up('KeyD');
+    const afterWasdX = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.x);
+    expect(afterWasdX).toBeGreaterThan(beforeWasdX + 0.5);
+
+    // Verify zero overlap between .skill-bar and #tactical-minimap at 1280x720
+    const boxes = await page.evaluate(() => {
+      const sb = document.querySelector('.skill-bar')!.getBoundingClientRect();
+      const mm = document.querySelector('#tactical-minimap')!.getBoundingClientRect();
+      return { sbRight: sb.right, mmLeft: mm.left, sbLeft: sb.left };
+    });
+    expect(boxes.sbLeft).toBeGreaterThan(0);
+    expect(boxes.sbRight).toBeLessThan(boxes.mmLeft);
+
+    await page.screenshot({ path: path.join(SHOT_DIR, 'moba-02-wasd-toggle-1280.png') });
+    expect(tracker.errors).toEqual([]);
+  });
 });

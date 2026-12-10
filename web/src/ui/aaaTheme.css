@@ -1,0 +1,596 @@
+/* =============================================================================
+ * Riftide AAA UI Design System
+ * Tactile Dark Obsidian Glass · Burnished Brass · Clear Visual Hierarchy
+ * Covers design tokens, Custom Form Controls (Selects, Sliders, Toggle Switches),
+ * the In-Raid HUD and Command Deck. Pause Overlay, Class Picker, Guildhall Hub and
+ * Inventory Grids live in aaaThemeMenus.css.
+ * ============================================================================= */
+
+:root {
+  --aaa-glass: rgba(13, 14, 21, 0.86);
+  --aaa-glass-strong: rgba(11, 12, 18, 0.94);
+  --aaa-glass-soft: rgba(18, 20, 30, 0.72);
+  --aaa-rim: rgba(226, 188, 110, 0.28);
+  --aaa-rim-hi: rgba(247, 215, 140, 0.56);
+  --aaa-inner-hi: rgba(255, 244, 214, 0.1);
+  --aaa-shadow-lg: 0 16px 42px rgba(0, 0, 0, 0.65);
+  --aaa-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.52);
+  --aaa-teal: #3ce6b8;
+  --aaa-teal-dim: rgba(60, 230, 184, 0.22);
+}
+
+/* Remove harsh browser default focus outlines on mouse clicks while keeping keyboard focus crisp */
+button:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+input:focus:not(:focus-visible) {
+  outline: none;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 2px;
+}
+
+/* ─── CUSTOM AAA FORM CONTROLS (No more harsh white selects or Chrome-blue inputs!) ─── */
+.meta-select,
+.map-dropdown-select,
+.sk-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: rgba(18, 19, 28, 0.96) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e8c474' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px 12px;
+  color: #f6eedc !important;
+  border: 1px solid rgba(226, 188, 110, 0.34) !important;
+  border-radius: 7px;
+  padding: 6px 30px 6px 11px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.meta-select:hover,
+.map-dropdown-select:hover,
+.sk-select:hover {
+  border-color: var(--aaa-rim-hi) !important;
+  background-color: rgba(26, 27, 40, 0.98) !important;
+}
+
+.meta-select option,
+.map-dropdown-select option,
+.sk-select option {
+  background-color: #13141e;
+  color: #f6eedc;
+}
+
+/* Custom Obsidian & Burnished-Gold Range Sliders */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(230, 184, 92, 0.42), rgba(255, 255, 255, 0.14));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3d1, #d8a346 70%, #8f6321);
+  border: 1.5px solid #fff5dc;
+  box-shadow: 0 0 10px rgba(230, 184, 92, 0.55), 0 2px 5px rgba(0, 0, 0, 0.65);
+  transition: transform 120ms ease;
+}
+
+input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+
+/* Custom Pill Toggle Switches replacing native blue checkboxes */
+.dive-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 12px;
+  color: #e9e0ce;
+  cursor: pointer;
+}
+
+.dive-toggle-row input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.dive-toggle-row input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #b9b1a1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.dive-toggle-row input[type='checkbox']:checked {
+  background: linear-gradient(90deg, rgba(217, 168, 72, 0.55), rgba(242, 207, 131, 0.72));
+  border-color: var(--brass-bright);
+}
+
+.dive-toggle-row input[type='checkbox']:checked::after {
+  transform: translateX(16px);
+  background: #fff9ea;
+}
+
+/* ─── TOP-CENTER MAP SWITCHER ─── */
+.map-dropdown {
+  background: var(--aaa-glass) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--aaa-rim) !important;
+  box-shadow: inset 0 1px 0 var(--aaa-inner-hi), 0 6px 20px rgba(0, 0, 0, 0.5) !important;
+  padding: 3px 6px 3px 12px !important;
+  border-radius: 999px !important;
+}
+
+.map-dropdown-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--brass-bright);
+}
+
+.map-dropdown-select {
+  border: none !important;
+  background-color: transparent !important;
+  padding: 4px 26px 4px 6px !important;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ─── IN-RAID HUD: TOP-LEFT SCULPTED UNIT FRAME ─── */
+.hud-panel {
+  background: var(--aaa-glass) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--aaa-rim) !important;
+  border-radius: 11px !important;
+  box-shadow:
+    inset 0 1px 0 var(--aaa-inner-hi),
+    0 10px 28px rgba(0, 0, 0, 0.52) !important;
+}
+
+.hud-tl {
+  width: 312px;
+  padding: 10px 12px;
+  gap: 7px;
+  border-left: 2.5px solid var(--brass-bright) !important;
+}
+
+.hud-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.hud-hero-crest {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: radial-gradient(circle at 50% 40%, rgba(230, 184, 92, 0.22), rgba(10, 11, 16, 0.9));
+  border: 1px solid rgba(230, 184, 92, 0.4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.2);
+}
+
+.hud-hero-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.badge-row {
+  align-items: center;
+}
+
+.badge {
+  border-radius: 5px;
+  font-size: 10px;
+  padding: 2px 7px;
+  letter-spacing: 0.08em;
+}
+
+.badge.room {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #c9d2e2;
+  font-weight: 600;
+}
+
+.bar-row {
+  gap: 6px;
+}
+
+.bar-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #aeb8ca;
+  width: 28px;
+}
+
+.bar-track {
+  height: 11px !important;
+  border-radius: 5px !important;
+  background: rgba(5, 6, 10, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.bar-fill.hp-fill {
+  background: linear-gradient(180deg, #ff6978 0%, #d83649 55%, #9f1f31 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 210, 215, 0.45);
+}
+
+.bar-fill.stam-fill {
+  background: linear-gradient(180deg, #ffd46a 0%, #e09d2c 60%, #a56914 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 244, 200, 0.5);
+}
+
+.bar-fill.mana-fill {
+  background: linear-gradient(180deg, #8aa2ff 0%, #556de8 60%, #3444a8 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(220, 230, 255, 0.45);
+}
+
+.bar-val {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #f3ecdd;
+  font-variant-numeric: tabular-nums;
+}
+
+.gear-strip {
+  padding-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.gear-pill {
+  border-radius: 5px !important;
+  padding: 2px 7px !important;
+  font-size: 10px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* ─── IN-RAID HUD: TOP-RIGHT MATCH TELEMETRY & CONTROLS ─── */
+.hud-tr {
+  padding: 8px 11px;
+  gap: 12px;
+}
+
+.stat-k {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: #9ba5b8;
+}
+
+.stat-v {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill-btn {
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d8deea;
+  transition: background 130ms ease, border-color 130ms ease, color 130ms ease, transform 110ms ease;
+}
+
+.pill-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(242, 207, 131, 0.55);
+  color: #ffffff;
+}
+
+.pill-btn.active {
+  background: linear-gradient(180deg, rgba(224, 178, 86, 0.28) 0%, rgba(164, 118, 42, 0.24) 100%);
+  border-color: var(--brass-bright);
+  color: #fff6df;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.3);
+}
+
+#ctrl-scheme-btn {
+  background: linear-gradient(180deg, rgba(58, 224, 180, 0.22) 0%, rgba(28, 132, 112, 0.24) 100%);
+  border-color: rgba(76, 232, 192, 0.65);
+  color: #d8fff4;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+#ctrl-scheme-btn:not(.active) {
+  background: linear-gradient(180deg, rgba(224, 178, 86, 0.24) 0%, rgba(146, 102, 34, 0.24) 100%);
+  border-color: rgba(242, 207, 131, 0.65);
+  color: #fff4d6;
+}
+
+/* ─── IN-RAID HUD: LEAGUE / DIABLO COMMAND DECK (.skill-bar) ─── */
+.skill-bar {
+  bottom: 12px;
+  padding: 7px 10px 6px;
+  gap: 6px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(17, 18, 28, 0.92) 0%, rgba(9, 10, 16, 0.96) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 188, 110, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 208, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 12px 34px rgba(0, 0, 0, 0.68);
+  flex-direction: column;
+  align-items: center;
+}
+
+.skill-bar-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.skill-slot {
+  min-width: 84px;
+  padding: 6px 8px 5px;
+  border-radius: 9px;
+  border: 1px solid rgba(226, 188, 110, 0.26);
+  background: linear-gradient(180deg, rgba(28, 30, 44, 0.92) 0%, rgba(14, 15, 23, 0.96) 100%);
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition: border-color 130ms ease, transform 110ms ease, box-shadow 130ms ease;
+}
+
+.skill-slot:hover {
+  border-color: var(--brass-bright);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.24), 0 6px 16px rgba(230, 184, 92, 0.2);
+}
+
+.skill-slot:active {
+  transform: translateY(0);
+}
+
+.sk-key {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(8, 9, 14, 0.88);
+  border: 1px solid rgba(230, 184, 92, 0.45);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: #f6d586;
+  line-height: 1.25;
+}
+
+.sk-ico {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+}
+
+.sk-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #e6dfd0;
+  letter-spacing: 0.02em;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sk-cd {
+  inset: 0;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 7, 12, 0.72);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffb65c;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.sk-cd:empty {
+  display: none;
+}
+
+.skill-bar-sep {
+  width: 1px;
+  margin: 4px 3px;
+  background: linear-gradient(180deg, transparent, rgba(230, 184, 92, 0.36), transparent);
+}
+
+.consumable-belt {
+  gap: 5px;
+}
+
+.consumable-slot {
+  width: 48px;
+  padding: 5px 4px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(76, 226, 182, 0.34);
+  background: linear-gradient(180deg, rgba(20, 30, 32, 0.92) 0%, rgba(11, 14, 19, 0.96) 100%);
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: inset 0 1px 0 rgba(180, 255, 230, 0.1);
+  transition: border-color 130ms ease, transform 110ms ease;
+}
+
+.consumable-slot:hover:not(.empty) {
+  border-color: var(--aaa-teal);
+  transform: translateY(-2px);
+}
+
+.consumable-slot.empty {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(10, 11, 16, 0.72);
+  opacity: 0.45;
+}
+
+.cb-key {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #d9ae5f;
+}
+
+.cb-ico {
+  width: 18px;
+  height: 18px;
+  margin-top: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.consumable-slot.empty .cb-ico {
+  opacity: 0.16;
+}
+
+.cb-name {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #d5e6df;
+}
+
+.cb-count {
+  top: 3px;
+  right: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  color: #5ef2c2;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.skill-bar-hint {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(214, 206, 190, 0.62);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.skill-bar-hint strong {
+  color: #f0cf82;
+  font-weight: 800;
+}
+
+/* ─── TACTICAL MINIMAP BEZEL ─── */
+.minimap-panel {
+  border-radius: 11px !important;
+  padding: 7px 8px 8px !important;
+  border-color: rgba(226, 188, 110, 0.36) !important;
+}
+
+.minimap-canvas {
+  border-radius: 7px !important;
+  border-color: rgba(230, 184, 92, 0.22) !important;
+}
+
+/* ─── MOBILE LANDSCAPE COMPACT OVERRIDES ─── */
+.touch-mode .hud-hero-crest {
+  display: none;
+}
+
+.touch-mode .skill-bar-hint {
+  display: none;
+}
+
+@media (max-width: 1440px) and (min-width: 901px) {
+  /* Keep the map switcher clear of the wider top-right telemetry bar at 1280x720 */
+  .map-dropdown {
+    left: 41% !important;
+  }
+
+  .hud-tr {
+    padding: 7px 10px;
+    gap: 8px;
+  }
+
+  .hud-tr .pill-btn {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .map-dropdown {
+    left: 230px !important;
+    transform: none !important;
+    top: 8px !important;
+    max-width: 138px;
+    padding: 2px 4px 2px 7px !important;
+  }
+
+  .map-dropdown-select {
+    font-size: 10px !important;
+    padding: 3px 16px 3px 4px !important;
+    max-width: 96px;
+  }
+}

@@ -6,6 +6,7 @@ import {
   type RaidSettlementReport,
 } from '../../meta/types';
 import { itemGlyph } from '../itemTooltip';
+import { UI_ART } from '../art';
 import { UI_ICONS } from '../icons';
 
 export interface SettlementCallbacks {
@@ -59,8 +60,14 @@ export class SettlementOverlay {
 
     this.card.innerHTML = '';
 
-    const head = el('div', 'settle-head');
+    const head = el('div', `settle-head has-art ${ok ? 'ok' : 'fail'}`);
+    const banner = el('img', 'settle-banner');
+    banner.src = ok ? UI_ART.settleExtracted : UI_ART.settleFallen;
+    banner.alt = '';
+    banner.draggable = false;
     head.append(
+      banner,
+      el('div', 'settle-banner-shade'),
       el('div', 'eyebrow', `${mapName.toUpperCase()} · ${clsName.toUpperCase()} · ${mins}:${secs}`),
       el('h1', `brand-title ${ok ? 'ok' : 'fail'}`, ok ? 'EXTRACTED' : 'FALLEN IN THE VAULT'),
       el(
@@ -113,7 +120,7 @@ export class SettlementOverlay {
         for (const it of items) {
           const def = catalog.items.get(it.id);
           const chip = el('span', `haul-chip ${cls}`);
-          chip.innerHTML = `${itemGlyph(def)} <span>${def?.name ?? it.id}${it.count > 1 ? ` ×${it.count}` : ''}</span>`;
+          chip.innerHTML = `${itemGlyph(def, '', '', 22)} <span>${def?.name ?? it.id}${it.count > 1 ? ` ×${it.count}` : ''}</span>`;
           chips.append(chip);
         }
         box.append(chips);

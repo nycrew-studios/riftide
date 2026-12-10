@@ -1,6 +1,6 @@
 import type { CosmeticSkinDef } from '../meta/skinsCatalog';
 import { getSkinById, DEFAULT_EQUIPPED_SKINS } from '../meta/skinsCatalog';
-import type { ItemDef, ServerClassId } from '../meta/types';
+import type { ServerClassId } from '../meta/types';
 
 function svg(body: string, cls = 'rf-ico', size = 20, viewBox = '0 0 24 24'): string {
   return `<svg class="${cls}" width="${size}" height="${size}" viewBox="${viewBox}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -160,53 +160,6 @@ export const UI_ICONS = {
   skillUltimate: (size = 13) =>
     svg(`<path d="M4 17l2-9 6 4 6-4 2 9H4z" fill="currentColor" fill-opacity="0.28"/><path d="M4 20h16"/>`, 'rf-ico', size),
 };
-
-export function itemIconSvg(
-  def?: ItemDef | null,
-  fallbackKind = '',
-  fallbackSlot = '',
-  size = 20
-): string {
-  const kind = def?.kind ?? fallbackKind;
-  const slot = def?.slot ?? fallbackSlot;
-  if (kind === 'weapon') {
-    if (def?.powers === 'arrow' || def?.id.includes('bow')) return UI_ICONS.bow(size);
-    if (def?.powers === 'arcane' || def?.id.includes('staff') || def?.id.includes('rod')) {
-      return UI_ICONS.staff(size);
-    }
-    return UI_ICONS.sword(size);
-  }
-  if (def?.quiver || def?.id.includes('quiver')) return UI_ICONS.quiver(size);
-  if (kind === 'potion') return UI_ICONS.potion(size);
-  if (kind === 'key') return UI_ICONS.key(size);
-  if (kind === 'valuable') {
-    if (def?.id.includes('chalice')) return UI_ICONS.chalice(size);
-    if (def?.id.includes('seal')) return UI_ICONS.seal(size);
-    if (def?.id.includes('relic')) return UI_ICONS.relic(size);
-    return UI_ICONS.gem(size);
-  }
-  switch (slot) {
-    case 'head':
-      return UI_ICONS.helm(size);
-    case 'body':
-      return UI_ICONS.cuirass(size);
-    case 'legs':
-      return UI_ICONS.legs(size);
-    case 'hands':
-      return UI_ICONS.gloves(size);
-    case 'feet':
-      return UI_ICONS.boots(size);
-    case 'back':
-      return UI_ICONS.cloak(size);
-    case 'necklace':
-      return UI_ICONS.necklace(size);
-    case 'ring':
-    case 'ring_2':
-      return UI_ICONS.ring(size);
-    default:
-      return UI_ICONS.crate(size);
-  }
-}
 
 export function classEmblemSvg(classId: ServerClassId, size = 28): string {
   if (classId === 'archer') return UI_ICONS.bow(size);

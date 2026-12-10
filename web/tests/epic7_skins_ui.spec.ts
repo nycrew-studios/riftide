@@ -65,11 +65,15 @@ describe('Epic 7: Zero-Stat Cosmetic Skins Locker & Bespoke SVG Iconography', ()
     expect(reloaded.getSnapshot().save.unlockedSkins).toContain('sword:gilded_warden');
   });
 
-  it('renders bespoke inline SVG icons (zero raw emoji) for items and skin-tinted hero crests', () => {
+  it('renders painted item art (zero raw emoji) for items and bespoke SVG skin-tinted hero crests', () => {
     for (const id of ['charter_longsword', 'archer_bow', 'wizard_staff', 'healing_potion', 'iron_barbute', 'bell_relic']) {
       const def = catalog.items.get(id);
       const markup = itemGlyph(def);
-      expect(markup).toContain('<svg');
+      // Item tiles use the generated painted icon set (web/public/ui/items), never emoji
+      expect(markup).toContain('<img class="rf-item-art');
+      const src = /src="\.\/(ui\/items\/[a-z]+\.webp)"/.exec(markup)?.[1];
+      expect(src, `painted art src for ${id}`).toBeDefined();
+      expect(fs.existsSync(path.join(WEB_ROOT, 'public', src!)), `${src} ships in public/`).toBe(true);
       expect(markup).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
     }
 

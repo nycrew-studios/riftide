@@ -11,6 +11,7 @@ import type {
   ServerClassId,
   SkillNodeDef,
 } from '../../meta/types';
+import { hasSkillArt, heroPortraitUrl, skillArtImg } from '../art';
 import { UI_ICONS } from '../icons';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -69,7 +70,7 @@ export class SkillsTabView {
       const btn = el('button', `skills-cls-btn${active ? ' active' : ''}`);
       btn.type = 'button';
       btn.dataset.serverClass = cid;
-      btn.innerHTML = `<strong>${cdef.label}</strong><span>${cdef.tagline}</span>`;
+      btn.innerHTML = `<img class="skills-cls-portrait" src="${heroPortraitUrl(cid)}" alt="" draggable="false" /><span class="skills-cls-text"><strong>${cdef.label}</strong><span>${cdef.tagline}</span></span>`;
       btn.addEventListener('click', () => {
         this.selectedNodeId = null;
         this.activeSubTreeIdx = 0;
@@ -195,7 +196,10 @@ export class SkillsTabView {
         );
         btn.type = 'button';
         btn.dataset.nodeId = node.id;
+        const nodeArt = hasSkillArt(node.id);
+        if (nodeArt) btn.classList.add('has-art');
         btn.innerHTML = `
+          ${nodeArt ? skillArtImg(node.id, 34, 'sn-art') : ''}
           <div class="sn-top">
             <span class="sn-glyph">${NODE_TYPE_GLYPH[node.type] ?? '●'}</span>
             <span class="sn-type">${node.type.toUpperCase()}</span>
@@ -229,15 +233,21 @@ export class SkillsTabView {
         ? tree.nodes.find((n) => n.id === selectedNode.parent)
         : undefined;
 
-      detailCard.append(
+      const detailHead = el('div', 'sd-head');
+      if (hasSkillArt(selectedNode.id)) {
+        detailHead.innerHTML = skillArtImg(selectedNode.id, 56, 'sd-art');
+      }
+      const detailTitles = el('div', 'sd-head-text');
+      detailTitles.append(
         el('div', 'meta-card-head', selectedNode.name.toUpperCase()),
         el(
           'div',
           'sd-badges',
           `${selectedNode.type.toUpperCase()} · ROW ${selectedNode.row + 1}${selectedNode.cdProposed ? ` · COOLDOWN ${selectedNode.cdProposed}s` : ''}${parentNode ? ` · UPGRADES ${parentNode.name}` : ''}`
-        ),
-        el('p', 'sd-desc', selectedNode.text)
+        )
       );
+      detailHead.append(detailTitles);
+      detailCard.append(detailHead, el('p', 'sd-desc', selectedNode.text));
 
       if (selectedNode.mods.length > 0) {
         const modList = el('ul', 'sd-mods');

@@ -1,6 +1,6 @@
 import { isSafePocketAllowedKind, RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
 import type { ItemDef, MetaCatalog, MetaItemInstance } from '../meta/types';
-import { itemIconSvg } from './icons';
+import { itemArtImg } from './art';
 
 function tooltipRarityId(rarity: string, tier: number): CanonicalRarityId {
   const r = rarity.toLowerCase();
@@ -19,8 +19,14 @@ function tooltipRarityId(rarity: string, tier: number): CanonicalRarityId {
   return 1;
 }
 
-export function itemGlyph(def?: ItemDef | null, fallbackKind = '', fallbackSlot = ''): string {
-  return itemIconSvg(def, fallbackKind, fallbackSlot, 20);
+/** Painted item icon markup; CSS scales it to fill inventory tiles, `size` is the inline fallback. */
+export function itemGlyph(
+  def?: ItemDef | null,
+  fallbackKind = '',
+  fallbackSlot = '',
+  size = 28
+): string {
+  return itemArtImg(def, fallbackKind, fallbackSlot, size);
 }
 
 export function shortItemLabel(name: string): string {
@@ -121,7 +127,7 @@ export class ItemTooltipHost {
     this.element.className = `inv-tooltip tier-${Math.min(5, Math.max(1, item.tier || rarityId))} rarity-${rarityId}`;
     this.element.innerHTML = `
       <div class="tt-head">
-        <span class="tt-glyph">${itemGlyph(def, item.kind, item.slot)}</span>
+        <span class="tt-glyph">${itemGlyph(def, item.kind, item.slot, 42)}</span>
         <div class="tt-title-wrap">
           <div class="tt-name">${item.name}${item.count > 1 ? ` ×${item.count}` : ''}</div>
           <div class="tt-sub" style="color:${rarityDef.colorHex}">${rarityDef.label.toUpperCase()} · T${item.tier > 0 ? item.tier : rarityId} · ${item.kind.toUpperCase()}</div>

@@ -17,10 +17,12 @@ import {
   SEAM_STATE,
 } from '../sim/types';
 import type { UnifiedInput } from '../sim/input';
+import { buildConsumableBelt, CONSUMABLE_BELT_SIZE } from '../sim/consumables';
 import { LootDrawer } from './lootDrawer';
 import { OnlineLobbyPanel, type OnlinePanelActions } from './onlinePanel';
 import type { OnlineLobbyState } from '../sim/onlineClient';
 import type {
+  ControlScheme,
   MetaBackend,
   MetaTabId,
   RaidSettlementReport,
@@ -35,6 +37,15 @@ import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
 import { OnboardingStrip } from './onboardingStrip';
 import { mountFeedbackModal, type FeedbackModalController } from './feedbackModal';
+import {
+  heroPortraitUrl,
+  itemArtImg,
+  skillArtImg,
+  slotSkillArtId,
+  UI_ART,
+  type SkillSlot,
+} from './art';
+import { getSkinById, resolveEquippedSkinId } from '../meta/skinsCatalog';
 import type { HeroModelPack } from '../actors/gltfActors';
 import { getMapTitle, type MapId } from '../world/mapSwitcher';
 
@@ -47,6 +58,8 @@ export interface HudActions {
   onTogglePause: () => void;
   onToggleMute: () => void;
   onToggleFog: () => void;
+  onToggleControlScheme?: () => void;
+  onUseConsumable?: (slotIndex: number) => void;
   onToggleCameraTuner?: () => void;
   onToggleBag: () => void;
   onInteract: () => void;
@@ -99,6 +112,7 @@ export interface HudState {
   netStatus?: NetRaidStatus | null;
   onlineLobby?: OnlineLobbyState | null;
   torchFog: boolean;
+  controlScheme?: ControlScheme;
   fogButtonLabel?: string;
   cameraTunerOpen?: boolean;
   cooldowns: { q: number; e: number; r: number; tonic: number };
@@ -146,6 +160,9 @@ export class RaidHud {
   private activeModelPack: HeroModelPack;
   private readonly pauseScreen: HTMLElement;
   private readonly pauseMuteBtn: HTMLButtonElement;
+  private readonly pauseCtrlBtn: HTMLButtonElement;
+  private readonly pauseKeyGrid: HTMLElement;
+  private lastPauseScheme = '';
   private readonly outcomeScreen: HTMLElement;
   private readonly outcomeTitle: HTMLElement;
   private readonly outcomeSub: HTMLElement;
@@ -154,6 +171,8 @@ export class RaidHud {
 
   // Raid HUD elements
   private readonly raidLayer: HTMLElement;
+  private readonly heroCrestEl: HTMLElement;
+  private lastCrestSig = '';
   private readonly hpFill: HTMLElement;
   private readonly hpVal: HTMLElement;
   private readonly stamFill: HTMLElement;
@@ -178,6 +197,7 @@ export class RaidHud {
   private readonly haulVal: HTMLElement;
   private readonly timerVal: HTMLElement;
   private readonly fogBtn: HTMLButtonElement;
+  private readonly ctrlBtn: HTMLButtonElement;
   private readonly camBtn: HTMLButtonElement;
 
   private readonly bossBar: HTMLElement;
@@ -188,7 +208,20 @@ export class RaidHud {
   private readonly bannerEl: HTMLElement;
   private readonly promptEl: HTMLButtonElement;
   private readonly skillBar: HTMLElement;
-  private readonly skillSlots: Record<'q' | 'e' | 'r' | 'tonic', { btn: HTMLElement; cd: HTMLElement; name: HTMLElement }>;
+  private readonly skillBarHint: HTMLElement;
+  private readonly skillSlots: Record<
+    'q' | 'w' | 'e' | 'r',
+    { btn: HTMLElement; key: HTMLElement; ico: HTMLElement; cd: HTMLElement; name: HTMLElement }
+  >;
+  private lastSkillArtSig = '';
+  private readonly consumableSlots: Array<{
+    btn: HTMLElement;
+    key: HTMLElement;
+    ico: HTMLElement;
+    name: HTMLElement;
+    count: HTMLElement;
+    cd: HTMLElement;
+  }> = [];
   private readonly chargeBar: HTMLElement;
   private readonly chargeFill: HTMLElement;
   private readonly chargeLbl: HTMLElement;
@@ -211,6 +244,7 @@ export class RaidHud {
   private readonly settlementOverlay: SettlementOverlay | null;
   private readonly metaBackend: MetaBackend | null;
   private readonly touchLayer: HTMLElement;
+  private readonly touchSkillArt: Partial<Record<SkillSlot, HTMLElement>> = {};
 
   private lastClassId: PlayerClassId = 'player';
   private lastGearSignature = '';
@@ -415,30 +449,44 @@ export class RaidHud {
     this.pauseScreen = el('div', 'screen');
     this.pauseScreen.id = 'pause-screen';
     const pauseCard = el('div', 'modal-card pause-card');
+    const pauseEmblem = el('img', 'pause-emblem');
+    pauseEmblem.src = UI_ART.emblem;
+    pauseEmblem.alt = '';
+    pauseEmblem.draggable = false;
     pauseCard.append(
+      pauseEmblem,
       el('div', 'eyebrow', 'THE SUNKEN VAULT · PAUSED'),
       el('h1', 'brand-title', 'MENU'),
       el('p', 'subtitle', 'Resume your delve, restart fresh with the same class, or return to the main menu to switch classes.')
     );
     const pauseBtns = el('div', 'pause-actions');
-    const resumeBtn = el('button', 'action-btn', 'Resume (Esc)');
+    const resumeBtn = el('button', 'action-btn', 'Resume Raid (Esc)');
     resumeBtn.type = 'button';
     resumeBtn.id = 'pause-resume-btn';
     resumeBtn.addEventListener('click', () => this.actions.onTogglePause());
 
+    const secondaryRow = el('div', 'pause-secondary-row');
     const restartBtn = el('button', 'action-btn secondary', 'Restart Raid');
     restartBtn.type = 'button';
     restartBtn.id = 'pause-restart-btn';
     restartBtn.addEventListener('click', () => this.actions.onRestartRaid());
 
-    const menuBtn = el('button', 'action-btn secondary', 'Main Menu / Change Class');
+    const menuBtn = el('button', 'action-btn secondary', 'Guildhall / Class');
     menuBtn.type = 'button';
     menuBtn.id = 'pause-mainmenu-btn';
     menuBtn.addEventListener('click', () => this.actions.onReturnToMenu());
+    secondaryRow.append(restartBtn, menuBtn);
+
+    const togglesRow = el('div', 'pause-toggles-row');
+    this.pauseCtrlBtn = el('button', 'pill-btn pause-mute-btn active', 'Controls: MOBA');
+    this.pauseCtrlBtn.type = 'button';
+    this.pauseCtrlBtn.id = 'pause-ctrl-btn';
+    this.pauseCtrlBtn.addEventListener('click', () => this.actions.onToggleControlScheme?.());
 
     this.pauseMuteBtn = el('button', 'pill-btn pause-mute-btn', 'Audio: ON (M)');
     this.pauseMuteBtn.type = 'button';
     this.pauseMuteBtn.addEventListener('click', () => this.actions.onToggleMute());
+    togglesRow.append(this.pauseCtrlBtn, this.pauseMuteBtn);
 
     this.feedbackModal = mountFeedbackModal(this.root, {
       getContext: () => ({
@@ -452,11 +500,10 @@ export class RaidHud {
     feedbackBtn.id = 'pause-feedback-btn';
     feedbackBtn.addEventListener('click', () => this.feedbackModal.open());
 
-    pauseBtns.append(resumeBtn, restartBtn, menuBtn, this.pauseMuteBtn, feedbackBtn);
-    pauseCard.append(
-      pauseBtns,
-      el('div', 'picker-hint', 'WASD Move · Mouse Aim · LMB Light · RMB Heavy · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear')
-    );
+    this.pauseKeyGrid = el('div', 'pause-key-grid');
+
+    pauseBtns.append(resumeBtn, secondaryRow, togglesRow, feedbackBtn);
+    pauseCard.append(pauseBtns, this.pauseKeyGrid);
     this.pauseScreen.append(pauseCard);
 
     // 3. Outcome Screen (Extracted / Fallen) — upgraded SettlementOverlay when metaBackend is present
@@ -500,6 +547,9 @@ export class RaidHud {
 
     // Top-left vitals panel
     const topLeft = el('div', 'hud-panel hud-tl');
+    const heroHead = el('div', 'hud-hero-head');
+    this.heroCrestEl = el('div', 'hud-hero-crest');
+    const heroMeta = el('div', 'hud-hero-meta');
     const badgeRow = el('div', 'badge-row');
     this.classBadge = el('span', 'badge class-badge', 'Swordmaster');
     this.roomBadge = el('span', 'badge room-badge', 'Entry Vestibule');
@@ -518,11 +568,14 @@ export class RaidHud {
     this.manaFill = manaRow.fill;
     this.manaVal = manaRow.val;
 
+    heroMeta.append(badgeRow, hpRow.row, stamRow.row, manaRow.row);
+    heroHead.append(this.heroCrestEl, heroMeta);
+
     this.gearStrip = el('div', 'gear-strip');
     this.statusPills = el('div', 'status-pills hidden');
     this.squadPanel = el('div', 'squad-panel hidden');
     this.netBadge = el('div', 'net-badge hidden');
-    topLeft.append(badgeRow, hpRow.row, stamRow.row, manaRow.row, this.gearStrip, this.statusPills, this.squadPanel, this.netBadge);
+    topLeft.append(heroHead, this.gearStrip, this.statusPills, this.squadPanel, this.netBadge);
 
     // Top-right raid stats panel
     const topRight = el('div', 'hud-panel hud-tr');
@@ -540,6 +593,11 @@ export class RaidHud {
     this.fogBtn.type = 'button';
     this.fogBtn.id = 'fog-toggle-btn';
     this.fogBtn.addEventListener('click', () => this.actions.onToggleFog());
+    this.ctrlBtn = el('button', 'pill-btn active', 'MOBA');
+    this.ctrlBtn.type = 'button';
+    this.ctrlBtn.id = 'ctrl-scheme-btn';
+    this.ctrlBtn.title = 'Switch Control Scheme: MOBA Point-and-Click (RMB + QWER) vs Classic WASD';
+    this.ctrlBtn.addEventListener('click', () => this.actions.onToggleControlScheme?.());
     this.camBtn = el('button', 'pill-btn', 'Cam');
     this.camBtn.type = 'button';
     this.camBtn.id = 'cam-tuner-btn';
@@ -554,7 +612,7 @@ export class RaidHud {
     hudMenuBtn.id = 'hud-menu-btn';
     hudMenuBtn.addEventListener('click', () => this.actions.onTogglePause());
     const btnCol = el('div', 'tr-btns');
-    btnCol.append(this.fogBtn, this.camBtn, bagBtn, hudMenuBtn);
+    btnCol.append(this.ctrlBtn, this.fogBtn, this.camBtn, bagBtn, hudMenuBtn);
     topRight.append(statsRow, btnCol);
 
     // Boss bar (top center)
@@ -574,25 +632,60 @@ export class RaidHud {
     this.promptEl.type = 'button';
     this.promptEl.addEventListener('click', () => this.actions.onInteract());
 
-    // Bottom skill bar (Desktop)
+    // Bottom skill bar (Desktop Command Deck: Q W E R iconified skills + 1–5 consumable belt)
     this.skillBar = el('div', 'skill-bar');
+    const deckRow = el('div', 'skill-bar-row');
     const makeSkill = (key: string, label: string, onClick: () => void) => {
       const btn = el('button', 'skill-slot');
       btn.type = 'button';
       const k = el('span', 'sk-key', key);
+      const ico = el('span', 'sk-ico');
       const name = el('span', 'sk-name', label);
       const cd = el('span', 'sk-cd', '');
-      btn.append(k, name, cd);
+      btn.append(k, ico, name, cd);
       btn.addEventListener('click', onClick);
-      this.skillBar.append(btn);
-      return { btn, cd, name };
+      deckRow.append(btn);
+      return { btn, key: k, ico, cd, name };
     };
     this.skillSlots = {
       q: makeSkill('Q', 'Skill Q', () => this.input.queueCmd(CMD.SKILL_Q)),
+      w: makeSkill('W', 'Heavy', () => {
+        this.input.queueCmd(CMD.HEAVY);
+        this.input.queueCmd(CMD.HEAVY_RELEASE);
+      }),
       e: makeSkill('E', 'Skill E', () => this.input.queueCmd(CMD.SKILL_E)),
       r: makeSkill('R', 'Skill R', () => this.input.queueCmd(CMD.SKILL_R)),
-      tonic: makeSkill('H', 'Tonic', () => this.input.queueCmd(CMD.TONIC)),
     };
+
+    const beltSep = el('div', 'skill-bar-sep');
+    deckRow.append(beltSep);
+
+    const beltWrap = el('div', 'consumable-belt');
+    beltWrap.id = 'consumable-belt';
+    for (let i = 0; i < CONSUMABLE_BELT_SIZE; i++) {
+      const btn = el('button', 'consumable-slot empty');
+      btn.type = 'button';
+      btn.dataset.slot = String(i);
+      const key = el('span', 'cb-key', String(i + 1));
+      const ico = el('span', 'cb-ico');
+      ico.innerHTML = itemArtImg(null, 'potion', '', 30);
+      const name = el('span', 'cb-name', '—');
+      const count = el('span', 'cb-count', '');
+      const cd = el('span', 'cb-cd', '');
+      btn.append(key, ico, name, count, cd);
+      btn.addEventListener('click', () => {
+        if (this.actions.onUseConsumable) {
+          this.actions.onUseConsumable(i);
+        } else if (i === 0) {
+          this.input.queueCmd(CMD.TONIC);
+        }
+      });
+      beltWrap.append(btn);
+      this.consumableSlots.push({ btn, key, ico, name, count, cd });
+    }
+    deckRow.append(beltWrap);
+    this.skillBarHint = el('div', 'skill-bar-hint');
+    this.skillBar.append(deckRow, this.skillBarHint);
 
     // Heavy charge gauge (above skill bar while holding RMB)
     this.chargeBar = el('div', 'charge-bar hidden');
@@ -705,6 +798,11 @@ export class RaidHud {
     return this.metaShell?.isClassPickerOpen() ?? false;
   }
 
+  /** True while the Guildhall shell's opaque painted backdrop hides the whole 3D canvas. */
+  public isWorldCovered(): boolean {
+    return this.metaShell?.isVisible() ?? false;
+  }
+
   public toggleDebugQuickDive(): void {
     this.metaShell?.toggleDebugModal();
   }
@@ -764,9 +862,24 @@ export class RaidHud {
     );
 
     const arc = el('div', 'touch-arc');
-    const addTouchBtn = (label: string, cls: string, onDown: () => void, onUp?: () => void) => {
-      const b = el('button', `touch-btn ${cls}`, label);
+    const addTouchBtn = (
+      label: string,
+      cls: string,
+      onDown: () => void,
+      onUp?: () => void,
+      artSlot?: SkillSlot
+    ) => {
+      const b = el('button', `touch-btn ${cls}`);
       b.type = 'button';
+      if (artSlot) {
+        // Painted ability art sits under the key label (filled in by the skill-art sync in render)
+        b.classList.add('has-art');
+        const art = el('span', 'tb-art');
+        this.touchSkillArt[artSlot] = art;
+        b.append(art, el('span', 'tb-lbl', label));
+      } else {
+        b.textContent = label;
+      }
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         b.classList.add('pressed');
@@ -783,15 +896,16 @@ export class RaidHud {
       arc.append(b);
     };
 
-    addTouchBtn('Q', 'tb-q', () => this.input.queueCmd(CMD.SKILL_Q));
-    addTouchBtn('E', 'tb-e', () => this.input.queueCmd(CMD.SKILL_E));
-    addTouchBtn('R', 'tb-r', () => this.input.queueCmd(CMD.SKILL_R));
+    addTouchBtn('Q', 'tb-q', () => this.input.queueCmd(CMD.SKILL_Q), undefined, 'q');
+    addTouchBtn('E', 'tb-e', () => this.input.queueCmd(CMD.SKILL_E), undefined, 'e');
+    addTouchBtn('R', 'tb-r', () => this.input.queueCmd(CMD.SKILL_R), undefined, 'r');
     addTouchBtn('DASH', 'tb-dash', () => this.input.triggerDodge());
     addTouchBtn(
       'HVY',
       'tb-hvy',
       () => this.input.setTouchHeavy(true),
-      () => this.input.setTouchHeavy(false)
+      () => this.input.setTouchHeavy(false),
+      'w'
     );
     addTouchBtn(
       'USE',
@@ -920,6 +1034,43 @@ export class RaidHud {
     this.raidLayer.classList.toggle('hidden', showPick);
     this.pauseMuteBtn.textContent = s.muted ? 'Audio: MUTED (M)' : 'Audio: ON (M)';
     this.pauseMuteBtn.classList.toggle('active', !s.muted);
+    const scheme = s.controlScheme ?? this.input.getControlScheme();
+    const isMoba = scheme === 'moba';
+    setText(this.pauseCtrlBtn, isMoba ? 'Controls: MOBA' : 'Controls: WASD');
+    this.pauseCtrlBtn.classList.toggle('active', isMoba);
+    if (this.lastPauseScheme !== scheme) {
+      this.lastPauseScheme = scheme;
+      const rows = isMoba
+        ? [
+            ['RMB', 'Move / Target'],
+            ['A', 'Auto-Attack Nearest'],
+            ['Q W E R', 'Combat Skills'],
+            ['1–5', 'Consumables'],
+            ['S', 'Stop Movement'],
+            ['F', 'Open Chest / Loot'],
+            ['SPACE', 'Dash'],
+            ['TAB', 'Gear & Pack'],
+          ]
+        : [
+            ['WASD', 'Move Hero'],
+            ['LMB / RMB', 'Light / Heavy'],
+            ['Q E R', 'Combat Skills'],
+            ['1–5', 'Consumables'],
+            ['SHIFT', 'Dodge Roll'],
+            ['F', 'Open Chest / Loot'],
+            ['V / C', 'Fog / Camera'],
+            ['TAB', 'Gear & Pack'],
+          ];
+      this.pauseKeyGrid.innerHTML = rows
+        .map(
+          ([k, desc]) =>
+            `<div class="pause-key-item"><span class="pause-kbd">${k}</span><span>${desc}</span></div>`
+        )
+        .join('');
+      this.skillBarHint.innerHTML = isMoba
+        ? `<strong>RMB</strong> Move / Target · <strong>A</strong> Auto-Nearest · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
+        : `<strong>WASD</strong> Move · <strong>LMB</strong> Light · <strong>RMB</strong> Heavy · <strong>F</strong> Chests & Loot`;
+    }
 
     if (this.onlinePanel && s.onlineLobby) {
       this.onlinePanel.render(s.onlineLobby);
@@ -1004,6 +1155,19 @@ export class RaidHud {
       this.classBadge.style.borderColor = meta.colorHex;
     }
     setText(this.roomBadge, s.roomName);
+
+    const srvCls = playerClassToServer(s.classId);
+    const skinId = this.metaBackend
+      ? resolveEquippedSkinId(srvCls, this.metaBackend.getSnapshot().save.equippedSkins)
+      : '';
+    const crestSig = `${srvCls}:${skinId}`;
+    if (this.lastCrestSig !== crestSig) {
+      this.lastCrestSig = crestSig;
+      // Painted class portrait, ringed in the equipped cosmetic skin's accent colour
+      this.heroCrestEl.innerHTML = `<img class="hud-hero-portrait" src="${heroPortraitUrl(srvCls)}" alt="" draggable="false" />`;
+      const skinAccent = skinId ? getSkinById(skinId)?.palette.accent : undefined;
+      this.heroCrestEl.style.setProperty('--hero-skin-accent', skinAccent ?? meta.colorHex);
+    }
 
     if (s.hero) {
       const hpPct = Math.max(0, Math.min(100, (s.hero.hp / Math.max(1, s.hero.maxHp)) * 100));
@@ -1151,6 +1315,8 @@ export class RaidHud {
     this.timerVal.classList.toggle('timer-warn', remainingSec <= 60 && remainingSec > 25);
     this.timerVal.classList.toggle('timer-crit', remainingSec <= 25);
 
+    this.ctrlBtn.classList.toggle('active', isMoba);
+    setText(this.ctrlBtn, isMoba ? 'MOBA' : 'WASD');
     this.fogBtn.classList.toggle('active', s.torchFog);
     setText(this.fogBtn, s.fogButtonLabel ?? (s.torchFog ? 'Torch: ON' : 'Torch: OFF'));
     this.camBtn.classList.toggle('active', Boolean(s.cameraTunerOpen));
@@ -1201,6 +1367,7 @@ export class RaidHud {
     let labelQ = meta.skills.q;
     let labelE = meta.skills.e;
     let labelR = meta.skills.r;
+    let boundBar: readonly string[] = ['', '', ''];
     if (this.metaBackend) {
       const snap = this.metaBackend.getSnapshot();
       const srvCls = playerClassToServer(s.classId);
@@ -1208,24 +1375,64 @@ export class RaidHud {
         const tree = this.metaBackend.catalog.skillTrees[srvCls];
         const nameOf = (id: string, fallback: string) =>
           (id && tree.nodes.find((n) => n.id === id)?.name) || fallback;
-        labelQ = nameOf(snap.save.skillBar[0], labelQ);
-        labelE = nameOf(snap.save.skillBar[1], labelE);
-        labelR = nameOf(snap.save.skillBar[2], labelR);
+        boundBar = snap.save.skillBar;
+        labelQ = nameOf(boundBar[0], labelQ);
+        labelE = nameOf(boundBar[1], labelE);
+        labelR = nameOf(boundBar[2], labelR);
       }
     }
-    this.skillSlots.q.name.textContent = labelQ;
-    this.skillSlots.e.name.textContent = labelE;
-    this.skillSlots.r.name.textContent = labelR;
-    this.skillSlots.tonic.name.textContent = `Tonic (${s.inventory?.potions ?? 0})`;
+    // Painted ability art follows the bound Skill Tree active so icon and label always agree
+    const skillArtSig = `${s.classId}|${boundBar.join('|')}`;
+    if (skillArtSig !== this.lastSkillArtSig) {
+      this.lastSkillArtSig = skillArtSig;
+      const paint = (slot: SkillSlot, bound?: string) =>
+        skillArtImg(slotSkillArtId(s.classId, slot, bound), 46);
+      this.skillSlots.q.ico.innerHTML = paint('q', boundBar[0]);
+      this.skillSlots.w.ico.innerHTML = paint('w');
+      this.skillSlots.e.ico.innerHTML = paint('e', boundBar[1]);
+      this.skillSlots.r.ico.innerHTML = paint('r', boundBar[2]);
+      // Mobile action buttons share the same art as the desktop command deck
+      const bySlot: Record<SkillSlot, string | undefined> = {
+        q: boundBar[0],
+        w: undefined,
+        e: boundBar[1],
+        r: boundBar[2],
+      };
+      for (const slot of ['q', 'w', 'e', 'r'] as SkillSlot[]) {
+        const host = this.touchSkillArt[slot];
+        if (host) host.innerHTML = paint(slot, bySlot[slot]);
+      }
+    }
+    setText(this.skillSlots.q.name, labelQ);
+    setText(this.skillSlots.w.key, isMoba ? 'W' : 'RMB');
+    setText(this.skillSlots.w.name, meta.heavyLabel);
+    setText(this.skillSlots.e.name, labelE);
+    setText(this.skillSlots.r.name, labelR);
     const setCd = (slot: { btn: HTMLElement; cd: HTMLElement }, ticks: number) => {
       const onCd = ticks > 0;
       slot.btn.classList.toggle('on-cd', onCd);
-      slot.cd.textContent = onCd ? `${(ticks / 60).toFixed(1)}s` : '';
+      setText(slot.cd, onCd ? `${(ticks / 60).toFixed(1)}s` : '');
     };
     setCd(this.skillSlots.q, s.cooldowns.q);
+    setCd(this.skillSlots.w, 0);
     setCd(this.skillSlots.e, s.cooldowns.e);
     setCd(this.skillSlots.r, s.cooldowns.r);
-    setCd(this.skillSlots.tonic, s.cooldowns.tonic);
+
+    // 5-slot Consumable Belt (1–5 hotkeys)
+    const belt = buildConsumableBelt(s.inventory);
+    const tonicOnCd = s.cooldowns.tonic > 0;
+    const tonicCdTxt = tonicOnCd ? `${(s.cooldowns.tonic / 60).toFixed(1)}s` : '';
+    for (let i = 0; i < this.consumableSlots.length; i++) {
+      const uiSlot = this.consumableSlots[i];
+      const item = belt[i];
+      const isEmpty = !item || item.kind === 'empty' || item.count <= 0;
+      uiSlot.btn.classList.toggle('empty', isEmpty);
+      uiSlot.btn.classList.toggle('on-cd', !isEmpty && item.kind === 'tonic' && tonicOnCd);
+      uiSlot.btn.title = item ? `[${item.hotkey}] ${item.label}${item.count > 0 ? ` ×${item.count}` : ''}` : '';
+      setText(uiSlot.name, item ? item.shortLabel : '—');
+      setText(uiSlot.count, item && item.count > 0 ? `×${item.count}` : '');
+      setText(uiSlot.cd, !isEmpty && item.kind === 'tonic' ? tonicCdTxt : '');
+    }
 
     // Banner
     if (s.bannerText) {

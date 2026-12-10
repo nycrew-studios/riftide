@@ -1,6 +1,7 @@
 import { RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
 import { WORN_SLOT_LABELS, type ItemDef, type ServerClassId, type WornSlotName } from '../meta/types';
 import { itemGlyph, shortItemLabel, type ItemTooltipHost, type TooltipItemInput } from './itemTooltip';
+import { heroSplashUrl } from './art';
 import { renderHeroCrestSvg, UI_ICONS } from './icons';
 
 export function resolveCanonicalRarityId(rarity?: string, tier?: number): CanonicalRarityId {
@@ -260,8 +261,13 @@ export function createPaperDoll(opts: PaperDollOptions): HTMLElement {
 
   const clsName = opts.classId === 'sword' ? 'SWORDMASTER' : opts.classId === 'archer' ? 'RANGER' : 'MAGE';
   const headBand = document.createElement('div');
-  headBand.className = 'phase1-doll-head';
-  headBand.innerHTML = `<span class="phase1-crest">${renderHeroCrestSvg(opts.classId, opts.skinId, opts.compact ? 28 : 34)}</span><div><div class="doll-fig-cls">${clsName}</div><div class="doll-fig-note">1 Weapon · 4 Universal Armor · 4 Belt</div></div>`;
+  headBand.className = 'phase1-doll-head has-art';
+  headBand.innerHTML = `
+    <img class="doll-fig-art" src="${heroSplashUrl(opts.classId)}" alt="" draggable="false" />
+    <div class="doll-fig-shade"></div>
+    <span class="phase1-crest" title="Equipped skin crest">${renderHeroCrestSvg(opts.classId, opts.skinId, opts.compact ? 28 : 34)}</span>
+    <div class="phase1-doll-meta"><div class="doll-fig-cls">${clsName}</div><div class="doll-fig-note">1 Weapon · 4 Universal Armor · 4 Belt</div></div>
+  `;
 
   const secWeaponArmor = document.createElement('div');
   secWeaponArmor.className = 'phase1-gear-row';

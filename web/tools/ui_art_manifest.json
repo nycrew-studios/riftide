@@ -1,0 +1,874 @@
+{
+  "model": "gpt-image-2.6-sunburst",
+  "styles": {
+    "splash": "Art direction: premium stylized dark-fantasy action-RPG splash art. Hand-painted, chunky sculptural forms with broad confident brush planes and soft bevelled edges, matte painterly surfaces, strong readable silhouette. Soft atmospheric lighting with coloured shadows: cool slate-indigo shadow fill, one warm key light, and a saturated rim light in the hero's signature colour. Sparse drifting embers and dust motes. Vertical composition: the hero fills the upper two thirds, head in the top third, and the bottom third falls away into deep near-black shadow and mist so interface text can sit on top of it. Background is dark, simple and out of focus. No text, no letters, no numbers, no logo, no watermark, no border, no frame, no user interface.",
+    "icon_ability": "Art direction: a square ability icon for a premium fantasy action-RPG skill bar. Full-bleed hand-painted illustration that fills the entire canvas edge to edge. One bold central motif on a dark background with a soft radial glow behind it, high contrast, saturated light effects, thick readable shapes that still read clearly at 48 pixels. Painterly stylized rendering with crisp highlights. No border, no frame, no rounded corners, no text, no letters, no numbers, no watermark, no user interface.",
+    "icon_item": "Art direction: a single inventory item icon for a premium stylized dark-fantasy action-RPG. One object only, centered, shown at a slight three-quarter angle, filling most of the canvas. Hand-painted with chunky sculptural shapes, soft bevelled edges, matte painterly materials, a warm key light from the upper left and a cool rim light. Isolated on a fully transparent background: no ground, no cast shadow, no backdrop, no glow halo. No text, no letters, no border, no frame, no watermark.",
+    "scene": "Art direction: wide hand-painted environment concept art for a premium stylized dark-fantasy action-RPG. Chunky sculptural stone and timber with broad brush planes and soft bevelled edges, matte painterly surfaces, quiet low-frequency colour variation. Soft atmospheric lighting with coloured shadows: cool slate-indigo depth and mist, warm amber lantern pools, restrained luminous teal crystal accents. Cinematic depth, gentle volumetric haze. No characters in the foreground, no text, no letters, no logo, no watermark, no border, no user interface.",
+    "emblem": "Art direction: a single heraldic game emblem rendered as hand-painted burnished brass with soft bevels and subtle wear, lit from the upper left. Centered, symmetrical, crisp silhouette that reads at 32 pixels. Isolated on a fully transparent background: no backdrop, no cast shadow. No text, no letters, no numbers, no watermark."
+  },
+  "assets": [
+    {
+      "id": "hero_sword",
+      "style": "splash",
+      "size": "1024x1536",
+      "quality": "high",
+      "refs": [
+        "asset_pipeline/assets/char_swordmaster_ai/previews/swordmaster_idle_front.png"
+      ],
+      "prompt": "Paint a heroic splash portrait of the Swordmaster, using the attached 3D character render as the exact costume reference: a tall figure whose face is completely hidden inside the shadow of a deep charcoal hood, a ragged tattered charcoal shoulder cloak, blackened steel plate armour with dull edge highlights, dark leather straps. He grips a very long heavy two-handed longsword with both hands, the blade angled diagonally across the frame, its fuller glowing with a thin line of crimson ember light. Three-quarter view, grounded confident stance, shown from the knees up. Signature rim light colour: burnished gold. Setting: a ruined underground vault with broken stone pillars, barely visible.",
+      "outputs": [
+        {
+          "file": "heroes/sword.webp",
+          "w": 832,
+          "h": 1248,
+          "q": 84
+        },
+        {
+          "file": "heroes/sword_portrait.webp",
+          "w": 192,
+          "h": 192,
+          "q": 88,
+          "region": [
+            0.45,
+            0.0,
+            0.89,
+            0.2933
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hero_archer",
+      "style": "splash",
+      "size": "1024x1536",
+      "quality": "high",
+      "refs": [
+        "asset_pipeline/assets/char_ranger_ai/previews/ranger_idle_front.png"
+      ],
+      "prompt": "Paint a heroic splash portrait of the Ranger, using the attached 3D character render as the exact costume reference: a lean huntress in a moss-olive green hood and short hooded mantle with a round brass clasp, a long forest-green coat with worn tan trim, crossed brown leather chest straps, a belt of leather pouches, brown boots. Her face is mostly shadowed by the hood with a calm focused gaze. She draws a tall wooden longbow, an arrow nocked and glowing faintly emerald at the tip. Three-quarter view, shown from the knees up. Signature rim light colour: emerald green. Setting: misty overgrown ruins with hanging ivy, barely visible.",
+      "outputs": [
+        {
+          "file": "heroes/archer.webp",
+          "w": 832,
+          "h": 1248,
+          "q": 84
+        },
+        {
+          "file": "heroes/archer_portrait.webp",
+          "w": 192,
+          "h": 192,
+          "q": 88,
+          "region": [
+            0.18,
+            0.045,
+            0.62,
+            0.3383
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hero_wizard",
+      "style": "splash",
+      "size": "1024x1536",
+      "quality": "high",
+      "refs": [
+        "asset_pipeline/assets/char_mage_ai/previews/mage_idle_front.png"
+      ],
+      "prompt": "Paint a heroic splash portrait of the Mage, using the attached 3D character render as the exact costume reference: a scholar-sorcerer in a deep navy-blue hooded robe with ornate gold trim and gold embroidered hems, a layered navy mantle, a dark belt with a round silver buckle, dark hair under the hood with the face mostly in shadow. One hand raises a tall wooden staff crowned by a pale ice-blue crystal held in a gold claw, the crystal blazing with arcane light; the other hand cups a small swirl of orange fire. Three-quarter view, shown from the knees up. Signature rim light colour: violet-indigo. Setting: a dark arcane sanctum with faint floating runes, barely visible.",
+      "outputs": [
+        {
+          "file": "heroes/wizard.webp",
+          "w": 832,
+          "h": 1248,
+          "q": 84
+        },
+        {
+          "file": "heroes/wizard_portrait.webp",
+          "w": 192,
+          "h": 192,
+          "q": 88,
+          "region": [
+            0.295,
+            0.04,
+            0.735,
+            0.3333
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skill_sword_q",
+      "style": "icon_ability",
+      "prompt": "Leaping Strike: a dark armoured warrior silhouette diving downward through the air with a huge two-handed sword raised overhead, a blazing gold-and-crimson arc trailing behind the blade. Colour scheme: molten gold and ember crimson on charcoal.",
+      "outputs": [
+        {
+          "file": "skills/leaping_strike.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_sword_w",
+      "style": "icon_ability",
+      "prompt": "Heavy Cleave: a massive longsword blade sweeping in a wide horizontal crescent slash, leaving a thick glowing crescent of gold-white energy with crimson edges. Colour scheme: molten gold and ember crimson on charcoal.",
+      "outputs": [
+        {
+          "file": "skills/heavy_sword.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_sword_e",
+      "style": "icon_ability",
+      "prompt": "Sovereign Slam: a great sword driven point-first straight down into cracked stone ground, a ring-shaped shockwave of gold light and flying rock shards bursting outward from the impact. Colour scheme: molten gold and ember crimson on charcoal.",
+      "outputs": [
+        {
+          "file": "skills/sovereign_judgement.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_sword_r",
+      "style": "icon_ability",
+      "prompt": "Whirling Blade: a spinning cyclone of sword slashes forming a circular vortex of gold and crimson blade trails around a dark central figure, seen from slightly above. Colour scheme: molten gold and ember crimson on charcoal.",
+      "outputs": [
+        {
+          "file": "skills/whirling_blade.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_archer_q",
+      "style": "icon_ability",
+      "prompt": "Piercing Arrow: a single razor-sharp arrow streaking diagonally from lower left to upper right, punching through two glowing shock rings and leaving a bright emerald light trail. Colour scheme: emerald green and pale gold on deep forest black.",
+      "outputs": [
+        {
+          "file": "skills/piercing_arrow.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_archer_w",
+      "style": "icon_ability",
+      "prompt": "Power Shot: a wooden longbow drawn to full tension seen from the side, the nocked arrowhead blazing with a concentrated ball of emerald-white energy about to release. Colour scheme: emerald green and pale gold on deep forest black.",
+      "outputs": [
+        {
+          "file": "skills/heavy_archer.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_archer_e",
+      "style": "icon_ability",
+      "prompt": "Wind Leap: a hooded ranger silhouette vaulting backward through the air, carried by sweeping curved ribbons of pale green wind and scattered leaves. Colour scheme: emerald green and pale mint on deep forest black.",
+      "outputs": [
+        {
+          "file": "skills/wind_leap.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_archer_r",
+      "style": "icon_ability",
+      "prompt": "Nature Barrage: a dense volley of many glowing emerald arrows raining down at an angle from the top of the frame, with curling vines and leaves of light around them. Colour scheme: emerald green and pale gold on deep forest black.",
+      "outputs": [
+        {
+          "file": "skills/nature_barrage.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_wizard_q",
+      "style": "icon_ability",
+      "prompt": "Starfall: a blazing star-shaped meteor plunging diagonally downward with a long tail of indigo and gold fire and smaller falling sparks around it. Colour scheme: violet-indigo and star gold on midnight blue.",
+      "outputs": [
+        {
+          "file": "skills/starfall_cataclysm.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_wizard_w",
+      "style": "icon_ability",
+      "prompt": "Arcane Lance: a long faceted crystalline spear of violet-blue arcane energy thrusting diagonally across the frame, with sharp prismatic light flares at its tip. Colour scheme: violet-indigo and ice blue on midnight blue.",
+      "outputs": [
+        {
+          "file": "skills/heavy_wizard.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_wizard_e",
+      "style": "icon_ability",
+      "prompt": "Astral Step: a robed mage silhouette dissolving into streaks of starlight on one side and reforming out of a glowing circular rune portal on the other, a blink teleport. Colour scheme: violet-indigo and pale cyan on midnight blue.",
+      "outputs": [
+        {
+          "file": "skills/astral_step.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_wizard_r",
+      "style": "icon_ability",
+      "prompt": "Sanctuary Nova: a radiant circular burst of arcane light expanding outward from a glowing central sigil, concentric rune rings and a dome of protective energy. Colour scheme: violet-indigo and warm white-gold on midnight blue.",
+      "outputs": [
+        {
+          "file": "skills/sanctuary_nova.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_sword_reverse_stab",
+      "style": "icon_ability",
+      "prompt": "Reverse Stab: a longsword gripped in a reversed grip and driven sharply upward from below, the blade leaving a tall vertical streak of crimson-gold light and a burst of sparks at its tip. Colour scheme: molten gold and ember crimson on charcoal.",
+      "outputs": [
+        {
+          "file": "skills/reverse_stab.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_sword_shield_rush",
+      "style": "icon_ability",
+      "prompt": "Shield Rush: a dark armoured warrior charging forward behind a braced heater shield, a wedge-shaped front of gold shock energy and speed streaks trailing behind him. Colour scheme: molten gold and ember crimson on charcoal.",
+      "outputs": [
+        {
+          "file": "skills/shield_rush.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_sword_guard_break",
+      "style": "icon_ability",
+      "prompt": "Guard Break: a heavy sword crashing down in an overhead strike onto a shield that shatters into flying splinters and shards, with a bright gold impact flash at the point of contact. Colour scheme: molten gold and ember crimson on charcoal.",
+      "outputs": [
+        {
+          "file": "skills/guard_break.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_archer_cyclone_draw",
+      "style": "icon_ability",
+      "prompt": "Cyclone Draw: a hooded ranger silhouette spinning while loosing arrows in every direction, the arrows forming a circular spiral ring of emerald light trails around her. Colour scheme: emerald green and pale gold on deep forest black.",
+      "outputs": [
+        {
+          "file": "skills/cyclone_draw.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_archer_bramble_snare",
+      "style": "icon_ability",
+      "prompt": "Bramble Snare: a ring of thick thorny vines bursting up out of the ground in a circle, the thorns glowing emerald, with a bright green glow rising from the centre of the ring. Colour scheme: emerald green and pale gold on deep forest black.",
+      "outputs": [
+        {
+          "file": "skills/bramble_snare.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_archer_camouflage",
+      "style": "icon_ability",
+      "prompt": "Camouflage: a hooded ranger silhouette half dissolved into drifting leaves and forest shadow, only the outline and two faintly glowing green eyes still visible. Colour scheme: emerald green and pale gold on deep forest black.",
+      "outputs": [
+        {
+          "file": "skills/camouflage.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_wizard_starburst_fan",
+      "style": "icon_ability",
+      "prompt": "Starburst Fan: five small blazing comets spreading outward in a wide fan from the glowing crystal tip of a staff at the bottom corner, each with a short tail of gold and violet fire. Colour scheme: violet-indigo and star gold on midnight blue.",
+      "outputs": [
+        {
+          "file": "skills/starburst_fan.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_wizard_celestial_beam",
+      "style": "icon_ability",
+      "prompt": "Celestial Beam: one thick continuous beam of white-violet starlight firing diagonally across the frame from a staff crystal, with pulsing rings of light travelling along it. Colour scheme: violet-indigo and star gold on midnight blue.",
+      "outputs": [
+        {
+          "file": "skills/celestial_beam.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "skill_wizard_void_singularity",
+      "style": "icon_ability",
+      "prompt": "Void Singularity: a pitch-black sphere ringed by a bright violet accretion halo, dragging streaks of light and small rock fragments inward in a spiral. Colour scheme: deep violet and magenta on midnight blue.",
+      "outputs": [
+        {
+          "file": "skills/void_singularity.webp",
+          "w": 192,
+          "h": 192,
+          "q": 86
+        }
+      ]
+    },
+    {
+      "id": "item_sword",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A knightly steel longsword with a straight cross-guard, leather-wrapped grip and round brass pommel, blade pointing to the upper right.",
+      "outputs": [
+        {
+          "file": "items/sword.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_dagger",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A short steel dagger with a narrow tapered blade, small brass guard and dark leather grip, blade pointing to the upper right.",
+      "outputs": [
+        {
+          "file": "items/dagger.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_spear",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A war spear with a leaf-shaped steel head, brass collar and a wooden shaft wrapped with a strip of red cloth, pointing to the upper right.",
+      "outputs": [
+        {
+          "file": "items/spear.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_bow",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A curved wooden recurve longbow with a leather-wrapped grip, brass limb tips and a taut string, standing diagonally.",
+      "outputs": [
+        {
+          "file": "items/bow.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_staff",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A wizard's wooden staff crowned with a pale ice-blue crystal held in a gold claw setting, standing diagonally.",
+      "outputs": [
+        {
+          "file": "items/staff.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_quiver",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A brown leather quiver with brass fittings and a shoulder strap, filled with arrows with green fletching.",
+      "outputs": [
+        {
+          "file": "items/quiver.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_shield",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A heater-shaped knight's shield of dark steel with a brass rim, rivets and a simple raised brass chevron.",
+      "outputs": [
+        {
+          "file": "items/shield.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_potion",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A round glass healing potion flask with a cork stopper and a brass neck ring, filled with glowing crimson red liquid.",
+      "outputs": [
+        {
+          "file": "items/potion.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_key",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "An ornate antique brass key whose bow is shaped like a small bell, with a faint teal gem set in it.",
+      "outputs": [
+        {
+          "file": "items/key.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_chalice",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A polished silver chalice goblet with an engraved band and a small blue gem on the stem.",
+      "outputs": [
+        {
+          "file": "items/chalice.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_seal",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A round gilded wax seal medallion stamped with a crest, with two short crimson ribbons hanging below it.",
+      "outputs": [
+        {
+          "file": "items/seal.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_relic",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A small ancient bronze hand bell relic with engraved runes and a faint teal glow in its engravings.",
+      "outputs": [
+        {
+          "file": "items/relic.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_gem",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A jagged faceted shard of luminous teal crystal with a bright inner glow.",
+      "outputs": [
+        {
+          "file": "items/gem.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_helm",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A steel knight's barbute helmet with a T-shaped visor opening and brass rivets.",
+      "outputs": [
+        {
+          "file": "items/helm.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_hood",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "An empty cloth adventurer's hood with a short shoulder mantle and a round brass clasp, in muted slate blue-grey fabric.",
+      "outputs": [
+        {
+          "file": "items/hood.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_cuirass",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A steel breastplate cuirass with layered shoulder plates, leather straps and brass buckles.",
+      "outputs": [
+        {
+          "file": "items/cuirass.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_tunic",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A cloth and leather adventurer's tunic jerkin with a laced collar, a leather belt and brass buckle, in muted forest green and brown.",
+      "outputs": [
+        {
+          "file": "items/tunic.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_legs",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A pair of armoured leg greaves with steel knee plates over dark quilted trousers.",
+      "outputs": [
+        {
+          "file": "items/legs.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_gloves",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A pair of steel plated gauntlets with articulated fingers and leather cuffs.",
+      "outputs": [
+        {
+          "file": "items/gloves.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_boots",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A pair of sturdy brown leather adventurer boots with steel toe caps and brass buckles.",
+      "outputs": [
+        {
+          "file": "items/boots.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_cloak",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A folded travelling cloak mantle in deep wine-red fabric with a fur collar and a brass clasp.",
+      "outputs": [
+        {
+          "file": "items/cloak.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_necklace",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A brass chain necklace with a teardrop amber gemstone pendant.",
+      "outputs": [
+        {
+          "file": "items/necklace.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_ring",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A chunky brass signet ring set with a square emerald-green gem.",
+      "outputs": [
+        {
+          "file": "items/ring.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "item_crate",
+      "style": "icon_item",
+      "transparent": true,
+      "prompt": "A small wooden supply crate bound with dark iron bands and a brass latch.",
+      "outputs": [
+        {
+          "file": "items/crate.webp",
+          "w": 160,
+          "q": 90
+        }
+      ]
+    },
+    {
+      "id": "emblem_riftide",
+      "style": "emblem",
+      "transparent": true,
+      "quality": "high",
+      "prompt": "The Riftide guild emblem: a tall narrow vertical tear-shaped rift crystal glowing luminous teal in the centre, cradled by two stylized burnished-brass wave crests that curl upward on either side like wings, sitting on a small pointed brass base.",
+      "outputs": [
+        {
+          "file": "emblem.webp",
+          "w": 256,
+          "q": 92,
+          "pad": 0.03
+        }
+      ]
+    },
+    {
+      "id": "bg_guildhall",
+      "style": "scene",
+      "size": "1536x1024",
+      "quality": "high",
+      "prompt": "The Guildhall: the interior of an ancient adventurers' hall built inside a huge cavern. In the exact centre of the image is a low circular stone dais, empty, lit from above by a soft shaft of warm golden light with drifting dust. Behind it a tall arched doorway leads into misty darkness. Thick stone pillars, hanging brass lanterns, faded heraldic banners and iron braziers frame the scene, with clusters of softly glowing teal crystals near the outer walls. The left third and right third of the image are dark, calm and low in detail. Symmetrical, eye-level view.",
+      "outputs": [
+        {
+          "file": "bg/guildhall.webp",
+          "w": 1600,
+          "h": 900,
+          "q": 80,
+          "focus": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bg_title",
+      "style": "scene",
+      "size": "1536x1024",
+      "quality": "high",
+      "prompt": "Title key art: a colossal vertical tear in reality, a glowing teal rift crackling with light, hanging above the broken towers of a sunken obsidian citadel at the bottom of a vast cavern. Three tiny distant silhouetted adventurers stand on a ledge in the lower centre looking up at it. Cold mist, drifting embers, warm lantern light at the ledge. The rift sits in the upper centre of the image; the outer edges fall away into darkness.",
+      "outputs": [
+        {
+          "file": "bg/title.webp",
+          "w": 1600,
+          "h": 900,
+          "q": 80,
+          "focus": [
+            0.5,
+            0.42
+          ]
+        }
+      ]
+    },
+    {
+      "id": "settle_extracted",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "A triumphant extraction: an open swirling teal rift portal blazing with light in the centre of a ruined vault chamber, golden light and sparks pouring out of it across the stone floor, an open treasure chest spilling gold coins in the foreground corner. Hopeful, victorious mood.",
+      "outputs": [
+        {
+          "file": "bg/settle_extracted.webp",
+          "w": 1200,
+          "h": 440,
+          "q": 82,
+          "focus": [
+            0.5,
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "settle_fallen",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "A fallen delver's last stand: a lone broken sword planted upright in cracked stone in the centre of a dark vault chamber, a dropped lantern guttering beside it, dim blood-red light and drifting ash, the huge shadow of a bell-shaped guardian looming faintly in the background. Sombre, defeated mood.",
+      "outputs": [
+        {
+          "file": "bg/settle_fallen.webp",
+          "w": 1200,
+          "h": 440,
+          "q": 82,
+          "focus": [
+            0.5,
+            0.55
+          ]
+        }
+      ]
+    },
+    {
+      "id": "map_citadel_grounds",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "Citadel Grounds: an elevated three-quarter establishing view of an open fortress courtyard of dark obsidian stone walls with bronze trim, a grand central hall flanked by small shrines, burning bronze braziers, and a sealed dragon-crested vault door at the far end.",
+      "outputs": [
+        {
+          "file": "maps/citadel_grounds.webp",
+          "w": 768,
+          "h": 432,
+          "q": 82
+        }
+      ]
+    },
+    {
+      "id": "map_sunken_vault",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "Sunken Vault: an elevated three-quarter establishing view of flooded underground catacombs, a hall of thick stone pillars leading to a boss sanctum where a gigantic cracked bronze bell hangs, shallow glowing teal water on the floor, crypt alcoves along the walls.",
+      "outputs": [
+        {
+          "file": "maps/sunken_vault.webp",
+          "w": 768,
+          "h": 432,
+          "q": 82
+        }
+      ]
+    },
+    {
+      "id": "map_rupture_camp",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "Rupture Camp: an elevated three-quarter establishing view of a small expedition outpost inside a cave, canvas tents, crates and barrels, warm amber lanterns, mossy boulders and clusters of glowing teal crystals, narrow ambush lanes between rocks.",
+      "outputs": [
+        {
+          "file": "maps/rupture_camp.webp",
+          "w": 768,
+          "h": 432,
+          "q": 82
+        }
+      ]
+    },
+    {
+      "id": "map_rupture_valley",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "Rupture Valley: a sweeping elevated view down a vast frontier valley ringed by a rim road with scattered campfires, small stone bell chapels, wooden watchtowers and dark groves, and in the centre a huge pulsing teal rift heart sending a column of light into the clouds.",
+      "outputs": [
+        {
+          "file": "maps/rupture_valley.webp",
+          "w": 768,
+          "h": 432,
+          "q": 82
+        }
+      ]
+    },
+    {
+      "id": "map_rupture_reaches",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "Rupture Reaches: a sweeping elevated view of a maze of switchback canyon paths and sheltered rocky pockets, each pocket holding a small campfire and a supply cache, winding lanes converging toward a distant glowing teal rift on the horizon, heavy mist in the canyons.",
+      "outputs": [
+        {
+          "file": "maps/rupture_reaches.webp",
+          "w": 768,
+          "h": 432,
+          "q": 82
+        }
+      ]
+    },
+    {
+      "id": "map_citadel_grounds_2",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "The Drowned Parish: an elevated three-quarter establishing view of a flooded ruined parish, weathered timber causeways and jetties crossing dark still water, ivy-draped stone courtyards, moored rowboats with small coloured flags, and the half-sunken nave of a chapel with a great bell in the centre.",
+      "outputs": [
+        {
+          "file": "maps/citadel_grounds_2.webp",
+          "w": 768,
+          "h": 432,
+          "q": 82
+        }
+      ]
+    },
+    {
+      "id": "map_summoners_rift",
+      "style": "scene",
+      "size": "1536x1024",
+      "prompt": "A classic three-lane battle arena: an elevated three-quarter establishing view of a lush overgrown forest battlefield with three stone-paved lanes, a winding shallow river crossing the middle, mossy ruins, tall ancient stone guardian towers along the lanes, and dense jungle between them.",
+      "outputs": [
+        {
+          "file": "maps/summoners_rift.webp",
+          "w": 768,
+          "h": 432,
+          "q": 82
+        }
+      ]
+    }
+  ]
+}

@@ -32,3 +32,6 @@ asset_pipeline/runs/*/logs/
 *.blend1
 **/__pycache__/
 *.pyc
+
+# Raw full-resolution UI art renders (web-ready .webp outputs live in web/public/ui/)
+web/ui-art-raw/

@@ -219,8 +219,8 @@ canvas {
 }
 
 .tr-btns {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
 
@@ -328,21 +328,22 @@ canvas {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
 }
 
-/* Skill bar */
+/* Skill bar (Q W E R + 1–5 Consumable Belt) */
 .skill-bar {
   position: fixed;
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  align-items: stretch;
+  gap: 6px;
   pointer-events: auto;
 }
 
 .skill-slot {
   position: relative;
-  min-width: 110px;
-  padding: 8px 10px;
+  min-width: 96px;
+  padding: 7px 9px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--panel);
@@ -382,6 +383,89 @@ canvas {
   font-size: 11px;
   font-weight: 800;
   color: var(--amber);
+}
+
+.skill-bar-sep {
+  width: 1px;
+  margin: 4px 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.consumable-belt {
+  display: flex;
+  gap: 5px;
+}
+
+.consumable-slot {
+  position: relative;
+  width: 52px;
+  padding: 6px 5px 5px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.consumable-slot:hover:not(.empty) {
+  border-color: var(--gold);
+}
+
+.consumable-slot.empty {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.consumable-slot.on-cd {
+  opacity: 0.55;
+}
+
+.cb-key {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--gold);
+  line-height: 1;
+}
+
+.cb-name {
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.cb-count {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #6ee7b7;
+}
+
+.cb-cd {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--amber);
+  background: rgba(8, 10, 14, 0.58);
+  border-radius: 6px;
+}
+
+.cb-cd:empty {
+  display: none;
 }
 
 /* Loot / Gear Drawer */
@@ -786,6 +870,10 @@ canvas {
   right: 10px;
   padding: 6px 9px;
   gap: 8px;
+}
+
+.touch-mode #ctrl-scheme-btn {
+  display: none;
 }
 
 .touch-mode .stat-v {

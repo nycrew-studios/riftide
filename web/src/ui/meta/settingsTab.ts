@@ -82,23 +82,63 @@ export class SettingsTabView {
       this.backend.resetSettings();
     });
     kbHead.append(resetBtn);
-    kbCard.append(kbHead, el('div', 'meta-card-sub', 'Click any binding and press a key to rebind (Esc cancels).'));
+    kbCard.append(
+      kbHead,
+      el('div', 'meta-card-sub', 'Choose League-style Point & Click (RMB + QWER) or Classic WASD. Keys 1–5 always trigger consumables.')
+    );
+
+    // Control scheme selector (MOBA Point & Click vs Classic WASD)
+    const schemeRow = el('div', 'settings-row');
+    schemeRow.append(el('span', '', 'Control Scheme'));
+    const schemeSel = document.createElement('select');
+    schemeSel.className = 'meta-select';
+    schemeSel.id = 'settings-control-scheme';
+    for (const o of [
+      { val: 'moba', text: 'MOBA Point & Click (RMB Move/AA · QWER)' },
+      { val: 'wasd', text: 'Classic WASD (WASD Move · LMB/RMB · QER)' },
+    ]) {
+      const opt = document.createElement('option');
+      opt.value = o.val;
+      opt.textContent = o.text;
+      if (o.val === s.controlScheme) opt.selected = true;
+      schemeSel.append(opt);
+    }
+    schemeSel.addEventListener('change', () => {
+      const next = schemeSel.value === 'wasd' ? 'wasd' : 'moba';
+      this.backend.updateSettings({ controlScheme: next });
+    });
+    schemeRow.append(schemeSel);
+    kbCard.append(schemeRow);
 
     const kbList = el('div', 'settings-kb-list');
-    for (const item of KEYBIND_LABELS) {
-      const row = el('div', 'settings-row');
-      row.append(el('span', '', item.label));
-      const isWaiting = this.listeningKey === item.key;
-      const btn = el(
-        'button',
-        `pill-btn kb-cap${isWaiting ? ' active' : ''}`,
-        isWaiting ? 'Press Key…' : formatKeyCode(s.keybinds[item.key])
-      );
-      btn.type = 'button';
-      btn.dataset.kbKey = item.key;
-      btn.addEventListener('click', () => this.startListening(item.key));
-      row.append(btn);
-      kbList.append(row);
+    const isMoba = s.controlScheme === 'moba';
+    const groups: Array<{ title: string; keys: Array<keyof KeybindMap>; dimmed?: boolean }> = [
+      { title: 'Combat Abilities & Consumables (1–5)', keys: ['skillQ', 'skillW', 'skillE', 'skillR', 'tonic', 'dodge'] },
+      { title: 'MOBA Point & Click Keys', keys: ['attackMove', 'stopMove'], dimmed: !isMoba },
+      { title: 'Classic WASD Movement Keys', keys: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'], dimmed: isMoba },
+      { title: 'Interaction & Tactical HUD', keys: ['interact', 'bag', 'fog', 'camera', 'mute'] },
+    ];
+    const labelMap = new Map(KEYBIND_LABELS.map((x) => [x.key, x.label]));
+
+    for (const grp of groups) {
+      kbList.append(el('div', 'settings-group-lbl', grp.title));
+      for (const k of grp.keys) {
+        const label = labelMap.get(k);
+        if (!label) continue;
+        const row = el('div', `settings-row${grp.dimmed ? ' dimmed' : ''}`);
+        row.append(el('span', '', label));
+        const isWaiting = this.listeningKey === k;
+        const btn = el(
+          'button',
+          `pill-btn kb-cap${isWaiting ? ' active' : ''}`,
+          isWaiting ? 'Press Key…' : formatKeyCode(s.keybinds[k])
+        );
+        btn.type = 'button';
+        btn.dataset.kbKey = k;
+        btn.addEventListener('click', () => this.startListening(k));
+        row.append(btn);
+        kbList.append(row);
+      }
     }
     kbCard.append(kbList);
 

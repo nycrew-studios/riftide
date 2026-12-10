@@ -1582,14 +1582,17 @@ async function bootstrap(): Promise<void> {
 
         case EV.KO: {
           const victim = actor;
+          // Only the hero's own KOs count (EV_KO's other is the killer, or a downed player's downer): a teammate's or
+          // a bot's kill is not the hero's.
+          const heroKill = ev.other === heroId;
           if (ev.detail === -999) {
-            if (victim && victim.team !== heroTeam && victim.kind !== 'dummy') {
+            if (heroKill && victim && victim.team !== heroTeam && victim.kind !== 'dummy') {
               kills = Math.max(0, kills - 1);
             }
             break;
           }
           if (victim) {
-            if (victim.team !== heroTeam && victim.kind !== 'dummy') {
+            if (heroKill && victim.team !== heroTeam && victim.kind !== 'dummy') {
               kills++;
               if (victim.team >= 1) {
                 playerKills++;

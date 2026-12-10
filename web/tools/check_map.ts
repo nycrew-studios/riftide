@@ -5,7 +5,7 @@ import type { CompiledVisualManifest, MapSource } from '../src/world/mapTypes';
 import type { ArenaJson } from './compile_map';
 import { checkSquadAndSeamInvariants, type SquadAndSeamStats } from './mapSquadChecks';
 
-export const ALL_RAID_MAPS = ['citadel_grounds', 'sunken_vault', 'rupture_camp'] as const;
+export const ALL_RAID_MAPS = ['citadel_grounds', 'sunken_vault', 'rupture_camp', 'rupture_valley', 'rupture_reaches'] as const;
 
 export interface ActorRadiusInfo {
   kind: string;
@@ -671,7 +671,7 @@ async function runCli(): Promise<void> {
     process.exit(1);
   }
   console.log(
-    `[check_map] ALL INVARIANTS + MULTI-SQUAD LOS + 200-DASH WASM FUZZ PASSED (${ALL_RAID_MAPS.length}/3 maps).`
+    `[check_map] ALL INVARIANTS + MULTI-SQUAD LOS + 200-DASH WASM FUZZ PASSED (${ALL_RAID_MAPS.length}/${ALL_RAID_MAPS.length} maps).`
   );
 }
 

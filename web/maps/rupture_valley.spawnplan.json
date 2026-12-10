@@ -1,0 +1,911 @@
+{
+  "notes": "Rupture Valley seat plan (docs/maps/rupture_valley.md). Trios: one squad of 3 per Muster Yard, campOrder fills the yards nearest a seam first (10 squads = 30 players leaves the last two empty). Solos: one player per billet (24 pads, every pad >= 20 m from the next and walled off); soloQueue.pads fills the pads nearest a seam first. combat_core loads only engineSquads today (5 teams x 4 seats, kMaxSquad = 5, kMaxPlayers = 24); this plan is the target once the engine lifts those caps.",
+  "camps": [
+    {
+      "id": "N0",
+      "name": "North Camp West",
+      "trioSeats": [
+        {
+          "x": -45.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": -42.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": -44,
+          "z": -97.5,
+          "yawDeg": 180,
+          "roomId": 2
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -56,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -32,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 3
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -45.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": -42.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": -44,
+          "z": -97.5,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": -44,
+          "z": -100.5,
+          "yawDeg": 180,
+          "roomId": 2
+        }
+      ],
+      "nearestSeamM": 78.84795495128584
+    },
+    {
+      "id": "N1",
+      "name": "North Camp Central",
+      "trioSeats": [
+        {
+          "x": -1.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 5
+        },
+        {
+          "x": 1.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 5
+        },
+        {
+          "x": 0,
+          "z": -97.5,
+          "yawDeg": 180,
+          "roomId": 5
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -12,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 4
+        },
+        {
+          "x": 12,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 6
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -1.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 5
+        },
+        {
+          "x": 1.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 5
+        },
+        {
+          "x": 0,
+          "z": -97.5,
+          "yawDeg": 180,
+          "roomId": 5
+        },
+        {
+          "x": 0,
+          "z": -100.5,
+          "yawDeg": 180,
+          "roomId": 5
+        }
+      ],
+      "nearestSeamM": 79.40403012442127
+    },
+    {
+      "id": "N2",
+      "name": "North Camp East",
+      "trioSeats": [
+        {
+          "x": 42.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 8
+        },
+        {
+          "x": 45.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 8
+        },
+        {
+          "x": 44,
+          "z": -97.5,
+          "yawDeg": 180,
+          "roomId": 8
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 32,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 7
+        },
+        {
+          "x": 56,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 9
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 42.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 8
+        },
+        {
+          "x": 45.5,
+          "z": -99,
+          "yawDeg": 180,
+          "roomId": 8
+        },
+        {
+          "x": 44,
+          "z": -97.5,
+          "yawDeg": 180,
+          "roomId": 8
+        },
+        {
+          "x": 44,
+          "z": -100.5,
+          "yawDeg": 180,
+          "roomId": 8
+        }
+      ],
+      "nearestSeamM": 101.31633629380802
+    },
+    {
+      "id": "E0",
+      "name": "East Camp West",
+      "trioSeats": [
+        {
+          "x": 99,
+          "z": -45.5,
+          "yawDeg": 90,
+          "roomId": 26
+        },
+        {
+          "x": 99,
+          "z": -42.5,
+          "yawDeg": 90,
+          "roomId": 26
+        },
+        {
+          "x": 97.5,
+          "z": -44,
+          "yawDeg": 90,
+          "roomId": 26
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 99,
+          "z": -56,
+          "yawDeg": 90,
+          "roomId": 25
+        },
+        {
+          "x": 99,
+          "z": -32,
+          "yawDeg": 90,
+          "roomId": 27
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 99,
+          "z": -45.5,
+          "yawDeg": 90,
+          "roomId": 26
+        },
+        {
+          "x": 99,
+          "z": -42.5,
+          "yawDeg": 90,
+          "roomId": 26
+        },
+        {
+          "x": 97.5,
+          "z": -44,
+          "yawDeg": 90,
+          "roomId": 26
+        },
+        {
+          "x": 100.5,
+          "z": -44,
+          "yawDeg": 90,
+          "roomId": 26
+        }
+      ],
+      "nearestSeamM": 101.31633629380802
+    },
+    {
+      "id": "E1",
+      "name": "East Camp Central",
+      "trioSeats": [
+        {
+          "x": 99,
+          "z": -1.5,
+          "yawDeg": 90,
+          "roomId": 29
+        },
+        {
+          "x": 99,
+          "z": 1.5,
+          "yawDeg": 90,
+          "roomId": 29
+        },
+        {
+          "x": 97.5,
+          "z": 0,
+          "yawDeg": 90,
+          "roomId": 29
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 99,
+          "z": -12,
+          "yawDeg": 90,
+          "roomId": 28
+        },
+        {
+          "x": 99,
+          "z": 12,
+          "yawDeg": 90,
+          "roomId": 30
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 99,
+          "z": -1.5,
+          "yawDeg": 90,
+          "roomId": 29
+        },
+        {
+          "x": 99,
+          "z": 1.5,
+          "yawDeg": 90,
+          "roomId": 29
+        },
+        {
+          "x": 97.5,
+          "z": 0,
+          "yawDeg": 90,
+          "roomId": 29
+        },
+        {
+          "x": 100.5,
+          "z": 0,
+          "yawDeg": 90,
+          "roomId": 29
+        }
+      ],
+      "nearestSeamM": 79.40403012442127
+    },
+    {
+      "id": "E2",
+      "name": "East Camp East",
+      "trioSeats": [
+        {
+          "x": 99,
+          "z": 42.5,
+          "yawDeg": 90,
+          "roomId": 32
+        },
+        {
+          "x": 99,
+          "z": 45.5,
+          "yawDeg": 90,
+          "roomId": 32
+        },
+        {
+          "x": 97.5,
+          "z": 44,
+          "yawDeg": 90,
+          "roomId": 32
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 99,
+          "z": 32,
+          "yawDeg": 90,
+          "roomId": 31
+        },
+        {
+          "x": 99,
+          "z": 56,
+          "yawDeg": 90,
+          "roomId": 33
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 99,
+          "z": 42.5,
+          "yawDeg": 90,
+          "roomId": 32
+        },
+        {
+          "x": 99,
+          "z": 45.5,
+          "yawDeg": 90,
+          "roomId": 32
+        },
+        {
+          "x": 97.5,
+          "z": 44,
+          "yawDeg": 90,
+          "roomId": 32
+        },
+        {
+          "x": 100.5,
+          "z": 44,
+          "yawDeg": 90,
+          "roomId": 32
+        }
+      ],
+      "nearestSeamM": 78.84795495128584
+    },
+    {
+      "id": "S0",
+      "name": "South Camp West",
+      "trioSeats": [
+        {
+          "x": 45.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 50
+        },
+        {
+          "x": 42.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 50
+        },
+        {
+          "x": 44,
+          "z": 97.5,
+          "yawDeg": 0,
+          "roomId": 50
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 56,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 49
+        },
+        {
+          "x": 32,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 51
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 45.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 50
+        },
+        {
+          "x": 42.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 50
+        },
+        {
+          "x": 44,
+          "z": 97.5,
+          "yawDeg": 0,
+          "roomId": 50
+        },
+        {
+          "x": 44,
+          "z": 100.5,
+          "yawDeg": 0,
+          "roomId": 50
+        }
+      ],
+      "nearestSeamM": 78.84795495128584
+    },
+    {
+      "id": "S1",
+      "name": "South Camp Central",
+      "trioSeats": [
+        {
+          "x": 1.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 53
+        },
+        {
+          "x": -1.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 53
+        },
+        {
+          "x": 0,
+          "z": 97.5,
+          "yawDeg": 0,
+          "roomId": 53
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 12,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 52
+        },
+        {
+          "x": -12,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 54
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 1.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 53
+        },
+        {
+          "x": -1.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 53
+        },
+        {
+          "x": 0,
+          "z": 97.5,
+          "yawDeg": 0,
+          "roomId": 53
+        },
+        {
+          "x": 0,
+          "z": 100.5,
+          "yawDeg": 0,
+          "roomId": 53
+        }
+      ],
+      "nearestSeamM": 79.40403012442127
+    },
+    {
+      "id": "S2",
+      "name": "South Camp East",
+      "trioSeats": [
+        {
+          "x": -42.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 56
+        },
+        {
+          "x": -45.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 56
+        },
+        {
+          "x": -44,
+          "z": 97.5,
+          "yawDeg": 0,
+          "roomId": 56
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -32,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 55
+        },
+        {
+          "x": -56,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 57
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -42.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 56
+        },
+        {
+          "x": -45.5,
+          "z": 99,
+          "yawDeg": 0,
+          "roomId": 56
+        },
+        {
+          "x": -44,
+          "z": 97.5,
+          "yawDeg": 0,
+          "roomId": 56
+        },
+        {
+          "x": -44,
+          "z": 100.5,
+          "yawDeg": 0,
+          "roomId": 56
+        }
+      ],
+      "nearestSeamM": 78.84795495128584
+    },
+    {
+      "id": "W0",
+      "name": "West Camp West",
+      "trioSeats": [
+        {
+          "x": -99,
+          "z": 45.5,
+          "yawDeg": -90,
+          "roomId": 74
+        },
+        {
+          "x": -99,
+          "z": 42.5,
+          "yawDeg": -90,
+          "roomId": 74
+        },
+        {
+          "x": -97.5,
+          "z": 44,
+          "yawDeg": -90,
+          "roomId": 74
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -99,
+          "z": 56,
+          "yawDeg": -90,
+          "roomId": 73
+        },
+        {
+          "x": -99,
+          "z": 32,
+          "yawDeg": -90,
+          "roomId": 75
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -99,
+          "z": 45.5,
+          "yawDeg": -90,
+          "roomId": 74
+        },
+        {
+          "x": -99,
+          "z": 42.5,
+          "yawDeg": -90,
+          "roomId": 74
+        },
+        {
+          "x": -97.5,
+          "z": 44,
+          "yawDeg": -90,
+          "roomId": 74
+        },
+        {
+          "x": -100.5,
+          "z": 44,
+          "yawDeg": -90,
+          "roomId": 74
+        }
+      ],
+      "nearestSeamM": 78.84795495128584
+    },
+    {
+      "id": "W1",
+      "name": "West Camp Central",
+      "trioSeats": [
+        {
+          "x": -99,
+          "z": 1.5,
+          "yawDeg": -90,
+          "roomId": 77
+        },
+        {
+          "x": -99,
+          "z": -1.5,
+          "yawDeg": -90,
+          "roomId": 77
+        },
+        {
+          "x": -97.5,
+          "z": 0,
+          "yawDeg": -90,
+          "roomId": 77
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -99,
+          "z": 12,
+          "yawDeg": -90,
+          "roomId": 76
+        },
+        {
+          "x": -99,
+          "z": -12,
+          "yawDeg": -90,
+          "roomId": 78
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -99,
+          "z": 1.5,
+          "yawDeg": -90,
+          "roomId": 77
+        },
+        {
+          "x": -99,
+          "z": -1.5,
+          "yawDeg": -90,
+          "roomId": 77
+        },
+        {
+          "x": -97.5,
+          "z": 0,
+          "yawDeg": -90,
+          "roomId": 77
+        },
+        {
+          "x": -100.5,
+          "z": 0,
+          "yawDeg": -90,
+          "roomId": 77
+        }
+      ],
+      "nearestSeamM": 79.40403012442127
+    },
+    {
+      "id": "W2",
+      "name": "West Camp East",
+      "trioSeats": [
+        {
+          "x": -99,
+          "z": -42.5,
+          "yawDeg": -90,
+          "roomId": 80
+        },
+        {
+          "x": -99,
+          "z": -45.5,
+          "yawDeg": -90,
+          "roomId": 80
+        },
+        {
+          "x": -97.5,
+          "z": -44,
+          "yawDeg": -90,
+          "roomId": 80
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -99,
+          "z": -32,
+          "yawDeg": -90,
+          "roomId": 79
+        },
+        {
+          "x": -99,
+          "z": -56,
+          "yawDeg": -90,
+          "roomId": 81
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -99,
+          "z": -42.5,
+          "yawDeg": -90,
+          "roomId": 80
+        },
+        {
+          "x": -99,
+          "z": -45.5,
+          "yawDeg": -90,
+          "roomId": 80
+        },
+        {
+          "x": -97.5,
+          "z": -44,
+          "yawDeg": -90,
+          "roomId": 80
+        },
+        {
+          "x": -100.5,
+          "z": -44,
+          "yawDeg": -90,
+          "roomId": 80
+        }
+      ],
+      "nearestSeamM": 78.84795495128584
+    }
+  ],
+  "trioQueue": {
+    "squads": 10,
+    "seatsPerSquad": 3,
+    "campOrder": [
+      0,
+      5,
+      6,
+      8,
+      9,
+      11,
+      1,
+      4,
+      7,
+      10,
+      2,
+      3
+    ]
+  },
+  "soloQueue": {
+    "players": 24,
+    "pads": [
+      {
+        "camp": 0,
+        "pad": 1
+      },
+      {
+        "camp": 5,
+        "pad": 0
+      },
+      {
+        "camp": 6,
+        "pad": 1
+      },
+      {
+        "camp": 8,
+        "pad": 0
+      },
+      {
+        "camp": 9,
+        "pad": 1
+      },
+      {
+        "camp": 11,
+        "pad": 0
+      },
+      {
+        "camp": 1,
+        "pad": 0
+      },
+      {
+        "camp": 4,
+        "pad": 1
+      },
+      {
+        "camp": 7,
+        "pad": 0
+      },
+      {
+        "camp": 7,
+        "pad": 1
+      },
+      {
+        "camp": 10,
+        "pad": 0
+      },
+      {
+        "camp": 10,
+        "pad": 1
+      },
+      {
+        "camp": 0,
+        "pad": 0
+      },
+      {
+        "camp": 5,
+        "pad": 1
+      },
+      {
+        "camp": 6,
+        "pad": 0
+      },
+      {
+        "camp": 8,
+        "pad": 1
+      },
+      {
+        "camp": 9,
+        "pad": 0
+      },
+      {
+        "camp": 11,
+        "pad": 1
+      },
+      {
+        "camp": 1,
+        "pad": 1
+      },
+      {
+        "camp": 4,
+        "pad": 0
+      },
+      {
+        "camp": 2,
+        "pad": 0
+      },
+      {
+        "camp": 3,
+        "pad": 1
+      },
+      {
+        "camp": 2,
+        "pad": 1
+      },
+      {
+        "camp": 3,
+        "pad": 0
+      }
+    ]
+  },
+  "engineSquads": [
+    0,
+    6,
+    9,
+    4,
+    8
+  ]
+}

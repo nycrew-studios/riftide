@@ -1647,3 +1647,44 @@ canvas {
     grid-template-columns: 1fr;
   }
 }
+
+/* Map drop-down (src/ui/mapDropdown.ts) */
+.map-dropdown {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid rgba(214, 170, 92, 0.55);
+  border-radius: 999px;
+  background: rgba(14, 11, 9, 0.82);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  font: 600 11px/1 system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  color: #d6aa5c;
+  pointer-events: auto;
+}
+.map-dropdown-select {
+  appearance: auto;
+  min-width: 170px;
+  padding: 4px 8px;
+  border: 1px solid rgba(214, 170, 92, 0.35);
+  border-radius: 999px;
+  background: #1b1511;
+  color: #f1e4c8;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.map-dropdown-select:focus-visible { outline: 2px solid #d6aa5c; outline-offset: 1px; }
+.map-dropdown-select option { background: #1b1511; color: #f1e4c8; }
+/* The hub (Dive/Inventory/... tabs) has its own map picker and a top nav bar: step aside while it is open. */
+body:has(.meta-shell-screen.show .meta-shell-frame:not(.hidden)) .map-dropdown { display: none; }
+@media (max-width: 900px), (max-height: 460px) {
+  .map-dropdown { top: 4px; left: 40%; padding: 2px 4px 2px 8px; font-size: 9px; }
+  .map-dropdown-select { min-width: 130px; font-size: 11px; padding: 2px 6px; }
+}

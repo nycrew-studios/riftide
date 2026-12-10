@@ -50,7 +50,8 @@ export interface WorldMapControllerOptions {
  * and cleanly disposes & rebuilds them when switching maps (e.g. online squad floor selection).
  */
 export class WorldMapController {
-  readonly defaultMapId: MapId;
+  /** The map local raids start on (and return to); the last map the player picked. */
+  defaultMapId: MapId;
   activeMapId: MapId;
   activeMapTitle: string;
   visualManifest: CompiledVisualManifest;

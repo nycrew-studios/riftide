@@ -51,6 +51,24 @@ export const MAP_DEFS: MapDef[] = [
     extractNote: '3 Rifts · 8m Skirmish · Unlocks @ 2:00',
     description: 'Twin southern outposts, crystal shrines, and a central boulder yard tuned for rapid multi-squad skirmishes and quadrant extractions.',
   },
+  {
+    id: 'rupture_valley',
+    name: 'Rupture Valley',
+    subtitle: '220m × 220m Macro Frontier · 12 Camps',
+    tierLabel: 'T1–T4 · Macro PvEvP',
+    recommendedGear: 'Any (Open Entry)',
+    extractNote: '3 Central Rifts · 20m Raid · Unlocks @ 5:00',
+    description: 'Twelve perimeter camps (Trios yards + Solo billets) on a Rim Road, Bell Chapels, Hollow Groves and Watchtowers in the mid ring, and three Rift Plazas wrapped around the Bellwarden\'s Rupture Heart. Docs: docs/maps/rupture_valley.md.',
+  },
+  {
+    id: 'rupture_reaches',
+    name: 'Rupture Reaches',
+    subtitle: '276m × 276m Paced Frontier · 24 Spawn Pockets',
+    tierLabel: 'T1–T4 · Macro PvEvP',
+    recommendedGear: 'Any (Open Entry)',
+    extractNote: '3 Central Rifts · 20m Raid · Unlocks @ 5:00',
+    description: 'The paced variant of Rupture Valley: 24 private switchback Spawn Pockets (each with its own guard and cache) open onto Muster Lanes, so no rival can reach your spawn in under ~25 s and you can loot your home pocket before anyone arrives. Docs: docs/maps/rupture_reaches.md.',
+  },
 ];
 
 export function playerClassToServer(cid: PlayerClassId): ServerClassId {

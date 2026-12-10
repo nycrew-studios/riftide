@@ -46,6 +46,7 @@ import { RaidHud } from './ui/hud';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
 import { parseMetaCatalog, playerClassToServer } from './meta/catalog';
+import { mountMapDropdown } from './ui/mapDropdown';
 import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
@@ -766,6 +767,7 @@ async function bootstrap(): Promise<void> {
     if (nextMap === mapWorld.activeMapId) return;
     try {
       await mapWorld.switchToMap(nextMap, { reloadSimLevel: true });
+      mapWorld.defaultMapId = mapWorld.activeMapId; // local raids now start on the picked map
       camLook.set(mapWorld.visualManifest.playerStart.x, 0, mapWorld.visualManifest.playerStart.z);
       showBanner(`MAP LOADED · ${mapWorld.activeMapTitle}`, 1.8);
     } catch (err) {
@@ -964,6 +966,25 @@ async function bootstrap(): Promise<void> {
     hud.openMetaTab('dive');
     startRaid(cid, overrideBots);
   };
+
+  // Top-centre map drop-down: in a raid it restarts the raid on the picked map, otherwise it just loads it.
+  const mapDropdown = mountMapDropdown(uiRoot, {
+    getActiveMap: () => mapWorld.activeMapId,
+    onPick: (nextMap) => {
+      if (onlineMode) {
+        showBanner('LEAVE THE ONLINE RAID TO CHANGE MAPS', 2.2);
+        mapDropdown.sync();
+        return;
+      }
+      if (phase === 'pick') {
+        metaBackend.setActiveMap(nextMap);
+        void switchActiveMap(nextMap).then(() => mapDropdown.sync());
+      } else {
+        void quickDive(currentClass, nextMap, botConfig).then(() => mapDropdown.sync());
+      }
+    },
+  });
+  metaBackend.subscribe(() => mapDropdown.sync());
 
   // Single authoritative keyboard handler for Esc, F3 Debug Quick-Dive, M Mute, and Step-1 Class Picker keys
   window.addEventListener('keydown', (e) => {

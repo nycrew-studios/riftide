@@ -1,0 +1,1691 @@
+{
+  "notes": "Rupture Reaches seat plan (docs/maps/rupture_reaches.md, docs/maps/spawn_pacing.md). 24 Spawn Pockets. Solos: one player per pocket, soloQueue.pads nearest-seam first. Trios: the 12 trioEligible pockets (first of each Muster Lane), campOrder nearest-seam first; 10 squads leave the two farthest empty. homeStopS is the estimated PvE + loot time of a pocket used by the pacing audit. combat_core loads only engineSquads today (5 teams x 4 seats).",
+  "camps": [
+    {
+      "id": "N1",
+      "name": "North Pocket 1",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -71.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -68.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -70,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 1
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -70,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 1
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -71.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -68.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -70,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -70,
+          "z": -132.5,
+          "yawDeg": 180,
+          "roomId": 1
+        }
+      ],
+      "homeCache": {
+        "x": -60,
+        "z": -121
+      },
+      "nearestSeamM": 117.78370006074695
+    },
+    {
+      "id": "N2",
+      "name": "North Pocket 2",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -43.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 6
+        },
+        {
+          "x": -40.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 6
+        },
+        {
+          "x": -42,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 6
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -42,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 6
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -43.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 6
+        },
+        {
+          "x": -40.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 6
+        },
+        {
+          "x": -42,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 6
+        },
+        {
+          "x": -42,
+          "z": -132.5,
+          "yawDeg": 180,
+          "roomId": 6
+        }
+      ],
+      "homeCache": {
+        "x": -32,
+        "z": -121
+      },
+      "nearestSeamM": 109.65856099730657
+    },
+    {
+      "id": "N3",
+      "name": "North Pocket 3",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -15.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 11
+        },
+        {
+          "x": -12.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 11
+        },
+        {
+          "x": -14,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 11
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -14,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 11
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -15.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 11
+        },
+        {
+          "x": -12.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 11
+        },
+        {
+          "x": -14,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 11
+        },
+        {
+          "x": -14,
+          "z": -132.5,
+          "yawDeg": 180,
+          "roomId": 11
+        }
+      ],
+      "homeCache": {
+        "x": -4,
+        "z": -121
+      },
+      "nearestSeamM": 108.37435120913065
+    },
+    {
+      "id": "N4",
+      "name": "North Pocket 4",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 12.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 16
+        },
+        {
+          "x": 15.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 16
+        },
+        {
+          "x": 14,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 16
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 14,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 16
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 12.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 16
+        },
+        {
+          "x": 15.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 16
+        },
+        {
+          "x": 14,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 16
+        },
+        {
+          "x": 14,
+          "z": -132.5,
+          "yawDeg": 180,
+          "roomId": 16
+        }
+      ],
+      "homeCache": {
+        "x": 24,
+        "z": -121
+      },
+      "nearestSeamM": 114.16216536138407
+    },
+    {
+      "id": "N5",
+      "name": "North Pocket 5",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 40.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 21
+        },
+        {
+          "x": 43.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 21
+        },
+        {
+          "x": 42,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 21
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 42,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 21
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 40.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 21
+        },
+        {
+          "x": 43.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 21
+        },
+        {
+          "x": 42,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 21
+        },
+        {
+          "x": 42,
+          "z": -132.5,
+          "yawDeg": 180,
+          "roomId": 21
+        }
+      ],
+      "homeCache": {
+        "x": 52,
+        "z": -121
+      },
+      "nearestSeamM": 126.05157674539417
+    },
+    {
+      "id": "N6",
+      "name": "North Pocket 6",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 68.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 26
+        },
+        {
+          "x": 71.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 26
+        },
+        {
+          "x": 70,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 26
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 70,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 26
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 68.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 26
+        },
+        {
+          "x": 71.5,
+          "z": -131,
+          "yawDeg": 180,
+          "roomId": 26
+        },
+        {
+          "x": 70,
+          "z": -129.5,
+          "yawDeg": 180,
+          "roomId": 26
+        },
+        {
+          "x": 70,
+          "z": -132.5,
+          "yawDeg": 180,
+          "roomId": 26
+        }
+      ],
+      "homeCache": {
+        "x": 80,
+        "z": -121
+      },
+      "nearestSeamM": 142.52368224263643
+    },
+    {
+      "id": "E1",
+      "name": "East Pocket 1",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 131,
+          "z": -71.5,
+          "yawDeg": 90,
+          "roomId": 47
+        },
+        {
+          "x": 131,
+          "z": -68.5,
+          "yawDeg": 90,
+          "roomId": 47
+        },
+        {
+          "x": 129.5,
+          "z": -70,
+          "yawDeg": 90,
+          "roomId": 47
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 131,
+          "z": -70,
+          "yawDeg": 90,
+          "roomId": 47
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 131,
+          "z": -71.5,
+          "yawDeg": 90,
+          "roomId": 47
+        },
+        {
+          "x": 131,
+          "z": -68.5,
+          "yawDeg": 90,
+          "roomId": 47
+        },
+        {
+          "x": 129.5,
+          "z": -70,
+          "yawDeg": 90,
+          "roomId": 47
+        },
+        {
+          "x": 132.5,
+          "z": -70,
+          "yawDeg": 90,
+          "roomId": 47
+        }
+      ],
+      "homeCache": {
+        "x": 121,
+        "z": -60
+      },
+      "nearestSeamM": 142.52368224263643
+    },
+    {
+      "id": "E2",
+      "name": "East Pocket 2",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 131,
+          "z": -43.5,
+          "yawDeg": 90,
+          "roomId": 52
+        },
+        {
+          "x": 131,
+          "z": -40.5,
+          "yawDeg": 90,
+          "roomId": 52
+        },
+        {
+          "x": 129.5,
+          "z": -42,
+          "yawDeg": 90,
+          "roomId": 52
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 131,
+          "z": -42,
+          "yawDeg": 90,
+          "roomId": 52
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 131,
+          "z": -43.5,
+          "yawDeg": 90,
+          "roomId": 52
+        },
+        {
+          "x": 131,
+          "z": -40.5,
+          "yawDeg": 90,
+          "roomId": 52
+        },
+        {
+          "x": 129.5,
+          "z": -42,
+          "yawDeg": 90,
+          "roomId": 52
+        },
+        {
+          "x": 132.5,
+          "z": -42,
+          "yawDeg": 90,
+          "roomId": 52
+        }
+      ],
+      "homeCache": {
+        "x": 121,
+        "z": -32
+      },
+      "nearestSeamM": 126.05157674539417
+    },
+    {
+      "id": "E3",
+      "name": "East Pocket 3",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 131,
+          "z": -15.5,
+          "yawDeg": 90,
+          "roomId": 57
+        },
+        {
+          "x": 131,
+          "z": -12.5,
+          "yawDeg": 90,
+          "roomId": 57
+        },
+        {
+          "x": 129.5,
+          "z": -14,
+          "yawDeg": 90,
+          "roomId": 57
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 131,
+          "z": -14,
+          "yawDeg": 90,
+          "roomId": 57
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 131,
+          "z": -15.5,
+          "yawDeg": 90,
+          "roomId": 57
+        },
+        {
+          "x": 131,
+          "z": -12.5,
+          "yawDeg": 90,
+          "roomId": 57
+        },
+        {
+          "x": 129.5,
+          "z": -14,
+          "yawDeg": 90,
+          "roomId": 57
+        },
+        {
+          "x": 132.5,
+          "z": -14,
+          "yawDeg": 90,
+          "roomId": 57
+        }
+      ],
+      "homeCache": {
+        "x": 121,
+        "z": -4
+      },
+      "nearestSeamM": 114.16216536138407
+    },
+    {
+      "id": "E4",
+      "name": "East Pocket 4",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 131,
+          "z": 12.5,
+          "yawDeg": 90,
+          "roomId": 62
+        },
+        {
+          "x": 131,
+          "z": 15.5,
+          "yawDeg": 90,
+          "roomId": 62
+        },
+        {
+          "x": 129.5,
+          "z": 14,
+          "yawDeg": 90,
+          "roomId": 62
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 131,
+          "z": 14,
+          "yawDeg": 90,
+          "roomId": 62
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 131,
+          "z": 12.5,
+          "yawDeg": 90,
+          "roomId": 62
+        },
+        {
+          "x": 131,
+          "z": 15.5,
+          "yawDeg": 90,
+          "roomId": 62
+        },
+        {
+          "x": 129.5,
+          "z": 14,
+          "yawDeg": 90,
+          "roomId": 62
+        },
+        {
+          "x": 132.5,
+          "z": 14,
+          "yawDeg": 90,
+          "roomId": 62
+        }
+      ],
+      "homeCache": {
+        "x": 121,
+        "z": 24
+      },
+      "nearestSeamM": 108.37435120913065
+    },
+    {
+      "id": "E5",
+      "name": "East Pocket 5",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 131,
+          "z": 40.5,
+          "yawDeg": 90,
+          "roomId": 67
+        },
+        {
+          "x": 131,
+          "z": 43.5,
+          "yawDeg": 90,
+          "roomId": 67
+        },
+        {
+          "x": 129.5,
+          "z": 42,
+          "yawDeg": 90,
+          "roomId": 67
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 131,
+          "z": 42,
+          "yawDeg": 90,
+          "roomId": 67
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 131,
+          "z": 40.5,
+          "yawDeg": 90,
+          "roomId": 67
+        },
+        {
+          "x": 131,
+          "z": 43.5,
+          "yawDeg": 90,
+          "roomId": 67
+        },
+        {
+          "x": 129.5,
+          "z": 42,
+          "yawDeg": 90,
+          "roomId": 67
+        },
+        {
+          "x": 132.5,
+          "z": 42,
+          "yawDeg": 90,
+          "roomId": 67
+        }
+      ],
+      "homeCache": {
+        "x": 121,
+        "z": 52
+      },
+      "nearestSeamM": 109.65856099730657
+    },
+    {
+      "id": "E6",
+      "name": "East Pocket 6",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 131,
+          "z": 68.5,
+          "yawDeg": 90,
+          "roomId": 72
+        },
+        {
+          "x": 131,
+          "z": 71.5,
+          "yawDeg": 90,
+          "roomId": 72
+        },
+        {
+          "x": 129.5,
+          "z": 70,
+          "yawDeg": 90,
+          "roomId": 72
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 131,
+          "z": 70,
+          "yawDeg": 90,
+          "roomId": 72
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 131,
+          "z": 68.5,
+          "yawDeg": 90,
+          "roomId": 72
+        },
+        {
+          "x": 131,
+          "z": 71.5,
+          "yawDeg": 90,
+          "roomId": 72
+        },
+        {
+          "x": 129.5,
+          "z": 70,
+          "yawDeg": 90,
+          "roomId": 72
+        },
+        {
+          "x": 132.5,
+          "z": 70,
+          "yawDeg": 90,
+          "roomId": 72
+        }
+      ],
+      "homeCache": {
+        "x": 121,
+        "z": 80
+      },
+      "nearestSeamM": 117.78370006074695
+    },
+    {
+      "id": "S1",
+      "name": "South Pocket 1",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 71.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 93
+        },
+        {
+          "x": 68.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 93
+        },
+        {
+          "x": 70,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 93
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 70,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 93
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 71.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 93
+        },
+        {
+          "x": 68.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 93
+        },
+        {
+          "x": 70,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 93
+        },
+        {
+          "x": 70,
+          "z": 132.5,
+          "yawDeg": 0,
+          "roomId": 93
+        }
+      ],
+      "homeCache": {
+        "x": 60,
+        "z": 121
+      },
+      "nearestSeamM": 117.78370006074695
+    },
+    {
+      "id": "S2",
+      "name": "South Pocket 2",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 43.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 98
+        },
+        {
+          "x": 40.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 98
+        },
+        {
+          "x": 42,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 98
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 42,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 98
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 43.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 98
+        },
+        {
+          "x": 40.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 98
+        },
+        {
+          "x": 42,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 98
+        },
+        {
+          "x": 42,
+          "z": 132.5,
+          "yawDeg": 0,
+          "roomId": 98
+        }
+      ],
+      "homeCache": {
+        "x": 32,
+        "z": 121
+      },
+      "nearestSeamM": 109.65856099730657
+    },
+    {
+      "id": "S3",
+      "name": "South Pocket 3",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": 15.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 103
+        },
+        {
+          "x": 12.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 103
+        },
+        {
+          "x": 14,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 103
+        }
+      ],
+      "soloPads": [
+        {
+          "x": 14,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 103
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 15.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 103
+        },
+        {
+          "x": 12.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 103
+        },
+        {
+          "x": 14,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 103
+        },
+        {
+          "x": 14,
+          "z": 132.5,
+          "yawDeg": 0,
+          "roomId": 103
+        }
+      ],
+      "homeCache": {
+        "x": 4,
+        "z": 121
+      },
+      "nearestSeamM": 108.37435120913065
+    },
+    {
+      "id": "S4",
+      "name": "South Pocket 4",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -12.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 108
+        },
+        {
+          "x": -15.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 108
+        },
+        {
+          "x": -14,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 108
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -14,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 108
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -12.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 108
+        },
+        {
+          "x": -15.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 108
+        },
+        {
+          "x": -14,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 108
+        },
+        {
+          "x": -14,
+          "z": 132.5,
+          "yawDeg": 0,
+          "roomId": 108
+        }
+      ],
+      "homeCache": {
+        "x": -24,
+        "z": 121
+      },
+      "nearestSeamM": 108.37435120913065
+    },
+    {
+      "id": "S5",
+      "name": "South Pocket 5",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -40.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 113
+        },
+        {
+          "x": -43.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 113
+        },
+        {
+          "x": -42,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 113
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -42,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 113
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -40.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 113
+        },
+        {
+          "x": -43.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 113
+        },
+        {
+          "x": -42,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 113
+        },
+        {
+          "x": -42,
+          "z": 132.5,
+          "yawDeg": 0,
+          "roomId": 113
+        }
+      ],
+      "homeCache": {
+        "x": -52,
+        "z": 121
+      },
+      "nearestSeamM": 109.65856099730657
+    },
+    {
+      "id": "S6",
+      "name": "South Pocket 6",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -68.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 118
+        },
+        {
+          "x": -71.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 118
+        },
+        {
+          "x": -70,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 118
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -70,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 118
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -68.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 118
+        },
+        {
+          "x": -71.5,
+          "z": 131,
+          "yawDeg": 0,
+          "roomId": 118
+        },
+        {
+          "x": -70,
+          "z": 129.5,
+          "yawDeg": 0,
+          "roomId": 118
+        },
+        {
+          "x": -70,
+          "z": 132.5,
+          "yawDeg": 0,
+          "roomId": 118
+        }
+      ],
+      "homeCache": {
+        "x": -80,
+        "z": 121
+      },
+      "nearestSeamM": 117.78370006074695
+    },
+    {
+      "id": "W1",
+      "name": "West Pocket 1",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -131,
+          "z": 71.5,
+          "yawDeg": -90,
+          "roomId": 139
+        },
+        {
+          "x": -131,
+          "z": 68.5,
+          "yawDeg": -90,
+          "roomId": 139
+        },
+        {
+          "x": -129.5,
+          "z": 70,
+          "yawDeg": -90,
+          "roomId": 139
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -131,
+          "z": 70,
+          "yawDeg": -90,
+          "roomId": 139
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -131,
+          "z": 71.5,
+          "yawDeg": -90,
+          "roomId": 139
+        },
+        {
+          "x": -131,
+          "z": 68.5,
+          "yawDeg": -90,
+          "roomId": 139
+        },
+        {
+          "x": -129.5,
+          "z": 70,
+          "yawDeg": -90,
+          "roomId": 139
+        },
+        {
+          "x": -132.5,
+          "z": 70,
+          "yawDeg": -90,
+          "roomId": 139
+        }
+      ],
+      "homeCache": {
+        "x": -121,
+        "z": 60
+      },
+      "nearestSeamM": 117.78370006074695
+    },
+    {
+      "id": "W2",
+      "name": "West Pocket 2",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -131,
+          "z": 43.5,
+          "yawDeg": -90,
+          "roomId": 144
+        },
+        {
+          "x": -131,
+          "z": 40.5,
+          "yawDeg": -90,
+          "roomId": 144
+        },
+        {
+          "x": -129.5,
+          "z": 42,
+          "yawDeg": -90,
+          "roomId": 144
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -131,
+          "z": 42,
+          "yawDeg": -90,
+          "roomId": 144
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -131,
+          "z": 43.5,
+          "yawDeg": -90,
+          "roomId": 144
+        },
+        {
+          "x": -131,
+          "z": 40.5,
+          "yawDeg": -90,
+          "roomId": 144
+        },
+        {
+          "x": -129.5,
+          "z": 42,
+          "yawDeg": -90,
+          "roomId": 144
+        },
+        {
+          "x": -132.5,
+          "z": 42,
+          "yawDeg": -90,
+          "roomId": 144
+        }
+      ],
+      "homeCache": {
+        "x": -121,
+        "z": 32
+      },
+      "nearestSeamM": 109.65856099730657
+    },
+    {
+      "id": "W3",
+      "name": "West Pocket 3",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -131,
+          "z": 15.5,
+          "yawDeg": -90,
+          "roomId": 149
+        },
+        {
+          "x": -131,
+          "z": 12.5,
+          "yawDeg": -90,
+          "roomId": 149
+        },
+        {
+          "x": -129.5,
+          "z": 14,
+          "yawDeg": -90,
+          "roomId": 149
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -131,
+          "z": 14,
+          "yawDeg": -90,
+          "roomId": 149
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -131,
+          "z": 15.5,
+          "yawDeg": -90,
+          "roomId": 149
+        },
+        {
+          "x": -131,
+          "z": 12.5,
+          "yawDeg": -90,
+          "roomId": 149
+        },
+        {
+          "x": -129.5,
+          "z": 14,
+          "yawDeg": -90,
+          "roomId": 149
+        },
+        {
+          "x": -132.5,
+          "z": 14,
+          "yawDeg": -90,
+          "roomId": 149
+        }
+      ],
+      "homeCache": {
+        "x": -121,
+        "z": 4
+      },
+      "nearestSeamM": 108.37435120913065
+    },
+    {
+      "id": "W4",
+      "name": "West Pocket 4",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -131,
+          "z": -12.5,
+          "yawDeg": -90,
+          "roomId": 154
+        },
+        {
+          "x": -131,
+          "z": -15.5,
+          "yawDeg": -90,
+          "roomId": 154
+        },
+        {
+          "x": -129.5,
+          "z": -14,
+          "yawDeg": -90,
+          "roomId": 154
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -131,
+          "z": -14,
+          "yawDeg": -90,
+          "roomId": 154
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -131,
+          "z": -12.5,
+          "yawDeg": -90,
+          "roomId": 154
+        },
+        {
+          "x": -131,
+          "z": -15.5,
+          "yawDeg": -90,
+          "roomId": 154
+        },
+        {
+          "x": -129.5,
+          "z": -14,
+          "yawDeg": -90,
+          "roomId": 154
+        },
+        {
+          "x": -132.5,
+          "z": -14,
+          "yawDeg": -90,
+          "roomId": 154
+        }
+      ],
+      "homeCache": {
+        "x": -121,
+        "z": -24
+      },
+      "nearestSeamM": 108.37435120913065
+    },
+    {
+      "id": "W5",
+      "name": "West Pocket 5",
+      "trioEligible": true,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -131,
+          "z": -40.5,
+          "yawDeg": -90,
+          "roomId": 159
+        },
+        {
+          "x": -131,
+          "z": -43.5,
+          "yawDeg": -90,
+          "roomId": 159
+        },
+        {
+          "x": -129.5,
+          "z": -42,
+          "yawDeg": -90,
+          "roomId": 159
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -131,
+          "z": -42,
+          "yawDeg": -90,
+          "roomId": 159
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -131,
+          "z": -40.5,
+          "yawDeg": -90,
+          "roomId": 159
+        },
+        {
+          "x": -131,
+          "z": -43.5,
+          "yawDeg": -90,
+          "roomId": 159
+        },
+        {
+          "x": -129.5,
+          "z": -42,
+          "yawDeg": -90,
+          "roomId": 159
+        },
+        {
+          "x": -132.5,
+          "z": -42,
+          "yawDeg": -90,
+          "roomId": 159
+        }
+      ],
+      "homeCache": {
+        "x": -121,
+        "z": -52
+      },
+      "nearestSeamM": 109.65856099730657
+    },
+    {
+      "id": "W6",
+      "name": "West Pocket 6",
+      "trioEligible": false,
+      "homeStopS": 16,
+      "trioSeats": [
+        {
+          "x": -131,
+          "z": -68.5,
+          "yawDeg": -90,
+          "roomId": 164
+        },
+        {
+          "x": -131,
+          "z": -71.5,
+          "yawDeg": -90,
+          "roomId": 164
+        },
+        {
+          "x": -129.5,
+          "z": -70,
+          "yawDeg": -90,
+          "roomId": 164
+        }
+      ],
+      "soloPads": [
+        {
+          "x": -131,
+          "z": -70,
+          "yawDeg": -90,
+          "roomId": 164
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -131,
+          "z": -68.5,
+          "yawDeg": -90,
+          "roomId": 164
+        },
+        {
+          "x": -131,
+          "z": -71.5,
+          "yawDeg": -90,
+          "roomId": 164
+        },
+        {
+          "x": -129.5,
+          "z": -70,
+          "yawDeg": -90,
+          "roomId": 164
+        },
+        {
+          "x": -132.5,
+          "z": -70,
+          "yawDeg": -90,
+          "roomId": 164
+        }
+      ],
+      "homeCache": {
+        "x": -121,
+        "z": -80
+      },
+      "nearestSeamM": 117.78370006074695
+    }
+  ],
+  "trioQueue": {
+    "squads": 10,
+    "seatsPerSquad": 3,
+    "campOrder": [
+      2,
+      14,
+      20,
+      10,
+      16,
+      22,
+      8,
+      0,
+      12,
+      18,
+      4,
+      6
+    ]
+  },
+  "soloQueue": {
+    "players": 24,
+    "pads": [
+      {
+        "camp": 2,
+        "pad": 0
+      },
+      {
+        "camp": 9,
+        "pad": 0
+      },
+      {
+        "camp": 14,
+        "pad": 0
+      },
+      {
+        "camp": 15,
+        "pad": 0
+      },
+      {
+        "camp": 20,
+        "pad": 0
+      },
+      {
+        "camp": 21,
+        "pad": 0
+      },
+      {
+        "camp": 1,
+        "pad": 0
+      },
+      {
+        "camp": 10,
+        "pad": 0
+      },
+      {
+        "camp": 13,
+        "pad": 0
+      },
+      {
+        "camp": 16,
+        "pad": 0
+      },
+      {
+        "camp": 19,
+        "pad": 0
+      },
+      {
+        "camp": 22,
+        "pad": 0
+      },
+      {
+        "camp": 3,
+        "pad": 0
+      },
+      {
+        "camp": 8,
+        "pad": 0
+      },
+      {
+        "camp": 0,
+        "pad": 0
+      },
+      {
+        "camp": 11,
+        "pad": 0
+      },
+      {
+        "camp": 12,
+        "pad": 0
+      },
+      {
+        "camp": 17,
+        "pad": 0
+      },
+      {
+        "camp": 18,
+        "pad": 0
+      },
+      {
+        "camp": 23,
+        "pad": 0
+      },
+      {
+        "camp": 4,
+        "pad": 0
+      },
+      {
+        "camp": 7,
+        "pad": 0
+      },
+      {
+        "camp": 5,
+        "pad": 0
+      },
+      {
+        "camp": 6,
+        "pad": 0
+      }
+    ]
+  },
+  "engineSquads": [
+    2,
+    12,
+    18,
+    8,
+    22
+  ]
+}

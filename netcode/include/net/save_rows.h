@@ -18,6 +18,16 @@ inline constexpr const char *kSkills = "skills";
 inline constexpr const char *kSkillBar = "skill_bar";
 inline constexpr const char *kSkillsEpoch = "skills_epoch";
 inline constexpr const char *kBody = "body"; // #874: the raid's roster takes a player's body from it
+inline constexpr const char *kActiveClassId = "active_class_id";
+inline constexpr const char *kVerifiedRaider = "verified_raider";
+inline constexpr const char *kSafePocketSlots = "safe_pocket_slots";
+inline constexpr const char *kPrestigeRank = "prestige_rank";
+inline constexpr const char *kHideoutVault = "hideout_vault";
+inline constexpr const char *kHideoutWardShrine = "hideout_ward_shrine";
+inline constexpr const char *kHideoutArmoryBench = "hideout_armory_bench";
+inline constexpr const char *kHideoutTradePost = "hideout_trade_post";
+inline constexpr const char *kHideoutApothecary = "hideout_apothecary";
+inline constexpr const char *kHideoutScoutRoost = "hideout_scout_roost";
 inline constexpr const char *kFriends = "friends"; // #1269: the friends system's three name lists
 inline constexpr const char *kRequestsIn = "requests_in";
 inline constexpr const char *kRequestsOut = "requests_out";
@@ -39,10 +49,24 @@ inline constexpr Row kRows[] = {
 		{kSkillBar, SaveField::Kind::kIdList},
 		{kSkillsEpoch, SaveField::Kind::kInt},
 		{kBody, SaveField::Kind::kChoice},
+		{kActiveClassId, SaveField::Kind::kChoice},
+		{kVerifiedRaider, SaveField::Kind::kInt},
+		{kSafePocketSlots, SaveField::Kind::kInt},
+		{kPrestigeRank, SaveField::Kind::kInt},
+		{kHideoutVault, SaveField::Kind::kInt},
+		{kHideoutWardShrine, SaveField::Kind::kInt},
+		{kHideoutArmoryBench, SaveField::Kind::kInt},
+		{kHideoutTradePost, SaveField::Kind::kInt},
+		{kHideoutApothecary, SaveField::Kind::kInt},
+		{kHideoutScoutRoost, SaveField::Kind::kInt},
 		{kFriends, SaveField::Kind::kNameList},
 		{kRequestsIn, SaveField::Kind::kNameList},
 		{kRequestsOut, SaveField::Kind::kNameList},
 };
+
+inline constexpr const char *kClasses = "classes";
+inline constexpr const char *kUnlockedSkins = "unlocked_skins";
+inline constexpr const char *kSeasonId = "season_id";
 
 // The rows each vendor has, an int each: the prefix and the vendor's id. save.json makes them with a "per" row over
 // kVendorsFile's kVendorsKey, so a vendor added there has its rows in every save at the next load.

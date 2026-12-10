@@ -127,7 +127,12 @@
         "belfry_arming_sword",
         "belfry_greatsword"
       ],
-      "specialty": "sword"
+      "specialty": "sword",
+      "requisitions": [
+        {"class_id": "sword", "min_class_level": 5, "item_id": "charter_longsword", "max_rarity": 4},
+        {"class_id": "sword", "min_class_level": 10, "item_id": "foundry_arming_sword", "max_rarity": 4},
+        {"class_id": "sword", "min_class_level": 15, "item_id": "foundry_greatsword", "max_rarity": 4}
+      ]
     },
     {
       "id": "seren_vey", "barter": [{"gives": "charter_mage_body", "takes": [{"id": "gilded_seal", "count": 1}, {"id": "marrow_shard", "count": 1}], "loyalty": 2}, {"gives": "amethyst_rod", "takes": [{"id": "gilded_seal", "count": 1}, {"id": "silver_chalice", "count": 1}, {"id": "marrow_shard", "count": 1}], "loyalty": 2}],
@@ -185,7 +190,12 @@
         "fieldwork_mage_mantle",
         "charter_mage_mantle"
       ],
-      "specialty": "wizard"
+      "specialty": "wizard",
+      "requisitions": [
+        {"class_id": "wizard", "min_class_level": 5, "item_id": "charter_staff", "max_rarity": 4},
+        {"class_id": "wizard", "min_class_level": 10, "item_id": "amethyst_rod", "max_rarity": 4},
+        {"class_id": "wizard", "min_class_level": 15, "item_id": "wizard_staff", "max_rarity": 4}
+      ]
     },
     {
       "id": "mara_thorn", "barter": [{"gives": "scout_jerkin", "takes": [{"id": "silver_chalice", "count": 2}], "loyalty": 2}, {"gives": "verdant_warbow", "takes": [{"id": "gilded_seal", "count": 1}, {"id": "silver_chalice", "count": 1}, {"id": "marrow_shard", "count": 1}], "loyalty": 2}],
@@ -252,7 +262,12 @@
         "deepwarden_quiver",
         "belfry_quiver"
       ],
-      "specialty": "archer"
+      "specialty": "archer",
+      "requisitions": [
+        {"class_id": "archer", "min_class_level": 5, "item_id": "charter_longbow", "max_rarity": 4},
+        {"class_id": "archer", "min_class_level": 10, "item_id": "verdant_warbow", "max_rarity": 4},
+        {"class_id": "archer", "min_class_level": 15, "item_id": "archer_bow", "max_rarity": 4}
+      ]
     },
     {
       "id": "hob_tallow", "barter": [{"gives": "gilded_seal", "takes": [{"id": "marrow_shard", "count": 4}], "loyalty": 2}],
@@ -262,10 +277,14 @@
       "buys": "Healing and valuables.",
       "portrait": "hob_tallow.png",
       "stock": [
-        "healing_potion"
+        "healing_potion",
+        "vision_flare",
+        "smoke_vial"
       ],
       "deals": [
         "healing_potion",
+        "vision_flare",
+        "smoke_vial",
         "marrow_shard",
         "silver_chalice",
         "gilded_seal",

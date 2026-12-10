@@ -124,18 +124,25 @@ export class SettlementOverlay {
     const itemsGrid = el('div', 'settle-items-grid');
     if (ok) {
       itemsGrid.append(
-        makeChipList('SECURED TO STASH & WORN', 'kept', report.keptItems, 'Escaped safely with starter gear')
+        makeChipList('EXTRACTED TO VAULT & WORN (MARKET ELIGIBLE)', 'kept', report.keptItems, 'Escaped safely with starter gear')
       );
-      if (report.durabilityWorn) {
-        itemsGrid.append(
-          el('div', 'settle-note', 'Worn equipment lost 10 durability from the raid. Visit Merchants to repair.')
-        );
-      }
+      itemsGrid.append(
+        el('div', 'settle-note', 'Zero durability wear on survival & extraction — all worn gear retained full Durability Lives.')
+      );
     } else {
       itemsGrid.append(
-        makeChipList(`${UI_ICONS.lock(12)} SAFE POCKET RECOVERED`, 'safe', report.safePocketItems, 'No valuables in Safe Pocket'),
-        makeChipList('LOST IN THE DUNGEON', 'lost', report.lostItems, 'No unsecured gear lost')
+        makeChipList(`${UI_ICONS.lock(12)} SAFE POCKET RECOVERED (NON-EXTRACTED)`, 'safe', report.safePocketItems, 'No items in Safe Pocket'),
+        makeChipList('DROPPED IN RAID (-1 DURABILITY LIFE ON WEARER DEATH)', 'lost', report.lostItems, 'No unsecured gear lost')
       );
+      if (report.shatterGold && report.shatterGold > 0) {
+        itemsGrid.append(
+          el(
+            'div',
+            'settle-note',
+            `Shattered at 0 Lives (${report.shatteredItems?.join(', ') ?? 'gear'}) -> Paid +${report.shatterGold}g clean Gold scrap.`
+          )
+        );
+      }
     }
     this.card.append(itemsGrid);
 

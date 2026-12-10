@@ -103,10 +103,13 @@ struct Market : ::testing::Test {
 	std::unique_ptr<FileSaveStore> store;
 };
 
-TEST_F(Market, LevelTenOpensItAndADeveloperNeverDoes) {
-	make("ana", 9, 1000, json::array({item("gilded_seal", true)}));
-	EXPECT_EQ(list("ana", "stash:0", 300), "The market opens at level 10.");
-	make("bea", 10, 1000, json::array({item("gilded_seal", true)}));
+TEST_F(Market, VerifiedRaiderOpensMarketAndDeveloperNeverDoes) {
+	make("ana", 1, 1000, json::array({item("gilded_seal", true)}));
+	json s = read("ana");
+	s["verified_raider"] = 0;
+	write("ana", s);
+	EXPECT_EQ(list("ana", "stash:0", 300), "Verified Raider status required to use the Player Market.");
+	make("bea", 1, 1000, json::array({item("gilded_seal", true)}));
 	EXPECT_EQ(list("bea", "stash:0", 300), "");
 	make("dev-mode", 20, 1000, json::array({item("gilded_seal", true)}));
 	EXPECT_EQ(list("dev-mode", "stash:0", 300), "Developer characters cannot use the market.");
@@ -115,7 +118,7 @@ TEST_F(Market, LevelTenOpensItAndADeveloperNeverDoes) {
 TEST_F(Market, OnlyAFoundItemWorthSomethingAndNotBarredIsListed) {
 	make("ana", 10, 1000,
 			json::array({item("gilded_seal", false), item("bell_relic", true), item("charter_sword", true), nullptr}));
-	EXPECT_EQ(list("ana", "stash:0", 300), "Only items found in raid can be listed.");
+	EXPECT_EQ(list("ana", "stash:0", 300), "Only Extracted (Found-in-Raid) items can be listed on Player Market.");
 	EXPECT_EQ(list("ana", "stash:1", 300), "That cannot be listed.");
 	EXPECT_EQ(list("ana", "stash:2", 300), "That cannot be listed.");
 	EXPECT_EQ(list("ana", "stash:3", 300), "There is nothing there to list.");
@@ -123,26 +126,20 @@ TEST_F(Market, OnlyAFoundItemWorthSomethingAndNotBarredIsListed) {
 	EXPECT_TRUE(market().listings.empty());
 }
 
-TEST_F(Market, TheFeeIsExactUnderAtAndOverTheThreshold) {
+TEST_F(Market, TradePostTiersGovernListingCapsAndSaleTax) {
 	const MarketRules &r = rules.account.market;
-	const int64_t v = value("gilded_seal"); // 250
-	EXPECT_EQ(listing_fee(r, 10, 1, v), 5);              // the minimum fee
-	EXPECT_EQ(listing_fee(r, 300, 1, v), 15);            // 5 % of 300
-	EXPECT_EQ(listing_fee(r, 4 * v, 1, v), 50);          // at 4x value: no surcharge
-	EXPECT_EQ(listing_fee(r, 4 * v + 100, 1, v), 55 + 20); // 5 % of 1100, and 20 % of the 100 over
-	EXPECT_EQ(listing_fee(r, 1100, 3, v), 165 + 60);     // per unit: 300 over x 3, 20 % of it
-	make("ana", 10, 1000, json::array({item("gilded_seal", true)}));
-	ASSERT_EQ(list("ana", "stash:0", 4 * v + 100), "");
-	EXPECT_EQ(gold("ana"), 1000 - 75);
-	EXPECT_TRUE(read("ana")["stash"].empty());
-}
+	EXPECT_EQ(trade_post_for(r, 1).listing_slots, 2);
+	EXPECT_EQ(trade_post_for(r, 2).listing_slots, 5);
+	EXPECT_EQ(trade_post_for(r, 3).listing_slots, 10);
+	EXPECT_EQ(trade_post_tax_gold(r, 1000, 1), 150);
+	EXPECT_EQ(trade_post_tax_gold(r, 1000, 2), 100);
+	EXPECT_EQ(trade_post_tax_gold(r, 1000, 3), 60);
 
-TEST_F(Market, AFourthListingIsRefused) {
-	make("ana", 10, 1000, json::array({item("gilded_seal", true), item("gilded_seal", true), item("gilded_seal", true), item("gilded_seal", true)}));
-	for (int i = 0; i < 3; ++i) {
-		ASSERT_EQ(list("ana", "stash:" + std::to_string(i), 300), "");
-	}
-	EXPECT_EQ(list("ana", "stash:3", 300), "All your listing slots are in use.");
+	make("ana", 1, 1000,
+			json::array({item("gilded_seal", true), item("gilded_seal", true), item("gilded_seal", true), item("gilded_seal", true)}));
+	ASSERT_EQ(list("ana", "stash:0", 300), "");
+	ASSERT_EQ(list("ana", "stash:1", 300), "");
+	EXPECT_EQ(list("ana", "stash:2", 300), "All your listing slots are in use.");
 }
 
 TEST_F(Market, ABuyAndACancelOnOneListingTheFirstWins) {
@@ -155,9 +152,10 @@ TEST_F(Market, ABuyAndACancelOnOneListingTheFirstWins) {
 	EXPECT_EQ(gold("bea"), 700);
 	ASSERT_EQ(op("bea", "market_claim", json::object()), "");
 	ASSERT_EQ(op("ana", "market_claim", json::object()), "");
-	EXPECT_EQ(read("bea")["stash"], json::array({item("gilded_seal", false)})); // bought: unmarked
-	EXPECT_EQ(gold("ana"), 1000 - 15 + 300);
-	EXPECT_TRUE(read("ana")["stash"].empty()); // one seal in all, never two
+	EXPECT_EQ(read("bea")["stash"][0]["id"], "gilded_seal");
+	EXPECT_FALSE(read("bea")["stash"][0]["extracted"].get<bool>());
+	EXPECT_EQ(gold("ana"), 1000 + 255); // 300 - 15% Trade Post T1 tax
+	EXPECT_TRUE(read("ana")["stash"].empty());
 	EXPECT_EQ(op("bea", "market_claim", json::object()), "Your mailbox is empty.");
 }
 
@@ -170,8 +168,9 @@ TEST_F(Market, ACancelledListingComesBackMarkedAndCannotBeBought) {
 	ASSERT_EQ(op("ana", "market_cancel", {{"listing", id}}), "");
 	EXPECT_EQ(op("bea", "market_buy", {{"listing", id}, {"count", 1}, {"price_seen", 300}}), "That listing is gone.");
 	ASSERT_EQ(op("ana", "market_claim", json::object()), "");
-	EXPECT_EQ(read("ana")["stash"], json::array({item("gilded_seal", true)})); // returned: marked
-	EXPECT_EQ(gold("ana"), 985);                                               // the fee is never refunded
+	EXPECT_EQ(read("ana")["stash"][0]["id"], "gilded_seal");
+	EXPECT_TRUE(read("ana")["stash"][0]["extracted"].get<bool>());
+	EXPECT_EQ(gold("ana"), 1000);
 	EXPECT_EQ(gold("bea"), 1000);
 }
 
@@ -182,7 +181,7 @@ TEST_F(Market, ARepeatedRequestRunsOnce) {
 	ASSERT_EQ(store->account("ana", rev, 1, listing), "");
 	EXPECT_EQ(store->account("ana", rev, 1, listing), "stale");
 	EXPECT_EQ(market().listings.size(), 1u);
-	EXPECT_EQ(gold("ana"), 985);
+	EXPECT_EQ(gold("ana"), 1000);
 }
 
 TEST_F(Market, APartialBuyLeavesTheRestListedAndThePriceMustBeTheOneSeen) {
@@ -198,7 +197,9 @@ TEST_F(Market, APartialBuyLeavesTheRestListedAndThePriceMustBeTheOneSeen) {
 	EXPECT_EQ(market().listings[0].count, 1);
 	EXPECT_EQ(gold("bea"), 1000 - 120);
 	ASSERT_EQ(op("bea", "market_claim", json::object()), "");
-	EXPECT_EQ(read("bea")["stash"], json::array({item("healing_potion", false, 3)}));
+	EXPECT_EQ(read("bea")["stash"][0]["id"], "healing_potion");
+	EXPECT_EQ(read("bea")["stash"][0]["count"], 3);
+	EXPECT_FALSE(read("bea")["stash"][0]["extracted"].get<bool>());
 }
 
 TEST_F(Market, AFullStashKeepsItemsInTheMailboxButTakesTheGold) {
@@ -216,7 +217,8 @@ TEST_F(Market, AFullStashKeepsItemsInTheMailboxButTakesTheGold) {
 	save["stash"][0] = nullptr;
 	write("bea", save);
 	ASSERT_EQ(op("bea", "market_claim", json::object()), "");
-	EXPECT_EQ(read("bea")["stash"][0], item("gilded_seal", false));
+	EXPECT_EQ(read("bea")["stash"][0]["id"], "gilded_seal");
+	EXPECT_FALSE(read("bea")["stash"][0]["extracted"].get<bool>());
 	EXPECT_EQ(market().mail.count("bea"), 0u);
 }
 
@@ -270,7 +272,7 @@ TEST_F(Market, TheJournalHasTheFeeTheBuyAndTheProceeds) {
 			tags.push_back(g["tag"].get<std::string>() + " " + std::to_string(g["d"].get<int64_t>()));
 		}
 	}
-	EXPECT_EQ(tags, (std::vector<std::string>{"sink:market_fee -15", "sink:market_purchase -300", "source:market_proceeds 300"}));
+	EXPECT_EQ(tags, (std::vector<std::string>{"sink:market_purchase -300", "source:market_proceeds 255"}));
 }
 
 } // namespace

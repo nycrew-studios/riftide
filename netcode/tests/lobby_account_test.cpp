@@ -302,11 +302,15 @@ TEST_F(LobbyAccount, AHelloWithOtherPricesIsRefused) {
 // market_query in words: below the market's level, and in a raid.
 TEST_F(LobbyAccount, TheMarketQueryAnswersTheViewOrWhyNot) {
 	Client &ann = login("ann");
+	json unverified = read("ann");
+	unverified["verified_raider"] = 0;
+	write("ann", unverified);
 	std::vector<uint8_t> query;
 	ASSERT_TRUE(encode_market_text(MessageId::kMarketQuery, "", query));
 	send_bytes(ann, query);
-	EXPECT_EQ(ann.refusal_about(MessageId::kMarketQuery), "The market opens at level 10.");
+	EXPECT_EQ(ann.refusal_about(MessageId::kMarketQuery), "Verified Raider status required to use the Player Market.");
 	json save = read("ann");
+	save["verified_raider"] = 1;
 	save["level"] = 10;
 	save["stash"] = json::array({{{"id", "gilded_seal"}, {"fir", true}}});
 	write("ann", save);

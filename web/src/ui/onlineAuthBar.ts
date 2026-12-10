@@ -2,6 +2,7 @@ import type { OAuthProvider, ServerAuthInfo, SupabaseAuthController } from '../s
 
 export interface OnlineAuthBarCallbacks {
   onStatusChange: (opts: { busy?: boolean; error?: string; notice?: string }) => void;
+  onVerifiedChange?: (verified: boolean) => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -16,7 +17,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * Compact Supabase Auth bar rendered above the connection row when serverAuth.mode === 'supabase'.
+ * Unified Sanctuary Auth bar embedded in MetaHubShell & online drawer.
+ * Supports 1-click Guest Raider -> Discord / Google / Email upgrade under the same Callsign & account UUID.
  */
 export class OnlineAuthBar {
   readonly element: HTMLElement;
@@ -27,6 +29,7 @@ export class OnlineAuthBar {
   private readonly emailRow: HTMLElement;
   private readonly emailInput: HTMLInputElement;
   private emailFormOpen = false;
+  private upgradingGuestEmail = false;
   private busy = false;
   private visible = false;
 
@@ -36,23 +39,24 @@ export class OnlineAuthBar {
 
     this.element = el('div', 'online-auth-bar hidden');
     const row = el('div', 'online-auth-row');
-    this.labelEl = el('span', 'online-auth-label', 'Account: Not signed in');
+    this.labelEl = el('span', 'online-auth-label', 'Sanctuary Account: Not signed in');
     this.actionsEl = el('div', 'online-auth-actions');
     row.append(this.labelEl, this.actionsEl);
 
     this.emailRow = el('div', 'online-email-row hidden');
     this.emailInput = el('input', 'online-input');
     this.emailInput.type = 'email';
-    this.emailInput.placeholder = 'you@example.com';
+    this.emailInput.placeholder = 'raider@example.com';
 
-    const sendBtn = el('button', 'pill-btn active', 'Send Link');
+    const sendBtn = el('button', 'pill-btn active', 'Confirm Email');
     sendBtn.type = 'button';
-    sendBtn.addEventListener('click', () => void this.handleSendMagicLink());
+    sendBtn.addEventListener('click', () => void this.handleSubmitEmail());
 
     const cancelBtn = el('button', 'pill-btn', 'Cancel');
     cancelBtn.type = 'button';
     cancelBtn.addEventListener('click', () => {
       this.emailFormOpen = false;
+      this.upgradingGuestEmail = false;
       this.refresh();
     });
 
@@ -71,8 +75,16 @@ export class OnlineAuthBar {
   }
 
   refresh(): void {
-    this.element.classList.toggle('hidden', !this.visible);
-    if (!this.visible) return;
+    this.element.classList.remove('hidden');
+    const verified = this.auth.isVerifiedRaider();
+    this.callbacks.onVerifiedChange?.(verified);
+    if (!this.visible) {
+      this.actionsEl.innerHTML = '';
+      this.emailRow.classList.add('hidden');
+      this.labelEl.textContent = 'Sanctuary Auth: Local Mode · Supabase 1-Click Guest / Discord / Google / Email on Gateway';
+      this.labelEl.className = 'online-auth-label';
+      return;
+    }
 
     const session = this.auth.getSession();
     this.actionsEl.innerHTML = '';
@@ -87,7 +99,8 @@ export class OnlineAuthBar {
     };
 
     if (!session) {
-      this.labelEl.textContent = 'Account: Not signed in';
+      this.upgradingGuestEmail = false;
+      this.labelEl.textContent = 'Sanctuary Account: Signed out';
       this.labelEl.className = 'online-auth-label';
       this.actionsEl.append(
         makeBtn('1-Click Guest', () => void this.handleGuestSignIn(), { active: true, id: 'online-auth-guest-btn' }),
@@ -102,20 +115,29 @@ export class OnlineAuthBar {
       return;
     }
 
-    this.emailFormOpen = false;
-    this.emailRow.classList.add('hidden');
     if (session.user.isAnonymous) {
-      this.labelEl.textContent = `Guest · ${session.user.id.slice(0, 8)}`;
+      this.labelEl.textContent = `Guest Raider · ${session.user.id.slice(0, 8)} (Upgrade preserves Callsign)`;
       this.labelEl.className = 'online-auth-label online-auth-badge';
       this.actionsEl.append(
         makeBtn('Link Discord', () => void this.handleOAuth('discord'), { active: true, id: 'online-auth-link-discord-btn' }),
+        makeBtn('Link Google', () => void this.handleOAuth('google'), { id: 'online-auth-link-google-btn' }),
+        makeBtn('Link Email', () => {
+          this.upgradingGuestEmail = true;
+          this.emailFormOpen = !this.emailFormOpen;
+          this.refresh();
+        }, { id: 'online-auth-link-email-btn' }),
         makeBtn('Sign Out', () => void this.handleSignOut(), { id: 'online-auth-signout-btn' })
       );
-    } else {
-      this.labelEl.textContent = `Signed in · ${session.user.email || session.user.provider}`;
-      this.labelEl.className = 'online-auth-label online-auth-badge ok';
-      this.actionsEl.append(makeBtn('Sign Out', () => void this.handleSignOut(), { id: 'online-auth-signout-btn' }));
+      this.emailRow.classList.toggle('hidden', !this.emailFormOpen);
+      return;
     }
+
+    this.emailFormOpen = false;
+    this.upgradingGuestEmail = false;
+    this.emailRow.classList.add('hidden');
+    this.labelEl.textContent = `Verified Raider ✓ · ${session.user.email || session.user.provider}`;
+    this.labelEl.className = 'online-auth-label online-auth-badge ok';
+    this.actionsEl.append(makeBtn('Sign Out', () => void this.handleSignOut(), { id: 'online-auth-signout-btn' }));
   }
 
   private async handleGuestSignIn(): Promise<void> {
@@ -123,9 +145,10 @@ export class OnlineAuthBar {
     this.callbacks.onStatusChange({ busy: true });
     try {
       const session = await this.auth.signInAnonymously();
+      this.callbacks.onVerifiedChange?.(false);
       this.callbacks.onStatusChange({
         busy: false,
-        notice: `Guest session active (${session.user.id.slice(0, 8)}) — ready to connect.`,
+        notice: `Guest Raider active (${session.user.id.slice(0, 8)}) — upgrade anytime to unlock Market.`,
       });
     } catch (err) {
       this.callbacks.onStatusChange({ busy: false, error: err instanceof Error ? err.message : String(err) });
@@ -142,15 +165,27 @@ export class OnlineAuthBar {
     }
   }
 
-  private async handleSendMagicLink(): Promise<void> {
+  private async handleSubmitEmail(): Promise<void> {
     if (this.busy) return;
     const email = this.emailInput.value.trim();
     this.callbacks.onStatusChange({ busy: true });
     try {
-      await this.auth.sendMagicLink(email);
-      this.emailFormOpen = false;
-      this.emailInput.value = '';
-      this.callbacks.onStatusChange({ busy: false, notice: `Magic link sent to ${email} — check your inbox.` });
+      if (this.upgradingGuestEmail && this.auth.getSession()?.user.isAnonymous) {
+        await this.auth.upgradeGuestWithEmail(email);
+        this.emailFormOpen = false;
+        this.upgradingGuestEmail = false;
+        this.emailInput.value = '';
+        this.callbacks.onVerifiedChange?.(true);
+        this.callbacks.onStatusChange({
+          busy: false,
+          notice: `Guest upgraded to Verified Raider (${email}) under the same Callsign!`,
+        });
+      } else {
+        await this.auth.sendMagicLink(email);
+        this.emailFormOpen = false;
+        this.emailInput.value = '';
+        this.callbacks.onStatusChange({ busy: false, notice: `Magic link sent to ${email} — check your inbox.` });
+      }
     } catch (err) {
       this.callbacks.onStatusChange({ busy: false, error: err instanceof Error ? err.message : String(err) });
     }
@@ -160,6 +195,7 @@ export class OnlineAuthBar {
     if (this.busy) return;
     this.callbacks.onStatusChange({ busy: true });
     await this.auth.signOut();
+    this.callbacks.onVerifiedChange?.(false);
     this.callbacks.onStatusChange({ busy: false, notice: 'Signed out.' });
   }
 }

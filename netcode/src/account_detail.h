@@ -53,8 +53,9 @@ std::string buy(const SaveRules &rules, const AccountShared &shared, nlohmann::j
 		JournalRow &row);
 std::string sell(const SaveRules &rules, const AccountShared &shared, nlohmann::json &save, const nlohmann::json &args,
 		JournalRow &row);
-// #1995 (account_repair.cpp): repair {vendor, from} brings a worn item back to its maximum, less a little.
+// #1995 / Epic 9 (account_repair.cpp): scrap {from} yields direct Gold; repair returns death-only lives notice.
 std::string repair(const SaveRules &rules, nlohmann::json &save, const nlohmann::json &args, JournalRow &row);
+std::string scrap(const SaveRules &rules, nlohmann::json &save, const nlohmann::json &args, JournalRow &row);
 // #1997 (account_barter.cpp): barter {vendor, index}: the vendor's barter at `index` takes its items from the stash
 // and gives its item, unmarked.
 std::string barter(const SaveRules &rules, nlohmann::json &save, const nlohmann::json &args, JournalRow &row);

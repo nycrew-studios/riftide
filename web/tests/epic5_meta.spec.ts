@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeMarketFee,
   computeRepairCost,
+  computeScrapGold,
   formatSkillMod,
   parseMetaCatalog,
 } from '../src/meta/catalog';
@@ -38,7 +39,10 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(cat.stash.baseSlots).toBe(240);
     expect(cat.stash.maxSlots).toBe(480);
     expect(cat.stash.upgrades.length).toBe(3);
-    expect(cat.market.minLevel).toBe(10);
+    expect(cat.market.minLevel).toBe(1);
+    expect(cat.market.requireVerifiedRaider).toBe(true);
+    expect(cat.market.tradePostTiers?.map((t) => t.listingSlots)).toEqual([2, 5, 10]);
+    expect(cat.market.tradePostTiers?.map((t) => t.taxBps)).toEqual([1500, 1000, 600]);
     expect(cat.skillTrees.sword.nodes.length).toBeGreaterThan(10);
     expect(cat.skillTrees.archer.nodes.length).toBeGreaterThan(10);
     expect(cat.skillTrees.wizard.nodes.length).toBeGreaterThan(10);
@@ -64,14 +68,20 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(backend.removeFriend('real_raider').ok).toBe(true);
     expect(backend.getSnapshot().friends).toEqual([]);
 
-    // Safe Pocket (bag:0) rejects potions, accepts valuables
+    // Safe Pocket (bag:0) strictly rejects weapons & armor, while allowing consumables and valuables
     const potionIdx = s0.save.stash.findIndex((x) => x?.id === 'healing_potion');
     const shardIdx = s0.save.stash.findIndex((x) => x?.id === 'marrow_shard');
+    const swordIdx = s0.save.stash.findIndex((x) => x?.id === 'arming_sword');
     expect(potionIdx).toBeGreaterThanOrEqual(0);
     expect(shardIdx).toBeGreaterThanOrEqual(0);
+    expect(swordIdx).toBeGreaterThanOrEqual(0);
 
-    const badSafe = backend.moveSlot(`stash:${potionIdx}`, 'bag:0');
-    expect(badSafe.ok).toBe(false);
+    const badSwordSafe = backend.moveSlot(`stash:${swordIdx}`, 'bag:0');
+    expect(badSwordSafe.ok).toBe(false);
+
+    const okPotionSafe = backend.splitOrPutSlot(`stash:${potionIdx}`, 'bag:0', 1);
+    expect(okPotionSafe.ok).toBe(true);
+    expect(backend.moveSlot('bag:0', `stash:${potionIdx}`).ok).toBe(true);
 
     const okSafe = backend.moveSlot(`stash:${shardIdx}`, 'bag:0');
     expect(okSafe.ok).toBe(true);
@@ -169,12 +179,12 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
       expect(txt.length).toBeGreaterThan(4);
     }
 
-    // Switching class to Ranger moves incompatible gear to stash and equips starter bow + quiver
+    // Switching hero to Ranger keeps Swordmaster mannequin intact & equips Ranger Charter bow
     const swClass = backend.setClass('archer');
     expect(swClass.ok).toBe(true);
     expect(backend.getSnapshot().save.classId).toBe('archer');
-    expect(backend.getSnapshot().save.worn.weapon?.id).toBe('archer_bow');
-    expect(backend.getSnapshot().save.worn.shield?.id).toBe('issue_quiver');
+    expect(backend.getSnapshot().save.worn.weapon?.id).toBe('delvers_shortbow');
+    expect(backend.getSnapshot().save.worn.shield).toBeUndefined();
   });
 
   it('5D: supports Merchant Buy, Sell, Repair, Barter & Contracts Reroll/Progress/Claim', () => {
@@ -188,17 +198,21 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(backend.getSnapshot().save.gold).toBe(gold0 - 35);
     expect(backend.getSnapshot().save.spent.hob_tallow).toBe(35);
 
-    // Repair damaged arming_sword in starter stash (starts at 80/100)
+    // Crafting-free Death-Only Durability: repairs are retired and replaced by direct Gold scrapping
     const snap = backend.getSnapshot();
     const swordIdx = snap.save.stash.findIndex((it) => it?.id === 'arming_sword');
     expect(swordIdx).toBeGreaterThanOrEqual(0);
     const repQuote = computeRepairCost(cat, snap.save.stash[swordIdx]!);
-    expect(repQuote.canRepair).toBe(true);
-    expect(repQuote.cost).toBeGreaterThan(0);
+    expect(repQuote.canRepair).toBe(false);
+    expect(backend.repairWithMerchant('garran_flint', `stash:${swordIdx}`).ok).toBe(false);
 
-    const repRes = backend.repairWithMerchant('garran_flint', `stash:${swordIdx}`);
-    expect(repRes.ok).toBe(true);
-    expect(backend.getSnapshot().save.stash[swordIdx]?.dur).toEqual([98, 98]);
+    const scrapQuote = computeScrapGold(cat, snap.save, snap.save.stash[swordIdx]!);
+    expect(scrapQuote.gold).toBeGreaterThan(0);
+    const goldBeforeScrap = snap.save.gold;
+    const scrapRes = backend.scrapItem(`stash:${swordIdx}`);
+    expect(scrapRes.ok).toBe(true);
+    expect(backend.getSnapshot().save.gold).toBe(goldBeforeScrap + scrapQuote.gold);
+    expect(backend.getSnapshot().save.stash[swordIdx]).toBeNull();
 
     // Daily contract reroll works once per UTC day
     const firstDailyId = backend.getSnapshot().contracts[0].def.id;
@@ -248,7 +262,7 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     const cat = loadCatalog();
     const backend = new LocalMetaBackend(cat, createMemoryStorage());
 
-    // Extracted settlement awards XP, wears durability by 10, deposits bag to stash
+    // Extracted settlement awards XP, deposits bag to stash with zero durability wear on survival
     const repOk = backend.settleRaid({
       outcome: 'extracted',
       mapId: 'citadel_grounds',
@@ -260,7 +274,7 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
       seamsTorn: 1,
       wornAfter: {
         weapon: { id: 'charter_longsword', count: 1 },
-        body: { id: 'scale_hauberk', count: 1, dur: [100, 100] },
+        body: { id: 'scale_hauberk', count: 1, dur: [4, 4] },
       },
       bagAfter: [{ id: 'gilded_seal', count: 1, fir: true }],
       haulValue: 250,
@@ -268,10 +282,10 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(repOk.xpEarned).toBeGreaterThan(100);
     expect(repOk.levelAfter).toBeGreaterThanOrEqual(2);
     expect(repOk.skillPointsGained).toBeGreaterThanOrEqual(1);
-    expect(repOk.durabilityWorn).toBe(true);
-    expect(backend.getSnapshot().save.worn.body?.dur).toEqual([90, 100]);
+    expect(repOk.durabilityWorn).toBe(false);
+    expect(backend.getSnapshot().save.worn.body?.dur).toEqual([4, 4]);
 
-    // Fallen settlement recovers Safe Pocket Slot 0 valuable, drops unsecured gear
+    // Fallen settlement recovers Safe Pocket Slot 0 item (marked extracted=false) & loses unsecured bag
     const repFail = backend.settleRaid({
       outcome: 'fallen',
       mapId: 'sunken_vault',
@@ -291,8 +305,8 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
       haulValue: 570,
     });
     expect(repFail.safePocketItems.map((i) => i.id)).toEqual(['bell_relic']);
+    expect(repFail.safePocketItems[0]?.fir).toBe(false);
     expect(repFail.lostItems.some((i) => i.id === 'healing_potion')).toBe(true);
-    expect(backend.getSnapshot().save.worn.weapon).toBeNull();
 
     // Settings update & reset
     backend.updateSettings({

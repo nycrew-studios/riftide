@@ -45,12 +45,12 @@ export class ClassPickerView {
 
     const card = el('div', 'modal-card class-picker-card');
     card.append(
-      el('div', 'eyebrow', 'STEP 1 · CHOOSE YOUR RAIDER'),
+      el('div', 'eyebrow', '1 CLASS = 1 HERO · SHARED VAULT & SANCTUARY'),
       el('h1', 'brand-title', 'RIFTIDE'),
       el(
         'p',
         'subtitle',
-        'Select your class to enter the Guildhall. Only equipped weapons change your 3D rig; armor drives deterministic stats.'
+        'Pick your active Hero Class to enter the Sanctuary. Weapons swap your 3D rig & fixed MOBA kit; Shared Vault & Gold travel across all 3 Heroes.'
       )
     );
 
@@ -85,14 +85,14 @@ export class ClassPickerView {
         <div class="class-sub">${meta.subtitle}</div>
         <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
         <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
-        <div class="cp-enter-hint">Enter Guildhall as ${meta.title} →</div>
+        <div class="cp-enter-hint">Enter Sanctuary as ${meta.title} (Charter Kit 0g) →</div>
       `;
       btn.addEventListener('click', () => {
         const curCallsign = this.backend.getSnapshot().save.callsign;
         if (this.nameInput.value.trim() && this.nameInput.value.trim() !== curCallsign) {
           this.backend.setCallsign(this.nameInput.value);
         }
-        this.backend.setClass(srvId);
+        this.backend.switchHeroClass(srvId);
         this.cb.onClassPicked(cid);
       });
       this.classBtns.push({
@@ -106,7 +106,7 @@ export class ClassPickerView {
     card.append(grid);
 
     const foot = el('div', 'cp-footer');
-    foot.append(el('span', 'online-dim', 'Keys 1 / 2 / 3 pick a class · You can switch classes later in Class & Skills'));
+    foot.append(el('span', 'online-dim', 'Keys 1 / 2 / 3 pick a Hero · 1-Click Hero Switcher waits inside the Sanctuary'));
     if (this.cb.onOpenDebug) {
       const dbgBtn = el('button', 'pill-btn', 'Debug Quick-Dive (F3)');
       dbgBtn.type = 'button';

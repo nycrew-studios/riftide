@@ -286,10 +286,32 @@ bool FileSaveStore::keep_safe(const ResultLine &r, json &save, json &items, json
 	if (safe.empty()) {
 		return true;
 	}
-	if (!bring_home(rules_, safe, save, items, err, [](json &, bool) {})) {
+	if (!bring_home(rules_, safe, save, items, err, [&](json &item, bool) {
+			item["extracted"] = false;
+			item["safe_pocket_recovered"] = true;
+			item["origin"] = "safe_pocket";
+		})) {
 		return false;
 	}
 	for (const json &home : items) {
+		const std::string where = home.value("where", std::string());
+		if (where.starts_with("stash:") && rules_.stash) {
+			const size_t idx = static_cast<size_t>(std::strtoull(where.c_str() + 6, nullptr, 10));
+			json &stash = save[rules_.fields[*rules_.stash].name];
+			if (idx < stash.size() && stash[idx].is_object()) {
+				stash[idx]["extracted"] = false;
+				stash[idx]["safe_pocket_recovered"] = true;
+				stash[idx]["origin"] = "safe_pocket";
+			}
+		} else if (where.starts_with("bag:")) {
+			const size_t idx = static_cast<size_t>(std::strtoull(where.c_str() + 4, nullptr, 10));
+			json &bag = save[kit_field(rules_).name]["bag"];
+			if (idx < bag.size() && bag[idx].is_object()) {
+				bag[idx]["extracted"] = false;
+				bag[idx]["safe_pocket_recovered"] = true;
+				bag[idx]["origin"] = "safe_pocket";
+			}
+		}
 		for (auto it = lost.begin(); it != lost.end(); ++it) {
 			if ((*it)["id"] == home["id"] && (*it)["fir"] == home["fir"] && (*it)["count"] == home["count"]) {
 				lost.erase(it);
@@ -311,18 +333,22 @@ bool FileSaveStore::settle(uint32_t raid_id, const ResultLine &r, SettledXp &xp,
 	json items = json::array();
 	json lost = json::array();
 	const DurabilityRules &wear = rules_.account.durability;
-	json lost_dur = json::object(); // #1995: a death's kit, so a looter's settle finds what it had worn down to
+	json lost_dur = json::object(); // Death-only worn gear lives (-1 on death) for squadmate carry-out
+	int64_t shatter_gold_total = 0;
 	if (r.outcome == "extracted") {
-		const auto age = [&](json &item, bool worn) {
+		const auto age = [&](json &item, bool) {
 			const uint32_t uid = item.value("uid", 0u);
 			const json before = uid != 0 ? raid_durability(raid_id, uid, save) : json();
 			if (before.is_array()) {
 				item["dur"] = before;
+				if (before.size() == 2 && before[1].get<int32_t>() <= combat::phase1::kMaxDurabilityLives) {
+					item["lives_remaining"] = before[0];
+					item["max_lives"] = before[1];
+				}
 			}
-			const auto facts = rules_.account.items.find(item["id"].get<std::string>());
-			if (worn && facts != rules_.account.items.end() && wears(wear, facts->second.kind, facts->second.value)) {
-				const auto [now, most] = durability_of(wear, item);
-				set_durability(wear, item, std::max(now - wear.wear_per_raid, 0), most);
+			// GDD v1.1 §4.2: zero durability wear on survival/extraction; preserve Extracted/FIR tag (false on run_through).
+			if (!r.run_through.empty()) {
+				item["fir"] = false;
 			}
 		};
 		if (!bring_home(rules_, r.home, save, items, err, age)) {
@@ -337,20 +363,37 @@ bool FileSaveStore::settle(uint32_t raid_id, const ResultLine &r, SettledXp &xp,
 			return false;
 		}
 		const json &kit = save["escrow"]["kit"];
-		const auto keep = [&](const json &item) {
-			if (item.is_object() && item.contains("dur") && item.value("uid", 0u) != 0) {
-				lost_dur[std::to_string(item["uid"].get<uint32_t>())] = item["dur"];
+		const auto death_wear = [&](json item, bool worn_slot) {
+			if (!item.is_object()) return;
+			const uint32_t uid = item.value("uid", 0u);
+			const std::string id = item.value("id", std::string());
+			const auto facts = rules_.account.items.find(id);
+			if (worn_slot && facts != rules_.account.items.end() &&
+					wears(wear, facts->second.kind, facts->second.value)) {
+				int64_t shatter_gold = 0;
+				const int32_t rarity = item.value("rarity", std::max<int32_t>(1, facts->second.tier));
+				apply_death_wear(wear, item, rarity, facts->second.value, shatter_gold);
+				shatter_gold_total += shatter_gold;
+				if (uid != 0) {
+					lost_dur[std::to_string(uid)] = item["dur"];
+				}
+			} else if (item.contains("dur") && uid != 0) {
+				lost_dur[std::to_string(uid)] = item["dur"];
 			}
 		};
 		const json worn_2 = kit.value("worn", json::object());
 		for (const auto &[slot, item] : worn_2.items()) {
-			keep(item);
+			death_wear(item, true);
 		}
 		for (const json &item : kit.value("bag", json::array())) {
-			keep(item);
+			death_wear(item, false);
 		}
 	}
 	JournalRow row = settle_row(raid_id, kit_items(f, save["escrow"]["kit"]), items, r.xp_kept); // #1888
+	if (shatter_gold_total > 0) {
+		save[save_rows::kGold] = save.value(save_rows::kGold, int64_t{0}) + shatter_gold_total;
+		row.gold.push_back({shatter_gold_total, "source:shatter_scrap"});
+	}
 	const json done = settle_goals(rules_, r, items, unix_now_(), save, row); // #1998
 	save["escrow"] = nullptr;
 	fit_class(rules_, save, false);
@@ -358,6 +401,9 @@ bool FileSaveStore::settle(uint32_t raid_id, const ResultLine &r, SettledXp &xp,
 	save[kLastRaidKey] = json{{"raid_id", raid_id}, {"outcome", r.outcome}, {"tick", r.tick},
 			{"xp", {{"gained", r.xp_kept}, {"level_before", settled.level_before}, {"level", settled.level}, {"total", settled.total}}},
 			{"items", items}, {"lost", lost}, {"shown", false}};
+	if (shatter_gold_total > 0) {
+		save[kLastRaidKey]["shatter_gold"] = shatter_gold_total;
+	}
 	if (!r.run_through.empty()) {
 		save[kLastRaidKey]["run_through"] = r.run_through; // #1796: the result panel says why nothing came home marked
 	}
@@ -411,7 +457,7 @@ std::string FileSaveStore::ready_refusal(std::string_view name_view) {
 		if (item.is_object() && durability_of(rules_.account.durability, item).first == 0) {
 			const auto word = rules_.account.item_names.find(item["id"].get<std::string>());
 			return (word != rules_.account.item_names.end() ? word->second : item["id"].get<std::string>()) +
-					" is broken: repair it at a merchant.";
+					" is shattered (0 lives): scrap or replace it.";
 		}
 	}
 	return {};

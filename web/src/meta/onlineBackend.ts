@@ -1,9 +1,10 @@
 import type { BotRaidConfig } from '../sim/types';
 import type { OnlineClient, OnlineLobbyState } from '../sim/onlineClient';
-import { computeGearStats, levelFromXp, serverClassToPlayer, stashCapacityFor } from './catalog';
+import { computeGearStats, levelFromXp, serverClassToPlayer, stashCapacityFor, toCanonicalClassId } from './catalog';
 import { LocalMetaBackend } from './localBackend';
 import {
   WORN_SLOT_ORDER,
+  type HideoutStationId,
   type MapId,
   type MarketListing,
   type MarketMailboxEntry,
@@ -23,16 +24,26 @@ import {
 function parseServerItem(raw: unknown): MetaItemInstance | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
-  const id = String(obj.id ?? '');
+  const id = String(obj.id ?? obj.def_id ?? '');
   if (!id) return null;
   const dur =
     Array.isArray(obj.dur) && obj.dur.length === 2
       ? ([Number(obj.dur[0]), Number(obj.dur[1])] as [number, number])
-      : undefined;
+      : typeof obj.lives_remaining === 'number' && typeof obj.max_lives === 'number'
+        ? ([Number(obj.lives_remaining), Number(obj.max_lives)] as [number, number])
+        : undefined;
+  const extracted = typeof obj.extracted === 'boolean' ? obj.extracted : Boolean(obj.fir);
   return {
     id,
     count: Math.max(1, Number(obj.count ?? 1)),
-    fir: Boolean(obj.fir) || undefined,
+    fir: Boolean(obj.fir ?? obj.extracted) || undefined,
+    extracted,
+    livesRemaining: typeof obj.lives_remaining === 'number' ? obj.lives_remaining : dur ? dur[0] : undefined,
+    maxLives: typeof obj.max_lives === 'number' ? obj.max_lives : dur ? dur[1] : undefined,
+    rarity: typeof obj.rarity === 'number' ? obj.rarity : undefined,
+    perks: Array.isArray(obj.perks) ? (obj.perks as number[]) : undefined,
+    mythicPassiveId: typeof obj.mythic_passive_id === 'number' ? obj.mythic_passive_id : undefined,
+    origin: typeof obj.origin === 'string' ? (obj.origin as MetaItemInstance['origin']) : undefined,
     dur,
     uid: typeof obj.uid === 'number' ? obj.uid : undefined,
   };
@@ -78,29 +89,53 @@ export class HybridMetaBackend implements MetaBackend {
   }
 
   private hydrateServerSave(base: MetaSaveState, raw: Record<string, unknown>): MetaSaveState {
-    const clsRaw = String(raw.class ?? base.classId);
-    const classId: ServerClassId =
-      clsRaw === 'archer' || clsRaw === 'wizard' ? clsRaw : 'sword';
+    const clsRaw = String(raw.active_class_id ?? raw.class ?? base.classId);
+    const classId: ServerClassId = toCanonicalClassId(clsRaw);
     const xp = typeof raw.xp === 'number' ? raw.xp : base.xp;
     const level =
       typeof raw.level === 'number' ? raw.level : levelFromXp(xp, this.catalog.progression);
     const kit = (raw.kit ?? {}) as Record<string, unknown>;
     const rawWorn = (kit.worn ?? {}) as Record<string, unknown>;
     const worn: Partial<Record<WornSlotName, MetaItemInstance | null>> = {};
-    for (const slot of WORN_SLOT_ORDER) {
-      worn[slot] = parseServerItem(rawWorn[slot]);
-    }
+    for (const slot of WORN_SLOT_ORDER) worn[slot] = parseServerItem(rawWorn[slot]);
     const rawBag = Array.isArray(kit.bag) ? kit.bag : [];
-    const bag: Array<MetaItemInstance | null> = Array.from(
-      { length: this.catalog.bagSlots },
-      (_, i) => parseServerItem(rawBag[i])
+    const bag: Array<MetaItemInstance | null> = Array.from({ length: this.catalog.bagSlots }, (_, i) =>
+      parseServerItem(rawBag[i])
     );
+    const rawHideoutObj = (raw.hideout_stations ?? {}) as Record<string, unknown>;
+    const hideoutStations = {
+      vault: Number(raw.hideout_vault ?? rawHideoutObj.vault ?? base.hideoutStations.vault ?? 1),
+      ward_shrine: Number(raw.hideout_ward_shrine ?? rawHideoutObj.ward_shrine ?? base.hideoutStations.ward_shrine ?? 1),
+      armory_bench: Number(raw.hideout_armory_bench ?? rawHideoutObj.armory_bench ?? base.hideoutStations.armory_bench ?? 1),
+      trade_post: Number(raw.hideout_trade_post ?? rawHideoutObj.trade_post ?? base.hideoutStations.trade_post ?? 1),
+      apothecary: Number(raw.hideout_apothecary ?? rawHideoutObj.apothecary ?? base.hideoutStations.apothecary ?? 1),
+      scout_roost: Number(raw.hideout_scout_roost ?? rawHideoutObj.scout_roost ?? base.hideoutStations.scout_roost ?? 1),
+    };
+    const safePocketSlots = Math.max(1, Math.min(3, Number(raw.safe_pocket_slots ?? hideoutStations.ward_shrine ?? 1)));
     const stashUpgrades = typeof raw.stash_upgrades === 'number' ? raw.stash_upgrades : 0;
-    const cap = stashCapacityFor(this.catalog, stashUpgrades);
+    const cap = stashCapacityFor(this.catalog, stashUpgrades, hideoutStations.vault);
     const rawStash = Array.isArray(raw.stash) ? raw.stash : [];
-    const stash: Array<MetaItemInstance | null> = Array.from({ length: cap }, (_, i) =>
-      parseServerItem(rawStash[i])
-    );
+    const stash: Array<MetaItemInstance | null> = Array.from({ length: cap }, (_, i) => parseServerItem(rawStash[i]));
+
+    const rawClasses = (raw.classes ?? {}) as Record<string, Record<string, unknown>>;
+    const classes = { ...base.classes };
+    for (const cid of ['sword', 'archer', 'wizard'] as const) {
+      const c = rawClasses[cid];
+      if (c && typeof c === 'object') {
+        const cWornRaw = (c.worn ?? {}) as Record<string, unknown>;
+        const cWorn: Partial<Record<WornSlotName, MetaItemInstance | null>> = {};
+        for (const slot of WORN_SLOT_ORDER) cWorn[slot] = parseServerItem(cWornRaw[slot]);
+        classes[cid] = {
+          classId: cid,
+          level: Number(c.level ?? (cid === classId ? level : 1)),
+          xp: Number(c.xp ?? (cid === classId ? xp : 0)),
+          masteryXp: Number(c.mastery_xp ?? c.xp ?? (cid === classId ? xp : 0)),
+          skinId: String(c.skin_id || base.equippedSkins[cid]),
+          worn: cid === classId ? { ...worn } : cWorn,
+        };
+      }
+    }
+    classes[classId] = { ...classes[classId], level, xp, worn: { ...worn } };
 
     const spent: Record<string, number> = { ...base.spent };
     const rep: Record<string, number> = { ...base.rep };
@@ -117,10 +152,14 @@ export class HybridMetaBackend implements MetaBackend {
       String(rawBar[1] ?? ''),
       String(rawBar[2] ?? ''),
     ];
+    const verifiedRaider =
+      raw.verified_raider === 0 || raw.verified_raider === false ? false : Boolean(raw.verified_raider ?? base.verifiedRaider);
 
     return {
       callsign: this.lobbyState?.you || base.callsign,
       classId,
+      activeClassId: classId,
+      verifiedRaider,
       gold: typeof raw.gold === 'number' ? raw.gold : base.gold,
       xp,
       level,
@@ -131,6 +170,12 @@ export class HybridMetaBackend implements MetaBackend {
       bag,
       stash,
       stashUpgrades,
+      safePocketSlots,
+      hideoutStations,
+      scoutDispatch: base.scoutDispatch,
+      classes,
+      prestigeRank: Number(raw.prestige_rank ?? base.prestigeRank ?? 0),
+      seasonId: String(raw.season_id ?? base.seasonId ?? 's1_sunscar'),
       spent,
       rep,
       equippedSkins: base.equippedSkins,
@@ -226,9 +271,9 @@ export class HybridMetaBackend implements MetaBackend {
     this.local.setBotConfig(cfg);
   }
 
-  connectOnline(serverUrl: string, callsign: string, joinCode = ''): void {
+  connectOnline(serverUrl: string, callsign: string, joinCode = '', lobbyToken?: string): void {
     this.local.setCallsign(callsign);
-    this.online?.connectLobby(serverUrl, callsign, joinCode);
+    this.online?.connectLobby(serverUrl, callsign, joinCode, lobbyToken);
   }
 
   disconnectOnline(): void {
@@ -343,10 +388,49 @@ export class HybridMetaBackend implements MetaBackend {
   }
 
   setClass(classId: ServerClassId): MetaActionResult {
+    return this.switchHeroClass(classId);
+  }
+
+  switchHeroClass(classId: ServerClassId): MetaActionResult {
     if (this.isOnlineConnected()) {
-      return { ok: this.online!.setClass(serverClassToPlayer(classId)) };
+      const sent = this.online!.sendAccountOp('switch_hero', { class: classId });
+      if (sent) this.online!.setClass(serverClassToPlayer(classId));
+      return { ok: sent };
     }
-    return this.local.setClass(classId);
+    return this.local.switchHeroClass(classId);
+  }
+
+  ensureCharterStarterKit(): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('charter_kit', {}) };
+    }
+    return this.local.ensureCharterStarterKit();
+  }
+
+  scrapItem(fromLoc: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('scrap', { from: fromLoc }) };
+    }
+    return this.local.scrapItem(fromLoc);
+  }
+
+  upgradeHideoutStation(stationId: HideoutStationId): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: this.online!.sendAccountOp('upgrade_station', { station: stationId }) };
+    }
+    return this.local.upgradeHideoutStation(stationId);
+  }
+
+  dispatchScoutMission(durationHours: 2 | 8): MetaActionResult {
+    return this.local.dispatchScoutMission(durationHours);
+  }
+
+  claimScoutMission(): MetaActionResult {
+    return this.local.claimScoutMission();
+  }
+
+  setVerifiedRaider(verified: boolean): void {
+    this.local.setVerifiedRaider(verified);
   }
 
   learnSkill(nodeId: string): MetaActionResult {

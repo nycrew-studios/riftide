@@ -1,8 +1,17 @@
 import {
+  DURABILITY_RULES,
+  SAFE_POCKET_LIMITS,
+  applyDeathDurabilityLife,
+  isSafePocketAllowedKind,
+  type CanonicalClassId,
+} from '../shared/phase1Contract';
+import {
   WORN_SLOT_ORDER,
   type ClassSkillTreeDef,
   type ContractDef,
   type GearStatsSummary,
+  type HideoutStationId,
+  type ItemDef,
   type LoyaltyLevelDef,
   type MetaCatalog,
   type MetaItemInstance,
@@ -12,8 +21,129 @@ import {
   type SkillCounterDef,
   type SkillModDef,
   type SkillRulesDef,
+  type TradePostTierDef,
   type WornSlotName,
 } from './types';
+
+export function toCanonicalClassId(raw: string | undefined | null): CanonicalClassId {
+  const clean = (raw ?? 'sword').trim().toLowerCase();
+  if (clean === 'player' || clean === 'sword' || clean === 'swordmaster') return 'sword';
+  if (clean === 'z_archer' || clean === 'archer' || clean === 'ranger') return 'archer';
+  if (clean === 'wizard' || clean === 'mage') return 'wizard';
+  return 'sword';
+}
+
+export function tradePostRulesForTier(catalog: MetaCatalog, tierRaw: number): TradePostTierDef {
+  const tier = Math.max(1, Math.min(3, Math.floor(tierRaw || 1)));
+  const found = catalog.market.tradePostTiers?.find((t) => t.tier === tier);
+  if (found) return found;
+  return tier === 3
+    ? { tier: 3, listingSlots: 10, taxBps: 600 }
+    : tier === 2
+      ? { tier: 2, listingSlots: 5, taxBps: 1000 }
+      : { tier: 1, listingSlots: 2, taxBps: 1500 };
+}
+
+export function tradePostTaxGold(catalog: MetaCatalog, grossGold: number, tradePostTier: number): number {
+  const { taxBps } = tradePostRulesForTier(catalog, tradePostTier);
+  return Math.max(0, Math.floor((Math.max(0, grossGold) * taxBps) / 10000));
+}
+
+export function wardShrineSafePocketSlots(tierRaw: number): number {
+  const tier = Math.max(SAFE_POCKET_LIMITS.MIN_SLOTS, Math.min(SAFE_POCKET_LIMITS.MAX_SLOTS, Math.floor(tierRaw || 1)));
+  return tier;
+}
+
+export function wardShrineDeathXpPermille(tierRaw: number): number {
+  const tier = Math.max(1, Math.min(3, Math.floor(tierRaw || 1)));
+  return tier === 3 ? 550 : tier === 2 ? 480 : 400;
+}
+
+export function armoryBenchScrapBps(tierRaw: number): number {
+  const tier = Math.max(1, Math.min(3, Math.floor(tierRaw || 1)));
+  return tier === 3 ? 7000 : tier === 2 ? 6000 : 5000;
+}
+
+export function armoryBenchDiscountBps(tierRaw: number): number {
+  const tier = Math.max(1, Math.min(3, Math.floor(tierRaw || 1)));
+  return tier === 3 ? 1500 : tier === 2 ? 800 : 0;
+}
+
+export function apothecaryDiscountBps(tierRaw: number): number {
+  const tier = Math.max(1, Math.min(3, Math.floor(tierRaw || 1)));
+  return tier === 3 ? 2000 : tier === 2 ? 1000 : 0;
+}
+
+export function isItemExtracted(inst: Pick<MetaItemInstance, 'extracted' | 'fir'> | null | undefined): boolean {
+  if (!inst) return false;
+  if (typeof inst.extracted === 'boolean') return inst.extracted;
+  return Boolean(inst.fir);
+}
+
+export function isAllowedInSafePocket(def: Pick<ItemDef, 'kind' | 'slot'> | null | undefined): boolean {
+  if (!def) return false;
+  return isSafePocketAllowedKind(def.kind);
+}
+
+export function itemLivesOf(
+  inst: Pick<MetaItemInstance, 'dur' | 'livesRemaining' | 'maxLives' | 'rarity'>,
+  def?: Pick<ItemDef, 'tier'> | null
+): { livesRemaining: number; maxLives: number } {
+  const rarity = inst.rarity ?? Math.max(1, Math.min(5, def?.tier ?? 1));
+  const defaultMax = rarity >= 4 ? DURABILITY_RULES.MAX_LIVES : DURABILITY_RULES.MIN_LIVES;
+  const maxLives = Math.max(
+    DURABILITY_RULES.MIN_LIVES,
+    Math.min(DURABILITY_RULES.MAX_LIVES, Math.floor(inst.maxLives ?? (inst.dur && inst.dur[1] <= 4 ? inst.dur[1] : defaultMax)))
+  );
+  const livesRemaining = Math.max(
+    0,
+    Math.min(maxLives, Math.floor(inst.livesRemaining ?? (inst.dur && inst.dur[1] <= 4 ? inst.dur[0] : maxLives)))
+  );
+  return { livesRemaining, maxLives };
+}
+
+export function applyDeathLifePenalty(
+  inst: MetaItemInstance,
+  def?: Pick<ItemDef, 'tier' | 'value' | 'kind'> | null
+): { shattered: boolean; livesRemaining: number; maxLives: number; shatterGold: number; updated: MetaItemInstance } {
+  const { livesRemaining, maxLives } = itemLivesOf(inst, def);
+  const res = applyDeathDurabilityLife({ livesRemaining, survived: false });
+  const baseValue = Math.max(0, def?.value ?? 0);
+  const shatterGold = res.shattered && baseValue > 0 ? Math.max(1, Math.floor((baseValue * 50) / 100)) : 0;
+  return {
+    shattered: res.shattered,
+    livesRemaining: res.livesRemaining,
+    maxLives,
+    shatterGold,
+    updated: {
+      ...inst,
+      livesRemaining: res.livesRemaining,
+      maxLives,
+      dur: [res.livesRemaining, maxLives],
+    },
+  };
+}
+
+export function computeScrapGold(
+  catalog: MetaCatalog,
+  save: MetaSaveState,
+  item: MetaItemInstance
+): { canScrap: boolean; gold: number; livesRemaining: number; maxLives: number } {
+  const def = catalog.items.get(item.id);
+  if (!def || def.value <= 0) {
+    return { canScrap: false, gold: 0, livesRemaining: 0, maxLives: DURABILITY_RULES.MIN_LIVES };
+  }
+  const { livesRemaining, maxLives } = itemLivesOf(item, def);
+  const armoryTier = save.hideoutStations?.armory_bench ?? 1;
+  const bps = armoryBenchScrapBps(armoryTier);
+  const unit = Math.max(1, Math.floor((def.value * bps * Math.max(1, livesRemaining)) / (10000 * maxLives)));
+  return { canScrap: true, gold: unit * Math.max(1, item.count), livesRemaining, maxLives };
+}
+
+export function hideoutStationUpgradeCost(stationId: HideoutStationId, nextTier: number): number {
+  const base = stationId === 'vault' || stationId === 'trade_post' ? 600 : 500;
+  return nextTier <= 2 ? base : base * 3;
+}
 
 export function levelFromXp(xp: number, prog: ProgressionRulesDef): number {
   let lvl = 1;
@@ -38,8 +168,13 @@ export function xpProgressInLevel(
   return { level, current, needed, isMax: false, pct: Math.min(100, Math.round((current / needed) * 100)) };
 }
 
-export function stashCapacityFor(catalog: MetaCatalog, upgradesMade: number): number {
-  let cap = catalog.stash.baseSlots;
+export function stashCapacityFor(
+  catalog: MetaCatalog,
+  upgradesMade: number,
+  vaultStationTier = 1
+): number {
+  const baseFromVault = catalog.stash.vaultTiers?.find((v) => v.tier === Math.max(1, Math.min(3, vaultStationTier)))?.slots;
+  let cap = Math.max(catalog.stash.baseSlots, baseFromVault ?? catalog.stash.baseSlots);
   const count = Math.max(0, Math.min(upgradesMade, catalog.stash.upgrades.length));
   for (let i = 0; i < count; i++) {
     cap += catalog.stash.upgrades[i].rows * catalog.stash.columns;
@@ -101,13 +236,14 @@ export function computeGearStats(catalog: MetaCatalog, save: MetaSaveState): Gea
     }
   }
 
+  const safeSlots = Math.max(1, Math.min(3, save.safePocketSlots || 1));
   for (let i = 0; i < save.bag.length; i++) {
     const inst = save.bag[i];
     if (!inst) continue;
     const def = catalog.items.get(inst.id);
     if (!def) continue;
     carriedGrams += def.massG * inst.count;
-    const protectedInSafe = i === 0 && (def.kind === 'valuable' || def.kind === 'key');
+    const protectedInSafe = i < safeSlots && isAllowedInSafePocket(def);
     if (!protectedInSafe) riskGold += def.value * inst.count;
   }
 
@@ -186,23 +322,41 @@ export function quoteVendorItem(
   }
   const loyalty = computeVendorLoyalty(catalog, save, vendorId);
   const deals = vendor.deals.includes(itemId) || vendor.stock.includes(itemId);
-  const sell = deals && def.value > 0 ? Math.floor((def.value * loyalty.currentDef.sellRatePermille) / 1000) : 0;
+  const scrapInfo = computeScrapGold(catalog, save, { id: itemId, count: 1 });
+  const sell = deals && def.value > 0
+    ? Math.max(scrapInfo.gold, Math.floor((def.value * loyalty.currentDef.sellRatePermille) / 1000))
+    : 0;
 
-  const inStock = vendor.stock.includes(itemId) && (catalog.traderStock.size === 0 || catalog.traderStock.has(itemId));
+  const isGadget = itemId === 'vision_flare' || itemId === 'smoke_vial' || def.kind === 'potion';
+  const req = vendor.requisitions?.find((r) => r.itemId === itemId);
+  const inStock =
+    (vendor.stock.includes(itemId) || Boolean(req)) &&
+    (isGadget || catalog.traderStock.size === 0 || catalog.traderStock.has(itemId) || Boolean(req));
   const tier = Math.max(1, Math.min(5, def.tier || 1));
   const neededLoyalty = catalog.loyaltyUnlockTier[tier - 1] ?? 1;
-  const tierAllowed = vendor.sellsTiers.length === 0 || vendor.sellsTiers.includes(tier);
+  const tierAllowed = (vendor.sellsTiers.length === 0 || vendor.sellsTiers.includes(tier)) && tier < 5;
+
+  const discountBps = isGadget
+    ? apothecaryDiscountBps(save.hideoutStations?.apothecary ?? 1)
+    : armoryBenchDiscountBps(save.hideoutStations?.armory_bench ?? 1);
+  const buy = Math.max(1, Math.floor((def.value * (10000 - discountBps)) / 10000));
 
   let canBuy = inStock && tierAllowed && def.value > 0;
   let reason: string | undefined;
   if (!inStock || !tierAllowed || def.value <= 0) {
     canBuy = false;
-    reason = 'Not sold by this merchant.';
-  } else if (loyalty.level < neededLoyalty) {
+    reason = 'Not sold by this merchant (Mythics are raid/Market only).';
+  } else if (req) {
+    const classLvl = save.classes?.[req.classId]?.level ?? save.level;
+    if (classLvl < req.minClassLevel) {
+      canBuy = false;
+      reason = `Requires ${req.classId} Mastery Lv ${req.minClassLevel}.`;
+    }
+  } else if (!isGadget && loyalty.level < neededLoyalty) {
     canBuy = false;
     reason = `Requires Loyalty ${neededLoyalty}.`;
   }
-  return { buy: def.value, sell, canBuy, canSell: deals && sell > 0, reason };
+  return { buy, sell, canBuy, canSell: deals && sell > 0, reason };
 }
 
 export function computeRepairCost(
@@ -210,18 +364,8 @@ export function computeRepairCost(
   item: MetaItemInstance
 ): { canRepair: boolean; cost: number; missing: number; current: number; max: number; nextMax: number } {
   const def = catalog.items.get(item.id);
-  if (!def || def.value <= 0 || !catalog.durability.kinds.includes(def.kind)) {
-    return { canRepair: false, cost: 0, missing: 0, current: 100, max: 100, nextMax: 100 };
-  }
-  const maxD = item.dur ? item.dur[1] : catalog.durability.max;
-  const curD = item.dur ? item.dur[0] : maxD;
-  const missing = Math.max(0, maxD - curD);
-  if (missing <= 0) {
-    return { canRepair: false, cost: 0, missing: 0, current: curD, max: maxD, nextMax: maxD };
-  }
-  const cost = Math.max(1, Math.ceil((def.value * catalog.durability.repairPermillePerPoint * missing) / 1000));
-  const nextMax = Math.max(10, maxD - catalog.durability.maxLossPerRepair);
-  return { canRepair: true, cost, missing, current: curD, max: maxD, nextMax };
+  const { livesRemaining, maxLives } = itemLivesOf(item, def);
+  return { canRepair: false, cost: 0, missing: 0, current: livesRemaining, max: maxLives, nextMax: maxLives };
 }
 
 export function computeMarketFee(

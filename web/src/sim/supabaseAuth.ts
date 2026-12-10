@@ -330,6 +330,38 @@ export class SupabaseAuthController {
     return session;
   }
 
+  isVerifiedRaider(): boolean {
+    const s = this.getSession();
+    return Boolean(s && !s.user.isAnonymous);
+  }
+
+  /**
+   * 1-Click Guest -> Email/Magic-Link Identity Upgrade preserving the same user ID & Callsign.
+   */
+  async upgradeGuestWithEmail(email: string, password?: string): Promise<SupabaseSession> {
+    const session = await this.ensureValidSession();
+    if (!session) throw new Error('Sign in as Guest first before upgrading account.');
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) throw new Error('Please enter a valid email address');
+    const { url } = this.requireGoTrueConfig();
+    const body: Record<string, string> = { email: cleanEmail };
+    if (password && password.length >= 6) body.password = password;
+    const res = await this.fetchFn(`${url}/auth/v1/user`, {
+      method: 'PUT',
+      headers: this.goTrueHeaders(session.accessToken, true),
+      body: JSON.stringify(body),
+    });
+    const data = await readJsonSafe(res);
+    if (!res.ok) throw new Error(extractGoTrueError(data, `Account upgrade failed (HTTP ${res.status})`));
+    const updatedUser = parseSupabaseUser(data.user ?? data);
+    const nextSession: SupabaseSession = {
+      ...session,
+      user: { ...updatedUser, email: cleanEmail, isAnonymous: false, provider: 'email' },
+    };
+    this.saveSession(nextSession);
+    return nextSession;
+  }
+
   getOAuthUrl(provider: OAuthProvider, redirectTo?: string): string {
     const { url } = this.requireGoTrueConfig();
     const targetRedirect = redirectTo ?? defaultBrowserRedirect();

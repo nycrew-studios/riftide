@@ -155,6 +155,9 @@ bool Lobby::keep_friends(const std::string &name, const FriendLists &lists) {
 	if (it != players_.end()) {
 		it->second.friends = lists;
 		friends_changed_.insert(name);
+		if (it->second.peer != kNoPeer && it->second.raid == 0) {
+			send_save(name); // Keep client saveRev in sync with set_friends() write (#1894).
+		}
 	}
 	return true;
 }

@@ -1,4 +1,9 @@
-import { computeMarketFee } from '../../meta/catalog';
+import {
+  isItemExtracted,
+  itemLivesOf,
+  tradePostRulesForTier,
+  tradePostTaxGold,
+} from '../../meta/catalog';
 import type { MarketListing, MetaBackend, MetaSnapshot } from '../../meta/types';
 import { itemGlyph } from '../itemTooltip';
 import { UI_ICONS } from '../icons';
@@ -39,6 +44,8 @@ export class MarketTabView {
   render(snap: MetaSnapshot): void {
     const sig = JSON.stringify({
       rev: snap.save.rev,
+      vr: snap.save.verifiedRaider,
+      tp: snap.save.hideoutStations?.trade_post ?? 1,
       lvl: snap.save.level,
       gold: snap.save.gold,
       p: this.page,
@@ -61,16 +68,16 @@ export class MarketTabView {
 
     this.element.innerHTML = '';
 
-    // Level Gate Check (matches poses/market.json min_level = 10)
-    const minLvl = this.backend.catalog.market.minLevel;
-    const locked = snap.save.level < minLvl && !snap.market.sandboxUnlocked;
-    if (locked) {
+    const tpTier = snap.save.hideoutStations?.trade_post ?? 1;
+    const tp = tradePostRulesForTier(this.backend.catalog, tpTier);
+    const verified = snap.save.verifiedRaider || snap.market.sandboxUnlocked;
+    if (this.backend.catalog.market.requireVerifiedRaider !== false && !verified) {
       const lockCard = el('div', 'meta-card market-lock-card');
       lockCard.innerHTML = `
         <div class="ml-icon">${UI_ICONS.lock(36)}</div>
-        <div class="ml-title">PLAYER MARKET UNLOCKS AT LEVEL ${minLvl}</div>
-        <div class="ml-sub">Your current level is <strong>Level ${snap.save.level}</strong>. Extract from raids to earn XP and unlock player-to-player trading.</div>
-        <div class="ml-rules">Listing fee: ${this.backend.catalog.market.feePermille / 10}% (min ${this.backend.catalog.market.minFee}g) · Max ${this.backend.catalog.market.listingSlots} active listings · ${this.backend.catalog.market.listingHours}h duration</div>
+        <div class="ml-title">PLAYER MARKET REQUIRES VERIFIED RAIDER</div>
+        <div class="ml-sub">Upgrade your Guest account with Discord, Google, or Email in the Sanctuary Auth drawer to trade <strong>Extracted</strong> gear player-to-player.</div>
+        <div class="ml-rules">Trade Post Tier ${tp.tier} · Tax ${Math.round(tp.taxBps / 100)}% on sale · Max ${tp.listingSlots} concurrent listings · Extracted items only</div>
       `;
       if (snap.mode === 'offline') {
         const unlockBtn = el('button', 'action-btn', 'Enable Offline Sandbox Market');
@@ -83,15 +90,14 @@ export class MarketTabView {
       return;
     }
 
-    // Top bar: Sub-pages + Search + Refresh
     const topBar = el('div', 'meta-card market-top-bar');
     const navBtns = el('div', 'market-sub-nav');
     const myCount = snap.market.listings.filter((l) => l.isMine).length;
     const mailCount = snap.market.mailbox.length;
     const pages: Array<{ id: MarketSubPage; label: string }> = [
       { id: 'browse', label: `Browse (${snap.market.listings.length})` },
-      { id: 'sell', label: 'List Stash Item' },
-      { id: 'listings', label: `My Listings (${myCount}/${this.backend.catalog.market.listingSlots})` },
+      { id: 'sell', label: 'List Extracted Item' },
+      { id: 'listings', label: `My Listings (${myCount}/${tp.listingSlots} · ${Math.round(tp.taxBps / 100)}% Tax)` },
       { id: 'mail', label: `Mailbox (${mailCount})` },
     ];
     for (const pg of pages) {
@@ -208,9 +214,13 @@ export class MarketTabView {
         const row = el('button', `market-row${selected ? ' selected' : ''}`);
         row.type = 'button';
         row.dataset.listingId = String(l.id);
+        const livesBadge =
+          l.livesRemaining !== undefined && l.maxLives !== undefined
+            ? `<span class="dur-lives-pips">${'●'.repeat(l.livesRemaining)}${'○'.repeat(Math.max(0, l.maxLives - l.livesRemaining))} ${l.livesRemaining}/${l.maxLives}</span>`
+            : '';
         row.innerHTML = `
           <span class="mr-glyph">${itemGlyph(def)}</span>
-          <span class="mr-name"><strong>${def.name}</strong><small>${def.rarity.toUpperCase()} · T${def.tier || 1} · Seller: ${l.seller}</small></span>
+          <span class="mr-name"><strong>${def.name} <span class="extracted-badge">EXTRACTED</span> ${livesBadge}</strong><small>${def.rarity.toUpperCase()} · T${def.tier || 1} · Seller: ${l.seller}</small></span>
           <span class="mr-qty">×${l.count}</span>
           <span class="mr-price">${l.unitPrice}g</span>
         `;
@@ -240,11 +250,14 @@ export class MarketTabView {
       sideCard.append(el('div', 'meta-card-head', def.name.toUpperCase()));
       const info = el('div', 'ms-info');
       info.innerHTML = `
+        <div><span>Tag</span><strong class="extracted-badge">EXTRACTED (FIR)</strong></div>
         <div><span>Seller</span><strong>${picked.seller}${picked.isMine ? ' (You)' : ''}</strong></div>
         <div><span>Unit Price</span><strong>${picked.unitPrice}g</strong></div>
         <div><span>Available</span><strong>×${picked.count}</strong></div>
         <div><span>Vendor Value</span><strong>${def.value}g</strong></div>
-        ${picked.dur ? `<div><span>Durability</span><strong>${picked.dur[0]}/${picked.dur[1]}</strong></div>` : ''}
+        ${picked.livesRemaining !== undefined && picked.maxLives !== undefined
+          ? `<div><span>Durability Lives</span><strong>${picked.livesRemaining}/${picked.maxLives}</strong></div>`
+          : picked.dur ? `<div><span>Durability</span><strong>${picked.dur[0]}/${picked.dur[1]}</strong></div>` : ''}
       `;
       sideCard.append(info);
 
@@ -289,19 +302,27 @@ export class MarketTabView {
   private renderSell(snap: MetaSnapshot): void {
     const grid = el('div', 'market-sell-layout');
     const listCard = el('div', 'meta-card');
-    listCard.append(el('div', 'meta-card-head', 'PICK STASH ITEM TO LIST'));
+    listCard.append(el('div', 'meta-card-head', 'PICK EXTRACTED VAULT ITEM TO LIST'));
 
-    const eligible: Array<{ loc: string; id: string; count: number; name: string; value: number }> = [];
+    const eligible: Array<{ loc: string; id: string; count: number; name: string; value: number; lives: string }> = [];
+    const nonExtractedCount = snap.save.stash.filter((inst) => Boolean(inst && !isItemExtracted(inst))).length;
     snap.save.stash.forEach((inst, idx) => {
       if (!inst) return;
       const def = this.backend.catalog.items.get(inst.id);
-      if (def && def.marketable && def.value > 0) {
-        eligible.push({ loc: `stash:${idx}`, id: inst.id, count: inst.count, name: def.name, value: def.value });
+      if (def && def.marketable && def.value > 0 && isItemExtracted(inst)) {
+        const lives =
+          def.kind === 'weapon' || def.kind === 'armour'
+            ? (() => {
+                const l = itemLivesOf(inst, def);
+                return `${l.livesRemaining}/${l.maxLives} Lives`;
+              })()
+            : '';
+        eligible.push({ loc: `stash:${idx}`, id: inst.id, count: inst.count, name: def.name, value: def.value, lives });
       }
     });
 
     if (eligible.length === 0) {
-      listCard.append(el('div', 'loot-empty', 'No marketable items in your Stash.'));
+      listCard.append(el('div', 'loot-empty', `No Extracted (Found-in-Raid) items eligible in Vault (${nonExtractedCount} non-Extracted/bound items excluded).`));
     } else {
       const rows = el('div', 'market-rows');
       for (const it of eligible) {
@@ -310,7 +331,7 @@ export class MarketTabView {
         btn.type = 'button';
         btn.innerHTML = `
           <span class="mr-glyph">${itemGlyph(def)}</span>
-          <span class="mr-name"><strong>${it.name}</strong><small>Vendor value: ${it.value}g · Slot ${it.loc}</small></span>
+          <span class="mr-name"><strong>${it.name} <span class="extracted-badge">EXTRACTED</span></strong><small>${it.lives ? `${it.lives} · ` : ''}Vendor ${it.value}g · ${it.loc}</small></span>
           <span class="mr-qty">×${it.count}</span>
         `;
         btn.addEventListener('click', () => {
@@ -329,12 +350,15 @@ export class MarketTabView {
     formCard.append(el('div', 'meta-card-head', 'CREATE LISTING'));
     const chosen = eligible.find((e) => e.loc === this.sellLoc) ?? eligible[0];
     if (!chosen) {
-      formCard.append(el('div', 'loot-empty', 'Select an item on the left.'));
+      formCard.append(el('div', 'loot-empty', 'Extract loot alive to list on the Player Market.'));
     } else {
       this.sellLoc = chosen.loc;
       const qty = Math.max(1, Math.min(chosen.count, this.sellCount));
       const price = Math.max(1, Math.floor(this.sellPrice));
-      const fee = computeMarketFee(this.backend.catalog, chosen.id, price, qty);
+      const tpTier = snap.save.hideoutStations?.trade_post ?? 1;
+      const tp = tradePostRulesForTier(this.backend.catalog, tpTier);
+      const gross = price * qty;
+      const saleTax = tradePostTaxGold(this.backend.catalog, gross, tpTier);
 
       const priceInput = el('input', 'online-input');
       priceInput.id = 'market-sell-price';
@@ -360,10 +384,9 @@ export class MarketTabView {
         this.render(this.backend.getSnapshot());
       });
 
-      const listBtn = el('button', 'action-btn', `Post Listing (Fee: ${fee}g)`);
+      const listBtn = el('button', 'action-btn', `Post Listing (Net on Sale: ${gross - saleTax}g)`);
       listBtn.type = 'button';
       listBtn.id = 'market-post-btn';
-      listBtn.disabled = snap.save.gold < fee;
       listBtn.addEventListener('click', () => {
         const res = this.backend.listStashItem(chosen.loc, price, qty);
         if (res.ok) {
@@ -378,7 +401,7 @@ export class MarketTabView {
         priceInput,
         el('label', 'meta-lbl', 'QUANTITY'),
         qtyInput,
-        el('div', 'online-dim', `Total Gross: ${price * qty}g · Upfront Listing Fee: ${fee}g`),
+        el('div', 'online-dim', `Gross: ${gross}g · Trade Post T${tp.tier} Tax (${Math.round(tp.taxBps / 100)}%): -${saleTax}g`),
         listBtn
       );
     }
@@ -389,8 +412,9 @@ export class MarketTabView {
 
   private renderMyListings(snap: MetaSnapshot): void {
     const card = el('div', 'meta-card');
+    const tp = tradePostRulesForTier(this.backend.catalog, snap.save.hideoutStations?.trade_post ?? 1);
     const mine = snap.market.listings.filter((l) => l.isMine);
-    card.append(el('div', 'meta-card-head', `MY ACTIVE LISTINGS (${mine.length}/${this.backend.catalog.market.listingSlots})`));
+    card.append(el('div', 'meta-card-head', `MY ACTIVE LISTINGS (${mine.length}/${tp.listingSlots})`));
     if (mine.length === 0) {
       card.append(el('div', 'loot-empty', 'You have no active listings.'));
     } else {

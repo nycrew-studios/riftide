@@ -7,8 +7,11 @@ import {
   type MetaSnapshot,
   type MetaTabId,
 } from '../../meta/types';
+import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseAuth';
 import type { BotDifficulty, PlayerClassId } from '../../sim/types';
 import { renderHeroCrestSvg, UI_ICONS } from '../icons';
+import { OnlineAuthBar } from '../onlineAuthBar';
+import { buildHeroSwitcherBar } from './heroSwitcher';
 
 export interface DiveTabCallbacks {
   defaultServerUrl: string;
@@ -30,19 +33,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/**
- * Merged Hall & Dive screen following `combat-mmo`'s exact HallLayout / HallLineup /
- * HallContracts / HallExpedition layout:
- *   - Left clearance column: compact Gear Risk & Online Squad toggle (collapsible)
- *   - Center column (bottom-aligned): Hero & Squad Lineup with ground shadow & brass-ruled nameplate
- *   - Right column (stacked): Your Contracts directly above the brass-ticked Expedition card
- *     (clickable "Selected Map ◆ <Map>" row opens the Destination Map Picker modal)
- *   - Bottom strip: compact Quick Dive button right at the bottom of the Dive page!
- */
 export class DiveTabView {
   readonly element: HTMLElement;
   private readonly backend: MetaBackend;
   private readonly cb: DiveTabCallbacks;
+  private readonly auth: SupabaseAuthController;
+  private readonly authBar: OnlineAuthBar;
+  private serverAuth: ServerAuthInfo = { mode: 'local_token', supabaseUrl: null, supabaseAnonKey: null, httpOrigin: '' };
+  private authBusy = false;
   private mapPickerOpen = false;
   private onlineExpanded: boolean;
   private serverUrlDraft: string;
@@ -50,6 +48,7 @@ export class DiveTabView {
   private onlineError = '';
   private invalidOnlineField: 'url' | 'code' | null = null;
   private invitedTargets = new Set<string>();
+  private lastDiscoveredUrl = '';
   private lastSig = '';
 
   constructor(backend: MetaBackend, cb: DiveTabCallbacks) {
@@ -57,7 +56,33 @@ export class DiveTabView {
     this.cb = cb;
     this.onlineExpanded = cb.autoOpenOnline;
     this.serverUrlDraft = cb.defaultServerUrl;
+    this.auth = new SupabaseAuthController();
+    this.authBar = new OnlineAuthBar(this.auth, {
+      onStatusChange: (opts) => {
+        this.authBar.setBusy(Boolean(opts.busy));
+        if (opts.error) this.onlineError = opts.error;
+        this.lastSig = '';
+        this.render(this.backend.getSnapshot());
+      },
+      onVerifiedChange: (verified) => {
+        if (this.backend.getSnapshot().save.verifiedRaider !== verified) {
+          this.backend.setVerifiedRaider(verified);
+        }
+      },
+    });
     this.element = el('div', 'meta-page meta-dive-hall-page');
+    void this.maybeDiscoverAuth(this.serverUrlDraft);
+  }
+
+  private async maybeDiscoverAuth(url: string): Promise<void> {
+    const clean = url.trim();
+    if (!clean || clean === this.lastDiscoveredUrl) return;
+    this.lastDiscoveredUrl = clean;
+    const info = await this.auth.discoverServerAuth(clean);
+    this.serverAuth = info;
+    this.authBar.setServerAuth(info);
+    this.lastSig = '';
+    this.render(this.backend.getSnapshot());
   }
 
   hasOpenSubModal(): boolean {
@@ -65,13 +90,8 @@ export class DiveTabView {
   }
 
   closeSubModal(): boolean {
-    if (this.mapPickerOpen) {
+    if (this.mapPickerOpen || this.onlineExpanded) {
       this.mapPickerOpen = false;
-      this.lastSig = '';
-      this.render(this.backend.getSnapshot());
-      return true;
-    }
-    if (this.onlineExpanded) {
       this.onlineExpanded = false;
       this.lastSig = '';
       this.render(this.backend.getSnapshot());
@@ -97,6 +117,7 @@ export class DiveTabView {
       cs: snap.connectionStatus,
       rev: snap.save.rev,
       cls: snap.save.classId,
+      vr: snap.save.verifiedRaider,
       skin: resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins),
       map: snap.activeMap,
       fill: snap.fillSquad,
@@ -107,6 +128,8 @@ export class DiveTabView {
       q: [snap.queueSquads, snap.queueSecondsLeft],
       mp: this.mapPickerOpen,
       oe: this.onlineExpanded,
+      am: this.serverAuth.mode,
+      ab: this.authBusy,
       err: this.onlineError || snap.lastError,
       invF: this.invalidOnlineField,
       invOut: [...this.invitedTargets].sort(),
@@ -115,39 +138,34 @@ export class DiveTabView {
     if (sig === this.lastSig) return;
     this.lastSig = sig;
 
-    const activeEl = document.activeElement as HTMLInputElement | null;
-    const focusedId = activeEl?.id ?? '';
-
+    const focusedId = (document.activeElement as HTMLInputElement | null)?.id ?? '';
     this.element.innerHTML = '';
 
-    // Main 3-column HallLayout (left clearance | center lineup | right Contracts + Expedition stack)
     const hallGrid = el('div', 'cm-hall-layout');
-
-    // LEFT COLUMN: Gear & Risk summary + collapsible Online Squad/Server panel (#online-panel)
     const leftCol = el('div', 'cm-hall-left');
     leftCol.append(this.buildKitSummaryCard(snap), this.buildOnlinePanel(snap));
 
-    // CENTER COLUMN: Hero & Squad Lineup (combat-mmo HallLineup)
     const centerCol = this.buildLineupColumn(snap);
-
-    // RIGHT COLUMN: Stacked Your Contracts (HallContracts) above Expedition Card (HallExpedition)
     const rightCol = el('div', 'cm-hall-right');
     rightCol.append(this.buildContractsPanel(snap), this.buildExpeditionCard(snap));
 
     hallGrid.append(leftCol, centerCol, rightCol);
     this.element.append(hallGrid);
 
-    // Bottom Footer Strip with compact Quick Dive button right at the bottom of the Dive page
     const activeMapDef = MAP_DEFS.find((m) => m.id === snap.activeMap) ?? MAP_DEFS[0];
     const clsMeta = this.backend.catalog.classes[snap.save.classId];
     const bottomBar = el('div', 'dive-bottom-strip');
     const bottomMeta = el(
       'div',
       'dive-bottom-meta',
-      `${clsMeta.label} · ${activeMapDef.name} · ${snap.mode === 'online' ? 'Online Lobby' : `${snap.botConfig.allyCount} Ally / ${snap.botConfig.rivalCount} Rival Bots (${snap.botConfig.difficulty})`}`
+      `${clsMeta.label} · ${activeMapDef.name} · Safe Pocket ${snap.save.safePocketSlots} slot(s) · ${
+        snap.mode === 'online'
+          ? 'Online Lobby'
+          : `${snap.botConfig.allyCount} Ally / ${snap.botConfig.rivalCount} Rival Bots (${snap.botConfig.difficulty})`
+      }`
     );
     const bottomActions = el('div', 'dive-bottom-actions');
-    const changeClsBtn = el('button', 'pill-btn', 'Change Class');
+    const changeClsBtn = el('button', 'pill-btn', 'Class Overview');
     changeClsBtn.type = 'button';
     changeClsBtn.id = 'dive-change-class-btn';
     changeClsBtn.addEventListener('click', () => this.cb.onChangeClassStep());
@@ -156,29 +174,33 @@ export class DiveTabView {
     quickDiveBtn.type = 'button';
     quickDiveBtn.id = 'dive-quick-btn';
     quickDiveBtn.innerHTML = `${UI_ICONS.lightning(14)}<span>Quick Dive (${activeMapDef.name})</span>`;
-    quickDiveBtn.addEventListener('click', () => {
-      this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId));
-    });
+    quickDiveBtn.addEventListener('click', () => this.launchCurrentHero(snap));
+
     bottomActions.append(changeClsBtn, quickDiveBtn);
     bottomBar.append(bottomMeta, bottomActions);
     this.element.append(bottomBar);
 
-    // Destination Map Picker Modal (opens when clicking "Selected Map ◆ <Map>" in Expedition card)
     if (this.mapPickerOpen) {
       this.element.append(this.buildMapPickerModal(snap));
     }
 
     if (focusedId) {
-      const restored = this.element.querySelector(`#${focusedId}`) as HTMLInputElement | null;
-      restored?.focus();
+      (this.element.querySelector(`#${focusedId}`) as HTMLInputElement | null)?.focus();
     }
+  }
+
+  private launchCurrentHero(snap: MetaSnapshot): void {
+    if (!snap.save.worn.weapon || !snap.save.worn.body) {
+      this.backend.ensureCharterStarterKit();
+    }
+    this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId));
   }
 
   private buildKitSummaryCard(snap: MetaSnapshot): HTMLElement {
     const card = el('div', 'meta-card cm-kit-card');
     const head = el('div', 'meta-card-head-row');
     head.append(
-      el('span', 'meta-card-head', 'KIT & RISK'),
+      el('span', 'meta-card-head', 'KIT & DURABILITY LIVES'),
       el('span', `hh-bracket bracket-${snap.stats.riskBracket.toLowerCase()}`, snap.stats.riskBracket.toUpperCase())
     );
     card.append(head);
@@ -188,21 +210,26 @@ export class DiveTabView {
       <div><span>Gear Score</span><strong>${snap.stats.gearScore}</strong></div>
       <div><span>Gold at Risk</span><strong>${snap.stats.riskGold}g</strong></div>
       <div><span>Carry Load</span><strong>${(snap.stats.carriedGrams / 1000).toFixed(1)}kg</strong></div>
-      <div><span>Armour</span><strong>${snap.stats.armorMitigationPct}%</strong></div>
+      <div><span>Safe Pocket</span><strong>${snap.save.safePocketSlots} Slot(s)</strong></div>
     `;
     card.append(stats);
 
+    if (!snap.save.worn.weapon || !snap.save.worn.body) {
+      const charter = el('div', 'charter-guarantee-chip', 'Charter Starter Kit (0g) auto-equips at Dive!');
+      card.append(charter);
+    }
+
     if (snap.stats.brokenSlots.length > 0) {
       const warn = el('div', 'meta-warn-box');
-      warn.innerHTML = `<span>⚠ Broken: ${snap.stats.brokenSlots.join(', ')}</span>`;
-      const fixBtn = el('button', 'pill-btn active', 'Repair');
+      warn.innerHTML = `<span>⚠ Shattered (0 Lives): ${snap.stats.brokenSlots.join(', ')}</span>`;
+      const fixBtn = el('button', 'pill-btn active', 'Scrap / Replace');
       fixBtn.type = 'button';
-      fixBtn.addEventListener('click', () => this.cb.onSwitchTab('merchants'));
+      fixBtn.addEventListener('click', () => this.cb.onSwitchTab('inventory'));
       warn.append(fixBtn);
       card.append(warn);
     }
 
-    const invBtn = el('button', 'pill-btn', 'Open Loadout & Stash →');
+    const invBtn = el('button', 'pill-btn', 'Open Shared Vault & Kit →');
     invBtn.type = 'button';
     invBtn.addEventListener('click', () => this.cb.onSwitchTab('inventory'));
     card.append(invBtn);
@@ -211,43 +238,30 @@ export class DiveTabView {
 
   private buildLineupColumn(snap: MetaSnapshot): HTMLElement {
     const col = el('div', 'cm-hall-lineup');
+    col.append(buildHeroSwitcherBar(this.backend, snap));
+
     const xp = xpProgressInLevel(snap.save.xp, this.backend.catalog.progression);
     const clsMeta = this.backend.catalog.classes[snap.save.classId];
-    const weaponDef = snap.save.worn.weapon
-      ? this.backend.catalog.items.get(snap.save.worn.weapon.id)
-      : null;
+    const weaponDef = snap.save.worn.weapon ? this.backend.catalog.items.get(snap.save.worn.weapon.id) : null;
     const equippedSkinId = resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins);
     const equippedSkin = getSkinById(equippedSkinId);
 
-    // Party Lineup row: Squadmate Left | YOU (Center, larger) | Squadmate Right
     const lineupRow = el('div', 'cm-lineup-row');
     const others = snap.squad.filter((m) => m.name !== snap.save.callsign);
 
     const makeMateSlot = (slotIdx: number, mate?: { name: string; ready: boolean }) => {
       const fig = el('div', `cm-lineup-member mate${mate ? ' filled' : ' empty'}`);
       const subText = mate
-        ? mate.ready
-          ? 'Ready'
-          : 'Preparing'
+        ? mate.ready ? 'Ready' : 'Preparing'
         : snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount
           ? `Bot Ally (${snap.botConfig.difficulty})`
-          : snap.fillSquad
-            ? 'Open · Bot-Fill'
-            : 'Empty Slot';
-      const mateGlyph = mate
+          : snap.fillSquad ? 'Open · Bot-Fill' : 'Empty Slot';
+      const mateGlyph = mate || (snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount)
         ? UI_ICONS.botAlly(34)
-        : snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount
-          ? UI_ICONS.botAlly(34)
-          : '<span class="cm-open-plus">+</span>';
+        : '<span class="cm-open-plus">+</span>';
       fig.innerHTML = `
-        <div class="cm-figure-stage mate">
-          <div class="cm-figure-glyph">${mateGlyph}</div>
-          <div class="cm-ground-shadow"></div>
-        </div>
-        <div class="cm-nameplate">
-          <div class="cm-np-name">${mate ? mate.name : `Squad Slot ${slotIdx + 1}`}</div>
-          <div class="cm-np-role">${subText}</div>
-        </div>
+        <div class="cm-figure-stage mate"><div class="cm-figure-glyph">${mateGlyph}</div><div class="cm-ground-shadow"></div></div>
+        <div class="cm-nameplate"><div class="cm-np-name">${mate ? mate.name : `Squad Slot ${slotIdx + 1}`}</div><div class="cm-np-role">${subText}</div></div>
       `;
       return fig;
     };
@@ -261,12 +275,12 @@ export class DiveTabView {
       <div class="cm-figure-stage player">
         <div class="cm-figure-glyph player">${renderHeroCrestSvg(snap.save.classId, equippedSkinId, 114)}</div>
         <div class="cm-skin-chip">${equippedSkin?.name ?? 'Charter Vanguard'}</div>
-        <div class="cm-weapon-chip">${weaponDef ? weaponDef.name : 'Unarmed (Free Kit)'}</div>
+        <div class="cm-weapon-chip">${weaponDef ? weaponDef.name : 'Free Charter Kit (0g)'}</div>
         <div class="cm-ground-shadow"></div>
       </div>
       <div class="cm-nameplate player">
         <div class="cm-np-name">${snap.save.callsign}</div>
-        <div class="cm-np-role">${clsMeta.label} · Level ${xp.level}</div>
+        <div class="cm-np-role">${clsMeta.label} · Mastery Lv ${xp.level}/20</div>
         <div class="cm-np-xp"><div style="width:${xp.pct}%"></div></div>
       </div>
     `;
@@ -285,19 +299,14 @@ export class DiveTabView {
       leaveBtn.addEventListener('click', () => this.backend.leaveSquad());
       col.append(leaveBtn);
     }
-
     return col;
   }
 
   private buildContractsPanel(snap: MetaSnapshot): HTMLElement {
     const panel = el('div', 'meta-card cm-contracts-card');
     const done = snap.contracts.filter((c) => c.completed || c.claimed).length;
-
     const head = el('div', 'cm-panel-head');
-    head.append(
-      el('span', 'cm-panel-title', 'Your Contracts'),
-      el('span', 'cm-panel-chip', `Done ${done}/${snap.contracts.length}`)
-    );
+    head.append(el('span', 'cm-panel-title', 'Your Contracts'), el('span', 'cm-panel-chip', `Done ${done}/${snap.contracts.length}`));
     panel.append(head);
 
     const list = el('div', 'cm-contracts-list');
@@ -312,7 +321,6 @@ export class DiveTabView {
       list.append(row);
     }
     panel.append(list);
-
     const foot = el('div', 'cm-panel-foot');
     foot.append(el('span', 'online-dim', `${Math.max(0, snap.contracts.length - done)} Still Open`));
     const link = el('button', 'cm-link-btn', 'Open Contracts →');
@@ -320,7 +328,6 @@ export class DiveTabView {
     link.addEventListener('click', () => this.cb.onSwitchTab('merchants'));
     foot.append(link);
     panel.append(foot);
-
     return panel;
   }
 
@@ -329,17 +336,12 @@ export class DiveTabView {
     const activeMapDef = MAP_DEFS.find((m) => m.id === snap.activeMap) ?? MAP_DEFS[0];
     const me = snap.squad.find((m) => m.name === snap.save.callsign);
 
-    card.append(el('div', 'cm-exp-tick'));
-    card.append(el('div', 'cm-exp-heading', 'Expedition'));
+    card.append(el('div', 'cm-exp-tick'), el('div', 'cm-exp-heading', 'Expedition'));
 
-    // Destination row ("Selected Map ◆ <Map Name>") — opens Map Picker modal
     const destBtn = el('button', 'cm-dest-row');
     destBtn.type = 'button';
     destBtn.id = 'dive-select-map-btn';
-    destBtn.innerHTML = `
-      <span class="cm-dest-cap">Selected Map</span>
-      <span class="cm-dest-val"><span class="cm-diamond">◆</span> ${activeMapDef.name}</span>
-    `;
+    destBtn.innerHTML = `<span class="cm-dest-cap">Selected Map</span><span class="cm-dest-val"><span class="cm-diamond">◆</span> ${activeMapDef.name}</span>`;
     destBtn.addEventListener('click', () => {
       this.mapPickerOpen = true;
       this.lastSig = '';
@@ -347,7 +349,6 @@ export class DiveTabView {
     });
     card.append(destBtn, el('div', 'cm-dest-sub', `${activeMapDef.tierLabel} · ${activeMapDef.extractNote}`));
 
-    // Fill squad + compact practice bots controls
     const fillRow = el('label', 'dive-toggle-row');
     const fillCb = document.createElement('input');
     fillCb.type = 'checkbox';
@@ -371,58 +372,21 @@ export class DiveTabView {
         r.append(g);
         botCompact.append(r);
       };
-      addMini(
-        'ALLIES',
-        [0, 1, 2, 3].map((n) => ({
-          t: String(n),
-          active: snap.botConfig.allyCount === n,
-          click: () => this.backend.setBotConfig({ ...snap.botConfig, allyCount: n }),
-        }))
-      );
-      addMini(
-        'RIVALS',
-        [0, 2, 4, 6].map((n) => ({
-          t: String(n),
-          active: snap.botConfig.rivalCount === n,
-          click: () => this.backend.setBotConfig({ ...snap.botConfig, rivalCount: n }),
-        }))
-      );
-      addMini(
-        'SKILL',
-        (['easy', 'normal', 'hard'] as BotDifficulty[]).map((d) => ({
-          t: d[0].toUpperCase() + d.slice(1),
-          active: snap.botConfig.difficulty === d,
-          click: () => this.backend.setBotConfig({ ...snap.botConfig, difficulty: d }),
-        }))
-      );
+      addMini('ALLIES', [0, 1, 2, 3].map((n) => ({ t: String(n), active: snap.botConfig.allyCount === n, click: () => this.backend.setBotConfig({ ...snap.botConfig, allyCount: n }) })));
+      addMini('RIVALS', [0, 2, 4, 6].map((n) => ({ t: String(n), active: snap.botConfig.rivalCount === n, click: () => this.backend.setBotConfig({ ...snap.botConfig, rivalCount: n }) })));
+      addMini('SKILL', (['easy', 'normal', 'hard'] as BotDifficulty[]).map((d) => ({ t: d[0].toUpperCase() + d.slice(1), active: snap.botConfig.difficulty === d, click: () => this.backend.setBotConfig({ ...snap.botConfig, difficulty: d }) })));
       card.append(botCompact);
     } else if (snap.queueSquads > 0) {
-      card.append(
-        el(
-          'div',
-          'online-queue-status',
-          `Queue: ${snap.queueSquads} squad(s) · Bot-fill launch in ${snap.queueSecondsLeft}s`
-        )
-      );
+      card.append(el('div', 'online-queue-status', `Queue: ${snap.queueSquads} squad(s) · Bot-fill in ${snap.queueSecondsLeft}s`));
     }
 
-    const playBtn = el(
-      'button',
-      'action-btn cm-play-btn',
-      snap.mode === 'online'
-        ? me?.ready
-          ? 'Cancel Ready'
-          : 'Ready & Queue'
-        : `Dive · ${activeMapDef.name}`
-    );
+    const playBtn = el('button', 'action-btn cm-play-btn', snap.mode === 'online' ? (me?.ready ? 'Cancel Ready' : 'Ready & Queue') : `Dive · ${activeMapDef.name}`);
     playBtn.type = 'button';
     playBtn.id = 'dive-launch-btn';
     playBtn.addEventListener('click', () => {
-      if (snap.mode === 'online') {
-        this.backend.setQueueReady(!me?.ready);
-      } else {
-        this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId));
-      }
+      if (!snap.save.worn.weapon || !snap.save.worn.body) this.backend.ensureCharterStarterKit();
+      if (snap.mode === 'online') this.backend.setQueueReady(!me?.ready);
+      else this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId));
     });
     card.append(playBtn);
     return card;
@@ -431,10 +395,7 @@ export class DiveTabView {
   private buildMapPickerModal(snap: MetaSnapshot): HTMLElement {
     const backdrop = el('div', 'meta-modal-backdrop');
     backdrop.id = 'map-picker-modal';
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) this.closeSubModal();
-    });
-
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) this.closeSubModal(); });
     const card = el('div', 'meta-card map-picker-modal-card');
     const head = el('div', 'meta-card-head-row');
     head.append(el('span', 'meta-card-head', 'CHOOSE DESTINATION'));
@@ -446,17 +407,12 @@ export class DiveTabView {
 
     const grid = el('div', 'dive-map-grid');
     for (const m of MAP_DEFS) {
-      const selected = snap.activeMap === m.id;
-      const btn = el('button', `dive-map-card${selected ? ' selected' : ''}`);
+      const btn = el('button', `dive-map-card${snap.activeMap === m.id ? ' selected' : ''}`);
       btn.type = 'button';
       btn.dataset.mapId = m.id;
       btn.innerHTML = `
-        <div class="dm-head">
-          <span class="dm-name">${m.name}</span>
-          <span class="dm-tier">${m.tierLabel}</span>
-        </div>
-        <div class="dm-sub">${m.subtitle}</div>
-        <div class="dm-desc">${m.description}</div>
+        <div class="dm-head"><span class="dm-name">${m.name}</span><span class="dm-tier">${m.tierLabel}</span></div>
+        <div class="dm-sub">${m.subtitle}</div><div class="dm-desc">${m.description}</div>
         <div class="dm-foot"><span>Gear: <strong>${m.recommendedGear}</strong></span><span>${m.extractNote}</span></div>
       `;
       btn.addEventListener('click', () => {
@@ -474,29 +430,25 @@ export class DiveTabView {
   private buildOnlinePanel(snap: MetaSnapshot): HTMLElement {
     const panel = el('div', 'online-panel meta-card');
     panel.id = 'online-panel';
-
     const header = el('div', 'online-panel-head');
-    const toggleBtn = el(
-      'button',
-      'pill-btn online-toggle-btn',
-      this.onlineExpanded ? 'Online Squad & Server ▲' : 'Play Online (Squad & Server) ▼'
-    );
+    const toggleBtn = el('button', 'pill-btn online-toggle-btn', this.onlineExpanded ? 'Online Squad & Auth ▲' : 'Play Online (Auth & Squad) ▼');
     toggleBtn.type = 'button';
     toggleBtn.id = 'online-toggle-btn';
     toggleBtn.addEventListener('click', () => {
       this.onlineExpanded = !this.onlineExpanded;
+      if (this.onlineExpanded) void this.maybeDiscoverAuth(this.serverUrlDraft || snap.serverUrl);
       this.lastSig = '';
       this.render(this.backend.getSnapshot());
     });
     header.append(toggleBtn);
 
     const body = el('div', `online-panel-body${this.onlineExpanded ? '' : ' hidden'}`);
-    const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid';
+    this.authBar.refresh();
+    body.append(this.authBar.element);
 
+    const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid';
     const activeError = this.onlineError || snap.lastError;
-    const codeInvalid =
-      this.invalidOnlineField === 'code' ||
-      (!this.onlineError && snap.lastError.toLowerCase().includes('join code'));
+    const codeInvalid = this.invalidOnlineField === 'code' || (!this.onlineError && snap.lastError.toLowerCase().includes('join code'));
 
     const urlInput = el('input', `online-input${this.invalidOnlineField === 'url' ? ' invalid' : ''}`);
     urlInput.id = 'online-url-input';
@@ -506,140 +458,117 @@ export class DiveTabView {
     urlInput.disabled = connected;
     urlInput.addEventListener('input', () => {
       this.serverUrlDraft = urlInput.value;
-      if (this.onlineError) {
-        this.onlineError = '';
-        this.invalidOnlineField = null;
-      }
+      if (this.onlineError) { this.onlineError = ''; this.invalidOnlineField = null; }
     });
 
     const codeRow = el('div', 'friends-add-row');
-    const codeInput = el('input', `online-input${codeInvalid ? ' invalid' : ''}`);
+    const isSupabaseMode = this.serverAuth.mode === 'supabase';
+    const codeInput = el('input', `online-input${codeInvalid ? ' invalid' : ''}${isSupabaseMode ? ' hidden' : ''}`);
     codeInput.id = 'online-code-input';
     codeInput.type = 'text';
     codeInput.placeholder = 'Join Code *';
-    codeInput.required = true;
-    codeInput.setAttribute('aria-label', 'Join Code (required)');
+    codeInput.required = !isSupabaseMode;
     codeInput.value = this.joinCodeDraft;
-    codeInput.disabled = connected;
+    codeInput.disabled = connected || this.authBusy;
     codeInput.addEventListener('input', () => {
       this.joinCodeDraft = codeInput.value;
-      if (this.onlineError) {
-        this.onlineError = '';
-        this.invalidOnlineField = null;
-      }
+      if (this.onlineError) { this.onlineError = ''; this.invalidOnlineField = null; }
     });
 
-    const submitConnect = () => {
+    const submitConnect = async () => {
+      if (this.authBusy) return;
       const serverUrl = urlInput.value.trim();
       const joinCode = codeInput.value.trim();
-      if (!serverUrl) {
-        this.onlineError = 'Enter a server URL (for example wss://…/ws/lobby).';
-        this.invalidOnlineField = 'url';
+      if (!serverUrl) { this.onlineError = 'Enter a server URL.'; this.invalidOnlineField = 'url'; this.render(this.backend.getSnapshot()); return; }
+      if (serverUrl !== this.lastDiscoveredUrl) await this.maybeDiscoverAuth(serverUrl);
+      if (this.serverAuth.mode === 'supabase') {
+        this.authBusy = true;
+        this.authBar.setBusy(true);
+        this.onlineError = '';
+        this.invalidOnlineField = null;
         this.render(this.backend.getSnapshot());
-        (this.element.querySelector('#online-url-input') as HTMLInputElement | null)?.focus();
+        try {
+          if (!this.auth.getSession()) {
+            await this.auth.signInAnonymously();
+            this.authBar.refresh();
+          }
+          const curSnap = this.backend.getSnapshot();
+          const ex = await this.auth.exchangeLobbySession(this.serverAuth.httpOrigin, curSnap.save.callsign);
+          this.backend.setVerifiedRaider(!ex.isAnonymous);
+          this.backend.connectOnline(serverUrl, ex.callsign || curSnap.save.callsign, '', ex.lobbyToken);
+        } catch (err) {
+          this.onlineError = err instanceof Error ? err.message : String(err);
+        } finally {
+          this.authBusy = false;
+          this.authBar.setBusy(false);
+          this.lastSig = '';
+          this.render(this.backend.getSnapshot());
+        }
         return;
       }
-      if (!joinCode) {
-        this.onlineError = 'Join code is required. Enter the join code to connect.';
-        this.invalidOnlineField = 'code';
-        this.render(this.backend.getSnapshot());
-        (this.element.querySelector('#online-code-input') as HTMLInputElement | null)?.focus();
-        return;
-      }
+      if (!joinCode) { this.onlineError = 'Join code is required.'; this.invalidOnlineField = 'code'; this.render(this.backend.getSnapshot()); return; }
       this.onlineError = '';
       this.invalidOnlineField = null;
       this.backend.connectOnline(serverUrl, snap.save.callsign, joinCode);
     };
-
     for (const input of [urlInput, codeInput]) {
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !connected) {
-          e.preventDefault();
-          submitConnect();
-        }
-      });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !connected) { e.preventDefault(); void submitConnect(); } });
     }
 
-    const connBtn = el(
-      'button',
-      'pill-btn active',
-      connected ? 'Disconnect' : snap.connectionStatus === 'connecting' ? 'Connecting…' : 'Connect'
+    const connBtn = el('button', 'pill-btn active',
+      this.authBusy ? 'Authenticating…' : connected ? 'Disconnect' : snap.connectionStatus === 'connecting' ? 'Connecting…' : 'Connect'
     );
     connBtn.type = 'button';
     connBtn.id = 'online-connect-btn';
+    connBtn.disabled = this.authBusy;
     connBtn.addEventListener('click', () => {
-      if (connected) {
-        this.onlineError = '';
-        this.invalidOnlineField = null;
-        this.backend.disconnectOnline();
-      } else {
-        submitConnect();
-      }
+      if (connected) { this.onlineError = ''; this.invalidOnlineField = null; this.backend.disconnectOnline(); }
+      else void submitConnect();
     });
     codeRow.append(codeInput, connBtn);
 
-    const statusLine = el(
-      'div',
-      `online-status-line${activeError ? ' error' : ''}`,
-      activeError
-        ? `⚠ ${activeError}`
-        : connected
-          ? `Connected as ${snap.save.callsign} (Save rev ${snap.save.rev})`
-          : 'Offline mode active. Connect to a live server to squad up & sync SaveStore.'
+    const statusLine = el('div', `online-status-line${activeError ? ' error' : ''}`,
+      activeError ? `⚠ ${activeError}` : connected ? `Connected as ${snap.save.callsign} (Save rev ${snap.save.rev})` : 'Offline mode active. Authenticate & connect to sync Shared Vault.'
     );
     body.append(urlInput, codeRow, statusLine);
 
     if (connected) {
-      if (snap.invites.length > 0) {
-        const invBox = el('div', 'online-invites');
-        for (const from of snap.invites) {
-          const row = el('div', 'online-invite-row');
-          row.append(el('span', '', `Squad invite from ${from}`));
-          const acc = el('button', 'pill-btn active', 'Accept');
-          acc.type = 'button';
-          acc.addEventListener('click', () => this.backend.acceptSquadInvite(from));
-          const dec = el('button', 'pill-btn', 'Decline');
-          dec.type = 'button';
-          dec.addEventListener('click', () => this.backend.declineSquadInvite(from));
-          row.append(acc, dec);
-          invBox.append(row);
-        }
-        body.append(invBox);
+      for (const from of snap.invites) {
+        const row = el('div', 'online-invite-row');
+        row.append(el('span', '', `Squad invite from ${from}`));
+        const acc = el('button', 'pill-btn active', 'Accept');
+        acc.type = 'button';
+        acc.addEventListener('click', () => this.backend.acceptSquadInvite(from));
+        const dec = el('button', 'pill-btn', 'Decline');
+        dec.type = 'button';
+        dec.addEventListener('click', () => this.backend.declineSquadInvite(from));
+        row.append(acc, dec);
+        body.append(row);
       }
-
       const selfName = snap.save.callsign.trim().toLowerCase();
       const squadNames = new Set(snap.squad.map((m) => m.name.toLowerCase()));
-      const others = snap.onlineRaiders.filter((n) => n.toLowerCase() !== selfName);
       const list = el('div', 'online-col');
+      const others = snap.onlineRaiders.filter((n) => n.toLowerCase() !== selfName);
       list.append(el('div', 'online-col-head', `ONLINE RAIDERS (${others.length})`));
-      if (others.length === 0) {
-        list.append(el('div', 'online-dim', 'No other players online yet'));
-      } else {
-        for (const name of others) {
-          const row = el('div', 'online-row');
-          row.append(el('span', '', name));
-          if (squadNames.has(name.toLowerCase())) {
-            row.append(el('span', 'online-badge ready', 'IN SQUAD'));
-          } else {
-            const key = name.toLowerCase();
-            const sent = this.invitedTargets.has(key);
-            const invBtn = el('button', `pill-btn${sent ? ' active' : ''}`, sent ? 'Invited ✓' : 'Invite');
-            invBtn.type = 'button';
-            invBtn.addEventListener('click', () => {
-              const res = this.backend.inviteToSquad(name);
-              if (res.ok) {
-                this.invitedTargets.add(key);
-                this.render(this.backend.getSnapshot());
-              }
-            });
-            row.append(invBtn);
-          }
-          list.append(row);
+      if (others.length === 0) list.append(el('div', 'online-dim', 'No other players online yet'));
+      for (const name of others) {
+        const row = el('div', 'online-row');
+        row.append(el('span', '', name));
+        if (squadNames.has(name.toLowerCase())) {
+          row.append(el('span', 'online-badge ready', 'IN SQUAD'));
+        } else {
+          const sent = this.invitedTargets.has(name.toLowerCase());
+          const invBtn = el('button', `pill-btn${sent ? ' active' : ''}`, sent ? 'Invited ✓' : 'Invite');
+          invBtn.type = 'button';
+          invBtn.addEventListener('click', () => {
+            if (this.backend.inviteToSquad(name).ok) { this.invitedTargets.add(name.toLowerCase()); this.render(this.backend.getSnapshot()); }
+          });
+          row.append(invBtn);
         }
+        list.append(row);
       }
       body.append(list);
     }
-
     panel.append(header, body);
     return panel;
   }

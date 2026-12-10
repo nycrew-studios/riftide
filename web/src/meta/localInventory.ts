@@ -1,9 +1,7 @@
-import { canEquipInSlot, currentUtcDay, currentUtcWeek, stashCapacityFor } from './rules';
-import type { PersistedMetaBlob } from './localSettlement';
-import { createDefaultSettings } from './settingsStore';
-import { DEFAULT_EQUIPPED_SKINS, DEFAULT_UNLOCKED_SKINS } from './skinsCatalog';
 import {
+  DEFAULT_HIDEOUT_STATIONS,
   WORN_SLOT_ORDER,
+  type HeroClassProfile,
   type MarketListing,
   type MetaActionResult,
   type MetaCatalog,
@@ -11,6 +9,17 @@ import {
   type ServerClassId,
   type WornSlotName,
 } from './types';
+import {
+  canEquipInSlot,
+  currentUtcDay,
+  currentUtcWeek,
+  isAllowedInSafePocket,
+  itemLivesOf,
+  stashCapacityFor,
+} from './rules';
+import type { PersistedMetaBlob } from './localSettlement';
+import { createDefaultSettings } from './settingsStore';
+import { DEFAULT_EQUIPPED_SKINS, DEFAULT_UNLOCKED_SKINS } from './skinsCatalog';
 
 const KIND_SORT_ORDER: Record<string, number> = {
   weapon: 0,
@@ -41,27 +50,76 @@ export function defaultSkillBarFor(catalog: MetaCatalog, classId: ServerClassId,
   return [pick(0), pick(1), pick(2)];
 }
 
+export function normalizeItemLives(inst: MetaItemInstance, catalog: MetaCatalog): MetaItemInstance {
+  const def = catalog.items.get(inst.id);
+  const rarity = inst.rarity ?? Math.max(1, Math.min(5, def?.tier ?? 1));
+  const needsLives = def && (def.kind === 'weapon' || def.kind === 'armour');
+  if (!needsLives) {
+    return { ...inst, extracted: inst.extracted ?? Boolean(inst.fir) };
+  }
+  const { livesRemaining, maxLives } = itemLivesOf(inst, def);
+  return {
+    ...inst,
+    rarity,
+    livesRemaining,
+    maxLives,
+    dur: [livesRemaining, maxLives],
+    extracted: inst.extracted ?? Boolean(inst.fir),
+  };
+}
+
+export function buildDefaultHeroClasses(
+  catalog: MetaCatalog,
+  swordWorn: Partial<Record<WornSlotName, MetaItemInstance | null>>
+): Record<ServerClassId, HeroClassProfile> {
+  return {
+    sword: { classId: 'sword', level: 1, xp: 0, masteryXp: 0, skinId: DEFAULT_EQUIPPED_SKINS.sword, worn: { ...swordWorn } },
+    archer: {
+      classId: 'archer',
+      level: 1,
+      xp: 0,
+      masteryXp: 0,
+      skinId: DEFAULT_EQUIPPED_SKINS.archer,
+      worn: catalog.items.has('delvers_shortbow')
+        ? { weapon: { id: 'delvers_shortbow', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 91 } }
+        : {},
+    },
+    wizard: {
+      classId: 'wizard',
+      level: 1,
+      xp: 0,
+      masteryXp: 0,
+      skinId: DEFAULT_EQUIPPED_SKINS.wizard,
+      worn: catalog.items.has('lampwood_staff')
+        ? { weapon: { id: 'lampwood_staff', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 92 } }
+        : {},
+    },
+  };
+}
+
 export function buildInitialLocalBlob(catalog: MetaCatalog, savedCallsign: string): PersistedMetaBlob {
   const bag: Array<MetaItemInstance | null> = Array.from({ length: catalog.bagSlots }, () => null);
   const stash: Array<MetaItemInstance | null> = Array.from({ length: catalog.stash.maxSlots }, () => null);
   const worn: Partial<Record<WornSlotName, MetaItemInstance | null>> = {};
 
-  worn.weapon = { id: 'charter_longsword', count: 1, uid: 1 };
-  worn.head = { id: 'pot_helm', count: 1, dur: [100, 100], uid: 2 };
-  worn.body = { id: 'scale_hauberk', count: 1, dur: [100, 100], uid: 3 };
-  bag[1] = { id: 'healing_potion', count: 2, uid: 4 };
+  worn.weapon = { id: 'charter_longsword', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 1 };
+  worn.head = { id: 'pot_helm', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 2 };
+  worn.body = { id: 'scale_hauberk', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 3 };
+  bag[1] = { id: 'healing_potion', count: 2, fir: false, extracted: false, uid: 4 };
 
   const starterStash: MetaItemInstance[] = [
-    { id: 'healing_potion', count: 5, uid: 10 },
-    { id: 'arming_sword', count: 1, dur: [80, 100], uid: 11 },
-    { id: 'charter_cuirass', count: 1, dur: [90, 100], uid: 12 },
-    { id: 'delvers_shortbow', count: 1, dur: [100, 100], uid: 13 },
-    { id: 'lampwood_staff', count: 1, dur: [100, 100], uid: 14 },
-    { id: 'marrow_shard', count: 4, fir: true, uid: 15 },
-    { id: 'silver_chalice', count: 2, fir: true, uid: 16 },
-    { id: 'gilded_seal', count: 1, fir: true, uid: 17 },
-    { id: 'hale_pendant_t2', count: 1, fir: true, uid: 18 },
-    { id: 'hale_band_t2', count: 1, fir: true, uid: 19 },
+    { id: 'healing_potion', count: 5, fir: false, extracted: false, uid: 10 },
+    { id: 'vision_flare', count: 2, fir: false, extracted: false, uid: 20 },
+    { id: 'smoke_vial', count: 2, fir: false, extracted: false, uid: 21 },
+    { id: 'arming_sword', count: 1, fir: true, extracted: true, livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 11 },
+    { id: 'charter_cuirass', count: 1, fir: true, extracted: true, livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 12 },
+    { id: 'delvers_shortbow', count: 1, fir: false, extracted: false, livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 13 },
+    { id: 'lampwood_staff', count: 1, fir: false, extracted: false, livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 14 },
+    { id: 'marrow_shard', count: 4, fir: true, extracted: true, uid: 15 },
+    { id: 'silver_chalice', count: 2, fir: true, extracted: true, uid: 16 },
+    { id: 'gilded_seal', count: 1, fir: true, extracted: true, uid: 17 },
+    { id: 'hale_pendant_t2', count: 1, fir: true, extracted: true, uid: 18 },
+    { id: 'hale_band_t2', count: 1, fir: true, extracted: true, uid: 19 },
   ];
   starterStash.forEach((it, idx) => {
     if (catalog.items.has(it.id)) stash[idx] = it;
@@ -80,19 +138,21 @@ export function buildInitialLocalBlob(catalog: MetaCatalog, savedCallsign: strin
 
   const now = Date.now();
   const rawListings: MarketListing[] = [
-    { id: 101, seller: 'vael_iron', itemId: 'foundry_blade', count: 1, unitPrice: 520, dur: [100, 100], createdAtMs: now - 3600_000, expiresAtMs: now + 20 * 3600_000, isMine: false },
-    { id: 102, seller: 'kael_thorn', itemId: 'verdant_warbow', count: 1, unitPrice: 480, dur: [95, 100], createdAtMs: now - 7200_000, expiresAtMs: now + 18 * 3600_000, isMine: false },
-    { id: 103, seller: 'lyra_ash', itemId: 'amethyst_rod', count: 1, unitPrice: 460, dur: [100, 100], createdAtMs: now - 5400_000, expiresAtMs: now + 19 * 3600_000, isMine: false },
-    { id: 104, seller: 'bram_salt', itemId: 'healing_potion', count: 5, unitPrice: 30, createdAtMs: now - 1800_000, expiresAtMs: now + 22 * 3600_000, isMine: false },
-    { id: 105, seller: 'corin_deep', itemId: 'silver_chalice', count: 3, unitPrice: 135, createdAtMs: now - 1200_000, expiresAtMs: now + 23 * 3600_000, isMine: false },
-    { id: 106, seller: 'vael_iron', itemId: 'iron_barbute', count: 1, unitPrice: 375, dur: [100, 100], createdAtMs: now - 2400_000, expiresAtMs: now + 21 * 3600_000, isMine: false },
-    { id: 107, seller: 'lyra_ash', itemId: 'hale_pendant_t3', count: 1, unitPrice: 420, createdAtMs: now - 900_000, expiresAtMs: now + 23 * 3600_000, isMine: false },
+    { id: 101, seller: 'vael_iron', itemId: 'foundry_blade', count: 1, unitPrice: 520, livesRemaining: 4, maxLives: 4, dur: [4, 4], extracted: true, rarity: 4, createdAtMs: now - 3600_000, expiresAtMs: now + 20 * 3600_000, isMine: false },
+    { id: 102, seller: 'kael_thorn', itemId: 'verdant_warbow', count: 1, unitPrice: 480, livesRemaining: 3, maxLives: 3, dur: [3, 3], extracted: true, rarity: 3, createdAtMs: now - 7200_000, expiresAtMs: now + 18 * 3600_000, isMine: false },
+    { id: 103, seller: 'lyra_ash', itemId: 'amethyst_rod', count: 1, unitPrice: 460, livesRemaining: 3, maxLives: 3, dur: [3, 3], extracted: true, rarity: 3, createdAtMs: now - 5400_000, expiresAtMs: now + 19 * 3600_000, isMine: false },
+    { id: 104, seller: 'bram_salt', itemId: 'healing_potion', count: 5, unitPrice: 30, extracted: true, rarity: 1, createdAtMs: now - 1800_000, expiresAtMs: now + 22 * 3600_000, isMine: false },
+    { id: 105, seller: 'corin_deep', itemId: 'silver_chalice', count: 3, unitPrice: 135, extracted: true, rarity: 2, createdAtMs: now - 1200_000, expiresAtMs: now + 23 * 3600_000, isMine: false },
+    { id: 106, seller: 'vael_iron', itemId: 'iron_barbute', count: 1, unitPrice: 375, livesRemaining: 3, maxLives: 3, dur: [3, 3], extracted: true, rarity: 3, createdAtMs: now - 2400_000, expiresAtMs: now + 21 * 3600_000, isMine: false },
+    { id: 107, seller: 'lyra_ash', itemId: 'hale_pendant_t3', count: 1, unitPrice: 420, extracted: true, rarity: 3, createdAtMs: now - 900_000, expiresAtMs: now + 23 * 3600_000, isMine: false },
   ];
 
   return {
     save: {
       callsign: savedCallsign,
       classId: 'sword',
+      activeClassId: 'sword',
+      verifiedRaider: false,
       gold: Math.max(catalog.startingGold, 650),
       xp: 0,
       level: 1,
@@ -103,6 +163,12 @@ export function buildInitialLocalBlob(catalog: MetaCatalog, savedCallsign: strin
       bag,
       stash,
       stashUpgrades: 0,
+      safePocketSlots: 1,
+      hideoutStations: { ...DEFAULT_HIDEOUT_STATIONS },
+      scoutDispatch: { active: false, durationHours: 2, completesAtMs: 0 },
+      classes: buildDefaultHeroClasses(catalog, worn),
+      prestigeRank: 0,
+      seasonId: 's1_sunscar',
       spent,
       rep,
       equippedSkins: { ...DEFAULT_EQUIPPED_SKINS },
@@ -143,7 +209,7 @@ export function getSlotItem(ctx: LocalInvContext, loc: string): MetaItemInstance
   const parsed = parseLoc(loc);
   if (!parsed) return undefined;
   if (parsed.place === 'stash') {
-    const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades);
+    const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
     if (parsed.index! >= cap) return undefined;
     return ctx.state.save.stash[parsed.index!] ?? null;
   }
@@ -163,19 +229,15 @@ export function setSlotItem(ctx: LocalInvContext, loc: string, val: MetaItemInst
 }
 
 export function firstFreeStashSlot(ctx: LocalInvContext): number {
-  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades);
-  for (let i = 0; i < cap; i++) {
-    if (!ctx.state.save.stash[i]) return i;
-  }
+  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
+  for (let i = 0; i < cap; i++) if (!ctx.state.save.stash[i]) return i;
   return -1;
 }
 
 export function firstFreeBagSlot(ctx: LocalInvContext, skipSafe = true): number {
-  const start = skipSafe ? 1 : 0;
-  for (let i = start; i < ctx.catalog.bagSlots; i++) {
-    if (!ctx.state.save.bag[i]) return i;
-  }
-  if (skipSafe && !ctx.state.save.bag[0]) return 0;
+  const safeCount = Math.max(1, Math.min(3, ctx.state.save.safePocketSlots || 1));
+  const start = skipSafe ? safeCount : 0;
+  for (let i = start; i < ctx.catalog.bagSlots; i++) if (!ctx.state.save.bag[i]) return i;
   return -1;
 }
 
@@ -183,11 +245,12 @@ export function addItemToLocalStash(ctx: LocalInvContext, item: MetaItemInstance
   const def = ctx.catalog.items.get(item.id);
   const maxStack = def?.stack ?? 1;
   let remaining = item.count;
-  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades);
+  const extracted = item.extracted ?? Boolean(item.fir);
+  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
   if (maxStack > 1) {
     for (let i = 0; i < cap && remaining > 0; i++) {
       const cur = ctx.state.save.stash[i];
-      if (cur && cur.id === item.id && Boolean(cur.fir) === Boolean(item.fir) && cur.count < maxStack) {
+      if (cur && cur.id === item.id && Boolean(cur.extracted ?? cur.fir) === extracted && cur.count < maxStack) {
         const add = Math.min(remaining, maxStack - cur.count);
         cur.count += add;
         remaining -= add;
@@ -198,7 +261,7 @@ export function addItemToLocalStash(ctx: LocalInvContext, item: MetaItemInstance
     const free = firstFreeStashSlot(ctx);
     if (free < 0) return false;
     const take = Math.min(remaining, maxStack);
-    ctx.state.save.stash[free] = { ...item, count: take, uid: ctx.allocUid() };
+    ctx.state.save.stash[free] = normalizeItemLives({ ...item, count: take, extracted, uid: ctx.allocUid() }, ctx.catalog);
     remaining -= take;
   }
   return true;
@@ -215,16 +278,17 @@ export function localMoveSlot(ctx: LocalInvContext, fromLoc: string, toLoc: stri
   if (src === undefined || dst === undefined) return ctx.fail('Slot out of range.');
   if (!src) return ctx.fail('Nothing to move.');
 
-  if (toParsed.place === 'bag' && toParsed.index === 0) {
+  const safeSlots = Math.max(1, Math.min(3, ctx.state.save.safePocketSlots || 1));
+  if (toParsed.place === 'bag' && toParsed.index! < safeSlots) {
     const def = ctx.catalog.items.get(src.id);
-    if (def && def.kind !== 'valuable' && def.kind !== 'key') {
-      return ctx.fail('Safe Pocket (Slot 0) only accepts valuables and keys.');
+    if (!isAllowedInSafePocket(def)) {
+      return ctx.fail('Safe Pocket prohibits weapons and armor (valuables, keys & consumables only).');
     }
   }
-  if (fromParsed.place === 'bag' && fromParsed.index === 0 && dst) {
+  if (fromParsed.place === 'bag' && fromParsed.index! < safeSlots && dst) {
     const def = ctx.catalog.items.get(dst.id);
-    if (def && def.kind !== 'valuable' && def.kind !== 'key') {
-      return ctx.fail('Safe Pocket (Slot 0) only accepts valuables and keys.');
+    if (!isAllowedInSafePocket(def)) {
+      return ctx.fail('Safe Pocket prohibits weapons and armor (valuables, keys & consumables only).');
     }
   }
   if (toParsed.place === 'worn') {
@@ -242,6 +306,7 @@ export function localMoveSlot(ctx: LocalInvContext, fromLoc: string, toLoc: stri
       const take = Math.min(src.count, maxStack - dst.count);
       dst.count += take;
       if (!src.fir || !dst.fir) dst.fir = undefined;
+      if (!src.extracted || !dst.extracted) dst.extracted = false;
       src.count -= take;
       if (src.count <= 0) setSlotItem(ctx, fromLoc, null);
       return ctx.ok('Merged stacks.');
@@ -260,27 +325,26 @@ export function localSplitOrPutSlot(ctx: LocalInvContext, fromLoc: string, toLoc
   if (moveCount === src.count) return localMoveSlot(ctx, fromLoc, toLoc);
 
   const toParsed = parseLoc(toLoc);
-  if (!toParsed || toParsed.place === 'worn') return ctx.fail('Cannot split into a worn slot.');
-  if (toParsed.place === 'bag' && toParsed.index === 0) {
-    const def = ctx.catalog.items.get(src.id);
-    if (def && def.kind !== 'valuable' && def.kind !== 'key') {
-      return ctx.fail('Safe Pocket (Slot 0) only accepts valuables and keys.');
-    }
+  if (!toParsed || toParsed.place === 'worn') return ctx.fail('Cannot place split stack there.');
+  const safeSlots = Math.max(1, Math.min(3, ctx.state.save.safePocketSlots || 1));
+  if (toParsed.place === 'bag' && toParsed.index! < safeSlots && !isAllowedInSafePocket(ctx.catalog.items.get(src.id))) {
+    return ctx.fail('Safe Pocket prohibits weapons and armor.');
   }
 
   const dst = getSlotItem(ctx, toLoc);
   if (dst === undefined) return ctx.fail('Target slot out of range.');
-  const maxStack = ctx.catalog.items.get(src.id)?.stack ?? 1;
   if (!dst) {
-    src.count -= moveCount;
     setSlotItem(ctx, toLoc, { ...src, count: moveCount, uid: ctx.allocUid() });
+    src.count -= moveCount;
     return ctx.ok(`Split ×${moveCount}.`);
   }
-  if (dst.id === src.id && maxStack > 1 && dst.count < maxStack) {
+  if (dst.id === src.id) {
+    const maxStack = ctx.catalog.items.get(src.id)?.stack ?? 1;
     const take = Math.min(moveCount, maxStack - dst.count);
     dst.count += take;
     src.count -= take;
     if (!src.fir || !dst.fir) dst.fir = undefined;
+    if (!src.extracted || !dst.extracted) dst.extracted = false;
     if (src.count <= 0) setSlotItem(ctx, fromLoc, null);
     return ctx.ok(`Merged ×${take}.`);
   }
@@ -294,20 +358,15 @@ export function localQuickMove(ctx: LocalInvContext, loc: string): MetaActionRes
   const def = ctx.catalog.items.get(src.id);
 
   if (parsed.place === 'stash') {
-    if (def && def.slot !== 'none' && def.slot !== 'utility') {
+    if (def && def.slot !== 'none' && def.slot !== 'utility' && def.slot !== 'belt') {
       const candidates: WornSlotName[] = def.slot === 'ring' ? ['ring', 'ring_2'] : [def.slot as WornSlotName];
       for (const ws of candidates) {
-        if (WORN_SLOT_ORDER.includes(ws) && canEquipInSlot(ctx.catalog, src.id, ws, ctx.state.save.classId).ok) {
-          if (!ctx.state.save.worn[ws]) return localMoveSlot(ctx, loc, `worn:${ws}`);
+        if (WORN_SLOT_ORDER.includes(ws) && canEquipInSlot(ctx.catalog, src.id, ws, ctx.state.save.classId).ok && !ctx.state.save.worn[ws]) {
+          return localMoveSlot(ctx, loc, `worn:${ws}`);
         }
       }
-      const firstValid = candidates.find(
-        (ws) => WORN_SLOT_ORDER.includes(ws) && canEquipInSlot(ctx.catalog, src.id, ws, ctx.state.save.classId).ok
-      );
+      const firstValid = candidates.find((ws) => WORN_SLOT_ORDER.includes(ws) && canEquipInSlot(ctx.catalog, src.id, ws, ctx.state.save.classId).ok);
       if (firstValid) return localMoveSlot(ctx, loc, `worn:${firstValid}`);
-    }
-    if (def && (def.kind === 'valuable' || def.kind === 'key') && !ctx.state.save.bag[0]) {
-      return localMoveSlot(ctx, loc, 'bag:0');
     }
     const freeBag = firstFreeBagSlot(ctx, true);
     if (freeBag < 0) return ctx.fail('Pack is full.');
@@ -321,8 +380,10 @@ export function localQuickMove(ctx: LocalInvContext, loc: string): MetaActionRes
 
 export function localSortContainer(ctx: LocalInvContext, container: 'stash' | 'bag'): MetaActionResult {
   const arr = container === 'stash' ? ctx.state.save.stash : ctx.state.save.bag;
-  const cap = container === 'stash' ? stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades) : ctx.catalog.bagSlots;
-  const startIdx = container === 'bag' ? 1 : 0;
+  const cap = container === 'stash'
+    ? stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1)
+    : ctx.catalog.bagSlots;
+  const startIdx = container === 'bag' ? Math.max(1, Math.min(3, ctx.state.save.safePocketSlots || 1)) : 0;
   const items: MetaItemInstance[] = [];
   for (let i = startIdx; i < cap; i++) {
     if (arr[i]) {
@@ -331,15 +392,12 @@ export function localSortContainer(ctx: LocalInvContext, container: 'stash' | 'b
     }
   }
   items.sort((a, b) => {
-    const da = ctx.catalog.items.get(a.id);
-    const db = ctx.catalog.items.get(b.id);
-    const ka = KIND_SORT_ORDER[da?.kind ?? ''] ?? 9;
-    const kb = KIND_SORT_ORDER[db?.kind ?? ''] ?? 9;
+    const ka = KIND_SORT_ORDER[ctx.catalog.items.get(a.id)?.kind ?? ''] ?? 9;
+    const kb = KIND_SORT_ORDER[ctx.catalog.items.get(b.id)?.kind ?? ''] ?? 9;
     if (ka !== kb) return ka - kb;
-    const ta = da?.tier ?? 0;
-    const tb = db?.tier ?? 0;
-    if (ta !== tb) return tb - ta;
-    return a.id.localeCompare(b.id);
+    const ta = ctx.catalog.items.get(a.id)?.tier ?? 0;
+    const tb = ctx.catalog.items.get(b.id)?.tier ?? 0;
+    return ta !== tb ? tb - ta : a.id.localeCompare(b.id);
   });
   for (let i = 0; i < items.length; i++) arr[startIdx + i] = items[i];
   return ctx.ok(`Sorted ${container}.`);
@@ -347,16 +405,75 @@ export function localSortContainer(ctx: LocalInvContext, container: 'stash' | 'b
 
 export function localTakeFreeKit(ctx: LocalInvContext): MetaActionResult {
   if (ctx.state.save.worn.weapon) return ctx.fail('You already have a weapon equipped.');
-  const cls = ctx.catalog.classes[ctx.state.save.classId];
-  for (const itemId of cls.startingKit) {
-    const def = ctx.catalog.items.get(itemId);
-    if (!def) continue;
-    const slot = def.slot as WornSlotName;
-    if (WORN_SLOT_ORDER.includes(slot) && !ctx.state.save.worn[slot]) {
-      ctx.state.save.worn[slot] = ctx.makeItem(itemId, 1, false);
+  return localEnsureCharterKit(ctx);
+}
+
+export function localEnsureCharterKit(ctx: LocalInvContext): MetaActionResult {
+  const save = ctx.state.save;
+  const cls = ctx.catalog.classes[save.classId];
+  let granted = 0;
+  const grantWorn = (slot: WornSlotName, itemId: string) => {
+    if (!save.worn[slot] && ctx.catalog.items.has(itemId)) {
+      save.worn[slot] = { ...ctx.makeItem(itemId, 1, false), extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3] };
+      granted += 1;
+    }
+  };
+  if (!save.worn.weapon) {
+    const wid = save.classId === 'archer' ? 'delvers_shortbow' : save.classId === 'wizard' ? 'lampwood_staff' : 'charter_longsword';
+    grantWorn('weapon', wid);
+  }
+  if (!save.worn.body) {
+    const cid = save.classId === 'archer' ? 'delvers_jack' : save.classId === 'wizard' ? 'wayfarer_mage_body' : 'charter_jack';
+    grantWorn('body', cid);
+  }
+  const hasPot = save.bag.some((it) => it && it.id === 'healing_potion');
+  if (!hasPot && ctx.catalog.items.has('healing_potion')) {
+    const freeBag = firstFreeBagSlot(ctx, true);
+    if (freeBag >= 0) {
+      save.bag[freeBag] = { ...ctx.makeItem('healing_potion', 2, false), extracted: false, origin: 'charter' };
+      granted += 1;
     }
   }
-  return ctx.ok(`Equipped free ${cls.label} starter kit.`);
+  return granted > 0 ? ctx.ok(`Equipped free ${cls.label} Charter Starter Kit (0g).`) : ctx.ok(`${cls.label} ready (Charter Kit satisfied).`);
+}
+
+export function localSwitchHeroClass(ctx: LocalInvContext, targetClassId: ServerClassId): MetaActionResult {
+  const save = ctx.state.save;
+  const oldClassId = save.activeClassId || save.classId;
+  save.classes[oldClassId] = {
+    classId: oldClassId,
+    level: save.level,
+    xp: save.xp,
+    masteryXp: Math.max(save.xp, save.classes[oldClassId]?.masteryXp ?? save.xp),
+    skinId: save.equippedSkins[oldClassId],
+    worn: { ...save.worn },
+  };
+  if (oldClassId === targetClassId) {
+    save.classId = targetClassId;
+    save.activeClassId = targetClassId;
+    return ctx.ok();
+  }
+
+  // Deposit class_bag into Shared Vault (keep Safe Pocket slots 0..safePocketSlots-1 intact).
+  const safeSlots = Math.max(1, Math.min(3, save.safePocketSlots || 1));
+  for (let i = safeSlots; i < save.bag.length; i++) {
+    const item = save.bag[i];
+    if (!item) continue;
+    if (!addItemToLocalStash(ctx, item)) {
+      return ctx.fail('Shared Vault is full — make space before switching Hero Class.');
+    }
+    save.bag[i] = null;
+  }
+
+  const target = save.classes[targetClassId] ?? buildDefaultHeroClasses(ctx.catalog, {})[targetClassId];
+  save.classes[targetClassId] = target;
+  save.worn = { ...target.worn };
+  save.level = target.level;
+  save.xp = target.xp;
+  save.classId = targetClassId;
+  save.activeClassId = targetClassId;
+  const label = ctx.catalog.classes[targetClassId]?.label ?? targetClassId;
+  return ctx.ok(`Switched Hero to ${label} (backpack deposited to Shared Vault).`);
 }
 
 export function localUpgradeStash(ctx: LocalInvContext): MetaActionResult {
@@ -364,17 +481,11 @@ export function localUpgradeStash(ctx: LocalInvContext): MetaActionResult {
   const up = ctx.catalog.stash.upgrades[nextIdx];
   if (!up) return ctx.fail('Stash is already at maximum size.');
   if (ctx.state.save.gold < up.gold) return ctx.fail(`Need ${up.gold}g (you have ${ctx.state.save.gold}g).`);
-  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades);
+  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
   for (const req of up.items) {
     let have = 0;
-    for (let i = 0; i < cap; i++) {
-      const it = ctx.state.save.stash[i];
-      if (it && it.id === req.id) have += it.count;
-    }
-    if (have < req.count) {
-      const name = ctx.catalog.items.get(req.id)?.name ?? req.id;
-      return ctx.fail(`Need ${req.count}× ${name} in Stash (have ${have}).`);
-    }
+    for (let i = 0; i < cap; i++) if (ctx.state.save.stash[i]?.id === req.id) have += ctx.state.save.stash[i]!.count;
+    if (have < req.count) return ctx.fail(`Need ${req.count}× ${ctx.catalog.items.get(req.id)?.name ?? req.id} in Stash (have ${have}).`);
   }
   ctx.state.save.gold -= up.gold;
   for (const req of up.items) {
@@ -390,6 +501,6 @@ export function localUpgradeStash(ctx: LocalInvContext): MetaActionResult {
     }
   }
   ctx.state.save.stashUpgrades += 1;
-  const newCap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades);
-  return ctx.ok(`Stash expanded to ${newCap} slots (+${up.rows} rows)!`);
+  const newCap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
+  return ctx.ok(`Vault expanded to ${newCap} slots (+${up.rows} rows)!`);
 }

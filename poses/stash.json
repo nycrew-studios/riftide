@@ -3,6 +3,11 @@
   "notes": "#1999, decided (docs/design/economy-plan.md 4.3; docs/stages.md, Inventory and stash): stash upgrades, a big one-off sink with materials, the last a late-season goal. The stash starts at raid.json's stash_slots (240: 20 rows of columns 12) and each upgrade, in this order, adds its rows for its gold and its items (taken from the stash, found in raid or not), to max_slots (480: the base and every upgrade's rows). The save's stash_upgrades counts those made. Gold row sink:stash_upgrade. netcode/src/account_stash_upgrade.cpp; game/raid/stash_upgrades.gd offline. Provisional until a playtest.",
   "columns": 12,
   "max_slots": 480,
+  "vault_tiers": [
+    {"tier": 1, "slots": 80, "gold": 0},
+    {"tier": 2, "slots": 140, "gold": 1200},
+    {"tier": 3, "slots": 220, "gold": 3500}
+  ],
   "upgrades": [
     {"rows": 5, "gold": 2000, "items": [{"id": "marrow_shard", "count": 3}]},
     {"rows": 5, "gold": 6000, "items": [{"id": "silver_chalice", "count": 4}]},

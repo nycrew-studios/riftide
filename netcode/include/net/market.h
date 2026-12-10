@@ -23,9 +23,17 @@
 
 namespace net {
 
-// poses/market.json (#1797): every key required, as tools/econ/market_check.py checks it.
+// poses/market.json (#1797 + GDD v1.1 Trade Post): every key required, as tools/econ/market_check.py checks it.
+struct TradePostTier {
+	int32_t tier = 1;
+	int64_t listing_slots = 2;
+	int64_t tax_bps = 1500;
+};
+
 struct MarketRules {
 	bool loaded = false; // false: no market on this server, every market op refused
+	bool require_verified_raider = true;
+	bool require_extracted = true;
 	int64_t min_level = 0;
 	int64_t min_price = 0;
 	int64_t max_price = 0;
@@ -37,11 +45,15 @@ struct MarketRules {
 	int64_t listing_hours = 0;
 	int64_t mailbox_days = 0;
 	int64_t mailbox_warn_days = 0;
+	std::vector<TradePostTier> trade_post_tiers{{1, 2, 1500}, {2, 5, 1000}, {3, 10, 600}};
 	std::set<std::string> unlisted; // items.json's market: false
 };
 // Reads poses/market.json and items.json's market flags from `poses_dir`; false (err) for a missing file or key, or a
 // number out of range.
 bool load_market_rules(const std::string &poses_dir, MarketRules &out, std::string &err);
+TradePostTier trade_post_for(const MarketRules &rules, int32_t tier);
+int64_t trade_post_tax_gold(const MarketRules &rules, int64_t gross_gold, int32_t tier);
+bool is_item_extracted(const nlohmann::json &item);
 
 struct Listing {
 	uint64_t id = 0;
@@ -51,6 +63,8 @@ struct Listing {
 	int64_t price = 0; // gold a unit
 	int64_t listed_s = 0;
 	uint32_t uid = 0; // #1994: the item's uid when the whole stack was listed; 0 a part (a new item when claimed)
+	bool extracted = true;
+	int64_t tax_bps = 1500;
 };
 
 // What waits in a mailbox: an item ({item, fir, count}) or gold (gold > 0), with when it arrived and why.

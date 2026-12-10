@@ -1,9 +1,11 @@
 // Account requests (#1889): see net/account.h. The trader's ops are in account_trade.cpp (#1891).
 #include "net/account.h"
+#include "net/save_rows.h"
 
 #include "account_detail.h"
 #include "saves_detail.h"
 
+#include "combat/phase1_contract.h"
 #include "combat/raid.h"
 #include "combat/replay.h"
 
@@ -51,14 +53,18 @@ std::string word_or(const std::map<std::string, std::string> &words, const std::
 	return it != words.end() ? it->second : key;
 }
 
-// Why `item` may not sit at `at` ("" when it may), as Stash._refusal: the stash takes anything, the bag anything but
-// its safe slot (#1999, bag 0: a valuable or a key only); a worn slot one item made for its group, which the save's
-// class wields (null always fits).
+// #1999 / GDD v1.1: Safe Pocket (slots 0..safe_pocket_slots-1) prohibits weapons & armor; stash takes anything;
+// worn slots take matching class gear.
 std::string refusal_in(const SaveRules &rules, const json &save, const json &item, const Location &at) {
-	if (!item.is_null() && at.kind == Location::Kind::kBag && at.index == combat::kSafeBagSlot) {
+	const size_t safe_slots = static_cast<size_t>(
+			std::max<int64_t>(1, std::min<int64_t>(combat::phase1::kMaxSafePocketSlots,
+										 save.value(save_rows::kSafePocketSlots, int64_t{1}))));
+	if (!item.is_null() && at.kind == Location::Kind::kBag && at.index < safe_slots) {
 		const auto facts = rules.account.items.find(item["id"].get<std::string>());
 		const std::string kind = facts != rules.account.items.end() ? facts->second.kind : "";
-		return kind == "valuable" || kind == "key" ? std::string() : "Only a valuable or a key goes in the safe slot.";
+		const bool allowed = kind == "valuable" || kind == "key" ||
+				(at.index > 0 && (kind == "potion" || kind == "consumable" || kind == "utility"));
+		return allowed ? std::string() : "Only a valuable or a key goes in the safe slot.";
 	}
 	if (item.is_null() || at.kind != Location::Kind::kWorn) {
 		return {};
@@ -92,6 +98,156 @@ std::string move_op(const SaveRules &rules, json &save, const json &args, Journa
 		return account::kBadArgs;
 	}
 	return account_detail::move(rules, save, from_text->get<std::string>(), to_text->get<std::string>(), row);
+}
+
+std::string canonical_cid(std::string_view raw) {
+	if (raw == "player" || raw == "sword" || raw == "swordmaster") return "sword";
+	if (raw == "z_archer" || raw == "archer" || raw == "ranger") return "archer";
+	if (raw == "wizard" || raw == "mage") return "wizard";
+	return {};
+}
+
+std::string switch_hero_op(const SaveRules &rules, json &save, const json &args, JournalRow &row) {
+	const auto cls_it = args.find("class");
+	if (args.size() != 1 || cls_it == args.end() || !cls_it->is_string()) {
+		return account::kBadArgs;
+	}
+	const std::string target = canonical_cid(cls_it->get<std::string>());
+	if (target.empty()) {
+		return "Unknown Hero class.";
+	}
+	const std::string cls_field = rules.classes ? rules.fields[*rules.classes].name : std::string("class");
+	const std::string old_cls = canonical_cid(save.value(save_rows::kActiveClassId, save.value(cls_field, std::string("sword"))));
+	const std::string old = old_cls.empty() ? std::string("sword") : old_cls;
+	const SaveField &kit = save_detail::kit_field(rules);
+	json &active_kit = save[kit.name];
+
+	if (!save.contains(save_rows::kClasses) || !save[save_rows::kClasses].is_object()) {
+		save[save_rows::kClasses] = json::object();
+	}
+	json &classes = save[save_rows::kClasses];
+	// Persist outgoing class mannequin (worn + belt + mastery).
+	classes[old] = json{
+			{"level", save.value(save_rows::kLevel, int64_t{1})},
+			{"xp", save.value(save_rows::kXp, int64_t{0})},
+			{"mastery_xp", classes.value(old, json::object()).value("mastery_xp", save.value(save_rows::kXp, int64_t{0}))},
+			{"skin_id", classes.value(old, json::object()).value("skin_id", std::string())},
+			{"worn", active_kit.value("worn", json::object())},
+			{"belt", active_kit.value("belt", json::array())},
+	};
+	if (old == target) {
+		save[cls_field] = target;
+		save[save_rows::kActiveClassId] = target;
+		return {};
+	}
+
+	// Auto-deposit class_bag items (past Safe Pocket slots) into Shared Vault on hero switch.
+	if (rules.stash) {
+		const size_t safe_slots = static_cast<size_t>(
+				std::max<int64_t>(1, std::min<int64_t>(combat::phase1::kMaxSafePocketSlots,
+											 save.value(save_rows::kSafePocketSlots, int64_t{1}))));
+		json &bag = active_kit["bag"];
+		json &stash = save[rules.fields[*rules.stash].name];
+		const size_t cap = stash_capacity(rules, save);
+		for (size_t i = safe_slots; i < bag.size(); ++i) {
+			if (bag[i].is_null()) continue;
+			size_t free = 0;
+			while (free < stash.size() && !stash[free].is_null()) ++free;
+			if (free >= cap) {
+				return "Your Shared Vault is full: clear a slot before switching heroes.";
+			}
+			while (stash.size() <= free) stash.push_back(nullptr);
+			stash[free] = bag[i];
+			row.items.push_back(save_detail::journal_item(account_detail::listed(bag[i]), -1, "hero_switch_stash"));
+			row.items.push_back(save_detail::journal_item(account_detail::listed(bag[i]), 1, "hero_switch_stash"));
+			bag[i] = nullptr;
+		}
+		while (!bag.empty() && bag.back().is_null()) bag.erase(bag.size() - 1);
+	}
+
+	// Load target class mannequin (preserving Safe Pocket on bag).
+	const json target_cls = classes.value(target, json::object());
+	json next_kit = save_detail::empty_kit(kit);
+	next_kit["bag"] = active_kit.value("bag", json::array());
+	if (target_cls.contains("worn") && target_cls["worn"].is_object()) {
+		for (const std::string &slot : kit.worn) {
+			next_kit["worn"][slot] = target_cls["worn"].value(slot, json());
+		}
+	}
+	if (target_cls.contains("belt") && target_cls["belt"].is_array()) {
+		next_kit["belt"] = target_cls["belt"];
+	}
+	active_kit = std::move(next_kit);
+	save[save_rows::kLevel] = std::max<int64_t>(1, std::min<int64_t>(20, target_cls.value("level", int64_t{1})));
+	save[save_rows::kXp] = std::max<int64_t>(0, target_cls.value("xp", int64_t{0}));
+	save[cls_field] = target;
+	save[save_rows::kActiveClassId] = target;
+	if (!classes.contains(target)) {
+		classes[target] = json{{"level", 1}, {"xp", 0}, {"mastery_xp", 0}, {"worn", active_kit["worn"]},
+				{"belt", active_kit["belt"]}};
+	}
+	return {};
+}
+
+std::string upgrade_station_op(json &save, const json &args, JournalRow &row) {
+	const auto st = args.find("station");
+	if (args.size() != 1 || st == args.end() || !st->is_string()) {
+		return account::kBadArgs;
+	}
+	const std::string id = st->get<std::string>();
+	const char *key = nullptr;
+	if (id == "vault") key = save_rows::kHideoutVault;
+	else if (id == "ward_shrine") key = save_rows::kHideoutWardShrine;
+	else if (id == "armory_bench") key = save_rows::kHideoutArmoryBench;
+	else if (id == "trade_post") key = save_rows::kHideoutTradePost;
+	else if (id == "apothecary") key = save_rows::kHideoutApothecary;
+	else if (id == "scout_roost") key = save_rows::kHideoutScoutRoost;
+	else return "Unknown Sanctuary station.";
+
+	const int64_t cur = save.value(key, int64_t{1});
+	if (cur >= 3) {
+		return "That Sanctuary station is already at max tier.";
+	}
+	const int64_t cost = cur == 1 ? 500 : 1500;
+	if (save.value(save_rows::kGold, int64_t{0}) < cost) {
+		return "Not enough gold.";
+	}
+	save[save_rows::kGold] = save.value(save_rows::kGold, int64_t{0}) - cost;
+	save[key] = cur + 1;
+	if (id == "ward_shrine") {
+		save[save_rows::kSafePocketSlots] = std::min<int64_t>(combat::phase1::kMaxSafePocketSlots, cur + 1);
+	}
+	row.gold.push_back({-cost, "sink:hideout:" + id});
+	return {};
+}
+
+std::string charter_kit_op(const SaveRules &rules, json &save, const json &args, JournalRow &row) {
+	if (!args.empty()) {
+		return account::kBadArgs;
+	}
+	const SaveField &kit = save_detail::kit_field(rules);
+	json &worn = save[kit.name]["worn"];
+	bool added = false;
+	const std::string cls = rules.classes ? save.value(rules.fields[*rules.classes].name, std::string("sword")) : "sword";
+	if (worn["weapon"].is_null()) {
+		const std::string wid = cls == "archer" ? "delvers_shortbow" : (cls == "wizard" ? "lampwood_staff" : "charter_sword");
+		if (rules.account.items.count(wid) != 0) {
+			const json item{{"id", wid}, {"fir", false}, {"extracted", false}, {"origin", "charter"}};
+			worn["weapon"] = item;
+			row.items.push_back(save_detail::journal_item(account_detail::listed(item), 1, "source:charter_kit"));
+			added = true;
+		}
+	}
+	if (worn.contains("body") && worn["body"].is_null()) {
+		const std::string cid = cls == "archer" ? "delvers_jack" : (cls == "wizard" ? "wayfarer_mage_body" : "charter_jack");
+		if (rules.account.items.count(cid) != 0) {
+			const json item{{"id", cid}, {"fir", false}, {"extracted", false}, {"origin", "charter"}};
+			worn["body"] = item;
+			row.items.push_back(save_detail::journal_item(account_detail::listed(item), 1, "source:charter_kit"));
+			added = true;
+		}
+	}
+	return added ? std::string() : std::string("Charter weapon and chest are already equipped.");
 }
 
 } // namespace
@@ -240,10 +396,18 @@ std::string account::apply(const SaveRules &rules, AccountShared &shared, json &
 		refusal = move_op(rules, changed, args, rows);
 	} else if (op.op == "put" || op.op == "quick" || op.op == "sort" || op.op == "free_kit") { // #1890
 		refusal = account_detail::stash_op(rules, changed, op.op, args, rows);
+	} else if (op.op == "charter_kit") {
+		refusal = charter_kit_op(rules, changed, args, rows);
+	} else if (op.op == "switch_hero") {
+		refusal = switch_hero_op(rules, changed, args, rows);
+	} else if (op.op == "upgrade_station") {
+		refusal = upgrade_station_op(changed, args, rows);
 	} else if (op.op == "buy") {
 		refusal = account_detail::buy(rules, trial, changed, args, rows); // #1996: a restock is committed with the save
 	} else if (op.op == "repair") { // #1995
 		refusal = account_detail::repair(rules, changed, args, rows);
+	} else if (op.op == "scrap") {
+		refusal = account_detail::scrap(rules, changed, args, rows);
 	} else if (op.op == "barter") { // #1997
 		refusal = account_detail::barter(rules, changed, args, rows);
 	} else if (op.op == "reroll") { // #1998

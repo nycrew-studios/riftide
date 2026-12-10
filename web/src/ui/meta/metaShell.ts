@@ -8,7 +8,7 @@ import { InventoryTabView } from './inventoryTab';
 import { MarketTabView } from './marketTab';
 import { MerchantsTabView } from './merchantsTab';
 import { SettingsTabView } from './settingsTab';
-import { SkillsTabView } from './skillsTab';
+import { SanctuaryTabView } from './sanctuaryTab';
 import { SkinsTabView } from './skinsTab';
 import { DebugQuickDiveModal, FriendsDrawerModal } from './socialAndDebugModals';
 
@@ -24,8 +24,8 @@ export interface MetaShellCallbacks {
 
 const NAV_TABS: Array<{ id: MetaTabId; label: string }> = [
   { id: 'dive', label: 'Dive' },
-  { id: 'inventory', label: 'Inventory' },
-  { id: 'skills', label: 'Class & Skills' },
+  { id: 'inventory', label: 'Vault & Kit' },
+  { id: 'skills', label: 'Sanctuary' },
   { id: 'skins', label: 'Locker' },
   { id: 'merchants', label: 'Merchants' },
   { id: 'market', label: 'Market' },
@@ -51,6 +51,7 @@ export class MetaHubShell {
   private readonly navBtns = new Map<MetaTabId, HTMLButtonElement>();
   private readonly statusBar: HTMLElement;
   private readonly modePill: HTMLElement;
+  private readonly authPill: HTMLElement;
   private readonly namePill: HTMLElement;
   private readonly lvPill: HTMLElement;
   private readonly goldPill: HTMLElement;
@@ -62,7 +63,7 @@ export class MetaHubShell {
   private readonly classPickerView: ClassPickerView;
   private readonly diveView: DiveTabView;
   private readonly inventoryView: InventoryTabView;
-  private readonly skillsView: SkillsTabView;
+  private readonly sanctuaryView: SanctuaryTabView;
   private readonly skinsView: SkinsTabView;
   private readonly merchantsView: MerchantsTabView;
   private readonly marketView: MarketTabView;
@@ -112,6 +113,7 @@ export class MetaHubShell {
 
     this.statusBar = el('div', 'meta-top-status');
     this.modePill = el('span', 'mts-pill offline', 'OFFLINE');
+    this.authPill = el('span', 'mts-pill', 'GUEST');
     this.namePill = el('span', 'mts-pill', 'Raider');
     this.lvPill = el('span', 'mts-pill', 'Lv 1');
     this.goldPill = el('span', 'mts-pill gold', '0g');
@@ -128,6 +130,7 @@ export class MetaHubShell {
 
     this.statusBar.append(
       this.modePill,
+      this.authPill,
       this.namePill,
       this.lvPill,
       this.goldPill,
@@ -149,7 +152,7 @@ export class MetaHubShell {
       onChangeClassStep: () => this.showClassPicker(),
     });
     this.inventoryView = new InventoryTabView(backend, this.tooltip);
-    this.skillsView = new SkillsTabView(backend);
+    this.sanctuaryView = new SanctuaryTabView(backend);
     this.skinsView = new SkinsTabView(backend, {
       onSkinEquipped: () => cb.onTestAudio?.(),
     });
@@ -160,7 +163,7 @@ export class MetaHubShell {
     this.stage.append(
       this.diveView.element,
       this.inventoryView.element,
-      this.skillsView.element,
+      this.sanctuaryView.element,
       this.skinsView.element,
       this.merchantsView.element,
       this.marketView.element,
@@ -278,7 +281,7 @@ export class MetaHubShell {
     }
     this.diveView.element.classList.toggle('hidden', this.activeTab !== 'dive');
     this.inventoryView.element.classList.toggle('hidden', this.activeTab !== 'inventory');
-    this.skillsView.element.classList.toggle('hidden', this.activeTab !== 'skills');
+    this.sanctuaryView.element.classList.toggle('hidden', this.activeTab !== 'skills');
     this.skinsView.element.classList.toggle('hidden', this.activeTab !== 'skins');
     this.merchantsView.element.classList.toggle('hidden', this.activeTab !== 'merchants');
     this.marketView.element.classList.toggle('hidden', this.activeTab !== 'market');
@@ -304,6 +307,10 @@ export class MetaHubShell {
     const modeClass = `mts-pill ${modeCls}`;
     if (this.modePill.className !== modeClass) this.modePill.className = modeClass;
     if (this.modePill.textContent !== modeLabel) this.modePill.textContent = modeLabel;
+    const authLabel = snap.save.verifiedRaider ? 'VERIFIED' : 'GUEST';
+    const authCls = `mts-pill${snap.save.verifiedRaider ? ' online' : ''}`;
+    if (this.authPill.textContent !== authLabel) this.authPill.textContent = authLabel;
+    if (this.authPill.className !== authCls) this.authPill.className = authCls;
     if (this.namePill.textContent !== snap.save.callsign) this.namePill.textContent = snap.save.callsign;
     const lvText = `Lv ${xp.level}`;
     if (this.lvPill.textContent !== lvText) this.lvPill.textContent = lvText;
@@ -337,7 +344,7 @@ export class MetaHubShell {
         this.inventoryView.render(snap);
         break;
       case 'skills':
-        this.skillsView.render(snap);
+        this.sanctuaryView.render(snap);
         break;
       case 'skins':
         this.skinsView.render(snap);

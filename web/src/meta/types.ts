@@ -1,4 +1,17 @@
 import type { BotRaidConfig, PlayerClassId } from '../sim/types';
+import type {
+  ClassSkillTreeDef,
+  HeroClassProfile,
+  HideoutStationId,
+  HideoutStations,
+  ScoutDispatchState,
+  SkillRulesDef,
+  TradePostTierDef,
+  VaultTierDef,
+  WeaponRequisitionDef,
+} from './rosterTypes';
+
+export * from './rosterTypes';
 
 export type MetaTabId = 'hall' | 'dive' | 'inventory' | 'skills' | 'skins' | 'merchants' | 'market' | 'settings';
 export type ServerClassId = 'sword' | 'archer' | 'wizard';
@@ -51,6 +64,13 @@ export interface MetaItemInstance {
   fir?: boolean;
   dur?: [number, number];
   uid?: number;
+  livesRemaining?: number;
+  maxLives?: number;
+  extracted?: boolean;
+  rarity?: number;
+  perks?: number[];
+  mythicPassiveId?: number | null;
+  origin?: 'raid' | 'vault' | 'safe_pocket' | 'market' | 'merchant' | 'charter';
 }
 
 export interface ItemStatsDef {
@@ -85,85 +105,6 @@ export interface ItemDef {
   stats: ItemStatsDef;
 }
 
-export interface SkillModWhen {
-  if: string;
-  value?: number | string;
-  counter?: string;
-}
-
-export interface SkillModDef {
-  effect: string;
-  value?: number;
-  status?: string;
-  duration_ticks?: number;
-  counter?: string;
-  moves?: string | string[];
-  scope?: string;
-  source?: string;
-  frames?: string;
-  reaction?: string;
-  on?: string;
-  when?: SkillModWhen[];
-  per_stack?: boolean;
-  consume?: number;
-  once_per_use?: boolean;
-  once_per_target?: boolean;
-}
-
-export interface SkillNodeDef {
-  id: string;
-  name: string;
-  tree: string;
-  type: 'active' | 'upgrade' | 'passive' | 'ultimate';
-  role?: string;
-  move?: string;
-  parent?: string;
-  row: number;
-  col: number;
-  icon?: string;
-  cdProposed?: number;
-  text: string;
-  mods: SkillModDef[];
-}
-
-export interface SkillSubTreeDef {
-  id: string;
-  name: string;
-  identity: string;
-}
-
-export interface SkillCounterDef {
-  id: string;
-  cap: number;
-  duration_ticks: number;
-}
-
-export interface ClassSkillTreeDef {
-  classId: ServerClassId;
-  id: string;
-  name: string;
-  weapon: string;
-  summary: string;
-  root: {
-    id: string;
-    name: string;
-    text: string;
-    baseMoves: string[];
-    moves: Array<{ key: string; name: string; text: string }>;
-  };
-  trees: SkillSubTreeDef[];
-  counters: SkillCounterDef[];
-  nodes: SkillNodeDef[];
-}
-
-export interface SkillRulesDef {
-  nodePoints: number;
-  rowGate: string;
-  ultimateGatePoints: number;
-  skillsEpoch: number;
-  phrases: Record<string, string>;
-}
-
 export interface BarterDef {
   gives: string;
   takes: Array<{ id: string; count: number }>;
@@ -189,6 +130,7 @@ export interface MerchantDef {
   stock: string[];
   deals: string[];
   barter: BarterDef[];
+  requisitions?: WeaponRequisitionDef[];
 }
 
 export interface ContractDef {
@@ -244,6 +186,7 @@ export interface StashRulesDef {
   columns: number;
   maxSlots: number;
   upgrades: StashUpgradeDef[];
+  vaultTiers?: VaultTierDef[];
 }
 
 export interface MarketRulesDef {
@@ -258,6 +201,9 @@ export interface MarketRulesDef {
   listingHours: number;
   mailboxDays: number;
   mailboxWarnDays: number;
+  requireVerifiedRaider?: boolean;
+  requireExtracted?: boolean;
+  tradePostTiers?: TradePostTierDef[];
 }
 
 export interface DurabilityRulesDef {
@@ -328,6 +274,13 @@ export interface MarketListing {
   count: number;
   unitPrice: number;
   dur?: [number, number];
+  livesRemaining?: number;
+  maxLives?: number;
+  extracted?: boolean;
+  rarity?: number;
+  perks?: number[];
+  mythicPassiveId?: number | null;
+  taxBps?: number;
   createdAtMs: number;
   expiresAtMs: number;
   isMine: boolean;
@@ -397,11 +350,14 @@ export interface UserSettings {
     highContrastHud: boolean;
     showDamageNumbers: boolean;
   };
+  onboardingDismissed?: boolean;
 }
 
 export interface MetaSaveState {
   callsign: string;
   classId: ServerClassId;
+  activeClassId: ServerClassId;
+  verifiedRaider: boolean;
   gold: number;
   xp: number;
   level: number;
@@ -412,6 +368,12 @@ export interface MetaSaveState {
   bag: Array<MetaItemInstance | null>;
   stash: Array<MetaItemInstance | null>;
   stashUpgrades: number;
+  safePocketSlots: number;
+  hideoutStations: HideoutStations;
+  scoutDispatch?: ScoutDispatchState;
+  classes: Record<ServerClassId, HeroClassProfile>;
+  prestigeRank: number;
+  seasonId: string;
   spent: Record<string, number>;
   rep: Record<string, number>;
   equippedSkins: Record<ServerClassId, string>;
@@ -466,6 +428,8 @@ export interface RaidSettlementReport {
   keptItems: MetaItemInstance[];
   safePocketItems: MetaItemInstance[];
   lostItems: MetaItemInstance[];
+  shatterGold?: number;
+  shatteredItems?: string[];
   goldValueKept: number;
   durabilityWorn: boolean;
   contractUpdates: Array<{ title: string; before: number; after: number; target: number; completedNow: boolean }>;
@@ -529,7 +493,7 @@ export interface MetaBackend {
   setBotConfig(cfg: BotRaidConfig): void;
 
   // Online / Squad / Friends
-  connectOnline(serverUrl: string, callsign: string, joinCode?: string): void;
+  connectOnline(serverUrl: string, callsign: string, joinCode?: string, lobbyToken?: string): void;
   disconnectOnline(): void;
   inviteToSquad(name: string): MetaActionResult;
   acceptSquadInvite(from: string): MetaActionResult;
@@ -541,16 +505,23 @@ export interface MetaBackend {
   declineFriendRequest(name: string): MetaActionResult;
   removeFriend(name: string): MetaActionResult;
 
-  // 5B: Inventory & Stash
+  // 5B: Inventory & Stash & Sanctuary
   moveSlot(fromLoc: string, toLoc: string): MetaActionResult;
   splitOrPutSlot(fromLoc: string, toLoc: string, count: number): MetaActionResult;
   quickMove(loc: string): MetaActionResult;
   sortContainer(container: 'stash' | 'bag'): MetaActionResult;
   takeFreeKit(): MetaActionResult;
+  ensureCharterStarterKit(): MetaActionResult;
+  scrapItem(loc: string): MetaActionResult;
   upgradeStash(): MetaActionResult;
+  upgradeHideoutStation(stationId: HideoutStationId): MetaActionResult;
+  dispatchScoutMission(durationHours: 2 | 8): MetaActionResult;
+  claimScoutMission(): MetaActionResult;
+  setVerifiedRaider(verified: boolean): void;
 
-  // 5C: Class & Skills
+  // 5C: 1 Class = 1 Hero Switcher & Legacy Skills compat
   setClass(classId: ServerClassId): MetaActionResult;
+  switchHeroClass(classId: ServerClassId): MetaActionResult;
   learnSkill(nodeId: string): MetaActionResult;
   unlearnSkill(nodeId: string): MetaActionResult;
   resetSkills(): MetaActionResult;

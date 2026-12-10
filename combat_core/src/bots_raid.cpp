@@ -216,7 +216,7 @@ bool World::bot_pull_lever(int i, BotRaid &r, PendingInput &in, uint64_t t) {
 			RaidAction a;
 			a.op = RAID_INTERACT;
 			a.index = pick;
-			push_raid_action(t, i, a);
+			bot_raid_action(t, i, a);
 			r.act_timer = bots_def_.loot_every_ticks;
 		}
 	} else {
@@ -360,7 +360,7 @@ bool World::bot_loot(int i, BotRaid &r, PendingInput &in, uint64_t t) {
 		a.place = pick_place;
 		a.index = pick_index;
 		a.slot = open ? pick_slot : -1;
-		push_raid_action(t, i, a);
+		bot_raid_action(t, i, a);
 		r.act_timer = bots_def_.loot_every_ticks;
 	}
 	return true;
@@ -400,7 +400,7 @@ void World::bot_leave(int i, BotRaid &r, uint64_t t) {
 		RaidAction a;
 		a.op = RAID_TEAR;
 		a.seam = r.seam;
-		push_raid_action(t, i, a);
+		bot_raid_action(t, i, a);
 		r.act_timer = bots_def_.loot_every_ticks;
 	}
 }

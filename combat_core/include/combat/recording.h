@@ -53,6 +53,7 @@ struct Recording {
 	uint32_t seed = 0;
 	std::string level; // the level file from the repo root, a script's "level"; required
 	std::string xp_floor; // #1864: the floor XP was counted on (World::set_xp_floor), a script's "xp_floor"; "" none
+	bool bots_external = false; // a culled raid: the server drove its bots, whose inputs are in `inputs`
 	std::vector<RecordingPlayer> players;
 	std::vector<RecordingInput> inputs;  // in the order applied
 	std::vector<RecordingWorld> world;   // likewise

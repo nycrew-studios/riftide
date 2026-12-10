@@ -185,6 +185,7 @@ private:
 		uint64_t tick = 0;
 		bool complete = false; // a tick packet covered it: world and inputs are what the host applied
 		bool has_hash = false;
+		bool view = false;     // a culled raid's: the view hash (net/view_hash.h), not the state hash
 		uint32_t hash = 0;     // the host's, after stepping it
 		std::vector<WorldRecord> world;
 		std::vector<InputRecord> inputs;      // in applied order

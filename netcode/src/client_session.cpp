@@ -2,6 +2,7 @@
 #include "net/client_session.h"
 
 #include "combat/command.h"
+#include "net/view_hash.h"
 
 #include <algorithm>
 #include <cmath>
@@ -452,6 +453,11 @@ void ClientSession::on_snapshot(ByteReader &r) {
 }
 
 void ClientSession::file(const TickPacket &p) {
+	if (p.culled_view != confirmed_->bots_external()) { // a culled raid's bots move by the host's records only
+		confirmed_->set_bots_external(p.culled_view);
+		predicted_->set_bots_external(p.culled_view);
+		predicted_dirty_ = true;
+	}
 	if (p.confirmed_through >= newest_confirmed_) { // the newest packet's word on the margin and the counts
 		margin_ = p.margin;
 		stats_.late_inputs = std::max(stats_.late_inputs, p.late_inputs);
@@ -485,10 +491,12 @@ void ClientSession::file(const TickPacket &p) {
 			slot(in.tick).inputs.push_back(in);
 		}
 	}
-	if (!p.culled_view && p.confirmed_through > lo && p.confirmed_through <= hi) {
+	// Culled, the hash is the view hash, and 0 while the view changes (a snapshot is on its way).
+	if ((!p.culled_view || p.hash != 0) && p.confirmed_through > lo && p.confirmed_through <= hi) {
 		TickSlot &s = slot(p.confirmed_through);
 		if (!s.has_hash) {
 			s.has_hash = true;
+			s.view = p.culled_view;
 			s.hash = p.hash;
 		}
 	}
@@ -551,7 +559,7 @@ void ClientSession::check_hash(const TickSlot &s) {
 	}
 	++counters_.hash_checks;
 	const combat::World &world = *confirmed_;
-	const uint32_t ours = static_cast<uint32_t>(state_hash(world));
+	const uint32_t ours = s.view ? view_hash(world.state()) : static_cast<uint32_t>(state_hash(world));
 	if (ours == s.hash) {
 		counters_.last_match_tick = s.tick;
 		return;
@@ -688,6 +696,8 @@ uint64_t mix_world_record(uint64_t h, const WorldRecord &w) {
 		h = fnv_mix_bytes(h, &w.spawn.z, sizeof(w.spawn.z));
 		h = fnv_mix_bytes(h, &w.spawn.yaw_deg, sizeof(w.spawn.yaw_deg));
 		h = fnv_mix_u64(h, static_cast<uint64_t>(w.spawn.team));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(w.spawn.slot));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(w.spawn.generation));
 		h = fnv_mix_bytes(h, w.spawn.kind.data(), w.spawn.kind.size());
 	}
 	return h;

@@ -132,6 +132,8 @@ struct RaidCounters {
 	uint64_t snapshots = 0;
 	uint64_t snapshot_bytes = 0;
 	uint64_t culled_records = 0;   // input records withheld from peers outside LOS/hearing/flare
+	uint64_t bot_records = 0;      // culled raid: bot inputs the host's brains chose, streamed as input records
+	uint64_t view_hashes = 0;      // culled raid: tick packets that carried a view hash (net/view_hash.h)
 	uint64_t reveal_snapshots = 0; // culled snapshots sent immediately on visibility reveal
 };
 
@@ -282,7 +284,11 @@ private:
 	void forget_early(int player);
 	void drop_silent(int64_t now_us);
 	void let_go(int64_t now_us);
-	void push_quits(uint64_t tick, TickLog &log);
+	// Each quit as a despawn record; `applied` gets the index in log.world of each one the world took.
+	void push_quits(uint64_t tick, TickLog &log, std::vector<size_t> &applied);
+	// Culled raid (culling hardening): the bots' brains run here, on the whole world, and their inputs go out as
+	// records like a player's, so no client runs a brain on a world it only partly sees.
+	void push_bot_inputs(TickLog &log);
 	void send_results();
 	void end();
 
@@ -295,6 +301,7 @@ private:
 	std::map<uint64_t, std::vector<WorldRecord>> director_; // by tick
 	std::map<PeerId, Peer> peers_;
 	std::map<uint64_t, std::map<int32_t, Slot>> early_; // tick -> actor -> its record; ticks not stepped yet
+	std::vector<combat::World::BotInput> bot_scratch_; // push_bot_inputs()'s, kept to reuse its storage
 	std::vector<TickLog> recording_;
 	RaidCounters counters_;
 	int64_t first_join_us_ = -1;

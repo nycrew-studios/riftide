@@ -16,6 +16,8 @@ Then open:
 
 **Playtest default (2026-12-10): `LOS_CULLING=0`** in `start-online.sh`, Docker, and systemd. Every client gets full snapshots and hash-checked lockstep, so there are no culling desyncs, but a modified client can see everyone (a wallhack is accepted while playtesting). Set `LOS_CULLING=1` before any public or competitive run so non-teammate enemies outside `World::line_clear()`, `~14m` hearing radius, and Vision Flares plus unopened chests / unsearched corpse inventories are redacted server-side (`docs/gdd.md` §8.3).
 
+With culling on, the raid host also runs every in-raid bot's brain itself and streams the bots' inputs (no client runs a brain on a world it only partly sees), stamps each spawn with the slot it took, and sends a per-peer **view hash** in place of the state hash, so a client that drifts asks for a snapshot at once instead of waiting for the 1 s culled resync.
+
 ## Production HTTPS/WSS (Docker Compose + Caddy Auto-TLS)
 
 ```bash

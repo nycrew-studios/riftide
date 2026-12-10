@@ -372,7 +372,8 @@ int World::free_slots() const {
 
 // Puts a fresh actor into a free slot: a reused slot bumps the generation it kept, a new one raises actor_count.
 // Its rng is seeded from the slot and generation, its inputs are cleared and it is out of combat. Event spawn.
-int World::place_actor(int slot, const ActorState &fresh, uint64_t t) {
+// A generation >= 0 is the authority's (WorldSpawn::generation): taken as it is.
+int World::place_actor(int slot, const ActorState &fresh, uint64_t t, int generation) {
 	ActorState s = fresh;
 	s.generation = 0;
 	if (slot < state_.actor_count) {
@@ -380,6 +381,9 @@ int World::place_actor(int slot, const ActorState &fresh, uint64_t t) {
 		s.generation = g < INT32_MAX ? g + 1 : 0;
 	} else {
 		state_.actor_count = slot + 1;
+	}
+	if (generation >= 0) {
+		s.generation = generation;
 	}
 	s.rng = actor_seed(seed_, slot, s.generation);
 	state_.actors[slot] = s;
@@ -462,7 +466,8 @@ void World::despawn_at(int i, uint64_t t) {
 void World::world_spawn(const WorldSpawn &ws, int index, uint64_t t) {
 	int refusal = -1;
 	const int k = data_.linked ? data_.find_kind(ws.kind) : -1;
-	const int id = free_slot();
+	const bool placed = ws.slot >= 0; // the server's slot (culling hardening): whatever this world held there gives way
+	const int id = placed ? (ws.slot < kMaxActors ? ws.slot : -1) : free_slot();
 	if (k < 0 || data_.kinds[k].player) {
 		refusal = SPAWN_UNKNOWN_KIND;
 	} else if (ws.team < 0 || ws.team > kMaxSquad) {
@@ -481,6 +486,9 @@ void World::world_spawn(const WorldSpawn &ws, int index, uint64_t t) {
 		emit(e);
 		return;
 	}
+	if (placed && id < state_.actor_count && state_.actors[id].active) {
+		despawn_at(id, t); // an actor the server freed while this view could not see it go
+	}
 	const ActorKindDef &kd = data_.kinds[k];
 	ActorState s = spawn_state(kd, k, data_.arena);
 	s.pos = Vec3{ws.x, 0, ws.z};
@@ -497,7 +505,8 @@ void World::world_spawn(const WorldSpawn &ws, int index, uint64_t t) {
 	s.level_spawn = -1;
 	s.home_x = ws.x;
 	s.home_z = ws.z;
-	place_actor(id, s, t);
+	place_actor(id, s, t, placed ? ws.generation : -1);
+	spawn_placements_.push_back(SpawnPlacement{index, id, state_.actors[id].generation});
 	if (!(ws.flags & LEVEL_HIDDEN)) {
 		const int target = nearest_target(id);
 		if (target >= 0) {

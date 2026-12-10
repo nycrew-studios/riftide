@@ -20,6 +20,7 @@ set(COMBAT_CORE_SOURCES
 	"${COMBAT_CORE_DIR}/src/bots.cpp"
 	"${COMBAT_CORE_DIR}/src/bots_cast.cpp"
 	"${COMBAT_CORE_DIR}/src/bots_raid.cpp"
+	"${COMBAT_CORE_DIR}/src/bots_external.cpp"
 	"${COMBAT_CORE_DIR}/src/brain.cpp"
 	"${COMBAT_CORE_DIR}/src/cast_walk.cpp"
 	"${COMBAT_CORE_DIR}/src/common.cpp"
@@ -89,6 +90,7 @@ set(NETCODE_WASM_SOURCES
 	"${NETCODE_DIR}/src/raid_result.cpp"
 	"${NETCODE_DIR}/src/roster_players.cpp"
 	"${NETCODE_DIR}/src/team_ping.cpp"
+	"${NETCODE_DIR}/src/view_hash.cpp"
 	"${NETCODE_DIR}/third_party/enet/compress.c"
 	"${NETCODE_DIR}/third_party/enet/callbacks.c"
 )

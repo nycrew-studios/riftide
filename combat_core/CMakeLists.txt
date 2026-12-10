@@ -23,6 +23,7 @@ add_library(combat_core STATIC
 	src/bots.cpp
 	src/bots_cast.cpp
 	src/bots_raid.cpp
+	src/bots_external.cpp
 	src/brain.cpp
 	src/cast_walk.cpp
 	src/common.cpp

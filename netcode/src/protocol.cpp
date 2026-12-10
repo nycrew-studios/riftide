@@ -748,7 +748,8 @@ bool decode_inputs_packet(ByteReader &r, InputsPacket &out) {
 bool operator==(const TickPacket &a, const TickPacket &b) {
 	return a.confirmed_through == b.confirmed_through && a.base == b.base && a.hash == b.hash &&
 			a.margin == b.margin && a.late_inputs == b.late_inputs && a.dropped_inputs == b.dropped_inputs &&
-			a.world == b.world && a.records == b.records && a.early == b.early;
+			a.world == b.world && a.records == b.records && a.early == b.early &&
+			a.culled_view == b.culled_view;
 }
 
 bool encode_tick(const TickPacket &p, ByteWriter &w) {
@@ -765,6 +766,9 @@ bool encode_tick(const TickPacket &p, ByteWriter &w) {
 	w.write_varint(p.late_inputs);
 	w.write_varint(p.dropped_inputs);
 	w.write_bytes(body.data());
+	if (p.culled_view) {
+		w.write_u8(kTickFlagCulledView);
+	}
 	return true;
 }
 
@@ -783,8 +787,17 @@ bool decode_tick(ByteReader &r, TickPacket &out) {
 	p.late_inputs = r.read_varint();
 	p.dropped_inputs = r.read_varint();
 	if (!r.ok() || !decode_world_records(r, p.world) ||
-			!decode_inputs(r, p.base, p.records) || !decode_inputs(r, p.base, p.early) || !r.done() ||
-			!valid_tick_packet(p)) {
+			!decode_inputs(r, p.base, p.records) || !decode_inputs(r, p.base, p.early)) {
+		return false;
+	}
+	if (!r.done()) {
+		const uint8_t flags = r.read_u8();
+		if (!r.ok() || flags != kTickFlagCulledView || !r.done()) {
+			return false;
+		}
+		p.culled_view = true;
+	}
+	if (!valid_tick_packet(p)) {
 		return false;
 	}
 	out = std::move(p);

@@ -69,6 +69,7 @@ add_library(combat_net STATIC
 	src/lobby_account.cpp
 	src/lobby_friends.cpp
 	src/loop_transport.cpp
+	src/los_culling.cpp
 	src/market.cpp
 	src/loyalty.cpp
 	src/account_barter.cpp
@@ -142,6 +143,13 @@ target_include_directories(combat_net_soak PRIVATE "${COMBAT_REPO_DIR}/combat_co
 target_include_directories(combat_net_soak SYSTEM PRIVATE "${COMBAT_REPO_DIR}/combat_core/third_party")
 target_compile_definitions(combat_net_soak PRIVATE JSON_NOEXCEPTION)
 target_compile_options(combat_net_soak PRIVATE -ffp-contract=off -fno-fast-math -Wall -Wextra -Werror -fno-exceptions)
+
+# Macro-raid concurrency load soak (Epic 10, #24): 8-10+ simultaneous 12-15p raids with LOS culling active.
+add_executable(combat_multi_soak soak/multi_main.cpp)
+target_link_libraries(combat_multi_soak PRIVATE combat_net)
+target_include_directories(combat_multi_soak SYSTEM PRIVATE "${COMBAT_REPO_DIR}/combat_core/third_party")
+target_compile_definitions(combat_multi_soak PRIVATE JSON_NOEXCEPTION)
+target_compile_options(combat_multi_soak PRIVATE -ffp-contract=off -fno-fast-math -Wall -Wextra -Werror -fno-exceptions)
 
 option(COMBAT_NET_TESTS "Build the GoogleTest suite" ON)
 if(NOT COMBAT_NET_TESTS)

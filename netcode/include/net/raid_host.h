@@ -33,6 +33,7 @@
 // result instead and is let go kResultLingerUs later.
 #pragma once
 
+#include "net/los_culling.h"
 #include "net/protocol.h"
 #include "net/raid_counts.h"
 #include "net/transport.h"
@@ -58,6 +59,7 @@ struct RaidConfig {
 	uint32_t late_max_ticks = 0;     // a later record loses its commands
 	uint32_t load_timeout_s = 0;     // wait for absent players; admitted floor loaders get the bounded transport window
 	uint32_t resync_after_ticks = 0; // a client this many ticks behind gets a snapshot; at most kInputRing
+	bool los_culling = false;        // server-side LOS/hearing/flare/loot culling (#24, GDD §8.3)
 };
 bool parse_raid_config(std::string_view json_text, RaidConfig &out, std::string &error);
 bool load_raid_config(const std::string &path, RaidConfig &out, std::string &error);
@@ -127,6 +129,8 @@ struct RaidCounters {
 	uint64_t tick_bytes = 0;
 	uint64_t snapshots = 0;
 	uint64_t snapshot_bytes = 0;
+	uint64_t culled_records = 0;   // input records withheld from peers outside LOS/hearing/flare
+	uint64_t reveal_snapshots = 0; // culled snapshots sent immediately on visibility reveal
 };
 
 constexpr int kMaxStepsPerCall = 4;       // tick() steps at most this many due ticks
@@ -171,6 +175,16 @@ class RaidHost {
 public:
 	// `config` as parse_raid_config leaves it.
 	RaidHost(Transport &transport, RaidConfig config);
+	~RaidHost();
+
+	void set_los_culling(bool enabled) { config_.los_culling = enabled; }
+	bool los_culling() const { return config_.los_culling; }
+	void set_los_culling_config(const LosCullingConfig &cfg) { los_config_ = cfg; }
+	const LosCullingConfig &los_culling_config() const { return los_config_; }
+	void set_vision_zones(std::vector<FlareRevealZone> flares, std::vector<SmokeCloudZone> smokes) {
+		los_config_.flares = std::move(flares);
+		los_config_.smokes = std::move(smokes);
+	}
 
 	// Builds the world at tick 0 from `roster` (start_raid_world) and turns its director's commands into world
 	// records. False, with err, on a second start, a world that refuses it, a ticket of 0 or one two players share,
@@ -225,7 +239,10 @@ private:
 		int64_t snapshot_tick = -1;                        // the tick of the last snapshot sent it; -1: none
 		int64_t heard_us = 0;                              // its last packet, or its connection
 		int64_t close_us = -1;                             // when it is let go; -1: not yet
+		PeerVisibility last_visibility;                    // last LOS/hearing/flare/loot visibility sent (#24)
+		bool has_visibility = false;
 	};
+	struct CulledSnapshotScratch;
 	// A roster player's raid, beside its actor (the same index).
 	struct Run {
 		int32_t slot = -1;       // its player slot
@@ -248,7 +265,7 @@ private:
 	bool start_due() const;
 	void step_one();
 	void send_ticks();
-	void send_snapshot(PeerId id, Peer &peer);
+	void send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precomputed_vis = nullptr);
 	int32_t margin(const Peer &peer) const;
 	// The process (#681).
 	void drop(int player);
@@ -281,6 +298,8 @@ private:
 	RaidCounter counter_; // #1902: fed each step's events; reads the world, writes nothing
 	bool timing_ = false;
 	std::vector<StepCost> step_costs_;
+	LosCullingConfig los_config_;
+	std::unique_ptr<CulledSnapshotScratch> cull_scratch_;
 };
 
 } // namespace net

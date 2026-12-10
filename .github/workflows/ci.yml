@@ -118,7 +118,7 @@ jobs:
       - name: Configure and build netcode
         run: |
           cmake -S netcode -B build/net -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOMBAT_NET_TESTS=ON
-          cmake --build build/net --target combat_server combat_net_tests -j"$(nproc)"
+          cmake --build build/net --target combat_server combat_net_tests combat_multi_soak -j"$(nproc)"
 
       - name: Run netcode tests
         run: ctest --test-dir build/net --output-on-failure -j"$(nproc)"

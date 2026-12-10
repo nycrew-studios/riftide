@@ -63,6 +63,20 @@ bool load_market_rules(const std::string &poses_dir, MarketRules &out, std::stri
 		err = "market.json: min_price over max_price, or mailbox_warn_days not under mailbox_days";
 		return false;
 	}
+	r.require_verified_raider = market.value("require_verified_raider", true);
+	r.require_extracted = market.value("require_extracted", true);
+	if (market.contains("trade_post_tiers") && market["trade_post_tiers"].is_array() &&
+			!market["trade_post_tiers"].empty()) {
+		r.trade_post_tiers.clear();
+		for (const json &tp : market["trade_post_tiers"]) {
+			if (!tp.is_object()) continue;
+			TradePostTier t;
+			t.tier = tp.value("tier", 1);
+			t.listing_slots = std::max<int64_t>(1, tp.value("listing_slots", int64_t{2}));
+			t.tax_bps = std::clamp<int64_t>(tp.value("tax_bps", int64_t{1500}), 0, 5000);
+			r.trade_post_tiers.push_back(t);
+		}
+	}
 	for (const json &item : items.value("items", json::array())) {
 		if (item.is_object() && item.value("market", true) == false && item.contains("id")) {
 			r.unlisted.insert(item["id"].get<std::string>());
@@ -73,9 +87,31 @@ bool load_market_rules(const std::string &poses_dir, MarketRules &out, std::stri
 	return true;
 }
 
+TradePostTier trade_post_for(const MarketRules &rules, int32_t tier) {
+	const int32_t clamped = std::clamp(tier, 1, 3);
+	for (const TradePostTier &t : rules.trade_post_tiers) {
+		if (t.tier == clamped) return t;
+	}
+	return clamped == 3 ? TradePostTier{3, 10, 600} : (clamped == 2 ? TradePostTier{2, 5, 1000} : TradePostTier{1, 2, 1500});
+}
+
+int64_t trade_post_tax_gold(const MarketRules &rules, int64_t gross_gold, int32_t tier) {
+	if (gross_gold <= 0) return 0;
+	const int64_t bps = trade_post_for(rules, tier).tax_bps;
+	return (gross_gold * bps) / 10000;
+}
+
+bool is_item_extracted(const json &item) {
+	if (!item.is_object()) return false;
+	if (item.contains("extracted")) {
+		return item["extracted"] == true;
+	}
+	return item.value("fir", false);
+}
+
 bool operator==(const Listing &a, const Listing &b) {
 	return a.id == b.id && a.seller == b.seller && a.item == b.item && a.count == b.count && a.price == b.price &&
-			a.listed_s == b.listed_s && a.uid == b.uid;
+			a.listed_s == b.listed_s && a.uid == b.uid && a.extracted == b.extracted && a.tax_bps == b.tax_bps;
 }
 
 bool operator==(const MailEntry &a, const MailEntry &b) {
@@ -92,7 +128,7 @@ json market_json(const MarketState &state) {
 	json listings = json::array();
 	for (const Listing &l : state.listings) {
 		listings.push_back({{"id", l.id}, {"seller", l.seller}, {"item", l.item}, {"count", l.count}, {"price", l.price},
-				{"listed_s", l.listed_s}, {"uid", l.uid}});
+				{"listed_s", l.listed_s}, {"uid", l.uid}, {"extracted", l.extracted}, {"tax_bps", l.tax_bps}});
 	}
 	json mail = json::object();
 	for (const auto &[name, entries] : state.mail) {
@@ -128,7 +164,8 @@ bool read_market(const json &doc, MarketState &out) {
 			return false;
 		}
 		s.listings.push_back({l["id"].get<uint64_t>(), l["seller"].get<std::string>(), l["item"].get<std::string>(),
-				l["count"].get<int32_t>(), l["price"].get<int64_t>(), l["listed_s"].get<int64_t>(), l.value("uid", 0u)});
+				l["count"].get<int32_t>(), l["price"].get<int64_t>(), l["listed_s"].get<int64_t>(), l.value("uid", 0u),
+				l.value("extracted", true), l.value("tax_bps", int64_t{1500})});
 	}
 	for (const auto &[name, box] : doc["mail"].items()) {
 		if (!box.is_array()) {
@@ -204,7 +241,8 @@ json market_view(const MarketRules &rules, const MarketState &state, const std::
 		const bool own = l.seller == name;
 		used += own ? 1 : 0;
 		listings.push_back({{"id", l.id}, {"seller", l.seller}, {"item", l.item}, {"count", l.count}, {"price", l.price},
-				{"listed_s", l.listed_s}, {"ends_s", l.listed_s + rules.listing_hours * kHourS}, {"own", own}});
+				{"listed_s", l.listed_s}, {"ends_s", l.listed_s + rules.listing_hours * kHourS}, {"own", own},
+				{"extracted", l.extracted}, {"tax_bps", l.tax_bps}});
 	}
 	json mail = json::array();
 	const auto box = state.mail.find(name);

@@ -153,6 +153,19 @@ describe('SupabaseAuthController client flows (mock GoTrue + Gateway)', () => {
           user: { id: USER_A_ID, email: '', is_anonymous: true, app_metadata: { provider: 'anonymous' } },
         });
       }
+      if (req.method === 'PUT' && url.pathname === '/auth/v1/user') {
+        expect(req.headers.apikey).toBe('mock-anon-key');
+        expect(req.headers.authorization).toBe('Bearer anon-jwt-v2');
+        const body = await readReqJson(req);
+        return sendJson(res, 200, {
+          user: {
+            id: USER_A_ID,
+            email: body.email || 'upgraded@riftide.gg',
+            is_anonymous: false,
+            app_metadata: { provider: 'email' },
+          },
+        });
+      }
       if (req.method === 'POST' && url.pathname === '/auth/v1/logout') {
         logoutCalls++;
         res.writeHead(204);
@@ -213,6 +226,13 @@ describe('SupabaseAuthController client flows (mock GoTrue + Gateway)', () => {
       await expect(auth.exchangeLobbySession(mockOrigin, 'x')).rejects.toThrow(
         'Callsign must be 3-16 letters/numbers/_/-'
       );
+
+      expect(auth.isVerifiedRaider()).toBe(false);
+      const upgraded = await auth.upgradeGuestWithEmail('raider@riftide.gg', 'hunter2hunter2');
+      expect(upgraded.user.id).toBe(USER_A_ID);
+      expect(upgraded.user.email).toBe('raider@riftide.gg');
+      expect(upgraded.user.isAnonymous).toBe(false);
+      expect(auth.isVerifiedRaider()).toBe(true);
 
       await auth.signOut();
       expect(logoutCalls).toBe(1);

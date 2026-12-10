@@ -1,6 +1,6 @@
 import type { BotRaidConfig } from '../sim/types';
+import { DURABILITY_RULES } from '../shared/phase1Contract';
 import {
-  canEquipInSlot,
   canLearnNode,
   canUnlearnNode,
   computeGearStats,
@@ -16,22 +16,29 @@ import {
   localCancelMarketListing,
   localClaimContract,
   localClaimMarketMailbox,
+  localClaimScoutMission,
   localClaimVendorTask,
+  localDispatchScoutMission,
   localListStashItem,
   localRepairWithMerchant,
   localRerollDailyContract,
+  localScrapItem,
   localSellToMerchant,
+  localUpgradeHideoutStation,
   type LocalEconomyOpsContext,
 } from './localEconomy';
 import {
   addItemToLocalStash,
+  buildDefaultHeroClasses,
   buildInitialLocalBlob,
   defaultSkillBarFor,
   getSlotItem,
+  localEnsureCharterKit,
   localMoveSlot,
   localQuickMove,
   localSortContainer,
   localSplitOrPutSlot,
+  localSwitchHeroClass,
   localTakeFreeKit,
   localUpgradeStash,
   setSlotItem,
@@ -45,9 +52,10 @@ import {
   getSkinById,
 } from './skinsCatalog';
 import {
-  WORN_SLOT_ORDER,
+  DEFAULT_HIDEOUT_STATIONS,
   type ContractDef,
   type ContractStateEntry,
+  type HideoutStationId,
   type MapId,
   type MetaActionResult,
   type MetaBackend,
@@ -59,7 +67,6 @@ import {
   type ServerClassId,
   type UserSettings,
   type VendorTaskStateEntry,
-  type WornSlotName,
 } from './types';
 
 export interface SimpleStorage {
@@ -95,11 +102,17 @@ export class LocalMetaBackend implements MetaBackend {
   private makeItem(id: string, count = 1, fir = false): MetaItemInstance {
     const def = this.catalog.items.get(id);
     const usesDur = Boolean(def && def.value > 0 && this.catalog.durability.kinds.includes(def.kind));
+    const rarity = Math.max(1, Math.min(5, def?.tier ?? 1));
+    const maxLives = rarity >= 4 ? DURABILITY_RULES.MAX_LIVES : DURABILITY_RULES.MIN_LIVES;
     return {
       id,
       count: Math.max(1, count),
       fir: fir || undefined,
-      dur: usesDur ? [this.catalog.durability.max, this.catalog.durability.max] : undefined,
+      extracted: fir,
+      rarity,
+      livesRemaining: usesDur ? maxLives : undefined,
+      maxLives: usesDur ? maxLives : undefined,
+      dur: usesDur ? [maxLives, maxLives] : undefined,
       uid: this.state ? this.allocUid() : Math.floor(Math.random() * 1e7),
     };
   }
@@ -113,20 +126,29 @@ export class LocalMetaBackend implements MetaBackend {
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersistedMetaBlob>;
           if (parsed.save && typeof parsed.save.gold === 'number') {
+            const hideoutStations = { ...DEFAULT_HIDEOUT_STATIONS, ...(parsed.save.hideoutStations ?? {}) };
+            const classes = {
+              ...buildDefaultHeroClasses(this.catalog, parsed.save.worn ?? base.save.worn),
+              ...(parsed.save.classes ?? {}),
+            };
             return {
               ...base,
               ...parsed,
               save: {
                 ...base.save,
                 ...parsed.save,
+                activeClassId: parsed.save.activeClassId ?? parsed.save.classId ?? base.save.classId,
+                verifiedRaider: Boolean(parsed.save.verifiedRaider),
+                safePocketSlots: Math.max(1, Math.min(3, parsed.save.safePocketSlots ?? hideoutStations.ward_shrine ?? 1)),
+                hideoutStations,
+                classes,
+                prestigeRank: parsed.save.prestigeRank ?? 0,
+                seasonId: parsed.save.seasonId ?? 's1_sunscar',
                 bag: Array.isArray(parsed.save.bag) ? parsed.save.bag : base.save.bag,
                 stash: Array.isArray(parsed.save.stash) ? parsed.save.stash : base.save.stash,
                 spent: { ...base.save.spent, ...(parsed.save.spent ?? {}) },
                 rep: { ...base.save.rep, ...(parsed.save.rep ?? {}) },
-                equippedSkins: {
-                  ...DEFAULT_EQUIPPED_SKINS,
-                  ...(parsed.save.equippedSkins ?? {}),
-                },
+                equippedSkins: { ...DEFAULT_EQUIPPED_SKINS, ...(parsed.save.equippedSkins ?? {}) },
                 unlockedSkins: Array.isArray(parsed.save.unlockedSkins)
                   ? Array.from(new Set([...DEFAULT_UNLOCKED_SKINS, ...parsed.save.unlockedSkins]))
                   : [...DEFAULT_UNLOCKED_SKINS],
@@ -255,7 +277,11 @@ export class LocalMetaBackend implements MetaBackend {
   }
 
   getSnapshot(): MetaSnapshot {
-    const stashCap = stashCapacityFor(this.catalog, this.state.save.stashUpgrades);
+    const stashCap = stashCapacityFor(
+      this.catalog,
+      this.state.save.stashUpgrades,
+      this.state.save.hideoutStations?.vault ?? 1
+    );
     const stats = computeGearStats(this.catalog, this.state.save);
     return {
       mode: 'offline',
@@ -268,6 +294,8 @@ export class LocalMetaBackend implements MetaBackend {
         worn: { ...this.state.save.worn },
         bag: [...this.state.save.bag],
         stash: this.state.save.stash.slice(0, stashCap),
+        hideoutStations: { ...this.state.save.hideoutStations },
+        classes: { ...this.state.save.classes },
         spent: { ...this.state.save.spent },
         rep: { ...this.state.save.rep },
       },
@@ -352,33 +380,29 @@ export class LocalMetaBackend implements MetaBackend {
   quickMove(loc: string): MetaActionResult { return localQuickMove(this.invCtx(), loc); }
   sortContainer(container: 'stash' | 'bag'): MetaActionResult { return localSortContainer(this.invCtx(), container); }
   takeFreeKit(): MetaActionResult { return localTakeFreeKit(this.invCtx()); }
+  ensureCharterStarterKit(): MetaActionResult { return localEnsureCharterKit(this.invCtx()); }
+  scrapItem(fromLoc: string): MetaActionResult { return localScrapItem(this.econCtx(), fromLoc); }
   upgradeStash(): MetaActionResult { return localUpgradeStash(this.invCtx()); }
+  upgradeHideoutStation(stationId: HideoutStationId): MetaActionResult {
+    return localUpgradeHideoutStation(this.econCtx(), stationId);
+  }
+  dispatchScoutMission(durationHours: 2 | 8): MetaActionResult {
+    return localDispatchScoutMission(this.econCtx(), durationHours);
+  }
+  claimScoutMission(): MetaActionResult { return localClaimScoutMission(this.econCtx()); }
+  setVerifiedRaider(verified: boolean): void {
+    this.state.save.verifiedRaider = verified;
+    this.notify(verified ? 'Verified Raider status active.' : 'Guest Raider mode.');
+  }
+
+  switchHeroClass(classId: ServerClassId): MetaActionResult {
+    const res = localSwitchHeroClass(this.invCtx(), classId);
+    if (res.ok) this.state.save.skillBar = defaultSkillBarFor(this.catalog, classId, this.state.save.skills);
+    return res;
+  }
 
   setClass(classId: ServerClassId): MetaActionResult {
-    if (this.state.save.classId === classId) return { ok: true };
-    const ic = this.invCtx();
-    for (const slot of WORN_SLOT_ORDER) {
-      const it = this.state.save.worn[slot];
-      if (!it) continue;
-      if (!canEquipInSlot(this.catalog, it.id, slot, classId).ok) {
-        if (addItemToLocalStash(ic, it)) this.state.save.worn[slot] = null;
-        else return this.fail('Stash is full — make room before switching class.');
-      }
-    }
-    this.state.save.classId = classId;
-    if (!this.state.save.worn.weapon) {
-      const cls = this.catalog.classes[classId];
-      for (const id of cls.startingKit) {
-        const def = this.catalog.items.get(id);
-        if (def && WORN_SLOT_ORDER.includes(def.slot as WornSlotName) && !this.state.save.worn[def.slot as WornSlotName]) {
-          this.state.save.worn[def.slot as WornSlotName] = this.makeItem(id, 1, false);
-        }
-      }
-    }
-    this.state.save.skillPoints += this.state.save.skills.length * this.catalog.skillRules.nodePoints;
-    this.state.save.skills = [];
-    this.state.save.skillBar = defaultSkillBarFor(this.catalog, classId, []);
-    return this.ok(`Switched class to ${this.catalog.classes[classId].label}.`);
+    return this.switchHeroClass(classId);
   }
 
   learnSkill(nodeId: string): MetaActionResult {

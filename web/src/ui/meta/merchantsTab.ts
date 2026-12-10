@@ -1,5 +1,6 @@
 import {
-  computeRepairCost,
+  armoryBenchScrapBps,
+  computeScrapGold,
   computeVendorLoyalty,
   quoteVendorItem,
 } from '../../meta/catalog';
@@ -12,7 +13,7 @@ import {
 import { createItemTile, type GridTileData } from '../inventoryGrid';
 import { itemGlyph, type ItemTooltipHost } from '../itemTooltip';
 
-type MerchantSubMode = 'buy' | 'sell' | 'barter' | 'repair' | 'contracts';
+type MerchantSubMode = 'buy' | 'sell' | 'barter' | 'scrap' | 'contracts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -120,7 +121,7 @@ export class MerchantsTabView {
       { id: 'buy', label: 'Buy Stock' },
       { id: 'sell', label: 'Sell Gear' },
       { id: 'barter', label: `Barter (${vendor.barter.length})` },
-      { id: 'repair', label: 'Repair' },
+      { id: 'scrap', label: 'Scrap for Gold' },
     ];
     for (const md of modes) {
       const b = el('button', `pill-btn${this.mode === md.id ? ' active' : ''}`, md.label);
@@ -140,30 +141,35 @@ export class MerchantsTabView {
     if (this.mode === 'buy') this.renderBuyView(snap, vendor.id);
     else if (this.mode === 'sell') this.renderSellView(snap, vendor.id);
     else if (this.mode === 'barter') this.renderBarterView(snap, vendor.id);
-    else if (this.mode === 'repair') this.renderRepairView(snap, vendor.id);
+    else if (this.mode === 'scrap') this.renderScrapView(snap);
   }
 
   private renderBuyView(snap: MetaSnapshot, vendorId: string): void {
     const vendor = this.backend.catalog.merchantById.get(vendorId)!;
     const card = el('div', 'meta-card merchant-body-card');
     card.append(
-      el('div', 'meta-card-head', `BUY STOCK · YOUR GOLD: ${snap.save.gold}g`),
-      el('div', 'meta-card-sub', 'Purchased items are placed into your Stash. Higher tiers unlock with Merchant Loyalty.')
+      el('div', 'meta-card-head', `BUY STOCK & REQUISITIONS · YOUR GOLD: ${snap.save.gold}g`),
+      el('div', 'meta-card-sub', 'Lv-1 potions, Vision Flares & Smoke Vials unlocked at start; Class Lv 5/10/15 unlocks Rare weapon requisitions (Mythics remain raid/Market exclusives).')
     );
 
     const grid = el('div', 'merchant-buy-grid');
-    for (const itemId of vendor.stock) {
+    const combinedStock = Array.from(
+      new Set([...vendor.stock, ...(vendor.requisitions?.map((r) => r.itemId) ?? [])])
+    );
+    for (const itemId of combinedStock) {
       const def = this.backend.catalog.items.get(itemId);
       if (!def) continue;
+      const req = vendor.requisitions?.find((r) => r.itemId === itemId);
       const q = quoteVendorItem(this.backend.catalog, snap.save, vendorId, itemId);
       const canAfford = snap.save.gold >= q.buy;
+      const reqTag = req ? ` · Req Class Lv ${req.minClassLevel}` : '';
       const row = el('div', `merchant-item-card tier-${Math.min(5, Math.max(1, def.tier || 1))}${q.canBuy ? '' : ' locked'}`);
       row.innerHTML = `
         <div class="mic-head">
           <span class="mic-glyph">${itemGlyph(def)}</span>
           <div>
             <div class="mic-name">${def.name}</div>
-            <div class="mic-sub">T${def.tier || 1} · ${def.rarity.toUpperCase()} · ${def.slot !== 'none' ? def.slot.toUpperCase() : def.kind.toUpperCase()}</div>
+            <div class="mic-sub">T${def.tier || 1} · ${def.rarity.toUpperCase()} · ${def.slot !== 'none' ? def.slot.toUpperCase() : def.kind.toUpperCase()}${reqTag}</div>
           </div>
         </div>
         <div class="mic-foot">
@@ -291,54 +297,52 @@ export class MerchantsTabView {
     this.element.append(card);
   }
 
-  private renderRepairView(snap: MetaSnapshot, vendorId: string): void {
-    const vendor = this.backend.catalog.merchantById.get(vendorId)!;
+  private renderScrapView(snap: MetaSnapshot): void {
+    const armoryTier = snap.save.hideoutStations?.armory_bench ?? 1;
+    const scrapPct = Math.round(armoryBenchScrapBps(armoryTier) / 100);
     const card = el('div', 'meta-card merchant-body-card');
     card.append(
-      el('div', 'meta-card-head', `GEAR REPAIR · ${vendor.name.toUpperCase()}`),
-      el('div', 'meta-card-sub', 'Extracted gear loses 10 durability per raid. Repairing restores durability with -2 max durability wear.')
+      el('div', 'meta-card-head', `DIRECT GOLD SCRAP · ARMORY BENCH T${armoryTier} (${scrapPct}% RETURN)`),
+      el('div', 'meta-card-sub', 'Gear uses Death-Only Lives (zero repair decay). Scrap unwanted gear directly into clean Gold.')
     );
 
-    const repairables: Array<{ loc: string; label: string; inst: MetaItemInstance }> = [];
+    const scrappable: Array<{ loc: string; label: string; inst: MetaItemInstance }> = [];
     for (const slot of WORN_SLOT_ORDER) {
       const inst = snap.save.worn[slot];
-      if (inst && (vendor.deals.includes(inst.id) || vendor.stock.includes(inst.id))) {
-        const rep = computeRepairCost(this.backend.catalog, inst);
-        if (rep.canRepair) repairables.push({ loc: `worn:${slot}`, label: `Worn (${slot})`, inst });
+      if (inst && computeScrapGold(this.backend.catalog, snap.save, inst).canScrap) {
+        scrappable.push({ loc: `worn:${slot}`, label: `Worn (${slot})`, inst });
       }
     }
     snap.save.stash.forEach((inst, idx) => {
-      if (inst && (vendor.deals.includes(inst.id) || vendor.stock.includes(inst.id))) {
-        const rep = computeRepairCost(this.backend.catalog, inst);
-        if (rep.canRepair) repairables.push({ loc: `stash:${idx}`, label: `Stash #${idx + 1}`, inst });
+      if (inst && computeScrapGold(this.backend.catalog, snap.save, inst).canScrap) {
+        scrappable.push({ loc: `stash:${idx}`, label: `Vault #${idx + 1}`, inst });
       }
     });
 
-    if (repairables.length === 0) {
-      card.append(el('div', 'loot-empty', `No damaged ${vendor.specialty} gear needs repair right now.`));
+    if (scrappable.length === 0) {
+      card.append(el('div', 'loot-empty', 'No scrappable gear found in Vault or worn slots.'));
       this.element.append(card);
       return;
     }
 
     const list = el('div', 'barter-list');
-    for (const item of repairables) {
+    for (const item of scrappable) {
       const def = this.backend.catalog.items.get(item.inst.id);
-      const rep = computeRepairCost(this.backend.catalog, item.inst);
-      const canAfford = snap.save.gold >= rep.cost;
+      const scrap = computeScrapGold(this.backend.catalog, snap.save, item.inst);
+      const pips = `${'●'.repeat(scrap.livesRemaining)}${'○'.repeat(Math.max(0, scrap.maxLives - scrap.livesRemaining))}`;
       const row = el('div', 'barter-row');
       row.innerHTML = `
         <div class="barter-give">
           <span class="mic-glyph">${itemGlyph(def)}</span>
           <div>
             <div class="mic-name">${def?.name ?? item.inst.id} <span class="slot-tag">${item.label}</span></div>
-            <div class="mic-sub">Durability ${rep.current}/${rep.max} → ${rep.nextMax}/${rep.nextMax}</div>
+            <div class="mic-sub">Durability Lives ${pips} (${scrap.livesRemaining}/${scrap.maxLives})</div>
           </div>
         </div>
       `;
-      const btn = el('button', `pill-btn${canAfford ? ' active' : ''}`, `Repair (${rep.cost}g)`);
+      const btn = el('button', 'pill-btn active', `Scrap (+${scrap.gold}g)`);
       btn.type = 'button';
-      btn.disabled = !canAfford;
-      btn.addEventListener('click', () => this.backend.repairWithMerchant(vendorId, item.loc));
+      btn.addEventListener('click', () => this.backend.scrapItem(item.loc));
       row.append(btn);
       list.append(row);
     }

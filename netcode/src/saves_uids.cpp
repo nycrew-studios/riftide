@@ -1,8 +1,5 @@
 // Item instance ids in the saves (#1994, net/saves.h's FileSaveStore::next_uid): every item a save holds has an account
-// uid, 1 to combat::kRaidUid - 1, unique across the saves directory. An item without one (new: a merchant's sale, a
-// starting kit, a split's part, a market part) or with a raid's (minted in a raid, kRaidUid and up) gets a fresh one
-// when its save is written. The counter is the largest uid in the saves and the market, found the first time one is
-// needed: the lobby is the only writer, and a uid handed out but never written is simply skipped.
+// uid, 1 to combat::kRaidUid - 1, unique across the saves directory.
 #include "net/durability.h"
 #include "net/market.h"
 #include "net/saves.h"
@@ -22,7 +19,6 @@ namespace {
 
 using json = nlohmann::json;
 
-// The largest uid any object in `v` holds under "uid", below kRaidUid.
 uint32_t max_uid(const json &v) {
 	uint32_t best = 0;
 	if (v.is_object()) {
@@ -41,7 +37,6 @@ uint32_t max_uid(const json &v) {
 	return best;
 }
 
-// Calls `f` on every item of a list (an object with an "id"; null slots skipped).
 template <typename F>
 void each_in_list(json &list, F &&f) {
 	if (!list.is_array()) {
@@ -54,7 +49,6 @@ void each_in_list(json &list, F &&f) {
 	}
 }
 
-// Calls `f` on every item of a kit {worn: {slot: item}, bag: [item]}.
 template <typename F>
 void each_in_kit(json &kit, F &&f) {
 	if (!kit.is_object()) {
@@ -75,10 +69,19 @@ void each_in_kit(json &kit, F &&f) {
 } // namespace
 
 bool save_detail::item_extras_ok(const json &v) {
-	if (v.size() != 2u + v.contains("count") + v.contains("uid") + v.contains("dur")) {
+	const size_t expected = 2u + v.contains("count") + v.contains("uid") + v.contains("dur") +
+			v.contains("lives_remaining") + v.contains("max_lives") + v.contains("extracted") +
+			v.contains("rarity") + v.contains("perks") + v.contains("mythic_passive_id") +
+			v.contains("safe_pocket_recovered") + v.contains("origin");
+	if (v.size() != expected) {
 		return false;
 	}
-	return (!v.contains("uid") || uid_ok(v["uid"])) && (!v.contains("dur") || durability_ok(v["dur"]));
+	return (!v.contains("uid") || uid_ok(v["uid"])) && (!v.contains("dur") || durability_ok(v["dur"])) &&
+			(!v.contains("extracted") || v["extracted"].is_boolean()) &&
+			(!v.contains("safe_pocket_recovered") || v["safe_pocket_recovered"].is_boolean()) &&
+			(!v.contains("lives_remaining") || (v["lives_remaining"].is_number_integer() && v["lives_remaining"] >= 0 && v["lives_remaining"] <= 4)) &&
+			(!v.contains("max_lives") || (v["max_lives"].is_number_integer() && v["max_lives"] >= 3 && v["max_lives"] <= 4)) &&
+			(!v.contains("rarity") || (v["rarity"].is_number_integer() && v["rarity"] >= 1 && v["rarity"] <= 5));
 }
 
 bool save_detail::uid_ok(const json &v) {
@@ -103,7 +106,7 @@ uint32_t FileSaveStore::next_uid() const {
 		}
 		uids_scanned_ = true;
 	}
-	last_uid_ = last_uid_ + 1 < combat::kRaidUid ? last_uid_ + 1 : 1; // 2^31 items a season before it wraps
+	last_uid_ = last_uid_ + 1 < combat::kRaidUid ? last_uid_ + 1 : 1;
 	return last_uid_;
 }
 
@@ -125,6 +128,13 @@ void save_detail::stamp_uids(const FileSaveStore &store, const SaveRules &rules,
 	}
 	if (save.contains("escrow") && save["escrow"].is_object() && save["escrow"].contains("kit")) {
 		each_in_kit(save["escrow"]["kit"], stamp);
+	}
+	if (save.contains("classes") && save["classes"].is_object()) {
+		for (auto &[cid, cls] : save["classes"].items()) {
+			if (cls.is_object()) {
+				each_in_kit(cls, stamp);
+			}
+		}
 	}
 }
 

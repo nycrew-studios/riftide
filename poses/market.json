@@ -1,7 +1,14 @@
 {
   "schema": 1,
   "notes": "The player market (#1794; docs/areas/items-market.md, decided 2026-11-21 and 2026-11-22; docs/design/economy-plan.md 4.8). Read by the server's market rules (#1798) and the menu, never by the sim. min_level: a character's level from which every market request is taken (lower is refused). min_price and max_price: a listing's price per unit, gold. Fees, paid from gold up front when listing and never refunded: max(min_fee, floor(price x count x fee_permille / 1000)), plus floor(excess x overprice_fee_permille / 1000) on the part of price x count above overprice_threshold x the item's value x count. listing_slots: listings a character holds at once. listing_hours: how long a listing stays up before it expires to the seller's mailbox. mailbox_days: how long a mailbox entry is kept; mailbox_warn_days: how long before that the menu warns. Run Through (#1796) is the sim's: poses/raid.json run_through. An item marked market: false in items.json is never listed (keys, quest relics, developer gear). Every number here is the plan's; tune from the journal (make econ-report).",
-  "min_level": 10,
+  "min_level": 1,
+  "require_verified_raider": true,
+  "require_extracted": true,
+  "trade_post_tiers": [
+    {"tier": 1, "listing_slots": 2, "tax_bps": 1500},
+    {"tier": 2, "listing_slots": 5, "tax_bps": 1000},
+    {"tier": 3, "listing_slots": 10, "tax_bps": 600}
+  ],
   "min_price": 1,
   "max_price": 1000000,
   "overprice_threshold": 4,

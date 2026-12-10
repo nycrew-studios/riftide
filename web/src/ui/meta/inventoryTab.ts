@@ -1,3 +1,4 @@
+import { computeScrapGold, isItemExtracted, itemLivesOf } from '../../meta/rules';
 import {
   WORN_SLOT_ORDER,
   type MetaBackend,
@@ -14,6 +15,7 @@ import {
 import type { ItemTooltipHost } from '../itemTooltip';
 import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import { UI_ICONS } from '../icons';
+import { buildHeroSwitcherBar } from './heroSwitcher';
 
 type StashFilterId = 'all' | 'weapons' | 'armour' | 'supplies' | 'valuables';
 
@@ -71,6 +73,13 @@ export class InventoryTabView {
     const wornItem = wornSlot && snap.save.worn[wornSlot];
     const compareDef =
       wornItem && wornItem.id !== inst.id ? this.backend.catalog.items.get(wornItem.id) : undefined;
+    const extracted = isItemExtracted(inst);
+    const hasLives = Boolean(def && (def.kind === 'weapon' || def.kind === 'armour'));
+    const lives = hasLives ? itemLivesOf(inst, def) : null;
+    const pips = lives ? `${'●'.repeat(lives.livesRemaining)}${'○'.repeat(Math.max(0, lives.maxLives - lives.livesRemaining))}` : '';
+    const badgeText = hasLives
+      ? `${pips}${extracted ? ' EXT' : ''}`.trim()
+      : extracted ? 'EXT' : undefined;
     return {
       loc,
       empty: false,
@@ -84,14 +93,15 @@ export class InventoryTabView {
       count: inst.count,
       maxStack: def?.stack ?? 1,
       massG: def?.massG ?? 500,
-      fir: inst.fir,
-      dur: inst.dur,
+      fir: extracted,
+      dur: lives ? [lives.livesRemaining, lives.maxLives] : inst.dur,
       def,
       compareDef,
       revealed: true,
       safePocket: opts.safePocket,
       dimmed: opts.dimmed,
       selected: this.selectedLoc === loc,
+      badgeText,
       hint: opts.hint,
     };
   }
@@ -163,12 +173,29 @@ export class InventoryTabView {
     const usedStash = snap.save.stash.filter(Boolean).length;
 
     const stashHead = el('div', 'meta-card-head-row');
-    stashHead.append(el('span', 'meta-card-head', `STASH (${usedStash} / ${snap.stashCapacity})`));
-    const sortStashBtn = el('button', 'pill-btn', 'Sort Stash');
+    stashHead.append(el('span', 'meta-card-head', `SHARED VAULT (${usedStash} / ${snap.stashCapacity})`));
+    const headActions = el('div', 'inv-head-actions');
+    if (this.selectedLoc) {
+      const selInst = this.resolveLoc(snap, this.selectedLoc);
+      const scrapInfo = selInst ? computeScrapGold(this.backend.catalog, snap.save, selInst) : null;
+      if (scrapInfo?.canScrap) {
+        const scrapBtn = el('button', 'pill-btn active', `Scrap Selected (+${scrapInfo.gold}g)`);
+        scrapBtn.type = 'button';
+        scrapBtn.id = 'inv-scrap-selected-btn';
+        scrapBtn.addEventListener('click', () => {
+          const target = this.selectedLoc;
+          this.selectedLoc = null;
+          if (target) this.backend.scrapItem(target);
+        });
+        headActions.append(scrapBtn);
+      }
+    }
+    const sortStashBtn = el('button', 'pill-btn', 'Sort Vault');
     sortStashBtn.type = 'button';
     sortStashBtn.id = 'sort-stash-btn';
     sortStashBtn.addEventListener('click', () => this.backend.sortContainer('stash'));
-    stashHead.append(sortStashBtn);
+    headActions.append(sortStashBtn);
+    stashHead.append(headActions);
     stashCard.append(stashHead);
 
     // Filter chips
@@ -243,6 +270,7 @@ export class InventoryTabView {
 
     // RIGHT COLUMN: Top = Paper-Doll + Stats; Bottom = Bag Grid + Safe Pocket
     const rightCol = el('div', 'inv-right-col');
+    rightCol.append(buildHeroSwitcherBar(this.backend, snap));
 
     const topRow = el('div', 'inv-char-row');
     const dollCard = el('div', 'meta-card inv-doll-card');
@@ -319,15 +347,16 @@ export class InventoryTabView {
     bagCard.append(bagHead);
 
     const bagGrid = el('div', 'inv-grid hub-bag-grid');
+    const safeCount = Math.max(1, Math.min(3, snap.save.safePocketSlots || 1));
     const displayBagSlots = Math.min(snap.save.bag.length, 40);
     for (let i = 0; i < displayBagSlots; i++) {
       const inst = snap.save.bag[i] ?? null;
-      const isSafe = i === 0;
+      const isSafe = i < safeCount;
       const tile = this.instanceToTile(`bag:${i}`, inst, snap, {
         safePocket: isSafe,
         hint: isSafe
-          ? 'Safe Pocket (Slot 0): Valuables & keys stored here are kept on death'
-          : 'Taken into next raid · Right-click to move back to Stash · Alt-click to Split',
+          ? `Safe Pocket (Slot ${i}): Protected on death (weapons/armor prohibited; strips Extracted tag)`
+          : 'Auto-deposits to Shared Vault on Hero switch · Alt-click to Split',
       });
       bagGrid.append(
         createItemTile(tile, {
@@ -343,5 +372,13 @@ export class InventoryTabView {
     rightCol.append(topRow, bagCard);
     layout.append(stashCard, rightCol);
     this.element.append(layout);
+  }
+
+  private resolveLoc(snap: MetaSnapshot, loc: string): MetaItemInstance | null {
+    const [kind, rest] = loc.split(':');
+    if (kind === 'stash') return snap.save.stash[Number(rest)] ?? null;
+    if (kind === 'bag') return snap.save.bag[Number(rest)] ?? null;
+    if (kind === 'worn') return snap.save.worn[rest as WornSlotName] ?? null;
+    return null;
   }
 }

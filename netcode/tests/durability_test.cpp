@@ -1,7 +1,9 @@
-// #1995, durability and repairs (net/durability.h): an extraction wears each worn weapon and armour piece by
-// wear_per_raid and nothing in the bag, never the free kit; a repair costs ceil(value x 6 x points / 1000), restores to
-// the maximum and lowers it by 2; a broken worn item refuses the ready; a listed item sells as worn as it is; an item
-// taken from another player's kit in the same raid keeps the wear it had.
+// Epic 9 Death-Only Durability Lives & direct Gold scrapping (net/durability.h):
+// - Zero wear on combat or successful extraction.
+// - Items start with 3 lives (T1..T3) or 4 lives (T4..T5); free starter gear (value 0) never wears.
+// - Wearer elimination decrements 1 life; hitting 0 lives shatters directly into Gold scrap (not lootable).
+// - Squadmate recovery preserves decremented lives without adding extraction wear.
+// - Direct Gold scrapping replaces legacy repair decay.
 #include "net/account.h"
 #include "net/durability.h"
 #include "net/market.h"
@@ -52,12 +54,12 @@ struct Durability : ::testing::Test {
 		const SaveField &f = rules.fields[rules.kit];
 		return static_cast<uint32_t>(std::find(f.worn.begin(), f.worn.end(), worn) - f.worn.begin());
 	}
-	// `name` with an arming sword (worn to `sword`), a ringmail coif and a leather cap in the bag, at 10000 gold.
 	void make(const std::string &name, const json &sword_dur) {
 		store->open(name);
 		json save = read(name);
 		save["gold"] = 10000;
 		save["level"] = 10;
+		save["verified_raider"] = 1;
 		save["kit"]["worn"]["weapon"] = json{{"id", "arming_sword"}, {"fir", false}};
 		if (!sword_dur.is_null()) {
 			save["kit"]["worn"]["weapon"]["dur"] = sword_dur;
@@ -65,9 +67,8 @@ struct Durability : ::testing::Test {
 		save["kit"]["worn"]["head"] = json{{"id", "ringmail_coif"}, {"fir", false}};
 		save["kit"]["bag"] = json::array({json{{"id", "leather_cap"}, {"fir", false}}});
 		write(name, save);
-		store->open(name); // a write: every item gets its uid
+		store->open(name);
 	}
-	// Escrows `name` for `raid`, then settles the given home items (worn ones by slot name, bag ones by "bag").
 	void raid(const std::string &name, uint32_t raid_id, const std::string &outcome,
 			const std::vector<std::pair<std::string, json>> &home) {
 		SavedKit kit;
@@ -77,7 +78,7 @@ struct Durability : ::testing::Test {
 		uint32_t bag = 0;
 		for (const auto &[where, item] : home) {
 			const uint32_t at = where == "bag" ? static_cast<uint32_t>(combat::kWornSlots) + bag++ : slot(where);
-			items.push_back({at, {item["id"].get<std::string>(), false, 1, item.value("uid", 0u)}});
+			items.push_back({at, {item["id"].get<std::string>(), item.value("fir", false), 1, item.value("uid", 0u)}});
 		}
 		SettledXp xp;
 		ASSERT_TRUE(store->settle(raid_id, ResultLine{name, outcome, 600, items, 0, "", {}}, xp, err)) << err;
@@ -89,65 +90,72 @@ struct Durability : ::testing::Test {
 	std::unique_ptr<FileSaveStore> store;
 };
 
-TEST_F(Durability, AnExtractionWearsWhatWasWornAndNothingElse) {
-	make("ana", json());
+TEST_F(Durability, ExtractionTakesZeroLivesWhileDeathDropsOneOrShatters) {
+	make("ana", json::array({3, 3}));
 	const json kit = read("ana")["kit"];
-	ASSERT_TRUE(kit["worn"]["head"].is_object()) << kit.dump();
 	raid("ana", 1, "extracted", {{"weapon", kit["worn"]["weapon"]}, {"head", kit["worn"]["head"]}, {"bag", kit["bag"][0]}});
-	const json ana = read("ana");
-	EXPECT_EQ(ana["kit"]["worn"]["weapon"]["dur"], json::array({90, 100}));
-	EXPECT_EQ(ana["kit"]["worn"]["head"]["dur"], json::array({90, 100}));
-	EXPECT_FALSE(ana["stash"][0].contains("dur")) << "the bag's cap was not worn";
-	EXPECT_FALSE(wears(rules.account.durability, "weapon", 0)) << "the free kit (value 0) never wears";
-	EXPECT_FALSE(wears(rules.account.durability, "potion", 35));
+	const json after_extract = read("ana");
+	EXPECT_EQ(after_extract["kit"]["worn"]["weapon"]["dur"], json::array({3, 3})) << "0 wear on extract";
+	EXPECT_FALSE(after_extract["stash"][0].contains("dur")) << "bag item takes 0 wear";
+	EXPECT_FALSE(wears(rules.account.durability, "weapon", 0)) << "free starter never wears";
+
+	// On death with 1 life remaining -> shatters into Gold scrap instead of dropping with lives > 0.
+	make("bea", json::array({1, 3}));
+	const json bea_sword = read("bea")["kit"]["worn"]["weapon"];
+	const int64_t expected_shatter = (rules.account.items.at("arming_sword").value * 50) / 100;
+	raid("bea", 2, "died", {});
+	const json after_death = read("bea");
+	EXPECT_EQ(after_death["last_raid"]["lost_dur"][std::to_string(bea_sword["uid"].get<uint32_t>())], json::array({0, 3}));
+	EXPECT_EQ(after_death["last_raid"]["shatter_gold"], expected_shatter);
+	EXPECT_EQ(after_death["gold"], 10000 + expected_shatter);
 }
 
-TEST_F(Durability, ARepairCostsItsPointsAndLowersTheMaximum) {
-	make("ana", json::array({70, 100}));
+TEST_F(Durability, DirectGoldScrappingReplacesLegacyRepairDecay) {
+	make("ana", json::array({2, 3}));
+	EXPECT_EQ(op("ana", "repair", {{"vendor", "garran_flint"}, {"from", "worn:weapon"}}),
+			"Gear has no repair decay — scrap unwanted gear for Gold.");
 	const int64_t value = rules.account.items.at("arming_sword").value;
-	EXPECT_EQ(op("ana", "repair", {{"vendor", "hob_tallow"}, {"from", "worn:weapon"}}), "This merchant does not deal in that.");
-	ASSERT_EQ(op("ana", "repair", {{"vendor", "garran_flint"}, {"from", "worn:weapon"}}), "");
+	const int64_t expected_scrap = scrap_gold_value(value, 2, 3, 1);
+	ASSERT_EQ(op("ana", "scrap", {{"from", "worn:weapon"}}), "");
 	const json ana = read("ana");
-	EXPECT_EQ(ana["kit"]["worn"]["weapon"]["dur"], json::array({98, 98}));
-	EXPECT_EQ(ana["gold"], 10000 - (value * 6 * 30 + 999) / 1000);
-	EXPECT_EQ(op("ana", "repair", {{"vendor", "garran_flint"}, {"from", "worn:weapon"}}), "It needs no repair.");
-	EXPECT_EQ(op("ana", "repair", {{"vendor", "garran_flint"}, {"from", "worn:head"}}), "It needs no repair.");
+	EXPECT_TRUE(ana["kit"]["worn"]["weapon"].is_null());
+	EXPECT_EQ(ana["gold"], 10000 + expected_scrap);
 }
 
-TEST_F(Durability, ABrokenWornItemRefusesTheReady) {
-	make("ana", json::array({0, 90}));
-	EXPECT_EQ(store->ready_refusal("ana"), "Arming sword is broken: repair it at a merchant.");
-	ASSERT_EQ(op("ana", "repair", {{"vendor", "garran_flint"}, {"from", "worn:weapon"}}), "");
+TEST_F(Durability, AShatteredWornItemRefusesTheReady) {
+	make("ana", json::array({0, 3}));
+	EXPECT_EQ(store->ready_refusal("ana"), "Arming sword is shattered (0 lives): scrap or replace it.");
+	ASSERT_EQ(op("ana", "scrap", {{"from", "worn:weapon"}}), "");
 	EXPECT_EQ(store->ready_refusal("ana"), "");
 }
 
-TEST_F(Durability, AListedItemSellsAsWornAsItIs) {
+TEST_F(Durability, AListedItemPreservesLivesAcrossMarket) {
 	make("ana", json());
 	make("bea", json());
 	json ana = read("ana");
-	ana["stash"] = json::array({json{{"id", "arming_sword"}, {"fir", true}, {"dur", json::array({40, 96})}}});
+	ana["stash"] = json::array({json{{"id", "arming_sword"}, {"fir", true}, {"extracted", true}, {"dur", json::array({2, 3})}}});
 	write("ana", ana);
 	store->open("ana");
 	ASSERT_EQ(op("ana", "market_list", {{"from", "stash:0"}, {"price", 200}}), "");
 	const uint64_t id = store->market()->listings.back().id;
 	ASSERT_EQ(op("bea", "market_buy", {{"listing", id}, {"count", 1}, {"price_seen", 200}}), "");
 	ASSERT_EQ(op("bea", "market_claim", json::object()), "");
-	EXPECT_EQ(read("bea")["stash"][0]["dur"], json::array({40, 96}));
-	EXPECT_TRUE(store->market()->durability.empty()) << "claimed: forgotten";
+	EXPECT_EQ(read("bea")["stash"][0]["dur"], json::array({2, 3}));
+	EXPECT_TRUE(store->market()->durability.empty());
 }
 
-TEST_F(Durability, AnItemTakenFromAnotherPlayerKeepsItsWear) {
-	make("ana", json::array({50, 94}));
+TEST_F(Durability, AnItemTakenFromFallenPlayerReflectsDeathLifeLoss) {
+	make("ana", json::array({3, 3}));
 	make("bea", json());
 	const json sword = read("ana")["kit"]["worn"]["weapon"];
 	SavedKit kit;
 	std::string err;
 	ASSERT_TRUE(store->escrow("ana", 7, kit, err)) << err;
-	raid("bea", 7, "extracted", {{"weapon", sword}}); // ana still in the raid: her escrow has it
-	EXPECT_EQ(read("bea")["kit"]["worn"]["weapon"]["dur"], json::array({40, 94}));
 	SettledXp xp;
 	ASSERT_TRUE(store->settle(7, ResultLine{"ana", "died", 600, {}, 0, "", {}}, xp, err)) << err;
-	EXPECT_EQ(read("ana")["last_raid"]["lost_dur"][std::to_string(sword["uid"].get<uint32_t>())], json::array({50, 94}));
+	EXPECT_EQ(read("ana")["last_raid"]["lost_dur"][std::to_string(sword["uid"].get<uint32_t>())], json::array({2, 3}));
+	raid("bea", 7, "extracted", {{"weapon", sword}});
+	EXPECT_EQ(read("bea")["kit"]["worn"]["weapon"]["dur"], json::array({2, 3})) << "keeps ana's post-death lives";
 }
 
 } // namespace

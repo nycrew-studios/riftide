@@ -234,10 +234,10 @@ TEST_F(MarketJourney, OneCharacterThroughTheWholeMarket) {
 		write("bea", b);
 	}
 	const int64_t price = 300;
-	const int64_t fee = std::max<int64_t>(M.min_fee, price * M.fee_permille / 1000);
+	const int64_t expected_net = price - trade_post_tax_gold(M, price, 1);
 	const int64_t before_list = gold("ana");
 	ASSERT_EQ(op("ana", "market_list", {{"from", "stash:" + std::to_string(stash_slot_of("ana", "gilded_seal"))}, {"price", price}}), "");
-	EXPECT_EQ(before_list - gold("ana"), fee);
+	EXPECT_EQ(gold("ana"), before_list);
 	const uint64_t listing = store->market()->listings.back().id;
 	const int64_t bea_before = gold("bea");
 	EXPECT_NE(op("bea", "market_buy", {{"listing", listing}, {"count", 1}, {"price_seen", price - 1}}), "") << "a stale price";
@@ -246,7 +246,7 @@ TEST_F(MarketJourney, OneCharacterThroughTheWholeMarket) {
 	const int64_t ana_before_claim = gold("ana");
 	ASSERT_EQ(op("ana", "market_claim", json::object()), "");
 	EXPECT_EQ(bea_before - gold("bea"), price);
-	EXPECT_EQ(gold("ana") - ana_before_claim, price);
+	EXPECT_EQ(gold("ana") - ana_before_claim, expected_net);
 	EXPECT_EQ(count_in_stash("bea", "gilded_seal"), 1);
 	EXPECT_EQ(count_in_stash("ana", "gilded_seal"), 0);
 	const json bea_save = read("bea");

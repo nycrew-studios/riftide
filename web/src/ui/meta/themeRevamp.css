@@ -352,3 +352,201 @@ html.reduced-motion *::after {
   transition-duration: 0.001ms !important;
   animation-duration: 0.001ms !important;
 }
+
+/* Epic 9: 1-Click Hero Switcher, Sanctuary Hideout, Extracted Badges & Durability Lives */
+.hero-switch-bar {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(16, 15, 22, 0.88);
+  border: 1px solid rgba(217, 174, 95, 0.28);
+}
+
+.hero-switch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.hero-switch-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hero-switch-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(25, 24, 34, 0.86);
+  border: 1px solid rgba(217, 174, 95, 0.24);
+  color: var(--parchment, #f2e8d5);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.hero-switch-btn.active {
+  border-color: var(--brass-bright, #e6c278);
+  background: rgba(217, 174, 95, 0.16);
+}
+
+.hero-switch-btn .hsb-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hero-switch-btn .hsb-meta strong {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hero-switch-btn .hsb-lv {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--brass-bright, #e6c278);
+}
+
+.hero-switch-btn .hsb-meta small {
+  font-size: 10px;
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.charter-guarantee-chip {
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(84, 170, 118, 0.14);
+  border: 1px solid rgba(84, 170, 118, 0.35);
+  color: #a9ecc2;
+}
+
+.extracted-badge {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(76, 175, 116, 0.2);
+  border: 1px solid rgba(76, 175, 116, 0.45);
+  color: #9be7ba;
+  vertical-align: middle;
+}
+
+.dur-lives-pips {
+  display: inline-block;
+  font-size: 10px;
+  color: #e6c278;
+  margin-left: 4px;
+}
+
+.meta-sanctuary-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sanctuary-split {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.4fr);
+  gap: 12px;
+}
+
+.sanctuary-moves-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.sanctuary-move-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(22, 21, 30, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.smr-key {
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(217, 174, 95, 0.16);
+  color: #e6c278;
+}
+
+.smr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.sanctuary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.sanctuary-station-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(18, 17, 25, 0.82);
+  border: 1px solid rgba(217, 174, 95, 0.22);
+}
+
+.ssc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.station-pip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 2px;
+  border: 1px solid #d9ae5f;
+}
+
+.station-pip.filled {
+  background: #d9ae5f;
+}
+
+.ssc-benefit {
+  font-size: 11px;
+  opacity: 0.85;
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .hero-switch-row,
+  .sanctuary-split,
+  .sanctuary-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,14 +1,21 @@
+import { canListItemOnMarket } from '../shared/phase1Contract';
 import {
-  computeMarketFee,
-  computeRepairCost,
+  computeScrapGold,
   computeVendorLoyalty,
   currentUtcDay,
+  hideoutStationUpgradeCost,
+  isItemExtracted,
+  itemLivesOf,
   quoteVendorItem,
   stashCapacityFor,
+  tradePostRulesForTier,
+  tradePostTaxGold,
+  wardShrineSafePocketSlots,
 } from './rules';
 import type { PersistedMetaBlob } from './localSettlement';
 import type {
   ContractStateEntry,
+  HideoutStationId,
   MarketMailboxEntry,
   MetaActionResult,
   MetaCatalog,
@@ -34,12 +41,12 @@ export function localBuyFromMerchant(ctx: LocalEconomyOpsContext, vendorId: stri
   const q = quoteVendorItem(ctx.catalog, ctx.state.save, vendorId, itemId);
   if (!q.canBuy) return ctx.fail(q.reason ?? 'Cannot buy this item.');
   if (ctx.state.save.gold < q.buy) return ctx.fail(`Not enough gold (need ${q.buy}g).`);
-  const inst = ctx.makeItem(itemId, 1, false);
+  const inst: MetaItemInstance = { ...ctx.makeItem(itemId, 1, false), extracted: false, origin: 'merchant' };
   if (!ctx.addItemToStash(inst)) return ctx.fail('Stash is full.');
   ctx.state.save.gold -= q.buy;
   ctx.state.save.spent[vendorId] = (ctx.state.save.spent[vendorId] ?? 0) + q.buy;
   const name = ctx.catalog.items.get(itemId)?.name ?? itemId;
-  return ctx.ok(`Bought ${name} for ${q.buy}g.`);
+  return ctx.ok(`Bought ${name} for ${q.buy}g (Merchant gear is non-Extracted).`);
 }
 
 export function localSellToMerchant(ctx: LocalEconomyOpsContext, vendorId: string, fromLoc: string): MetaActionResult {
@@ -57,25 +64,28 @@ export function localSellToMerchant(ctx: LocalEconomyOpsContext, vendorId: strin
   return ctx.ok(`Sold ${name}${inst.count > 1 ? ` ×${inst.count}` : ''} for ${payout}g.`);
 }
 
+export function localScrapItem(ctx: LocalEconomyOpsContext, fromLoc: string): MetaActionResult {
+  const inst = ctx.getSlot(fromLoc);
+  if (!inst) return ctx.fail('Nothing there to scrap.');
+  const res = computeScrapGold(ctx.catalog, ctx.state.save, inst);
+  if (!res.canScrap) return ctx.fail('Starter and worthless items yield no Gold scrap.');
+  ctx.setSlot(fromLoc, null);
+  ctx.state.save.gold += res.gold;
+  const name = ctx.catalog.items.get(inst.id)?.name ?? inst.id;
+  return ctx.ok(`Scrapped ${name} directly into +${res.gold}g!`);
+}
+
 export function localBarterWithMerchant(ctx: LocalEconomyOpsContext, vendorId: string, barterIndex: number): MetaActionResult {
   const vendor = ctx.catalog.merchantById.get(vendorId);
   const barter = vendor?.barter[barterIndex];
   if (!vendor || !barter) return ctx.fail('Barter offer not found.');
   const loyalty = computeVendorLoyalty(ctx.catalog, ctx.state.save, vendorId);
-  if (loyalty.level < barter.loyalty) {
-    return ctx.fail(`Requires Loyalty ${barter.loyalty} with ${vendor.name}.`);
-  }
-  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades);
+  if (loyalty.level < barter.loyalty) return ctx.fail(`Requires Loyalty ${barter.loyalty} with ${vendor.name}.`);
+  const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
   for (const req of barter.takes) {
     let have = 0;
-    for (let i = 0; i < cap; i++) {
-      const it = ctx.state.save.stash[i];
-      if (it && it.id === req.id) have += it.count;
-    }
-    if (have < req.count) {
-      const name = ctx.catalog.items.get(req.id)?.name ?? req.id;
-      return ctx.fail(`Need ${req.count}× ${name} in Stash (have ${have}).`);
-    }
+    for (let i = 0; i < cap; i++) if (ctx.state.save.stash[i]?.id === req.id) have += ctx.state.save.stash[i]!.count;
+    if (have < req.count) return ctx.fail(`Need ${req.count}× ${ctx.catalog.items.get(req.id)?.name ?? req.id} in Stash (have ${have}).`);
   }
   for (const req of barter.takes) {
     let need = req.count;
@@ -89,26 +99,58 @@ export function localBarterWithMerchant(ctx: LocalEconomyOpsContext, vendorId: s
       }
     }
   }
-  const reward = ctx.makeItem(barter.gives, 1, false);
+  const reward: MetaItemInstance = { ...ctx.makeItem(barter.gives, 1, false), extracted: false, origin: 'merchant' };
   if (!ctx.addItemToStash(reward)) return ctx.fail('Stash is full.');
-  const name = ctx.catalog.items.get(barter.gives)?.name ?? barter.gives;
-  return ctx.ok(`Bartered for ${name}!`);
+  return ctx.ok(`Bartered for ${ctx.catalog.items.get(barter.gives)?.name ?? barter.gives}!`);
 }
 
-export function localRepairWithMerchant(ctx: LocalEconomyOpsContext, vendorId: string, loc: string): MetaActionResult {
-  const vendor = ctx.catalog.merchantById.get(vendorId);
-  const inst = ctx.getSlot(loc);
-  if (!vendor || !inst) return ctx.fail('Item not found.');
-  if (!vendor.deals.includes(inst.id) && !vendor.stock.includes(inst.id)) {
-    return ctx.fail(`${vendor.name} cannot repair that gear.`);
+export function localRepairWithMerchant(_ctx: LocalEconomyOpsContext, _vendorId: string, _loc: string): MetaActionResult {
+  return _ctx.fail('Gear uses Death-Only Lives — scrap unwanted gear directly for Gold.');
+}
+
+export function localUpgradeHideoutStation(ctx: LocalEconomyOpsContext, stationId: HideoutStationId): MetaActionResult {
+  const stations = ctx.state.save.hideoutStations;
+  const curTier = stations[stationId] ?? 1;
+  if (curTier >= 3) return ctx.fail('Station already at Tier 3.');
+  const nextTier = curTier + 1;
+  const cost = hideoutStationUpgradeCost(stationId, nextTier);
+  if (ctx.state.save.gold < cost) return ctx.fail(`Need ${cost}g to upgrade ${stationId.replace(/_/g, ' ')}.`);
+  ctx.state.save.gold -= cost;
+  stations[stationId] = nextTier;
+  if (stationId === 'ward_shrine') {
+    ctx.state.save.safePocketSlots = wardShrineSafePocketSlots(nextTier);
   }
-  const rep = computeRepairCost(ctx.catalog, inst);
-  if (!rep.canRepair) return ctx.fail('Item does not need repair.');
-  if (ctx.state.save.gold < rep.cost) return ctx.fail(`Need ${rep.cost}g to repair.`);
-  ctx.state.save.gold -= rep.cost;
-  inst.dur = [rep.nextMax, rep.nextMax];
-  const name = ctx.catalog.items.get(inst.id)?.name ?? inst.id;
-  return ctx.ok(`Repaired ${name} (${rep.nextMax}/${rep.nextMax}) for ${rep.cost}g.`);
+  return ctx.ok(`Upgraded ${stationId.replace(/_/g, ' ')} to Tier ${nextTier}!`);
+}
+
+export function localDispatchScoutMission(ctx: LocalEconomyOpsContext, durationHours: 2 | 8): MetaActionResult {
+  const cur = ctx.state.save.scoutDispatch;
+  if (cur?.active) return ctx.fail('Scout Roost team is already deployed.');
+  ctx.state.save.scoutDispatch = {
+    active: true,
+    durationHours,
+    completesAtMs: Date.now() + durationHours * 3600_000,
+  };
+  return ctx.ok(`Dispatched Scouts for ${durationHours}h (non-Market supplies on return).`);
+}
+
+export function localClaimScoutMission(ctx: LocalEconomyOpsContext): MetaActionResult {
+  const cur = ctx.state.save.scoutDispatch;
+  if (!cur?.active) return ctx.fail('No Scout mission in progress.');
+  if (Date.now() < cur.completesAtMs) return ctx.fail('Scout team has not returned yet.');
+  const tier = ctx.state.save.hideoutStations?.scout_roost ?? 1;
+  const rewards: MetaItemInstance[] =
+    cur.durationHours === 8
+      ? [
+          { ...ctx.makeItem('healing_potion', 2 + tier, false), extracted: false },
+          { ...ctx.makeItem('vision_flare', 2, false), extracted: false },
+        ]
+      : [{ ...ctx.makeItem('smoke_vial', 1 + tier, false), extracted: false }];
+  for (const r of rewards) {
+    if (!ctx.addItemToStash(r)) return ctx.fail('Vault full — make room to claim Scout Roost haul.');
+  }
+  ctx.state.save.scoutDispatch = { active: false, durationHours: 2, completesAtMs: 0 };
+  return ctx.ok('Claimed Scout Roost non-Market supplies!');
 }
 
 export function localRerollDailyContract(ctx: LocalEconomyOpsContext, slotIndex: number): MetaActionResult {
@@ -118,9 +160,7 @@ export function localRerollDailyContract(ctx: LocalEconomyOpsContext, slotIndex:
   const target = entries[slotIndex];
   if (!target) return ctx.fail('Contract slot not found.');
   if (target.completed || target.claimed) return ctx.fail('Cannot reroll a completed contract.');
-  if (ctx.state.save.gold < ctx.catalog.dailyRerollGold) {
-    return ctx.fail(`Need ${ctx.catalog.dailyRerollGold}g to reroll.`);
-  }
+  if (ctx.state.save.gold < ctx.catalog.dailyRerollGold) return ctx.fail(`Need ${ctx.catalog.dailyRerollGold}g to reroll.`);
   const activeIds = new Set(entries.map((e) => e.def.id));
   const replacement = ctx.catalog.dailyContracts.find((c) => !activeIds.has(c.id));
   if (!replacement) return ctx.fail('No alternative daily contract available.');
@@ -143,8 +183,7 @@ export function localClaimContract(ctx: LocalEconomyOpsContext, contractId: stri
 }
 
 export function localClaimVendorTask(ctx: LocalEconomyOpsContext, taskId: string): MetaActionResult {
-  const allTasks = Object.values(ctx.buildTaskEntries()).flat();
-  const entry = allTasks.find((t) => t.def.id === taskId);
+  const entry = Object.values(ctx.buildTaskEntries()).flat().find((t) => t.def.id === taskId);
   if (!entry) return ctx.fail('Task not found.');
   if (!entry.completed) return ctx.fail('Task objective not complete.');
   if (entry.claimed) return ctx.fail('Task already claimed.');
@@ -152,13 +191,16 @@ export function localClaimVendorTask(ctx: LocalEconomyOpsContext, taskId: string
   if (!ctx.addItemToStash(reward)) return ctx.fail('Stash is full — clear a slot to claim reward.');
   ctx.state.taskState[taskId] = { accepted: true, progress: entry.progress, claimed: true };
   ctx.state.save.rep[entry.def.vendor] = (ctx.state.save.rep[entry.def.vendor] ?? 0) + entry.def.rep;
-  const itemName = ctx.catalog.items.get(entry.def.item)?.name ?? entry.def.item;
-  return ctx.ok(`Claimed ${itemName} & +${entry.def.rep} Rep!`);
+  return ctx.ok(`Claimed ${ctx.catalog.items.get(entry.def.item)?.name ?? entry.def.item} & +${entry.def.rep} Rep!`);
+}
+
+function isMarketVerified(ctx: LocalEconomyOpsContext): boolean {
+  return Boolean(ctx.state.save.verifiedRaider || ctx.state.marketSandboxUnlocked);
 }
 
 function checkMarketAccess(ctx: LocalEconomyOpsContext): string | null {
-  if (ctx.state.save.level < ctx.catalog.market.minLevel && !ctx.state.marketSandboxUnlocked) {
-    return `Market unlocks at Level ${ctx.catalog.market.minLevel}.`;
+  if (ctx.catalog.market.requireVerifiedRaider !== false && !isMarketVerified(ctx)) {
+    return 'Verified Raider status required to use the Player Market.';
   }
   return null;
 }
@@ -184,14 +226,21 @@ export function localBuyMarketListing(ctx: LocalEconomyOpsContext, listingId: nu
     item: {
       id: listing.itemId,
       count: qty,
+      fir: false,
+      extracted: false,
+      origin: 'market',
+      livesRemaining: listing.livesRemaining,
+      maxLives: listing.maxLives,
       dur: listing.dur ? [...listing.dur] : undefined,
+      rarity: listing.rarity,
+      perks: listing.perks,
+      mythicPassiveId: listing.mythicPassiveId,
       uid: ctx.allocUid(),
     },
-    note: `Purchased from ${listing.seller} (${total}g)`,
+    note: `Purchased from ${listing.seller} (${total}g — bound/non-Extracted)`,
     createdAtMs: Date.now(),
   });
-  const name = ctx.catalog.items.get(listing.itemId)?.name ?? listing.itemId;
-  return ctx.ok(`Bought ${name} ×${qty} — delivered to Mailbox.`);
+  return ctx.ok(`Bought ${ctx.catalog.items.get(listing.itemId)?.name ?? listing.itemId} ×${qty} — delivered to Mailbox.`);
 }
 
 export function localListStashItem(
@@ -202,40 +251,58 @@ export function localListStashItem(
 ): MetaActionResult {
   const lock = checkMarketAccess(ctx);
   if (lock) return ctx.fail(lock);
-  if (!fromLoc.startsWith('stash:')) return ctx.fail('Only Stash items can be listed.');
+  if (!fromLoc.startsWith('stash:')) return ctx.fail('Only Shared Vault items can be listed.');
   const inst = ctx.getSlot(fromLoc);
   if (!inst) return ctx.fail('Empty stash slot.');
   const def = ctx.catalog.items.get(inst.id);
-  if (!def || !def.marketable || def.value <= 0) return ctx.fail('This item cannot be listed on the Market.');
+  const contractChk = canListItemOnMarket({
+    extracted: isItemExtracted(inst),
+    verifiedRaider: isMarketVerified(ctx),
+    marketable: Boolean(def && def.marketable && def.value > 0),
+    location: 'stash',
+  });
+  if (!contractChk.ok) return ctx.fail(contractChk.reason ?? 'Item cannot be listed.');
+
+  const { livesRemaining, maxLives } = itemLivesOf(inst, def);
+  if (def && (def.kind === 'weapon' || def.kind === 'armour') && livesRemaining <= 0) {
+    return ctx.fail('Shattered gear cannot be listed on Player Market.');
+  }
+
+  const tpTier = ctx.state.save.hideoutStations?.trade_post ?? 1;
+  const tp = tradePostRulesForTier(ctx.catalog, tpTier);
   const myActive = ctx.state.marketListings.filter((l) => l.isMine).length;
-  if (myActive >= ctx.catalog.market.listingSlots) {
-    return ctx.fail(`Listing limit reached (${ctx.catalog.market.listingSlots}).`);
+  if (myActive >= tp.listingSlots) {
+    return ctx.fail(`Trade Post T${tp.tier} limit reached (${tp.listingSlots} slots).`);
   }
   const price = Math.floor(unitPrice);
   if (price < ctx.catalog.market.minPrice || price > ctx.catalog.market.maxPrice) {
     return ctx.fail(`Price must be between ${ctx.catalog.market.minPrice}g and ${ctx.catalog.market.maxPrice}g.`);
   }
   const qty = Math.max(1, Math.min(inst.count, Math.floor(count)));
-  const fee = computeMarketFee(ctx.catalog, inst.id, price, qty);
-  if (ctx.state.save.gold < fee) return ctx.fail(`Need ${fee}g listing fee.`);
-
-  ctx.state.save.gold -= fee;
   inst.count -= qty;
   if (inst.count <= 0) ctx.setSlot(fromLoc, null);
 
   const now = Date.now();
+  const estTax = tradePostTaxGold(ctx.catalog, price * qty, tpTier);
   ctx.state.marketListings.push({
     id: ctx.state.marketNextId++,
     seller: ctx.state.save.callsign,
     itemId: inst.id,
     count: qty,
     unitPrice: price,
-    dur: inst.dur ? [...inst.dur] : undefined,
+    livesRemaining,
+    maxLives,
+    dur: def && (def.kind === 'weapon' || def.kind === 'armour') ? [livesRemaining, maxLives] : undefined,
+    extracted: true,
+    rarity: inst.rarity ?? def?.tier ?? 1,
+    perks: inst.perks,
+    mythicPassiveId: inst.mythicPassiveId,
+    taxBps: tp.taxBps,
     createdAtMs: now,
     expiresAtMs: now + ctx.catalog.market.listingHours * 3600_000,
     isMine: true,
   });
-  return ctx.ok(`Listed ${def.name} ×${qty} at ${price}g each (fee ${fee}g).`);
+  return ctx.ok(`Listed ${def!.name} ×${qty} at ${price}g (${Math.round(tp.taxBps / 100)}% Trade Post T${tp.tier} sale tax = ${estTax}g).`);
 }
 
 export function localCancelMarketListing(ctx: LocalEconomyOpsContext, listingId: number): MetaActionResult {
@@ -245,11 +312,21 @@ export function localCancelMarketListing(ctx: LocalEconomyOpsContext, listingId:
   ctx.state.marketMailbox.push({
     id: ctx.state.marketNextId++,
     kind: 'item',
-    item: { id: removed.itemId, count: removed.count, dur: removed.dur, uid: ctx.allocUid() },
-    note: 'Cancelled market listing returned',
+    item: {
+      id: removed.itemId,
+      count: removed.count,
+      fir: true,
+      extracted: true,
+      livesRemaining: removed.livesRemaining,
+      maxLives: removed.maxLives,
+      dur: removed.dur,
+      rarity: removed.rarity,
+      uid: ctx.allocUid(),
+    },
+    note: 'Cancelled market listing returned (Extracted preserved)',
     createdAtMs: Date.now(),
   });
-  return ctx.ok('Listing cancelled — item returned to Mailbox.');
+  return ctx.ok('Listing cancelled — Extracted item returned to Mailbox.');
 }
 
 export function localClaimMarketMailbox(ctx: LocalEconomyOpsContext): MetaActionResult {
@@ -268,7 +345,7 @@ export function localClaimMarketMailbox(ctx: LocalEconomyOpsContext): MetaAction
   }
   ctx.state.marketMailbox = remaining;
   if (remaining.length > 0) {
-    return ctx.ok(`Claimed ${goldClaimed}g & ${itemsClaimed} item(s). Stash full for ${remaining.length} remaining.`);
+    return ctx.ok(`Claimed ${goldClaimed}g & ${itemsClaimed} item(s). Vault full for ${remaining.length} remaining.`);
   }
   return ctx.ok(
     `Claimed ${goldClaimed > 0 ? `${goldClaimed}g` : ''}${goldClaimed > 0 && itemsClaimed > 0 ? ' & ' : ''}${itemsClaimed > 0 ? `${itemsClaimed} item(s)` : ''}!`

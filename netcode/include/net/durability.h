@@ -1,10 +1,10 @@
-// Durability and repairs (#1995; decided 2026-11-27, docs/gdd.md Durability, docs/design/economy-plan.md 4.3):
-// poses/durability.json. An item of a wearing kind (weapon, armour) worth something has a pool, max (100) when new;
-// a save item keeps it as "dur": [current, maximum], absent while it is new. Each extraction wears every worn piece
-// that came home by wear_per_raid; a death loses the kit, so nothing wears. At 0 it is broken: a ready is refused
-// until a merchant who deals in it repairs it, for ceil(value x repair_permille_per_point x points / 1000) gold,
-// back to its maximum less max_loss_per_repair. The free kit (value 0) never wears.
+// Death-Only Durability Lives (Phase 1 Epic 9 / GDD v1.1) and direct Gold scrapping:
+// Gear takes zero wear on combat or successful extraction. An item with rarity 1..3 starts with 3 lives; rarity 4..5
+// starts with 4 lives. On wearer elimination, equipped items lose 1 life; reaching 0 lives shatters the item into clean
+// Gold scrap rather than dropping as loot. Free starter gear (value 0) never wears.
 #pragma once
+
+#include "combat/phase1_contract.h"
 
 #include <nlohmann/json.hpp>
 
@@ -21,22 +21,28 @@ struct DurabilityRules {
 	int32_t wear_per_raid = 10;
 	int32_t repair_permille_per_point = 6;
 	int32_t max_loss_per_repair = 2;
+	bool death_only_lives = true;
+	int32_t default_lives = combat::phase1::kMinDurabilityLives; // 3
+	int32_t high_tier_lives = combat::phase1::kMaxDurabilityLives; // 4
 	std::set<std::string> kinds; // items.json kinds that wear
 };
 
-// `poses_dir`/durability.json into out; a missing file leaves out not loaded (nothing wears). False (err) on a bad
-// file: a number out of range or kinds not a list of strings.
 bool load_durability_rules(const std::string &poses_dir, DurabilityRules &out, std::string &err);
-
-// Whether an item of `kind` worth `value` wears.
 bool wears(const DurabilityRules &rules, const std::string &kind, int64_t value);
-// An item's [current, maximum] ({max, max} while it has no "dur").
+
+// Death-Only Durability Lives API (GDD v1.1)
+int32_t initial_lives_for_rarity(const DurabilityRules &rules, int32_t rarity);
+std::pair<int32_t, int32_t> lives_of(const DurabilityRules &rules, const nlohmann::json &item, int32_t rarity = 1);
+void set_lives(nlohmann::json &item, int32_t lives_remaining, int32_t max_lives);
+// Returns true if the item survives death wear with >0 lives remaining; returns false when shattered at 0 lives and sets out_shatter_gold.
+bool apply_death_wear(const DurabilityRules &rules, nlohmann::json &item, int32_t rarity, int64_t item_value,
+		int64_t &out_shatter_gold);
+int64_t scrap_gold_value(int64_t base_value, int32_t lives_remaining, int32_t max_lives, int32_t armory_bench_tier = 1);
+
+// Legacy compat wrappers used by market durability snapshot / item validation
 std::pair<int32_t, int32_t> durability_of(const DurabilityRules &rules, const nlohmann::json &item);
-// Sets it; a new item's (current and maximum both the rules' max) is written as no "dur".
 void set_durability(const DurabilityRules &rules, nlohmann::json &item, int32_t current, int32_t maximum);
-// Whether `v` is a save item's "dur": [current, maximum], 0 <= current <= maximum <= 10000.
 bool durability_ok(const nlohmann::json &v);
-// What a repair of `points` costs for an item worth `value`.
 int64_t repair_cost(const DurabilityRules &rules, int64_t value, int32_t points);
 
 } // namespace net

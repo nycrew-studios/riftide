@@ -146,9 +146,59 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     itemList.push(def);
   }
 
+  // Ensure GDD v1.1 Level-1 Tactical Gadgets (Vision Flare, Smoke Vial) exist cleanly even before Epic 12 items.json edits
+  const fallbackGadgets: ItemDef[] = [
+    {
+      id: 'vision_flare',
+      name: 'Vision Flare',
+      kind: 'potion',
+      slot: 'belt',
+      rarity: 'common',
+      tier: 1,
+      value: 45,
+      massG: 250,
+      stack: 5,
+      ownerClass: 'any',
+      powers: '',
+      twoHanded: false,
+      quiver: false,
+      armorClass: '',
+      marketable: true,
+      text: 'Level-1 flare revealing concealed fog-of-war threats in a 9m radius.',
+      stats: {},
+    },
+    {
+      id: 'smoke_vial',
+      name: 'Smoke Vial',
+      kind: 'potion',
+      slot: 'belt',
+      rarity: 'common',
+      tier: 1,
+      value: 40,
+      massG: 200,
+      stack: 5,
+      ownerClass: 'any',
+      powers: '',
+      twoHanded: false,
+      quiver: false,
+      armorClass: '',
+      marketable: true,
+      text: 'Level-1 alchemical veil breaking sniper & ranged line-of-sight.',
+      stats: {},
+    },
+  ];
+  for (const g of fallbackGadgets) {
+    if (!items.has(g.id)) {
+      items.set(g.id, g);
+      itemList.push(g);
+    }
+  }
+
   const traderStock = new Set<string>(
     Array.isArray(itemsDoc.trader_stock) ? (itemsDoc.trader_stock as string[]) : []
   );
+  traderStock.add('vision_flare');
+  traderStock.add('smoke_vial');
 
   // Loyalty levels
   const rawLoyalty = (merchantsDoc.loyalty ?? {}) as Record<string, unknown>;
@@ -180,6 +230,7 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       return true;
     });
     const rawBarter = Array.isArray(m.barter) ? (m.barter as BarterDef[]) : [];
+    const rawReqs = Array.isArray(m.requisitions) ? (m.requisitions as Array<Record<string, unknown>>) : [];
     return {
       id: String(m.id ?? ''),
       name: String(m.name ?? ''),
@@ -191,6 +242,12 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       stock: filteredStock,
       deals: Array.isArray(m.deals) ? (m.deals as string[]) : [],
       barter: rawBarter,
+      requisitions: rawReqs.map((r) => ({
+        classId: (String(r.class_id ?? 'sword') as ServerClassId),
+        minClassLevel: Number(r.min_class_level ?? 5),
+        itemId: String(r.item_id ?? ''),
+        maxRarity: Number(r.max_rarity ?? 4),
+      })),
     };
   });
   const merchantById = new Map<string, MerchantDef>();
@@ -251,11 +308,18 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     upgrades: Array.isArray(stashDoc.upgrades)
       ? (stashDoc.upgrades as StashRulesDef['upgrades'])
       : [],
+    vaultTiers: Array.isArray(stashDoc.vault_tiers)
+      ? (stashDoc.vault_tiers as StashRulesDef['vaultTiers'])
+      : [
+          { tier: 1, slots: 80, gold: 0 },
+          { tier: 2, slots: 140, gold: 1200 },
+          { tier: 3, slots: 220, gold: 3500 },
+        ],
   };
 
   // Market rules
   const market: MarketRulesDef = {
-    minLevel: Number(marketDoc.min_level ?? 10),
+    minLevel: Number(marketDoc.min_level ?? 1),
     minPrice: Number(marketDoc.min_price ?? 1),
     maxPrice: Number(marketDoc.max_price ?? 1000000),
     feePermille: Number(balMarket.fee_permille ?? 50),
@@ -266,6 +330,19 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     listingHours: Number(balMarket.listing_hours ?? 24),
     mailboxDays: Number(marketDoc.mailbox_days ?? 14),
     mailboxWarnDays: Number(marketDoc.mailbox_warn_days ?? 3),
+    requireVerifiedRaider: marketDoc.require_verified_raider !== false,
+    requireExtracted: marketDoc.require_extracted !== false,
+    tradePostTiers: Array.isArray(marketDoc.trade_post_tiers)
+      ? (marketDoc.trade_post_tiers as Array<Record<string, unknown>>).map((t) => ({
+          tier: Number(t.tier ?? 1),
+          listingSlots: Number(t.listing_slots ?? 2),
+          taxBps: Number(t.tax_bps ?? 1500),
+        }))
+      : [
+          { tier: 1, listingSlots: 2, taxBps: 1500 },
+          { tier: 2, listingSlots: 5, taxBps: 1000 },
+          { tier: 3, listingSlots: 10, taxBps: 600 },
+        ],
   };
 
   // Durability rules

@@ -1,0 +1,704 @@
+{
+  "notes": "Obsidian Citadel High-Risk macro seat plan (240m x 240m). Verified Raider required; allowBotFill=false. Solos: 12 isolated perimeter garrisons (0 LOS). Trios: 4-5 squads of 3.",
+  "garrisons": [
+    {
+      "id": "N0",
+      "name": "North Garrison West",
+      "soloPad": {
+        "x": -48,
+        "z": -112,
+        "yawDeg": 180,
+        "roomId": 1
+      },
+      "trioSeats": [
+        {
+          "x": -50,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -46,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -48,
+          "z": -110,
+          "yawDeg": 180,
+          "roomId": 1
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -50,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -46,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -48,
+          "z": -110,
+          "yawDeg": 180,
+          "roomId": 1
+        },
+        {
+          "x": -48,
+          "z": -114,
+          "yawDeg": 180,
+          "roomId": 1
+        }
+      ],
+      "nearestSeamM": 47.01063709417263
+    },
+    {
+      "id": "N1",
+      "name": "North Garrison Central",
+      "soloPad": {
+        "x": 0,
+        "z": -112,
+        "yawDeg": 180,
+        "roomId": 2
+      },
+      "trioSeats": [
+        {
+          "x": -2,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": 2,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": 0,
+          "z": -110,
+          "yawDeg": 180,
+          "roomId": 2
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -2,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": 2,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": 0,
+          "z": -110,
+          "yawDeg": 180,
+          "roomId": 2
+        },
+        {
+          "x": 0,
+          "z": -114,
+          "yawDeg": 180,
+          "roomId": 2
+        }
+      ],
+      "nearestSeamM": 91.21403400793103
+    },
+    {
+      "id": "N2",
+      "name": "North Garrison East",
+      "soloPad": {
+        "x": 48,
+        "z": -112,
+        "yawDeg": 180,
+        "roomId": 3
+      },
+      "trioSeats": [
+        {
+          "x": 46,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 3
+        },
+        {
+          "x": 50,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 3
+        },
+        {
+          "x": 48,
+          "z": -110,
+          "yawDeg": 180,
+          "roomId": 3
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 46,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 3
+        },
+        {
+          "x": 50,
+          "z": -112,
+          "yawDeg": 180,
+          "roomId": 3
+        },
+        {
+          "x": 48,
+          "z": -110,
+          "yawDeg": 180,
+          "roomId": 3
+        },
+        {
+          "x": 48,
+          "z": -114,
+          "yawDeg": 180,
+          "roomId": 3
+        }
+      ],
+      "nearestSeamM": 91.21403400793103
+    },
+    {
+      "id": "E0",
+      "name": "East Garrison West",
+      "soloPad": {
+        "x": 112,
+        "z": -48,
+        "yawDeg": 90,
+        "roomId": 16
+      },
+      "trioSeats": [
+        {
+          "x": 112,
+          "z": -50,
+          "yawDeg": 90,
+          "roomId": 16
+        },
+        {
+          "x": 112,
+          "z": -46,
+          "yawDeg": 90,
+          "roomId": 16
+        },
+        {
+          "x": 110,
+          "z": -48,
+          "yawDeg": 90,
+          "roomId": 16
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 112,
+          "z": -50,
+          "yawDeg": 90,
+          "roomId": 16
+        },
+        {
+          "x": 112,
+          "z": -46,
+          "yawDeg": 90,
+          "roomId": 16
+        },
+        {
+          "x": 110,
+          "z": -48,
+          "yawDeg": 90,
+          "roomId": 16
+        },
+        {
+          "x": 114,
+          "z": -48,
+          "yawDeg": 90,
+          "roomId": 16
+        }
+      ],
+      "nearestSeamM": 91.21403400793103
+    },
+    {
+      "id": "E1",
+      "name": "East Garrison Central",
+      "soloPad": {
+        "x": 112,
+        "z": 0,
+        "yawDeg": 90,
+        "roomId": 17
+      },
+      "trioSeats": [
+        {
+          "x": 112,
+          "z": -2,
+          "yawDeg": 90,
+          "roomId": 17
+        },
+        {
+          "x": 112,
+          "z": 2,
+          "yawDeg": 90,
+          "roomId": 17
+        },
+        {
+          "x": 110,
+          "z": 0,
+          "yawDeg": 90,
+          "roomId": 17
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 112,
+          "z": -2,
+          "yawDeg": 90,
+          "roomId": 17
+        },
+        {
+          "x": 112,
+          "z": 2,
+          "yawDeg": 90,
+          "roomId": 17
+        },
+        {
+          "x": 110,
+          "z": 0,
+          "yawDeg": 90,
+          "roomId": 17
+        },
+        {
+          "x": 114,
+          "z": 0,
+          "yawDeg": 90,
+          "roomId": 17
+        }
+      ],
+      "nearestSeamM": 91.21403400793103
+    },
+    {
+      "id": "E2",
+      "name": "East Garrison East",
+      "soloPad": {
+        "x": 112,
+        "z": 48,
+        "yawDeg": 90,
+        "roomId": 18
+      },
+      "trioSeats": [
+        {
+          "x": 112,
+          "z": 46,
+          "yawDeg": 90,
+          "roomId": 18
+        },
+        {
+          "x": 112,
+          "z": 50,
+          "yawDeg": 90,
+          "roomId": 18
+        },
+        {
+          "x": 110,
+          "z": 48,
+          "yawDeg": 90,
+          "roomId": 18
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 112,
+          "z": 46,
+          "yawDeg": 90,
+          "roomId": 18
+        },
+        {
+          "x": 112,
+          "z": 50,
+          "yawDeg": 90,
+          "roomId": 18
+        },
+        {
+          "x": 110,
+          "z": 48,
+          "yawDeg": 90,
+          "roomId": 18
+        },
+        {
+          "x": 114,
+          "z": 48,
+          "yawDeg": 90,
+          "roomId": 18
+        }
+      ],
+      "nearestSeamM": 47.01063709417263
+    },
+    {
+      "id": "S0",
+      "name": "South Garrison West",
+      "soloPad": {
+        "x": 48,
+        "z": 112,
+        "yawDeg": 0,
+        "roomId": 31
+      },
+      "trioSeats": [
+        {
+          "x": 50,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 31
+        },
+        {
+          "x": 46,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 31
+        },
+        {
+          "x": 48,
+          "z": 110,
+          "yawDeg": 0,
+          "roomId": 31
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 50,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 31
+        },
+        {
+          "x": 46,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 31
+        },
+        {
+          "x": 48,
+          "z": 110,
+          "yawDeg": 0,
+          "roomId": 31
+        },
+        {
+          "x": 48,
+          "z": 114,
+          "yawDeg": 0,
+          "roomId": 31
+        }
+      ],
+      "nearestSeamM": 47.01063709417263
+    },
+    {
+      "id": "S1",
+      "name": "South Garrison Central",
+      "soloPad": {
+        "x": 0,
+        "z": 112,
+        "yawDeg": 0,
+        "roomId": 32
+      },
+      "trioSeats": [
+        {
+          "x": 2,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 32
+        },
+        {
+          "x": -2,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 32
+        },
+        {
+          "x": 0,
+          "z": 110,
+          "yawDeg": 0,
+          "roomId": 32
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": 2,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 32
+        },
+        {
+          "x": -2,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 32
+        },
+        {
+          "x": 0,
+          "z": 110,
+          "yawDeg": 0,
+          "roomId": 32
+        },
+        {
+          "x": 0,
+          "z": 114,
+          "yawDeg": 0,
+          "roomId": 32
+        }
+      ],
+      "nearestSeamM": 91.92388155425118
+    },
+    {
+      "id": "S2",
+      "name": "South Garrison East",
+      "soloPad": {
+        "x": -48,
+        "z": 112,
+        "yawDeg": 0,
+        "roomId": 33
+      },
+      "trioSeats": [
+        {
+          "x": -46,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 33
+        },
+        {
+          "x": -50,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 33
+        },
+        {
+          "x": -48,
+          "z": 110,
+          "yawDeg": 0,
+          "roomId": 33
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -46,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 33
+        },
+        {
+          "x": -50,
+          "z": 112,
+          "yawDeg": 0,
+          "roomId": 33
+        },
+        {
+          "x": -48,
+          "z": 110,
+          "yawDeg": 0,
+          "roomId": 33
+        },
+        {
+          "x": -48,
+          "z": 114,
+          "yawDeg": 0,
+          "roomId": 33
+        }
+      ],
+      "nearestSeamM": 138.91724155050014
+    },
+    {
+      "id": "W0",
+      "name": "West Garrison West",
+      "soloPad": {
+        "x": -112,
+        "z": 48,
+        "yawDeg": -90,
+        "roomId": 46
+      },
+      "trioSeats": [
+        {
+          "x": -112,
+          "z": 50,
+          "yawDeg": -90,
+          "roomId": 46
+        },
+        {
+          "x": -112,
+          "z": 46,
+          "yawDeg": -90,
+          "roomId": 46
+        },
+        {
+          "x": -110,
+          "z": 48,
+          "yawDeg": -90,
+          "roomId": 46
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -112,
+          "z": 50,
+          "yawDeg": -90,
+          "roomId": 46
+        },
+        {
+          "x": -112,
+          "z": 46,
+          "yawDeg": -90,
+          "roomId": 46
+        },
+        {
+          "x": -110,
+          "z": 48,
+          "yawDeg": -90,
+          "roomId": 46
+        },
+        {
+          "x": -114,
+          "z": 48,
+          "yawDeg": -90,
+          "roomId": 46
+        }
+      ],
+      "nearestSeamM": 138.91724155050014
+    },
+    {
+      "id": "W1",
+      "name": "West Garrison Central",
+      "soloPad": {
+        "x": -112,
+        "z": 0,
+        "yawDeg": -90,
+        "roomId": 47
+      },
+      "trioSeats": [
+        {
+          "x": -112,
+          "z": 2,
+          "yawDeg": -90,
+          "roomId": 47
+        },
+        {
+          "x": -112,
+          "z": -2,
+          "yawDeg": -90,
+          "roomId": 47
+        },
+        {
+          "x": -110,
+          "z": 0,
+          "yawDeg": -90,
+          "roomId": 47
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -112,
+          "z": 2,
+          "yawDeg": -90,
+          "roomId": 47
+        },
+        {
+          "x": -112,
+          "z": -2,
+          "yawDeg": -90,
+          "roomId": 47
+        },
+        {
+          "x": -110,
+          "z": 0,
+          "yawDeg": -90,
+          "roomId": 47
+        },
+        {
+          "x": -114,
+          "z": 0,
+          "yawDeg": -90,
+          "roomId": 47
+        }
+      ],
+      "nearestSeamM": 91.92388155425118
+    },
+    {
+      "id": "W2",
+      "name": "West Garrison East",
+      "soloPad": {
+        "x": -112,
+        "z": -48,
+        "yawDeg": -90,
+        "roomId": 48
+      },
+      "trioSeats": [
+        {
+          "x": -112,
+          "z": -46,
+          "yawDeg": -90,
+          "roomId": 48
+        },
+        {
+          "x": -112,
+          "z": -50,
+          "yawDeg": -90,
+          "roomId": 48
+        },
+        {
+          "x": -110,
+          "z": -48,
+          "yawDeg": -90,
+          "roomId": 48
+        }
+      ],
+      "engineSeats": [
+        {
+          "x": -112,
+          "z": -46,
+          "yawDeg": -90,
+          "roomId": 48
+        },
+        {
+          "x": -112,
+          "z": -50,
+          "yawDeg": -90,
+          "roomId": 48
+        },
+        {
+          "x": -110,
+          "z": -48,
+          "yawDeg": -90,
+          "roomId": 48
+        },
+        {
+          "x": -114,
+          "z": -48,
+          "yawDeg": -90,
+          "roomId": 48
+        }
+      ],
+      "nearestSeamM": 47.01063709417263
+    }
+  ],
+  "trioQueue": {
+    "squads": 5,
+    "minSquads": 4,
+    "seatsPerSquad": 3
+  },
+  "soloQueue": {
+    "players": 12
+  },
+  "engineSquads": [
+    0,
+    6,
+    3,
+    9,
+    5
+  ]
+}

@@ -17,6 +17,36 @@ namespace {
 
 constexpr int64_t kMicrosPerSecond = 1000000;
 
+bool ends_with(std::string_view value, std::string_view suffix) {
+	return value.size() >= suffix.size() && value.substr(value.size() - suffix.size()) == suffix;
+}
+
+bool read_optional_bool(const nlohmann::json &obj, const char *key, bool fallback, bool &out) {
+	const auto it = obj.find(key);
+	if (it == obj.end()) {
+		out = fallback;
+		return true;
+	}
+	if (!it->is_boolean()) {
+		return false;
+	}
+	out = it->get<bool>();
+	return true;
+}
+
+bool read_optional_u32(const nlohmann::json &obj, const char *key, uint32_t low, uint32_t high, uint32_t fallback, uint32_t &out) {
+	const auto it = obj.find(key);
+	if (it == obj.end()) {
+		out = fallback;
+		return true;
+	}
+	if (!it->is_number_unsigned() || it->get<uint64_t>() < low || it->get<uint64_t>() > high) {
+		return false;
+	}
+	out = static_cast<uint32_t>(it->get<uint64_t>());
+	return true;
+}
+
 // "bot_fill": exactly {"enabled", "level"}; out is the level, or -1 when not enabled.
 bool read_bot_fill(const nlohmann::json &lobby, int32_t &out) {
 	const auto it = lobby.find("bot_fill");
@@ -51,37 +81,135 @@ bool parse_lobby_config(std::string_view json_text, LobbyConfig &out, std::strin
 		error = "net.json: no \"lobby\" object";
 		return false;
 	}
+	for (const auto &[key, _] : lobby->items()) {
+		if (key != "squads" && key != "squad_size" && key != "queue_wait_s" && key != "bot_fill" &&
+				key != "brackets" && key != "open_gear_entry" && key != "queues" && key != "level_policies") {
+			error = "net.json: unexpected key \"" + key + "\" in \"lobby\"";
+			return false;
+		}
+	}
 	LobbyConfig parsed;
 	// squads is at most 64: a team is a byte, and 64 squads of 16 is far past a raid's 128 actors.
-	if (lobby->size() != (lobby->contains("brackets") ? 5u : 4u) || !read_config_field(*lobby, "squads", 1, 64, parsed.squads) ||
+	if (!read_config_field(*lobby, "squads", 1, 64, parsed.squads) ||
 			!read_config_field(*lobby, "squad_size", 1, 16, parsed.squad_size) ||
 			!read_config_field(*lobby, "queue_wait_s", 1, 3600, parsed.queue_wait_s) ||
-			!read_bot_fill(*lobby, parsed.bot_fill)) {
-		error = "net.json: \"lobby\" needs exactly squads (1 to 64), squad_size (1 to 16), queue_wait_s (1 to 3600) "
+			!read_bot_fill(*lobby, parsed.bot_fill) ||
+			!read_optional_bool(*lobby, "open_gear_entry", false, parsed.open_gear_entry)) {
+		error = "net.json: \"lobby\" needs squads (1 to 64), squad_size (1 to 16), queue_wait_s (1 to 3600) "
 				"and bot_fill {\"enabled\": true or false, \"level\": \"easy\", \"normal\" or \"hard\"}";
 		return false;
 	}
-	if (const auto brackets = lobby->find("brackets"); brackets != lobby->end()) { // #2000
-		const nlohmann::json bounds = brackets->value("bounds", nlohmann::json());
-		const nlohmann::json names = brackets->value("names", nlohmann::json());
-		const nlohmann::json merge = brackets->value("merge_s", nlohmann::json());
-		bool ok = brackets->is_object() && bounds.is_array() && !bounds.empty() && names.is_array() &&
-				names.size() == bounds.size() + 1 && merge.is_number_integer() && merge >= 1 && merge <= 3600;
-		for (size_t i = 0; ok && i < bounds.size(); ++i) {
-			ok = bounds[i].is_number_integer() && bounds[i] > 0 && (i == 0 || bounds[i] > bounds[i - 1]);
-			parsed.bracket_bounds.push_back(ok ? bounds[i].get<int64_t>() : 0);
-		}
-		if (!ok) {
-			error = "net.json: \"lobby\" brackets is {bounds: rising gold values, names: one more than bounds, "
-					"merge_s: 1 to 3600}";
+	if (const auto brackets = lobby->find("brackets"); brackets != lobby->end() && !brackets->is_null()) { // #2000
+		const bool enabled = brackets->is_object() ? brackets->value("enabled", true) : true;
+		if (brackets->is_object() && !brackets->contains("enabled")) {
+			// legacy strict format
+		} else if (brackets->is_object() && !brackets->at("enabled").is_boolean()) {
+			error = "net.json: \"lobby\" brackets.enabled must be boolean";
 			return false;
 		}
-		parsed.bracket_merge_s = merge.get<uint32_t>();
+		if (enabled) {
+			const nlohmann::json bounds = brackets->value("bounds", nlohmann::json());
+			const nlohmann::json names = brackets->value("names", nlohmann::json());
+			const nlohmann::json merge = brackets->value("merge_s", nlohmann::json());
+			bool ok = brackets->is_object() && bounds.is_array() && !bounds.empty() && names.is_array() &&
+					names.size() == bounds.size() + 1 && merge.is_number_integer() && merge >= 1 && merge <= 3600;
+			for (size_t i = 0; ok && i < bounds.size(); ++i) {
+				ok = bounds[i].is_number_integer() && bounds[i] > 0 && (i == 0 || bounds[i] > bounds[i - 1]);
+				parsed.bracket_bounds.push_back(ok ? bounds[i].get<int64_t>() : 0);
+			}
+			if (!ok) {
+				error = "net.json: \"lobby\" brackets is {bounds: rising gold values, names: one more than bounds, "
+						"merge_s: 1 to 3600}";
+				return false;
+			}
+			parsed.bracket_merge_s = merge.get<uint32_t>();
+		}
 	}
 	if (parsed.bot_fill >= 0 && parsed.squads * parsed.squad_size > combat::kMaxPlayers) {
 		error = "net.json: \"lobby\" bot_fill needs squads * squad_size players at most " +
 				std::to_string(combat::kMaxPlayers);
 		return false;
+	}
+	if (const auto queues = lobby->find("queues"); queues != lobby->end()) {
+		if (!queues->is_object()) {
+			error = "net.json: \"lobby\" queues must be an object";
+			return false;
+		}
+		for (const auto &[qname, qval] : queues->items()) {
+			if (!qval.is_object()) {
+				error = "net.json: queue \"" + qname + "\" must be an object";
+				return false;
+			}
+			QueueRule rule;
+			if (!read_config_field(qval, "squad_size", 1, 16, rule.squad_size) ||
+					!read_config_field(qval, "squads", 1, 64, rule.squads) ||
+					!read_optional_u32(qval, "min_squads", 1, rule.squads, rule.squads, rule.min_squads) ||
+					!read_optional_u32(qval, "queue_wait_s", 1, 3600, parsed.queue_wait_s, rule.queue_wait_s) ||
+					!read_optional_u32(qval, "raid_duration_s", combat::phase1::kRaidMinDurationS, combat::phase1::kRaidMaxDurationS, 0, rule.raid_duration_s) ||
+					!read_optional_bool(qval, "open_gear_entry", true, rule.open_gear_entry) ||
+					!read_optional_bool(qval, "fill_squad", rule.squad_size > 1, rule.fill_squad)) {
+				error = "net.json: invalid queue \"" + qname + "\" settings";
+				return false;
+			}
+			if (rule.squads * rule.squad_size > combat::phase1::kEngineMaxPlayers) {
+				error = "net.json: queue \"" + qname + "\" exceeds engine max players (" +
+						std::to_string(combat::phase1::kEngineMaxPlayers) + ")";
+				return false;
+			}
+			parsed.queues[qname] = rule;
+		}
+	}
+	if (const auto policies = lobby->find("level_policies"); policies != lobby->end()) {
+		if (!policies->is_object()) {
+			error = "net.json: \"lobby\" level_policies must be an object";
+			return false;
+		}
+		for (const auto &[pname, pval] : policies->items()) {
+			if (!pval.is_object()) {
+				error = "net.json: level policy \"" + pname + "\" must be an object";
+				return false;
+			}
+			LevelPolicy policy;
+			const auto tier = pval.find("tier");
+			if (tier == pval.end() || !tier->is_string()) {
+				error = "net.json: level policy \"" + pname + "\" requires tier";
+				return false;
+			}
+			policy.tier = tier->get<std::string>();
+			if (policy.tier != "frontier" && policy.tier != "high_risk" && policy.tier != "legacy") {
+				error = "net.json: level policy \"" + pname + "\" invalid tier \"" + policy.tier + "\"";
+				return false;
+			}
+			if (const auto q = pval.find("queue"); q != pval.end()) {
+				if (!q->is_string()) {
+					error = "net.json: level policy \"" + pname + "\" queue must be a string";
+					return false;
+				}
+				policy.queue = q->get<std::string>();
+				if (!policy.queue.empty() && !parsed.queues.empty() && parsed.queues.count(policy.queue) == 0) {
+					error = "net.json: level policy \"" + pname + "\" references unknown queue \"" + policy.queue + "\"";
+					return false;
+				}
+			}
+			if (!read_optional_bool(pval, "allow_bot_fill", policy.tier != "high_risk", policy.allow_bot_fill) ||
+					!read_optional_bool(pval, "verified_raider_required", policy.tier == "high_risk", policy.verified_raider_required) ||
+					!read_optional_bool(pval, "open_gear_entry", true, policy.open_gear_entry)) {
+				error = "net.json: invalid boolean field in level policy \"" + pname + "\"";
+				return false;
+			}
+			if (policy.tier == "high_risk" && policy.allow_bot_fill) {
+				error = "net.json: high_risk level policy \"" + pname + "\" cannot enable allow_bot_fill";
+				return false;
+			}
+			if (const auto fl = pval.find("floor"); fl != pval.end()) {
+				if (!fl->is_string()) {
+					error = "net.json: level policy \"" + pname + "\" floor must be a string";
+					return false;
+				}
+				policy.floor = fl->get<std::string>();
+			}
+			parsed.level_policies[pname] = std::move(policy);
+		}
 	}
 	if (const auto public_levels = doc.find("public_levels"); public_levels != doc.end()) {
 		const auto levels = doc.find("levels");
@@ -106,7 +234,81 @@ bool parse_lobby_config(std::string_view json_text, LobbyConfig &out, std::strin
 	out.public_levels = std::move(parsed.public_levels);
 	out.bracket_bounds = std::move(parsed.bracket_bounds);
 	out.bracket_merge_s = parsed.bracket_merge_s;
+	out.open_gear_entry = parsed.open_gear_entry;
+	out.queues = std::move(parsed.queues);
+	out.level_policies = std::move(parsed.level_policies);
 	return true;
+}
+
+const LevelPolicy *resolve_level_policy(const LobbyConfig &config, const std::string &preset) {
+	if (preset.empty()) {
+		return nullptr;
+	}
+	const auto it = config.level_policies.find(preset);
+	return it != config.level_policies.end() ? &it->second : nullptr;
+}
+
+bool resolve_queue_rule(const LobbyConfig &config, const std::string &preset, std::string &queue_id, QueueRule &out) {
+	queue_id.clear();
+	const LevelPolicy *policy = resolve_level_policy(config, preset);
+	if (policy != nullptr && !policy->queue.empty()) {
+		const auto qit = config.queues.find(policy->queue);
+		if (qit != config.queues.end()) {
+			queue_id = qit->first;
+			out = qit->second;
+			return true;
+		}
+	}
+	if (ends_with(preset, "_solos")) {
+		const auto qit = config.queues.find("macro_solos");
+		if (qit != config.queues.end()) {
+			queue_id = qit->first;
+			out = qit->second;
+			return true;
+		}
+	} else if (ends_with(preset, "_trios")) {
+		const auto qit = config.queues.find("macro_trios");
+		if (qit != config.queues.end()) {
+			queue_id = qit->first;
+			out = qit->second;
+			return true;
+		}
+	}
+	out.squad_size = config.squad_size;
+	out.min_squads = config.squads;
+	out.squads = config.squads;
+	out.queue_wait_s = config.queue_wait_s;
+	out.raid_duration_s = 0;
+	out.open_gear_entry = config.open_gear_entry || config.bracket_bounds.empty();
+	out.fill_squad = config.squad_size > 1;
+	return false;
+}
+
+bool preset_allows_bot_fill(const LobbyConfig &config, const std::string &preset) {
+	const LevelPolicy *policy = resolve_level_policy(config, preset);
+	if (policy != nullptr) {
+		return policy->tier != "high_risk" && policy->allow_bot_fill;
+	}
+	if (preset.rfind("obsidian_citadel", 0) == 0) {
+		return false;
+	}
+	return true;
+}
+
+bool preset_uses_open_gear_entry(const LobbyConfig &config, const std::string &preset) {
+	if (config.open_gear_entry || config.bracket_bounds.empty()) {
+		return true;
+	}
+	const LevelPolicy *policy = resolve_level_policy(config, preset);
+	if (policy != nullptr) {
+		return policy->open_gear_entry;
+	}
+	std::string queue_id;
+	QueueRule rule;
+	if (resolve_queue_rule(config, preset, queue_id, rule)) {
+		return rule.open_gear_entry;
+	}
+	return false;
 }
 
 bool load_lobby_config(const std::string &path, LobbyConfig &out, std::string &error) {
@@ -327,17 +529,25 @@ void Lobby::on_request(const std::string &name, const LobbyMessage &request) {
 		const bool public_level = std::find(config_.public_levels.begin(), config_.public_levels.end(), request.preset) !=
 				config_.public_levels.end();
 		const std::string preset = config_.developer || public_level ? request.preset : std::string();
-		if (squads_.at(player.squad).front() == name && (player.fill != request.fill || player.preset != preset)) {
-			player.fill = request.fill; // #1378: only the leader's choice counts
-			player.preset = preset;
-			all_changed_ = true;        // the squad's view shows it, and the queue's teams may change
+		const std::string &effective_preset = squads_.at(player.squad).front() == name ? preset : preset_of(player.squad);
+		std::string queue_id;
+		QueueRule rule;
+		resolve_queue_rule(config_, effective_preset, queue_id, rule);
+		if (request.on && rule.squad_size > 0 && squads_.at(player.squad).size() > rule.squad_size) {
+			refusal = "squad_size";
+		} else {
+			if (squads_.at(player.squad).front() == name && (player.fill != request.fill || player.preset != preset)) {
+				player.fill = request.fill; // #1378: only the leader's choice counts
+				player.preset = preset;
+				all_changed_ = true;        // the squad's view shows it, and the queue's teams may change
+			}
+			if (request.on && !player.ready) {
+				saves_.note(name, "ready"); // #1888: the journal's row
+			}
+			player.ready = request.on;
+			touch_squad(player.squad);
+			requeue(player.squad);
 		}
-		if (request.on && !player.ready) {
-			saves_.note(name, "ready"); // #1888: the journal's row
-		}
-		player.ready = request.on;
-		touch_squad(player.squad);
-		requeue(player.squad);
 	} else if (request.id == MessageId::kProfile) {
 		refusal = saves_.set_choice(name, request.name, request.text); // #874, #1003: the next raid's roster reads it
 		if (refusal.empty()) {
@@ -621,8 +831,18 @@ int32_t Lobby::bracket_of(int64_t kit_value) const {
 
 std::vector<std::vector<size_t>> Lobby::queued_teams(size_t anchor) const {
 	std::vector<std::vector<size_t>> teams;
+	if (anchor >= queue_.size()) {
+		return teams;
+	}
 	std::vector<size_t> players; // per team
 	std::vector<bool> open;      // per team: fill-on, so a fill-on squad may join it
+	const std::string &anchor_preset = preset_of(queue_[anchor].first);
+	std::string queue_id;
+	QueueRule rule;
+	resolve_queue_rule(config_, anchor_preset, queue_id, rule);
+	const bool open_gear = preset_uses_open_gear_entry(config_, anchor_preset);
+	const size_t max_team_size = rule.squad_size > 0 ? rule.squad_size : config_.squad_size;
+	const bool allow_fill = rule.fill_squad && max_team_size > 1;
 	// #2000: the first queued squad's bracket, widened by one each side for every merge_s the queue has waited
 	const auto bracket = [this](uint32_t squad) {
 		const auto it = squad_bracket_.find(squad);
@@ -634,17 +854,20 @@ std::vector<std::vector<size_t>> Lobby::queued_teams(size_t anchor) const {
 			: waited_us / (static_cast<int64_t>(config_.bracket_merge_s) * kMicrosPerSecond);
 	for (size_t i = anchor; i < queue_.size(); ++i) {
 		const uint32_t squad = queue_[i].first;
-		if (preset_of(squad) != preset_of(queue_[anchor].first)) {
+		if (preset_of(squad) != anchor_preset) {
 			continue; // #1468: another map's squad waits for its own raid
 		}
-		if (std::abs(bracket(squad) - bracket(queue_[anchor].first)) > spread) {
+		if (!open_gear && std::abs(bracket(squad) - bracket(queue_[anchor].first)) > spread) {
 			continue; // #2000: another bracket waits for its own raid, or for the merge
 		}
 		const size_t size = squads_.at(squad).size();
-		const bool fill = fills(squad);
+		if (size > max_team_size) {
+			continue;
+		}
+		const bool fill = allow_fill && fills(squad);
 		size_t into = teams.size();
 		for (size_t t = 0; fill && t < teams.size() && into == teams.size(); ++t) {
-			if (open[t] && players[t] + size <= config_.squad_size) {
+			if (open[t] && players[t] + size <= max_team_size) {
 				into = t;
 			}
 		}
@@ -664,27 +887,63 @@ void Lobby::start_due() {
 		return;
 	}
 	const int64_t now_us = transport_.clock().now_us();
-	const bool waited = now_us - queue_since_us_ >= static_cast<int64_t>(config_.queue_wait_s) * kMicrosPerSecond;
-	std::vector<std::vector<size_t>> teams = queued_teams();
-	// #2000: a full raid of a later squad's bracket starts at once; squads ahead of it in another bracket wait on
+	const auto evaluate_anchor = [this, now_us](size_t anchor_idx, std::vector<std::vector<size_t>> &out_teams,
+										 std::string &out_qid, QueueRule &out_rule, bool &out_allow_bots, bool use_global_wait) -> bool {
+		out_teams = queued_teams(anchor_idx);
+		const std::string &preset = preset_of(queue_[anchor_idx].first);
+		resolve_queue_rule(config_, preset, out_qid, out_rule);
+		const uint32_t target_squads = out_rule.squads > 0 ? out_rule.squads : config_.squads;
+		const uint32_t min_squads = out_rule.min_squads > 0 ? out_rule.min_squads : target_squads;
+		const uint32_t wait_s = out_rule.queue_wait_s > 0 ? out_rule.queue_wait_s : config_.queue_wait_s;
+		out_allow_bots = config_.bot_fill >= 0 && preset_allows_bot_fill(config_, preset);
+		if (out_teams.size() >= target_squads) {
+			return true;
+		}
+		const int64_t since_us = use_global_wait ? queue_since_us_ : queue_[anchor_idx].second;
+		const bool waited = now_us - since_us >= static_cast<int64_t>(wait_s) * kMicrosPerSecond;
+		if (!waited) {
+			return false;
+		}
+		return out_allow_bots || out_teams.size() >= min_squads;
+	};
 	size_t anchor = 0;
-	for (size_t a = 1; teams.size() < config_.squads && a < queue_.size(); ++a) {
-		std::vector<std::vector<size_t>> other = queued_teams(a);
-		if (other.size() >= config_.squads) {
-			teams = std::move(other);
+	std::vector<std::vector<size_t>> teams;
+	std::string queue_id;
+	QueueRule rule;
+	bool allow_bots = true;
+	bool ready_to_start = evaluate_anchor(0, teams, queue_id, rule, allow_bots, true);
+	// #2000: a full raid of a later squad's bracket/preset starts at once; also don't stall behind a held High-Risk wait.
+	for (size_t a = 1; a < queue_.size(); ++a) {
+		std::vector<std::vector<size_t>> other_teams;
+		std::string other_qid;
+		QueueRule other_rule;
+		bool other_allow_bots = true;
+		const bool other_ready = evaluate_anchor(a, other_teams, other_qid, other_rule, other_allow_bots, false);
+		const uint32_t other_target = other_rule.squads > 0 ? other_rule.squads : config_.squads;
+		if (other_teams.size() >= other_target || (!ready_to_start && other_ready)) {
+			teams = std::move(other_teams);
+			queue_id = std::move(other_qid);
+			rule = other_rule;
+			allow_bots = other_allow_bots;
 			anchor = a;
+			ready_to_start = true;
+			if (teams.size() >= other_target) {
+				break;
+			}
 		}
 	}
-	if (teams.size() < config_.squads && !waited) {
+	if (!ready_to_start || teams.empty()) {
 		return;
 	}
-	const size_t taking = std::min<size_t>(teams.size(), config_.squads);
+	const uint32_t target_squads = rule.squads > 0 ? rule.squads : config_.squads;
+	const uint32_t max_team_size = rule.squad_size > 0 ? rule.squad_size : config_.squad_size;
+	const size_t taking = std::min<size_t>(teams.size(), target_squads);
 	RaidRequest request;
 	request.raid = next_raid_++;
 	request.preset = preset_of(queue_[anchor].first);
-	if (taking < config_.squads && config_.bot_fill >= 0) { // only on the timer: the fill-on teams first (#1378)
-		request.bot_squads = config_.squads - static_cast<uint32_t>(taking);
-		request.bot_squad_size = config_.squad_size;
+	if (taking < target_squads && allow_bots) { // only on Frontier/legacy queues when timer expires
+		request.bot_squads = target_squads - static_cast<uint32_t>(taking);
+		request.bot_squad_size = max_team_size;
 		request.bot_level = config_.bot_fill;
 	}
 	std::vector<bool> taken(queue_.size(), false);
@@ -766,7 +1025,11 @@ LobbyView Lobby::view_of(const std::string &name, const std::vector<std::string>
 	view.invites.assign(player.invites.begin(), player.invites.end());
 	view.queue_squads = teams;
 	if (!queue_.empty()) {
-		const int64_t left_us = queue_since_us_ + static_cast<int64_t>(config_.queue_wait_s) * kMicrosPerSecond -
+		std::string qid;
+		QueueRule rule;
+		resolve_queue_rule(config_, preset_of(queue_.front().first), qid, rule);
+		const uint32_t wait_s = rule.queue_wait_s > 0 ? rule.queue_wait_s : config_.queue_wait_s;
+		const int64_t left_us = queue_since_us_ + static_cast<int64_t>(wait_s) * kMicrosPerSecond -
 				transport_.clock().now_us();
 		view.queue_seconds_left = left_us <= 0 ? 0 : static_cast<uint32_t>((left_us + kMicrosPerSecond - 1) / kMicrosPerSecond);
 	}

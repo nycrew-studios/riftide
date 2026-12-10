@@ -19,12 +19,15 @@ import type {
   MapChestSource,
   MapDoorwaySource,
   MapPillarSource,
+  MapPoiDef,
   MapRoomSource,
+  MapSeamSource,
   MapSource,
   MapSpawnSource,
   RoomRole,
 } from '../src/world/mapTypes';
 import type { ZoneType } from '../src/world/mapZones';
+import { MACRO_RAID_LIMITS } from '../src/shared/phase1Contract';
 
 const T = 2.0; // tile size (m)
 const SECTORS = ['N', 'E', 'S', 'W'] as const;
@@ -275,30 +278,152 @@ function build(): { map: MapSource; plan: SpawnPlan } {
     }
   }
 
-  // Plazas: sector 0 (NE) is the Collapsed Rift vault; the other three hold the raid's three seams.
+  // Staggered Extraction Tears: 2 early outer perimeter Watchtower tears (unlock @ 3m) + 1 late central Boss Plaza tear (unlock @ 7m).
+  // NE Rift Plaza retains the Collapsed Rift Vault chest.
   const plazaCentre: Pt = [23, -23];
   const [vx, vz] = rotPt(plazaCentre, 0);
-  chests.push({ x: vx, z: vz, yawDeg: 225, table: TABLE.vault, roomId: idOf.get(key('plaza', 0))!, label: 'Collapsed Rift Vault', rarity: 'vault' });
-  const seams = [1, 2, 3].map((s) => {
-    const [x, z] = rotPt(plazaCentre, s);
-    return { x, z, yawDeg: Math.round((Math.atan2(-x, -z) * 180) / Math.PI + 180), roomId: idOf.get(key('plaza', s))!, label: `${CORNER_NAMES[s]} Rift` };
-  });
+  chests.push({ x: vx, z: vz, yawDeg: 225, table: TABLE.vault, roomId: idOf.get(key('plaza', 0))!, label: 'Collapsed Rift Vault', rarity: 'vault', lootTier: 'rare' });
+  const keepTearLocal: Pt = [82, -93];
+  const [neTearX, neTearZ] = rotPt(keepTearLocal, 0);
+  const [swTearX, swTearZ] = rotPt(keepTearLocal, 2);
+  const [centTearX, centTearZ] = rotPt(plazaCentre, 1);
+  const seams: MapSeamSource[] = [
+    {
+      x: neTearX,
+      z: neTearZ,
+      yawDeg: Math.round((Math.atan2(-neTearX, -neTearZ) * 180) / Math.PI + 180),
+      roomId: idOf.get(key('keep', 0))!,
+      label: 'Northeast Watchtower Tear',
+      tier: 'early',
+      unlockSec: 180,
+    },
+    {
+      x: swTearX,
+      z: swTearZ,
+      yawDeg: Math.round((Math.atan2(-swTearX, -swTearZ) * 180) / Math.PI + 180),
+      roomId: idOf.get(key('keep', 2))!,
+      label: 'Southwest Watchtower Tear',
+      tier: 'early',
+      unlockSec: 180,
+    },
+    {
+      x: centTearX,
+      z: centTearZ,
+      yawDeg: Math.round((Math.atan2(-centTearX, -centTearZ) * 180) / Math.PI + 180),
+      roomId: idOf.get(key('plaza', 1))!,
+      label: 'Rupture Heart Central Tear',
+      tier: 'late',
+      unlockSec: 420,
+    },
+  ];
 
   const plan = buildSpawnPlan(idOf, key, seams);
   const squadStarts = plan.engineSquads.map((ci) => plan.camps[ci].engineSeats);
+  const soloStarts = plan.soloQueue.pads.map(({ camp, pad }) => plan.camps[camp].soloPads[pad]);
+
+  const pois: MapPoiDef[] = [
+    {
+      id: 'rupture_heart_sanctum',
+      name: 'The Rupture Heart (Boss Sanctum)',
+      category: 'boss_sanctum',
+      x: 0,
+      z: 0,
+      roomIds: [0],
+      lootTierHint: 'Rare · Bellwarden Altar',
+    },
+    {
+      id: 'north_bell_chapel',
+      name: 'North Bell Chapel',
+      category: 'contested_vault',
+      x: 0,
+      z: -51,
+      roomIds: [idOf.get(key('chapel', 0))!, idOf.get(key('fore', 0))!],
+      lootTierHint: 'Magic–Rare',
+    },
+    {
+      id: 'south_bell_chapel',
+      name: 'South Bell Chapel',
+      category: 'contested_vault',
+      x: 0,
+      z: 51,
+      roomIds: [idOf.get(key('chapel', 2))!, idOf.get(key('fore', 2))!],
+      lootTierHint: 'Magic–Rare',
+    },
+    {
+      id: 'southeast_hollow_grove',
+      name: 'Southeast Hollow Grove',
+      category: 'flank_lane',
+      x: 47,
+      z: 47,
+      roomIds: [idOf.get(key('grove', 1))!],
+      lootTierHint: 'Uncommon–Rare',
+    },
+    {
+      id: 'northwest_hollow_grove',
+      name: 'Northwest Hollow Grove',
+      category: 'flank_lane',
+      x: -47,
+      z: -47,
+      roomIds: [idOf.get(key('grove', 3))!],
+      lootTierHint: 'Uncommon–Rare',
+    },
+    {
+      id: 'northeast_watchtower_keep',
+      name: 'Northeast Watchtower Keep',
+      category: 'contested_vault',
+      x: 84,
+      z: -88,
+      roomIds: [idOf.get(key('keep', 0))!, idOf.get(key('tower', 0))!],
+      lootTierHint: 'Common–Rare · Early Tear',
+    },
+    {
+      id: 'southwest_watchtower_keep',
+      name: 'Southwest Watchtower Keep',
+      category: 'contested_vault',
+      x: -84,
+      z: 88,
+      roomIds: [idOf.get(key('keep', 2))!, idOf.get(key('tower', 2))!],
+      lootTierHint: 'Common–Rare · Early Tear',
+    },
+    {
+      id: 'collapsed_rift_plaza',
+      name: 'Collapsed Rift Vault & Plazas',
+      category: 'extraction',
+      x: 23,
+      z: 0,
+      roomIds: [
+        idOf.get(key('plaza', 0))!,
+        idOf.get(key('plaza', 1))!,
+        idOf.get(key('plaza', 2))!,
+        idOf.get(key('plaza', 3))!,
+      ],
+      lootTierHint: 'Rare Vault · Late Central Tear',
+    },
+  ];
 
   const map: MapSource = {
     name: 'rupture_valley',
-    version: 1,
+    version: 2,
     biome: 'obsidian_citadel',
+    metadata: {
+      tier: 'frontier',
+      verifiedRaiderRequired: false,
+      allowBotFill: true,
+      openGearEntry: true,
+      targetPlayersSolos: MACRO_RAID_LIMITS.SOLOS_PLAYERS,
+      targetSquadsTrios: [MACRO_RAID_LIMITS.TRIOS_MIN_SQUADS, MACRO_RAID_LIMITS.TRIOS_MAX_SQUADS],
+      targetDurationSec: [MACRO_RAID_LIMITS.MIN_DURATION_S, MACRO_RAID_LIMITS.MAX_DURATION_S],
+    },
+    pois,
     tileSize: T,
     wallHeight: 3.2,
     wallThickness: 0.8,
     gravityMps2: 9.81,
     ringRadius: 0,
-    raidPreset: 'normal',
+    raidPreset: 'loop_test',
     playerStart: { ...squadStarts[0][0] },
     squadStarts,
+    soloStarts,
     rooms,
     doorways,
     pillars,
@@ -399,13 +524,12 @@ function buildSpawnPlan(idOf: Map<string, number>, key: (k: string, s: number) =
   }
   return {
     notes:
-      'Rupture Valley seat plan (docs/maps/rupture_valley.md). Trios: one squad of 3 per Muster Yard, campOrder fills ' +
-      'the yards nearest a seam first (10 squads = 30 players leaves the last two empty). Solos: one player per billet ' +
-      '(24 pads, every pad >= 20 m from the next and walled off); soloQueue.pads fills the pads nearest a seam first. combat_core loads only engineSquads today (5 teams x 4 ' +
-      'seats, kMaxSquad = 5, kMaxPlayers = 24); this plan is the target once the engine lifts those caps.',
+      'Rupture Valley GDD v1.1 seat plan (220m x 220m Frontier Open-Entry). Trios: 4-5 squads of 3 (12-15 players, ' +
+      'bot-fill allowed on Frontier). Solos: 12 solo raiders across 24 isolated perimeter billets (>= 20m apart, 0 LOS). ' +
+      'Staggered Extraction Tears: 2 early Watchtower tears + 1 late central Rift Plaza tear.',
     camps,
-    trioQueue: { squads: 10, seatsPerSquad: 3, campOrder: order },
-    soloQueue: { players: 24, pads: soloOrder },
+    trioQueue: { squads: 5, seatsPerSquad: 3, campOrder: order },
+    soloQueue: { players: 12, pads: soloOrder },
     engineSquads: engine,
   };
 }

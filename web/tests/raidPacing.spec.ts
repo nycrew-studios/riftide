@@ -7,7 +7,13 @@ import { EV, RAID_OP } from '../src/sim/types';
 import type { CompiledVisualManifest } from '../src/world/mapTypes';
 
 const WEB_ROOT = path.resolve(__dirname, '..');
-const MAPS = ['citadel_grounds', 'sunken_vault', 'rupture_camp'] as const;
+const MAPS = [
+  'citadel_grounds',
+  'sunken_vault',
+  'rupture_camp',
+  'rupture_valley',
+  'obsidian_citadel',
+] as const;
 
 async function loadRaidSim(mapName: (typeof MAPS)[number]) {
   const posesBundle = fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8');
@@ -44,7 +50,11 @@ describe('Epic 6: Headless Multi-Squad Bot Raid Pacing & Determinism across All 
         // Verify map preset timer + seam unlock cadence matches map role
         const heroId = sim.startRaid('player', 6001, botSpecs);
         const status0 = sim.getRaidStatus(heroId);
-        if (mapName === 'citadel_grounds') {
+        if (
+          mapName === 'citadel_grounds' ||
+          mapName === 'rupture_valley' ||
+          mapName === 'obsidian_citadel'
+        ) {
           expect(status0.raidTickEnd).toBe(43200); // 12m loop_test
         } else if (mapName === 'rupture_camp') {
           expect(status0.raidTickEnd).toBe(28800); // 8m loop_short

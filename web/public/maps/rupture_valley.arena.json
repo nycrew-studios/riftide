@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "notes": "Compiled from web/maps/rupture_valley.map.json (v1) on 2.0m snap grid.",
+  "notes": "Compiled from web/maps/rupture_valley.map.json (v2) on 2.0m snap grid.",
   "ring_radius": 0,
   "gravity_mps2": 9.81,
   "pillars": [
@@ -7270,7 +7270,7 @@
     }
   ],
   "player_start": {
-    "x": -45.5,
+    "x": 42.5,
     "z": -99,
     "yaw_deg": 180
   },
@@ -7853,98 +7853,32 @@
     }
   ],
   "raid": {
-    "preset": "normal",
+    "preset": "loop_test",
     "squad_starts": [
       [
         {
-          "x": -45.5,
+          "x": 42.5,
           "z": -99,
           "yaw_deg": 180
         },
         {
-          "x": -42.5,
+          "x": 45.5,
           "z": -99,
           "yaw_deg": 180
         },
         {
-          "x": -44,
+          "x": 44,
           "z": -97.5,
           "yaw_deg": 180
         },
         {
-          "x": -44,
+          "x": 44,
           "z": -100.5,
           "yaw_deg": 180
         }
       ],
       [
         {
-          "x": 45.5,
-          "z": 99,
-          "yaw_deg": 0
-        },
-        {
-          "x": 42.5,
-          "z": 99,
-          "yaw_deg": 0
-        },
-        {
-          "x": 44,
-          "z": 97.5,
-          "yaw_deg": 0
-        },
-        {
-          "x": 44,
-          "z": 100.5,
-          "yaw_deg": 0
-        }
-      ],
-      [
-        {
-          "x": -99,
-          "z": 45.5,
-          "yaw_deg": -90
-        },
-        {
-          "x": -99,
-          "z": 42.5,
-          "yaw_deg": -90
-        },
-        {
-          "x": -97.5,
-          "z": 44,
-          "yaw_deg": -90
-        },
-        {
-          "x": -100.5,
-          "z": 44,
-          "yaw_deg": -90
-        }
-      ],
-      [
-        {
-          "x": 99,
-          "z": -1.5,
-          "yaw_deg": 90
-        },
-        {
-          "x": 99,
-          "z": 1.5,
-          "yaw_deg": 90
-        },
-        {
-          "x": 97.5,
-          "z": 0,
-          "yaw_deg": 90
-        },
-        {
-          "x": 100.5,
-          "z": 0,
-          "yaw_deg": 90
-        }
-      ],
-      [
-        {
           "x": -42.5,
           "z": 99,
           "yaw_deg": 0
@@ -7964,26 +7898,92 @@
           "z": 100.5,
           "yaw_deg": 0
         }
+      ],
+      [
+        {
+          "x": 99,
+          "z": 42.5,
+          "yaw_deg": 90
+        },
+        {
+          "x": 99,
+          "z": 45.5,
+          "yaw_deg": 90
+        },
+        {
+          "x": 97.5,
+          "z": 44,
+          "yaw_deg": 90
+        },
+        {
+          "x": 100.5,
+          "z": 44,
+          "yaw_deg": 90
+        }
+      ],
+      [
+        {
+          "x": -99,
+          "z": 1.5,
+          "yaw_deg": -90
+        },
+        {
+          "x": -99,
+          "z": -1.5,
+          "yaw_deg": -90
+        },
+        {
+          "x": -97.5,
+          "z": 0,
+          "yaw_deg": -90
+        },
+        {
+          "x": -100.5,
+          "z": 0,
+          "yaw_deg": -90
+        }
+      ],
+      [
+        {
+          "x": 99,
+          "z": -45.5,
+          "yaw_deg": 90
+        },
+        {
+          "x": 99,
+          "z": -42.5,
+          "yaw_deg": 90
+        },
+        {
+          "x": 97.5,
+          "z": -44,
+          "yaw_deg": 90
+        },
+        {
+          "x": 100.5,
+          "z": -44,
+          "yaw_deg": 90
+        }
       ]
     ],
     "seams": [
       {
+        "x": 82,
+        "z": -93,
+        "yaw_deg": 139,
+        "notes": "Northeast Watchtower Tear"
+      },
+      {
+        "x": -82,
+        "z": 93,
+        "yaw_deg": 319,
+        "notes": "Southwest Watchtower Tear"
+      },
+      {
         "x": 23,
         "z": 23,
         "yaw_deg": 45,
-        "notes": "Southeast Rift"
-      },
-      {
-        "x": -23,
-        "z": 23,
-        "yaw_deg": 315,
-        "notes": "Southwest Rift"
-      },
-      {
-        "x": -23,
-        "z": -23,
-        "yaw_deg": 225,
-        "notes": "Northwest Rift"
+        "notes": "Rupture Heart Central Tear"
       }
     ],
     "chests": [

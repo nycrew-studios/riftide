@@ -25,11 +25,16 @@ import type {
   MetaBackend,
   MetaTabId,
   RaidSettlementReport,
+  UserSettings,
 } from '../meta/types';
+import { readOnboardingDismissed, writeOnboardingDismissed } from '../meta/settingsStore';
 import { playerClassToServer } from '../meta/catalog';
 import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
 import { UI_ICONS } from './icons';
+import { ExtractionCompass } from './extractionCompass';
+import { KillFeedController } from './killFeed';
+import { OnboardingStrip } from './onboardingStrip';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -163,6 +168,7 @@ export class RaidHud {
   private readonly camBtn: HTMLButtonElement;
 
   private readonly bossBar: HTMLElement;
+  private readonly bossNameEl: HTMLElement;
   private readonly bossFill: HTMLElement;
   private readonly bossHpText: HTMLElement;
 
@@ -183,6 +189,9 @@ export class RaidHud {
   private readonly netBadge: HTMLElement;
 
   private readonly lootDrawer: LootDrawer;
+  private readonly extractionCompass: ExtractionCompass;
+  private readonly killFeed: KillFeedController;
+  private readonly onboardingStrip: OnboardingStrip;
   private readonly onlinePanel: OnlineLobbyPanel | null;
   private readonly metaShell: MetaHubShell | null;
   private readonly settlementOverlay: SettlementOverlay | null;
@@ -459,9 +468,9 @@ export class RaidHud {
     // Boss bar (top center)
     this.bossBar = el('div', 'boss-bar hidden');
     const bossHeader = el('div', 'boss-header');
-    bossHeader.append(el('span', 'boss-name', 'BELLWARDEN · VAULT KEEPER'));
+    this.bossNameEl = el('span', 'boss-name', 'BELLWARDEN · VAULT KEEPER');
     this.bossHpText = el('span', 'boss-hp', '6000/6000');
-    bossHeader.append(this.bossHpText);
+    bossHeader.append(this.bossNameEl, this.bossHpText);
     const bossTrack = el('div', 'boss-track');
     this.bossFill = el('div', 'boss-fill');
     bossTrack.append(this.bossFill);
@@ -558,9 +567,20 @@ export class RaidHud {
       this.lootDrawer.setCatalog(this.metaBackend.catalog);
     }
 
+    this.killFeed = new KillFeedController(this.raidLayer);
+    this.extractionCompass = new ExtractionCompass(this.raidLayer);
+    this.onboardingStrip = new OnboardingStrip(this.raidLayer, {
+      initialDismissed: readOnboardingDismissed(this.metaBackend?.getSnapshot().settings),
+      onDismiss: () => {
+        writeOnboardingDismissed(true);
+        this.metaBackend?.updateSettings({ onboardingDismissed: true } as Partial<UserSettings>);
+      },
+    });
+
     // Touch controls layer
     this.touchLayer = this.buildTouchControls();
 
+    this.raidLayer.prepend(this.killFeed.vignette);
     this.raidLayer.append(
       topLeft,
       topRight,
@@ -782,7 +802,48 @@ export class RaidHud {
       this.onlinePanel.render(s.onlineLobby);
     }
 
+    if (showPick) {
+      this.killFeed.update(
+        { phase: s.phase, elapsedSec: s.elapsedSec, kills: s.kills, bossAlive: s.bossAlive, players: s.players ?? [], seams: s.seams },
+        { paused: s.paused, hp: s.hero?.hp ?? 0, maxHp: s.hero?.maxHp ?? 1, downed: false, bleedRatio: 1 }
+      );
+      this.extractionCompass.update({
+        phase: s.phase,
+        paused: s.paused,
+        drawerOpen: false,
+        hero: s.hero,
+        seams: s.seams,
+        remainingSec: 0,
+        elapsedSec: s.elapsedSec,
+      });
+      this.onboardingStrip.update({
+        phase: s.phase,
+        elapsedSec: s.elapsedSec,
+        paused: s.paused,
+        drawerOpen: false,
+      });
+    }
+
     if (showOutcome) {
+      this.killFeed.update(
+        { phase: s.phase, elapsedSec: s.elapsedSec, kills: s.kills, bossAlive: s.bossAlive, players: s.players ?? [], seams: s.seams },
+        { paused: s.paused, hp: s.hero?.hp ?? 0, maxHp: s.hero?.maxHp ?? 1, downed: false, bleedRatio: 1 }
+      );
+      this.extractionCompass.update({
+        phase: s.phase,
+        paused: s.paused,
+        drawerOpen: false,
+        hero: s.hero,
+        seams: s.seams,
+        remainingSec: 0,
+        elapsedSec: s.elapsedSec,
+      });
+      this.onboardingStrip.update({
+        phase: s.phase,
+        elapsedSec: s.elapsedSec,
+        paused: s.paused,
+        drawerOpen: false,
+      });
       if (this.settlementOverlay) return;
       const ok = s.phase === 'extracted';
       this.outcomeTitle.textContent = ok ? 'EXTRACTED' : 'FALLEN IN THE VAULT';
@@ -998,10 +1059,16 @@ export class RaidHud {
       this.spectatorName.textContent = `SPECTATING · ${s.spectateTarget.name} (${Math.ceil(s.spectateTarget.hp)} HP)`;
     }
 
-    // Boss bar
-    const showBoss = s.bossAlive && s.roomName === 'Vault Sanctum';
+    // Boss bar (supports Sunken Vault + Rupture Valley + Obsidian Citadel Boss Sanctums)
+    const showBoss = s.bossAlive && (s.roomName === 'Vault Sanctum' || s.roomName.includes('Boss Sanctum'));
     this.bossBar.classList.toggle('hidden', !showBoss);
     if (showBoss) {
+      const bossTitle = s.roomName.includes('Obsidian')
+        ? 'BELLWARDEN · OBSIDIAN PINNACLE'
+        : s.roomName.includes('Rupture')
+          ? 'BELLWARDEN · RUPTURE HEART'
+          : 'BELLWARDEN · VAULT KEEPER';
+      setText(this.bossNameEl, bossTitle);
       const bpct = Math.max(0, Math.min(100, (s.bossHp / Math.max(1, s.bossMaxHp)) * 100));
       this.bossFill.style.width = `${bpct.toFixed(1)}%`;
       this.bossHpText.textContent = `${Math.ceil(s.bossHp)} / ${Math.ceil(s.bossMaxHp)}`;
@@ -1069,5 +1136,42 @@ export class RaidHud {
       s.activePile ?? null,
       s.inventory
     );
+
+    // Epic 11: Off-screen Extraction Rift compass, escalation alerts, kill feed, low-HP vignette, and 60s onboarding
+    const totalDurationSec = rs && rs.raidTickEnd > 0 ? rs.raidTickEnd / 60 : 180;
+    this.extractionCompass.update({
+      phase: s.phase,
+      paused: s.paused,
+      drawerOpen: showDrawer,
+      hero: s.hero,
+      seams: s.seams,
+      remainingSec,
+      elapsedSec: s.elapsedSec,
+      totalDurationSec,
+    });
+    this.killFeed.update(
+      {
+        phase: s.phase,
+        elapsedSec: s.elapsedSec,
+        kills: s.kills,
+        bossAlive: s.bossAlive,
+        players,
+        seams: s.seams,
+      },
+      {
+        paused: s.paused,
+        hp: s.hero?.hp ?? 0,
+        maxHp: s.hero?.maxHp ?? 1,
+        downed: Boolean(rs?.heroDowned),
+        bleedRatio: rs?.heroBleedRatio ?? 1,
+      }
+    );
+    this.onboardingStrip.update({
+      phase: s.phase,
+      elapsedSec: s.elapsedSec,
+      paused: s.paused,
+      drawerOpen: showDrawer,
+      persistedDismissed: readOnboardingDismissed(this.metaBackend?.getSnapshot().settings),
+    });
   }
 }

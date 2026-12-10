@@ -1,6 +1,40 @@
+import { RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
 import { WORN_SLOT_LABELS, type ItemDef, type ServerClassId, type WornSlotName } from '../meta/types';
 import { itemGlyph, shortItemLabel, type ItemTooltipHost, type TooltipItemInput } from './itemTooltip';
 import { renderHeroCrestSvg, UI_ICONS } from './icons';
+
+export function resolveCanonicalRarityId(rarity?: string, tier?: number): CanonicalRarityId {
+  const r = (rarity ?? '').toLowerCase();
+  if (r === 'mythic') return 5;
+  if (typeof tier === 'number' && Number.isFinite(tier) && tier >= 1) {
+    const t = Math.round(tier);
+    if (t <= 1) return 1;
+    if (t === 2) return 2;
+    if (t === 3) return 3;
+    if (t === 4) return 4;
+    return 5;
+  }
+  if (r === 'rare') return 4;
+  if (r === 'magic') return 3;
+  if (r === 'uncommon') return 2;
+  return 1;
+}
+
+export function renderDurabilityPips(dur?: [number, number]): string {
+  if (!dur || dur[1] <= 0) return '';
+  if (dur[1] <= 8) {
+    const lives = Math.max(0, Math.min(dur[1], Math.round(dur[0])));
+    const pips: string[] = [];
+    for (let i = 0; i < dur[1]; i++) {
+      pips.push(`<span class="dur-pip ${i < lives ? 'alive' : 'lost'}"></span>`);
+    }
+    const lowCls = lives <= 1 ? ' low' : '';
+    return `<span class="tile-dur-pips${lowCls}" title="Durability ${lives}/${dur[1]} Lives">${pips.join('')}<span class="dur-frac">${lives}/${dur[1]}</span></span>`;
+  }
+  const pct = Math.max(0, Math.min(100, Math.round((dur[0] / dur[1]) * 100)));
+  const low = pct <= 25 ? ' low' : '';
+  return `<span class="tile-dur${low}"><span style="width:${pct}%"></span></span>`;
+}
 
 export interface GridTileData {
   loc: string;
@@ -10,6 +44,7 @@ export interface GridTileData {
   kind?: string;
   slot?: string;
   rarity?: string;
+  rarityId?: CanonicalRarityId;
   tier?: number;
   value?: number;
   count?: number;
@@ -36,9 +71,12 @@ export interface GridTileCallbacks {
   onClick?: (tile: GridTileData, ev: MouseEvent) => void;
   onQuickAction?: (tile: GridTileData, ev: MouseEvent) => void;
   onDropOnTile?: (fromLoc: string, toLoc: string) => void;
+  onCanDropOnTile?: (fromLoc: string, toLoc: string) => boolean;
 }
 
 export const DRAG_MIME = 'application/x-riftide-slot';
+
+let activeDragLoc: string | null = null;
 
 export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLButtonElement {
   const btn = document.createElement('button');
@@ -55,9 +93,12 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
     classes.push('unrevealed');
     if (tile.scanning) classes.push('scanning');
   } else if (!tile.empty) {
-    const t = Math.min(5, Math.max(1, tile.tier ?? 1));
-    classes.push(`tier-${t}`);
-    if (tile.rarity === 'rare') classes.push('rarity-rare');
+    const rarityId = tile.rarityId ?? resolveCanonicalRarityId(tile.rarity, tile.tier);
+    const t = Math.min(5, Math.max(1, tile.tier ?? rarityId));
+    classes.push(`tier-${t}`, `rarity-${rarityId}`);
+    if (tile.rarity === 'rare' || rarityId >= 4) classes.push('rarity-rare');
+    btn.dataset.rarity = RARITY_TIERS[rarityId].name;
+    btn.dataset.rarityId = String(rarityId);
   }
   btn.className = classes.join(' ');
   btn.disabled = Boolean(tile.disabled);
@@ -76,16 +117,12 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
     const glyph = itemGlyph(tile.def, tile.kind, tile.slot);
     const shortName = shortItemLabel(tile.name ?? tile.itemId ?? '');
     const countHtml = (tile.count ?? 1) > 1 ? `<span class="tile-qty">×${tile.count}</span>` : '';
-    const firHtml = tile.fir ? '<span class="tile-fir" title="Found in Raid">FIR</span>' : '';
+    const firHtml = tile.fir ? '<span class="tile-fir tile-ext" title="Extracted (Found in Raid)">EXT</span>' : '';
     const safeHtml = tile.safePocket ? `<span class="tile-safe-tag">${UI_ICONS.lock(10)}</span>` : '';
-    const tierHtml = tile.tier && tile.tier > 0 ? `<span class="tile-tier">T${tile.tier}</span>` : '';
+    const rarityId = tile.rarityId ?? resolveCanonicalRarityId(tile.rarity, tile.tier);
+    const tierHtml = `<span class="tile-tier">T${tile.tier && tile.tier > 0 ? tile.tier : rarityId}</span>`;
     const badgeHtml = tile.badgeText ? `<span class="tile-extra-badge">${tile.badgeText}</span>` : '';
-    let durHtml = '';
-    if (tile.dur && tile.dur[1] > 0) {
-      const pct = Math.max(0, Math.min(100, Math.round((tile.dur[0] / tile.dur[1]) * 100)));
-      const low = pct <= 25 ? ' low' : '';
-      durHtml = `<span class="tile-dur${low}"><span style="width:${pct}%"></span></span>`;
-    }
+    const durHtml = renderDurabilityPips(tile.dur);
     btn.innerHTML = `
       ${safeHtml}${tierHtml}${firHtml}${badgeHtml}
       <span class="tile-glyph">${glyph}</span>
@@ -141,6 +178,7 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
     btn.draggable = true;
     btn.addEventListener('dragstart', (ev) => {
       if (!ev.dataTransfer) return;
+      activeDragLoc = tile.loc;
       ev.dataTransfer.setData(DRAG_MIME, tile.loc);
       ev.dataTransfer.setData('text/plain', tile.loc);
       ev.dataTransfer.effectAllowed = 'move';
@@ -148,6 +186,7 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
       cb.tooltip?.hide();
     });
     btn.addEventListener('dragend', () => {
+      activeDragLoc = null;
       btn.classList.remove('dragging');
     });
   }
@@ -155,14 +194,19 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
   if (!tile.disabled && cb.onDropOnTile) {
     btn.addEventListener('dragover', (ev) => {
       ev.preventDefault();
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-      btn.classList.add('drag-over');
+      const allowed = cb.onCanDropOnTile && activeDragLoc ? cb.onCanDropOnTile(activeDragLoc, tile.loc) : true;
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = allowed ? 'move' : 'none';
+      btn.classList.toggle('drag-over', allowed);
+      btn.classList.toggle('drag-forbidden', !allowed);
     });
-    btn.addEventListener('dragleave', () => btn.classList.remove('drag-over'));
+    btn.addEventListener('dragleave', () => {
+      btn.classList.remove('drag-over', 'drag-forbidden');
+    });
     btn.addEventListener('drop', (ev) => {
       ev.preventDefault();
-      btn.classList.remove('drag-over');
-      const fromLoc = ev.dataTransfer?.getData(DRAG_MIME) || ev.dataTransfer?.getData('text/plain');
+      btn.classList.remove('drag-over', 'drag-forbidden');
+      const fromLoc = activeDragLoc || ev.dataTransfer?.getData(DRAG_MIME) || ev.dataTransfer?.getData('text/plain');
+      activeDragLoc = null;
       if (fromLoc && fromLoc !== tile.loc) {
         cb.onDropOnTile!(fromLoc, tile.loc);
       }
@@ -172,44 +216,93 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
   return btn;
 }
 
+export interface BeltSlotSpec {
+  loc: string;
+  label: string;
+  tile?: GridTileData;
+}
+
 export interface PaperDollOptions {
   classId: ServerClassId;
   skinId?: string;
   tiles: Partial<Record<WornSlotName, GridTileData>>;
   compact?: boolean;
+  mode?: 'default' | 'raid_phase1';
+  beltSlots?: BeltSlotSpec[];
   callbacks: GridTileCallbacks;
 }
 
 /**
  * Paper-doll worn loadout layout shared by Hub Inventory (5B) and In-Raid Loot Drawer.
- * Respects Riftide locked rules: no shields (Swordmaster 2H, Ranger has Quiver slot, Mage has none).
+ * Supports canonical Phase 1 layout (1 Weapon + 4 Unified Universal Armor + 4 Tactical Belt).
  */
 export function createPaperDoll(opts: PaperDollOptions): HTMLElement {
   const wrap = document.createElement('div');
-  wrap.className = `paper-doll${opts.compact ? ' compact' : ''}`;
+  wrap.className = `paper-doll${opts.compact ? ' compact' : ''}${opts.mode === 'raid_phase1' ? ' phase1-layout' : ''}`;
 
-  const makeSlot = (slot: WornSlotName): HTMLElement => {
-    const disabled = slot === 'shield' && opts.classId !== 'archer';
+  const makeSlot = (slot: WornSlotName, customLabel?: string): HTMLElement => {
+    const disabled = opts.mode !== 'raid_phase1' && slot === 'shield' && opts.classId !== 'archer';
     const tile: GridTileData = opts.tiles[slot] ?? {
       loc: `worn:${slot}`,
       empty: true,
-      slotLabel: slot === 'shield' ? (opts.classId === 'archer' ? 'Quiver' : '2H / —') : WORN_SLOT_LABELS[slot],
+      slotLabel: customLabel ?? (slot === 'shield' ? (opts.classId === 'archer' ? 'Quiver' : '2H / —') : WORN_SLOT_LABELS[slot]),
       disabled,
     };
     if (disabled) {
       tile.disabled = true;
       tile.slotLabel = opts.classId === 'sword' ? '2H Locked' : '—';
     } else if (tile.empty && !tile.slotLabel) {
-      tile.slotLabel = WORN_SLOT_LABELS[slot];
+      tile.slotLabel = customLabel ?? WORN_SLOT_LABELS[slot];
     }
     const cell = document.createElement('div');
     cell.className = 'doll-slot';
     const lbl = document.createElement('div');
     lbl.className = 'doll-slot-lbl';
-    lbl.textContent = slot === 'shield' ? (opts.classId === 'archer' ? 'QUIVER' : 'OFFHAND') : WORN_SLOT_LABELS[slot].toUpperCase();
+    lbl.textContent = customLabel ?? (slot === 'shield' ? (opts.classId === 'archer' ? 'QUIVER' : 'OFFHAND') : WORN_SLOT_LABELS[slot].toUpperCase());
     cell.append(lbl, createItemTile(tile, opts.callbacks));
     return cell;
   };
+
+  if (opts.mode === 'raid_phase1') {
+    const clsName = opts.classId === 'sword' ? 'SWORDMASTER' : opts.classId === 'archer' ? 'RANGER' : 'MAGE';
+    const headBand = document.createElement('div');
+    headBand.className = 'phase1-doll-head';
+    headBand.innerHTML = `<span class="phase1-crest">${renderHeroCrestSvg(opts.classId, opts.skinId, 28)}</span><div><div class="doll-fig-cls">${clsName}</div><div class="doll-fig-note">1 Weapon · 4 Universal Armor · 4 Belt</div></div>`;
+
+    const secWeaponArmor = document.createElement('div');
+    secWeaponArmor.className = 'phase1-gear-row';
+    secWeaponArmor.append(
+      makeSlot('weapon', 'WEAPON'),
+      makeSlot('head', 'HEAD'),
+      makeSlot('body', 'BODY'),
+      makeSlot('hands', 'HANDS'),
+      makeSlot('feet', 'FEET')
+    );
+
+    const beltRow = document.createElement('div');
+    beltRow.className = 'phase1-belt-row';
+    const beltTitle = document.createElement('div');
+    beltTitle.className = 'phase1-belt-title';
+    beltTitle.textContent = 'TACTICAL BELT (4 SLOTS · FLARES / VIALS / TONICS)';
+    const beltGrid = document.createElement('div');
+    beltGrid.className = 'phase1-belt-slots';
+    const slots: BeltSlotSpec[] =
+      opts.beltSlots ?? [0, 1, 2, 3].map((i): BeltSlotSpec => ({ loc: `worn:utility_${i + 1}`, label: `BELT ${i + 1}` }));
+    for (const bs of slots.slice(0, 4)) {
+      const tile: GridTileData = bs.tile ?? { loc: bs.loc, empty: true, slotLabel: bs.label };
+      const cell = document.createElement('div');
+      cell.className = 'doll-slot belt-slot';
+      const lbl = document.createElement('div');
+      lbl.className = 'doll-slot-lbl';
+      lbl.textContent = bs.label;
+      cell.append(lbl, createItemTile(tile, opts.callbacks));
+      beltGrid.append(cell);
+    }
+    beltRow.append(beltTitle, beltGrid);
+
+    wrap.append(headBand, secWeaponArmor, beltRow);
+    return wrap;
+  }
 
   const leftCol = document.createElement('div');
   leftCol.className = 'doll-col';

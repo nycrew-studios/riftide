@@ -1,5 +1,5 @@
 {
-  "notes": "Rupture Valley seat plan (docs/maps/rupture_valley.md). Trios: one squad of 3 per Muster Yard, campOrder fills the yards nearest a seam first (10 squads = 30 players leaves the last two empty). Solos: one player per billet (24 pads, every pad >= 20 m from the next and walled off); soloQueue.pads fills the pads nearest a seam first. combat_core loads only engineSquads today (5 teams x 4 seats, kMaxSquad = 5, kMaxPlayers = 24); this plan is the target once the engine lifts those caps.",
+  "notes": "Rupture Valley GDD v1.1 seat plan (220m x 220m Frontier Open-Entry). Trios: 4-5 squads of 3 (12-15 players, bot-fill allowed on Frontier). Solos: 12 solo raiders across 24 isolated perimeter billets (>= 20m apart, 0 LOS). Staggered Extraction Tears: 2 early Watchtower tears + 1 late central Rift Plaza tear.",
   "camps": [
     {
       "id": "N0",
@@ -64,7 +64,7 @@
           "roomId": 2
         }
       ],
-      "nearestSeamM": 78.84795495128584
+      "nearestSeamM": 126.14277624977183
     },
     {
       "id": "N1",
@@ -129,7 +129,7 @@
           "roomId": 5
         }
       ],
-      "nearestSeamM": 79.40403012442127
+      "nearestSeamM": 82.21921916437786
     },
     {
       "id": "N2",
@@ -194,7 +194,7 @@
           "roomId": 8
         }
       ],
-      "nearestSeamM": 101.31633629380802
+      "nearestSeamM": 38.470768123342694
     },
     {
       "id": "E0",
@@ -259,7 +259,7 @@
           "roomId": 26
         }
       ],
-      "nearestSeamM": 101.31633629380802
+      "nearestSeamM": 51.86520991955977
     },
     {
       "id": "E1",
@@ -584,7 +584,7 @@
           "roomId": 56
         }
       ],
-      "nearestSeamM": 78.84795495128584
+      "nearestSeamM": 38.470768123342694
     },
     {
       "id": "W0",
@@ -649,7 +649,7 @@
           "roomId": 74
         }
       ],
-      "nearestSeamM": 78.84795495128584
+      "nearestSeamM": 51.86520991955977
     },
     {
       "id": "W1",
@@ -714,7 +714,7 @@
           "roomId": 77
         }
       ],
-      "nearestSeamM": 79.40403012442127
+      "nearestSeamM": 94.54099639838793
     },
     {
       "id": "W2",
@@ -779,32 +779,68 @@
           "roomId": 80
         }
       ],
-      "nearestSeamM": 78.84795495128584
+      "nearestSeamM": 138.0507153186828
     }
   ],
   "trioQueue": {
-    "squads": 10,
+    "squads": 5,
     "seatsPerSquad": 3,
     "campOrder": [
-      0,
+      2,
+      8,
+      3,
+      9,
       5,
       6,
-      8,
-      9,
-      11,
-      1,
       4,
       7,
+      1,
       10,
-      2,
-      3
+      0,
+      11
     ]
   },
   "soloQueue": {
-    "players": 24,
+    "players": 12,
     "pads": [
       {
-        "camp": 0,
+        "camp": 2,
+        "pad": 1
+      },
+      {
+        "camp": 8,
+        "pad": 1
+      },
+      {
+        "camp": 3,
+        "pad": 0
+      },
+      {
+        "camp": 9,
+        "pad": 0
+      },
+      {
+        "camp": 2,
+        "pad": 0
+      },
+      {
+        "camp": 8,
+        "pad": 0
+      },
+      {
+        "camp": 3,
+        "pad": 1
+      },
+      {
+        "camp": 9,
+        "pad": 1
+      },
+      {
+        "camp": 1,
+        "pad": 1
+      },
+      {
+        "camp": 7,
         "pad": 1
       },
       {
@@ -816,22 +852,6 @@
         "pad": 1
       },
       {
-        "camp": 8,
-        "pad": 0
-      },
-      {
-        "camp": 9,
-        "pad": 1
-      },
-      {
-        "camp": 11,
-        "pad": 0
-      },
-      {
-        "camp": 1,
-        "pad": 0
-      },
-      {
         "camp": 4,
         "pad": 1
       },
@@ -840,19 +860,11 @@
         "pad": 0
       },
       {
-        "camp": 7,
-        "pad": 1
-      },
-      {
-        "camp": 10,
+        "camp": 4,
         "pad": 0
       },
       {
         "camp": 10,
-        "pad": 1
-      },
-      {
-        "camp": 0,
         "pad": 0
       },
       {
@@ -864,48 +876,36 @@
         "pad": 0
       },
       {
-        "camp": 8,
+        "camp": 1,
+        "pad": 0
+      },
+      {
+        "camp": 10,
         "pad": 1
       },
       {
-        "camp": 9,
+        "camp": 0,
+        "pad": 1
+      },
+      {
+        "camp": 11,
+        "pad": 0
+      },
+      {
+        "camp": 0,
         "pad": 0
       },
       {
         "camp": 11,
         "pad": 1
-      },
-      {
-        "camp": 1,
-        "pad": 1
-      },
-      {
-        "camp": 4,
-        "pad": 0
-      },
-      {
-        "camp": 2,
-        "pad": 0
-      },
-      {
-        "camp": 3,
-        "pad": 1
-      },
-      {
-        "camp": 2,
-        "pad": 1
-      },
-      {
-        "camp": 3,
-        "pad": 0
       }
     ]
   },
   "engineSquads": [
-    0,
-    6,
-    9,
-    4,
-    8
+    2,
+    8,
+    5,
+    10,
+    3
   ]
 }

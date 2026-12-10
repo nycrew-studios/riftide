@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { ActorSnapshot, HeroInventoryInfo } from '../sim/types';
 import { CLASS_META, type PlayerClassId } from '../sim/types';
+import type { CanonicalRarityId } from '../shared/phase1Contract';
+import { GearTierCuePool, resolveGearRarityTier } from './gearTierCue';
 import {
   createActorRig,
   createEmissiveInstancedMaterial,
@@ -125,6 +127,8 @@ export class ActorViewManager {
   private readonly hpBackMesh: THREE.InstancedMesh;
   private readonly hpGhostMesh: THREE.InstancedMesh;
   private readonly hpFillMesh: THREE.InstancedMesh;
+  // Epic 11: Rarity-tinted belt aura rings (1 DC max) + rival nameplate T1..T5 pills
+  private readonly gearTierCue: GearTierCuePool;
 
   private heroId = -1;
   private syncFrame = 0;
@@ -271,6 +275,9 @@ export class ActorViewManager {
       this.hpGhostMesh.setColorAt(i, initGhost);
     }
     this.group.add(this.hpBackMesh, this.hpGhostMesh, this.hpFillMesh);
+
+    this.gearTierCue = new GearTierCuePool(maxActors);
+    this.group.add(this.gearTierCue.mesh);
 
     if (parent) {
       parent.add(this.group);
@@ -571,6 +578,7 @@ export class ActorViewManager {
   ): void {
     this.syncFrame++;
     this.rigPool.beginFrame();
+    this.gearTierCue.beginFrame();
     for (const b of this.gearBatches.values()) {
       b.count = 0;
     }
@@ -842,10 +850,45 @@ export class ActorViewManager {
         teamRingCount++;
       }
 
-      // Damaged enemy, boss, or active player-bot health bar (with Hades-style white-drain ghost bar)
       const isBoss = actor.kind.toLowerCase().includes('bellwarden') || actor.kind.toLowerCase().includes('boss');
       const isAllyBot = !isHero && actor.team === 1;
       const isRivalBot = !isHero && actor.team >= 2;
+      const isElitePve =
+        actor.kind.toLowerCase().includes('revenant') ||
+        actor.kind.toLowerCase().includes('sentinel') ||
+        actor.kind.toLowerCase().includes('brute');
+      if (!actor.ko && (isPlayerActor || isBoss || isElitePve)) {
+        const heroWornTiers =
+          isHero && heroInventory?.wornItems
+            ? Object.values(heroInventory.wornItems).map((it) => it.tier)
+            : undefined;
+        const eqWeapon = isHero
+          ? heroInventory?.worn.weapon
+          : playerWeapons?.get(actor.id) ?? rec.lastWornWeapon;
+        const gearTier = resolveGearRarityTier({
+          wornTiers: heroWornTiers,
+          itemId: eqWeapon,
+          actorKind: actor.kind,
+        });
+        const distSqToCam = camera
+          ? (rx - camera.position.x) ** 2 + (rz - camera.position.z) ** 2
+          : 0;
+        const showNameplatePip =
+          !isHero && (isRivalBot || isBoss || isElitePve) && (!camera || distSqToCam <= 44 * 44);
+        this.gearTierCue.pushActor({
+          actorId: actor.id,
+          x: rx,
+          y: ry,
+          z: rz,
+          scale: rec.rig.scale,
+          tier: gearTier,
+          showRing: isHero || isPlayerActor || isBoss,
+          showNameplatePip,
+          camera: camera ?? null,
+        });
+      }
+
+      // Damaged enemy, boss, or active player-bot health bar (with Hades-style white-drain ghost bar)
       const showHpBar = !isHero && !actor.ko && actor.maxHp > 0 && (actor.hp < actor.maxHp || isBoss || isAllyBot || isRivalBot);
       if (showHpBar && hpCount < this.maxActors) {
         const ratio = Math.max(0, Math.min(1, actor.hp / actor.maxHp));
@@ -951,6 +994,11 @@ export class ActorViewManager {
       this.hpGhostMesh.instanceMatrix.needsUpdate = true;
       if (this.hpGhostMesh.instanceColor) this.hpGhostMesh.instanceColor.needsUpdate = true;
     }
+    this.gearTierCue.endFrame();
+  }
+
+  public getActorGearTier(actorId: number): CanonicalRarityId {
+    return this.gearTierCue.getActorTier(actorId);
   }
 
   public getHeroMountedWeapons(): { right: string | null; left: string | null } {
@@ -976,11 +1024,13 @@ export class ActorViewManager {
     if (this.hpBackMesh.visible) dc++;
     if (this.hpGhostMesh.visible) dc++;
     if (this.hpFillMesh.visible) dc++;
+    dc += this.gearTierCue.getDrawCallCount();
     return dc;
   }
 
   public dispose(): void {
     this.rigPool.dispose();
+    this.gearTierCue.dispose();
     for (const b of this.gearBatches.values()) {
       b.mesh.geometry.dispose();
     }

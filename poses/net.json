@@ -5,13 +5,106 @@
     "80": {"delay_ms": 40, "jitter_ms": 5, "loss_pct": 1, "dup_pct": 0},
     "bad": {"delay_ms": 75, "jitter_ms": 20, "loss_pct": 5, "dup_pct": 0}
   },
-  "lobby": {"squads": 5, "squad_size": 4, "queue_wait_s": 300, "brackets": {"bounds": [300, 1500, 5000], "names": ["free", "light", "standard", "heavy"], "merge_s": 90}, "bot_fill": {"enabled": true, "level": "normal"}},
+  "lobby": {
+    "squads": 5,
+    "squad_size": 4,
+    "queue_wait_s": 300,
+    "open_gear_entry": false,
+    "brackets": {"bounds": [300, 1500, 5000], "names": ["free", "light", "standard", "heavy"], "merge_s": 90},
+    "bot_fill": {"enabled": true, "level": "normal"},
+    "queues": {
+      "macro_solos": {
+        "squad_size": 1,
+        "min_squads": 12,
+        "squads": 12,
+        "queue_wait_s": 90,
+        "raid_duration_s": 840,
+        "open_gear_entry": true,
+        "fill_squad": false
+      },
+      "macro_trios": {
+        "squad_size": 3,
+        "min_squads": 4,
+        "squads": 5,
+        "queue_wait_s": 90,
+        "raid_duration_s": 900,
+        "open_gear_entry": true,
+        "fill_squad": true
+      }
+    },
+    "level_policies": {
+      "rupture_valley": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_valley"
+      },
+      "rupture_valley_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_valley"
+      },
+      "rupture_valley_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_valley"
+      },
+      "obsidian_citadel": {
+        "tier": "high_risk",
+        "queue": "macro_trios",
+        "allow_bot_fill": false,
+        "verified_raider_required": true,
+        "open_gear_entry": true,
+        "floor": "obsidian_citadel"
+      },
+      "obsidian_citadel_solos": {
+        "tier": "high_risk",
+        "queue": "macro_solos",
+        "allow_bot_fill": false,
+        "verified_raider_required": true,
+        "open_gear_entry": true,
+        "floor": "obsidian_citadel"
+      },
+      "obsidian_citadel_trios": {
+        "tier": "high_risk",
+        "queue": "macro_trios",
+        "allow_bot_fill": false,
+        "verified_raider_required": true,
+        "open_gear_entry": true,
+        "floor": "obsidian_citadel"
+      }
+    }
+  },
   "level": "web/public/maps/citadel_grounds.arena.json",
-  "public_levels": ["citadel_grounds", "sunken_vault", "rupture_camp"],
+  "public_levels": [
+    "citadel_grounds",
+    "sunken_vault",
+    "rupture_camp",
+    "rupture_valley",
+    "rupture_valley_solos",
+    "rupture_valley_trios",
+    "obsidian_citadel",
+    "obsidian_citadel_solos",
+    "obsidian_citadel_trios"
+  ],
   "levels": {
     "sunken_vault": "web/public/maps/sunken_vault.arena.json",
     "citadel_grounds": "web/public/maps/citadel_grounds.arena.json",
-    "rupture_camp": "web/public/maps/rupture_camp.arena.json"
+    "rupture_camp": "web/public/maps/rupture_camp.arena.json",
+    "rupture_valley": "web/public/maps/rupture_valley.arena.json",
+    "rupture_valley_solos": "web/public/maps/rupture_valley.arena.json",
+    "rupture_valley_trios": "web/public/maps/rupture_valley.arena.json",
+    "obsidian_citadel": "web/public/maps/obsidian_citadel.arena.json",
+    "obsidian_citadel_solos": "web/public/maps/obsidian_citadel.arena.json",
+    "obsidian_citadel_trios": "web/public/maps/obsidian_citadel.arena.json"
   },
   "raid_ports": [27016, 27031],
   "client": {"max_span_ticks": 24, "input_delay_ticks": 0},

@@ -59,6 +59,7 @@ export class HybridMetaBackend implements MetaBackend {
   private readonly online: OnlineClient | null;
   private readonly listeners = new Set<(snap: MetaSnapshot) => void>();
   private lobbyState: OnlineLobbyState | null = null;
+  private authVerifiedOverride: boolean | null = null;
 
   constructor(local: LocalMetaBackend, online: OnlineClient | null = null) {
     this.local = local;
@@ -153,7 +154,8 @@ export class HybridMetaBackend implements MetaBackend {
       String(rawBar[2] ?? ''),
     ];
     const verifiedRaider =
-      raw.verified_raider === 0 || raw.verified_raider === false ? false : Boolean(raw.verified_raider ?? base.verifiedRaider);
+      this.authVerifiedOverride ??
+      (raw.verified_raider === 0 || raw.verified_raider === false ? false : Boolean(raw.verified_raider ?? base.verifiedRaider));
 
     return {
       callsign: this.lobbyState?.you || base.callsign,
@@ -422,17 +424,9 @@ export class HybridMetaBackend implements MetaBackend {
     return this.local.upgradeHideoutStation(stationId);
   }
 
-  dispatchScoutMission(durationHours: 2 | 8): MetaActionResult {
-    return this.local.dispatchScoutMission(durationHours);
-  }
-
-  claimScoutMission(): MetaActionResult {
-    return this.local.claimScoutMission();
-  }
-
-  setVerifiedRaider(verified: boolean): void {
-    this.local.setVerifiedRaider(verified);
-  }
+  dispatchScoutMission(durationHours: 2 | 8): MetaActionResult { return this.local.dispatchScoutMission(durationHours); }
+  claimScoutMission(): MetaActionResult { return this.local.claimScoutMission(); }
+  setVerifiedRaider(verified: boolean): void { this.authVerifiedOverride = verified; this.local.setVerifiedRaider(verified); }
 
   learnSkill(nodeId: string): MetaActionResult {
     if (this.isOnlineConnected()) {

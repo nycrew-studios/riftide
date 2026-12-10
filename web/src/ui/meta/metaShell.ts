@@ -508,7 +508,7 @@ export class MetaHubShell {
     if (this.modePill.textContent !== modeLabel) this.modePill.textContent = modeLabel;
 
     const sbSession = this.auth.getSession();
-    const isVerified = snap.save.verifiedRaider || Boolean(sbSession && !sbSession.user.isAnonymous);
+    const isVerified = sbSession ? !sbSession.user.isAnonymous : snap.save.verifiedRaider;
     const isGuestSession = Boolean(sbSession?.user.isAnonymous);
     let authLabel = 'SIGN IN';
     let authCls = 'mts-pill mts-pill-btn';

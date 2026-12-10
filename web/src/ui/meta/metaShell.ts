@@ -1,7 +1,14 @@
 import { xpProgressInLevel } from '../../meta/catalog';
 import type { MapId, MetaBackend, MetaSnapshot, MetaTabId } from '../../meta/types';
+import {
+  deriveHttpOrigin,
+  readInjectedServerAuth,
+  type ServerAuthInfo,
+  SupabaseAuthController,
+} from '../../sim/supabaseAuth';
 import type { BotRaidConfig, PlayerClassId } from '../../sim/types';
 import { ItemTooltipHost } from '../itemTooltip';
+import { AccountAuthModal } from './accountAuthModal';
 import { ClassPickerView } from './classPickerView';
 import { DiveTabView } from './diveTab';
 import { InventoryTabView } from './inventoryTab';
@@ -50,8 +57,8 @@ export class MetaHubShell {
   private readonly hubFrame: HTMLElement;
   private readonly navBtns = new Map<MetaTabId, HTMLButtonElement>();
   private readonly statusBar: HTMLElement;
-  private readonly modePill: HTMLElement;
-  private readonly authPill: HTMLElement;
+  private readonly modePill: HTMLButtonElement;
+  private readonly authPill: HTMLButtonElement;
   private readonly namePill: HTMLElement;
   private readonly lvPill: HTMLElement;
   private readonly goldPill: HTMLElement;
@@ -70,6 +77,11 @@ export class MetaHubShell {
   private readonly settingsView: SettingsTabView;
   private readonly friendsModal: FriendsDrawerModal;
   private readonly debugModal: DebugQuickDiveModal;
+  private readonly accountModal: AccountAuthModal;
+  private readonly auth: SupabaseAuthController;
+  private readonly defaultServerUrl: string;
+  private serverAuth: ServerAuthInfo;
+  private authBusy = false;
 
   private activeTab: MetaTabId = 'dive';
   private showingClassPicker = true;
@@ -77,6 +89,19 @@ export class MetaHubShell {
 
   constructor(parent: HTMLElement, backend: MetaBackend, cb: MetaShellCallbacks) {
     this.backend = backend;
+    this.defaultServerUrl = cb.defaultServerUrl;
+    this.auth = new SupabaseAuthController();
+    const initialOrigin = deriveHttpOrigin(cb.defaultServerUrl);
+    this.serverAuth =
+      readInjectedServerAuth(initialOrigin) ?? {
+        mode: 'local_token',
+        supabaseUrl: null,
+        supabaseAnonKey: null,
+        httpOrigin: initialOrigin,
+      };
+    if (this.serverAuth.mode === 'supabase' && this.serverAuth.supabaseUrl) {
+      this.auth.configure(this.serverAuth.supabaseUrl, this.serverAuth.supabaseAnonKey);
+    }
     this.tooltip = new ItemTooltipHost(document.body);
 
     // Keep #picker-screen id and .screen.show classes so existing selectors stay consistent
@@ -85,11 +110,33 @@ export class MetaHubShell {
 
     // Step 1: Class Picker Entry Screen (before entering the Hub)
     this.classPickerView = new ClassPickerView(backend, {
+      auth: this.auth,
+      isSupabaseMode: () => this.serverAuth.mode === 'supabase',
       onClassPicked: () => {
         this.showingClassPicker = false;
         this.activeTab = 'dive';
         this.syncTabVisibility();
         this.render(this.backend.getSnapshot());
+        if (
+          this.serverAuth.mode === 'supabase' &&
+          this.backend.getSnapshot().connectionStatus === 'disconnected' &&
+          this.auth.getSession()
+        ) {
+          void this.connectOnlineWithAuth().catch(() => {});
+        }
+      },
+      onOpenAuthModal: () => this.openAccountModal(),
+      onGuestPlay: async () => {
+        this.showingClassPicker = false;
+        this.activeTab = 'dive';
+        this.syncTabVisibility();
+        this.render(this.backend.getSnapshot());
+        try {
+          await this.connectOnlineWithAuth({ ensureGuest: true });
+        } catch (err) {
+          this.diveView.setOnlineError(err instanceof Error ? err.message : String(err));
+          this.render(this.backend.getSnapshot());
+        }
       },
       onOpenDebug: () => this.toggleDebugModal(),
     });
@@ -112,8 +159,16 @@ export class MetaHubShell {
     }
 
     this.statusBar = el('div', 'meta-top-status');
-    this.modePill = el('span', 'mts-pill offline', 'OFFLINE');
-    this.authPill = el('span', 'mts-pill', 'GUEST');
+    this.modePill = el('button', 'mts-pill mts-pill-btn offline', 'OFFLINE');
+    this.modePill.type = 'button';
+    this.modePill.id = 'top-online-btn';
+    this.modePill.title = 'Manage Online Connection & Server';
+    this.modePill.addEventListener('click', () => this.openAccountModal());
+    this.authPill = el('button', 'mts-pill mts-pill-btn', 'SIGN IN');
+    this.authPill.type = 'button';
+    this.authPill.id = 'top-auth-btn';
+    this.authPill.title = 'Sign In or Manage Sanctuary Account';
+    this.authPill.addEventListener('click', () => this.openAccountModal());
     this.namePill = el('span', 'mts-pill', 'Raider');
     this.lvPill = el('span', 'mts-pill', 'Lv 1');
     this.goldPill = el('span', 'mts-pill gold', '0g');
@@ -146,6 +201,17 @@ export class MetaHubShell {
     this.diveView = new DiveTabView(backend, {
       defaultServerUrl: cb.defaultServerUrl,
       autoOpenOnline: cb.autoOpenOnline,
+      auth: this.auth,
+      initialServerAuth: this.serverAuth,
+      onConnectWithAuth: (opts) => this.connectOnlineWithAuth(opts),
+      onDiscoverAuth: async (url) => {
+        const info = await this.auth.discoverServerAuth(url);
+        this.serverAuth = info;
+        if (info.mode === 'supabase') await this.auth.fetchAuthSettings();
+        this.accountModal.setState({ serverAuth: info });
+        return info;
+      },
+      onAuthChanged: () => this.render(this.backend.getSnapshot()),
       onMapChange: cb.onMapChange,
       onLaunchClass: cb.onLaunchClass,
       onSwitchTab: (tab) => this.setActiveTab(tab),
@@ -157,7 +223,7 @@ export class MetaHubShell {
       onSkinEquipped: () => cb.onTestAudio?.(),
     });
     this.merchantsView = new MerchantsTabView(backend, this.tooltip);
-    this.marketView = new MarketTabView(backend);
+    this.marketView = new MarketTabView(backend, () => this.openAccountModal());
     this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio });
 
     this.stage.append(
@@ -176,6 +242,17 @@ export class MetaHubShell {
 
     // Friends & Invites drawer (hidden by default; opened from top bar)
     this.friendsModal = new FriendsDrawerModal(this.element, backend);
+    this.accountModal = new AccountAuthModal(this.element, backend, {
+      auth: this.auth,
+      defaultServerUrl: cb.defaultServerUrl,
+      onConnectOnline: (opts) => this.connectOnlineWithAuth(opts),
+      onDisconnectOnline: () => this.backend.disconnectOnline(),
+      onAuthChanged: () => {
+        this.diveView.invalidate();
+        this.render(this.backend.getSnapshot());
+      },
+    });
+    this.accountModal.setState({ serverAuth: this.serverAuth });
     // Debug Quick-Dive panel mounted on document.body so F3 works in Hub AND mid-raid
     this.debugModal = new DebugQuickDiveModal(document.body, backend.getSnapshot().activeMap, {
       onQuickDive: (cid, mapId, bots) => cb.onQuickDive(cid, mapId, bots),
@@ -185,6 +262,113 @@ export class MetaHubShell {
     this.backend.subscribe((snap) => this.render(snap));
     this.syncTabVisibility();
     this.render(this.backend.getSnapshot());
+    if (cb.autoOpenOnline || this.serverAuth.mode === 'supabase') {
+      void this.bootstrapAuth();
+    }
+  }
+
+  private openAccountModal(notice?: string): void {
+    this.friendsModal.setOpen(false);
+    this.accountModal.setState({ serverAuth: this.serverAuth });
+    this.accountModal.setOpen(true, notice);
+  }
+
+  private async bootstrapAuth(): Promise<void> {
+    const info = await this.auth.discoverServerAuth(this.defaultServerUrl);
+    this.serverAuth = info;
+    this.diveView.syncServerAuth(info);
+    this.accountModal.setState({ serverAuth: info });
+
+    if (info.mode === 'supabase') {
+      let callbackErr = '';
+      const [, callbackSession] = await Promise.all([
+        this.auth.fetchAuthSettings(),
+        this.auth.consumeOAuthCallbackFromUrl().catch((err) => {
+          callbackErr = err instanceof Error ? err.message : String(err);
+          return null;
+        }),
+      ]);
+
+      if (callbackErr) {
+        this.diveView.setOnlineError(callbackErr);
+        this.accountModal.setState({ error: callbackErr });
+        this.accountModal.setOpen(true);
+      } else if (callbackSession) {
+        this.backend.setVerifiedRaider(!callbackSession.user.isAnonymous);
+        this.diveView.setOnlineNotice('Signed in — connecting to Sanctuary...');
+        this.enterHub('dive');
+        await this.connectOnlineWithAuth({ closeModalOnConnect: true }).catch(() => {});
+        return;
+      } else {
+        const existing = await this.auth.ensureValidSession();
+        if (existing) {
+          this.backend.setVerifiedRaider(!existing.user.isAnonymous);
+          if (!this.showingClassPicker && this.backend.getSnapshot().connectionStatus === 'disconnected') {
+            await this.connectOnlineWithAuth().catch(() => {});
+            return;
+          }
+        }
+      }
+    }
+    this.diveView.invalidate();
+    this.render(this.backend.getSnapshot());
+  }
+
+  private async connectOnlineWithAuth(
+    opts: {
+      serverUrl?: string;
+      joinCode?: string;
+      ensureGuest?: boolean;
+      closeModalOnConnect?: boolean;
+    } = {}
+  ): Promise<void> {
+    if (this.authBusy) return;
+    const targetUrl = (opts.serverUrl ?? this.diveView.getServerUrl() ?? this.defaultServerUrl).trim();
+    if (!targetUrl) throw new Error('Enter a server URL.');
+
+    const info = await this.auth.discoverServerAuth(targetUrl);
+    this.serverAuth = info;
+    this.diveView.syncServerAuth(info);
+    this.accountModal.setState({ serverAuth: info });
+
+    if (info.mode === 'supabase') {
+      this.authBusy = true;
+      this.diveView.setAuthBusy(true);
+      this.accountModal.setState({ busy: true, error: '' });
+      this.render(this.backend.getSnapshot());
+      try {
+        let session = await this.auth.ensureValidSession();
+        if (!session) {
+          if (!opts.ensureGuest) throw new Error('Sign in as Guest or Email first.');
+          session = await this.auth.signInAnonymously();
+        }
+        this.backend.setVerifiedRaider(!session.user.isAnonymous);
+        const curSnap = this.backend.getSnapshot();
+        const ex = await this.auth.exchangeLobbySession(info.httpOrigin, curSnap.save.callsign);
+        this.backend.setVerifiedRaider(!ex.isAnonymous);
+        this.backend.connectOnline(targetUrl, ex.callsign || curSnap.save.callsign, '', ex.lobbyToken);
+        this.diveView.setOnlineError('');
+        if (opts.closeModalOnConnect) this.accountModal.setOpen(false);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.diveView.setOnlineError(msg);
+        this.accountModal.setState({ error: msg });
+        throw err;
+      } finally {
+        this.authBusy = false;
+        this.diveView.setAuthBusy(false);
+        this.accountModal.setState({ busy: false });
+        this.diveView.invalidate();
+        this.render(this.backend.getSnapshot());
+      }
+      return;
+    }
+
+    const code = (opts.joinCode ?? '').trim();
+    if (!code) throw new Error('Join code is required.');
+    const curSnap = this.backend.getSnapshot();
+    this.backend.connectOnline(targetUrl, curSnap.save.callsign, code);
+    if (opts.closeModalOnConnect) this.accountModal.setOpen(false);
   }
 
   getActiveTab(): MetaTabId {
@@ -226,6 +410,10 @@ export class MetaHubShell {
       splitModal.remove();
       return true;
     }
+    if (this.accountModal.isOpen()) {
+      this.accountModal.setOpen(false);
+      return true;
+    }
     if (this.debugModal.isOpen()) {
       this.debugModal.setOpen(false);
       return true;
@@ -254,6 +442,7 @@ export class MetaHubShell {
     if (!show) {
       this.tooltip.hide();
       this.friendsModal.setOpen(false);
+      this.accountModal.setOpen(false);
     } else {
       this.syncTabVisibility();
       this.render(this.backend.getSnapshot());
@@ -292,6 +481,9 @@ export class MetaHubShell {
     if (this.friendsModal.isOpen()) {
       this.friendsModal.render(snap);
     }
+    if (this.accountModal.isOpen()) {
+      this.accountModal.render(snap);
+    }
     if (!this.visible) return;
 
     if (this.showingClassPicker) {
@@ -300,15 +492,34 @@ export class MetaHubShell {
     }
 
     const xp = xpProgressInLevel(snap.save.xp, this.backend.catalog.progression);
-    const modeCls = snap.mode === 'online' ? 'online' : 'offline';
-    const modeLabel = snap.mode === 'online' ? 'ONLINE' : 'OFFLINE';
     const pendingBadge = snap.invites.length + snap.friendRequestsIn.length;
 
-    const modeClass = `mts-pill ${modeCls}`;
+    const modeCls = snap.mode === 'online' ? 'online' : 'offline';
+    const modeLabel =
+      snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid'
+        ? 'ONLINE'
+        : snap.connectionStatus === 'connecting'
+          ? 'CONNECTING…'
+          : 'OFFLINE';
+    const modeClass = `mts-pill mts-pill-btn ${modeCls}`;
     if (this.modePill.className !== modeClass) this.modePill.className = modeClass;
     if (this.modePill.textContent !== modeLabel) this.modePill.textContent = modeLabel;
-    const authLabel = snap.save.verifiedRaider ? 'VERIFIED' : 'GUEST';
-    const authCls = `mts-pill${snap.save.verifiedRaider ? ' online' : ''}`;
+
+    const sbSession = this.auth.getSession();
+    const isVerified = snap.save.verifiedRaider || Boolean(sbSession && !sbSession.user.isAnonymous);
+    const isGuestSession = Boolean(sbSession?.user.isAnonymous);
+    let authLabel = 'SIGN IN';
+    let authCls = 'mts-pill mts-pill-btn';
+    if (isVerified) {
+      authLabel = 'VERIFIED ✓';
+      authCls = 'mts-pill mts-pill-btn online';
+    } else if (isGuestSession || snap.mode === 'online') {
+      authLabel = 'GUEST · LINK';
+      authCls = 'mts-pill mts-pill-btn gold';
+    } else if (this.serverAuth.mode === 'supabase') {
+      authLabel = 'SIGN IN';
+      authCls = 'mts-pill mts-pill-btn cta';
+    }
     if (this.authPill.textContent !== authLabel) this.authPill.textContent = authLabel;
     if (this.authPill.className !== authCls) this.authPill.className = authCls;
     if (this.namePill.textContent !== snap.save.callsign) this.namePill.textContent = snap.save.callsign;

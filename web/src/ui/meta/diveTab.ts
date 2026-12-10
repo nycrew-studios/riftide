@@ -12,11 +12,17 @@ import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseA
 import type { BotDifficulty, PlayerClassId } from '../../sim/types';
 import { renderHeroCrestSvg, UI_ICONS } from '../icons';
 import { OnlineAuthBar } from '../onlineAuthBar';
+import { buildDiveOnlinePanel } from './diveOnlinePanel';
 import { buildHeroSwitcherBar } from './heroSwitcher';
 
 export interface DiveTabCallbacks {
   defaultServerUrl: string;
   autoOpenOnline: boolean;
+  auth?: SupabaseAuthController;
+  initialServerAuth?: ServerAuthInfo;
+  onConnectWithAuth?: (opts?: { serverUrl?: string; joinCode?: string; ensureGuest?: boolean }) => Promise<void>;
+  onDiscoverAuth?: (url: string) => Promise<ServerAuthInfo>;
+  onAuthChanged?: () => void;
   onMapChange: (mapId: MapId) => void;
   onLaunchClass: (cid: PlayerClassId) => void;
   onSwitchTab: (tab: MetaTabId) => void;
@@ -40,13 +46,14 @@ export class DiveTabView {
   private readonly cb: DiveTabCallbacks;
   private readonly auth: SupabaseAuthController;
   private readonly authBar: OnlineAuthBar;
-  private serverAuth: ServerAuthInfo = { mode: 'local_token', supabaseUrl: null, supabaseAnonKey: null, httpOrigin: '' };
+  private serverAuth: ServerAuthInfo;
   private authBusy = false;
   private mapPickerOpen = false;
   private onlineExpanded: boolean;
   private serverUrlDraft: string;
   private joinCodeDraft = '';
   private onlineError = '';
+  private onlineNotice = '';
   private invalidOnlineField: 'url' | 'code' | null = null;
   private invitedTargets = new Set<string>();
   private queueMode: QueueModeId = 'trios';
@@ -58,11 +65,19 @@ export class DiveTabView {
     this.cb = cb;
     this.onlineExpanded = cb.autoOpenOnline;
     this.serverUrlDraft = cb.defaultServerUrl;
-    this.auth = new SupabaseAuthController();
+    this.auth = cb.auth ?? new SupabaseAuthController();
+    this.serverAuth = cb.initialServerAuth ?? { mode: 'local_token', supabaseUrl: null, supabaseAnonKey: null, httpOrigin: '' };
     this.authBar = new OnlineAuthBar(this.auth, {
       onStatusChange: (opts) => {
         this.authBar.setBusy(Boolean(opts.busy));
-        if (opts.error) this.onlineError = opts.error;
+        if (opts.error) {
+          this.onlineError = opts.error;
+          this.onlineNotice = '';
+        } else if (opts.notice) {
+          this.onlineNotice = opts.notice;
+          this.onlineError = '';
+        }
+        this.cb.onAuthChanged?.();
         this.lastSig = '';
         this.render(this.backend.getSnapshot());
       },
@@ -70,10 +85,56 @@ export class DiveTabView {
         if (this.backend.getSnapshot().save.verifiedRaider !== verified) {
           this.backend.setVerifiedRaider(verified);
         }
+        this.cb.onAuthChanged?.();
+      },
+      onAuthenticated: async () => {
+        const targetUrl = (this.serverUrlDraft || this.backend.getSnapshot().serverUrl).trim();
+        if (targetUrl && this.cb.onConnectWithAuth) {
+          await this.cb.onConnectWithAuth({ serverUrl: targetUrl });
+        }
+      },
+      onSignedOut: () => {
+        this.backend.disconnectOnline();
+        this.cb.onAuthChanged?.();
       },
     });
+    if (this.serverAuth.mode === 'supabase') {
+      this.authBar.setServerAuth(this.serverAuth);
+    }
     this.element = el('div', 'meta-page meta-dive-hall-page');
-    if (cb.autoOpenOnline) void this.maybeDiscoverAuth(this.serverUrlDraft);
+    if (cb.autoOpenOnline && !cb.onDiscoverAuth) void this.maybeDiscoverAuth(this.serverUrlDraft);
+  }
+
+  getServerUrl(): string {
+    return this.serverUrlDraft || this.backend.getSnapshot().serverUrl;
+  }
+
+  syncServerAuth(info: ServerAuthInfo): void {
+    this.serverAuth = info;
+    this.authBar.setServerAuth(info);
+    this.lastSig = '';
+  }
+
+  setAuthBusy(busy: boolean): void {
+    this.authBusy = busy;
+    this.authBar.setBusy(busy);
+    this.lastSig = '';
+  }
+
+  setOnlineError(err: string): void {
+    this.onlineError = err;
+    if (err) this.onlineNotice = '';
+    this.lastSig = '';
+  }
+
+  setOnlineNotice(notice: string): void {
+    this.onlineNotice = notice;
+    if (notice) this.onlineError = '';
+    this.lastSig = '';
+  }
+
+  invalidate(): void {
+    this.lastSig = '';
   }
 
   private async maybeDiscoverAuth(url: string, sameHostOnly = false): Promise<void> {
@@ -81,10 +142,8 @@ export class DiveTabView {
     if (!clean || clean === this.lastDiscoveredUrl) return;
     if (sameHostOnly && typeof window !== 'undefined' && !clean.includes(window.location.host)) return;
     this.lastDiscoveredUrl = clean;
-    const info = await this.auth.discoverServerAuth(clean);
-    this.serverAuth = info;
-    this.authBar.setServerAuth(info);
-    this.lastSig = '';
+    const info = this.cb.onDiscoverAuth ? await this.cb.onDiscoverAuth(clean) : await this.auth.discoverServerAuth(clean);
+    this.syncServerAuth(info);
     this.render(this.backend.getSnapshot());
   }
 
@@ -134,6 +193,8 @@ export class DiveTabView {
       am: this.serverAuth.mode,
       ab: this.authBusy,
       err: this.onlineError || snap.lastError,
+      not: this.onlineNotice,
+      uid: this.auth.getSession()?.user.id ?? null,
       invF: this.invalidOnlineField,
       invOut: [...this.invitedTargets].sort(),
       c: snap.contracts.map((x) => `${x.def.id}:${x.progress}:${x.claimed}`),
@@ -452,148 +513,75 @@ export class DiveTabView {
   }
 
   private buildOnlinePanel(snap: MetaSnapshot): HTMLElement {
-    const panel = el('div', 'online-panel meta-card');
-    panel.id = 'online-panel';
-    const header = el('div', 'online-panel-head');
-    const toggleBtn = el('button', 'pill-btn online-toggle-btn', this.onlineExpanded ? 'Online Squad & Auth ▲' : 'Play Online (Auth & Squad) ▼');
-    toggleBtn.type = 'button';
-    toggleBtn.id = 'online-toggle-btn';
-    toggleBtn.addEventListener('click', () => {
-      this.onlineExpanded = !this.onlineExpanded;
-      if (this.onlineExpanded) void this.maybeDiscoverAuth(this.serverUrlDraft || snap.serverUrl, true);
-      this.lastSig = '';
-      this.render(this.backend.getSnapshot());
-    });
-    header.append(toggleBtn);
-
-    const body = el('div', `online-panel-body${this.onlineExpanded ? '' : ' hidden'}`);
-    this.authBar.refresh();
-    body.append(this.authBar.element);
-
-    const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid';
-    const activeError = this.onlineError || snap.lastError;
-    const codeInvalid = this.invalidOnlineField === 'code' || (!this.onlineError && snap.lastError.toLowerCase().includes('join code'));
-
-    const urlInput = el('input', `online-input${this.invalidOnlineField === 'url' ? ' invalid' : ''}`);
-    urlInput.id = 'online-url-input';
-    urlInput.type = 'text';
-    urlInput.placeholder = 'ws://localhost:8080/ws/lobby';
-    urlInput.value = this.serverUrlDraft || snap.serverUrl;
-    urlInput.disabled = connected;
-    urlInput.addEventListener('input', () => {
-      this.serverUrlDraft = urlInput.value;
-      if (this.onlineError) { this.onlineError = ''; this.invalidOnlineField = null; }
-    });
-
-    const codeRow = el('div', 'friends-add-row');
-    const isSupabaseMode = this.serverAuth.mode === 'supabase';
-    const codeInput = el('input', `online-input${codeInvalid ? ' invalid' : ''}${isSupabaseMode ? ' hidden' : ''}`);
-    codeInput.id = 'online-code-input';
-    codeInput.type = 'text';
-    codeInput.placeholder = 'Join Code *';
-    codeInput.required = !isSupabaseMode;
-    codeInput.value = this.joinCodeDraft;
-    codeInput.disabled = connected || this.authBusy;
-    codeInput.addEventListener('input', () => {
-      this.joinCodeDraft = codeInput.value;
-      if (this.onlineError) { this.onlineError = ''; this.invalidOnlineField = null; }
-    });
-
-    const submitConnect = async () => {
-      if (this.authBusy) return;
-      const serverUrl = urlInput.value.trim();
-      const joinCode = codeInput.value.trim();
-      if (!serverUrl) { this.onlineError = 'Enter a server URL.'; this.invalidOnlineField = 'url'; this.render(this.backend.getSnapshot()); return; }
-      if (serverUrl !== this.lastDiscoveredUrl) await this.maybeDiscoverAuth(serverUrl);
-      if (this.serverAuth.mode === 'supabase') {
-        this.authBusy = true;
-        this.authBar.setBusy(true);
+    return buildDiveOnlinePanel({
+      backend: this.backend,
+      snap,
+      authBar: this.authBar,
+      serverAuth: this.serverAuth,
+      onlineExpanded: this.onlineExpanded,
+      serverUrlDraft: this.serverUrlDraft,
+      joinCodeDraft: this.joinCodeDraft,
+      authBusy: this.authBusy,
+      onlineError: this.onlineError,
+      onlineNotice: this.onlineNotice,
+      invalidOnlineField: this.invalidOnlineField,
+      invitedTargets: this.invitedTargets,
+      onToggleExpanded: () => {
+        this.onlineExpanded = !this.onlineExpanded;
+        if (this.onlineExpanded) void this.maybeDiscoverAuth(this.serverUrlDraft || snap.serverUrl, true);
+        this.lastSig = '';
+        this.render(this.backend.getSnapshot());
+      },
+      onServerUrlInput: (val) => {
+        this.serverUrlDraft = val;
+      },
+      onJoinCodeInput: (val) => {
+        this.joinCodeDraft = val;
+      },
+      onClearValidation: () => {
+        if (this.onlineError) {
+          this.onlineError = '';
+          this.invalidOnlineField = null;
+        }
+      },
+      onSubmitConnect: async (serverUrl, joinCode) => {
+        if (this.authBusy) return;
+        if (!serverUrl) {
+          this.onlineError = 'Enter a server URL.';
+          this.invalidOnlineField = 'url';
+          this.render(this.backend.getSnapshot());
+          return;
+        }
+        if (serverUrl !== this.lastDiscoveredUrl) await this.maybeDiscoverAuth(serverUrl);
+        if (this.serverAuth.mode !== 'supabase' && !joinCode) {
+          this.onlineError = 'Join code is required.';
+          this.invalidOnlineField = 'code';
+          this.render(this.backend.getSnapshot());
+          return;
+        }
+        this.onlineError = '';
+        this.onlineNotice = '';
+        this.invalidOnlineField = null;
+        if (this.cb.onConnectWithAuth) {
+          try {
+            await this.cb.onConnectWithAuth({ serverUrl, joinCode, ensureGuest: true });
+          } catch (err) {
+            this.onlineError = err instanceof Error ? err.message : String(err);
+            this.render(this.backend.getSnapshot());
+          }
+          return;
+        }
+        this.backend.connectOnline(serverUrl, snap.save.callsign, joinCode);
+      },
+      onDisconnect: () => {
         this.onlineError = '';
         this.invalidOnlineField = null;
+        this.backend.disconnectOnline();
+      },
+      onInviteSent: (targetLower) => {
+        this.invitedTargets.add(targetLower);
         this.render(this.backend.getSnapshot());
-        try {
-          if (!this.auth.getSession()) {
-            await this.auth.signInAnonymously();
-            this.authBar.refresh();
-          }
-          const curSnap = this.backend.getSnapshot();
-          const ex = await this.auth.exchangeLobbySession(this.serverAuth.httpOrigin, curSnap.save.callsign);
-          this.backend.setVerifiedRaider(!ex.isAnonymous);
-          this.backend.connectOnline(serverUrl, ex.callsign || curSnap.save.callsign, '', ex.lobbyToken);
-        } catch (err) {
-          this.onlineError = err instanceof Error ? err.message : String(err);
-        } finally {
-          this.authBusy = false;
-          this.authBar.setBusy(false);
-          this.lastSig = '';
-          this.render(this.backend.getSnapshot());
-        }
-        return;
-      }
-      if (!joinCode) { this.onlineError = 'Join code is required.'; this.invalidOnlineField = 'code'; this.render(this.backend.getSnapshot()); return; }
-      this.onlineError = '';
-      this.invalidOnlineField = null;
-      this.backend.connectOnline(serverUrl, snap.save.callsign, joinCode);
-    };
-    for (const input of [urlInput, codeInput]) {
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !connected) { e.preventDefault(); void submitConnect(); } });
-    }
-
-    const connBtn = el('button', 'pill-btn active',
-      this.authBusy ? 'Authenticating…' : connected ? 'Disconnect' : snap.connectionStatus === 'connecting' ? 'Connecting…' : 'Connect'
-    );
-    connBtn.type = 'button';
-    connBtn.id = 'online-connect-btn';
-    connBtn.disabled = this.authBusy;
-    connBtn.addEventListener('click', () => {
-      if (connected) { this.onlineError = ''; this.invalidOnlineField = null; this.backend.disconnectOnline(); }
-      else void submitConnect();
+      },
     });
-    codeRow.append(codeInput, connBtn);
-
-    const statusLine = el('div', `online-status-line${activeError ? ' error' : ''}`,
-      activeError ? `⚠ ${activeError}` : connected ? `Connected as ${snap.save.callsign} (Save rev ${snap.save.rev})` : 'Offline mode active. Authenticate & connect to sync Shared Vault.'
-    );
-    body.append(urlInput, codeRow, statusLine);
-
-    if (connected) {
-      for (const from of snap.invites) {
-        const row = el('div', 'online-invite-row');
-        row.append(el('span', '', `Squad invite from ${from}`));
-        const acc = el('button', 'pill-btn active', 'Accept');
-        acc.type = 'button';
-        acc.addEventListener('click', () => this.backend.acceptSquadInvite(from));
-        const dec = el('button', 'pill-btn', 'Decline');
-        dec.type = 'button';
-        dec.addEventListener('click', () => this.backend.declineSquadInvite(from));
-        row.append(acc, dec);
-        body.append(row);
-      }
-      const selfName = snap.save.callsign.trim().toLowerCase();
-      const squadNames = new Set(snap.squad.map((m) => m.name.toLowerCase()));
-      const list = el('div', 'online-col');
-      const others = snap.onlineRaiders.filter((n) => n.toLowerCase() !== selfName);
-      list.append(el('div', 'online-col-head', `ONLINE RAIDERS (${others.length})`));
-      if (others.length === 0) list.append(el('div', 'online-dim', 'No other players online yet'));
-      for (const name of others) {
-        const row = el('div', 'online-row');
-        row.append(el('span', '', name));
-        if (squadNames.has(name.toLowerCase())) {
-          row.append(el('span', 'online-badge ready', 'IN SQUAD'));
-        } else {
-          const sent = this.invitedTargets.has(name.toLowerCase());
-          const invBtn = el('button', `pill-btn${sent ? ' active' : ''}`, sent ? 'Invited ✓' : 'Invite');
-          invBtn.type = 'button';
-          invBtn.addEventListener('click', () => {
-            if (this.backend.inviteToSquad(name).ok) { this.invitedTargets.add(name.toLowerCase()); this.render(this.backend.getSnapshot()); }
-          });
-          row.append(invBtn);
-        }
-        list.append(row);
-      }
-      body.append(list);
-    }
-    panel.append(header, body);
-    return panel;
   }
 }

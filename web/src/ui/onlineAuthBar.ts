@@ -3,6 +3,8 @@ import type { OAuthProvider, ServerAuthInfo, SupabaseAuthController } from '../s
 export interface OnlineAuthBarCallbacks {
   onStatusChange: (opts: { busy?: boolean; error?: string; notice?: string }) => void;
   onVerifiedChange?: (verified: boolean) => void;
+  onAuthenticated?: () => void | Promise<void>;
+  onSignedOut?: () => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -47,6 +49,12 @@ export class OnlineAuthBar {
     this.emailInput = el('input', 'online-input');
     this.emailInput.type = 'email';
     this.emailInput.placeholder = 'raider@example.com';
+    this.emailInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void this.handleSubmitEmail();
+      }
+    });
 
     const sendBtn = el('button', 'pill-btn active', 'Confirm Email');
     sendBtn.type = 'button';
@@ -98,37 +106,53 @@ export class OnlineAuthBar {
       return btn;
     };
 
+    const providers = this.auth.getProviderSettings();
+
     if (!session) {
       this.upgradingGuestEmail = false;
       this.labelEl.textContent = 'Sanctuary Account: Signed out';
       this.labelEl.className = 'online-auth-label';
-      this.actionsEl.append(
-        makeBtn('1-Click Guest', () => void this.handleGuestSignIn(), { active: true, id: 'online-auth-guest-btn' }),
-        makeBtn('Discord', () => void this.handleOAuth('discord'), { id: 'online-auth-discord-btn' }),
-        makeBtn('Google', () => void this.handleOAuth('google'), { id: 'online-auth-google-btn' }),
-        makeBtn('Email Link', () => {
-          this.emailFormOpen = !this.emailFormOpen;
-          this.refresh();
-        }, { id: 'online-auth-email-btn' })
-      );
-      this.emailRow.classList.toggle('hidden', !this.emailFormOpen);
+      if (providers.anonymous) {
+        this.actionsEl.append(makeBtn('1-Click Guest', () => void this.handleGuestSignIn(), { active: true, id: 'online-auth-guest-btn' }));
+      }
+      if (providers.discord) {
+        this.actionsEl.append(makeBtn('Discord', () => void this.handleOAuth('discord'), { id: 'online-auth-discord-btn' }));
+      }
+      if (providers.google) {
+        this.actionsEl.append(makeBtn('Google', () => void this.handleOAuth('google'), { id: 'online-auth-google-btn' }));
+      }
+      if (providers.email) {
+        this.actionsEl.append(
+          makeBtn('Email Link', () => {
+            this.emailFormOpen = !this.emailFormOpen;
+            this.refresh();
+          }, { id: 'online-auth-email-btn' })
+        );
+      }
+      this.emailRow.classList.toggle('hidden', !providers.email || !this.emailFormOpen);
       return;
     }
 
     if (session.user.isAnonymous) {
       this.labelEl.textContent = `Guest Raider · ${session.user.id.slice(0, 8)} (Upgrade preserves Callsign)`;
       this.labelEl.className = 'online-auth-label online-auth-badge';
-      this.actionsEl.append(
-        makeBtn('Link Discord', () => void this.handleOAuth('discord'), { active: true, id: 'online-auth-link-discord-btn' }),
-        makeBtn('Link Google', () => void this.handleOAuth('google'), { id: 'online-auth-link-google-btn' }),
-        makeBtn('Link Email', () => {
-          this.upgradingGuestEmail = true;
-          this.emailFormOpen = !this.emailFormOpen;
-          this.refresh();
-        }, { id: 'online-auth-link-email-btn' }),
-        makeBtn('Sign Out', () => void this.handleSignOut(), { id: 'online-auth-signout-btn' })
-      );
-      this.emailRow.classList.toggle('hidden', !this.emailFormOpen);
+      if (providers.discord) {
+        this.actionsEl.append(makeBtn('Link Discord', () => void this.handleOAuth('discord'), { active: true, id: 'online-auth-link-discord-btn' }));
+      }
+      if (providers.google) {
+        this.actionsEl.append(makeBtn('Link Google', () => void this.handleOAuth('google'), { id: 'online-auth-link-google-btn' }));
+      }
+      if (providers.email) {
+        this.actionsEl.append(
+          makeBtn('Link Email', () => {
+            this.upgradingGuestEmail = true;
+            this.emailFormOpen = !this.emailFormOpen;
+            this.refresh();
+          }, { id: 'online-auth-link-email-btn' })
+        );
+      }
+      this.actionsEl.append(makeBtn('Sign Out', () => void this.handleSignOut(), { id: 'online-auth-signout-btn' }));
+      this.emailRow.classList.toggle('hidden', !providers.email || !this.emailFormOpen);
       return;
     }
 
@@ -146,6 +170,7 @@ export class OnlineAuthBar {
     try {
       const session = await this.auth.signInAnonymously();
       this.callbacks.onVerifiedChange?.(false);
+      await this.callbacks.onAuthenticated?.();
       this.callbacks.onStatusChange({
         busy: false,
         notice: `Guest Raider active (${session.user.id.slice(0, 8)}) — upgrade anytime to unlock Market.`,
@@ -196,6 +221,7 @@ export class OnlineAuthBar {
     this.callbacks.onStatusChange({ busy: true });
     await this.auth.signOut();
     this.callbacks.onVerifiedChange?.(false);
+    this.callbacks.onSignedOut?.();
     this.callbacks.onStatusChange({ busy: false, notice: 'Signed out.' });
   }
 }

@@ -52,6 +52,7 @@ import { mountMapDropdown } from './ui/mapDropdown';
 import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
+import { readInjectedServerAuth } from './sim/supabaseAuth';
 import {
   WORN_SLOT_ORDER,
   type MapId,
@@ -848,6 +849,8 @@ async function bootstrap(): Promise<void> {
       return `${proto}//${window.location.host}/ws/lobby`;
     })();
 
+  const injectedAuth = readInjectedServerAuth(window.location.origin);
+
   const hud = new RaidHud(uiRoot, input, {
     onSelectClass: (cid) => startRaid(cid),
     onBotConfigChange: (next) => {
@@ -964,7 +967,7 @@ async function bootstrap(): Promise<void> {
       },
     },
     defaultServerUrl,
-    autoOpenOnline: urlParams.has('server'),
+    autoOpenOnline: urlParams.has('server') || injectedAuth?.mode === 'supabase',
     metaBackend,
     onMapChange: (nextMap) => {
       void switchActiveMap(nextMap);

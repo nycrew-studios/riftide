@@ -25,6 +25,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 export class MarketTabView {
   readonly element: HTMLElement;
   private readonly backend: MetaBackend;
+  private readonly onOpenAuthModal?: () => void;
   private page: MarketSubPage = 'browse';
   private category: MarketCategory = 'all';
   private searchText = '';
@@ -36,8 +37,9 @@ export class MarketTabView {
   private sellCount = 1;
   private lastSig = '';
 
-  constructor(backend: MetaBackend) {
+  constructor(backend: MetaBackend, onOpenAuthModal?: () => void) {
     this.backend = backend;
+    this.onOpenAuthModal = onOpenAuthModal;
     this.element = el('div', 'meta-page meta-market-page');
   }
 
@@ -79,6 +81,13 @@ export class MarketTabView {
         <div class="ml-sub">Upgrade your Guest account with Discord, Google, or Email in the Sanctuary Auth drawer to trade <strong>Extracted</strong> gear player-to-player.</div>
         <div class="ml-rules">Trade Post Tier ${tp.tier} · Tax ${Math.round(tp.taxBps / 100)}% on sale · Max ${tp.listingSlots} concurrent listings · Extracted items only</div>
       `;
+      if (this.onOpenAuthModal) {
+        const upgradeBtn = el('button', 'pill-btn active', 'Sign In / Link Account');
+        upgradeBtn.type = 'button';
+        upgradeBtn.id = 'market-auth-upgrade-btn';
+        upgradeBtn.addEventListener('click', () => this.onOpenAuthModal?.());
+        lockCard.append(upgradeBtn);
+      }
       if (snap.mode === 'offline') {
         const unlockBtn = el('button', 'action-btn', 'Enable Offline Sandbox Market');
         unlockBtn.type = 'button';

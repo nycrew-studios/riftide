@@ -1,6 +1,20 @@
 export type ServerAuthMode = 'supabase' | 'local_token';
 export type OAuthProvider = 'discord' | 'google';
 
+export interface AuthProviderSettings {
+  anonymous: boolean;
+  email: boolean;
+  google: boolean;
+  discord: boolean;
+}
+
+const DEFAULT_PROVIDER_SETTINGS: AuthProviderSettings = {
+  anonymous: true,
+  email: true,
+  google: true,
+  discord: true,
+};
+
 export interface ServerAuthInfo {
   mode: ServerAuthMode;
   supabaseUrl: string | null;
@@ -167,6 +181,7 @@ export class SupabaseAuthController {
   private readonly fetchFn: typeof fetch;
   private session: SupabaseSession | null = null;
   private serverAuth: ServerAuthInfo | null = null;
+  private providerSettings: AuthProviderSettings | null = null;
   private refreshInFlight: Promise<SupabaseSession | null> | null = null;
 
   constructor(opts: SupabaseAuthOptions = {}) {
@@ -179,12 +194,49 @@ export class SupabaseAuthController {
   }
 
   configure(supabaseUrl: string | null, supabaseAnonKey: string | null): void {
-    this.supabaseUrl = supabaseUrl ? stripTrailingSlash(supabaseUrl) : null;
-    this.supabaseAnonKey = supabaseAnonKey ? supabaseAnonKey.trim() : null;
+    const nextUrl = supabaseUrl ? stripTrailingSlash(supabaseUrl) : null;
+    const nextKey = supabaseAnonKey ? supabaseAnonKey.trim() : null;
+    if (nextUrl !== this.supabaseUrl || nextKey !== this.supabaseAnonKey) {
+      this.providerSettings = null;
+    }
+    this.supabaseUrl = nextUrl;
+    this.supabaseAnonKey = nextKey;
   }
 
   getServerAuth(): ServerAuthInfo | null {
     return this.serverAuth ? { ...this.serverAuth } : null;
+  }
+
+  getProviderSettings(): AuthProviderSettings {
+    return this.providerSettings ? { ...this.providerSettings } : { ...DEFAULT_PROVIDER_SETTINGS };
+  }
+
+  async fetchAuthSettings(): Promise<AuthProviderSettings> {
+    if (!this.supabaseUrl || !this.supabaseAnonKey) return this.getProviderSettings();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS) : null;
+    try {
+      const res = await this.fetchFn(`${this.supabaseUrl}/auth/v1/settings`, {
+        method: 'GET',
+        headers: this.goTrueHeaders(),
+        signal: controller?.signal,
+      });
+      if (!res.ok) return this.getProviderSettings();
+      const data = await readJsonSafe(res);
+      const ext = data.external && typeof data.external === 'object' ? (data.external as Record<string, unknown>) : null;
+      if (!ext) return this.getProviderSettings();
+      this.providerSettings = {
+        anonymous: ext.anonymous_users !== false,
+        email: ext.email !== false,
+        google: ext.google === true,
+        discord: ext.discord === true,
+      };
+      return this.getProviderSettings();
+    } catch {
+      return this.getProviderSettings();
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
   }
 
   getSession(): SupabaseSession | null {

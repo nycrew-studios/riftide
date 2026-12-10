@@ -1,11 +1,16 @@
 import { playerClassToServer } from '../../meta/catalog';
 import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
+import type { SupabaseAuthController } from '../../sim/supabaseAuth';
 import { CLASS_META, type PlayerClassId } from '../../sim/types';
 import { renderHeroCrestSvg } from '../icons';
 
 export interface ClassPickerCallbacks {
+  auth?: SupabaseAuthController;
+  isSupabaseMode?: () => boolean;
   onClassPicked: (cid: PlayerClassId) => void;
+  onOpenAuthModal?: () => void;
+  onGuestPlay?: () => Promise<void>;
   onOpenDebug?: () => void;
 }
 
@@ -29,6 +34,8 @@ export class ClassPickerView {
   private readonly backend: MetaBackend;
   private readonly cb: ClassPickerCallbacks;
   private readonly nameInput: HTMLInputElement;
+  private readonly authStrip: HTMLElement;
+  private lastAuthSig = '';
   private readonly classBtns: Array<{
     srvId: ServerClassId;
     btn: HTMLButtonElement;
@@ -66,6 +73,10 @@ export class ClassPickerView {
     });
     callsignRow.append(this.nameInput);
     card.append(callsignRow);
+
+    this.authStrip = el('div', 'cp-auth-strip hidden');
+    this.authStrip.id = 'cp-auth-strip';
+    card.append(this.authStrip);
 
     const grid = el('div', 'class-grid cp-class-grid');
     (['player', 'z_archer', 'wizard'] as PlayerClassId[]).forEach((cid, idx) => {
@@ -119,10 +130,76 @@ export class ClassPickerView {
     this.element.append(card);
   }
 
+  private syncCallsignFromInput(): void {
+    const typed = this.nameInput.value.trim();
+    if (typed && typed !== this.backend.getSnapshot().save.callsign) {
+      this.backend.setCallsign(typed);
+    }
+  }
+
+  private renderAuthStrip(snap: MetaSnapshot): void {
+    const supabaseOn = Boolean(this.cb.isSupabaseMode?.());
+    if (!supabaseOn) {
+      this.authStrip.classList.add('hidden');
+      return;
+    }
+    this.authStrip.classList.remove('hidden');
+    const session = this.cb.auth?.getSession() ?? null;
+    const sig = JSON.stringify({
+      uid: session?.user.id ?? null,
+      email: session?.user.email ?? null,
+      anon: session?.user.isAnonymous ?? null,
+      vr: snap.save.verifiedRaider,
+      sb: supabaseOn,
+    });
+    if (sig === this.lastAuthSig) return;
+    this.lastAuthSig = sig;
+    this.authStrip.innerHTML = '';
+
+    if (!session) {
+      this.authStrip.append(el('span', 'cp-auth-text', 'Online Account: Play as 1-Click Guest or sign in with Email'));
+      const actions = el('div', 'cp-auth-actions');
+      const signInBtn = el('button', 'pill-btn active', 'Sign In');
+      signInBtn.type = 'button';
+      signInBtn.id = 'cp-signin-btn';
+      signInBtn.addEventListener('click', () => {
+        this.syncCallsignFromInput();
+        this.cb.onOpenAuthModal?.();
+      });
+      actions.append(signInBtn);
+      if (this.cb.auth?.getProviderSettings().anonymous !== false && this.cb.onGuestPlay) {
+        const guestBtn = el('button', 'pill-btn', '1-Click Guest');
+        guestBtn.type = 'button';
+        guestBtn.id = 'cp-guest-btn';
+        guestBtn.addEventListener('click', () => {
+          this.syncCallsignFromInput();
+          void this.cb.onGuestPlay?.();
+        });
+        actions.append(guestBtn);
+      }
+      this.authStrip.append(actions);
+      return;
+    }
+
+    const label = session.user.isAnonymous
+      ? `✓ Signed in as Guest Raider · ${session.user.id.slice(0, 8)}`
+      : `✓ Signed in as ${session.user.email || session.user.provider}`;
+    this.authStrip.append(el('span', 'cp-auth-text ok', label));
+    const manageBtn = el('button', 'pill-btn', 'Manage Account');
+    manageBtn.type = 'button';
+    manageBtn.id = 'cp-signin-btn';
+    manageBtn.addEventListener('click', () => {
+      this.syncCallsignFromInput();
+      this.cb.onOpenAuthModal?.();
+    });
+    this.authStrip.append(manageBtn);
+  }
+
   render(snap: MetaSnapshot): void {
     if (document.activeElement !== this.nameInput && this.nameInput.value !== snap.save.callsign) {
       this.nameInput.value = snap.save.callsign;
     }
+    this.renderAuthStrip(snap);
     for (const entry of this.classBtns) {
       entry.btn.classList.toggle('selected-class', entry.srvId === snap.save.classId);
       const nextSkinId = resolveEquippedSkinId(entry.srvId, snap.save.equippedSkins);

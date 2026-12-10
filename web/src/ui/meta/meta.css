@@ -115,6 +115,29 @@
   color: var(--gold);
 }
 
+.mts-pill-btn {
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.mts-pill-btn:hover {
+  border-color: rgba(242, 207, 131, 0.65);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.mts-pill.cta {
+  border-color: rgba(242, 207, 131, 0.72);
+  background: rgba(230, 184, 92, 0.16);
+  color: #f9e4b4;
+}
+
+.mts-pill.cta:hover {
+  background: rgba(230, 184, 92, 0.28);
+}
+
 .mts-action-btn {
   padding: 4px 8px;
   font-size: 10px;
@@ -149,6 +172,34 @@
   width: min(260px, 60vw);
   text-align: center;
   font-weight: 700;
+}
+
+.cp-auth-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(230, 184, 92, 0.08);
+  border: 1px solid rgba(230, 184, 92, 0.28);
+}
+
+.cp-auth-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f2dfb3;
+}
+
+.cp-auth-text.ok {
+  color: #9af6d0;
+}
+
+.cp-auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .cp-class-grid {
@@ -541,6 +592,34 @@
   overflow-y: auto;
   border-color: rgba(230, 184, 92, 0.55);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+}
+
+.account-auth-modal-card {
+  width: min(480px, 94vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: rgba(230, 184, 92, 0.62);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78);
+}
+
+.auth-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-modal-primary-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.auth-modal-oauth-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .debug-modal-card {

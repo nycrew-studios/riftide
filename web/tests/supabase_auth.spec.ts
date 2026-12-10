@@ -241,6 +241,47 @@ describe('SupabaseAuthController client flows (mock GoTrue + Gateway)', () => {
       await closeServer(mockServer);
     }
   });
+
+  it('parses GoTrue /auth/v1/settings flags and falls back cleanly on HTTP 404', async () => {
+    let settingsStatus = 200;
+    const mockServer = http.createServer((req, res) => {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      if (req.method === 'GET' && url.pathname === '/auth/v1/settings') {
+        if (settingsStatus === 200) {
+          return sendJson(res, 200, {
+            external: { anonymous_users: true, email: true, google: false, discord: false },
+          });
+        }
+        res.writeHead(settingsStatus);
+        res.end();
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    const port = await listenEphemeral(mockServer);
+    const origin = `http://127.0.0.1:${port}`;
+    try {
+      const auth = new SupabaseAuthController({ supabaseUrl: origin, supabaseAnonKey: 'mock-anon' });
+      expect(auth.getProviderSettings()).toEqual({ anonymous: true, email: true, google: true, discord: true });
+
+      const parsed = await auth.fetchAuthSettings();
+      expect(parsed).toEqual({ anonymous: true, email: true, google: false, discord: false });
+      expect(auth.getProviderSettings()).toEqual(parsed);
+
+      const auth404 = new SupabaseAuthController({ supabaseUrl: origin, supabaseAnonKey: 'mock-anon' });
+      settingsStatus = 404;
+      await expect(auth404.fetchAuthSettings()).resolves.toEqual({
+        anonymous: true,
+        email: true,
+        google: true,
+        discord: true,
+      });
+    } finally {
+      await closeServer(mockServer);
+    }
+  });
 });
 
 describe('Cross-Stack Supabase Auth + Gateway + C++ combat_server E2E', () => {

@@ -2,6 +2,8 @@
 /build/
 /data/
 /wasm/build/
+supabase/.temp/
+supabase/.branches/
 web/dist/
 web/node_modules/
 web/test-results/

@@ -62,6 +62,7 @@ import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
 import { parseMetaCatalog, playerClassToServer, serverClassToPlayer } from './meta/catalog';
+import { nextSpectateTarget } from './sim/spectate';
 import { mountMapDropdown } from './ui/mapDropdown';
 import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
@@ -470,15 +471,18 @@ async function bootstrap(): Promise<void> {
   const getLivingSquadmates = (): PlayerRosterEntry[] =>
     cachedPlayers.filter((p) => p.team === heroTeam && p.actorId !== heroId && p.alive && !p.extracted);
 
+  // The local hero is out of this raid but squadmates may still be in it: the only state that spectates.
+  const isLocalHeroDead = (): boolean =>
+    phase === 'playing' &&
+    (pendingOnlineDeathResult !== null || (heroId >= 0 && sim.getRaidOutcome(heroId) === 'fallen'));
+
   const cycleSpectator = (delta: number) => {
-    const alive = getLivingSquadmates();
-    if (alive.length === 0) {
-      spectateActorId = null;
-      return;
-    }
-    const idx = alive.findIndex((p) => p.actorId === spectateActorId);
-    const nextIdx = idx < 0 ? 0 : (idx + delta + alive.length) % alive.length;
-    spectateActorId = alive[nextIdx].actorId;
+    spectateActorId = nextSpectateTarget(
+      spectateActorId,
+      getLivingSquadmates().map((p) => p.actorId),
+      delta,
+      isLocalHeroDead()
+    );
   };
 
   const handleInteract = () => {
@@ -852,6 +856,14 @@ async function bootstrap(): Promise<void> {
     onRaidReady: (info) => enterOnlineRaid(info),
     onRaidDropped: (reason) => {
       if (onlineMode && phase === 'playing') {
+        if (pendingOnlineDeathResult !== null) {
+          // Spectating after death: the lobby cleared this raid when it settled ours, so no rejoin can
+          // succeed. Finish as fallen instead of leaving a frozen spectator view.
+          pendingOnlineDeathResult = null;
+          spectateActorId = null;
+          finalizeRaidOutcome('fallen');
+          return;
+        }
         showBanner(`ONLINE DISCONNECTED · ${reason} (RECONNECT TO REJOIN)`, 3.5);
       }
     },
@@ -874,7 +886,7 @@ async function bootstrap(): Promise<void> {
             openBodyIdx = null;
             openPileIdx = null;
             bagOpen = false;
-            showBanner(`FALLEN · SPECTATING ${livingSquad[0].name} (ESC / LEAVE TO EXIT)`, 3.0);
+            showBanner(`FALLEN · SPECTATING ${livingSquad[0].name} ([ / ] SWITCH · LEAVE TO EXIT)`, 3.0);
           } else {
             pendingOnlineDeathResult = null;
             spectateActorId = null;
@@ -1454,7 +1466,7 @@ async function bootstrap(): Promise<void> {
           const mLow = moveName.toLowerCase();
           const isHeroActor =
             Boolean(actor) &&
-            actor!.team === 1 &&
+            actor!.team >= 1 &&
             (actor!.kind === 'player' || actor!.kind === 'z_archer' || actor!.kind === 'wizard');
           const isBaseHeroActor = isHeroActor && actorView.getHeroModelPack() === 'base';
 
@@ -1545,15 +1557,15 @@ async function bootstrap(): Promise<void> {
         case EV.KO: {
           const victim = actor;
           if (ev.detail === -999) {
-            if (victim && (victim.team === 0 || victim.team >= 2) && victim.kind !== 'dummy') {
+            if (victim && victim.team !== heroTeam && victim.kind !== 'dummy') {
               kills = Math.max(0, kills - 1);
             }
             break;
           }
           if (victim) {
-            if ((victim.team === 0 || victim.team >= 2) && victim.kind !== 'dummy') {
+            if (victim.team !== heroTeam && victim.kind !== 'dummy') {
               kills++;
-              if (victim.team >= 2) {
+              if (victim.team >= 1) {
                 playerKills++;
               } else {
                 monsterKillsByKind[victim.kind] = (monsterKillsByKind[victim.kind] ?? 0) + 1;
@@ -1561,7 +1573,7 @@ async function bootstrap(): Promise<void> {
             }
             actorView.triggerHitstop(victim.id, 'break');
             vfx.spawnShockwaveRing(victim.x, victim.z, 2.2, '#e63946');
-            const isRivalRaider = victim.team >= 2;
+            const isRivalRaider = victim.team >= 1 && victim.team !== heroTeam;
             floatText.spawn(
               victim.kind === 'bellwarden'
                 ? 'BOSS SLAIN!'
@@ -1743,6 +1755,14 @@ async function bootstrap(): Promise<void> {
     if (phase !== 'playing' || heroId < 0) return;
     if (onlineMode) {
       if (onlineClient.isReconnectingRaid()) {
+        if (pendingOnlineDeathResult !== null) {
+          // Our result is already settled and the lobby closed this raid for us: a rejoin cannot succeed.
+          pendingOnlineDeathResult = null;
+          spectateActorId = null;
+          onlineClient.disconnectRaidQuietly();
+          finalizeRaidOutcome('fallen');
+          return;
+        }
         showBanner('RECONNECTING TO RAID…', 0.5);
         return;
       }
@@ -1784,6 +1804,7 @@ async function bootstrap(): Promise<void> {
       cachedNetStatus = onlineClient.stepRaidTick(frameInput);
       if (cachedNetStatus && cachedNetStatus.corrections.length > 0 && spectateActorId === null) {
         actorView.applyCorrections(cachedNetStatus.corrections);
+        actorInterpolator.shiftPrevious(cachedNetStatus.corrections);
       }
     } else {
       sim.setInputAndStep(heroId, frameInput);
@@ -1918,21 +1939,16 @@ async function bootstrap(): Promise<void> {
       if (activeLos) {
         activeLos.uniforms.uLosEnabled.value = activeLos.isEnabled() ? 1.0 : 0.0;
       }
-      const targetX = camActor
-        ? camActor.x
-        : spectateActorId !== null
-          ? camLook.x
-          : activeManifest.playerStart.x;
+      // No actor to follow (a dead hero, a spectate target not in this frame's buffer): mid-raid, hold the last
+      // view; jumping to the map's start is where "Prev" used to land with nothing drawn.
+      const holdView = spectateActorId !== null || phase === 'playing';
+      const targetX = camActor ? camActor.x : holdView ? camLook.x : activeManifest.playerStart.x;
       const targetY = camActor
         ? camActor.y
-        : spectateActorId !== null
+        : holdView
           ? camLook.y
           : sampleGroundHeight(activeManifest, activeManifest.playerStart.x, activeManifest.playerStart.z);
-      const targetZ = camActor
-        ? camActor.z
-        : spectateActorId !== null
-          ? camLook.z
-          : activeManifest.playerStart.z;
+      const targetZ = camActor ? camActor.z : holdView ? camLook.z : activeManifest.playerStart.z;
       if (spectateActorId !== lastSpectateActorId) {
         if (camActor) {
           camLook.set(targetX, targetY, targetZ);
@@ -2302,6 +2318,7 @@ async function bootstrap(): Promise<void> {
       raidStatus: cachedRaidStatus,
       giveUpProgress,
       spectateTarget,
+      spectating: spectateActorId !== null || isLocalHeroDead(),
       netStatus: cachedNetStatus,
       onlineLobby: onlineLobbyState,
       torchFog: activeLos ? activeLos.isEnabled() : fog.isTorchFogEnabled(),
@@ -2540,42 +2557,73 @@ async function bootstrap(): Promise<void> {
   let lastTime = performance.now();
   let accumulator = 0;
 
+  const neutralFrameInput = (): FrameInput => ({ moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 });
+
+  // Advance the fixed 60 Hz step by dt seconds. Online, the raid keeps ticking while the pause menu is open (the host
+  // drops a peer silent for 5 s: desync review C5); the hero just gets neutral input. Load and outcome phases pump
+  // the raid session on the same 60 Hz clock rather than once per display frame (C6). Returns true if a tick stepped.
+  const advanceFixed = (dt: number, maxSteps: number): boolean => {
+    if (phase === 'playing' && (!paused || onlineMode) && !manualStepMode) {
+      accumulator += dt;
+      let steps = 0;
+      while (accumulator >= FIXED_DT && steps < maxSteps) {
+        stepOneTick(paused ? neutralFrameInput() : undefined);
+        accumulator -= FIXED_DT;
+        steps++;
+      }
+      if (steps > 0) refreshRenderSnapshots(); // M5: only when the sim moved
+      return steps > 0;
+    }
+    if (onlineClient.isInRaid() && (phase === 'pick' || phase === 'extracted' || phase === 'fallen')) {
+      // Handshake (kJoined -> kSnapshot) and post-outcome acks, without a combat step.
+      accumulator += dt;
+      let steps = 0;
+      while (accumulator >= FIXED_DT && steps < maxSteps) {
+        onlineClient.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+        accumulator -= FIXED_DT;
+        steps++;
+      }
+      return false;
+    }
+    accumulator = 0;
+    return false;
+  };
+
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     const frameDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
-
-    if (phase === 'playing' && !paused && !manualStepMode) {
-      accumulator += frameDt;
-      let steps = 0;
-      let stepped = false;
-      while (accumulator >= FIXED_DT && steps < 4) {
-        stepOneTick();
-        accumulator -= FIXED_DT;
-        steps++;
-        stepped = true;
-      }
-      if (stepped || onlineMode) {
-        refreshRenderSnapshots();
-      }
-    } else if (
-      onlineClient.isInRaid() &&
-      (phase === 'pick' || phase === 'extracted' || phase === 'fallen')
-    ) {
-      // Pump online raid handshake (kJoined -> kSnapshot) and post-outcome acks without combat step
-      onlineClient.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
-      accumulator = 0;
-    } else {
-      accumulator = 0;
-    }
-
+    advanceFixed(frameDt, 4);
     if (!manualStepMode) {
-      const alpha = phase === 'playing' && !paused ? Math.min(1, accumulator / FIXED_DT) : 1.0;
+      // Online raids keep stepping while paused (desync review C5), so they keep interpolating too.
+      const ticking = phase === 'playing' && (!paused || onlineMode);
+      const alpha = ticking ? Math.min(1, accumulator / FIXED_DT) : 1.0;
       // The Guildhall's painted backdrop is opaque, so drawing the 3D world underneath it only
       // burns GPU time. Explicit renders (renderNow / stepTicks / map switches) still always draw.
       renderFrame(frameDt, alpha, phase === 'pick' && hud.isWorldCovered());
     }
   };
+
+  // A hidden tab gets no animation frames, which silenced the raid link until the host dropped us. While hidden,
+  // a timer (throttled by the browser to about 1 Hz at worst) catches the online session up instead.
+  let hiddenPumpTimer: ReturnType<typeof setInterval> | null = null;
+  let hiddenPumpLast = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenPumpLast = performance.now();
+      hiddenPumpTimer ??= setInterval(() => {
+        if (!onlineMode && !onlineClient.isInRaid()) return;
+        const t = performance.now();
+        const dt = Math.min(2, Math.max(0, (t - hiddenPumpLast) / 1000));
+        hiddenPumpLast = t;
+        advanceFixed(dt, 150);
+      }, 200);
+    } else {
+      if (hiddenPumpTimer !== null) clearInterval(hiddenPumpTimer);
+      hiddenPumpTimer = null;
+      lastTime = performance.now();
+    }
+  });
 
   // Optional debug shortcut URL param: ?quickdive=player|z_archer|wizard (or sword/archer/mage)
   const qdParam = (urlParams.get('quickdive') ?? '').trim().toLowerCase();

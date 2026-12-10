@@ -37,6 +37,8 @@ function copyActorSnapshot(dst: ActorSnapshot, src: ActorSnapshot): void {
   dst.reactFrame = src.reactFrame;
   dst.wakeState = src.wakeState;
   dst.walkSpeed = src.walkSpeed;
+  dst.weaponRarity = src.weaponRarity;
+  dst.gearRarityMax = src.gearRarityMax;
 }
 
 /**
@@ -52,6 +54,29 @@ export class ActorInterpolator {
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i];
       this.prevPos.set(a.id, { x: a.x, y: a.y, z: a.z, faceX: a.faceX, faceZ: a.faceZ });
+    }
+  }
+
+  /**
+   * A rollback correction c = old(T) - new(T) is drawn by the actor view as an offset on top of the interpolated
+   * position. The stored previous transform is old(T), so without this the first frame lands at 2*old - new: the
+   * whole error again, in the wrong direction (desync review C7). Moving the previous transform to new(T) makes
+   * frame 0 draw exactly old(T), then both the lerp and the offset carry it to new(T+1).
+   */
+  shiftPrevious(
+    corrections: ReadonlyArray<{ actor: number; dx: number; dy: number; dz: number; dyaw: number }>
+  ): void {
+    for (const c of corrections) {
+      const prev = this.prevPos.get(c.actor);
+      if (!prev) continue;
+      prev.x -= c.dx;
+      prev.y -= c.dy;
+      prev.z -= c.dz;
+      if (c.dyaw !== 0) {
+        const yaw = Math.atan2(prev.faceX, prev.faceZ) - c.dyaw;
+        prev.faceX = Math.sin(yaw);
+        prev.faceZ = Math.cos(yaw);
+      }
     }
   }
 

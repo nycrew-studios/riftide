@@ -109,6 +109,8 @@ export interface HudState {
   raidStatus?: RaidStatusInfo | null;
   giveUpProgress?: number;
   spectateTarget?: PlayerRosterEntry | null;
+  /** The local hero is out (dead) or watching a squadmate: the switcher stays up even with no target resolved. */
+  spectating?: boolean;
   netStatus?: NetRaidStatus | null;
   onlineLobby?: OnlineLobbyState | null;
   torchFog: boolean;
@@ -1333,7 +1335,7 @@ export class RaidHud {
     }
 
     // Downed overlay bar
-    const isDowned = Boolean(rs?.heroDowned && !s.spectateTarget);
+    const isDowned = Boolean(rs?.heroDowned && !s.spectateTarget && !s.spectating);
     this.downedPanel.classList.toggle('hidden', !isDowned);
     if (isDowned && rs) {
       this.downedFill.style.width = `${Math.round(rs.heroBleedRatio * 100)}%`;
@@ -1345,10 +1347,12 @@ export class RaidHud {
     }
 
     // Squad spectator HUD bar
-    const spectating = Boolean(s.spectateTarget);
+    const spectating = Boolean(s.spectating || s.spectateTarget);
     this.spectatorPanel.classList.toggle('hidden', !spectating);
     if (s.spectateTarget) {
       this.spectatorName.textContent = `SPECTATING · ${s.spectateTarget.name} (${Math.ceil(s.spectateTarget.hp)} HP)`;
+    } else if (spectating) {
+      this.spectatorName.textContent = 'SPECTATING · WAITING FOR A LIVING SQUADMATE';
     }
 
     // Boss bar (supports Sunken Vault + Rupture Valley + Obsidian Citadel Boss Sanctums)

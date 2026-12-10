@@ -3,6 +3,10 @@ import type { ActorSnapshot, ChestContainerInfo, SimBridge } from '../sim/types'
 import { LOL_SIGHT_RADIUS } from './losOcclusion';
 import { PALETTE } from './palette';
 
+// Sight lines start at eye height above each actor's world-space feet, as the server's LOS culling does
+// (net/los_culling.h eye_height_m), so client fog agrees with what the host sends on ramps and upper storeys.
+const EYE_HEIGHT_M = 1.25;
+
 export type OccludedNoiseCallback = (x: number, z: number, intensity: number) => void;
 
 export interface FogVisibilityResult {
@@ -225,8 +229,8 @@ export function createFogOfWar(
         dist < 0.6 ||
         flareRevealed ||
         (sim.sightClearWithGadgets
-          ? sim.sightClearWithGadgets(hero.x, 1.1, hero.z, actor.x, 1.1, actor.z, 0.15)
-          : sim.lineClear(hero.x, 1.1, hero.z, actor.x, 1.1, actor.z, 0.15));
+          ? sim.sightClearWithGadgets(hero.x, hero.y + EYE_HEIGHT_M, hero.z, actor.x, actor.y + EYE_HEIGHT_M, actor.z, 0.15)
+          : sim.lineClear(hero.x, hero.y + EYE_HEIGHT_M, hero.z, actor.x, actor.y + EYE_HEIGHT_M, actor.z, 0.15));
       actorLos.set(actor.id, los);
 
       let targetVis = 1.0;
@@ -316,7 +320,7 @@ export function createFogOfWar(
           (!torchFog && !wallLosOcclusion) ||
           dist < 1.2 ||
           (dist <= sightLim &&
-            sim.lineClear(hero.x, 1.1, hero.z, ch.x, 1.1, ch.z, 0.15));
+            sim.lineClear(hero.x, hero.y + EYE_HEIGHT_M, hero.z, ch.x, hero.y + EYE_HEIGHT_M, ch.z, 0.15));
         if (los) {
           discoveredChests.add(ch.index);
           chestVisibility.set(ch.index, 1.0);

@@ -57,6 +57,7 @@ export interface OnlineClientCallbacks {
 }
 
 const MAX_QUEUED_RAID_ACTIONS = 32;
+const MAX_RTT_SAMPLE_MS = 2000;
 const memoryAuthTokens = new Map<string, string>();
 
 export function getOrCreateAuthToken(callsign: string, explicitToken?: string): string {
@@ -185,6 +186,7 @@ export class OnlineClient {
   private raidReadyNotified = false;
   private raidSessionSeq = 0;
   private raidRttMs = 20;
+  private hasRaidRttSample = false;
   private lastJoinCode = '';
   private lastAuthToken: string | undefined;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -400,9 +402,10 @@ export class OnlineClient {
         this.state.queueSquads = Number(msg.queueSquads ?? 0);
         this.state.queueSecondsLeft = Number(msg.queueSecondsLeft ?? 0);
         this.syncQueueTimer();
-        if (this.pendingLobbyRejoin && this.state.status === 'reconnecting_raid') {
+        if (this.pendingLobbyRejoin) {
+          // The lobby's hello already re-sent raid_start; asking again would rotate the ticket a second time and
+          // refuse the join that is in flight (desync review H7).
           this.pendingLobbyRejoin = false;
-          this.sendLobbyRequest({ type: 'profile', name: 'rejoin', text: '' });
         }
         this.emit();
         break;
@@ -447,6 +450,17 @@ export class OnlineClient {
         const port = Number(msg.port ?? 0);
         const ticket = String(msg.ticket ?? '');
         if (port > 0 && ticket) {
+          // A lobby reconnect mid-raid re-sends raid_start (Lobby::on_hello -> rejoin). The raid socket we already
+          // hold for that port is fine: keep it and only take the rotated ticket (desync review C8).
+          const live =
+            this.state.status === 'in_raid' &&
+            this.state.raidPort === port &&
+            this.raidWs !== null &&
+            (this.raidWs.readyState === WebSocket.OPEN || this.raidWs.readyState === WebSocket.CONNECTING);
+          if (live) {
+            this.state.raidTicket = ticket;
+            break;
+          }
           this.joinRaid(port, ticket);
         }
         break;
@@ -594,6 +608,7 @@ export class OnlineClient {
     this.raidLoadedSent = false;
     this.raidReadyNotified = false;
     this.pendingRaidActions.length = 0;
+    this.hasRaidRttSample = false; // a new host: its first pong sets the RTT outright (desync review H7)
 
     this.sim.netSetTimeUs!(0);
     this.raidPeerId = this.sim.netRaidJoin!(u.hostname || '127.0.0.1', port, ticket);
@@ -646,8 +661,12 @@ export class OnlineClient {
         const nowUs = Math.round(performance.now() * 1000);
         if (sentUs <= nowUs) {
           const sample = Math.max(0, Math.round((nowUs - sentUs) / 1000));
-          this.raidRttMs = Math.round(this.raidRttMs * 0.75 + sample * 0.25);
-          this.sim.netSetRttMs!(this.raidPeerId, this.raidRttMs);
+          // A tab that slept answers its ping seconds late: that is no RTT, so skip it.
+          if (sample <= MAX_RTT_SAMPLE_MS) {
+            this.raidRttMs = this.hasRaidRttSample ? Math.round(this.raidRttMs * 0.75 + sample * 0.25) : sample;
+            this.hasRaidRttSample = true;
+            this.sim.netSetRttMs!(this.raidPeerId, this.raidRttMs);
+          }
         }
         return;
       }
@@ -684,7 +703,9 @@ export class OnlineClient {
     const action = this.pendingRaidActions[0] ?? null;
     const stepped = this.sim.netRaidAdvance!(input, action);
     const status = this.sim.netRaidStatus!();
-    if (action !== null && (stepped > 0 || status.presentTick > 0)) {
+    // Only a stepped tick consumed the action; on a zero-step frame the session merely carries it, and the next
+    // action would overwrite that carry (desync review H5). Offering it again is harmless.
+    if (action !== null && stepped > 0) {
       this.pendingRaidActions.shift();
     }
 

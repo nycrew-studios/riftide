@@ -1,21 +1,44 @@
-# Production HTTPS/WSS reverse proxy for Riftide (Epic 4D, #11).
+# Production HTTPS/WSS reverse proxy for Riftide (Epic 10, #24).
 # Set RIFTIDE_DOMAIN (e.g. play.riftide.example) for automatic Let's Encrypt TLS.
 # Defaults upstream to riftide:8080 for Docker Compose; set RIFTIDE_UPSTREAM=127.0.0.1:8080 for bare-metal Caddy.
 {$RIFTIDE_DOMAIN:localhost} {
-	encode gzip zstd
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Liveness / readiness probe (returns 200 healthy, 503 draining/lobby down)
+	handle /healthz {
+		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080} {
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
 
 	# Lobby and dynamic raid WebSocket routes (/ws/lobby*, /ws/raid/*)
 	@ws path /ws/lobby /ws/lobby/* /ws/raid/*
 	handle @ws {
-		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080}
+		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080} {
+			flush_interval -1
+			header_up X-Forwarded-Proto {scheme}
+			transport http {
+				read_timeout 0
+				write_timeout 0
+			}
+		}
 	}
 
-	# API health and server-info endpoints (/api/*)
+	# API health, server-info, auth session, drain, telemetry & feedback endpoints (/api/*)
 	handle /api/* {
-		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080}
+		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080} {
+			header_up X-Forwarded-Proto {scheme}
+		}
 	}
 
-	# Static web client
+	# Static web SPA client
 	handle {
 		reverse_proxy {$RIFTIDE_UPSTREAM:riftide:8080}
 	}

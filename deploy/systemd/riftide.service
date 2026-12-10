@@ -1,0 +1,39 @@
+[Unit]
+Description=Riftide Authoritative Game Server & Web Gateway
+Documentation=file:///opt/riftide/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=riftide
+Group=riftide
+WorkingDirectory=/opt/riftide
+EnvironmentFile=-/etc/riftide/riftide.env
+Environment=NODE_ENV=production
+Environment=PORT=8080
+Environment=LOBBY_PORT=27015
+Environment=BIND_HOST=127.0.0.1
+Environment=DATA_DIR=/var/lib/riftide
+Environment=LOS_CULLING=1
+ExecStart=/opt/riftide/deploy/start-online.sh
+# Reload triggers graceful SIGUSR1 raid-drain without killing active raids
+ExecReload=/bin/kill -USR1 $MAINPID
+KillSignal=SIGTERM
+# Allow active 12-15 minute raids to drain cleanly before forceful stop
+TimeoutStopSec=960
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/riftide
+
+[Install]
+WantedBy=multi-user.target

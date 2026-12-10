@@ -77,9 +77,14 @@ constexpr const char *kMarketFile = "state/market.json"; // #1798: the market's 
 constexpr size_t kMaxPendingTicketBytes = 64 * 1024;
 
 volatile sig_atomic_t g_stop_requested = 0;
+volatile sig_atomic_t g_drain_requested = 0;
 
 void handle_stop_signal(int) {
 	g_stop_requested = 1;
+}
+
+void handle_drain_signal(int) {
+	g_drain_requested = 1;
 }
 
 void install_signal_handlers() {
@@ -89,6 +94,12 @@ void install_signal_handlers() {
 	sa.sa_flags = 0;
 	::sigaction(SIGINT, &sa, nullptr);
 	::sigaction(SIGTERM, &sa, nullptr);
+
+	struct sigaction drain_sa{};
+	drain_sa.sa_handler = handle_drain_signal;
+	sigemptyset(&drain_sa.sa_mask);
+	drain_sa.sa_flags = 0;
+	::sigaction(SIGUSR1, &drain_sa, nullptr);
 }
 
 struct Args {
@@ -99,13 +110,14 @@ struct Args {
 	std::string director;
 	std::string netsim;
 	std::string transport = "enet"; // "enet" or "ws" (Epic 4B)
+	bool los_culling = false;
 };
 
 int usage() {
 	std::fprintf(stderr, "usage: combat_server lobby --port N --saves dir [--bind host] [--poses dir] [--join-code C] "
-						 "[--netsim profile] [--transport enet|ws] [--queue-wait S] [--mode developer]\n"
+						 "[--netsim profile] [--transport enet|ws] [--queue-wait S] [--mode developer] [--los-culling]\n"
 						 "       combat_server raid --roster file.json --port N [--bind host] [--poses dir] [--director file.json] "
-						 "[--netsim profile] [--transport enet|ws]\n");
+						 "[--netsim profile] [--transport enet|ws] [--los-culling]\n");
 	return 2;
 }
 
@@ -118,9 +130,16 @@ bool parse_args(int argc, char **argv, Args &out) {
 	if (argc < 2 || std::strcmp(argv[1], "raid") != 0) {
 		return false;
 	}
-	for (int i = 2; i + 1 < argc; i += 2) {
+	for (int i = 2; i < argc; ++i) {
 		const std::string key = argv[i];
-		const std::string value = argv[i + 1];
+		if (key == "--los-culling") {
+			out.los_culling = true;
+			continue;
+		}
+		if (i + 1 >= argc) {
+			return false;
+		}
+		const std::string value = argv[++i];
 		if (key == "--roster") {
 			out.roster = value;
 		} else if (key == "--port") {
@@ -139,7 +158,7 @@ bool parse_args(int argc, char **argv, Args &out) {
 			return false;
 		}
 	}
-	return argc % 2 == 0 && !out.roster.empty() && out.port >= 0;
+	return !out.roster.empty() && out.port >= 0;
 }
 
 bool read_roster(const Args &args, Roster &roster, std::string &err) {
@@ -289,12 +308,20 @@ struct LobbyArgs {
 	std::string transport = "enet"; // "enet" or "ws" (Epic 4B)
 	int64_t queue_wait_s = 0; // optional override of net.json's lobby.queue_wait_s (1..3600)
 	bool developer = false; // --mode developer (#1363)
+	bool los_culling = false;
 };
 
 bool parse_lobby_args(int argc, char **argv, LobbyArgs &out) {
-	for (int i = 2; i + 1 < argc; i += 2) {
+	for (int i = 2; i < argc; ++i) {
 		const std::string key = argv[i];
-		const std::string value = argv[i + 1];
+		if (key == "--los-culling") {
+			out.los_culling = true;
+			continue;
+		}
+		if (i + 1 >= argc) {
+			return false;
+		}
+		const std::string value = argv[++i];
 		if (key == "--port") {
 			out.port = parse_port(value);
 		} else if (key == "--bind" && !value.empty()) {
@@ -321,7 +348,7 @@ bool parse_lobby_args(int argc, char **argv, LobbyArgs &out) {
 			return false;
 		}
 	}
-	return argc % 2 == 0 && !out.saves.empty() && out.port >= 0;
+	return !out.saves.empty() && out.port >= 0;
 }
 
 int64_t unix_now() {
@@ -398,6 +425,64 @@ private:
 	FileSaveStore &saves_;
 };
 
+class DrainingRaidStarter final : public RaidStarter {
+public:
+	DrainingRaidStarter(ProcessRaidStarter &inner, const volatile sig_atomic_t &draining) :
+			inner_(inner), draining_(draining) {}
+
+	void start(const RaidRequest &request) override {
+		if (draining_ != 0) {
+			RaidReport refused;
+			refused.raid = request.raid;
+			refused.kind = RaidReport::Kind::kEnd;
+			refused.text = R"({"refused":"server_draining"})";
+			refused_.push_back(std::move(refused));
+			return;
+		}
+		inner_.start(request);
+	}
+
+	bool reissue(uint32_t raid, const std::string &name, uint16_t &port, uint64_t &ticket) override {
+		return inner_.reissue(raid, name, port, ticket);
+	}
+
+	void poll(std::vector<RaidReport> &reports) override {
+		if (!refused_.empty()) {
+			reports.insert(reports.end(), refused_.begin(), refused_.end());
+			refused_.clear();
+		}
+		inner_.poll(reports);
+	}
+
+private:
+	ProcessRaidStarter &inner_;
+	const volatile sig_atomic_t &draining_;
+	std::vector<RaidReport> refused_;
+};
+
+void write_lobby_status(int64_t pid, bool draining, size_t active_raids, size_t online, bool los_culling) {
+	std::error_code ec;
+	std::filesystem::create_directories("state", ec);
+	const json status{
+		{"pid", pid},
+		{"draining", draining},
+		{"activeRaids", active_raids},
+		{"online", online},
+		{"losCulling", los_culling},
+		{"updatedAt", unix_now()},
+	};
+	const std::string tmp = "state/lobby_status.json." + std::to_string(pid) + ".tmp";
+	{
+		FILE *f = std::fopen(tmp.c_str(), "wb");
+		if (f) {
+			const std::string body = status.dump() + "\n";
+			std::fwrite(body.data(), 1, body.size(), f);
+			std::fclose(f);
+		}
+	}
+	std::filesystem::rename(tmp, "state/lobby_status.json", ec);
+}
+
 int run_lobby(const LobbyArgs &args, const char *argv0) {
 	std::string err;
 	LobbyConfig config;
@@ -441,6 +526,9 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 	const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
 	StarterSetup setup;
 	setup.command = {ec ? std::string(argv0) : self.string(), "raid"};
+	if (args.los_culling) {
+		setup.command.push_back("--los-culling");
+	}
 	setup.poses_dir = args.poses;
 	setup.netsim = args.netsim;
 	setup.transport = args.transport;
@@ -449,6 +537,7 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 	setup.unix_now = unix_now;
 	setup.log = log_line;
 	ProcessRaidStarter starter(saves, std::move(starter_config), std::move(setup));
+	DrainingRaidStarter draining_starter(starter, g_drain_requested);
 	std::unique_ptr<EnetTransport> enet;
 	std::unique_ptr<WsTransport> ws;
 	Transport *base_transport = nullptr;
@@ -483,7 +572,7 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 		transport = netsim.get();
 	}
 	LoggedSaves logged(saves);
-	Lobby lobby(*transport, starter, logged, config, texts);
+	Lobby lobby(*transport, draining_starter, logged, config, texts);
 	for (const char *pinned : kPinnedFiles) { // #1891: the account rules' data, which the hello pins
 		std::string text;
 		if (!combat::read_text_file(args.poses + "/" + pinned, text, err)) {
@@ -492,14 +581,43 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 		lobby.pin(pinned, text);
 	}
 	log_line("lobby (" + args.transport + ") on " + args.bind + ":" + std::to_string(bound_port) + ", saves in " + args.saves +
+			(args.los_culling ? ", los_culling" : "") +
 			(args.developer ? ", developer mode (never the public lobby)" : ""));
+	const int64_t self_pid = static_cast<int64_t>(::getpid());
+	bool drain_logged = false;
+	size_t last_raids = SIZE_MAX;
+	size_t last_online = SIZE_MAX;
+	bool last_draining = false;
+	int64_t last_status_s = 0;
 	constexpr auto kPollEvery = std::chrono::milliseconds(5);
 	while (!g_stop_requested) {
 		lobby.update();
+		const bool draining = g_drain_requested != 0;
+		const size_t active_raids = starter.running();
+		const size_t online = lobby.online();
+		if (draining && !drain_logged) {
+			drain_logged = true;
+			log_line("lobby draining (SIGUSR1): refusing new raids, waiting for " + std::to_string(active_raids) + " active raid(s)");
+		}
+		const int64_t now_s = unix_now();
+		if (draining != last_draining || active_raids != last_raids || online != last_online || now_s != last_status_s) {
+			write_lobby_status(self_pid, draining, active_raids, online, args.los_culling);
+			last_draining = draining;
+			last_raids = active_raids;
+			last_online = online;
+			last_status_s = now_s;
+		}
+		if (draining && active_raids == 0) {
+			log_line("lobby drain complete: 0 active raids remaining; exiting cleanly");
+			break;
+		}
 		std::this_thread::sleep_for(kPollEvery);
 	}
-	log_line("lobby shutting down; draining active raids");
-	starter.shutdown();
+	if (g_stop_requested) {
+		log_line("lobby shutting down; draining active raids");
+		starter.shutdown();
+	}
+	std::filesystem::remove("state/lobby_status.json", ec);
 	return 0;
 }
 
@@ -521,6 +639,7 @@ int main(int argc, char **argv) {
 	if (!read_roster(args, roster, err) || !load_raid_config(args.poses + "/net.json", config, err)) {
 		return fail(err);
 	}
+	config.los_culling = args.los_culling;
 	std::unique_ptr<EnetTransport> enet;
 	std::unique_ptr<WsTransport> ws;
 	Transport *base_transport = nullptr;

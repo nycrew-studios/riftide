@@ -28,7 +28,66 @@ bool read_config_field(const nlohmann::json &raid, const char *key, uint32_t lo,
 constexpr uint32_t kRing = combat::kInputRing;
 constexpr uint64_t kUsPerSecond = 1000000;
 
+#ifndef __EMSCRIPTEN__
+bool is_world_record_visible(
+		const combat::World &world, const PeerVisibility &vis, const LosCullingConfig &cfg, const WorldRecord &wr) {
+	if (wr.type == combat::WCMD_DESPAWN) {
+		return wr.actor == vis.viewer_actor ||
+				(wr.actor >= 0 && wr.actor < combat::kMaxActors && vis.actors.test(wr.actor));
+	}
+	if (wr.type == combat::WCMD_SPAWN) {
+		if (!cfg.solo_ffa && vis.viewer_team > 0 && wr.spawn.team == vis.viewer_team) {
+			return true;
+		}
+		if (vis.viewer_actor < 0 || !world.valid_actor(vis.viewer_actor)) {
+			return false;
+		}
+		const combat::ActorState &viewer = world.state().actors[vis.viewer_actor];
+		const combat::Vec3 target_pt{
+				wr.spawn.x, world.ground_at(wr.spawn.x, wr.spawn.z) + cfg.eye_height_m, wr.spawn.z};
+		for (const FlareRevealZone &flare : cfg.flares) {
+			if (flare.radius_m > 0 && (flare.team == 0 || (!cfg.solo_ffa && flare.team == vis.viewer_team))) {
+				const combat::Real dx = target_pt.x - flare.x;
+				const combat::Real dy = target_pt.y - flare.y;
+				const combat::Real dz = target_pt.z - flare.z;
+				if (dx * dx + dy * dy + dz * dz <= flare.radius_m * flare.radius_m) {
+					return true;
+				}
+			}
+		}
+		const combat::Real dx = target_pt.x - viewer.pos.x;
+		const combat::Real dz = target_pt.z - viewer.pos.z;
+		if (cfg.max_sight_m > 0 && dx * dx + dz * dz > cfg.max_sight_m * cfg.max_sight_m) {
+			return false;
+		}
+		const combat::Vec3 from{
+				viewer.pos.x, world.ground_at(viewer.pos.x, viewer.pos.z) + viewer.pos.y + cfg.eye_height_m, viewer.pos.z};
+		for (const SmokeCloudZone &smoke : cfg.smokes) {
+			if (segment_hits_smoke_cylinder(from, target_pt, smoke)) {
+				return false;
+			}
+		}
+		combat::Vec3 blocked{};
+		return world.line_clear(from.x, from.y, from.z, target_pt.x, target_pt.y, target_pt.z, cfg.los_ray_radius_m, blocked);
+	}
+	return false;
+}
+#endif
+
 } // namespace
+
+struct RaidHost::CulledSnapshotScratch {
+	combat::State state;
+	combat::RaidState raid;
+	combat::DownState down;
+	combat::DropsState drops;
+	combat::SearchState search;
+	combat::StoreyState storeys;
+	combat::BotsState bots;
+	combat::ArcherState archer;
+	combat::WanderState wander;
+	combat::StatusState statuses;
+};
 
 bool parse_raid_config(std::string_view json_text, RaidConfig &out, std::string &error) {
 	const nlohmann::json doc = nlohmann::json::parse(json_text, nullptr, false);
@@ -172,6 +231,8 @@ bool start_raid_world(combat::World &world, const Roster &roster, std::string &e
 
 RaidHost::RaidHost(Transport &transport, RaidConfig config) :
 		transport_(transport), config_(config) {}
+
+RaidHost::~RaidHost() = default;
 
 bool RaidHost::start(const Roster &roster, std::string &err) {
 	if (world_) {
@@ -610,22 +671,80 @@ void RaidHost::send_ticks() {
 		while (!peer.margins.empty() && peer.margins.front().first + kMarginWindowTicks <= confirmed) {
 			peer.margins.pop_front();
 		}
+#ifndef __EMSCRIPTEN__
+		PeerVisibility vis;
+		bool use_culling = config_.los_culling;
+		if (use_culling) {
+			compute_peer_visibility(*world_, peer.player, los_config_, vis);
+			const bool newly_revealed = !peer.has_visibility || visibility_has_new_reveals(peer.last_visibility, vis);
+			if (newly_revealed || confirmed - peer.base > config_.resync_after_ticks) {
+				if (newly_revealed && peer.has_visibility) {
+					++counters_.reveal_snapshots;
+				}
+				send_snapshot(id, peer, &vis);
+			} else {
+				peer.last_visibility = vis;
+				peer.has_visibility = true;
+			}
+		} else if (confirmed - peer.base > config_.resync_after_ticks) {
+			send_snapshot(id, peer);
+		}
+#else
+		const bool use_culling = false;
 		if (confirmed - peer.base > config_.resync_after_ticks) {
 			send_snapshot(id, peer);
 		}
+#endif
 		TickPacket p;
 		p.confirmed_through = confirmed;
 		p.base = peer.base;
-		p.hash = static_cast<uint32_t>(recording_.back().hash);
+		p.culled_view = use_culling;
+		p.hash = use_culling ? 0u : static_cast<uint32_t>(recording_.back().hash);
 		p.margin = margin(peer);
 		p.late_inputs = peer.late;
 		p.dropped_inputs = peer.dropped;
 		for (uint64_t t = peer.base + 1; t <= confirmed; ++t) {
 			const TickLog &log = recording_[t];
+#ifndef __EMSCRIPTEN__
+			if (use_culling) {
+				for (const WorldRecord &wr : log.world) {
+					if (is_world_record_visible(*world_, vis, los_config_, wr)) {
+						p.world.push_back(wr);
+					}
+				}
+				for (const InputRecord &rec : log.inputs) {
+					if (rec.actor == peer.player ||
+							(rec.actor >= 0 && rec.actor < combat::kMaxActors && vis.actors.test(rec.actor))) {
+						p.records.push_back(rec);
+					} else {
+						++counters_.culled_records;
+					}
+				}
+			} else {
+				p.world.insert(p.world.end(), log.world.begin(), log.world.end());
+				p.records.insert(p.records.end(), log.inputs.begin(), log.inputs.end());
+			}
+#else
 			p.world.insert(p.world.end(), log.world.begin(), log.world.end());
 			p.records.insert(p.records.end(), log.inputs.begin(), log.inputs.end());
+#endif
 		}
+#ifndef __EMSCRIPTEN__
+		if (use_culling) {
+			for (const InputRecord &rec : early) {
+				if (rec.actor == peer.player ||
+						(rec.actor >= 0 && rec.actor < combat::kMaxActors && vis.actors.test(rec.actor))) {
+					p.early.push_back(rec);
+				} else {
+					++counters_.culled_records;
+				}
+			}
+		} else {
+			p.early = early;
+		}
+#else
 		p.early = early;
+#endif
 		ByteWriter w;
 		if (encode_tick(p, w) && transport_.send(id, kChannelUnreliable, w.data())) {
 			++counters_.tick_packets;
@@ -636,12 +755,66 @@ void RaidHost::send_ticks() {
 	}
 }
 
-void RaidHost::send_snapshot(PeerId id, Peer &peer) {
+void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precomputed_vis) {
 	ByteWriter w;
 	write_id(w, MessageId::kSnapshot);
+#ifndef __EMSCRIPTEN__
+	if (config_.los_culling) {
+		PeerVisibility vis;
+		if (precomputed_vis != nullptr) {
+			vis = *precomputed_vis;
+		} else {
+			compute_peer_visibility(*world_, peer.player, los_config_, vis);
+		}
+		if (!cull_scratch_) {
+			cull_scratch_ = std::make_unique<CulledSnapshotScratch>();
+		}
+		CulledSnapshotScratch &sc = *cull_scratch_;
+		sc.state = world_->state();
+		sc.raid = world_->raid_state();
+		sc.down = world_->down_state();
+		sc.drops = world_->drops_state();
+		sc.search = world_->search_state();
+		const combat::StoreyState *st_ptr = active_storeys(*world_);
+		const combat::BotsState *bt_ptr = &world_->bots_state();
+		const combat::ArcherState *ar_ptr = &world_->archer_state();
+		const combat::WanderState *wa_ptr = &world_->wander_state();
+		const combat::StatusState *su_ptr = active_statuses(*world_);
+		if (st_ptr) {
+			sc.storeys = *st_ptr;
+		}
+		if (bt_ptr) {
+			sc.bots = *bt_ptr;
+		}
+		if (ar_ptr) {
+			sc.archer = *ar_ptr;
+		}
+		if (wa_ptr) {
+			sc.wander = *wa_ptr;
+		}
+		if (su_ptr) {
+			sc.statuses = *su_ptr;
+		}
+		redact_snapshot_for_peer(*world_, vis, los_config_, sc.state, sc.raid, sc.down, sc.drops, sc.search,
+				st_ptr ? &sc.storeys : nullptr, bt_ptr ? &sc.bots : nullptr, ar_ptr ? &sc.archer : nullptr,
+				wa_ptr ? &sc.wander : nullptr, su_ptr ? &sc.statuses : nullptr);
+		encode_snapshot(sc.state, sc.raid, sc.down, sc.drops, sc.search, w,
+				st_ptr ? &sc.storeys : nullptr, active_objectives(*world_), active_skill_bar(*world_),
+				bt_ptr ? &sc.bots : nullptr, ar_ptr ? &sc.archer : nullptr, wa_ptr ? &sc.wander : nullptr,
+				active_passives(*world_), su_ptr ? &sc.statuses : nullptr);
+		peer.last_visibility = vis;
+		peer.has_visibility = true;
+	} else {
+		encode_snapshot(world_->state(), world_->raid_state(), world_->down_state(), world_->drops_state(),
+				world_->search_state(), w, active_storeys(*world_), active_objectives(*world_), active_skill_bar(*world_),
+				&world_->bots_state(), &world_->archer_state(), &world_->wander_state(), active_passives(*world_), active_statuses(*world_));
+	}
+#else
+	(void)precomputed_vis;
 	encode_snapshot(world_->state(), world_->raid_state(), world_->down_state(), world_->drops_state(),
 			world_->search_state(), w, active_storeys(*world_), active_objectives(*world_), active_skill_bar(*world_),
 			&world_->bots_state(), &world_->archer_state(), &world_->wander_state(), active_passives(*world_), active_statuses(*world_));
+#endif
 	if (transport_.send(id, kChannelReliable, w.data())) {
 		++counters_.snapshots;
 		counters_.snapshot_bytes += w.size();

@@ -400,6 +400,8 @@ bool decode_inputs_packet(ByteReader &r, InputsPacket &out);
 // early records (received for ticks after confirmed_through, not applied yet), the low 32 bits of state_hash after
 // confirmed_through, and the client's margin and late and dropped records (section 7). base is the client's ack, or the tick of the last
 // snapshot the server sent it; confirmed_through - base is at most kInputRing.
+constexpr uint8_t kTickFlagCulledView = 1u << 0;
+
 struct TickPacket {
 	uint64_t confirmed_through = 0;
 	uint64_t base = 0;
@@ -410,6 +412,7 @@ struct TickPacket {
 	std::vector<WorldRecord> world;   // ticks in (base, confirmed_through]
 	std::vector<InputRecord> records; // ticks in (base, confirmed_through], in applied order
 	std::vector<InputRecord> early;   // ticks after confirmed_through, at most base + kMaxRecordTicks
+	bool culled_view = false;         // server LOS culling active: peer view omits occluded actors/chests
 };
 
 bool operator==(const TickPacket &a, const TickPacket &b);

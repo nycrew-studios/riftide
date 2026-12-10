@@ -1,15 +1,6 @@
 #!/usr/bin/env node
 /**
- * Riftide HTTPS/WSS & Static Gateway (Epic 4D, #11)
- *
- * Zero-dependency Node.js server that:
- *   1. Serves built static web client files from web/dist/
- *   2. Proxies WebSocket upgrades:
- *        - /ws/lobby        -> 127.0.0.1:<LOBBY_PORT>  (combat_server lobby --transport ws)
- *        - /ws/raid/<port>  -> 127.0.0.1:<port>        (combat_server raid --transport ws, validated in raid_ports range)
- *   3. Verifies Supabase JWTs on POST /api/auth/session, claims callsigns in Postgres,
- *      derives deterministic lobby tokens, and syncs authoritative saves/journals/raids.
- *   4. Supports direct TLS/HTTPS/WSS (--tls-cert + --tls-key) or plain HTTP/WS behind Caddy/Nginx.
+ * Riftide HTTPS/WSS, Health, Drain, Telemetry & Static Gateway (Epic 10, #24)
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -20,26 +11,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveServerLobbyToken, verifySupabaseJwt } from './supabase-jwt.mjs';
 import { createSupabaseStore } from './supabase-store.mjs';
+import {
+  createHealthMonitor,
+  createRateLimiter,
+  createTelemetryStore,
+  readLobbyStatus,
+  validateClientTelemetry,
+  validateFeedbackPayload,
+} from './telemetry-store.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 const CALLSIGN_RE = /^[a-z0-9_-]{3,16}$/;
 const MAX_AUTH_BODY_BYTES = 8 * 1024;
+const MAX_TELEMETRY_BODY_BYTES = 16 * 1024;
+const MAX_URL_LENGTH = 2048;
 
-function parseOrigins(raw) {
-  if (!raw) return [];
-  return String(raw)
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-function parseBoolEnv(raw) {
-  if (!raw) return false;
-  const v = String(raw).trim().toLowerCase();
-  return v === '1' || v === 'true' || v === 'yes';
-}
+const parseOrigins = (raw) => (!raw ? [] : String(raw).split(',').map((s) => s.trim()).filter(Boolean));
+const parseBoolEnv = (raw) => ['1', 'true', 'yes'].includes(String(raw || '').trim().toLowerCase());
 
 function parseArgs(argv) {
   const cfg = {
@@ -47,6 +37,7 @@ function parseArgs(argv) {
     port: Number(process.env.PORT || 8080),
     lobbyHost: process.env.LOBBY_HOST || '127.0.0.1',
     lobbyPort: Number(process.env.LOBBY_PORT || 27015),
+    lobbyPid: Number(process.env.LOBBY_PID || 0) || 0,
     raidPortMin: Number(process.env.RAID_PORT_MIN || 27016),
     raidPortMax: Number(process.env.RAID_PORT_MAX || 27031),
     distDir: process.env.DIST_DIR || path.join(REPO_ROOT, 'web/dist'),
@@ -61,6 +52,10 @@ function parseArgs(argv) {
     gameTokenSecret: process.env.GAME_TOKEN_SECRET || '',
     dataDir: process.env.DATA_DIR || '',
     enableSyncWorker: parseBoolEnv(process.env.ENABLE_SYNC_WORKER),
+    drainToken: process.env.DRAIN_TOKEN || '',
+    healthAlertWebhookUrl: process.env.HEALTH_ALERT_WEBHOOK_URL || '',
+    healthCheckIntervalMs: Number(process.env.HEALTH_CHECK_INTERVAL_MS || 15000),
+    version: process.env.RIFTIDE_VERSION || 'dev',
   };
   for (let i = 2; i < argv.length; i++) {
     const k = argv[i];
@@ -69,6 +64,7 @@ function parseArgs(argv) {
     else if (k === '--port' && v) { cfg.port = Number(v); i++; }
     else if (k === '--lobby-host' && v) { cfg.lobbyHost = v; i++; }
     else if (k === '--lobby-port' && v) { cfg.lobbyPort = Number(v); i++; }
+    else if (k === '--lobby-pid' && v) { cfg.lobbyPid = Number(v) || 0; i++; }
     else if (k === '--raid-port-min' && v) { cfg.raidPortMin = Number(v); i++; }
     else if (k === '--raid-port-max' && v) { cfg.raidPortMax = Number(v); i++; }
     else if (k === '--dist' && v) { cfg.distDir = path.resolve(v); i++; }
@@ -83,6 +79,10 @@ function parseArgs(argv) {
     else if (k === '--game-token-secret' && v !== undefined) { cfg.gameTokenSecret = v; i++; }
     else if (k === '--data-dir' && v) { cfg.dataDir = path.resolve(v); i++; }
     else if (k === '--enable-sync-worker') { cfg.enableSyncWorker = true; }
+    else if (k === '--drain-token' && v !== undefined) { cfg.drainToken = v; i++; }
+    else if (k === '--health-alert-webhook' && v !== undefined) { cfg.healthAlertWebhookUrl = v; i++; }
+    else if (k === '--health-check-interval-ms' && v) { cfg.healthCheckIntervalMs = Number(v); i++; }
+    else if (k === '--version' && v) { cfg.version = v; i++; }
   }
   return cfg;
 }
@@ -106,19 +106,13 @@ const MIME_TYPES = {
   '.ogg': 'audio/ogg',
   '.ico': 'image/x-icon',
 };
-
-const MAPS = ['sunken_vault', 'citadel_grounds', 'rupture_camp'];
+const MAPS = ['sunken_vault', 'citadel_grounds', 'rupture_camp', 'rupture_valley', 'rupture_reaches'];
 
 function probeTcp(host, port, timeoutMs = 1500) {
   return new Promise((resolve) => {
     let settled = false;
     const socket = net.connect({ host, port });
-    const finish = (up) => {
-      if (settled) return;
-      settled = true;
-      socket.destroy();
-      resolve(up);
-    };
+    const finish = (up) => { if (!settled) { settled = true; socket.destroy(); resolve(up); } };
     socket.setTimeout(timeoutMs);
     socket.once('connect', () => finish(true));
     socket.once('timeout', () => finish(false));
@@ -155,12 +149,11 @@ function sendJson(res, status, obj, method = 'GET', extraHeaders = {}) {
   res.end(method === 'HEAD' ? undefined : payload);
 }
 
-function readJsonBody(req, maxBytes = MAX_AUTH_BODY_BYTES) {
+function readJsonBody(req, maxBytes) {
   return new Promise((resolve, reject) => {
     let total = 0;
     const chunks = [];
     let settled = false;
-
     const fail = (code) => {
       if (settled) return;
       settled = true;
@@ -168,45 +161,44 @@ function readJsonBody(req, maxBytes = MAX_AUTH_BODY_BYTES) {
       err.code = code;
       reject(err);
     };
-
     req.on('data', (chunk) => {
       if (settled) return;
       total += chunk.length;
-      if (total > maxBytes) {
-        fail('PAYLOAD_TOO_LARGE');
-        req.destroy();
-        return;
-      }
+      if (total > maxBytes) { fail('PAYLOAD_TOO_LARGE'); req.destroy(); return; }
       chunks.push(chunk);
     });
     req.on('end', () => {
       if (settled) return;
       settled = true;
       const text = Buffer.concat(chunks).toString('utf8').trim();
-      if (!text) {
-        resolve({});
-        return;
-      }
-      try {
-        resolve(JSON.parse(text));
-      } catch {
-        const err = new Error('INVALID_JSON');
-        err.code = 'INVALID_JSON';
-        reject(err);
-      }
+      if (!text) return resolve({});
+      try { resolve(JSON.parse(text)); } catch { fail('INVALID_JSON'); }
     });
-    req.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      reject(err);
-    });
+    req.on('error', (err) => { if (!settled) { settled = true; reject(err); } });
   });
 }
 
-function loadOrCreateGameTokenSecret(configuredSecret, dataDir) {
-  if (configuredSecret && configuredSecret.trim()) {
-    return configuredSecret.trim();
+async function parseJsonOrError(req, res, maxBytes, cors) {
+  try {
+    return await readJsonBody(req, maxBytes);
+  } catch (err) {
+    sendJson(res, err?.code === 'PAYLOAD_TOO_LARGE' ? 413 : 400, {
+      ok: false,
+      error: err?.code === 'PAYLOAD_TOO_LARGE' ? 'payload_too_large' : 'invalid_json',
+    }, req.method, cors);
+    return null;
   }
+}
+
+function constantTimeTokenMatch(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function loadOrCreateGameTokenSecret(configuredSecret, dataDir) {
+  if (configuredSecret && configuredSecret.trim()) return configuredSecret.trim();
   if (dataDir && String(dataDir).trim()) {
     const secretPath = path.join(path.resolve(dataDir), 'state', 'game_token_secret');
     try {
@@ -214,30 +206,35 @@ function loadOrCreateGameTokenSecret(configuredSecret, dataDir) {
         const existing = fs.readFileSync(secretPath, 'utf8').trim();
         if (existing) return existing;
       }
-    } catch {
-      // Fall through to generate a fresh secret.
-    }
+    } catch { /* generate fresh */ }
     const generated = crypto.randomBytes(32).toString('hex');
     try {
       fs.mkdirSync(path.dirname(secretPath), { recursive: true });
       const tmpPath = `${secretPath}.${process.pid}.${Date.now()}.tmp`;
       fs.writeFileSync(tmpPath, generated + '\n', { encoding: 'utf8', mode: 0o600 });
       fs.renameSync(tmpPath, secretPath);
-    } catch {
-      // Keep in-memory secret if dataDir is not writable.
-    }
+    } catch { /* keep in-memory secret */ }
     return generated;
   }
   return crypto.randomBytes(32).toString('hex');
 }
 
+function resolveLobbyPid(configuredPid, dataDir, lobbyStatus) {
+  if (Number.isInteger(configuredPid) && configuredPid > 1) return configuredPid;
+  if (lobbyStatus?.pid > 1) return lobbyStatus.pid;
+  if (dataDir) {
+    try {
+      const pid = Number(fs.readFileSync(path.join(dataDir, 'state', 'lobby.pid'), 'utf8').trim());
+      if (Number.isInteger(pid) && pid > 1) return pid;
+    } catch { /* ignore */ }
+  }
+  return 0;
+}
+
 function cacheControlFor(distRoot, filePath, ext) {
   if (ext === '.html') return 'no-cache';
   const relFromDist = path.relative(distRoot, filePath).split(path.sep).join('/');
-  if (relFromDist.startsWith('assets/')) {
-    return 'public, max-age=31536000, immutable';
-  }
-  return 'public, max-age=3600';
+  return relFromDist.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
 }
 
 export function createGatewayServer(cfg) {
@@ -248,31 +245,36 @@ export function createGatewayServer(cfg) {
 
   const supabaseUrl = typeof cfg.supabaseUrl === 'string' ? cfg.supabaseUrl.trim().replace(/\/+$/, '') : '';
   const supabaseAnonKey = typeof cfg.supabaseAnonKey === 'string' ? cfg.supabaseAnonKey.trim() : '';
-  const supabaseServiceRoleKey =
-    typeof cfg.supabaseServiceRoleKey === 'string' ? cfg.supabaseServiceRoleKey.trim() : '';
+  const supabaseServiceRoleKey = typeof cfg.supabaseServiceRoleKey === 'string' ? cfg.supabaseServiceRoleKey.trim() : '';
   const supabaseJwtSecret = typeof cfg.supabaseJwtSecret === 'string' ? cfg.supabaseJwtSecret.trim() : '';
   const supabaseJwksUrl =
     typeof cfg.supabaseJwksUrl === 'string' && cfg.supabaseJwksUrl.trim()
       ? cfg.supabaseJwksUrl.trim()
-      : supabaseUrl
-        ? `${supabaseUrl}/auth/v1/.well-known/jwks.json`
-        : '';
+      : supabaseUrl ? `${supabaseUrl}/auth/v1/.well-known/jwks.json` : '';
   const dataDir = typeof cfg.dataDir === 'string' && cfg.dataDir.trim() ? path.resolve(cfg.dataDir) : '';
+  const drainToken = typeof cfg.drainToken === 'string' ? cfg.drainToken.trim() : '';
+  const appVersion = typeof cfg.version === 'string' && cfg.version.trim() ? cfg.version.trim() : 'dev';
 
   const supabaseEnabled = Boolean(supabaseUrl || supabaseJwtSecret || supabaseJwksUrl);
-  const activeGameTokenSecret = supabaseEnabled
-    ? loadOrCreateGameTokenSecret(cfg.gameTokenSecret, dataDir)
-    : '';
-
-  const store = createSupabaseStore({
+  const activeGameTokenSecret = supabaseEnabled ? loadOrCreateGameTokenSecret(cfg.gameTokenSecret, dataDir) : '';
+  const store = createSupabaseStore({ supabaseUrl, serviceRoleKey: supabaseServiceRoleKey, dataDir });
+  const telemetryStore = createTelemetryStore({
+    dataDir,
     supabaseUrl,
     serviceRoleKey: supabaseServiceRoleKey,
-    dataDir,
+    fetchImpl: cfg.fetchImpl,
   });
+  const healthMonitor = createHealthMonitor({
+    webhookUrl: cfg.healthAlertWebhookUrl || '',
+    cooldownMs: cfg.healthAlertCooldownMs ?? 60_000,
+    fetchImpl: cfg.fetchImpl,
+    version: appVersion,
+  });
+  const rateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: cfg.telemetryRateLimitPerMin ?? 120 });
 
-  const shouldRunSyncWorker = Boolean(
-    (supabaseUrl && supabaseServiceRoleKey && dataDir) || cfg.enableSyncWorker === true
-  );
+  let gatewayDraining = false;
+  const activeRaidPorts = new Map();
+  const startedAtMs = Date.now();
 
   const authInfo = {
     mode: supabaseEnabled ? 'supabase' : 'local_token',
@@ -281,50 +283,52 @@ export function createGatewayServer(cfg) {
   };
   const bootAuthTag = `<script>window.__RIFTIDE_SERVER_AUTH__=${JSON.stringify(authInfo).replace(/</g, '\\u003c')};</script>`;
 
-  const handleAuthSession = async (req, res, cors = {}) => {
-    if (req.method !== 'POST') {
-      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, req.method, cors);
-      return;
-    }
+  const getActiveRaids = (lobbyStatus) => {
+    if (typeof cfg.getActiveRaids === 'function') return Math.max(0, Number(cfg.getActiveRaids()) || 0);
+    return Math.max(lobbyStatus ? lobbyStatus.activeRaids : 0, activeRaidPorts.size);
+  };
 
-    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
-    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    const jwt = bearerMatch ? bearerMatch[1].trim() : '';
-    if (!jwt) {
-      sendJson(res, 401, { ok: false, error: 'invalid_token' }, 'POST', cors);
-      return;
-    }
+  const buildHealthPayload = async () => {
+    const lobbyStatus = readLobbyStatus(dataDir);
+    const lobbyUp = await probeTcp(cfg.lobbyHost, cfg.lobbyPort, 1500);
+    const activeRaids = getActiveRaids(lobbyStatus);
+    const draining = gatewayDraining || Boolean(lobbyStatus?.draining);
+    return {
+      ok: Boolean(lobbyUp && !draining),
+      draining,
+      lobbyUp,
+      activeRaids,
+      uptimeSec: Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
+      rssMb: Math.round((process.memoryUsage().rss / (1024 * 1024)) * 100) / 100,
+      version: appVersion,
+      lobbyPath: '/ws/lobby',
+      raidPathPrefix: '/ws/raid/',
+      raidPorts: [cfg.raidPortMin, cfg.raidPortMax],
+      maps: MAPS,
+      auth: authInfo,
+    };
+  };
 
+  const extractBearer = (req) => {
+    const h = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
+    const m = h.match(/^Bearer\s+(.+)$/i);
+    return m ? m[1].trim() : '';
+  };
+
+  const handleAuthSession = async (req, res, cors) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, req.method, cors);
+    const jwt = extractBearer(req);
+    if (!jwt) return sendJson(res, 401, { ok: false, error: 'invalid_token' }, 'POST', cors);
     let claims;
     try {
-      claims = await verifySupabaseJwt(jwt, {
-        jwtSecret: supabaseJwtSecret || undefined,
-        jwksUrl: supabaseJwksUrl || undefined,
-      });
+      claims = await verifySupabaseJwt(jwt, { jwtSecret: supabaseJwtSecret || undefined, jwksUrl: supabaseJwksUrl || undefined });
     } catch {
-      sendJson(res, 401, { ok: false, error: 'invalid_token' }, 'POST', cors);
-      return;
+      return sendJson(res, 401, { ok: false, error: 'invalid_token' }, 'POST', cors);
     }
-
-    let body;
-    try {
-      body = await readJsonBody(req, MAX_AUTH_BODY_BYTES);
-    } catch (err) {
-      if (err?.code === 'PAYLOAD_TOO_LARGE') {
-        sendJson(res, 413, { ok: false, error: 'payload_too_large' }, 'POST', cors);
-        return;
-      }
-      sendJson(res, 400, { ok: false, error: 'invalid_json' }, 'POST', cors);
-      return;
-    }
-
-    const rawCallsign = body && typeof body.callsign === 'string' ? body.callsign : '';
-    const cleanCallsign = rawCallsign.trim().toLowerCase();
-    if (!CALLSIGN_RE.test(cleanCallsign)) {
-      sendJson(res, 400, { ok: false, error: 'invalid_callsign' }, 'POST', cors);
-      return;
-    }
-
+    const body = await parseJsonOrError(req, res, MAX_AUTH_BODY_BYTES, cors);
+    if (!body) return;
+    const cleanCallsign = (typeof body.callsign === 'string' ? body.callsign : '').trim().toLowerCase();
+    if (!CALLSIGN_RE.test(cleanCallsign)) return sendJson(res, 400, { ok: false, error: 'invalid_callsign' }, 'POST', cors);
     try {
       const claimed = await store.claimCallsign(claims.sub, cleanCallsign, claims.isAnonymous);
       const lobbyToken = deriveServerLobbyToken(claims.sub, claimed.callsign, activeGameTokenSecret);
@@ -332,17 +336,64 @@ export function createGatewayServer(cfg) {
     } catch (err) {
       if (err?.code === 'CALLSIGN_TAKEN') return sendJson(res, 409, { ok: false, error: 'callsign_taken' }, 'POST', cors);
       if (err?.code === 'INVALID_CALLSIGN') return sendJson(res, 400, { ok: false, error: 'invalid_callsign' }, 'POST', cors);
-      console.error('[riftide-gateway] /api/auth/session error:', err?.message || err);
       sendJson(res, 500, { ok: false, error: 'auth_store_error' }, 'POST', cors);
     }
   };
 
+  const handleDrain = async (req, res, cors) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, req.method, cors);
+    if (!drainToken) return sendJson(res, 503, { ok: false, error: 'drain_not_configured' }, 'POST', cors);
+    if (!constantTimeTokenMatch(extractBearer(req), drainToken)) {
+      return sendJson(res, 401, { ok: false, error: 'unauthorized' }, 'POST', cors);
+    }
+    gatewayDraining = true;
+    const lobbyStatus = readLobbyStatus(dataDir);
+    const pid = resolveLobbyPid(cfg.lobbyPid, dataDir, lobbyStatus);
+    let signaledLobby = false;
+    if (pid > 1) {
+      try { process.kill(pid, 'SIGUSR1'); signaledLobby = true; } catch { signaledLobby = false; }
+    }
+    if (typeof cfg.onDrain === 'function') await cfg.onDrain();
+    sendJson(res, 200, { ok: true, draining: true, activeRaids: getActiveRaids(lobbyStatus), signaledLobby }, 'POST', cors);
+  };
+
+  const handleTelemetry = async (req, res, cors) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, req.method, cors);
+    const clientIp = req.socket?.remoteAddress || 'unknown';
+    if (!rateLimiter.allow(`tel:${clientIp}`).allowed) return sendJson(res, 429, { ok: false, error: 'rate_limited' }, 'POST', cors);
+    const body = await parseJsonOrError(req, res, MAX_TELEMETRY_BODY_BYTES, cors);
+    if (!body) return;
+    const validated = validateClientTelemetry(body);
+    if (!validated.ok) return sendJson(res, 400, { ok: false, error: validated.error }, 'POST', cors);
+    await telemetryStore.recordClientTelemetry(validated.record);
+    sendJson(res, 202, { ok: true, accepted: true }, 'POST', cors);
+  };
+
+  const handleFeedback = async (req, res, cors) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, req.method, cors);
+    const clientIp = req.socket?.remoteAddress || 'unknown';
+    if (!rateLimiter.allow(`fb:${clientIp}`).allowed) return sendJson(res, 429, { ok: false, error: 'rate_limited' }, 'POST', cors);
+    let accountId = null;
+    const jwt = extractBearer(req);
+    if (jwt && supabaseEnabled) {
+      try {
+        const claims = await verifySupabaseJwt(jwt, { jwtSecret: supabaseJwtSecret || undefined, jwksUrl: supabaseJwksUrl || undefined });
+        accountId = claims.sub;
+      } catch {
+        return sendJson(res, 401, { ok: false, error: 'invalid_token' }, 'POST', cors);
+      }
+    }
+    const body = await parseJsonOrError(req, res, MAX_TELEMETRY_BODY_BYTES, cors);
+    if (!body) return;
+    const validated = validateFeedbackPayload(body);
+    if (!validated.ok) return sendJson(res, 400, { ok: false, error: validated.error }, 'POST', cors);
+    const saved = await telemetryStore.recordFeedback(validated.record, accountId);
+    sendJson(res, 201, { ok: true, id: saved.id }, 'POST', cors);
+  };
+
   const serveFile = (req, res, filePath) => {
     fs.stat(filePath, (statErr, stat) => {
-      if (statErr || !stat.isFile()) {
-        sendText(res, 404, 'Not found (run `npm run build` in web/ first)', req.method);
-        return;
-      }
+      if (statErr || !stat.isFile()) return sendText(res, 404, 'Not found (run `npm run build` in web/ first)', req.method);
       const ext = path.extname(filePath).toLowerCase();
       const headers = {
         'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
@@ -352,222 +403,150 @@ export function createGatewayServer(cfg) {
       };
       if (ext === '.html') {
         fs.readFile(filePath, 'utf8', (readErr, rawHtml) => {
-          if (readErr) {
-            sendText(res, 500, 'Internal Server Error', req.method);
-            return;
-          }
-          const html = rawHtml.includes('</head>')
-            ? rawHtml.replace('</head>', `${bootAuthTag}</head>`)
-            : `${bootAuthTag}${rawHtml}`;
+          if (readErr) return sendText(res, 500, 'Internal Server Error', req.method);
+          const html = rawHtml.includes('</head>') ? rawHtml.replace('</head>', `${bootAuthTag}</head>`) : `${bootAuthTag}${rawHtml}`;
           const buf = Buffer.from(html, 'utf8');
           res.writeHead(200, { ...headers, 'Content-Length': buf.length });
           res.end(req.method === 'HEAD' ? undefined : buf);
         });
         return;
       }
-      if (req.method === 'HEAD') {
-        res.writeHead(200, headers);
-        res.end();
-        return;
-      }
+      if (req.method === 'HEAD') { res.writeHead(200, headers); res.end(); return; }
       const stream = fs.createReadStream(filePath);
-      stream.on('open', () => {
-        res.writeHead(200, headers);
-        stream.pipe(res);
-      });
-      stream.on('error', () => {
-        if (!res.headersSent) {
-          sendText(res, 500, 'Internal Server Error', req.method);
-        } else {
-          res.destroy();
-        }
-      });
-      res.on('close', () => {
-        stream.destroy();
-      });
+      stream.on('open', () => { res.writeHead(200, headers); stream.pipe(res); });
+      stream.on('error', () => { if (!res.headersSent) sendText(res, 500, 'Internal Server Error', req.method); else res.destroy(); });
+      res.on('close', () => stream.destroy());
     });
   };
 
-  const requestHandler = (req, res) => {
-    let reqUrl;
-    try {
-      reqUrl = new URL(req.url || '/', 'http://localhost');
-    } catch {
-      sendText(res, 400, 'Bad Request', req.method);
-      return;
-    }
+  const API_ROUTES = new Set([
+    '/healthz', '/api/health', '/api/server-info', '/api/auth/session',
+    '/api/drain', '/api/telemetry/client', '/api/feedback',
+  ]);
 
-    if (
-      reqUrl.pathname === '/api/health' ||
-      reqUrl.pathname === '/api/server-info' ||
-      reqUrl.pathname === '/api/auth/session'
-    ) {
+  const requestHandler = (req, res) => {
+    if ((req.url || '').length > MAX_URL_LENGTH) return sendText(res, 414, 'URI Too Long', req.method);
+    let reqUrl;
+    try { reqUrl = new URL(req.url || '/', 'http://localhost'); } catch { return sendText(res, 400, 'Bad Request', req.method); }
+    if (API_ROUTES.has(reqUrl.pathname)) {
       const cors = resolveCorsHeaders(req, allowedOrigins);
-      if (cors === null) {
-        sendJson(res, 403, { ok: false, error: 'origin_not_allowed' }, req.method);
-        return;
-      }
-      if (req.method === 'OPTIONS') {
-        res.writeHead(204, { ...cors, 'X-Content-Type-Options': 'nosniff' });
-        res.end();
-        return;
-      }
-      if (reqUrl.pathname === '/api/auth/session') {
-        void handleAuthSession(req, res, cors);
-        return;
-      }
-      const isHealth = reqUrl.pathname === '/api/health';
-      probeTcp(cfg.lobbyHost, cfg.lobbyPort, 1500).then((lobbyUp) => {
-        const status = isHealth ? (lobbyUp ? 200 : 503) : 200;
-        const payload = { ok: lobbyUp, lobbyUp, lobbyPath: '/ws/lobby', raidPathPrefix: '/ws/raid/', raidPorts: [cfg.raidPortMin, cfg.raidPortMax], maps: MAPS, auth: authInfo };
-        sendJson(res, status, payload, req.method, cors);
+      if (cors === null) return sendJson(res, 403, { ok: false, error: 'origin_not_allowed' }, req.method);
+      if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, 'X-Content-Type-Options': 'nosniff' }); res.end(); return; }
+      if (reqUrl.pathname === '/api/auth/session') { void handleAuthSession(req, res, cors); return; }
+      if (reqUrl.pathname === '/api/drain') { void handleDrain(req, res, cors); return; }
+      if (reqUrl.pathname === '/api/telemetry/client') { void handleTelemetry(req, res, cors); return; }
+      if (reqUrl.pathname === '/api/feedback') { void handleFeedback(req, res, cors); return; }
+      if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, req.method, cors);
+      const isHealth = reqUrl.pathname === '/healthz' || reqUrl.pathname === '/api/health';
+      void buildHealthPayload().then((payload) => {
+        if (isHealth) void healthMonitor.observe(payload);
+        sendJson(res, isHealth ? (payload.ok ? 200 : 503) : 200, payload, req.method, cors);
       });
       return;
     }
-
     let relPath;
-    try {
-      relPath = decodeURIComponent(reqUrl.pathname);
-    } catch (err) {
-      if (err instanceof URIError) {
-        sendText(res, 400, 'Bad Request', req.method);
-        return;
-      }
-      throw err;
+    try { relPath = decodeURIComponent(reqUrl.pathname); } catch { return sendText(res, 400, 'Bad Request', req.method); }
+    if (relPath.includes('\0')) return sendText(res, 400, 'Bad Request', req.method);
+    if (relPath.startsWith('/api/') || relPath.startsWith('/ws/')) {
+      return sendText(res, 404, 'Not Found', req.method);
     }
-    if (relPath.includes('\0')) {
-      sendText(res, 400, 'Bad Request', req.method);
-      return;
-    }
-    if (relPath === '/' || relPath === '') {
-      relPath = '/index.html';
-    }
-    const trimmed = relPath.replace(/^\/+/, '');
-    const candidate = path.resolve(distRoot, trimmed || 'index.html');
-    if (candidate !== distRoot && !candidate.startsWith(distRoot + path.sep)) {
-      sendText(res, 403, 'Forbidden', req.method);
-      return;
-    }
-
+    if (relPath === '/' || relPath === '') relPath = '/index.html';
+    const candidate = path.resolve(distRoot, relPath.replace(/^\/+/, '') || 'index.html');
+    if (candidate !== distRoot && !candidate.startsWith(distRoot + path.sep)) return sendText(res, 403, 'Forbidden', req.method);
     fs.stat(candidate, (err, stat) => {
-      if (!err && stat.isFile()) {
-        serveFile(req, res, candidate);
-        return;
-      }
+      if (!err && stat.isFile()) return serveFile(req, res, candidate);
       const ext = path.extname(relPath).toLowerCase();
-      if (ext === '' || relPath.toLowerCase().endsWith('.html')) {
-        serveFile(req, res, path.join(distRoot, 'index.html'));
-        return;
-      }
+      if (ext === '' || relPath.toLowerCase().endsWith('.html')) return serveFile(req, res, path.join(distRoot, 'index.html'));
       sendText(res, 404, 'Not Found', req.method);
     });
   };
 
   const useTls = Boolean(cfg.tlsCert && cfg.tlsKey);
   const server = useTls
-    ? https.createServer(
-        {
-          cert: fs.readFileSync(cfg.tlsCert),
-          key: fs.readFileSync(cfg.tlsKey),
-        },
-        requestHandler
-      )
+    ? https.createServer({ cert: fs.readFileSync(cfg.tlsCert), key: fs.readFileSync(cfg.tlsKey) }, requestHandler)
     : http.createServer(requestHandler);
 
-  if (shouldRunSyncWorker) {
-    server.on('listening', () => {
-      store.startSyncLoop();
-    });
-    server.on('close', () => {
-      store.stopSyncLoop();
-    });
-  }
+  const shouldRunSyncWorker = Boolean((supabaseUrl && supabaseServiceRoleKey && dataDir) || cfg.enableSyncWorker === true);
+  let healthTimer = null;
+  server.on('listening', () => {
+    if (shouldRunSyncWorker) store.startSyncLoop();
+    const interval = Number(cfg.healthCheckIntervalMs || 0);
+    if (cfg.healthAlertWebhookUrl && interval > 0) {
+      healthTimer = setInterval(() => {
+        void buildHealthPayload().then((p) => healthMonitor.observe(p));
+      }, interval);
+      if (typeof healthTimer.unref === 'function') healthTimer.unref();
+    }
+  });
+  server.on('close', () => {
+    if (shouldRunSyncWorker) store.stopSyncLoop();
+    if (healthTimer) { clearInterval(healthTimer); healthTimer = null; }
+  });
 
-  // Raw TCP tunnel for RFC 6455 WebSocket upgrades to combat_server lobby & raid processes
   server.on('upgrade', (req, clientSocket, head) => {
-    if (allowedOrigins.length > 0) {
-      const origin = req.headers.origin;
-      if (!origin || !allowedOrigins.includes(origin)) {
-        clientSocket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-        clientSocket.destroy();
-        return;
-      }
+    if (allowedOrigins.length > 0 && (!req.headers.origin || !allowedOrigins.includes(req.headers.origin))) {
+      clientSocket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return clientSocket.destroy();
     }
-
     let reqUrl;
-    try {
-      reqUrl = new URL(req.url || '/', 'http://localhost');
-    } catch {
+    try { reqUrl = new URL(req.url || '/', 'http://localhost'); } catch {
       clientSocket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
-      clientSocket.destroy();
-      return;
+      return clientSocket.destroy();
     }
-
     let targetPort = 0;
-
+    let isRaid = false;
     if (reqUrl.pathname === '/ws/lobby' || reqUrl.pathname === '/ws/lobby/') {
       targetPort = cfg.lobbyPort;
     } else {
       const m = reqUrl.pathname.match(/^\/ws\/raid\/(\d+)$/);
-      if (m) {
-        const p = Number(m[1]);
-        if (Number.isInteger(p) && p >= cfg.raidPortMin && p <= cfg.raidPortMax) {
-          targetPort = p;
-        }
+      const p = m ? Number(m[1]) : 0;
+      if (Number.isInteger(p) && p >= cfg.raidPortMin && p <= cfg.raidPortMax) {
+        targetPort = p;
+        isRaid = true;
       }
     }
-
     if (!targetPort) {
       clientSocket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
-      clientSocket.destroy();
-      return;
+      return clientSocket.destroy();
     }
-
     let connected = false;
+    let cleaned = false;
     const upstream = net.connect(targetPort, cfg.lobbyHost, () => {
       connected = true;
+      if (isRaid) activeRaidPorts.set(targetPort, (activeRaidPorts.get(targetPort) || 0) + 1);
       upstream.setTimeout(0);
-      // Forward the original HTTP Upgrade request verbatim to combat_server WsTransport
       let rawReq = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
-      for (let i = 0; i < req.rawHeaders.length; i += 2) {
-        rawReq += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
-      }
-      rawReq += '\r\n';
-      upstream.write(rawReq);
-      if (head && head.length > 0) {
-        upstream.write(head);
-      }
+      for (let i = 0; i < req.rawHeaders.length; i += 2) rawReq += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
+      upstream.write(rawReq + '\r\n');
+      if (head && head.length > 0) upstream.write(head);
       clientSocket.pipe(upstream);
       upstream.pipe(clientSocket);
     });
-
     upstream.setTimeout(5000);
     upstream.setNoDelay(true);
     clientSocket.setNoDelay(true);
     clientSocket.setKeepAlive(true, 15000);
     upstream.setKeepAlive(true, 15000);
-
     const teardown = () => {
+      if (!cleaned) {
+        cleaned = true;
+        if (connected && isRaid) {
+          const next = (activeRaidPorts.get(targetPort) || 1) - 1;
+          if (next <= 0) activeRaidPorts.delete(targetPort);
+          else activeRaidPorts.set(targetPort, next);
+        }
+      }
       if (!clientSocket.destroyed) clientSocket.destroy();
       if (!upstream.destroyed) upstream.destroy();
     };
-    upstream.on('timeout', () => {
-      if (!connected && !clientSocket.destroyed) {
-        clientSocket.write('HTTP/1.1 504 Gateway Timeout\r\nConnection: close\r\n\r\n');
-      }
-      teardown();
-    });
-    upstream.on('error', () => {
-      if (!connected && !clientSocket.destroyed) {
-        clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
-      }
-      teardown();
-    });
+    upstream.on('timeout', () => { if (!connected && !clientSocket.destroyed) clientSocket.write('HTTP/1.1 504 Gateway Timeout\r\nConnection: close\r\n\r\n'); teardown(); });
+    upstream.on('error', () => { if (!connected && !clientSocket.destroyed) clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'); teardown(); });
     clientSocket.on('error', teardown);
     upstream.on('close', teardown);
     clientSocket.on('close', teardown);
   });
 
+  server.getTelemetryStore = () => telemetryStore;
   return server;
 }
 
@@ -579,8 +558,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   server.listen(cfg.port, cfg.host, () => {
     console.log(
       `[riftide-gateway] listening on ${proto}://${cfg.host}:${cfg.port} ` +
-        `(lobby=${wsProto}://.../ws/lobby -> ${cfg.lobbyHost}:${cfg.lobbyPort}, ` +
-        `raids=${wsProto}://.../ws/raid/${cfg.raidPortMin}-${cfg.raidPortMax}, dist=${cfg.distDir})`
+        `(lobby=${wsProto}://.../ws/lobby -> ${cfg.lobbyHost}:${cfg.lobbyPort}, raids=${wsProto}://.../ws/raid/${cfg.raidPortMin}-${cfg.raidPortMax}, dist=${cfg.distDir})`
     );
   });
 }

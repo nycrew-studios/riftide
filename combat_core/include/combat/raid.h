@@ -14,6 +14,7 @@
 
 #include "combat/downed.h"
 #include "combat/gear_tiers.h"
+#include "combat/phase1_contract.h"
 #include "combat/types.h"
 #include "combat/weight.h"
 
@@ -28,7 +29,7 @@ namespace combat {
 // ---------------------------------------------------------------------------
 // The layout's capacities (raising one is a raid layout change: it moves raid checksums only)
 
-constexpr int kWornSlots = 17;          // WornSlot's count (raid.json worn_slots; worn_slot_name)
+constexpr int kWornSlots = phase1::kCanonicalWornSlots; // 9 canonical slots (weapon, head, body, hands, feet, utility_1..4)
 constexpr int kMaxBagSlots = 50;        // raid.json bag_slots is at most this; a stack takes one slot (#1353)
 constexpr int kHeldSlots = kWornSlots + kMaxBagSlots; // what a dead player's body holds
 constexpr int kMaxContainerSlots = 16;  // raid.json container_slots is at most this
@@ -48,37 +49,26 @@ enum ItemKind : int32_t {
 	ITEM_POTION,     // drunk: stats.heal (health)
 	ITEM_VALUABLE,   // sells only
 	ITEM_KEY,        // raid-only (#1217): never worn, never rolled or dropped, one per player, gone at extraction
+	ITEM_GADGET,     // Phase 1 Epic 12 Tactical Belt MOBA gadgets: Vision Flares, Smoke Vials, Stims
 	ITEM_KIND_COUNT
 };
 
-// An item kind's name in items.json (weapon, armour, potion, valuable, key) and the kind a name is (-1: none).
+// An item kind's name in items.json (weapon, armour, potion, valuable, key, gadget) and the kind a name is (-1: none).
 int item_kind_from_name(std::string_view name);
 
-// The worn slots, as Dark and Darker lays them out (decisions.md, 2026-11-14): one main and one secondary weapon (#2263,
-// 2026-12-06: the second weapon set is gone), seven pieces of armour, a necklace, two rings and six utility slots. The
-// first four keep their places from the four-slot layout. An item's def names the first slot of its group
-// (ItemDef::slot) and fits every slot of it (worn_fits): a ring either ring, a utility item any utility slot. The
-// secondary slot (WORN_SHIELD) takes a shield or a quiver, whichever the class wields (ItemDef::equipment_class),
-// and stays empty under a two-handed weapon (ItemDef::two_handed).
+// Canonical 9-slot layout matching phase1_contract.h (0..8: weapon, head, body, hands, feet, utility_1..4).
+// Removes Light/Med/Heavy shield/relic/trinket bloat per Epic 12 / GDD v1.1.
 enum WornSlot : int32_t {
-	WORN_NONE = -1,  // valuables
-	WORN_WEAPON = 0, // the main weapon
-	WORN_HEAD,
-	WORN_BODY,       // the chest piece
-	WORN_SHIELD,     // the secondary weapon: a shield or a quiver
-	WORN_LEGS,
-	WORN_HANDS,
-	WORN_FEET,
-	WORN_BACK,
-	WORN_NECKLACE,
-	WORN_RING,
-	WORN_RING_2,
-	WORN_UTILITY,
-	WORN_UTILITY_2,
-	WORN_UTILITY_3,
-	WORN_UTILITY_4,
-	WORN_UTILITY_5,
-	WORN_UTILITY_6,
+	WORN_NONE = -1,
+	WORN_WEAPON = phase1::SLOT_WEAPON,
+	WORN_HEAD = phase1::SLOT_HEAD,
+	WORN_BODY = phase1::SLOT_BODY,
+	WORN_HANDS = phase1::SLOT_HANDS,
+	WORN_FEET = phase1::SLOT_FEET,
+	WORN_UTILITY = phase1::SLOT_UTILITY_1,
+	WORN_UTILITY_2 = phase1::SLOT_UTILITY_2,
+	WORN_UTILITY_3 = phase1::SLOT_UTILITY_3,
+	WORN_UTILITY_4 = phase1::SLOT_UTILITY_4,
 	WORN_SLOT_COUNT
 };
 static_assert(WORN_SLOT_COUNT == kWornSlots);
@@ -87,11 +77,9 @@ static_assert(WORN_SLOT_COUNT == kWornSlots);
 const char *worn_slot_name(int slot);
 int worn_slot_from_name(std::string_view name);
 
-// The first slot of `slot`'s group: what an item made for the group names (WORN_RING_2 -> WORN_RING).
+// The first slot of `slot`'s group: what an item made for the group names (WORN_UTILITY_2 -> WORN_UTILITY).
 constexpr int worn_group(int slot) {
-	return slot == WORN_RING_2                               ? WORN_RING
-			: slot >= WORN_UTILITY && slot < WORN_SLOT_COUNT ? WORN_UTILITY
-															 : slot;
+	return (slot >= WORN_UTILITY && slot < WORN_SLOT_COUNT) ? WORN_UTILITY : slot;
 }
 
 // An item whose def names `item_slot` may be worn in `slot`.
@@ -99,17 +87,20 @@ constexpr bool worn_fits(int item_slot, int slot) {
 	return item_slot >= 0 && slot >= 0 && slot < WORN_SLOT_COUNT && worn_group(slot) == item_slot;
 }
 
-// A slot whose armour counts for its wearer: every armour piece, the necklace, the rings and the shield in hand.
+// A slot whose armour counts for its wearer: unified 4 universal armor slots (head, body, hands, feet).
 constexpr bool worn_takes_armour(int slot) {
-	return slot == WORN_HEAD || slot == WORN_BODY || slot == WORN_SHIELD ||
-			(slot >= WORN_LEGS && slot <= WORN_RING_2);
+	return slot >= WORN_HEAD && slot <= WORN_FEET;
 }
 
 enum Rarity : int32_t {
-	RARITY_COMMON = 0,
-	RARITY_RARE,
+	RARITY_COMMON = 0,   // T1 (contract rarity 1, 1.00x)
+	RARITY_UNCOMMON,     // T2 (contract rarity 2, 1.06x)
+	RARITY_MAGIC,        // T3 (contract rarity 3, 1.13x)
+	RARITY_RARE,         // T4 (contract rarity 4, 1.21x)
+	RARITY_MYTHIC,       // T5 (contract rarity 5, 1.28x)
 	RARITY_COUNT
 };
+static_assert(RARITY_COUNT == phase1::kRarityCount);
 
 // One item; its index in ItemsDef::items is its def id (ItemRef::def). The game reads name and text from the file.
 struct ItemDef {
@@ -138,8 +129,17 @@ struct ItemDef {
 	int32_t value = 0;              // gold; the trader's prices (game-only until phase 5)
 	int32_t stack = 1;              // #1353: the most one slot holds (items.json "stack"; 1 = it does not stack)
 	int32_t mass_g = 0;             // #1333: its mass in grams (items.json "mass_g", weight.h); tier never adds mass
-	bool two_handed = false;        // #2263: a weapon that takes both hands; the secondary slot stays empty under it
-	bool quiver = false;            // #2263: a secondary-slot piece that is a quiver, not a shield (no bulk, no guard)
+	bool two_handed = false;        // #2263: kept for JSON parsing compatibility
+	bool quiver = false;            // #2263: kept for JSON parsing compatibility
+	// Phase 1 Epic 12 extensions (rarity 1..5, death-only lives, mythics, tactical belt gadgets, charter kit)
+	int32_t default_rarity = phase1::RARITY_COMMON; // 1..5 (CanonicalRarity)
+	int32_t default_lives = 0;      // 3..4 for durable weapons/armor, 0 for consumables/valuables/charter
+	int32_t mythic_passive_id = phase1::MYTHIC_NONE; // 0..3 (MythicPassiveId)
+	int32_t gadget_kind = 0;        // GadgetKind (1=flare, 2=smoke, 3=haste_stim, 4=heal_potion)
+	int32_t gadget_duration_ticks = 0;
+	int32_t gadget_radius_cm = 0;   // radius in centimetres (metres * 100)
+	int32_t cooldown_ticks = 0;     // internal cooldown when used from Tactical Belt
+	bool is_charter = false;        // true for infinite 0g Common Charter Starter Kit items
 };
 
 // A chest's loot table: every_item (one of each item in file order: the test chest), `rolls` items, each drawn
@@ -292,17 +292,63 @@ enum ItemFlag : uint8_t {
 	ITEM_FOUND_IN_RAID = 1, // picked up in a raid; kept through extraction; never set on what was bought or brought in
 };
 
+enum ItemMetaFlag : uint8_t {
+	ITEM_META_EXTRACTED = 1,  // Market-eligible / Extracted flag; preserved on raid-found loot, cleared on Vault-brought friend drop
+	ITEM_META_BROUGHT_IN = 2, // item originated from player Vault / Loadout entering the raid
+};
+
 // #1994: an item's instance id. 0: none (an offline Ledger's item, a test's). Below kRaidUid: the account's, from the
 // save, kept through the raid; from kRaidUid: minted in this raid (World::mint_uid: a chest's fill, a monster's drop,
 // a split's new stack), in mint order, so a replay mints the same; the server stamps an account uid at extraction.
 constexpr uint32_t kRaidUid = 0x80000000u;
 
-// An item in a slot. def -1 = the slot is empty.
+// An item in a slot. def -1 = the slot is empty. 16 bytes POD, zero padding.
 struct ItemRef {
-	int16_t def = -1;   // ItemsDef::items index
-	uint8_t flags = 0;  // ItemFlag in bit 0; #1353: bits 1 to 7 the stack's count less one (stacks.h, item_count)
-	int8_t owner = -1;  // the player slot that brought it in; -1 = the raid made it (a chest)
-	uint32_t uid = 0;   // #1994: the item's instance id (kRaidUid)
+	int16_t def = -1;            // 0..1: ItemsDef::items index
+	uint8_t flags = 0;           // 2: ItemFlag in bit 0; bits 1..7 stack count less one
+	int8_t owner = -1;           // 3: the player slot that brought it in; -1 = the raid made it
+	uint32_t uid = 0;            // 4..7: instance id (kRaidUid)
+	uint8_t rarity = 0;          // 8: 0=use ItemDef default, else 1..5 (phase1::CanonicalRarity)
+	uint8_t lives_remaining = 0; // 9: 0..4 remaining death-only durability lives
+	uint8_t max_lives = 0;       // 10: 0=n/a/immortal, 3..4 for durable weapons/armor
+	uint8_t mythic_passive_id = 0; // 11: 0=none, 1=spellblade, 2=phantom_step, 3=rift_executioner
+	uint8_t perks[3] = {};       // 12..14: up to 3 core perk IDs (0=empty, 1..10 = phase1::CorePerkId)
+	uint8_t meta_flags = 0;      // 15: ItemMetaFlag bitmask
+};
+
+constexpr bool item_extracted(const ItemRef &ref) {
+	return (ref.flags & ITEM_FOUND_IN_RAID) != 0 || (ref.meta_flags & ITEM_META_EXTRACTED) != 0;
+}
+constexpr bool item_brought_in(const ItemRef &ref) {
+	return (ref.meta_flags & ITEM_META_BROUGHT_IN) != 0 || (ref.owner >= 0 && (ref.flags & ITEM_FOUND_IN_RAID) == 0);
+}
+constexpr bool item_is_shattered(const ItemRef &ref) {
+	return ref.def >= 0 && ref.max_lives > 0 && ref.lives_remaining == 0;
+}
+
+// Active Tactical Belt MOBA gadgets deployed in world space (#Epic 12).
+enum GadgetKind : int32_t {
+	GADGET_NONE = 0,
+	GADGET_VISION_FLARE = 1, // Fog-of-War reveal zone
+	GADGET_SMOKE_VIAL = 2,   // LOS-blocking smoke cylinder
+	GADGET_HASTE_STIM = 3,   // Stamina / Haste stim
+	GADGET_HEAL_POTION = 4,  // Healing potion
+	GADGET_COUNT
+};
+
+constexpr int kMaxGadgets = 16;
+
+struct GadgetZone {
+	int32_t active = 0;         // 0=inactive, 1=active
+	int32_t kind = GADGET_NONE; // GADGET_VISION_FLARE or GADGET_SMOKE_VIAL
+	int32_t owner_actor = -1;   // actor index who threw it
+	int32_t owner_team = 0;     // team of owner
+	Real x = 0;
+	Real y = 0;
+	Real z = 0;
+	Real radius = 0;            // metres
+	int32_t ticks_left = 0;
+	int32_t ticks_total = 0;
 };
 
 enum RaidOutcome : int32_t {
@@ -329,6 +375,8 @@ struct RaidPlayerState {
 	int32_t outcome_tick = 0;
 	int32_t channel_seam = -1;    // the seam it is tearing, -1 = none
 	int32_t channel_ticks = 0;    // ticks of the tear so far
+	int32_t scrap_gold = 0;       // Phase 1 Epic 12: Gold scrap awarded when durable gear shatters at 0 lives
+	int32_t reserved_pad = 0;     // keeps RaidPlayerState 8-byte aligned; always 0
 };
 
 // A chest or a pile on the ground.
@@ -375,25 +423,27 @@ struct RaidState {
 	// #1337: per player slot, the health its accessories add to its max_hp (raid_stats), so a swap takes off what the
 	// last one gave. Last, hashed only once one is non-zero: no raid script without a health accessory moves.
 	int32_t hp_bonus[kMaxPlayers] = {};
+	// Phase 1 Epic 12: thrown Vision Flares & Smoke Vials in world space (hashed once gadgets_ever == 1).
+	GadgetZone gadgets[kMaxGadgets] = {};
+	int32_t gadgets_ever = 0;
+	int32_t gadgets_reserved = 0;
 };
 
 static_assert(std::is_trivially_copyable_v<RaidState>, "RaidState must stay POD");
-static_assert(sizeof(ItemRef) == 8 && alignof(ItemRef) == 4);
-static_assert(sizeof(RaidPlayerState) == (kWornSlots + kMaxBagSlots + kHeldSlots) * 8 + 16 &&
+static_assert(sizeof(ItemRef) == 16 && alignof(ItemRef) == 4);
+static_assert(sizeof(GadgetZone) == 40 && alignof(GadgetZone) == 4);
+static_assert(sizeof(RaidPlayerState) == (kWornSlots + kMaxBagSlots + kHeldSlots) * 16 + 24 &&
 		alignof(RaidPlayerState) == 4);
-static_assert(sizeof(ContainerState) == 12 + kMaxContainerSlots * 8 && alignof(ContainerState) == 4);
+static_assert(sizeof(ContainerState) == 12 + kMaxContainerSlots * 16 && alignof(ContainerState) == 4);
 static_assert(sizeof(SeamState) == 12);
 static_assert(sizeof(RaidState) ==
 				kMaxPlayers * sizeof(RaidPlayerState) + (kMaxChests + kMaxPiles) * sizeof(ContainerState) +
-						kSeams * sizeof(SeamState) + 20 + kMaxPlayers + 4 * kMaxPlayers,
+						kSeams * sizeof(SeamState) + 20 + kMaxPlayers + 4 * kMaxPlayers +
+						kMaxGadgets * sizeof(GadgetZone) + 8,
 		"RaidState must have no padding");
 static_assert(kMaxPlayers % 8 == 0, "player_body keeps RaidState a whole number of 8-byte words (state_hash)");
-// Shield slot: 16 players of 128, 96 containers of 76, 3 seams of 12, timer/end/rng; #874: 16 bodies of 1; #1337:
-// 16 health bonuses of 4. 21096 (M34, squads of four): 24 players of 568, 24 bodies, 24 health bonuses. 40496 (#1994,
-// an ItemRef of 8 with its uid): 24 players of 1120, 96 containers of 140, the uid counter and its pad. 39728 (#2263,
-// the second weapon set gone: 17 worn slots): 24 players of 1088.
-// The standalone raid snapshot layout changes; the combat State layout does not.
-constexpr size_t kRaidStateSize = 39728;
+// Phase 1 Epic 12: 32 players x 1912B, 96 containers x 268B, 3 seams x 12B, 20B scalars, 32B body, 128B hp_bonus, 640B gadgets, 8B flag = 87776B.
+constexpr size_t kRaidStateSize = 87776;
 static_assert(sizeof(RaidState) == kRaidStateSize, "RaidState's layout changed: update kRaidStateSize deliberately");
 
 // ---------------------------------------------------------------------------
@@ -414,6 +464,7 @@ enum RaidOp : int32_t {
 	RAID_MERGE,    // #1353: bag:n's stack (count of it; 0 all) onto bag slot `slot`'s stack of the same item
 	RAID_GIVE_UP,  // #1501: a down player gives up: it dies at once (downed.cpp)
 	RAID_SORT,     // group the bag by item kind and descending tier
+	RAID_USE_UTILITY, // Phase 1 Epic 12: quick-use utility_1..4 Tactical Belt item (index 0..3 or WORN_UTILITY..WORN_UTILITY_4)
 	RAID_OP_COUNT
 };
 

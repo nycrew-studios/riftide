@@ -48,8 +48,8 @@ struct DownState {
 
 static_assert(std::is_trivially_copyable_v<DownState>, "DownState must stay POD");
 static_assert(sizeof(DownPlayer) == 28 && alignof(DownPlayer) == 4);
-// 676: 24 players of 28 and the flag (452 with 16 players, before M34). A layout change moves only the checksums of raid scripts with a down.
-constexpr size_t kDownStateSize = 676;
+// 900: 32 players of 28 and the flag (676 with 24 players). A layout change moves only the checksums of raid scripts with a down.
+constexpr size_t kDownStateSize = 900;
 static_assert(sizeof(DownState) == kDownStateSize, "DownState's layout changed: update kDownStateSize deliberately");
 
 // How a revive's channel ended: EV_REVIVE_END's detail.

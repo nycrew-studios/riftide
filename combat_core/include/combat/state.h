@@ -237,6 +237,30 @@ struct ActorState {
 	int32_t cc_casts = 0;
 	int32_t cc_window = 0;
 	int32_t cc_from[2] = {};
+	// Phase 1 Epic 12 runtime stats & timers: 10 deterministic core perks, Mythic passives,
+	// innate class passive pressure/stacks, and Tactical Belt gadget cooldown (22 x 4B = 88B).
+	int32_t perk_max_health = 0;         // Perk 1: flat +Max Health bonus
+	int32_t perk_armor_rating = 0;       // Perk 2: additive Armor Rating (hundredths)
+	int32_t perk_move_speed_permille = 0;// Perk 3: +Move Speed, capped at kMaxMoveSpeedPerkPermille (80)
+	int32_t perk_stamina_max = 0;        // Perk 4: additive +Max Stamina
+	int32_t perk_stamina_regen_centi = 0;// Perk 5: additive +Stamina Regen (centi/s)
+	int32_t perk_cdr_permille = 0;       // Perk 6: +Skill Cooldown Reduction (permille)
+	int32_t perk_light_dmg_permille = 0; // Perk 7: +Light Attack Damage (permille)
+	int32_t perk_heavy_dmg_permille = 0; // Perk 8: +Heavy Attack Damage (permille)
+	int32_t perk_life_on_kill = 0;       // Perk 9: +Life on Kill (flat HP healed on KO)
+	int32_t perk_post_dodge_permille = 0;// Perk 10: +Move Speed after Dodge, capped at kMaxPostDodgeSpeedPermille (120)
+	int32_t post_dodge_speed_ticks = 0;  // remaining ticks for Perk 10 haste (max kMaxPostDodgeSpeedTicks = 90)
+	int32_t mythic_mask = 0;             // bitmask of active MythicPassiveId (bits 1..3)
+	int32_t mythic_cd_ticks = 0;         // internal cooldown ticks for Mythic passives
+	int32_t spellblade_ticks = 0;        // remaining ticks for Mythic Spellblade empower after Q/E/R/Shift
+	int32_t phantom_step_ticks = 0;      // remaining ticks for Mythic Phantom Step evade/haste window
+	int32_t innate_stacks = 0;           // innate passive stacks (Swordmaster pressure / Ranger tempo / Mage resonance)
+	int32_t innate_window_ticks = 0;     // ticks remaining before innate_stacks decay
+	int32_t mark_target = -1;            // marked target actor index (-1 = none)
+	int32_t bleed_ticks = 0;             // remaining bleed duration ticks (Swordmaster innate pressure)
+	int32_t bleed_actor = -1;            // attacker actor index applying bleed (-1 = none)
+	int32_t utility_cd_ticks = 0;        // shared cooldown ticks between Tactical Belt gadget uses
+	int32_t stim_haste_ticks = 0;        // remaining ticks of Haste Stim speed boost (separate from Perk 10)
 };
 
 // A delayed ground hit (v1, MoveDef::hazards): spawned by a move frame round its owner's brain target or where a
@@ -351,8 +375,8 @@ static_assert(sizeof(State) ==
 // start_allowed's and skill_locked's two more words (128 moves: every class's moves together); 1192: +32 for damage_from
 // by 24 player slots (M34: five squads of four); 1196: +4 for sprint_lock (P6, #2149); 1208: +12 for the stagger
 // limiter's stagger_run, stagger_refuse and stagger_reset (#2147); 1224: +16 for crowd control's diminishing returns,
-// cc_casts, cc_window and cc_from (#2212).
-constexpr size_t kActorStateSize = 1224;
+// cc_casts, cc_window and cc_from (#2212); 1344 (Phase 1 Epic 12): +32 for kMaxPlayers 24->32 + 88 for 22 runtime fields.
+constexpr size_t kActorStateSize = 1344;
 static_assert(sizeof(ActorState) == kActorStateSize,
 		"ActorState changed size: update kActorStateSize deliberately and re-baseline committed checksums");
 

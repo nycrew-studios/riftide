@@ -9,6 +9,7 @@
 // the stream kMaxActors + kMaxChests + the body's index (past every actor's and chest's, as fill_chests seeds) and the
 // body's tick, both through mix32, so a replay, a rewind or a client rolls the same items and no other rng moves. A body:n take on a monster body (items.cpp) takes from these slots.
 // Only DropsState changes; ever is set once an item lands.
+#include "combat/perks.h"
 #include "combat/world.h"
 
 #include "internal.h"
@@ -186,7 +187,10 @@ void World::roll_drops() {
 			const bool lands = static_cast<int32_t>(drop_rng_next(rng) % 1000u) < line.chance_permille;
 			const uint32_t pick = drop_rng_next(rng) % static_cast<uint32_t>(line.items.size());
 			if (lands && slot < kDropSlots) {
-				d.items[slot++] = ItemRef{static_cast<int16_t>(line.items[pick]), ITEM_FOUND_IN_RAID, -1, mint_uid()};
+				const int16_t def_id = static_cast<int16_t>(line.items[pick]);
+				d.items[slot] = ItemRef{def_id, ITEM_FOUND_IN_RAID, -1, mint_uid()};
+				init_item_metadata(raid_data_.items.items[static_cast<size_t>(def_id)], d.items[slot], &rng);
+				++slot;
 				drops_.ever = 1;
 			}
 		}

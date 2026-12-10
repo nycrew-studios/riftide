@@ -28,6 +28,7 @@ add_library(combat_core STATIC
 	src/common.cpp
 	src/data.cpp
 	src/downed.cpp
+	src/gadgets.cpp
 	src/geometry.cpp
 	src/haul.cpp
 	src/hazards.cpp
@@ -42,6 +43,7 @@ add_library(combat_core STATIC
 	src/passives.cpp
 	src/passives_data.cpp
 	src/passives_hooks.cpp
+	src/perks.cpp
 	src/status.cpp
 	src/paths.cpp
 	src/pill.cpp

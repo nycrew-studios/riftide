@@ -113,35 +113,30 @@ TEST_F(Stash, PutSplitsMergesAndRefusesAsOffline) {
 	EXPECT_EQ(put("stash:4", "stash:3", 0), "Those do not stack.");
 	place("stash:5", item("arming_sword"));
 	EXPECT_EQ(put("stash:5", "stash:3", 1), "Those do not stack.");
-	EXPECT_EQ(put("stash:2", "worn:utility", 0), "A worn slot holds one: split the stack first.");
-	EXPECT_TRUE(at("worn:utility").is_null());
+	EXPECT_EQ(put("stash:2", "worn:utility_1", 0), "A worn slot holds one: split the stack first.");
+	EXPECT_TRUE(at("worn:utility_1").is_null());
 	EXPECT_EQ(put("stash:0", "stash:9", 2), "There are not that many.");
 	place("stash:6", item(kPotion, false, stack()));
 	EXPECT_EQ(put("stash:3", "stash:6", 0), "That stack is full.");
 }
 
-// stash_test _slot_groups: "two fill both ring slots and a third swaps"; "quick_move wears a second weapon in the
-// second set, a potion in a utility slot, bags a valuable"; "quick_move sends a worn item back to the stash".
+// stash_test _slot_groups: potions fill utility_1 and utility_2; quick_move wears a second weapon swapping into weapon,
+// wears a head piece, bags a valuable, and sends a worn item back to the stash.
 TEST_F(Stash, QuickMoveFindsTheSlotItIsWornIn) {
-	for (int i = 0; i < 3; ++i) {
-		place("stash:" + std::to_string(i), item("test_ring"));
-	}
+	place("stash:0", item(kPotion));
+	place("stash:1", item(kPotion));
+	place("stash:2", item("iron_barbute"));
 	place("stash:3", item("arming_sword"));
 	place("stash:4", item("foundry_blade"));
-	place("stash:5", item(kPotion));
-	place("stash:6", item("bell_relic", true));
-	EXPECT_EQ(quick("stash:0"), "");
-	EXPECT_EQ(quick("stash:1"), "");
-	EXPECT_EQ(quick("stash:2"), "");
-	EXPECT_FALSE(at("worn:ring").is_null());
-	EXPECT_FALSE(at("worn:ring_2").is_null());
-	EXPECT_FALSE(at("stash:2").is_null());
-	for (const char *loc : {"stash:3", "stash:4", "stash:5", "stash:6"}) {
-		EXPECT_EQ(quick(loc), "") << loc;
+	place("stash:5", item("bell_relic", true));
+	for (int i = 0; i < 6; ++i) {
+		EXPECT_EQ(quick("stash:" + std::to_string(i)), "") << "stash:" << i;
 	}
+	EXPECT_EQ(at("worn:utility_1")["id"], kPotion);
+	EXPECT_EQ(at("worn:utility_2")["id"], kPotion);
+	EXPECT_EQ(at("worn:head")["id"], "iron_barbute");
 	EXPECT_EQ(at("worn:weapon")["id"], "foundry_blade") << "#2263: one weapon slot, so the second weapon swaps in";
 	EXPECT_EQ(at("stash:4")["id"], "arming_sword");
-	EXPECT_EQ(at("worn:utility")["id"], kPotion);
 	EXPECT_EQ(at("bag:1"), item("bell_relic", true)); // #1999: a quick move goes past the safe slot
 	ASSERT_EQ(quick("worn:weapon"), "");
 	EXPECT_TRUE(at("worn:weapon").is_null());

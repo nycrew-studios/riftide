@@ -56,29 +56,19 @@
 		"bag": [],
 		"belt": [],
 		"worn": {
-			"back": null,
 			"body": null,
 			"feet": null,
 			"hands": null,
 			"head": null,
-			"legs": null,
-			"necklace": null,
-			"ring": null,
-			"ring_2": null,
-			"shield": null,
-			"shield_2": null,
-			"utility": null,
+			"utility_1": null,
 			"utility_2": null,
 			"utility_3": null,
 			"utility_4": null,
-			"utility_5": null,
-			"utility_6": null,
 			"weapon": {
 				"fir": false,
 				"id": "charter_sword",
 				"uid": 1
-			},
-			"weapon_2": null
+			}
 		}
 	},
 	"last_raid": {

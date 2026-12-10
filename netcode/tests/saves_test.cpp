@@ -246,7 +246,7 @@ TEST_F(Saves, RivalHumanSquadsUseSeparateAuthoredEntries) {
 	FileSaveStore saves = store(rules);
 	RaidRequest request;
 	request.raid = 1;
-	for (uint8_t team = 1; team <= combat::kMaxSquad; ++team) {
+	for (uint8_t team = 1; team <= 5; ++team) {
 		RaidSquad squad{team, {}};
 		for (int seat = 0; seat < 4; ++seat) {
 			const std::string name = "delver" + std::to_string(team) + std::to_string(seat);

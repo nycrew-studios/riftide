@@ -4,8 +4,8 @@
 #include "combat/world.h"
 
 #include "combat/balance.h"
-
 #include "combat/data.h"
+#include "combat/perks.h"
 #include "internal.h"
 
 #include <algorithm>
@@ -32,6 +32,32 @@ void reset_move_hits_and_charge(ActorState &s, const MoveDef &md) {
 	s.charge_level = 0;
 	const int hold_bits = md.charge.hold_on_skill ? HELD_SKILL : HELD_GUARD;
 	s.charge_released = (md.charge.enabled && (s.held & hold_bits)) ? 0 : 1;
+}
+
+void trigger_phase1_on_move_start(ActorState &s, const ActorKindDef &kd, const MoveDef &md, int move) {
+	const bool is_mobility = md.kind == MoveKind::Dodge || md.name == "arcane_step" ||
+			md.name == "backstep" || md.name == "quick_step";
+	const bool is_ability = is_mobility || md.mana_cost > 0 || md.cooldown_frames >= 60 ||
+			detail::binds_move(kd, CMD_SKILL_Q, move) || detail::binds_move(kd, CMD_SKILL_E, move) ||
+			detail::binds_move(kd, CMD_SKILL_R, move);
+	if (is_mobility) {
+		if (s.perk_post_dodge_permille > 0) {
+			s.post_dodge_speed_ticks = phase1::kMaxPostDodgeSpeedTicks;
+		}
+		if (has_mythic(s, phase1::MYTHIC_PHANTOM_STEP)) {
+			s.phantom_step_ticks = kPhantomStepDurationTicks;
+		}
+	}
+	if (is_ability) {
+		if (has_mythic(s, phase1::MYTHIC_SPELLBLADE) && s.mythic_cd_ticks == 0) {
+			s.spellblade_ticks = kSpellbladeWindowTicks;
+		}
+		if (kd.equipment_class == "wizard" && (md.mana_cost > 0 || md.scales_with == POWER_ARCANE) &&
+				!detail::binds_move(kd, CMD_LIGHT, move)) {
+			s.innate_stacks = std::min(kInnateMaxStacks, s.innate_stacks + 1);
+			s.innate_window_ticks = kInnateWindowTicks;
+		}
+	}
 }
 
 // A fresh actor of kind k at its spawn point, as spawn() and a respawn (#208)
@@ -264,7 +290,8 @@ int World::spawn(std::string_view kind, int team, const Loadout &loadout, const 
 		s.max_hp = loadout.max_hp;
 		s.hp = loadout.max_hp;
 	}
-	set_skill_locked(s, loadout.locked);
+	// Skill-tree progression locks retired in Epic 12: Level-1 Fixed MOBA Kits 100% unlocked.
+	set_skill_locked(s, 0);
 	for (int b = 0; b < kBeltSlots; ++b) {
 		s.belt[b] = loadout.belt[b];
 	}
@@ -663,7 +690,7 @@ void World::apply_loadout_inputs(uint64_t t) {
 			continue;
 		}
 		if (p.has_locks) {
-			set_skill_locked(s, p.locks);
+			// Legacy skill-tree progression locks retired in Epic 12.
 		}
 		for (int b = 0; b < kBeltSlots; ++b) {
 			if (p.belt_set & bit(b)) {
@@ -985,12 +1012,6 @@ void World::update_actor(int i, uint64_t t) {
 			apply_root_motion(i);
 			cast_walk(i);
 		}
-		if (s.move >= 0 && data_.moves[s.move].guard.enabled) {
-			if (!s.frame_advanced) {
-				guard_walk(i);
-			}
-			slide_knockback(s); // a blocked hit's pushback (#492), on every unfrozen tick, held or not
-		}
 		fall_unsupported(i);
 	}
 
@@ -1038,13 +1059,6 @@ void World::advance_move(int i, uint64_t t) {
 	s.charging = 0;
 	if (md.jump.enabled && s.pos.y > 0 && s.move_frame >= md.last_active()) {
 		return; // still flying on the last air frame: wait for the touchdown (jump_motion)
-	}
-	if (md.guard.enabled && s.move_frame == md.guard.hold_frame && (s.held & HELD_GUARD)) {
-		// The guard (#492) waits at its hold frame while right mouse is held (P2a); the raise keeps ageing.
-		if (s.guard_held < INT32_MAX) {
-			++s.guard_held;
-		}
-		return;
 	}
 	++s.move_frame;
 	s.frame_advanced = 1;
@@ -1193,7 +1207,18 @@ void World::respawn(int i, uint64_t t) {
 	fresh.armour_permille = s.armour_permille;
 	fresh.max_hp = s.max_hp;
 	fresh.hp = s.max_hp;
-	set_skill_locked(fresh, skill_locked(s));
+	fresh.perk_max_health = s.perk_max_health;
+	fresh.perk_armor_rating = s.perk_armor_rating;
+	fresh.perk_move_speed_permille = s.perk_move_speed_permille;
+	fresh.perk_stamina_max = s.perk_stamina_max;
+	fresh.perk_stamina_regen_centi = s.perk_stamina_regen_centi;
+	fresh.perk_cdr_permille = s.perk_cdr_permille;
+	fresh.perk_light_dmg_permille = s.perk_light_dmg_permille;
+	fresh.perk_heavy_dmg_permille = s.perk_heavy_dmg_permille;
+	fresh.perk_life_on_kill = s.perk_life_on_kill;
+	fresh.perk_post_dodge_permille = s.perk_post_dodge_permille;
+	fresh.mythic_mask = s.mythic_mask;
+	set_skill_locked(fresh, 0);
 	for (int b = 0; b < kBeltSlots; ++b) {
 		fresh.belt[b] = s.belt[b];
 	}
@@ -1209,25 +1234,9 @@ void World::respawn(int i, uint64_t t) {
 // The guards (#570) a light reaction or an attack opens outside the cancel windows: from a reaction the guard
 // lists in reaction_cancels, on the ground (the hit-stop comes first: a frozen actor reads no buffer); from an
 // attack that lists the guard in any of its cancels (`listed`), on its frames attack_cancel_from on.
-MoveMask World::guard_cancels(const ActorState &s, MoveMask listed) const {
-	const bool reacting = s.react_phase == RP_SLIDE && s.pos.y <= 0;
-	const bool attacking = s.react_phase == RP_NONE && s.move >= 0 && data_.moves[s.move].kind == MoveKind::Attack;
-	if (!reacting && !attacking) {
-		return 0;
-	}
-	MoveMask mask = 0;
-	for (size_t m = 0; m < data_.moves.size(); ++m) {
-		const GuardDef &g = data_.moves[m].guard;
-		if (!g.enabled) {
-			continue;
-		}
-		const MoveMask b = move_bit(static_cast<int>(m));
-		if (reacting ? (s.reaction >= 0 && (g.reaction_cancel_mask & bit(s.reaction)))
-					 : (g.attack_cancel_from > 0 && (listed & b) && s.move_frame >= g.attack_cancel_from)) {
-			mask |= b;
-		}
-	}
-	return mask;
+MoveMask World::guard_cancels(const ActorState & /*s*/, MoveMask /*listed*/) const {
+	// GUARD blocking & shield cancels retired in Epic 12.
+	return 0;
 }
 
 MoveMask World::allowed_now(int i) const {
@@ -1645,13 +1654,7 @@ void World::start_move(int i, int move, const CommandBinding &binding, MoveMask 
 		enter_combat(i, t); // the combat stance (#497): an attack or a block, not a dodge or a jump
 	}
 	s.heal_lost = 0;
-	if (md.guard.enabled) {
-		// A fresh raise (#492): no pushback left over.
-		s.guard_held = 0;
-		s.kb_frame = 0;
-		s.kb_len = 0;
-		s.kb_dist = 0;
-	}
+	trigger_phase1_on_move_start(s, data_.kinds[s.kind], md, move);
 
 	emit(make_event(t, EV_MOVE_START, i, -1, move));
 }
@@ -1694,6 +1697,7 @@ void World::upgrade_move(int i, int move, const CommandBinding &binding, uint64_
 	s.pos.x = p.x;
 	s.pos.z = p.z;
 	reset_move_hits_and_charge(s, md);
+	trigger_phase1_on_move_start(s, data_.kinds[s.kind], md, move);
 
 	emit(make_event(t, EV_MOVE_UPGRADE, i, -1, move, old));
 }

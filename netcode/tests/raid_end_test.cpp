@@ -503,7 +503,9 @@ TEST(RaidEnd, ADroppedPlayerStandsUntilTheRaidEnds) {
 // death with its result then, and a body that holds her items. No quit is recorded for her.
 TEST(RaidEnd, ASilentPlayerIsDroppedAndAnotherPlayerKillsIt) {
 	Roster roster = roster_on(kLootLevel);
-	roster.players.push_back(kitted("ana", 1, 101, {0, -1.4f, 180}, 1));
+	RosterPlayer ana_player = kitted("ana", 1, 101, {0, -1.4f, 180}, 1);
+	ana_player.loadout.bag[1] = item("healing_potion"); // Safe Pocket keeps bag[0]; corpse holds bag[1].
+	roster.players.push_back(std::move(ana_player));
 	roster.players.push_back(kitted("bo", 2, 202, {0, 0, 0}, 0)); // facing north, at Ana
 	Rig rig(roster);
 	Client &ana = rig.connect(101, [](uint64_t, InputRecord &r) { quantise(r, 0, 0, 0, 0); });
@@ -529,7 +531,8 @@ TEST(RaidEnd, ASilentPlayerIsDroppedAndAnotherPlayerKillsIt) {
 	EXPECT_TRUE(has_body(rig.host->world(), 0));
 	const combat::RaidPlayerState &p = rig.host->world().raid_state().players[0];
 	EXPECT_EQ(p.held[combat::WORN_WEAPON].def, item("arming_sword"));
-	EXPECT_EQ(p.held[combat::kWornSlots].def, item("healing_potion"));
+	EXPECT_EQ(p.bag[combat::kSafeBagSlot].def, item("healing_potion"));
+	EXPECT_EQ(p.held[combat::kWornSlots + 1].def, item("healing_potion"));
 	EXPECT_FALSE(rig.host->ended()); // Bo is still inside
 	for (const TickLog &log : rig.host->recording()) {
 		EXPECT_TRUE(log.world.empty()); // no quit: a drop never records one (#1536)

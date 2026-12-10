@@ -204,9 +204,9 @@ void lobby_config_comes_from_net_json() {
 	EXPECT_FALSE(fill(R"({"enabled": 1, "level": "normal"})"));
 	EXPECT_FALSE(fill(R"({"enabled": true})"));
 	EXPECT_FALSE(fill(R"({"enabled": true, "level": "normal", "x": 1})"));
-	EXPECT_FALSE(parse_lobby_config(R"({"lobby": {"squads": 7, "squad_size": 4, "queue_wait_s": 300, "bot_fill": )"
+	EXPECT_FALSE(parse_lobby_config(R"({"lobby": {"squads": 9, "squad_size": 4, "queue_wait_s": 300, "bot_fill": )"
 									R"({"enabled": true, "level": "normal"}}})",
-			config, error)); // 28 players: past kMaxPlayers (24)
+			config, error)); // 36 players: past kMaxPlayers (32)
 	NetProfiles profiles;
 	EXPECT_TRUE(load_net_profiles((repo_dir::poses() + "/net.json"), profiles, error)) << error;
 }

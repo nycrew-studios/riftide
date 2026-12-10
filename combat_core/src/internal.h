@@ -228,6 +228,12 @@ inline int bound_move(const ActorKindDef &kd, int cmd) {
 	return moves.empty() ? -1 : moves.front();
 }
 
+// Whether `move` appears in `kd.commands[cmd].moves`.
+inline bool binds_move(const ActorKindDef &kd, int cmd, int move) {
+	const std::vector<int> &moves = kd.commands[cmd].moves;
+	return move >= 0 && std::find(moves.begin(), moves.end(), move) != moves.end();
+}
+
 // Forgets a monster's path (#194): it walks straight until the line is blocked again.
 inline void clear_path(ActorState &s) {
 	s.brain_plan = 0;

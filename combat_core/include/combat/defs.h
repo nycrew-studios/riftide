@@ -830,7 +830,7 @@ struct RulesDef {
 // affect that" (World::relation): hits (a hitbox or a hazard lands, evades and hit-stop included; false: the swing
 // passes through), damage_mult (after every other multiplier), blocks_body (the pushboxes part) and brain_targets
 // (a brain may pick the other as its target). Without the file the table is today's rules, these defaults.
-constexpr int kMaxSquad = 5;
+constexpr int kMaxSquad = 32; // Matches kMaxPlayers for 12-player Solos or 5x3 Trios (Epic 12)
 
 enum Relation {
 	REL_SAME_SQUAD = 0,

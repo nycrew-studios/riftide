@@ -135,17 +135,26 @@ struct SpawnSpot {
 // World commands pending at once (#589): a push with every entry taken is refused.
 constexpr int kWorldCommandRing = 64;
 
+struct ItemMetaOverride {
+	uint8_t rarity = 0;            // 0=ItemDef default, else 1..5
+	uint8_t lives_remaining = 0;   // 0..4 (when max_lives > 0)
+	uint8_t max_lives = 0;         // 0=ItemDef default, else 3..4
+	uint8_t mythic_passive_id = 0; // 0..3
+	uint8_t perks[3] = {};         // 0=empty, 1..10
+	uint8_t extracted = 0;         // 1 if Vault item preserves Extracted flag
+};
+
 // What an actor brings into the raid (#591): its gear's numbers, its skills and its belt. World::spawn puts it into
 // the ActorState fields of the same names, and a respawn keeps it. The defaults are an actor without one.
 struct Loadout {
 	int32_t damage_permille = 1000; // every hit it lands, per mille (the blade: 1200)
 	int32_t armour_permille = 1000; // every hit it takes, after the guard, per mille (800 takes 80 of 100)
 	int32_t max_hp = 0;             // 0 = the kind's max_hp
-	MoveMask locked = 0;            // moves it may not start (the skill tree's unlearned ones)
-	int32_t belt[kBeltSlots] = {};  // counts per belt slot (slot 0: tonics)
+	MoveMask locked = 0;            // retired in Epic 12: ignored for progression locks (all fixed MOBA kits unlocked at Lv1)
+	int32_t belt[kBeltSlots] = {};  // counts per belt slot (slot 0..3: Tactical Belt counts)
 	// The items it carries in (#602): item def ids (ItemsDef::items), -1 = none. A player lands with them in its
 	// raid slots, unmarked and owned by its player slot (raid.h, ItemRef). Worn in WornSlot order; the bag from slot 0.
-	int32_t worn[kWornSlots] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+	int32_t worn[kWornSlots] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
 	int32_t bag[kMaxBagSlots] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 			-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 			-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
@@ -155,16 +164,16 @@ struct Loadout {
 	// #1994: the instance id of each item it brings (the save's; 0 none), worn and bag as above.
 	uint32_t worn_uid[kWornSlots] = {};
 	uint32_t bag_uid[kMaxBagSlots] = {};
+	ItemMetaOverride worn_meta[kWornSlots] = {};
+	ItemMetaOverride bag_meta[kMaxBagSlots] = {};
 	bool has_skill_bar = false; // #1437: explicit skill bar (Q, E, R, then 2 empty slots; -1 = unbound)
 	int32_t skill_bar[kSkillBarSlots] = {-1, -1, -1, -1, -1};
-	// skills_v2 step 7 (passives.h): the learned set, every learned node of the kind's tree (actives too, for the
-	// gates), as indices into its PassiveTable, in learned order; passive_count of them. Spawn refuses a node outside
-	// the table, a repeat, an upgrade without its parent, a row-gate break or an ultimate under its gate.
+	// skills_v2 step 7 (passives.h): retained for API compatibility; Epic 12 locks Fixed MOBA Kits at Level 1.
 	bool has_passives = false;
 	int32_t passive_count = 0;
 	int32_t passives[kMaxPassiveNodes] = {};
 };
-static_assert(kWornSlots == 17 && kMaxBagSlots == 50, "Loadout::worn and Loadout::bag list one -1 per slot");
+static_assert(kWornSlots == 9 && kMaxBagSlots == 50, "Loadout::worn and Loadout::bag list one -1 per slot");
 
 // An actor's locked moves (#591, ActorState::skill_locked: kMoveMaskWords words, low first).
 inline MoveMask skill_locked(const ActorState &s) { return mask_from_words(s.skill_locked); }
@@ -330,6 +339,15 @@ public:
 	// projectiles fly): the rock and ground test of a projectile's flight (sight.cpp, #1068). False with `blocked`
 	// set to the first point the ball's centre stops at. Read-only: no state changes, no checksum moves.
 	bool line_clear(Real x0, Real y0, Real z0, Real x1, Real y1, Real z1, Real r, Vec3 &blocked) const;
+	// Phase 1 Epic 12 LOS check including Smoke Vial clouds: returns false with `blocked` at entry if occluded.
+	bool sight_clear_with_gadgets(Real x0, Real y0, Real z0, Real x1, Real y1, Real z1, Real r, Vec3 &blocked) const;
+	// Returns true when `target_actor` is inside an active Vision Flare thrown by `observer_team` unobstructed by terrain walls.
+	bool actor_revealed_by_flare(int observer_team, int target_actor) const;
+	// Returns true if world position (x, y, z) lies inside any active Smoke Vial cylinder.
+	bool in_smoke_cloud(Real x, Real y, Real z) const;
+	const GadgetZone *gadget_zones() const { return raid_.gadgets; }
+	// Phase 1 Epic 12: applies death-only -1 life durability to equipped durable gear, shatters 0-life items into scrap_gold.
+	int32_t apply_death_durability(int player_slot, int actor, uint64_t t);
 
 	// The raid (#601, raid.h): its data, its own state beside State with its own checksum, and its input.
 	// poses/items.json and poses/raid.json: each load rebuilds the raid's data (build_raid_data, with the level's
@@ -686,6 +704,16 @@ private:
 	void raid_unequip(int actor, const RaidAction &a, uint64_t t);
 	void raid_stats(int actor);
 	void drink_potions(uint64_t t);
+	// Phase 1 Epic 12 (gadgets.cpp & perks.cpp): Tactical Belt utility use, thrown Vision Flares / Smoke Vials, perks, mythics, innate passives.
+	void raid_use_utility(int actor, const RaidAction &a, uint64_t t);
+	void step_gadgets(uint64_t t);
+	void refresh_phase1_stats(int actor);
+	void step_phase1_passives(uint64_t t);
+	bool phase1_evade_active(int actor) const;
+	int32_t phase1_attack_damage_permille(int attacker, int target, int move, bool is_melee, bool is_heavy_or_charge);
+	int32_t phase1_taken_permille(int target) const;
+	void phase1_on_hit_landed(int attacker, int target, int move, bool is_melee, bool is_heavy_or_charge);
+	void phase1_on_kill(int attacker, int target);
 	// #1353 (stacks.cpp): a split or a merge in the bag (RAID_SPLIT, RAID_MERGE).
 	void raid_stack(int actor, const RaidAction &a, uint64_t t);
 	void step_seams(uint64_t t);

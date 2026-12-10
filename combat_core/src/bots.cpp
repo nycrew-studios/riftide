@@ -27,6 +27,7 @@
 #include "combat/bots.h"
 
 #include "combat/command.h"
+#include "combat/perks.h"
 #include "combat/world.h"
 
 #include "internal.h"
@@ -440,7 +441,14 @@ bool World::bot_perceives(int i, int j) const {
 	if (o.freeze > 0 && d2 <= bots_def_.hear_m * bots_def_.hear_m) {
 		return true;
 	}
-	if (d2 > bots_def_.sight_m * bots_def_.sight_m || camo_hides(i, j, bots_def_.sight_m)) {
+	if (d2 > bots_def_.sight_m * bots_def_.sight_m) {
+		return false;
+	}
+	// Friendly Vision Flare reveals targets inside radius when unobstructed by terrain walls (bypasses Smoke/Camo/Phantom Step).
+	if (actor_revealed_by_flare(s.team, j)) {
+		return true;
+	}
+	if (o.phantom_step_ticks > kPhantomStepStealthCutoff || camo_hides(i, j, bots_def_.sight_m)) {
 		return false;
 	}
 	Real fx = 0;
@@ -449,7 +457,16 @@ bool World::bot_perceives(int i, int j) const {
 	Real ux = fx;
 	Real uz = fz;
 	normalize_xz(dx, dz, ux, uz); // on top of each other counts as in front
-	return ux * fx + uz * fz >= bots_def_.view_cos && !rock_between(s.pos, o.pos);
+	if (ux * fx + uz * fz < bots_def_.view_cos) {
+		return false;
+	}
+	if (raid_.gadgets_ever != 0) {
+		Vec3 blocked;
+		const Real sy = ground_at(s.pos.x, s.pos.z) + s.pos.y + Real(1.0);
+		const Real oy = ground_at(o.pos.x, o.pos.z) + o.pos.y + Real(1.0);
+		return sight_clear_with_gadgets(s.pos.x, sy, s.pos.z, o.pos.x, oy, o.pos.z, Real(0.05), blocked);
+	}
+	return !rock_between(s.pos, o.pos);
 }
 
 // A live actor of another side the bot may fight: never a hidden sleeper, nor any sleeping monster while it leaves a
@@ -531,12 +548,13 @@ int World::bot_ticks_to_hit(const BotPlayer &b, bool &pending) const {
 	return pending ? data_.moves[ts.move].first_active() - ts.move_frame - 1 + ts.freeze : 0;
 }
 
-bool World::bot_guard_up(const ActorState &s) const {
-	return s.move >= 0 && data_.moves[s.move].guard.enabled && (s.held & HELD_GUARD) != 0;
+bool World::bot_guard_up(const ActorState & /*s*/) const {
+	// GUARD blocking retired in Epic 12.
+	return false;
 }
 
 // The answer to the noted attack, rolled once (three draws, whatever the outcome).
-void World::bot_answer(int i, BotPlayer &b, const ActorState &ts, Real dist) {
+void World::bot_answer(int i, BotPlayer &b, const ActorState & /*ts*/, Real dist) {
 	const BotLevelDef &lv = bots_def_.levels[b.level];
 	const ActorState &s = state_.actors[i];
 	const ActorKindDef &kd = data_.kinds[s.kind];
@@ -549,15 +567,7 @@ void World::bot_answer(int i, BotPlayer &b, const ActorState &ts, Real dist) {
 	if (!pending || dist > bots_def_.threat_m || s.hp < b.noted_hp) {
 		return; // over, out of reach of a threat, or it already landed
 	}
-	const MoveDef &md = data_.moves[ts.move];
-	const int guard = bound_move(kd, CMD_GUARD);
-	const bool can_block = guard >= 0 && data_.moves[guard].guard.enabled;
-	const bool blockable = md.vs_guard == VsGuard::Block && can_block;
-	if (r_block < lv.block_permille && blockable) {
-		b.answer = BOT_ANSWER_BLOCK; // raised at once, or kept up
-		return;
-	}
-	// A block against a guard break or an unblockable is a dodge instead.
+	// With GUARD retired, defensive block weight rolls convert cleanly to tactical evasion/dodge.
 	const bool dodge = r_block < lv.block_permille || r_dodge < lv.dodge_permille;
 	const int dm = bound_move(kd, CMD_DODGE_LEFT);
 	if (!dodge || dm < 0 || data_.moves[dm].invulnerable.empty()) {
@@ -683,9 +693,15 @@ void World::bot_fight(int i, BotPlayer &b, PendingInput &in, Real dist, uint64_t
 		return;
 	}
 	if (dist <= bots_def_.reach_m) {
-		const int skill = bot_skill_pick(i, b, dist); // #1016: a skill by weight, else a light
+		const int skill = bot_skill_pick(i, b, dist); // #1016: a skill by weight, else light/heavy
 		if (skill >= 0) {
 			bot_press(i, b, in, skill);
+			return;
+		}
+		// Occasional RMB Heavy commitment attack when off cooldown if bound and stamina permits.
+		const int hm = bound_move(kd, CMD_GUARD);
+		if (hm >= 0 && !data_.moves[hm].guard.enabled && bot_can_use(s, CMD_GUARD) && (bot_roll(b) < 250)) {
+			bot_press(i, b, in, CMD_GUARD);
 			return;
 		}
 		attack(CMD_LIGHT);

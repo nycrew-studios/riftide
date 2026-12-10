@@ -29,10 +29,9 @@ TEST(ClassEquipment, BothSetsReplayEquipUnequipAndRestore) {
 				EXPECT_EQ(w.raid_state().players[player].worn[slot].def, w.raid_data().items.find(ids[player][slot]));
 				EXPECT_EQ(w.raid_state().players[player].bag[slot].def, -1);
 			}
-			EXPECT_EQ(w.raid_state().players[player].worn[WORN_SHIELD].def, -1);
 			EXPECT_EQ(actor(w, player).damage_permille, 1000);
-			// #1335 (decisions.md 2026-11-18): real T3 light pieces, head 1.56 and body 3.12: 10000000 / 10468.
-			EXPECT_EQ(actor(w, player).armour_permille, 955);
+			// Phase 1 T3 universal armor: head 225 + body 360 = 585 rating -> 10000000 / 10585 = 944.
+			EXPECT_EQ(actor(w, player).armour_permille, 944);
 		}
 		if (attempt == 0) {
 			checksum = w.raid_checksum();

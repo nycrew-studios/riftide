@@ -231,13 +231,13 @@ static_assert(std::is_trivially_copyable_v<BotsState>, "BotsState must stay POD"
 static_assert(sizeof(BotPlayer) == 88 && alignof(BotPlayer) == 4);
 static_assert(sizeof(BotRaid) == 40 && alignof(BotRaid) == 4);
 static_assert(sizeof(BotCast) == 32 && alignof(BotCast) == 4);
-// #1014's part: 24 players of 88 (16 before M34), the flag and its pad; it ends where the raid tail starts.
-constexpr size_t kBotsRaidOffset = 2120;
-// #1015's tail: 24 raid entries of 40, the raid flag and its pad; it ends where the cast tail starts.
-constexpr size_t kBotsCastOffset = 3088;
-// 3864: that, then 24 cast entries of 32 (2584 with 16 players, before M34), the cast flag and its pad. A layout change moves only the checksums of
+// #1014's part: 32 players of 88 (24 before Epic 12), the flag and its pad; it ends where the raid tail starts.
+constexpr size_t kBotsRaidOffset = 2824;
+// #1015's tail: 32 raid entries of 40, the raid flag and its pad; it ends where the cast tail starts.
+constexpr size_t kBotsCastOffset = 4112;
+// 5144: that, then 32 cast entries of 32 (3864 with 24 players), the cast flag and its pad. A layout change moves only the checksums of
 // scripts with a bot.
-constexpr size_t kBotsStateSize = 3864;
+constexpr size_t kBotsStateSize = 5144;
 static_assert(offsetof(BotsState, raid) == kBotsRaidOffset, "BotsState's #1014 part changed");
 static_assert(offsetof(BotsState, cast) == kBotsCastOffset, "BotsState's #1015 tail changed");
 static_assert(sizeof(BotsState) == kBotsStateSize, "BotsState's layout changed: update kBotsStateSize deliberately");

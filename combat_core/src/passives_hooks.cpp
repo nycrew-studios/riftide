@@ -4,6 +4,7 @@
 // replay without a learned set moves. passives.cpp holds the spawn, the triggers and the step.
 #include "combat/world.h"
 
+#include "combat/perks.h"
 #include "internal.h"
 
 #include <algorithm>
@@ -116,13 +117,29 @@ int World::cooldown_frames_of(int actor, int move) const {
 		return 0;
 	}
 	const int base = data_.moves[move].cooldown_frames;
-	if (passives_.ever == 0) {
+	if (base <= 0) {
+		return 0;
+	}
+	int32_t cdr_permille = 0;
+	if (valid_actor(actor)) {
+		cdr_permille = std::min(state_.actors[actor].perk_cdr_permille, kMaxCdrPerkPermille);
+	}
+	if (passives_.ever == 0 && cdr_permille <= 0) {
 		return base;
 	}
-	const PassiveCaps &caps = passive_data_.caps;
-	const int32_t sum = self_sum(*this, actor, PE_COOLDOWN, move, PSRC_ANY, floor_lo(caps.cooldown_floor_permille),
-			caps.increase_cap_permille);
-	return sum == 0 ? base : std::max(0, scale_permille(base, 1000 + sum));
+	int32_t out = base;
+	if (passives_.ever != 0) {
+		const PassiveCaps &caps = passive_data_.caps;
+		const int32_t sum = self_sum(*this, actor, PE_COOLDOWN, move, PSRC_ANY, floor_lo(caps.cooldown_floor_permille),
+				caps.increase_cap_permille);
+		if (sum != 0) {
+			out = std::max(0, scale_permille(out, 1000 + sum));
+		}
+	}
+	if (cdr_permille > 0) {
+		out = std::max(1, out * (1000 - cdr_permille) / 1000);
+	}
+	return out;
 }
 
 // H5: the stamina a start of move checks and pays.
@@ -157,13 +174,35 @@ Real World::mana_cost_of(int actor, int move) const {
 
 // H6: walk and run speed, the archer's camouflage haste times the actor's move_speed mods on its current move.
 int World::move_speed_permille(int actor) const {
-	const int base = archer_speed_permille(actor);
-	if (passives_.ever == 0 || !valid_actor(actor)) {
-		return base;
+	int speed = archer_speed_permille(actor);
+	if (!valid_actor(actor)) {
+		return speed;
 	}
-	const int cap = passive_data_.caps.speed_bonus_permille;
-	const int32_t sum = self_sum(*this, actor, PE_MOVE_SPEED, state_.actors[actor].move, PSRC_ANY, -cap, cap);
-	const int speed = sum == 0 ? base : scale_permille(base, 1000 + sum);
+	const ActorState &s = state_.actors[actor];
+	const ActorKindDef &kd = data_.kinds[s.kind];
+	int32_t p1_bonus = std::min(s.perk_move_speed_permille, phase1::kMaxMoveSpeedPerkPermille);
+	if (s.post_dodge_speed_ticks > 0) {
+		p1_bonus += std::min(s.perk_post_dodge_permille, phase1::kMaxPostDodgeSpeedPermille);
+	}
+	if (s.stim_haste_ticks > 0) {
+		p1_bonus += 100;
+	}
+	if (has_mythic(s, phase1::MYTHIC_PHANTOM_STEP) && s.phantom_step_ticks > 0) {
+		p1_bonus += kPhantomStepSpeedPermille;
+	}
+	if (kd.equipment_class == "archer" && s.innate_stacks > 0 && s.innate_window_ticks > 0) {
+		p1_bonus += std::min(s.innate_stacks, kInnateMaxStacks) * 20;
+	}
+	if (p1_bonus != 0) {
+		speed = scale_permille(speed, 1000 + p1_bonus);
+	}
+	if (passives_.ever != 0) {
+		const int cap = passive_data_.caps.speed_bonus_permille;
+		const int32_t sum = self_sum(*this, actor, PE_MOVE_SPEED, s.move, PSRC_ANY, -cap, cap);
+		if (sum != 0) {
+			speed = scale_permille(speed, 1000 + sum);
+		}
+	}
 	return scale_permille(speed, status_permille(actor, StatusType::Slow));
 }
 
@@ -263,7 +302,14 @@ bool World::armoured(int target, int reaction) const {
 		return false;
 	}
 	const ActorState &st = state_.actors[target];
-	if ((data_.kinds[st.kind].poise_mask & bit(reaction)) != 0) {
+	const ActorKindDef &kd = data_.kinds[st.kind];
+	if ((kd.poise_mask & bit(reaction)) != 0) {
+		return true;
+	}
+	// Swordmaster innate Relentless Poise: >= 2 pressure stacks shrugs light flinches.
+	if (kd.equipment_class == "sword" && st.innate_stacks >= 2 &&
+			static_cast<size_t>(reaction) < data_.reactions.reactions.size() &&
+			data_.reactions.reactions[static_cast<size_t>(reaction)].name == "flinch") {
 		return true;
 	}
 	if (st.move < 0) {

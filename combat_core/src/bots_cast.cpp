@@ -56,16 +56,6 @@ Real cast_unit(BotCast &c) {
 	return static_cast<Real>(static_cast<int32_t>(bot_cast_next(c) % 2001u) - 1000) / Real(1000);
 }
 
-bool binds_move(const ActorKindDef &kd, int cmd, int move) {
-	const std::vector<int> &moves = kd.commands[cmd].moves;
-	return move >= 0 && std::find(moves.begin(), moves.end(), move) != moves.end();
-}
-
-// The guard as the opponent shows it: its guard move between the raise and the hold.
-bool guard_shown(const MoveDef &md, const ActorState &s) {
-	return md.guard.enabled && s.move_frame >= md.guard.from_frame && s.move_frame <= md.guard.hold_frame;
-}
-
 const HazardDef *ground_hazard(const MoveDef &md) {
 	for (const HazardDef &h : md.hazards) {
 		if (h.aim_ground) {
@@ -89,7 +79,7 @@ bool World::bot_caster(const ActorState &s) const {
 // Whether the bot may send this command for its first move now: unlocked, off cooldown, its mana and stamina paid.
 bool World::bot_can_use(const ActorState &s, int cmd) const {
 	const int m = bound_move(data_.kinds[s.kind], cmd);
-	if (m < 0 || (skill_locked(s) & move_bit(m)) != 0 || s.cooldown[m] > 0 || !can_pay_mana(s, m)) {
+	if (m < 0 || s.cooldown[m] > 0 || !can_pay_mana(s, m)) {
 		return false;
 	}
 	const MoveDef &md = data_.moves[m];
@@ -122,38 +112,11 @@ void World::bot_press(int i, BotPlayer &b, PendingInput &in, int cmd) {
 
 // Hard's two answers to what it sees, while it is free: the guard breaker into a raised guard, the gap closer to
 // close. Each is rolled once (per guard, per approach) and only when its skill can be used; true when one was sent.
-bool World::bot_skill_react(int i, BotPlayer &b, PendingInput &in, Real dist, uint64_t t) {
+bool World::bot_skill_react(int i, BotPlayer &b, PendingInput &in, Real dist, uint64_t /*t*/) {
 	const BotLevelDef &lv = bots_def_.levels[b.level];
 	const ActorState &s = state_.actors[i];
-	const ActorState &ts = state_.actors[b.target];
 	BotCast &c = bots_.cast[s.player_slot];
-	const int32_t now = static_cast<int32_t>(std::min<uint64_t>(t, INT32_MAX));
-	if (ts.move >= 0 && guard_shown(data_.moves[ts.move], ts)) {
-		if (c.guard_seen < 0) {
-			c.guard_seen = now;
-			c.guard_rolled = 0;
-		}
-	} else {
-		c.guard_seen = -1;
-	}
-	if (lv.break_guard_permille > 0 && c.guard_seen >= 0 && c.guard_rolled == 0 && dist <= bots_def_.reach_m &&
-			int64_t(now) >= int64_t(c.guard_seen) + lv.reaction_ticks) {
-		int breaker = -1;
-		for (const int cmd : kBotSkillCommands) {
-			const int m = bound_move(data_.kinds[s.kind], cmd);
-			if (m >= 0 && data_.moves[m].vs_guard == VsGuard::Break && bot_can_use(s, cmd)) {
-				breaker = cmd;
-				break;
-			}
-		}
-		if (breaker >= 0) {
-			c.guard_rolled = 1;
-			if (cast_roll(c) < lv.break_guard_permille) {
-				bot_press(i, b, in, breaker);
-				return true;
-			}
-		}
-	}
+	c.guard_seen = -1;
 	if (dist <= bots_def_.reach_m) {
 		c.gap_rolled = 0;
 	} else if (lv.close_gap_permille > 0 && c.gap_rolled == 0 && dist <= bots_def_.gap_m && bot_can_use(s, CMD_SKILL_E)) {

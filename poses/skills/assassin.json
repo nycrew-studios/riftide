@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "notes": "The Assassin's two skill trees (skills_v2 step 5, schema 2; docs/research/skill-loadout.md 4, 6.1). The one source of the trees: docs/design/skill-trees/ is generated from this file (make skill-pages) and tools/skills/check_trees.py checks it in make check. root: always learned, 0 points; base_moves are every move the kind binds outside the skill keys (actors.json), never locked. nodes: flat, each in one of the two trees; type active (one move, a role cc or damage; the only bindable type), upgrade (needs its parent active), passive or ultimate (needs skills/rules.json ultimate_gate_points spent in its tree). Every node costs rules.json node_points; a node in row r needs a learned node in row r-1 of its tree. Upgrades, passives and ultimates do nothing yet (their mods come with the passive module, step 7); kind says what they wait on. cd_proposed is the proposed cooldown in seconds (the design pages show it beside the move file's). Ids are unique across every class's file. parked: actives kept as move files only, locked. builds: sample 20-point builds the checker proves legal. marrow_refunds: the gold a pre-#1021 Ledger gets back for each old node id it learned with marrow (SkillTree.refund_marrow).",
+  "notes": "[DEPRECATED / RETIRED IN PHASE 1 EPIC 12 \u2014 Fixed Level-1 MOBA Kits active] The Assassin's two skill trees (skills_v2 step 5, schema 2; docs/research/skill-loadout.md 4, 6.1). The one source of the trees: docs/design/skill-trees/ is generated from this file (make skill-pages) and tools/skills/check_trees.py checks it in make check. root: always learned, 0 points; base_moves are every move the kind binds outside the skill keys (actors.json), never locked. nodes: flat, each in one of the two trees; type active (one move, a role cc or damage; the only bindable type), upgrade (needs its parent active), passive or ultimate (needs skills/rules.json ultimate_gate_points spent in its tree). Every node costs rules.json node_points; a node in row r needs a learned node in row r-1 of its tree. Upgrades, passives and ultimates do nothing yet (their mods come with the passive module, step 7); kind says what they wait on. cd_proposed is the proposed cooldown in seconds (the design pages show it beside the move file's). Ids are unique across every class's file. parked: actives kept as move files only, locked. builds: sample 20-point builds the checker proves legal. marrow_refunds: the gold a pre-#1021 Ledger gets back for each old node id it learned with marrow (SkillTree.refund_marrow).",
   "id": "assassin",
   "name": "Assassin",
   "weapon": "Daggers",
@@ -11,62 +11,533 @@
     "id": "shadow_oath",
     "name": "Daggers",
     "text": "Always yours, 0 points. No heavy attack and no parry (2026-11-26).",
-    "base_moves": ["zzzz_as_1", "zzzz_as_2", "zzzz_as_3", "zzzz_as_4", "zzzz_as_5", "zzzzz_as_guard", "dodge", "roll", "z_double_jump", "jump"],
+    "base_moves": [
+      "zzzz_as_1",
+      "zzzz_as_2",
+      "zzzz_as_3",
+      "zzzz_as_4",
+      "zzzz_as_5",
+      "zzzzz_as_guard",
+      "dodge",
+      "roll",
+      "z_double_jump",
+      "jump"
+    ],
     "moves": [
-      { "key": "LMB", "name": "Light chain", "text": "Four dagger cuts, tap or hold to repeat; the fourth, a spinning double cut, finishes the chain and loops back into the first. Hits from the rear 120 degrees deal x1.5 (backstab)." },
-      { "key": "RMB", "name": "Dagger guard", "text": "Hold: blocks the front 120 degrees with crossed daggers; 40% of a blocked hit still reaches health and the rest costs 0.65 stamina per damage; the guard breaks at 0 stamina. Not a shield: it lets more through than the Swordmaster's or the Spear Warrior's block." },
-      { "key": "Shift + dir", "name": "Dodge and roll", "text": "A stamina dodge in the pressed direction, or a roll." },
-      { "key": "Space", "name": "Jump", "text": "Grounded jump." },
-      { "key": "Space, Space", "name": "Double jump", "text": "Press jump again in the air for a second jump." }
+      {
+        "key": "LMB",
+        "name": "Light chain",
+        "text": "Four dagger cuts, tap or hold to repeat; the fourth, a spinning double cut, finishes the chain and loops back into the first. Hits from the rear 120 degrees deal x1.5 (backstab)."
+      },
+      {
+        "key": "RMB",
+        "name": "Dagger guard",
+        "text": "Hold: blocks the front 120 degrees with crossed daggers; 40% of a blocked hit still reaches health and the rest costs 0.65 stamina per damage; the guard breaks at 0 stamina. Not a shield: it lets more through than the Swordmaster's or the Spear Warrior's block."
+      },
+      {
+        "key": "Shift + dir",
+        "name": "Dodge and roll",
+        "text": "A stamina dodge in the pressed direction, or a roll."
+      },
+      {
+        "key": "Space",
+        "name": "Jump",
+        "text": "Grounded jump."
+      },
+      {
+        "key": "Space, Space",
+        "name": "Double jump",
+        "text": "Press jump again in the air for a second jump."
+      }
     ]
   },
   "trees": [
-    { "id": "as_blades", "name": "Blades", "identity": "Burst: dagger strings, launch, execute" },
-    { "id": "as_shadow", "name": "Shadow", "identity": "Stealth and mobility: dart, vanish, throw" }
+    {
+      "id": "as_blades",
+      "name": "Blades",
+      "identity": "Burst: dagger strings, launch, execute"
+    },
+    {
+      "id": "as_shadow",
+      "name": "Shadow",
+      "identity": "Stealth and mobility: dart, vanish, throw"
+    }
   ],
   "nodes": [
-    { "id": "thousand_cuts", "name": "Thousand Cuts", "tree": "as_blades", "type": "active", "role": "damage", "move": "zzzz_as_flurry", "row": 0, "col": 2, "icon": "rush", "cd_proposed": 11, "text": "Dash through up to 12 m with 4 blows of 28 damage, the last a push stagger; costs 15 stamina." },
-    { "id": "rising_fang", "name": "Rising Fang", "tree": "as_blades", "type": "active", "role": "cc", "move": "zzzz_as_rise", "row": 1, "col": 0, "icon": "leap", "cd_proposed": 11, "text": "An upward cut that launches the target, about 45 damage.", "note": "Role fix: 70 down to about 45 damage, since it is crowd control." },
-    { "id": "execute", "name": "Execute", "tree": "as_blades", "type": "active", "role": "damage", "move": "zzzz_as_execute", "row": 2, "col": 4, "icon": "stab", "cd_proposed": 16, "text": "An armoured killing thrust: 160 damage, x1.5 against a staggered target, ending in a heavy flinch; costs 40 mana.", "note": "Was an Ultimate-type active. Role fix: knockdown becomes heavy flinch." },
-    { "id": "fleeting_strikes", "name": "Fleeting Strikes", "tree": "as_blades", "type": "upgrade", "parent": "thousand_cuts", "row": 1, "col": 2, "icon": "hourglass", "kind": "num", "text": "Each Thousand Cuts blow that hits cuts its own cooldown 5%, up to 4 blows." },
-    { "id": "behind_the_veil", "name": "Behind the Veil", "tree": "as_blades", "type": "upgrade", "parent": "thousand_cuts", "row": 2, "col": 2, "icon": "eye", "kind": "num", "text": "Thousand Cuts blows from behind deal +20%, on top of the backstab." },
-    { "id": "skyward_opening", "name": "Skyward Opening", "tree": "as_blades", "type": "upgrade", "parent": "rising_fang", "row": 2, "col": 0, "icon": "star", "kind": "num", "text": "After a Rising Fang hit, your next ability within 2 s deals +20%." },
-    { "id": "grit_fang", "name": "Grit Fang", "tree": "as_blades", "type": "upgrade", "parent": "rising_fang", "row": 3, "col": 0, "icon": "armour", "kind": "num", "text": "Rising Fang is armoured against flinch through its startup." },
-    { "id": "as_coup_de_grace", "name": "Coup de Grâce", "tree": "as_blades", "type": "upgrade", "parent": "execute", "row": 3, "col": 4, "icon": "burst", "kind": "num", "text": "Execute deals +30% to a launched or knocked-down target.", "note": "Was x1.5, over the per-hit cap (spec 6.8)." },
-    { "id": "death_mark", "name": "Death Mark", "tree": "as_blades", "type": "upgrade", "parent": "execute", "row": 4, "col": 4, "icon": "skull", "kind": "num", "text": "A kill with Execute refunds its full cooldown." },
-    { "id": "vital_points", "name": "Vital Points", "tree": "as_blades", "type": "passive", "row": 0, "col": 0, "icon": "target", "kind": "trait:backstab_permille", "text": "The backstab deals x1.6 instead of x1.5." },
-    { "id": "as_opportunist", "name": "Opportunist", "tree": "as_blades", "type": "passive", "row": 0, "col": 4, "icon": "heart", "kind": "num", "text": "Abilities deal +10% to a target below 50% health." },
-    { "id": "as_momentum", "name": "Momentum", "tree": "as_blades", "type": "passive", "row": 1, "col": 4, "icon": "dagger", "kind": "num", "text": "After an ability hits, your next light hit deals +25%." },
-    { "id": "light_edge", "name": "Light Edge", "tree": "as_blades", "type": "passive", "row": 3, "col": 1, "icon": "hourglass", "kind": "num", "text": "Each light-chain hit cuts every bar cooldown 0.3 s." },
-    { "id": "adrenaline", "name": "Adrenaline", "tree": "as_blades", "type": "passive", "row": 3, "col": 3, "icon": "bolt", "kind": "num", "text": "Below 40% health, each hit you land restores 5 stamina." },
-    { "id": "as_relentless", "name": "Relentless", "tree": "as_blades", "type": "passive", "row": 4, "col": 1, "icon": "flame", "kind": "num", "text": "A kill refunds 30% of every bar cooldown." },
-    { "id": "killing_rhythm", "name": "Killing Rhythm", "tree": "as_blades", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "num", "text": "Land 3 ability hits within 6 s and your next ability deals +30%." },
-    { "id": "shadow_step", "name": "Shadow Step", "tree": "as_shadow", "type": "active", "role": "damage", "move": "zzzz_as_step", "row": 0, "col": 2, "icon": "arrow", "cd_proposed": 8, "text": "Dart 4.5 m, untouchable on the way, and cut for 60 damage and a flinch; costs 15 stamina." },
-    { "id": "vanish", "name": "Vanish", "tree": "as_shadow", "type": "active", "role": "damage", "move": "zzzz_as_vanish", "row": 1, "col": 0, "icon": "vanish", "cd_proposed": 20, "text": "Vanish for 4 s and move at x1.3 speed; your first melee hit within 1.5 s of leaving it deals x2 (ambush); costs 25 mana.", "note": "A no-hit utility move: marked damage (utility) until Hiran decides on a third role." },
-    { "id": "fan_of_knives", "name": "Fan of Knives", "tree": "as_shadow", "type": "active", "role": "damage", "move": "zzzz_as_fan", "row": 2, "col": 4, "icon": "arc", "cd_proposed": 9, "text": "Throw 5 knives across 40 degrees, 30 damage and a flinch each; costs 20 mana." },
-    { "id": "through_the_gap", "name": "Through the Gap", "tree": "as_shadow", "type": "upgrade", "parent": "shadow_step", "row": 1, "col": 2, "icon": "boot", "kind": "distance", "text": "Shadow Step darts 1.5 m further." },
-    { "id": "phantom_cut", "name": "Phantom Cut", "tree": "as_shadow", "type": "upgrade", "parent": "shadow_step", "row": 2, "col": 2, "icon": "hourglass", "kind": "num", "text": "A Shadow Step hit from behind refunds 50% of its cooldown." },
-    { "id": "lingering_shadow", "name": "Lingering Shadow", "tree": "as_shadow", "type": "upgrade", "parent": "vanish", "row": 2, "col": 0, "icon": "eye", "kind": "trait:stealth_ticks", "text": "Vanish lasts 5.5 s instead of 4 s (240 to 330 frames)." },
-    { "id": "ambusher", "name": "Ambusher", "tree": "as_shadow", "type": "upgrade", "parent": "vanish", "row": 3, "col": 0, "icon": "star", "kind": "trait:ambush_permille", "text": "The ambush deals x2.3 instead of x2." },
-    { "id": "crippling_sling", "name": "Crippling Sling", "tree": "as_shadow", "type": "upgrade", "parent": "fan_of_knives", "row": 3, "col": 4, "icon": "chain", "kind": "status:slow", "text": "Each Fan of Knives hit slows the target 30% for 3 s." },
-    { "id": "return_throw", "name": "Return Throw", "tree": "as_shadow", "type": "upgrade", "parent": "fan_of_knives", "row": 4, "col": 4, "icon": "hourglass", "kind": "num", "text": "Each knife that hits from 6 m or more cuts Fan of Knives' cooldown 1 s." },
-    { "id": "shadow_footing", "name": "Shadow Footing", "tree": "as_shadow", "type": "passive", "row": 0, "col": 0, "icon": "boot", "kind": "num", "text": "Your first dodge within 2 s after a Shadow Step costs 30% less stamina.", "note": "Was \"costs no stamina\", under the cost floor (spec 6.8)." },
-    { "id": "from_the_dark", "name": "From the Dark", "tree": "as_shadow", "type": "passive", "row": 0, "col": 4, "icon": "bolt", "kind": "num", "text": "Each hit you land from behind restores 3 stamina." },
-    { "id": "exposed", "name": "Exposed", "tree": "as_shadow", "type": "passive", "row": 1, "col": 4, "icon": "target", "kind": "num", "text": "Abilities deal +15% to a target in a stagger or knockdown." },
-    { "id": "cloak_and_dagger", "name": "Cloak and Dagger", "tree": "as_shadow", "type": "passive", "row": 3, "col": 1, "icon": "dagger", "kind": "trait:ambush_hit", "text": "An ambush hit refunds 3 s of Vanish's cooldown." },
-    { "id": "escape_artist", "name": "Escape Artist", "tree": "as_shadow", "type": "passive", "row": 3, "col": 3, "icon": "heart", "kind": "num", "text": "Below 30% health, Vanish's and Shadow Step's cooldowns are 30% shorter." },
-    { "id": "smoke_screen", "name": "Smoke Screen", "tree": "as_shadow", "type": "passive", "row": 4, "col": 1, "icon": "armour", "kind": "status:fortify", "text": "Take 20% less damage for 2 s after entering Vanish." },
-    { "id": "death_from_shadows", "name": "Death From Shadows", "tree": "as_shadow", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "trait:ambush_hit", "text": "The ambush also covers your knives and your first ability out of Vanish, and a kill out of Vanish resets its cooldown." }
+    {
+      "id": "thousand_cuts",
+      "name": "Thousand Cuts",
+      "tree": "as_blades",
+      "type": "active",
+      "role": "damage",
+      "move": "zzzz_as_flurry",
+      "row": 0,
+      "col": 2,
+      "icon": "rush",
+      "cd_proposed": 11,
+      "text": "Dash through up to 12 m with 4 blows of 28 damage, the last a push stagger; costs 15 stamina."
+    },
+    {
+      "id": "rising_fang",
+      "name": "Rising Fang",
+      "tree": "as_blades",
+      "type": "active",
+      "role": "cc",
+      "move": "zzzz_as_rise",
+      "row": 1,
+      "col": 0,
+      "icon": "leap",
+      "cd_proposed": 11,
+      "text": "An upward cut that launches the target, about 45 damage.",
+      "note": "Role fix: 70 down to about 45 damage, since it is crowd control."
+    },
+    {
+      "id": "execute",
+      "name": "Execute",
+      "tree": "as_blades",
+      "type": "active",
+      "role": "damage",
+      "move": "zzzz_as_execute",
+      "row": 2,
+      "col": 4,
+      "icon": "stab",
+      "cd_proposed": 16,
+      "text": "An armoured killing thrust: 160 damage, x1.5 against a staggered target, ending in a heavy flinch; costs 40 mana.",
+      "note": "Was an Ultimate-type active. Role fix: knockdown becomes heavy flinch."
+    },
+    {
+      "id": "fleeting_strikes",
+      "name": "Fleeting Strikes",
+      "tree": "as_blades",
+      "type": "upgrade",
+      "parent": "thousand_cuts",
+      "row": 1,
+      "col": 2,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Each Thousand Cuts blow that hits cuts its own cooldown 5%, up to 4 blows."
+    },
+    {
+      "id": "behind_the_veil",
+      "name": "Behind the Veil",
+      "tree": "as_blades",
+      "type": "upgrade",
+      "parent": "thousand_cuts",
+      "row": 2,
+      "col": 2,
+      "icon": "eye",
+      "kind": "num",
+      "text": "Thousand Cuts blows from behind deal +20%, on top of the backstab."
+    },
+    {
+      "id": "skyward_opening",
+      "name": "Skyward Opening",
+      "tree": "as_blades",
+      "type": "upgrade",
+      "parent": "rising_fang",
+      "row": 2,
+      "col": 0,
+      "icon": "star",
+      "kind": "num",
+      "text": "After a Rising Fang hit, your next ability within 2 s deals +20%."
+    },
+    {
+      "id": "grit_fang",
+      "name": "Grit Fang",
+      "tree": "as_blades",
+      "type": "upgrade",
+      "parent": "rising_fang",
+      "row": 3,
+      "col": 0,
+      "icon": "armour",
+      "kind": "num",
+      "text": "Rising Fang is armoured against flinch through its startup."
+    },
+    {
+      "id": "as_coup_de_grace",
+      "name": "Coup de Gr\u00e2ce",
+      "tree": "as_blades",
+      "type": "upgrade",
+      "parent": "execute",
+      "row": 3,
+      "col": 4,
+      "icon": "burst",
+      "kind": "num",
+      "text": "Execute deals +30% to a launched or knocked-down target.",
+      "note": "Was x1.5, over the per-hit cap (spec 6.8)."
+    },
+    {
+      "id": "death_mark",
+      "name": "Death Mark",
+      "tree": "as_blades",
+      "type": "upgrade",
+      "parent": "execute",
+      "row": 4,
+      "col": 4,
+      "icon": "skull",
+      "kind": "num",
+      "text": "A kill with Execute refunds its full cooldown."
+    },
+    {
+      "id": "vital_points",
+      "name": "Vital Points",
+      "tree": "as_blades",
+      "type": "passive",
+      "row": 0,
+      "col": 0,
+      "icon": "target",
+      "kind": "trait:backstab_permille",
+      "text": "The backstab deals x1.6 instead of x1.5."
+    },
+    {
+      "id": "as_opportunist",
+      "name": "Opportunist",
+      "tree": "as_blades",
+      "type": "passive",
+      "row": 0,
+      "col": 4,
+      "icon": "heart",
+      "kind": "num",
+      "text": "Abilities deal +10% to a target below 50% health."
+    },
+    {
+      "id": "as_momentum",
+      "name": "Momentum",
+      "tree": "as_blades",
+      "type": "passive",
+      "row": 1,
+      "col": 4,
+      "icon": "dagger",
+      "kind": "num",
+      "text": "After an ability hits, your next light hit deals +25%."
+    },
+    {
+      "id": "light_edge",
+      "name": "Light Edge",
+      "tree": "as_blades",
+      "type": "passive",
+      "row": 3,
+      "col": 1,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Each light-chain hit cuts every bar cooldown 0.3 s."
+    },
+    {
+      "id": "adrenaline",
+      "name": "Adrenaline",
+      "tree": "as_blades",
+      "type": "passive",
+      "row": 3,
+      "col": 3,
+      "icon": "bolt",
+      "kind": "num",
+      "text": "Below 40% health, each hit you land restores 5 stamina."
+    },
+    {
+      "id": "as_relentless",
+      "name": "Relentless",
+      "tree": "as_blades",
+      "type": "passive",
+      "row": 4,
+      "col": 1,
+      "icon": "flame",
+      "kind": "num",
+      "text": "A kill refunds 30% of every bar cooldown."
+    },
+    {
+      "id": "killing_rhythm",
+      "name": "Killing Rhythm",
+      "tree": "as_blades",
+      "type": "ultimate",
+      "row": 5,
+      "col": 2,
+      "icon": "crown",
+      "kind": "num",
+      "text": "Land 3 ability hits within 6 s and your next ability deals +30%."
+    },
+    {
+      "id": "shadow_step",
+      "name": "Shadow Step",
+      "tree": "as_shadow",
+      "type": "active",
+      "role": "damage",
+      "move": "zzzz_as_step",
+      "row": 0,
+      "col": 2,
+      "icon": "arrow",
+      "cd_proposed": 8,
+      "text": "Dart 4.5 m, untouchable on the way, and cut for 60 damage and a flinch; costs 15 stamina."
+    },
+    {
+      "id": "vanish",
+      "name": "Vanish",
+      "tree": "as_shadow",
+      "type": "active",
+      "role": "damage",
+      "move": "zzzz_as_vanish",
+      "row": 1,
+      "col": 0,
+      "icon": "vanish",
+      "cd_proposed": 20,
+      "text": "Vanish for 4 s and move at x1.3 speed; your first melee hit within 1.5 s of leaving it deals x2 (ambush); costs 25 mana.",
+      "note": "A no-hit utility move: marked damage (utility) until Hiran decides on a third role."
+    },
+    {
+      "id": "fan_of_knives",
+      "name": "Fan of Knives",
+      "tree": "as_shadow",
+      "type": "active",
+      "role": "damage",
+      "move": "zzzz_as_fan",
+      "row": 2,
+      "col": 4,
+      "icon": "arc",
+      "cd_proposed": 9,
+      "text": "Throw 5 knives across 40 degrees, 30 damage and a flinch each; costs 20 mana."
+    },
+    {
+      "id": "through_the_gap",
+      "name": "Through the Gap",
+      "tree": "as_shadow",
+      "type": "upgrade",
+      "parent": "shadow_step",
+      "row": 1,
+      "col": 2,
+      "icon": "boot",
+      "kind": "distance",
+      "text": "Shadow Step darts 1.5 m further."
+    },
+    {
+      "id": "phantom_cut",
+      "name": "Phantom Cut",
+      "tree": "as_shadow",
+      "type": "upgrade",
+      "parent": "shadow_step",
+      "row": 2,
+      "col": 2,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "A Shadow Step hit from behind refunds 50% of its cooldown."
+    },
+    {
+      "id": "lingering_shadow",
+      "name": "Lingering Shadow",
+      "tree": "as_shadow",
+      "type": "upgrade",
+      "parent": "vanish",
+      "row": 2,
+      "col": 0,
+      "icon": "eye",
+      "kind": "trait:stealth_ticks",
+      "text": "Vanish lasts 5.5 s instead of 4 s (240 to 330 frames)."
+    },
+    {
+      "id": "ambusher",
+      "name": "Ambusher",
+      "tree": "as_shadow",
+      "type": "upgrade",
+      "parent": "vanish",
+      "row": 3,
+      "col": 0,
+      "icon": "star",
+      "kind": "trait:ambush_permille",
+      "text": "The ambush deals x2.3 instead of x2."
+    },
+    {
+      "id": "crippling_sling",
+      "name": "Crippling Sling",
+      "tree": "as_shadow",
+      "type": "upgrade",
+      "parent": "fan_of_knives",
+      "row": 3,
+      "col": 4,
+      "icon": "chain",
+      "kind": "status:slow",
+      "text": "Each Fan of Knives hit slows the target 30% for 3 s."
+    },
+    {
+      "id": "return_throw",
+      "name": "Return Throw",
+      "tree": "as_shadow",
+      "type": "upgrade",
+      "parent": "fan_of_knives",
+      "row": 4,
+      "col": 4,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Each knife that hits from 6 m or more cuts Fan of Knives' cooldown 1 s."
+    },
+    {
+      "id": "shadow_footing",
+      "name": "Shadow Footing",
+      "tree": "as_shadow",
+      "type": "passive",
+      "row": 0,
+      "col": 0,
+      "icon": "boot",
+      "kind": "num",
+      "text": "Your first dodge within 2 s after a Shadow Step costs 30% less stamina.",
+      "note": "Was \"costs no stamina\", under the cost floor (spec 6.8)."
+    },
+    {
+      "id": "from_the_dark",
+      "name": "From the Dark",
+      "tree": "as_shadow",
+      "type": "passive",
+      "row": 0,
+      "col": 4,
+      "icon": "bolt",
+      "kind": "num",
+      "text": "Each hit you land from behind restores 3 stamina."
+    },
+    {
+      "id": "exposed",
+      "name": "Exposed",
+      "tree": "as_shadow",
+      "type": "passive",
+      "row": 1,
+      "col": 4,
+      "icon": "target",
+      "kind": "num",
+      "text": "Abilities deal +15% to a target in a stagger or knockdown."
+    },
+    {
+      "id": "cloak_and_dagger",
+      "name": "Cloak and Dagger",
+      "tree": "as_shadow",
+      "type": "passive",
+      "row": 3,
+      "col": 1,
+      "icon": "dagger",
+      "kind": "trait:ambush_hit",
+      "text": "An ambush hit refunds 3 s of Vanish's cooldown."
+    },
+    {
+      "id": "escape_artist",
+      "name": "Escape Artist",
+      "tree": "as_shadow",
+      "type": "passive",
+      "row": 3,
+      "col": 3,
+      "icon": "heart",
+      "kind": "num",
+      "text": "Below 30% health, Vanish's and Shadow Step's cooldowns are 30% shorter."
+    },
+    {
+      "id": "smoke_screen",
+      "name": "Smoke Screen",
+      "tree": "as_shadow",
+      "type": "passive",
+      "row": 4,
+      "col": 1,
+      "icon": "armour",
+      "kind": "status:fortify",
+      "text": "Take 20% less damage for 2 s after entering Vanish."
+    },
+    {
+      "id": "death_from_shadows",
+      "name": "Death From Shadows",
+      "tree": "as_shadow",
+      "type": "ultimate",
+      "row": 5,
+      "col": 2,
+      "icon": "crown",
+      "kind": "trait:ambush_hit",
+      "text": "The ambush also covers your knives and your first ability out of Vanish, and a kill out of Vanish resets its cooldown."
+    }
   ],
   "parked": [
-    { "name": "Smoke Retreat", "move": "zzzz_as_back", "why": "Overlaps the dodge and Vanish." },
-    { "name": "Crippling Strike", "move": "zzzz_as_cripple", "why": "A second four-blow string; its slow moves to Crippling Sling." },
-    { "name": "Shadow Plunge", "move": "zzzz_as_plunge", "why": "Overlaps Shadow Step." },
-    { "name": "Death Blossom", "move": "zzzz_as_blossom", "why": "An area knockdown, off her single-target identity." }
+    {
+      "name": "Smoke Retreat",
+      "move": "zzzz_as_back",
+      "why": "Overlaps the dodge and Vanish."
+    },
+    {
+      "name": "Crippling Strike",
+      "move": "zzzz_as_cripple",
+      "why": "A second four-blow string; its slow moves to Crippling Sling."
+    },
+    {
+      "name": "Shadow Plunge",
+      "move": "zzzz_as_plunge",
+      "why": "Overlaps Shadow Step."
+    },
+    {
+      "name": "Death Blossom",
+      "move": "zzzz_as_blossom",
+      "why": "An area knockdown, off her single-target identity."
+    }
   ],
   "builds": [
-    { "name": "Executioner", "level": 20, "nodes": ["vital_points", "as_opportunist", "rising_fang", "as_momentum", "shadow_step", "execute", "skyward_opening", "grit_fang", "as_coup_de_grace", "death_mark", "light_edge", "adrenaline", "as_relentless", "killing_rhythm", "shadow_footing", "from_the_dark", "through_the_gap", "exposed", "phantom_cut", "escape_artist"], "bar": ["rising_fang", "execute", "shadow_step"] },
-    { "name": "Phantom", "level": 20, "nodes": ["shadow_step", "from_the_dark", "vanish", "exposed", "phantom_cut", "lingering_shadow", "ambusher", "cloak_and_dagger", "escape_artist", "smoke_screen", "death_from_shadows", "vital_points", "as_opportunist", "as_momentum", "execute", "as_coup_de_grace", "light_edge", "adrenaline", "death_mark", "as_relentless"], "bar": ["shadow_step", "vanish", "execute"] }
+    {
+      "name": "Executioner",
+      "level": 20,
+      "nodes": [
+        "vital_points",
+        "as_opportunist",
+        "rising_fang",
+        "as_momentum",
+        "shadow_step",
+        "execute",
+        "skyward_opening",
+        "grit_fang",
+        "as_coup_de_grace",
+        "death_mark",
+        "light_edge",
+        "adrenaline",
+        "as_relentless",
+        "killing_rhythm",
+        "shadow_footing",
+        "from_the_dark",
+        "through_the_gap",
+        "exposed",
+        "phantom_cut",
+        "escape_artist"
+      ],
+      "bar": [
+        "rising_fang",
+        "execute",
+        "shadow_step"
+      ]
+    },
+    {
+      "name": "Phantom",
+      "level": 20,
+      "nodes": [
+        "shadow_step",
+        "from_the_dark",
+        "vanish",
+        "exposed",
+        "phantom_cut",
+        "lingering_shadow",
+        "ambusher",
+        "cloak_and_dagger",
+        "escape_artist",
+        "smoke_screen",
+        "death_from_shadows",
+        "vital_points",
+        "as_opportunist",
+        "as_momentum",
+        "execute",
+        "as_coup_de_grace",
+        "light_edge",
+        "adrenaline",
+        "death_mark",
+        "as_relentless"
+      ],
+      "bar": [
+        "shadow_step",
+        "vanish",
+        "execute"
+      ]
+    }
   ],
-  "marrow_refunds": {"shadow_chain": 60, "zzzz_as_step": 70, "zzzz_as_back": 70, "zzzz_as_vanish": 90, "zzzz_as_blossom": 220, "zzzz_as_fan": 80}
+  "marrow_refunds": {
+    "shadow_chain": 60,
+    "zzzz_as_step": 70,
+    "zzzz_as_back": 70,
+    "zzzz_as_vanish": 90,
+    "zzzz_as_blossom": 220,
+    "zzzz_as_fan": 80
+  }
 }

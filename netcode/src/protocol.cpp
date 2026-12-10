@@ -101,9 +101,10 @@ bool read_raid_action(ByteReader &r, combat::RaidAction &a) {
 // Each field to the range push_raid_action can be asked about; it checks the level's layout itself.
 bool valid_raid_action(const combat::RaidAction &a) {
 	constexpr int kMaxIndex = 255;
+	const int max_count = (a.op == combat::RAID_USE_UTILITY) ? 1000 : combat::kMaxStack;
 	return a.op >= 0 && a.op < combat::RAID_OP_COUNT && a.place >= combat::PLACE_NONE &&
 			a.place < combat::PLACE_COUNT && a.index >= 0 && a.index <= kMaxIndex && a.slot >= -1 &&
-			a.slot <= kMaxIndex && a.seam >= -1 && a.seam < combat::kSeams && a.count >= 0 && a.count <= combat::kMaxStack;
+			a.slot <= kMaxIndex && a.seam >= -1 && a.seam < combat::kSeams && a.count >= 0 && a.count <= max_count;
 }
 
 // What both the encoder and the decoder accept: a record the other side would refuse is never written.

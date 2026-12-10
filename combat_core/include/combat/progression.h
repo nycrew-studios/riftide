@@ -46,7 +46,7 @@ struct ProgressionDef {
 	int32_t points_per_level = 0;
 	std::vector<std::pair<std::string, int32_t>> kill; // kind name -> XP, sorted by name
 	int32_t kill_default = 0;
-	int32_t loot[RARITY_COUNT] = {};
+	int32_t loot[phase1::kRarityCount] = {};
 	int32_t player = 0;
 	int32_t extract = 0; // the flat XP an extract or a cleared descent adds, before extract_bonus_permille (#1498)
 	int32_t extract_bonus_permille = 0;
@@ -87,8 +87,8 @@ struct ProgressionState {
 static_assert(std::is_trivially_copyable_v<ProgressionState>, "ProgressionState must stay POD");
 static_assert(sizeof(ProgressionPlayer) == 32 && alignof(ProgressionPlayer) == 4);
 static_assert(kMaxContainerSlots <= 16 && kDropSlots <= 8, "a paid mask holds every slot");
-// 2120: 24 players of 32 (1864 with 16, before M34), 32 chest masks of 2, 256 body masks of 1 and 256 ticks of 4, the flag and its pad.
-constexpr size_t kProgressionStateSize = 2120;
+// 2376: 32 players of 32 (2120 with 24), 32 chest masks of 2, 256 body masks of 1 and 256 ticks of 4, the flag and its pad.
+constexpr size_t kProgressionStateSize = 2376;
 static_assert(sizeof(ProgressionState) == kProgressionStateSize,
 		"ProgressionState's layout changed: update kProgressionStateSize deliberately");
 

@@ -136,12 +136,19 @@ bool load_progression_json(std::string_view text, ProgressionDef &out, std::stri
 		return false;
 	}
 	const auto loot = xp->find("loot");
-	static const char *const kRarities[RARITY_COUNT] = {"common", "rare"};
-	if (loot == xp->end() || !only_keys(*loot, {"common", "rare"}, "xp.loot", err)) {
+	static const char *const kRarities[RARITY_COUNT] = {"common", "uncommon", "magic", "rare", "mythic"};
+	if (loot == xp->end() || !only_keys(*loot, {"common", "uncommon", "magic", "rare", "mythic"}, "xp.loot", err)) {
 		return loot == xp->end() ? fail(err, "xp.loot", "missing") : false;
 	}
+	if (!integer(*loot, "common", 0, kMaxXp, "xp.loot", next.loot[RARITY_COMMON], err) ||
+			!integer(*loot, "rare", 0, kMaxXp, "xp.loot", next.loot[RARITY_RARE], err)) {
+		return false;
+	}
+	next.loot[RARITY_UNCOMMON] = loot->contains("uncommon") ? -1 : next.loot[RARITY_COMMON];
+	next.loot[RARITY_MAGIC] = loot->contains("magic") ? -1 : (next.loot[RARITY_COMMON] + next.loot[RARITY_RARE]) / 2;
+	next.loot[RARITY_MYTHIC] = loot->contains("mythic") ? -1 : next.loot[RARITY_RARE];
 	for (int r = 0; r < RARITY_COUNT; ++r) {
-		if (!integer(*loot, kRarities[r], 0, kMaxXp, "xp.loot", next.loot[r], err)) {
+		if (loot->contains(kRarities[r]) && !integer(*loot, kRarities[r], 0, kMaxXp, "xp.loot", next.loot[r], err)) {
 			return false;
 		}
 	}

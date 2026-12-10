@@ -56,7 +56,6 @@ import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
 import {
   WORN_SLOT_ORDER,
-  type MapId,
   type MetaItemInstance,
   type MetaTabId,
   type RaidSettlementReport,
@@ -268,7 +267,7 @@ async function bootstrap(): Promise<void> {
   // A map with squad landings fills them by default: the hero's squad of three and four rival squads of three.
   let botConfig: BotRaidConfig =
     parseBotConfigFromUrl(window.location.search) ??
-    (initialManifest.squadStarts && initialManifest.squadStarts.length > 1
+    (initialManifest.squadLandings && initialManifest.squadLandings.length > 1
       ? { allyCount: 2, rivalCount: 12, difficulty: 'normal' }
       : { allyCount: 1, rivalCount: 2, difficulty: 'normal' });
   let heroId = -1;
@@ -704,7 +703,12 @@ async function bootstrap(): Promise<void> {
   });
   onlineLobbyState = onlineClient.getState();
   metaBackend = new HybridMetaBackend(localMetaBackend, onlineClient);
-  if (urlParams.has('allies') || urlParams.has('rivals') || urlParams.has('botLevel')) {
+  if (
+    urlParams.has('allies') ||
+    urlParams.has('rivals') ||
+    urlParams.has('botLevel') ||
+    (initialManifest.squadLandings && initialManifest.squadLandings.length > 1)
+  ) {
     metaBackend.setBotConfig(botConfig);
   } else {
     botConfig = { ...metaBackend.getSnapshot().botConfig };
@@ -795,15 +799,25 @@ async function bootstrap(): Promise<void> {
   const minimap = new TacticalMinimap(uiRoot, mapWorld.visualManifest, input.isTouchMode);
   mapWorld.attachMinimap(minimap);
 
-  const switchActiveMap = async (nextMap: MapId) => {
-    if (nextMap === mapWorld.activeMapId) return;
+  let switchingMap = false;
+  const switchActiveMap = async (nextMap: MapId): Promise<void> => {
+    if (nextMap === mapWorld.activeMapId || switchingMap) return;
+    switchingMap = true;
     try {
       await mapWorld.switchToMap(nextMap, { reloadSimLevel: true });
       mapWorld.defaultMapId = mapWorld.activeMapId; // local raids now start on the picked map
-      camLook.set(mapWorld.visualManifest.playerStart.x, 0, mapWorld.visualManifest.playerStart.z);
+      const manifest = mapWorld.visualManifest;
+      applyMapAtmosphere(manifest);
+      const sy = sampleGroundHeight(manifest, manifest.playerStart.x, manifest.playerStart.z);
+      camLook.set(manifest.playerStart.x, sy, manifest.playerStart.z);
+      lastHeroX = manifest.playerStart.x;
+      lastHeroZ = manifest.playerStart.z;
+      renderFrame(FIXED_DT);
       showBanner(`MAP LOADED · ${mapWorld.activeMapTitle}`, 1.8);
     } catch (err) {
       showBanner(`FAILED TO LOAD MAP ${nextMap}: ${String(err)}`, 2.5);
+    } finally {
+      switchingMap = false;
     }
   };
 
@@ -874,30 +888,11 @@ async function bootstrap(): Promise<void> {
     airManifest = mapWorld.visualManifest;
   }
 
-  let switchingMap = false;
-  const switchSelectedMap = async (targetMapId: MapId): Promise<void> => {
-    if (switchingMap) return;
-    switchingMap = true;
-    try {
-      mapWorld.defaultMapId = targetMapId;
-      await mapWorld.switchToMap(targetMapId, { reloadSimLevel: true });
-      const manifest = mapWorld.visualManifest;
-      applyMapAtmosphere(manifest);
-      const sy = sampleGroundHeight(manifest, manifest.playerStart.x, manifest.playerStart.z);
-      camLook.set(manifest.playerStart.x, sy, manifest.playerStart.z);
-      lastHeroX = manifest.playerStart.x;
-      lastHeroZ = manifest.playerStart.z;
-      renderFrame(FIXED_DT);
-    } finally {
-      switchingMap = false;
-    }
-  };
-
   const hud = new RaidHud(uiRoot, input, {
     initialMapId,
     initialModelPack,
     onMapChange: (nextMap) => {
-      void switchSelectedMap(nextMap);
+      void switchActiveMap(nextMap);
     },
     onModelPackChange: (nextPack) => {
       void actorView.setHeroModelPack(nextPack).then(() => renderFrame(FIXED_DT));
@@ -1019,9 +1014,6 @@ async function bootstrap(): Promise<void> {
     defaultServerUrl,
     autoOpenOnline: urlParams.has('server'),
     metaBackend,
-    onMapChange: (nextMap) => {
-      void switchActiveMap(nextMap);
-    },
     onQuickDive: (cid, nextMap, bots) => {
       void quickDive(cid, nextMap, bots);
     },
@@ -1924,7 +1916,7 @@ async function bootstrap(): Promise<void> {
       hud.toggleDebugQuickDive();
     },
     setMap: async (targetMapId) => {
-      await switchSelectedMap(targetMapId);
+      await switchActiveMap(targetMapId);
     },
     setHeroModelPack: async (pack) => {
       await actorView.setHeroModelPack(pack);

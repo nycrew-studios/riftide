@@ -202,7 +202,7 @@ function addBush(out: PropBuilders, rng: Rng, x: number, z: number): void {
 export function buildCampDressing(manifest: CompiledVisualManifest, out: PropBuilders, rng: Rng): void {
   const ember = shade(rgb(HOLLOW.lantern), 1.9);
   const ash = rgb('#3d3f42');
-  for (const squad of manifest.squadStarts ?? []) {
+  for (const squad of manifest.squadLandings ?? []) {
     const room = manifest.rooms.find((r) => r.id === squad.roomId);
     if (!room) continue;
     const cloth = rgb(squad.color);

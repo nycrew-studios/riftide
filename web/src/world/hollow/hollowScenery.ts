@@ -198,7 +198,7 @@ function addRowboat(out: PropBuilders, x: number, z: number, yaw: number): void 
 
 /** A rowboat moored off each landing, and the squad's colours flying over it. */
 function buildLandings(manifest: CompiledVisualManifest, grid: HollowGrid, out: PropBuilders, rng: Rng, placed: Placed[]): void {
-  for (const squad of manifest.squadStarts ?? []) {
+  for (const squad of manifest.squadLandings ?? []) {
     const room = manifest.rooms.find((r) => r.id === squad.roomId);
     if (!room) continue;
     const cloth = rgb(squad.color);

@@ -626,7 +626,7 @@ def main() -> None:
             "yawDeg": SQUAD_STARTS[0]["yawDeg"],
             "roomId": SQUAD_STARTS[0]["roomId"],
         },
-        "squadStarts": SQUAD_STARTS,
+        "squadLandings": SQUAD_STARTS,
         "rooms": ROOMS,
         "doorways": DOORWAYS,
         "pillars": PILLARS,

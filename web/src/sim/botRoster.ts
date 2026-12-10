@@ -141,7 +141,7 @@ function gatherAround(
  * are the size of the hero's, so two squadmates and twelve rivals make five squads of three.
  */
 function buildLandingSpawns(
-  landings: NonNullable<CompiledVisualManifest['squadStarts']>,
+  landings: NonNullable<CompiledVisualManifest['squadLandings']>,
   allyCount: number,
   rivalCount: number,
   difficulty: BotDifficulty,
@@ -202,8 +202,8 @@ export function buildBotSpawns(
 
   const rng = mulberry32((seed ^ 0x5f3759df) >>> 0);
   const difficulty: BotDifficulty = config.difficulty;
-  if (manifest.squadStarts && manifest.squadStarts.length > 1) {
-    return buildLandingSpawns(manifest.squadStarts, allyCount, rivalCount, difficulty, rng);
+  if (manifest.squadLandings && manifest.squadLandings.length > 1) {
+    return buildLandingSpawns(manifest.squadLandings, allyCount, rivalCount, difficulty, rng);
   }
   const start = manifest.playerStart;
   const taken: Array<{ x: number; z: number }> = [{ x: start.x, z: start.z }];

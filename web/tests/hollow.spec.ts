@@ -35,7 +35,7 @@ function fieldAt(f: ReturnType<typeof buildStandingField>, x: number, z: number)
 describe('The Drowned Parish: map', () => {
   it('asks for the hollow kit and seats five squads on five separate landings', () => {
     expect(parish.visualKit).toBe('hollow');
-    const squads = parish.squadStarts ?? [];
+    const squads = parish.squadLandings ?? [];
     expect(squads).toHaveLength(5);
     expect(new Set(squads.map((s) => s.roomId)).size).toBe(5);
     for (const s of squads) {
@@ -55,7 +55,7 @@ describe('The Drowned Parish: map', () => {
   });
 
   it('keeps the landings far apart and no monster on any of them', () => {
-    const squads = parish.squadStarts ?? [];
+    const squads = parish.squadLandings ?? [];
     for (let i = 0; i < squads.length; i++) {
       for (let j = i + 1; j < squads.length; j++) {
         const d = Math.hypot(squads[i].seats[0].x - squads[j].seats[0].x, squads[i].seats[0].z - squads[j].seats[0].z);
@@ -83,7 +83,7 @@ describe('The Drowned Parish: five squads of three', () => {
   });
 
   it('puts every squad on its own landing, nobody on the hero or on each other', () => {
-    const squads = parish.squadStarts!;
+    const squads = parish.squadLandings!;
     const roomOf = (x: number, z: number) =>
       parish.rooms.find((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ)?.id;
     for (const s of specs) {
@@ -108,7 +108,7 @@ describe('The Drowned Parish: five squads of three', () => {
 
   it('leaves maps without authored landings on the old planner', () => {
     const old = load('citadel_grounds');
-    expect(old.squadStarts).toBeUndefined();
+    expect(old.squadLandings).toBeUndefined();
     const plan = buildBotSpawns(old, { allyCount: 1, rivalCount: 2, difficulty: 'normal' }, 1337);
     expect(plan.map((s) => s.team)).toEqual([1, 2, 3]);
   });

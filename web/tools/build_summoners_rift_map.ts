@@ -702,6 +702,7 @@ async function main(): Promise<void> {
     structures,
     bounds: { minX: W_MIN, maxX: W_MAX, minZ: W_MIN, maxZ: W_MAX },
     playerStart,
+    squadStarts: [],
     rooms,
     floorTiles: [],
     wallSegments,

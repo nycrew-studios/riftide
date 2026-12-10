@@ -61,8 +61,8 @@ export type HeroModelPack = 'league' | 'base';
 
 export function resolveHeroModelPack(raw?: string | null): HeroModelPack {
   const s = (raw ?? '').trim().toLowerCase();
-  if (s === 'base' || s === 'original' || s === 'heroic' || s === 'default') return 'base';
-  return 'league';
+  if (s === 'league' || s === 'lol') return 'league';
+  return 'base';
 }
 
 const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
@@ -515,12 +515,24 @@ export class GltfActorLibrary {
 
   /**
    * Dynamically mount or swap standalone 1-draw-call weapon & shield GLBs onto
-   * `handslot.r` / `handslot.l` of an unarmed heroic character in real time.
+   * `handslot.r` / `handslot.l` of a heroic character in real time.
+   * Skips League models (which carry baked signature weapons) and hides any
+   * baked default weapon node on Base Heroes once a dynamic weapon mounts.
    */
   public syncActorWeapons(inst: GltfActorInstance, loadout: HeroWeaponLoadout): void {
     if (!inst.isHeroic) return;
+    const isLeagueHero =
+      this.heroModelPack === 'league' &&
+      (inst.archetype === 'knight' || inst.archetype === 'ranger' || inst.archetype === 'mage');
+    if (isLeagueHero) return;
     this.mountSlot(inst, 'right', loadout.rightHand, loadout.isRangedArrow);
     this.mountSlot(inst, 'left', loadout.leftHand, false);
+    if (inst.defaultWeaponNode) {
+      const hasMountedPrimary = Boolean(
+        inst.archetype === 'ranger' ? inst.mountedLeft : inst.mountedRight
+      );
+      inst.defaultWeaponNode.visible = !hasMountedPrimary;
+    }
   }
 
   private mountSlot(

@@ -15,7 +15,7 @@
     "yawDeg": -180,
     "roomId": 2
   },
-  "squadStarts": [
+  "squadLandings": [
     {
       "name": "Crow",
       "color": "#e8c15a",

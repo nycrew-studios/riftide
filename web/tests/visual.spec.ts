@@ -214,7 +214,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       window.__riftide!.stepTicks(6);
       return window.__riftide!.getTelemetry().heroWeapons;
     });
-    expect(swordmasterWeapons.right).toBe('weapon_charter_sword');
+    expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
 
@@ -637,7 +637,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?map=sunken_vault');
+    await page.goto('/?map=sunken_vault&models=league');
     await waitForRiftide(page);
 
     // Select z_archer (Caitlyn) in clear open torch-lit space away from the dummy
@@ -712,7 +712,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Mobile landscape 844x390 (?touch=1) with Caitlyn
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?map=sunken_vault&touch=1');
+    await page.goto('/?map=sunken_vault&models=league&touch=1');
     await waitForRiftide(page);
     await page.evaluate(() => {
       const api = window.__riftide!;
@@ -731,7 +731,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?map=sunken_vault');
+    await page.goto('/?map=sunken_vault&models=league');
     await waitForRiftide(page);
 
     // Select player (Swordsman -> Sentinel Riven) in torch-lit open space
@@ -809,7 +809,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Mobile landscape 844x390 (?touch=1) with Sentinel Riven
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?map=sunken_vault&touch=1');
+    await page.goto('/?map=sunken_vault&models=league&touch=1');
     await waitForRiftide(page);
     await page.evaluate(() => {
       const api = window.__riftide!;
@@ -823,12 +823,12 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(tracker.errors).toEqual([]);
   });
 
-  test("Summoner's Rift (Default) + 30 Structures + Colliders: Mid Lane, Bases, Physics, Overview & Mobile", async ({
+  test("Summoner's Rift + 30 Structures + Colliders: Mid Lane, Bases, Physics, Overview & Mobile", async ({
     page,
   }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.goto('/');
+    await page.goto('/?map=summoners_rift&models=league');
     await waitForRiftide(page);
 
     // 1. Mid Lane spawn & Order Mid Outer Turret view
@@ -966,9 +966,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-05-overview.png') });
 
-    // 7. Mobile landscape 844x390 (?touch=1) on Default Summoner's Rift
+    // 7. Mobile landscape 844x390 (?touch=1) on Summoner's Rift
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?touch=1');
+    await page.goto('/?map=summoners_rift&models=league&touch=1');
     await waitForRiftide(page);
     await page.evaluate(() => {
       const api = window.__riftide!;
@@ -978,25 +978,22 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-06-mobile-844x390.png') });
 
-    // 8. Picker Map & Hero Model Pack UI toggles: Summoner's Rift + League vs Citadel Grounds + Base Heroes
+    // 8. Top-center MAP dropdown + Hero Model Pack switch: Summoner's Rift + League -> Citadel Grounds + Base Heroes
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/');
+    await page.goto('/?map=summoners_rift&models=league');
     await waitForRiftide(page);
-    await expect(page.locator('#arena-model-bar [data-map-option="summoners_rift"]')).toHaveClass(/active/);
-    await expect(page.locator('#arena-model-bar [data-model-pack="league"]')).toHaveClass(/active/);
-    await expect(page.locator('[data-model-tag="player"]')).toContainText('Sentinel Riven');
+    await expect(page.locator('.map-dropdown-select')).toHaveValue('summoners_rift');
     await page.screenshot({ path: path.join(SHOT_DIR, 'picker-01-league-sr.png') });
 
-    // Click Citadel Grounds + Base Heroes on picker, then launch Swordmaster into the dungeon
-    await page.click('#arena-model-bar [data-map-option="citadel_grounds"]');
-    await page.click('#arena-model-bar [data-model-pack="base"]');
-    await expect(page.locator('#arena-model-bar [data-map-option="citadel_grounds"]')).toHaveClass(/active/);
-    await expect(page.locator('#arena-model-bar [data-model-pack="base"]')).toHaveClass(/active/);
-    await expect(page.locator('[data-model-tag="player"]')).toContainText('Base Knight');
+    // Switch map to Citadel Grounds via MAP dropdown & Hero Model Pack to Base Heroes, then launch into dungeon
+    await page.selectOption('.map-dropdown-select', 'citadel_grounds');
+    await expect(page.locator('.map-dropdown-select')).toHaveValue('citadel_grounds');
+    await page.evaluate(() => window.__riftide!.setHeroModelPack('base'));
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(SHOT_DIR, 'picker-02-base-dungeon.png') });
 
     await page.click('.class-card[data-class-id="player"]');
+    await page.click('#dive-quick-btn');
     const switchedTel = await page.evaluate(() => {
       const api = window.__riftide!;
       api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });

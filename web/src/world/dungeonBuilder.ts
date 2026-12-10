@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { SeamInfo } from '../sim/types';
 import type { CompiledVisualManifest } from './mapTypes';
 import { type CutawayUniforms } from './cutaway';

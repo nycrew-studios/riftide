@@ -27,8 +27,9 @@ function trackErrors(page: Page): string[] {
 async function enterParish(page: Page, url = PARISH): Promise<void> {
   await page.goto(url);
   await page.waitForFunction(() => Boolean(window.__riftide?.ready), undefined, { timeout: 30000 });
-  // The class card, as a player would: the debug API's selectClass seats no bots unless told to
+  // The class card + Quick Dive, as a player would: the debug API's selectClass seats no bots unless told to
   await page.click('.class-card[data-class-id="player"]');
+  await page.click('#dive-quick-btn');
   await page.evaluate(() => {
     const api = window.__riftide!;
     api.setManualStep(true);

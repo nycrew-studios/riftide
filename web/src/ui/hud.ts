@@ -66,7 +66,6 @@ export interface HudActions {
   defaultServerUrl?: string;
   autoOpenOnline?: boolean;
   metaBackend?: MetaBackend;
-  onMapChange?: (mapId: MapId) => void;
   onQuickDive?: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
   onToggleColliders?: () => void;
   onOpenMetaTab?: (tab: MetaTabId) => void;

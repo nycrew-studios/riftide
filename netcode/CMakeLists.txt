@@ -88,6 +88,7 @@ add_library(combat_net STATIC
 	src/raid_counts.cpp
 	src/raid_host.cpp
 	src/raid_log_file.cpp
+	src/team_ping.cpp
 	src/raid_result.cpp
 	src/roster_players.cpp
 	src/saves.cpp

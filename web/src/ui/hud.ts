@@ -165,6 +165,7 @@ export class RaidHud {
   private readonly pauseCtrlBtn: HTMLButtonElement;
   private readonly pauseKeyGrid: HTMLElement;
   private lastPauseScheme = '';
+  private muteKeyLabel = 'N';
   private readonly outcomeScreen: HTMLElement;
   private readonly outcomeTitle: HTMLElement;
   private readonly outcomeSub: HTMLElement;
@@ -485,7 +486,7 @@ export class RaidHud {
     this.pauseCtrlBtn.id = 'pause-ctrl-btn';
     this.pauseCtrlBtn.addEventListener('click', () => this.actions.onToggleControlScheme?.());
 
-    this.pauseMuteBtn = el('button', 'pill-btn pause-mute-btn', 'Audio: ON (M)');
+    this.pauseMuteBtn = el('button', 'pill-btn pause-mute-btn', 'Audio: ON (N)');
     this.pauseMuteBtn.type = 'button';
     this.pauseMuteBtn.addEventListener('click', () => this.actions.onToggleMute());
     togglesRow.append(this.pauseCtrlBtn, this.pauseMuteBtn);
@@ -1037,7 +1038,7 @@ export class RaidHud {
       this.outcomeScreen.classList.toggle('show', showOutcome);
     }
     this.raidLayer.classList.toggle('hidden', showPick);
-    this.pauseMuteBtn.textContent = s.muted ? 'Audio: MUTED (M)' : 'Audio: ON (M)';
+    this.pauseMuteBtn.textContent = s.muted ? `Audio: MUTED (${this.muteKeyLabel})` : `Audio: ON (${this.muteKeyLabel})`;
     this.pauseMuteBtn.classList.toggle('active', !s.muted);
     const scheme = s.controlScheme ?? this.input.getControlScheme();
     const isMoba = scheme === 'moba';
@@ -1531,13 +1532,14 @@ export class RaidHud {
     });
   }
 
-  /** Q/E/R key caps follow the player's binds (W's cap and the belt's 1-5 are fixed). */
-  syncKeybinds(kb: { skillQ: string; skillE: string; skillR: string }): void {
+  /** Q/E/R key caps and the pause menu's mute label follow the player's binds (W's cap and the belt's 1-5 are fixed). */
+  syncKeybinds(kb: { skillQ: string; skillE: string; skillR: string; mute?: string }): void {
     const fmt = (code: string) =>
       code.startsWith('Key') ? code.slice(3) : code.startsWith('Digit') ? code.slice(5) : code;
     this.skillSlots.q.key.textContent = fmt(kb.skillQ);
     this.skillSlots.e.key.textContent = fmt(kb.skillE);
     this.skillSlots.r.key.textContent = fmt(kb.skillR);
+    if (kb.mute) this.muteKeyLabel = fmt(kb.mute);
   }
 
 }

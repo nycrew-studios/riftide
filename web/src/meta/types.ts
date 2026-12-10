@@ -337,6 +337,8 @@ export interface KeybindMap {
   bag: string;
   fog: string;
   camera: string;
+  /** Opens the full tactical map (playtest item 9). */
+  map: string;
   mute: string;
 }
 

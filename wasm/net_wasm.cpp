@@ -7,6 +7,7 @@
 #include "net/event_ledger.h"
 #include "net/messages.h"
 #include "net/protocol.h"
+#include "net/team_ping.h"
 
 #include <nlohmann/json.hpp>
 
@@ -397,6 +398,33 @@ CC_EXPORT void cc_net_raid_close() {
 	g_ledger.reset();
 	g_bridge.reset();
 	g_synced_roster = false;
+	g_roster_snapshots = 0;
+	g_roster_seen.clear();
+}
+
+// Playtest item 9: a map location marked for the squad, in metres (net/team_ping.h carries decimetres).
+CC_EXPORT int cc_net_raid_team_ping(float x_m, float z_m) {
+	if (!g_session || !(x_m == x_m) || !(z_m == z_m)) {
+		return 0;
+	}
+	const float lim = static_cast<float>(net::kTeamPingMaxDm) / 10.0f;
+	if (x_m < -lim || x_m > lim || z_m < -lim || z_m > lim) {
+		return 0;
+	}
+	const auto dm = [](float m) { return static_cast<int32_t>(m >= 0 ? m * 10.0f + 0.5f : m * 10.0f - 0.5f); };
+	return g_session->send_team_ping(dm(x_m), dm(z_m)) ? 1 : 0;
+}
+
+// The teammates' pings since the last call: [{"actor","x","z"}] in metres.
+CC_EXPORT const char *cc_net_raid_team_pings_json() {
+	json out = json::array();
+	if (g_session) {
+		for (const net::TeamPing &p : g_session->take_team_pings()) {
+			out.push_back({{"actor", p.actor}, {"x", p.x_dm / 10.0}, {"z", p.z_dm / 10.0}});
+		}
+	}
+	g_net_json_buf = out.dump();
+	return g_net_json_buf.c_str();
 }
 
 CC_EXPORT int cc_net_raid_advance(

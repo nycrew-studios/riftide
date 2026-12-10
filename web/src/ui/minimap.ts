@@ -1,5 +1,6 @@
 import type { CompiledVisualManifest } from '../world/mapTypes';
 import type { ActorSnapshot, PlayerRosterEntry } from '../sim/types';
+import { buildLayoutSvg, computeMapLayout, mapToX, mapToY, type MapLayout } from './mapLayout';
 
 export interface MinimapPing {
   x: number;
@@ -35,9 +36,7 @@ export class TacticalMinimap {
   private manifest: CompiledVisualManifest;
   private readonly size: number;
   private readonly pad = 8;
-  private scale = 1;
-  private offsetX = 0;
-  private offsetZ = 0;
+  private layout: MapLayout = { size: 0, scale: 1, offsetX: 0, offsetZ: 0 };
   private readonly pings: MinimapPing[] = [];
   private accumDt = 1.0; // draw immediately on first visible frame
   private lastVisible = false;
@@ -81,15 +80,7 @@ export class TacticalMinimap {
   }
 
   private computeLayout(manifest: CompiledVisualManifest): void {
-    const b = manifest.bounds;
-    const spanX = Math.max(1, b.maxX - b.minX);
-    const spanZ = Math.max(1, b.maxZ - b.minZ);
-    const drawSpan = this.size - this.pad * 2;
-    this.scale = drawSpan / Math.max(spanX, spanZ);
-    const usedW = spanX * this.scale;
-    const usedH = spanZ * this.scale;
-    this.offsetX = (this.size - usedW) * 0.5 - b.minX * this.scale;
-    this.offsetZ = (this.size - usedH) * 0.5 - b.minZ * this.scale;
+    this.layout = computeMapLayout(manifest, this.size, this.pad);
   }
 
   setManifest(manifest: CompiledVisualManifest): void {
@@ -104,44 +95,15 @@ export class TacticalMinimap {
   }
 
   private toX(wx: number): number {
-    return wx * this.scale + this.offsetX;
+    return mapToX(this.layout, wx);
   }
 
   private toY(wz: number): number {
-    return wz * this.scale + this.offsetZ;
+    return mapToY(this.layout, wz);
   }
 
   private buildStaticSvg(): string {
-    const parts: string[] = [
-      `<rect x="0" y="0" width="${this.size}" height="${this.size}" fill="rgba(7,10,18,0.92)"/>`,
-    ];
-
-    for (const r of this.manifest.rooms) {
-      const x0 = this.toX(r.minX).toFixed(1);
-      const y0 = this.toY(r.minZ).toFixed(1);
-      const w = ((r.maxX - r.minX) * this.scale).toFixed(1);
-      const h = ((r.maxZ - r.minZ) * this.scale).toFixed(1);
-      parts.push(
-        `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="rgba(42,54,78,0.45)" stroke="rgba(130,155,195,0.28)" stroke-width="1"/>`
-      );
-    }
-
-    if (this.manifest.wallSegments.length > 0) {
-      let d = '';
-      for (const seg of this.manifest.wallSegments) {
-        d += `M${this.toX(seg.ax).toFixed(1)},${this.toY(seg.az).toFixed(1)}L${this.toX(seg.bx).toFixed(1)},${this.toY(seg.bz).toFixed(1)}`;
-      }
-      parts.push(`<path d="${d}" fill="none" stroke="rgba(218,186,128,0.72)" stroke-width="1.6"/>`);
-    }
-
-    for (const p of this.manifest.pillars) {
-      const cx = this.toX(p.x).toFixed(1);
-      const cy = this.toY(p.z).toFixed(1);
-      const rad = Math.max(1.2, p.radius * this.scale).toFixed(1);
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="${rad}" fill="rgba(218,186,128,0.55)"/>`);
-    }
-
-    return parts.join('');
+    return buildLayoutSvg(this.manifest, this.layout);
   }
 
   addPing(x: number, z: number, kind: MinimapPing['kind']): void {
@@ -155,6 +117,11 @@ export class TacticalMinimap {
       age: 0,
       duration: 4.0,
     });
+  }
+
+  /** The live squad pings (the full map draws the same ones). */
+  getPings(): readonly MinimapPing[] {
+    return this.pings;
   }
 
   clearPings(): void {

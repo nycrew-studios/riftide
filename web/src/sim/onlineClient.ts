@@ -1,4 +1,4 @@
-import type { FrameInput, NetRaidStatus, PlayerClassId, SimBridge } from './types';
+import type { FrameInput, NetRaidStatus, NetTeamPing, PlayerClassId, SimBridge } from './types';
 
 // Wire framing tags matching netcode/include/net/ws_transport.h
 const WS_TAG_RELIABLE = 0x00;
@@ -738,6 +738,20 @@ export class OnlineClient {
     }
     this.flushOutbound();
     return status;
+  }
+
+  /** Playtest item 9: marks a map spot (metres) for the squad. False outside a raid or when the session refuses. */
+  sendTeamPing(x: number, z: number): boolean {
+    if (!this.isInRaid() || !this.sim.netRaidTeamPing) return false;
+    const sent = this.sim.netRaidTeamPing(x, z);
+    if (sent) this.flushOutbound();
+    return sent;
+  }
+
+  /** The teammates' pings since the last call (relayed by the raid host). */
+  takeTeamPings(): NetTeamPing[] {
+    if (!this.isInRaid() || !this.sim.netRaidTakeTeamPings) return [];
+    return this.sim.netRaidTakeTeamPings();
   }
 
   disconnectRaidQuietly(): void {

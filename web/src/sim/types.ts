@@ -506,6 +506,13 @@ export interface NetCorrection {
   dyaw: number;
 }
 
+/** A teammate's map ping (playtest item 9), relayed by the raid host. */
+export interface NetTeamPing {
+  actor: number;
+  x: number;
+  z: number;
+}
+
 export interface NetRaidStatus {
   active: boolean;
   ready: boolean;
@@ -604,4 +611,8 @@ export interface SimBridge {
     raidAction?: { op: number; place: number; index: number; slot: number; seam: number; count: number } | null
   ): number;
   netRaidStatus?(): NetRaidStatus;
+  /** Marks a map spot (metres) for the squad; the raid host relays it to teammates only. */
+  netRaidTeamPing?(x: number, z: number): boolean;
+  /** Teammates' pings since the last call, oldest first. */
+  netRaidTakeTeamPings?(): NetTeamPing[];
 }

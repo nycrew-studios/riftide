@@ -1,5 +1,6 @@
 // The raid host (#677): see net/raid_host.h.
 #include "net/raid_host.h"
+#include "net/team_ping.h"
 
 #include "combat/command.h"
 #include "combat/defs.h"
@@ -522,9 +523,45 @@ void RaidHost::on_packet(PeerId id, Peer &peer, const NetEvent &event) {
 				world_->tick() >= static_cast<uint64_t>(peer.snapshot_tick) + config_.resync_after_ticks) {
 			send_snapshot(id, peer);
 		}
+	} else if (msg == MessageId::kTeamPing && peer.player >= 0) {
+		on_team_ping(peer, r, peer.heard_us);
 	} else {
 		++counters_.bad_packets;
 	}
+}
+
+// Playtest item 9: relays a map ping to the sender's living or spectating teammates; presentation only, so nothing
+// here touches the world. Free-for-all raids have no teammates, and pings closer together than kTeamPingMinGapUs drop.
+void RaidHost::on_team_ping(Peer &peer, ByteReader &r, int64_t now_us) {
+	TeamPing ping;
+	if (!decode_team_ping_request(r, ping)) {
+		++counters_.bad_packets;
+		return;
+	}
+	if (los_config_.solo_ffa || (peer.team_ping_us >= 0 && now_us - peer.team_ping_us < kTeamPingMinGapUs)) {
+		return;
+	}
+	peer.team_ping_us = now_us;
+	const size_t sender = static_cast<size_t>(peer.player);
+	if (sender >= roster_.players.size()) {
+		return;
+	}
+	ping.actor = static_cast<int32_t>(sender);
+	ByteWriter w;
+	if (!encode_team_ping_relay(ping, w)) {
+		return;
+	}
+	const int32_t team = roster_.players[sender].team;
+	for (auto &[other_id, other] : peers_) {
+		if (other.player < 0 || other.player == peer.player || other.close_us >= 0) {
+			continue;
+		}
+		const size_t p = static_cast<size_t>(other.player);
+		if (p < roster_.players.size() && roster_.players[p].team == team) {
+			transport_.send(other_id, kChannelReliable, w.data());
+		}
+	}
+	++counters_.team_pings;
 }
 
 void RaidHost::on_join(PeerId id, Peer &peer, ByteReader &r) {

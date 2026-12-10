@@ -20,6 +20,7 @@ import {
   type HeroInventoryInfo,
   type NetOutboundFrame,
   type NetRaidStatus,
+  type NetTeamPing,
   type PlayerClassId,
   type PlayerRosterEntry,
   type ProjectileSnapshot,
@@ -145,6 +146,8 @@ interface CombatCoreModule {
     count: number
   ): number;
   _cc_net_raid_status_json(): number;
+  _cc_net_raid_team_ping(xM: number, zM: number): number;
+  _cc_net_raid_team_pings_json(): number;
 }
 
 type ModuleFactory = (opts?: Record<string, unknown>) => Promise<CombatCoreModule>;
@@ -844,6 +847,15 @@ class WasmSimBridge implements SimBridge {
   netRaidStatus(): NetRaidStatus {
     const text = this.mod.UTF8ToString(this.mod._cc_net_raid_status_json());
     return JSON.parse(text) as NetRaidStatus;
+  }
+
+  netRaidTeamPing(x: number, z: number): boolean {
+    return this.mod._cc_net_raid_team_ping(x, z) !== 0;
+  }
+
+  netRaidTakeTeamPings(): NetTeamPing[] {
+    const text = this.mod.UTF8ToString(this.mod._cc_net_raid_team_pings_json());
+    return JSON.parse(text) as NetTeamPing[];
   }
 }
 

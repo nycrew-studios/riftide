@@ -15,6 +15,11 @@
 
 ## Change Log
 
+### 2026-12-10 — Portal Alerts Are Audio-Only; Layout-Only Maps with Squad Pings (Section 2, Extraction Portals)
+- **Before:** A triggered portal emitted a loud positional audio/minimap alert (`sound_m = 180m`); the minimap also marked portals, chests, loot piles, bodies, fights and sounds, and the audio alert never dropped below ~20% volume at any range.
+- **After:** The portal's charge alert is audio-only, falling off linearly to silence at `sound_m = 180m`; portals are never drawn on any map. The minimap and the new full map (`M`, mute moved to `N`) show map layout, your squad and squad pings only; clicking the full map pings that spot for your squad (relayed by the raid host to teammates only).
+- **Why:** Playtest feedback: a map that marks portals and loot removes the scouting and sound-reading the extraction contest depends on, and a volume floor made a distant portal sound near. Squad pings keep coordination without handing out intel.
+
 ### 2026-12-10 — 2-Stage Contested Extraction Portals & Planned Per-Class Passive/Stat Skill Trees (Sections 1, 2, 3.2, 3.4, 6.1, 7.2 & 10.1)
 
 #### 1. 2-Stage Contested Extraction Portals — *Arc Raiders* Style (Sections 2, 7.2 & 10.1)

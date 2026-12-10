@@ -29,6 +29,7 @@
 #include "net/protocol.h"
 #include "net/raid_host.h"
 #include "net/stats.h"
+#include "net/team_ping.h"
 #include "net/transport.h"
 
 #include "combat/events.h"
@@ -146,6 +147,11 @@ public:
 	// connection once that is delivered. The session is over: dropped() from now on. False before the raid's hello,
 	// after dropped(), or when the transport refuses.
 	bool quit();
+	// Marks a map location for the squad (net/team_ping.h): the host relays it to the teammates. False before the
+	// raid's hello, after dropped(), for a spot out of range, or when the transport refuses.
+	bool send_team_ping(int32_t x_dm, int32_t z_dm);
+	// The teammates' pings since the last call, oldest first (at most kMaxQueuedTeamPings are kept).
+	std::vector<TeamPing> take_team_pings();
 	// Once a rendered tick: section 4's five steps. Before ready() it only reads packets; after dropped(), nothing.
 	// Returns the ticks the present stepped: 0 (stalled, or shedding lead: `input`'s commands and raid action wait
 	// for the next tick stamped), 1, or 2 (gaining it: the second tick takes `input` without them). The start, by the first tick packet or a snapshot at or
@@ -266,6 +272,7 @@ private:
 	ClientCounters counters_;
 	std::vector<Desync> desyncs_;
 	std::vector<std::string> log_;
+	std::vector<TeamPing> team_pings_;
 	bool predicted_dirty_ = true;
 	std::array<uint64_t, kRecordRing> pred_tick_num_{};
 	std::array<uint64_t, kRecordRing> pred_tick_hash_{};

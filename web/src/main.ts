@@ -61,6 +61,7 @@ import { RaidHud } from './ui/hud';
 import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
+import { FullTacticalMap } from './ui/fullMap';
 import { parseMetaCatalog, playerClassToServer, serverClassToPlayer } from './meta/catalog';
 import { nextSpectateTarget } from './sim/spectate';
 import { mountMapDropdown } from './ui/mapDropdown';
@@ -1077,6 +1078,20 @@ async function bootstrap(): Promise<void> {
 
   const minimap = new TacticalMinimap(uiRoot, mapWorld.visualManifest, input.isTouchMode);
   mapWorld.attachMinimap(minimap);
+  // Playtest item 9: the full map (M); a click marks the spot on every squadmate's maps (the raid host relays it).
+  const sendSquadPing = (x: number, z: number) => {
+    minimap.addPing(x, z, 'team');
+    if (onlineClient.isInRaid()) onlineClient.sendTeamPing(x, z);
+    audio.play('ui_click', { volume: 0.8 });
+  };
+  const fullMap = new FullTacticalMap(uiRoot, sendSquadPing);
+  const setFullMapOpen = (on: boolean) => {
+    if (on) fullMap.setManifest(mapWorld.visualManifest);
+    fullMap.setOpen(on && phase === 'playing');
+  };
+  if (input.isTouchMode) {
+    minimap.element.addEventListener('click', () => setFullMapOpen(true));
+  }
 
   let switchingMap = false;
   const switchActiveMap = async (nextMap: MapId): Promise<void> => {
@@ -1416,6 +1431,11 @@ async function bootstrap(): Promise<void> {
         cameraTuner.setOpen(false);
         return;
       }
+      if (fullMap.isOpen()) {
+        e.preventDefault();
+        setFullMapOpen(false);
+        return;
+      }
       if (phase === 'playing') {
         e.preventDefault();
         if (closeInRaidDrawers()) {
@@ -1427,7 +1447,13 @@ async function bootstrap(): Promise<void> {
     }
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (e.code === 'KeyM' && phase === 'playing') {
+    const keybinds = metaBackend.getSnapshot().settings.keybinds;
+    if (e.code === keybinds.map && phase === 'playing' && !e.repeat) {
+      e.preventDefault();
+      setFullMapOpen(!fullMap.isOpen());
+      return;
+    }
+    if (e.code === keybinds.mute && phase === 'playing') {
       const next = !audio.isMuted();
       audio.setMuted(next);
       showBanner(next ? 'AUDIO · MUTED' : 'AUDIO · UNMUTED', 1.2);
@@ -2229,6 +2255,18 @@ async function bootstrap(): Promise<void> {
       botNameplates.clear();
     }
 
+    // Teammates' pings (relayed by the raid host), then the maps.
+    for (const p of onlineClient.takeTeamPings()) {
+      minimap.addPing(p.x, p.z, 'team');
+    }
+    if (phase !== 'playing' && fullMap.isOpen()) setFullMapOpen(false);
+    fullMap.update(dt, elapsed, {
+      hero,
+      heroTeam,
+      aimYaw: input.getAimYaw(),
+      players: cachedPlayers,
+      pings: minimap.getPings(),
+    });
     // Update tactical minimap
     minimap.update(dt, elapsed, {
       visible: phase === 'playing',

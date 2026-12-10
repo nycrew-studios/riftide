@@ -89,6 +89,20 @@ bool ClientSession::quit() {
 	return true;
 }
 
+bool ClientSession::send_team_ping(int32_t x_dm, int32_t z_dm) {
+	ByteWriter w;
+	if (!joined_ || dropped_ || !encode_team_ping_request(TeamPing{-1, x_dm, z_dm}, w)) {
+		return false;
+	}
+	return send(kChannelReliable, w.data());
+}
+
+std::vector<TeamPing> ClientSession::take_team_pings() {
+	std::vector<TeamPing> out;
+	out.swap(team_pings_);
+	return out;
+}
+
 bool ClientSession::loaded() {
 	if (!ready_ || loaded_sent_) {
 		return false;
@@ -329,6 +343,16 @@ void ClientSession::on_packet(const NetEvent &event) {
 		on_snapshot(r);
 	} else if (id == MessageId::kResult && joined_) {
 		// Server result packets arrive on lobby/close; ignore cleanly if also seen on raid WS.
+	} else if (id == MessageId::kTeamPing && joined_) {
+		TeamPing ping;
+		if (!decode_team_ping_relay(r, ping)) {
+			++counters_.bad_packets;
+		} else {
+			if (team_pings_.size() >= kMaxQueuedTeamPings) {
+				team_pings_.erase(team_pings_.begin());
+			}
+			team_pings_.push_back(ping);
+		}
 	} else {
 		++counters_.bad_packets;
 	}

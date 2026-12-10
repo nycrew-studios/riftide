@@ -1163,6 +1163,88 @@ canvas {
   padding: 4px 5px 5px;
 }
 
+/* Touch: tap the minimap to open the full map (playtest item 9). */
+.minimap-panel.touch {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Playtest item 9: the full tactical map (M) with click-to-ping. */
+.full-map-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 6, 12, 0.62);
+  z-index: 40;
+}
+
+.full-map-overlay.hidden {
+  display: none;
+}
+
+.full-map-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  max-width: calc(100vw - 32px);
+}
+
+.full-map-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+}
+
+.full-map-title {
+  color: var(--gold);
+}
+
+.full-map-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.full-map-close {
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 8px;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid rgba(130, 155, 195, 0.35);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.full-map-close:hover {
+  color: var(--gold);
+}
+
+.full-map-canvas {
+  width: min(84vh, calc(100vw - 56px));
+  height: min(84vh, calc(100vw - 56px));
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.full-map-name {
+  font: 700 18px system-ui, sans-serif;
+  fill: #cfe8dc;
+  paint-order: stroke;
+  stroke: #090b12;
+  stroke-width: 4px;
+}
+
 .minimap-label {
   display: flex;
   justify-content: space-between;

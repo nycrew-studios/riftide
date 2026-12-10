@@ -122,6 +122,7 @@ struct RaidCounters {
 	uint64_t refused_tickets = 0; // a join with an unknown or used ticket
 	uint64_t rejoins = 0;         // a join that took a player back into the raid (#689)
 	uint64_t late_results = 0;    // a join answered with the player's result (#689)
+	uint64_t team_pings = 0;      // team pings relayed (each counted once, however many teammates)
 	uint64_t quits = 0;           // a kQuit taken: a player left on purpose (#1536)
 	uint64_t queue_full = 0;      // the oldest of kMaxQueuedInputs waiting input packets, dropped for a new one
 	uint64_t not_applied = 0;     // records the world refused (the same refusal on every client)
@@ -247,6 +248,7 @@ private:
 		bool view_change_pending = false; // a reveal or hide not yet carried by a snapshot (culled mode)
 		std::array<uint8_t, combat::kSeams> last_seam_phase{};
 		bool has_seam_phase = false;
+		int64_t team_ping_us = -1; // its last team ping relayed
 	};
 	struct CulledSnapshotScratch;
 	// A roster player's raid, beside its actor (the same index).
@@ -263,6 +265,7 @@ private:
 	void on_event(const NetEvent &event, int64_t now_us);
 	void on_packet(PeerId id, Peer &peer, const NetEvent &event);
 	void on_join(PeerId id, Peer &peer, ByteReader &r);
+	void on_team_ping(Peer &peer, ByteReader &r, int64_t now_us);
 	void send_late_result(PeerId id, Peer &peer, size_t player);
 	void replace_peer(PeerId id, size_t player);
 	void take_inputs(Peer &peer); // a watcher's acks only (#927)

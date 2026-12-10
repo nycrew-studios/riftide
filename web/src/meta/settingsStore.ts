@@ -46,7 +46,8 @@ export const DEFAULT_KEYBINDS: KeybindMap = {
   bag: 'Tab',
   fog: 'KeyV',
   camera: 'KeyC',
-  mute: 'KeyM',
+  map: 'KeyM',
+  mute: 'KeyN',
 };
 
 export const KEYBIND_LABELS: Array<{ key: keyof KeybindMap; label: string }> = [
@@ -66,6 +67,7 @@ export const KEYBIND_LABELS: Array<{ key: keyof KeybindMap; label: string }> = [
   { key: 'bag', label: 'Toggle Gear & Pack' },
   { key: 'fog', label: 'Toggle Fog of War' },
   { key: 'camera', label: 'Camera Tuner' },
+  { key: 'map', label: 'Full Map / Ping' },
   { key: 'mute', label: 'Mute Audio' },
 ];
 
@@ -103,6 +105,17 @@ export function createDefaultSettings(): Epic11UserSettings {
   };
 }
 
+/**
+ * Playtest item 9: M opens the full map, so mute moved to N. A saved set from before has mute on M and no map key:
+ * it takes the new defaults for both rather than two actions on one key.
+ */
+function migrateKeybinds(merged: KeybindMap, saved: Partial<KeybindMap> | undefined): KeybindMap {
+  if (saved && saved.map === undefined && merged.mute === merged.map) {
+    merged.mute = DEFAULT_KEYBINDS.mute;
+  }
+  return merged;
+}
+
 export function mergeSettings(
   base: UserSettings,
   patch: Partial<Epic11UserSettings>
@@ -115,7 +128,7 @@ export function mergeSettings(
       patch.controlScheme === 'wasd' || patch.controlScheme === 'moba'
         ? patch.controlScheme
         : base.controlScheme,
-    keybinds: { ...base.keybinds, ...(patch.keybinds ?? {}) },
+    keybinds: migrateKeybinds({ ...base.keybinds, ...(patch.keybinds ?? {}) }, patch.keybinds),
     audio: { ...base.audio, ...(patch.audio ?? {}) },
     graphics: { ...base.graphics, ...(patch.graphics ?? {}) },
     accessibility: { ...base.accessibility, ...(patch.accessibility ?? {}) },

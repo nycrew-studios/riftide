@@ -15,7 +15,8 @@ SERVER_BIN="${SERVER_BIN:-$REPO_ROOT/build/net/combat_server}"
 JOIN_CODE="${JOIN_CODE:-}"
 QUEUE_WAIT_S="${QUEUE_WAIT_S:-8}"
 DEV_MODE="${DEV_MODE:-0}"
-LOS_CULLING="${LOS_CULLING:-1}"
+# Off during playtests (2026-12-10): full snapshots, hash-checked lockstep. Set LOS_CULLING=1 to redact again.
+LOS_CULLING="${LOS_CULLING:-0}"
 
 if [[ ! -x "$SERVER_BIN" ]]; then
   echo "[riftide] Building combat_server..."

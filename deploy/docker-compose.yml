@@ -16,7 +16,7 @@ services:
       LOBBY_PORT: "27015"
       BIND_HOST: "127.0.0.1"
       DATA_DIR: "/data"
-      LOS_CULLING: "${LOS_CULLING:-1}"
+      LOS_CULLING: "${LOS_CULLING:-0}" # off during playtests; 1 turns server-side LOS culling back on
       RAID_PORT_MIN: "${RAID_PORT_MIN:-27016}"
       RAID_PORT_MAX: "${RAID_PORT_MAX:-27031}"
       JOIN_CODE: "${RIFTIDE_JOIN_CODE:-}"

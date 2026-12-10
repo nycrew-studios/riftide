@@ -15,7 +15,8 @@ Environment=PORT=8080
 Environment=LOBBY_PORT=27015
 Environment=BIND_HOST=127.0.0.1
 Environment=DATA_DIR=/var/lib/riftide
-Environment=LOS_CULLING=1
+# Off during playtests (2026-12-10); set to 1 to turn server-side LOS culling back on.
+Environment=LOS_CULLING=0
 ExecStart=/opt/riftide/deploy/start-online.sh
 # Reload triggers graceful SIGUSR1 raid-drain without killing active raids
 ExecReload=/bin/kill -USR1 $MAINPID

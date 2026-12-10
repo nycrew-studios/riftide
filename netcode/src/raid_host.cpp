@@ -3,6 +3,7 @@
 
 #include "combat/command.h"
 #include "combat/defs.h"
+#include "combat/gadgets.h"
 #include "combat/recording.h"
 
 #include <algorithm>
@@ -71,6 +72,26 @@ bool is_world_record_visible(
 		return world.line_clear(from.x, from.y, from.z, target_pt.x, target_pt.y, target_pt.z, cfg.los_ray_radius_m, blocked);
 	}
 	return false;
+}
+
+LosCullingConfig effective_los_config(const combat::World &world, const LosCullingConfig &base) {
+	const combat::RaidState &raid = world.raid_state();
+	if (raid.gadgets_ever == 0) {
+		return base;
+	}
+	LosCullingConfig eff = base;
+	for (int i = 0; i < combat::kMaxGadgets; ++i) {
+		const combat::GadgetZone &g = raid.gadgets[i];
+		if (g.active == 0) {
+			continue;
+		}
+		if (g.kind == combat::GADGET_VISION_FLARE) {
+			eff.flares.push_back(FlareRevealZone{g.x, g.y, g.z, g.radius, g.owner_team});
+		} else if (g.kind == combat::GADGET_SMOKE_VIAL) {
+			eff.smokes.push_back(SmokeCloudZone{g.x, g.y, g.z, g.radius, combat::kSmokeCylinderHeightM});
+		}
+	}
+	return eff;
 }
 #endif
 
@@ -674,8 +695,9 @@ void RaidHost::send_ticks() {
 #ifndef __EMSCRIPTEN__
 		PeerVisibility vis;
 		bool use_culling = config_.los_culling;
+		const LosCullingConfig eff_los = use_culling ? effective_los_config(*world_, los_config_) : LosCullingConfig{};
 		if (use_culling) {
-			compute_peer_visibility(*world_, peer.player, los_config_, vis);
+			compute_peer_visibility(*world_, peer.player, eff_los, vis);
 			const bool newly_revealed = !peer.has_visibility || visibility_has_new_reveals(peer.last_visibility, vis);
 			if (newly_revealed || confirmed - peer.base > config_.resync_after_ticks) {
 				if (newly_revealed && peer.has_visibility) {
@@ -708,7 +730,7 @@ void RaidHost::send_ticks() {
 #ifndef __EMSCRIPTEN__
 			if (use_culling) {
 				for (const WorldRecord &wr : log.world) {
-					if (is_world_record_visible(*world_, vis, los_config_, wr)) {
+					if (is_world_record_visible(*world_, vis, eff_los, wr)) {
 						p.world.push_back(wr);
 					}
 				}
@@ -760,11 +782,12 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 	write_id(w, MessageId::kSnapshot);
 #ifndef __EMSCRIPTEN__
 	if (config_.los_culling) {
+		const LosCullingConfig eff_los = effective_los_config(*world_, los_config_);
 		PeerVisibility vis;
 		if (precomputed_vis != nullptr) {
 			vis = *precomputed_vis;
 		} else {
-			compute_peer_visibility(*world_, peer.player, los_config_, vis);
+			compute_peer_visibility(*world_, peer.player, eff_los, vis);
 		}
 		if (!cull_scratch_) {
 			cull_scratch_ = std::make_unique<CulledSnapshotScratch>();
@@ -795,7 +818,7 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 		if (su_ptr) {
 			sc.statuses = *su_ptr;
 		}
-		redact_snapshot_for_peer(*world_, vis, los_config_, sc.state, sc.raid, sc.down, sc.drops, sc.search,
+		redact_snapshot_for_peer(*world_, vis, eff_los, sc.state, sc.raid, sc.down, sc.drops, sc.search,
 				st_ptr ? &sc.storeys : nullptr, bt_ptr ? &sc.bots : nullptr, ar_ptr ? &sc.archer : nullptr,
 				wa_ptr ? &sc.wander : nullptr, su_ptr ? &sc.statuses : nullptr);
 		encode_snapshot(sc.state, sc.raid, sc.down, sc.drops, sc.search, w,

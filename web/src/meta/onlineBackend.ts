@@ -309,10 +309,11 @@ export class HybridMetaBackend implements MetaBackend {
     return this.local.leaveSquad();
   }
 
-  setQueueReady(ready: boolean): MetaActionResult {
+  setQueueReady(ready: boolean, presetOverride?: string): MetaActionResult {
     if (this.isOnlineConnected()) {
       const snap = this.getSnapshot();
-      return { ok: this.online!.setReady(ready, snap.fillSquad, snap.activeMap) };
+      const preset = presetOverride && presetOverride.trim() ? presetOverride.trim() : snap.activeMap;
+      return { ok: this.online!.setReady(ready, snap.fillSquad, preset) };
     }
     return this.local.setQueueReady(ready);
   }

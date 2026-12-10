@@ -170,7 +170,7 @@ export function createFogOfWar(
   function updateVisibility(
     dt: number,
     elapsed: number,
-    sim: Pick<SimBridge, 'lineClear'>,
+    sim: Pick<SimBridge, 'lineClear'> & Partial<Pick<SimBridge, 'sightClearWithGadgets' | 'isActorRevealedByFlare'>>,
     hero: ActorSnapshot,
     aimYaw: number,
     actors: readonly ActorSnapshot[],
@@ -214,13 +214,19 @@ export function createFogOfWar(
       const dz = actor.z - hero.z;
       const dist = Math.hypot(dx, dz);
 
+      const flareRevealed = sim.isActorRevealedByFlare?.(actor.id, hero.team) ?? false;
       const los =
         dist < 0.6 ||
-        sim.lineClear(hero.x, 1.1, hero.z, actor.x, 1.1, actor.z, 0.15);
+        flareRevealed ||
+        (sim.sightClearWithGadgets
+          ? sim.sightClearWithGadgets(hero.x, 1.1, hero.z, actor.x, 1.1, actor.z, 0.15)
+          : sim.lineClear(hero.x, 1.1, hero.z, actor.x, 1.1, actor.z, 0.15));
       actorLos.set(actor.id, los);
 
       let targetVis = 1.0;
-      if (torchFog) {
+      if (flareRevealed) {
+        targetVis = 1.0;
+      } else if (torchFog) {
         if (!los) {
           targetVis = 0.0;
         } else if (dist <= ambientAuraRadius) {

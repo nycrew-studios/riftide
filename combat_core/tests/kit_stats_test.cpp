@@ -45,7 +45,7 @@ TEST(KitStats, ThePreviewIsWhatTheRaidDerives) {
 	EXPECT_EQ(k.guard_permille, 0);
 	EXPECT_EQ(k.carry.carried_g, 14800) << "1500 + 1000 + 10000 + 800 + 1500";
 	EXPECT_EQ(k.carry.bulk_points, 0) << "universal armor has zero bulk penalty";
-	EXPECT_NEAR(k.run_mps, 4.43f, 0.0001f) << "no bulk penalty under universal armor";
+	EXPECT_NEAR(k.run_mps, 6.40f, 0.0001f) << "no bulk penalty under universal armor";
 	EXPECT_EQ(k.max_hp, 1000);
 
 	ASSERT_EQ(w.spawn("player", -1, lo), P) << w.last_error();

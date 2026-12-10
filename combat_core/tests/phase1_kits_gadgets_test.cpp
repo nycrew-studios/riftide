@@ -26,7 +26,13 @@ json gadget_arena(bool with_wall = false) {
 											json{{"x", -35}, {"z", 0}}})}}},
 	};
 	if (with_wall) {
-		j["walls"] = json::array({json{{"a", {-8.0, -3.0}}, {"b", {8.0, -3.0}}, {"height", 4.0}, {"thickness", 1.0}}});
+		j["walls"] = json::array({json{
+				{"points", json::array({json::array({-8.0, -3.0}), json::array({8.0, -3.0})})},
+				{"closed", false},
+				{"radius", 0.4},
+				{"blocks_hits", true},
+				{"top_y", 2.4},
+		}});
 	}
 	return j;
 }
@@ -79,18 +85,23 @@ TEST(Phase1KitsGadgets, AllThreeClassesHaveUnlockedLevel1MobaKitsAndRmbHeavyNoGu
 
 		// Press legacy CMD_GUARD / CMD_HEAVY slot 1: must execute Heavy Attack, never guard mitigation.
 		press(w, hero, CMD_HEAVY);
-		const std::vector<Event> ev = steps(w, 45);
+		std::vector<Event> ev = steps(w, 8);
+		press(w, hero, CMD_HEAVY_RELEASE);
+		std::vector<Event> rel = steps(w, 45);
+		ev.insert(ev.end(), rel.begin(), rel.end());
 		EXPECT_EQ(count(ev, EV_BLOCKED), 0);
 		EXPECT_EQ(count(ev, EV_GUARD_BREAK), 0);
 		EXPECT_EQ(actor(w, hero).held & HELD_GUARD, 0);
 		EXPECT_GE(count(ev, EV_MOVE_START, hero), 1);
 
-		// All Q/E/R skills trigger cleanly without unlocks.
+		// Allow full heavy recovery, then verify all Q/E/R skills trigger cleanly without unlocks.
+		steps(w, 60);
 		for (int skill_cmd : {CMD_SKILL_Q, CMD_SKILL_E, CMD_SKILL_R}) {
+			set_stamina(w, hero, w.stamina_max_of(hero));
 			press(w, hero, skill_cmd);
 			const std::vector<Event> sev = steps(w, 12);
 			EXPECT_GE(count(sev, EV_MOVE_START, hero), 1) << "cmd=" << skill_cmd;
-			steps(w, 45);
+			steps(w, 120);
 		}
 	}
 }

@@ -294,12 +294,18 @@ export class InventoryTabView {
         });
       }
     }
+    const beltSlots = [0, 1, 2, 3].map((i) => {
+      const slot = `utility_${i + 1}` as WornSlotName;
+      return { loc: `worn:${slot}`, label: `BELT ${i + 1}`, tile: wornTiles[slot] };
+    });
     dollCard.append(
       createPaperDoll({
         classId: snap.save.classId,
         skinId: resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins),
         tiles: wornTiles,
         compact: true,
+        mode: 'raid_phase1',
+        beltSlots,
         callbacks: {
           tooltip: this.tooltip,
           onClick: (t, ev) => this.handleTileClick(t, ev),

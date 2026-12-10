@@ -238,96 +238,67 @@ export interface PaperDollOptions {
  */
 export function createPaperDoll(opts: PaperDollOptions): HTMLElement {
   const wrap = document.createElement('div');
-  wrap.className = `paper-doll${opts.compact ? ' compact' : ''}${opts.mode === 'raid_phase1' ? ' phase1-layout' : ''}`;
+  wrap.className = `paper-doll phase1-layout${opts.compact ? ' compact' : ''}`;
 
   const makeSlot = (slot: WornSlotName, customLabel?: string): HTMLElement => {
-    const disabled = opts.mode !== 'raid_phase1' && slot === 'shield' && opts.classId !== 'archer';
     const tile: GridTileData = opts.tiles[slot] ?? {
       loc: `worn:${slot}`,
       empty: true,
-      slotLabel: customLabel ?? (slot === 'shield' ? (opts.classId === 'archer' ? 'Quiver' : '2H / —') : WORN_SLOT_LABELS[slot]),
-      disabled,
+      slotLabel: customLabel ?? WORN_SLOT_LABELS[slot],
     };
-    if (disabled) {
-      tile.disabled = true;
-      tile.slotLabel = opts.classId === 'sword' ? '2H Locked' : '—';
-    } else if (tile.empty && !tile.slotLabel) {
+    if (tile.empty && !tile.slotLabel) {
       tile.slotLabel = customLabel ?? WORN_SLOT_LABELS[slot];
     }
     const cell = document.createElement('div');
     cell.className = 'doll-slot';
     const lbl = document.createElement('div');
     lbl.className = 'doll-slot-lbl';
-    lbl.textContent = customLabel ?? (slot === 'shield' ? (opts.classId === 'archer' ? 'QUIVER' : 'OFFHAND') : WORN_SLOT_LABELS[slot].toUpperCase());
+    lbl.textContent = customLabel ?? WORN_SLOT_LABELS[slot].toUpperCase();
     cell.append(lbl, createItemTile(tile, opts.callbacks));
     return cell;
   };
 
-  if (opts.mode === 'raid_phase1') {
-    const clsName = opts.classId === 'sword' ? 'SWORDMASTER' : opts.classId === 'archer' ? 'RANGER' : 'MAGE';
-    const headBand = document.createElement('div');
-    headBand.className = 'phase1-doll-head';
-    headBand.innerHTML = `<span class="phase1-crest">${renderHeroCrestSvg(opts.classId, opts.skinId, 28)}</span><div><div class="doll-fig-cls">${clsName}</div><div class="doll-fig-note">1 Weapon · 4 Universal Armor · 4 Belt</div></div>`;
-
-    const secWeaponArmor = document.createElement('div');
-    secWeaponArmor.className = 'phase1-gear-row';
-    secWeaponArmor.append(
-      makeSlot('weapon', 'WEAPON'),
-      makeSlot('head', 'HEAD'),
-      makeSlot('body', 'BODY'),
-      makeSlot('hands', 'HANDS'),
-      makeSlot('feet', 'FEET')
-    );
-
-    const beltRow = document.createElement('div');
-    beltRow.className = 'phase1-belt-row';
-    const beltTitle = document.createElement('div');
-    beltTitle.className = 'phase1-belt-title';
-    beltTitle.textContent = 'TACTICAL BELT (4 SLOTS · FLARES / VIALS / TONICS)';
-    const beltGrid = document.createElement('div');
-    beltGrid.className = 'phase1-belt-slots';
-    const slots: BeltSlotSpec[] =
-      opts.beltSlots ?? [0, 1, 2, 3].map((i): BeltSlotSpec => ({ loc: `worn:utility_${i + 1}`, label: `BELT ${i + 1}` }));
-    for (const bs of slots.slice(0, 4)) {
-      const tile: GridTileData = bs.tile ?? { loc: bs.loc, empty: true, slotLabel: bs.label };
-      const cell = document.createElement('div');
-      cell.className = 'doll-slot belt-slot';
-      const lbl = document.createElement('div');
-      lbl.className = 'doll-slot-lbl';
-      lbl.textContent = bs.label;
-      cell.append(lbl, createItemTile(tile, opts.callbacks));
-      beltGrid.append(cell);
-    }
-    beltRow.append(beltTitle, beltGrid);
-
-    wrap.append(headBand, secWeaponArmor, beltRow);
-    return wrap;
-  }
-
-  const leftCol = document.createElement('div');
-  leftCol.className = 'doll-col';
-  leftCol.append(makeSlot('weapon'), makeSlot('head'), makeSlot('body'), makeSlot('legs'), makeSlot('feet'));
-
-  const midCol = document.createElement('div');
-  midCol.className = 'doll-mid';
   const clsName = opts.classId === 'sword' ? 'SWORDMASTER' : opts.classId === 'archer' ? 'RANGER' : 'MAGE';
-  const silhouette = document.createElement('div');
-  silhouette.className = 'doll-figure';
-  silhouette.innerHTML = `
-    <div class="doll-fig-icon">${renderHeroCrestSvg(opts.classId, opts.skinId, opts.compact ? 68 : 82)}</div>
-    <div class="doll-fig-cls">${clsName}</div>
-    <div class="doll-fig-note">Weapon swaps 3D rig<br/>Armour drives stats</div>
-  `;
-  const midRow = document.createElement('div');
-  midRow.className = 'doll-mid-slots';
-  midRow.append(makeSlot('back'), makeSlot('necklace'));
-  midCol.append(silhouette, midRow);
+  const headBand = document.createElement('div');
+  headBand.className = 'phase1-doll-head';
+  headBand.innerHTML = `<span class="phase1-crest">${renderHeroCrestSvg(opts.classId, opts.skinId, opts.compact ? 28 : 34)}</span><div><div class="doll-fig-cls">${clsName}</div><div class="doll-fig-note">1 Weapon · 4 Universal Armor · 4 Belt</div></div>`;
 
-  const rightCol = document.createElement('div');
-  rightCol.className = 'doll-col';
-  rightCol.append(makeSlot('shield'), makeSlot('hands'), makeSlot('ring'), makeSlot('ring_2'));
+  const secWeaponArmor = document.createElement('div');
+  secWeaponArmor.className = 'phase1-gear-row';
+  secWeaponArmor.append(
+    makeSlot('weapon', 'WEAPON'),
+    makeSlot('head', 'HEAD'),
+    makeSlot('body', 'BODY'),
+    makeSlot('hands', 'HANDS'),
+    makeSlot('feet', 'FEET')
+  );
 
-  wrap.append(leftCol, midCol, rightCol);
+  const beltRow = document.createElement('div');
+  beltRow.className = 'phase1-belt-row';
+  const beltTitle = document.createElement('div');
+  beltTitle.className = 'phase1-belt-title';
+  beltTitle.textContent = 'TACTICAL BELT (4 SLOTS · FLARES / VIALS / TONICS)';
+  const beltGrid = document.createElement('div');
+  beltGrid.className = 'phase1-belt-slots';
+  const slots: BeltSlotSpec[] =
+    opts.beltSlots ??
+    [0, 1, 2, 3].map((i): BeltSlotSpec => {
+      const key = `utility_${i + 1}` as WornSlotName;
+      return { loc: `worn:${key}`, label: `BELT ${i + 1}`, tile: opts.tiles[key] };
+    });
+  for (const bs of slots.slice(0, 4)) {
+    const tile: GridTileData = bs.tile ?? { loc: bs.loc, empty: true, slotLabel: bs.label };
+    const cell = document.createElement('div');
+    cell.className = 'doll-slot belt-slot';
+    const lbl = document.createElement('div');
+    lbl.className = 'doll-slot-lbl';
+    lbl.textContent = bs.label;
+    cell.append(lbl, createItemTile(tile, opts.callbacks));
+    beltGrid.append(cell);
+  }
+  beltRow.append(beltTitle, beltGrid);
+
+  wrap.append(headBand, secWeaponArmor, beltRow);
   return wrap;
 }
 

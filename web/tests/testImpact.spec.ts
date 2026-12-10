@@ -71,7 +71,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(plan.compileAndCheckMaps).toBe(true);
     expect(plan.needsWasmBinary).toBe(true);
     expect(plan.pureVitestFiles).toEqual(['tests/mapEditor.spec.ts']);
-    expect(plan.wasmVitestFiles).toEqual(['tests/map.spec.ts', 'tests/raidPacing.spec.ts']);
+    expect(plan.wasmVitestFiles).toEqual(['tests/epic11_hud_queues.spec.ts', 'tests/map.spec.ts', 'tests/raidPacing.spec.ts']);
     expect(plan.runNetcodeCtest).toBe(false);
     expect(plan.needsCombatServerBinary).toBe(false);
   });
@@ -83,6 +83,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(netPlan.verifyWasmDeterminism).toBe(false);
     expect(netPlan.wasmVitestFiles).toEqual([
       'tests/epic5_meta.spec.ts',
+      'tests/epic9_economy_roster.spec.ts',
       'tests/epics3_4.spec.ts',
       'tests/supabase_auth.spec.ts',
     ]);
@@ -92,6 +93,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(gatewayPlan.needsCombatServerBinary).toBe(true);
     expect(gatewayPlan.wasmVitestFiles).toEqual([
       'tests/epic5_meta.spec.ts',
+      'tests/epic9_economy_roster.spec.ts',
       'tests/epics3_4.spec.ts',
       'tests/supabase_auth.spec.ts',
     ]);
@@ -114,7 +116,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(corePlan.forceRebuildWasm).toBe(true);
     expect(corePlan.runNetcodeCtest).toBe(true);
     expect(corePlan.verifyWasmDeterminism).toBe(true);
-    expect(corePlan.wasmVitestFiles.length).toBe(9);
+    expect(corePlan.wasmVitestFiles.length).toBe(11);
   });
 
   it('keeps web/package.json changes scoped to web builds & tests without C++ netcode ctest or Python GLBs', () => {

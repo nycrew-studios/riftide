@@ -106,7 +106,7 @@ const MIME_TYPES = {
   '.ogg': 'audio/ogg',
   '.ico': 'image/x-icon',
 };
-const MAPS = ['sunken_vault', 'citadel_grounds', 'rupture_camp', 'rupture_valley', 'rupture_reaches'];
+const MAPS = ['sunken_vault', 'citadel_grounds', 'rupture_camp', 'rupture_valley', 'rupture_reaches', 'obsidian_citadel'];
 
 function probeTcp(host, port, timeoutMs = 1500) {
   return new Promise((resolve) => {

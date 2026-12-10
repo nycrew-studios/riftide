@@ -292,10 +292,12 @@ export function localMoveSlot(ctx: LocalInvContext, fromLoc: string, toLoc: stri
     }
   }
   if (toParsed.place === 'worn') {
+    if (src.count > 1) return ctx.fail('A worn slot holds one: split the stack first.');
     const chk = canEquipInSlot(ctx.catalog, src.id, toParsed.slot!, ctx.state.save.classId);
     if (!chk.ok) return ctx.fail(chk.reason ?? 'Cannot equip in that slot.');
   }
   if (fromParsed.place === 'worn' && dst) {
+    if (dst.count > 1) return ctx.fail('A worn slot holds one: split the stack first.');
     const chk = canEquipInSlot(ctx.catalog, dst.id, fromParsed.slot!, ctx.state.save.classId);
     if (!chk.ok) return ctx.fail(chk.reason ?? 'Cannot swap into worn slot.');
   }
@@ -358,8 +360,11 @@ export function localQuickMove(ctx: LocalInvContext, loc: string): MetaActionRes
   const def = ctx.catalog.items.get(src.id);
 
   if (parsed.place === 'stash') {
-    if (def && def.slot !== 'none' && def.slot !== 'utility' && def.slot !== 'belt') {
-      const candidates: WornSlotName[] = def.slot === 'ring' ? ['ring', 'ring_2'] : [def.slot as WornSlotName];
+    if (def && def.slot !== 'none' && src.count === 1) {
+      const candidates: WornSlotName[] =
+        def.slot === 'utility' || def.slot === 'belt'
+          ? ['utility_1', 'utility_2', 'utility_3', 'utility_4']
+          : [def.slot as WornSlotName];
       for (const ws of candidates) {
         if (WORN_SLOT_ORDER.includes(ws) && canEquipInSlot(ctx.catalog, src.id, ws, ctx.state.save.classId).ok && !ctx.state.save.worn[ws]) {
           return localMoveSlot(ctx, loc, `worn:${ws}`);

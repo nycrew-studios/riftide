@@ -54,11 +54,24 @@ export const MAP_DEFS: MapDef[] = [
   {
     id: 'rupture_valley',
     name: 'Rupture Valley',
-    subtitle: '220m × 220m Macro Frontier · 12 Camps',
-    tierLabel: 'T1–T4 · Macro PvEvP',
+    subtitle: '220m × 220m Macro Frontier · 8 POIs',
+    tierLabel: 'T1–T4 · Frontier PvEvP',
     recommendedGear: 'Any (Open Entry)',
-    extractNote: '3 Central Rifts · 20m Raid · Unlocks @ 5:00',
-    description: 'Twelve perimeter camps (Trios yards + Solo billets) on a Rim Road, Bell Chapels, Hollow Groves and Watchtowers in the mid ring, and three Rift Plazas wrapped around the Bellwarden\'s Rupture Heart. Docs: docs/maps/rupture_valley.md.',
+    extractNote: 'Staggered Rifts · 12–15m Raid · Frontier Bot-Fill',
+    description: 'Macro Frontier map with perimeter spawns, Watchtowers, Chapels, Hollow Groves, and staggered Extraction Rifts around Rupture Heart.',
+    allowBotFill: true,
+  },
+  {
+    id: 'obsidian_citadel',
+    name: 'Obsidian Citadel',
+    subtitle: '240m × 240m High-Risk Fortress · 8 POIs',
+    tierLabel: 'T3–T5 · High-Risk PvPvE',
+    recommendedGear: 'Any (Open Entry · Verified Raider)',
+    extractNote: 'Staggered Rifts · 12–15m Raid · No Bot-Fill',
+    description: 'High-Risk fortress for Verified Raiders. Human Solos (12p) and Trios (4–5×3) collide across outer bastions, Bell Sanctum, and staggered Extraction Rifts.',
+    highRisk: true,
+    verifiedRaiderRequired: true,
+    allowBotFill: false,
   },
   {
     id: 'rupture_reaches',
@@ -68,6 +81,7 @@ export const MAP_DEFS: MapDef[] = [
     recommendedGear: 'Any (Open Entry)',
     extractNote: '3 Central Rifts · 20m Raid · Unlocks @ 5:00',
     description: 'The paced variant of Rupture Valley: 24 private switchback Spawn Pockets (each with its own guard and cache) open onto Muster Lanes, so no rival can reach your spawn in under ~25 s and you can loot your home pocket before anyone arrives. Docs: docs/maps/rupture_reaches.md.',
+    allowBotFill: true,
   },
 ];
 
@@ -91,6 +105,9 @@ function parseJsonString<T>(raw: unknown, fallback: T): T {
     return fallback;
   }
 }
+
+const isRetiredShield = (id: string, def?: ItemDef): boolean =>
+  Boolean(def && !def.quiver && (def.slot === 'shield' || /(?:^|_)(?:shield|buckler|heater)$/.test(id)));
 
 export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
   const bundle = JSON.parse(posesBundleJson) as Record<string, unknown>;
@@ -226,7 +243,7 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     const filteredStock = rawStock.filter((id) => {
       const def = items.get(id);
       if (!def) return false;
-      if (def.slot === 'shield' && !def.quiver) return false;
+      if (isRetiredShield(id, def)) return false;
       return true;
     });
     const rawBarter = Array.isArray(m.barter) ? (m.barter as BarterDef[]) : [];
@@ -448,8 +465,8 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
         : Array.isArray(raw.starting_kit)
           ? (raw.starting_kit as string[])
           : cid === 'archer'
-            ? ['archer_bow', 'issue_quiver']
-            : ['wizard_staff'];
+            ? ['delvers_shortbow']
+            : ['lampwood_staff'];
     classes[cid] = {
       id: cid,
       playerClassId: serverClassToPlayer(cid),
@@ -458,12 +475,9 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       blurb: String(raw.blurb ?? ''),
       startingKit,
       fullKit: Array.isArray(raw.full_kit)
-        ? (raw.full_kit as string[]).filter((id) => {
-            const d = items.get(id);
-            return !(d && d.slot === 'shield' && !d.quiver);
-          })
+        ? (raw.full_kit as string[]).filter((id) => !isRetiredShield(id, items.get(id)))
         : startingKit,
-      secondary: cid === 'archer' ? 'quiver' : '',
+      secondary: '',
     };
   }
 

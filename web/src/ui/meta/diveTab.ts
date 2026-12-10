@@ -6,6 +6,7 @@ import {
   type MetaBackend,
   type MetaSnapshot,
   type MetaTabId,
+  type QueueModeId,
 } from '../../meta/types';
 import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseAuth';
 import type { BotDifficulty, PlayerClassId } from '../../sim/types';
@@ -48,6 +49,7 @@ export class DiveTabView {
   private onlineError = '';
   private invalidOnlineField: 'url' | 'code' | null = null;
   private invitedTargets = new Set<string>();
+  private queueMode: QueueModeId = 'trios';
   private lastDiscoveredUrl = '';
   private lastSig = '';
 
@@ -71,12 +73,13 @@ export class DiveTabView {
       },
     });
     this.element = el('div', 'meta-page meta-dive-hall-page');
-    void this.maybeDiscoverAuth(this.serverUrlDraft);
+    if (cb.autoOpenOnline) void this.maybeDiscoverAuth(this.serverUrlDraft);
   }
 
-  private async maybeDiscoverAuth(url: string): Promise<void> {
+  private async maybeDiscoverAuth(url: string, sameHostOnly = false): Promise<void> {
     const clean = url.trim();
     if (!clean || clean === this.lastDiscoveredUrl) return;
+    if (sameHostOnly && typeof window !== 'undefined' && !clean.includes(window.location.host)) return;
     this.lastDiscoveredUrl = clean;
     const info = await this.auth.discoverServerAuth(clean);
     this.serverAuth = info;
@@ -349,12 +352,26 @@ export class DiveTabView {
     });
     card.append(destBtn, el('div', 'cm-dest-sub', `${activeMapDef.tierLabel} · ${activeMapDef.extractNote}`));
 
+    const qRow = el('div', 'cm-bot-row');
+    qRow.append(el('span', 'meta-lbl', 'QUEUE'));
+    const qPills = el('div', 'bot-pill-row');
+    for (const [qm, lbl] of [['solos', 'Solos · 12p'], ['trios', 'Trios · 4–5×3']] as const) {
+      const qb = el('button', `pill-btn${this.queueMode === qm ? ' active' : ''}`, lbl);
+      qb.type = 'button';
+      qb.addEventListener('click', () => { this.queueMode = qm; this.lastSig = ''; this.render(this.backend.getSnapshot()); });
+      qPills.append(qb);
+    }
+    qRow.append(qPills);
+    card.append(qRow);
+
     const fillRow = el('label', 'dive-toggle-row');
     const fillCb = document.createElement('input');
     fillCb.type = 'checkbox';
-    fillCb.checked = snap.fillSquad;
+    const allowFill = this.queueMode !== 'solos' && activeMapDef.allowBotFill !== false;
+    fillCb.checked = allowFill && snap.fillSquad;
+    fillCb.disabled = !allowFill;
     fillCb.addEventListener('change', () => this.backend.setFillSquad(fillCb.checked));
-    fillRow.append(fillCb, el('span', '', 'Fill Squad (Online / Bot-Fill)'));
+    fillRow.append(fillCb, el('span', '', this.queueMode === 'solos' ? 'Solos Queue (No Squad Fill)' : activeMapDef.allowBotFill === false ? 'High-Risk (Zero Bot-Fill)' : 'Fill Squad (Online / Bot-Fill)'));
     card.append(fillRow);
 
     if (snap.mode === 'offline') {
@@ -380,12 +397,19 @@ export class DiveTabView {
       card.append(el('div', 'online-queue-status', `Queue: ${snap.queueSquads} squad(s) · Bot-fill in ${snap.queueSecondsLeft}s`));
     }
 
-    const playBtn = el('button', 'action-btn cm-play-btn', snap.mode === 'online' ? (me?.ready ? 'Cancel Ready' : 'Ready & Queue') : `Dive · ${activeMapDef.name}`);
+    const needsVerified = Boolean(activeMapDef.verifiedRaiderRequired && snap.mode === 'online' && !snap.save.verifiedRaider);
+    const usesQueuePreset = activeMapDef.id === 'rupture_valley' || activeMapDef.id === 'obsidian_citadel';
+    const readyPreset = usesQueuePreset ? `${activeMapDef.id}_${this.queueMode}` : activeMapDef.id;
+    const playBtn = el('button', 'action-btn cm-play-btn',
+      needsVerified ? 'Verified Raider Required (Sign In / Link Account)' : snap.mode === 'online' ? (me?.ready ? 'Cancel Ready' : 'Ready & Queue') : `Dive · ${activeMapDef.name}`
+    );
     playBtn.type = 'button';
     playBtn.id = 'dive-launch-btn';
+    playBtn.disabled = needsVerified;
     playBtn.addEventListener('click', () => {
+      if (needsVerified) return;
       if (!snap.save.worn.weapon || !snap.save.worn.body) this.backend.ensureCharterStarterKit();
-      if (snap.mode === 'online') this.backend.setQueueReady(!me?.ready);
+      if (snap.mode === 'online') this.backend.setQueueReady(!me?.ready, readyPreset);
       else this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId));
     });
     card.append(playBtn);
@@ -436,7 +460,7 @@ export class DiveTabView {
     toggleBtn.id = 'online-toggle-btn';
     toggleBtn.addEventListener('click', () => {
       this.onlineExpanded = !this.onlineExpanded;
-      if (this.onlineExpanded) void this.maybeDiscoverAuth(this.serverUrlDraft || snap.serverUrl);
+      if (this.onlineExpanded) void this.maybeDiscoverAuth(this.serverUrlDraft || snap.serverUrl, true);
       this.lastSig = '';
       this.render(this.backend.getSnapshot());
     });

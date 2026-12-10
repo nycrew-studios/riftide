@@ -209,9 +209,9 @@ TEST(Weight, BothWeaponsCountOnceAndAStackItsCount) {
 	Loadout lo;
 	lo.worn[WORN_WEAPON] = def_id("arming_sword");
 	lo.worn[WORN_HEAD] = def_id("iron_barbute");
-	lo.bag[0] = def_id("foundry_blade");
 	lo.bag[1] = def_id("healing_potion");
 	lo.bag_count[1] = 4;
+	lo.bag[2] = def_id("foundry_blade");
 	World w = weight_world({lo});
 	EXPECT_EQ(carried(w, 0), mass_of(w, "arming_sword") + mass_of(w, "iron_barbute") + mass_of(w, "foundry_blade") + 4 * mass_of(w, "healing_potion"));
 }

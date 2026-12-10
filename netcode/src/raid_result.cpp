@@ -29,7 +29,11 @@ bool operator==(const RaidResultBody &a, const RaidResultBody &b) {
 	return a.outcome == b.outcome && a.tick == b.tick &&
 			std::equal(std::begin(a.home), std::end(a.home), std::begin(b.home),
 					[](const combat::ItemRef &x, const combat::ItemRef &y) {
-						return x.def == y.def && x.flags == y.flags && x.owner == y.owner && x.uid == y.uid;
+						return x.def == y.def && x.flags == y.flags && x.owner == y.owner && x.uid == y.uid &&
+								x.rarity == y.rarity && x.lives_remaining == y.lives_remaining &&
+								x.max_lives == y.max_lives && x.mythic_passive_id == y.mythic_passive_id &&
+								x.perks[0] == y.perks[0] && x.perks[1] == y.perks[1] &&
+								x.perks[2] == y.perks[2] && x.meta_flags == y.meta_flags;
 					});
 }
 
@@ -45,6 +49,14 @@ bool encode_raid_result(const RaidResultBody &body, ByteWriter &w) {
 		w.write_u8(i.flags);
 		w.write_zigzag(i.owner);
 		w.write_varint(i.uid); // #1994
+		w.write_u8(i.rarity);
+		w.write_u8(i.lives_remaining);
+		w.write_u8(i.max_lives);
+		w.write_u8(i.mythic_passive_id);
+		w.write_u8(i.perks[0]);
+		w.write_u8(i.perks[1]);
+		w.write_u8(i.perks[2]);
+		w.write_u8(i.meta_flags);
 	}
 	return true;
 }
@@ -66,6 +78,14 @@ bool decode_raid_result(ByteReader &r, RaidResultBody &out) {
 		i.def = static_cast<int16_t>(def);
 		i.owner = static_cast<int8_t>(owner);
 		const uint64_t uid = r.read_varint(); // #1994
+		i.rarity = r.read_u8();
+		i.lives_remaining = r.read_u8();
+		i.max_lives = r.read_u8();
+		i.mythic_passive_id = r.read_u8();
+		i.perks[0] = r.read_u8();
+		i.perks[1] = r.read_u8();
+		i.perks[2] = r.read_u8();
+		i.meta_flags = r.read_u8();
 		if (!r.ok() || uid > UINT32_MAX) {
 			return false;
 		}

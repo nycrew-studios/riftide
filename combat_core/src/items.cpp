@@ -252,6 +252,10 @@ bool World::check_loadout_items(const Loadout &loadout, const std::string &actor
 			last_error_ = "spawn: raid-only sigils must be found in the raid";
 			return false;
 		}
+		if (d >= 0 && d < n && b == kSafeBagSlot && !safe_kind(raid_data_.items.items[d].kind)) {
+			last_error_ = "spawn: safe pocket prohibits weapons and armor";
+			return false;
+		}
 		if (d < -1 || d >= n || (d >= 0 && (b >= raid_data_.rules.bag_slots || !stack_fits(raid_data_.items, d, loadout.bag_count[b])))) {
 			last_error_ = "spawn: a loadout's bag item " + std::to_string(d) + " in slot " + std::to_string(b) +
 					" is unknown, past raid.json's bag_slots, or more than its stack (#1353)";

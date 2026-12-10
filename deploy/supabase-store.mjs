@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   CANONICAL_CLASS_IDS,
+  CANONICAL_WORN_SLOT_NAMES,
   DURABILITY_RULES,
   applyHeroSwitchBackpackDeposit,
   canListItemOnMarket,
@@ -19,7 +20,7 @@ const CALLSIGN_RE = /^[a-z0-9_-]{3,16}$/;
 const DEFAULT_SYNC_INTERVAL_MS = 3000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_SKINS = Object.freeze({ sword: 'sword:iron_vow', archer: 'archer:ashen_bow', wizard: 'wizard:amber_staff' });
-const WORN_KEYS = ['weapon', 'head', 'body', 'shield', 'legs', 'hands', 'feet', 'back', 'necklace', 'ring', 'ring_2'];
+const WORN_KEYS = CANONICAL_WORN_SLOT_NAMES;
 const GEAR_DEF_RE = /(^|_)(sword|greatsword|arming_sword|bow|longbow|recurve_bow|staff|oak_staff|spear|daggers|dagger|buckler|shield|helm|hood|hat|cuirass|coat|robe|linen_tunic|tunic|gauntlets|gloves|greaves|boots|armor|cloak)($|_)/i;
 
 const writeJsonAtomic = (filePath, data) => {
@@ -47,11 +48,42 @@ const toUuid = (rawUid, seedPrefix) => {
   const h = crypto.createHash('md5').update(key).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
+const stripSingleCount = (it) => {
+  if (!it || typeof it !== 'object' || Array.isArray(it)) return it;
+  if (typeof it.count === 'number' && it.count <= 1) {
+    const { count: _omit, ...rest } = it;
+    return rest;
+  }
+  return it;
+};
+const sanitizeSaveForDisk = (snap) => {
+  if (!snap || typeof snap !== 'object') return snap;
+  const out = structuredClone(snap);
+  if (Array.isArray(out.stash)) out.stash = out.stash.map(stripSingleCount);
+  if (out.kit && typeof out.kit === 'object') {
+    if (Array.isArray(out.kit.bag)) out.kit.bag = out.kit.bag.map(stripSingleCount);
+    if (out.kit.worn && typeof out.kit.worn === 'object') {
+      for (const k of Object.keys(out.kit.worn)) out.kit.worn[k] = stripSingleCount(out.kit.worn[k]);
+    }
+  }
+  if (out.classes && typeof out.classes === 'object') {
+    for (const c of Object.values(out.classes)) {
+      if (c && typeof c === 'object' && c.worn && typeof c.worn === 'object') {
+        for (const k of Object.keys(c.worn)) c.worn[k] = stripSingleCount(c.worn[k]);
+      }
+      if (c && typeof c === 'object' && Array.isArray(c.bag)) {
+        c.bag = c.bag.map(stripSingleCount);
+      }
+    }
+  }
+  return out;
+};
 const inferItemKind = (raw, slotName) => {
   const explicit = typeof raw?.item_kind === 'string' ? raw.item_kind : typeof raw?.kind === 'string' ? raw.kind : '';
   if (explicit) return explicit.trim().toLowerCase();
   if (slotName === 'weapon') return 'weapon';
-  if (slotName && ['head', 'body', 'shield', 'legs', 'hands', 'feet', 'back'].includes(slotName)) return 'armor';
+  if (slotName && ['head', 'body', 'hands', 'feet'].includes(slotName)) return 'armor';
+  if (slotName && slotName.startsWith('utility_')) return 'consumable';
   const defId = String(raw?.def_id ?? raw?.defId ?? raw?.id ?? '');
   return GEAR_DEF_RE.test(defId) ? (/sword|bow|staff|spear|dagger/i.test(defId) ? 'weapon' : 'armor') : 'misc';
 };
@@ -219,7 +251,7 @@ export function createSupabaseStore(opts = {}) {
         const snap = resp.data.save_snapshot;
         if (dataDir && snap && typeof snap === 'object' && !Array.isArray(snap) && typeof snap.rev === 'number' && snap.rev > 0) {
           const savePath = path.join(dataDir, 'saves', `${resolvedCallsign}.json`);
-          if (!fs.existsSync(savePath)) writeJsonAtomic(savePath, snap);
+          if (!fs.existsSync(savePath)) writeJsonAtomic(savePath, sanitizeSaveForDisk(snap));
         }
       }
     }

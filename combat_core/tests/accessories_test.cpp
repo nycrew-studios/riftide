@@ -59,16 +59,16 @@ void act(World &w, const RaidAction &a) {
 
 TEST(Accessories, LegacyAccessoriesRetiredAndHealthPerkRaisesPoolNeverValue) {
 	Loadout lo;
-	lo.bag[0] = def_id("iron_barbute");
-	lo.bag_meta[0].perks[0] = phase1::PERK_MAX_HEALTH;
-	lo.bag_meta[0].rarity = phase1::RARITY_RARE; // +50 HP
+	lo.bag[1] = def_id("iron_barbute");
+	lo.bag_meta[1].perks[0] = phase1::PERK_MAX_HEALTH;
+	lo.bag_meta[1].rarity = phase1::RARITY_RARE; // +8 HP (compressed Phase 1 perk table)
 	World w = acc_world(lo);
 	ASSERT_EQ(actor(w, P).max_hp, 1000);
 	set_hp(w, P, 600);
-	act(w, op(RAID_EQUIP, PLACE_BAG, 0));
+	act(w, op(RAID_EQUIP, PLACE_BAG, 1));
 	EXPECT_EQ(actor(w, P).hp, 600) << "never heals";
-	EXPECT_EQ(actor(w, P).max_hp, 1050);
-	set_hp(w, P, 1040);
+	EXPECT_EQ(actor(w, P).max_hp, 1008);
+	set_hp(w, P, 1004);
 	act(w, op(RAID_UNEQUIP, PLACE_WORN, WORN_HEAD));
 	EXPECT_EQ(actor(w, P).max_hp, 1000);
 	EXPECT_EQ(actor(w, P).hp, 1000) << "a smaller pool clamps";
@@ -78,16 +78,16 @@ TEST(Accessories, LegacyAccessoriesRetiredAndHealthPerkRaisesPoolNeverValue) {
 
 TEST(Accessories, StaminaAndRegenPerksAdjustPoolsAndRegen) {
 	Loadout lo;
-	lo.bag[0] = def_id("iron_barbute");
-	lo.bag_meta[0].perks[0] = phase1::PERK_STAMINA_MAX;
-	lo.bag_meta[0].rarity = phase1::RARITY_RARE; // +10 stamina
+	lo.bag[1] = def_id("iron_barbute");
+	lo.bag_meta[1].perks[0] = phase1::PERK_STAMINA_MAX;
+	lo.bag_meta[1].rarity = phase1::RARITY_RARE; // +11 stamina (compressed Phase 1 perk table)
 	World w = acc_world(lo);
 	EXPECT_FLOAT_EQ(w.stamina_max_of(P), 100.0f);
-	act(w, op(RAID_EQUIP, PLACE_BAG, 0));
-	EXPECT_FLOAT_EQ(w.stamina_max_of(P), 110.0f);
+	act(w, op(RAID_EQUIP, PLACE_BAG, 1));
+	EXPECT_FLOAT_EQ(w.stamina_max_of(P), 111.0f);
 	EXPECT_FLOAT_EQ(actor(w, P).stamina, 100.0f) << "a larger pool keeps the current value";
 	steps(w, 60);
-	EXPECT_FLOAT_EQ(actor(w, P).stamina, 110.0f) << "and recovers into it";
+	EXPECT_FLOAT_EQ(actor(w, P).stamina, 111.0f) << "and recovers into it";
 	act(w, op(RAID_UNEQUIP, PLACE_WORN, WORN_HEAD));
 	EXPECT_FLOAT_EQ(actor(w, P).stamina, 100.0f) << "a smaller pool clamps";
 

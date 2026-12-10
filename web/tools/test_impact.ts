@@ -54,6 +54,8 @@ const PURE_TESTS = {
   audio: 'tests/audio.spec.ts',
   los: 'tests/losOcclusion.spec.ts',
   mapEditor: 'tests/mapEditor.spec.ts',
+  phase1Contract: 'tests/phase1Contract.spec.ts',
+  epic10Gateway: 'tests/epic10_gateway_telemetry.spec.ts',
 } as const;
 
 const WASM_TESTS = {
@@ -63,6 +65,8 @@ const WASM_TESTS = {
   epics3_4: 'tests/epics3_4.spec.ts',
   epic5_meta: 'tests/epic5_meta.spec.ts',
   epic7_skins: 'tests/epic7_skins_ui.spec.ts',
+  epic9_roster: 'tests/epic9_economy_roster.spec.ts',
+  epic11_hud: 'tests/epic11_hud_queues.spec.ts',
   map: 'tests/map.spec.ts',
   raidPacing: 'tests/raidPacing.spec.ts',
   supabaseAuth: 'tests/supabase_auth.spec.ts',
@@ -311,14 +315,17 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.mapEditor);
     wasmTests.add(WASM_TESTS.map);
     wasmTests.add(WASM_TESTS.raidPacing);
+    wasmTests.add(WASM_TESTS.epic11_hud);
   }
 
   if (has('web-meta') || fullCore) {
     plan.typecheckWeb = true;
     plan.packPoses = true;
     plan.needsWasmBinary = true;
+    pureTests.add(PURE_TESTS.phase1Contract);
     wasmTests.add(WASM_TESTS.epic5_meta);
     wasmTests.add(WASM_TESTS.epic7_skins);
+    wasmTests.add(WASM_TESTS.epic9_roster);
   }
 
   if (has('web-visual-ui') || fullInfra) {
@@ -331,6 +338,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.los);
     wasmTests.add(WASM_TESTS.epics1_2);
     wasmTests.add(WASM_TESTS.epic7_skins);
+    wasmTests.add(WASM_TESTS.epic11_hud);
     if (has('web-visual-ui')) {
       plan.runPlaywrightVisual = true;
     }
@@ -342,9 +350,12 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.compileAndCheckMaps = true;
     plan.needsWasmBinary = true;
     plan.needsCombatServerBinary = true;
+    pureTests.add(PURE_TESTS.phase1Contract);
+    pureTests.add(PURE_TESTS.epic10Gateway);
     wasmTests.add(WASM_TESTS.epics3_4);
     wasmTests.add(WASM_TESTS.supabaseAuth);
     wasmTests.add(WASM_TESTS.epic5_meta);
+    wasmTests.add(WASM_TESTS.epic9_roster);
   }
 
   if (has('netcode-cpp') || fullCore) {

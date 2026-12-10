@@ -35,6 +35,7 @@ import { UI_ICONS } from './icons';
 import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
 import { OnboardingStrip } from './onboardingStrip';
+import { mountFeedbackModal, type FeedbackModalController } from './feedbackModal';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -192,12 +193,14 @@ export class RaidHud {
   private readonly extractionCompass: ExtractionCompass;
   private readonly killFeed: KillFeedController;
   private readonly onboardingStrip: OnboardingStrip;
+  private readonly feedbackModal: FeedbackModalController;
   private readonly onlinePanel: OnlineLobbyPanel | null;
   private readonly metaShell: MetaHubShell | null;
   private readonly settlementOverlay: SettlementOverlay | null;
   private readonly metaBackend: MetaBackend | null;
   private readonly touchLayer: HTMLElement;
 
+  private lastClassId: PlayerClassId = 'player';
   private lastGearSignature = '';
   private lastSquadSignature = '';
   private lastStatusSignature = '';
@@ -360,7 +363,19 @@ export class RaidHud {
     this.pauseMuteBtn.type = 'button';
     this.pauseMuteBtn.addEventListener('click', () => this.actions.onToggleMute());
 
-    pauseBtns.append(resumeBtn, restartBtn, menuBtn, this.pauseMuteBtn);
+    this.feedbackModal = mountFeedbackModal(this.root, {
+      getContext: () => ({
+        callsign: this.metaBackend?.getSnapshot().save.callsign,
+        classId: playerClassToServer(this.lastClassId),
+        mapId: this.metaBackend?.getSnapshot().activeMap,
+      }),
+    });
+    const feedbackBtn = el('button', 'pill-btn pause-feedback-btn', 'Report Bug / Feedback');
+    feedbackBtn.type = 'button';
+    feedbackBtn.id = 'pause-feedback-btn';
+    feedbackBtn.addEventListener('click', () => this.feedbackModal.open());
+
+    pauseBtns.append(resumeBtn, restartBtn, menuBtn, this.pauseMuteBtn, feedbackBtn);
     pauseCard.append(
       pauseBtns,
       el('div', 'picker-hint', 'WASD Move · Mouse Aim · LMB Light · RMB Heavy · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear')
@@ -770,6 +785,7 @@ export class RaidHud {
   }
 
   render(s: HudState): void {
+    this.lastClassId = s.classId;
     if (s.botConfig) {
       const changed =
         s.botConfig.allyCount !== this.botConfig.allyCount ||

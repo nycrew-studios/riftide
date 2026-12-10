@@ -230,6 +230,7 @@ struct MapTemplate {
 	std::string path;
 	std::string level_json;
 	std::vector<std::vector<combat::SpawnSpot>> squad_starts;
+	std::vector<combat::SpawnSpot> solo_starts;
 };
 
 bool load_map_template(const std::string &repo_root, const std::string &rel_path, MapTemplate &out, std::string &err) {
@@ -254,7 +255,22 @@ bool load_map_template(const std::string &repo_root, const std::string &rel_path
 		}
 		out.squad_starts.push_back(std::move(seats));
 	}
-	return out.squad_starts.size() >= static_cast<size_t>(combat::kMaxSquad);
+	if (raid->contains("solo_starts") && raid->at("solo_starts").is_array()) {
+		for (const auto &pt : raid->at("solo_starts")) {
+			if (pt.is_object() && pt.contains("x") && pt.contains("z")) {
+				out.solo_starts.push_back(combat::SpawnSpot{
+						pt.at("x").get<combat::Real>(),
+						pt.at("z").get<combat::Real>(),
+						pt.value("yaw_deg", combat::Real(0)),
+				});
+			}
+		}
+	}
+	if (out.squad_starts.empty()) {
+		err = rel_path + ": raid.squad_starts is empty";
+		return false;
+	}
+	return true;
 }
 
 struct RaidResult {
@@ -307,13 +323,19 @@ RaidResult run_single_raid(int raid_idx, const Args &args, const combat::PoseTex
 	roster.texts = texts;
 
 	const int peers_count = std::min(args.peers_per_raid, players);
-	std::vector<size_t> seat_cursor(combat::kMaxSquad, 0);
+	std::vector<size_t> seat_cursor(map.squad_starts.size(), 0);
 	for (int p = 0; p < players; ++p) {
 		const int team = res.is_solo ? (p % combat::kMaxSquad) + 1
 									 : (p / combat::phase1::kTriosSquadSize) + 1;
 		const size_t t_idx = static_cast<size_t>(team - 1);
-		const auto &seats = map.squad_starts[t_idx];
-		const combat::SpawnSpot spot = seats[seat_cursor[t_idx]++ % seats.size()];
+		combat::SpawnSpot spot{};
+		if (res.is_solo && !map.solo_starts.empty()) {
+			spot = map.solo_starts[static_cast<size_t>(p) % map.solo_starts.size()];
+		} else {
+			const size_t s_idx = t_idx % map.squad_starts.size();
+			const auto &seats = map.squad_starts[s_idx];
+			spot = seats[seat_cursor[s_idx]++ % seats.size()];
+		}
 
 		RosterPlayer rp;
 		rp.name = "r" + std::to_string(raid_idx) + "_p" + std::to_string(p);

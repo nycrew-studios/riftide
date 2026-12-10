@@ -149,11 +149,11 @@ TEST(RaidData, TheRules) {
 	EXPECT_EQ(r.stash_slots, 240);
 	EXPECT_EQ(r.container_slots, 16);
 	EXPECT_FLOAT_EQ(r.loot_reach_m, 2.5f);
-	EXPECT_EQ(r.timer_ticks, 72000) << "a level without a raid block uses no preset";
+	EXPECT_EQ(r.timer_ticks, 54000) << "a level without a raid block uses no preset";
 	EXPECT_EQ(r.seam.channel_ticks, 300);
 	EXPECT_EQ(r.seam.open_ticks, 1200);
 	EXPECT_EQ(r.seam.shut_ticks, 7200);
-	EXPECT_EQ(r.seam.first_tear_tick, 18000);
+	EXPECT_EQ(r.seam.first_tear_tick, 10800);
 	EXPECT_FLOAT_EQ(r.seam.reach_m, 2.5f);
 	EXPECT_FLOAT_EQ(r.seam.extract_radius_m, 1.5f);
 	EXPECT_FLOAT_EQ(r.seam.sound_m, 150.0f);
@@ -193,10 +193,10 @@ TEST(RaidData, ALevelsRaidBlockAndItsPreset) {
 
 	// The normal preset, then a level without a raid block: the rules come back.
 	ASSERT_TRUE(w.load_arena(raid_level("normal").dump(), err)) << err;
-	EXPECT_EQ(w.raid_data().rules.timer_ticks, 72000);
+	EXPECT_EQ(w.raid_data().rules.timer_ticks, 54000);
 	ASSERT_TRUE(w.load_arena(read_text(poses_path("arena.json")), err)) << err;
 	EXPECT_FALSE(w.raid_data().level.has_raid);
-	EXPECT_EQ(w.raid_data().rules.seam.first_tear_tick, 18000);
+	EXPECT_EQ(w.raid_data().rules.seam.first_tear_tick, 10800);
 }
 
 TEST(RaidData, ALevelWithRaidAndExitIsRefused) {

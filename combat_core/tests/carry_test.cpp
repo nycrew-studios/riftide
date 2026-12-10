@@ -111,8 +111,8 @@ TEST(Carry, OverweightFallsFrom750To550) {
 }
 
 TEST(Carry, TheSpeedsTheDesignNames) {
-	// The sword player's run (#2059: the 9CG run's planted feet); the design's names are its fractions.
-	const Real run = 4.43f;
+	// Swordmaster's Phase 1 run (6.40 m/s); weight bands are fractions of base run speed.
+	const Real run = 6.40f;
 	struct Case {
 		Loadout lo;
 		Real want;
@@ -136,9 +136,9 @@ TEST(Carry, TheSpeedsTheDesignNames) {
 
 TEST(Carry, TheWalkFeelsWeightButNotBulk) {
 	World light = carry_world(heavy_armor_pack());
-	EXPECT_NEAR(settled_speed(light, true), 2.2f, 0.005f) << "no bulk penalty under universal armor";
+	EXPECT_NEAR(settled_speed(light, true), 3.0f, 0.005f) << "no bulk penalty under universal armor";
 	World loaded = carry_world(kit(Loadout{}, 10, 2));
-	EXPECT_NEAR(settled_speed(loaded, true), 2.2f * 0.55f, 0.005f);
+	EXPECT_NEAR(settled_speed(loaded, true), 3.0f * 0.55f, 0.005f);
 }
 
 TEST(Carry, UniversalArmorAddsZeroBulkPoints) {
@@ -214,7 +214,7 @@ TEST(Carry, BulkBlockIsCheckedAtLoad) {
 	raid["bulk"]["bands"][0]["footstep_permille"] = 900;
 	EXPECT_FALSE(w.load_raid(raid.dump(), err)) << "footsteps never get quieter";
 	raid = json::parse(read_text(poses_path("raid.json")));
-	raid["bulk"].erase("shield_points");
+	raid["bulk"].erase("body_points");
 	EXPECT_FALSE(w.load_raid(raid.dump(), err));
 	raid = json::parse(read_text(poses_path("raid.json")));
 	raid.erase("bulk");

@@ -184,7 +184,7 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(swClass.ok).toBe(true);
     expect(backend.getSnapshot().save.classId).toBe('archer');
     expect(backend.getSnapshot().save.worn.weapon?.id).toBe('delvers_shortbow');
-    expect(backend.getSnapshot().save.worn.shield).toBeUndefined();
+    expect((backend.getSnapshot().save.worn as Record<string, unknown>).shield).toBeUndefined();
   });
 
   it('5D: supports Merchant Buy, Sell, Repair, Barter & Contracts Reroll/Progress/Claim', () => {

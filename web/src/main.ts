@@ -9,6 +9,7 @@ import {
   RAID_OP,
   RAID_PLACE,
   SEAM_STATE,
+  WORN_SLOT,
   type ActorSnapshot,
   type BodyContainerInfo,
   type BotRaidConfig,
@@ -36,6 +37,7 @@ import { createFogOfWar } from './world/fogOfWar';
 import { normalizeMapId, WorldMapController } from './world/mapSwitcher';
 import { createPostProcessing, type PostProcessingPipeline } from './world/postProcessing';
 import { LootWorldMarkers } from './world/lootPilesView';
+import { GadgetsWorldView } from './world/gadgetsView';
 import { isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
 import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
@@ -223,6 +225,9 @@ async function bootstrap(): Promise<void> {
 
   const vfx = new HitFeedbackSystem();
   scene.add(vfx.group);
+
+  const gadgetsView = new GadgetsWorldView();
+  scene.add(gadgetsView.group);
 
   const floatText = new FloatTextPool(floatLayer);
   const botNameplates = new BotNameplateLayer(floatLayer);
@@ -620,7 +625,23 @@ async function bootstrap(): Promise<void> {
       if (inv?.wornItems) {
         for (const slot of WORN_SLOT_ORDER) {
           const wi = inv.wornItems[slot];
-          if (wi) wornAfter[slot] = { id: wi.name, count: wi.count, fir: wi.foundInRaid };
+          if (wi) {
+            wornAfter[slot] = {
+              id: wi.name,
+              count: wi.count,
+              fir: wi.extracted ?? wi.foundInRaid,
+              extracted: wi.extracted ?? wi.foundInRaid,
+              livesRemaining: wi.livesRemaining,
+              maxLives: wi.maxLives,
+              rarity: wi.rarity,
+              perks: wi.perks,
+              mythicPassiveId: wi.mythicPassiveId,
+              dur:
+                typeof wi.livesRemaining === 'number' && typeof wi.maxLives === 'number'
+                  ? [wi.livesRemaining, wi.maxLives]
+                  : undefined,
+            };
+          }
         }
       }
       const bagAfter: Array<MetaItemInstance | null> = Array.from(
@@ -630,7 +651,22 @@ async function bootstrap(): Promise<void> {
       if (inv?.bag) {
         for (const b of inv.bag) {
           if (b.slot >= 0 && b.slot < bagAfter.length) {
-            bagAfter[b.slot] = { id: b.name, count: b.count, fir: b.foundInRaid, uid: b.uid };
+            bagAfter[b.slot] = {
+              id: b.name,
+              count: b.count,
+              fir: b.extracted ?? b.foundInRaid,
+              extracted: b.extracted ?? b.foundInRaid,
+              livesRemaining: b.livesRemaining,
+              maxLives: b.maxLives,
+              rarity: b.rarity,
+              perks: b.perks,
+              mythicPassiveId: b.mythicPassiveId,
+              dur:
+                typeof b.livesRemaining === 'number' && typeof b.maxLives === 'number'
+                  ? [b.livesRemaining, b.maxLives]
+                  : undefined,
+              uid: b.uid,
+            };
           }
         }
       }
@@ -750,6 +786,16 @@ async function bootstrap(): Promise<void> {
     onQuickSwapClass: (idx) => {
       const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
       if (phase === 'pick' && classes[idx]) startRaid(classes[idx]);
+    },
+    onUseUtility: (beltIdx) => {
+      if (phase === 'pick') {
+        const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
+        if (classes[beltIdx]) startRaid(classes[beltIdx]);
+        return;
+      }
+      if (phase === 'playing' && heroId >= 0) {
+        dispatchRaidAction(RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + beltIdx, -1, -1, 700);
+      }
     },
     onZoomDelta: (delta) => {
       if (usesModernPolish || cameraTuner.isOpen()) {
@@ -1360,10 +1406,11 @@ async function bootstrap(): Promise<void> {
     const events = sim.getEvents();
     processEvents(events, cachedActors);
 
-    // Sync projectiles & hazards
+    // Sync projectiles, hazards, and active tactical gadgets
     vfx.syncProjectiles(sim.getProjectiles());
     vfx.syncHazards(sim.getHazards());
     vfx.syncCombatShapes(cachedShapes, cachedActors);
+    gadgetsView.sync(phase === 'playing' ? (sim.getGadgets?.() ?? []) : [], elapsed);
 
     invRefreshCounter++;
     if (invRefreshCounter >= 6 || events.length > 0) {

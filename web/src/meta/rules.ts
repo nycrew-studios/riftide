@@ -190,19 +190,20 @@ export function canEquipInSlot(
 ): { ok: boolean; reason?: string } {
   const def = catalog.items.get(itemId);
   if (!def) return { ok: false, reason: 'Unknown item.' };
-  if (def.slot === 'shield' && !def.quiver) {
-    return { ok: false, reason: 'Shields are retired in Riftide (no blocking).' };
+  if (def.slot === 'shield') {
+    return { ok: false, reason: 'Shields and offhands are retired in Phase 1.' };
   }
-  if (slot === 'shield') {
-    if (classId !== 'archer' || !def.quiver) {
-      return { ok: false, reason: 'Only Ranger quivers fit the secondary slot.' };
+  if (slot.startsWith('utility_')) {
+    if (def.slot !== 'utility' && def.kind !== 'potion') {
+      return { ok: false, reason: `${def.name} belongs in ${def.slot}, not a Tactical Belt slot.` };
     }
-  } else if (slot === 'ring' || slot === 'ring_2') {
-    if (def.slot !== 'ring') return { ok: false, reason: `${def.name} is not a ring.` };
-  } else if (def.slot !== slot) {
+    return { ok: true };
+  }
+  if (def.slot !== slot) {
     return { ok: false, reason: `${def.name} cannot be worn in ${slot}.` };
   }
-  if (def.ownerClass && def.ownerClass !== 'any' && def.ownerClass !== classId) {
+  const universalArmor = def.kind === 'armour' && def.armorClass === 'universal';
+  if (!universalArmor && def.ownerClass && def.ownerClass !== 'any' && def.ownerClass !== classId) {
     const clsLabel = catalog.classes[def.ownerClass as ServerClassId]?.label ?? def.ownerClass;
     return { ok: false, reason: `Requires ${clsLabel} class.` };
   }

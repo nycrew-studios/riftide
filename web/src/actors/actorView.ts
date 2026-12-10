@@ -865,7 +865,14 @@ export class ActorViewManager {
         const eqWeapon = isHero
           ? heroInventory?.worn.weapon
           : playerWeapons?.get(actor.id) ?? rec.lastWornWeapon;
+        const liveTier =
+          actor.gearRarityMax && actor.gearRarityMax >= 1
+            ? actor.gearRarityMax
+            : actor.weaponRarity && actor.weaponRarity >= 1
+              ? actor.weaponRarity
+              : undefined;
         const gearTier = resolveGearRarityTier({
+          tierOverride: liveTier,
           wornTiers: heroWornTiers,
           itemId: eqWeapon,
           actorKind: actor.kind,

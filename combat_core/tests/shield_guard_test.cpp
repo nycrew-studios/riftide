@@ -45,7 +45,10 @@ TEST(ShieldGuard, GuardAndShieldsRetiredRmbPerformsHeavyAttack) {
 	World w = guard_world(Loadout{});
 	EXPECT_EQ(w.guard_cost_permille(P), 1000);
 	press(w, P, CMD_HEAVY);
-	const std::vector<Event> ev = steps(w, 60);
+	std::vector<Event> ev = steps(w, 8);
+	press(w, P, CMD_HEAVY_RELEASE);
+	std::vector<Event> rel = steps(w, 60);
+	ev.insert(ev.end(), rel.begin(), rel.end());
 	EXPECT_EQ(count(ev, EV_BLOCKED), 0);
 	EXPECT_EQ(count(ev, EV_GUARD_BREAK), 0);
 	EXPECT_EQ(actor(w, P).held & HELD_GUARD, 0) << "GUARD blocking retired; RMB triggers heavy attack";

@@ -15,47 +15,49 @@ export * from './rosterTypes';
 
 export type MetaTabId = 'hall' | 'dive' | 'inventory' | 'skills' | 'skins' | 'merchants' | 'market' | 'settings';
 export type ServerClassId = 'sword' | 'archer' | 'wizard';
-export type MapId = 'citadel_grounds' | 'sunken_vault' | 'rupture_camp' | (string & {});
+export type QueueModeId = 'solos' | 'trios';
+export type MapId =
+  | 'citadel_grounds'
+  | 'sunken_vault'
+  | 'rupture_camp'
+  | 'rupture_valley'
+  | 'rupture_reaches'
+  | 'obsidian_citadel'
+  | (string & {});
 
 export type WornSlotName =
   | 'weapon'
   | 'head'
   | 'body'
-  | 'shield'
-  | 'legs'
   | 'hands'
   | 'feet'
-  | 'back'
-  | 'necklace'
-  | 'ring'
-  | 'ring_2';
+  | 'utility_1'
+  | 'utility_2'
+  | 'utility_3'
+  | 'utility_4';
 
 export const WORN_SLOT_ORDER: WornSlotName[] = [
   'weapon',
   'head',
   'body',
-  'shield',
-  'legs',
   'hands',
   'feet',
-  'back',
-  'necklace',
-  'ring',
-  'ring_2',
+  'utility_1',
+  'utility_2',
+  'utility_3',
+  'utility_4',
 ];
 
 export const WORN_SLOT_LABELS: Record<WornSlotName, string> = {
   weapon: 'Weapon',
   head: 'Head',
   body: 'Body',
-  shield: 'Quiver',
-  legs: 'Legs',
   hands: 'Hands',
   feet: 'Feet',
-  back: 'Back',
-  necklace: 'Necklace',
-  ring: 'Ring I',
-  ring_2: 'Ring II',
+  utility_1: 'Belt 1',
+  utility_2: 'Belt 2',
+  utility_3: 'Belt 3',
+  utility_4: 'Belt 4',
 };
 
 export interface MetaItemInstance {
@@ -443,6 +445,9 @@ export interface MapDef {
   recommendedGear: string;
   extractNote: string;
   description: string;
+  highRisk?: boolean;
+  verifiedRaiderRequired?: boolean;
+  allowBotFill?: boolean;
 }
 
 export { MAP_DEFS } from './catalog';
@@ -499,7 +504,7 @@ export interface MetaBackend {
   acceptSquadInvite(from: string): MetaActionResult;
   declineSquadInvite(from: string): MetaActionResult;
   leaveSquad(): MetaActionResult;
-  setQueueReady(ready: boolean): MetaActionResult;
+  setQueueReady(ready: boolean, presetOverride?: string): MetaActionResult;
   sendFriendRequest(name: string): MetaActionResult;
   acceptFriendRequest(name: string): MetaActionResult;
   declineFriendRequest(name: string): MetaActionResult;

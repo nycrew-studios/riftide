@@ -434,7 +434,7 @@ void ClientSession::file(const TickPacket &p) {
 			slot(in.tick).inputs.push_back(in);
 		}
 	}
-	if (p.confirmed_through > lo && p.confirmed_through <= hi) {
+	if (!p.culled_view && p.confirmed_through > lo && p.confirmed_through <= hi) {
 		TickSlot &s = slot(p.confirmed_through);
 		if (!s.has_hash) {
 			s.has_hash = true;

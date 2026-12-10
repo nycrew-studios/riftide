@@ -67,6 +67,7 @@ export class DiveTabView {
     this.serverUrlDraft = cb.defaultServerUrl;
     this.auth = cb.auth ?? new SupabaseAuthController();
     this.serverAuth = cb.initialServerAuth ?? { mode: 'local_token', supabaseUrl: null, supabaseAnonKey: null, httpOrigin: '' };
+    let initializing = true;
     this.authBar = new OnlineAuthBar(this.auth, {
       onStatusChange: (opts) => {
         this.authBar.setBusy(Boolean(opts.busy));
@@ -77,15 +78,15 @@ export class DiveTabView {
           this.onlineNotice = opts.notice;
           this.onlineError = '';
         }
-        this.cb.onAuthChanged?.();
+        if (!initializing) this.cb.onAuthChanged?.();
         this.lastSig = '';
-        this.render(this.backend.getSnapshot());
+        if (!initializing) this.render(this.backend.getSnapshot());
       },
       onVerifiedChange: (verified) => {
         if (this.backend.getSnapshot().save.verifiedRaider !== verified) {
           this.backend.setVerifiedRaider(verified);
         }
-        this.cb.onAuthChanged?.();
+        if (!initializing) this.cb.onAuthChanged?.();
       },
       onAuthenticated: async () => {
         const targetUrl = (this.serverUrlDraft || this.backend.getSnapshot().serverUrl).trim();
@@ -101,6 +102,7 @@ export class DiveTabView {
     if (this.serverAuth.mode === 'supabase') {
       this.authBar.setServerAuth(this.serverAuth);
     }
+    initializing = false;
     this.element = el('div', 'meta-page meta-dive-hall-page');
     if (cb.autoOpenOnline && !cb.onDiscoverAuth) void this.maybeDiscoverAuth(this.serverUrlDraft);
   }

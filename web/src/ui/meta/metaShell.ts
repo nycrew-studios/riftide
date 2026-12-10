@@ -211,7 +211,9 @@ export class MetaHubShell {
         this.accountModal.setState({ serverAuth: info });
         return info;
       },
-      onAuthChanged: () => this.render(this.backend.getSnapshot()),
+      onAuthChanged: () => {
+        if (this.accountModal) this.render(this.backend.getSnapshot());
+      },
       onMapChange: cb.onMapChange,
       onLaunchClass: cb.onLaunchClass,
       onSwitchTab: (tab) => this.setActiveTab(tab),
@@ -478,10 +480,10 @@ export class MetaHubShell {
   }
 
   render(snap: MetaSnapshot): void {
-    if (this.friendsModal.isOpen()) {
+    if (this.friendsModal?.isOpen()) {
       this.friendsModal.render(snap);
     }
-    if (this.accountModal.isOpen()) {
+    if (this.accountModal?.isOpen()) {
       this.accountModal.render(snap);
     }
     if (!this.visible) return;

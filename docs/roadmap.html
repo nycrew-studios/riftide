@@ -416,7 +416,7 @@
       <div class="kpi p4">
         <span class="kpi-label">Phase 4 · Live-Ops</span>
         <span class="kpi-val">2 Epics</span>
-        <span class="kpi-sub">#28 Mobile · #34 Prestige</span>
+        <span class="kpi-sub">#28 PC/Mobile · #34 Seasons</span>
       </div>
     </div>
 
@@ -427,7 +427,7 @@
           <span class="phase-num">Phase 0 · Complete</span>
           <h2 class="phase-title">Playable Multiplayer Foundation (Friends-Tested)</h2>
         </div>
-        <span class="phase-tag">Canonical GDD v1.0.0 Locked</span>
+        <span class="phase-tag">Canonical GDD v1.1 Locked</span>
       </div>
       <div class="shipped-grid">
         <div class="shipped-pill"><span class="chk">✓</span><span class="id">#1</span><span class="lbl">2H Sword &amp; Rig</span></div>
@@ -457,7 +457,7 @@
           <span class="phase-num">Phase 1 · Core Loop</span>
           <h2 class="phase-title">Core Loop Foundation (GDD §10.1)</h2>
         </div>
-        <span class="phase-tag">1-Class=1-Hero · Fixed MOBA Kits · 21–30p Raids</span>
+        <span class="phase-tag">1-Class=1-Hero · Fixed MOBA Kits · 12–15p Raids</span>
       </div>
       <div class="epic-grid">
         <article class="epic-card">
@@ -465,23 +465,23 @@
             <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/23">EPIC 9 · #23</a></span>
             <span class="epic-badge">Roster + Economy</span>
           </div>
-          <h3 class="epic-name">1-Class=1-Hero Roster, Durability Economy &amp; Live Supabase</h3>
+          <h3 class="epic-name">1-Class=1-Hero Roster, Death-Only Lives &amp; Live Supabase</h3>
           <ul class="epic-list">
-            <li>Canonical <code>account_classes</code> + <strong>1-click Hero Switcher</strong>, 100% Shared Vault/Gold/Hideout &amp; per-class mannequins</li>
-            <li><strong>1 Weapon + 4 Universal Armor + 4 Belt + Safe Pocket</strong>, 5 Rarities, <strong>Max-Durability Repair Decay</strong> &amp; Gold scrap</li>
-            <li><strong>Pure Unextracted Insurance</strong>, Player Market, free Charter Kit, live Supabase RLS &amp; 2-account parity</li>
+            <li>Canonical <code>account_classes</code> + <strong>1-click Hero Switcher</strong>, 100% Shared Vault/Gold/Sanctuary &amp; per-class worn mannequins</li>
+            <li><strong>1 Weapon + 4 Universal Armor + 4 Belt + Safe Pocket</strong>, 5 Rarities, <strong>Death-Only Durability Lives (3–4)</strong> &amp; Gold scrap</li>
+            <li><strong>Extracted (Found-in-Raid)</strong> Player Market, zero-insurance death floor, free Charter Kit, live Supabase RLS &amp; 2-account parity</li>
           </ul>
         </article>
         <article class="epic-card">
           <div class="epic-top">
             <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/24">EPIC 10 · #24</a></span>
-            <span class="epic-badge">DevOps + Soak</span>
+            <span class="epic-badge">DevOps + Anti-Cheat</span>
           </div>
-          <h3 class="epic-name">Production Hosting, CI/CD Pipeline &amp; 30-Player Load Soak</h3>
+          <h3 class="epic-name">Production Hosting, Server LOS Culling &amp; Load Soak</h3>
           <ul class="epic-list">
             <li>Public <strong>HTTPS/WSS + Caddy Auto-TLS</strong> with CI-matched WASM &amp; <code>combat_server</code> artifacts</li>
-            <li>Graceful <strong>15–20m raid-draining</strong> restarts, automated DB backups &amp; <code>/healthz</code> alerting</li>
-            <li>GDD telemetry (<code>raid_runs</code>), Bug Report modal &amp; concurrent <strong>21–30p (<code>kMaxPlayers=32</code>) soak</strong></li>
+            <li><strong>Server-side LOS &amp; loot culling</strong> (<code>World::line_clear()</code>), graceful <strong>12–15m raid draining</strong> &amp; automated DB backups</li>
+            <li>GDD &amp; anti-RMT telemetry (<code>raid_runs</code>), Bug Report modal &amp; concurrent <strong>12–15p (8–10+ raids) soak</strong></li>
           </ul>
         </article>
         <article class="epic-card">
@@ -489,29 +489,29 @@
             <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/25">EPIC 11 · #25</a></span>
             <span class="epic-badge">Macro Maps + UX</span>
           </div>
-          <h3 class="epic-name">Macro Open-Entry Maps (220m+), Solos/Trios &amp; Onboarding</h3>
+          <h3 class="epic-name">Macro Open-Entry Maps (220m+), Solos/Trios &amp; Readability</h3>
           <ul class="epic-list">
-            <li>Dedicated <strong>Solos (18–24)</strong> &amp; <strong>Trios (7–10 squads)</strong> queues with <strong>Open Gear Entry</strong> &amp; <code>15–20m</code> pacing</li>
-            <li>2 launch <strong>~220m×220m+ Map Studio</strong> maps (6–8 POIs: Frontier + High-Risk) &amp; contested Extraction Tears</li>
-            <li>Off-screen <strong>Rift edge-compass</strong>, Kill Feed, &lt;2s body looting &amp; dismissible 60s first-raid guide</li>
+            <li>Dedicated <strong>Solos (12)</strong> &amp; <strong>Trios (4–5 squads)</strong> queues with <strong>Open Gear Entry</strong> &amp; <code>12–15m</code> pacing (Frontier-only bot-fill)</li>
+            <li>2 launch <strong>~220m×220m+ Map Studio</strong> maps (Frontier + Verified High-Risk) &amp; contested Extraction Tears</li>
+            <li><strong>Rarity trim/aura &amp; nameplate tier cues</strong>, Rift edge-compass, Kill Feed, &lt;2s body looting &amp; 60s onboarding</li>
           </ul>
         </article>
         <article class="epic-card">
           <div class="epic-top">
             <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/26">EPIC 12 · #26</a></span>
-            <span class="epic-badge">MOBA Combat + Perks</span>
+            <span class="epic-badge">MOBA Combat + Gadgets</span>
           </div>
-          <h3 class="epic-name">Fixed MOBA Kits, Deterministic Perks &amp; Physical Recovery</h3>
+          <h3 class="epic-name">Fixed MOBA Kits, Lv1 Flares/Smokes &amp; Physical Recovery</h3>
           <ul class="epic-list">
-            <li>Retire skill trees &amp; blocking; lock <strong>Level-1 Fixed MOBA Kits</strong> (Passive, LMB, RMB, Shift, Q/E, R)</li>
-            <li><strong>~25–30% compressed tier curve</strong>, ~10–12 deterministic perks &amp; Mythic signature passives in <code>combat_core</code></li>
-            <li><strong>5–7s 1v1 / 2–3s 3v1</strong> TTK, Trios <strong>physical squad gear recovery</strong> (no soul shards) &amp; bot-squad fill</li>
+            <li>Retire skill trees &amp; blocking; lock <strong>Level-1 Fixed MOBA Kits</strong> + <strong>Vision Flares &amp; Smoke Vials</strong> in <code>combat_core</code></li>
+            <li><strong>~25–30% compressed power budget</strong>, capped mobility perks, Mythic passives &amp; <strong>Death-Only Durability Lives</strong></li>
+            <li><strong>5–7s 1v1 / 2–3s 3v1</strong> TTK, Trios <strong>physical squad recovery &amp; friend gifting</strong> (no soul shards) &amp; Frontier bot-fill</li>
           </ul>
         </article>
       </div>
       <div class="gate-bar">
         <span class="gate-k">Phase 1 Gate</span>
-        <span>Live HTTPS/WSS + RLS · 1-click Hero Switch &amp; Pure Insurance proven online · 2 macro maps in 21–30p Solos/Trios · Fixed MOBA kits deterministic</span>
+        <span>Live HTTPS/WSS + RLS + Server LOS Culling · Death-Only Lives &amp; Extracted Market proven · 2 macro maps in 12–15p Solos/Trios · Lv1 MOBA kits &amp; Flares/Smokes deterministic</span>
       </div>
     </section>
 
@@ -521,36 +521,36 @@
         <line x1="14" y1="2" x2="14" y2="21" stroke="var(--warning, #fbbf24)" stroke-width="2.5" stroke-linecap="round"/>
         <path d="M7 16L14 25L21 16" stroke="var(--warning, #fbbf24)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <span class="flow-caption">Phase 2 · Mid-Term Retention &amp; MOBA Vision Play</span>
+      <span class="flow-caption">Phase 2 · Permanent Sanctuary Progression &amp; Faction Quests</span>
     </div>
 
-    <!-- PHASE 2: SANCTUARY & TACTICAL DEPTH -->
+    <!-- PHASE 2: SANCTUARY & PROGRESSION -->
     <section class="phase p2">
       <div class="phase-head">
         <div class="phase-title-group">
           <span class="phase-num">Phase 2 · Sanctuary</span>
-          <h2 class="phase-title">Sanctuary Hideout, Vision Gadgets, Quests &amp; Mastery</h2>
+          <h2 class="phase-title">Permanent Sanctuary Hideout, Quests, Verified Gate &amp; Mastery</h2>
         </div>
-        <span class="phase-tag">Crafting-Free Ratchet · Zero PvP Level Inflation</span>
+        <span class="phase-tag">Permanent Across Seasons · Zero PvP Stat Creep</span>
       </div>
       <div class="epic-grid single">
         <article class="epic-card">
           <div class="epic-top">
             <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/32">EPIC 15 · #32</a></span>
-            <span class="epic-badge">Hideout + Gadgets + Quests</span>
+            <span class="epic-badge">Sanctuary + Quests + Gate</span>
           </div>
-          <h3 class="epic-name">6-Station Sanctuary Hideout, Vision/Smoke Gadgets, Faction Quests &amp; Class Mastery (Lv 1→20)</h3>
+          <h3 class="epic-name">Permanent 6-Station Sanctuary, Faction Quests, Verified Raider Gate &amp; Class Mastery (Lv 1→20)</h3>
           <ul class="epic-list">
-            <li><strong>6 Crafting-Free Stations:</strong> Vault (<code>60→220</code>), Ward Shrine (<code>1→3</code> Safe Pocket &amp; insurance discount), Armory Bench (lower Max-Durability loss), Trade Post (<code>2→10</code> Market slots &amp; <code>15%→6%</code> tax), Apothecary, Scout Roost (<code>2h/8h</code> scavengers)</li>
-            <li><strong>Tactical Belt MOBA Gadgets:</strong> <strong>Vision Flares</strong> (reveal Fog of War) &amp; <strong>Smoke Vials</strong> (break LOS for revives/extracts) in <code>combat_core</code></li>
-            <li><strong>4 Faction Contacts</strong> (<em>Charter Warden, Foundry Smith, Rift Scholar, Black-Market Broker</em>) + interactive in-raid Story Quests</li>
-            <li><strong>Class Mastery (Lv 1→20):</strong> Lv 5/10/15/20 Armory Merchant weapon unlocks, even-level caches &amp; Lv 20 Mastery Skins (zero base-stat inflation)</li>
+            <li><strong>6 Permanent Stations (Never Wiped):</strong> Vault (<code>60→220</code>), Ward Shrine (<code>1→3</code> Safe Pocket &amp; <code>40%→55%</code> kept XP), Armory Bench (scrap Gold &amp; discounts), Trade Post (<code>2→10</code> Market slots &amp; <code>15%→6%</code> tax), Apothecary (discounts for Lv1 gadgets), Scout Roost (<code>2h/8h</code> non-Market curios)</li>
+            <li><strong>4 Faction Contacts</strong> (<em>Charter Warden, Foundry Smith, Rift Scholar, Black-Market Broker</em>) + interactive in-raid Story Quests requiring <code>Extracted</code> loot</li>
+            <li><strong>Verified Raider Gate:</strong> Account trust flow unlocking High-Risk Maps &amp; Player Market listings (Frontier maps stay free-to-play)</li>
+            <li><strong>Permanent Class Mastery (Lv 1→20):</strong> Lv 5/10/15 Armory Merchant requisitions (capped at Rare), even-level caches &amp; Lv 20 earnable-only Mastery Skins</li>
           </ul>
         </article>
       </div>
       <div class="gate-bar">
         <span class="gate-k">Phase 2 Gate</span>
-        <span>All 6 Hideout stations persistent · Vision Flares &amp; Smoke Vials deterministic in LOS · 4 Faction quest lines &amp; Class Lv 1→20 track live</span>
+        <span>All 6 permanent Sanctuary stations live · Verified Raider gate active · 4 Faction quest lines &amp; permanent Class Lv 1→20 track live</span>
       </div>
     </section>
 
@@ -610,47 +610,47 @@
         <line x1="14" y1="2" x2="14" y2="21" stroke="#f472b6" stroke-width="2.5" stroke-linecap="round"/>
         <path d="M7 16L14 25L21 16" stroke="#f472b6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <span class="flow-caption">Phase 4 · Infinite Non-Wipe Longevity &amp; Cross-Platform Scale</span>
+      <span class="flow-caption">Phase 4 · Soft Seasons, Zero-P2W Monetization &amp; Live-Ops Scale</span>
     </div>
 
-    <!-- PHASE 4: PRESTIGE & LIVE-OPS SCALE -->
+    <!-- PHASE 4: RIFT CYCLES & LIVE-OPS SCALE -->
     <section class="phase p4">
       <div class="phase-head">
         <div class="phase-title-group">
-          <span class="phase-num">Phase 4 · Prestige &amp; Live-Ops</span>
-          <h2 class="phase-title">Voluntary Prestige, Cross-Platform Polish &amp; Horizontal Scale</h2>
+          <span class="phase-num">Phase 4 · Rift Cycles &amp; Live-Ops</span>
+          <h2 class="phase-title">Soft Seasons, Zero-P2W Monetization &amp; Horizontal Scale</h2>
         </div>
-        <span class="phase-tag">Zero Mandatory Wipes · Web · Steam · Mobile</span>
+        <span class="phase-tag">3–4m Rift Cycles · PC-First (Steam + Web)</span>
       </div>
       <div class="epic-grid">
         <article class="epic-card">
           <div class="epic-top">
             <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/28">EPIC 14 · #28</a></span>
-            <span class="epic-badge">Mobile + Transport</span>
+            <span class="epic-badge">PC/Steam + Deferred Mobile</span>
           </div>
-          <h3 class="epic-name">Mobile/Touch Ergonomics, Perf &amp; Transport Scaling</h3>
+          <h3 class="epic-name">PC/Steam Perf, Transport Scaling &amp; Deferred Mobile</h3>
           <ul class="epic-list">
-            <li>Physical-phone <strong>844×390 touch pass</strong> (sticks, heavy charge, MOBA skills, flares/smoke, 1-tap loot)</li>
-            <li><strong>Meshopt/KTX2</strong> compression, graphics tiers &amp; hot-swappable JSON palette/shader validation</li>
-            <li>Evaluate <strong>WebRTC / WebTransport</strong> for 30-player WAN raids if WS jitter exceeds 2%</li>
+            <li>Steam packaging, controller/Steam Deck readiness, <strong>Meshopt/KTX2</strong> compression &amp; JSON palette/shader validation</li>
+            <li>Evaluate <strong>WebRTC / WebTransport</strong> for 12–15p WAN raids if WS jitter exceeds 2%</li>
+            <li>Deferred <strong>iOS/Android 844×390 touch UX</strong> &amp; input-fair matchmaking evaluation once PC loop is proven</li>
           </ul>
         </article>
         <article class="epic-card">
           <div class="epic-top">
             <span class="epic-id"><a href="https://github.com/nycrew-studios/riftide/issues/34">EPIC 17 · #34</a></span>
-            <span class="epic-badge">Prestige + New Heroes</span>
+            <span class="epic-badge">Seasons + Monetization</span>
           </div>
-          <h3 class="epic-name">Voluntary Prestige Expeditions, New Hero Classes &amp; Ranked</h3>
+          <h3 class="epic-name">Soft Seasons ("Rift Cycles"), Season Packs &amp; New Heroes</h3>
           <ul class="epic-list">
-            <li><strong>Voluntary Prestige ("Rift Expeditions")</strong> — no mandatory wipes; permanent Prestige Skins, Frames, Titles &amp; <strong>+1 Stash Tab</strong></li>
-            <li>Plug-and-play <strong>New Hero Class</strong> (1 rig + 5 weapon GLBs + 1 fixed kit, zero armor modeling) &amp; new Macro Biome</li>
-            <li><strong>High-Stakes Ranked Trials</strong> &amp; unified Mastery/Prestige Skins Locker</li>
+            <li><strong>3–4m Soft Seasons:</strong> reset Vault gear, Gold, Market &amp; Seasonal Quests while keeping <strong>Sanctuary, Mastery &amp; Skins permanent</strong></li>
+            <li><strong>Zero-P2W Monetization:</strong> Season Packs (~$10), Cosmetic Shop, Verified Raider Pass &amp; earnable Prestige Milestones</li>
+            <li>Plug-and-play <strong>New Hero Class</strong> (1 rig + 5 weapon GLBs + 1 fixed kit, zero armor modeling), Macro Biome &amp; Ranked Trials</li>
           </ul>
         </article>
       </div>
       <div class="gate-bar">
         <span class="gate-k">Phase 4 Gate</span>
-        <span>Voluntary Prestige ACID flow proven · Post-launch Hero Class shipped via universal armor contract · 30–60 FPS sustained on mobile</span>
+        <span>Soft-Season rollover preserves Sanctuary &amp; Mastery · Zero-P2W Season Pack live · Post-launch Hero Class shipped via universal armor contract</span>
       </div>
     </section>
 
@@ -670,24 +670,24 @@
           <span class="phase-num">Target · Live Bar</span>
           <h2 class="phase-title">Canonical Quality &amp; Economy Gates</h2>
         </div>
-        <span class="phase-tag">Web · Steam · iOS/Android</span>
+        <span class="phase-tag">PC-First · Steam · Web</span>
       </div>
       <div class="beta-grid">
         <div class="beta-metric">
           <span class="bm-val">0 P0 Dupes</span>
-          <span class="bm-lbl">ACID Postgres ledger, RLS locked, Pure Insurance &amp; clean rejoin</span>
+          <span class="bm-lbl">ACID Postgres ledger, Server LOS Culling, Extracted Market &amp; clean rejoin</span>
         </div>
         <div class="beta-metric">
           <span class="bm-val">5–7s / 2–3s TTK</span>
           <span class="bm-lbl">40–60% extract, &lt;10% timeouts, 3 classes within ±8% win rate</span>
         </div>
         <div class="beta-metric">
-          <span class="bm-val">60 / 30+ FPS</span>
-          <span class="bm-lbl">&le;50 draw calls across 1080p, 720p &amp; 844×390 touch</span>
+          <span class="bm-val">60 FPS PC</span>
+          <span class="bm-lbl">&le;50 draw calls across Steam &amp; Web (1080p / 720p)</span>
         </div>
         <div class="beta-metric">
-          <span class="bm-val">No Mandatory Wipes</span>
-          <span class="bm-lbl">Max-Durability Decay + Voluntary Prestige keep Market healthy</span>
+          <span class="bm-val">Soft Seasons</span>
+          <span class="bm-lbl">Death-Only Lives + 3–4m Rift Cycles (Permanent Sanctuary &amp; Mastery)</span>
         </div>
       </div>
     </section>

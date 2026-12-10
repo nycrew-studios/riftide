@@ -2,6 +2,25 @@ import type { ZoneType } from './mapZones';
 
 export type RoomRole = 'start' | 'fight' | 'tunnel' | 'side' | 'exit';
 
+/** Which renderer builds the world. Absent means the classic dungeon kit. */
+export type MapVisualKit = 'hollow';
+
+/** What a room is for, as the renderer dresses it (floor material, railings, props). */
+export type RoomTag = 'court' | 'camp' | 'yard' | 'bridge' | 'causeway' | 'pocket' | 'node';
+
+/** A collidable prop's look. Its footprint is always the pillar's radius. */
+export type PillarKind = 'column' | 'statue' | 'tree' | 'grave' | 'lamp' | 'urn' | 'fountain';
+
+/** Where one squad starts a raid: one seat per member, all facing yawDeg. */
+export interface MapSquadStart {
+  name: string;
+  /** Squad colour as #rrggbb (banners, team rings). */
+  color: string;
+  roomId: number;
+  yawDeg: number;
+  seats: Array<{ x: number; z: number }>;
+}
+
 export interface MapRoomSource {
   id: number;
   name: string;
@@ -10,6 +29,7 @@ export interface MapRoomSource {
   zoneType?: ZoneType;
   /** Optional custom hex color override (defaults to ZONE_PALETTE[zoneType].color) */
   zoneColor?: string;
+  tag?: RoomTag;
   /** Grid coordinates (inclusive min, exclusive max) in 2.0m tile units */
   gx: number;
   gz: number;
@@ -35,6 +55,7 @@ export interface MapPillarSource {
   radius: number;
   height?: number;
   roomId: number;
+  kind?: PillarKind;
 }
 
 export interface MapBrazierSource {
@@ -90,6 +111,11 @@ export interface MapSource {
   gravityMps2: number;
   ringRadius: number;
   raidPreset: string;
+  /** Display name, when it differs from the map id. */
+  title?: string;
+  visualKit?: MapVisualKit;
+  /** Authored rich squad landings (name, color, roomId, seats) for hollow-kit maps. */
+  squadLandings?: MapSquadStart[];
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
   squadStarts?: MapSquadSeatSource[][];
   rooms: MapRoomSource[];
@@ -117,6 +143,7 @@ export interface CompiledPillar {
   radius: number;
   height: number;
   roomId: number;
+  kind?: PillarKind;
 }
 
 export interface CompiledFloorTile {
@@ -136,6 +163,7 @@ export interface CompiledRoom {
   role: RoomRole;
   zoneType?: ZoneType;
   zoneColor?: string;
+  tag?: RoomTag;
   minX: number;
   minZ: number;
   maxX: number;
@@ -179,6 +207,10 @@ export interface CompiledVisualManifest {
   tileSize: number;
   wallHeight: number;
   wallThickness: number;
+  title?: string;
+  visualKit?: MapVisualKit;
+  /** Authored rich squad landings (name, color, roomId, seats) for hollow-kit maps. */
+  squadLandings?: MapSquadStart[];
   /** Optional external full-world GLB map (e.g., Summoner's Rift) */
   glbMapUrl?: string;
   /** Optional bilinear terrain heightfield for ground snapping props/shadows/VFX */

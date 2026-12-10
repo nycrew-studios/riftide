@@ -5,6 +5,8 @@ export interface PostProcessingPipeline {
   setSize(width: number, height: number, pixelRatio: number): void;
   setEnabled(enabled: boolean): void;
   isEnabled(): boolean;
+  /** Retunes the grade for the current map: where bloom starts, how strong it is, how heavy the vignette. */
+  setLook(look: { bloomThreshold: number; bloomStrength: number; vignette: number; tiltShift?: number }): void;
   dispose(): void;
 }
 
@@ -55,6 +57,8 @@ uniform float uExposure;
 uniform float uVignetteStrength;
 uniform vec3 uWarmLift;
 uniform vec3 uCoolShadow;
+uniform float uTiltShift;
+uniform vec2 uTiltStep;
 varying vec2 vUv;
 
 vec3 acesFilmic( vec3 x ) {
@@ -68,6 +72,20 @@ vec3 acesFilmic( vec3 x ) {
 
 void main() {
   vec3 sceneCol = texture2D( tScene, vUv ).rgb;
+  // Miniature-lens blur: sharp across the middle band where the fight is, soft toward the top and bottom edges
+  float lens = uTiltShift * smoothstep( 0.24, 0.5, abs( vUv.y - 0.5 ) );
+  if ( lens > 0.05 ) {
+    vec2 r = uTiltStep * lens;
+    sceneCol += texture2D( tScene, vUv + r * vec2( 1.0, 0.0 ) ).rgb;
+    sceneCol += texture2D( tScene, vUv + r * vec2( -1.0, 0.0 ) ).rgb;
+    sceneCol += texture2D( tScene, vUv + r * vec2( 0.0, 1.0 ) ).rgb;
+    sceneCol += texture2D( tScene, vUv + r * vec2( 0.0, -1.0 ) ).rgb;
+    sceneCol += texture2D( tScene, vUv + r * vec2( 0.7, 0.7 ) ).rgb;
+    sceneCol += texture2D( tScene, vUv + r * vec2( -0.7, 0.7 ) ).rgb;
+    sceneCol += texture2D( tScene, vUv + r * vec2( 0.7, -0.7 ) ).rgb;
+    sceneCol += texture2D( tScene, vUv + r * vec2( -0.7, -0.7 ) ).rgb;
+    sceneCol /= 9.0;
+  }
   vec3 bloomCol = texture2D( tBloom, vUv ).rgb;
   sceneCol = vec3(
     ( sceneCol.r >= 0.0 && sceneCol.r <= 64.0 ) ? sceneCol.r : 0.0,
@@ -163,6 +181,9 @@ export function createPostProcessing(
       uVignetteStrength: { value: 0.24 },
       uWarmLift: { value: new THREE.Vector3(1.03, 1.01, 0.97) },
       uCoolShadow: { value: new THREE.Vector3(0.95, 0.98, 1.05) },
+      uTiltShift: { value: 0 },
+      // One "1080p pixel" in UV, so the blur is the same share of the frame at any resolution
+      uTiltStep: { value: new THREE.Vector2(curH / curW / 1080, 1 / 1080) },
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: COMPOSITE_GRADE_FRAG,
@@ -221,6 +242,7 @@ export function createPostProcessing(
       curH = Math.max(1, Math.floor(h * pr));
       bloomW = Math.max(1, Math.floor(curW / 4));
       bloomH = Math.max(1, Math.floor(curH / 4));
+      compMat.uniforms.uTiltStep.value.set(curH / curW / 1080, 1 / 1080);
       sceneRT.setSize(curW, curH);
       bloomA.setSize(bloomW, bloomH);
       bloomB.setSize(bloomW, bloomH);
@@ -230,6 +252,12 @@ export function createPostProcessing(
     },
     isEnabled() {
       return isOn;
+    },
+    setLook(look) {
+      brightMat.uniforms.uThreshold.value = look.bloomThreshold;
+      compMat.uniforms.uBloomStrength.value = look.bloomStrength;
+      compMat.uniforms.uVignetteStrength.value = look.vignette;
+      compMat.uniforms.uTiltShift.value = look.tiltShift ?? 0;
     },
     dispose() {
       sceneRT.dispose();

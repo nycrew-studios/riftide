@@ -7,7 +7,7 @@ import type { CompiledVisualManifest, MapSource } from '../src/world/mapTypes';
 const WEB_ROOT = path.resolve(__dirname, '..');
 
 describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
-  for (const mapName of ['sunken_vault', 'citadel_grounds', 'rupture_camp'] as const) {
+  for (const mapName of ['sunken_vault', 'citadel_grounds', 'citadel_grounds_2', 'rupture_camp'] as const) {
     it(`[${mapName}] passes visual-collision parity (<= 0.01m), doorway clearance (>= 2.4x), and inflated BFS reachability`, () => {
       const mapSource = JSON.parse(
         fs.readFileSync(path.join(WEB_ROOT, 'maps', `${mapName}.map.json`), 'utf8')

@@ -24,6 +24,7 @@ import {
   applyGltfActorSkin,
   disposeGltfActorInstance,
   GltfActorLibrary,
+  resetGltfActorSmoothing,
   resolveActorArchetype,
   syncGltfActor,
   syncGltfActorWeapon,
@@ -681,7 +682,10 @@ export class ActorViewManager {
       }
       const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
       if (hidden) {
-        if (rec.gltf) rec.gltf.root.visible = false;
+        if (rec.gltf) {
+          rec.gltf.root.visible = false;
+          resetGltfActorSmoothing(rec.gltf); // re-shown actors snap to the sim facing instead of sweeping
+        }
         rec.lastHp = actor.hp;
         rec.ghostHp = actor.hp;
         continue;

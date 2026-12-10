@@ -5,6 +5,8 @@ import type {
   HazardSnapshot,
   ProjectileSnapshot,
 } from '../sim/types';
+import { ComfyVfxLayer, type ComfyVfxKind } from './comfyVfxLayer';
+import { StylizedSkillVfx } from './stylizedSkillVfx';
 
 const MAX_RIBBONS = 8;
 const RIBBON_SEGS = 14;
@@ -227,6 +229,12 @@ export class HitFeedbackSystem {
   private readonly starMesh: THREE.InstancedMesh;
   private starCursor = 0;
 
+  // 8. ComfyUI-generated Additive Textured VFX Layer (slash_flame, arcane_rune, nature_burst, impact_nova)
+  private readonly comfyVfx: ComfyVfxLayer;
+  // 9. Vefects-inspired GPU-shader 3D Stylized VFX & AOE VFX Layer (SlashWave, EnergyBeam, ShockwaveDome, PiercingCone, AoeRuneCircle)
+  public readonly stylizedVfx: StylizedSkillVfx;
+  private readonly seenSkillVfxKey = new Map<number, string>();
+
   private readonly tmpMat = new THREE.Matrix4();
   private readonly tmpPos = new THREE.Vector3();
   private readonly tmpDir = new THREE.Vector3();
@@ -271,6 +279,7 @@ export class HitFeedbackSystem {
       opacity: 0.92,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
     });
     this.slashMesh = new THREE.Mesh(this.slashGeo, slashMat);
@@ -293,6 +302,7 @@ export class HitFeedbackSystem {
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
     });
     this.teleMesh = new THREE.Mesh(this.teleGeo, teleMat);
@@ -339,6 +349,7 @@ export class HitFeedbackSystem {
       opacity: 0.96,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
     });
     this.projMesh = new THREE.InstancedMesh(projGeo, projMat, MAX_PROJS);
@@ -368,6 +379,7 @@ export class HitFeedbackSystem {
       opacity: 0.85,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
     });
     this.ringMesh = new THREE.InstancedMesh(ringGeo, ringMat, MAX_RINGS);
@@ -398,6 +410,7 @@ export class HitFeedbackSystem {
       opacity: 0.98,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
       depthTest: false,
     });
@@ -410,6 +423,11 @@ export class HitFeedbackSystem {
       this.starMesh.setColorAt(i, this.tmpCol.set('#ffffff'));
     }
     this.group.add(this.starMesh);
+
+    // 8. ComfyUI-generated Additive Textured VFX Layer
+    this.comfyVfx = new ComfyVfxLayer(this.group);
+    // 9. Vefects-inspired GPU-shader 3D Stylized VFX & AOE VFX Layer
+    this.stylizedVfx = new StylizedSkillVfx(this.group);
 
     if (parent) {
       parent.add(this.group);
@@ -649,6 +667,19 @@ export class HitFeedbackSystem {
     star.life = 0.065;
     star.baseScale = cfg.starScale;
     star.tailColor.set(cfg.starColor);
+
+    // a2) ComfyUI starburst impact nova texture on heavy/break impacts
+    if (tier === 'heavy' || tier === 'break') {
+      this.comfyVfx.spawn('impact_nova', x, Math.max(0.28, y * 0.45), z, {
+        startRadius: 0.45,
+        endRadius: tier === 'break' ? 2.6 : 1.85,
+        life: tier === 'break' ? 0.34 : 0.24,
+        yaw,
+        spinSpeed: 2.2,
+        colorHex: cfg.starColor,
+        opacity: 0.92,
+      });
+    }
 
     // b) Snappy contact ring (reuses GroundRing pool = 0 extra DC)
     this.spawnShockwaveRing(x, z, cfg.ringRadius, cfg.ringColor, cfg.ringLife, 0.16, 0.08);
@@ -963,6 +994,326 @@ export class HitFeedbackSystem {
     colArr[o + 2] = b;
   }
 
+  /**
+   * Layer 8: Trigger ComfyUI-textured class-signature VFX on Base Hero skills, heavy attacks & spell casts.
+   */
+  public spawnTexturedVfx(
+    kind: ComfyVfxKind,
+    x: number,
+    y: number,
+    z: number,
+    opts?: {
+      startRadius?: number;
+      endRadius?: number;
+      life?: number;
+      yaw?: number;
+      spinSpeed?: number;
+      colorHex?: string;
+      opacity?: number;
+    }
+  ): void {
+    this.comfyVfx.spawn(kind, x, y, z, opts);
+  }
+
+  public triggerClassSkillVfx(actor: ActorSnapshot, moveName: string): void {
+    const m = (moveName || '').toLowerCase();
+    if (!m || m.includes('parry') || m.includes('block') || m.includes('guard_hold') || m.includes('tonic')) return;
+    const dedupeKey = `${actor.moveId}:${Math.floor(actor.moveFrame / 8)}`;
+    if (this.seenSkillVfxKey.get(actor.id) === dedupeKey) return;
+    this.seenSkillVfxKey.set(actor.id, dedupeKey);
+
+    const [fx, fz] = normalizeXZ(actor.faceX, actor.faceZ, 0, -1);
+    const yaw = Math.atan2(fx, fz);
+    const k = actor.kind.toLowerCase();
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // MAGE / WIZARD — Celestial Arcane & Void Starfire (Vefects Stylized + AOE)
+    // ═══════════════════════════════════════════════════════════════════════════
+    if (k.includes('wizard') || k.includes('mage')) {
+      if (m.includes('nova') || m.includes('sanctuary') || m.includes('burst')) {
+        // R: Sanctuary Nova — Giant multi-ring AOE sigil + Fresnel dome + celestial sky-pillar + 360° wave
+        this.stylizedVfx.spawnAoeRuneCircle({
+          x: actor.x, z: actor.z, startRadius: 1.0, endRadius: 4.9, life: 0.92,
+          style: 'arcane', coreColor: '#ffffff', midColor: '#7be8ff', edgeColor: '#6f3cff', intensity: 1.85,
+        });
+        this.stylizedVfx.spawnShockwaveDome({
+          x: actor.x, z: actor.z, startRadius: 0.65, endRadius: 4.5, squashY: 0.78, life: 0.62,
+          coreColor: '#ffffff', midColor: '#74e8ff', edgeColor: '#7a3cff', intensity: 1.75,
+        });
+        this.stylizedVfx.spawnEnergyBeam({
+          x: actor.x, z: actor.z, startRadius: 0.9, endRadius: 2.35, height: 11.5, life: 0.72, swirl: 4.2,
+          coreColor: '#ffffff', midColor: '#88eeff', edgeColor: '#8842ff', intensity: 1.85,
+        });
+        this.stylizedVfx.spawnSlashWave({
+          x: actor.x, y: 1.05, z: actor.z, yaw, radius: 1.6, endRadius: 4.8, life: 0.45,
+          spinSpeed: 5.5, fullCircle: true, coreColor: '#ffffff', midColor: '#7ce8ff', edgeColor: '#7c3eff', intensity: 1.8,
+        });
+        this.comfyVfx.spawn('arcane_rune', actor.x, 0.11, actor.z, {
+          startRadius: 1.1, endRadius: 4.4, life: 0.78, yaw, spinSpeed: 1.9, colorHex: '#b8e8ff', opacity: 0.92,
+        });
+        this.spawnShockwaveRing(actor.x, actor.z, 4.4, '#8be9ff', 0.48, 0.4);
+        this.spawnGearSwapBurst(actor.x, 1.1, actor.z, '#9cf4ff');
+      } else if (m.includes('starfall') || m.includes('meteor') || m.includes('pillar')) {
+        // Q: Starfall — Target-zone arcane AOE sigil + colossal starfire sky-pillar + impact dome + sparks
+        const tx = actor.x + fx * 3.8;
+        const tz = actor.z + fz * 3.8;
+        this.stylizedVfx.spawnAoeRuneCircle({
+          x: tx, z: tz, startRadius: 0.9, endRadius: 3.9, life: 0.88,
+          style: 'arcane', coreColor: '#fff8d6', midColor: '#d48cff', edgeColor: '#6624e8', intensity: 1.85,
+        });
+        this.stylizedVfx.spawnEnergyBeam({
+          x: tx, z: tz, startRadius: 0.85, endRadius: 1.95, height: 13.0, life: 0.75, swirl: -5.2,
+          coreColor: '#fffde8', midColor: '#e098ff', edgeColor: '#7226ff', intensity: 1.95,
+        });
+        this.stylizedVfx.spawnShockwaveDome({
+          x: tx, z: tz, startRadius: 0.45, endRadius: 3.25, squashY: 0.65, life: 0.52,
+          coreColor: '#fff9dc', midColor: '#e2a2ff', edgeColor: '#682cff', intensity: 1.7,
+        });
+        this.comfyVfx.spawn('arcane_rune', tx, 0.09, tz, {
+          startRadius: 0.9, endRadius: 3.4, life: 0.75, yaw, spinSpeed: -2.4, colorHex: '#caa4ff', opacity: 0.92,
+        });
+        this.spawnHitSparks(tx, 1.1, tz, fx, fz, '#ffd978', 22, 10.5);
+      } else if (m.includes('astral') || m.includes('blink') || m.includes('step') || m.includes('dodge') || m.includes('roll') || m.includes('dash')) {
+        // E / Dodge: Astral Step — Spatial distortion dome + teleport arcane sigil + astral shimmer beam
+        this.stylizedVfx.spawnAoeRuneCircle({
+          x: actor.x, z: actor.z, startRadius: 0.6, endRadius: 2.35, life: 0.54,
+          style: 'arcane', coreColor: '#ffffff', midColor: '#6ef6ff', edgeColor: '#4c38ff', intensity: 1.75,
+        });
+        this.stylizedVfx.spawnShockwaveDome({
+          x: actor.x, z: actor.z, startRadius: 0.35, endRadius: 2.1, squashY: 0.95, life: 0.36,
+          coreColor: '#ffffff', midColor: '#6ef4ff', edgeColor: '#5c42ff', intensity: 1.65,
+        });
+        this.stylizedVfx.spawnEnergyBeam({
+          x: actor.x, z: actor.z, startRadius: 0.55, endRadius: 0.95, height: 4.5, life: 0.34, swirl: 6.0,
+          coreColor: '#ffffff', midColor: '#7af4ff', edgeColor: '#5244ff', intensity: 1.6,
+        });
+        this.spawnGearSwapBurst(actor.x, 1.0, actor.z, '#7ef4ff');
+      } else if (m.includes('heavy') || m.includes('lance') || m.includes('beam') || m.includes('long')) {
+        // RMB: Arcane Lance — Twin piercing celestial energy cones + casting circle + bright sparks
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.7, y: 1.25, z: actor.z + fz * 0.7, dirX: fx, dirZ: fz,
+          startLen: 2.0, endLen: 7.2, radius: 0.85, speed: 13.5, life: 0.38,
+          coreColor: '#ffffff', midColor: '#98e2ff', edgeColor: '#7636ff', intensity: 1.95,
+        });
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.9, y: 1.25, z: actor.z + fz * 0.9, dirX: fx, dirZ: fz,
+          startLen: 1.4, endLen: 5.4, radius: 0.42, speed: 16.0, life: 0.30,
+          coreColor: '#ffffff', midColor: '#fff2b0', edgeColor: '#b078ff', intensity: 2.0,
+        });
+        this.stylizedVfx.spawnAoeRuneCircle({
+          x: actor.x + fx * 0.8, z: actor.z + fz * 0.8, startRadius: 0.5, endRadius: 1.9, life: 0.42,
+          style: 'arcane', coreColor: '#ffffff', midColor: '#9ed8ff', edgeColor: '#7238ff', intensity: 1.65,
+        });
+        this.spawnHitSparks(actor.x + fx * 1.1, 1.25, actor.z + fz * 1.1, fx, fz, '#b8e8ff', 14, 11.0);
+      } else {
+        // Light Casts (Cast1 / Cast2 / Firebolt / Arcane Orb): Snappy arcane cast cone + miniature spell flash
+        const isSecond = m.includes('_2') || m.includes('2');
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.65, y: 1.25, z: actor.z + fz * 0.65, dirX: fx, dirZ: fz,
+          startLen: 0.9, endLen: 3.1, radius: 0.44, speed: 10.5, life: 0.24,
+          coreColor: '#ffffff', midColor: isSecond ? '#ffba52' : '#9ee6ff', edgeColor: isSecond ? '#e03e18' : '#7b38ff', intensity: 1.75,
+        });
+        this.stylizedVfx.spawnSlashWave({
+          x: actor.x + fx * 0.55, y: 1.22, z: actor.z + fz * 0.55, yaw,
+          roll: isSecond ? -0.45 : 0.45, radius: 0.95, endRadius: 1.55, life: 0.22,
+          sweepDir: isSecond ? -1 : 1,
+          coreColor: '#ffffff', midColor: isSecond ? '#ffc860' : '#94e4ff', edgeColor: isSecond ? '#d93818' : '#7a38ff', intensity: 1.65,
+        });
+        this.spawnHitSparks(actor.x + fx * 0.95, 1.25, actor.z + fz * 0.95, fx, fz, isSecond ? '#ffd068' : '#a8e4ff', 8, 8.5);
+      }
+      return;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // RANGER / ARCHER — Emerald Gale & Spirit Nature (Vefects Stylized + AOE)
+    // ═══════════════════════════════════════════════════════════════════════════
+    if (k.includes('archer') || k.includes('ranger')) {
+      if (m.includes('barrage') || m.includes('volley')) {
+        // R: Nature Barrage — Sky-reaching emerald spiral beam + wide floral AOE sigil + forward wind-cones
+        this.stylizedVfx.spawnAoeRuneCircle({
+          x: actor.x + fx * 1.2, z: actor.z + fz * 1.2, startRadius: 0.95, endRadius: 4.1, life: 0.85,
+          style: 'nature', coreColor: '#f6ffea', midColor: '#5effa8', edgeColor: '#0e9654', intensity: 1.8,
+        });
+        this.stylizedVfx.spawnEnergyBeam({
+          x: actor.x + fx * 1.2, z: actor.z + fz * 1.2, startRadius: 0.8, endRadius: 2.1, height: 11.0, life: 0.72, swirl: 5.0,
+          coreColor: '#f4ffec', midColor: '#68ffac', edgeColor: '#0e8f4e', intensity: 1.8,
+        });
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.9, y: 1.25, z: actor.z + fz * 0.9, dirX: fx, dirZ: fz,
+          startLen: 1.8, endLen: 6.4, radius: 1.05, speed: 12.0, life: 0.42,
+          coreColor: '#f8fff0', midColor: '#76ffb6', edgeColor: '#129c5a', intensity: 1.8,
+        });
+        this.comfyVfx.spawn('nature_burst', actor.x + fx * 0.9, 0.16, actor.z + fz * 0.9, {
+          startRadius: 0.9, endRadius: 3.4, life: 0.68, yaw, spinSpeed: 3.4, colorHex: '#96ffbe', opacity: 0.92,
+        });
+        this.spawnShockwaveRing(actor.x, actor.z, 3.2, '#7dffb2', 0.42, 0.3);
+        this.spawnGearSwapBurst(actor.x + fx * 0.8, 1.2, actor.z + fz * 0.8, '#8effb8');
+      } else if (m.includes('leap') || m.includes('vault') || m.includes('wind') || m.includes('dodge') || m.includes('roll') || m.includes('dash')) {
+        // E / Dodge: Wind Leap — Emerald gale dome + sweeping wind crescent + floral sigil
+        this.stylizedVfx.spawnShockwaveDome({
+          x: actor.x, z: actor.z, startRadius: 0.45, endRadius: 2.85, squashY: 0.58, life: 0.42,
+          coreColor: '#f6fffa', midColor: '#68ffd0', edgeColor: '#0e9c78', intensity: 1.7,
+        });
+        this.stylizedVfx.spawnSlashWave({
+          x: actor.x, y: 0.92, z: actor.z, yaw, radius: 1.25, endRadius: 2.85, life: 0.34,
+          spinSpeed: -7.5, fullCircle: true,
+          coreColor: '#f8fffc', midColor: '#72ffd8', edgeColor: '#12a47e', intensity: 1.75,
+        });
+        this.stylizedVfx.spawnAoeRuneCircle({
+          x: actor.x, z: actor.z, startRadius: 0.65, endRadius: 2.55, life: 0.52,
+          style: 'nature', coreColor: '#f6fffa', midColor: '#6effcb', edgeColor: '#0c8e68', intensity: 1.65,
+        });
+        this.spawnHitSparks(actor.x, 0.9, actor.z, -fx, -fz, '#90ffd8', 14, 9.5);
+      } else if (m.includes('pierce') || m.includes('pierc')) {
+        // Q: Piercing Arrow — Dual high-velocity sonic wind-tunnel cones + golden-emerald muzzle flash
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.7, y: 1.28, z: actor.z + fz * 0.7, dirX: fx, dirZ: fz,
+          startLen: 2.2, endLen: 8.2, radius: 0.78, speed: 16.5, life: 0.38,
+          coreColor: '#ffffff', midColor: '#72ffc2', edgeColor: '#0c9a5e', intensity: 1.95,
+        });
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.9, y: 1.28, z: actor.z + fz * 0.9, dirX: fx, dirZ: fz,
+          startLen: 1.5, endLen: 6.0, radius: 0.36, speed: 19.0, life: 0.30,
+          coreColor: '#ffffff', midColor: '#e8ff8a', edgeColor: '#36d680', intensity: 2.0,
+        });
+        this.stylizedVfx.spawnSlashWave({
+          x: actor.x + fx * 0.95, y: 1.28, z: actor.z + fz * 0.95, yaw, pitch: Math.PI * 0.5,
+          radius: 0.55, endRadius: 1.55, life: 0.25, fullCircle: true,
+          coreColor: '#ffffff', midColor: '#88ffc8', edgeColor: '#12a468', intensity: 1.75,
+        });
+        this.spawnHitSparks(actor.x + fx * 1.15, 1.28, actor.z + fz * 1.15, fx, fz, '#b8ff9e', 16, 12.5);
+      } else if (m.includes('heavy') || m.includes('power') || m.includes('scatter') || m.includes('bow_4') || m.includes('bow_5')) {
+        // RMB / Finisher: Power Shot — Heavy charged emerald-gold wind cone + crescent burst + nature sigil
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.7, y: 1.25, z: actor.z + fz * 0.7, dirX: fx, dirZ: fz,
+          startLen: 1.5, endLen: 5.4, radius: 0.72, speed: 13.0, life: 0.32,
+          coreColor: '#fffef0', midColor: '#9eff88', edgeColor: '#169e50', intensity: 1.85,
+        });
+        this.stylizedVfx.spawnAoeRuneCircle({
+          x: actor.x, z: actor.z, startRadius: 0.55, endRadius: 1.95, life: 0.42,
+          style: 'nature', coreColor: '#faffea', midColor: '#8aff9e', edgeColor: '#128c4a', intensity: 1.55,
+        });
+        this.spawnHitSparks(actor.x + fx * 1.1, 1.25, actor.z + fz * 1.1, fx, fz, '#c6ff90', 12, 10.5);
+      } else {
+        // Light Bow Shots (bow_1, bow_2, bow_3): Crisp emerald slipstream cone + subtle wind spark
+        this.stylizedVfx.spawnPiercingCone({
+          x: actor.x + fx * 0.75, y: 1.28, z: actor.z + fz * 0.75, dirX: fx, dirZ: fz,
+          startLen: 0.85, endLen: 2.85, radius: 0.36, speed: 11.5, life: 0.20,
+          coreColor: '#f6fffa', midColor: '#72ffc4', edgeColor: '#0e9658', intensity: 1.65,
+        });
+        this.spawnHitSparks(actor.x + fx * 1.0, 1.28, actor.z + fz * 1.0, fx, fz, '#94ffbe', 6, 9.0);
+      }
+      return;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // SWORDMASTER / KNIGHT — Solar Flame & Crimson Steel (Vefects Stylized + AOE)
+    // ═══════════════════════════════════════════════════════════════════════════
+    if (m.includes('spin') || m.includes('whirl') || m.includes('flurry')) {
+      // R: Whirling Blade — Dual counter-rotating 360° fiery anime slash arcs + flame vortex column + solar AOE circle
+      this.stylizedVfx.spawnSlashWave({
+        x: actor.x, y: 1.18, z: actor.z, yaw, roll: 0.14, radius: 1.75, endRadius: 3.95, life: 0.76,
+        spinSpeed: 11.0, fullCircle: true,
+        coreColor: '#fffef0', midColor: '#ffb838', edgeColor: '#dc2a14', intensity: 1.95,
+      });
+      this.stylizedVfx.spawnSlashWave({
+        x: actor.x, y: 0.76, z: actor.z, yaw: yaw + Math.PI, roll: -0.16, radius: 1.45, endRadius: 3.55, life: 0.68,
+        spinSpeed: -9.5, fullCircle: true, sweepDir: -1,
+        coreColor: '#fff5d0', midColor: '#ff7e28', edgeColor: '#b81c10', intensity: 1.85,
+      });
+      this.stylizedVfx.spawnEnergyBeam({
+        x: actor.x, z: actor.z, startRadius: 1.1, endRadius: 2.65, height: 6.2, life: 0.72, swirl: 7.5,
+        coreColor: '#fff8dc', midColor: '#ffa630', edgeColor: '#d42412', intensity: 1.7,
+      });
+      this.stylizedVfx.spawnAoeRuneCircle({
+        x: actor.x, z: actor.z, startRadius: 1.0, endRadius: 3.9, life: 0.80,
+        style: 'solar', coreColor: '#fffbe0', midColor: '#ffb038', edgeColor: '#cc2a12', intensity: 1.75,
+      });
+      this.comfyVfx.spawn('slash_flame', actor.x, 1.05, actor.z, {
+        startRadius: 1.5, endRadius: 3.85, life: 0.74, yaw, spinSpeed: 10.5, colorHex: '#ffd972', opacity: 0.90,
+      });
+      this.spawnShockwaveRing(actor.x, actor.z, 3.8, '#ffae42', 0.48, 0.45);
+      this.spawnGearSwapBurst(actor.x, 1.0, actor.z, '#ffcc55');
+    } else if (m.includes('gap_closer') || m.includes('leap') || m.includes('slam')) {
+      // Q: Leap Strike — Forward target solar AOE sigil + seismic shockwave dome + golden sky-pillar + vertical cleave arc
+      const tx = actor.x + fx * 2.1;
+      const tz = actor.z + fz * 2.1;
+      this.stylizedVfx.spawnAoeRuneCircle({
+        x: tx, z: tz, startRadius: 0.85, endRadius: 3.7, life: 0.76,
+        style: 'solar', coreColor: '#fffce4', midColor: '#ffb438', edgeColor: '#d42c12', intensity: 1.85,
+      });
+      this.stylizedVfx.spawnShockwaveDome({
+        x: tx, z: tz, startRadius: 0.5, endRadius: 3.4, squashY: 0.62, life: 0.48,
+        coreColor: '#fffbe8', midColor: '#ffae38', edgeColor: '#d82e14', intensity: 1.75,
+      });
+      this.stylizedVfx.spawnEnergyBeam({
+        x: tx, z: tz, startRadius: 0.65, endRadius: 1.6, height: 8.5, life: 0.52, swirl: 4.5,
+        coreColor: '#ffffff', midColor: '#ffc848', edgeColor: '#e03614', intensity: 1.85,
+      });
+      this.stylizedVfx.spawnSlashWave({
+        x: actor.x + fx * 0.9, y: 1.35, z: actor.z + fz * 0.9, yaw, pitch: 0.15, roll: Math.PI * 0.46,
+        radius: 1.8, endRadius: 3.1, life: 0.34,
+        coreColor: '#ffffff', midColor: '#ffcf50', edgeColor: '#e03214', intensity: 1.9,
+      });
+      this.comfyVfx.spawn('impact_nova', tx, 0.16, tz, {
+        startRadius: 0.8, endRadius: 3.2, life: 0.48, yaw, spinSpeed: 2.0, colorHex: '#ffba48', opacity: 0.92,
+      });
+      this.spawnHitSparks(tx, 0.8, tz, fx, fz, '#ffd45a', 20, 11.5);
+    } else if (m.includes('judgement') || m.includes('guard_break') || m.includes('bash')) {
+      // E: Guard Break / Judgement — Crimson-gold breaker dome + solar rune circle + piercing shock slash
+      const tx = actor.x + fx * 1.4;
+      const tz = actor.z + fz * 1.4;
+      this.stylizedVfx.spawnShockwaveDome({
+        x: tx, z: tz, startRadius: 0.45, endRadius: 3.0, squashY: 0.68, life: 0.42,
+        coreColor: '#ffffff', midColor: '#ff8a34', edgeColor: '#d41818', intensity: 1.85,
+      });
+      this.stylizedVfx.spawnAoeRuneCircle({
+        x: tx, z: tz, startRadius: 0.7, endRadius: 3.1, life: 0.65,
+        style: 'solar', coreColor: '#fff9dc', midColor: '#ff7c2e', edgeColor: '#c81818', intensity: 1.8,
+      });
+      this.stylizedVfx.spawnSlashWave({
+        x: actor.x + fx * 0.55, y: 1.25, z: actor.z + fz * 0.55, yaw, roll: 0.25,
+        radius: 1.65, endRadius: 2.95, life: 0.32,
+        coreColor: '#ffffff', midColor: '#ffa83a', edgeColor: '#dc2214', intensity: 1.9,
+      });
+      this.spawnHitSparks(tx, 1.1, tz, fx, fz, '#ff9842', 18, 11.5);
+    } else if (m.includes('heavy') || m.includes('cleave') || m.includes('light_3') || m.includes('overhead')) {
+      // RMB / Heavy Cleave — Colossal tilted fiery crescent slash wave + small solar rune shock
+      this.stylizedVfx.spawnSlashWave({
+        x: actor.x + fx * 0.5, y: 1.25, z: actor.z + fz * 0.5, yaw, pitch: 0.12, roll: Math.PI * 0.40,
+        radius: 1.9, endRadius: 3.25, life: 0.34,
+        coreColor: '#ffffff', midColor: '#ffc844', edgeColor: '#e03014', intensity: 1.95,
+      });
+      this.stylizedVfx.spawnAoeRuneCircle({
+        x: actor.x + fx * 1.3, z: actor.z + fz * 1.3, startRadius: 0.5, endRadius: 2.2, life: 0.44,
+        style: 'solar', coreColor: '#fffce4', midColor: '#ffb238', edgeColor: '#cc2812', intensity: 1.65,
+      });
+      this.comfyVfx.spawn('slash_flame', actor.x + fx * 0.9, 0.95, actor.z + fz * 0.9, {
+        startRadius: 0.75, endRadius: 2.45, life: 0.36, yaw: yaw - 0.85, spinSpeed: 6.2, colorHex: '#ffe078', opacity: 0.90,
+      });
+      this.spawnHitSparks(actor.x + fx * 1.4, 1.15, actor.z + fz * 1.4, fx, fz, '#ffcf54', 14, 10.0);
+    } else if (m.includes('dodge') || m.includes('roll') || m.includes('dash') || m.includes('evade')) {
+      // Dodge: Golden wind-step slipstream cone + warm sparks
+      this.stylizedVfx.spawnPiercingCone({
+        x: actor.x - fx * 0.3, y: 0.85, z: actor.z - fz * 0.3, dirX: -fx, dirZ: -fz,
+        startLen: 0.9, endLen: 2.8, radius: 0.55, speed: 6.0, life: 0.26,
+        coreColor: '#fffbe8', midColor: '#ffc458', edgeColor: '#cc5218', intensity: 1.5,
+      });
+      this.spawnHitSparks(actor.x, 0.75, actor.z, -fx, -fz, '#ffd070', 10, 8.0);
+    } else {
+      // Light 1 / Light 2: Snappy angled Vefects steel-gold anime crescent slash wave!
+      const isSecond = m.includes('light_2') || m.includes('backhand') || m.includes('rake');
+      this.stylizedVfx.spawnSlashWave({
+        x: actor.x + fx * 0.35, y: 1.15, z: actor.z + fz * 0.35, yaw,
+        roll: isSecond ? -0.34 : 0.30,
+        radius: 1.55, endRadius: 2.55, life: 0.25,
+        sweepDir: isSecond ? -1 : 1,
+        coreColor: '#ffffff', midColor: '#ffd258', edgeColor: '#e04218', intensity: 1.85,
+      });
+      this.spawnHitSparks(actor.x + fx * 1.1, 1.15, actor.z + fz * 1.1, fx, fz, '#ffe082', 8, 8.5);
+    }
+  }
+
   public update(dt: number): void {
     const clampedDt = Math.min(0.05, Math.max(0, dt));
 
@@ -1198,6 +1549,30 @@ export class HitFeedbackSystem {
       this.starMesh.instanceMatrix.needsUpdate = true;
       if (this.starMesh.instanceColor) this.starMesh.instanceColor.needsUpdate = true;
     }
+
+    // 8. Update ComfyUI Additive Textured VFX layer
+    this.comfyVfx.update(clampedDt);
+    // 9. Update Vefects-inspired Stylized 3D VFX & AOE VFX layer
+    this.stylizedVfx.update(clampedDt);
+  }
+
+  public clear(): void {
+    for (const r of this.ribbons) r.active = false;
+    for (const p of this.sparks) p.active = false;
+    for (const r of this.rings) r.active = false;
+    for (const st of this.stars) st.active = false;
+    this.telegraphs.length = 0;
+    this.activeHazardRings.length = 0;
+    this.seenSwingKey.clear();
+    this.seenSkillVfxKey.clear();
+    this.slashMesh.visible = false;
+    this.teleMesh.visible = false;
+    this.sparkMesh.visible = false;
+    this.projMesh.visible = false;
+    this.ringMesh.visible = false;
+    this.starMesh.visible = false;
+    this.comfyVfx.clear();
+    this.stylizedVfx.clear();
   }
 
   public getDrawCallCount(): number {
@@ -1208,10 +1583,14 @@ export class HitFeedbackSystem {
     if (this.projMesh.visible) dc++;
     if (this.ringMesh.visible) dc++;
     if (this.starMesh.visible) dc++;
+    dc += this.comfyVfx.getActiveCount();
+    dc += this.stylizedVfx.getActiveCount();
     return dc;
   }
 
   public dispose(): void {
+    this.comfyVfx.dispose();
+    this.stylizedVfx.dispose();
     this.slashGeo.dispose();
     (this.slashMesh.material as THREE.Material).dispose();
     this.teleGeo.dispose();

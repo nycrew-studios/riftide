@@ -284,6 +284,7 @@ export class RaidHud {
       const MAP_OPTIONS: Array<{ id: MapId; text: string }> = [
         { id: 'summoners_rift', text: "Summoner's Rift" },
         { id: 'citadel_grounds', text: 'Citadel Grounds' },
+        { id: 'citadel_grounds_2', text: 'The Drowned Parish' },
         { id: 'sunken_vault', text: 'Sunken Vault' },
         { id: 'rupture_camp', text: 'Rupture Camp' },
       ];
@@ -307,7 +308,7 @@ export class RaidHud {
       modelWrap.append(el('span', 'bot-group-lbl', 'Models'));
       const modelRow = el('div', 'bot-pill-row');
       const MODEL_OPTIONS: Array<{ pack: HeroModelPack; text: string }> = [
-        { pack: 'league', text: 'League (Riven · Caitlyn)' },
+        { pack: 'league', text: 'League (Riven · Caitlyn · Veigar)' },
         { pack: 'base', text: 'Base Heroes (3 Original)' },
       ];
       for (const opt of MODEL_OPTIONS) {
@@ -829,7 +830,7 @@ export class RaidHud {
       setText(this.classModelTags.z_archer, isLeague ? 'Model: Caitlyn (LoL)' : 'Model: Base Ranger (Original)');
     }
     if (this.classModelTags.wizard) {
-      setText(this.classModelTags.wizard, 'Model: Base Mage (Original)');
+      setText(this.classModelTags.wizard, isLeague ? 'Model: Final Boss Veigar (LoL)' : 'Model: Base Mage (Original)');
     }
   }
 

@@ -13,6 +13,9 @@ import {
   type MountedWeaponInstance,
   type WeaponGlbId,
 } from './weaponGltf';
+import { ANIM_BLEND_ENABLED, ActorAnimBlender, isNockedArrowVisible, type AnimBlendFrame } from './animBlend';
+import { syncLegacyClipPlayback } from './animLegacyPlayback';
+import { ANIM_QA_ENABLED, recordAnimQaSample } from './animQa';
 
 export type KayKitArchetype =
   | 'knight'
@@ -48,6 +51,8 @@ export interface GltfActorInstance {
   activeWeaponKey: string;
   rangedArrowNode: THREE.Object3D | null;
   activeClipName: string;
+  /** Blended clip playback + smoothed facing state (created lazily; unused with ?animblend=0). */
+  blend: ActorAnimBlender | null;
   baseScale: number;
   koPlayed: boolean;
 }
@@ -73,7 +78,7 @@ const ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
 const LEAGUE_HEROIC_URLS: Partial<Record<KayKitArchetype, string>> = {
   knight: './models/actors/sentinel_riven.glb',
   ranger: './models/actors/caitlyn.glb',
-  mage: './models/actors/mage_heroic.glb',
+  mage: './models/actors/final_boss_veigar.glb',
   skeleton_minion: './models/actors/skeleton_minion_heroic.glb',
   skeleton_warrior: './models/actors/skeleton_warrior_heroic.glb',
   skeleton_mage: './models/actors/skeleton_mage_heroic.glb',
@@ -84,6 +89,10 @@ const BASE_HEROIC_URLS: Partial<Record<KayKitArchetype, string>> = {
   knight: './models/actors/knight_heroic.glb',
   ranger: './models/actors/ranger_heroic.glb',
   mage: './models/actors/mage_heroic.glb',
+  skeleton_minion: './models/actors/skeleton_minion_heroic.glb',
+  skeleton_warrior: './models/actors/skeleton_warrior_heroic.glb',
+  skeleton_mage: './models/actors/skeleton_mage_heroic.glb',
+  barbarian: './models/actors/barbarian_heroic.glb',
 };
 
 const DEATHS_DOOR_ARCHETYPE_URLS: Record<KayKitArchetype, string> = {
@@ -498,6 +507,7 @@ export class GltfActorLibrary {
       activeWeaponKey: '',
       rangedArrowNode,
       activeClipName: 'Idle',
+      blend: null,
       baseScale,
       koPlayed: false,
     };
@@ -681,6 +691,127 @@ function pickCombatClipName(
       return { name: pick('Attack1', '2H_Ranged_Shoot', '2H_Ranged_Aiming'), tickLocked: true, loop: false };
     }
 
+    // Final Boss Veigar / League Mage dedicated native attack & spell clips (final_boss_veigar.glb)
+    if (archetype === 'mage' && has('Spell1') && has('Spell2')) {
+      // Q: Starfall / Meteor / Dark Matter -> Spell2
+      if (m.includes('starfall') || m.includes('meteor') || m.includes('pillar') || m.includes('dark')) {
+        return { name: pick('Spell2', 'Spell1', 'Spellcast_Long'), tickLocked: true, loop: false };
+      }
+      // E: Astral Step / Blink / Dodge / Event Horizon -> Spell3
+      if (
+        m.includes('astral') ||
+        m.includes('blink') ||
+        m.includes('step') ||
+        m.includes('dodge') ||
+        m.includes('roll') ||
+        m.includes('dash') ||
+        m.includes('evade')
+      ) {
+        return { name: pick('Spell3', 'Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
+      }
+      // R: Sanctuary Nova / Primordial Burst -> Spell4
+      if (m.includes('nova') || m.includes('sanctuary') || m.includes('burst') || m.includes('ult')) {
+        return { name: pick('Spell4', 'Spell2', 'Spellcast_Long'), tickLocked: true, loop: false };
+      }
+      // RMB: Arcane Lance / Heavy -> Spell1 (Baleful Strike!)
+      if (m.includes('lance') || m.includes('heavy') || m.includes('beam') || m.includes('long')) {
+        return { name: pick('Spell1', 'Crit', 'Spellcast_Shoot'), tickLocked: true, loop: false };
+      }
+      if (m.includes('parry') || m.includes('block') || m.includes('guard')) {
+        return { name: pick('Blocking', 'Idle'), tickLocked: false, loop: true };
+      }
+      if (m.includes('light_3') || m.includes('crit') || m.includes('orb_3')) {
+        return { name: pick('Crit', 'Attack2', 'Attack1'), tickLocked: true, loop: false };
+      }
+      if (m.includes('light_2') || m.includes('orb_2') || m.includes('cast_2')) {
+        return { name: pick('Attack2', 'Attack1'), tickLocked: true, loop: false };
+      }
+      return { name: pick('Attack1', 'Spell1', 'Spellcast_Shoot'), tickLocked: true, loop: false };
+    }
+
+    // Base Heroes ONLY: bespoke 29-joint full-body class skill & light/heavy/dodge combat animations
+    if (archetype === 'knight' && has('Base_Knight_Whirlwind')) {
+      if (m.includes('gap_closer') || m.includes('leap')) {
+        return { name: 'Base_Knight_LeapStrike', tickLocked: true, loop: false };
+      }
+      if (m.includes('judgement') || m.includes('guard_break') || m.includes('bash') || m.includes('slam')) {
+        return { name: 'Base_Knight_GuardBreak', tickLocked: true, loop: false };
+      }
+      if (m.includes('spin') || m.includes('whirl') || m.includes('flurry')) {
+        return { name: 'Base_Knight_Whirlwind', tickLocked: true, loop: false };
+      }
+      if (m.includes('dodge') || m.includes('roll') || m.includes('dash') || m.includes('evade')) {
+        return { name: pick('Base_Knight_Dodge', 'Dodge_Forward'), tickLocked: true, loop: false };
+      }
+      if (m.includes('heavy') || m.includes('light_3') || m.includes('overhead') || m.includes('cleave')) {
+        return { name: 'Base_Knight_HeavyCleave', tickLocked: true, loop: false };
+      }
+      if (m.includes('light_2') || m.includes('backhand') || m.includes('rake')) {
+        return { name: pick('Base_Knight_Light2', '2H_Melee_Attack_Slice'), tickLocked: true, loop: false };
+      }
+      if (!m.includes('parry') && !m.includes('block') && !m.includes('guard') && !m.includes('tonic')) {
+        return { name: pick('Base_Knight_Light1', '2H_Melee_Attack_Slice'), tickLocked: true, loop: false };
+      }
+    }
+
+    if (archetype === 'ranger' && has('Base_Ranger_NatureBarrage')) {
+      if (m.includes('pierce') || m.includes('pierc')) {
+        return { name: 'Base_Ranger_PiercingShot', tickLocked: true, loop: false };
+      }
+      if (
+        m.includes('leap') ||
+        m.includes('vault') ||
+        m.includes('wind') ||
+        m.includes('dodge') ||
+        m.includes('roll') ||
+        m.includes('dash') ||
+        m.includes('evade')
+      ) {
+        return { name: 'Base_Ranger_WindLeap', tickLocked: true, loop: false };
+      }
+      if (m.includes('barrage') || m.includes('volley')) {
+        return { name: 'Base_Ranger_NatureBarrage', tickLocked: true, loop: false };
+      }
+      if (m.includes('heavy') || m.includes('power') || m.includes('scatter') || m.includes('bow_4') || m.includes('bow_5')) {
+        return { name: 'Base_Ranger_PowerShot', tickLocked: true, loop: false };
+      }
+      if (m.includes('bow_2')) {
+        return { name: pick('Base_Ranger_Shot2', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
+      }
+      if (m.includes('bow') || m.includes('shot') || m.includes('arrow') || m.includes('shoot')) {
+        return { name: pick('Base_Ranger_Shot1', '2H_Ranged_Shoot'), tickLocked: true, loop: false };
+      }
+    }
+
+    if (archetype === 'mage' && has('Base_Mage_SanctuaryNova')) {
+      if (m.includes('starfall') || m.includes('meteor') || m.includes('pillar')) {
+        return { name: 'Base_Mage_Starfall', tickLocked: true, loop: false };
+      }
+      if (
+        m.includes('astral') ||
+        m.includes('blink') ||
+        m.includes('step') ||
+        m.includes('dodge') ||
+        m.includes('roll') ||
+        m.includes('dash') ||
+        m.includes('evade')
+      ) {
+        return { name: 'Base_Mage_AstralStep', tickLocked: true, loop: false };
+      }
+      if (m.includes('nova') || m.includes('sanctuary') || m.includes('burst')) {
+        return { name: 'Base_Mage_SanctuaryNova', tickLocked: true, loop: false };
+      }
+      if (m.includes('heavy') || m.includes('lance') || m.includes('beam') || m.includes('long')) {
+        return { name: 'Base_Mage_ArcaneLance', tickLocked: true, loop: false };
+      }
+      if (m.includes('light_2') || m.includes('orb_2') || m.includes('cast_2') || m.includes('bolt_2')) {
+        return { name: pick('Base_Mage_Cast2', 'Spellcast_Shoot'), tickLocked: true, loop: false };
+      }
+      if (!m.includes('parry') && !m.includes('block') && !m.includes('guard') && !m.includes('tonic')) {
+        return { name: pick('Base_Mage_Cast1', 'Spellcast_Shoot'), tickLocked: true, loop: false };
+      }
+    }
+
     if (m.includes('dodge') || m.includes('roll') || m.includes('dash') || m.includes('evade')) {
       return { name: pick('Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
     }
@@ -746,6 +877,11 @@ function pickCombatClipName(
   return { name: pick('Idle'), tickLocked: false, loop: true };
 }
 
+/** Drop smoothed facing / lean state so a re-shown (culled, hidden, teleported) actor snaps into place. */
+export function resetGltfActorSmoothing(inst: GltfActorInstance): void {
+  inst.blend?.resetSmoothing();
+}
+
 /** Update rigged GLB animation, transform, hit-flash, poise glow & weapon socket world matrix. */
 export function syncGltfActor(
   inst: GltfActorInstance,
@@ -769,54 +905,26 @@ export function syncGltfActor(
   const chosen = pickCombatClipName(inst.archetype, actor, inst.actions);
   const nextAct = inst.actions.get(chosen.name);
 
-  if (nextAct && chosen.name !== inst.activeClipName) {
-    const prevAct = inst.actions.get(inst.activeClipName);
-    nextAct.reset();
-    nextAct.setLoop(chosen.loop ? THREE.LoopRepeat : THREE.LoopOnce, chosen.loop ? Infinity : 1);
-    nextAct.clampWhenFinished = !chosen.loop;
-    nextAct.enabled = true;
-    nextAct.setEffectiveTimeScale(1.0);
-    nextAct.setEffectiveWeight(1.0);
-    nextAct.play();
-    if (prevAct && prevAct !== nextAct) {
-      if (chosen.tickLocked) {
-        // Tick-locked combat clips advance with mixer.update(0), so crossFadeTo would freeze at weight=0!
-        // Stop previous clip immediately so combat frames play at 100% weight on the exact sim tick.
-        prevAct.stop();
-      } else {
-        prevAct.paused = false;
-        prevAct.crossFadeTo(nextAct, 0.12, false);
-      }
+  // Clip playback: blended (weight cross-fades + phase-warped, sub-tick-smoothed tick-locked time)
+  // or, with ?animblend=0, the legacy hard-cut baseline. Both keep combat clips locked to sim frames.
+  let frame: AnimBlendFrame | null = null;
+  if (ANIM_BLEND_ENABLED) {
+    if (!inst.blend && inst.actions.size > 0) {
+      inst.blend = new ActorAnimBlender(inst.mixer, inst.actions, inst.archetype, inst.activeClipName);
     }
-    inst.activeClipName = chosen.name;
+    if (inst.blend) {
+      inst.blend.updateFacing(yaw, rx, rz, actor, dt, inst.root.rotation);
+      frame = inst.blend.update(chosen, actor, dt, hitstopActive);
+    }
+  } else if (nextAct) {
+    frame = syncLegacyClipPlayback(inst.mixer, inst.actions, inst.activeClipName, chosen, actor, dt, hitstopActive);
   }
 
-  if (nextAct) {
-    if (chosen.tickLocked && actor.moveDuration > 0) {
-      const norm = Math.max(0, Math.min(0.995, actor.moveFrame / Math.max(1, actor.moveDuration)));
-      const clipDur = nextAct.getClip().duration;
-      nextAct.paused = true;
-      nextAct.time = norm * clipDur;
-      inst.mixer.update(0);
-      if (inst.rangedArrowNode) {
-        // Show nocked arrow ONLY during active bow draw frames (hide cleanly once loosed at norm >= 0.58!)
-        const isBowShoot = chosen.name === '2H_Ranged_Shoot';
-        const isBowAim = chosen.name === '2H_Ranged_Aiming';
-        inst.rangedArrowNode.visible = isBowAim || (isBowShoot && norm < 0.58);
-      }
-    } else {
-      nextAct.paused = hitstopActive;
-      const speedScale =
-        chosen.name === 'Running_A' || chosen.name === 'Walking_A'
-          ? Math.max(0.75, Math.min(1.65, actor.walkSpeed / 3.8))
-          : 1.0;
-      nextAct.timeScale = speedScale;
-      inst.mixer.update(hitstopActive ? 0 : dt);
-      if (inst.rangedArrowNode) {
-        inst.rangedArrowNode.visible = chosen.name === '2H_Ranged_Aiming';
-      }
-    }
+  if (frame) {
+    inst.activeClipName = frame.clipName;
+    if (inst.rangedArrowNode) inst.rangedArrowNode.visible = isNockedArrowVisible(chosen.name, frame);
   }
+  if (ANIM_QA_ENABLED) recordAnimQaSample(actor.id, inst.root, inst.model, inst.activeClipName, inst.blend);
 
   // Hit-flash, poise glow & enemy windup tint (preserving baked rune/crystal/visor emissives!)
   for (const mat of inst.materials) {

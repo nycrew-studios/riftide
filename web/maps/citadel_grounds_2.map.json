@@ -1,0 +1,2012 @@
+{
+  "name": "citadel_grounds_2",
+  "title": "The Drowned Parish",
+  "version": 4,
+  "tileSize": 2.0,
+  "wallHeight": 3.4,
+  "wallThickness": 0.8,
+  "gravityMps2": 9.81,
+  "ringRadius": 0,
+  "raidPreset": "loop_short",
+  "visualKit": "hollow",
+  "playerStart": {
+    "x": 0.0,
+    "z": 82.0,
+    "yawDeg": -180,
+    "roomId": 2
+  },
+  "squadStarts": [
+    {
+      "name": "Crow",
+      "color": "#e8c15a",
+      "roomId": 2,
+      "yawDeg": -180,
+      "seats": [
+        {
+          "x": 0.0,
+          "z": 82.0
+        },
+        {
+          "x": -1.5,
+          "z": 83.0
+        },
+        {
+          "x": 1.5,
+          "z": 83.0
+        },
+        {
+          "x": 0.0,
+          "z": 84.0
+        }
+      ]
+    },
+    {
+      "name": "Heron",
+      "color": "#5ac8e8",
+      "roomId": 3,
+      "yawDeg": -108,
+      "seats": [
+        {
+          "x": 80.0,
+          "z": 26.0
+        },
+        {
+          "x": 78.5,
+          "z": 27.0
+        },
+        {
+          "x": 81.5,
+          "z": 27.0
+        },
+        {
+          "x": 80.0,
+          "z": 28.0
+        }
+      ]
+    },
+    {
+      "name": "Moth",
+      "color": "#b98ae8",
+      "roomId": 4,
+      "yawDeg": 108,
+      "seats": [
+        {
+          "x": -80.0,
+          "z": 26.0
+        },
+        {
+          "x": -81.5,
+          "z": 27.0
+        },
+        {
+          "x": -78.5,
+          "z": 27.0
+        },
+        {
+          "x": -80.0,
+          "z": 28.0
+        }
+      ]
+    },
+    {
+      "name": "Fox",
+      "color": "#e8825a",
+      "roomId": 5,
+      "yawDeg": -34,
+      "seats": [
+        {
+          "x": 50.0,
+          "z": -74.0
+        },
+        {
+          "x": 48.5,
+          "z": -73.0
+        },
+        {
+          "x": 51.5,
+          "z": -73.0
+        },
+        {
+          "x": 50.0,
+          "z": -72.0
+        }
+      ]
+    },
+    {
+      "name": "Toad",
+      "color": "#7fd67a",
+      "roomId": 6,
+      "yawDeg": 34,
+      "seats": [
+        {
+          "x": -50.0,
+          "z": -74.0
+        },
+        {
+          "x": -51.5,
+          "z": -73.0
+        },
+        {
+          "x": -48.5,
+          "z": -73.0
+        },
+        {
+          "x": -50.0,
+          "z": -72.0
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": 0,
+      "name": "Bell Court",
+      "role": "fight",
+      "tag": "court",
+      "gx": -7,
+      "gz": -7,
+      "gw": 14,
+      "gd": 14
+    },
+    {
+      "id": 1,
+      "name": "Bellwarden's Apse",
+      "role": "fight",
+      "tag": "court",
+      "gx": -3,
+      "gz": -10,
+      "gw": 6,
+      "gd": 3
+    },
+    {
+      "id": 2,
+      "name": "South Landing",
+      "role": "start",
+      "tag": "camp",
+      "gx": -5,
+      "gz": 37,
+      "gw": 10,
+      "gd": 8
+    },
+    {
+      "id": 3,
+      "name": "Ferryman's Landing",
+      "role": "start",
+      "tag": "camp",
+      "gx": 35,
+      "gz": 9,
+      "gw": 10,
+      "gd": 8
+    },
+    {
+      "id": 4,
+      "name": "Reedbank Landing",
+      "role": "start",
+      "tag": "camp",
+      "gx": -45,
+      "gz": 9,
+      "gw": 10,
+      "gd": 8
+    },
+    {
+      "id": 5,
+      "name": "Chapel Landing",
+      "role": "start",
+      "tag": "camp",
+      "gx": 20,
+      "gz": -41,
+      "gw": 10,
+      "gd": 8
+    },
+    {
+      "id": 6,
+      "name": "Ossuary Landing",
+      "role": "start",
+      "tag": "camp",
+      "gx": -30,
+      "gz": -41,
+      "gw": 10,
+      "gd": 8
+    },
+    {
+      "id": 7,
+      "name": "Drowned Garden",
+      "role": "fight",
+      "tag": "yard",
+      "gx": -6,
+      "gz": 17,
+      "gw": 12,
+      "gd": 11
+    },
+    {
+      "id": 8,
+      "name": "Lantern Quay",
+      "role": "fight",
+      "tag": "yard",
+      "gx": 16,
+      "gz": 2,
+      "gw": 11,
+      "gd": 10
+    },
+    {
+      "id": 9,
+      "name": "Old Graveyard",
+      "role": "fight",
+      "tag": "yard",
+      "gx": -27,
+      "gz": 2,
+      "gw": 11,
+      "gd": 10
+    },
+    {
+      "id": 10,
+      "name": "Chapel Ruin",
+      "role": "fight",
+      "tag": "yard",
+      "gx": 7,
+      "gz": -24,
+      "gw": 11,
+      "gd": 10
+    },
+    {
+      "id": 11,
+      "name": "Ossuary Steps",
+      "role": "fight",
+      "tag": "yard",
+      "gx": -18,
+      "gz": -24,
+      "gw": 11,
+      "gd": 10
+    },
+    {
+      "id": 12,
+      "name": "Pilgrim Bridge",
+      "role": "tunnel",
+      "tag": "bridge",
+      "gx": -2,
+      "gz": 7,
+      "gw": 4,
+      "gd": 10
+    },
+    {
+      "id": 13,
+      "name": "Quay Bridge",
+      "role": "tunnel",
+      "tag": "bridge",
+      "gx": 7,
+      "gz": 3,
+      "gw": 9,
+      "gd": 3
+    },
+    {
+      "id": 14,
+      "name": "Grave Bridge",
+      "role": "tunnel",
+      "tag": "bridge",
+      "gx": -16,
+      "gz": 3,
+      "gw": 9,
+      "gd": 3
+    },
+    {
+      "id": 15,
+      "name": "Chapel Stair",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 7,
+      "gz": -14,
+      "gw": 3,
+      "gd": 11
+    },
+    {
+      "id": 16,
+      "name": "Ossuary Stair",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -10,
+      "gz": -14,
+      "gw": 3,
+      "gd": 11
+    },
+    {
+      "id": 17,
+      "name": "South Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 2,
+      "gz": 31,
+      "gw": 3,
+      "gd": 6
+    },
+    {
+      "id": 18,
+      "name": "South Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -4,
+      "gz": 28,
+      "gw": 9,
+      "gd": 3
+    },
+    {
+      "id": 19,
+      "name": "Gardener's Rest",
+      "role": "side",
+      "tag": "pocket",
+      "gx": -9,
+      "gz": 28,
+      "gw": 5,
+      "gd": 5
+    },
+    {
+      "id": 20,
+      "name": "Ferry Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 30,
+      "gz": 13,
+      "gw": 5,
+      "gd": 3
+    },
+    {
+      "id": 21,
+      "name": "Ferry Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 30,
+      "gz": 5,
+      "gw": 3,
+      "gd": 8
+    },
+    {
+      "id": 22,
+      "name": "Ferry Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 27,
+      "gz": 5,
+      "gw": 3,
+      "gd": 3
+    },
+    {
+      "id": 23,
+      "name": "Net Loft",
+      "role": "side",
+      "tag": "pocket",
+      "gx": 33,
+      "gz": 3,
+      "gw": 5,
+      "gd": 5
+    },
+    {
+      "id": 24,
+      "name": "Reed Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -35,
+      "gz": 13,
+      "gw": 5,
+      "gd": 3
+    },
+    {
+      "id": 25,
+      "name": "Reed Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -33,
+      "gz": 5,
+      "gw": 3,
+      "gd": 8
+    },
+    {
+      "id": 26,
+      "name": "Reed Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -30,
+      "gz": 5,
+      "gw": 3,
+      "gd": 3
+    },
+    {
+      "id": 27,
+      "name": "Mourner's Nook",
+      "role": "side",
+      "tag": "pocket",
+      "gx": -38,
+      "gz": 3,
+      "gw": 5,
+      "gd": 5
+    },
+    {
+      "id": 28,
+      "name": "Chapel Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 21,
+      "gz": -33,
+      "gw": 3,
+      "gd": 6
+    },
+    {
+      "id": 29,
+      "name": "Chapel Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 12,
+      "gz": -30,
+      "gw": 9,
+      "gd": 3
+    },
+    {
+      "id": 30,
+      "name": "Chapel Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 12,
+      "gz": -27,
+      "gw": 3,
+      "gd": 3
+    },
+    {
+      "id": 31,
+      "name": "Vestry",
+      "role": "side",
+      "tag": "pocket",
+      "gx": 14,
+      "gz": -35,
+      "gw": 5,
+      "gd": 5
+    },
+    {
+      "id": 32,
+      "name": "Ossuary Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -24,
+      "gz": -33,
+      "gw": 3,
+      "gd": 6
+    },
+    {
+      "id": 33,
+      "name": "Ossuary Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -21,
+      "gz": -30,
+      "gw": 9,
+      "gd": 3
+    },
+    {
+      "id": 34,
+      "name": "Ossuary Causeway",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -15,
+      "gz": -27,
+      "gw": 3,
+      "gd": 3
+    },
+    {
+      "id": 35,
+      "name": "Bone Cellar",
+      "role": "side",
+      "tag": "pocket",
+      "gx": -19,
+      "gz": -35,
+      "gw": 5,
+      "gd": 5
+    },
+    {
+      "id": 36,
+      "name": "Lily Bridge",
+      "role": "tunnel",
+      "tag": "bridge",
+      "gx": 6,
+      "gz": 19,
+      "gw": 9,
+      "gd": 3
+    },
+    {
+      "id": 37,
+      "name": "Sunken Rift Terrace",
+      "role": "side",
+      "tag": "node",
+      "gx": 15,
+      "gz": 16,
+      "gw": 7,
+      "gd": 7
+    },
+    {
+      "id": 38,
+      "name": "Quay Steps",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 17,
+      "gz": 12,
+      "gw": 3,
+      "gd": 4
+    },
+    {
+      "id": 39,
+      "name": "Willow Bridge",
+      "role": "tunnel",
+      "tag": "bridge",
+      "gx": -15,
+      "gz": 19,
+      "gw": 9,
+      "gd": 3
+    },
+    {
+      "id": 40,
+      "name": "Weeping Rift Terrace",
+      "role": "side",
+      "tag": "node",
+      "gx": -22,
+      "gz": 16,
+      "gw": 7,
+      "gd": 7
+    },
+    {
+      "id": 41,
+      "name": "Grave Steps",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -20,
+      "gz": 12,
+      "gw": 3,
+      "gd": 4
+    },
+    {
+      "id": 42,
+      "name": "East Rampart",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": 21,
+      "gz": -11,
+      "gw": 3,
+      "gd": 13
+    },
+    {
+      "id": 43,
+      "name": "East Watch",
+      "role": "side",
+      "tag": "node",
+      "gx": 18,
+      "gz": -18,
+      "gw": 7,
+      "gd": 7
+    },
+    {
+      "id": 44,
+      "name": "West Rampart",
+      "role": "tunnel",
+      "tag": "causeway",
+      "gx": -24,
+      "gz": -11,
+      "gw": 3,
+      "gd": 13
+    },
+    {
+      "id": 45,
+      "name": "West Watch",
+      "role": "side",
+      "tag": "node",
+      "gx": -25,
+      "gz": -18,
+      "gw": 7,
+      "gd": 7
+    },
+    {
+      "id": 46,
+      "name": "Shrine Bridge East",
+      "role": "tunnel",
+      "tag": "bridge",
+      "gx": 3,
+      "gz": -22,
+      "gw": 4,
+      "gd": 3
+    },
+    {
+      "id": 47,
+      "name": "North Rift Shrine",
+      "role": "side",
+      "tag": "node",
+      "gx": -3,
+      "gz": -24,
+      "gw": 6,
+      "gd": 7
+    },
+    {
+      "id": 48,
+      "name": "Shrine Bridge West",
+      "role": "tunnel",
+      "tag": "bridge",
+      "gx": -7,
+      "gz": -22,
+      "gw": 4,
+      "gd": 3
+    }
+  ],
+  "doorways": [
+    {
+      "id": "d_court__apse",
+      "fromRoom": 0,
+      "toRoom": 1,
+      "axis": "z",
+      "gx": -3,
+      "gz": -8,
+      "gw": 6,
+      "gd": 2
+    },
+    {
+      "id": "d_court__gate_s",
+      "fromRoom": 0,
+      "toRoom": 12,
+      "axis": "z",
+      "gx": -2,
+      "gz": 6,
+      "gw": 4,
+      "gd": 2
+    },
+    {
+      "id": "d_gate_s__yard_s",
+      "fromRoom": 12,
+      "toRoom": 7,
+      "axis": "z",
+      "gx": -2,
+      "gz": 16,
+      "gw": 4,
+      "gd": 2
+    },
+    {
+      "id": "d_court__gate_e",
+      "fromRoom": 0,
+      "toRoom": 13,
+      "axis": "x",
+      "gx": 6,
+      "gz": 3,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_gate_e__yard_e",
+      "fromRoom": 13,
+      "toRoom": 8,
+      "axis": "x",
+      "gx": 15,
+      "gz": 3,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_court__gate_w",
+      "fromRoom": 0,
+      "toRoom": 14,
+      "axis": "x",
+      "gx": -8,
+      "gz": 3,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_gate_w__yard_w",
+      "fromRoom": 14,
+      "toRoom": 9,
+      "axis": "x",
+      "gx": -17,
+      "gz": 3,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_court__gate_ne",
+      "fromRoom": 0,
+      "toRoom": 15,
+      "axis": "x",
+      "gx": 6,
+      "gz": -7,
+      "gw": 2,
+      "gd": 4
+    },
+    {
+      "id": "d_gate_ne__yard_ne",
+      "fromRoom": 15,
+      "toRoom": 10,
+      "axis": "z",
+      "gx": 7,
+      "gz": -15,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_court__gate_nw",
+      "fromRoom": 0,
+      "toRoom": 16,
+      "axis": "x",
+      "gx": -8,
+      "gz": -7,
+      "gw": 2,
+      "gd": 4
+    },
+    {
+      "id": "d_gate_nw__yard_nw",
+      "fromRoom": 16,
+      "toRoom": 11,
+      "axis": "z",
+      "gx": -10,
+      "gz": -15,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_camp_s__path_s_a",
+      "fromRoom": 2,
+      "toRoom": 17,
+      "axis": "z",
+      "gx": 2,
+      "gz": 36,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_s_a__path_s_b",
+      "fromRoom": 17,
+      "toRoom": 18,
+      "axis": "z",
+      "gx": 2,
+      "gz": 30,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_s_b__yard_s",
+      "fromRoom": 18,
+      "toRoom": 7,
+      "axis": "z",
+      "gx": -1,
+      "gz": 27,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_s_b__pocket_s",
+      "fromRoom": 18,
+      "toRoom": 19,
+      "axis": "x",
+      "gx": -5,
+      "gz": 28,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_camp_e__path_e_a",
+      "fromRoom": 3,
+      "toRoom": 20,
+      "axis": "x",
+      "gx": 34,
+      "gz": 13,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_e_a__path_e_b",
+      "fromRoom": 20,
+      "toRoom": 21,
+      "axis": "z",
+      "gx": 30,
+      "gz": 12,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_e_b__path_e_c",
+      "fromRoom": 21,
+      "toRoom": 22,
+      "axis": "x",
+      "gx": 29,
+      "gz": 5,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_e_c__yard_e",
+      "fromRoom": 22,
+      "toRoom": 8,
+      "axis": "x",
+      "gx": 26,
+      "gz": 5,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_e_b__pocket_e",
+      "fromRoom": 21,
+      "toRoom": 23,
+      "axis": "x",
+      "gx": 32,
+      "gz": 5,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_camp_w__path_w_a",
+      "fromRoom": 4,
+      "toRoom": 24,
+      "axis": "x",
+      "gx": -36,
+      "gz": 13,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_w_a__path_w_b",
+      "fromRoom": 24,
+      "toRoom": 25,
+      "axis": "z",
+      "gx": -33,
+      "gz": 12,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_w_b__path_w_c",
+      "fromRoom": 25,
+      "toRoom": 26,
+      "axis": "x",
+      "gx": -31,
+      "gz": 5,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_w_c__yard_w",
+      "fromRoom": 26,
+      "toRoom": 9,
+      "axis": "x",
+      "gx": -28,
+      "gz": 5,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_w_b__pocket_w",
+      "fromRoom": 25,
+      "toRoom": 27,
+      "axis": "x",
+      "gx": -34,
+      "gz": 5,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_camp_ne__path_ne_a",
+      "fromRoom": 5,
+      "toRoom": 28,
+      "axis": "z",
+      "gx": 21,
+      "gz": -34,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_ne_a__path_ne_b",
+      "fromRoom": 28,
+      "toRoom": 29,
+      "axis": "x",
+      "gx": 20,
+      "gz": -30,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_ne_b__path_ne_c",
+      "fromRoom": 29,
+      "toRoom": 30,
+      "axis": "z",
+      "gx": 12,
+      "gz": -28,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_ne_c__yard_ne",
+      "fromRoom": 30,
+      "toRoom": 10,
+      "axis": "z",
+      "gx": 12,
+      "gz": -25,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_ne_b__pocket_ne",
+      "fromRoom": 29,
+      "toRoom": 31,
+      "axis": "z",
+      "gx": 15,
+      "gz": -31,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_camp_nw__path_nw_a",
+      "fromRoom": 6,
+      "toRoom": 32,
+      "axis": "z",
+      "gx": -24,
+      "gz": -34,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_nw_a__path_nw_b",
+      "fromRoom": 32,
+      "toRoom": 33,
+      "axis": "x",
+      "gx": -22,
+      "gz": -30,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_path_nw_b__path_nw_c",
+      "fromRoom": 33,
+      "toRoom": 34,
+      "axis": "z",
+      "gx": -15,
+      "gz": -28,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_nw_c__yard_nw",
+      "fromRoom": 34,
+      "toRoom": 11,
+      "axis": "z",
+      "gx": -15,
+      "gz": -25,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_path_nw_b__pocket_nw",
+      "fromRoom": 33,
+      "toRoom": 35,
+      "axis": "z",
+      "gx": -18,
+      "gz": -31,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_yard_s__ring_se_a",
+      "fromRoom": 7,
+      "toRoom": 36,
+      "axis": "x",
+      "gx": 5,
+      "gz": 19,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_ring_se_a__node_se",
+      "fromRoom": 36,
+      "toRoom": 37,
+      "axis": "x",
+      "gx": 14,
+      "gz": 19,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_node_se__ring_se_b",
+      "fromRoom": 37,
+      "toRoom": 38,
+      "axis": "z",
+      "gx": 17,
+      "gz": 15,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_ring_se_b__yard_e",
+      "fromRoom": 38,
+      "toRoom": 8,
+      "axis": "z",
+      "gx": 17,
+      "gz": 11,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_yard_s__ring_sw_a",
+      "fromRoom": 7,
+      "toRoom": 39,
+      "axis": "x",
+      "gx": -7,
+      "gz": 19,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_ring_sw_a__node_sw",
+      "fromRoom": 39,
+      "toRoom": 40,
+      "axis": "x",
+      "gx": -16,
+      "gz": 19,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_node_sw__ring_sw_b",
+      "fromRoom": 40,
+      "toRoom": 41,
+      "axis": "z",
+      "gx": -20,
+      "gz": 15,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_ring_sw_b__yard_w",
+      "fromRoom": 41,
+      "toRoom": 9,
+      "axis": "z",
+      "gx": -20,
+      "gz": 11,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_yard_e__ring_e",
+      "fromRoom": 8,
+      "toRoom": 42,
+      "axis": "z",
+      "gx": 21,
+      "gz": 1,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_ring_e__node_e",
+      "fromRoom": 42,
+      "toRoom": 43,
+      "axis": "z",
+      "gx": 21,
+      "gz": -12,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_node_e__yard_ne",
+      "fromRoom": 43,
+      "toRoom": 10,
+      "axis": "x",
+      "gx": 17,
+      "gz": -18,
+      "gw": 2,
+      "gd": 4
+    },
+    {
+      "id": "d_yard_w__ring_w",
+      "fromRoom": 9,
+      "toRoom": 44,
+      "axis": "z",
+      "gx": -24,
+      "gz": 1,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_ring_w__node_w",
+      "fromRoom": 44,
+      "toRoom": 45,
+      "axis": "z",
+      "gx": -24,
+      "gz": -12,
+      "gw": 3,
+      "gd": 2
+    },
+    {
+      "id": "d_node_w__yard_nw",
+      "fromRoom": 45,
+      "toRoom": 11,
+      "axis": "x",
+      "gx": -19,
+      "gz": -18,
+      "gw": 2,
+      "gd": 4
+    },
+    {
+      "id": "d_yard_ne__ring_n_e",
+      "fromRoom": 10,
+      "toRoom": 46,
+      "axis": "x",
+      "gx": 6,
+      "gz": -22,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_ring_n_e__node_n",
+      "fromRoom": 46,
+      "toRoom": 47,
+      "axis": "x",
+      "gx": 2,
+      "gz": -22,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_node_n__ring_n_w",
+      "fromRoom": 47,
+      "toRoom": 48,
+      "axis": "x",
+      "gx": -4,
+      "gz": -22,
+      "gw": 2,
+      "gd": 3
+    },
+    {
+      "id": "d_ring_n_w__yard_nw",
+      "fromRoom": 48,
+      "toRoom": 11,
+      "axis": "x",
+      "gx": -8,
+      "gz": -22,
+      "gw": 2,
+      "gd": 3
+    }
+  ],
+  "pillars": [
+    {
+      "x": -8.0,
+      "z": 8.0,
+      "radius": 1.0,
+      "height": 3.2,
+      "roomId": 0,
+      "kind": "column"
+    },
+    {
+      "x": 8.0,
+      "z": 8.0,
+      "radius": 1.0,
+      "height": 2.2,
+      "roomId": 0,
+      "kind": "column"
+    },
+    {
+      "x": -9.0,
+      "z": -11.0,
+      "radius": 0.8,
+      "height": 3.6,
+      "roomId": 0,
+      "kind": "statue"
+    },
+    {
+      "x": 9.0,
+      "z": -11.0,
+      "radius": 0.8,
+      "height": 3.6,
+      "roomId": 0,
+      "kind": "statue"
+    },
+    {
+      "x": 0.0,
+      "z": 45.0,
+      "radius": 1.4,
+      "height": 1.6,
+      "roomId": 7,
+      "kind": "fountain"
+    },
+    {
+      "x": -7.5,
+      "z": 50.5,
+      "radius": 0.6,
+      "height": 5.2,
+      "roomId": 7,
+      "kind": "tree"
+    },
+    {
+      "x": 7.5,
+      "z": 49.5,
+      "radius": 0.6,
+      "height": 5.6,
+      "roomId": 7,
+      "kind": "tree"
+    },
+    {
+      "x": -7.0,
+      "z": 38.0,
+      "radius": 0.6,
+      "height": 4.8,
+      "roomId": 7,
+      "kind": "tree"
+    },
+    {
+      "x": 38.0,
+      "z": 9.5,
+      "radius": 0.35,
+      "height": 3.4,
+      "roomId": 8,
+      "kind": "lamp"
+    },
+    {
+      "x": 49.0,
+      "z": 18.5,
+      "radius": 0.35,
+      "height": 3.4,
+      "roomId": 8,
+      "kind": "lamp"
+    },
+    {
+      "x": 43.0,
+      "z": 14.5,
+      "radius": 0.6,
+      "height": 5.0,
+      "roomId": 8,
+      "kind": "tree"
+    },
+    {
+      "x": 50.5,
+      "z": 8.0,
+      "radius": 0.7,
+      "height": 1.5,
+      "roomId": 8,
+      "kind": "urn"
+    },
+    {
+      "x": -47.0,
+      "z": 10.0,
+      "radius": 0.5,
+      "height": 1.3,
+      "roomId": 9,
+      "kind": "grave"
+    },
+    {
+      "x": -47.0,
+      "z": 18.5,
+      "radius": 0.5,
+      "height": 1.3,
+      "roomId": 9,
+      "kind": "grave"
+    },
+    {
+      "x": -43.0,
+      "z": 10.0,
+      "radius": 0.5,
+      "height": 1.3,
+      "roomId": 9,
+      "kind": "grave"
+    },
+    {
+      "x": -43.0,
+      "z": 18.5,
+      "radius": 0.5,
+      "height": 1.3,
+      "roomId": 9,
+      "kind": "grave"
+    },
+    {
+      "x": -39.0,
+      "z": 10.0,
+      "radius": 0.5,
+      "height": 1.3,
+      "roomId": 9,
+      "kind": "grave"
+    },
+    {
+      "x": -39.0,
+      "z": 18.5,
+      "radius": 0.5,
+      "height": 1.3,
+      "roomId": 9,
+      "kind": "grave"
+    },
+    {
+      "x": -50.5,
+      "z": 14.0,
+      "radius": 0.6,
+      "height": 5.0,
+      "roomId": 9,
+      "kind": "tree"
+    },
+    {
+      "x": 21.0,
+      "z": -42.0,
+      "radius": 0.8,
+      "height": 3.0,
+      "roomId": 10,
+      "kind": "column"
+    },
+    {
+      "x": 29.0,
+      "z": -42.0,
+      "radius": 0.8,
+      "height": 1.8,
+      "roomId": 10,
+      "kind": "column"
+    },
+    {
+      "x": 21.0,
+      "z": -34.0,
+      "radius": 0.8,
+      "height": 2.4,
+      "roomId": 10,
+      "kind": "column"
+    },
+    {
+      "x": 29.0,
+      "z": -34.0,
+      "radius": 0.8,
+      "height": 3.4,
+      "roomId": 10,
+      "kind": "column"
+    },
+    {
+      "x": -25.0,
+      "z": -38.0,
+      "radius": 0.9,
+      "height": 3.8,
+      "roomId": 11,
+      "kind": "statue"
+    },
+    {
+      "x": -30.5,
+      "z": -43.0,
+      "radius": 0.7,
+      "height": 1.5,
+      "roomId": 11,
+      "kind": "urn"
+    },
+    {
+      "x": -21.5,
+      "z": -33.5,
+      "radius": 0.7,
+      "height": 1.5,
+      "roomId": 11,
+      "kind": "urn"
+    },
+    {
+      "x": -11.0,
+      "z": 63.2,
+      "radius": 0.6,
+      "height": 4.6,
+      "roomId": 19,
+      "kind": "tree"
+    }
+  ],
+  "braziers": [
+    {
+      "x": -8.6,
+      "z": 88.6,
+      "roomId": 2
+    },
+    {
+      "x": 8.6,
+      "z": 88.6,
+      "roomId": 2
+    },
+    {
+      "x": 88.6,
+      "z": 19.4,
+      "roomId": 3
+    },
+    {
+      "x": 88.6,
+      "z": 32.6,
+      "roomId": 3
+    },
+    {
+      "x": -88.6,
+      "z": 19.4,
+      "roomId": 4
+    },
+    {
+      "x": -88.6,
+      "z": 32.6,
+      "roomId": 4
+    },
+    {
+      "x": 41.4,
+      "z": -80.6,
+      "roomId": 5
+    },
+    {
+      "x": 58.6,
+      "z": -80.6,
+      "roomId": 5
+    },
+    {
+      "x": -41.4,
+      "z": -80.6,
+      "roomId": 6
+    },
+    {
+      "x": -58.6,
+      "z": -80.6,
+      "roomId": 6
+    },
+    {
+      "x": -12.9,
+      "z": 12.9,
+      "roomId": 0
+    },
+    {
+      "x": 12.9,
+      "z": 12.9,
+      "roomId": 0
+    },
+    {
+      "x": -4.9,
+      "z": -18.9,
+      "roomId": 1
+    },
+    {
+      "x": 4.9,
+      "z": -18.9,
+      "roomId": 1
+    }
+  ],
+  "chests": [
+    {
+      "x": 0.0,
+      "z": -18.4,
+      "yawDeg": 0,
+      "table": "chest_vault",
+      "roomId": 1,
+      "label": "Bellwarden's Vault",
+      "rarity": "vault"
+    },
+    {
+      "x": -12.2,
+      "z": 11.0,
+      "yawDeg": 90,
+      "table": "chest_vault",
+      "roomId": 0,
+      "label": "West Bell Vault",
+      "rarity": "vault"
+    },
+    {
+      "x": 12.2,
+      "z": 11.0,
+      "yawDeg": -90,
+      "table": "chest_vault",
+      "roomId": 0,
+      "label": "East Bell Vault",
+      "rarity": "vault"
+    },
+    {
+      "x": 9.8,
+      "z": 53.8,
+      "yawDeg": -135,
+      "table": "chest_rich",
+      "roomId": 7,
+      "label": "Garden Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": 51.8,
+      "z": 21.8,
+      "yawDeg": -135,
+      "table": "chest_rich",
+      "roomId": 8,
+      "label": "Quay Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": -51.8,
+      "z": 21.8,
+      "yawDeg": 135,
+      "table": "chest_rich",
+      "roomId": 9,
+      "label": "Gravedigger's Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": 33.8,
+      "z": -45.8,
+      "yawDeg": -45,
+      "table": "chest_rich",
+      "roomId": 10,
+      "label": "Chapel Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": -33.8,
+      "z": -45.8,
+      "yawDeg": 45,
+      "table": "chest_rich",
+      "roomId": 11,
+      "label": "Ossuary Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": -15.8,
+      "z": 63.8,
+      "yawDeg": 135,
+      "table": "chest_common",
+      "roomId": 19,
+      "label": "Gardener's Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": 73.8,
+      "z": 8.2,
+      "yawDeg": -135,
+      "table": "chest_common",
+      "roomId": 23,
+      "label": "Net Loft Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": -73.8,
+      "z": 8.2,
+      "yawDeg": 135,
+      "table": "chest_common",
+      "roomId": 27,
+      "label": "Mourner's Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": 33.0,
+      "z": -68.2,
+      "yawDeg": 0,
+      "table": "chest_common",
+      "roomId": 31,
+      "label": "Vestry Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": -33.0,
+      "z": -68.2,
+      "yawDeg": 0,
+      "table": "chest_common",
+      "roomId": 35,
+      "label": "Bone Cellar Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": 41.8,
+      "z": 34.2,
+      "yawDeg": -135,
+      "table": "chest_common",
+      "roomId": 37,
+      "label": "Sunken Terrace Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": -41.8,
+      "z": 34.2,
+      "yawDeg": 135,
+      "table": "chest_common",
+      "roomId": 40,
+      "label": "Weeping Terrace Coffer",
+      "rarity": "common"
+    },
+    {
+      "x": 0.0,
+      "z": -35.8,
+      "yawDeg": 180,
+      "table": "chest_rich",
+      "roomId": 47,
+      "label": "Shrine Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": 47.8,
+      "z": -33.8,
+      "yawDeg": -45,
+      "table": "chest_rich",
+      "roomId": 43,
+      "label": "East Watch Strongbox",
+      "rarity": "rare"
+    },
+    {
+      "x": -47.8,
+      "z": -33.8,
+      "yawDeg": 45,
+      "table": "chest_rich",
+      "roomId": 45,
+      "label": "West Watch Strongbox",
+      "rarity": "rare"
+    }
+  ],
+  "spawns": [
+    {
+      "kind": "bellwarden",
+      "x": 0.0,
+      "z": -5.0,
+      "yawDeg": 0,
+      "roomId": 0,
+      "group": "bell_court",
+      "isKeeper": true
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": -6.5,
+      "z": 2.0,
+      "yawDeg": 0,
+      "roomId": 0,
+      "group": "bell_court"
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": 6.5,
+      "z": 2.0,
+      "yawDeg": 0,
+      "roomId": 0,
+      "group": "bell_court"
+    },
+    {
+      "kind": "lamplighter",
+      "x": -10.5,
+      "z": -3.0,
+      "yawDeg": 45,
+      "roomId": 0,
+      "group": "bell_court"
+    },
+    {
+      "kind": "lamplighter",
+      "x": 10.5,
+      "z": -3.0,
+      "yawDeg": -45,
+      "roomId": 0,
+      "group": "bell_court"
+    },
+    {
+      "kind": "grunt",
+      "x": -4.0,
+      "z": 41.0,
+      "yawDeg": 180,
+      "roomId": 7,
+      "group": "garden"
+    },
+    {
+      "kind": "grunt",
+      "x": 4.5,
+      "z": 42.0,
+      "yawDeg": 180,
+      "roomId": 7,
+      "group": "garden"
+    },
+    {
+      "kind": "wretch",
+      "x": 3.5,
+      "z": 50.0,
+      "yawDeg": 160,
+      "roomId": 7,
+      "group": "garden"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": 0.0,
+      "z": 39.5,
+      "yawDeg": 180,
+      "roomId": 7,
+      "group": "garden"
+    },
+    {
+      "kind": "lamplighter",
+      "x": 39.5,
+      "z": 16.5,
+      "yawDeg": -90,
+      "roomId": 8,
+      "group": "quay"
+    },
+    {
+      "kind": "lamplighter",
+      "x": 46.5,
+      "z": 10.0,
+      "yawDeg": -90,
+      "roomId": 8,
+      "group": "quay"
+    },
+    {
+      "kind": "grunt",
+      "x": 45.5,
+      "z": 18.0,
+      "yawDeg": -120,
+      "roomId": 8,
+      "group": "quay"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": 40.0,
+      "z": 12.0,
+      "yawDeg": -90,
+      "roomId": 8,
+      "group": "quay"
+    },
+    {
+      "kind": "wretch",
+      "x": -45.0,
+      "z": 14.0,
+      "yawDeg": 90,
+      "roomId": 9,
+      "group": "graveyard"
+    },
+    {
+      "kind": "wretch",
+      "x": -41.0,
+      "z": 14.5,
+      "yawDeg": 90,
+      "roomId": 9,
+      "group": "graveyard"
+    },
+    {
+      "kind": "grunt",
+      "x": -36.5,
+      "z": 16.0,
+      "yawDeg": 90,
+      "roomId": 9,
+      "group": "graveyard"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": -37.0,
+      "z": 12.0,
+      "yawDeg": 90,
+      "roomId": 9,
+      "group": "graveyard"
+    },
+    {
+      "kind": "grunt",
+      "x": 25.0,
+      "z": -40.0,
+      "yawDeg": 135,
+      "roomId": 10,
+      "group": "chapel"
+    },
+    {
+      "kind": "grunt",
+      "x": 23.5,
+      "z": -36.5,
+      "yawDeg": 135,
+      "roomId": 10,
+      "group": "chapel"
+    },
+    {
+      "kind": "lamplighter",
+      "x": 27.0,
+      "z": -36.0,
+      "yawDeg": 135,
+      "roomId": 10,
+      "group": "chapel"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": 25.0,
+      "z": -44.5,
+      "yawDeg": 150,
+      "roomId": 10,
+      "group": "chapel"
+    },
+    {
+      "kind": "wretch",
+      "x": -28.5,
+      "z": -40.0,
+      "yawDeg": -135,
+      "roomId": 11,
+      "group": "ossuary"
+    },
+    {
+      "kind": "wretch",
+      "x": -21.5,
+      "z": -40.5,
+      "yawDeg": -135,
+      "roomId": 11,
+      "group": "ossuary"
+    },
+    {
+      "kind": "lamplighter",
+      "x": -26.0,
+      "z": -34.0,
+      "yawDeg": -135,
+      "roomId": 11,
+      "group": "ossuary"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": -25.0,
+      "z": -44.0,
+      "yawDeg": -150,
+      "roomId": 11,
+      "group": "ossuary"
+    },
+    {
+      "kind": "wretch",
+      "x": -13.0,
+      "z": 59.0,
+      "yawDeg": 90,
+      "roomId": 19,
+      "group": "pocket_s"
+    },
+    {
+      "kind": "grunt",
+      "x": -15.0,
+      "z": 61.5,
+      "yawDeg": 90,
+      "roomId": 19,
+      "group": "pocket_s"
+    },
+    {
+      "kind": "lamplighter",
+      "x": 71.5,
+      "z": 12.0,
+      "yawDeg": -90,
+      "roomId": 23,
+      "group": "pocket_e"
+    },
+    {
+      "kind": "grunt",
+      "x": 70.0,
+      "z": 9.0,
+      "yawDeg": -90,
+      "roomId": 23,
+      "group": "pocket_e"
+    },
+    {
+      "kind": "wretch",
+      "x": -71.5,
+      "z": 12.0,
+      "yawDeg": 90,
+      "roomId": 27,
+      "group": "pocket_w"
+    },
+    {
+      "kind": "wretch",
+      "x": -70.0,
+      "z": 9.0,
+      "yawDeg": 90,
+      "roomId": 27,
+      "group": "pocket_w"
+    },
+    {
+      "kind": "grunt",
+      "x": 31.0,
+      "z": -64.5,
+      "yawDeg": 0,
+      "roomId": 31,
+      "group": "pocket_ne"
+    },
+    {
+      "kind": "grunt",
+      "x": 35.0,
+      "z": -64.5,
+      "yawDeg": 0,
+      "roomId": 31,
+      "group": "pocket_ne"
+    },
+    {
+      "kind": "wretch",
+      "x": -31.0,
+      "z": -64.5,
+      "yawDeg": 0,
+      "roomId": 35,
+      "group": "pocket_nw"
+    },
+    {
+      "kind": "lamplighter",
+      "x": -35.0,
+      "z": -64.5,
+      "yawDeg": 0,
+      "roomId": 35,
+      "group": "pocket_nw"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": 37.0,
+      "z": 39.5,
+      "yawDeg": -90,
+      "roomId": 37,
+      "group": "rift_se"
+    },
+    {
+      "kind": "grunt",
+      "x": 34.5,
+      "z": 42.5,
+      "yawDeg": -90,
+      "roomId": 37,
+      "group": "rift_se"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": -37.0,
+      "z": 39.5,
+      "yawDeg": 90,
+      "roomId": 40,
+      "group": "rift_sw"
+    },
+    {
+      "kind": "grunt",
+      "x": -34.5,
+      "z": 42.5,
+      "yawDeg": 90,
+      "roomId": 40,
+      "group": "rift_sw"
+    },
+    {
+      "kind": "grunt_elite",
+      "x": 0.0,
+      "z": -41.0,
+      "yawDeg": 0,
+      "roomId": 47,
+      "group": "rift_n"
+    },
+    {
+      "kind": "wretch",
+      "x": -3.0,
+      "z": -38.0,
+      "yawDeg": 0,
+      "roomId": 47,
+      "group": "rift_n"
+    },
+    {
+      "kind": "wretch",
+      "x": 3.0,
+      "z": -38.0,
+      "yawDeg": 0,
+      "roomId": 47,
+      "group": "rift_n"
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": 43.0,
+      "z": -30.0,
+      "yawDeg": 180,
+      "roomId": 43,
+      "group": "watch_e"
+    },
+    {
+      "kind": "lamplighter",
+      "x": 46.0,
+      "z": -26.0,
+      "yawDeg": 180,
+      "roomId": 43,
+      "group": "watch_e"
+    },
+    {
+      "kind": "remnant_bulwark",
+      "x": -43.0,
+      "z": -30.0,
+      "yawDeg": 180,
+      "roomId": 45,
+      "group": "watch_w"
+    },
+    {
+      "kind": "lamplighter",
+      "x": -46.0,
+      "z": -26.0,
+      "yawDeg": 180,
+      "roomId": 45,
+      "group": "watch_w"
+    }
+  ],
+  "seams": [
+    {
+      "x": 40.5,
+      "z": 42.5,
+      "yawDeg": -135,
+      "roomId": 37,
+      "label": "Sunken Rift"
+    },
+    {
+      "x": -40.5,
+      "z": 42.5,
+      "yawDeg": 135,
+      "roomId": 40,
+      "label": "Weeping Rift"
+    },
+    {
+      "x": 0.0,
+      "z": -45.5,
+      "yawDeg": 0,
+      "roomId": 47,
+      "label": "North Shrine Rift"
+    }
+  ]
+}

@@ -23,6 +23,35 @@ export const SFX_MANIFEST = {
   player_hurt: 'sfx/player_hurt.ogg',
   enemy_ko: 'sfx/enemy_ko.ogg',
   ui_click: 'sfx/ui_click.ogg',
+  // Dedicated Base Hero class skill & heavy combat SFX
+  knight_heavy_cleave: 'sfx/knight_heavy_cleave.ogg',
+  knight_leap_slam: 'sfx/knight_leap_slam.ogg',
+  knight_whirlwind: 'sfx/knight_whirlwind.ogg',
+  ranger_pierce_shot: 'sfx/ranger_pierce_shot.ogg',
+  ranger_wind_leap: 'sfx/ranger_wind_leap.ogg',
+  ranger_barrage: 'sfx/ranger_barrage.ogg',
+  mage_arcane_lance: 'sfx/mage_arcane_lance.ogg',
+  mage_starfall: 'sfx/mage_starfall.ogg',
+  mage_astral_step: 'sfx/mage_astral_step.ogg',
+  mage_sanctuary_nova: 'sfx/mage_sanctuary_nova.ogg',
+  // Per-class attack / dash palette (tools/generate_combat_sfx.py)
+  sword_swing_1: 'sfx/sword_swing_1.ogg',
+  sword_swing_2: 'sfx/sword_swing_2.ogg',
+  sword_swing_3: 'sfx/sword_swing_3.ogg',
+  sword_heavy: 'sfx/sword_heavy.ogg',
+  knight_dash: 'sfx/knight_dash.ogg',
+  knight_judgement: 'sfx/knight_judgement.ogg',
+  bow_shot_1: 'sfx/bow_shot_1.ogg',
+  bow_shot_2: 'sfx/bow_shot_2.ogg',
+  bow_shot_3: 'sfx/bow_shot_3.ogg',
+  bow_power_shot: 'sfx/bow_power_shot.ogg',
+  ranger_dash: 'sfx/ranger_dash.ogg',
+  cast_1: 'sfx/cast_1.ogg',
+  cast_2: 'sfx/cast_2.ogg',
+  cast_3: 'sfx/cast_3.ogg',
+  mage_dash: 'sfx/mage_dash.ogg',
+  enemy_swing_light: 'sfx/enemy_swing_light.ogg',
+  enemy_swing_heavy: 'sfx/enemy_swing_heavy.ogg',
 } as const;
 
 export type SfxCueId = keyof typeof SFX_MANIFEST;
@@ -126,10 +155,22 @@ export function resolveFeedbackCueId(key: string): SfxCueId {
 
   // Pattern-based resolution for combat_core move names & raid events
   if (k.includes('bell_roar') || k.includes('bell_toll') || k.includes('boss')) return 'boss_roar';
+  // Dedicated Base Hero class skill cues
+  if (k.includes('judgement')) return 'knight_judgement';
+  if (k.includes('gap_closer') || k.includes('leap_slam')) return 'knight_leap_slam';
+  if (k.includes('spin') || k.includes('whirl') || k.includes('flurry')) return 'knight_whirlwind';
+  if (k.includes('heavy_cleave') || k.includes('cleave') || (k.includes('player') && k.includes('heavy'))) return 'knight_heavy_cleave';
+  if (k.includes('pierce') || k.includes('pierc')) return 'ranger_pierce_shot';
+  if (k.includes('wind_leap') || k.includes('vault') || k.includes('gale')) return 'ranger_wind_leap';
+  if (k.includes('barrage') || k.includes('volley')) return 'ranger_barrage';
+  if (k.includes('starfall') || k.includes('meteor') || k.includes('pillar')) return 'mage_starfall';
+  if (k.includes('astral') || k.includes('blink')) return 'mage_astral_step';
+  if (k.includes('sanctuary') || k.includes('nova') || k.includes('supernova')) return 'mage_sanctuary_nova';
+  if (k.includes('lance') || k.includes('arcane_beam')) return 'mage_arcane_lance';
+
   if (k.includes('bell_') || k.includes('bulwark_') || k.includes('guard_break')) return 'slash_heavy';
-  if (k.includes('bow') || k.includes('scatter') || k.includes('barrage') || k.includes('pierce')) return 'bow_twang';
+  if (k.includes('bow') || k.includes('scatter')) return 'bow_twang';
   if (k.includes('arrow')) return 'arrow_hit';
-  if (k.includes('meteor') || k.includes('nova') || k.includes('pillar') || k.includes('supernova')) return 'spell_nova';
   if (k.includes('ember') || k.includes('fire') || k.includes('flare') || k.includes('staff') || k.includes('wz_')) return 'firebolt_cast';
   if (k.includes('boom') || k.includes('burst') || k.includes('explod')) return 'firebolt_boom';
   if (k.includes('dodge') || k.includes('roll') || k.includes('blink') || k.includes('step') || k.includes('leap') || k.includes('vault')) return 'dodge_whoosh';

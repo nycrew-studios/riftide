@@ -200,6 +200,7 @@ export function compileMap(source: MapSource): {
       role: room.role,
       zoneType,
       zoneColor,
+      ...(room.tag ? { tag: room.tag } : {}),
       minX,
       minZ,
       maxX,
@@ -292,6 +293,7 @@ export function compileMap(source: MapSource): {
     radius: round3(p.radius),
     height: round3(p.height ?? wallHeight),
     roomId: p.roomId,
+    ...(p.kind ? { kind: p.kind } : {}),
   }));
 
   // 6. Map string group names to dense non-negative integer group IDs per combat_core
@@ -402,7 +404,29 @@ export function compileMap(source: MapSource): {
   };
 
   let squadStarts: Array<Array<{ x: number; z: number; yaw_deg: number }>>;
-  if (Array.isArray(source.squadStarts) && source.squadStarts.length > 0) {
+  if (Array.isArray(source.squadLandings) && source.squadLandings.length > 0) {
+    if (source.squadLandings.length > 5) {
+      throw new Error(
+        `Map "${source.name}" squadLandings has ${source.squadLandings.length} entries; combat_core takes at most 5`
+      );
+    }
+    squadStarts = source.squadLandings.map((sq, squadIdx) => {
+      const room = compiledRooms.find((r) => r.id === sq.roomId);
+      if (!room) {
+        throw new Error(`Map "${source.name}" squadLandings[${squadIdx}] references unknown roomId ${sq.roomId}`);
+      }
+      return sq.seats.map((seat, seatIdx) => {
+        const sx = snapHalf(seat.x);
+        const sz = snapHalf(seat.z);
+        if (!seatClear(sx, sz, room)) {
+          throw new Error(
+            `Map "${source.name}" squadLandings[${squadIdx}].seats[${seatIdx}] (${sx}, ${sz}) violates clearance in room ${room.id}`
+          );
+        }
+        return { x: sx, z: sz, yaw_deg: Math.round(sq.yawDeg) };
+      });
+    });
+  } else if (Array.isArray(source.squadStarts) && source.squadStarts.length > 0) {
     if (source.squadStarts.length !== 5) {
       throw new Error(
         `Map "${source.name}" squadStarts must define exactly 5 squads matching poses/net.json (got ${source.squadStarts.length})`
@@ -524,6 +548,16 @@ export function compileMap(source: MapSource): {
     tileSize,
     wallHeight,
     wallThickness,
+    ...(source.title ? { title: source.title } : {}),
+    ...(source.visualKit ? { visualKit: source.visualKit } : {}),
+    ...(source.squadLandings
+      ? {
+          squadLandings: source.squadLandings.map((s) => ({
+            ...s,
+            seats: s.seats.map((p) => ({ ...p })),
+          })),
+        }
+      : {}),
     bounds: {
       minX: round3(minGx * tileSize),
       maxX: round3(maxGx * tileSize),

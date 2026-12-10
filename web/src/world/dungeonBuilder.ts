@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SEAM_STATE, type SeamInfo } from '../sim/types';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { SeamInfo } from '../sim/types';
 import type { CompiledVisualManifest } from './mapTypes';
 import { type CutawayUniforms } from './cutaway';
 import { applyChiaroscuroShader } from './stylizedShader';
@@ -18,18 +19,13 @@ import {
   resolveBiomeKit,
   type BiomeKitExtraResult,
 } from './biomeKit';
+import { buildCitadel2Polish, type Citadel2PolishResult } from './citadel2Polish';
 import { applyLosShader, type LosOcclusionController } from './losOcclusion';
-import { createFlagstoneTexture, flatMat, PALETTE } from './palette';
+import { buildInteractables, type ChestVisualState, type LooterRelation } from './interactables';
+import { geometryTriangles, mergeSimpleGeometries } from './mergeGeometry';
+import { createFlagstoneTexture, flatMat } from './palette';
 
-export type LooterRelation = 'none' | 'self' | 'ally' | 'rival';
-
-export interface ChestVisualState {
-  index: number;
-  opened: boolean;
-  scanning?: boolean;
-  /** Highlights chest & swings lid open when self, an ally, or a visible rival is actively looting it */
-  lootingBy?: LooterRelation;
-}
+export type { ChestVisualState, LooterRelation };
 
 export interface DungeonBuildResult {
   group: THREE.Group;
@@ -44,54 +40,6 @@ export interface DungeonBuildResult {
   getDrawCallCount(): number;
   getTriangleCount(): number;
   dispose(): void;
-}
-
-/**
- * Merges a list of BufferGeometries (converting to non-indexed with position + normal)
- * so multi-part props stay inside a single InstancedMesh draw call.
- */
-function mergeSimpleGeometries(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const nonIndexed = geometries.map((g) => {
-    const ni = g.index ? g.toNonIndexed() : g.clone();
-    if (!ni.getAttribute('normal')) ni.computeVertexNormals();
-    return ni;
-  });
-
-  let totalVerts = 0;
-  for (const g of nonIndexed) {
-    totalVerts += g.getAttribute('position').count;
-  }
-
-  const positions = new Float32Array(totalVerts * 3);
-  const normals = new Float32Array(totalVerts * 3);
-  const uvs = new Float32Array(totalVerts * 2);
-
-  let offset = 0;
-  for (const g of nonIndexed) {
-    const pos = g.getAttribute('position');
-    const norm = g.getAttribute('normal');
-    const uv = g.getAttribute('uv');
-    for (let i = 0; i < pos.count; i++) {
-      const idx = (offset + i) * 3;
-      const uIdx = (offset + i) * 2;
-      positions[idx] = pos.getX(i);
-      positions[idx + 1] = pos.getY(i);
-      positions[idx + 2] = pos.getZ(i);
-      normals[idx] = norm.getX(i);
-      normals[idx + 1] = norm.getY(i);
-      normals[idx + 2] = norm.getZ(i);
-      uvs[uIdx] = uv ? uv.getX(i) : 0;
-      uvs[uIdx + 1] = uv ? uv.getY(i) : 0;
-    }
-    offset += pos.count;
-    g.dispose();
-  }
-
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  return merged;
 }
 
 /**
@@ -133,75 +81,6 @@ function createBrazierStandGeometry(): THREE.BufferGeometry {
   stem.dispose();
   bowl.dispose();
   return merged;
-}
-
-/**
- * Low-poly chest base + brass/iron framing bands (width 1.1m, depth 0.64m, height 0.46m).
- */
-function createChestBaseGeometry(): THREE.BufferGeometry {
-  const box = new THREE.BoxGeometry(1.06, 0.44, 0.60);
-  box.translate(0, 0.22, 0);
-
-  const bandL = new THREE.BoxGeometry(0.10, 0.46, 0.64);
-  bandL.translate(-0.36, 0.23, 0);
-
-  const bandR = new THREE.BoxGeometry(0.10, 0.46, 0.64);
-  bandR.translate(0.36, 0.23, 0);
-
-  const clasp = new THREE.BoxGeometry(0.16, 0.18, 0.08);
-  clasp.translate(0, 0.34, 0.31);
-
-  const merged = mergeSimpleGeometries([box, bandL, bandR, clasp]);
-  box.dispose();
-  bandL.dispose();
-  bandR.dispose();
-  clasp.dispose();
-  return merged;
-}
-
-/**
- * Low-poly chest lid with local origin at the rear hinge (0, 0, 0) so rotating X
- * tilts the lid cleanly open.
- */
-function createChestLidGeometry(): THREE.BufferGeometry {
-  const lower = new THREE.BoxGeometry(1.10, 0.14, 0.64);
-  lower.translate(0, 0.07, 0.30);
-
-  const crown = new THREE.BoxGeometry(1.04, 0.12, 0.44);
-  crown.translate(0, 0.19, 0.30);
-
-  const merged = mergeSimpleGeometries([lower, crown]);
-  lower.dispose();
-  crown.dispose();
-  return merged;
-}
-
-/**
- * Tall faceted crystal shard for Extraction Tears.
- */
-function createSeamCrystalGeometry(): THREE.BufferGeometry {
-  const main = new THREE.OctahedronGeometry(0.42, 0);
-  main.scale(0.68, 2.15, 0.68);
-
-  const shardA = new THREE.OctahedronGeometry(0.18, 0);
-  shardA.scale(0.6, 1.5, 0.6);
-  shardA.translate(0.45, -0.22, 0.15);
-
-  const shardB = new THREE.OctahedronGeometry(0.16, 0);
-  shardB.scale(0.6, 1.4, 0.6);
-  shardB.translate(-0.42, 0.18, -0.18);
-
-  const merged = mergeSimpleGeometries([main, shardA, shardB]);
-  main.dispose();
-  shardA.dispose();
-  shardB.dispose();
-  return merged;
-}
-
-function geometryTriangles(geo: THREE.BufferGeometry): number {
-  if (geo.index) return geo.index.count / 3;
-  const pos = geo.getAttribute('position');
-  return pos ? pos.count / 3 : 0;
 }
 
 export function buildDungeon(
@@ -261,14 +140,15 @@ export function buildDungeon(
   const isDeathsDoor = theme.id === 'deaths_door';
   const isVaultbreakers = theme.id === 'vaultbreakers';
   const isChiaroscuro = theme.id === 'chiaroscuro';
+  const isCitadel2 = manifest.name === 'citadel_grounds_2';
   const useSculptedKit = isDeathsDoor;
   const losUniforms = los?.uniforms;
 
   // For Death's Door v2.0, load the Cycles-baked 3D sculpted seamless flagstone PBR texture set
   // (albedo + tangent-space normal + packed ORM R=AO, G=Roughness). Fallback to canvas in headless Node tests.
-  const ddBakedAlbedo = isDeathsDoor ? loadHandPaintedTex('./textures/dd_floor_albedo.png', true, 1) : null;
-  const ddBakedNormal = isDeathsDoor ? loadHandPaintedTex('./textures/dd_floor_normal.png', false, 1) : null;
-  const ddBakedOrm = isDeathsDoor ? loadHandPaintedTex('./textures/dd_floor_orm.png', false, 1) : null;
+  const ddBakedAlbedo = isDeathsDoor && !isCitadel2 ? loadHandPaintedTex('./textures/dd_floor_albedo.png', true, 1) : null;
+  const ddBakedNormal = isDeathsDoor && !isCitadel2 ? loadHandPaintedTex('./textures/dd_floor_normal.png', false, 1) : null;
+  const ddBakedOrm = isDeathsDoor && !isCitadel2 ? loadHandPaintedTex('./textures/dd_floor_orm.png', false, 1) : null;
   if (ddBakedAlbedo) ddBakedAlbedo.anisotropy = 8;
   if (ddBakedNormal) ddBakedNormal.anisotropy = 8;
   if (ddBakedOrm) {
@@ -277,31 +157,43 @@ export function buildDungeon(
     ddBakedOrm.channel = 0;
   }
 
-  const ddFloorTex = isDeathsDoor && !ddBakedAlbedo ? createDeathsDoorFloorTextures() : null;
+  const ddFloorTex = isDeathsDoor && !ddBakedAlbedo && !isCitadel2 ? createDeathsDoorFloorTextures() : null;
   if (ddFloorTex) {
     textures.push(ddFloorTex.map, ddFloorTex.bumpMap);
   }
 
   const biomeKitCfg = resolveBiomeKit(manifest.biome);
-  const paintedStoneAlbedo = isDeathsDoor
-    ? null
-    : loadHandPaintedTex(
-        isVaultbreakers ? './textures/vb_stone_albedo.png' : biomeKitCfg.textures.floorAlbedo,
-        true,
-        isVaultbreakers ? 1.0 : 0.5
-      );
-  const paintedStoneBump = isDeathsDoor
-    ? null
-    : loadHandPaintedTex(
-        isVaultbreakers ? './textures/vb_stone_bump.png' : biomeKitCfg.textures.floorBump,
-        false,
-        isVaultbreakers ? 1.0 : 0.5
-      );
+  const paintedStoneAlbedo = isCitadel2
+    ? loadHandPaintedTex('./textures/citadel2/floor_albedo.png', true, 1.0)
+    : isDeathsDoor
+      ? null
+      : loadHandPaintedTex(
+          isVaultbreakers ? './textures/vb_stone_albedo.png' : biomeKitCfg.textures.floorAlbedo,
+          true,
+          isVaultbreakers ? 1.0 : 0.5
+        );
+  const paintedStoneBump = isCitadel2
+    ? loadHandPaintedTex('./textures/citadel2/floor_bump.png', false, 1.0)
+    : isDeathsDoor
+      ? null
+      : loadHandPaintedTex(
+          isVaultbreakers ? './textures/vb_stone_bump.png' : biomeKitCfg.textures.floorBump,
+          false,
+          isVaultbreakers ? 1.0 : 0.5
+        );
+  const citadel2WallAlbedo = isCitadel2
+    ? loadHandPaintedTex('./textures/citadel2/wall_albedo.png', true, 1.0)
+    : null;
+  const citadel2WallBump = isCitadel2
+    ? loadHandPaintedTex('./textures/citadel2/wall_bump.png', false, 1.0)
+    : null;
 
-  const fallbackFlagstone = isDeathsDoor
-    ? ddBakedAlbedo ?? ddFloorTex?.map ?? null
-    : paintedStoneAlbedo ??
-      (theme.id === 'vaultbreakers' ? createVaultbreakersFloorTexture() : createFlagstoneTexture());
+  const fallbackFlagstone = isCitadel2
+    ? paintedStoneAlbedo ?? createFlagstoneTexture()
+    : isDeathsDoor
+      ? ddBakedAlbedo ?? ddFloorTex?.map ?? null
+      : paintedStoneAlbedo ??
+        (theme.id === 'vaultbreakers' ? createVaultbreakersFloorTexture() : createFlagstoneTexture());
   if (
     fallbackFlagstone &&
     fallbackFlagstone !== paintedStoneAlbedo &&
@@ -452,12 +344,17 @@ export function buildDungeon(
     metalness: isDeathsDoor ? 0.02 : 0.08,
     flatShading: !isDeathsDoor && theme.id !== 'vaultbreakers',
   };
-  if (isDeathsDoor && fallbackFlagstone) {
+  if (citadel2WallAlbedo) {
+    wallMatOpts.map = citadel2WallAlbedo;
+  } else if (isDeathsDoor && fallbackFlagstone) {
     wallMatOpts.map = fallbackFlagstone;
   } else if (paintedStoneAlbedo) {
     wallMatOpts.map = paintedStoneAlbedo;
   }
-  if (paintedStoneBump) {
+  if (citadel2WallBump) {
+    wallMatOpts.bumpMap = citadel2WallBump;
+    wallMatOpts.bumpScale = 0.068;
+  } else if (paintedStoneBump) {
     wallMatOpts.bumpMap = paintedStoneBump;
     wallMatOpts.bumpScale = 0.04;
   }
@@ -795,158 +692,14 @@ export function buildDungeon(
   }
 
   // ---------------------------------------------------------------------------
-  // 9 & 10. Interactive Chests: bases + hinged lids (2 InstancedMeshes)
+  // 9-13. Interactive chests and extraction tears (5 InstancedMeshes, shared by every world kit)
   // ---------------------------------------------------------------------------
-  const chestCount = manifest.chests.length;
-  let chestBaseMesh: THREE.InstancedMesh | null = null;
-  let chestBaseMeshRef: THREE.InstancedMesh | null = null;
-  let chestLidMesh: THREE.InstancedMesh | null = null;
-  const chestOpenAnim = new Float32Array(chestCount);
-  const chestBaseColors: THREE.Color[] = [];
-  const chestLidColors: THREE.Color[] = [];
-  const chestLootDirty = new Uint8Array(chestCount);
-  const tmpChestColor = new THREE.Color();
-  const lootAllyColor = new THREE.Color('#36f2cf');
-  const lootSelfColor = new THREE.Color('#ffd166');
-  const lootRivalColor = new THREE.Color('#ff5a5f');
-
-  if (chestCount > 0) {
-    const chestBaseGeo = trackGeo(createChestBaseGeometry());
-    const chestLidGeo = trackGeo(createChestLidGeometry());
-    const chestMat = trackMat(
-      flatMat('#ffffff', { roughness: 0.62, metalness: 0.32 })
-    );
-    if (losUniforms) applyLosShader(chestMat, losUniforms, { variantTag: 'chest', minAmbient: 0.0 });
-
-    chestBaseMesh = new THREE.InstancedMesh(chestBaseGeo, chestMat, chestCount);
-    chestBaseMesh.castShadow = true;
-    chestBaseMesh.receiveShadow = true;
-
-    chestLidMesh = new THREE.InstancedMesh(chestLidGeo, chestMat, chestCount);
-    chestLidMesh.castShadow = false;
-    chestLidMesh.receiveShadow = true;
-
-    const rarityColors: Record<'common' | 'rare' | 'vault', { base: string; lid: string }> = {
-      common: { base: '#6e5038', lid: '#805e42' },
-      rare: { base: '#7a452e', lid: '#c99c4a' },
-      vault: { base: '#3d334f', lid: '#f2c76e' },
-    };
-
-    for (let i = 0; i < chestCount; i++) {
-      const ch = manifest.chests[i];
-      const yawRad = (ch.yawDeg * Math.PI) / 180;
-      const palette = rarityColors[ch.rarity] ?? rarityColors.common;
-      const baseC = new THREE.Color(palette.base);
-      const lidC = new THREE.Color(palette.lid);
-      chestBaseColors.push(baseC);
-      chestLidColors.push(lidC);
-
-      dummy.position.set(ch.x, 0, ch.z);
-      dummy.rotation.set(0, yawRad, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      chestBaseMesh.setMatrixAt(i, dummy.matrix);
-      chestBaseMesh.setColorAt(i, baseC);
-
-      // Hinge sits at local (0, 0.44, -0.30) rotated by yawRad
-      const hingeX = ch.x - Math.sin(yawRad) * 0.30;
-      const hingeZ = ch.z - Math.cos(yawRad) * 0.30;
-      dummy.position.set(hingeX, 0.44, hingeZ);
-      dummy.rotation.set(0, yawRad, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      chestLidMesh.setMatrixAt(i, dummy.matrix);
-      chestLidMesh.setColorAt(i, lidC);
-    }
-
-    chestBaseMeshRef = registerInstanced(chestBaseMesh, 'dungeon_chest_bases');
-    registerInstanced(chestLidMesh, 'dungeon_chest_lids');
-  }
-
-  // ---------------------------------------------------------------------------
-  // 11, 12, 13. Extraction Tears: crystal beacon + capture ring + rift beam
-  //             (3 InstancedMeshes)
-  // ---------------------------------------------------------------------------
-  const seamCount = manifest.seams.length;
-  let seamCrystalMesh: THREE.InstancedMesh | null = null;
-  let seamRingMesh: THREE.InstancedMesh | null = null;
-  let seamBeamMesh: THREE.InstancedMesh | null = null;
-
-  if (seamCount > 0) {
-    const crystalGeo = trackGeo(createSeamCrystalGeometry());
-    const crystalMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: '#ffffff',
-        emissive: theme.tearDormant,
-        emissiveIntensity: 1.45,
-        flatShading: true,
-        roughness: 0.20,
-        metalness: 0.15,
-      })
-    );
-    if (losUniforms) applyLosShader(crystalMat, losUniforms, { variantTag: 'seam_crystal', minAmbient: 0.0 });
-    seamCrystalMesh = new THREE.InstancedMesh(crystalGeo, crystalMat, seamCount);
-
-    // Outer radius 1.50m matches poses/raid.json seam.extract_radius_m
-    const ringGeo = trackGeo(new THREE.RingGeometry(1.32, 1.50, 24));
-    ringGeo.rotateX(-Math.PI * 0.5);
-    const ringMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: '#ffffff',
-        transparent: true,
-        opacity: 0.72,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    if (losUniforms) applyLosShader(ringMat, losUniforms, { variantTag: 'seam_ring' });
-    seamRingMesh = new THREE.InstancedMesh(ringGeo, ringMat, seamCount);
-
-    const beamGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.58, 4.4, 8, 1, true));
-    beamGeo.translate(0, 2.2, 0);
-    const beamMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: '#ffffff',
-        transparent: true,
-        opacity: 0.26,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    if (losUniforms) applyLosShader(beamMat, losUniforms, { variantTag: 'seam_beam' });
-    seamBeamMesh = new THREE.InstancedMesh(beamGeo, beamMat, seamCount);
-
-    for (let i = 0; i < seamCount; i++) {
-      const s = manifest.seams[i];
-      dummy.position.set(s.x, 1.25, s.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      seamCrystalMesh.setMatrixAt(i, dummy.matrix);
-      color.set(theme.tearDormant);
-      seamCrystalMesh.setColorAt(i, color);
-
-      dummy.position.set(s.x, 0.03, s.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      seamRingMesh.setMatrixAt(i, dummy.matrix);
-      seamRingMesh.setColorAt(i, color);
-
-      dummy.position.set(s.x, 0.04, s.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(0.65, 0.5, 0.65);
-      dummy.updateMatrix();
-      seamBeamMesh.setMatrixAt(i, dummy.matrix);
-      color.set(theme.tearOpen);
-      seamBeamMesh.setColorAt(i, color);
-    }
-
-    registerInstanced(seamCrystalMesh, 'dungeon_seam_crystals');
-    registerInstanced(seamRingMesh, 'dungeon_seam_rings');
-    registerInstanced(seamBeamMesh, 'dungeon_seam_beams');
-  }
+  const interactables = buildInteractables(manifest, theme, losUniforms);
+  for (const mesh of interactables.meshes) group.add(mesh);
+  drawCalls += interactables.drawCalls;
+  totalTriangles += interactables.triangles;
+  const chestBaseMeshRef = interactables.chestBaseMesh;
+  const chestLidMesh = interactables.chestLidMesh;
 
   // Optional Vaultbreakers, Chiaroscuro/Hades, or Death's Door v2.0 environmental dressing
   let vbProps: VaultbreakersPropsResult | null = null;
@@ -992,8 +745,11 @@ export function buildDungeon(
     group.add(ddWorld.group);
   }
 
-  // Reusable euler for hinged chest lid rotation (YXZ: yaw first, then local pitch)
-  const lidEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  let citadel2Polish: Citadel2PolishResult | null = null;
+  if (isCitadel2) {
+    citadel2Polish = buildCitadel2Polish(manifest, los);
+    group.add(citadel2Polish.group);
+  }
 
   function update(
     dt: number,
@@ -1041,136 +797,11 @@ export function buildDungeon(
       }
     }
 
-    // 3. Animate hinged chest lids & dynamic looting color highlight (ally/self/rival)
-    if (chestLidMesh && chestBaseMesh && chestStates) {
-      let dirty = false;
-      let colorDirty = false;
-      const step = Math.min(1, dt * 6.5);
-      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.5);
-      for (let i = 0; i < chestCount; i++) {
-        const st = chestStates[i];
-        const looter = st?.lootingBy ?? 'none';
-        const isBeingLooted = looter !== 'none';
-        const targetOpen = (st && st.opened) || isBeingLooted ? 1 : 0;
-        const prev = chestOpenAnim[i];
-        if (Math.abs(targetOpen - prev) > 0.001) {
-          chestOpenAnim[i] = prev + (targetOpen - prev) * step;
-          dirty = true;
-        }
-        const ch = manifest.chests[i];
-        const yawRad = (ch.yawDeg * Math.PI) / 180;
-        const hingeX = ch.x - Math.sin(yawRad) * 0.30;
-        const hingeZ = ch.z - Math.cos(yawRad) * 0.30;
-        lidEuler.set(-chestOpenAnim[i] * 1.18, yawRad, 0, 'YXZ');
-        dummy.position.set(hingeX, 0.44, hingeZ);
-        dummy.rotation.copy(lidEuler);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        chestLidMesh.setMatrixAt(i, dummy.matrix);
-
-        if (isBeingLooted) {
-          const tint =
-            looter === 'ally' ? lootAllyColor : looter === 'rival' ? lootRivalColor : lootSelfColor;
-          const mixAmt = 0.58 + 0.32 * pulse;
-          tmpChestColor.copy(chestBaseColors[i]).lerp(tint, mixAmt);
-          chestBaseMesh.setColorAt(i, tmpChestColor);
-          tmpChestColor.copy(chestLidColors[i]).lerp(tint, mixAmt);
-          chestLidMesh.setColorAt(i, tmpChestColor);
-          chestLootDirty[i] = 1;
-          colorDirty = true;
-        } else if (chestLootDirty[i]) {
-          chestBaseMesh.setColorAt(i, chestBaseColors[i]);
-          chestLidMesh.setColorAt(i, chestLidColors[i]);
-          chestLootDirty[i] = 0;
-          colorDirty = true;
-        }
-      }
-      if (dirty) chestLidMesh.instanceMatrix.needsUpdate = true;
-      if (colorDirty) {
-        if (chestBaseMesh.instanceColor) chestBaseMesh.instanceColor.needsUpdate = true;
-        if (chestLidMesh.instanceColor) chestLidMesh.instanceColor.needsUpdate = true;
-      }
-    }
-
-    // 4. Animate extraction tears according to live SeamInfo state
-    if (seamCrystalMesh && seamRingMesh && seamBeamMesh) {
-      for (let i = 0; i < seamCount; i++) {
-        const s = manifest.seams[i];
-        const live = seams?.find((item) => item.index === i);
-        const state = live ? live.state : SEAM_STATE.DORMANT;
-        const progress = live ? live.channelProgress : 0;
-
-        let spinSpeed = 0.85;
-        let bobY = 1.22 + Math.sin(elapsed * 2.2 + i * 1.5) * 0.14;
-        let crystalScale = 0.92;
-        let ringScale = 0.96 + Math.sin(elapsed * 2.0 + i) * 0.04;
-        let beamScaleXZ = 0.52;
-        let beamScaleY = 0.45;
-        let mainHex: string = PALETTE.tearEmerald;
-        let beamHex: string = PALETTE.tearCyan;
-
-        if (state === SEAM_STATE.CHANNELING) {
-          spinSpeed = 2.6 + progress * 3.5;
-          bobY = 1.35 + progress * 0.45 + Math.sin(elapsed * 9.0) * 0.08;
-          crystalScale = 1.05 + progress * 0.25;
-          ringScale = 0.94 + Math.sin(elapsed * 10.0) * 0.08;
-          beamScaleXZ = 0.72 + progress * 0.45;
-          beamScaleY = 0.75 + progress * 0.65;
-          mainHex = PALETTE.tearChannel;
-          beamHex = PALETTE.tearChannel;
-        } else if (state === SEAM_STATE.OPEN) {
-          spinSpeed = 4.2;
-          bobY = 1.65 + Math.sin(elapsed * 4.5 + i) * 0.16;
-          crystalScale = 1.28;
-          ringScale = 1.0 + Math.sin(elapsed * 6.0) * 0.06;
-          beamScaleXZ = 1.25;
-          beamScaleY = 1.35;
-          mainHex = PALETTE.tearCyan;
-          beamHex = PALETTE.tearEmerald;
-        } else if (state === SEAM_STATE.SHUT) {
-          spinSpeed = 0.15;
-          bobY = 0.72;
-          crystalScale = 0.58;
-          ringScale = 0.72;
-          beamScaleXZ = 0.001;
-          beamScaleY = 0.001;
-          mainHex = PALETTE.tearShut;
-          beamHex = PALETTE.tearShut;
-        }
-
-        dummy.position.set(s.x, bobY, s.z);
-        dummy.rotation.set(0, elapsed * spinSpeed + i * 2.1, 0);
-        dummy.scale.set(crystalScale, crystalScale, crystalScale);
-        dummy.updateMatrix();
-        seamCrystalMesh.setMatrixAt(i, dummy.matrix);
-        color.set(mainHex);
-        seamCrystalMesh.setColorAt(i, color);
-
-        dummy.position.set(s.x, 0.035, s.z);
-        dummy.rotation.set(0, elapsed * 0.35 * (i % 2 === 0 ? 1 : -1), 0);
-        dummy.scale.set(ringScale, ringScale, ringScale);
-        dummy.updateMatrix();
-        seamRingMesh.setMatrixAt(i, dummy.matrix);
-        seamRingMesh.setColorAt(i, color);
-
-        dummy.position.set(s.x, 0.04, s.z);
-        dummy.rotation.set(0, -elapsed * 1.1, 0);
-        dummy.scale.set(beamScaleXZ, beamScaleY, beamScaleXZ);
-        dummy.updateMatrix();
-        seamBeamMesh.setMatrixAt(i, dummy.matrix);
-        color.set(beamHex);
-        seamBeamMesh.setColorAt(i, color);
-      }
-
-      seamCrystalMesh.instanceMatrix.needsUpdate = true;
-      if (seamCrystalMesh.instanceColor) seamCrystalMesh.instanceColor.needsUpdate = true;
-      seamRingMesh.instanceMatrix.needsUpdate = true;
-      if (seamRingMesh.instanceColor) seamRingMesh.instanceColor.needsUpdate = true;
-      seamBeamMesh.instanceMatrix.needsUpdate = true;
-      if (seamBeamMesh.instanceColor) seamBeamMesh.instanceColor.needsUpdate = true;
-    }
+    // 3 & 4. Chest lids (with looting highlights) and extraction tears
+    interactables.update(dt, elapsed, seams, chestStates);
 
     ddWorld?.update(elapsed);
+    citadel2Polish?.update(elapsed, heroPos);
   }
 
   function dispose(): void {
@@ -1178,6 +809,8 @@ export function buildDungeon(
     vbProps?.dispose();
     vbExterior?.dispose();
     ddWorld?.dispose();
+    citadel2Polish?.dispose();
+    interactables.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();

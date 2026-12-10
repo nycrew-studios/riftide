@@ -780,7 +780,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(qTel.hero?.moveName).toBe('gap_closer');
     await page.screenshot({ path: path.join(SHOT_DIR, 'riven-03-skill-q-spell1c.png') });
 
-    // E Skill: Guard Break (guard_break -> Spell2 Ki Burst shockwave!)
+    // E Skill: Sovereign Judgement (zzz_sw_judgement -> Spell2 Ki Burst shockwave). The no-block kit retired
+    // guard_break; tests/epics3_4.spec.ts holds the sim to the same move.
     const eTel = await page.evaluate(() => {
       const api = window.__riftide!;
       api.stepTicks(35, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
@@ -790,7 +791,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       api.renderNow();
       return api.getTelemetry();
     });
-    expect(eTel.hero?.moveName).toBe('guard_break');
+    expect(eTel.hero?.moveName).toBe('zzz_sw_judgement');
     await page.screenshot({ path: path.join(SHOT_DIR, 'riven-04-skill-e-spell2.png') });
 
     // R Skill: Whirling Blade (spinning_attack -> Whirling Broken Wings spin!)

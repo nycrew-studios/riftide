@@ -33,12 +33,18 @@ interface Seg2D {
   dz: number;
 }
 
-const MASK_RES = 256;
+const DEFAULT_MASK_RES = 256;
+
+export interface LosOcclusionOptions {
+  /** Where the sight veil starts and where it is complete, in metres. Defaults to the League-style 12.5 / 16.5. */
+  sightInner?: number;
+  sightRadius?: number;
+  /** Side of the square sight mask, in texels. Large maps want more than the default 256. */
+  maskRes?: number;
+}
 /** League-of-Legends-proportioned circular champion sight range (~65-70% of 46m tactical viewport width) */
 export const LOL_SIGHT_INNER = 12.5;
 export const LOL_SIGHT_RADIUS = 16.5;
-const MAX_SIGHT_RADIUS = LOL_SIGHT_RADIUS;
-const SOFT_SIGHT_INNER = LOL_SIGHT_INNER;
 const UNIFORM_RAYS = 96;
 
 function buildBlockingSegments(walls: readonly CompiledWallSegment[]): Seg2D[] {
@@ -91,7 +97,7 @@ export function computeVisibilityPolygon(
   ox: number,
   oz: number,
   segs: readonly Seg2D[],
-  maxRadius = MAX_SIGHT_RADIUS
+  maxRadius = LOL_SIGHT_RADIUS
 ): number[] {
   const angles: number[] = [];
 
@@ -182,8 +188,12 @@ export function createLosOcclusion(
   bounds: CompiledVisualManifest['bounds'],
   initialEnabled = true,
   shroudHex = '#10151f',
-  pillars: readonly CompiledPillar[] = []
+  pillars: readonly CompiledPillar[] = [],
+  options: LosOcclusionOptions = {}
 ): LosOcclusionController {
+  const MAX_SIGHT_RADIUS = options.sightRadius ?? LOL_SIGHT_RADIUS;
+  const SOFT_SIGHT_INNER = Math.min(options.sightInner ?? LOL_SIGHT_INNER, MAX_SIGHT_RADIUS - 0.5);
+  const MASK_RES = options.maskRes ?? DEFAULT_MASK_RES;
   const wallSegs = buildBlockingSegments(wallSegments);
   let activeSegs: Seg2D[] = wallSegs;
 

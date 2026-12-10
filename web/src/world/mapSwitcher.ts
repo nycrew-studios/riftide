@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { SimBridge } from '../sim/types';
 import type { ArtThemeConfig } from './artTheme';
+import { resolveAtmosphere } from './atmosphere';
 import type { CutawayUniforms } from './cutaway';
 import { buildDungeon, type DungeonBuildResult } from './dungeonBuilder';
+import { buildHollowWorld } from './hollow/hollowWorld';
 import { buildSummonersRiftWorld } from './summonersRiftWorld';
 import type { FogOfWarController } from './fogOfWar';
 import { createLosOcclusion, type LosOcclusionController } from './losOcclusion';
@@ -10,21 +12,31 @@ import type { CompiledVisualManifest } from './mapTypes';
 import { createDebugOverlay, type DebugColliderOverlay } from '../ui/debugOverlay';
 import type { TacticalMinimap } from '../ui/minimap';
 
-export type MapId = 'summoners_rift' | 'citadel_grounds' | 'sunken_vault' | 'rupture_camp' | (string & {});
+export type MapId =
+  | 'summoners_rift'
+  | 'citadel_grounds'
+  | 'citadel_grounds_2'
+  | 'sunken_vault'
+  | 'rupture_camp'
+  | (string & {});
 
 export function normalizeMapId(raw?: string | null): MapId {
   const s = (raw ?? '').trim().toLowerCase();
   if (s === 'sunken_vault' || s.includes('sunken_vault')) return 'sunken_vault';
   if (s === 'rupture_camp' || s.includes('rupture_camp')) return 'rupture_camp';
+  if (s === 'citadel_grounds_2' || s.includes('citadel_grounds_2') || s.includes('citadel2')) {
+    return 'citadel_grounds_2';
+  }
   if (s === 'citadel_grounds') return 'citadel_grounds';
   if (s === 'summoners_rift' || s.includes('summoners_rift')) return 'summoners_rift';
   if (s && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(s)) return s;
-  return 'summoners_rift';
+  return 'citadel_grounds';
 }
 
 export function getMapTitle(mapId: MapId): string {
   if (mapId === 'sunken_vault') return 'THE SUNKEN VAULT';
   if (mapId === 'rupture_camp') return 'THE RUPTURE CAMP';
+  if (mapId === 'citadel_grounds_2') return 'THE DROWNED PARISH';
   if (mapId === 'citadel_grounds') return 'CITADEL GROUNDS';
   if (mapId === 'summoners_rift') return "SUMMONER'S RIFT";
   return mapId.replace(/[_-]+/g, ' ').toUpperCase();
@@ -90,40 +102,48 @@ export class WorldMapController {
       arenaJson: opts.initialArenaJson,
     });
 
-    const isGlbMap = Boolean(opts.initialManifest.glbMapUrl);
-    this.losOcclusion =
-      this.usesModernPolish && !isGlbMap
-        ? createLosOcclusion(
-            opts.initialManifest.wallSegments,
-            opts.initialManifest.bounds,
-            true,
-            this.losShroudHex,
-            opts.initialManifest.pillars
-          )
-        : undefined;
+    this.losOcclusion = this.createLos(opts.initialManifest, true);
     this.losOcclusion?.update(
       opts.initialManifest.playerStart.x,
       opts.initialManifest.playerStart.z,
       true
     );
 
-    if (isGlbMap) {
-      const srWorld = buildSummonersRiftWorld(opts.initialManifest);
-      this.dungeon = srWorld;
-      this.ready = srWorld.ready;
-    } else {
-      this.dungeon = buildDungeon(
-        opts.initialManifest,
-        this.cutawayUniforms,
-        this.theme,
-        this.losOcclusion
-      );
-      this.ready = Promise.resolve();
-    }
+    const built = this.buildWorld(opts.initialManifest);
+    this.dungeon = built.dungeon;
+    this.ready = built.ready;
     this.scene.add(this.dungeon.group);
 
     this.debugOverlay = createDebugOverlay(opts.initialManifest, opts.initialDebugVisible);
     this.scene.add(this.debugOverlay.group);
+  }
+
+  /** The sight mask for a map: how far the hero sees there, and what unseen ground fades toward. */
+  private createLos(manifest: CompiledVisualManifest, enabled: boolean): LosOcclusionController | undefined {
+    if (!this.usesModernPolish || manifest.glbMapUrl) return undefined;
+    const air = resolveAtmosphere(manifest, this.theme);
+    const span = Math.max(manifest.bounds.maxX - manifest.bounds.minX, manifest.bounds.maxZ - manifest.bounds.minZ);
+    return createLosOcclusion(
+      manifest.wallSegments,
+      manifest.bounds,
+      enabled,
+      manifest.visualKit ? air.losShroud : this.losShroudHex,
+      manifest.pillars,
+      { sightInner: air.sightInner, sightRadius: air.sightRadius, maskRes: span > 120 ? 512 : 256 }
+    );
+  }
+
+  /** Each map is drawn by the world kit it asks for. */
+  private buildWorld(manifest: CompiledVisualManifest): { dungeon: DungeonBuildResult; ready: Promise<void> } {
+    if (manifest.glbMapUrl) {
+      const srWorld = buildSummonersRiftWorld(manifest);
+      return { dungeon: srWorld, ready: srWorld.ready };
+    }
+    const dungeon =
+      manifest.visualKit === 'hollow'
+        ? buildHollowWorld(manifest, this.cutawayUniforms, this.theme, this.losOcclusion)
+        : buildDungeon(manifest, this.cutawayUniforms, this.theme, this.losOcclusion);
+    return { dungeon, ready: Promise.resolve() };
   }
 
   attachMinimap(minimap: TacticalMinimap): void {
@@ -150,27 +170,12 @@ export class WorldMapController {
     this.activeMapTitle = getMapTitle(mapId);
     this.visualManifest = manifest;
 
-    const isGlbMap = Boolean(manifest.glbMapUrl);
-    this.losOcclusion =
-      this.usesModernPolish && !isGlbMap
-        ? createLosOcclusion(
-            manifest.wallSegments,
-            manifest.bounds,
-            wasLosEnabled,
-            this.losShroudHex,
-            manifest.pillars
-          )
-        : undefined;
+    this.losOcclusion = this.createLos(manifest, wasLosEnabled);
     this.losOcclusion?.update(manifest.playerStart.x, manifest.playerStart.z, true);
 
-    if (isGlbMap) {
-      const srWorld = buildSummonersRiftWorld(manifest);
-      this.dungeon = srWorld;
-      this.ready = srWorld.ready;
-    } else {
-      this.dungeon = buildDungeon(manifest, this.cutawayUniforms, this.theme, this.losOcclusion);
-      this.ready = Promise.resolve();
-    }
+    const built = this.buildWorld(manifest);
+    this.dungeon = built.dungeon;
+    this.ready = built.ready;
     this.scene.add(this.dungeon.group);
 
     this.debugOverlay = createDebugOverlay(manifest, wasDebugVisible);

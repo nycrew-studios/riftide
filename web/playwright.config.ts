@@ -15,7 +15,8 @@ const resolvedExecutablePath =
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: 'visual.spec.ts',
+  // Vitest owns the other *.spec.ts files; browser suites are visual.spec.ts and *.visual.ts
+  testMatch: ['visual.spec.ts', '*.visual.ts'],
   timeout: 60000,
   retries: 0,
   use: {

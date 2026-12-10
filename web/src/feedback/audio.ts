@@ -4,6 +4,20 @@ import {
   SFX_MANIFEST,
   type SfxCueId,
 } from './sfxManifest';
+import {
+  compressorMakeupGain,
+  cueMix,
+  DEFAULT_PLAY_VOLUME,
+  distanceGain,
+  DUCK_GAIN,
+  LIMITER,
+  MASTER_SHELF,
+  MAX_HEAR_DIST_M,
+  MAX_IMPACT_VOICES,
+  MAX_VOICES,
+  RETRIGGER_OVERRIDE_RATIO,
+  RETRIGGER_WINDOW_S,
+} from './sfxMix';
 
 export type LineClearFn = (
   x0: number,
@@ -16,11 +30,11 @@ export type LineClearFn = (
 ) => boolean;
 
 export interface PlayOptions {
-  /** Base linear volume 0..1.5 (default 0.85) */
+  /** Base linear volume 0..1.5 (default 0.8). The cue's own trim from sfxMix.ts is applied on top. */
   volume?: number;
   /** Base playback rate multiplier (default 1.0) */
   pitch?: number;
-  /** Random ±pitch jitter fraction (default 0.10 = ±10%) */
+  /** Random ±pitch jitter fraction (default: per cue, ~1% for tonal cues, ~5% for airy / percussive ones) */
   pitchJitter?: number;
   /** Explicit wall occlusion override (true -> 700 Hz low-pass + reduced gain) */
   occluded?: boolean;
@@ -28,38 +42,43 @@ export interface PlayOptions {
   pan?: number;
   /** Marks high-priority cue (ducks regular combat bus cleanly) */
   priority?: boolean;
+  /**
+   * false = the sound belongs to someone other than the local hero (a squadmate,
+   * rival or monster): swings / shots / casts / dashes / skills are mixed clearly
+   * lower. Omitted or true = full level.
+   */
+  local?: boolean;
 }
-
-const IMPACT_CUES = new Set<SfxCueId>([
-  'impact_flesh',
-  'impact_heavy',
-  'impact_armor',
-  'block_clang',
-  'guard_break',
-  'arrow_hit',
-  'firebolt_boom',
-]);
 
 const PRIORITY_CUES = new Set<SfxCueId>(['boss_roar', 'player_hurt', 'guard_break']);
 
-const MAX_SIMULTANEOUS_IMPACTS = 3;
 const OCCLUDED_LPF_HZ = 700;
 const OCCLUDED_GAIN_SCALE = 0.45;
-const MAX_HEAR_DIST_M = 28;
+/** Stolen / replaced voices fade out over a few milliseconds instead of being cut. */
+const VOICE_RELEASE_TC_S = 0.006;
+/** Voices are assumed to decay roughly this fast when ranking which one to steal. */
+const VOICE_DECAY_TC_S = 0.2;
 
 interface ActiveVoice {
   source: AudioBufferSourceNode;
+  gain: GainNode;
+  cueId: SfxCueId;
   isImpact: boolean;
+  isPriority: boolean;
+  /** Linear gain the voice started at. */
+  level: number;
   startedAt: number;
 }
 
 /**
  * Web Audio API sound engine for Riftide:
  * - Preloads compact Ogg Vorbis assets from SFX_MANIFEST
- * - ±10% pitch jitter on foley/combat cues
- * - Hard cap of 3 simultaneous impact voices
- * - Priority ducking for boss windups/roars & player hurt
- * - Wall-occlusion 700 Hz low-pass BiquadFilterNode + attenuated gain when sim.lineClear() is false
+ * - Per-cue trims / pitch jitter from sfxMix.ts (call sites pass relative volumes only)
+ * - Retrigger guard: one cue cannot stack on itself within 45 ms
+ * - Voice caps: 12 voices total, 3 impact voices (oldest / quietest is faded out)
+ * - Other actors' attack sounds are mixed below the local hero's (`local: false`)
+ * - Smooth distance falloff to silence at 28 m, stereo pan, wall-occlusion low-pass
+ * - Master chain: gentle high-shelf cut -> peak limiter (make-up gain cancelled) -> master gain
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -69,6 +88,7 @@ export class AudioEngine {
 
   private readonly buffers = new Map<SfxCueId, AudioBuffer>();
   private readonly activeVoices = new Set<ActiveVoice>();
+  private readonly lastVoiceByCue = new Map<SfxCueId, ActiveVoice>();
   private loadingPromise: Promise<void> | null = null;
 
   private muted = false;
@@ -128,13 +148,25 @@ export class AudioEngine {
     const master = ctx.createGain();
     master.gain.value = this.muted ? 0 : this.masterVolume;
 
-    // Gentle master dynamics compressor to keep loud combat hits clean
+    // Gentle top-end roll-off for the whole mix.
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = MASTER_SHELF.frequencyHz;
+    shelf.gain.value = MASTER_SHELF.gainDb;
+
+    // Peak limiter. The threshold sits above any single voice, so it only acts when
+    // several sounds stack; it does not ride (pump) the mix.
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -6;
-    limiter.knee.value = 8;
-    limiter.ratio.value = 6;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.12;
+    limiter.threshold.value = LIMITER.thresholdDb;
+    limiter.knee.value = LIMITER.kneeDb;
+    limiter.ratio.value = LIMITER.ratio;
+    limiter.attack.value = LIMITER.attackS;
+    limiter.release.value = LIMITER.releaseS;
+
+    // DynamicsCompressorNode boosts everything by an automatic make-up gain; undo it
+    // so sounds below the threshold pass at unity.
+    const makeupCancel = ctx.createGain();
+    makeupCancel.gain.value = 1 / compressorMakeupGain(LIMITER.thresholdDb, LIMITER.kneeDb, LIMITER.ratio);
 
     const combatBus = ctx.createGain();
     combatBus.gain.value = 1.0;
@@ -142,9 +174,11 @@ export class AudioEngine {
     const priorityBus = ctx.createGain();
     priorityBus.gain.value = 1.0;
 
-    combatBus.connect(limiter);
-    priorityBus.connect(limiter);
-    limiter.connect(master);
+    combatBus.connect(shelf);
+    priorityBus.connect(shelf);
+    shelf.connect(limiter);
+    limiter.connect(makeupCancel);
+    makeupCancel.connect(master);
     master.connect(ctx.destination);
 
     this.ctx = ctx;
@@ -190,14 +224,47 @@ export class AudioEngine {
     return this.loadingPromise;
   }
 
+  /** Soft dip of the combat bus under a priority cue (no hard pump). */
   private duckCombatBus(durationSec = 0.36): void {
     if (!this.ctx || !this.combatBus) return;
     const now = this.ctx.currentTime;
     const g = this.combatBus.gain;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(0.48, now + 0.025);
-    g.exponentialRampToValueAtTime(1.0, now + durationSec);
+    g.linearRampToValueAtTime(DUCK_GAIN, now + 0.04);
+    g.setTargetAtTime(1.0, now + 0.04, durationSec / 3);
+  }
+
+  /** Fades a voice out over a few milliseconds and forgets it. */
+  private releaseVoice(voice: ActiveVoice, now: number): void {
+    try {
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setTargetAtTime(0, now, VOICE_RELEASE_TC_S);
+      voice.source.stop(now + VOICE_RELEASE_TC_S * 6);
+    } catch {
+      // ignore already stopped
+    }
+    this.activeVoices.delete(voice);
+    if (this.lastVoiceByCue.get(voice.cueId) === voice) this.lastVoiceByCue.delete(voice.cueId);
+  }
+
+  /** The voice least missed if cut: quietest once its age is accounted for, never a priority cue if avoidable. */
+  private pickStealVictim(now: number, impactsOnly: boolean): ActiveVoice | null {
+    let victim: ActiveVoice | null = null;
+    let victimScore = Infinity;
+    for (const pass of [false, true]) {
+      for (const v of this.activeVoices) {
+        if (impactsOnly && !v.isImpact) continue;
+        if (v.isPriority !== pass) continue;
+        const score = v.level * Math.exp(-(now - v.startedAt) / VOICE_DECAY_TC_S);
+        if (score < victimScore) {
+          victim = v;
+          victimScore = score;
+        }
+      }
+      if (victim) break;
+    }
+    return victim;
   }
 
   /**
@@ -220,29 +287,45 @@ export class AudioEngine {
       return false;
     }
 
-    const isImpact = IMPACT_CUES.has(cueId);
+    const now = ctx.currentTime;
+    const mix = cueMix(cueId);
+    const isImpact = mix.category === 'impact';
     const isPriority = opts?.priority ?? PRIORITY_CUES.has(cueId);
+    const occluded = opts?.occluded ?? false;
 
-    // Enforce max 3 simultaneous impact voices (steal oldest impact voice if full)
+    const baseVol = opts?.volume ?? DEFAULT_PLAY_VOLUME;
+    const finalVol = Math.max(
+      0.0005,
+      Math.min(
+        1.5,
+        baseVol *
+          mix.gain *
+          (occluded ? OCCLUDED_GAIN_SCALE : 1.0) *
+          (opts?.local === false ? mix.otherGain : 1.0)
+      )
+    );
+
+    // Retrigger guard: the same cue fired again within ~45 ms (several actors acting on
+    // one sim tick) would sum into a loud burst. Drop the repeat, unless it is clearly
+    // louder (e.g. the local hero's own swing) - then it replaces the earlier voice.
+    const prev = this.lastVoiceByCue.get(cueId);
+    if (prev && now - prev.startedAt < RETRIGGER_WINDOW_S) {
+      if (finalVol <= prev.level * RETRIGGER_OVERRIDE_RATIO) return false;
+      this.releaseVoice(prev, now);
+    }
+
+    // Voice caps: at most 3 impact voices and 12 voices overall.
     if (isImpact) {
       let impactCount = 0;
-      let oldestImpact: ActiveVoice | null = null;
-      for (const v of this.activeVoices) {
-        if (v.isImpact) {
-          impactCount++;
-          if (!oldestImpact || v.startedAt < oldestImpact.startedAt) {
-            oldestImpact = v;
-          }
-        }
+      for (const v of this.activeVoices) if (v.isImpact) impactCount++;
+      if (impactCount >= MAX_IMPACT_VOICES) {
+        const victim = this.pickStealVictim(now, true);
+        if (victim) this.releaseVoice(victim, now);
       }
-      if (impactCount >= MAX_SIMULTANEOUS_IMPACTS && oldestImpact) {
-        try {
-          oldestImpact.source.stop();
-        } catch {
-          // ignore already stopped
-        }
-        this.activeVoices.delete(oldestImpact);
-      }
+    }
+    if (this.activeVoices.size >= MAX_VOICES) {
+      const victim = this.pickStealVictim(now, false);
+      if (victim) this.releaseVoice(victim, now);
     }
 
     if (isPriority) {
@@ -252,15 +335,10 @@ export class AudioEngine {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
 
-    // ±10% pitch jitter by default on combat/foley cues
     const basePitch = opts?.pitch ?? 1.0;
-    const jitter = opts?.pitchJitter ?? (cueId === 'extract_success' ? 0.0 : 0.1);
+    const jitter = opts?.pitchJitter ?? mix.jitter;
     const rate = basePitch * (1 + (Math.random() * 2 - 1) * jitter);
     source.playbackRate.value = Math.max(0.5, Math.min(2.0, rate));
-
-    const occluded = opts?.occluded ?? false;
-    const baseVol = opts?.volume ?? 0.85;
-    const finalVol = Math.max(0.001, baseVol * (occluded ? OCCLUDED_GAIN_SCALE : 1.0));
 
     const gainNode = ctx.createGain();
     gainNode.gain.value = finalVol;
@@ -292,12 +370,18 @@ export class AudioEngine {
 
     const voice: ActiveVoice = {
       source,
+      gain: gainNode,
+      cueId,
       isImpact,
-      startedAt: ctx.currentTime,
+      isPriority,
+      level: finalVol,
+      startedAt: now,
     };
     this.activeVoices.add(voice);
+    this.lastVoiceByCue.set(cueId, voice);
     source.onended = () => {
       this.activeVoices.delete(voice);
+      if (this.lastVoiceByCue.get(cueId) === voice) this.lastVoiceByCue.delete(cueId);
     };
 
     source.start(0);
@@ -317,10 +401,11 @@ export class AudioEngine {
     const dx = x - this.listenerX;
     const dz = z - this.listenerZ;
     const dist = Math.hypot(dx, dz);
-    if (dist > MAX_HEAR_DIST_M) return false;
+    if (dist >= MAX_HEAR_DIST_M) return false;
 
-    const atten = Math.max(0.08, 1 - dist / MAX_HEAR_DIST_M);
-    const pan = Math.max(-0.85, Math.min(0.85, dx / 10));
+    const atten = distanceGain(dist);
+    if (atten <= 0.001) return false;
+    const pan = Math.max(-0.8, Math.min(0.8, dx / 12));
 
     let occluded = opts?.occluded;
     if (occluded === undefined && this.lineClearFn && dist > 1.2) {
@@ -338,7 +423,7 @@ export class AudioEngine {
 
     return this.play(keyOrCue, {
       ...opts,
-      volume: (opts?.volume ?? 0.85) * atten,
+      volume: (opts?.volume ?? DEFAULT_PLAY_VOLUME) * atten,
       pan,
       occluded: occluded ?? false,
     });
@@ -353,6 +438,7 @@ export class AudioEngine {
       }
     }
     this.activeVoices.clear();
+    this.lastVoiceByCue.clear();
     this.buffers.clear();
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

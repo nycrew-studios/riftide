@@ -1,0 +1,69 @@
+{
+  "_generatedBy": "web/tools/rebuild_base_hero_rigs_and_anims.py (do not edit by hand; re-run the script)",
+  "clips": {
+    "Base_Knight_GuardBreak": {
+      "tStrike": 0.42,
+      "tFollow": 0.48
+    },
+    "Base_Knight_HeavyCleave": {
+      "tStrike": 0.42,
+      "tFollow": 0.48
+    },
+    "Base_Knight_LeapStrike": {
+      "tStrike": 0.46,
+      "tFollow": 0.52
+    },
+    "Base_Knight_Light1": {
+      "tStrike": 0.4,
+      "tFollow": 0.5
+    },
+    "Base_Knight_Light2": {
+      "tStrike": 0.4,
+      "tFollow": 0.5
+    },
+    "Base_Knight_Whirlwind": {
+      "tStrike": 0.15,
+      "tFollow": 0.8
+    },
+    "Base_Mage_ArcaneLance": {
+      "tStrike": 0.34,
+      "tFollow": 0.7
+    },
+    "Base_Mage_Cast1": {
+      "tStrike": 0.4,
+      "tFollow": 0.47
+    },
+    "Base_Mage_Cast2": {
+      "tStrike": 0.4,
+      "tFollow": 0.47
+    },
+    "Base_Mage_SanctuaryNova": {
+      "tStrike": 0.41,
+      "tFollow": 0.49
+    },
+    "Base_Mage_Starfall": {
+      "tStrike": 0.43,
+      "tFollow": 0.49
+    },
+    "Base_Ranger_NatureBarrage": {
+      "tStrike": 0.2488,
+      "tFollow": 0.7293
+    },
+    "Base_Ranger_PiercingShot": {
+      "tStrike": 0.36,
+      "tFollow": 0.72
+    },
+    "Base_Ranger_PowerShot": {
+      "tStrike": 0.44,
+      "tFollow": 0.52
+    },
+    "Base_Ranger_Shot1": {
+      "tStrike": 0.39,
+      "tFollow": 0.47
+    },
+    "Base_Ranger_Shot2": {
+      "tStrike": 0.39,
+      "tFollow": 0.47
+    }
+  }
+}

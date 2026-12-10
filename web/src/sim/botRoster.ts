@@ -16,7 +16,14 @@ const BOT_CALLSIGNS = [
   'Cinder',
   'Dax',
   'Mirella',
+  'Hale',
+  'Isolde',
+  'Garrick',
+  'Wren',
 ];
+
+/** The most rival bots a raid takes: four full squads of three. */
+export const MAX_RIVAL_BOTS = 12;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -129,9 +136,58 @@ function gatherAround(
 }
 
 /**
+ * On a map that authors its squad landings, every squad starts on its own: the hero's squad on the
+ * first landing (the hero has its first seat), each rival squad on one of the others. Rival squads
+ * are the size of the hero's, so two squadmates and twelve rivals make five squads of three.
+ */
+function buildLandingSpawns(
+  landings: NonNullable<CompiledVisualManifest['squadStarts']>,
+  allyCount: number,
+  rivalCount: number,
+  difficulty: BotDifficulty,
+  rng: () => number
+): BotSpawnSpec[] {
+  const specs: BotSpawnSpec[] = [];
+  let nameIdx = Math.floor(rng() * BOT_CALLSIGNS.length);
+  const nextName = () => `[BOT] ${BOT_CALLSIGNS[nameIdx++ % BOT_CALLSIGNS.length]}`;
+  const pickClass = (i: number): PlayerClassId =>
+    LAUNCH_CLASSES[(Math.floor(rng() * LAUNCH_CLASSES.length) + i) % LAUNCH_CLASSES.length];
+
+  const home = landings[0];
+  const allies = Math.min(allyCount, home.seats.length - 1);
+  for (let i = 0; i < allies; i++) {
+    const seat = home.seats[i + 1];
+    specs.push({ kind: pickClass(i), team: 1, level: difficulty, name: nextName(), x: seat.x, z: seat.z, yawDeg: home.yawDeg });
+  }
+
+  const squadSize = allies + 1;
+  const squads = Math.min(landings.length - 1, Math.ceil(rivalCount / squadSize));
+  let placed = 0;
+  for (let s = 0; s < squads; s++) {
+    const landing = landings[s + 1];
+    const members = Math.min(squadSize, landing.seats.length, rivalCount - placed);
+    for (let m = 0; m < members; m++) {
+      const seat = landing.seats[m];
+      specs.push({
+        kind: pickClass(allies + placed),
+        team: 2 + s,
+        level: difficulty,
+        name: nextName(),
+        x: seat.x,
+        z: seat.z,
+        yawDeg: landing.yawDeg,
+      });
+      placed++;
+    }
+  }
+  return specs;
+}
+
+/**
  * Epic 2: Deterministic squad & rival bot spawn planner (ported from combat-mmo raid_bots.gd).
  * - Allied squadmates (team 1) spawn around playerStart alongside the hero.
  * - Rival bot squads (teams 2, 3, ...) spawn in rooms farthest from playerStart, clear of walls/pillars.
+ * - A map with authored squad landings places every squad on its own landing instead.
  */
 export function buildBotSpawns(
   manifest: CompiledVisualManifest,
@@ -139,13 +195,16 @@ export function buildBotSpawns(
   seed: number
 ): BotSpawnSpec[] {
   const allyCount = Math.max(0, Math.min(3, Math.floor(config.allyCount)));
-  const rivalCount = Math.max(0, Math.min(8, Math.floor(config.rivalCount)));
+  const rivalCount = Math.max(0, Math.min(MAX_RIVAL_BOTS, Math.floor(config.rivalCount)));
   if (allyCount === 0 && rivalCount === 0) {
     return [];
   }
 
   const rng = mulberry32((seed ^ 0x5f3759df) >>> 0);
   const difficulty: BotDifficulty = config.difficulty;
+  if (manifest.squadStarts && manifest.squadStarts.length > 1) {
+    return buildLandingSpawns(manifest.squadStarts, allyCount, rivalCount, difficulty, rng);
+  }
   const start = manifest.playerStart;
   const taken: Array<{ x: number; z: number }> = [{ x: start.x, z: start.z }];
 
@@ -283,7 +342,7 @@ export function parseBotConfigFromUrl(search: string): BotRaidConfig | null {
 
   return {
     allyCount: Number.isFinite(allies) ? Math.max(0, Math.min(3, Math.floor(allies))) : 0,
-    rivalCount: Number.isFinite(rivals) ? Math.max(0, Math.min(8, Math.floor(rivals))) : 0,
+    rivalCount: Number.isFinite(rivals) ? Math.max(0, Math.min(MAX_RIVAL_BOTS, Math.floor(rivals))) : 0,
     difficulty,
   };
 }

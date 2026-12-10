@@ -22,6 +22,10 @@ export interface FogOfWarController {
   isTorchFogEnabled(): boolean;
   setWallLosOcclusion(enabled: boolean): void;
   isWallLosOcclusionEnabled(): boolean;
+  /** Scales the hero's torch light: 1 in a dark dungeon, a fraction of that in daylight. */
+  setHeroLightScale(scale: number): void;
+  /** How far the hero sees with nothing in the way, in metres. Matches the map's sight mask. */
+  setSightRadius(radius: number): void;
   updateVisibility(
     dt: number,
     elapsed: number,
@@ -137,6 +141,8 @@ export function createFogOfWar(
   let torchFog = initialTorchFog;
   let wallLosOcclusion = initialWallLosOcclusion;
   let fogBlend = initialTorchFog ? 1.0 : 0.0;
+  let heroLightScale = 1.0;
+  let sightRadius = LOL_SIGHT_RADIUS;
 
   const actorVisibility = new Map<number, number>();
   const actorLos = new Map<number, boolean>();
@@ -189,7 +195,7 @@ export function createFogOfWar(
     coneMat.uniforms.uOpacity.value = 0.28 * fogBlend * flicker;
 
     heroLight.position.set(hero.x, 2.55, hero.z);
-    heroLight.intensity = (10.5 + 6.5 * fogBlend) * flicker;
+    heroLight.intensity = (10.5 + 6.5 * fogBlend) * flicker * heroLightScale;
 
     // Forward unit vector matching combat_core yaw convention: yaw 0 -> (0, -1)
     const fwdX = -Math.sin(aimYaw);
@@ -242,7 +248,7 @@ export function createFogOfWar(
       } else if (wallLosOcclusion) {
         // League-of-Legends-style 360° finite circular sight radius + direct wall/pillar LOS occlusion:
         // Enemies outside sight range or behind walls/pillars stay hidden until in active vision!
-        targetVis = los && dist <= LOL_SIGHT_RADIUS ? 1.0 : 0.0;
+        targetVis = los && dist <= sightRadius ? 1.0 : 0.0;
       }
 
       const prevVis = actorVisibility.get(actor.id) ?? targetVis;
@@ -299,7 +305,7 @@ export function createFogOfWar(
     if (chests) {
       for (const ch of chests) {
         const dist = Math.hypot(ch.x - hero.x, ch.z - hero.z);
-        const sightLim = torchFog ? torchRange + 3.0 : LOL_SIGHT_RADIUS;
+        const sightLim = torchFog ? torchRange + 3.0 : sightRadius;
         const los =
           (!torchFog && !wallLosOcclusion) ||
           dist < 1.2 ||
@@ -331,6 +337,12 @@ export function createFogOfWar(
     isTorchFogEnabled,
     setWallLosOcclusion,
     isWallLosOcclusionEnabled,
+    setHeroLightScale(scale: number) {
+      heroLightScale = Math.max(0, scale);
+    },
+    setSightRadius(radius: number) {
+      sightRadius = Math.max(1, radius);
+    },
     updateVisibility,
     dispose,
   };

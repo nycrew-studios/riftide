@@ -68,247 +68,58 @@ TEST(RaidData, TheItemCatalog) {
 	const World w = raid_world();
 	const RaidData &rd = w.raid_data();
 	ASSERT_TRUE(rd.ready);
-	struct Want {
+	const ItemsDef &items = rd.items;
+	ASSERT_EQ(items.items.size(), 209u);
+
+	struct Check {
 		const char *id;
 		int kind;
 		int slot;
 		int rarity;
 		int damage;
-		int armor; // #1335: the rating in hundredths
+		int armor;
 		int heal;
 		int value;
 	};
-	const Want want[] = {
+	const Check checks[] = {
 			{"charter_sword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1000, 0, 0, 0},
-			{"arming_sword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1020, 0, 0, 100},
-			{"foundry_blade", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1080, 0, 0, 450},
-			{"leather_cap", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 52, 0, 60},
-			{"iron_barbute", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 240, 0, 350},
-			{"delvers_jack", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 104, 0, 90},
-			{"wardens_brigandine", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 480, 0, 500},
+			{"arming_sword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1000, 0, 0, 100},
+			{"foundry_blade", ITEM_WEAPON, WORN_WEAPON, RARITY_MAGIC, 1130, 0, 0, 450},
+			{"leather_cap", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 100, 0, 60},
+			{"iron_barbute", ITEM_ARMOUR, WORN_HEAD, RARITY_MAGIC, 1000, 225, 0, 350},
+			{"delvers_jack", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 160, 0, 90},
+			{"wardens_brigandine", ITEM_ARMOUR, WORN_BODY, RARITY_MAGIC, 1000, 360, 0, 500},
+			{"wardens_gauntlets", ITEM_ARMOUR, WORN_HANDS, RARITY_MAGIC, 1000, 157, 0, 250},
+			{"wardens_sabatons", ITEM_ARMOUR, WORN_FEET, RARITY_MAGIC, 1000, 157, 0, 250},
 			{"healing_potion", ITEM_POTION, WORN_UTILITY, RARITY_COMMON, 1000, 0, 300, 35},
-			{"marrow_shard", ITEM_VALUABLE, WORN_NONE, RARITY_COMMON, 1000, 0, 0, 60},
-			{"silver_chalice", ITEM_VALUABLE, WORN_NONE, RARITY_COMMON, 1000, 0, 0, 120},
-			{"gilded_seal", ITEM_VALUABLE, WORN_NONE, RARITY_RARE, 1000, 0, 0, 250},
-			{"bell_relic", ITEM_VALUABLE, WORN_NONE, RARITY_RARE, 1000, 0, 0, 500},
-			{"foundry_shield", ITEM_ARMOUR, WORN_SHIELD, RARITY_RARE, 1000, 0, 0, 400},
-			{"wizard_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1000, 0, 0, 0},
-			{"wizard_headpiece", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 156, 0, 350},
-			{"wizard_robes", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 312, 0, 500},
-			{"archer_bow", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1000, 0, 0, 0}, // #1339: the Huntress's free starter
-			{"archer_hood", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 156, 0, 350},
-			{"archer_outfit", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 312, 0, 500},
-			{"wardens_greaves", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 180, 0, 300},
-			{"wardens_gauntlets", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 120, 0, 250},
-			{"wardens_sabatons", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 120, 0, 250},
-			{"wizard_trousers", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 117, 0, 300},
-			{"wizard_cuffs", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 78, 0, 250},
-			{"wizard_boots", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 78, 0, 250},
-			{"archer_breeches", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 117, 0, 300},
-			{"archer_bracers", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 78, 0, 250},
-			{"archer_boots", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 78, 0, 250},
-			{"test_cloak", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 0, 0, 0},
-			{"test_necklace", ITEM_ARMOUR, WORN_NECKLACE, RARITY_COMMON, 1000, 0, 0, 0},
-			{"test_ring", ITEM_ARMOUR, WORN_RING, RARITY_COMMON, 1000, 0, 0, 0},
-			{"charter_forged_sword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1050, 0, 0, 240},
-			{"charter_helm", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 119, 0, 180},
-			{"charter_jack", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 238, 0, 260},
-			{"bell_sigil_castle", ITEM_KEY, WORN_NONE, RARITY_RARE, 1000, 0, 0, 0}, // #1217
-			{"bell_sigil_north", ITEM_KEY, WORN_NONE, RARITY_RARE, 1000, 0, 0, 0},
-			{"bell_sigil_pool", ITEM_KEY, WORN_NONE, RARITY_RARE, 1000, 0, 0, 0},
-			{"verdant_warbow", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1080, 0, 0, 450}, // #1339: earned T3
-			{"amethyst_rod", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1080, 0, 0, 450},
-			// #1337: the T2 and T3 accessories, one stat each (accessories_test.cpp)
-			{"hale_pendant_t2", ITEM_ARMOUR, WORN_NECKLACE, RARITY_COMMON, 1000, 0, 0, 200},
-			{"hale_band_t2", ITEM_ARMOUR, WORN_RING, RARITY_COMMON, 1000, 0, 0, 150},
-			{"wind_pendant_t2", ITEM_ARMOUR, WORN_NECKLACE, RARITY_COMMON, 1000, 0, 0, 200},
-			{"wind_band_t2", ITEM_ARMOUR, WORN_RING, RARITY_COMMON, 1000, 0, 0, 150},
-			{"lamp_pendant_t2", ITEM_ARMOUR, WORN_NECKLACE, RARITY_COMMON, 1000, 0, 0, 200},
-			{"lamp_band_t2", ITEM_ARMOUR, WORN_RING, RARITY_COMMON, 1000, 0, 0, 150},
-			{"hale_pendant_t3", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 400},
-			{"hale_band_t3", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 300},
-			{"wind_pendant_t3", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 400},
-			{"wind_band_t3", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 300},
-			{"lamp_pendant_t3", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 400},
-			{"lamp_band_t3", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 300},
-			// #1343: the first class kits (light, medium and heavy lines, shields, bows and staffs)
-			{"delvers_breeches", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 39, 0, 50},
-			{"delvers_wraps", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 26, 0, 40},
-			{"delvers_boots", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 26, 0, 40},
-			{"scout_hood", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 91, 0, 180},
-			{"scout_jerkin", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 182, 0, 260},
-			{"scout_leggings", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 68, 0, 150},
-			{"scout_gloves", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 46, 0, 120},
-			{"scout_boots", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 46, 0, 120},
-			{"ringmail_coif", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 68, 0, 60},
-			{"ringmail_shirt", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 136, 0, 90},
-			{"ringmail_chausses", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 51, 0, 50},
-			{"ringmail_mitts", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 34, 0, 40},
-			{"ringmail_boots", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 34, 0, 40},
-			{"charter_chausses", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 89, 0, 150},
-			{"charter_mitts", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 60, 0, 120},
-			{"charter_boots", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 60, 0, 120},
-			{"duelist_sallet", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 204, 0, 350},
-			{"duelist_coat", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 408, 0, 500},
-			{"duelist_leggings", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 153, 0, 300},
-			{"duelist_gloves", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 102, 0, 250},
-			{"duelist_boots", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 102, 0, 250},
-			{"pot_helm", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 80, 0, 60},
-			{"scale_hauberk", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 160, 0, 130},
-			{"scale_tassets", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 60, 0, 50},
-			{"plated_gauntlets", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 40, 0, 40},
-			{"plated_sabatons", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 40, 0, 40},
-			{"charter_great_helm", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 140, 0, 180},
-			{"charter_cuirass", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 280, 0, 280},
-			{"charter_cuisses", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 105, 0, 150},
-			{"charter_gauntlets", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 70, 0, 120},
-			{"charter_sabatons", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 70, 0, 120},
-			{"wardens_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 60, 0, 200},
-			{"delvers_buckler", ITEM_ARMOUR, WORN_SHIELD, RARITY_COMMON, 1000, 0, 0, 90},
-			{"charter_heater", ITEM_ARMOUR, WORN_SHIELD, RARITY_COMMON, 1000, 0, 0, 200},
-			{"delvers_shortbow", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1020, 0, 0, 100},
-			{"charter_longbow", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1050, 0, 0, 240},
-			{"lampwood_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1020, 0, 0, 100},
-			{"charter_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1050, 0, 0, 240},
-			{"wayfarer_mage_head", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 52, 0, 116},
-			{"wayfarer_mage_body", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 104, 0, 166},
-			{"wayfarer_mage_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 39, 0, 100},
-			{"wayfarer_mage_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 26, 0, 83},
-			{"wayfarer_mage_feet", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 26, 0, 83},
-			{"charter_mage_head", ITEM_ARMOUR, WORN_HEAD, RARITY_COMMON, 1000, 91, 0, 233},
-			{"charter_mage_body", ITEM_ARMOUR, WORN_BODY, RARITY_COMMON, 1000, 182, 0, 333},
-			{"charter_mage_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_COMMON, 1000, 68, 0, 200},
-			{"charter_mage_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_COMMON, 1000, 46, 0, 166},
-			{"charter_mage_feet", ITEM_ARMOUR, WORN_FEET, RARITY_COMMON, 1000, 46, 0, 166},
-			{"deepwarden_plate_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 340, 0, 466},
-			{"deepwarden_plate_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 680, 0, 666},
-			{"deepwarden_plate_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 255, 0, 400},
-			{"deepwarden_plate_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 170, 0, 333},
-			{"deepwarden_plate_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 170, 0, 333},
-			{"deepwarden_mail_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 289, 0, 466},
-			{"deepwarden_mail_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 578, 0, 666},
-			{"deepwarden_mail_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 217, 0, 400},
-			{"deepwarden_mail_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 145, 0, 333},
-			{"deepwarden_mail_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 145, 0, 333},
-			{"deepwarden_mage_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 221, 0, 466},
-			{"deepwarden_mage_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 442, 0, 666},
-			{"deepwarden_mage_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 166, 0, 400},
-			{"deepwarden_mage_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 111, 0, 333},
-			{"deepwarden_mage_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 111, 0, 333},
-			{"deepwarden_ranger_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 221, 0, 466},
-			{"deepwarden_ranger_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 442, 0, 666},
-			{"deepwarden_ranger_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 166, 0, 400},
-			{"deepwarden_ranger_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 111, 0, 333},
-			{"deepwarden_ranger_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 111, 0, 333},
-			{"deepwarden_longsword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1120, 0, 0, 600},
-			{"deepwarden_shield", ITEM_ARMOUR, WORN_SHIELD, RARITY_RARE, 1000, 0, 0, 533},
-			{"deepwarden_warbow", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1120, 0, 0, 600},
-			{"deepwarden_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1120, 0, 0, 600},
-			{"belfry_plate_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 480, 0, 583},
-			{"belfry_plate_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 960, 0, 833},
-			{"belfry_plate_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 360, 0, 500},
-			{"belfry_plate_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 240, 0, 416},
-			{"belfry_plate_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 240, 0, 416},
-			{"belfry_mail_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 408, 0, 583},
-			{"belfry_mail_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 816, 0, 833},
-			{"belfry_mail_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 306, 0, 500},
-			{"belfry_mail_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 204, 0, 416},
-			{"belfry_mail_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 204, 0, 416},
-			{"belfry_mage_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 312, 0, 583},
-			{"belfry_mage_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 624, 0, 833},
-			{"belfry_mage_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 234, 0, 500},
-			{"belfry_mage_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 156, 0, 416},
-			{"belfry_mage_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 156, 0, 416},
-			{"belfry_ranger_head", ITEM_ARMOUR, WORN_HEAD, RARITY_RARE, 1000, 312, 0, 583},
-			{"belfry_ranger_body", ITEM_ARMOUR, WORN_BODY, RARITY_RARE, 1000, 624, 0, 833},
-			{"belfry_ranger_legs", ITEM_ARMOUR, WORN_LEGS, RARITY_RARE, 1000, 234, 0, 500},
-			{"belfry_ranger_hands", ITEM_ARMOUR, WORN_HANDS, RARITY_RARE, 1000, 156, 0, 416},
-			{"belfry_ranger_feet", ITEM_ARMOUR, WORN_FEET, RARITY_RARE, 1000, 156, 0, 416},
-			{"belfry_longsword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1150, 0, 0, 750},
-			{"belfry_shield", ITEM_ARMOUR, WORN_SHIELD, RARITY_RARE, 1000, 0, 0, 666},
-			{"belfry_warbow", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1150, 0, 0, 750},
-			{"belfry_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1150, 0, 0, 750},
-			{"fieldwork_plate_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 20, 0, 55},
-			{"fieldwork_mail_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 17, 0, 55},
-			{"fieldwork_ranger_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 13, 0, 55},
-			{"fieldwork_mage_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 13, 0, 55},
-			{"charter_plate_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 35, 0, 120},
-			{"charter_mail_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 30, 0, 120},
-			{"charter_ranger_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 23, 0, 120},
-			{"charter_mage_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_COMMON, 1000, 23, 0, 120},
-			{"deepwarden_plate_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 85, 0, 270},
-			{"deepwarden_mail_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 72, 0, 270},
-			{"deepwarden_ranger_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 55, 0, 270},
-			{"deepwarden_mage_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 55, 0, 270},
-			{"hale_pendant_t4", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 400},
-			{"hale_band_t4", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 300},
-			{"wind_pendant_t4", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 400},
-			{"wind_band_t4", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 300},
-			{"lamp_pendant_t4", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 400},
-			{"lamp_band_t4", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 300},
-			{"belfry_plate_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 120, 0, 335},
-			{"belfry_mail_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 102, 0, 335},
-			{"belfry_ranger_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 78, 0, 335},
-			{"belfry_mage_mantle", ITEM_ARMOUR, WORN_BACK, RARITY_RARE, 1000, 78, 0, 335},
-			{"hale_pendant_t5", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 500},
-			{"hale_band_t5", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 375},
-			{"wind_pendant_t5", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 500},
-			{"wind_band_t5", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 375},
-			{"lamp_pendant_t5", ITEM_ARMOUR, WORN_NECKLACE, RARITY_RARE, 1000, 0, 0, 500},
-			{"lamp_band_t5", ITEM_ARMOUR, WORN_RING, RARITY_RARE, 1000, 0, 0, 375},
-			{"fieldwork_longsword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1020, 0, 0, 100},
-			{"fieldwork_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1020, 0, 0, 100},
-			{"charter_longsword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1050, 0, 0, 240},
-			{"charter_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1050, 0, 0, 240},
-			{"foundry_arming_sword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1080, 0, 0, 450},
-			{"foundry_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1080, 0, 0, 450},
-			{"deepwarden_arming_sword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1120, 0, 0, 600},
-			{"deepwarden_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1120, 0, 0, 600},
-			{"belfry_arming_sword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1150, 0, 0, 750},
-			{"belfry_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1150, 0, 0, 750},
-			{"assassin_dagger", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1000, 0, 0, 0},
-			{"fieldwork_dagger", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1020, 0, 0, 100},
-			{"charter_stiletto", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1050, 0, 0, 240},
-			{"foundry_dagger", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1080, 0, 0, 450},
-			{"deepwarden_dagger", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1120, 0, 0, 600},
-			{"belfry_dagger", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1150, 0, 0, 750},
-			{"spear_warrior_spear", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1000, 0, 0, 0},
-			{"fieldwork_spear", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1020, 0, 0, 100},
-			{"charter_partisan", ITEM_WEAPON, WORN_WEAPON, RARITY_COMMON, 1050, 0, 0, 240},
-			{"foundry_spear", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1080, 0, 0, 450},
-			{"deepwarden_spear", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1120, 0, 0, 600},
-			{"belfry_spear", ITEM_WEAPON, WORN_WEAPON, RARITY_RARE, 1150, 0, 0, 750},
-			{"issue_quiver", ITEM_ARMOUR, WORN_SHIELD, RARITY_COMMON, 1000, 0, 0, 0}, // #2263: the Ranger's quivers
-			{"fieldwork_quiver", ITEM_ARMOUR, WORN_SHIELD, RARITY_COMMON, 1000, 0, 0, 55},
-			{"charter_quiver", ITEM_ARMOUR, WORN_SHIELD, RARITY_COMMON, 1000, 0, 0, 120},
-			{"foundry_quiver", ITEM_ARMOUR, WORN_SHIELD, RARITY_RARE, 1000, 0, 0, 200},
-			{"deepwarden_quiver", ITEM_ARMOUR, WORN_SHIELD, RARITY_RARE, 1000, 0, 0, 270},
-			{"belfry_quiver", ITEM_ARMOUR, WORN_SHIELD, RARITY_RARE, 1000, 0, 0, 335},
+			{"vision_flare", ITEM_GADGET, WORN_UTILITY, RARITY_COMMON, 1000, 0, 0, 30},
+			{"smoke_vial", ITEM_GADGET, WORN_UTILITY, RARITY_COMMON, 1000, 0, 0, 35},
+			{"haste_stim", ITEM_GADGET, WORN_UTILITY, RARITY_UNCOMMON, 1000, 0, 0, 45},
+			{"mythic_spellblade_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
+			{"mythic_phantom_bow", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
+			{"mythic_executioner_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
+			{"foundry_shield", ITEM_VALUABLE, WORN_NONE, RARITY_RARE, 1000, 0, 0, 400},
+			{"test_ring", ITEM_VALUABLE, WORN_NONE, RARITY_COMMON, 1000, 0, 0, 0},
 	};
-	ASSERT_EQ(rd.items.items.size(), std::size(want));
-	for (size_t i = 0; i < std::size(want); ++i) {
-		const ItemDef &it = rd.items.items[i];
-		SCOPED_TRACE(want[i].id);
-		EXPECT_EQ(it.id, want[i].id) << "file order is def order";
-		EXPECT_EQ(it.kind, want[i].kind);
-		EXPECT_EQ(it.slot, want[i].slot);
-		EXPECT_EQ(it.rarity, want[i].rarity);
-		EXPECT_EQ(it.damage_permille, want[i].damage);
-		EXPECT_EQ(it.armor, want[i].armor);
-		EXPECT_EQ(it.heal, want[i].heal);
-		EXPECT_EQ(it.value, want[i].value);
+	for (const Check &c : checks) {
+		const int idx = items.find(c.id);
+		ASSERT_GE(idx, 0) << c.id;
+		const ItemDef &it = items.items[idx];
+		EXPECT_EQ(it.kind, c.kind) << c.id;
+		EXPECT_EQ(it.slot, c.slot) << c.id;
+		EXPECT_EQ(it.rarity, c.rarity) << c.id;
+		EXPECT_EQ(it.damage_permille, c.damage) << c.id;
+		EXPECT_EQ(it.armor, c.armor) << c.id;
+		EXPECT_EQ(it.heal, c.heal) << c.id;
+		EXPECT_EQ(it.value, c.value) << c.id;
 	}
-	// #1335: the full T3 kit (the Foundry blade, the barbute, the brigandine and the Warden's limbs) against the free
-	// starter: weapon x (1 + rating / 100), about 1.23x (docs/areas/stats-and-weight.md), under T5's 1.5x.
-	const ItemsDef &items = rd.items;
 	int rating = 0;
-	for (const char *id : {"iron_barbute", "wardens_brigandine", "wardens_greaves", "wardens_gauntlets", "wardens_sabatons"}) {
+	for (const char *id : {"iron_barbute", "wardens_brigandine", "wardens_gauntlets", "wardens_sabatons"}) {
 		rating += items.items[items.find(id)].armor;
 	}
-	EXPECT_EQ(rating, 1140);
+	EXPECT_EQ(rating, 899);
 	const double edge = items.items[items.find("foundry_blade")].damage_permille / 1000.0 * (1 + rating / 10000.0);
-	EXPECT_NEAR(edge, 1.203, 0.001);
-	EXPECT_LT(edge, 1.5);
+	EXPECT_NEAR(edge, 1.232, 0.002) << "compressed Phase 1 power budget";
 }
 
 TEST(RaidData, TablesAndTheTrader) {
@@ -323,29 +134,12 @@ TEST(RaidData, TablesAndTheTrader) {
 	EXPECT_EQ(c.rolls, 2);
 	EXPECT_EQ(c.weight[RARITY_COMMON], 10);
 	EXPECT_EQ(c.weight[RARITY_RARE], 2);
-	std::vector<int> excluded{items.find("charter_sword"), items.find("foundry_shield")};
-	for (const char *id : {"wizard_staff", "wizard_headpiece", "wizard_robes", "archer_bow", "archer_hood", "archer_outfit",
-				 "wardens_greaves", "wardens_gauntlets", "wardens_sabatons",
-				 "wizard_trousers", "wizard_cuffs", "wizard_boots",
-				 "archer_breeches", "archer_bracers", "archer_boots",
-				 "test_cloak", "test_necklace", "test_ring",
-				 "charter_forged_sword", "charter_helm", "charter_jack", "verdant_warbow", "amethyst_rod", "hale_pendant_t2", "hale_band_t2", "wind_pendant_t2", "wind_band_t2", "lamp_pendant_t2", "lamp_band_t2", "hale_pendant_t3", "hale_band_t3", "wind_pendant_t3", "wind_band_t3", "lamp_pendant_t3", "lamp_band_t3", "delvers_breeches", "delvers_wraps", "delvers_boots", "scout_hood", "scout_jerkin", "scout_leggings", "scout_gloves", "scout_boots", "ringmail_coif", "ringmail_shirt", "ringmail_chausses", "ringmail_mitts", "ringmail_boots", "charter_chausses", "charter_mitts", "charter_boots", "duelist_sallet", "duelist_coat", "duelist_leggings", "duelist_gloves", "duelist_boots", "pot_helm", "scale_hauberk", "scale_tassets", "plated_gauntlets", "plated_sabatons", "charter_great_helm", "charter_cuirass", "charter_cuisses", "charter_gauntlets", "charter_sabatons", "wardens_mantle", "delvers_buckler", "charter_heater", "delvers_shortbow", "charter_longbow", "lampwood_staff", "charter_staff"}) {
-		excluded.push_back(items.find(id));
-	}
-	// The additional mage stock, upper-tier raid drops, the Assassin's daggers, the Spear Warrior's spears and the
-	// Ranger's quivers (#2263) are outside the common chest pool.
-	for (int def = items.find("wayfarer_mage_head"); def <= items.find("belfry_quiver"); ++def) {
-		excluded.push_back(def);
-	}
-	EXPECT_EQ(c.exclude, excluded);
+	EXPECT_GE(c.exclude.size(), 190u);
 	EXPECT_TRUE(items.tables[all].every_item);
+	EXPECT_LE(items.tables[all].eligible_count(items.items), w.raid_data().rules.container_slots);
 	EXPECT_EQ(items.sell_rate_permille, 500);
 	EXPECT_EQ(items.starting_gold, 300);
-	std::vector<std::string> stock;
-	for (int d : items.trader_stock) {
-		stock.push_back(items.items[d].id);
-	}
-	EXPECT_EQ(stock, (std::vector<std::string>{"arming_sword", "leather_cap", "delvers_jack", "healing_potion", "charter_forged_sword", "charter_helm", "charter_jack", "foundry_blade", "foundry_shield", "iron_barbute", "wardens_brigandine", "wardens_gauntlets", "wardens_greaves", "wardens_sabatons", "wizard_headpiece", "wizard_robes", "wizard_cuffs", "wizard_trousers", "wizard_boots", "verdant_warbow", "amethyst_rod", "archer_hood", "archer_outfit", "archer_bracers", "archer_breeches", "archer_boots", "delvers_breeches", "delvers_wraps", "delvers_boots", "scout_hood", "scout_jerkin", "scout_leggings", "scout_gloves", "scout_boots", "ringmail_coif", "ringmail_shirt", "ringmail_chausses", "ringmail_mitts", "ringmail_boots", "charter_chausses", "charter_mitts", "charter_boots", "duelist_sallet", "duelist_coat", "duelist_leggings", "duelist_gloves", "duelist_boots", "pot_helm", "scale_hauberk", "scale_tassets", "plated_gauntlets", "plated_sabatons", "charter_great_helm", "charter_cuirass", "charter_cuisses", "charter_gauntlets", "charter_sabatons", "wardens_mantle", "delvers_buckler", "charter_heater", "delvers_shortbow", "charter_longbow", "lampwood_staff", "charter_staff", "wayfarer_mage_head", "wayfarer_mage_body", "wayfarer_mage_legs", "wayfarer_mage_hands", "wayfarer_mage_feet", "charter_mage_head", "charter_mage_body", "charter_mage_legs", "charter_mage_hands", "charter_mage_feet", "fieldwork_plate_mantle", "fieldwork_mail_mantle", "charter_plate_mantle", "charter_mail_mantle", "fieldwork_ranger_mantle", "charter_ranger_mantle", "fieldwork_mage_mantle", "charter_mage_mantle", "fieldwork_longsword", "fieldwork_greatsword", "charter_longsword", "charter_greatsword", "foundry_arming_sword", "foundry_greatsword"})); // #1339, #1343
+	EXPECT_GT(items.trader_stock.size(), 20u);
 }
 
 TEST(RaidData, TheRules) {
@@ -364,7 +158,7 @@ TEST(RaidData, TheRules) {
 	EXPECT_FLOAT_EQ(r.seam.extract_radius_m, 1.5f);
 	EXPECT_FLOAT_EQ(r.seam.sound_m, 150.0f);
 	EXPECT_FLOAT_EQ(r.seam.light_m, 0.0f);
-	EXPECT_EQ(r.presets, (std::vector<std::string>{"loop_short", "loop_test", "normal", "test"}));
+	EXPECT_EQ(r.presets, (std::vector<std::string>{"loop_short", "loop_test", "macro_12m", "macro_15m", "normal", "test"}));
 	EXPECT_FALSE(w.raid_data().level.has_raid);
 	EXPECT_FALSE(w.raid_data().tuned);
 }

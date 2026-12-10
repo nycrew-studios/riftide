@@ -77,10 +77,10 @@ struct DropsState {
 };
 
 static_assert(std::is_trivially_copyable_v<DropsState>, "DropsState must stay POD");
-static_assert(sizeof(DropBody) == 4 + kDropSlots * 8 && alignof(DropBody) == 4);
-// 9224 (#1994, an ItemRef of 8): 256 bodies of 36, the flag and its pad. A layout change moves only the checksums of
+static_assert(sizeof(DropBody) == 4 + kDropSlots * sizeof(ItemRef) && alignof(DropBody) == 4);
+// 17416 (Phase 1 Epic 12: 16-byte ItemRef): 256 bodies of 68, the flag and its pad. A layout change moves only the checksums of
 // raid scripts with a drop.
-constexpr size_t kDropsStateSize = 9224;
+constexpr size_t kDropsStateSize = 17416;
 static_assert(sizeof(DropsState) == kDropsStateSize, "DropsState's layout changed: update kDropsStateSize deliberately");
 
 } // namespace combat

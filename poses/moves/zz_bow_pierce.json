@@ -19,7 +19,7 @@
   "damage": 0,
   "reaction": null,
   "hitstop": null,
-  "cooldown_frames": 360,
+  "cooldown_frames": 480,
   "stamina_cost": 0,
   "mana_cost": 22,
   "hitboxes": [],

@@ -23,6 +23,7 @@
 // added up, through gear_tiers.h's armour_permille_of; 1000 bare) and the tonic belt slot (the potions in its bag and its utility slots, a stack its count,
 // #1353). A heal from a move on that belt slot (EV_HEAL) drinks one potion off the highest bag slot holding one. In a
 // level without a raid, #591's loadout numbers stand. Stacks, split and merge: stacks.cpp (#1353).
+#include "combat/perks.h"
 #include "combat/stacks.h"
 #include "combat/world.h"
 
@@ -40,7 +41,7 @@ namespace combat {
 
 namespace {
 
-const char *const kItemKindNames[ITEM_KIND_COUNT] = {"weapon", "armour", "potion", "valuable", "key"};
+const char *const kItemKindNames[ITEM_KIND_COUNT] = {"weapon", "armour", "potion", "valuable", "key", "gadget"};
 
 } // namespace
 
@@ -160,7 +161,9 @@ void fill_from_table(ContainerState &c, const LootTableDef &table, const ItemsDe
 		for (int k = 0; k < static_cast<int>(table.draws.size()) && k < slots; ++k) {
 			const std::vector<int> &pool = table.draws[k];
 			const int pick = static_cast<int>(raid_rng_next(rng) % static_cast<uint64_t>(pool.size()));
-			c.items[k] = ItemRef{static_cast<int16_t>(pool[pick]), 0, -1, 0};
+			const int16_t d = static_cast<int16_t>(pool[pick]);
+			c.items[k] = ItemRef{d, 0, -1, 0};
+			init_item_metadata(items.items[static_cast<size_t>(d)], c.items[k], &rng);
 		}
 		return;
 	}
@@ -168,7 +171,9 @@ void fill_from_table(ContainerState &c, const LootTableDef &table, const ItemsDe
 		int slot = 0;
 		for (int d = 0; d < n && slot < slots; ++d) {
 			if (table.eligible(items.items, d)) {
-				c.items[slot++] = ItemRef{static_cast<int16_t>(d), 0, -1, 0};
+				c.items[slot] = ItemRef{static_cast<int16_t>(d), 0, -1, 0};
+				init_item_metadata(items.items[static_cast<size_t>(d)], c.items[slot], nullptr);
+				++slot;
 			}
 		}
 		return;
@@ -186,6 +191,7 @@ void fill_from_table(ContainerState &c, const LootTableDef &table, const ItemsDe
 			pick -= weight(d);
 			if (pick < 0) {
 				c.items[roll] = ItemRef{static_cast<int16_t>(d), 0, -1, 0};
+				init_item_metadata(items.items[static_cast<size_t>(d)], c.items[roll], &rng);
 				break;
 			}
 		}
@@ -258,15 +264,40 @@ bool World::check_loadout_items(const Loadout &loadout, const std::string &actor
 // Brought in: never marked found in raid (decisions.md, 2026-11-10), owned by the player slot that carried it.
 void World::give_loadout_items(int player_slot, const Loadout &loadout) {
 	RaidPlayerState &p = raid_.players[player_slot];
-	raid_.hp_bonus[player_slot] = 0; // #1337: a new player's max_hp carries no accessory yet
+	raid_.hp_bonus[player_slot] = 0; // #1337
 	const int8_t owner = static_cast<int8_t>(player_slot);
+	const auto apply_meta = [&](ItemRef &ref, const ItemMetaOverride &meta) {
+		if (ref.def < 0 || static_cast<size_t>(ref.def) >= raid_data_.items.items.size()) {
+			return;
+		}
+		const ItemDef &def = raid_data_.items.items[static_cast<size_t>(ref.def)];
+		if (meta.rarity > 0) {
+			ref.rarity = meta.rarity;
+		}
+		if (meta.max_lives > 0) {
+			ref.max_lives = meta.max_lives;
+			ref.lives_remaining = meta.lives_remaining > 0 ? std::min(meta.lives_remaining, meta.max_lives) : meta.max_lives;
+		} else if (meta.lives_remaining > 0 && def.default_lives > 0) {
+			ref.max_lives = static_cast<uint8_t>(def.default_lives);
+			ref.lives_remaining = std::min(meta.lives_remaining, ref.max_lives);
+		}
+		if (meta.mythic_passive_id > 0) {
+			ref.mythic_passive_id = meta.mythic_passive_id;
+		}
+		for (int k = 0; k < 3; ++k) {
+			ref.perks[k] = meta.perks[k];
+		}
+		init_item_metadata(def, ref, nullptr);
+		ref.meta_flags = static_cast<uint8_t>(ITEM_META_BROUGHT_IN | (meta.extracted ? ITEM_META_EXTRACTED : 0));
+	};
 	for (int w = 0; w < kWornSlots; ++w) {
 		p.worn[w] = loadout.worn[w] >= 0 ? ItemRef{static_cast<int16_t>(loadout.worn[w]), 0, owner, loadout.worn_uid[w]} : ItemRef{};
+		apply_meta(p.worn[w], loadout.worn_meta[w]);
 	}
 	for (int b = 0; b < kMaxBagSlots; ++b) {
 		p.bag[b] = loadout.bag[b] >= 0 ? stacked(ItemRef{static_cast<int16_t>(loadout.bag[b]), 0, owner, loadout.bag_uid[b]}, loadout.bag_count[b]) : ItemRef{};
+		apply_meta(p.bag[b], loadout.bag_meta[b]);
 	}
-	// #603: in a raid level its items, not the loadout's numbers, give its stats and its belt from the first tick.
 	for (int i = 0; i < state_.actor_count; ++i) {
 		if (state_.actors[i].active && state_.actors[i].player_slot == player_slot) {
 			raid_stats(i);
@@ -274,24 +305,31 @@ void World::give_loadout_items(int player_slot, const Loadout &loadout) {
 	}
 }
 
-// #603: a raid player's stats and belt from its items (the rule in this file's header). Integer arithmetic only.
 void World::raid_stats(int actor) {
 	ActorState &s = state_.actors[actor];
 	if (!in_raid(s)) {
 		return;
 	}
+	refresh_phase1_stats(actor);
 	const RaidPlayerState &p = raid_.players[s.player_slot];
 	const std::vector<ItemDef> &defs = raid_data_.items.items;
 	const auto item = [&](const ItemRef &r) -> const ItemDef * {
 		return r.def >= 0 && r.def < static_cast<int>(defs.size()) ? &defs[r.def] : nullptr;
 	};
 	const Loadout bare;
-	const ItemDef *weapon = item(p.worn[WORN_WEAPON]); // the main weapon
-	s.damage_permille = weapon != nullptr ? weapon->damage_permille : bare.damage_permille;
-	// #1335: one additive rating, every worn armour piece's, then incoming / (1 + rating / 100) as a per mille.
-	s.armour_permille = armour_permille_of(worn_armor_rating(raid_data_.items, p.worn)); // #1340: kit_stats' rule
-	s.belt[kPotionBelt] = potions_carried(raid_data_.items, p, raid_data_.rules.bag_slots); // #1353: a stack, its count
-	accessory_pools(actor); // #1337: health, stamina and mana under the accessories (gear_tiers.cpp)
+	const ItemRef &wref = p.worn[WORN_WEAPON];
+	const ItemDef *weapon = item(wref);
+	if (weapon != nullptr && !item_is_shattered(wref)) {
+		const int32_t r = item_effective_rarity(wref, *weapon);
+		s.damage_permille = (wref.rarity > 0)
+				? phase1::rarity_base_permille(r)
+				: (weapon->damage_permille != 1000 ? weapon->damage_permille : phase1::rarity_base_permille(r));
+	} else {
+		s.damage_permille = bare.damage_permille;
+	}
+	s.armour_permille = armour_permille_of(worn_armor_rating(raid_data_.items, p.worn));
+	s.belt[kPotionBelt] = potions_carried(raid_data_.items, p, raid_data_.rules.bag_slots);
+	accessory_pools(actor);
 }
 
 // ---------------------------------------------------------------------------
@@ -449,8 +487,13 @@ void World::raid_take(int actor, const RaidAction &a, uint64_t t) {
 	}
 	ItemRef item = items[from];
 	items[from] = ItemRef{};
-	if (item.owner < 0) {
-		item.flags |= ITEM_FOUND_IN_RAID; // #1795: only what the raid made; a player's kit keeps its own mark
+	if (item.owner < 0 || (item.flags & ITEM_FOUND_IN_RAID) != 0) {
+		item.flags |= ITEM_FOUND_IN_RAID;
+		item.meta_flags |= ITEM_META_EXTRACTED; // #1795 / Epic 12: same-raid found loot keeps extracted=true
+	} else if (item.owner != s.player_slot) {
+		// Epic 12 Friend Sharing rule: Vault-brought gear dropped/shared to another player clears extracted=false.
+		item.flags = static_cast<uint8_t>(item.flags & ~ITEM_FOUND_IN_RAID);
+		item.meta_flags = static_cast<uint8_t>(item.meta_flags & ~ITEM_META_EXTRACTED);
 	}
 	p.bag[to] = item;
 	Event e = make_event(t, EV_ITEM, actor, -1, -1, RAID_TAKE, item.def, -1,
@@ -547,32 +590,22 @@ void World::raid_equip(int actor, const RaidAction &a, uint64_t t) {
 		refuse(REFUSE_EMPTY, -1);
 		return;
 	}
-	// a.slot names the worn slot (WornSlot). -1 picks: a ring's or a utility item's first free slot, else its group's
-	// first slot (a weapon or a secondary piece swaps with what is there).
 	const ItemDef &item = raid_data_.items.items[p.bag[n].def];
 	const int group = item.slot;
 	int slot = a.slot;
-	const bool spare = group == WORN_RING || group == WORN_UTILITY;
+	const bool spare = group == WORN_UTILITY;
 	for (int w = 0; spare && slot < 0 && w < kWornSlots; ++w) {
 		if (worn_fits(group, w) && p.worn[w].def < 0) {
 			slot = w;
 		}
 	}
 	slot = slot < 0 ? group : slot;
-	if (!worn_fits(group, slot) || item_count(p.bag[n]) > 1) { // #1353: a worn slot holds one, never a stack
-		refuse(REFUSE_WRONG_SLOT, p.bag[n].def); // valuables are not worn, and nothing goes in another group's slot
+	if (!worn_fits(group, slot) || item_is_shattered(p.bag[n]) || (group != WORN_UTILITY && item_count(p.bag[n]) > 1)) {
+		refuse(REFUSE_WRONG_SLOT, p.bag[n].def);
 		return;
 	}
 	if (!item.available_to(data_.kinds[state_.actors[actor].kind].equipment_class)) {
 		refuse(REFUSE_WRONG_CLASS, p.bag[n].def);
-		return;
-	}
-	// #2263: a two-handed weapon leaves the secondary slot empty, so neither goes on while the other is worn.
-	const int main_def = p.worn[WORN_WEAPON].def;
-	const bool main_two_handed = slot == WORN_SHIELD && main_def >= 0 &&
-			main_def < static_cast<int>(raid_data_.items.items.size()) && raid_data_.items.items[main_def].two_handed;
-	if (main_two_handed || (slot == WORN_WEAPON && item.two_handed && p.worn[WORN_SHIELD].def >= 0)) {
-		refuse(REFUSE_WRONG_SLOT, p.bag[n].def);
 		return;
 	}
 	const ItemRef was = p.worn[slot];
@@ -705,8 +738,11 @@ void World::step_items(uint64_t t) {
 			search_close(p.actor, p.action, t);
 		} else if (p.action.op == RAID_SPLIT || p.action.op == RAID_MERGE) {
 			raid_stack(p.actor, p.action, t); // #1353 (stacks.cpp)
+		} else if (p.action.op == RAID_USE_UTILITY) {
+			raid_use_utility(p.actor, p.action, t);
 		}
 	}
+	step_gadgets(t);
 	step_search(t); // #1010: the scans, after this tick's opens, closes and takes
 }
 

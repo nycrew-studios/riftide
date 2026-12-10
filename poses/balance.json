@@ -111,7 +111,7 @@
     "gap_closer": {
       "damage": 65,
       "hitstop": 4,
-      "cooldown_frames": 360
+      "cooldown_frames": 420
     },
     "grunt_elite_overhead": {
       "damage": 50,
@@ -169,9 +169,9 @@
       "stamina_cost": 15
     },
     "spinning_attack": {
-      "damage": 20,
+      "damage": 35,
       "hitstop": null,
-      "cooldown_frames": 600
+      "cooldown_frames": 2400
     },
     "wretch_claw": {
       "damage": 30,
@@ -193,11 +193,11 @@
       "cooldown_frames": 330
     },
     "zzz_sw_judgement": {
-      "damage": 24,
+      "damage": 28,
       "hitstop": 6,
-      "cooldown_frames": 960,
-      "hazards[0].damage": 17,
-      "hazards[1].damage": 18
+      "cooldown_frames": 600,
+      "hazards[0].damage": 20,
+      "hazards[1].damage": 22
     },
     "zzz_sw_phantom": {
       "damage": 95,
@@ -278,12 +278,12 @@
   "raid": {
     "_into": "raid.json",
     "_why": "Raid timers, extraction seams, downed and revive, carry weight, loot search.",
-    "timer_ticks": 72000,
-    "seam.first_tear_tick": 18000,
+    "timer_ticks": 54000,
+    "seam.first_tear_tick": 10800,
     "seam.open_ticks": 1200,
     "seam.shut_ticks": 7200,
     "seam.channel_ticks": 300,
-    "run_through.min_raid_s": 360,
+    "run_through.min_raid_s": 180,
     "run_through.min_raid_xp": 40,
     "down.hp": 300,
     "down.bleed_ticks": 3600,
@@ -703,20 +703,20 @@
   },
   "gear": {
     "_into": "items.json#gear_tiers",
-    "_why": "Per tier 1 to 5: weapon damage bonus, heavy armour, health bonus, guard saving.",
+    "_why": "Per tier 1 to 5: compressed weapon damage bonus (1.00x..1.28x), universal armor budget (400..1400), health bonus, retired guard saving.",
     "weapon_bonus_permille": [
-      20,
-      50,
-      80,
-      120,
-      150
+      0,
+      60,
+      130,
+      210,
+      280
     ],
     "heavy_armor": [
       400,
-      700,
-      1200,
-      1700,
-      2400
+      650,
+      900,
+      1150,
+      1400
     ],
     "hp_bonus_permille": [
       0,
@@ -726,11 +726,11 @@
       50
     ],
     "guard_saving_permille": [
-      20,
-      40,
-      60,
-      80,
-      100
+      0,
+      0,
+      0,
+      0,
+      0
     ]
   },
   "progression": {

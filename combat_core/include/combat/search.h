@@ -76,9 +76,9 @@ struct SearchState {
 static_assert(std::is_trivially_copyable_v<SearchState>, "SearchState must stay POD");
 static_assert(sizeof(SearchOpen) == 16 && alignof(SearchOpen) == 4);
 static_assert(kMaxContainerSlots < kSearchDone && kHeldSlots < kSearchDone, "a cursor fits in a byte");
-// 8328: 24 opens of 16, 24 x 32 chest cursors, 24 x 256 body cursors, 256 body ticks, the flag and its pad (5896 with 16
-// players, before M34). A layout change moves only the checksums of raid scripts with an open.
-constexpr size_t kSearchStateSize = 8328;
+// 10760: 32 opens of 16, 32 x 32 chest cursors, 32 x 256 body cursors, 256 body ticks, the flag and its pad (8328 with 24 players).
+// A layout change moves only the checksums of raid scripts with an open.
+constexpr size_t kSearchStateSize = 10760;
 static_assert(sizeof(SearchState) == kSearchStateSize, "SearchState's layout changed: update kSearchStateSize deliberately");
 
 // How an open place closed: EV_SEARCH_CLOSE's detail.

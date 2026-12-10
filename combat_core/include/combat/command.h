@@ -76,9 +76,12 @@ enum Command : int32_t {
 	// it (a short hop; pill.h). Not buffered, never bound to moves; nothing else reads it. Appended, so the other
 	// commands keep their values.
 	CMD_JUMP_RELEASE,
-	CMD_COUNT
+	CMD_COUNT,
+	// Epic 12: RMB executes Heavy Attack / Charged Strike (GUARD block mitigation retired).
+	CMD_HEAVY = CMD_GUARD,
+	CMD_HEAVY_RELEASE = CMD_GUARD_RELEASE
 };
-static_assert(CMD_COUNT <= 32, "commands travel as a 32-bit mask per tick");
+static_assert(CMD_COUNT == 31 && CMD_COUNT <= 32, "commands travel as a 32-bit mask per tick");
 
 const char *command_name(int cmd);
 // Returns -1 for an unknown name.

@@ -102,6 +102,8 @@ enum EventType : int32_t {
 	EV_GROUND_RESCUE,   // actor: put back on the ground it last stood on (#1277), value: the storey it fell on, x / z:
 						// where it fell (sim plane), value2: the storey it is put back on
 	EV_PASSIVE,         // actor, value: a bit per PassiveEffect that landed this tick (skills_v2 step 7, step_passives)
+	EV_GADGET,          // actor, value: GadgetKind (1=flare, 2=smoke); p=position, q=duration_ticks (Epic 12)
+	EV_ITEM_SHATTER,    // actor, value: item_def_index, v2: scrap_gold awarded when lives hit 0 (Epic 12)
 	EV_COUNT
 };
 

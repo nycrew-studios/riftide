@@ -2,6 +2,8 @@
 // Floats sit behind Real so a fixed-point swap stays possible (plan 2.2).
 #pragma once
 
+#include "combat/phase1_contract.h"
+
 #include <cmath>
 #include <cstdint>
 
@@ -14,10 +16,10 @@ constexpr Real kDt = Real(1) / Real(kTickRate);
 constexpr Real kPi = Real(3.14159265358979323846);
 
 // Fixed capacities keep State POD and its layout stable.
-constexpr int kMaxActors = 128; // 20 players and about 100 monsters in one raid (#585); one ActorMask bit each
-// Player slots (ActorState::player_slot): damage_from is indexed by them (#585). 24: five squads of four are 20
-// players (docs/decisions.md, 2026-11-22), and raid.h keeps it a multiple of 8 (M34; 16 before).
-constexpr int kMaxPlayers = 24;
+constexpr int kMaxActors = 128; // Up to 32 players + monsters in one raid; one ActorMask bit each
+// Player slots (ActorState::player_slot): damage_from is indexed by them (#585). Raised to 32 per Phase 1 Epic 12
+// (frozen phase1_contract.h::kEngineMaxPlayers); raid.h keeps it a multiple of 8.
+constexpr int kMaxPlayers = phase1::kEngineMaxPlayers;
 constexpr int kMaxMoves = 128; // the sim's move table keeps every name it has seen (#145): every class's moves together
 constexpr int kMaxReactions = 16;
 constexpr int kBufferSlots = 8;

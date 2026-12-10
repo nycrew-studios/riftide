@@ -2775,7 +2775,7 @@ bool parse_raid_rules(const json &root, RaidRulesDef &out, const Reader &r) {
 		worn_ok = worn[static_cast<size_t>(w)] == worn_slot_name(w);
 	}
 	if (!worn_ok) {
-		return r.at("worn_slots").fail("must be the sim's worn slots, in order: weapon, head, body, shield, legs, hands, feet, back, necklace, ring, ring_2, utility, utility_2 to utility_6");
+		return r.at("worn_slots").fail("must be the sim's worn slots, in order: weapon, head, body, hands, feet, utility_1 to utility_4");
 	}
 	const json *seam = member(root, "seam");
 	if (seam == nullptr) {
@@ -2811,16 +2811,25 @@ bool parse_raid_rules(const json &root, RaidRulesDef &out, const Reader &r) {
 }
 
 bool parse_item(const json &e, ItemDef &out, const Reader &r) {
-	if (!check_keys(e, {"id", "name", "kind", "slot", "rarity", "stats", "value", "stack", "mass_g", "tier", "armor_class", "powers", "text", "class", "model", "market", "two_handed", "quiver", "notes"}, r)) { // market: #1797, the server's only
+	if (!check_keys(e, {"id", "name", "kind", "slot", "rarity", "stats", "value", "stack", "mass_g", "tier", "armor_class", "powers", "text", "class", "model", "market", "two_handed", "quiver", "mythic_passive", "gadget_kind", "gadget_duration_ticks", "gadget_radius_cm", "cooldown_ticks", "default_lives", "is_charter", "notes"}, r)) {
 		return false;
 	}
 	ItemDef it;
 	std::string kind;
 	std::string slot;
 	std::string rarity;
+	std::string mythic_name;
+	std::string gadget_name;
+	int parsed_lives = -1;
 	if (!opt_string(e, "class", it.equipment_class, r) || !opt_string(e, "id", it.id, r) || !opt_string(e, "kind", kind, r) || !opt_string(e, "slot", slot, r) ||
 			!opt_string(e, "rarity", rarity, r) || !int_in(e, "value", it.value, 0, 10000000, r) || !opt_int(e, "stack", it.stack, 1, r) || !int_in(e, "mass_g", it.mass_g, 0, 100000, r) ||
-			!opt_bool(e, "two_handed", it.two_handed, false, r) || !opt_bool(e, "quiver", it.quiver, false, r)) {
+			!opt_bool(e, "two_handed", it.two_handed, false, r) || !opt_bool(e, "quiver", it.quiver, false, r) ||
+			!opt_string(e, "mythic_passive", mythic_name, r) || !opt_string(e, "gadget_kind", gadget_name, r) ||
+			!opt_int(e, "gadget_duration_ticks", it.gadget_duration_ticks, 0, r) ||
+			!opt_int(e, "gadget_radius_cm", it.gadget_radius_cm, 0, r) ||
+			!opt_int(e, "cooldown_ticks", it.cooldown_ticks, 0, r) ||
+			!opt_int(e, "default_lives", parsed_lives, -1, r) ||
+			!opt_bool(e, "is_charter", it.is_charter, false, r)) {
 		return false;
 	}
 	if (it.id.empty() || it.id.find('.') != std::string::npos) {
@@ -2828,47 +2837,78 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 	}
 	if (rarity == "common") {
 		it.rarity = RARITY_COMMON;
+		it.default_rarity = phase1::RARITY_COMMON;
+	} else if (rarity == "uncommon") {
+		it.rarity = RARITY_UNCOMMON;
+		it.default_rarity = phase1::RARITY_UNCOMMON;
+	} else if (rarity == "magic") {
+		it.rarity = RARITY_MAGIC;
+		it.default_rarity = phase1::RARITY_MAGIC;
 	} else if (rarity == "rare") {
 		it.rarity = RARITY_RARE;
+		it.default_rarity = phase1::RARITY_RARE;
+	} else if (rarity == "mythic") {
+		it.rarity = RARITY_MYTHIC;
+		it.default_rarity = phase1::RARITY_MYTHIC;
 	} else {
-		return r.at("rarity").fail("expected common or rare");
+		return r.at("rarity").fail("expected common, uncommon, magic, rare or mythic");
+	}
+	if (!mythic_name.empty()) {
+		it.mythic_passive_id = phase1::mythic_passive_from_name(mythic_name);
+		if (it.mythic_passive_id == phase1::MYTHIC_NONE) {
+			return r.at("mythic_passive").fail("expected spellblade, phantom_step or rift_executioner");
+		}
+	}
+	if (!gadget_name.empty()) {
+		if (gadget_name == "flare" || gadget_name == "vision_flare") {
+			it.gadget_kind = GADGET_VISION_FLARE;
+		} else if (gadget_name == "smoke" || gadget_name == "smoke_vial") {
+			it.gadget_kind = GADGET_SMOKE_VIAL;
+		} else if (gadget_name == "haste_stim" || gadget_name == "stim") {
+			it.gadget_kind = GADGET_HASTE_STIM;
+		} else if (gadget_name == "heal_potion" || gadget_name == "potion") {
+			it.gadget_kind = GADGET_HEAL_POTION;
+		} else {
+			return r.at("gadget_kind").fail("expected flare, smoke, haste_stim or heal_potion");
+		}
 	}
 	// The stat each kind carries (items.cpp names the kinds), and the worn slots it fits.
 	it.kind = item_kind_from_name(kind);
 	if (it.kind < 0) {
-		return r.at("kind").fail("expected weapon, armour, potion, valuable or key");
+		return r.at("kind").fail("expected weapon, armour, potion, valuable, key or gadget");
 	}
-	const char *const kStats[ITEM_KIND_COUNT] = {"damage", "armor", "heal", nullptr, nullptr};
+	const char *const kStats[ITEM_KIND_COUNT] = {"damage", "armor", "heal", nullptr, nullptr, nullptr};
 	const char *stat = kStats[it.kind];
-	// An item names its group's first slot (raid.h, worn_group): "ring", never "ring_2".
 	const int named = worn_slot_from_name(slot);
 	if (slot == "weapon" && it.kind == ITEM_WEAPON) {
 		it.slot = WORN_WEAPON;
 	} else if (it.kind == ITEM_ARMOUR && worn_takes_armour(named) && worn_group(named) == named) {
 		it.slot = named;
-	} else if (slot == "utility" && it.kind == ITEM_POTION) {
+	} else if ((slot == "utility" || slot == "utility_1") && (it.kind == ITEM_POTION || it.kind == ITEM_GADGET)) {
 		it.slot = WORN_UTILITY;
 	} else if (slot == "none" && (it.kind == ITEM_VALUABLE || it.kind == ITEM_KEY)) {
 		it.slot = WORN_NONE;
 	} else {
-		return r.at("slot").fail("a weapon goes in weapon; armour in head, body, shield, legs, hands, feet, back, necklace or ring; a potion in utility; a valuable or a key in none");
+		return r.at("slot").fail("a weapon goes in weapon; armour in head, body, hands or feet; a potion or gadget in utility; a valuable or a key in none");
 	}
-	if (it.two_handed && it.kind != ITEM_WEAPON) { // #2263
-		return r.at("two_handed").fail("only a weapon takes both hands");
-	}
-	if (it.quiver && it.slot != WORN_SHIELD) {
-		return r.at("quiver").fail("only a secondary-slot piece (slot shield) is a quiver");
+	if (parsed_lives >= 0) {
+		if (parsed_lives > phase1::kMaxDurabilityLives) {
+			return r.at("default_lives").fail("default_lives out of range [0, 4]");
+		}
+		it.default_lives = parsed_lives;
+	} else if (!it.is_charter && (it.kind == ITEM_WEAPON || it.kind == ITEM_ARMOUR)) {
+		it.default_lives = (it.default_rarity >= phase1::RARITY_RARE) ? phase1::kMaxDurabilityLives : phase1::kMinDurabilityLives;
 	}
 	const json *stats = member(e, "stats");
 	if (stats == nullptr) {
-		return r.fail("missing \"stats\" ({} for a valuable or a key)");
+		return r.fail("missing \"stats\" ({} for a valuable, key or gadget)");
 	}
 	const Reader rs = r.at("stats");
 	if (stat == nullptr) {
 		if (!check_keys(*stats, {}, rs)) {
 			return false;
 		}
-	} else if (!check_keys(*stats, {stat, it.kind == ITEM_ARMOUR ? "guard_permille" : stat, "max_hp_permille", "max_stamina", "stamina_regen_centi", "max_mana_permille", "mana_regen_permille"}, rs)) { // #1338: a shield's guard (gear_tiers.cpp)
+	} else if (!check_keys(*stats, {stat, "max_hp_permille", "max_stamina", "stamina_regen_centi", "max_mana_permille", "mana_regen_permille"}, rs)) {
 		return false;
 	} else if (it.kind == ITEM_WEAPON) {
 		if (!int_in(*stats, "damage", it.damage_permille, 1, 10000, rs)) {
@@ -2929,8 +2969,21 @@ bool parse_table(const std::string &name, const json &o, const ItemsDef &items, 
 		return r.fail("missing \"weights\"");
 	}
 	const Reader rw = r.at("weights");
-	if (!check_keys(*w, {"common", "rare"}, rw) || !int_in(*w, "common", t.weight[RARITY_COMMON], 0, 1000000, rw) ||
-			!int_in(*w, "rare", t.weight[RARITY_RARE], 0, 1000000, rw)) {
+	if (!check_keys(*w, {"common", "uncommon", "magic", "rare", "mythic"}, rw)) {
+		return false;
+	}
+	auto opt_weight = [&](const char *k, int r_idx) {
+		if (w->contains(k)) {
+			return int_in(*w, k, t.weight[r_idx], 0, 1000000, rw);
+		}
+		t.weight[r_idx] = 0;
+		return true;
+	};
+	if (!int_in(*w, "common", t.weight[RARITY_COMMON], 0, 1000000, rw) ||
+			!opt_weight("uncommon", RARITY_UNCOMMON) ||
+			!opt_weight("magic", RARITY_MAGIC) ||
+			!int_in(*w, "rare", t.weight[RARITY_RARE], 0, 1000000, rw) ||
+			!opt_weight("mythic", RARITY_MYTHIC)) {
 		return false;
 	}
 	int64_t total = 0;

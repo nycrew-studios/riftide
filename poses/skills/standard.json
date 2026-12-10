@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "notes": "The skill standard (docs/design/skill-standard.md; Pablo 2026-12-05, #2212): what any active may do to one target. A skill picks a weight tier per hit; the tier's control, push and hit-stop live once in poses/reactions.json and balance.json. Its role (the node's \"role\" in poses/skills/<class>.json) bounds the tiers, the control one cast takes, its damage in lights (light_1's damage, caps rounded to whole damage) and its cooldown (cooldown_frames / 60, as cd_proposed). Checked for every offered class by tools/skills/check_standard.py (make skills-check); parked classes and parked moves are checked when they return. Upgrades and passives may raise a move's reaction by at most max_upgrade_raise tiers.",
+  "notes": "[DEPRECATED / RETIRED IN PHASE 1 EPIC 12 \u2014 Fixed Level-1 MOBA Kits active] The skill standard (docs/design/skill-standard.md; Pablo 2026-12-05, #2212): what any active may do to one target. A skill picks a weight tier per hit; the tier's control, push and hit-stop live once in poses/reactions.json and balance.json. Its role (the node's \"role\" in poses/skills/<class>.json) bounds the tiers, the control one cast takes, its damage in lights (light_1's damage, caps rounded to whole damage) and its cooldown (cooldown_frames / 60, as cd_proposed). Checked for every offered class by tools/skills/check_standard.py (make skills-check); parked classes and parked moves are checked when they return. Upgrades and passives may raise a move's reaction by at most max_upgrade_raise tiers.",
   "light_move": "light_1",
   "tiers": {
     "flinch": 1,
@@ -17,20 +17,44 @@
   "roles": {
     "damage": {
       "notes": "T1 on every hit; one hit, the last, may be T2 or T3. No grit against T3.",
-      "tiers": [1, 1],
-      "last_hit_tiers": [1, 3],
+      "tiers": [
+        1,
+        1
+      ],
+      "last_hit_tiers": [
+        1,
+        3
+      ],
       "control_max_frames": 90,
-      "damage_lights": [1.5, 3.0],
-      "cooldown_s": [6, 14],
+      "damage_lights": [
+        1.5,
+        3.0
+      ],
+      "cooldown_s": [
+        6,
+        14
+      ],
       "grit": "none"
     },
     "cc": {
       "notes": "The main hit (the heaviest) T3-T5, the others T1-T3; grit against push_stagger and stagger through startup (2026-12-01, #2148).",
-      "tiers": [1, 3],
-      "main_hit_tiers": [3, 5],
+      "tiers": [
+        1,
+        3
+      ],
+      "main_hit_tiers": [
+        3,
+        5
+      ],
       "control_max_frames": 160,
-      "damage_lights": [0.5, 1.4],
-      "cooldown_s": [9, 16],
+      "damage_lights": [
+        0.5,
+        1.4
+      ],
+      "cooldown_s": [
+        9,
+        16
+      ],
       "grit": "startup"
     }
   }

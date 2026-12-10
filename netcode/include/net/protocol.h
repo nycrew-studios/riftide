@@ -67,18 +67,18 @@ namespace net {
 // presence word, then its words when an actor has spawned with a learned set) before the skill bar, and the hash folds
 // it in once set; a raid spawns each player with its save's learned nodes (skills_v2 step 7). 31: Swordmaster statuses
 // and Immovable. 32: the snapshot's and the hash's ActorState grows to 1208 bytes for the sprint lock (#2149) and the
-// stagger limiter (#2147).
-constexpr uint32_t kProtocolVersion = 32;
+// stagger limiter (#2147). 33: Epic 12 fixed MOBA kits, 32 players, 9 worn slots, 16-byte ItemRef (rarity/lives/perks/mythic), gadgets in RaidState.
+constexpr uint32_t kProtocolVersion = 33;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.
-constexpr size_t kProtocolDownStateBytes = 676; // 452 to version 20 (16 player slots)
+constexpr size_t kProtocolDownStateBytes = 900; // 676 to version 32 (24 player slots)
 static_assert(sizeof(combat::DownState) == kProtocolDownStateBytes, "DownState changed: bump kProtocolVersion");
 // The DropsState layout version 6 carries, likewise.
-constexpr size_t kProtocolDropsStateBytes = 9224; // 5128 to version 25 (an ItemRef of 4)
+constexpr size_t kProtocolDropsStateBytes = 17416; // 9224 to version 32 (8-byte ItemRef)
 static_assert(combat::kDropsStateSize == kProtocolDropsStateBytes, "DropsState changed: bump kProtocolVersion");
 // The SearchState layout version 8 carries, likewise.
-constexpr size_t kProtocolSearchStateBytes = 8328; // 5896 to version 20 (16 player slots)
+constexpr size_t kProtocolSearchStateBytes = 10760; // 8328 to version 32 (24 player slots)
 static_assert(combat::kSearchStateSize == kProtocolSearchStateBytes, "SearchState changed: bump kProtocolVersion");
 // The StoreyState layout version 10 carries, likewise.
 constexpr size_t kProtocolStoreyStateBytes = 40 * combat::kMaxActors;
@@ -187,7 +187,7 @@ bool apply(combat::World &world, const InputRecord &r);
 // (base_tick, base_tick + kMaxRecordTicks]. The encoder writes nothing and returns false for a list the decoder
 // would refuse: more than kMaxInputRecords, or a record out of range (actor, tick, a field quantise() never gives,
 // a command past CMD_COUNT, a raid action field outside its enum or past 255).
-constexpr size_t kMaxInputRecords = 2048; // 64 ticks of 24 players (kMaxPlayers, M34), and the early records
+constexpr size_t kMaxInputRecords = 2560; // 64 ticks of 32 players (kMaxPlayers), and the early records
 constexpr uint64_t kMaxRecordTicks = 2 * combat::kInputRing; // the unacknowledged ticks and the early records
 bool encode_inputs(std::span<const InputRecord> records, uint64_t base_tick, ByteWriter &w);
 bool decode_inputs(ByteReader &r, uint64_t base_tick, std::vector<InputRecord> &out);

@@ -36,12 +36,12 @@ std::string load_error(const json &defs) {
 
 TEST(GearTiers, TheRatingIsOneAdditiveNumber) {
 	EXPECT_EQ(armour_permille_of(0), 1000) << "no armor";
-	EXPECT_EQ(armour_permille_of(1200), 892) << "the full T3 heavy kit: floor(1000 x 100 / 112)";
-	EXPECT_EQ(armour_permille_of(2400), 806) << "T5's";
+	EXPECT_EQ(armour_permille_of(900), 917) << "T3 universal kit rating 900: floor(1000 x 100 / 109)";
+	EXPECT_EQ(armour_permille_of(1500), 869) << "T5 universal kit rating 1500";
 	EXPECT_EQ(armour_permille_of(-5), 1000) << "never more than incoming";
 }
 
-TEST(GearTiers, EveryItemHasItsTierAndClass) {
+TEST(GearTiers, EveryItemHasItsTierAndUniversalClass) {
 	World w;
 	std::string err;
 	ASSERT_TRUE(load_real_poses(w, err)) << err;
@@ -51,32 +51,31 @@ TEST(GearTiers, EveryItemHasItsTierAndClass) {
 	EXPECT_EQ(def("charter_jack").tier, 2);
 	EXPECT_EQ(def("wardens_brigandine").tier, 3);
 	EXPECT_EQ(def("healing_potion").tier, 0);
-	EXPECT_EQ(def("delvers_jack").armor_class, ARMOR_LIGHT);
-	EXPECT_EQ(def("charter_jack").armor_class, ARMOR_MEDIUM);
-	EXPECT_EQ(def("wardens_brigandine").armor_class, ARMOR_HEAVY);
-	EXPECT_EQ(def("foundry_shield").armor_class, ARMOR_CLASS_NONE) << "a shield guards; it has no armor";
-	EXPECT_EQ(def("wardens_brigandine").armor, 480);
-	EXPECT_EQ(def("wizard_robes").armor, 312) << "decisions.md 2026-11-18: real T3 light gear";
-	EXPECT_EQ(def("foundry_blade").damage_permille, 1080);
-	EXPECT_STREQ(armor_class_name(ARMOR_MEDIUM), "medium");
+	EXPECT_EQ(def("delvers_jack").armor_class, ARMOR_UNIVERSAL);
+	EXPECT_EQ(def("charter_jack").armor_class, ARMOR_UNIVERSAL);
+	EXPECT_EQ(def("wardens_brigandine").armor_class, ARMOR_UNIVERSAL);
+	EXPECT_EQ(def("foundry_shield").kind, ITEM_VALUABLE) << "legacy shield retired to valuable";
+	EXPECT_EQ(def("wardens_brigandine").armor, 360);
+	EXPECT_EQ(def("wizard_robes").armor, 360) << "universal armor tier scaling (T3 body)";
+	EXPECT_EQ(def("foundry_blade").damage_permille, 1130);
+	EXPECT_STREQ(armor_class_name(ARMOR_UNIVERSAL), "universal");
 	EXPECT_EQ(armor_class_from_name("plate"), ARMOR_CLASS_NONE);
 }
 
 TEST(GearTiers, AnItemAboveItsTiersCapIsRefusedAtLoad) {
 	EXPECT_EQ(load_error(items_json()), "");
 	json defs = items_json();
-	item_in(defs, "leather_cap")["stats"]["armor"] = 53; // T1 light head: 400 x 200 x 650, rounded, is 52
+	item_in(defs, "leather_cap")["stats"]["armor"] = 101; // T1 universal head: 400 x 250 / 1000 = 100
 	EXPECT_NE(load_error(defs).find("leather_cap.stats.armor"), std::string::npos);
 	defs = items_json();
-	item_in(defs, "arming_sword")["stats"]["damage"] = 1021; // T1: +2 %
+	item_in(defs, "arming_sword")["stats"]["damage"] = 1021; // T1 cap check
+	// balance.json sets weapon_bonus_permille T1=0 (cap 1000) -> 1001 fails
+	item_in(defs, "arming_sword")["stats"]["damage"] = 1001;
 	EXPECT_NE(load_error(defs).find("arming_sword.stats.damage"), std::string::npos);
 	defs = items_json();
-	item_in(defs, "arming_sword")["tier"] = 3; // the same sword at T3 may carry +8 %
-	item_in(defs, "arming_sword")["stats"]["damage"] = 1080;
+	item_in(defs, "arming_sword")["tier"] = 3; // T3 cap is 1130
+	item_in(defs, "arming_sword")["stats"]["damage"] = 1130;
 	EXPECT_EQ(load_error(defs), "");
-	defs = items_json();
-	item_in(defs, "foundry_shield")["stats"]["armor"] = 1; // no split for a shield: no armor
-	EXPECT_NE(load_error(defs).find("foundry_shield.stats.armor"), std::string::npos);
 	defs = items_json();
 	item_in(defs, "healing_potion")["tier"] = 6;
 	EXPECT_NE(load_error(defs).find("tier"), std::string::npos);
@@ -84,11 +83,11 @@ TEST(GearTiers, AnItemAboveItsTiersCapIsRefusedAtLoad) {
 	item_in(defs, "delvers_jack").erase("armor_class");
 	EXPECT_NE(load_error(defs).find("delvers_jack.armor_class"), std::string::npos);
 	defs = items_json();
-	item_in(defs, "foundry_shield")["armor_class"] = "heavy";
+	item_in(defs, "foundry_shield")["armor_class"] = "universal";
 	EXPECT_NE(load_error(defs).find("foundry_shield.armor_class"), std::string::npos);
 	defs = items_json();
-	defs["gear_tiers"]["heavy_armor"] = json::array({400, 700, 1200, 1700});
-	EXPECT_NE(load_error(defs).find("heavy_armor"), std::string::npos);
+	defs["gear_tiers"].erase("slot_split_permille");
+	EXPECT_NE(load_error(defs).find("slot_split_permille"), std::string::npos);
 	defs = items_json();
 	defs.erase("gear_tiers");
 	EXPECT_NE(load_error(defs).find("gear_tiers"), std::string::npos);
@@ -103,28 +102,20 @@ TEST(GearTiers, ATuningOverrideMayPassACap) {
 	EXPECT_EQ(w.raid_data().items.items[w.raid_data().items.find("foundry_blade")].damage_permille, 5000);
 }
 
-TEST(GearTiers, TheFullT3HeavyKitTakes892) {
+TEST(GearTiers, TheFullT3UniversalKitCombinesAllFourSlots) {
 	std::string err;
-	json defs = items_json();
-	defs["items"].push_back({{"id", "test_t3_heavy_cloak"}, {"name", "Fixture"}, {"class", "sword"}, {"kind", "armour"}, {"slot", "back"},
-			{"rarity", "rare"}, {"value", 0}, {"mass_g", 500}, {"tier", 3}, {"armor_class", "heavy"},
-			{"stats", {{"armor", 60}}}, {"text", "Fixture"}});
 	World w;
 	ASSERT_TRUE(load_real_poses(w, err)) << err;
-	ASSERT_TRUE(w.load_items(defs.dump(), err)) << err;
 	const json level{{"schema", 1}, {"gravity_mps2", 9.81}, {"player_start", {{"x", 0}, {"z", 0}, {"yaw_deg", 0}}},
 			{"raid", {{"preset", "normal"}, {"seams", json::array({json{{"x", 0}, {"z", -20}}, json{{"x", 20}, {"z", 0}}, json{{"x", -20}, {"z", 0}}})}}}};
 	ASSERT_TRUE(w.load_arena(level.dump(), err)) << err;
 	const ItemsDef &items = w.raid_data().items;
 	Loadout lo;
-	lo.worn[WORN_HEAD] = items.find("iron_barbute");
-	lo.worn[WORN_BODY] = items.find("wardens_brigandine");
-	lo.worn[WORN_LEGS] = items.find("wardens_greaves");
-	lo.worn[WORN_HANDS] = items.find("wardens_gauntlets");
-	lo.worn[WORN_FEET] = items.find("wardens_sabatons");
-	lo.worn[WORN_BACK] = items.find("test_t3_heavy_cloak");
-	lo.worn[WORN_SHIELD] = items.find("foundry_shield");
+	lo.worn[WORN_HEAD] = items.find("iron_barbute");          // 225
+	lo.worn[WORN_BODY] = items.find("wardens_brigandine");    // 360
+	lo.worn[WORN_HANDS] = items.find("wardens_gauntlets");    // 157
+	lo.worn[WORN_FEET] = items.find("wardens_sabatons");      // 157 -> total 899 -> 917
 	ASSERT_EQ(w.spawn("player", -1, lo), P) << w.last_error();
 	steps(w, 1);
-	EXPECT_EQ(actor(w, P).armour_permille, 892) << "240 + 480 + 180 + 120 + 120 + 60 = 1200: 12.00";
+	EXPECT_EQ(actor(w, P).armour_permille, 917) << "225 + 360 + 157 + 157 = 899: 10000000 / 10899";
 }

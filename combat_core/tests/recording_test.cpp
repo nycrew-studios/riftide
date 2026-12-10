@@ -159,13 +159,13 @@ TEST(Recording, TheAimYawSurvivesTheRecording) {
 	EXPECT_FALSE(second->has_aim_yaw);
 }
 
-TEST(Recording, ShieldSlotSurvivesRecordingRoundTrip) {
+TEST(Recording, HandsSlotSurvivesRecordingRoundTrip) {
 	Script original;
 	std::string err;
 	ASSERT_TRUE(parse_script(R"({
 		"level": "game/tests/levels/raid_loot.json", "ticks": 12, "inputs": [],
-		"spawn": [{"kind":"player", "loadout":{"items":{"worn":{"shield":"foundry_shield"}}}}],
-		"raid": [{"tick":2, "actor":0, "op":"unequip", "from":"worn:shield"},
+		"spawn": [{"kind":"player", "loadout":{"items":{"worn":{"hands":"wardens_gauntlets"}}}}],
+		"raid": [{"tick":2, "actor":0, "op":"unequip", "from":"worn:hands"},
 		         {"tick":4, "actor":0, "op":"equip", "from":"bag:0"}]
 	})",
 			original, err))
@@ -175,11 +175,11 @@ TEST(Recording, ShieldSlotSurvivesRecordingRoundTrip) {
 	ASSERT_TRUE(recording_of(w, original, rec, err)) << err;
 	std::string text;
 	ASSERT_TRUE(write_recording(w, rec, text, err)) << err;
-	EXPECT_NE(text.find("worn:shield"), std::string::npos);
+	EXPECT_NE(text.find("worn:hands"), std::string::npos);
 	Script back;
 	ASSERT_TRUE(parse_script(text, back, err)) << err;
 	ASSERT_EQ(back.spawn_loadout.size(), original.spawn_loadout.size());
-	EXPECT_EQ(back.spawn_loadout[0].worn_items[WORN_SHIELD], "foundry_shield");
+	EXPECT_EQ(back.spawn_loadout[0].worn_items[WORN_HANDS], "wardens_gauntlets");
 	ASSERT_EQ(back.raid.size(), original.raid.size());
 	const World again = played(back);
 	EXPECT_TRUE(verify_script_checksums(again, back, err)) << err;

@@ -7,11 +7,10 @@
       "kind": "player",
       "tree": "skills/swordmaster.json",
       "starting_kit": ["charter_sword"],
-      "full_kit": ["foundry_blade", "iron_barbute", "wardens_brigandine", "foundry_shield", "wardens_greaves", "wardens_gauntlets", "wardens_sabatons"],
-      "secondary": "shield",
-      "tagline": "2H Heavy Longsword",
+      "full_kit": ["foundry_blade", "iron_barbute", "wardens_brigandine", "wardens_gauntlets", "wardens_sabatons"],
+      "tagline": "2H Greatsword — Relentless Poise",
       "body": "male",
-      "blurb": "A heavy two-handed vanguard with chargeable cleaves and Q, E, R brawler skills."
+      "blurb": "Heavy two-handed greatsword with chargeable Heavy cleave, Dash Lunge Q, Judgement E, and Cyclone R. Zero blocking."
     },
     {
       "id": "wizard",
@@ -19,22 +18,21 @@
       "kind": "wizard",
       "tree": "skills/wizard.json",
       "starting_kit": ["wizard_staff"],
-      "full_kit": ["wizard_staff", "wizard_headpiece", "wizard_robes", "wizard_trousers", "wizard_cuffs", "wizard_boots"],
-      "tagline": "Staff and fire",
+      "full_kit": ["wizard_staff", "wizard_headpiece", "wizard_robes", "wizard_cuffs", "wizard_boots"],
+      "tagline": "Arcane Staff — Arcane Resonance",
       "body": "female",
-      "blurb": "A staff chain cast on the move, chargeable Arcane Lance, and arcane spells."
+      "blurb": "Arcane bolts LMB, Heavy Burst RMB, Meteor Q, Arcane Step E, and Sanctuary Nova R."
     },
     {
       "id": "archer",
       "label": "Ranger",
       "kind": "z_archer",
       "tree": "skills/archer.json",
-      "starting_kit": ["archer_bow", "issue_quiver"],
-      "full_kit": ["archer_bow", "archer_hood", "archer_outfit", "foundry_quiver", "archer_breeches", "archer_bracers", "archer_boots"],
-      "secondary": "quiver",
-      "tagline": "Longbow and precision",
+      "starting_kit": ["archer_bow"],
+      "full_kit": ["archer_bow", "archer_hood", "archer_outfit", "archer_bracers", "archer_boots"],
+      "tagline": "Longbow — Hunter's Mark",
       "body": "female",
-      "blurb": "A five-hit volley and chargeable Power Shot from the longbow."
+      "blurb": "Rapid bow LMB, Piercing Power Shot RMB, Volley Q, Evasive Vault E, and Nature Barrage R."
     },
     {
       "id": "assassin",

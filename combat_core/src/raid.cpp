@@ -17,11 +17,10 @@ using namespace detail;
 
 namespace {
 
-const char *const kRaidOpNames[RAID_OP_COUNT] = {"take", "drop", "equip", "unequip", "tear", "revive", "revive_stop", "open", "close", "interact", "split", "merge", "give_up", "sort"};
+const char *const kRaidOpNames[RAID_OP_COUNT] = {"take", "drop", "equip", "unequip", "tear", "revive", "revive_stop", "open", "close", "interact", "split", "merge", "give_up", "sort", "use_utility"};
 const char *const kRaidPlaceNames[PLACE_COUNT] = {"chest", "pile", "bag", "worn", "body"};
 constexpr int kRaidPlaceSize[PLACE_COUNT] = {kMaxChests, kMaxPiles, kMaxBagSlots, kWornSlots, kMaxBodies};
-const char *const kWornSlotNames[kWornSlots] = {"weapon", "head", "body", "shield", "legs", "hands", "feet",
-		"back", "necklace", "ring", "ring_2", "utility", "utility_2", "utility_3", "utility_4", "utility_5", "utility_6"};
+const char *const kWornSlotNames[kWornSlots] = {"weapon", "head", "body", "hands", "feet", "utility_1", "utility_2", "utility_3", "utility_4"};
 const char *const kRaidOutcomeNames[] = {"running", "extracted", "died", "timed_out"};
 const char *const kSeamPhaseNames[] = {"dormant", "open", "shut"};
 const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot"};
@@ -47,6 +46,9 @@ const char *worn_slot_name(int slot) {
 }
 
 int worn_slot_from_name(std::string_view name) {
+	if (name == "utility") {
+		return WORN_UTILITY;
+	}
 	for (int slot = 0; slot < kWornSlots; ++slot) {
 		if (name == kWornSlotNames[slot]) {
 			return slot;
@@ -214,6 +216,15 @@ bool World::push_raid_action(uint64_t tick, int actor, const RaidAction &a) {
 		if (a.index < 0 || a.index >= kMaxPlaces) {
 			return false; // #1209: the objectives place
 		}
+	} else if (a.op == RAID_USE_UTILITY) {
+		if ((a.place != PLACE_NONE && a.place != PLACE_WORN) || a.count < 0) {
+			return false;
+		}
+		const bool belt_idx = a.index >= 0 && a.index < 4;
+		const bool worn_idx = a.index >= WORN_UTILITY && a.index < WORN_SLOT_COUNT;
+		if (!belt_idx && !worn_idx) {
+			return false;
+		}
 	} else if (a.op != RAID_REVIVE_STOP && a.op != RAID_GIVE_UP && a.op != RAID_SORT) {
 		const int slots = a.op == RAID_TAKE ? raid_take_slots(a.place) : kMaxBagSlots;
 		if (a.place < 0 || a.place >= PLACE_COUNT || !raid_place_fits(a.op, a.place) || a.index < 0 ||
@@ -314,15 +325,48 @@ void World::raid_ko(int i, uint64_t t, int killer) {
 // BodyState::player_slot) is joined to the record by the slot, and anyone may take from it (#900, body:n). Nothing is
 // destroyed.
 bool safe_kind(int item_kind) {
-	return item_kind == ITEM_VALUABLE || item_kind == ITEM_KEY;
+	// Frozen phase1_contract.h: weapons and armor strictly prohibited from Safe Pocket.
+	return item_kind >= 0 && item_kind < ITEM_KIND_COUNT && item_kind != ITEM_WEAPON && item_kind != ITEM_ARMOUR;
 }
 
-// #1999: the safe slot's item stays in bag[kSafeBagSlot] when it is a valuable (raid_result gives it home); a key (a
-// Bell sigil: raid-only, never home) and another kind there (a kit brought in so) go with the rest, so a sigil
-// returns as before (objectives.h).
+int32_t World::apply_death_durability(int player_slot, int actor, uint64_t t) {
+	if (player_slot < 0 || player_slot >= kMaxPlayers || !raid_data_.ready) {
+		return 0;
+	}
+	RaidPlayerState &p = raid_.players[player_slot];
+	const std::vector<ItemDef> &defs = raid_data_.items.items;
+	int32_t total_scrap = 0;
+	for (int w = 0; w < kWornSlots; ++w) {
+		ItemRef &ref = p.worn[w];
+		if (ref.def < 0 || static_cast<size_t>(ref.def) >= defs.size()) {
+			continue;
+		}
+		const ItemDef &def = defs[ref.def];
+		if (def.is_charter || ref.max_lives == 0) {
+			continue;
+		}
+		if (ref.lives_remaining > phase1::kDeathLifeLoss) {
+			ref.lives_remaining = static_cast<uint8_t>(ref.lives_remaining - phase1::kDeathLifeLoss);
+		} else {
+			const int32_t scrap = def.value > 0 ? std::max<int32_t>(1, def.value / 4) : 0;
+			total_scrap += scrap;
+			p.scrap_gold += scrap;
+			if (actor >= 0) {
+				emit(make_event(t, EV_ITEM_SHATTER, actor, -1, -1, ref.def, scrap, -1, w));
+			}
+			ref = ItemRef{};
+		}
+	}
+	return total_scrap;
+}
+
+// #1999 + Epic 12: weapons/armor strictly prohibited from Safe Pocket; consumables/gadgets/valuables stay safe in
+// bag[kSafeBagSlot]; Bell sigil keys drop on death. Before moving worn->held, apply -1 death durability life and
+// shatter 0-life durable items to Gold scrap.
 void World::raid_death(int i, int outcome, uint64_t t) {
 	ActorState &s = state_.actors[i];
 	RaidPlayerState &p = raid_.players[s.player_slot];
+	apply_death_durability(s.player_slot, i, t);
 	for (int w = 0; w < kWornSlots; ++w) {
 		p.held[w] = p.worn[w];
 		p.worn[w] = ItemRef{};
@@ -330,7 +374,8 @@ void World::raid_death(int i, int outcome, uint64_t t) {
 	const std::vector<ItemDef> &defs = raid_data_.items.items;
 	for (int b = 0; b < kMaxBagSlots; ++b) {
 		const ItemRef r = p.bag[b];
-		if (b == kSafeBagSlot && r.def >= 0 && r.def < static_cast<int>(defs.size()) && defs[r.def].kind == ITEM_VALUABLE) {
+		if (b == kSafeBagSlot && r.def >= 0 && r.def < static_cast<int>(defs.size()) &&
+				defs[r.def].kind != ITEM_KEY && safe_kind(defs[r.def].kind)) {
 			continue;
 		}
 		p.held[kWornSlots + b] = r;
@@ -380,10 +425,18 @@ bool World::raid_result(int player_slot, ItemRef (&home)[kHeldSlots]) const {
 	}
 	const std::vector<ItemDef> &defs = raid_data_.items.items;
 	const bool unmark = run_through(player_slot) != RUN_THROUGH_NONE;
+	const bool extracted_alive = (p.outcome == RAID_EXTRACTED);
 	for (ItemRef &r : home) {
 		r = r.def >= 0 && r.def < static_cast<int>(defs.size()) && defs[r.def].kind == ITEM_KEY ? ItemRef{} : r;
-		if (unmark) {
-			r.flags = static_cast<uint8_t>(r.flags & ~ITEM_FOUND_IN_RAID); // the count bits stay (stacks.h)
+		if (r.def >= 0) {
+			if (!extracted_alive || unmark) {
+				if (unmark) {
+					r.flags = static_cast<uint8_t>(r.flags & ~ITEM_FOUND_IN_RAID); // the count bits stay (stacks.h)
+				}
+				r.meta_flags = static_cast<uint8_t>(r.meta_flags & ~ITEM_META_EXTRACTED);
+			} else if ((r.flags & ITEM_FOUND_IN_RAID) != 0) {
+				r.meta_flags |= ITEM_META_EXTRACTED;
+			}
 		}
 	}
 	return true;
@@ -395,15 +448,21 @@ uint64_t World::raid_checksum() const {
 	// body has held an item, BotsState (#1014) once a bot has been set, SearchState (#1010) once a place has been
 	// opened, ObjectivesState (#1209) on a level with objectives, and ProgressionState (#1020) once a floor
 	// turned XP counting on, so a raid without any of them keeps the checksum it had before them.
-	static_assert(offsetof(RaidState, hp_bonus) + sizeof(RaidState::hp_bonus) == sizeof(RaidState) &&
-					offsetof(RaidState, player_body) + sizeof(RaidState::player_body) == offsetof(RaidState, hp_bonus),
-			"player_body, then hp_bonus (#1337), are RaidState's last members");
+	static_assert(offsetof(RaidState, hp_bonus) + sizeof(RaidState::hp_bonus) == offsetof(RaidState, gadgets) &&
+					offsetof(RaidState, player_body) + sizeof(RaidState::player_body) == offsetof(RaidState, hp_bonus) &&
+					offsetof(RaidState, gadgets) + sizeof(RaidState::gadgets) + sizeof(RaidState::gadgets_ever) +
+									sizeof(RaidState::gadgets_reserved) ==
+							sizeof(RaidState),
+			"player_body, hp_bonus, gadgets (#Epic12) are RaidState's last members");
 	uint64_t h = fnv1a(&raid_, offsetof(RaidState, player_body));
 	if (std::any_of(std::begin(raid_.player_body), std::end(raid_.player_body), [](uint8_t b) { return b != BODY_FEMALE; })) {
 		h = fnv1a(raid_.player_body, sizeof(raid_.player_body), h);
 	}
 	if (std::any_of(std::begin(raid_.hp_bonus), std::end(raid_.hp_bonus), [](int32_t b) { return b != 0; })) {
-		h = fnv1a(raid_.hp_bonus, sizeof(raid_.hp_bonus), h); // #1337: once a health accessory is worn
+		h = fnv1a(raid_.hp_bonus, sizeof(raid_.hp_bonus), h); // #1337: once a health accessory or perk is worn
+	}
+	if (raid_.gadgets_ever != 0) {
+		h = fnv1a(raid_.gadgets, sizeof(raid_.gadgets) + sizeof(raid_.gadgets_ever) + sizeof(raid_.gadgets_reserved), h);
 	}
 	h = down_.ever != 0 ? fnv1a(&down_, sizeof(DownState), h) : h;
 	h = drops_.ever != 0 ? fnv1a(&drops_, sizeof(DropsState), h) : h;

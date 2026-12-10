@@ -202,14 +202,31 @@ bool World::sees(int actor, int target) const {
 	const ActorState &s = state_.actors[actor];
 	const ActorState &ts = state_.actors[target];
 	const StoreysDef &storeys = traversal_def_.storeys;
-	if (storeys.storey_at(s.pos.x) != storeys.storey_at(ts.pos.x) ||
-			camo_hides(actor, target, data_.kinds[s.kind].brain.sight_m)) {
+	if (storeys.storey_at(s.pos.x) != storeys.storey_at(ts.pos.x)) {
 		return false;
 	}
 	const Real dx = ts.pos.x - s.pos.x;
 	const Real dz = ts.pos.z - s.pos.z;
 	const Real sight = data_.rules.leash.sight_m;
-	return dx * dx + dz * dz <= sight * sight && !rock_between(s.pos, ts.pos);
+	if (dx * dx + dz * dz > sight * sight) {
+		return false;
+	}
+	if (s.team > 0 && actor_revealed_by_flare(s.team, target)) {
+		return true;
+	}
+	if (camo_hides(actor, target, data_.kinds[s.kind].brain.sight_m)) {
+		return false;
+	}
+	if (raid_.gadgets_ever != 0) {
+		Vec3 blocked;
+		const Real gy = ground_at(s.pos.x, s.pos.z);
+		const Real tgy = ground_at(ts.pos.x, ts.pos.z);
+		return sight_clear_with_gadgets(
+				s.pos.x, gy + s.pos.y + Real(1.0), s.pos.z,
+				ts.pos.x, tgy + ts.pos.y + Real(1.0), ts.pos.z,
+				Real(0.05), blocked);
+	}
+	return !rock_between(s.pos, ts.pos);
 }
 
 // The lowest-id live actor the sides let it target (#586: by default a player)

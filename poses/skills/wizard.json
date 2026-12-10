@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "notes": "The Wizard's two skill trees (skills_v2 step 5, schema 2; docs/research/skill-loadout.md 4, 6.1). The one source of the trees: docs/design/skill-trees/ is generated from this file (make skill-pages) and tools/skills/check_trees.py checks it in make check. root: always learned, 0 points; base_moves are every move the kind binds outside the skill keys (actors.json), never locked. nodes: flat, each in one of the two trees; type active (one move, a role cc or damage; the only bindable type), upgrade (needs its parent active), passive or ultimate (needs skills/rules.json ultimate_gate_points spent in its tree). Every node costs rules.json node_points; a node in row r needs a learned node in row r-1 of its tree. Upgrades, passives and ultimates do nothing yet (their mods come with the passive module, step 7); kind says what they wait on. cd_proposed is the proposed cooldown in seconds (the design pages show it beside the move file's). Ids are unique across every class's file. parked: actives kept as move files only, locked. builds: sample 20-point builds the checker proves legal. marrow_refunds: the gold a pre-#1021 Ledger gets back for each old node id it learned with marrow (SkillTree.refund_marrow).",
+  "notes": "[DEPRECATED / RETIRED IN PHASE 1 EPIC 12 \u2014 Fixed Level-1 MOBA Kits active] The Wizard's two skill trees (skills_v2 step 5, schema 2; docs/research/skill-loadout.md 4, 6.1). The one source of the trees: docs/design/skill-trees/ is generated from this file (make skill-pages) and tools/skills/check_trees.py checks it in make check. root: always learned, 0 points; base_moves are every move the kind binds outside the skill keys (actors.json), never locked. nodes: flat, each in one of the two trees; type active (one move, a role cc or damage; the only bindable type), upgrade (needs its parent active), passive or ultimate (needs skills/rules.json ultimate_gate_points spent in its tree). Every node costs rules.json node_points; a node in row r needs a learned node in row r-1 of its tree. Upgrades, passives and ultimates do nothing yet (their mods come with the passive module, step 7); kind says what they wait on. cd_proposed is the proposed cooldown in seconds (the design pages show it beside the move file's). Ids are unique across every class's file. parked: actives kept as move files only, locked. builds: sample 20-point builds the checker proves legal. marrow_refunds: the gold a pre-#1021 Ledger gets back for each old node id it learned with marrow (SkillTree.refund_marrow).",
   "id": "wizard",
   "name": "Wizard",
   "weapon": "Staff",
@@ -11,62 +11,540 @@
     "id": "wizard_oath",
     "name": "Staff",
     "text": "Always yours, 0 points. No heavy attack and no parry (2026-11-26).",
-    "base_moves": ["staff_1", "staff_2", "staff_3", "z_staff_4", "z_staff_5", "z_staff_6", "dodge", "roll", "z_double_jump", "jump"],
+    "base_moves": [
+      "staff_1",
+      "staff_2",
+      "staff_3",
+      "z_staff_4",
+      "z_staff_5",
+      "z_staff_6",
+      "dodge",
+      "roll",
+      "z_double_jump",
+      "jump"
+    ],
     "moves": [
-      { "key": "LMB", "name": "Light chain", "text": "Four casts while you move, at no mana cost; tap or hold to repeat, and the fourth cast loops back to the first." },
-      { "key": "RMB", "name": "Aim", "text": "Hold to aim. Camera only; no move." },
-      { "key": "Shift + dir", "name": "Dodge and roll", "text": "A stamina dodge in the pressed direction, or a roll." },
-      { "key": "Space", "name": "Jump", "text": "Grounded jump." },
-      { "key": "Space, Space", "name": "Double jump", "text": "Press jump again in the air for a second jump." }
+      {
+        "key": "LMB",
+        "name": "Light chain",
+        "text": "Four casts while you move, at no mana cost; tap or hold to repeat, and the fourth cast loops back to the first."
+      },
+      {
+        "key": "RMB",
+        "name": "Aim",
+        "text": "Hold to aim. Camera only; no move."
+      },
+      {
+        "key": "Shift + dir",
+        "name": "Dodge and roll",
+        "text": "A stamina dodge in the pressed direction, or a roll."
+      },
+      {
+        "key": "Space",
+        "name": "Jump",
+        "text": "Grounded jump."
+      },
+      {
+        "key": "Space, Space",
+        "name": "Double jump",
+        "text": "Press jump again in the air for a second jump."
+      }
     ]
   },
   "trees": [
-    { "id": "wz_starcaller", "name": "Starcaller", "identity": "Ranged damage: comets, beams, starfall" },
-    { "id": "wz_void_warden", "name": "Void Warden", "identity": "Control and survival: rifts, peels, escapes" }
+    {
+      "id": "wz_starcaller",
+      "name": "Starcaller",
+      "identity": "Ranged damage: comets, beams, starfall"
+    },
+    {
+      "id": "wz_void_warden",
+      "name": "Void Warden",
+      "identity": "Control and survival: rifts, peels, escapes"
+    }
   ],
   "nodes": [
-    { "id": "starburst_fan", "name": "Starburst Fan", "tree": "wz_starcaller", "type": "active", "role": "damage", "move": "zzz_wz_fan", "row": 0, "col": 2, "icon": "star", "cd_proposed": 8, "text": "Sweep the staff three times, each sweep loosing 5 comets: 27 damage and a heavy flinch per comet, each piercing 1 target, for 22 mana." },
-    { "id": "celestial_beam", "name": "Celestial Beam", "tree": "wz_starcaller", "type": "active", "role": "damage", "move": "zzz_wz_beam", "row": 1, "col": 0, "icon": "bolt", "cd_proposed": 12, "text": "Channel a beam that pulses 5 times for 34 damage each, the last pulse a heavy flinch, for 32 mana.", "note": "Role fix: the last pulse's push stagger becomes a heavy flinch." },
-    { "id": "starfall_cataclysm", "name": "Starfall Cataclysm", "tree": "wz_starcaller", "type": "active", "role": "damage", "move": "wz_meteor", "row": 2, "col": 4, "icon": "flame", "cd_proposed": 15, "text": "Call a meteor down on the aimed ground: 145 damage and a heavy flinch, plus a 45 damage bolt, for 45 mana.", "note": "Was an Ultimate-type active. Role fix: knockdown becomes heavy flinch." },
-    { "id": "point_blank", "name": "Point Blank", "tree": "wz_starcaller", "type": "upgrade", "parent": "starburst_fan", "row": 1, "col": 2, "icon": "burst", "kind": "num", "text": "Starburst Fan's comets deal +25% to targets within 5 m." },
-    { "id": "splitting_comets", "name": "Splitting Comets", "tree": "wz_starcaller", "type": "upgrade", "parent": "starburst_fan", "row": 2, "col": 2, "icon": "arrow", "kind": "trait:pierce_add", "text": "Starburst Fan's comets pierce 1 more target." },
-    { "id": "focused_lance", "name": "Focused Lance", "tree": "wz_starcaller", "type": "upgrade", "parent": "celestial_beam", "row": 2, "col": 0, "icon": "stack", "kind": "num", "text": "Each Celestial Beam pulse on the same target deals +10% more than the one before.", "note": "A numeric effect with a counter of pulses on the same target." },
-    { "id": "walking_cast", "name": "Walking Cast", "tree": "wz_starcaller", "type": "upgrade", "parent": "celestial_beam", "row": 3, "col": 0, "icon": "boot", "kind": "num", "text": "Walk 25% faster while casting Celestial Beam.", "note": "Cast-walk speed 450 to about 560 permille; the old 700 was over the speed cap (6.8)." },
-    { "id": "impact_crater", "name": "Impact Crater", "tree": "wz_starcaller", "type": "upgrade", "parent": "starfall_cataclysm", "row": 3, "col": 4, "icon": "arc", "kind": "num", "text": "Starfall Cataclysm's blast reaches 0.6 m wider." },
-    { "id": "shooting_star", "name": "Shooting Star", "tree": "wz_starcaller", "type": "upgrade", "parent": "starfall_cataclysm", "row": 4, "col": 4, "icon": "hourglass", "kind": "num", "text": "Each target Starfall Cataclysm hits refunds 25% of its cooldown, up to 50%." },
-    { "id": "astral_precision", "name": "Astral Precision", "tree": "wz_starcaller", "type": "passive", "row": 0, "col": 0, "icon": "target", "kind": "num", "text": "Abilities deal +12% to targets 10 m or more away." },
-    { "id": "mana_surge", "name": "Mana Surge", "tree": "wz_starcaller", "type": "passive", "row": 0, "col": 4, "icon": "wave", "kind": "num", "text": "Each ability hit restores 4 mana." },
-    { "id": "exploit_opening", "name": "Exploit Opening", "tree": "wz_starcaller", "type": "passive", "row": 1, "col": 4, "icon": "eye", "kind": "num", "text": "Deal +15% to a target in a knockdown or launch." },
-    { "id": "full_focus", "name": "Full Focus", "tree": "wz_starcaller", "type": "passive", "row": 3, "col": 1, "icon": "staff", "kind": "num", "text": "Abilities deal +15% while your mana is at 80% or more.", "note": "Needs a self-mana condition, added in P4c." },
-    { "id": "chain_casting", "name": "Chain Casting", "tree": "wz_starcaller", "type": "passive", "row": 3, "col": 3, "icon": "hourglass", "kind": "num", "text": "Each light-chain hit cuts every bar cooldown 0.25 s." },
-    { "id": "star_harvest", "name": "Star Harvest", "tree": "wz_starcaller", "type": "passive", "row": 4, "col": 1, "icon": "skull", "kind": "num", "text": "A kill restores 30 mana." },
-    { "id": "runes_of_the_firmament", "name": "Runes of the Firmament", "tree": "wz_starcaller", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "num", "text": "Land 3 ability hits within 6 s and your next ability deals +30% and costs 30% less mana.", "note": "Was no mana cost, under the cost floor (6.8)." },
-    { "id": "void_singularity", "name": "Void Singularity", "tree": "wz_void_warden", "type": "active", "role": "cc", "move": "zzz_wz_singularity", "row": 0, "col": 2, "icon": "vanish", "cd_proposed": 14, "text": "Open a rift up to 13.5 m away: it pulses twice, then implodes and launches what it holds, about 50 damage, for 36 mana.", "note": "Role fix: the implosion 85 down to about 50 damage." },
-    { "id": "sanctuary_nova", "name": "Sanctuary Nova", "tree": "wz_void_warden", "type": "active", "role": "cc", "move": "wz_nova", "row": 1, "col": 0, "icon": "burst", "cd_proposed": 10, "text": "A burst around you that launches foes away, about 45 damage, and heals you 150 health on its own 20 s timer, for 20 mana.", "note": "Role fix: 75 down to about 45 damage." },
-    { "id": "astral_step", "name": "Astral Step", "tree": "wz_void_warden", "type": "active", "role": "cc", "move": "zzz_wz_step", "row": 2, "col": 4, "icon": "leap", "cd_proposed": 10, "text": "Leap backward, untouchable, firing a 45 damage bolt and leaving a glyph mine that staggers for about 55 damage.", "note": "Role fix: the mine 95 down to about 55 damage." },
-    { "id": "event_horizon", "name": "Event Horizon", "tree": "wz_void_warden", "type": "upgrade", "parent": "void_singularity", "row": 1, "col": 2, "icon": "arc", "kind": "num", "text": "Void Singularity's rift reaches 0.5 m wider." },
-    { "id": "crushing_gravity", "name": "Crushing Gravity", "tree": "wz_void_warden", "type": "upgrade", "parent": "void_singularity", "row": 2, "col": 2, "icon": "chain", "kind": "status:slow", "text": "Targets inside Void Singularity's rift are slowed 40%." },
-    { "id": "renewing_nova", "name": "Renewing Nova", "tree": "wz_void_warden", "type": "upgrade", "parent": "sanctuary_nova", "row": 2, "col": 0, "icon": "heart", "kind": "trait:heal_permille_of_move", "text": "Sanctuary Nova heals 50% more." },
-    { "id": "rebuke", "name": "Rebuke", "tree": "wz_void_warden", "type": "upgrade", "parent": "sanctuary_nova", "row": 3, "col": 0, "icon": "wave", "kind": "num", "text": "Sanctuary Nova reaches 0.8 m wider." },
-    { "id": "volatile_glyph", "name": "Volatile Glyph", "tree": "wz_void_warden", "type": "upgrade", "parent": "astral_step", "row": 3, "col": 4, "icon": "flame", "kind": "trait:fuse_ticks", "text": "Astral Step's mine reaches 0.5 m wider and goes off sooner." },
-    { "id": "binding_glyph", "name": "Binding Glyph", "tree": "wz_void_warden", "type": "upgrade", "parent": "astral_step", "row": 4, "col": 4, "icon": "chain", "kind": "status:root", "text": "Astral Step's mine roots what it hits for 1.5 s." },
-    { "id": "warding_reflex", "name": "Warding Reflex", "tree": "wz_void_warden", "type": "passive", "row": 0, "col": 0, "icon": "shield", "kind": "num", "text": "After a dodge, abilities cost 20% less mana for 2 s." },
-    { "id": "deep_well", "name": "Deep Well", "tree": "wz_void_warden", "type": "passive", "row": 0, "col": 4, "icon": "bolt", "kind": "trait:regen_delay_ticks", "text": "Below 50% health, mana starts regenerating 0.5 s sooner." },
-    { "id": "control_mastery", "name": "Control Mastery", "tree": "wz_void_warden", "type": "passive", "row": 1, "col": 4, "icon": "hourglass", "kind": "trait:moves_cc", "text": "Each target a cc ability hits cuts that ability's cooldown 1 s, up to 3 s.", "note": "A trait that filters on cc moves (`moves: \"cc\"`)." },
-    { "id": "arcane_shell", "name": "Arcane Shell", "tree": "wz_void_warden", "type": "passive", "row": 3, "col": 1, "icon": "armour", "kind": "num", "text": "Below 30% health, take 20% less damage.", "note": "An always-on condition (a conditional damage_taken_permille), so it needs no status." },
-    { "id": "void_siphon", "name": "Void Siphon", "tree": "wz_void_warden", "type": "passive", "row": 3, "col": 3, "icon": "heart", "kind": "num", "text": "A cc ability hit heals you 20 health per target." },
-    { "id": "collapse", "name": "Collapse", "tree": "wz_void_warden", "type": "passive", "row": 4, "col": 1, "icon": "staff", "kind": "num", "text": "Light-chain casts deal +20% to a staggered or launched target." },
-    { "id": "glimpse_of_the_void", "name": "Glimpse of the Void", "tree": "wz_void_warden", "type": "ultimate", "row": 5, "col": 2, "icon": "crown", "kind": "trait:moves_cc", "text": "After 4 ability hits, your next cc ability's cooldown resets, once every 20 s.", "note": "A trait that filters on cc moves (`moves: \"cc\"`)." }
+    {
+      "id": "starburst_fan",
+      "name": "Starburst Fan",
+      "tree": "wz_starcaller",
+      "type": "active",
+      "role": "damage",
+      "move": "zzz_wz_fan",
+      "row": 0,
+      "col": 2,
+      "icon": "star",
+      "cd_proposed": 8,
+      "text": "Sweep the staff three times, each sweep loosing 5 comets: 27 damage and a heavy flinch per comet, each piercing 1 target, for 22 mana."
+    },
+    {
+      "id": "celestial_beam",
+      "name": "Celestial Beam",
+      "tree": "wz_starcaller",
+      "type": "active",
+      "role": "damage",
+      "move": "zzz_wz_beam",
+      "row": 1,
+      "col": 0,
+      "icon": "bolt",
+      "cd_proposed": 12,
+      "text": "Channel a beam that pulses 5 times for 34 damage each, the last pulse a heavy flinch, for 32 mana.",
+      "note": "Role fix: the last pulse's push stagger becomes a heavy flinch."
+    },
+    {
+      "id": "starfall_cataclysm",
+      "name": "Starfall Cataclysm",
+      "tree": "wz_starcaller",
+      "type": "active",
+      "role": "damage",
+      "move": "wz_meteor",
+      "row": 2,
+      "col": 4,
+      "icon": "flame",
+      "cd_proposed": 15,
+      "text": "Call a meteor down on the aimed ground: 145 damage and a heavy flinch, plus a 45 damage bolt, for 45 mana.",
+      "note": "Was an Ultimate-type active. Role fix: knockdown becomes heavy flinch."
+    },
+    {
+      "id": "point_blank",
+      "name": "Point Blank",
+      "tree": "wz_starcaller",
+      "type": "upgrade",
+      "parent": "starburst_fan",
+      "row": 1,
+      "col": 2,
+      "icon": "burst",
+      "kind": "num",
+      "text": "Starburst Fan's comets deal +25% to targets within 5 m."
+    },
+    {
+      "id": "splitting_comets",
+      "name": "Splitting Comets",
+      "tree": "wz_starcaller",
+      "type": "upgrade",
+      "parent": "starburst_fan",
+      "row": 2,
+      "col": 2,
+      "icon": "arrow",
+      "kind": "trait:pierce_add",
+      "text": "Starburst Fan's comets pierce 1 more target."
+    },
+    {
+      "id": "focused_lance",
+      "name": "Focused Lance",
+      "tree": "wz_starcaller",
+      "type": "upgrade",
+      "parent": "celestial_beam",
+      "row": 2,
+      "col": 0,
+      "icon": "stack",
+      "kind": "num",
+      "text": "Each Celestial Beam pulse on the same target deals +10% more than the one before.",
+      "note": "A numeric effect with a counter of pulses on the same target."
+    },
+    {
+      "id": "walking_cast",
+      "name": "Walking Cast",
+      "tree": "wz_starcaller",
+      "type": "upgrade",
+      "parent": "celestial_beam",
+      "row": 3,
+      "col": 0,
+      "icon": "boot",
+      "kind": "num",
+      "text": "Walk 25% faster while casting Celestial Beam.",
+      "note": "Cast-walk speed 450 to about 560 permille; the old 700 was over the speed cap (6.8)."
+    },
+    {
+      "id": "impact_crater",
+      "name": "Impact Crater",
+      "tree": "wz_starcaller",
+      "type": "upgrade",
+      "parent": "starfall_cataclysm",
+      "row": 3,
+      "col": 4,
+      "icon": "arc",
+      "kind": "num",
+      "text": "Starfall Cataclysm's blast reaches 0.6 m wider."
+    },
+    {
+      "id": "shooting_star",
+      "name": "Shooting Star",
+      "tree": "wz_starcaller",
+      "type": "upgrade",
+      "parent": "starfall_cataclysm",
+      "row": 4,
+      "col": 4,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Each target Starfall Cataclysm hits refunds 25% of its cooldown, up to 50%."
+    },
+    {
+      "id": "astral_precision",
+      "name": "Astral Precision",
+      "tree": "wz_starcaller",
+      "type": "passive",
+      "row": 0,
+      "col": 0,
+      "icon": "target",
+      "kind": "num",
+      "text": "Abilities deal +12% to targets 10 m or more away."
+    },
+    {
+      "id": "mana_surge",
+      "name": "Mana Surge",
+      "tree": "wz_starcaller",
+      "type": "passive",
+      "row": 0,
+      "col": 4,
+      "icon": "wave",
+      "kind": "num",
+      "text": "Each ability hit restores 4 mana."
+    },
+    {
+      "id": "exploit_opening",
+      "name": "Exploit Opening",
+      "tree": "wz_starcaller",
+      "type": "passive",
+      "row": 1,
+      "col": 4,
+      "icon": "eye",
+      "kind": "num",
+      "text": "Deal +15% to a target in a knockdown or launch."
+    },
+    {
+      "id": "full_focus",
+      "name": "Full Focus",
+      "tree": "wz_starcaller",
+      "type": "passive",
+      "row": 3,
+      "col": 1,
+      "icon": "staff",
+      "kind": "num",
+      "text": "Abilities deal +15% while your mana is at 80% or more.",
+      "note": "Needs a self-mana condition, added in P4c."
+    },
+    {
+      "id": "chain_casting",
+      "name": "Chain Casting",
+      "tree": "wz_starcaller",
+      "type": "passive",
+      "row": 3,
+      "col": 3,
+      "icon": "hourglass",
+      "kind": "num",
+      "text": "Each light-chain hit cuts every bar cooldown 0.25 s."
+    },
+    {
+      "id": "star_harvest",
+      "name": "Star Harvest",
+      "tree": "wz_starcaller",
+      "type": "passive",
+      "row": 4,
+      "col": 1,
+      "icon": "skull",
+      "kind": "num",
+      "text": "A kill restores 30 mana."
+    },
+    {
+      "id": "runes_of_the_firmament",
+      "name": "Runes of the Firmament",
+      "tree": "wz_starcaller",
+      "type": "ultimate",
+      "row": 5,
+      "col": 2,
+      "icon": "crown",
+      "kind": "num",
+      "text": "Land 3 ability hits within 6 s and your next ability deals +30% and costs 30% less mana.",
+      "note": "Was no mana cost, under the cost floor (6.8)."
+    },
+    {
+      "id": "void_singularity",
+      "name": "Void Singularity",
+      "tree": "wz_void_warden",
+      "type": "active",
+      "role": "cc",
+      "move": "zzz_wz_singularity",
+      "row": 0,
+      "col": 2,
+      "icon": "vanish",
+      "cd_proposed": 14,
+      "text": "Open a rift up to 13.5 m away: it pulses twice, then implodes and launches what it holds, about 50 damage, for 36 mana.",
+      "note": "Role fix: the implosion 85 down to about 50 damage."
+    },
+    {
+      "id": "sanctuary_nova",
+      "name": "Sanctuary Nova",
+      "tree": "wz_void_warden",
+      "type": "active",
+      "role": "cc",
+      "move": "wz_nova",
+      "row": 1,
+      "col": 0,
+      "icon": "burst",
+      "cd_proposed": 10,
+      "text": "A burst around you that launches foes away, about 45 damage, and heals you 150 health on its own 20 s timer, for 20 mana.",
+      "note": "Role fix: 75 down to about 45 damage."
+    },
+    {
+      "id": "astral_step",
+      "name": "Astral Step",
+      "tree": "wz_void_warden",
+      "type": "active",
+      "role": "cc",
+      "move": "zzz_wz_step",
+      "row": 2,
+      "col": 4,
+      "icon": "leap",
+      "cd_proposed": 10,
+      "text": "Leap backward, untouchable, firing a 45 damage bolt and leaving a glyph mine that staggers for about 55 damage.",
+      "note": "Role fix: the mine 95 down to about 55 damage."
+    },
+    {
+      "id": "event_horizon",
+      "name": "Event Horizon",
+      "tree": "wz_void_warden",
+      "type": "upgrade",
+      "parent": "void_singularity",
+      "row": 1,
+      "col": 2,
+      "icon": "arc",
+      "kind": "num",
+      "text": "Void Singularity's rift reaches 0.5 m wider."
+    },
+    {
+      "id": "crushing_gravity",
+      "name": "Crushing Gravity",
+      "tree": "wz_void_warden",
+      "type": "upgrade",
+      "parent": "void_singularity",
+      "row": 2,
+      "col": 2,
+      "icon": "chain",
+      "kind": "status:slow",
+      "text": "Targets inside Void Singularity's rift are slowed 40%."
+    },
+    {
+      "id": "renewing_nova",
+      "name": "Renewing Nova",
+      "tree": "wz_void_warden",
+      "type": "upgrade",
+      "parent": "sanctuary_nova",
+      "row": 2,
+      "col": 0,
+      "icon": "heart",
+      "kind": "trait:heal_permille_of_move",
+      "text": "Sanctuary Nova heals 50% more."
+    },
+    {
+      "id": "rebuke",
+      "name": "Rebuke",
+      "tree": "wz_void_warden",
+      "type": "upgrade",
+      "parent": "sanctuary_nova",
+      "row": 3,
+      "col": 0,
+      "icon": "wave",
+      "kind": "num",
+      "text": "Sanctuary Nova reaches 0.8 m wider."
+    },
+    {
+      "id": "volatile_glyph",
+      "name": "Volatile Glyph",
+      "tree": "wz_void_warden",
+      "type": "upgrade",
+      "parent": "astral_step",
+      "row": 3,
+      "col": 4,
+      "icon": "flame",
+      "kind": "trait:fuse_ticks",
+      "text": "Astral Step's mine reaches 0.5 m wider and goes off sooner."
+    },
+    {
+      "id": "binding_glyph",
+      "name": "Binding Glyph",
+      "tree": "wz_void_warden",
+      "type": "upgrade",
+      "parent": "astral_step",
+      "row": 4,
+      "col": 4,
+      "icon": "chain",
+      "kind": "status:root",
+      "text": "Astral Step's mine roots what it hits for 1.5 s."
+    },
+    {
+      "id": "warding_reflex",
+      "name": "Warding Reflex",
+      "tree": "wz_void_warden",
+      "type": "passive",
+      "row": 0,
+      "col": 0,
+      "icon": "shield",
+      "kind": "num",
+      "text": "After a dodge, abilities cost 20% less mana for 2 s."
+    },
+    {
+      "id": "deep_well",
+      "name": "Deep Well",
+      "tree": "wz_void_warden",
+      "type": "passive",
+      "row": 0,
+      "col": 4,
+      "icon": "bolt",
+      "kind": "trait:regen_delay_ticks",
+      "text": "Below 50% health, mana starts regenerating 0.5 s sooner."
+    },
+    {
+      "id": "control_mastery",
+      "name": "Control Mastery",
+      "tree": "wz_void_warden",
+      "type": "passive",
+      "row": 1,
+      "col": 4,
+      "icon": "hourglass",
+      "kind": "trait:moves_cc",
+      "text": "Each target a cc ability hits cuts that ability's cooldown 1 s, up to 3 s.",
+      "note": "A trait that filters on cc moves (`moves: \"cc\"`)."
+    },
+    {
+      "id": "arcane_shell",
+      "name": "Arcane Shell",
+      "tree": "wz_void_warden",
+      "type": "passive",
+      "row": 3,
+      "col": 1,
+      "icon": "armour",
+      "kind": "num",
+      "text": "Below 30% health, take 20% less damage.",
+      "note": "An always-on condition (a conditional damage_taken_permille), so it needs no status."
+    },
+    {
+      "id": "void_siphon",
+      "name": "Void Siphon",
+      "tree": "wz_void_warden",
+      "type": "passive",
+      "row": 3,
+      "col": 3,
+      "icon": "heart",
+      "kind": "num",
+      "text": "A cc ability hit heals you 20 health per target."
+    },
+    {
+      "id": "collapse",
+      "name": "Collapse",
+      "tree": "wz_void_warden",
+      "type": "passive",
+      "row": 4,
+      "col": 1,
+      "icon": "staff",
+      "kind": "num",
+      "text": "Light-chain casts deal +20% to a staggered or launched target."
+    },
+    {
+      "id": "glimpse_of_the_void",
+      "name": "Glimpse of the Void",
+      "tree": "wz_void_warden",
+      "type": "ultimate",
+      "row": 5,
+      "col": 2,
+      "icon": "crown",
+      "kind": "trait:moves_cc",
+      "text": "After 4 ability hits, your next cc ability's cooldown resets, once every 20 s.",
+      "note": "A trait that filters on cc moves (`moves: \"cc\"`)."
+    }
   ],
   "parked": [
-    { "name": "Astral Surge", "move": "wz_blink", "why": "Overlaps the dodge." },
-    { "name": "Arcane Tempest", "move": "wz_tempest", "why": "Overlaps Sanctuary Nova and Void Singularity; its text says launch, its data heavy flinch." },
-    { "name": "Supernova Sphere", "move": "zzz_wz_supernova", "why": "Overlaps Starfall Cataclysm." },
-    { "name": "Ward Shatter", "move": "wz_shatter", "why": "A ranged guard break; back if playtests show wizards cannot pressure a block." }
+    {
+      "name": "Astral Surge",
+      "move": "wz_blink",
+      "why": "Overlaps the dodge."
+    },
+    {
+      "name": "Arcane Tempest",
+      "move": "wz_tempest",
+      "why": "Overlaps Sanctuary Nova and Void Singularity; its text says launch, its data heavy flinch."
+    },
+    {
+      "name": "Supernova Sphere",
+      "move": "zzz_wz_supernova",
+      "why": "Overlaps Starfall Cataclysm."
+    },
+    {
+      "name": "Ward Shatter",
+      "move": "wz_shatter",
+      "why": "A ranged guard break; back if playtests show wizards cannot pressure a block."
+    }
   ],
   "builds": [
-    { "name": "Artillery", "level": 20, "nodes": ["starburst_fan", "astral_precision", "mana_surge", "celestial_beam", "point_blank", "starfall_cataclysm", "splitting_comets", "focused_lance", "impact_crater", "full_focus", "shooting_star", "runes_of_the_firmament", "void_singularity", "warding_reflex", "sanctuary_nova", "event_horizon", "astral_step", "renewing_nova", "void_siphon", "rebuke"], "bar": ["starburst_fan", "starfall_cataclysm", "void_singularity"] },
-    { "name": "Warden", "level": 20, "nodes": ["void_singularity", "warding_reflex", "sanctuary_nova", "event_horizon", "control_mastery", "astral_step", "crushing_gravity", "renewing_nova", "rebuke", "arcane_shell", "binding_glyph", "glimpse_of_the_void", "starburst_fan", "mana_surge", "celestial_beam", "point_blank", "starfall_cataclysm", "focused_lance", "chain_casting", "impact_crater"], "bar": ["void_singularity", "sanctuary_nova", "astral_step"] }
+    {
+      "name": "Artillery",
+      "level": 20,
+      "nodes": [
+        "starburst_fan",
+        "astral_precision",
+        "mana_surge",
+        "celestial_beam",
+        "point_blank",
+        "starfall_cataclysm",
+        "splitting_comets",
+        "focused_lance",
+        "impact_crater",
+        "full_focus",
+        "shooting_star",
+        "runes_of_the_firmament",
+        "void_singularity",
+        "warding_reflex",
+        "sanctuary_nova",
+        "event_horizon",
+        "astral_step",
+        "renewing_nova",
+        "void_siphon",
+        "rebuke"
+      ],
+      "bar": [
+        "starburst_fan",
+        "starfall_cataclysm",
+        "void_singularity"
+      ]
+    },
+    {
+      "name": "Warden",
+      "level": 20,
+      "nodes": [
+        "void_singularity",
+        "warding_reflex",
+        "sanctuary_nova",
+        "event_horizon",
+        "control_mastery",
+        "astral_step",
+        "crushing_gravity",
+        "renewing_nova",
+        "rebuke",
+        "arcane_shell",
+        "binding_glyph",
+        "glimpse_of_the_void",
+        "starburst_fan",
+        "mana_surge",
+        "celestial_beam",
+        "point_blank",
+        "starfall_cataclysm",
+        "focused_lance",
+        "chain_casting",
+        "impact_crater"
+      ],
+      "bar": [
+        "void_singularity",
+        "sanctuary_nova",
+        "astral_step"
+      ]
+    }
   ],
-  "marrow_refunds": {"rising_strike": 60, "wz_blink": 60, "wz_shatter": 140, "wz_tempest": 160, "wz_nova": 80, "wz_meteor": 220}
+  "marrow_refunds": {
+    "rising_strike": 60,
+    "wz_blink": 60,
+    "wz_shatter": 140,
+    "wz_tempest": 160,
+    "wz_nova": 80,
+    "wz_meteor": 220
+  }
 }

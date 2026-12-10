@@ -1,9 +1,13 @@
 import {
   ACTOR_STRIDE,
   EVENT_STRIDE,
+  GADGET_STRIDE,
   HAZARD_STRIDE,
   PROJ_STRIDE,
+  RAID_OP,
+  RAID_PLACE,
   SHAPE_STRIDE,
+  WORN_SLOT,
   type ActorSnapshot,
   type BodyContainerInfo,
   type BotSpawnSpec,
@@ -11,6 +15,7 @@ import {
   type DebugShape,
   type FloorPileInfo,
   type FrameInput,
+  type GadgetSnapshot,
   type HazardSnapshot,
   type HeroInventoryInfo,
   type NetOutboundFrame,
@@ -66,6 +71,16 @@ interface CombatCoreModule {
     z1: number,
     r: number
   ): number;
+  _cc_sight_clear_with_gadgets(
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    r: number
+  ): number;
+  _cc_actor_revealed_by_flare(observerTeam: number, actorId: number): number;
   _cc_tick(): number;
   _cc_checksum_hex(): number;
 
@@ -75,6 +90,8 @@ interface CombatCoreModule {
   _cc_proj_count(): number;
   _cc_hazards_ptr(): number;
   _cc_hazard_count(): number;
+  _cc_gadgets_ptr(): number;
+  _cc_gadget_count(): number;
   _cc_events_ptr(): number;
   _cc_event_count(): number;
   _cc_shapes_ptr(): number;
@@ -401,6 +418,8 @@ class WasmSimBridge implements SimBridge {
         reactFrame: f32[o + 21] | 0,
         wakeState: f32[o + 22] | 0,
         walkSpeed: f32[o + 23],
+        weaponRarity: f32[o + 24] | 0,
+        gearRarityMax: f32[o + 25] | 0,
       };
     }
     return out;
@@ -453,6 +472,32 @@ class WasmSimBridge implements SimBridge {
         radius: f32[o + 5],
         active: f32[o + 6] !== 0,
         progress: f32[o + 7],
+      };
+    }
+    return out;
+  }
+
+  getGadgets(): GadgetSnapshot[] {
+    const count = this.mod._cc_gadget_count();
+    if (count <= 0) {
+      return [];
+    }
+    const base = this.mod._cc_gadgets_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const out: GadgetSnapshot[] = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const o = base + i * GADGET_STRIDE;
+      out[i] = {
+        id: f32[o + 0] | 0,
+        owner: f32[o + 1] | 0,
+        team: f32[o + 2] | 0,
+        kind: f32[o + 3] | 0,
+        x: f32[o + 4],
+        z: f32[o + 5],
+        radius: f32[o + 6],
+        ticksLeft: f32[o + 7] | 0,
+        durationTicks: f32[o + 8] | 0,
       };
     }
     return out;
@@ -564,6 +609,35 @@ class WasmSimBridge implements SimBridge {
     return this.mod._cc_line_clear(x0, y0, z0, x1, y1, z1, r) !== 0;
   }
 
+  sightClearWithGadgets(
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    r = 0.05
+  ): boolean {
+    return this.mod._cc_sight_clear_with_gadgets(x0, y0, z0, x1, y1, z1, r) !== 0;
+  }
+
+  isActorRevealedByFlare(actorId: number, observerTeam = 1): boolean {
+    return this.mod._cc_actor_revealed_by_flare(observerTeam | 0, actorId | 0) !== 0;
+  }
+
+  useUtilitySlot(heroId: number, beltSlotIndex: number, throwDistCm = 500): void {
+    const clamped = Math.max(0, Math.min(3, beltSlotIndex | 0));
+    this.pushRaidAction(
+      heroId,
+      RAID_OP.USE_UTILITY,
+      RAID_PLACE.WORN,
+      WORN_SLOT.UTILITY_1 + clamped,
+      -1,
+      -1,
+      Math.max(0, Math.min(1000, throwDistCm | 0))
+    );
+  }
+
   getSeams(): SeamInfo[] {
     const text = this.mod.UTF8ToString(this.mod._cc_seams_json());
     return JSON.parse(text) as SeamInfo[];
@@ -599,9 +673,9 @@ class WasmSimBridge implements SimBridge {
     return JSON.parse(text) as HeroInventoryInfo;
   }
 
-  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number } {
+  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number; utility?: number } {
     const text = this.mod.UTF8ToString(this.mod._cc_cooldowns_json(actorId | 0));
-    return JSON.parse(text) as { q: number; e: number; r: number; tonic: number };
+    return JSON.parse(text) as { q: number; e: number; r: number; tonic: number; utility?: number };
   }
 
   getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen' {

@@ -127,6 +127,8 @@ const char *const kEventNames[EV_COUNT] = {
 		"door",
 		"ground_rescue",
 		"passive",
+		"gadget",
+		"item_shatter",
 };
 
 const char *const kHitDetailNames[] = {"normal", "juggle", "armor", "down", "downed"};
@@ -148,6 +150,12 @@ const char *command_name(int cmd) {
 }
 
 int command_from_name(std::string_view name) {
+	if (name == "HEAVY") {
+		return CMD_HEAVY;
+	}
+	if (name == "HEAVY_RELEASE") {
+		return CMD_HEAVY_RELEASE;
+	}
 	for (int i = 0; i < CMD_COUNT; ++i) {
 		if (name == kCommandNames[i]) {
 			return i;

@@ -151,25 +151,24 @@ TEST_F(Account, NoSuchSlotNothingThereAndAMoveOntoItself) {
 	refused("stash:2", "stash:2", "");
 }
 
-// _slot_groups: "a ring is refused by the necklace slot"; a cloak goes on the back; a blade does not go in the
-// secondary slot. The sim's groups: a ring fits either ring slot.
+// _slot_groups: utility items fit utility_1..4; head armor is refused in feet; a blade is refused in head.
 TEST_F(Account, SlotGroupsAsTheSimHasThem) {
-	put("stash:0", item("test_ring"));
-	put("stash:1", item("test_ring"));
-	put("stash:7", item("test_cloak"));
+	put("stash:0", item("healing_potion"));
+	put("stash:1", item("healing_potion"));
+	put("stash:7", item(kCap));
 	put("worn:weapon", item(kBlade));
-	refused("stash:0", "worn:necklace", "That does not go in the necklace slot.");
-	EXPECT_EQ(move("stash:0", "worn:ring"), "");
-	EXPECT_EQ(move("stash:1", "worn:ring_2"), "");
-	EXPECT_EQ(move("stash:7", "worn:back"), "");
-	EXPECT_EQ(at("worn:back"), item("test_cloak"));
-	refused("worn:weapon", "worn:shield", "That does not go in the shield slot.");
+	refused("stash:7", "worn:feet", "That does not go in the feet slot.");
+	EXPECT_EQ(move("stash:0", "worn:utility_1"), "");
+	EXPECT_EQ(move("stash:1", "worn:utility_2"), "");
+	EXPECT_EQ(move("stash:7", "worn:head"), "");
+	EXPECT_EQ(at("worn:head"), item(kCap));
+	refused("worn:weapon", "worn:hands", "That does not go in the hands slot.");
 }
 
 // Stash._refusal: a worn slot holds one, and only what the save's class wields.
 TEST_F(Account, AWornSlotHoldsOneAndOnlyWhatTheClassWields) {
 	put("stash:0", json{{"id", "healing_potion"}, {"fir", false}, {"count", 3}});
-	refused("stash:0", "worn:utility", "A worn slot holds one: split the stack first.");
+	refused("stash:0", "worn:utility_1", "A worn slot holds one: split the stack first.");
 	put("stash:1", item("wizard_staff"));
 	refused("stash:1", "worn:weapon", "A Swordmaster cannot wield the " + rules.account.item_names.at("wizard_staff") + ".");
 	save["class"] = "wizard";

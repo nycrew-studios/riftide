@@ -107,26 +107,30 @@ bool parse_bulk(const nlohmann::json &o, BulkDef &out, std::string &err) {
 	};
 	BulkDef b;
 	const auto body = o.find("body_points");
-	if (body == o.end() || !body->is_object() || body->size() != 3) {
-		err = where + ".body_points: expected light, medium and heavy";
+	if (body == o.end() || !body->is_object()) {
+		err = where + ".body_points: expected object";
 		return false;
 	}
-	const char *const kClasses[3] = {"light", "medium", "heavy"};
-	for (int c = 0; c < 3; ++c) {
-		const auto f = body->find(kClasses[c]);
-		if (f == body->end() || !whole(*f, 0, 100, b.body_points[c], where + ".body_points." + kClasses[c])) {
-			if (f == body->end()) {
-				err = where + ".body_points: missing \"" + std::string(kClasses[c]) + "\"";
-			}
+	if (const auto fu = body->find("universal"); fu != body->end()) {
+		if (!whole(*fu, 0, 100, b.body_points[0], where + ".body_points.universal")) {
 			return false;
 		}
-	}
-	const auto shield = o.find("shield_points");
-	if (shield == o.end() || !whole(*shield, 0, 100, b.shield_points, where + ".shield_points")) {
-		if (shield == o.end()) {
-			err = where + ": missing \"shield_points\"";
+	} else {
+		const char *const kClasses[3] = {"light", "medium", "heavy"};
+		for (int c = 0; c < 3; ++c) {
+			const auto f = body->find(kClasses[c]);
+			if (f == body->end() || !whole(*f, 0, 100, b.body_points[c], where + ".body_points." + kClasses[c])) {
+				if (f == body->end()) {
+					err = where + ".body_points: missing \"" + std::string(kClasses[c]) + "\"";
+				}
+				return false;
+			}
 		}
-		return false;
+	}
+	if (const auto shield = o.find("shield_points"); shield != o.end()) {
+		if (!whole(*shield, 0, 100, b.shield_points, where + ".shield_points")) {
+			return false;
+		}
 	}
 	const auto bands = o.find("bands");
 	if (bands == o.end() || !bands->is_array() || bands->size() > static_cast<size_t>(kMaxBulkBands)) {
@@ -178,11 +182,9 @@ int32_t bulk_points(const ItemsDef &items, const BulkDef &bulk, const ItemRef *w
 	};
 	int32_t points = 0;
 	const ItemDef *body = def(worn[WORN_BODY]);
-	if (body != nullptr && body->armor_class >= 0 && body->armor_class < 3) {
+	if (body != nullptr && body->armor_class >= 0 && body->armor_class < ARMOR_CLASS_COUNT) {
 		points += bulk.body_points[body->armor_class];
 	}
-	const ItemDef *shield = def(worn[WORN_SHIELD]);
-	points += shield != nullptr && shield->slot == WORN_SHIELD && !shield->quiver ? bulk.shield_points : 0;
 	return points;
 }
 

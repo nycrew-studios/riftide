@@ -55,59 +55,51 @@ void act(World &w, const RaidAction &a) {
 	ASSERT_NE(first(steps(w, 1), EV_ITEM, P), nullptr);
 }
 
-Loadout in_bag(const char *id) {
-	Loadout lo;
-	lo.bag[0] = def_id(id);
-	return lo;
-}
-
-const char *const kHealth50 = R"({"items": {"items": {"hale_pendant_t3": {"stats": {"max_hp_permille": 50}}}}})";
-const char *const kStamina10 = R"({"items": {"items": {"wind_pendant_t3": {"stats": {"max_stamina": 10}}}}})";
-
 } // namespace
 
-TEST(Accessories, AHealthNecklaceRaisesThePoolNeverTheValue) {
-	World w = acc_world(in_bag("hale_pendant_t3"), kHealth50);
+TEST(Accessories, LegacyAccessoriesRetiredAndHealthPerkRaisesPoolNeverValue) {
+	Loadout lo;
+	lo.bag[0] = def_id("iron_barbute");
+	lo.bag_meta[0].perks[0] = phase1::PERK_MAX_HEALTH;
+	lo.bag_meta[0].rarity = phase1::RARITY_RARE; // +50 HP
+	World w = acc_world(lo);
 	ASSERT_EQ(actor(w, P).max_hp, 1000);
 	set_hp(w, P, 600);
 	act(w, op(RAID_EQUIP, PLACE_BAG, 0));
 	EXPECT_EQ(actor(w, P).hp, 600) << "never heals";
 	EXPECT_EQ(actor(w, P).max_hp, 1050);
 	set_hp(w, P, 1040);
-	act(w, op(RAID_UNEQUIP, PLACE_WORN, WORN_NECKLACE));
+	act(w, op(RAID_UNEQUIP, PLACE_WORN, WORN_HEAD));
 	EXPECT_EQ(actor(w, P).max_hp, 1000);
 	EXPECT_EQ(actor(w, P).hp, 1000) << "a smaller pool clamps";
 	EXPECT_EQ(w.raid_state().hp_bonus[0], 0);
+	EXPECT_EQ(worn_accessory_sum(w.raid_data().items, w.raid_state().players[0].worn, 0), 0);
 }
 
-TEST(Accessories, AStaminaNecklaceAndRingAndTheirRegen) {
-	World w = acc_world(in_bag("wind_pendant_t3"), kStamina10);
+TEST(Accessories, StaminaAndRegenPerksAdjustPoolsAndRegen) {
+	Loadout lo;
+	lo.bag[0] = def_id("iron_barbute");
+	lo.bag_meta[0].perks[0] = phase1::PERK_STAMINA_MAX;
+	lo.bag_meta[0].rarity = phase1::RARITY_RARE; // +10 stamina
+	World w = acc_world(lo);
 	EXPECT_FLOAT_EQ(w.stamina_max_of(P), 100.0f);
 	act(w, op(RAID_EQUIP, PLACE_BAG, 0));
 	EXPECT_FLOAT_EQ(w.stamina_max_of(P), 110.0f);
 	EXPECT_FLOAT_EQ(actor(w, P).stamina, 100.0f) << "a larger pool keeps the current value";
 	steps(w, 60);
 	EXPECT_FLOAT_EQ(actor(w, P).stamina, 110.0f) << "and recovers into it";
-	act(w, op(RAID_UNEQUIP, PLACE_WORN, WORN_NECKLACE));
+	act(w, op(RAID_UNEQUIP, PLACE_WORN, WORN_HEAD));
 	EXPECT_FLOAT_EQ(actor(w, P).stamina, 100.0f) << "a smaller pool clamps";
 
-	Loadout ring;
-	ring.worn[WORN_RING] = def_id("wind_band_t3"); // 48: 0.48 a second
-	World r = acc_world(ring);
-	EXPECT_NEAR(r.stamina_regen_of(P), 40.48f, 0.0001f);
+	Loadout regen;
+	regen.worn[WORN_HEAD] = def_id("iron_barbute");
+	regen.worn_meta[WORN_HEAD].perks[0] = phase1::PERK_STAMINA_REGEN;
+	regen.worn_meta[WORN_HEAD].rarity = phase1::RARITY_RARE; // +160 centi -> +1.60/s
+	World r = acc_world(regen);
+	EXPECT_NEAR(r.stamina_regen_of(P), kind_of(r, P).stamina_regen_per_s + 1.60f, 0.001f);
 }
 
-TEST(Accessories, ManaPieces) {
-	Loadout lo;
-	lo.worn[WORN_NECKLACE] = def_id("lamp_pendant_t3"); // 24 per mille of the kind's mana
-	lo.worn[WORN_RING_2] = def_id("lamp_band_t3");      // 12 per mille of its regen
-	World w = acc_world(lo);
-	const ActorKindDef &kd = kind_of(w, P);
-	EXPECT_NEAR(w.mana_max_of(P), kd.mana_max * 1.024f, 0.0001f);
-	EXPECT_NEAR(w.mana_regen_of(P), kd.mana_regen_per_s * 1.012f, 0.0001f);
-}
-
-TEST(Accessories, WithoutAccessoriesThePoolsAreTheKinds) {
+TEST(Accessories, WithoutPerksPoolsAreTheKinds) {
 	World w = acc_world(Loadout{});
 	const ActorKindDef &kd = kind_of(w, P);
 	EXPECT_EQ(w.stamina_max_of(P), kd.stamina_max);
@@ -118,41 +110,8 @@ TEST(Accessories, WithoutAccessoriesThePoolsAreTheKinds) {
 	EXPECT_EQ(court.stamina_max_of(P), kind_of(court, P).stamina_max) << "outside a raid";
 }
 
-TEST(Accessories, OneStatWithinItsTiersShare) {
-	const auto load = [](const std::function<void(json &)> &patch) {
-		World w;
-		std::string err;
-		EXPECT_TRUE(load_real_poses(w, err)) << err;
-		json defs = json::parse(read_text(poses_path("items.json")));
-		for (json &e : defs["items"]) {
-			patch(e);
-		}
-		return w.load_items(defs.dump(), err) ? std::string() : err;
-	};
-	EXPECT_EQ(load([](json &) {}), "");
-	EXPECT_NE(load([](json &e) {
-		if (e["id"] == "hale_pendant_t3") {
-			e["stats"]["max_stamina"] = 1;
-		}
-	}).find("one stat"),
-			std::string::npos)
-			<< "a two-stat accessory";
-	EXPECT_NE(load([](json &e) {
-		if (e["id"] == "hale_pendant_t3") {
-			e["stats"]["max_hp_permille"] = 9; // T3: 20 x 40 % = 8
-		}
-	}).find("max_hp_permille"),
-			std::string::npos);
-	EXPECT_NE(load([](json &e) {
-		if (e["id"] == "wardens_brigandine") {
-			e["stats"]["max_stamina"] = 1;
-		}
-	}).find("only a necklace or a ring"),
-			std::string::npos);
-}
-
-TEST(Accessories, NoRaidChecksumMovesWithoutAHealthPiece) {
-	World w = acc_world(in_bag("hale_pendant_t3"), kHealth50);
+TEST(Accessories, NoRaidChecksumMovesWithoutAHealthBonus) {
+	World w = acc_world(Loadout{});
 	const uint64_t before = w.raid_checksum();
 	RaidState rs = w.raid_snapshot();
 	rs.hp_bonus[3] = 7;
@@ -160,27 +119,5 @@ TEST(Accessories, NoRaidChecksumMovesWithoutAHealthPiece) {
 	EXPECT_NE(w.raid_checksum(), before) << "a health bonus joins the checksum";
 	rs.hp_bonus[3] = 0;
 	w.raid_restore(rs);
-	EXPECT_EQ(w.raid_checksum(), before) << "while every bonus is 0 it hashes as before #1337";
-}
-
-SCRIPT_CHECK(Accessories, TheSwapScriptReplays, "raid_accessories.json") {
-	const World &w = r.w;
-	int hp_before = 0;
-	while (r.step()) {
-		if (w.tick() == 299) {
-			hp_before = actor(w, P).hp;
-		}
-		if (w.tick() == 300) {
-			EXPECT_EQ(actor(w, P).max_hp, 1008) << "the hale pendant's 8 per mille";
-			EXPECT_LT(actor(w, P).hp, 1000) << "injured";
-			EXPECT_LE(actor(w, P).hp, hp_before) << "never heals";
-		} else if (w.tick() == 400) {
-			EXPECT_EQ(actor(w, P).max_hp, 1000);
-			EXPECT_FLOAT_EQ(w.stamina_max_of(P), 102.0f);
-		} else if (w.tick() == 500) {
-			EXPECT_FLOAT_EQ(w.stamina_max_of(P), 100.0f);
-			EXPECT_LE(actor(w, P).stamina, 100.0f);
-		}
-	}
-	EXPECT_GT(actor(w, P).hp, 0) << "never kills";
+	EXPECT_EQ(w.raid_checksum(), before) << "while every bonus is 0 it hashes smoothly";
 }

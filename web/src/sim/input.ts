@@ -15,6 +15,7 @@ export interface InputCallbacks {
   onPause?: () => void;
   onToggleMute?: () => void;
   onQuickSwapClass?: (idx: number) => void;
+  onUseUtility?: (beltIndex: number) => void;
   onZoomDelta?: (delta: number) => void;
 }
 
@@ -282,7 +283,7 @@ export class UnifiedInput {
         this.queueCmd(CMD.SKILL_R);
       } else if (e.code === kb.dodge || e.code === 'ShiftRight' || e.code === 'Space') {
         this.triggerDodge();
-      } else if (e.code === kb.tonic || e.code === 'Digit4') {
+      } else if (e.code === kb.tonic) {
         this.queueCmd(CMD.TONIC);
       } else if (e.code === kb.interact) {
         this.interactHeld = true;
@@ -300,11 +301,29 @@ export class UnifiedInput {
       } else if (e.code === 'F3') {
         this.callbacks.onToggleDebug?.();
       } else if (e.code === 'Digit1') {
-        this.callbacks.onQuickSwapClass?.(0);
+        if (this.callbacks.onUseUtility) {
+          this.callbacks.onUseUtility(0);
+        } else {
+          this.callbacks.onQuickSwapClass?.(0);
+        }
       } else if (e.code === 'Digit2') {
-        this.callbacks.onQuickSwapClass?.(1);
+        if (this.callbacks.onUseUtility) {
+          this.callbacks.onUseUtility(1);
+        } else {
+          this.callbacks.onQuickSwapClass?.(1);
+        }
       } else if (e.code === 'Digit3') {
-        this.callbacks.onQuickSwapClass?.(2);
+        if (this.callbacks.onUseUtility) {
+          this.callbacks.onUseUtility(2);
+        } else {
+          this.callbacks.onQuickSwapClass?.(2);
+        }
+      } else if (e.code === 'Digit4') {
+        if (this.callbacks.onUseUtility) {
+          this.callbacks.onUseUtility(3);
+        } else {
+          this.queueCmd(CMD.TONIC);
+        }
       }
     });
 

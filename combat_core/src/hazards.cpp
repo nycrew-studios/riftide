@@ -219,9 +219,12 @@ void World::burst_hazard(int slot, uint64_t t) {
 		pre.at_x = hz.x;
 		pre.at_z = hz.z;
 		int dealt = scale_permille(damage, passive_damage_permille(hz.owner, tg, hz.move, hazard_source(hd), pre));
+		const bool heavy_or_charge = data_.moves[hz.move].charge.enabled;
+		dealt = scale_permille(dealt, phase1_attack_damage_permille(hz.owner, tg, hz.move, false, heavy_or_charge));
 		dealt = static_cast<int>(Real(dealt) * relation(hz.owner, tg).damage_mult + Real(0.5)); // #586
 		dealt = scale_permille(dealt, st.armour_permille);                                      // #591: armour
 		dealt = scale_permille(dealt, passive_taken_permille(tg, hz.owner, hz.move, hazard_source(hd), pre));
+		dealt = scale_permille(dealt, phase1_taken_permille(tg));
 		int reaction = kind_reaction(tg, passive_reaction(hz.owner, tg, hz.move, hd.reaction, hazard_source(hd), pre));
 		int detail = HIT_NORMAL;
 		if (is_down(tg)) {

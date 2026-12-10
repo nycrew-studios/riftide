@@ -568,13 +568,13 @@ TEST(RaidWorn, EquippingTheFoundryBladeDeals108OfA100Hit) {
 	EXPECT_EQ(light_hit(u, P), move_def(u, "light_1").damage);
 }
 
-TEST(RaidWorn, ShieldIsIndependentAndKeepsItsMarksAndSnapshot) {
+TEST(RaidWorn, HeadSlotIsIndependentAndKeepsItsMarksAndSnapshot) {
 	World w;
 	std::string err;
 	ASSERT_TRUE(load_real_poses(w, err)) << err;
 	json defs = json::parse(read_text(poses_path("items.json")));
-	defs["items"].push_back({{"id", "test_shield"}, {"name", "Test shield"}, {"class", "sword"}, {"kind", "armour"},
-			{"slot", "shield"}, {"rarity", "common"}, {"value", 10}, {"mass_g", 4000}, {"stats", {{"armor", 0}}}, {"text", "Fixture"}});
+	defs["items"].push_back({{"id", "test_helm"}, {"name", "Test helm"}, {"class", "sword"}, {"kind", "armour"},
+			{"slot", "head"}, {"rarity", "common"}, {"value", 10}, {"mass_g", 1000}, {"armor_class", "universal"}, {"stats", {{"armor", 0}}}, {"text", "Fixture"}});
 	ASSERT_TRUE(w.load_items(defs.dump(), err)) << err;
 	ASSERT_TRUE(w.load_arena(items_level().dump(), err)) << err;
 	Loadout loadout;
@@ -583,49 +583,49 @@ TEST(RaidWorn, ShieldIsIndependentAndKeepsItsMarksAndSnapshot) {
 	ASSERT_EQ(w.spawn("player", -1, loadout), P);
 	steps(w, 1);
 	const int before = actor(w, P).armour_permille;
-	const int shield = def_of(w, "test_shield");
-	int shield_slot = -1;
+	const int helm = def_of(w, "test_helm");
+	int helm_slot = -1;
 	for (int i = 0; i < kMaxContainerSlots; ++i) {
-		if (w.raid_state().chests[0].items[i].def == shield) {
-			shield_slot = i;
+		if (w.raid_state().chests[0].items[i].def == helm) {
+			helm_slot = i;
 		}
 	}
-	ASSERT_GE(shield_slot, 0);
+	ASSERT_GE(helm_slot, 0);
 	search_all(w, P, PLACE_CHEST, 0);
-	act(w, P, take(PLACE_CHEST, 0, shield_slot));
+	act(w, P, take(PLACE_CHEST, 0, helm_slot));
 	act(w, P, equip(1)); // #1999: the take went past the safe slot
 	const auto &p = w.raid_state().players[0];
-	EXPECT_EQ(p.worn[WORN_SHIELD].def, shield);
-	EXPECT_EQ(p.worn[WORN_SHIELD].flags, ITEM_FOUND_IN_RAID);
+	EXPECT_EQ(p.worn[WORN_HEAD].def, helm);
+	EXPECT_EQ(p.worn[WORN_HEAD].flags, ITEM_FOUND_IN_RAID);
 	EXPECT_EQ(p.worn[WORN_WEAPON].def, loadout.worn[WORN_WEAPON]);
 	EXPECT_EQ(p.worn[WORN_BODY].def, loadout.worn[WORN_BODY]);
-	EXPECT_EQ(actor(w, P).armour_permille, before) << "#1335: a shield carries no armor (#1338 gives it its guard)";
+	EXPECT_EQ(actor(w, P).armour_permille, before);
 	const auto saved = w.raid_snapshot();
 	const auto checksum = w.raid_checksum();
-	act(w, P, unequip(WORN_SHIELD));
-	EXPECT_EQ(p.worn[WORN_SHIELD].def, -1);
-	EXPECT_EQ(p.bag[1].def, shield);
+	act(w, P, unequip(WORN_HEAD));
+	EXPECT_EQ(p.worn[WORN_HEAD].def, -1);
+	EXPECT_EQ(p.bag[1].def, helm);
 	EXPECT_EQ(p.bag[1].flags, ITEM_FOUND_IN_RAID);
 	EXPECT_EQ(actor(w, P).armour_permille, before);
 	w.raid_restore(saved);
 	EXPECT_EQ(w.raid_checksum(), checksum);
-	EXPECT_EQ(w.raid_state().players[0].worn[WORN_SHIELD].def, shield);
+	EXPECT_EQ(w.raid_state().players[0].worn[WORN_HEAD].def, helm);
 	auto extracted = saved;
 	extracted.players[0].outcome = RAID_EXTRACTED;
-	extracted.players[0].outcome_tick = w.raid_data().rules.run_through.min_ticks; // #1796: not a Run Through
+	extracted.players[0].outcome_tick = w.raid_data().rules.run_through.min_ticks;
 	w.raid_restore(extracted);
 	ItemRef home[kHeldSlots];
 	ASSERT_TRUE(w.raid_result(0, home));
-	EXPECT_EQ(home[WORN_SHIELD].def, shield);
-	EXPECT_EQ(home[WORN_SHIELD].flags, ITEM_FOUND_IN_RAID);
+	EXPECT_EQ(home[WORN_HEAD].def, helm);
+	EXPECT_EQ(home[WORN_HEAD].flags, ITEM_FOUND_IN_RAID);
 	w.raid_restore(saved);
 	ASSERT_TRUE(w.despawn(P));
-	EXPECT_EQ(w.raid_state().players[0].worn[WORN_SHIELD].def, -1);
-	EXPECT_EQ(w.raid_state().players[0].held[WORN_SHIELD].def, shield);
-	EXPECT_EQ(w.raid_state().players[0].held[WORN_SHIELD].flags, ITEM_FOUND_IN_RAID);
+	EXPECT_EQ(w.raid_state().players[0].worn[WORN_HEAD].def, -1);
+	EXPECT_EQ(w.raid_state().players[0].held[WORN_HEAD].def, helm);
+	EXPECT_EQ(w.raid_state().players[0].held[WORN_HEAD].flags, ITEM_FOUND_IN_RAID);
 }
 
-TEST(RaidWorn, ShieldSlotRejectsWeaponsAndReplayNamesTheSlot) {
+TEST(RaidWorn, LegacyShieldSlotIsRejectedAndHandsSlotReplays) {
 	World w;
 	std::string err;
 	ASSERT_TRUE(load_real_poses(w, err)) << err;
@@ -633,25 +633,33 @@ TEST(RaidWorn, ShieldSlotRejectsWeaponsAndReplayNamesTheSlot) {
 	defs["items"][0]["slot"] = "shield";
 	EXPECT_FALSE(w.load_items(defs.dump(), err));
 	Script script;
-	ASSERT_TRUE(parse_script(R"({"inputs":[],"raid":[{"tick":1,"actor":0,"op":"unequip","from":"worn:shield"}]})", script, err)) << err;
+	ASSERT_TRUE(parse_script(R"({"inputs":[],"raid":[{"tick":1,"actor":0,"op":"unequip","from":"worn:hands"}]})", script, err)) << err;
 	ASSERT_EQ(script.raid.size(), 1u);
-	EXPECT_EQ(script.raid[0].action.index, WORN_SHIELD);
+	EXPECT_EQ(script.raid[0].action.index, WORN_HANDS);
 }
 
-TEST(RaidWorn, ShieldReplayEquipsTheShield) {
+TEST(RaidWorn, HandsReplayEquipsAndDrops) {
 	World w;
 	std::string err;
 	ASSERT_TRUE(load_real_poses(w, err)) << err;
-	json defs = json::parse(read_text(poses_path("items.json")));
-	defs["items"].push_back({{"id", "test_shield"}, {"name", "Test shield"}, {"class", "sword"}, {"kind", "armour"},
-			{"slot", "shield"}, {"rarity", "common"}, {"value", 10}, {"mass_g", 4000}, {"stats", {{"armor", 0}}}, {"text", "Fixture"}});
-	ASSERT_TRUE(w.load_items(defs.dump(), err)) << err;
 	ASSERT_TRUE(w.load_arena(items_level().dump(), err)) << err;
 	Script script;
-	ASSERT_TRUE(parse_script(read_text(repo_dir::repo() + "/combat_core/tests/fixtures/shield_replay.json"), script, err)) << err;
+	ASSERT_TRUE(parse_script(R"({
+		"spawn": [{"kind": "player", "loadout": {"items": {"worn": {"weapon": "foundry_blade", "body": "wardens_brigandine"}, "bag": ["wardens_gauntlets"]}}}],
+		"ticks": 12,
+		"inputs": [],
+		"raid": [
+			{"tick": 1, "actor": 0, "op": "equip", "from": "bag:0"},
+			{"tick": 3, "actor": 0, "op": "unequip", "from": "worn:hands"},
+			{"tick": 5, "actor": 0, "op": "equip", "from": "bag:1"},
+			{"tick": 7, "actor": 0, "op": "drop", "from": "worn:hands"},
+			{"tick": 9, "actor": 0, "op": "take", "from": "pile:0", "slot": 0},
+			{"tick": 11, "actor": 0, "op": "equip", "from": "bag:1"}
+		]
+	})", script, err)) << err;
 	ASSERT_TRUE(run_script(w, script, err)) << err;
 	const auto &p = w.raid_state().players[0];
-	EXPECT_EQ(p.worn[WORN_SHIELD].def, def_of(w, "test_shield"));
+	EXPECT_EQ(p.worn[WORN_HANDS].def, def_of(w, "wardens_gauntlets"));
 	EXPECT_EQ(p.worn[WORN_BODY].def, def_of(w, "wardens_brigandine"));
 	EXPECT_EQ(p.worn[WORN_WEAPON].def, def_of(w, "foundry_blade"));
 	EXPECT_EQ(p.bag[0].def, -1);
@@ -803,17 +811,27 @@ SCRIPT_CHECK(RaidWorn, TheEquipScriptReplays, "raid_equip.json") {
 	EXPECT_EQ(p.bag[2].def, -1) << "the higher potion was drunk";
 }
 
-TEST(RaidWorn, ProductionFoundryShieldReplaysIndependently) {
+TEST(RaidWorn, ProductionArmorReplaysIndependently) {
 	uint64_t first = 0;
 	for (int attempt = 0; attempt < 2; ++attempt) {
 		World w;
 		std::string err;
 		ASSERT_TRUE(load_real_poses(w, err)) << err;
 		ASSERT_TRUE(w.load_arena(items_level().dump(), err)) << err;
-		json script_data = json::parse(read_text(repo_dir::repo() + "/combat_core/tests/fixtures/shield_replay.json"));
-		script_data["spawn"][0]["loadout"]["items"]["bag"][0] = "foundry_shield";
 		Script script;
-		ASSERT_TRUE(parse_script(script_data.dump(), script, err)) << err;
+		ASSERT_TRUE(parse_script(R"({
+			"spawn": [{"kind": "player", "loadout": {"items": {"worn": {"weapon": "foundry_blade", "body": "wardens_brigandine"}, "bag": ["wardens_gauntlets"]}}}],
+			"ticks": 12,
+			"inputs": [],
+			"raid": [
+				{"tick": 1, "actor": 0, "op": "equip", "from": "bag:0"},
+				{"tick": 3, "actor": 0, "op": "unequip", "from": "worn:hands"},
+				{"tick": 5, "actor": 0, "op": "equip", "from": "bag:1"},
+				{"tick": 7, "actor": 0, "op": "drop", "from": "worn:hands"},
+				{"tick": 9, "actor": 0, "op": "take", "from": "pile:0", "slot": 0},
+				{"tick": 11, "actor": 0, "op": "equip", "from": "bag:1"}
+			]
+		})", script, err)) << err;
 		ASSERT_TRUE(spawn_script(w, script, err)) << err;
 		while (w.tick() < script.ticks) {
 			apply_script_tick(w, script, w.tick() + 1);
@@ -823,10 +841,10 @@ TEST(RaidWorn, ProductionFoundryShieldReplaysIndependently) {
 			}
 		}
 		const auto &p = w.raid_state().players[0];
-		EXPECT_EQ(p.worn[WORN_SHIELD].def, def_of(w, "foundry_shield"));
+		EXPECT_EQ(p.worn[WORN_HANDS].def, def_of(w, "wardens_gauntlets"));
 		EXPECT_EQ(p.worn[WORN_WEAPON].def, def_of(w, "foundry_blade"));
 		EXPECT_EQ(p.worn[WORN_BODY].def, def_of(w, "wardens_brigandine"));
-		EXPECT_EQ(actor(w, P).armour_permille, 954) << "shield adds no passive armour in this visual validation";
+		EXPECT_EQ(actor(w, P).armour_permille, armour_permille_of(360 + 157));
 		if (attempt == 0) {
 			first = w.raid_checksum();
 		} else {
@@ -835,80 +853,50 @@ TEST(RaidWorn, ProductionFoundryShieldReplaysIndependently) {
 	}
 }
 
-// decisions.md, 2026-11-14: the worn slots as Dark and Darker lays them out.
 TEST(RaidWorn, GroupsFillTheirSlotsAndEveryPieceCounts) {
 	World probe = duel_world(Loadout{});
-	const int ring = def_of(probe, "test_ring");
 	const int potion = def_of(probe, "healing_potion");
+	const int flare = def_of(probe, "vision_flare");
 	Loadout lo;
 	lo.worn[WORN_WEAPON] = def_of(probe, "arming_sword");
 	lo.worn[WORN_HEAD] = def_of(probe, "ringmail_coif");
-	lo.worn[WORN_LEGS] = def_of(probe, "wardens_greaves");
-	lo.worn[WORN_UTILITY_6] = potion;
-	lo.bag[0] = ring;
-	lo.bag[1] = ring;
-	lo.bag[2] = ring;
-	lo.bag[3] = potion;
-	lo.bag[4] = def_of(probe, "charter_sword");
+	lo.worn[WORN_HANDS] = def_of(probe, "wardens_gauntlets");
+	lo.worn[WORN_UTILITY_4] = potion;
+	lo.bag[0] = flare;
+	lo.bag[1] = potion;
+	lo.bag[2] = def_of(probe, "charter_sword");
 	World w = duel_world(lo, "player");
 	const RaidPlayerState &p = w.raid_state().players[0];
-	EXPECT_EQ(actor(w, P).damage_permille, 1020) << "the arming sword's";
-	EXPECT_EQ(actor(w, P).armour_permille, 975) << "the coif's 68 and the greaves' 180: 10000000 / 10248";
-	EXPECT_EQ(actor(w, P).belt[0], 2) << "a potion in the bag and one in a utility slot";
+	EXPECT_EQ(actor(w, P).damage_permille, 1000);
+	EXPECT_EQ(actor(w, P).armour_permille, armour_permille_of(100 + 157));
+	EXPECT_EQ(actor(w, P).belt[0], 2) << "a potion in the bag and one in utility_4";
 
 	act(w, P, equip(0));
 	act(w, P, equip(1));
-	EXPECT_EQ(p.worn[WORN_RING].def, ring);
-	EXPECT_EQ(p.worn[WORN_RING_2].def, ring) << "the second ring takes the free ring slot";
-	act(w, P, equip(2));
-	EXPECT_EQ(p.bag[2].def, ring) << "both full: the third swaps with the first ring slot's";
-	act(w, P, equip(3));
-	EXPECT_EQ(p.worn[WORN_UTILITY].def, potion);
-	EXPECT_EQ(p.bag[3].def, -1);
-	EXPECT_EQ(actor(w, P).belt[0], 2) << "moved, not made";
+	EXPECT_EQ(p.worn[WORN_UTILITY].def, flare);
+	EXPECT_EQ(p.worn[WORN_UTILITY_2].def, potion) << "second utility fills next free utility slot";
+	EXPECT_EQ(p.bag[1].def, -1);
+	EXPECT_EQ(actor(w, P).belt[0], 1) << "only bag potion moved into utility_2 (utility_4 stayed)";
 
-	RaidAction to_main = equip(4);
+	RaidAction to_main = equip(2);
 	to_main.slot = WORN_WEAPON;
 	act(w, P, to_main);
 	EXPECT_EQ(p.worn[WORN_WEAPON].def, def_of(w, "charter_sword"));
-	EXPECT_EQ(p.bag[4].def, def_of(w, "arming_sword")) << "a named slot swaps with what it holds";
-	EXPECT_EQ(actor(w, P).damage_permille, 1000) << "the charter sword's";
-	RaidAction sword_as_shield = equip(4);
-	sword_as_shield.slot = WORN_SHIELD;
-	expect_refused(w, P, sword_as_shield, REFUSE_WRONG_SLOT);
-}
-
-// #2263: a two-handed weapon leaves the secondary slot empty.
-TEST(RaidWorn, ATwoHandedWeaponAndTheSecondarySlotExcludeEachOther) {
-	World probe = duel_world(Loadout{});
-	const int greatsword = def_of(probe, "fieldwork_greatsword");
-	const int shield = def_of(probe, "foundry_shield");
-	ASSERT_TRUE(probe.raid_data().items.items[greatsword].two_handed);
-	Loadout lo;
-	lo.worn[WORN_WEAPON] = greatsword;
-	lo.bag[0] = shield;
-	lo.bag[1] = def_of(probe, "charter_sword");
-	World w = duel_world(lo, "player");
-	const RaidPlayerState &p = w.raid_state().players[0];
-	expect_refused(w, P, equip(0), REFUSE_WRONG_SLOT);
-	EXPECT_EQ(p.worn[WORN_SHIELD].def, -1) << "no shield under a greatsword";
-	act(w, P, equip(1));
-	EXPECT_EQ(p.worn[WORN_WEAPON].def, def_of(w, "charter_sword"));
-	act(w, P, equip(0));
-	EXPECT_EQ(p.worn[WORN_SHIELD].def, shield) << "a one-handed sword takes the shield";
-	expect_refused(w, P, equip(1), REFUSE_WRONG_SLOT);
-	EXPECT_EQ(p.worn[WORN_WEAPON].def, def_of(w, "charter_sword")) << "the greatsword waits for the shield to come off";
+	EXPECT_EQ(p.bag[2].def, def_of(w, "arming_sword")) << "a named slot swaps with what it holds";
+	RaidAction sword_as_head = equip(2);
+	sword_as_head.slot = WORN_HEAD;
+	expect_refused(w, P, sword_as_head, REFUSE_WRONG_SLOT);
 }
 
 TEST(RaidWorn, TheLoadoutRefusesAnItemInAnotherGroupsSlot) {
 	World probe = duel_world(Loadout{});
 	Loadout ok;
-	ok.worn[WORN_RING_2] = def_of(probe, "test_ring");
+	ok.worn[WORN_HANDS] = def_of(probe, "wardens_gauntlets");
 	ok.worn[WORN_UTILITY_3] = def_of(probe, "healing_potion");
 	World w = duel_world(ok);
-	EXPECT_EQ(w.raid_state().players[0].worn[WORN_RING_2].def, ok.worn[WORN_RING_2]);
-	EXPECT_TRUE(worn_fits(WORN_UTILITY, WORN_UTILITY_6));
-	EXPECT_FALSE(worn_fits(WORN_RING, WORN_NECKLACE));
+	EXPECT_EQ(w.raid_state().players[0].worn[WORN_HANDS].def, ok.worn[WORN_HANDS]);
+	EXPECT_TRUE(worn_fits(WORN_UTILITY, WORN_UTILITY_4));
+	EXPECT_FALSE(worn_fits(WORN_HEAD, WORN_HANDS));
 	EXPECT_FALSE(worn_fits(WORN_NONE, WORN_UTILITY));
 	for (int s = 0; s < kWornSlots; ++s) {
 		EXPECT_EQ(worn_slot_from_name(worn_slot_name(s)), s);

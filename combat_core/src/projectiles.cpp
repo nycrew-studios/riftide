@@ -387,6 +387,8 @@ bool World::projectile_meets(int slot, int target, const Vec3 &at, uint64_t t) {
 	damage = scale_permille(damage, power_permille(pr.owner, pr.move)); // #1336: only the moves it powers
 	damage = scale_permille(damage, archer_projectile_bonus_permille(pr.owner, at, t));
 	damage = scale_permille(damage, passive_damage_permille(pr.owner, target, pr.move, PSRC_PROJECTILE, pre));
+	const bool heavy_or_charge = md.charge.enabled || detail::binds_move(data_.kinds[so.kind], CMD_GUARD, pr.move);
+	damage = scale_permille(damage, phase1_attack_damage_permille(pr.owner, target, pr.move, false, heavy_or_charge));
 	if (so.brain_phase > 0) {
 		damage = static_cast<int>(Real(damage) * phase_damage_mult(so) + Real(0.5));
 	}
@@ -401,6 +403,8 @@ bool World::projectile_meets(int slot, int target, const Vec3 &at, uint64_t t) {
 	}
 	damage = scale_permille(damage, st.armour_permille); // #591: the target's armour, after the guard
 	damage = scale_permille(damage, passive_taken_permille(target, pr.owner, pr.move, PSRC_PROJECTILE, pre));
+	damage = scale_permille(damage, phase1_taken_permille(target));
+	phase1_on_hit_landed(pr.owner, target, pr.move, false, heavy_or_charge);
 
 	int reaction = kind_reaction(target, passive_reaction(pr.owner, target, pr.move, proj_reaction, PSRC_PROJECTILE, pre));
 	int detail = HIT_NORMAL;

@@ -345,9 +345,9 @@ bool detail::passive_conds_hold(const World &w, const PassiveCtx &c, const Passi
 // ---------------------------------------------------------------------------
 // Spawn (P4b, H7-H9)
 
-bool World::check_loadout_skills(int kind, const Loadout &loadout, std::string &err) const {
-	return (!loadout.has_skill_bar || check_skill_bar(kind, loadout.skill_bar, err)) &&
-			check_passives(kind, loadout, err);
+bool World::check_loadout_skills(int /*kind*/, const Loadout & /*loadout*/, std::string & /*err*/) const {
+	// Skill trees retired in Epic 12: all Level-1 Fixed MOBA Kits unlocked cleanly.
+	return true;
 }
 
 void World::place_loadout_skills(int actor, const Loadout &loadout) {
@@ -365,27 +365,8 @@ void World::clear_loadout_skills(int actor) {
 	passives_.contacts[actor].clear();
 }
 
-// A spawned learned set, however small, puts the module in play (ever), so its state joins the raid checksum and the
-// snapshot from here on. A respawn keeps it; EV_RESPAWN clears its stacks and pending effects (passive_note).
-void World::place_passives(int actor, const Loadout &loadout) {
-	if (actor < 0 || actor >= kMaxActors) {
-		return;
-	}
-	PassiveActor &pa = passives_.actors[actor];
-	pa = PassiveActor{};
-	if (!loadout.has_passives) {
-		return;
-	}
-	pa.table = passive_data_.table_of(state_.actors[actor].kind);
-	pa.generation = state_.actors[actor].generation;
-	const int count = std::min(std::max(loadout.passive_count, 0), kMaxPassiveNodes);
-	for (int k = 0; k < count; ++k) {
-		const int node = loadout.passives[k];
-		if (node >= 0 && node < kMaxPassiveNodes) {
-			pa.learned[node >> 5] |= 1u << (node & 31);
-		}
-	}
-	passives_.ever = 1;
+void World::place_passives(int /*actor*/, const Loadout & /*loadout*/) {
+	// Skill tree passives retired in Epic 12 (replaced by Innate Class Passives, Core Perks 1..10, and Mythics 1..3).
 }
 
 // ---------------------------------------------------------------------------
@@ -459,6 +440,7 @@ void World::step_classes(uint64_t t) {
 	step_archer(t);
 	step_passives(t);
 	step_statuses(t);
+	step_phase1_passives(t);
 }
 
 // The one point triggered effects land (H2), one tick after their event: per actor in id order, its expired counters

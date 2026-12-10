@@ -7,8 +7,10 @@
 #include "combat/defs.h"
 #include "combat/downed.h"
 #include "combat/events.h"
+#include "combat/gadgets.h"
 #include "combat/gear_tiers.h"
 #include "combat/monster_drops.h"
+#include "combat/perks.h"
 #include "combat/raid.h"
 #include "combat/replay.h"
 #include "combat/search.h"
@@ -33,9 +35,10 @@ namespace {
 using nlohmann::json;
 
 // Exact strides matching web/src/sim/types.ts
-constexpr int kActorStride = 24;
+constexpr int kActorStride = 26;
 constexpr int kProjStride = 10;
 constexpr int kHazardStride = 8;
+constexpr int kGadgetStride = 9;
 constexpr int kEventStride = 12;
 constexpr int kShapeStride = 14;
 constexpr int kMaxEvents = 256;
@@ -50,6 +53,9 @@ int g_proj_count = 0;
 
 float g_hazards[combat::kMaxHazards * kHazardStride] = {};
 int g_hazard_count = 0;
+
+float g_gadgets[combat::kMaxGadgets * kGadgetStride] = {};
+int g_gadget_count = 0;
 
 float g_events[kMaxEvents * kEventStride] = {};
 int g_event_count = 0;
@@ -136,6 +142,8 @@ int map_event_type(int32_t t) {
 		case combat::EV_SEARCH_CLOSE:     return 33;
 		case combat::EV_REVIVE_END:       return 34;
 		case combat::EV_PASSIVE:          return 35;
+		case combat::EV_GADGET:           return 36;
+		case combat::EV_ITEM_SHATTER:     return 37;
 		default:                          return -1;
 	}
 }
@@ -143,12 +151,22 @@ int map_event_type(int32_t t) {
 const char *ui_item_kind(const combat::ItemDef &def) {
 	switch (def.kind) {
 		case combat::ITEM_WEAPON:   return "weapon";
-		case combat::ITEM_ARMOUR:
-			return (def.slot == combat::WORN_SHIELD && !def.quiver) ? "shield" : "armor";
+		case combat::ITEM_ARMOUR:   return "armor";
 		case combat::ITEM_POTION:   return "consumable";
+		case combat::ITEM_GADGET:   return "gadget";
 		case combat::ITEM_VALUABLE: return "valuable";
 		case combat::ITEM_KEY:      return "key";
 		default:                    return "unknown";
+	}
+}
+
+const char *rarity_name_str(int rarity) {
+	switch (rarity) {
+		case combat::RARITY_UNCOMMON: return "uncommon";
+		case combat::RARITY_MAGIC:    return "magic";
+		case combat::RARITY_RARE:     return "rare";
+		case combat::RARITY_MYTHIC:   return "mythic";
+		default:                      return "common";
 	}
 }
 
@@ -170,6 +188,13 @@ json make_slot_json(int slot_idx, const combat::ItemRef &ref, const std::vector<
 			{"kind", "unknown"},
 			{"wornSlot", ""},
 			{"tier", 0},
+			{"rarity", 0},
+			{"rarityName", "common"},
+			{"livesRemaining", 0},
+			{"maxLives", 0},
+			{"extracted", false},
+			{"perks", json::array()},
+			{"mythicPassiveId", 0},
 			{"value", 0},
 			{"count", 1},
 			{"maxStack", 1},
@@ -180,6 +205,7 @@ json make_slot_json(int slot_idx, const combat::ItemRef &ref, const std::vector<
 		};
 	}
 	const combat::ItemDef &d = defs[ref.def];
+	const int eff_rarity = combat::item_effective_rarity(ref, d);
 	return json{
 		{"slot", slot_idx},
 		{"itemId", static_cast<int>(ref.def)},
@@ -188,6 +214,13 @@ json make_slot_json(int slot_idx, const combat::ItemRef &ref, const std::vector<
 		{"kind", ui_item_kind(d)},
 		{"wornSlot", d.slot >= 0 ? combat::worn_slot_name(d.slot) : ""},
 		{"tier", d.tier},
+		{"rarity", eff_rarity},
+		{"rarityName", rarity_name_str(eff_rarity)},
+		{"livesRemaining", static_cast<int>(ref.lives_remaining)},
+		{"maxLives", static_cast<int>(ref.max_lives)},
+		{"extracted", (ref.meta_flags & combat::ITEM_META_EXTRACTED) != 0},
+		{"perks", {static_cast<int>(ref.perks[0]), static_cast<int>(ref.perks[1]), static_cast<int>(ref.perks[2])}},
+		{"mythicPassiveId", static_cast<int>(ref.mythic_passive_id)},
 		{"value", d.value},
 		{"count", combat::item_count(ref)},
 		{"maxStack", std::max(1, d.stack)},
@@ -224,6 +257,7 @@ void snapshot_buffers() {
 	g_actor_count = 0;
 	g_proj_count = 0;
 	g_hazard_count = 0;
+	g_gadget_count = 0;
 	g_shape_count = 0;
 
 	const combat::World *w = active_world();
@@ -272,6 +306,24 @@ void snapshot_buffers() {
 		dst[21] = static_cast<float>(a.react_frame);
 		dst[22] = static_cast<float>(a.wake);
 		dst[23] = a.walk_mps;
+		int weapon_rarity = 0;
+		int gear_rarity_max = 0;
+		if (w->raid_data().ready && a.player_slot >= 0 && a.player_slot < combat::kMaxPlayers) {
+			const auto &defs = w->raid_data().items.items;
+			const combat::RaidPlayerState &rp = w->raid_state().players[a.player_slot];
+			for (int ws = combat::WORN_WEAPON; ws <= combat::WORN_FEET; ++ws) {
+				const combat::ItemRef &ref = rp.worn[ws];
+				if (ref.def >= 0 && ref.def < static_cast<int>(defs.size())) {
+					const int r = combat::item_effective_rarity(ref, defs[ref.def]);
+					if (ws == combat::WORN_WEAPON) {
+						weapon_rarity = r;
+					}
+					gear_rarity_max = std::max(gear_rarity_max, r);
+				}
+			}
+		}
+		dst[24] = static_cast<float>(weapon_rarity);
+		dst[25] = static_cast<float>(gear_rarity_max);
 		++g_actor_count;
 
 		if (!hidden) {
@@ -339,6 +391,28 @@ void snapshot_buffers() {
 		dst[6] = 1.0f;
 		dst[7] = progress;
 		++g_hazard_count;
+	}
+
+	// Gadgets (Vision Flares & Smoke Vials)
+	if (w->raid_data().ready) {
+		const combat::RaidState &raid = w->raid_state();
+		for (int i = 0; i < combat::kMaxGadgets; ++i) {
+			const combat::GadgetZone &gz = raid.gadgets[i];
+			if (!gz.active) {
+				continue;
+			}
+			float *dst = g_gadgets + g_gadget_count * kGadgetStride;
+			dst[0] = static_cast<float>(i);
+			dst[1] = static_cast<float>(gz.owner_actor);
+			dst[2] = static_cast<float>(gz.owner_team);
+			dst[3] = static_cast<float>(gz.kind);
+			dst[4] = gz.x;
+			dst[5] = gz.z;
+			dst[6] = gz.radius;
+			dst[7] = static_cast<float>(gz.ticks_left);
+			dst[8] = static_cast<float>(gz.ticks_total);
+			++g_gadget_count;
+		}
 	}
 }
 
@@ -650,13 +724,12 @@ CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char
 		};
 
 		if (kind == "player") {
-			// Epic 1: 2H Heavy Longsword Swordmaster — no shield
+			// Epic 1/12: 2H Heavy Longsword Swordmaster — no shield
 			set_worn(combat::WORN_WEAPON, "charter_longsword");
 			set_worn(combat::WORN_HEAD, "iron_barbute");
 			set_worn(combat::WORN_BODY, "wardens_brigandine");
 		} else if (kind == "z_archer") {
 			set_worn(combat::WORN_WEAPON, "archer_bow");
-			set_worn(combat::WORN_SHIELD, "issue_quiver");
 			set_worn(combat::WORN_HEAD, "archer_hood");
 			set_worn(combat::WORN_BODY, "archer_outfit");
 		} else if (kind == "wizard") {
@@ -664,6 +737,12 @@ CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char
 			set_worn(combat::WORN_HEAD, "wizard_headpiece");
 			set_worn(combat::WORN_BODY, "wizard_robes");
 		}
+
+		// Level-1 Tactical Belt utility gadgets (digits 1..4)
+		set_worn(combat::WORN_UTILITY, "healing_potion");
+		set_worn(combat::WORN_UTILITY_2, "vision_flare");
+		set_worn(combat::WORN_UTILITY_3, "smoke_vial");
+		set_worn(combat::WORN_UTILITY_4, "haste_stim");
 
 		// Place 2 healing potions in bag slot 1 (leaving slot 0 open as the safe slot)
 		const int potion_def = items.find("healing_potion");
@@ -832,6 +911,23 @@ CC_EXPORT int cc_line_clear(float x0, float y0, float z0, float x1, float y1, fl
 	return w->line_clear(x0, y0, z0, x1, y1, z1, r, blocked) ? 1 : 0;
 }
 
+CC_EXPORT int cc_sight_clear_with_gadgets(float x0, float y0, float z0, float x1, float y1, float z1, float r) {
+	const combat::World *w = active_world();
+	if (!w) {
+		return 0;
+	}
+	combat::Vec3 blocked{};
+	return w->sight_clear_with_gadgets(x0, y0, z0, x1, y1, z1, r, blocked) ? 1 : 0;
+}
+
+CC_EXPORT int cc_actor_revealed_by_flare(int observer_team, int actor_id) {
+	const combat::World *w = active_world();
+	if (!w) {
+		return 0;
+	}
+	return w->actor_revealed_by_flare(observer_team, actor_id) ? 1 : 0;
+}
+
 CC_EXPORT int cc_tick() {
 	const combat::World *w = active_world();
 	return w ? static_cast<int>(w->tick()) : 0;
@@ -855,6 +951,9 @@ CC_EXPORT int cc_proj_count() { return g_proj_count; }
 
 CC_EXPORT float *cc_hazards_ptr() { return g_hazards; }
 CC_EXPORT int cc_hazard_count() { return g_hazard_count; }
+
+CC_EXPORT float *cc_gadgets_ptr() { return g_gadgets; }
+CC_EXPORT int cc_gadget_count() { return g_gadget_count; }
 
 CC_EXPORT float *cc_events_ptr() { return g_events; }
 CC_EXPORT int cc_event_count() { return g_event_count; }
@@ -1078,6 +1177,7 @@ CC_EXPORT const char *cc_inventory_json(int hero_id) {
 		enc = "medium";
 	}
 
+	const int32_t scrap_gold = (player_slot >= 0 && w->raid_data().ready) ? w->raid_state().players[player_slot].scrap_gold : 0;
 	json obj{
 		{"worn", std::move(worn)},
 		{"wornItems", std::move(worn_items)},
@@ -1085,6 +1185,7 @@ CC_EXPORT const char *cc_inventory_json(int hero_id) {
 		{"bagSlots", bag_slots},
 		{"safeSlot", combat::kSafeBagSlot},
 		{"potions", potions},
+		{"scrapGold", scrap_gold},
 		{"damagePermille", damage_permille},
 		{"armourPermille", armour_permille},
 		{"haulValue", haul_value},
@@ -1102,11 +1203,14 @@ CC_EXPORT const char *cc_inventory_json(int hero_id) {
 }
 
 CC_EXPORT const char *cc_cooldowns_json(int actor_id) {
+	const combat::World *w = active_world();
+	const int utility_cd = (w && w->valid_actor(actor_id)) ? w->state().actors[actor_id].utility_cd_ticks : 0;
 	json obj{
 		{"q", command_cooldown_ticks(actor_id, combat::CMD_SKILL_Q)},
 		{"e", command_cooldown_ticks(actor_id, combat::CMD_SKILL_E)},
 		{"r", command_cooldown_ticks(actor_id, combat::CMD_SKILL_R)},
 		{"tonic", command_cooldown_ticks(actor_id, combat::CMD_TONIC)},
+		{"utility", utility_cd},
 	};
 	g_json_buf = obj.dump();
 	return g_json_buf.c_str();
@@ -1157,6 +1261,8 @@ CC_EXPORT const char *cc_players_json() {
 		float bleed_ratio = 0.0f;
 		float revive_progress = 0.0f;
 		std::string weapon_id;
+		int weapon_rarity = 0;
+		int gear_rarity_max = 0;
 		std::string goal = "fight";
 		int looting_place = combat::PLACE_NONE;
 		int looting_index = -1;
@@ -1173,6 +1279,13 @@ CC_EXPORT const char *cc_players_json() {
 			const auto &defs = w->raid_data().items.items;
 			if (wref.def >= 0 && wref.def < static_cast<int>(defs.size())) {
 				weapon_id = defs[wref.def].id;
+				weapon_rarity = combat::item_effective_rarity(wref, defs[wref.def]);
+			}
+			for (int ws = combat::WORN_WEAPON; ws <= combat::WORN_FEET; ++ws) {
+				const combat::ItemRef &ref = rp.worn[ws];
+				if (ref.def >= 0 && ref.def < static_cast<int>(defs.size())) {
+					gear_rarity_max = std::max(gear_rarity_max, combat::item_effective_rarity(ref, defs[ref.def]));
+				}
 			}
 			if (rm.is_bot && bots.players[rm.player_slot].bot) {
 				goal = bot_goal_name(bots.raid[rm.player_slot].goal);
@@ -1198,6 +1311,8 @@ CC_EXPORT const char *cc_players_json() {
 			{"botLevel", rm.bot_level},
 			{"kind", rm.kind},
 			{"weaponId", weapon_id},
+			{"weaponRarity", weapon_rarity},
+			{"gearRarityMax", gear_rarity_max},
 			{"hp", a ? a->hp : 0},
 			{"maxHp", a ? a->max_hp : 0},
 			{"alive", alive},
@@ -1364,7 +1479,7 @@ CC_EXPORT const char *cc_piles_json() {
 CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	const combat::World *w = active_world();
 	if (!w) {
-		g_json_buf = R"({"tick":0,"raidTickEnd":0,"raidTicksLeft":0,"firstTearTick":0,"raidOver":false,"heroDowned":false,"heroBleedRatio":0,"heroBleedSeconds":0,"heroBeingRevivedProgress":0,"heroRevivingSlot":-1,"heroRevivingProgress":0,"giveUpHoldTicks":90,"charging":false,"chargeLevel":0,"chargeProgress":0,"precisionStacks":0,"camoTicks":0,"statuses":[]})";
+		g_json_buf = R"({"tick":0,"raidTickEnd":0,"raidTicksLeft":0,"firstTearTick":0,"raidOver":false,"heroDowned":false,"heroBleedRatio":0,"heroBleedSeconds":0,"heroBeingRevivedProgress":0,"heroRevivingSlot":-1,"heroRevivingProgress":0,"giveUpHoldTicks":90,"charging":false,"chargeLevel":0,"chargeProgress":0,"precisionStacks":0,"camoTicks":0,"innateStacks":0,"markTarget":-1,"bleedTicks":0,"spellbladeTicks":0,"phantomStepTicks":0,"stimHasteTicks":0,"statuses":[]})";
 		return g_json_buf.c_str();
 	}
 	const combat::RaidState &raid = w->raid_state();
@@ -1384,6 +1499,12 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	float charge_progress = 0.0f;
 	int precision_stacks = 0;
 	int camo_ticks = 0;
+	int innate_stacks = 0;
+	int mark_target = -1;
+	int bleed_ticks = 0;
+	int spellblade_ticks = 0;
+	int phantom_step_ticks = 0;
+	int stim_haste_ticks = 0;
 	json statuses = json::array();
 
 	const int hero_slot = resolve_player_slot(hero_id);
@@ -1424,6 +1545,12 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 			precision_stacks = as.precision_stacks;
 			camo_ticks = as.camo_ticks;
 		}
+		innate_stacks = a.innate_stacks;
+		mark_target = a.mark_target;
+		bleed_ticks = a.bleed_ticks;
+		spellblade_ticks = a.spellblade_ticks;
+		phantom_step_ticks = a.phantom_step_ticks;
+		stim_haste_ticks = a.stim_haste_ticks;
 		const combat::StatusState &ss = w->status_state();
 		if (ss.ever != 0) {
 			const combat::StatusActor &sa = ss.actors[hero_id];
@@ -1458,6 +1585,12 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		{"chargeProgress", charge_progress},
 		{"precisionStacks", precision_stacks},
 		{"camoTicks", camo_ticks},
+		{"innateStacks", innate_stacks},
+		{"markTarget", mark_target},
+		{"bleedTicks", bleed_ticks},
+		{"spellbladeTicks", spellblade_ticks},
+		{"phantomStepTicks", phantom_step_ticks},
+		{"stimHasteTicks", stim_haste_ticks},
 		{"statuses", std::move(statuses)},
 	};
 	g_json_buf = obj.dump();

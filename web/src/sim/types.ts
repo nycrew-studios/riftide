@@ -1,3 +1,13 @@
+import {
+  CANONICAL_RARITY,
+  CANONICAL_WORN_SLOT,
+  CORE_PERKS,
+  MYTHIC_PASSIVES,
+  RARITY_NAMES,
+} from '../shared/phase1Contract';
+
+export { CANONICAL_RARITY, CANONICAL_WORN_SLOT, CORE_PERKS, MYTHIC_PASSIVES, RARITY_NAMES };
+
 export type PlayerClassId = 'player' | 'z_archer' | 'wizard';
 
 export const CLASS_META: Record<
@@ -40,7 +50,7 @@ export const CLASS_META: Record<
     colorHex: '#4ec28c',
     accentHex: '#7de0ae',
     starterWeapon: 'archer_bow',
-    starterShield: 'issue_quiver',
+    starterShield: '',
     starterHead: 'archer_hood',
     starterBody: 'archer_outfit',
     skills: { q: 'Piercing Arrow', e: 'Wind Leap', r: 'Nature Barrage' },
@@ -126,6 +136,7 @@ export const RAID_OP = {
   MERGE: 11,
   GIVE_UP: 12,
   SORT: 13,
+  USE_UTILITY: 14,
 } as const;
 
 export const RAID_PLACE = {
@@ -137,14 +148,20 @@ export const RAID_PLACE = {
 } as const;
 
 export const WORN_SLOT = {
-  WEAPON: 0,
-  HEAD: 1,
-  BODY: 2,
-  SHIELD: 3,
-  LEGS: 4,
-  HANDS: 5,
-  FEET: 6,
-  BACK: 7,
+  WEAPON: CANONICAL_WORN_SLOT.WEAPON,
+  HEAD: CANONICAL_WORN_SLOT.HEAD,
+  BODY: CANONICAL_WORN_SLOT.BODY,
+  HANDS: CANONICAL_WORN_SLOT.HANDS,
+  FEET: CANONICAL_WORN_SLOT.FEET,
+  UTILITY_1: CANONICAL_WORN_SLOT.UTILITY_1,
+  UTILITY_2: CANONICAL_WORN_SLOT.UTILITY_2,
+  UTILITY_3: CANONICAL_WORN_SLOT.UTILITY_3,
+  UTILITY_4: CANONICAL_WORN_SLOT.UTILITY_4,
+  COUNT: CANONICAL_WORN_SLOT.COUNT,
+  /** @deprecated Legacy aliases retained only for pre-Phase-1 UI compilation compatibility */
+  SHIELD: -1,
+  LEGS: -1,
+  BACK: -1,
 } as const;
 
 /** Mirrors combat_core/include/combat/events.h EventType */
@@ -185,6 +202,13 @@ export const EV = {
   SEARCH_CLOSE: 33,
   REVIVE_END: 34,
   PASSIVE: 35,
+  GADGET: 36,
+  ITEM_SHATTER: 37,
+} as const;
+
+export const GADGET_KIND = {
+  FLARE: 1,
+  SMOKE: 2,
 } as const;
 
 export const SEAM_STATE = {
@@ -194,9 +218,10 @@ export const SEAM_STATE = {
   SHUT: 3,
 } as const;
 
-export const ACTOR_STRIDE = 24;
+export const ACTOR_STRIDE = 26;
 export const PROJ_STRIDE = 10;
 export const HAZARD_STRIDE = 8;
+export const GADGET_STRIDE = 9;
 export const EVENT_STRIDE = 12;
 export const SHAPE_STRIDE = 14;
 
@@ -227,6 +252,20 @@ export interface ActorSnapshot {
   reactFrame: number;
   wakeState: number;
   walkSpeed: number;
+  weaponRarity?: number;
+  gearRarityMax?: number;
+}
+
+export interface GadgetSnapshot {
+  id: number;
+  owner: number;
+  team: number;
+  kind: number; // GADGET_KIND.FLARE (1) | GADGET_KIND.SMOKE (2)
+  x: number;
+  z: number;
+  radius: number;
+  ticksLeft: number;
+  durationTicks: number;
 }
 
 export interface ProjectileSnapshot {
@@ -295,6 +334,13 @@ export interface ItemSlotInfo {
   kind: string; // weapon | armor | shield | consumable | valuable | key | unknown
   wornSlot: string;
   tier: number;
+  rarity?: number;
+  rarityName?: string;
+  livesRemaining?: number;
+  maxLives?: number;
+  extracted?: boolean;
+  perks?: number[];
+  mythicPassiveId?: number;
   value: number;
   count: number;
   maxStack?: number;
@@ -371,6 +417,12 @@ export interface RaidStatusInfo {
   chargeProgress: number;
   precisionStacks: number;
   camoTicks: number;
+  innateStacks?: number;
+  markTarget?: number;
+  bleedTicks?: number;
+  spellbladeTicks?: number;
+  phantomStepTicks?: number;
+  stimHasteTicks?: number;
   statuses: ActiveStatusInfo[];
 }
 
@@ -401,6 +453,8 @@ export interface PlayerRosterEntry {
   botLevel: string;
   kind: string;
   weaponId: string;
+  weaponRarity?: number;
+  gearRarityMax?: number;
   hp: number;
   maxHp: number;
   alive: boolean;
@@ -424,6 +478,7 @@ export interface HeroInventoryInfo {
   bagSlots?: number;
   safeSlot?: number;
   potions: number;
+  scrapGold?: number;
   damagePermille: number;
   armourPermille: number;
   haulValue: number;
@@ -498,10 +553,14 @@ export interface SimBridge {
   getActors(): ActorSnapshot[];
   getProjectiles(): ProjectileSnapshot[];
   getHazards(): HazardSnapshot[];
+  getGadgets?(): GadgetSnapshot[];
   getEvents(): SimEvent[];
   getDebugShapes(): DebugShape[];
   getActorHitboxes(actorId: number): DebugShape[];
   lineClear(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r?: number): boolean;
+  sightClearWithGadgets?(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r?: number): boolean;
+  isActorRevealedByFlare?(actorId: number, observerTeam?: number): boolean;
+  useUtilitySlot?(heroId: number, beltSlotIndex: number, throwDistCm?: number): void;
   getSeams(): SeamInfo[];
   getChestInfo(heroId: number, chestIdx: number): ChestContainerInfo;
   getBodies(heroId: number): BodyContainerInfo[];
@@ -509,7 +568,7 @@ export interface SimBridge {
   getRaidStatus(heroId: number): RaidStatusInfo;
   getPlayers(): PlayerRosterEntry[];
   getHeroInventory(heroId: number): HeroInventoryInfo;
-  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number };
+  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number; utility?: number };
   getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen';
   getMoveName(moveId: number): string;
   getKindName(kindId: number): string;

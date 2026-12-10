@@ -38,13 +38,15 @@ bool parse_scales_with(const std::string &name, MoveDef &m, std::string &err);
 
 constexpr int kGearTiers = 5; // T1 Fieldwork to T5 Belfry relic
 
-// An armour piece's construction: its share of its tier's heavy budget, and (#1334) the chest piece's bulk.
+// An armour piece's construction: Phase 1 unifies armor across universal 4-slot equip (head, body, hands, feet),
+// while retaining enum aliases so serialized metadata parses smoothly.
 enum ArmorClass : int32_t {
-	ARMOR_CLASS_NONE = -1, // a weapon, a shield, jewellery, a potion, a valuable, a key
-	ARMOR_LIGHT = 0,
-	ARMOR_MEDIUM,
-	ARMOR_HEAVY,
-	ARMOR_CLASS_COUNT
+	ARMOR_CLASS_NONE = -1,
+	ARMOR_UNIVERSAL = 0,
+	ARMOR_LIGHT = ARMOR_UNIVERSAL,
+	ARMOR_MEDIUM = ARMOR_UNIVERSAL,
+	ARMOR_HEAVY = ARMOR_UNIVERSAL,
+	ARMOR_CLASS_COUNT = 1
 };
 
 // An armor class's name in items.json (light, medium, heavy; "" past the list) and the class a name is (-1: none).
@@ -94,6 +96,11 @@ struct KitStats {
 	Real walk_mps = 0;
 	Real run_mps = 0;
 	Real sprint_mps = 0;
+	// Phase 1 Epic 12 stats
+	int32_t rarity_damage_permille = 1000;
+	int32_t rarity_armor_permille = 1000;
+	int32_t move_speed_permille = 1000;
+	int32_t mythic_mask = 0;
 };
 KitStats kit_stats(const RaidData &data, const ActorKindDef &kd, const ItemRef *worn, const ItemRef *bag);
 

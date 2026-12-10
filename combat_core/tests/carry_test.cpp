@@ -72,10 +72,9 @@ Loadout kit(Loadout lo, int relics, int chalices, int pebbles = 0) {
 	return lo;
 }
 
-Loadout heavy_swordmaster() {
+Loadout heavy_armor_pack() {
 	Loadout lo;
-	lo.worn[WORN_BODY] = def_id("wardens_brigandine"); // heavy: 5 points, 10 kg
-	lo.worn[WORN_SHIELD] = def_id("foundry_shield");   // 2 points, 4 kg: bulk 7, the 5+ band
+	lo.worn[WORN_BODY] = def_id("wardens_brigandine"); // 10 kg universal body piece (0 bulk points)
 	return lo;
 }
 
@@ -124,9 +123,9 @@ TEST(Carry, TheSpeedsTheDesignNames) {
 			{kit(Loadout{}, 7, 2, 1), run * 0.75f, "30.001 kg: 3.32"},
 			{kit(Loadout{}, 10, 2), run * 0.55f, "42 kg: 2.44"},
 			{kit(Loadout{}, 11, 1), run * 0.55f, "45 kg: 2.44"},
-			{heavy_swordmaster(), run * 0.94f, "the heavy Swordmaster: 4.16"},
-			{kit(heavy_swordmaster(), 4, 0, 1), run * 0.705f, "just over 30 kg: 3.12"},
-			{kit(heavy_swordmaster(), 7, 0), run * 0.517f, "42 kg: 2.29"},
+			{heavy_armor_pack(), run, "universal armor adds no bulk slowdown: 4.43"},
+			{kit(heavy_armor_pack(), 5, 0, 1), run * 0.75f, "just over 30 kg with armor: 3.32"},
+			{kit(heavy_armor_pack(), 8, 0), run * 0.55f, "42 kg with armor: 2.44"},
 	};
 	for (const Case &c : cases) {
 		SCOPED_TRACE(c.what);
@@ -136,13 +135,13 @@ TEST(Carry, TheSpeedsTheDesignNames) {
 }
 
 TEST(Carry, TheWalkFeelsWeightButNotBulk) {
-	World light = carry_world(heavy_swordmaster());
-	EXPECT_NEAR(settled_speed(light, true), 2.2f, 0.005f) << "bulk slows run and sprint only (the 2.2 m/s walk, #2039)";
+	World light = carry_world(heavy_armor_pack());
+	EXPECT_NEAR(settled_speed(light, true), 2.2f, 0.005f) << "no bulk penalty under universal armor";
 	World loaded = carry_world(kit(Loadout{}, 10, 2));
 	EXPECT_NEAR(settled_speed(loaded, true), 2.2f * 0.55f, 0.005f);
 }
 
-TEST(Carry, BulkCountsTheChestPieceAndTheShieldNotAQuiver) {
+TEST(Carry, UniversalArmorAddsZeroBulkPoints) {
 	World w = carry_world(Loadout{});
 	const ItemsDef &items = w.raid_data().items;
 	const BulkDef &bulk = w.raid_data().rules.bulk;
@@ -152,34 +151,28 @@ TEST(Carry, BulkCountsTheChestPieceAndTheShieldNotAQuiver) {
 	}
 	EXPECT_EQ(bulk_points(items, bulk, worn), 0);
 	worn[WORN_HEAD].def = static_cast<int16_t>(items.find("iron_barbute"));
-	EXPECT_EQ(bulk_points(items, bulk, worn), 0) << "a heavy helm adds none: only the chest piece counts";
+	EXPECT_EQ(bulk_points(items, bulk, worn), 0);
 	worn[WORN_BODY].def = static_cast<int16_t>(items.find("charter_jack"));
-	EXPECT_EQ(bulk_points(items, bulk, worn), 3);
-	const CarryStats medium = carry_stats(w.raid_data(), worn, w.raid_state().players[0].bag);
-	EXPECT_EQ(medium.run_permille, 970);
-	EXPECT_EQ(medium.stamina_regen_permille, 950);
-	EXPECT_EQ(medium.footstep_permille, 1100);
-	worn[WORN_SHIELD].def = static_cast<int16_t>(items.find("charter_quiver"));
-	EXPECT_EQ(bulk_points(items, bulk, worn), 3) << "#2263: a quiver is not a shield";
-	worn[WORN_SHIELD].def = static_cast<int16_t>(items.find("foundry_shield"));
-	EXPECT_EQ(bulk_points(items, bulk, worn), 5);
-	const CarryStats c = carry_stats(w.raid_data(), worn, w.raid_state().players[0].bag);
-	EXPECT_EQ(c.run_permille, 940);
-	EXPECT_EQ(c.stamina_regen_permille, 900);
-	EXPECT_EQ(c.footstep_permille, 1200);
+	EXPECT_EQ(bulk_points(items, bulk, worn), 0);
+	worn[WORN_BODY].def = static_cast<int16_t>(items.find("wardens_brigandine"));
+	EXPECT_EQ(bulk_points(items, bulk, worn), 0);
+	const CarryStats stats = carry_stats(w.raid_data(), worn, w.raid_state().players[0].bag);
+	EXPECT_EQ(stats.run_permille, 1000);
+	EXPECT_EQ(stats.stamina_regen_permille, 1000);
+	EXPECT_EQ(stats.footstep_permille, 1000);
 }
 
-TEST(Carry, HeavyBulkRecoversStaminaAt36) {
-	World w = carry_world(heavy_swordmaster());
+TEST(Carry, UniversalArmorKeepsFullStaminaRegen) {
+	World w = carry_world(heavy_armor_pack());
 	set_stamina(w, P, 10);
-	steps(w, 60 + 60); // past any regen pause, then a second of recovery at the most
+	steps(w, 60 + 60);
 	World bare = carry_world(Loadout{});
 	set_stamina(bare, P, 10);
 	steps(bare, 60 + 60);
 	const Real heavy = actor(w, P).stamina - 10;
 	const Real plain = actor(bare, P).stamina - 10;
 	ASSERT_GT(plain, 0);
-	EXPECT_NEAR(heavy / plain, 0.9f, 0.01f) << "the 5+ band recovers at 900 per mille";
+	EXPECT_NEAR(heavy / plain, 1.0f, 0.01f) << "no bulk penalty under universal armor";
 }
 
 TEST(Carry, DroppingTheRelicRestoresFullSpeedTheSameTick) {

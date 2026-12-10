@@ -5,6 +5,7 @@
 #include "combat/world.h"
 
 #include "combat/geometry.h"
+#include "combat/perks.h"
 #include "internal.h"
 
 #include <algorithm>
@@ -171,7 +172,7 @@ bool World::take_damage(int attacker, int target, int damage, uint64_t t) {
 			return false; // #836: the pool drains; the hit that empties it is the KO below
 		}
 	} else {
-		const int32_t slot = state_.actors[attacker].player_slot;
+		const int32_t slot = valid_actor(attacker) ? state_.actors[attacker].player_slot : -1;
 		if (slot >= 0) {
 			st.damage_from[slot] += std::min(damage, st.hp); // contribution (#198): only the health it took
 		}
@@ -181,6 +182,7 @@ bool World::take_damage(int attacker, int target, int damage, uint64_t t) {
 		}
 		if (in_raid(st)) {
 			go_down(target, attacker, t); // #836, #926: in a raid every player goes down first, solo too
+			phase1_on_kill(attacker, target);
 			return true;
 		}
 	}
@@ -195,6 +197,7 @@ bool World::take_damage(int attacker, int target, int damage, uint64_t t) {
 	clear_hazards_of(target); // v1: a fallen monster's flares go out with it
 	emit(make_event(t, EV_KO, target, killer));
 	award_haul(target, t);
+	phase1_on_kill(attacker, target);
 	return true;
 }
 
@@ -252,77 +255,9 @@ bool World::would_hit(int actor, int move, Real slack) const {
 // Both sides take the hit's hit-stop. An unblockable move lands as if there
 // were no guard. v1: a vs_guard "break" move breaks the guard whatever the
 // stamina (Hiran's boss's guard breakers). The events' x / z: the contact point.
-bool World::guard_hit(int attacker, int target, int move, int damage, int hitstop, uint64_t t, const Vec3 *from) {
-	const MoveDef &md = data_.moves[move];
-	ActorState &sa = state_.actors[attacker];
-	ActorState &st = state_.actors[target];
-	if (md.vs_guard == VsGuard::Unblockable || st.move < 0 || st.react_phase != RP_NONE) {
-		return false;
-	}
-	const GuardDef &g = data_.moves[st.move].guard;
-	if (!g.enabled || st.move_frame < g.from_frame || st.move_frame > g.hold_frame) {
-		return false;
-	}
-	// Toward the attacker (a projectile, #593: toward it); on top of each other counts as in front.
-	const Vec3 &src = from != nullptr ? *from : sa.pos;
-	Real dx = st.face_x;
-	Real dz = st.face_z;
-	normalize_xz(src.x - st.pos.x, src.z - st.pos.z, dx, dz);
-	if (dx * st.face_x + dz * st.face_z < g.cos_half) {
-		return false; // from behind: it lands
-	}
-	if (from == nullptr) {
-		sa.freeze = std::max(sa.freeze, hitstop); // a projectile's caster is elsewhere: only the blocker holds
-	}
-	st.freeze = std::max(st.freeze, hitstop);
-	// Where the blade met the guard, for the presentation (v1).
-	const auto at_contact = [&](Event e) {
-		e.x = static_cast<float>(st.pos.x + dx * Real(0.45));
-		e.z = static_cast<float>(st.pos.z + dz * Real(0.45));
-		return e;
-	};
-
-	const bool breaks = md.vs_guard == VsGuard::Break;
-	const ActorKindDef &kd = data_.kinds[st.kind];
-	const int chip = breaks ? 0 : scale_permille(damage, g.chip_permille);
-	const Real cost = Real(damage - chip) * g.stamina_per_damage * guard_cost_factor(target, attacker, move); // #1338; skills_v2 step 7 (H18)
-	st.stamina_delay = kd.stamina_regen_delay;
-	const bool exhausted = st.stamina < cost;
-	const Real saved = !breaks && exhausted ? save_guard(target, t) : Real(0);
-	if (breaks || (exhausted && saved == 0)) {
-		st.stamina = 0;
-		if (st.control_immune > 0) {
-			// The control limit (#587) refuses the break's stagger: the guard is spent, the blocker keeps control.
-			st.move = -1;
-			st.move_frame = 0;
-			st.frame_advanced = 0;
-			emit(at_contact(make_event(t, EV_GUARD_BREAK, target, attacker, move, 0, hitstop, -1)));
-			return true;
-		}
-		const int reaction = breaks
-				? passive_reaction(attacker, target, move, g.break_reaction, from ? PSRC_PROJECTILE : PSRC_MELEE, hit_pre(target))
-				: g.break_reaction;
-		begin_reaction(target, reaction, -dx, -dz);
-		if (reaction == g.break_reaction) {
-			st.react_len = g.break_stagger_frames;
-			st.kb_len = std::min(st.kb_len, st.react_len);
-		}
-		emit(at_contact(make_event(t, EV_GUARD_BREAK, target, attacker, move, st.react_len, hitstop, reaction)));
-		return true;
-	}
-	const Real spent = saved > 0 ? std::max(Real(0), st.stamina - saved) : cost;
-	st.stamina = saved > 0 ? saved : st.stamina - cost;
-	st.stamina_delay = guard_stamina_regen_delay(target);
-	st.kb_dir_x = -dx;
-	st.kb_dir_z = -dz;
-	st.kb_dist = g.pushback_m;
-	st.kb_len = g.pushback_m > 0 ? g.pushback_frames : 0;
-	st.kb_frame = 0;
-	emit(at_contact(make_event(t, EV_BLOCKED, target, attacker, move, static_cast<int32_t>(std::ceil(spent)), hitstop)));
-	if (chip > 0) {
-		guard_chip(attacker, target, scale_permille(chip, st.armour_permille), -dx, -dz, t);
-	}
-	return true;
+bool World::guard_hit(int /*attacker*/, int /*target*/, int /*move*/, int /*damage*/, int /*hitstop*/, uint64_t /*t*/, const Vec3 * /*from*/) {
+	// GUARD blocking & shield mitigation retired in Epic 12; RMB executes high-commitment Heavy Attack / Charged Strike.
+	return false;
 }
 
 // The share of a blocked hit a guard lets through (GuardDef::chip_permille): health and the damage stats, not a
@@ -416,6 +351,8 @@ void World::resolve_hits(uint64_t t) {
 		damage = scale_permille(damage, power_permille(h.attacker, h.move)); // #589, #591; #1336: only the moves it powers
 		damage = scale_permille(damage, archer_melee_bonus_permille(h.attacker, h.target));
 		damage = scale_permille(damage, passive_damage_permille(h.attacker, h.target, h.move, PSRC_MELEE, h.pre)); // H12
+		const bool heavy_or_charge = md.charge.enabled || detail::binds_move(data_.kinds[sa.kind], CMD_GUARD, h.move);
+		damage = scale_permille(damage, phase1_attack_damage_permille(h.attacker, h.target, h.move, true, heavy_or_charge));
 		if (sa.brain_phase > 0) {
 			damage = static_cast<int>(Real(damage) * phase_damage_mult(sa) + Real(0.5));
 		}
@@ -430,6 +367,8 @@ void World::resolve_hits(uint64_t t) {
 		}
 		damage = scale_permille(damage, st.armour_permille); // #591: the target's armour, after the guard
 		damage = scale_permille(damage, passive_taken_permille(h.target, h.attacker, h.move, PSRC_MELEE, h.pre)); // H13
+		damage = scale_permille(damage, phase1_taken_permille(h.target));
+		phase1_on_hit_landed(h.attacker, h.target, h.move, true, heavy_or_charge);
 
 		int detail = HIT_NORMAL;
 		if (is_down(h.target)) {

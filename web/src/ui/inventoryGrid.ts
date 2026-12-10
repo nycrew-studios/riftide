@@ -1,4 +1,5 @@
 import { RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
+import { classifyItemEquippability, type ItemEquipCategory } from '../meta/rules';
 import { WORN_SLOT_LABELS, type ItemDef, type ServerClassId, type WornSlotName } from '../meta/types';
 import { itemGlyph, shortItemLabel, type ItemTooltipHost, type TooltipItemInput } from './itemTooltip';
 import { heroSplashUrl } from './art';
@@ -65,6 +66,9 @@ export interface GridTileData {
   slotLabel?: string;
   badgeText?: string;
   hint?: string;
+  activeClassId?: ServerClassId;
+  equipCategory?: ItemEquipCategory;
+  equipTag?: string;
 }
 
 export interface GridTileCallbacks {
@@ -100,6 +104,29 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
     if (tile.rarity === 'rare' || rarityId >= 4) classes.push('rarity-rare');
     btn.dataset.rarity = RARITY_TIERS[rarityId].name;
     btn.dataset.rarityId = String(rarityId);
+    const eqInfo = classifyItemEquippability(
+      {
+        kind: tile.kind,
+        slot: tile.slot,
+        ownerClass: tile.def?.ownerClass,
+        armorClass: tile.def?.armorClass,
+      },
+      tile.activeClassId
+    );
+    const eqCat = tile.equipCategory ?? eqInfo.category;
+    const eqCss =
+      eqCat === 'equip_gear'
+        ? 'eq-gear'
+        : eqCat === 'equip_wrong_class'
+          ? 'eq-wrong-class'
+          : eqCat === 'equip_utility'
+            ? 'eq-utility'
+            : eqCat === 'non_equip_key'
+              ? 'eq-key'
+              : 'eq-loot';
+    classes.push(eqCss);
+    btn.dataset.equippable = String(eqCat === 'equip_gear' || eqCat === 'equip_utility');
+    btn.dataset.equipCategory = eqCat;
   }
   btn.className = classes.join(' ');
   btn.disabled = Boolean(tile.disabled);
@@ -122,10 +149,22 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
     const safeHtml = tile.safePocket ? `<span class="tile-safe-tag">${UI_ICONS.lock(10)}</span>` : '';
     const rarityId = tile.rarityId ?? resolveCanonicalRarityId(tile.rarity, tile.tier);
     const tierHtml = `<span class="tile-tier">T${tile.tier && tile.tier > 0 ? tile.tier : rarityId}</span>`;
+    const eqInfo = classifyItemEquippability(
+      {
+        kind: tile.kind,
+        slot: tile.slot,
+        ownerClass: tile.def?.ownerClass,
+        armorClass: tile.def?.armorClass,
+      },
+      tile.activeClassId
+    );
+    const eqTagText = tile.equipTag ?? eqInfo.badgeText;
+    const eqTagHtml = `<span class="tile-equip-tag ${eqInfo.cssClass}" title="${eqInfo.detailText}">${eqTagText}</span>`;
     const badgeHtml = tile.badgeText ? `<span class="tile-extra-badge">${tile.badgeText}</span>` : '';
     const durHtml = renderDurabilityPips(tile.dur);
     btn.innerHTML = `
-      ${safeHtml}${tierHtml}${firHtml}${badgeHtml}
+      <span class="tile-top-bar">${safeHtml}${eqTagHtml}${firHtml}${tierHtml}</span>
+      ${badgeHtml}
       <span class="tile-glyph">${glyph}</span>
       <span class="tile-lbl">${shortName}</span>
       ${countHtml}
@@ -168,6 +207,7 @@ export function createItemTile(tile: GridTileData, cb: GridTileCallbacks): HTMLB
       def: tile.def,
       compareDef: tile.compareDef,
       hint: tile.hint,
+      activeClassId: tile.activeClassId,
     };
     btn.addEventListener('pointerenter', (ev) => cb.tooltip!.show(tipInput, ev.clientX, ev.clientY));
     btn.addEventListener('pointermove', (ev) => cb.tooltip!.position(ev.clientX, ev.clientY));

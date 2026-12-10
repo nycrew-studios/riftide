@@ -168,6 +168,7 @@ public:
 		inbound_.clear();
 		outbound_.clear();
 		next_peer_ = 1;
+		clock_.reset();
 	}
 
 private:

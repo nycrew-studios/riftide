@@ -71,6 +71,10 @@ struct PeerVisibility {
 	bool body_items_visible[combat::kMaxBodies] = {};
 	bool player_held_visible[combat::kMaxPlayers] = {};
 	bool pile_visible[combat::kMaxPiles] = {};
+	// A projectile or hazard whose owner is hidden but which is itself in sight (desync review M3): the client cannot
+	// simulate its spawn, so its appearance must bring a snapshot like any other reveal.
+	bool projectile_visible[combat::kMaxProjectiles] = {};
+	bool hazard_visible[combat::kMaxHazards] = {};
 };
 
 // True if segment [a, b] intersects the vertical cylinder [smoke.y, smoke.y + smoke.height_m] of radius smoke.radius_m.
@@ -80,11 +84,15 @@ bool segment_hits_smoke_cylinder(const combat::Vec3 &a, const combat::Vec3 &b, c
 bool actor_is_audible(const combat::World &world, int actor);
 
 // Computes exact server-authoritative visibility for `viewer_actor`.
-void compute_peer_visibility(
-		const combat::World &world, int viewer_actor, const LosCullingConfig &cfg, PeerVisibility &out);
+// When `!cfg.solo_ffa` and `viewer_actor` is KO'd or despawned, spectators inherit the union visibility of all living teammates.
+void compute_peer_visibility(const combat::World &world, int viewer_actor, const LosCullingConfig &cfg,
+		PeerVisibility &out, int viewer_team_override = -1);
 
 // True if any actor, chest, body, corpse inventory, or ground pile transitioned from hidden -> visible.
 bool visibility_has_new_reveals(const PeerVisibility &prev, const PeerVisibility &curr);
+// True when an actor visible in `prev` is hidden in `curr`: its records stop, so the client must be told (a ghost
+// otherwise keeps running on its latched inputs).
+bool visibility_has_actor_losses(const PeerVisibility &prev, const PeerVisibility &curr);
 
 // Redacts non-visible enemies, unopened chest inventories, unsearched corpse inventories, and non-visible drops/piles
 // from mutable per-peer copies of the authoritative simulation states.

@@ -194,7 +194,7 @@ export function canEquipInSlot(
     return { ok: false, reason: 'Shields and offhands are retired in Phase 1.' };
   }
   if (slot.startsWith('utility_')) {
-    if (def.slot !== 'utility' && def.kind !== 'potion') {
+    if (def.slot !== 'utility' && def.kind !== 'potion' && def.kind !== 'gadget') {
       return { ok: false, reason: `${def.name} belongs in ${def.slot}, not a Tactical Belt slot.` };
     }
     return { ok: true };
@@ -328,7 +328,12 @@ export function quoteVendorItem(
     ? Math.max(scrapInfo.gold, Math.floor((def.value * loyalty.currentDef.sellRatePermille) / 1000))
     : 0;
 
-  const isGadget = itemId === 'vision_flare' || itemId === 'smoke_vial' || def.kind === 'potion';
+  const isGadget =
+    itemId === 'vision_flare' ||
+    itemId === 'smoke_vial' ||
+    itemId === 'haste_stim' ||
+    def.kind === 'potion' ||
+    def.kind === 'gadget';
   const req = vendor.requisitions?.find((r) => r.itemId === itemId);
   const inStock =
     (vendor.stock.includes(itemId) || Boolean(req)) &&
@@ -535,4 +540,148 @@ export function drawContracts(pool: ContractDef[], count: number, seedKey: strin
   const scored = pool.map((c) => ({ c, h: hashStr(`${seedKey}:${c.id}`) }));
   scored.sort((a, b) => a.h - b.h);
   return scored.slice(0, Math.min(count, scored.length)).map((x) => x.c);
+}
+
+export type ItemEquipCategory =
+  | 'equip_gear'
+  | 'equip_wrong_class'
+  | 'equip_utility'
+  | 'non_equip_key'
+  | 'non_equip_loot';
+
+export interface ItemEquippabilityInfo {
+  category: ItemEquipCategory;
+  equippable: boolean;
+  cssClass: string;
+  badgeText: string;
+  detailText: string;
+  requiredClassLabel?: string;
+}
+
+const EQUIP_CLASS_LABELS: Record<string, string> = {
+  sword: 'Swordmaster',
+  archer: 'Ranger',
+  wizard: 'Mage',
+  assassin: 'Assassin',
+  spear: 'Lancer',
+};
+
+const EQUIP_CLASS_SHORT: Record<string, string> = {
+  sword: 'SWD',
+  archer: 'RNG',
+  wizard: 'MGE',
+  assassin: 'ASN',
+  spear: 'LNC',
+};
+
+const GEAR_SLOT_BADGE: Record<string, string> = {
+  weapon: 'WPN',
+  head: 'HEAD',
+  body: 'BODY',
+  hands: 'HAND',
+  feet: 'FEET',
+};
+
+export function classifyItemEquippability(
+  item: {
+    kind?: string;
+    slot?: string;
+    wornSlot?: string;
+    ownerClass?: string;
+    armorClass?: string;
+  },
+  activeClassId?: ServerClassId
+): ItemEquippabilityInfo {
+  const rawKind = (item.kind ?? '').toLowerCase();
+  const kind = rawKind === 'armor' ? 'armour' : rawKind === 'consumable' ? 'potion' : rawKind;
+  const rawSlot = (item.slot ?? item.wornSlot ?? 'none').toLowerCase();
+  const slot = rawSlot.startsWith('utility') ? 'utility' : rawSlot;
+  const owner = (item.ownerClass ?? '').toLowerCase();
+
+  if (kind === 'potion' || kind === 'gadget' || slot === 'utility' || slot === 'belt') {
+    return {
+      category: 'equip_utility',
+      equippable: true,
+      cssClass: 'eq-utility',
+      badgeText: 'BELT',
+      detailText: 'EQUIPPABLE · BELT UTILITY (1–4)',
+    };
+  }
+
+  if (kind === 'key') {
+    return {
+      category: 'non_equip_key',
+      equippable: false,
+      cssClass: 'eq-key',
+      badgeText: 'KEY',
+      detailText: 'NOT EQUIPPABLE · RAID KEY',
+    };
+  }
+
+  if (kind === 'valuable' || slot === 'none' || slot === '' || slot === 'shield') {
+    return {
+      category: 'non_equip_loot',
+      equippable: false,
+      cssClass: 'eq-loot',
+      badgeText: 'LOOT',
+      detailText: 'NOT EQUIPPABLE · SELL / BARTER LOOT',
+    };
+  }
+
+  if (kind === 'armour' && (slot === 'head' || slot === 'body' || slot === 'hands' || slot === 'feet')) {
+    const universal =
+      !item.armorClass || item.armorClass.toLowerCase() === 'universal' || owner === 'any' || owner === '';
+    if (!universal && activeClassId && owner && owner !== activeClassId) {
+      const clsLbl = EQUIP_CLASS_LABELS[owner] ?? owner.toUpperCase();
+      const shortLbl = EQUIP_CLASS_SHORT[owner] ?? owner.slice(0, 3).toUpperCase();
+      return {
+        category: 'equip_wrong_class',
+        equippable: false,
+        cssClass: 'eq-wrong-class',
+        badgeText: `✕${shortLbl}`,
+        detailText: `CLASS LOCKED · ${clsLbl.toUpperCase()} ONLY`,
+        requiredClassLabel: clsLbl,
+      };
+    }
+    const slotTag = GEAR_SLOT_BADGE[slot] ?? slot.toUpperCase();
+    return {
+      category: 'equip_gear',
+      equippable: true,
+      cssClass: 'eq-gear',
+      badgeText: slotTag,
+      detailText: `EQUIPPABLE · UNIVERSAL ARMOR (${slotTag})`,
+    };
+  }
+
+  if (kind === 'weapon' || slot === 'weapon') {
+    const hasClassReq = Boolean(owner && owner !== 'any');
+    const clsLbl = hasClassReq ? (EQUIP_CLASS_LABELS[owner] ?? owner.toUpperCase()) : undefined;
+    if (hasClassReq && activeClassId && owner !== activeClassId) {
+      const shortLbl = EQUIP_CLASS_SHORT[owner] ?? owner.slice(0, 3).toUpperCase();
+      return {
+        category: 'equip_wrong_class',
+        equippable: false,
+        cssClass: 'eq-wrong-class',
+        badgeText: `✕${shortLbl}`,
+        detailText: `CLASS LOCKED · ${clsLbl!.toUpperCase()} ONLY`,
+        requiredClassLabel: clsLbl,
+      };
+    }
+    return {
+      category: 'equip_gear',
+      equippable: true,
+      cssClass: 'eq-gear',
+      badgeText: 'WPN',
+      detailText: clsLbl ? `EQUIPPABLE · ${clsLbl.toUpperCase()} WEAPON` : 'EQUIPPABLE · WEAPON',
+      requiredClassLabel: clsLbl,
+    };
+  }
+
+  return {
+    category: 'non_equip_loot',
+    equippable: false,
+    cssClass: 'eq-loot',
+    badgeText: 'LOOT',
+    detailText: 'NOT EQUIPPABLE · SELL / BARTER LOOT',
+  };
 }

@@ -1,5 +1,6 @@
 import { isSafePocketAllowedKind, RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
-import type { ItemDef, MetaCatalog, MetaItemInstance } from '../meta/types';
+import { classifyItemEquippability } from '../meta/rules';
+import type { ItemDef, MetaCatalog, MetaItemInstance, ServerClassId } from '../meta/types';
 import { itemArtImg } from './art';
 
 function tooltipRarityId(rarity: string, tier: number): CanonicalRarityId {
@@ -51,6 +52,7 @@ export interface TooltipItemInput {
   def?: ItemDef;
   compareDef?: ItemDef;
   hint?: string;
+  activeClassId?: ServerClassId;
 }
 
 export class ItemTooltipHost {
@@ -107,11 +109,22 @@ export class ItemTooltipHost {
 
     const rarityId = tooltipRarityId(item.rarity, item.tier);
     const rarityDef = RARITY_TIERS[rarityId];
-    const classTag =
-      def?.ownerClass && def.ownerClass !== 'any'
-        ? `<span class="tt-pill">${def.ownerClass === 'sword' ? 'Swordmaster' : def.ownerClass === 'archer' ? 'Ranger' : 'Mage'}</span>`
+    const eqInfo = classifyItemEquippability(
+      {
+        kind: item.kind,
+        slot: item.slot,
+        ownerClass: def?.ownerClass,
+        armorClass: def?.armorClass,
+      },
+      item.activeClassId
+    );
+    const classTag = eqInfo.requiredClassLabel
+      ? `<span class="tt-pill${eqInfo.category === 'equip_wrong_class' ? ' class-locked' : ''}">${eqInfo.requiredClassLabel}</span>`
+      : '';
+    const slotTag =
+      eqInfo.equippable && item.slot && item.slot !== 'none'
+        ? `<span class="tt-pill">${item.slot.toUpperCase()}</span>`
         : '';
-    const slotTag = item.slot && item.slot !== 'none' ? `<span class="tt-pill">${item.slot.toUpperCase()}</span>` : '';
     const firTag = item.fir
       ? `<span class="tt-pill fir">EXTRACTED · MARKET OK</span>`
       : '';
@@ -121,10 +134,10 @@ export class ItemTooltipHost {
       item.kind === 'weapon'
         ? `<span class="tt-pill vis">3D WEAPON</span>`
         : item.kind === 'armour' || item.kind === 'armor'
-          ? `<span class="tt-pill">4-SLOT UNIVERSAL STATS</span>`
+          ? `<span class="tt-pill">4-SLOT UNIVERSAL ARMOR</span>`
           : '';
 
-    this.element.className = `inv-tooltip tier-${Math.min(5, Math.max(1, item.tier || rarityId))} rarity-${rarityId}`;
+    this.element.className = `inv-tooltip tier-${Math.min(5, Math.max(1, item.tier || rarityId))} rarity-${rarityId} ${eqInfo.cssClass}`;
     this.element.innerHTML = `
       <div class="tt-head">
         <span class="tt-glyph">${itemGlyph(def, item.kind, item.slot, 42)}</span>
@@ -133,6 +146,7 @@ export class ItemTooltipHost {
           <div class="tt-sub" style="color:${rarityDef.colorHex}">${rarityDef.label.toUpperCase()} · T${item.tier > 0 ? item.tier : rarityId} · ${item.kind.toUpperCase()}</div>
         </div>
       </div>
+      <div class="tt-equip-banner ${eqInfo.cssClass}">${eqInfo.detailText}</div>
       <div class="tt-tags">${slotTag}${classTag}${visTag}${firTag}${pocketTag}</div>
       ${statRows.length > 0 ? `<div class="tt-stats">${statRows.join('')}</div>` : ''}
       ${durHtml}
@@ -173,7 +187,8 @@ export function buildTooltipFromInstance(
   catalog: MetaCatalog | null,
   inst: MetaItemInstance,
   compareId?: string | null,
-  hint?: string
+  hint?: string,
+  activeClassId?: ServerClassId
 ): TooltipItemInput {
   const def = catalog?.items.get(inst.id);
   const compareDef = compareId ? catalog?.items.get(compareId) : undefined;
@@ -193,5 +208,6 @@ export function buildTooltipFromInstance(
     def,
     compareDef: compareDef && compareDef.id !== def?.id ? compareDef : undefined,
     hint,
+    activeClassId,
   };
 }

@@ -7,12 +7,14 @@
 #include "net/event_ledger.h"
 #include "net/messages.h"
 #include "net/protocol.h"
+#include "net/team_ping.h"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -25,6 +27,11 @@ net::BridgeTransport g_bridge;
 std::unique_ptr<net::EventLedger> g_ledger;
 std::unique_ptr<net::ClientSession> g_session;
 bool g_synced_roster = false;
+// Desync review M4: with LOS culling, players hidden at the join's snapshot are inactive there, so the roster read
+// "player" / not-a-bot for them. Re-read it whenever a later snapshot lands, keeping what was last seen of an actor
+// that is hidden at that moment.
+uint64_t g_roster_snapshots = 0;
+std::map<int, std::pair<std::string, bool>> g_roster_seen; // actor -> (kind name, is_bot), last seen active
 
 net::BridgeOutbound g_cur_out;
 std::vector<uint8_t> g_codec_buf;
@@ -63,14 +70,20 @@ void sync_online_world_binding() {
 	for (const net::RaidPlayer &rp : h.players) {
 		std::string kind_name = "player";
 		bool is_bot = false;
+		const auto seen = g_roster_seen.find(rp.actor);
+		if (seen != g_roster_seen.end()) {
+			kind_name = seen->second.first;
+			is_bot = seen->second.second;
+		}
 		if (rp.actor >= 0 && rp.actor < st.actor_count && st.actors[rp.actor].active) {
 			const int k = st.actors[rp.actor].kind;
 			if (k >= 0 && k < static_cast<int>(kinds.size())) {
 				kind_name = kinds[k].name;
 			}
-		}
-		if (rp.slot >= 0 && rp.slot < combat::kMaxPlayers) {
-			is_bot = w.bots_state().players[rp.slot].bot != 0;
+			if (rp.slot >= 0 && rp.slot < combat::kMaxPlayers) {
+				is_bot = is_bot || w.bots_state().players[rp.slot].bot != 0;
+			}
+			g_roster_seen[rp.actor] = {kind_name, is_bot};
 		}
 		roster.push_back(cc_wasm::RosterEntry{
 				rp.actor,
@@ -82,8 +95,9 @@ void sync_online_world_binding() {
 				rp.name,
 		});
 	}
-	cc_wasm::set_online_world(&w, h.actor, h.player_slot, roster);
+	cc_wasm::set_online_world(&w, &g_session->confirmed_world(), h.actor, h.player_slot, roster);
 	g_synced_roster = true;
+	g_roster_snapshots = g_session->counters().snapshots;
 }
 
 } // namespace
@@ -285,7 +299,7 @@ CC_EXPORT const char *cc_net_decode_lobby_msg(const uint8_t *data, int len) {
 		case net::MessageId::kLobby: {
 			json squad = json::array();
 			for (const net::SquadMember &sm : m.view.squad) {
-				squad.push_back(json{{"name", sm.name}, {"ready", sm.ready}, {"leader", sm.leader}});
+				squad.push_back(json{{"name", sm.name}, {"ready", sm.ready}, {"leader", sm.leader}, {"classId", sm.class_id}});
 			}
 			out["you"] = m.view.you;
 			out["squad"] = std::move(squad);
@@ -294,6 +308,7 @@ CC_EXPORT const char *cc_net_decode_lobby_msg(const uint8_t *data, int len) {
 			out["queueSquads"] = m.view.queue_squads;
 			out["queueSecondsLeft"] = m.view.queue_seconds_left;
 			out["online"] = m.view.online;
+			out["preset"] = m.view.preset;
 			break;
 		}
 		case net::MessageId::kRaidStart:
@@ -348,6 +363,8 @@ CC_EXPORT int cc_net_raid_join(const char *host, int port, const char *ticket_st
 	g_ledger.reset();
 	g_bridge.reset();
 	g_synced_roster = false;
+	g_roster_snapshots = 0;
+	g_roster_seen.clear();
 	g_last_retracts = 0;
 
 	g_ledger = std::make_unique<net::EventLedger>(ecfg);
@@ -381,6 +398,33 @@ CC_EXPORT void cc_net_raid_close() {
 	g_ledger.reset();
 	g_bridge.reset();
 	g_synced_roster = false;
+	g_roster_snapshots = 0;
+	g_roster_seen.clear();
+}
+
+// Playtest item 9: a map location marked for the squad, in metres (net/team_ping.h carries decimetres).
+CC_EXPORT int cc_net_raid_team_ping(float x_m, float z_m) {
+	if (!g_session || !(x_m == x_m) || !(z_m == z_m)) {
+		return 0;
+	}
+	const float lim = static_cast<float>(net::kTeamPingMaxDm) / 10.0f;
+	if (x_m < -lim || x_m > lim || z_m < -lim || z_m > lim) {
+		return 0;
+	}
+	const auto dm = [](float m) { return static_cast<int32_t>(m >= 0 ? m * 10.0f + 0.5f : m * 10.0f - 0.5f); };
+	return g_session->send_team_ping(dm(x_m), dm(z_m)) ? 1 : 0;
+}
+
+// The teammates' pings since the last call: [{"actor","x","z"}] in metres.
+CC_EXPORT const char *cc_net_raid_team_pings_json() {
+	json out = json::array();
+	if (g_session) {
+		for (const net::TeamPing &p : g_session->take_team_pings()) {
+			out.push_back({{"actor", p.actor}, {"x", p.x_dm / 10.0}, {"z", p.z_dm / 10.0}});
+		}
+	}
+	g_net_json_buf = out.dump();
+	return g_net_json_buf.c_str();
 }
 
 CC_EXPORT int cc_net_raid_advance(
@@ -419,7 +463,7 @@ CC_EXPORT int cc_net_raid_advance(
 
 	const int stepped = g_session->advance(in);
 	if (g_session->ready()) {
-		if (!g_synced_roster) {
+		if (!g_synced_roster || g_session->counters().snapshots != g_roster_snapshots) {
 			sync_online_world_binding();
 		}
 		const std::vector<net::DeliveredEvent> delivered = g_ledger->drain();

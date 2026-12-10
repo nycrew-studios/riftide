@@ -615,7 +615,43 @@ async function main(): Promise<void> {
       }
     }
   };
+  const squadStarts: Array<Array<{ x: number; z: number; yawDeg: number }>> = [
+    [
+      { x: -10.0, z: 10.0, yawDeg: 135 },
+      { x: -12.0, z: 10.0, yawDeg: 135 },
+      { x: -10.0, z: 12.0, yawDeg: 135 },
+      { x: -12.0, z: 12.0, yawDeg: 135 },
+    ],
+    [
+      { x: -24.0, z: 24.0, yawDeg: 45 },
+      { x: -26.0, z: 24.0, yawDeg: 45 },
+      { x: -24.0, z: 26.0, yawDeg: 45 },
+      { x: -26.0, z: 26.0, yawDeg: 45 },
+    ],
+    [
+      { x: 10.0, z: -10.0, yawDeg: -135 },
+      { x: 12.0, z: -10.0, yawDeg: -135 },
+      { x: 10.0, z: -12.0, yawDeg: -135 },
+      { x: 12.0, z: -12.0, yawDeg: -135 },
+    ],
+    [
+      { x: -18.0, z: -18.0, yawDeg: 45 },
+      { x: -20.0, z: -20.0, yawDeg: 45 },
+      { x: -22.0, z: -22.0, yawDeg: 45 },
+      { x: -20.0, z: -24.0, yawDeg: 45 },
+    ],
+    [
+      { x: 18.0, z: 18.0, yawDeg: -45 },
+      { x: 20.0, z: 20.0, yawDeg: -45 },
+      { x: 22.0, z: 22.0, yawDeg: -45 },
+      { x: 22.0, z: 24.0, yawDeg: -45 },
+    ],
+  ];
+
   checkWalkable('playerStart', playerStart.x, playerStart.z);
+  squadStarts.forEach((sq, si) =>
+    sq.forEach((seat, mi) => checkWalkable(`squad_${si}_seat_${mi}`, seat.x, seat.z))
+  );
   for (const s of spawns) checkWalkable(`spawn:${s.kind}`, s.x, s.z);
   for (const c of chests) checkWalkable(`chest:${c.label}`, c.x, c.z);
   for (const sm of seams) checkWalkable(`seam:${sm.label}`, sm.x, sm.z);
@@ -666,8 +702,10 @@ async function main(): Promise<void> {
       ...(s.group !== undefined ? { group: s.group } : {}),
     })),
     raid: {
-      preset: 'test',
-      squad_starts: [[{ x: playerStart.x, z: playerStart.z, yaw_deg: playerStart.yawDeg }]],
+      preset: 'quick_raid',
+      squad_starts: squadStarts.map((sq) =>
+        sq.map((seat) => ({ x: seat.x, z: seat.z, yaw_deg: seat.yawDeg }))
+      ),
       seams: seams.map((s) => ({
         x: s.x,
         z: s.z,
@@ -702,7 +740,7 @@ async function main(): Promise<void> {
     structures,
     bounds: { minX: W_MIN, maxX: W_MAX, minZ: W_MIN, maxZ: W_MAX },
     playerStart,
-    squadStarts: [],
+    squadStarts,
     rooms,
     floorTiles: [],
     wallSegments,

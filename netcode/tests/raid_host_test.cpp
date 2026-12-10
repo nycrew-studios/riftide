@@ -364,7 +364,7 @@ InputRecord record_for(int actor, uint64_t tick, uint32_t commands) {
 TEST(RaidHost, ConfigComesFromNetJson) {
 	const RaidConfig c = raid_config();
 	EXPECT_EQ(c.input_margin_ticks, 2u);
-	EXPECT_EQ(c.late_max_ticks, 6u);
+	EXPECT_EQ(c.late_max_ticks, 12u);
 	EXPECT_EQ(c.load_timeout_s, 20u);
 	EXPECT_EQ(c.resync_after_ticks, 64u);
 	RaidConfig out;
@@ -506,8 +506,10 @@ TEST(RaidHost, ALateRecordLandsOnTheNextTickWithItsCommands) {
 
 TEST(RaidHost, ARecordSevenTicksLateLosesItsCommands) {
 	QuietRig rig;
+	const uint64_t too_late = rig.config.late_max_ticks + 1;
+	rig.run_until_host_at(too_late + 4);
 	const uint64_t s = rig.host.world().tick();
-	rig.a->send_inputs(s - 7, {record_for(0, s - 6, 1u << combat::CMD_LIGHT)}); // lands on s + 1: 7 late
+	rig.a->send_inputs(s - too_late, {record_for(0, s - too_late + 1, 1u << combat::CMD_LIGHT)}); // lands on s + 1: past late_max_ticks
 	rig.run_until_host_at(s + 1);
 	const auto &landed = rig.host.recording()[s + 1].inputs;
 	ASSERT_EQ(landed.size(), 1u);

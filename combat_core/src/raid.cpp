@@ -22,7 +22,7 @@ const char *const kRaidPlaceNames[PLACE_COUNT] = {"chest", "pile", "bag", "worn"
 constexpr int kRaidPlaceSize[PLACE_COUNT] = {kMaxChests, kMaxPiles, kMaxBagSlots, kWornSlots, kMaxBodies};
 const char *const kWornSlotNames[kWornSlots] = {"weapon", "head", "body", "hands", "feet", "utility_1", "utility_2", "utility_3", "utility_4"};
 const char *const kRaidOutcomeNames[] = {"running", "extracted", "died", "timed_out"};
-const char *const kSeamPhaseNames[] = {"dormant", "open", "shut"};
+const char *const kSeamPhaseNames[] = {"dormant", "open", "shut", "charging"};
 const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot"};
 const char *const kChannelEndNames[] = {"done", "hit", "moved", "command", "reach", "ko"};
 
@@ -105,7 +105,7 @@ int delver_body_from_name(std::string_view name) {
 }
 
 const char *seam_phase_name(int phase) {
-	return (phase >= SEAM_DORMANT && phase <= SEAM_SHUT) ? kSeamPhaseNames[phase] : "";
+	return (phase >= SEAM_DORMANT && phase <= SEAM_CHARGING) ? kSeamPhaseNames[phase] : "";
 }
 
 const char *item_refusal_name(int refusal) {

@@ -14,7 +14,7 @@ chmod +x deploy/start-online.sh deploy/drain-deploy.sh deploy/backup.sh deploy/l
 Then open:
 - `http://localhost:8080/` or `http://localhost:8080/?server=ws://localhost:8080/ws/lobby`
 
-Set `LOS_CULLING=0` only for local lockstep debug comparisons; `LOS_CULLING=1` is enabled by default in `start-online.sh`, Docker, and systemd so non-teammate enemies outside `World::line_clear()`, `~14m` hearing radius, and Vision Flares plus unopened chests / unsearched corpse inventories are redacted server-side (`docs/gdd.md` §8.3).
+**Playtest default (2026-12-10): `LOS_CULLING=0`** in `start-online.sh`, Docker, and systemd. Every client gets full snapshots and hash-checked lockstep, so there are no culling desyncs, but a modified client can see everyone (a wallhack is accepted while playtesting). Set `LOS_CULLING=1` before any public or competitive run so non-teammate enemies outside `World::line_clear()`, `~14m` hearing radius, and Vision Flares plus unopened chests / unsearched corpse inventories are redacted server-side (`docs/gdd.md` §8.3).
 
 ## Production HTTPS/WSS (Docker Compose + Caddy Auto-TLS)
 

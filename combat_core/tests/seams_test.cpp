@@ -94,12 +94,15 @@ TEST(Seams, TheNumbersComeFromRaidJson) {
 	const World w = seam_world({{"player", -1}}, "normal");
 	const SeamDef &d = seam_def(w);
 	EXPECT_EQ(d.channel_ticks, 300);
-	EXPECT_EQ(d.open_ticks, 1200);
+	EXPECT_EQ(d.charge_ticks, 3600);
+	EXPECT_EQ(d.open_ticks, 3600);
 	EXPECT_EQ(d.shut_ticks, 7200);
-	EXPECT_EQ(d.first_tear_tick, 18000);
+	EXPECT_EQ(d.first_tear_tick, 10800);
 	EXPECT_FLOAT_EQ(d.reach_m, 2.5f);
-	EXPECT_FLOAT_EQ(d.extract_radius_m, 1.5f);
+	EXPECT_FLOAT_EQ(d.extract_radius_m, 3.0f);
+	EXPECT_FLOAT_EQ(d.sound_m, 180.0f);
 	EXPECT_EQ(seam_def(seam_world({{"player", -1}}, "test")).first_tear_tick, 0) << "the test preset";
+	EXPECT_EQ(seam_def(seam_world({{"player", -1}}, "test")).charge_ticks, 0) << "legacy replay preset";
 }
 
 // Done when: a tear before first_tear_tick refuses early, and from it the channel starts. An override moves the
@@ -112,20 +115,20 @@ TEST(Seams, ATearBeforeFirstTearTickRefusesEarly) {
 	tear(w, P);
 	std::vector<Event> ev = step1(w);
 	EXPECT_EQ(refusal(ev, P), REFUSE_EARLY);
-	EXPECT_EQ(count(ev, EV_SEAM_CHANNEL), 0);
+	EXPECT_EQ(count(ev, EV_SEAM_CHARGE), 0);
 	EXPECT_EQ(w.raid_state().players[0].channel_seam, -1);
 	EXPECT_EQ(w.raid_state().seams[0].phase, SEAM_DORMANT);
 
 	step_to(w, 98);
 	tear(w, P); // tick 99
 	EXPECT_EQ(refusal(step1(w), P), REFUSE_EARLY);
-	tear(w, P); // tick 100: the first tearable tick
+	tear(w, P); // tick 100: the first tearable tick (2-stage triggers charging)
 	ev = step1(w);
 	EXPECT_EQ(refusal(ev, P), -1);
-	ASSERT_EQ(count(ev, EV_SEAM_CHANNEL, P), 1);
-	EXPECT_EQ(first(ev, EV_SEAM_CHANNEL, P)->value, 0);
-	EXPECT_EQ(w.raid_state().players[0].channel_seam, 0);
-	EXPECT_EQ(w.raid_state().players[0].channel_ticks, 1) << "the tear's tick is the channel's first";
+	ASSERT_EQ(count(ev, EV_SEAM_CHARGE, P), 1);
+	EXPECT_EQ(first(ev, EV_SEAM_CHARGE, P)->value, 0);
+	EXPECT_EQ(w.raid_state().seams[0].phase, SEAM_CHARGING);
+	EXPECT_EQ(w.raid_state().seams[0].ticks_left, seam_def(w).charge_ticks);
 }
 
 // The other refusals: out of reach, KO'd, not a player, the actor already tearing one.
@@ -503,4 +506,81 @@ TEST(Seams, ChannelInterruptsData) {
 	ASSERT_TRUE(w.load_raid(preset_list.dump(), err)) << err;
 	ASSERT_TRUE(w.load_arena(seam_level("test").dump(), err)) << err;
 	EXPECT_EQ(w.raid_data().rules.channel_interrupts, 1u << CMD_JUMP);
+}
+
+TEST(Seams, TwoStageTriggerChargeStabilizeAndGroupExtract) {
+	World w = seam_world({{"player", 1}, {"player", 1}, {"player", 2}}, "quick_raid",
+			R"({"raid": {"seam": {"charge_ticks": 60, "open_ticks": 120, "channel_ticks": 20, "shut_ticks": 50}}})");
+	constexpr int P3 = 2;
+	const SeamDef &d = seam_def(w);
+	ASSERT_EQ(d.charge_ticks, 60);
+	ASSERT_FLOAT_EQ(d.extract_radius_m, 3.0f);
+	place(w, P, 0, 1.0f);
+	place(w, P2, -2.5f, 0); // inside 3.0m circle
+	place(w, P3, 3.5f, 0);  // outside 3.0m circle
+
+	// Stage 1: Triggering dormant portal immediately starts charging (emits EV_SEAM_CHARGE) and frees player to move.
+	tear(w, P);
+	std::vector<Event> ev = step1(w);
+	EXPECT_EQ(refusal(ev, P), -1);
+	EXPECT_EQ(count(ev, EV_SEAM_CHARGE, P), 1);
+	EXPECT_EQ(w.raid_state().seams[0].phase, SEAM_CHARGING);
+	EXPECT_EQ(w.raid_state().seams[0].ticks_left, d.charge_ticks);
+	EXPECT_EQ(w.raid_state().players[0].channel_seam, -1);
+
+	// Second tear while charging refuses busy.
+	tear(w, P2);
+	EXPECT_EQ(refusal(step1(w), P2), REFUSE_BUSY);
+
+	// Moving away while charging does NOT cancel charge; after 60 ticks total portal stabilizes to SEAM_OPEN.
+	hold(w, P, 1, 0);
+	ev = step_to(w, 61);
+	EXPECT_EQ(count(ev, EV_SEAM_OPEN), 1);
+	EXPECT_EQ(w.raid_state().seams[0].phase, SEAM_OPEN);
+	EXPECT_EQ(count(ev, EV_EXTRACT), 0) << "standing in circle must wait for the 5s touch channel";
+
+	// Down P2 inside circle; P returns and starts 5s extraction channel.
+	hold(w, P, 0, 0);
+	place(w, P, 0, 1.5f);
+	{
+		State s = w.snapshot();
+		w.restore(s);
+	}
+	tear(w, P);
+	ev = step1(w);
+	EXPECT_EQ(count(ev, EV_SEAM_CHANNEL, P), 1);
+
+	ev = step_to(w, w.tick() + d.channel_ticks - 1);
+	EXPECT_EQ(count(ev, EV_EXTRACT), 2) << "P and P2 inside 3.0m circle extract together";
+	EXPECT_EQ(w.raid_state().players[0].outcome, RAID_EXTRACTED);
+	EXPECT_EQ(w.raid_state().players[1].outcome, RAID_EXTRACTED);
+	EXPECT_EQ(w.raid_state().players[2].outcome, RAID_RUNNING) << "P3 at 3.5m is outside circle";
+	EXPECT_EQ(w.raid_state().seams[0].phase, SEAM_SHUT);
+}
+
+TEST(Seams, TwoStageFinalChannelInterruptLeavesPortalStabilized) {
+	World w = seam_world({{"player", 1}, {"player", 2}}, "quick_raid",
+			R"({"raid": {"seam": {"charge_ticks": 10, "open_ticks": 100, "channel_ticks": 20}}})");
+	place(w, P, 0, 1.5f);
+	place(w, P2, 0, -1.5f);
+	tear(w, P);
+	step1(w);
+	step_to(w, w.tick() + 10);
+	ASSERT_EQ(w.raid_state().seams[0].phase, SEAM_OPEN);
+
+	tear(w, P);
+	ASSERT_EQ(count(step1(w), EV_SEAM_CHANNEL, P), 1);
+	steps(w, 5);
+	hold(w, P, 1, 0); // interrupt by moving
+	std::vector<Event> ev = step1(w);
+	ASSERT_EQ(count(ev, EV_SEAM_CHANNEL_END, P), 1);
+	EXPECT_EQ(first(ev, EV_SEAM_CHANNEL_END, P)->detail, CHANNEL_MOVED);
+	EXPECT_EQ(w.raid_state().seams[0].phase, SEAM_OPEN) << "stabilized portal stays open for retry";
+
+	// Enemy P2 can now touch and extract self
+	tear(w, P2);
+	ASSERT_EQ(count(step1(w), EV_SEAM_CHANNEL, P2), 1);
+	ev = step_to(w, w.tick() + 19);
+	EXPECT_EQ(w.raid_state().players[1].outcome, RAID_EXTRACTED);
+	EXPECT_EQ(w.raid_state().seams[0].phase, SEAM_SHUT);
 }

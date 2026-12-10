@@ -9,28 +9,24 @@ namespace {
 // Its own suite name: the rig sits in an anonymous namespace, so each file has its own Saves class.
 struct SaveSkills : Saves {};
 
-// skills_v2 P3b (docs/research/skill-loadout.md 9): a fresh save locks no base move (light_3 and backstep_slash were
-// in nodes before schema 2) and locks every active it has not learned and every parked move; a bound node it has not
-// learned leaves its slot empty.
+// Epic 12 Fixed Level-1 MOBA Kits: a fresh save with an empty skill bar omits `skill_bar` (so Q/E/R bind the class's
+// default Level-1 active moves cleanly), locks parked moves only, and leaves base and Q/E/R active moves unlocked.
 TEST_F(SaveSkills, AFreshSaveLocksItsActivesAndParkedMovesNeverItsBaseMoves) {
 	FileSaveStore saves = store(rules);
 	saves.open("ana");
-	json ana = read("ana");
-	ana["skill_bar"] = json::array({"leaping_strike", "", "", "", ""});
-	write("ana", ana);
 	const json loadout = roster_loadout(saves);
 	ASSERT_TRUE(loadout.contains("locks")) << loadout.dump();
 	const std::vector<std::string> locks = loadout["locks"].get<std::vector<std::string>>();
 	const auto locked = [&locks](const char *move) {
 		return std::find(locks.begin(), locks.end(), move) != locks.end();
 	};
-	EXPECT_TRUE(locked("gap_closer")) << "Leaping Strike's move, not learned";
+	EXPECT_FALSE(loadout.contains("skill_bar")) << "empty skill_bar is omitted so Fixed Level-1 Q/E/R stay active";
+	EXPECT_FALSE(locked("gap_closer")) << "Level-1 Q skill stays unlocked in online raids";
 	EXPECT_TRUE(locked("zzz_sw_wave")) << "a parked move";
 	EXPECT_FALSE(locked("light_3")) << "a base move";
 	EXPECT_FALSE(locked("backstep_slash")) << "a base move";
 	EXPECT_FALSE(locked("light_1")) << "a base move";
-	EXPECT_EQ(loadout["skill_bar"], json::array({"", "", "", "", ""})) << "the only bound skill is locked: an empty bar";
-	EXPECT_EQ(press_first_slot(loadout), -1) << "an empty bar: Q starts nothing (a bar actor, as offline)";
+	EXPECT_NE(press_first_slot(loadout), -1) << "Fixed Level-1 Q starts gap_closer cleanly";
 }
 
 // #1575: the same save with leaping_strike learned binds its move, gap_closer, and leaves it unlocked.

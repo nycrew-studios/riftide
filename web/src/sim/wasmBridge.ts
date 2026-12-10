@@ -20,6 +20,7 @@ import {
   type HeroInventoryInfo,
   type NetOutboundFrame,
   type NetRaidStatus,
+  type NetTeamPing,
   type PlayerClassId,
   type PlayerRosterEntry,
   type ProjectileSnapshot,
@@ -45,6 +46,7 @@ interface CombatCoreModule {
   _cc_load_level(arenaPtr: number): number;
   _cc_start_raid(classPtr: number, seed: number): number;
   _cc_start_raid_ex(classPtr: number, seed: number, botsPtr: number): number;
+  _cc_start_raid_with_loadout(classPtr: number, seed: number, botsPtr: number, loadoutPtr: number): number;
   _cc_set_input_and_step(
     heroId: number,
     moveX: number,
@@ -144,6 +146,8 @@ interface CombatCoreModule {
     count: number
   ): number;
   _cc_net_raid_status_json(): number;
+  _cc_net_raid_team_ping(xM: number, zM: number): number;
+  _cc_net_raid_team_pings_json(): number;
 }
 
 type ModuleFactory = (opts?: Record<string, unknown>) => Promise<CombatCoreModule>;
@@ -306,6 +310,25 @@ class WasmSimBridge implements SimBridge {
     });
     if (heroId < 0) {
       throw new Error(`cc_start_raid("${classKind}") failed: ${this.lastError()}`);
+    }
+    return heroId;
+  }
+
+  startRaidWithLoadout(
+    classKind: PlayerClassId,
+    seed = 1337,
+    bots: BotSpawnSpec[] = [],
+    loadoutJson = ''
+  ): number {
+    const heroId = this.withCString(classKind, (classPtr) =>
+      this.withCString(bots.length > 0 ? JSON.stringify(bots) : '', (botsPtr) =>
+        this.withCString(loadoutJson, (loadoutPtr) =>
+          this.mod._cc_start_raid_with_loadout(classPtr, seed >>> 0, botsPtr, loadoutPtr)
+        )
+      )
+    );
+    if (heroId < 0) {
+      throw new Error(`cc_start_raid_with_loadout("${classKind}") failed: ${this.lastError()}`);
     }
     return heroId;
   }
@@ -824,6 +847,15 @@ class WasmSimBridge implements SimBridge {
   netRaidStatus(): NetRaidStatus {
     const text = this.mod.UTF8ToString(this.mod._cc_net_raid_status_json());
     return JSON.parse(text) as NetRaidStatus;
+  }
+
+  netRaidTeamPing(x: number, z: number): boolean {
+    return this.mod._cc_net_raid_team_ping(x, z) !== 0;
+  }
+
+  netRaidTakeTeamPings(): NetTeamPing[] {
+    const text = this.mod.UTF8ToString(this.mod._cc_net_raid_team_pings_json());
+    return JSON.parse(text) as NetTeamPing[];
   }
 }
 

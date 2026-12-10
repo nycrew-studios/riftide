@@ -89,6 +89,20 @@ bool ClientSession::quit() {
 	return true;
 }
 
+bool ClientSession::send_team_ping(int32_t x_dm, int32_t z_dm) {
+	ByteWriter w;
+	if (!joined_ || dropped_ || !encode_team_ping_request(TeamPing{-1, x_dm, z_dm}, w)) {
+		return false;
+	}
+	return send(kChannelReliable, w.data());
+}
+
+std::vector<TeamPing> ClientSession::take_team_pings() {
+	std::vector<TeamPing> out;
+	out.swap(team_pings_);
+	return out;
+}
+
 bool ClientSession::loaded() {
 	if (!ready_ || loaded_sent_) {
 		return false;
@@ -122,7 +136,7 @@ int ClientSession::advance(const LocalInput &input) {
 		stamp(input, present_, false);
 	} else if (steps == 1) {
 		stamp(input, present_, true);
-	} else if (present_ > 0) { // a skipped or stalled frame: its commands go on the next tick stamped
+	} else if (present_ > 0 && !is_dead_spectator()) { // a skipped or stalled frame: its commands go on the next tick stamped
 		carried_commands_ |= input.commands;
 		carried_action_ = input.raid_action ? input.raid_action : carried_action_;
 	}
@@ -156,12 +170,28 @@ int ClientSession::advance(const LocalInput &input) {
 	stats_.lead_ticks = static_cast<int64_t>(present_) - static_cast<int64_t>(newest_confirmed_ + clock_rtt_ticks() / 2);
 	stats_.window_ticks = present_ > confirmed_tick() ? present_ - confirmed_tick() : 0;
 	stats_.mismatches = counters_.mismatches;
-	sink_.deliver(SinkFrame{final_events, predicted, confirmed_tick(), present_, predicted_->state()});
+	sink_.deliver(SinkFrame{final_events, predicted, confirmed_tick(), present_, predicted_->state(), snapshot_skipped_through_});
+	snapshot_skipped_through_ = 0;
 	return steps;
+}
+
+bool ClientSession::is_dead_spectator() const {
+	return ready_ && confirmed_ && hello_.player_slot >= 0 && hello_.player_slot < combat::kMaxPlayers &&
+			confirmed_->raid_state().players[hello_.player_slot].outcome == combat::RAID_DIED;
 }
 
 int ClientSession::steer() {
 	const uint64_t confirmed = confirmed_tick();
+	if (is_dead_spectator()) {
+		// Dead spectators drain any existing lead monotonically, then lock 1:1 to confirmed server ticks.
+		if (present_ < confirmed) {
+			present_ = confirmed;
+		}
+		stalled_ = false;
+		shed_until_ = 0;
+		next_shed_ = confirmed;
+		return 0;
+	}
 	if (present_ <= confirmed) { // the first tick packet, or a snapshot at or past the present: start over
 		if (newest_confirmed_ == 0) {
 			return 0;
@@ -311,6 +341,18 @@ void ClientSession::on_packet(const NetEvent &event) {
 		on_joined(r);
 	} else if (id == MessageId::kSnapshot && joined_) {
 		on_snapshot(r);
+	} else if (id == MessageId::kResult && joined_) {
+		// Server result packets arrive on lobby/close; ignore cleanly if also seen on raid WS.
+	} else if (id == MessageId::kTeamPing && joined_) {
+		TeamPing ping;
+		if (!decode_team_ping_relay(r, ping)) {
+			++counters_.bad_packets;
+		} else {
+			if (team_pings_.size() >= kMaxQueuedTeamPings) {
+				team_pings_.erase(team_pings_.begin());
+			}
+			team_pings_.push_back(ping);
+		}
 	} else {
 		++counters_.bad_packets;
 	}
@@ -336,6 +378,9 @@ void ClientSession::on_joined(ByteReader &r) {
 	confirmed_ = std::move(confirmed);
 	predicted_ = std::move(predicted);
 	joined_ = true;
+	predicted_dirty_ = true;
+	pred_tick_num_.fill(0);
+	pred_tick_hash_.fill(0);
 }
 
 void ClientSession::on_snapshot(ByteReader &r) {
@@ -391,6 +436,9 @@ void ClientSession::on_snapshot(ByteReader &r) {
 		w->archer_restore(*archer); // #1019: and every archer's camouflage and precision
 		w->wander_restore(*wander);
 	}
+	if (ready_) { // mid-raid: ticks up to this one are replaced, never stepped (desync review H3)
+		snapshot_skipped_through_ = std::max(snapshot_skipped_through_, state->tick);
+	}
 	if (!ready_) { // the join's snapshot: the game builds the floor before its loaded (#890)
 		transport_.set_timeout_ms(host_, kLoadingTimeoutMs);
 	}
@@ -398,6 +446,9 @@ void ClientSession::on_snapshot(ByteReader &r) {
 	resync_.reset();
 	newest_confirmed_ = std::max(newest_confirmed_, state->tick);
 	++counters_.snapshots;
+	predicted_dirty_ = true;
+	pred_tick_num_.fill(0);
+	pred_tick_hash_.fill(0);
 }
 
 void ClientSession::file(const TickPacket &p) {
@@ -441,17 +492,41 @@ void ClientSession::file(const TickPacket &p) {
 			s.hash = p.hash;
 		}
 	}
+	const uint64_t pred_tick = predicted_->tick();
+	for (uint64_t t = first; t <= last; ++t) {
+		if (fresh[t - first] && t <= pred_tick) {
+			const uint64_t idx = t % kRecordRing;
+			if (pred_tick_num_[idx] != t || pred_tick_hash_[idx] != tick_digest_for(t)) {
+				predicted_dirty_ = true;
+				break;
+			}
+		}
+	}
 	for (const InputRecord &in : p.early) {
 		if (in.tick <= lo || in.tick > hi) {
 			++counters_.stale_records;
 		} else if (TickSlot &s = slot(in.tick); !s.complete) {
+			const auto prev = s.early.find(in.actor);
+			const bool changed = (prev == s.early.end()) || !(prev->second == in);
 			s.early[in.actor] = in;
+			if (changed && in.tick <= pred_tick) {
+				predicted_dirty_ = true;
+			}
 		}
 	}
 }
 
 void ClientSession::step_confirmed(std::vector<combat::Event> &final_events) {
+	const uint64_t pred_tick = predicted_->tick();
 	for (const TickSlot *s = find(confirmed_tick() + 1); s && s->complete; s = find(confirmed_tick() + 1)) {
+		const uint64_t t = confirmed_tick() + 1;
+		if (t <= pred_tick) {
+			const uint64_t idx = t % kRecordRing;
+			const uint64_t dig = tick_digest(t, s, nullptr);
+			if (pred_tick_num_[idx] != t || pred_tick_hash_[idx] != dig) {
+				predicted_dirty_ = true;
+			}
+		}
 		for (const WorldRecord &w : s->world) {
 			apply(*confirmed_, w); // a refusal is the host's too: the same world refuses the same record
 		}
@@ -530,6 +605,12 @@ void ClientSession::stamp(const LocalInput &input, uint64_t tick, bool with_comm
 		carried_commands_ = 0;
 		carried_action_.reset();
 	}
+	if (r.tick <= predicted_->tick()) {
+		const auto prev = history_.find(r.tick);
+		if (prev == history_.end() || !(prev->second == r)) {
+			predicted_dirty_ = true;
+		}
+	}
 	history_[r.tick] = r;
 	while (history_.size() > kRecordRing) {
 		history_.erase(history_.begin());
@@ -554,7 +635,157 @@ void ClientSession::send_inputs() {
 	}
 }
 
+namespace {
+
+inline uint64_t fnv_mix_u64(uint64_t h, uint64_t v) {
+	for (int i = 0; i < 8; ++i) {
+		h ^= static_cast<uint8_t>(v & 0xFFu);
+		h *= 1099511628211ull;
+		v >>= 8;
+	}
+	return h;
+}
+
+inline uint64_t fnv_mix_bytes(uint64_t h, const void *data, size_t n) {
+	const auto *p = static_cast<const uint8_t *>(data);
+	for (size_t i = 0; i < n; ++i) {
+		h ^= p[i];
+		h *= 1099511628211ull;
+	}
+	return h;
+}
+
+uint64_t mix_input_record(uint64_t h, const InputRecord &r) {
+	h = fnv_mix_u64(h, r.tick);
+	h = fnv_mix_u64(h, static_cast<uint64_t>(r.actor));
+	h = fnv_mix_u64(h, static_cast<uint64_t>(static_cast<uint8_t>(r.move_x)));
+	h = fnv_mix_u64(h, static_cast<uint64_t>(static_cast<uint8_t>(r.move_z)));
+	h = fnv_mix_u64(h, r.yaw);
+	h = fnv_mix_u64(h, static_cast<uint64_t>(static_cast<uint16_t>(r.pitch)));
+	h = fnv_mix_u64(h, r.has_aim_yaw ? 1u : 0u);
+	h = fnv_mix_u64(h, r.aim_yaw);
+	h = fnv_mix_u64(h, r.commands);
+	h = fnv_mix_u64(h, r.has_raid_action ? 1u : 0u);
+	if (r.has_raid_action) {
+		h = fnv_mix_u64(h, static_cast<uint64_t>(r.raid_action.op));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(r.raid_action.place));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(r.raid_action.index));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(r.raid_action.slot));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(r.raid_action.seam));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(r.raid_action.count));
+	}
+	return h;
+}
+
+uint64_t mix_world_record(uint64_t h, const WorldRecord &w) {
+	h = fnv_mix_u64(h, 0x9e3779b97f4a7c15ull);
+	h = fnv_mix_u64(h, w.tick);
+	h = fnv_mix_u64(h, static_cast<uint64_t>(w.type));
+	h = fnv_mix_u64(h, static_cast<uint64_t>(w.kind));
+	h = fnv_mix_u64(h, static_cast<uint64_t>(w.actor));
+	if (w.type == combat::WCMD_SPAWN) {
+		h = fnv_mix_bytes(h, &w.spawn.x, sizeof(w.spawn.x));
+		h = fnv_mix_bytes(h, &w.spawn.z, sizeof(w.spawn.z));
+		h = fnv_mix_bytes(h, &w.spawn.yaw_deg, sizeof(w.spawn.yaw_deg));
+		h = fnv_mix_u64(h, static_cast<uint64_t>(w.spawn.team));
+		h = fnv_mix_bytes(h, w.spawn.kind.data(), w.spawn.kind.size());
+	}
+	return h;
+}
+
+} // namespace
+
+uint64_t ClientSession::tick_digest(uint64_t t, const TickSlot *s, const InputRecord *local) const {
+	uint64_t h = 14695981039346656037ull;
+	h = fnv_mix_u64(h, t);
+	if (s && s->complete) {
+		for (const WorldRecord &w : s->world) {
+			h = mix_world_record(h, w);
+		}
+		for (const InputRecord &in : s->inputs) {
+			h = mix_input_record(h, in);
+		}
+		return h;
+	}
+	if (s) {
+		for (const auto &[actor, in] : s->early) {
+			if (local && actor > hello_.actor) {
+				h = mix_input_record(h, *local);
+				local = nullptr;
+			}
+			h = mix_input_record(h, in);
+		}
+	}
+	if (local) {
+		h = mix_input_record(h, *local);
+	}
+	return h;
+}
+
+uint64_t ClientSession::tick_digest_for(uint64_t t) const {
+	const TickSlot *s = find(t);
+	if (s && s->complete) {
+		return tick_digest(t, s, nullptr);
+	}
+	const auto own = history_.find(t);
+	const InputRecord *local = own != history_.end() && !(s && s->early.count(hello_.actor) > 0)
+			? &own->second
+			: nullptr;
+	return tick_digest(t, s, local);
+}
+
 void ClientSession::step_predicted(std::vector<combat::Event> &predicted) {
+	const uint64_t last = std::min(present_, confirmed_tick() + kRecordRing); // no records or history past the ring
+	if (!predicted_dirty_ && predicted_->tick() >= confirmed_tick() && predicted_->tick() <= last) {
+		corrections_.clear();
+		for (uint64_t t = predicted_->tick() + 1; t <= last; ++t) {
+			const TickSlot *s = find(t);
+			uint64_t dig = 0;
+			if (s && s->complete) {
+				for (const WorldRecord &w : s->world) {
+					apply(*predicted_, w);
+				}
+				for (const InputRecord &in : s->inputs) {
+					apply(*predicted_, in);
+				}
+				dig = tick_digest(t, s, nullptr);
+			} else {
+				const auto own = history_.find(t);
+				const InputRecord *local = own != history_.end() && !(s && s->early.count(hello_.actor) > 0)
+						? &own->second
+						: nullptr;
+				dig = tick_digest(t, s, local);
+				if (s) {
+					for (const auto &[actor, in] : s->early) {
+						if (local && actor > hello_.actor) {
+							apply(*predicted_, *local);
+							local = nullptr;
+						}
+						apply(*predicted_, in);
+					}
+				}
+				if (local) {
+					apply(*predicted_, *local);
+				}
+			}
+			if (!predicted_->step()) {
+				predicted_dirty_ = true;
+				break;
+			}
+			const uint64_t idx = t % kRecordRing;
+			pred_tick_num_[idx] = t;
+			pred_tick_hash_[idx] = dig;
+			const std::vector<combat::Event> events = predicted_->drain_events();
+			predicted.insert(predicted.end(), events.begin(), events.end());
+			++counters_.predicted_steps;
+		}
+		if (!predicted_dirty_) {
+			keep_drawn(predicted_->state());
+			return;
+		}
+	}
+
+	corrections_.clear();
 	predicted_->clear_pending();
 	predicted_->restore(confirmed_->state());
 	if (const auto *storeys = active_storeys(*confirmed_)) {
@@ -571,12 +802,12 @@ void ClientSession::step_predicted(std::vector<combat::Event> &predicted) {
 	predicted_->bots_restore(confirmed_->bots_state()); // #1019: a bot's brain re-predicts from the confirmed one
 	predicted_->archer_restore(confirmed_->archer_state());
 	predicted_->wander_restore(confirmed_->wander_state());
-	if (drawn_tick_ != 0 && predicted_->tick() == drawn_tick_) {
+	if (drawn_tick_ != 0 && predicted_->tick() == drawn_tick_ && !is_dead_spectator()) {
 		measure(predicted_->state());
 	}
-	const uint64_t last = std::min(present_, confirmed_tick() + kRecordRing); // no records or history past the ring
 	for (uint64_t t = confirmed_tick() + 1; t <= last; ++t) {
 		const TickSlot *s = find(t);
+		uint64_t dig = 0;
 		if (s && s->complete) { // the host's word on every actor (past a gap the confirmed world waits at)
 			for (const WorldRecord &w : s->world) {
 				apply(*predicted_, w);
@@ -584,11 +815,13 @@ void ClientSession::step_predicted(std::vector<combat::Event> &predicted) {
 			for (const InputRecord &in : s->inputs) {
 				apply(*predicted_, in);
 			}
+			dig = tick_digest(t, s, nullptr);
 		} else { // the early records by actor, the local history in its place where the host has none
 			const auto own = history_.find(t);
 			const InputRecord *local = own != history_.end() && !(s && s->early.count(hello_.actor) > 0)
 					? &own->second
 					: nullptr;
+			dig = tick_digest(t, s, local);
 			if (s) {
 				for (const auto &[actor, in] : s->early) {
 					if (local && actor > hello_.actor) {
@@ -605,6 +838,9 @@ void ClientSession::step_predicted(std::vector<combat::Event> &predicted) {
 		if (!predicted_->step()) {
 			break;
 		}
+		const uint64_t idx = t % kRecordRing;
+		pred_tick_num_[idx] = t;
+		pred_tick_hash_[idx] = dig;
 		const std::vector<combat::Event> events = predicted_->drain_events();
 		predicted.insert(predicted.end(), events.begin(), events.end());
 		++counters_.predicted_steps;
@@ -612,6 +848,7 @@ void ClientSession::step_predicted(std::vector<combat::Event> &predicted) {
 			measure(predicted_->state());
 		}
 	}
+	predicted_dirty_ = false;
 	keep_drawn(predicted_->state());
 }
 

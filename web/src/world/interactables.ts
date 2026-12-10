@@ -306,30 +306,42 @@ export function buildInteractables(
         const live = seams?.find((item) => item.index === i);
         const state = live ? live.state : SEAM_STATE.DORMANT;
         const progress = live ? live.channelProgress : 0;
+        const radiusScale = (live?.extractRadiusM ?? 1.5) / 1.5;
 
         let spinSpeed = 0.85;
         let bobY = 1.22 + Math.sin(elapsed * 2.2 + i * 1.5) * 0.14;
         let crystalScale = 0.92;
-        let ringScale = 0.96 + Math.sin(elapsed * 2.0 + i) * 0.04;
+        let ringScale = (0.96 + Math.sin(elapsed * 2.0 + i) * 0.04) * radiusScale;
         let beamScaleXZ = 0.52;
         let beamScaleY = 0.45;
         let mainHex: string = PALETTE.tearEmerald;
         let beamHex: string = PALETTE.tearCyan;
 
-        if (state === SEAM_STATE.CHANNELING) {
+        if (state === SEAM_STATE.CHARGING) {
+          const chTotal = live?.chargeTicksTotal ?? 0;
+          const chProg = chTotal > 0 ? Math.max(0, Math.min(1, 1 - (live?.chargeTicksLeft ?? 0) / chTotal)) : 0.5;
+          spinSpeed = 2.4 + chProg * 3.0;
+          bobY = 1.48 + chProg * 0.35 + Math.sin(elapsed * 7.5 + i) * 0.12;
+          crystalScale = 1.12 + chProg * 0.25;
+          ringScale = (0.92 + Math.sin(elapsed * 7.5) * 0.08) * radiusScale;
+          beamScaleXZ = 0.95 + chProg * 0.55;
+          beamScaleY = 1.65 + chProg * 1.15 + Math.sin(elapsed * 7.0) * 0.2;
+          mainHex = '#ff9f43';
+          beamHex = '#ff6b4a';
+        } else if (state === SEAM_STATE.CHANNELING) {
           spinSpeed = 2.6 + progress * 3.5;
           bobY = 1.35 + progress * 0.45 + Math.sin(elapsed * 9.0) * 0.08;
           crystalScale = 1.05 + progress * 0.25;
-          ringScale = 0.94 + Math.sin(elapsed * 10.0) * 0.08;
-          beamScaleXZ = 0.72 + progress * 0.45;
-          beamScaleY = 0.75 + progress * 0.65;
-          mainHex = PALETTE.tearChannel;
-          beamHex = PALETTE.tearChannel;
+          ringScale = (0.94 + Math.sin(elapsed * 10.0) * 0.08) * radiusScale;
+          beamScaleXZ = 0.85 + progress * 0.55;
+          beamScaleY = 1.6 + progress * 1.0;
+          mainHex = '#fff1a8';
+          beamHex = '#ffe082';
         } else if (state === SEAM_STATE.OPEN) {
           spinSpeed = 4.2;
           bobY = 1.65 + Math.sin(elapsed * 4.5 + i) * 0.16;
           crystalScale = 1.28;
-          ringScale = 1.0 + Math.sin(elapsed * 6.0) * 0.06;
+          ringScale = (1.0 + Math.sin(elapsed * 5.0) * 0.05) * radiusScale;
           beamScaleXZ = 1.25;
           beamScaleY = 1.35;
           mainHex = PALETTE.tearCyan;
@@ -338,7 +350,7 @@ export function buildInteractables(
           spinSpeed = 0.15;
           bobY = 0.72;
           crystalScale = 0.58;
-          ringScale = 0.72;
+          ringScale = 0.72 * radiusScale;
           beamScaleXZ = 0.001;
           beamScaleY = 0.001;
           mainHex = PALETTE.tearShut;

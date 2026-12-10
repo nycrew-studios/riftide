@@ -483,4 +483,262 @@ TEST(LosCulling, RedactsUnsearchedPlayerCorpseHeldUntilOpenedWithinReach) {
 			<< "corpse held[] must reveal once opened within loot_reach_m";
 }
 
+TEST(LosCulling, DeadSpectatorInheritsLivingTeammateVisibility) {
+	combat::World world;
+	std::string err;
+	ASSERT_TRUE(load_raid_world(world, pose_texts(), culling_level_json(), 19, err)) << err;
+
+	const int dead_viewer = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-18.0f, 18.0f, 0});
+	const int living_mate = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-15.0f, -42.0f, 0});
+	const int visible_enemy = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{-15.0f, -54.0f, 0});
+	const int hidden_enemy = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{18.0f, -20.0f, 0});
+	ASSERT_EQ(dead_viewer, 0);
+	ASSERT_EQ(living_mate, 1);
+	ASSERT_EQ(visible_enemy, 2);
+	ASSERT_EQ(hidden_enemy, 3);
+
+	ASSERT_TRUE(world.despawn(dead_viewer));
+	ASSERT_TRUE(world.step());
+
+	LosCullingConfig cfg;
+	PeerVisibility vis;
+	compute_peer_visibility(world, dead_viewer, cfg, vis, 1);
+
+	EXPECT_TRUE(vis.actors.test(living_mate));
+	EXPECT_TRUE(vis.actors.test(visible_enemy))
+			<< "dead spectator must inherit living squadmate's LOS onto nearby enemy";
+	EXPECT_FALSE(vis.actors.test(hidden_enemy))
+			<< "enemy hidden from living squadmate must stay culled for dead spectator";
+
+	combat::State st = world.state();
+	combat::RaidState rs = world.raid_state();
+	combat::DownState ds = world.down_state();
+	combat::DropsState dr = world.drops_state();
+	combat::SearchState se = world.search_state();
+	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se);
+	EXPECT_EQ(st.actors[visible_enemy].active, 1);
+	EXPECT_EQ(st.actors[hidden_enemy].active, 0);
+}
+
+TEST(LosCulling, PortalActivationBroadcastsChargingSnapshotAcrossWalls) {
+	std::string level = culling_level_json();
+	const std::string needle = "\"preset\": \"test\"";
+	const size_t pos = level.find(needle);
+	ASSERT_NE(pos, std::string::npos);
+	level.replace(pos, needle.size(), "\"preset\": \"quick_raid\"");
+
+	Roster roster;
+	roster.raid_id = 93;
+	roster.seed = 47;
+	roster.level = level;
+	roster.texts = pose_texts();
+	// Ana stands beside seam 1 at (0, 20); Bo stands behind the solid wall at (-18, -42), out of LOS & >14m away.
+	roster.players.push_back({"ana", 1, 101, {}, combat::SpawnSpot{0.0f, 18.5f, 0}});
+	roster.players.push_back({"bo", 2, 202, {}, combat::SpawnSpot{-18.0f, -42.0f, 0}});
+
+	VirtualClock clock;
+	LoopNetwork net_loop(clock);
+	std::unique_ptr<LoopTransport> server_wire = net_loop.endpoint();
+	RaidConfig cfg = base_raid_config();
+	cfg.los_culling = true;
+	RaidHost host(*server_wire, cfg);
+	ASSERT_TRUE(server_wire->listen(7422));
+	std::string err;
+	ASSERT_TRUE(host.start(roster, err)) << err;
+
+	auto ana_ptr = std::make_unique<CulledTestClient>();
+	ana_ptr->wire = net_loop.endpoint();
+	ana_ptr->ticket = 101;
+	auto bo_ptr = std::make_unique<CulledTestClient>();
+	bo_ptr->wire = net_loop.endpoint();
+	bo_ptr->ticket = 202;
+	CulledTestClient &ana = *ana_ptr;
+	CulledTestClient &bo = *bo_ptr;
+	ana.peer = ana.wire->connect("loop", 7422);
+	bo.peer = bo.wire->connect("loop", 7422);
+	ASSERT_NE(ana.peer, kNoPeer);
+	ASSERT_NE(bo.peer, kNoPeer);
+
+	for (int i = 0; i < 10 && (!ana.has_snapshot || !bo.has_snapshot); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(ana.joined && ana.has_snapshot);
+	ASSERT_TRUE(bo.joined && bo.has_snapshot);
+
+	ana.send_loaded();
+	bo.send_loaded();
+	for (int i = 0; i < 10 && !host.stepping(); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(host.stepping());
+	EXPECT_EQ(bo.raid.seams[1].phase, combat::SEAM_DORMANT);
+	EXPECT_EQ(bo.state.actors[0].active, 0) << "Ana must start occluded from Bo behind the wall";
+
+	const uint64_t bo_snaps_before = bo.snapshots;
+	InputRecord tear_cmd;
+	tear_cmd.tick = host.world().tick() + 1;
+	tear_cmd.actor = 0;
+	tear_cmd.has_raid_action = true;
+	tear_cmd.raid_action.op = combat::RAID_TEAR;
+	tear_cmd.raid_action.place = combat::PLACE_NONE;
+	tear_cmd.raid_action.seam = 1;
+	ana.send_input(host.world().tick(), tear_cmd);
+
+	for (int i = 0; i < 10 && bo.snapshots == bo_snaps_before; ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	EXPECT_GT(bo.snapshots, bo_snaps_before) << "Bo must receive urgent snapshot when portal begins charging";
+	EXPECT_EQ(bo.raid.seams[1].phase, combat::SEAM_CHARGING);
+	EXPECT_EQ(bo.state.actors[0].active, 0) << "Ana must remain occluded even as seam 1 phase broadcasts";
+}
+
+// Desync review C4/C3: in culled mode the hash is off, so a client's drift (a ghost left running on latched
+// inputs, a refused teammate take, a spawn in another slot) only ends when a snapshot lands. Peers that ack every
+// tick never fall resync_after_ticks behind, so the host must still send each one a redacted snapshot at a steady
+// cadence (about once a second).
+TEST(LosCulling, AnAckingCulledPeerStillGetsAResyncSnapshotEverySecond) {
+	Roster roster;
+	roster.raid_id = 94;
+	roster.seed = 53;
+	roster.level = culling_level_json();
+	roster.texts = pose_texts();
+	roster.players.push_back({"ana", 1, 101, {}, combat::SpawnSpot{-14, -15.5f, 0}});
+	roster.players.push_back({"bo", 2, 202, {}, combat::SpawnSpot{-15, -42, 0}});
+
+	VirtualClock clock;
+	LoopNetwork net_loop(clock);
+	std::unique_ptr<LoopTransport> server_wire = net_loop.endpoint();
+	RaidConfig cfg = base_raid_config();
+	cfg.los_culling = true;
+	RaidHost host(*server_wire, cfg);
+	ASSERT_TRUE(server_wire->listen(7423));
+	std::string err;
+	ASSERT_TRUE(host.start(roster, err)) << err;
+
+	auto ana_ptr = std::make_unique<CulledTestClient>();
+	ana_ptr->wire = net_loop.endpoint();
+	ana_ptr->ticket = 101;
+	auto bo_ptr = std::make_unique<CulledTestClient>();
+	bo_ptr->wire = net_loop.endpoint();
+	bo_ptr->ticket = 202;
+	CulledTestClient &ana = *ana_ptr;
+	CulledTestClient &bo = *bo_ptr;
+	ana.peer = ana.wire->connect("loop", 7423);
+	bo.peer = bo.wire->connect("loop", 7423);
+	for (int i = 0; i < 10 && (!ana.has_snapshot || !bo.has_snapshot); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(ana.has_snapshot && bo.has_snapshot);
+	ana.send_loaded();
+	bo.send_loaded();
+	for (int i = 0; i < 10 && !host.stepping(); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(host.stepping());
+
+	const uint64_t before = ana.snapshots;
+	for (int i = 0; i < 150; ++i) {
+		InputRecord idle_a;
+		idle_a.tick = host.world().tick() + 2;
+		idle_a.actor = 0;
+		ana.send_input(host.world().tick(), idle_a);
+		InputRecord idle_b;
+		idle_b.tick = host.world().tick() + 2;
+		idle_b.actor = 1;
+		bo.send_input(host.world().tick(), idle_b);
+		step_both(clock, host, ana, bo);
+	}
+	// 150 ticks = 2.5 s: at least two cadence snapshots, and not one per tick.
+	EXPECT_GE(ana.snapshots - before, 2u);
+	EXPECT_LE(ana.snapshots - before, 4u);
+	EXPECT_EQ(ana.state.actors[1].active, 0) << "the cadence snapshot is still redacted";
+}
+
+// Desync review C2: in-sim bots move only through their brain (World::run_bots), never through streamed records. A
+// snapshot that blanks a visible rival bot's brain froze it on the client. Visible bots keep their brain (the 1 s
+// culled resync bounds what it cannot see); hidden ones stay blank.
+TEST(LosCulling, AVisibleRivalBotKeepsItsBrainAndAHiddenOneDoesNot) {
+	combat::World world;
+	std::string err;
+	ASSERT_TRUE(load_raid_world(world, pose_texts(), culling_level_json(), 19, err)) << err;
+	const int ana = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-15.0f, -42.0f, 0});
+	const int seen_bot = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{-15.0f, -54.0f, 0});
+	const int hidden_bot = world.spawn("player", 3, combat::Loadout{}, combat::SpawnSpot{18.0f, -20.0f, 0});
+	ASSERT_TRUE(world.set_bot(seen_bot, 1));
+	ASSERT_TRUE(world.set_bot(hidden_bot, 1));
+	ASSERT_TRUE(world.step());
+	const int seen_slot = world.state().actors[seen_bot].player_slot;
+	const int hidden_slot = world.state().actors[hidden_bot].player_slot;
+	ASSERT_NE(world.bots_state().players[seen_slot].bot, 0);
+	ASSERT_NE(world.bots_state().players[hidden_slot].bot, 0);
+
+	LosCullingConfig cfg;
+	PeerVisibility vis;
+	compute_peer_visibility(world, ana, cfg, vis, 1);
+	ASSERT_TRUE(vis.actors.test(seen_bot));
+	ASSERT_FALSE(vis.actors.test(hidden_bot));
+
+	combat::State st = world.state();
+	combat::RaidState rs = world.raid_state();
+	combat::DownState ds = world.down_state();
+	combat::DropsState dr = world.drops_state();
+	combat::SearchState se = world.search_state();
+	combat::BotsState bots = world.bots_state();
+	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se, nullptr, &bots);
+	EXPECT_NE(bots.players[seen_slot].bot, 0) << "a visible rival bot must keep moving on the client";
+	EXPECT_EQ(bots.players[hidden_slot].bot, 0) << "a hidden bot's brain stays redacted";
+}
+
+// Desync review C4: a visible rival keeps its bag (its carry weight and potions are re-simulated), a hidden one does
+// not; a teammate keeps its searches (its takes are re-simulated), a rival does not.
+TEST(LosCulling, VisibleRivalsKeepTheirBagsAndTeammatesTheirSearches) {
+	combat::World world;
+	std::string err;
+	ASSERT_TRUE(load_raid_world(world, pose_texts(), culling_level_json(), 19, err)) << err;
+	const int ana = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-15.0f, -42.0f, 0});
+	const int cy = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-14.0f, -43.0f, 0});
+	const int seen = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{-15.0f, -54.0f, 0});
+	const int hidden = world.spawn("player", 3, combat::Loadout{}, combat::SpawnSpot{18.0f, -20.0f, 0});
+	ASSERT_TRUE(world.step());
+	const auto slot = [&](int a) { return world.state().actors[a].player_slot; };
+
+	LosCullingConfig cfg;
+	PeerVisibility vis;
+	compute_peer_visibility(world, ana, cfg, vis, 1);
+	ASSERT_TRUE(vis.actors.test(seen));
+	ASSERT_FALSE(vis.actors.test(hidden));
+
+	combat::State st = world.state();
+	combat::RaidState rs = world.raid_state();
+	combat::DownState ds = world.down_state();
+	combat::DropsState dr = world.drops_state();
+	combat::SearchState se = world.search_state();
+	for (int a : {cy, seen, hidden}) {
+		rs.players[slot(a)].bag[0].def = 0;
+		se.open[slot(a)] = combat::SearchOpen{combat::PLACE_CHEST, 0, -1, 0};
+		se.chest[slot(a)][0] = 1;
+	}
+	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se);
+	EXPECT_EQ(rs.players[slot(seen)].bag[0].def, 0) << "a visible rival's bag stays";
+	EXPECT_EQ(rs.players[slot(hidden)].bag[0].def, -1) << "a hidden rival's bag is redacted";
+	EXPECT_EQ(se.open[slot(cy)].place, combat::PLACE_CHEST) << "a teammate's open chest stays";
+	EXPECT_EQ(se.chest[slot(cy)][0], 1);
+	EXPECT_EQ(se.open[slot(seen)].place, combat::PLACE_NONE) << "a rival's searches are redacted";
+	EXPECT_EQ(se.chest[slot(seen)][0], 0);
+}
+
+// Desync review M3: a projectile or hazard of a hidden owner coming into sight is a reveal (its own snapshot).
+TEST(LosCulling, AProjectileOrHazardComingIntoSightIsAReveal) {
+	PeerVisibility prev;
+	PeerVisibility curr;
+	EXPECT_FALSE(visibility_has_new_reveals(prev, curr));
+	curr.projectile_visible[3] = true;
+	EXPECT_TRUE(visibility_has_new_reveals(prev, curr));
+	prev.projectile_visible[3] = true;
+	EXPECT_FALSE(visibility_has_new_reveals(prev, curr)) << "still in sight: nothing new";
+	curr.hazard_visible[1] = true;
+	EXPECT_TRUE(visibility_has_new_reveals(prev, curr));
+	EXPECT_FALSE(visibility_has_actor_losses(prev, curr)) << "a projectile leaving sight is no actor loss";
+}
+
 } // namespace net

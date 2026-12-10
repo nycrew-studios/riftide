@@ -3,6 +3,7 @@
 // _on_message has an arm for every message the game is handed and none other, and every request the game sends is
 // sent somewhere in game/net or game/menu.
 #include "net/messages.h"
+#include "net/team_ping.h"
 
 #include "combat/world.h"
 #include "repo_dir.h"
@@ -113,6 +114,11 @@ bool round_trips(MessageId id) {
 		case MessageId::kQuit:
 			write_id(w, id); // no body
 			break;
+		case MessageId::kTeamPing:
+			if (!encode_team_ping_relay(TeamPing{2, -7, 9}, w)) {
+				return false;
+			}
+			break;
 	}
 	// The raid's bodies: read_id takes the id, the body's decoder the rest.
 	if (info->codec != Codec::kRaid) {
@@ -151,6 +157,10 @@ bool round_trips(MessageId id) {
 			const auto drops = std::make_unique<combat::DropsState>();
 			const auto search = std::make_unique<combat::SearchState>();
 			return decode_snapshot(r, *state, *raid, *down, *drops, *search);
+		}
+		case MessageId::kTeamPing: {
+			TeamPing p;
+			return decode_team_ping_relay(r, p) && p.actor == 2 && p.x_dm == -7 && p.z_dm == 9;
 		}
 		default:
 			return r.done();

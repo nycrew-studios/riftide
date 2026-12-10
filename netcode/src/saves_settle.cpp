@@ -36,6 +36,22 @@ json item_json(const SavedItem &item) {
 	if (item.count > 1) {
 		out["count"] = item.count;
 	}
+	if (item.rarity >= 1 && item.rarity <= 5) {
+		out["rarity"] = item.rarity;
+	}
+	if (item.max_lives >= 3 && item.max_lives <= 4) {
+		out["lives_remaining"] = std::min<uint8_t>(item.lives_remaining, 4);
+		out["max_lives"] = item.max_lives;
+	}
+	if (item.mythic_passive_id > 0) {
+		out["mythic_passive_id"] = item.mythic_passive_id;
+	}
+	if (item.perks[0] != 0 || item.perks[1] != 0 || item.perks[2] != 0) {
+		out["perks"] = json::array({item.perks[0], item.perks[1], item.perks[2]});
+	}
+	if (item.has_extracted) {
+		out["extracted"] = item.extracted;
+	}
 	return out;
 }
 
@@ -261,9 +277,33 @@ bool read_result_line(std::string_view json_text, ResultLine &out) {
 				const json &value = h["count"];
 				count = value.is_number_unsigned() && value >= 1 && value <= combat::kMaxStack ? value.get<int32_t>() : 0;
 			}
-			r.home.push_back({static_cast<uint32_t>(h["slot"].get<uint64_t>()),
-					{h["item"].get<std::string>(), field(h, "found_in_raid") == true, count,
-							field(h, "uid").is_number_unsigned() && h["uid"] <= UINT32_MAX ? h["uid"].get<uint32_t>() : 0u}});
+			SavedItem item{h["item"].get<std::string>(), field(h, "found_in_raid") == true, count,
+					field(h, "uid").is_number_unsigned() && h["uid"] <= UINT32_MAX ? h["uid"].get<uint32_t>() : 0u};
+			if (const json rar = field(h, "rarity"); rar.is_number_integer() && rar >= 1 && rar <= 5) {
+				item.rarity = static_cast<uint8_t>(rar.get<int>());
+			}
+			if (const json ml = field(h, "max_lives"); ml.is_number_integer() && ml >= 3 && ml <= 4) {
+				item.max_lives = static_cast<uint8_t>(ml.get<int>());
+				const json lr = field(h, "lives_remaining");
+				if (lr.is_number_integer() && lr >= 0 && lr <= 4) {
+					item.lives_remaining = static_cast<uint8_t>(lr.get<int>());
+				}
+			}
+			if (const json mp = field(h, "mythic_passive_id"); mp.is_number_integer() && mp > 0 && mp <= 255) {
+				item.mythic_passive_id = static_cast<uint8_t>(mp.get<int>());
+			}
+			if (const json pk = field(h, "perks"); pk.is_array()) {
+				for (size_t pi = 0; pi < 3 && pi < pk.size(); ++pi) {
+					if (pk[pi].is_number_integer() && pk[pi] >= 0 && pk[pi] <= 255) {
+						item.perks[pi] = static_cast<uint8_t>(pk[pi].get<int>());
+					}
+				}
+			}
+			if (const json ex = field(h, "extracted"); ex.is_boolean()) {
+				item.has_extracted = true;
+				item.extracted = ex.get<bool>();
+			}
+			r.home.push_back({static_cast<uint32_t>(h["slot"].get<uint64_t>()), std::move(item)});
 		}
 	}
 	const json kept = field(field(result, "xp"), "kept"); // #1864: the sim's, its death rule applied
@@ -349,6 +389,9 @@ bool FileSaveStore::settle(uint32_t raid_id, const ResultLine &r, SettledXp &xp,
 			// GDD v1.1 §4.2: zero durability wear on survival/extraction; preserve Extracted/FIR tag (false on run_through).
 			if (!r.run_through.empty()) {
 				item["fir"] = false;
+				if (item.contains("extracted")) {
+					item["extracted"] = false;
+				}
 			}
 		};
 		if (!bring_home(rules_, r.home, save, items, err, age)) {

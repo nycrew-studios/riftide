@@ -204,6 +204,7 @@ export const EV = {
   PASSIVE: 35,
   GADGET: 36,
   ITEM_SHATTER: 37,
+  SEAM_CHARGE: 38,
 } as const;
 
 export const GADGET_KIND = {
@@ -216,6 +217,7 @@ export const SEAM_STATE = {
   CHANNELING: 1,
   OPEN: 2,
   SHUT: 3,
+  CHARGING: 4,
 } as const;
 
 export const ACTOR_STRIDE = 26;
@@ -358,6 +360,10 @@ export interface SeamInfo {
   channelProgress: number;
   openTicksLeft: number;
   channeler: number;
+  chargeTicksLeft?: number;
+  chargeTicksTotal?: number;
+  extractRadiusM?: number;
+  twoStage?: boolean;
 }
 
 export interface ChestContainerInfo {
@@ -500,6 +506,13 @@ export interface NetCorrection {
   dyaw: number;
 }
 
+/** A teammate's map ping (playtest item 9), relayed by the raid host. */
+export interface NetTeamPing {
+  actor: number;
+  x: number;
+  z: number;
+}
+
 export interface NetRaidStatus {
   active: boolean;
   ready: boolean;
@@ -537,6 +550,12 @@ export interface SimBridge {
   init(posesBundleJson: string): void;
   loadLevel(arenaJson: string): void;
   startRaid(classKind: PlayerClassId, seed?: number, bots?: BotSpawnSpec[]): number;
+  startRaidWithLoadout?(
+    classKind: PlayerClassId,
+    seed?: number,
+    bots?: BotSpawnSpec[],
+    loadoutJson?: string
+  ): number;
   setInputAndStep(heroId: number, input: FrameInput): void;
   pushRaidAction(
     actorId: number,
@@ -592,4 +611,8 @@ export interface SimBridge {
     raidAction?: { op: number; place: number; index: number; slot: number; seam: number; count: number } | null
   ): number;
   netRaidStatus?(): NetRaidStatus;
+  /** Marks a map spot (metres) for the squad; the raid host relays it to teammates only. */
+  netRaidTeamPing?(x: number, z: number): boolean;
+  /** Teammates' pings since the last call, oldest first. */
+  netRaidTakeTeamPings?(): NetTeamPing[];
 }

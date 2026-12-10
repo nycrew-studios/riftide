@@ -712,7 +712,7 @@
     }
   ],
   "raid": {
-    "preset": "test",
+    "preset": "quick_raid",
     "squad_starts": [
       [
         {

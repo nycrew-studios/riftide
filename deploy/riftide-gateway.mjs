@@ -106,7 +106,7 @@ const MIME_TYPES = {
   '.ogg': 'audio/ogg',
   '.ico': 'image/x-icon',
 };
-const MAPS = ['sunken_vault', 'citadel_grounds', 'rupture_camp', 'rupture_valley', 'rupture_reaches', 'obsidian_citadel'];
+const MAPS = ['sunken_vault', 'citadel_grounds', 'citadel_grounds_2', 'rupture_camp', 'rupture_valley', 'rupture_reaches', 'obsidian_citadel', 'summoners_rift'];
 
 function probeTcp(host, port, timeoutMs = 1500) {
   return new Promise((resolve) => {
@@ -515,6 +515,7 @@ export function createGatewayServer(cfg) {
       connected = true;
       if (isRaid) activeRaidPorts.set(targetPort, (activeRaidPorts.get(targetPort) || 0) + 1);
       upstream.setTimeout(0);
+      clientSocket.setTimeout(0);
       let rawReq = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
       for (let i = 0; i < req.rawHeaders.length; i += 2) rawReq += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
       upstream.write(rawReq + '\r\n');
@@ -527,23 +528,40 @@ export function createGatewayServer(cfg) {
     clientSocket.setNoDelay(true);
     clientSocket.setKeepAlive(true, 15000);
     upstream.setKeepAlive(true, 15000);
-    const teardown = () => {
-      if (!cleaned) {
-        cleaned = true;
-        if (connected && isRaid) {
-          const next = (activeRaidPorts.get(targetPort) || 1) - 1;
-          if (next <= 0) activeRaidPorts.delete(targetPort);
-          else activeRaidPorts.set(targetPort, next);
-        }
+    // Desync review H2: a side that closes cleanly lets the other drain what it already holds (the raid's last
+    // ticks, its result, the WebSocket close frame) with end(); only an error or a timeout destroys both at once.
+    // A half-closed side that never finishes draining is destroyed after DRAIN_LIMIT_MS.
+    const DRAIN_LIMIT_MS = 5000;
+    let drainTimer = null;
+    const release = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (connected && isRaid) {
+        const next = (activeRaidPorts.get(targetPort) || 1) - 1;
+        if (next <= 0) activeRaidPorts.delete(targetPort);
+        else activeRaidPorts.set(targetPort, next);
       }
+    };
+    const teardown = () => {
+      release();
+      if (drainTimer) { clearTimeout(drainTimer); drainTimer = null; }
       if (!clientSocket.destroyed) clientSocket.destroy();
       if (!upstream.destroyed) upstream.destroy();
+    };
+    const closeGracefully = (other) => () => {
+      release();
+      if (other.destroyed) { teardown(); return; }
+      if (!other.writableEnded) other.end();
+      if (!drainTimer) {
+        drainTimer = setTimeout(teardown, DRAIN_LIMIT_MS);
+        drainTimer.unref?.();
+      }
     };
     upstream.on('timeout', () => { if (!connected && !clientSocket.destroyed) clientSocket.write('HTTP/1.1 504 Gateway Timeout\r\nConnection: close\r\n\r\n'); teardown(); });
     upstream.on('error', () => { if (!connected && !clientSocket.destroyed) clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'); teardown(); });
     clientSocket.on('error', teardown);
-    upstream.on('close', teardown);
-    clientSocket.on('close', teardown);
+    upstream.on('close', (hadError) => (hadError ? teardown() : closeGracefully(clientSocket)()));
+    clientSocket.on('close', (hadError) => (hadError ? teardown() : closeGracefully(upstream)()));
   });
 
   server.getTelemetryStore = () => telemetryStore;

@@ -72,7 +72,7 @@ bool loadout_json(const World &world, const std::string &kind, const Loadout &l,
 			if (!item_id(world, l.worn[w], id, err)) {
 				return false;
 			}
-			worn[worn_slot_name(w)] = id;
+			worn[worn_slot_name(w)] = stack_entry(id, l.worn_count[w]);
 		}
 	}
 	bool gap = false;

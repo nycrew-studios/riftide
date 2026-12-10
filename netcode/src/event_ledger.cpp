@@ -103,6 +103,9 @@ void EventLedger::deliver(const SinkFrame &frame) {
 	std::vector<Entry> kept;
 	kept.reserve(entries_.size());
 	for (const Entry &e : entries_) {
+		if (!e.matched && e.tick <= frame.skipped_through) {
+			continue; // a snapshot replaced its tick: never confirmable, so it stays as played (final)
+		}
 		if (!e.matched && e.tick + config_.match_ticks <= frame.confirmed_tick) {
 			emit(e.event, e.id, frame.present_tick, true);
 			++retracts_;

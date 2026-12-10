@@ -385,7 +385,18 @@ void World::bot_leave(int i, BotRaid &r, uint64_t t) {
 	}
 	clear_path(state_.actors[i]);
 	const SeamState &seam = raid_.seams[r.seam];
-	if (seam.phase == SEAM_DORMANT && int64_t(t) >= raid_data_.rules.seam.first_tear_tick && r.act_timer == 0) {
+	const bool two_stage = raid_data_.rules.seam.charge_ticks > 0;
+	const bool ready_to_tear = seam.phase == SEAM_DORMANT || (two_stage && seam.phase == SEAM_OPEN);
+	bool busy_channel = false;
+	if (two_stage && seam.phase == SEAM_OPEN) {
+		for (int p = 0; p < kMaxPlayers; ++p) {
+			if (raid_.players[p].channel_seam == r.seam) {
+				busy_channel = true;
+				break;
+			}
+		}
+	}
+	if (ready_to_tear && !busy_channel && int64_t(t) >= raid_data_.rules.seam.first_tear_tick && r.act_timer == 0) {
 		RaidAction a;
 		a.op = RAID_TEAR;
 		a.seam = r.seam;

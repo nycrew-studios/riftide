@@ -98,7 +98,15 @@ export function diffRaidEvents(
     const old = prevSeams.get(s.index);
     if (!old || old.state === s.state) continue;
     const label = `Rift #${s.index + 1}`;
-    if (s.state === SEAM_STATE.CHANNELING) {
+    if (s.state === SEAM_STATE.CHARGING) {
+      out.push({
+        id: `seam-chg-${s.index}-${t.toFixed(2)}-${seq++}`,
+        kind: 'rift',
+        text: `${label} Charging · Alert Sent (60s)`,
+        createdAtSec: t,
+        important: true,
+      });
+    } else if (s.state === SEAM_STATE.CHANNELING) {
       out.push({
         id: `seam-chan-${s.index}-${t.toFixed(2)}-${seq++}`,
         kind: 'rift',

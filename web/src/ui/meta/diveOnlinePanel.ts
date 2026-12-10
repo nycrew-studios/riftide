@@ -1,6 +1,42 @@
+import { serverClassToClassId } from '../../sim/onlineClient';
+import { CLASS_META } from '../../sim/types';
+import { toCanonicalClassId } from '../../meta/catalog';
 import type { MetaBackend, MetaSnapshot } from '../../meta/types';
 import type { ServerAuthInfo } from '../../sim/supabaseAuth';
 import type { OnlineAuthBar } from '../onlineAuthBar';
+
+export type PartyMemberStatusKind = 'in_raid' | 'queued' | 'ready' | 'not_ready';
+
+export interface PartyMemberStatusBadge {
+  kind: PartyMemberStatusKind;
+  label: string;
+  cssClass: string;
+}
+
+export function isSquadActivelyQueued(
+  squad: ReadonlyArray<{ ready: boolean }>,
+  connectionStatus?: string
+): boolean {
+  if (connectionStatus === 'in_raid' || connectionStatus === 'reconnecting_raid') return false;
+  return squad.length > 0 && squad.every((m) => m.ready);
+}
+
+export function resolvePartyMemberStatus(
+  ready: boolean,
+  squadQueued: boolean,
+  connectionStatus?: string
+): PartyMemberStatusBadge {
+  if (connectionStatus === 'in_raid' || connectionStatus === 'reconnecting_raid') {
+    return { kind: 'in_raid', label: 'IN RAID', cssClass: 'status-in-raid' };
+  }
+  if (squadQueued && ready) {
+    return { kind: 'queued', label: 'QUEUED', cssClass: 'status-queued' };
+  }
+  if (ready) {
+    return { kind: 'ready', label: 'READY', cssClass: 'status-ready' };
+  }
+  return { kind: 'not_ready', label: 'NOT READY', cssClass: 'status-not-ready' };
+}
 
 export interface DiveOnlinePanelOptions {
   backend: MetaBackend;
@@ -57,7 +93,10 @@ export function buildDiveOnlinePanel(opts: DiveOnlinePanelOptions): HTMLElement 
   authBar.refresh();
   body.append(authBar.element);
 
-  const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid';
+  const connected =
+    snap.connectionStatus === 'connected' ||
+    snap.connectionStatus === 'in_raid' ||
+    snap.connectionStatus === 'reconnecting_raid';
   const activeError = opts.onlineError || snap.lastError;
   const codeInvalid =
     opts.invalidOnlineField === 'code' ||
@@ -130,6 +169,61 @@ export function buildDiveOnlinePanel(opts: DiveOnlinePanelOptions): HTMLElement 
   body.append(urlInput, codeRow, statusLine);
 
   if (connected) {
+    const selfName = snap.save.callsign.trim().toLowerCase();
+    const squadQueued = isSquadActivelyQueued(snap.squad, snap.connectionStatus);
+    const partyMembers =
+      snap.squad.length > 0
+        ? snap.squad
+        : [
+            {
+              name: snap.save.callsign,
+              ready: false,
+              leader: true,
+              classId: snap.save.classId,
+            },
+          ];
+    const readyCount = partyMembers.filter((m) => m.ready).length;
+    const roster = el('div', 'party-roster-box');
+    roster.id = 'online-party-roster';
+    const rosterHead = el('div', 'party-roster-head');
+    const summaryLabel =
+      snap.connectionStatus === 'in_raid' || snap.connectionStatus === 'reconnecting_raid'
+        ? 'IN RAID'
+        : squadQueued
+          ? `QUEUED · ${snap.queueSecondsLeft}s`
+          : `${readyCount}/${partyMembers.length} READY`;
+    const summaryClass =
+      snap.connectionStatus === 'in_raid' || snap.connectionStatus === 'reconnecting_raid'
+        ? 'status-in-raid'
+        : squadQueued
+          ? 'status-queued'
+          : readyCount === partyMembers.length
+            ? 'status-ready'
+            : 'status-not-ready';
+    rosterHead.append(
+      el('span', 'online-col-head', `PARTY ROSTER (${partyMembers.length}/3)`),
+      el('span', `party-status-badge ${summaryClass}`, summaryLabel)
+    );
+    roster.append(rosterHead);
+
+    const memberList = el('div', 'online-list');
+    for (const m of partyMembers) {
+      const isSelf = m.name.trim().toLowerCase() === selfName;
+      const cid = toCanonicalClassId(m.classId || (isSelf ? snap.save.classId : 'sword'));
+      const clsTitle = CLASS_META[serverClassToClassId(cid)]?.title ?? cid;
+      const st = resolvePartyMemberStatus(m.ready, squadQueued, snap.connectionStatus);
+      const row = el('div', `online-member-row ${st.cssClass}`);
+      const left = el('div', 'party-member-meta');
+      left.append(
+        el('strong', 'party-member-name', `${m.leader ? '★ ' : ''}${m.name}${isSelf ? ' (You)' : ''}`),
+        el('small', 'party-member-class', clsTitle)
+      );
+      row.append(left, el('span', `party-status-badge ${st.cssClass}`, st.label));
+      memberList.append(row);
+    }
+    roster.append(memberList);
+    body.append(roster);
+
     for (const from of snap.invites) {
       const row = el('div', 'online-invite-row');
       row.append(el('span', '', `Squad invite from ${from}`));
@@ -142,7 +236,6 @@ export function buildDiveOnlinePanel(opts: DiveOnlinePanelOptions): HTMLElement 
       row.append(acc, dec);
       body.append(row);
     }
-    const selfName = snap.save.callsign.trim().toLowerCase();
     const squadNames = new Set(snap.squad.map((m) => m.name.toLowerCase()));
     const list = el('div', 'online-col');
     const others = snap.onlineRaiders.filter((n) => n.toLowerCase() !== selfName);

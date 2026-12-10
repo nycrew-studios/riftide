@@ -35,8 +35,9 @@ const std::string &merchants_text();
 bool poses_initialized();
 
 // Active world pointer: points to ClientSession::world() when online raid is active, else offline g_world.
-void set_online_world(const combat::World *world, int hero_actor_id, int hero_player_slot,
-		const std::vector<RosterEntry> &roster);
+// `confirmed_world` points to ClientSession::confirmed_world() for authoritative outcomes.
+void set_online_world(const combat::World *world, const combat::World *confirmed_world,
+		int hero_actor_id, int hero_player_slot, const std::vector<RosterEntry> &roster);
 void clear_online_world();
 
 // Refresh flat float buffers (actors, projectiles, hazards, shapes) from active world,

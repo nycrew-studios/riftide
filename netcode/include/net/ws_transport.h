@@ -29,7 +29,7 @@ constexpr uint8_t kWsTagPong = 0x03;
 constexpr size_t kMaxWsPeers = 512;
 constexpr size_t kMaxWsPendingUnreliable = 4; // drop oldest queued ch1 packets beyond this to prevent bufferbloat
 constexpr uint32_t kWsHandshakeTimeoutMs = 5000; // server-side handshake deadline (defeats Slowloris)
-constexpr size_t kMaxWsPendingReliableBytes = 2 * 1024 * 1024; // 2 MiB per-peer reliable outbound cap
+constexpr size_t kMaxWsPendingReliableBytes = 8 * 1024 * 1024; // 8 MiB per-peer reliable outbound cap
 constexpr size_t kMaxWsInBufBytes = 2 * (kMaxPacketBytes + 64); // per-peer inbound buffer cap
 
 class WsTransport final : public Transport {

@@ -1,4 +1,6 @@
-import type { OnlineLobbyState } from '../sim/onlineClient';
+import { serverClassToClassId, type OnlineLobbyState } from '../sim/onlineClient';
+import { isSquadActivelyQueued, resolvePartyMemberStatus } from './meta/diveOnlinePanel';
+import { normalizeMapId } from '../world/mapSwitcher';
 import {
   deriveHttpOrigin,
   readInjectedServerAuth,
@@ -13,6 +15,7 @@ export interface OnlinePanelActions {
   onConnect: (serverUrl: string, callsign: string, joinCode: string, authToken?: string) => void;
   onDisconnect: () => void;
   onSetClass: (cid: PlayerClassId) => void;
+  onSetPreset?: (preset: string) => void;
   onInvite: (name: string) => void;
   onAcceptInvite: (from: string) => void;
   onDeclineInvite: (from: string) => void;
@@ -76,6 +79,8 @@ export class OnlineLobbyPanel {
   private lastInvitesKey = '';
   private lastSquadKey = '';
   private lastOnlineKey = '';
+  private preConnectClassChanged = false;
+  private syncedInitialClass = false;
 
   constructor(parent: HTMLElement, defaultServerUrl: string, autoOpen: boolean, actions: OnlinePanelActions) {
     this.actions = actions;
@@ -233,7 +238,10 @@ export class OnlineLobbyPanel {
       opt.textContent = CLASS_META[cid].title;
       this.classSelect.append(opt);
     });
-    this.classSelect.addEventListener('change', () => this.actions.onSetClass(this.classSelect.value as PlayerClassId));
+    this.classSelect.addEventListener('change', () => {
+      this.preConnectClassChanged = true;
+      this.actions.onSetClass(this.classSelect.value as PlayerClassId);
+    });
 
     this.mapSelect = el('select', 'online-select');
     [
@@ -242,11 +250,17 @@ export class OnlineLobbyPanel {
       { id: 'citadel_grounds_2', label: 'The Drowned Parish' },
       { id: 'sunken_vault', label: 'Sunken Vault' },
       { id: 'rupture_camp', label: 'Rupture Camp' },
+      { id: 'rupture_valley', label: 'Rupture Valley' },
+      { id: 'rupture_reaches', label: 'Rupture Reaches' },
+      { id: 'obsidian_citadel', label: 'Obsidian Citadel' },
     ].forEach((m) => {
       const opt = document.createElement('option');
       opt.value = m.id;
       opt.textContent = m.label;
       this.mapSelect.append(opt);
+    });
+    this.mapSelect.addEventListener('change', () => {
+      this.actions.onSetPreset?.(this.mapSelect.value);
     });
 
     const fillLbl = el('label', 'online-fill-lbl');
@@ -381,7 +395,10 @@ export class OnlineLobbyPanel {
   }
 
   render(state: OnlineLobbyState): void {
-    const connected = state.status === 'connected' || state.status === 'in_raid';
+    const connected =
+      state.status === 'connected' ||
+      state.status === 'in_raid' ||
+      state.status === 'reconnecting_raid';
     this.lastConnected = connected;
     if (connected || state.status === 'connecting') {
       this.authError = '';
@@ -421,6 +438,9 @@ export class OnlineLobbyPanel {
     } else if (state.status === 'in_raid') {
       this.statusLine.textContent = `LIVE RAID · Port ${state.raidPort} · ${state.raidFloor || 'syncing…'}`;
       this.statusLine.className = 'online-status-line ok';
+    } else if (state.status === 'reconnecting_raid') {
+      this.statusLine.textContent = 'RECONNECTING TO RAID…';
+      this.statusLine.className = 'online-status-line';
     } else if (state.status === 'connected') {
       const gold = typeof state.saveJson?.gold === 'number' ? ` · ${state.saveJson.gold}g` : '';
       const lvl = typeof state.saveJson?.level === 'number' ? ` · Lv ${state.saveJson.level}` : '';
@@ -442,10 +462,37 @@ export class OnlineLobbyPanel {
       this.lastInvitesKey = '';
       this.lastSquadKey = '';
       this.lastOnlineKey = '';
+      this.syncedInitialClass = false;
       return;
     }
 
     const me = state.squad.find((m) => m.name === state.you);
+    if (!this.syncedInitialClass && state.status === 'connected') {
+      this.syncedInitialClass = true;
+      const desiredClass = this.classSelect.value as PlayerClassId;
+      const serverCls = me?.classId ?? String(state.saveJson?.active_class_id ?? state.saveJson?.class ?? 'sword');
+      if (this.preConnectClassChanged && serverClassToClassId(serverCls) !== desiredClass) {
+        this.actions.onSetClass(desiredClass);
+      } else if (document.activeElement !== this.classSelect && serverCls) {
+        this.classSelect.value = serverClassToClassId(serverCls);
+      }
+      this.preConnectClassChanged = false;
+    } else if (document.activeElement !== this.classSelect) {
+      const serverCls = me?.classId ?? String(state.saveJson?.active_class_id ?? state.saveJson?.class ?? '');
+      if (serverCls) {
+        this.classSelect.value = serverClassToClassId(serverCls);
+      }
+    }
+    const isNonLeader = state.squad.length > 1 && Boolean(me && !me.leader);
+    this.mapSelect.disabled = isNonLeader;
+    this.mapSelect.title = isNonLeader ? 'Only the party leader can change the map' : 'Select Raid Map';
+    this.fillToggle.disabled = isNonLeader;
+    if (state.squadPreset) {
+      const synced = normalizeMapId(state.squadPreset);
+      if (this.mapSelect.value !== synced) {
+        this.mapSelect.value = synced;
+      }
+    }
     this.isReady = Boolean(me?.ready);
     this.readyBtn.textContent = this.isReady ? 'Cancel Ready' : 'Ready & Queue';
     this.readyBtn.classList.toggle('active', !this.isReady);
@@ -476,15 +523,23 @@ export class OnlineLobbyPanel {
     }
 
     // Squad members
-    const squadKey = JSON.stringify(state.squad);
+    const squadQueued = isSquadActivelyQueued(state.squad, state.status === 'in_raid' ? 'in_raid' : 'connected');
+    const squadKey = JSON.stringify({ squad: state.squad, squadQueued, status: state.status });
     if (squadKey !== this.lastSquadKey) {
       this.lastSquadKey = squadKey;
       this.squadList.innerHTML = '';
       for (const m of state.squad) {
-        const row = el('div', 'online-member-row');
+        const st = resolvePartyMemberStatus(
+          m.ready,
+          squadQueued,
+          state.status === 'in_raid' ? 'in_raid' : 'connected'
+        );
+        const row = el('div', `online-member-row ${st.cssClass}`);
+        const clsId = m.classId || 'sword';
+        const clsTitle = CLASS_META[serverClassToClassId(clsId)]?.title ?? clsId;
         row.append(
-          el('span', '', `${m.leader ? '★ ' : ''}${m.name}`),
-          el('span', `online-badge ${m.ready ? 'ready' : ''}`, m.ready ? 'READY' : 'WAIT')
+          el('span', '', `${m.leader ? '★ ' : ''}${m.name} · ${clsTitle}`),
+          el('span', `online-badge party-status-badge ${st.cssClass}`, st.label)
         );
         this.squadList.append(row);
       }

@@ -9,6 +9,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
@@ -70,7 +71,7 @@ json loadout_of(const SavedKit &kit, const std::vector<std::string> &worn_slots)
 	json bag = json::array();
 	for (size_t i = 0; i < kit.worn.size() && i < worn_slots.size(); ++i) {
 		if (kit.worn[i]) {
-			worn[worn_slots[i]] = kit.worn[i]->id;
+			worn[worn_slots[i]] = kit.worn[i]->id + (kit.worn[i]->count > 1 ? "*" + std::to_string(kit.worn[i]->count) : "");
 		}
 	}
 	for (const auto &item : kit.bag) {
@@ -203,9 +204,10 @@ bool level_of(const StarterConfig &config, const std::string &preset, std::strin
 		return true;
 	}
 	level = config.level;
-	const auto named = std::find_if(config.levels.begin(), config.levels.end(),
-			[&config](const auto &row) { return row.second == config.level; });
-	floor = named != config.levels.end() ? floor_name_of_preset(named->first) : std::string();
+	const auto named = std::find_if(config.levels.begin(), config.levels.end(), [&config](const auto &row) {
+		return row.second == config.level && floor_name_of_preset(row.first) == row.first;
+	});
+	floor = named != config.levels.end() ? named->first : std::string();
 	return true;
 }
 
@@ -370,10 +372,37 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 				refuse(request, escrowed, "save: cannot read " + name + "'s skills");
 				return;
 			}
-			if (!locks.empty()) {
-				loadout["locks"] = locks;
+			const bool has_bound_bar = std::any_of(bar.begin(), bar.end(), [](const std::string &s) { return !s.empty(); });
+			if (has_bound_bar) {
+				if (!locks.empty()) {
+					loadout["locks"] = locks;
+				}
+				loadout["skill_bar"] = bar;
+			} else {
+				// Fixed Level-1 MOBA Kits: omit all-empty skill_bar so Q/E/R never lock to -1, and lock parked moves only.
+				std::vector<std::string> parked_locks;
+				if (saves_.rules().classes) {
+					std::string no_class_err;
+					const std::string raw_class = saves_.choice(
+							name, saves_.rules().fields[*saves_.rules().classes].name, no_class_err);
+					const std::string class_id = played_class(saves_.rules().skills, raw_class, saves_.developer());
+					const auto tree_it = saves_.rules().skills.trees.find(class_id);
+					if (tree_it != saves_.rules().skills.trees.end()) {
+						const ClassTree &tree = tree_it->second;
+						for (const std::string &move : tree.parked_moves) {
+							const bool is_base = std::find(tree.base_moves.begin(), tree.base_moves.end(), move) !=
+									tree.base_moves.end();
+							if (!is_base && std::find(parked_locks.begin(), parked_locks.end(), move) ==
+									parked_locks.end()) {
+								parked_locks.push_back(move);
+							}
+						}
+					}
+				}
+				if (!parked_locks.empty()) {
+					loadout["locks"] = parked_locks;
+				}
 			}
-			loadout["skill_bar"] = bar; // always, empty slots too: every player is a bar actor, as offline (skills_v2 step 4)
 			loadout["passives"] = passives; // always, as offline's Loadout.sim_loadout: the sim checks the set at spawn
 			players.push_back(json{{"name", name}, {"ticket", ticket}, {"team", squad.team}, {"loadout", loadout}, {"at", at},
 					{"kind", saves_.actor_kind(name)}}); // #1003: the save's class's actor kind
@@ -411,21 +440,13 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 		std::vector<size_t> occupied(entries.squad_starts.size(), 0);
 		for (auto &player : players) {
 			const size_t raw_team = player.at("team").get<size_t>() - 1;
-			size_t slot_team = raw_team;
-			if (raw_team >= occupied.size() && request.squads.size() > occupied.size()) {
-				for (size_t offset = 0; offset < occupied.size(); ++offset) {
-					const size_t candidate = (raw_team + offset) % occupied.size();
-					if (occupied[candidate] < entries.squad_starts[candidate].size()) {
-						slot_team = candidate;
-						break;
-					}
-				}
-			}
-			if (slot_team >= occupied.size() || occupied[slot_team] >= entries.squad_starts[slot_team].size()) {
+			const size_t slot_team = raw_team % occupied.size();
+			if (entries.squad_starts[slot_team].empty()) {
 				refuse(request, escrowed, "no authored squad seat for " + player.at("name").get<std::string>());
 				return;
 			}
-			const auto &seat = entries.squad_starts[slot_team][occupied[slot_team]++];
+			const size_t seat_idx = occupied[slot_team]++ % entries.squad_starts[slot_team].size();
+			const auto &seat = entries.squad_starts[slot_team][seat_idx];
 			player["at"] = json::array({seat.x, seat.z, seat.yaw_deg});
 		}
 	}
@@ -566,6 +587,9 @@ void ProcessRaidStarter::on_line(Raid &raid, const std::string &line, std::vecto
 		std::string err;
 		SettledXp settled;
 		const bool kept = saves_.settle(raid.raid_id, line, settled, err);
+		if (!kept) {
+			std::fprintf(stderr, "raid %u settle failed for %s: %s\n", raid.raid_id, name.c_str(), err.c_str());
+		}
 		json sent = result;
 		if (kept) { // else the escrow is given back when the process exits
 			raid.settled.insert(name);

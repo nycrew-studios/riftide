@@ -1,17 +1,20 @@
 import {
   armoryBenchScrapBps,
+  classifyItemEquippability,
   computeScrapGold,
   computeVendorLoyalty,
   quoteVendorItem,
 } from '../../meta/catalog';
 import {
   WORN_SLOT_ORDER,
+  type ItemDef,
   type MetaBackend,
   type MetaItemInstance,
   type MetaSnapshot,
+  type ServerClassId,
 } from '../../meta/types';
 import { createItemTile, type GridTileData } from '../inventoryGrid';
-import { itemGlyph, type ItemTooltipHost } from '../itemTooltip';
+import { buildTooltipFromInstance, itemGlyph, type ItemTooltipHost, type TooltipItemInput } from '../itemTooltip';
 
 type MerchantSubMode = 'buy' | 'sell' | 'barter' | 'scrap' | 'contracts';
 
@@ -42,7 +45,7 @@ export class MerchantsTabView {
   }
 
   render(snap: MetaSnapshot): void {
-    const sig = `${snap.save.rev}|${this.activeVendorId}|${this.mode}|${snap.rerollUsedToday}|${snap.contracts.map((c) => `${c.def.id}:${c.progress}:${c.claimed}`).join(',')}`;
+    const sig = `${snap.save.rev}|${snap.save.classId}|${this.activeVendorId}|${this.mode}|${snap.rerollUsedToday}|${snap.contracts.map((c) => `${c.def.id}:${c.progress}:${c.claimed}`).join(',')}`;
     if (sig === this.lastSig) return;
     this.lastSig = sig;
     this.tooltip.hide();
@@ -163,13 +166,20 @@ export class MerchantsTabView {
       const q = quoteVendorItem(this.backend.catalog, snap.save, vendorId, itemId);
       const canAfford = snap.save.gold >= q.buy;
       const reqTag = req ? ` · Req Class Lv ${req.minClassLevel}` : '';
-      const row = el('div', `merchant-item-card tier-${Math.min(5, Math.max(1, def.tier || 1))}${q.canBuy ? '' : ' locked'}`);
+      const eq = classifyItemEquippability(
+        { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
+        snap.save.classId
+      );
+      const row = el(
+        'div',
+        `merchant-item-card tier-${Math.min(5, Math.max(1, def.tier || 1))} ${eq.cssClass}${q.canBuy ? '' : ' locked'}`
+      );
       row.innerHTML = `
         <div class="mic-head">
           <span class="mic-glyph">${itemGlyph(def)}</span>
           <div>
-            <div class="mic-name">${def.name}</div>
-            <div class="mic-sub">T${def.tier || 1} · ${def.rarity.toUpperCase()} · ${def.slot !== 'none' ? def.slot.toUpperCase() : def.kind.toUpperCase()}${reqTag}</div>
+            <div class="mic-name">${def.name} <span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span></div>
+            <div class="mic-sub">T${def.tier || 1} · ${def.rarity.toUpperCase()} · ${eq.detailText}${reqTag}</div>
           </div>
         </div>
         <div class="mic-foot">
@@ -179,6 +189,7 @@ export class MerchantsTabView {
           </button>
         </div>
       `;
+      this.attachDefTooltip(row, def, snap.save.classId, q.canBuy ? 'Click Buy to purchase into Shared Vault' : q.reason);
       row.querySelector('[data-buy-id]')!.addEventListener('click', () => {
         this.backend.buyFromMerchant(vendorId, itemId);
       });
@@ -235,6 +246,7 @@ export class MerchantsTabView {
         dimmed: !q.canSell,
         badgeText: q.canSell ? `${payout}g` : undefined,
         hint: q.canSell ? `Click to sell for ${payout}g` : `${vendor.name} does not buy this item`,
+        activeClassId: snap.save.classId,
       };
       grid.append(
         createItemTile(tile, {
@@ -275,17 +287,26 @@ export class MerchantsTabView {
         return `<span class="barter-req ${have >= req.count ? 'ok' : 'short'}">${rName} ${have}/${req.count}</span>`;
       });
 
-      const row = el('div', 'barter-row');
+      const eq = giveDef
+        ? classifyItemEquippability(
+            { kind: giveDef.kind, slot: giveDef.slot, ownerClass: giveDef.ownerClass, armorClass: giveDef.armorClass },
+            snap.save.classId
+          )
+        : null;
+      const row = el('div', `barter-row ${eq?.cssClass ?? ''}`);
       row.innerHTML = `
         <div class="barter-give">
           <span class="mic-glyph">${itemGlyph(giveDef)}</span>
           <div>
-            <div class="mic-name">${giveDef?.name ?? b.gives}</div>
-            <div class="mic-sub">Requires Loyalty ${b.loyalty} (You: LL${loyalty.level})</div>
+            <div class="mic-name">${giveDef?.name ?? b.gives} ${eq ? `<span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span>` : ''}</div>
+            <div class="mic-sub">Requires Loyalty ${b.loyalty} (You: LL${loyalty.level})${eq ? ` · ${eq.detailText}` : ''}</div>
           </div>
         </div>
         <div class="barter-reqs">${reqChips.join('')}</div>
       `;
+      if (giveDef) {
+        this.attachDefTooltip(row, giveDef, snap.save.classId);
+      }
       const btn = el('button', `pill-btn${hasAllMats ? ' active' : ''}`, hasAllMats ? 'Trade' : 'Requirements Missing');
       btn.type = 'button';
       btn.disabled = !hasAllMats;
@@ -329,17 +350,35 @@ export class MerchantsTabView {
     for (const item of scrappable) {
       const def = this.backend.catalog.items.get(item.inst.id);
       const scrap = computeScrapGold(this.backend.catalog, snap.save, item.inst);
+      const isDurable = Boolean(def && (def.kind === 'weapon' || def.kind === 'armour'));
+      const eq = classifyItemEquippability(
+        { kind: def?.kind, slot: def?.slot, ownerClass: def?.ownerClass, armorClass: def?.armorClass },
+        snap.save.classId
+      );
       const pips = `${'●'.repeat(scrap.livesRemaining)}${'○'.repeat(Math.max(0, scrap.maxLives - scrap.livesRemaining))}`;
-      const row = el('div', 'barter-row');
+      const subText = isDurable
+        ? `Durability Lives ${pips} (${scrap.livesRemaining}/${scrap.maxLives})`
+        : eq.detailText;
+      const row = el('div', `barter-row ${eq.cssClass}`);
       row.innerHTML = `
         <div class="barter-give">
           <span class="mic-glyph">${itemGlyph(def)}</span>
           <div>
-            <div class="mic-name">${def?.name ?? item.inst.id} <span class="slot-tag">${item.label}</span></div>
-            <div class="mic-sub">Durability Lives ${pips} (${scrap.livesRemaining}/${scrap.maxLives})</div>
+            <div class="mic-name">${def?.name ?? item.inst.id} <span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span> <span class="slot-tag">${item.label}</span></div>
+            <div class="mic-sub">${subText}</div>
           </div>
         </div>
       `;
+      const tip = buildTooltipFromInstance(
+        this.backend.catalog,
+        item.inst,
+        undefined,
+        `Scrap for +${scrap.gold}g`,
+        snap.save.classId
+      );
+      row.addEventListener('pointerenter', (ev) => this.tooltip.show(tip, ev.clientX, ev.clientY));
+      row.addEventListener('pointermove', (ev) => this.tooltip.position(ev.clientX, ev.clientY));
+      row.addEventListener('pointerleave', () => this.tooltip.hide());
       const btn = el('button', 'pill-btn active', `Scrap (+${scrap.gold}g)`);
       btn.type = 'button';
       btn.addEventListener('click', () => this.backend.scrapItem(item.loc));
@@ -348,6 +387,27 @@ export class MerchantsTabView {
     }
     card.append(list);
     this.element.append(card);
+  }
+
+  private attachDefTooltip(elNode: HTMLElement, def: ItemDef, activeClassId: ServerClassId, hint?: string): void {
+    const tip: TooltipItemInput = {
+      itemId: def.id,
+      name: def.name,
+      kind: def.kind,
+      slot: def.slot,
+      rarity: def.rarity,
+      tier: def.tier,
+      value: def.value,
+      count: 1,
+      maxStack: def.stack,
+      massG: def.massG,
+      def,
+      hint,
+      activeClassId,
+    };
+    elNode.addEventListener('pointerenter', (ev) => this.tooltip.show(tip, ev.clientX, ev.clientY));
+    elNode.addEventListener('pointermove', (ev) => this.tooltip.position(ev.clientX, ev.clientY));
+    elNode.addEventListener('pointerleave', () => this.tooltip.hide());
   }
 
   private renderContractsLedger(snap: MetaSnapshot): void {

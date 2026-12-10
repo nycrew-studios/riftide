@@ -1,5 +1,6 @@
 // The raid host (#677): see net/raid_host.h.
 #include "net/raid_host.h"
+#include "net/team_ping.h"
 
 #include "combat/command.h"
 #include "combat/defs.h"
@@ -28,6 +29,8 @@ bool read_config_field(const nlohmann::json &raid, const char *key, uint32_t lo,
 
 constexpr uint32_t kRing = combat::kInputRing;
 constexpr uint64_t kUsPerSecond = 1000000;
+constexpr uint64_t kRevealCoalesceTicks = 15; // a non-urgent reveal or hide waits at most this long for its snapshot
+constexpr uint64_t kCulledResyncTicks = 60;   // culled mode: every peer gets a redacted snapshot at least this often
 
 #ifndef __EMSCRIPTEN__
 bool is_world_record_visible(
@@ -40,10 +43,27 @@ bool is_world_record_visible(
 		if (!cfg.solo_ffa && vis.viewer_team > 0 && wr.spawn.team == vis.viewer_team) {
 			return true;
 		}
-		if (vis.viewer_actor < 0 || !world.valid_actor(vis.viewer_actor)) {
+		const combat::State &st = world.state();
+		const int32_t limit = std::min(st.actor_count, combat::kMaxActors);
+		std::vector<int> observers;
+		if (vis.viewer_actor >= 0 && vis.viewer_actor < limit && st.actors[vis.viewer_actor].active &&
+				st.actors[vis.viewer_actor].ko == 0) {
+			observers.push_back(vis.viewer_actor);
+		} else {
+			if (!cfg.solo_ffa && vis.viewer_team > 0) {
+				for (int i = 0; i < limit; ++i) {
+					if (st.actors[i].active && st.actors[i].ko == 0 && st.actors[i].team == vis.viewer_team) {
+						observers.push_back(i);
+					}
+				}
+			}
+			if (observers.empty() && vis.viewer_actor >= 0 && vis.viewer_actor < limit && st.actors[vis.viewer_actor].active) {
+				observers.push_back(vis.viewer_actor);
+			}
+		}
+		if (observers.empty()) {
 			return false;
 		}
-		const combat::ActorState &viewer = world.state().actors[vis.viewer_actor];
 		const combat::Vec3 target_pt{
 				wr.spawn.x, world.ground_at(wr.spawn.x, wr.spawn.z) + cfg.eye_height_m, wr.spawn.z};
 		for (const FlareRevealZone &flare : cfg.flares) {
@@ -56,20 +76,125 @@ bool is_world_record_visible(
 				}
 			}
 		}
-		const combat::Real dx = target_pt.x - viewer.pos.x;
-		const combat::Real dz = target_pt.z - viewer.pos.z;
-		if (cfg.max_sight_m > 0 && dx * dx + dz * dz > cfg.max_sight_m * cfg.max_sight_m) {
-			return false;
-		}
-		const combat::Vec3 from{
-				viewer.pos.x, world.ground_at(viewer.pos.x, viewer.pos.z) + viewer.pos.y + cfg.eye_height_m, viewer.pos.z};
-		for (const SmokeCloudZone &smoke : cfg.smokes) {
-			if (segment_hits_smoke_cylinder(from, target_pt, smoke)) {
-				return false;
+		for (int obs : observers) {
+			const combat::ActorState &viewer = st.actors[obs];
+			const combat::Real dx = target_pt.x - viewer.pos.x;
+			const combat::Real dz = target_pt.z - viewer.pos.z;
+			if (cfg.max_sight_m > 0 && dx * dx + dz * dz > cfg.max_sight_m * cfg.max_sight_m) {
+				continue;
+			}
+			const combat::Vec3 from{
+					viewer.pos.x, world.ground_at(viewer.pos.x, viewer.pos.z) + viewer.pos.y + cfg.eye_height_m, viewer.pos.z};
+			bool blocked_by_smoke = false;
+			for (const SmokeCloudZone &smoke : cfg.smokes) {
+				if (segment_hits_smoke_cylinder(from, target_pt, smoke)) {
+					blocked_by_smoke = true;
+					break;
+				}
+			}
+			if (blocked_by_smoke) {
+				continue;
+			}
+			combat::Vec3 blocked{};
+			if (world.line_clear(from.x, from.y, from.z, target_pt.x, target_pt.y, target_pt.z, cfg.los_ray_radius_m, blocked)) {
+				return true;
 			}
 		}
-		combat::Vec3 blocked{};
-		return world.line_clear(from.x, from.y, from.z, target_pt.x, target_pt.y, target_pt.z, cfg.los_ray_radius_m, blocked);
+		return false;
+	}
+	return false;
+}
+
+void apply_actor_visibility_linger(const combat::World &world, uint64_t confirmed, const LosCullingConfig &eff_los,
+		bool has_prev, const PeerVisibility &prev_vis, uint64_t (&actor_vis_until)[combat::kMaxActors],
+		PeerVisibility &vis) {
+	const combat::State &st = world.state();
+	const int32_t limit = std::min(st.actor_count, combat::kMaxActors);
+	const combat::Real linger_r = (eff_los.hearing_radius_m > 0 ? eff_los.hearing_radius_m : combat::Real(14.0)) +
+			combat::Real(6.0);
+	const combat::Real linger_r2 = linger_r * linger_r;
+	std::vector<int> observers;
+	if (vis.viewer_actor >= 0 && vis.viewer_actor < limit && st.actors[vis.viewer_actor].active &&
+			st.actors[vis.viewer_actor].ko == 0) {
+		observers.push_back(vis.viewer_actor);
+	} else if (!eff_los.solo_ffa && vis.viewer_team > 0) {
+		for (int idx = 0; idx < limit; ++idx) {
+			if (st.actors[idx].active && st.actors[idx].ko == 0 && st.actors[idx].team == vis.viewer_team) {
+				observers.push_back(idx);
+			}
+		}
+	}
+	const bool fallback_viewer =
+			observers.empty() && vis.viewer_actor >= 0 && vis.viewer_actor < limit && st.actors[vis.viewer_actor].active != 0;
+	for (int i = 0; i < limit; ++i) {
+		const combat::ActorState &a = st.actors[i];
+		if (!a.active || world.hidden(i) || a.player_slot >= 0) {
+			actor_vis_until[i] = 0;
+			continue;
+		}
+		if (vis.actors.test(i)) {
+			actor_vis_until[i] = confirmed + 90;
+		} else if (has_prev && prev_vis.actors.test(i) && actor_vis_until[i] > confirmed) {
+			bool within = observers.empty() && !fallback_viewer;
+			for (int obs : observers) {
+				const combat::Real dx = a.pos.x - st.actors[obs].pos.x;
+				const combat::Real dz = a.pos.z - st.actors[obs].pos.z;
+				if ((dx * dx + dz * dz) <= linger_r2) {
+					within = true;
+					break;
+				}
+			}
+			if (fallback_viewer) {
+				const combat::Real dx = a.pos.x - st.actors[vis.viewer_actor].pos.x;
+				const combat::Real dz = a.pos.z - st.actors[vis.viewer_actor].pos.z;
+				within = (dx * dx + dz * dz) <= linger_r2;
+			}
+			if (within) {
+				vis.actors.set(i);
+				vis.actor_reason[i] |= VIS_HEARING;
+			} else {
+				actor_vis_until[i] = 0;
+			}
+		} else if (actor_vis_until[i] <= confirmed) {
+			actor_vis_until[i] = 0;
+		}
+	}
+}
+
+bool is_urgent_reveal(const combat::World &world, const PeerVisibility &prev, const PeerVisibility &curr) {
+	const combat::State &st = world.state();
+	const int32_t limit = std::min(st.actor_count, combat::kMaxActors);
+	for (int w = 0; w < combat::kActorMaskWords; ++w) {
+		uint32_t added = curr.actors.words[w] & ~prev.actors.words[w];
+		while (added != 0) {
+			const int bit = __builtin_ctz(added);
+			added &= added - 1;
+			const int idx = w * 32 + bit;
+			if (idx < limit && (st.actors[idx].player_slot >= 0 || (curr.actor_reason[idx] & VIS_FLARE) != 0)) {
+				return true;
+			}
+		}
+	}
+	for (int c = 0; c < combat::kMaxChests; ++c) {
+		if (curr.chest_items_visible[c] && !prev.chest_items_visible[c]) {
+			return true;
+		}
+	}
+	for (int b = 0; b < combat::kMaxBodies; ++b) {
+		if ((curr.body_visible[b] && !prev.body_visible[b]) ||
+				(curr.body_items_visible[b] && !prev.body_items_visible[b])) {
+			return true;
+		}
+	}
+	for (int p = 0; p < combat::kMaxPlayers; ++p) {
+		if (curr.player_held_visible[p] && !prev.player_held_visible[p]) {
+			return true;
+		}
+	}
+	for (int i = 0; i < combat::kMaxPiles; ++i) {
+		if (curr.pile_visible[i] && !prev.pile_visible[i]) {
+			return true;
+		}
 	}
 	return false;
 }
@@ -398,9 +523,45 @@ void RaidHost::on_packet(PeerId id, Peer &peer, const NetEvent &event) {
 				world_->tick() >= static_cast<uint64_t>(peer.snapshot_tick) + config_.resync_after_ticks) {
 			send_snapshot(id, peer);
 		}
+	} else if (msg == MessageId::kTeamPing && peer.player >= 0) {
+		on_team_ping(peer, r, peer.heard_us);
 	} else {
 		++counters_.bad_packets;
 	}
+}
+
+// Playtest item 9: relays a map ping to the sender's living or spectating teammates; presentation only, so nothing
+// here touches the world. Free-for-all raids have no teammates, and pings closer together than kTeamPingMinGapUs drop.
+void RaidHost::on_team_ping(Peer &peer, ByteReader &r, int64_t now_us) {
+	TeamPing ping;
+	if (!decode_team_ping_request(r, ping)) {
+		++counters_.bad_packets;
+		return;
+	}
+	if (los_config_.solo_ffa || (peer.team_ping_us >= 0 && now_us - peer.team_ping_us < kTeamPingMinGapUs)) {
+		return;
+	}
+	peer.team_ping_us = now_us;
+	const size_t sender = static_cast<size_t>(peer.player);
+	if (sender >= roster_.players.size()) {
+		return;
+	}
+	ping.actor = static_cast<int32_t>(sender);
+	ByteWriter w;
+	if (!encode_team_ping_relay(ping, w)) {
+		return;
+	}
+	const int32_t team = roster_.players[sender].team;
+	for (auto &[other_id, other] : peers_) {
+		if (other.player < 0 || other.player == peer.player || other.close_us >= 0) {
+			continue;
+		}
+		const size_t p = static_cast<size_t>(other.player);
+		if (p < roster_.players.size() && roster_.players[p].team == team) {
+			transport_.send(other_id, kChannelReliable, w.data());
+		}
+	}
+	++counters_.team_pings;
 }
 
 void RaidHost::on_join(PeerId id, Peer &peer, ByteReader &r) {
@@ -697,11 +858,35 @@ void RaidHost::send_ticks() {
 		bool use_culling = config_.los_culling;
 		const LosCullingConfig eff_los = use_culling ? effective_los_config(*world_, los_config_) : LosCullingConfig{};
 		if (use_culling) {
-			compute_peer_visibility(*world_, peer.player, eff_los, vis);
-			const bool newly_revealed = !peer.has_visibility || visibility_has_new_reveals(peer.last_visibility, vis);
-			if (newly_revealed || confirmed - peer.base > config_.resync_after_ticks) {
-				if (newly_revealed && peer.has_visibility) {
+			const int viewer_team = roster_.players[static_cast<size_t>(peer.player)].team;
+			compute_peer_visibility(*world_, peer.player, eff_los, vis, viewer_team);
+			apply_actor_visibility_linger(*world_, confirmed, eff_los, peer.has_visibility, peer.last_visibility,
+					peer.actor_vis_until, vis);
+			const bool has_new = !peer.has_visibility || visibility_has_new_reveals(peer.last_visibility, vis);
+			const bool has_lost = peer.has_visibility && visibility_has_actor_losses(peer.last_visibility, vis);
+			if (has_new || has_lost) {
+				peer.view_change_pending = true; // until a snapshot carries it, even past the coalesce window
+			}
+			const bool urgent = !peer.has_visibility || (has_new && is_urgent_reveal(*world_, peer.last_visibility, vis));
+			const bool seam_phase_changed = peer.has_seam_phase && [&] {
+				const combat::RaidState &rs = world_->raid_state();
+				for (int s = 0; s < combat::kSeams; ++s) {
+					if (static_cast<uint8_t>(rs.seams[s].phase) != peer.last_seam_phase[static_cast<size_t>(s)]) {
+						return true;
+					}
+				}
+				return false;
+			}();
+			const bool coalesced_due = peer.view_change_pending &&
+					(peer.last_reveal_snap_tick == 0 || confirmed >= peer.last_reveal_snap_tick + kRevealCoalesceTicks);
+			// The hash is off in culled mode, so this cadence is what bounds any drift (desync review C4).
+			const bool cadence_due = peer.snapshot_tick < 0 ||
+					confirmed >= static_cast<uint64_t>(peer.snapshot_tick) + kCulledResyncTicks;
+			if (urgent || seam_phase_changed || coalesced_due || cadence_due ||
+					confirmed - peer.base > config_.resync_after_ticks) {
+				if (peer.view_change_pending && peer.has_visibility) {
 					++counters_.reveal_snapshots;
+					peer.last_reveal_snap_tick = confirmed;
 				}
 				send_snapshot(id, peer, &vis);
 			} else {
@@ -722,7 +907,8 @@ void RaidHost::send_ticks() {
 		p.base = peer.base;
 		p.culled_view = use_culling;
 		p.hash = use_culling ? 0u : static_cast<uint32_t>(recording_.back().hash);
-		p.margin = margin(peer);
+		const bool watcher_done = runs_[static_cast<size_t>(peer.player)].done;
+		p.margin = watcher_done ? static_cast<int32_t>(config_.input_margin_ticks) : margin(peer);
 		p.late_inputs = peer.late;
 		p.dropped_inputs = peer.dropped;
 		for (uint64_t t = peer.base + 1; t <= confirmed; ++t) {
@@ -779,6 +965,8 @@ void RaidHost::send_ticks() {
 
 void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precomputed_vis) {
 	ByteWriter w;
+	PeerVisibility sent_vis;
+	bool culled = false;
 	write_id(w, MessageId::kSnapshot);
 #ifndef __EMSCRIPTEN__
 	if (config_.los_culling) {
@@ -787,7 +975,8 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 		if (precomputed_vis != nullptr) {
 			vis = *precomputed_vis;
 		} else {
-			compute_peer_visibility(*world_, peer.player, eff_los, vis);
+			const int viewer_team = roster_.players[static_cast<size_t>(peer.player)].team;
+			compute_peer_visibility(*world_, peer.player, eff_los, vis, viewer_team);
 		}
 		if (!cull_scratch_) {
 			cull_scratch_ = std::make_unique<CulledSnapshotScratch>();
@@ -825,8 +1014,8 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 				st_ptr ? &sc.storeys : nullptr, active_objectives(*world_), active_skill_bar(*world_),
 				bt_ptr ? &sc.bots : nullptr, ar_ptr ? &sc.archer : nullptr, wa_ptr ? &sc.wander : nullptr,
 				active_passives(*world_), su_ptr ? &sc.statuses : nullptr);
-		peer.last_visibility = vis;
-		peer.has_visibility = true;
+		sent_vis = vis;
+		culled = true;
 	} else {
 		encode_snapshot(world_->state(), world_->raid_state(), world_->down_state(), world_->drops_state(),
 				world_->search_state(), w, active_storeys(*world_), active_objectives(*world_), active_skill_bar(*world_),
@@ -841,9 +1030,19 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 	if (transport_.send(id, kChannelReliable, w.data())) {
 		++counters_.snapshots;
 		counters_.snapshot_bytes += w.size();
+		peer.base = std::max(peer.base, world_->tick());
+		peer.snapshot_tick = static_cast<int64_t>(world_->tick());
+		const combat::RaidState &rs = world_->raid_state();
+		for (int s = 0; s < combat::kSeams; ++s) {
+			peer.last_seam_phase[static_cast<size_t>(s)] = static_cast<uint8_t>(rs.seams[s].phase);
+		}
+		peer.has_seam_phase = true;
+		if (culled) { // only what reached the peer counts as seen (desync review C1)
+			peer.last_visibility = sent_vis;
+			peer.has_visibility = true;
+			peer.view_change_pending = false;
+		}
 	}
-	peer.base = std::max(peer.base, world_->tick());
-	peer.snapshot_tick = static_cast<int64_t>(world_->tick());
 }
 
 int32_t RaidHost::margin(const Peer &peer) const {

@@ -127,10 +127,12 @@ std::string switch_hero_op(const SaveRules &rules, json &save, const json &args,
 	}
 	json &classes = save[save_rows::kClasses];
 	// Persist outgoing class mannequin (worn + belt + mastery).
+	const int64_t cur_xp = save.value(save_rows::kXp, int64_t{0});
+	const int64_t prev_mastery = classes.value(old, json::object()).value("mastery_xp", int64_t{0});
 	classes[old] = json{
 			{"level", save.value(save_rows::kLevel, int64_t{1})},
-			{"xp", save.value(save_rows::kXp, int64_t{0})},
-			{"mastery_xp", classes.value(old, json::object()).value("mastery_xp", save.value(save_rows::kXp, int64_t{0}))},
+			{"xp", cur_xp},
+			{"mastery_xp", std::max(prev_mastery, cur_xp)},
 			{"skin_id", classes.value(old, json::object()).value("skin_id", std::string())},
 			{"worn", active_kit.value("worn", json::object())},
 			{"belt", active_kit.value("belt", json::array())},

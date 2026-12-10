@@ -101,6 +101,7 @@ void World::step_seams(uint64_t t) {
 	}
 	const SeamDef &def = raid_data_.rules.seam;
 	const RaidLevelDef &level = raid_data_.level;
+	const bool two_stage = def.charge_ticks > 0;
 
 	// Each player slot's live actor this tick (-1: none).
 	int actor_of[kMaxPlayers];
@@ -114,11 +115,56 @@ void World::step_seams(uint64_t t) {
 		}
 	}
 
+	const auto channeler_on = [&](int n) {
+		for (int p = 0; p < kMaxPlayers; ++p) {
+			if (raid_.players[p].channel_seam == n) {
+				return p;
+			}
+		}
+		return -1;
+	};
+
+	const auto extract_in_circle = [&](int n) {
+		if (raid_.raid_over) {
+			return;
+		}
+		for (int slot = 0; slot < kMaxPlayers; ++slot) {
+			const int i = actor_of[slot];
+			RaidPlayerState &rp = raid_.players[slot];
+			if (i < 0 || state_.actors[i].ko || rp.outcome != RAID_RUNNING ||
+					!within(state_.actors[i], level.seams[n], def.extract_radius_m)) {
+				continue;
+			}
+			if (is_down(i)) {
+				down_.players[slot] = DownPlayer{}; // #926: it crawled into the light; a reviver's channel ends gone
+			}
+			rp.outcome = RAID_EXTRACTED;
+			rp.outcome_tick = static_cast<int32_t>(t);
+			rp.channel_seam = -1; // a tear of another seam ends with it: the player has left
+			rp.channel_ticks = 0;
+			emit(make_event(t, EV_EXTRACT, i, -1, -1, n));
+			despawn_at(i, t); // no body: it left
+			actor_of[slot] = -1;
+		}
+	};
+
 	// (1) The clocks.
 	for (int n = 0; n < kSeams; ++n) {
 		SeamState &seam = raid_.seams[n];
-		if (seam.phase == SEAM_OPEN) {
+		if (seam.phase == SEAM_CHARGING) {
 			if (--seam.ticks_left <= 0) {
+				seam.phase = SEAM_OPEN;
+				seam.ticks_left = def.open_ticks;
+				const int owner_actor = (seam.opened_by >= 0 && seam.opened_by < kMaxPlayers) ? actor_of[seam.opened_by] : -1;
+				Event e = make_event(t, EV_SEAM_OPEN, owner_actor, -1, -1, n);
+				e.x = static_cast<float>(level.seams[n].x);
+				e.z = static_cast<float>(level.seams[n].z);
+				emit(e);
+			}
+		} else if (seam.phase == SEAM_OPEN) {
+			if (two_stage && seam.ticks_left <= 1 && channeler_on(n) >= 0) {
+				seam.ticks_left = 1; // let an active 5s extraction channel finish or break before shutting
+			} else if (--seam.ticks_left <= 0) {
 				seam.phase = SEAM_SHUT;
 				seam.ticks_left = def.shut_ticks;
 				emit(make_event(t, EV_SEAM_SHUT, -1, -1, -1, n));
@@ -135,8 +181,7 @@ void World::step_seams(uint64_t t) {
 
 	// (2) The tears of this tick. The first refusal that holds, in this order: over (not a player in the raid, or
 	// the raid is over), dead, reach, early, shut, busy (a revive running too). A down player tears as a standing
-	// one does (#1088; Pablo, 2026-11-14: "only tear a seam and eventually open doors"): the same reach, channel and
-	// ends, so its crawl ends the channel as moved and a hit on it as hit, while the hit drains its pool as ever.
+	// one does (#1088; Pablo, 2026-11-14: "only tear a seam and eventually open doors").
 	const PendingRaidAction *tears[kRaidActionRing];
 	int tear_count = 0;
 	for (const PendingRaidAction &p : raid_actions_) {
@@ -157,6 +202,7 @@ void World::step_seams(uint64_t t) {
 		const int n = tears[k]->action.seam;
 		const ActorState &s = state_.actors[i];
 		const int slot = s.player_slot;
+		const SeamState &seam = raid_.seams[n];
 		int refusal = -1;
 		if (!s.active || slot < 0 || slot >= kMaxPlayers || raid_.raid_over ||
 				raid_.players[slot].outcome != RAID_RUNNING) {
@@ -167,36 +213,40 @@ void World::step_seams(uint64_t t) {
 			refusal = REFUSE_REACH;
 		} else if (static_cast<int64_t>(t) < def.first_tear_tick) {
 			refusal = REFUSE_EARLY;
-		} else if (raid_.seams[n].phase == SEAM_SHUT) {
+		} else if (seam.phase == SEAM_SHUT) {
 			refusal = REFUSE_SHUT;
-		} else if (raid_.seams[n].phase == SEAM_OPEN || raid_.players[slot].channel_seam >= 0 ||
+		} else if (seam.phase == SEAM_CHARGING) {
+			refusal = REFUSE_BUSY;
+		} else if ((!two_stage && seam.phase == SEAM_OPEN) || raid_.players[slot].channel_seam >= 0 ||
 				down_.players[slot].reviving >= 0) { // #836: a reviver tears nothing
 			refusal = REFUSE_BUSY;
-		} else {
-			for (const RaidPlayerState &rp : raid_.players) {
-				if (rp.channel_seam == n) {
-					refusal = REFUSE_BUSY;
-				}
-			}
+		} else if (channeler_on(n) >= 0) {
+			refusal = REFUSE_BUSY;
 		}
 		if (refusal >= 0) {
 			emit(make_event(t, EV_ITEM_REFUSED, i, -1, -1, RAID_TEAR, -1, -1, refusal));
 			continue;
 		}
-		raid_.players[slot].channel_seam = n;
-		raid_.players[slot].channel_ticks = 0;
-		emit(make_event(t, EV_SEAM_CHANNEL, i, -1, -1, n));
+		if (two_stage && seam.phase == SEAM_DORMANT) {
+			SeamState &mut_seam = raid_.seams[n];
+			mut_seam.phase = SEAM_CHARGING;
+			mut_seam.ticks_left = def.charge_ticks;
+			mut_seam.opened_by = slot;
+			Event e = make_event(t, EV_SEAM_CHARGE, i, -1, -1, n);
+			e.x = static_cast<float>(level.seams[n].x);
+			e.z = static_cast<float>(level.seams[n].z);
+			emit(e);
+		} else {
+			raid_.players[slot].channel_seam = n;
+			raid_.players[slot].channel_ticks = 0;
+			emit(make_event(t, EV_SEAM_CHANNEL, i, -1, -1, n));
+		}
 	}
 
 	// (3) The channels. A hit is any EV_HIT on the channeller this tick (a hitbox's, a hazard's), damage or not;
 	// they are the tail of events_, all stamped t.
 	for (int n = 0; n < kSeams; ++n) {
-		int slot = -1;
-		for (int p = 0; p < kMaxPlayers && slot < 0; ++p) {
-			if (raid_.players[p].channel_seam == n) {
-				slot = p;
-			}
-		}
+		const int slot = channeler_on(n);
 		if (slot < 0) {
 			continue;
 		}
@@ -223,7 +273,7 @@ void World::step_seams(uint64_t t) {
 			end = CHANNEL_MOVED;
 		} else if (in.tick == t && (in.commands & raid_data_.rules.channel_interrupts) != 0) {
 			end = CHANNEL_COMMAND;
-		} else if (!within(s, level.seams[n], def.reach_m)) {
+		} else if (!within(s, level.seams[n], def.reach_m) || (two_stage && raid_.seams[n].phase != SEAM_OPEN)) {
 			end = CHANNEL_REACH;
 		}
 		if (end < 0 && ++rp.channel_ticks < def.channel_ticks) {
@@ -233,43 +283,33 @@ void World::step_seams(uint64_t t) {
 		rp.channel_ticks = 0;
 		emit(make_event(t, EV_SEAM_CHANNEL_END, i, -1, -1, n, 0, -1, end < 0 ? CHANNEL_DONE : end));
 		if (end >= 0) {
-			continue; // the seam stays dormant; anyone may start again
+			continue; // if dormant stays dormant; if stabilized two-stage stays stabilized so someone can retry
 		}
-		SeamState &seam = raid_.seams[n];
-		seam.phase = SEAM_OPEN;
-		seam.ticks_left = def.open_ticks;
-		seam.opened_by = slot;
-		Event e = make_event(t, EV_SEAM_OPEN, i, -1, -1, n);
-		e.x = static_cast<float>(level.seams[n].x);
-		e.z = static_cast<float>(level.seams[n].z);
-		emit(e);
+		if (two_stage) {
+			extract_in_circle(n);
+			SeamState &seam = raid_.seams[n];
+			seam.phase = SEAM_SHUT;
+			seam.ticks_left = def.shut_ticks;
+			emit(make_event(t, EV_SEAM_SHUT, -1, -1, -1, n));
+		} else {
+			SeamState &seam = raid_.seams[n];
+			seam.phase = SEAM_OPEN;
+			seam.ticks_left = def.open_ticks;
+			seam.opened_by = slot;
+			Event e = make_event(t, EV_SEAM_OPEN, i, -1, -1, n);
+			e.x = static_cast<float>(level.seams[n].x);
+			e.z = static_cast<float>(level.seams[n].z);
+			emit(e);
+		}
 	}
 
-	// (4) Extraction: "open for anyone", whatever the squad.
-	if (raid_.raid_over) {
-		return;
-	}
-	for (int n = 0; n < kSeams; ++n) {
-		if (raid_.seams[n].phase != SEAM_OPEN) {
-			continue;
-		}
-		for (int slot = 0; slot < kMaxPlayers; ++slot) {
-			const int i = actor_of[slot];
-			RaidPlayerState &rp = raid_.players[slot];
-			if (i < 0 || state_.actors[i].ko || rp.outcome != RAID_RUNNING ||
-					!within(state_.actors[i], level.seams[n], def.extract_radius_m)) {
-				continue;
+	// (4) Extraction: legacy 1-stage portals auto-extract anyone inside an open seam. Two-stage portals only extract on
+	// completing the stabilized 5s channel above.
+	if (!two_stage) {
+		for (int n = 0; n < kSeams; ++n) {
+			if (raid_.seams[n].phase == SEAM_OPEN) {
+				extract_in_circle(n);
 			}
-			if (is_down(i)) {
-				down_.players[slot] = DownPlayer{}; // #926: it crawled into the light; a reviver's channel ends gone
-			}
-			rp.outcome = RAID_EXTRACTED;
-			rp.outcome_tick = static_cast<int32_t>(t);
-			rp.channel_seam = -1; // a tear of another seam ends with it: the player has left
-			rp.channel_ticks = 0;
-			emit(make_event(t, EV_EXTRACT, i, -1, -1, n));
-			despawn_at(i, t); // no body: it left
-			actor_of[slot] = -1;
 		}
 	}
 }

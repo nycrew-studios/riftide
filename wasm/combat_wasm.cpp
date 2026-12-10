@@ -72,6 +72,7 @@ std::unique_ptr<combat::World> g_base_world;
 std::unique_ptr<combat::World> g_level_world;
 std::unique_ptr<combat::World> g_world;
 const combat::World *g_online_world = nullptr;
+const combat::World *g_confirmed_world = nullptr;
 
 // Item id -> human-readable display name parsed from poses/items.json
 std::unordered_map<std::string, std::string> g_item_display_names;
@@ -144,6 +145,7 @@ int map_event_type(int32_t t) {
 		case combat::EV_PASSIVE:          return 35;
 		case combat::EV_GADGET:           return 36;
 		case combat::EV_ITEM_SHATTER:     return 37;
+		case combat::EV_SEAM_CHARGE:      return 38;
 		default:                          return -1;
 	}
 }
@@ -552,9 +554,10 @@ const combat::PoseTexts &pose_texts() { return g_pose_texts; }
 const std::string &merchants_text() { return g_merchants_text; }
 bool poses_initialized() { return g_poses_ready; }
 
-void set_online_world(const combat::World *world, int hero_actor_id, int hero_player_slot,
-		const std::vector<RosterEntry> &roster) {
+void set_online_world(const combat::World *world, const combat::World *confirmed_world,
+		int hero_actor_id, int hero_player_slot, const std::vector<RosterEntry> &roster) {
 	g_online_world = world;
+	g_confirmed_world = confirmed_world;
 	g_hero_actor_id = hero_actor_id;
 	g_hero_player_slot = hero_player_slot;
 	g_roster = roster;
@@ -562,6 +565,7 @@ void set_online_world(const combat::World *world, int hero_actor_id, int hero_pl
 
 void clear_online_world() {
 	g_online_world = nullptr;
+	g_confirmed_world = nullptr;
 }
 
 void snapshot_active_world() {
@@ -655,6 +659,7 @@ CC_EXPORT int cc_init_poses(const char *bundle_json) {
 	}
 	g_poses_ready = true;
 	g_online_world = nullptr;
+	g_confirmed_world = nullptr;
 
 	g_base_world = std::move(world);
 	g_level_world = std::make_unique<combat::World>(*g_base_world);
@@ -685,6 +690,8 @@ CC_EXPORT int cc_load_level(const char *arena_json) {
 		return 0;
 	}
 
+	g_online_world = nullptr;
+	g_confirmed_world = nullptr;
 	g_level_world = std::make_unique<combat::World>(*next);
 	g_world = std::move(next);
 	g_hero_actor_id = -1;
@@ -695,7 +702,7 @@ CC_EXPORT int cc_load_level(const char *arena_json) {
 	return 1;
 }
 
-CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char *bots_json) {
+int start_raid_internal(const char *class_kind, uint32_t seed, const char *bots_json, const char *loadout_json) {
 	g_last_error.clear();
 	if (!g_level_world) {
 		g_last_error = "cc_init_poses must be called before cc_start_raid";
@@ -704,6 +711,7 @@ CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char
 	const std::string kind = (class_kind && class_kind[0] != '\0') ? std::string(class_kind) : std::string("player");
 
 	g_online_world = nullptr;
+	g_confirmed_world = nullptr;
 	g_world = std::make_unique<combat::World>(*g_level_world);
 	g_world->set_seed(seed);
 	g_roster.clear();
@@ -723,32 +731,103 @@ CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char
 			}
 		};
 
-		if (kind == "player") {
-			// Epic 1/12: 2H Heavy Longsword Swordmaster — no shield
-			set_worn(combat::WORN_WEAPON, "charter_longsword");
-			set_worn(combat::WORN_HEAD, "iron_barbute");
-			set_worn(combat::WORN_BODY, "wardens_brigandine");
-		} else if (kind == "z_archer") {
-			set_worn(combat::WORN_WEAPON, "archer_bow");
-			set_worn(combat::WORN_HEAD, "archer_hood");
-			set_worn(combat::WORN_BODY, "archer_outfit");
-		} else if (kind == "wizard") {
-			set_worn(combat::WORN_WEAPON, "wizard_staff");
-			set_worn(combat::WORN_HEAD, "wizard_headpiece");
-			set_worn(combat::WORN_BODY, "wizard_robes");
+		auto apply_item_json = [&](const json &v, int32_t &out_def, int32_t &out_count, uint32_t &out_uid,
+									 combat::ItemMetaOverride &out_meta) {
+			if (v.is_string()) {
+				const int def = items.find(v.get<std::string>());
+				if (def >= 0) {
+					out_def = def;
+					out_count = 1;
+				}
+				return;
+			}
+			if (!v.is_object()) {
+				return;
+			}
+			const std::string id = v.value("id", std::string());
+			const int def = id.empty() ? -1 : items.find(id);
+			if (def < 0) {
+				return;
+			}
+			out_def = def;
+			out_count = std::max(1, v.value("count", 1));
+			if (v.contains("uid") && v["uid"].is_number_unsigned()) {
+				out_uid = static_cast<uint32_t>(v["uid"].get<uint64_t>());
+			}
+			if (v.contains("rarity") && v["rarity"].is_number_integer()) {
+				out_meta.rarity = static_cast<uint8_t>(std::clamp(v["rarity"].get<int>(), 0, 5));
+			}
+			if (v.contains("maxLives") && v["maxLives"].is_number_integer()) {
+				out_meta.max_lives = static_cast<uint8_t>(std::clamp(v["maxLives"].get<int>(), 0, 4));
+			}
+			if (v.contains("livesRemaining") && v["livesRemaining"].is_number_integer()) {
+				out_meta.lives_remaining = static_cast<uint8_t>(std::clamp(v["livesRemaining"].get<int>(), 0, 4));
+			}
+			if (v.contains("mythicPassiveId") && v["mythicPassiveId"].is_number_integer()) {
+				out_meta.mythic_passive_id = static_cast<uint8_t>(std::clamp(v["mythicPassiveId"].get<int>(), 0, 3));
+			}
+			if (v.contains("extracted") && v["extracted"].is_boolean()) {
+				out_meta.extracted = v["extracted"].get<bool>() ? 1 : 0;
+			}
+			if (v.contains("perks") && v["perks"].is_array()) {
+				for (size_t pi = 0; pi < 3 && pi < v["perks"].size(); ++pi) {
+					if (v["perks"][pi].is_number_integer()) {
+						out_meta.perks[pi] = static_cast<uint8_t>(std::clamp(v["perks"][pi].get<int>(), 0, 255));
+					}
+				}
+			}
+		};
+
+		const json custom = (loadout_json != nullptr && loadout_json[0] != '\0')
+				? json::parse(loadout_json, nullptr, false)
+				: json();
+		const bool has_custom_worn = custom.is_object() && custom.contains("worn") && custom["worn"].is_object();
+		const bool has_custom_bag = custom.is_object() && custom.contains("bag") && custom["bag"].is_array();
+
+		if (has_custom_worn) {
+			for (const auto &[slot_name, item_val] : custom["worn"].items()) {
+				const int s = combat::worn_slot_from_name(slot_name);
+				if (s >= 0 && s < combat::kWornSlots) {
+					apply_item_json(item_val, loadout.worn[s], loadout.worn_count[s], loadout.worn_uid[s],
+							loadout.worn_meta[s]);
+				}
+			}
+		} else {
+			if (kind == "player") {
+				// Epic 1/12: 2H Heavy Longsword Swordmaster — no shield
+				set_worn(combat::WORN_WEAPON, "charter_longsword");
+				set_worn(combat::WORN_HEAD, "iron_barbute");
+				set_worn(combat::WORN_BODY, "wardens_brigandine");
+			} else if (kind == "z_archer") {
+				set_worn(combat::WORN_WEAPON, "archer_bow");
+				set_worn(combat::WORN_HEAD, "archer_hood");
+				set_worn(combat::WORN_BODY, "archer_outfit");
+			} else if (kind == "wizard") {
+				set_worn(combat::WORN_WEAPON, "wizard_staff");
+				set_worn(combat::WORN_HEAD, "wizard_headpiece");
+				set_worn(combat::WORN_BODY, "wizard_robes");
+			}
+
+			// Level-1 Tactical Belt utility gadgets (digits 1..4)
+			set_worn(combat::WORN_UTILITY, "healing_potion");
+			set_worn(combat::WORN_UTILITY_2, "vision_flare");
+			set_worn(combat::WORN_UTILITY_3, "smoke_vial");
+			set_worn(combat::WORN_UTILITY_4, "haste_stim");
 		}
 
-		// Level-1 Tactical Belt utility gadgets (digits 1..4)
-		set_worn(combat::WORN_UTILITY, "healing_potion");
-		set_worn(combat::WORN_UTILITY_2, "vision_flare");
-		set_worn(combat::WORN_UTILITY_3, "smoke_vial");
-		set_worn(combat::WORN_UTILITY_4, "haste_stim");
-
-		// Place 2 healing potions in bag slot 1 (leaving slot 0 open as the safe slot)
-		const int potion_def = items.find("healing_potion");
-		if (potion_def >= 0 && g_world->raid_data().rules.bag_slots > 1) {
-			loadout.bag[1] = potion_def;
-			loadout.bag_count[1] = 2;
+		if (has_custom_bag) {
+			const int max_b = std::min(static_cast<int>(custom["bag"].size()), combat::kMaxBagSlots);
+			for (int b = 0; b < max_b; ++b) {
+				apply_item_json(custom["bag"][static_cast<size_t>(b)], loadout.bag[b], loadout.bag_count[b],
+						loadout.bag_uid[b], loadout.bag_meta[b]);
+			}
+		} else {
+			// Place 2 healing potions in bag slot 1 (leaving slot 0 open as the safe slot)
+			const int potion_def = items.find("healing_potion");
+			if (potion_def >= 0 && g_world->raid_data().rules.bag_slots > 1) {
+				loadout.bag[1] = potion_def;
+				loadout.bag_count[1] = 2;
+			}
 		}
 	}
 
@@ -849,8 +928,16 @@ CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char
 	return hero_id;
 }
 
+CC_EXPORT int cc_start_raid_with_loadout(const char *class_kind, uint32_t seed, const char *bots_json, const char *loadout_json) {
+	return start_raid_internal(class_kind, seed, bots_json, loadout_json);
+}
+
+CC_EXPORT int cc_start_raid_ex(const char *class_kind, uint32_t seed, const char *bots_json) {
+	return start_raid_internal(class_kind, seed, bots_json, nullptr);
+}
+
 CC_EXPORT int cc_start_raid(const char *class_kind, uint32_t seed) {
-	return cc_start_raid_ex(class_kind, seed, "[]");
+	return start_raid_internal(class_kind, seed, "[]", nullptr);
 }
 
 CC_EXPORT void cc_set_input_and_step(int hero_id, float move_x, float move_z, float aim_yaw, uint32_t cmd_mask) {
@@ -1018,17 +1105,26 @@ CC_EXPORT const char *cc_seams_json() {
 			}
 		}
 
-		// Map combat::SeamPhase (0=DORMANT, 1=OPEN, 2=SHUT) -> types.ts SEAM_STATE (0=DORMANT, 1=CHANNELING, 2=OPEN, 3=SHUT)
+		// Map combat::SeamPhase (0=DORMANT, 1=OPEN, 2=SHUT, 3=CHARGING) -> types.ts SEAM_STATE (0=DORMANT, 1=CHANNELING, 2=OPEN, 3=SHUT, 4=CHARGING)
+		// Check channeler >= 0 BEFORE SEAM_OPEN so the 5s final extraction touch reports CHANNELING (1)!
+		const bool two_stage = sdef.charge_ticks > 0;
 		int ui_state = 0;
 		int open_ticks_left = 0;
-		if (ss.phase == combat::SEAM_OPEN) {
+		int charge_ticks_left = 0;
+		if (channeler >= 0) {
+			ui_state = 1;
+			if (ss.phase == combat::SEAM_OPEN) {
+				open_ticks_left = ss.ticks_left;
+			}
+		} else if (ss.phase == combat::SEAM_CHARGING) {
+			ui_state = 4;
+			charge_ticks_left = ss.ticks_left;
+		} else if (ss.phase == combat::SEAM_OPEN) {
 			ui_state = 2;
 			open_ticks_left = ss.ticks_left;
 		} else if (ss.phase == combat::SEAM_SHUT) {
 			ui_state = 3;
 			open_ticks_left = ss.ticks_left;
-		} else if (channeler >= 0) {
-			ui_state = 1;
 		} else {
 			ui_state = 0;
 		}
@@ -1041,6 +1137,10 @@ CC_EXPORT const char *cc_seams_json() {
 			{"channelProgress", channel_progress},
 			{"openTicksLeft", open_ticks_left},
 			{"channeler", channeler},
+			{"chargeTicksLeft", charge_ticks_left},
+			{"chargeTicksTotal", sdef.charge_ticks},
+			{"extractRadiusM", sdef.extract_radius_m},
+			{"twoStage", two_stage},
 		});
 	}
 
@@ -1217,7 +1317,7 @@ CC_EXPORT const char *cc_cooldowns_json(int actor_id) {
 }
 
 CC_EXPORT int cc_raid_outcome(int hero_id) {
-	const combat::World *w = active_world();
+	const combat::World *w = g_confirmed_world != nullptr ? g_confirmed_world : active_world();
 	if (!w) {
 		return 0;
 	}

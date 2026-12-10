@@ -118,7 +118,8 @@ bool loadout_items(const World &world, const ScriptLoadout &in, Loadout &out, st
 	};
 	for (int w = 0; w < kWornSlots; ++w) {
 		out.worn[w] = -1;
-		if (!in.worn_items[w].empty() && !find(in.worn_items[w], out.worn[w])) {
+		out.worn_count[w] = 0;
+		if (!in.worn_items[w].empty() && !find(stack_id(in.worn_items[w], out.worn_count[w]), out.worn[w])) {
 			return false;
 		}
 	}

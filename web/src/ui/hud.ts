@@ -109,6 +109,8 @@ export interface HudState {
   raidStatus?: RaidStatusInfo | null;
   giveUpProgress?: number;
   spectateTarget?: PlayerRosterEntry | null;
+  /** The local hero is out (dead) or watching a squadmate: the switcher stays up even with no target resolved. */
+  spectating?: boolean;
   netStatus?: NetRaidStatus | null;
   onlineLobby?: OnlineLobbyState | null;
   torchFog: boolean;
@@ -163,6 +165,7 @@ export class RaidHud {
   private readonly pauseCtrlBtn: HTMLButtonElement;
   private readonly pauseKeyGrid: HTMLElement;
   private lastPauseScheme = '';
+  private muteKeyLabel = 'N';
   private readonly outcomeScreen: HTMLElement;
   private readonly outcomeTitle: HTMLElement;
   private readonly outcomeSub: HTMLElement;
@@ -483,7 +486,7 @@ export class RaidHud {
     this.pauseCtrlBtn.id = 'pause-ctrl-btn';
     this.pauseCtrlBtn.addEventListener('click', () => this.actions.onToggleControlScheme?.());
 
-    this.pauseMuteBtn = el('button', 'pill-btn pause-mute-btn', 'Audio: ON (M)');
+    this.pauseMuteBtn = el('button', 'pill-btn pause-mute-btn', 'Audio: ON (N)');
     this.pauseMuteBtn.type = 'button';
     this.pauseMuteBtn.addEventListener('click', () => this.actions.onToggleMute());
     togglesRow.append(this.pauseCtrlBtn, this.pauseMuteBtn);
@@ -643,7 +646,10 @@ export class RaidHud {
       const name = el('span', 'sk-name', label);
       const cd = el('span', 'sk-cd', '');
       btn.append(k, ico, name, cd);
-      btn.addEventListener('click', onClick);
+      btn.addEventListener('click', () => {
+        btn.blur(); // a focused button would swallow the next Space (dodge)
+        onClick();
+      });
       deckRow.append(btn);
       return { btn, key: k, ico, cd, name };
     };
@@ -1032,7 +1038,7 @@ export class RaidHud {
       this.outcomeScreen.classList.toggle('show', showOutcome);
     }
     this.raidLayer.classList.toggle('hidden', showPick);
-    this.pauseMuteBtn.textContent = s.muted ? 'Audio: MUTED (M)' : 'Audio: ON (M)';
+    this.pauseMuteBtn.textContent = s.muted ? `Audio: MUTED (${this.muteKeyLabel})` : `Audio: ON (${this.muteKeyLabel})`;
     this.pauseMuteBtn.classList.toggle('active', !s.muted);
     const scheme = s.controlScheme ?? this.input.getControlScheme();
     const isMoba = scheme === 'moba';
@@ -1043,7 +1049,8 @@ export class RaidHud {
       const rows = isMoba
         ? [
             ['RMB', 'Move / Target'],
-            ['A', 'Auto-Attack Nearest'],
+            ['LMB', 'Attack (on cursor)'],
+            ['A', 'Attack-Move on Cursor'],
             ['Q W E R', 'Combat Skills'],
             ['1–5', 'Consumables'],
             ['S', 'Stop Movement'],
@@ -1068,7 +1075,7 @@ export class RaidHud {
         )
         .join('');
       this.skillBarHint.innerHTML = isMoba
-        ? `<strong>RMB</strong> Move / Target · <strong>A</strong> Auto-Nearest · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
+        ? `<strong>RMB</strong> Move · <strong>LMB</strong> Attack · <strong>A</strong> Attack-Move · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
         : `<strong>WASD</strong> Move · <strong>LMB</strong> Light · <strong>RMB</strong> Heavy · <strong>F</strong> Chests & Loot`;
     }
 
@@ -1330,7 +1337,7 @@ export class RaidHud {
     }
 
     // Downed overlay bar
-    const isDowned = Boolean(rs?.heroDowned && !s.spectateTarget);
+    const isDowned = Boolean(rs?.heroDowned && !s.spectateTarget && !s.spectating);
     this.downedPanel.classList.toggle('hidden', !isDowned);
     if (isDowned && rs) {
       this.downedFill.style.width = `${Math.round(rs.heroBleedRatio * 100)}%`;
@@ -1342,10 +1349,12 @@ export class RaidHud {
     }
 
     // Squad spectator HUD bar
-    const spectating = Boolean(s.spectateTarget);
+    const spectating = Boolean(s.spectating || s.spectateTarget);
     this.spectatorPanel.classList.toggle('hidden', !spectating);
     if (s.spectateTarget) {
       this.spectatorName.textContent = `SPECTATING · ${s.spectateTarget.name} (${Math.ceil(s.spectateTarget.hp)} HP)`;
+    } else if (spectating) {
+      this.spectatorName.textContent = 'SPECTATING · WAITING FOR A LIVING SQUADMATE';
     }
 
     // Boss bar (supports Sunken Vault + Rupture Valley + Obsidian Citadel Boss Sanctums)
@@ -1444,14 +1453,23 @@ export class RaidHud {
 
     // Active revive channel or extraction seam channel overrides prompt cleanly
     const channelingSeam = s.seams.find((sm) => sm.state === SEAM_STATE.CHANNELING);
+    const chargingSeam = s.seams.find((sm) => sm.state === SEAM_STATE.CHARGING);
     const openSeam = s.seams.find((sm) => sm.state === SEAM_STATE.OPEN);
     let prompt = s.interactPrompt;
     if (rs && rs.heroRevivingSlot >= 0) {
       prompt = `REVIVING SQUADMATE… ${Math.round(rs.heroRevivingProgress * 100)}% (HOLD F)`;
     } else if (channelingSeam) {
-      prompt = `TEARING EXTRACTION RIFT… ${Math.round(channelingSeam.channelProgress * 100)}%`;
+      prompt = channelingSeam.twoStage
+        ? `PORTING OUT… ${Math.round(channelingSeam.channelProgress * 100)}% (STAY INSIDE CIRCLE)`
+        : `TEARING EXTRACTION RIFT… ${Math.round(channelingSeam.channelProgress * 100)}%`;
     } else if (openSeam && !prompt) {
-      prompt = `EXTRACTION RIFT OPEN · STEP INSIDE (${Math.ceil(openSeam.openTicksLeft / 60)}s)`;
+      const secLeft = Math.ceil(openSeam.openTicksLeft / 60);
+      prompt = openSeam.twoStage
+        ? `PORTAL STABILIZED · TOUCH [F] FOR 5s TO EXTRACT (${secLeft}s)`
+        : `EXTRACTION RIFT OPEN · STEP INSIDE (${secLeft}s)`;
+    } else if (chargingSeam && !prompt) {
+      const secLeft = Math.max(1, Math.ceil((chargingSeam.chargeTicksLeft ?? 0) / 60));
+      prompt = `PORTAL CHARGING… ${secLeft}s TO STABILIZE`;
     }
     this.promptEl.classList.toggle('hidden', !prompt || isDowned || spectating);
     if (prompt) this.promptEl.textContent = prompt;
@@ -1469,11 +1487,13 @@ export class RaidHud {
 
     // Epic 11: Off-screen Extraction Rift compass, escalation alerts, kill feed, low-HP vignette, and 60s onboarding
     const totalDurationSec = rs && rs.raidTickEnd > 0 ? rs.raidTickEnd / 60 : 180;
+    const compassObserver =
+      spectating && s.spectateTarget ? { x: s.spectateTarget.x, z: s.spectateTarget.z } : s.hero;
     this.extractionCompass.update({
       phase: s.phase,
       paused: s.paused,
       drawerOpen: showDrawer,
-      hero: s.hero,
+      hero: compassObserver,
       seams: s.seams,
       remainingSec,
       elapsedSec: s.elapsedSec,
@@ -1488,13 +1508,21 @@ export class RaidHud {
         players,
         seams: s.seams,
       },
-      {
-        paused: s.paused,
-        hp: s.hero?.hp ?? 0,
-        maxHp: s.hero?.maxHp ?? 1,
-        downed: Boolean(rs?.heroDowned),
-        bleedRatio: rs?.heroBleedRatio ?? 1,
-      }
+      spectating
+        ? {
+            paused: s.paused,
+            hp: 1,
+            maxHp: 1,
+            downed: false,
+            bleedRatio: 1,
+          }
+        : {
+            paused: s.paused,
+            hp: s.hero?.hp ?? 0,
+            maxHp: s.hero?.maxHp ?? 1,
+            downed: Boolean(rs?.heroDowned),
+            bleedRatio: rs?.heroBleedRatio ?? 1,
+          }
     );
     this.onboardingStrip.update({
       phase: s.phase,
@@ -1503,5 +1531,15 @@ export class RaidHud {
       drawerOpen: showDrawer,
       persistedDismissed: readOnboardingDismissed(this.metaBackend?.getSnapshot().settings),
     });
+  }
+
+  /** Q/E/R key caps and the pause menu's mute label follow the player's binds (W's cap and the belt's 1-5 are fixed). */
+  syncKeybinds(kb: { skillQ: string; skillE: string; skillR: string; mute?: string }): void {
+    const fmt = (code: string) =>
+      code.startsWith('Key') ? code.slice(3) : code.startsWith('Digit') ? code.slice(5) : code;
+    this.skillSlots.q.key.textContent = fmt(kb.skillQ);
+    this.skillSlots.e.key.textContent = fmt(kb.skillE);
+    this.skillSlots.r.key.textContent = fmt(kb.skillR);
+    if (kb.mute) this.muteKeyLabel = fmt(kb.mute);
   }
 }

@@ -55,3 +55,19 @@ describe('Gate 7: Audio & Feedback Manifest Validation', () => {
     }
   });
 });
+
+describe('Playtest: portal audio fades linearly with distance', () => {
+  it('scales gain linearly to silence at max range with no loudness floor', async () => {
+    const { linearFalloff } = await import('../src/feedback/sfxMix');
+    expect(linearFalloff(0, 180)).toBe(1);
+    expect(linearFalloff(90, 180)).toBeCloseTo(0.5, 6);
+    expect(linearFalloff(171, 180)).toBeCloseTo(0.05, 6);
+    expect(linearFalloff(180, 180)).toBe(0);
+    expect(linearFalloff(250, 180)).toBe(0);
+    // Equal distance steps lose equal gain: the curve is a straight line, not a floor-clamped ramp.
+    const steps = [0, 30, 60, 90, 120, 150].map((d) => linearFalloff(d, 180));
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i - 1] - steps[i]).toBeCloseTo(30 / 180, 6);
+    }
+  });
+});

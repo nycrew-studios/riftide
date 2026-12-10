@@ -55,7 +55,6 @@ const PURE_TESTS = {
   los: 'tests/losOcclusion.spec.ts',
   mapEditor: 'tests/mapEditor.spec.ts',
   phase1Contract: 'tests/phase1Contract.spec.ts',
-  epic10Gateway: 'tests/epic10_gateway_telemetry.spec.ts',
 } as const;
 
 const WASM_TESTS = {
@@ -70,6 +69,8 @@ const WASM_TESTS = {
   map: 'tests/map.spec.ts',
   raidPacing: 'tests/raidPacing.spec.ts',
   supabaseAuth: 'tests/supabase_auth.spec.ts',
+  // Not pure: its drain case spawns build/net/combat_server, which only this job builds (needs_combat_server).
+  epic10Gateway: 'tests/epic10_gateway_telemetry.spec.ts',
 } as const;
 
 export function classifyFile(rawPath: string): AreaId {
@@ -351,7 +352,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.needsWasmBinary = true;
     plan.needsCombatServerBinary = true;
     pureTests.add(PURE_TESTS.phase1Contract);
-    pureTests.add(PURE_TESTS.epic10Gateway);
+    wasmTests.add(WASM_TESTS.epic10Gateway);
     wasmTests.add(WASM_TESTS.epics3_4);
     wasmTests.add(WASM_TESTS.supabaseAuth);
     wasmTests.add(WASM_TESTS.epic5_meta);

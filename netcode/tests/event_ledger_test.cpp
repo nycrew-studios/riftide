@@ -183,6 +183,20 @@ void event_ledger_two_hits_of_one_key_each_match_the_nearest() {
 } // namespace
 
 // The ledger on hand-made timelines: a re-emitted hit is delivered once and then final, a hit that slides a tick is the same hit, one the confirmed timeline lacks is retracted with its id, a player's KO waits for its tick and a monster's does not, two hits of one key each match the nearest.
+// Desync review H3: a mid-raid snapshot (a culled reveal or the cadence resync) moves the confirmed world from C
+// straight to T. Ticks C+1..T are never stepped, so a hit predicted on one of them can never be matched; it is kept
+// as played, not retracted (a retract undoes a real kill's counter in the game).
+TEST(EventLedger, AHitOnTicksASnapshotSkippedIsKeptNotRetracted) {
+	Feed f;
+	const combat::Event hit = make_event(combat::EV_HIT, 12, 2, 3, kMove);
+	ASSERT_EQ(f.advance({}, {hit}, 10, 14).size(), 1u);
+	f.ledger.deliver(SinkFrame{{}, {}, 40, 44, *f.state, 40});
+	const std::vector<DeliveredEvent> out = f.ledger.drain();
+	EXPECT_TRUE(out.empty()) << "nothing is retracted for ticks the snapshot skipped";
+	EXPECT_EQ(f.ledger.entries(), 0u) << "and the entry is final";
+	EXPECT_EQ(f.ledger.retracts(), 0u);
+}
+
 TEST(EventLedger, HitsAndKosAreDeliveredOnceRetractedOrFinal) {
 	{
 		SCOPED_TRACE("EventLedger.AHitReEmittedEveryAdvanceIsDeliveredOnceAndThenIsFinal");

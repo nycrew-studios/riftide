@@ -1,17 +1,12 @@
 import type { CompiledVisualManifest } from '../world/mapTypes';
-import {
-  SEAM_STATE,
-  type ActorSnapshot,
-  type BodyContainerInfo,
-  type FloorPileInfo,
-  type PlayerRosterEntry,
-  type SeamInfo,
-} from '../sim/types';
+import type { ActorSnapshot, PlayerRosterEntry } from '../sim/types';
+import { buildLayoutSvg, computeMapLayout, mapToX, mapToY, type MapLayout } from './mapLayout';
 
 export interface MinimapPing {
   x: number;
   z: number;
-  kind: 'combat' | 'sound' | 'seam';
+  /** Only squad pings: the minimap shows layout, never raid intel (portals, loot, fights, sounds). */
+  kind: 'team';
   age: number;
   duration: number;
 }
@@ -22,9 +17,6 @@ export interface MinimapRenderState {
   heroTeam: number;
   aimYaw: number;
   players: PlayerRosterEntry[];
-  seams: SeamInfo[];
-  bodies: BodyContainerInfo[];
-  piles: FloorPileInfo[];
   spectateActorId: number | null;
 }
 
@@ -44,9 +36,7 @@ export class TacticalMinimap {
   private manifest: CompiledVisualManifest;
   private readonly size: number;
   private readonly pad = 8;
-  private scale = 1;
-  private offsetX = 0;
-  private offsetZ = 0;
+  private layout: MapLayout = { size: 0, scale: 1, offsetX: 0, offsetZ: 0 };
   private readonly pings: MinimapPing[] = [];
   private accumDt = 1.0; // draw immediately on first visible frame
   private lastVisible = false;
@@ -90,15 +80,7 @@ export class TacticalMinimap {
   }
 
   private computeLayout(manifest: CompiledVisualManifest): void {
-    const b = manifest.bounds;
-    const spanX = Math.max(1, b.maxX - b.minX);
-    const spanZ = Math.max(1, b.maxZ - b.minZ);
-    const drawSpan = this.size - this.pad * 2;
-    this.scale = drawSpan / Math.max(spanX, spanZ);
-    const usedW = spanX * this.scale;
-    const usedH = spanZ * this.scale;
-    this.offsetX = (this.size - usedW) * 0.5 - b.minX * this.scale;
-    this.offsetZ = (this.size - usedH) * 0.5 - b.minZ * this.scale;
+    this.layout = computeMapLayout(manifest, this.size, this.pad);
   }
 
   setManifest(manifest: CompiledVisualManifest): void {
@@ -113,50 +95,15 @@ export class TacticalMinimap {
   }
 
   private toX(wx: number): number {
-    return wx * this.scale + this.offsetX;
+    return mapToX(this.layout, wx);
   }
 
   private toY(wz: number): number {
-    return wz * this.scale + this.offsetZ;
+    return mapToY(this.layout, wz);
   }
 
   private buildStaticSvg(): string {
-    const parts: string[] = [
-      `<rect x="0" y="0" width="${this.size}" height="${this.size}" fill="rgba(7,10,18,0.92)"/>`,
-    ];
-
-    for (const r of this.manifest.rooms) {
-      const x0 = this.toX(r.minX).toFixed(1);
-      const y0 = this.toY(r.minZ).toFixed(1);
-      const w = ((r.maxX - r.minX) * this.scale).toFixed(1);
-      const h = ((r.maxZ - r.minZ) * this.scale).toFixed(1);
-      parts.push(
-        `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="rgba(42,54,78,0.45)" stroke="rgba(130,155,195,0.28)" stroke-width="1"/>`
-      );
-    }
-
-    if (this.manifest.wallSegments.length > 0) {
-      let d = '';
-      for (const seg of this.manifest.wallSegments) {
-        d += `M${this.toX(seg.ax).toFixed(1)},${this.toY(seg.az).toFixed(1)}L${this.toX(seg.bx).toFixed(1)},${this.toY(seg.bz).toFixed(1)}`;
-      }
-      parts.push(`<path d="${d}" fill="none" stroke="rgba(218,186,128,0.72)" stroke-width="1.6"/>`);
-    }
-
-    for (const p of this.manifest.pillars) {
-      const cx = this.toX(p.x).toFixed(1);
-      const cy = this.toY(p.z).toFixed(1);
-      const rad = Math.max(1.2, p.radius * this.scale).toFixed(1);
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="${rad}" fill="rgba(218,186,128,0.55)"/>`);
-    }
-
-    for (const ch of this.manifest.chests) {
-      const cx = (this.toX(ch.x) - 1.5).toFixed(1);
-      const cy = (this.toY(ch.z) - 1.5).toFixed(1);
-      parts.push(`<rect x="${cx}" y="${cy}" width="3" height="3" fill="rgba(230,184,92,0.52)"/>`);
-    }
-
-    return parts.join('');
+    return buildLayoutSvg(this.manifest, this.layout);
   }
 
   addPing(x: number, z: number, kind: MinimapPing['kind']): void {
@@ -168,8 +115,13 @@ export class TacticalMinimap {
       z,
       kind,
       age: 0,
-      duration: kind === 'seam' ? 3.2 : kind === 'combat' ? 2.2 : 1.6,
+      duration: 4.0,
     });
+  }
+
+  /** The live squad pings (the full map draws the same ones). */
+  getPings(): readonly MinimapPing[] {
+    return this.pings;
   }
 
   clearPings(): void {
@@ -213,61 +165,16 @@ export class TacticalMinimap {
     const parts: string[] = [];
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.0);
 
-    // Extraction seams
-    for (const sm of state.seams) {
-      const sx = this.toX(sm.x);
-      const sy = this.toY(sm.z);
-      if (sm.state === SEAM_STATE.SHUT) {
-        parts.push(
-          `<path d="M${(sx - 3).toFixed(1)},${(sy - 3).toFixed(1)}L${(sx + 3).toFixed(1)},${(sy + 3).toFixed(1)}M${(sx + 3).toFixed(1)},${(sy - 3).toFixed(1)}L${(sx - 3).toFixed(1)},${(sy + 3).toFixed(1)}" stroke="rgba(130,140,160,0.6)" stroke-width="1.4"/>`
-        );
-      } else {
-        const isOpen = sm.state === SEAM_STATE.OPEN;
-        const isChannel = sm.state === SEAM_STATE.CHANNELING;
-        const color = isOpen
-          ? '#3be8b0'
-          : isChannel
-            ? '#ffd166'
-            : 'rgba(78,194,140,0.85)';
-        if (isOpen || isChannel) {
-          const r = (4.5 + pulse * 3.5).toFixed(1);
-          const stroke = isOpen ? 'rgba(59,232,176,0.65)' : 'rgba(255,209,102,0.7)';
-          parts.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${r}" fill="none" stroke="${stroke}" stroke-width="1.4"/>`);
-        }
-        parts.push(
-          `<polygon points="${sx.toFixed(1)},${(sy - 4).toFixed(1)} ${(sx + 4).toFixed(1)},${sy.toFixed(1)} ${sx.toFixed(1)},${(sy + 4).toFixed(1)} ${(sx - 4).toFixed(1)},${sy.toFixed(1)}" fill="${color}"/>`
-        );
-      }
-    }
-
-    // Floor loot piles & lootable bodies
-    for (const pile of state.piles) {
-      if (pile.slots.length === 0) continue;
-      parts.push(
-        `<circle cx="${this.toX(pile.x).toFixed(1)}" cy="${this.toY(pile.z).toFixed(1)}" r="2" fill="rgba(255,210,120,0.85)"/>`
-      );
-    }
-    for (const b of state.bodies) {
-      if (b.slots.length === 0) continue;
-      const col = b.isMonster ? 'rgba(180,160,220,0.72)' : 'rgba(255,138,76,0.85)';
-      parts.push(
-        `<rect x="${(this.toX(b.x) - 1.5).toFixed(1)}" y="${(this.toY(b.z) - 1.5).toFixed(1)}" width="3" height="3" fill="${col}"/>`
-      );
-    }
-
-    // Recent combat & sound pings
+    // Squad pings (where a teammate wants to go)
     for (const p of this.pings) {
       const t = Math.min(1, p.age / p.duration);
       const alpha = Math.max(0, 1 - t);
-      const r = (2.5 + t * (p.kind === 'seam' ? 14 : p.kind === 'combat' ? 10 : 7)).toFixed(1);
-      const col =
-        p.kind === 'combat'
-          ? `rgba(230,57,70,${alpha.toFixed(2)})`
-          : p.kind === 'seam'
-            ? `rgba(59,232,176,${alpha.toFixed(2)})`
-            : `rgba(255,166,77,${(alpha * 0.85).toFixed(2)})`;
+      const px = this.toX(p.x).toFixed(1);
+      const py = this.toY(p.z).toFixed(1);
+      const r = (3 + ((p.age * 1.6) % 1) * 9).toFixed(1);
       parts.push(
-        `<circle cx="${this.toX(p.x).toFixed(1)}" cy="${this.toY(p.z).toFixed(1)}" r="${r}" fill="none" stroke="${col}" stroke-width="1.5"/>`
+        `<circle cx="${px}" cy="${py}" r="${r}" fill="none" stroke="rgba(255,224,130,${alpha.toFixed(2)})" stroke-width="1.5"/>`,
+        `<circle cx="${px}" cy="${py}" r="2.4" fill="rgba(255,224,130,${alpha.toFixed(2)})"/>`
       );
     }
 

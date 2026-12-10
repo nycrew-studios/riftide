@@ -370,6 +370,15 @@ void Lobby::update() {
 		on_report(report);
 	}
 	start_due();
+	if (!queue_.empty()) {
+		const int64_t now_s = transport_.clock().now_us() / kMicrosPerSecond;
+		if (now_s != last_queue_tick_s_) {
+			last_queue_tick_s_ = now_s;
+			all_changed_ = true;
+		}
+	} else {
+		last_queue_tick_s_ = -1;
+	}
 	flush();
 }
 
@@ -463,6 +472,16 @@ void Lobby::on_hello(PeerId peer, const LobbyMessage &hello) {
 	send(peer, welcome);
 	all_changed_ = true;
 	Player &player = players_.at(name);
+	if (!welcome.text.empty()) {
+		const nlohmann::json doc = nlohmann::json::parse(welcome.text, nullptr, false);
+		if (doc.is_object()) {
+			if (doc.contains("active_class_id") && doc["active_class_id"].is_string()) {
+				player.class_id = doc["active_class_id"].get<std::string>();
+			} else if (doc.contains("class") && doc["class"].is_string()) {
+				player.class_id = doc["class"].get<std::string>();
+			}
+		}
+	}
 	player.friends = {};
 	saves_.friends(name, player.friends); // #1269: the save open() just wrote; without one, no friends
 	friends_changed_.insert(name);
@@ -505,8 +524,27 @@ void Lobby::on_request(const std::string &name, const LobbyMessage &request) {
 	std::string refusal;
 	if (request.id >= MessageId::kFriendRequest && request.id <= MessageId::kFriendRemove) { // #1269: in a raid too
 		refusal = on_friend(name, request);
+	} else if (request.id == MessageId::kProfile && request.name == "rejoin") {
+		rejoin(name);
+		return;
 	} else if (player.raid != 0) {
 		refusal = "in_raid";
+	} else if (request.id == MessageId::kProfile && request.name == "preset") {
+		const bool is_leader = squads_.at(player.squad).front() == name;
+		const bool public_level = request.text.empty() ||
+				std::find(config_.public_levels.begin(), config_.public_levels.end(), request.text) !=
+						config_.public_levels.end();
+		if (!is_leader) {
+			refusal = "leader";
+		} else if ((!request.text.empty() && !valid_preset_id(request.text)) || (!config_.developer && !public_level)) {
+			refusal = "preset";
+		} else if (player.preset != request.text) {
+			player.preset = request.text;
+			touch_squad(player.squad);
+			if (player.ready) {
+				requeue(player.squad);
+			}
+		}
 	} else if (request.id == MessageId::kInvite) {
 		refusal = invite(name, request.name);
 	} else if (request.id == MessageId::kAccept) {
@@ -551,6 +589,10 @@ void Lobby::on_request(const std::string &name, const LobbyMessage &request) {
 	} else if (request.id == MessageId::kProfile) {
 		refusal = saves_.set_choice(name, request.name, request.text); // #874, #1003: the next raid's roster reads it
 		if (refusal.empty()) {
+			if (request.name == "class" && !request.text.empty()) {
+				player.class_id = request.text;
+				touch_squad(player.squad);
+			}
 			send_skills(name); // #1575: a class has its own tree and points
 			send_save(name);   // #1894: the write moved the save's rev, which the next account request names
 		}
@@ -1019,17 +1061,37 @@ LobbyView Lobby::view_of(const std::string &name, const std::vector<std::string>
 	view.you = name;
 	const std::vector<std::string> &members = squads_.at(player.squad);
 	for (size_t i = 0; i < members.size(); ++i) {
-		view.squad.push_back({members[i], players_.at(members[i]).ready, i == 0});
+		const Player &mp = players_.at(members[i]);
+		view.squad.push_back({members[i], mp.ready, i == 0, mp.class_id});
 	}
 	view.fill = fills(player.squad);
+	view.preset = preset_of(player.squad);
 	view.invites.assign(player.invites.begin(), player.invites.end());
 	view.queue_squads = teams;
 	if (!queue_.empty()) {
+		size_t anchor = 0;
+		bool squad_queued = false;
+		for (const auto &[sq, _] : queue_) {
+			if (sq == player.squad) {
+				squad_queued = true;
+				break;
+			}
+		}
+		if (squad_queued) {
+			for (size_t i = 0; i < queue_.size(); ++i) {
+				if (preset_of(queue_[i].first) == view.preset) {
+					anchor = i;
+					break;
+				}
+			}
+			view.queue_squads = static_cast<uint32_t>(queued_teams(anchor).size());
+		}
 		std::string qid;
 		QueueRule rule;
-		resolve_queue_rule(config_, preset_of(queue_.front().first), qid, rule);
+		resolve_queue_rule(config_, preset_of(queue_[anchor].first), qid, rule);
 		const uint32_t wait_s = rule.queue_wait_s > 0 ? rule.queue_wait_s : config_.queue_wait_s;
-		const int64_t left_us = queue_since_us_ + static_cast<int64_t>(wait_s) * kMicrosPerSecond -
+		const int64_t since_us = anchor == 0 ? queue_since_us_ : queue_[anchor].second;
+		const int64_t left_us = since_us + static_cast<int64_t>(wait_s) * kMicrosPerSecond -
 				transport_.clock().now_us();
 		view.queue_seconds_left = left_us <= 0 ? 0 : static_cast<uint32_t>((left_us + kMicrosPerSecond - 1) / kMicrosPerSecond);
 	}

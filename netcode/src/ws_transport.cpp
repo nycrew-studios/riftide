@@ -468,6 +468,9 @@ bool WsTransport::flush_outbound(Peer &p) {
 			p.active_out_off += static_cast<size_t>(sent);
 			continue;
 		}
+		if (sent < 0 && errno == EINTR) {
+			continue;
+		}
 		if (sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
 			return true;
 		}
@@ -755,6 +758,9 @@ void WsTransport::service_peer(Peer &p, int64_t now_us, short revents, std::vect
 				}
 				remove = true;
 				return;
+			}
+			if (errno == EINTR) {
+				continue;
 			}
 			if (errno == EAGAIN || errno == EWOULDBLOCK) {
 				break;

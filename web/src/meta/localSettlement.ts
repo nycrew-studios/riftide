@@ -59,12 +59,29 @@ export function applyLocalSettlement(
 ): RaidSettlementReport {
   const { catalog, state } = ctx;
   const prog = catalog.progression;
-  const xpBefore = state.save.xp;
-  const levelBefore = state.save.level;
   const serverClass = playerClassToServer(input.classId);
+  const clsProfile = state.save.classes?.[serverClass];
+  const xpBefore =
+    state.save.classId === serverClass
+      ? Math.max(state.save.xp, clsProfile?.xp ?? 0)
+      : (clsProfile?.xp ?? state.save.xp);
+  const levelBefore = levelFromXp(xpBefore, prog);
 
   let rawXp = 0;
-  rawXp += Math.max(0, input.kills - input.playerKills) * prog.xpKillDefault;
+  let monsterKillsAccounted = 0;
+  if (input.monsterKillsByKind) {
+    for (const [kind, count] of Object.entries(input.monsterKillsByKind)) {
+      if (count > 0) {
+        const perKill = prog.xpKill[kind] ?? prog.xpKillDefault;
+        rawXp += count * perKill;
+        monsterKillsAccounted += count;
+      }
+    }
+  }
+  const totalMonsterKills = Math.max(0, input.kills - input.playerKills);
+  if (totalMonsterKills > monsterKillsAccounted) {
+    rawXp += (totalMonsterKills - monsterKillsAccounted) * prog.xpKillDefault;
+  }
   rawXp += input.playerKills * prog.xpPlayer;
   const bagItems = input.bagAfter.filter((x): x is MetaItemInstance => Boolean(x));
   for (const it of bagItems) {
@@ -85,13 +102,16 @@ export function applyLocalSettlement(
   const xpAfter = xpBefore + xpEarned;
   const levelAfter = levelFromXp(xpAfter, prog);
   const skillPointsGained = Math.max(0, (levelAfter - levelBefore) * prog.pointsPerLevel);
-  state.save.xp = xpAfter;
-  state.save.level = levelAfter;
-  state.save.skillPoints += skillPointsGained;
+  if (state.save.classId === serverClass) {
+    state.save.xp = xpAfter;
+    state.save.level = levelAfter;
+    state.save.skillPoints += skillPointsGained;
+  }
   if (state.save.classes?.[serverClass]) {
+    const prevMastery = state.save.classes[serverClass].masteryXp ?? 0;
     state.save.classes[serverClass].xp = xpAfter;
     state.save.classes[serverClass].level = levelAfter;
-    state.save.classes[serverClass].masteryXp += xpEarned;
+    state.save.classes[serverClass].masteryXp = Math.max(xpAfter, prevMastery + xpEarned);
   }
 
   const keptItems: MetaItemInstance[] = [];

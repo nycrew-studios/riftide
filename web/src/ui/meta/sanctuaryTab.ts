@@ -6,6 +6,7 @@ import {
   tradePostRulesForTier,
   wardShrineDeathXpPermille,
   wardShrineSafePocketSlots,
+  xpProgressInLevel,
 } from '../../meta/rules';
 import {
   HIDEOUT_STATION_ORDER,
@@ -80,12 +81,15 @@ export class SanctuaryTabView {
       row.innerHTML = `<span class="smr-key">${m.key}</span><div class="smr-body"><strong>${m.name}</strong><small>${m.text}</small></div>`;
       movesList.append(row);
     }
-    const coreNote = el(
-      'div',
-      'sanctuary-kit-note',
-      `Fixed Kit Active · Class Mastery Lv ${snap.save.level}/20 unlocks Merchant Rare Requisitions (Lv 5/10/15) & Mastery Skins.`
-    );
-    kitCard.append(movesList, coreNote);
+    const xp = xpProgressInLevel(snap.save.xp, this.backend.catalog.progression);
+    const masteryLv = Math.max(xp.level, snap.save.level);
+    const masteryText = xp.isMax
+      ? `Fixed Kit Active · Class Mastery Lv ${masteryLv}/20 (${snap.save.xp} XP · MAX) unlocks Merchant Rare Requisitions & Mastery Skins.`
+      : `Fixed Kit Active · Class Mastery Lv ${masteryLv}/20 (${xp.current}/${xp.needed} XP to Lv ${masteryLv + 1}) unlocks Merchant Rare Requisitions (Lv 5/10/15) & Mastery Skins.`;
+    const coreNote = el('div', 'sanctuary-kit-note', masteryText);
+    const masteryBar = el('div', 'hh-xp-bar');
+    masteryBar.innerHTML = `<div style="width:${xp.pct}%"></div>`;
+    kitCard.append(movesList, coreNote, masteryBar);
 
     // Right: Permanent 6-Station Hideout Grid
     const stationsCard = el('div', 'meta-card sanctuary-stations-card');

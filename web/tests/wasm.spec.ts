@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { createWasmSimBridge } from '../src/sim/wasmBridge';
-import { CMD, RAID_OP, RAID_PLACE, type PlayerClassId } from '../src/sim/types';
+import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, type PlayerClassId } from '../src/sim/types';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const WEB_ROOT = path.resolve(__dirname, '..');
@@ -68,14 +68,29 @@ describe('Gate 1: WASM Sim & Native Replay Determinism Parity', () => {
       expect(actors.some((a) => a.id === heroId && a.active)).toBe(true);
     }
 
-    // Verify extraction tear flow end-to-end in WASM (uncontested room so channel completes)
+    // Verify 2-stage extraction tear flow end-to-end in WASM (Sunken Vault uses quick_raid 2-stage)
     const quietArena = JSON.parse(arenaJson);
     quietArena.spawns = [];
     sim.loadLevel(JSON.stringify(quietArena));
     const heroId = sim.startRaid('player', 101);
     const seams = sim.getSeams();
     expect(seams.length).toBe(3);
+    expect(seams[0].twoStage).toBe(true);
     sim.teleportActor!(heroId, seams[0].x, seams[0].z);
+
+    // Stage 1: triggering dormant portal starts 60s charge (3600 ticks) & emits EV.SEAM_CHARGE
+    sim.pushRaidAction(heroId, RAID_OP.TEAR, -1, 0, -1, seams[0].index, 0);
+    sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    const evs1 = sim.getEvents();
+    expect(evs1.some((e) => e.type === EV.SEAM_CHARGE)).toBe(true);
+    expect(sim.getSeams()[0].state).toBe(SEAM_STATE.CHARGING);
+
+    for (let t = 0; t < 3600; t++) {
+      sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    }
+    expect(sim.getSeams()[0].state).toBe(SEAM_STATE.OPEN);
+
+    // Stage 2: touching stabilized portal channels 5s (300 ticks) -> extracts hero
     sim.pushRaidAction(heroId, RAID_OP.TEAR, -1, 0, -1, seams[0].index, 0);
     for (let t = 0; t < 340; t++) {
       sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });

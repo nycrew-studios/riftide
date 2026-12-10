@@ -1,5 +1,6 @@
 import { isSafePocketAllowedKind, RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
 import { playerClassToServer } from '../meta/catalog';
+import { classifyItemEquippability } from '../meta/rules';
 import {
   WORN_SLOT_ORDER,
   type MetaCatalog,
@@ -99,6 +100,10 @@ const WORN_SLOT_BY_NAME: Record<string, number> = {
   necklace: 8,
   ring: 9,
   ring_2: 10,
+  utility_1: WORN_SLOT.UTILITY_1,
+  utility_2: WORN_SLOT.UTILITY_2,
+  utility_3: WORN_SLOT.UTILITY_3,
+  utility_4: WORN_SLOT.UTILITY_4,
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -337,6 +342,7 @@ export class LootDrawer {
       safePocket: opts.safePocket,
       selected: this.selectedLoc === loc,
       hint: opts.hint,
+      activeClassId: this.classId,
     };
   }
 
@@ -554,25 +560,21 @@ export class LootDrawer {
         });
       }
     }
-    const beltItems = inv.bag.filter(
-      (b) =>
-        b.slot !== (inv.safeSlot ?? 0) &&
-        (b.kind === 'consumable' || b.wornSlot === 'utility')
-    );
     const beltSlots: BeltSlotSpec[] = [0, 1, 2, 3].map((i) => {
-      const bItem = beltItems[i];
-      if (bItem) {
+      const slotName = `utility_${i + 1}` as WornSlotName;
+      const uItem = inv.wornItems?.[slotName];
+      if (uItem) {
         return {
-          loc: `bag:${bItem.slot}`,
+          loc: `worn:${slotName}`,
           label: `BELT ${i + 1}`,
-          tile: this.itemSlotToTile(`bag:${bItem.slot}`, bItem, {
-            hint: 'Tactical Belt slot · Click/Drag to reorganize',
+          tile: this.itemSlotToTile(`worn:${slotName}`, uItem, {
+            hint: 'Right-click / Drag to Pack to unequip · Drag to Drop Zone to drop',
           }),
         };
       }
       return {
-        loc: `belt:${i}`,
-        label: i === 0 ? 'FLARE' : i === 1 ? 'SMOKE' : i === 2 ? 'TONIC' : 'UTILITY',
+        loc: `worn:${slotName}`,
+        label: `BELT ${i + 1}`,
       };
     });
 
@@ -658,12 +660,25 @@ export class LootDrawer {
       const item = bagBySlot.get(s);
       const loc = `bag:${s}`;
       const isSafe = s === safeSlotIdx;
+      const itemDef = item ? this.catalog?.items.get(item.name) : undefined;
+      const itemEq = item
+        ? classifyItemEquippability(
+            {
+              kind: itemDef?.kind ?? item.kind,
+              slot: itemDef?.slot ?? item.wornSlot,
+              ownerClass: itemDef?.ownerClass,
+              armorClass: itemDef?.armorClass,
+            },
+            this.classId
+          )
+        : null;
       const tile: GridTileData = item
         ? this.itemSlotToTile(loc, item, {
             safePocket: isSafe,
-            hint:
-              item.wornSlot && item.wornSlot !== 'utility' && item.kind !== 'shield'
-                ? 'Right-click / Shift-click to Equip · Drag to move · Alt-click to Split'
+            hint: itemEq?.equippable
+              ? 'Right-click / Shift-click to Equip · Drag to move · Alt-click to Split'
+              : itemEq?.category === 'equip_wrong_class'
+                ? 'Class-locked weapon · Cannot equip on active hero'
                 : item.count > 1
                   ? 'Drag to move/merge · Alt-click to Split · Right-click to Drop'
                   : 'Drag to Safe Pocket (Slot 0) or Drop Zone',
@@ -697,7 +712,7 @@ export class LootDrawer {
         },
         onQuickAction: (t) => {
           if (t.empty || !item) return;
-          if (item.wornSlot && item.wornSlot !== 'utility' && item.kind !== 'shield') {
+          if (itemEq?.equippable) {
             this.actions.onEquipBagSlot(s);
           } else if (
             !isSafe &&

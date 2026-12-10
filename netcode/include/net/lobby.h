@@ -249,7 +249,8 @@ private:
 		uint32_t squad = 0;
 		bool ready = false;
 		bool fill = false; // Fill squad as their last ready said it, kept while they lead (#1378)
-		std::string preset; // the map their last ready picked, on a developer lobby only; likewise (#1468)
+		std::string preset; // the map their last ready picked; likewise (#1468)
+		std::string class_id = "sword"; // active class id mirrored for squadmates
 		uint32_t raid = 0;
 		std::set<std::string> invites; // from whom
 		FriendLists friends;           // their save's, read at login and kept in step with it (#1269)
@@ -315,6 +316,7 @@ private:
 	std::map<uint32_t, int32_t> squad_bracket_;            // #2000: a queued squad's bracket, set when it is queued
 	int32_t bracket_of(int64_t kit_value) const;
 	int64_t queue_since_us_ = -1;                          // the clock: -1 when nothing is queued
+	int64_t last_queue_tick_s_ = -1;                       // last integer second broadcast for queue countdown
 	uint32_t next_squad_ = 1;
 	uint32_t next_raid_ = 1;
 

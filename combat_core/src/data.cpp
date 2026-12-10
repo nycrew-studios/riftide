@@ -2783,9 +2783,10 @@ bool parse_raid_rules(const json &root, RaidRulesDef &out, const Reader &r) {
 	}
 	const Reader rs = r.at("seam");
 	SeamDef &sd = rules.seam;
-	if (!check_keys(*seam, {"channel_ticks", "open_ticks", "shut_ticks", "first_tear_tick", "reach_m", "extract_radius_m", "sound_m", "light_m", "notes"},
+	if (!check_keys(*seam, {"channel_ticks", "charge_ticks", "open_ticks", "shut_ticks", "first_tear_tick", "reach_m", "extract_radius_m", "sound_m", "light_m", "notes"},
 				rs) ||
 			!int_in(*seam, "channel_ticks", sd.channel_ticks, 1, kMaxRaidTicks, rs) ||
+			!opt_int(*seam, "charge_ticks", sd.charge_ticks, 0, rs) ||
 			!int_in(*seam, "open_ticks", sd.open_ticks, 1, kMaxRaidTicks, rs) ||
 			!int_in(*seam, "shut_ticks", sd.shut_ticks, 0, kMaxRaidTicks, rs) ||
 			!int_in(*seam, "first_tear_tick", sd.first_tear_tick, 0, kMaxRaidTicks, rs) ||
@@ -2794,6 +2795,9 @@ bool parse_raid_rules(const json &root, RaidRulesDef &out, const Reader &r) {
 			!metres(*seam, "sound_m", sd.sound_m, 10000, true, rs) ||
 			!metres(*seam, "light_m", sd.light_m, 10000, true, rs)) {
 		return false;
+	}
+	if (sd.charge_ticks > kMaxRaidTicks) {
+		return rs.at("charge_ticks").fail("must be in [0, " + std::to_string(kMaxRaidTicks) + "]");
 	}
 	if (const json *presets = member(root, "presets"); presets != nullptr) {
 		if (!presets->is_object()) {

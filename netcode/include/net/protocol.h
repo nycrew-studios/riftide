@@ -68,7 +68,8 @@ namespace net {
 // it in once set; a raid spawns each player with its save's learned nodes (skills_v2 step 7). 31: Swordmaster statuses
 // and Immovable. 32: the snapshot's and the hash's ActorState grows to 1208 bytes for the sprint lock (#2149) and the
 // stagger limiter (#2147). 33: Epic 12 fixed MOBA kits, 32 players, 9 worn slots, 16-byte ItemRef (rarity/lives/perks/mythic), gadgets in RaidState.
-constexpr uint32_t kProtocolVersion = 33;
+// 34: the raid's team ping (net/team_ping.h), either way.
+constexpr uint32_t kProtocolVersion = 34;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.
@@ -129,6 +130,7 @@ enum class MessageId : uint8_t {
 	kSnapshot = 46,        // server: encode_snapshot's bytes
 	kResult = 47,          // server: what came home
 	kQuit = 48,            // client, empty: it leaves on purpose; the host records its quit (#1536)
+	kTeamPing = 49,        // either way: a map location marked for the squad (net/team_ping.h)
 };
 
 void write_id(ByteWriter &w, MessageId id);
@@ -446,6 +448,7 @@ struct SquadMember {
 	std::string name;
 	bool ready = false;
 	bool leader = false;
+	std::string class_id;
 };
 
 // What one player sees: their squad (oldest first, the leader first of all), the invites they hold, the queue.
@@ -457,6 +460,7 @@ struct LobbyView {
 	uint32_t queue_squads = 0; // raid teams queued: fill-on squads merged as the start would (#1378)
 	uint32_t queue_seconds_left = 0; // 0 when nothing is queued
 	std::vector<std::string> online; // by name, the first kMaxListed
+	std::string preset; // leader's currently selected map/queue preset
 };
 
 // A player's friends (#1269): each with whether they are logged in now and, when they are, in a raid; the requests

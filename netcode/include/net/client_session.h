@@ -29,6 +29,7 @@
 #include "net/protocol.h"
 #include "net/raid_host.h"
 #include "net/stats.h"
+#include "net/team_ping.h"
 #include "net/transport.h"
 
 #include "combat/events.h"
@@ -87,6 +88,9 @@ struct SinkFrame {
 	uint64_t confirmed_tick = 0;
 	uint64_t present_tick = 0;
 	const combat::State &state; // the predicted world after this advance
+	// A snapshot replaced the confirmed world up to this tick since the last frame (0: none). Ticks at or before it
+	// were never stepped, so an event predicted there can neither match nor be retracted (desync review H3).
+	uint64_t skipped_through = 0;
 };
 
 class EventSink {
@@ -143,6 +147,11 @@ public:
 	// connection once that is delivered. The session is over: dropped() from now on. False before the raid's hello,
 	// after dropped(), or when the transport refuses.
 	bool quit();
+	// Marks a map location for the squad (net/team_ping.h): the host relays it to the teammates. False before the
+	// raid's hello, after dropped(), for a spot out of range, or when the transport refuses.
+	bool send_team_ping(int32_t x_dm, int32_t z_dm);
+	// The teammates' pings since the last call, oldest first (at most kMaxQueuedTeamPings are kept).
+	std::vector<TeamPing> take_team_pings();
 	// Once a rendered tick: section 4's five steps. Before ready() it only reads packets; after dropped(), nothing.
 	// Returns the ticks the present stepped: 0 (stalled, or shedding lead: `input`'s commands and raid action wait
 	// for the next tick stamped), 1, or 2 (gaining it: the second tick takes `input` without them). The start, by the first tick packet or a snapshot at or
@@ -160,6 +169,7 @@ public:
 	uint64_t confirmed_tick() const { return confirmed_->tick(); }
 	// The present is max_span_ticks past the confirmed tick: it steps none until the host is heard.
 	bool stalled() const { return stalled_; }
+	bool is_dead_spectator() const;
 	const NetStats &stats() const { return stats_; }
 	const ClientCounters &counters() const { return counters_; }
 	const std::vector<Desync> &desyncs() const { return desyncs_; }
@@ -198,6 +208,8 @@ private:
 	uint64_t rtt_ticks() const;
 	uint64_t clock_rtt_ticks() const; // rtt_ticks, at most what max_span_ticks leaves the lead room for (#870)
 	void hold(uint64_t lead, uint64_t until); // the lead to keep until the margin shows it (#870)
+	uint64_t tick_digest(uint64_t t, const TickSlot *s, const InputRecord *local) const;
+	uint64_t tick_digest_for(uint64_t t) const;
 	void step_predicted(std::vector<combat::Event> &predicted);
 	void measure(const combat::State &rebuilt); // corrections_ from drawn_ and the rebuild at drawn_tick_
 	void keep_drawn(const combat::State &present); // drawn_ from the prediction just built
@@ -220,6 +232,7 @@ private:
 	std::array<TickSlot, kRecordRing> ring_;
 	std::map<uint64_t, InputRecord> history_; // the local actor's records the host has not confirmed, by tick
 	uint64_t newest_confirmed_ = 0;           // the newest confirmed_through of any tick packet
+	uint64_t snapshot_skipped_through_ = 0;   // a mid-raid snapshot replaced the confirmed world to here (H3)
 	uint64_t present_ = 0;
 	uint64_t advances_ = 0;
 	uint64_t last_tick_packet_ = 0;  // the advance the newest tick packet arrived in
@@ -259,6 +272,10 @@ private:
 	ClientCounters counters_;
 	std::vector<Desync> desyncs_;
 	std::vector<std::string> log_;
+	std::vector<TeamPing> team_pings_;
+	bool predicted_dirty_ = true;
+	std::array<uint64_t, kRecordRing> pred_tick_num_{};
+	std::array<uint64_t, kRecordRing> pred_tick_hash_{};
 };
 
 } // namespace net

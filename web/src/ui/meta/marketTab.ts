@@ -1,11 +1,12 @@
 import {
+  classifyItemEquippability,
   isItemExtracted,
   itemLivesOf,
   tradePostRulesForTier,
   tradePostTaxGold,
 } from '../../meta/catalog';
-import type { MarketListing, MetaBackend, MetaSnapshot } from '../../meta/types';
-import { itemGlyph } from '../itemTooltip';
+import type { ItemDef, MarketListing, MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
+import { itemGlyph, type ItemTooltipHost, type TooltipItemInput } from '../itemTooltip';
 import { UI_ICONS } from '../icons';
 
 type MarketSubPage = 'browse' | 'sell' | 'listings' | 'mail';
@@ -26,6 +27,7 @@ export class MarketTabView {
   readonly element: HTMLElement;
   private readonly backend: MetaBackend;
   private readonly onOpenAuthModal?: () => void;
+  private readonly tooltip?: ItemTooltipHost;
   private page: MarketSubPage = 'browse';
   private category: MarketCategory = 'all';
   private searchText = '';
@@ -37,15 +39,17 @@ export class MarketTabView {
   private sellCount = 1;
   private lastSig = '';
 
-  constructor(backend: MetaBackend, onOpenAuthModal?: () => void) {
+  constructor(backend: MetaBackend, onOpenAuthModal?: () => void, tooltip?: ItemTooltipHost) {
     this.backend = backend;
     this.onOpenAuthModal = onOpenAuthModal;
+    this.tooltip = tooltip;
     this.element = el('div', 'meta-page meta-market-page');
   }
 
   render(snap: MetaSnapshot): void {
     const sig = JSON.stringify({
       rev: snap.save.rev,
+      cls: snap.save.classId,
       vr: snap.save.verifiedRaider,
       tp: snap.save.hideoutStations?.trade_post ?? 1,
       lvl: snap.save.level,
@@ -203,7 +207,13 @@ export class MarketTabView {
       .filter((l) => {
         const def = this.backend.catalog.items.get(l.itemId);
         if (!def) return false;
-        if (this.category !== 'all' && def.kind !== this.category) return false;
+        if (this.category !== 'all') {
+          if (this.category === 'potion') {
+            if (def.kind !== 'potion' && def.kind !== 'gadget' && def.kind !== 'key') return false;
+          } else if (def.kind !== this.category) {
+            return false;
+          }
+        }
         if (this.rarityFilter !== 'all' && def.rarity !== this.rarityFilter) return false;
         if (q && !def.name.toLowerCase().includes(q) && !l.seller.toLowerCase().includes(q)) return false;
         return true;
@@ -220,7 +230,11 @@ export class MarketTabView {
       for (const l of filtered) {
         const def = this.backend.catalog.items.get(l.itemId)!;
         const selected = this.selectedListingId === l.id;
-        const row = el('button', `market-row${selected ? ' selected' : ''}`);
+        const eq = classifyItemEquippability(
+          { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
+          snap.save.classId
+        );
+        const row = el('button', `market-row ${eq.cssClass}${selected ? ' selected' : ''}`);
         row.type = 'button';
         row.dataset.listingId = String(l.id);
         const livesBadge =
@@ -229,10 +243,11 @@ export class MarketTabView {
             : '';
         row.innerHTML = `
           <span class="mr-glyph">${itemGlyph(def)}</span>
-          <span class="mr-name"><strong>${def.name} <span class="extracted-badge">EXTRACTED</span> ${livesBadge}</strong><small>${def.rarity.toUpperCase()} · T${def.tier || 1} · Seller: ${l.seller}</small></span>
+          <span class="mr-name"><strong>${def.name} <span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span> <span class="extracted-badge">EXTRACTED</span> ${livesBadge}</strong><small>${def.rarity.toUpperCase()} · T${def.tier || 1} · ${eq.detailText} · Seller: ${l.seller}</small></span>
           <span class="mr-qty">×${l.count}</span>
           <span class="mr-price">${l.unitPrice}g</span>
         `;
+        this.attachListingTooltip(row, def, l.count, snap.save.classId, l.dur, true);
         row.addEventListener('click', () => {
           this.selectedListingId = l.id;
           this.buyQty = 1;
@@ -257,8 +272,13 @@ export class MarketTabView {
       const canAfford = snap.save.gold >= total && !picked.isMine;
 
       sideCard.append(el('div', 'meta-card-head', def.name.toUpperCase()));
+      const eq = classifyItemEquippability(
+        { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
+        snap.save.classId
+      );
       const info = el('div', 'ms-info');
       info.innerHTML = `
+        <div><span>Equip Status</span><strong class="tile-equip-tag inline ${eq.cssClass}">${eq.detailText}</strong></div>
         <div><span>Tag</span><strong class="extracted-badge">EXTRACTED (FIR)</strong></div>
         <div><span>Seller</span><strong>${picked.seller}${picked.isMine ? ' (You)' : ''}</strong></div>
         <div><span>Unit Price</span><strong>${picked.unitPrice}g</strong></div>
@@ -336,13 +356,18 @@ export class MarketTabView {
       const rows = el('div', 'market-rows');
       for (const it of eligible) {
         const def = this.backend.catalog.items.get(it.id)!;
-        const btn = el('button', `market-row${this.sellLoc === it.loc ? ' selected' : ''}`);
+        const eq = classifyItemEquippability(
+          { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
+          snap.save.classId
+        );
+        const btn = el('button', `market-row ${eq.cssClass}${this.sellLoc === it.loc ? ' selected' : ''}`);
         btn.type = 'button';
         btn.innerHTML = `
           <span class="mr-glyph">${itemGlyph(def)}</span>
-          <span class="mr-name"><strong>${it.name} <span class="extracted-badge">EXTRACTED</span></strong><small>${it.lives ? `${it.lives} · ` : ''}Vendor ${it.value}g · ${it.loc}</small></span>
+          <span class="mr-name"><strong>${it.name} <span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span> <span class="extracted-badge">EXTRACTED</span></strong><small>${it.lives ? `${it.lives} · ` : ''}${eq.detailText} · Vendor ${it.value}g · ${it.loc}</small></span>
           <span class="mr-qty">×${it.count}</span>
         `;
+        this.attachListingTooltip(btn, def, it.count, snap.save.classId, undefined, true);
         btn.addEventListener('click', () => {
           this.sellLoc = it.loc;
           this.sellPrice = Math.max(10, Math.round(it.value * 1.15));
@@ -430,16 +455,23 @@ export class MarketTabView {
       const list = el('div', 'barter-list');
       for (const l of mine) {
         const def = this.backend.catalog.items.get(l.itemId);
-        const row = el('div', 'barter-row');
+        const eq = def
+          ? classifyItemEquippability(
+              { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
+              snap.save.classId
+            )
+          : null;
+        const row = el('div', `barter-row ${eq?.cssClass ?? ''}`);
         row.innerHTML = `
           <div class="barter-give">
             <span class="mic-glyph">${itemGlyph(def)}</span>
             <div>
-              <div class="mic-name">${def?.name ?? l.itemId} ×${l.count}</div>
-              <div class="mic-sub">${l.unitPrice}g each · Total ${l.unitPrice * l.count}g</div>
+              <div class="mic-name">${def?.name ?? l.itemId} ×${l.count} ${eq ? `<span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span>` : ''}</div>
+              <div class="mic-sub">${l.unitPrice}g each · Total ${l.unitPrice * l.count}g${eq ? ` · ${eq.detailText}` : ''}</div>
             </div>
           </div>
         `;
+        if (def) this.attachListingTooltip(row, def, l.count, snap.save.classId, l.dur, true);
         const cancelBtn = el('button', 'pill-btn danger-btn', 'Cancel Listing');
         cancelBtn.type = 'button';
         cancelBtn.addEventListener('click', () => this.backend.cancelMarketListing(l.id));
@@ -469,20 +501,57 @@ export class MarketTabView {
       const list = el('div', 'barter-list');
       for (const m of snap.market.mailbox) {
         const def = m.item ? this.backend.catalog.items.get(m.item.id) : null;
-        const row = el('div', 'barter-row');
+        const eq = def
+          ? classifyItemEquippability(
+              { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
+              snap.save.classId
+            )
+          : null;
+        const row = el('div', `barter-row ${eq?.cssClass ?? ''}`);
         row.innerHTML = `
           <div class="barter-give">
             <span class="mic-glyph">${m.kind === 'gold' ? UI_ICONS.chalice(20) : itemGlyph(def)}</span>
             <div>
-              <div class="mic-name">${m.kind === 'gold' ? `+${m.gold}g Earnings` : `${def?.name ?? m.item?.id} ×${m.item?.count ?? 1}`}</div>
-              <div class="mic-sub">${m.note}</div>
+              <div class="mic-name">${m.kind === 'gold' ? `+${m.gold}g Earnings` : `${def?.name ?? m.item?.id} ×${m.item?.count ?? 1}`} ${eq ? `<span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span>` : ''}</div>
+              <div class="mic-sub">${m.note}${eq ? ` · ${eq.detailText}` : ''}</div>
             </div>
           </div>
         `;
+        if (def && m.item) this.attachListingTooltip(row, def, m.item.count, snap.save.classId, m.item.dur, Boolean(m.item.fir));
         list.append(row);
       }
       card.append(list);
     }
     this.element.append(card);
+  }
+
+  private attachListingTooltip(
+    node: HTMLElement,
+    def: ItemDef,
+    count: number,
+    activeClassId: ServerClassId,
+    dur?: [number, number],
+    fir?: boolean
+  ): void {
+    if (!this.tooltip) return;
+    const tip: TooltipItemInput = {
+      itemId: def.id,
+      name: def.name,
+      kind: def.kind,
+      slot: def.slot,
+      rarity: def.rarity,
+      tier: def.tier,
+      value: def.value,
+      count,
+      maxStack: def.stack,
+      massG: def.massG,
+      dur,
+      fir,
+      def,
+      activeClassId,
+    };
+    node.addEventListener('pointerenter', (ev) => this.tooltip!.show(tip, ev.clientX, ev.clientY));
+    node.addEventListener('pointermove', (ev) => this.tooltip!.position(ev.clientX, ev.clientY));
+    node.addEventListener('pointerleave', () => this.tooltip!.hide());
   }
 }

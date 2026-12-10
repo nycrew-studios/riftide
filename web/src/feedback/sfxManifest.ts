@@ -94,6 +94,7 @@ export const FEEDBACK_CUE_MAP: Record<string, SfxCueId> = {
   grunt_windup_heavy: 'slash_heavy',
   grunt_windup_lunge: 'dodge_whoosh',
   telegraph: 'boss_roar',
+  seam_charge_alert: 'tear_open',
   dodge: 'dodge_whoosh',
   dodge_start: 'dodge_whoosh',
   dodge_failed: 'ui_click',

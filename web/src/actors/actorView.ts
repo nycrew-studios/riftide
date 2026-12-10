@@ -133,6 +133,8 @@ export class ActorViewManager {
   private readonly gearTierCue: GearTierCuePool;
 
   private heroId = -1;
+  /** The local hero's squad (1..N), from its last seen snapshot; allies and rivals are relative to it. */
+  private heroTeam = 1;
   private syncFrame = 0;
   private onGearSwap: GearSwapCallback | null = null;
 
@@ -611,6 +613,14 @@ export class ActorViewManager {
     playerWeapons?: Map<number, string>
   ): void {
     this.syncFrame++;
+    if (this.heroId >= 0) {
+      for (const a of actors) {
+        if (a.id === this.heroId) {
+          if (a.team >= 1) this.heroTeam = a.team;
+          break;
+        }
+      }
+    }
     this.rigPool.beginFrame();
     this.gearTierCue.beginFrame();
     for (const b of this.gearBatches.values()) {
@@ -877,7 +887,7 @@ export class ActorViewManager {
           this.aimMat.color.set(meta.colorHex);
         }
       } else if (!isHero && isPlayerActor && !actor.ko && teamRingCount < this.maxActors) {
-        const isAllyBot = actor.team === 1;
+        const isAllyBot = actor.team === this.heroTeam;
         this.tmpPos.set(rx, ry + 0.035, rz);
         this.tmpScl.set(1, 1, 1);
         this.tmpMat.compose(this.tmpPos, this.tmpQuat.identity(), this.tmpScl);
@@ -888,8 +898,8 @@ export class ActorViewManager {
       }
 
       const isBoss = actor.kind.toLowerCase().includes('bellwarden') || actor.kind.toLowerCase().includes('boss');
-      const isAllyBot = !isHero && actor.team === 1;
-      const isRivalBot = !isHero && actor.team >= 2;
+      const isAllyBot = !isHero && actor.team === this.heroTeam;
+      const isRivalBot = !isHero && actor.team >= 1 && actor.team !== this.heroTeam;
       const isElitePve =
         actor.kind.toLowerCase().includes('revenant') ||
         actor.kind.toLowerCase().includes('sentinel') ||

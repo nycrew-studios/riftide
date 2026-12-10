@@ -9,6 +9,7 @@ import {
   cueMix,
   DEFAULT_PLAY_VOLUME,
   distanceGain,
+  linearFalloff,
   DUCK_GAIN,
   LIMITER,
   MASTER_SHELF,
@@ -48,6 +49,8 @@ export interface PlayOptions {
    * lower. Omitted or true = full level.
    */
   local?: boolean;
+  /** Optional expanded hearing range in meters (used for global portal alerts). */
+  maxDistM?: number;
 }
 
 const PRIORITY_CUES = new Set<SfxCueId>(['boss_roar', 'player_hurt', 'guard_break']);
@@ -401,11 +404,12 @@ export class AudioEngine {
     const dx = x - this.listenerX;
     const dz = z - this.listenerZ;
     const dist = Math.hypot(dx, dz);
-    if (dist >= MAX_HEAR_DIST_M) return false;
+    const maxRange = opts?.maxDistM && opts.maxDistM > MAX_HEAR_DIST_M ? opts.maxDistM : MAX_HEAR_DIST_M;
+    if (dist >= maxRange) return false;
 
-    const atten = distanceGain(dist);
+    const atten = maxRange > MAX_HEAR_DIST_M ? linearFalloff(dist, maxRange) : distanceGain(dist);
     if (atten <= 0.001) return false;
-    const pan = Math.max(-0.8, Math.min(0.8, dx / 12));
+    const pan = Math.max(-0.85, Math.min(0.85, dx / Math.max(12, maxRange * 0.25)));
 
     let occluded = opts?.occluded;
     if (occluded === undefined && this.lineClearFn && dist > 1.2) {
@@ -427,6 +431,101 @@ export class AudioEngine {
       pan,
       occluded: occluded ?? false,
     });
+  }
+
+  /**
+   * Synthesizes loud, spatial extraction portal horn, pulse, and stabilization beacons
+   * routed through the priority bus so players hear activation across the map.
+   */
+  public playPortalBeacon(
+    x: number,
+    z: number,
+    opts: { mode: 'activate' | 'pulse' | 'stabilized'; progress?: number; maxDistM?: number }
+  ): boolean {
+    if (this.muted) return false;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.priorityBus) return false;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+
+    const dx = x - this.listenerX;
+    const dz = z - this.listenerZ;
+    const dist = Math.hypot(dx, dz);
+    const maxRange = opts.maxDistM ?? 180;
+    if (dist >= maxRange) return false;
+
+    const atten = linearFalloff(dist, maxRange);
+    if (atten <= 0.001) return false;
+    const pan = Math.max(-0.85, Math.min(0.85, dx / Math.max(12, maxRange * 0.25)));
+    const progress = Math.max(0, Math.min(1, opts.progress ?? 0));
+    const now = ctx.currentTime;
+
+    const outGain = ctx.createGain();
+    let tail: AudioNode = outGain;
+    if (Math.abs(pan) > 0.02 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = pan;
+      outGain.connect(panner);
+      tail = panner;
+    }
+    tail.connect(this.priorityBus);
+
+    const spawnTone = (
+      type: OscillatorType,
+      freqStart: number,
+      freqEnd: number,
+      durationS: number,
+      peakGain: number,
+      lpfHz = 1400
+    ) => {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (Math.abs(freqEnd - freqStart) > 0.5) {
+        osc.frequency.linearRampToValueAtTime(freqEnd, now + durationS);
+      }
+
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(lpfHz, now);
+      lpf.Q.value = 1.1;
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(Math.max(0.001, peakGain), now + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + durationS);
+
+      osc.connect(lpf);
+      lpf.connect(env);
+      env.connect(outGain);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          lpf.disconnect();
+          env.disconnect();
+        } catch {
+          // ignore cleanup errors
+        }
+      };
+      osc.start(now);
+      osc.stop(now + durationS + 0.02);
+    };
+
+    if (opts.mode === 'activate') {
+      spawnTone('sawtooth', 146.83, 185.0, 1.35, 0.26 * atten, 980);
+      spawnTone('triangle', 220.0, 277.18, 1.35, 0.28 * atten, 1500);
+      spawnTone('sine', 440.0, 554.37, 0.95, 0.14 * atten, 2400);
+    } else if (opts.mode === 'pulse') {
+      const baseFreq = 220 + progress * 160;
+      spawnTone('triangle', baseFreq, baseFreq * 1.03, 0.48, (0.18 + progress * 0.14) * atten, 1600);
+      spawnTone('sine', baseFreq * 1.5, baseFreq * 1.52, 0.42, (0.1 + progress * 0.08) * atten, 2400);
+    } else {
+      spawnTone('triangle', 329.63, 329.63, 1.1, 0.22 * atten, 2200);
+      spawnTone('sine', 493.88, 493.88, 1.1, 0.18 * atten, 2600);
+      spawnTone('sine', 659.25, 659.25, 1.0, 0.14 * atten, 3200);
+    }
+    return true;
   }
 
   public dispose(): void {

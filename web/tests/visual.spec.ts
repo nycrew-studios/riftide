@@ -210,7 +210,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await waitForRiftide(page);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-picker-1280x720.png') });
 
-    await page.click('.class-card[data-class-id="player"]');
+    // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
     const swordmasterWeapons = await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
@@ -268,7 +268,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/?map=sunken_vault&touch=1');
     await waitForRiftide(page);
-    await page.click('.class-card[data-class-id="player"]');
+    // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
     await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
@@ -302,7 +302,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/?map=sunken_vault');
     await waitForRiftide(page);
-    await page.click('.class-card[data-class-id="player"]');
+    // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
     await page.evaluate(() => window.__riftide!.stepTicks(15));
     const tickBeforeReset = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
@@ -446,8 +446,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.goto('/?map=citadel_grounds');
     await waitForRiftide(page);
 
-    // Pick class (step 1), then expand Online Squad panel on merged Dive screen
-    await page.click('.class-card[data-class-id="player"]');
+    // The hub opens on the Dive screen (playtest item 1): expand the Online Squad panel there
     await page.click('#online-toggle-btn');
     await expect(page.locator('#online-panel .online-panel-body')).not.toHaveClass(/hidden/);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate10-online-lobby.png') });
@@ -487,11 +486,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/?map=sunken_vault');
     await waitForRiftide(page);
-    await expect(page.locator('#class-picker-step')).toBeVisible();
-    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-class-picker-1280x720.png') });
-
-    // Pick class -> lands on merged Dive tab (no separate Hall tab, no class cards in Dive, Friends hidden by default)
-    await page.click('.class-card[data-class-id="player"]');
+    // Playtest item 1: no class picker on start; the hub lands on the merged Dive tab (no separate Hall tab, no class
+    // cards in Dive, Friends hidden by default)
+    await expect(page.locator('#class-picker-step')).toBeHidden();
     await expect(page.locator('.meta-nav-btn[data-meta-tab="hall"]')).toHaveCount(0);
     await expect(page.locator('.meta-dive-hall-page .class-card')).toHaveCount(0);
     await expect(page.locator('#dive-quick-btn')).toBeVisible();
@@ -626,7 +623,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/?map=sunken_vault&touch=1');
     await waitForRiftide(page);
-    await page.click('.class-card[data-class-id="player"]');
+    await expect(page.locator('#dive-quick-btn')).toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
@@ -1127,14 +1124,16 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('.map-dropdown-select')).toHaveValue('summoners_rift');
     await page.screenshot({ path: path.join(SHOT_DIR, 'picker-01-league-sr.png') });
 
-    // Switch map to Citadel Grounds via MAP dropdown & Hero Model Pack to Base Heroes, then launch into dungeon
-    await page.selectOption('.map-dropdown-select', 'citadel_grounds');
+    // Switch map to Citadel Grounds via the Dive tab's destination picker (the top dropdown hides while the hub is up)
+    // & Hero Model Pack to Base Heroes, then launch into dungeon
+    await page.click('#dive-select-map-btn');
+    await page.click('.dive-map-card[data-map-id="citadel_grounds"]');
     await expect(page.locator('.map-dropdown-select')).toHaveValue('citadel_grounds');
     await page.evaluate(() => window.__riftide!.setHeroModelPack('base'));
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(SHOT_DIR, 'picker-02-base-dungeon.png') });
 
-    await page.click('.class-card[data-class-id="player"]');
+    // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
     const switchedTel = await page.evaluate(() => {
       const api = window.__riftide!;

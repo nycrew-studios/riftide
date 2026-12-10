@@ -1097,6 +1097,7 @@ async function bootstrap(): Promise<void> {
   }
 
   let switchingMap = false;
+  let syncMapDropdown: () => void = () => {}; // the top map drop-down, once mounted
   const switchActiveMap = async (nextMap: MapId): Promise<void> => {
     if (nextMap === mapWorld.activeMapId || switchingMap) return;
     switchingMap = true;
@@ -1115,6 +1116,7 @@ async function bootstrap(): Promise<void> {
       showBanner(`FAILED TO LOAD MAP ${nextMap}: ${String(err)}`, 2.5);
     } finally {
       switchingMap = false;
+      syncMapDropdown(); // a pick from the Dive tab must show on the drop-down too
     }
   };
 
@@ -1413,6 +1415,7 @@ async function bootstrap(): Promise<void> {
     }
     mapDropdown.sync();
   };
+  syncMapDropdown = () => mapDropdown.sync();
   syncMapDropdownAccess();
   metaBackend.subscribe((snap) => syncMapDropdownAccess(snap));
 

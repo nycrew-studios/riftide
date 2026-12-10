@@ -257,10 +257,13 @@ private:
 // Steps the raid on the steady clock until every peer is let go after the end; 0, or 1 when the recording failed.
 // Each fact goes to the raid log, then to the lobby (report_fact); a log line the disk refuses is reported on
 // standard error and the raid goes on.
+//
+// RaidHost::tick paces the steps itself (it steps only the ticks its start time makes due), so the loop calls it
+// about once a millisecond rather than once a tick (desync review H1). Polling only once a tick held every packet
+// the step queued on ENet until the next tick's poll flushed it, and woke late on whatever the sleep overshot.
 int run(RaidHost &host, Transport &base_transport, RaidLogFile &log) {
+	constexpr auto kServiceInterval = std::chrono::milliseconds(1);
 	int status = 0;
-	int64_t origin_us = base_transport.clock().now_us();
-	uint64_t step_idx = 0;
 	TicketLines tickets;
 	while (!host.finished() && !g_stop_requested) {
 		tickets.read(host);
@@ -275,16 +278,7 @@ int run(RaidHost &host, Transport &base_transport, RaidLogFile &log) {
 				status = 1;
 			}
 		}
-		++step_idx;
-		const int64_t target_us =
-				origin_us + static_cast<int64_t>((step_idx * 1000000ULL) / static_cast<uint64_t>(combat::kTickRate));
-		const int64_t now_us = base_transport.clock().now_us();
-		if (target_us > now_us) {
-			std::this_thread::sleep_for(std::chrono::microseconds(target_us - now_us));
-		} else if (now_us - target_us > 100000) {
-			origin_us = now_us; // late by >100ms: re-anchor instead of bursting
-			step_idx = 0;
-		}
+		std::this_thread::sleep_for(kServiceInterval);
 	}
 	std::vector<NetEvent> flush; // the disconnects go out
 	base_transport.poll(flush);

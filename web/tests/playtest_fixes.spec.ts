@@ -29,8 +29,11 @@ function loadCatalog() {
 }
 
 describe('Playtest fixes regression suite', () => {
-  it('defaults health potion tonic bind to Digit1 and migrates persisted KeyH once', () => {
-    expect(DEFAULT_KEYBINDS.tonic).toBe('Digit1');
+  it('keeps the quick tonic on H, moves a saved mute off M (the full map) and keeps explicit rebinds', () => {
+    // MOBA controls: H is the quick tonic and the belt's slot 1 drinks it too, so 1 needs no tonic bind of its own.
+    expect(DEFAULT_KEYBINDS.tonic).toBe('KeyH');
+    expect(DEFAULT_KEYBINDS.map).toBe('KeyM');
+    expect(DEFAULT_KEYBINDS.mute).toBe('KeyN');
 
     const cat = loadCatalog();
     const legacySave = {
@@ -64,27 +67,28 @@ describe('Playtest fixes regression suite', () => {
         rev: 1,
       },
       settings: {
-        keybinds: {
-          ...DEFAULT_KEYBINDS,
-          tonic: 'KeyH',
-        },
+        // A save from before the full map: mute on M and no map key at all.
+        keybinds: (({ map: _map, ...rest }) => ({ ...rest, mute: 'KeyM' }))(DEFAULT_KEYBINDS),
       },
     };
     const storage = createMemoryStorage({
       riftide_meta_save_v1: JSON.stringify(legacySave),
     });
     const migrated = new LocalMetaBackend(cat, storage);
-    expect(migrated.getSnapshot().settings.keybinds.tonic).toBe('Digit1');
+    expect(migrated.getSnapshot().settings.keybinds.tonic).toBe('KeyH');
+    expect(migrated.getSnapshot().settings.keybinds.map).toBe('KeyM');
+    expect(migrated.getSnapshot().settings.keybinds.mute).toBe('KeyN');
 
-    // Explicit rebind back to KeyH after migration must persist across reload
+    // An explicit rebind persists across reload
     migrated.updateSettings({
       keybinds: {
         ...migrated.getSnapshot().settings.keybinds,
-        tonic: 'KeyH',
+        tonic: 'KeyT',
       },
     });
     const reloaded = new LocalMetaBackend(cat, storage);
-    expect(reloaded.getSnapshot().settings.keybinds.tonic).toBe('KeyH');
+    expect(reloaded.getSnapshot().settings.keybinds.tonic).toBe('KeyT');
+    expect(reloaded.getSnapshot().settings.keybinds.mute).toBe('KeyN');
   });
 
   it('resolves compass phase and countdown for 2-stage SEAM_STATE.CHARGING', () => {

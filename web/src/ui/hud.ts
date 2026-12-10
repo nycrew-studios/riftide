@@ -1541,5 +1541,4 @@ export class RaidHud {
     this.skillSlots.r.key.textContent = fmt(kb.skillR);
     if (kb.mute) this.muteKeyLabel = fmt(kb.mute);
   }
-
 }

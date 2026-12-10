@@ -510,7 +510,7 @@ export class UnifiedInput {
       ) {
         this.triggerDodge();
       } else if (e.code === kb.tonic) {
-        // Tonic takes precedence over utility belt Digit1..Digit4 (default is Digit1)
+        // The quick-tonic key (H); digits 1-5 are the consumable belt below, slot 1 being the tonic
         this.queueCmd(CMD.TONIC);
       } else if (
         e.code === 'Digit1' ||

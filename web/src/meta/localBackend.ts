@@ -164,34 +164,14 @@ export class LocalMetaBackend implements MetaBackend {
                   ? Array.from(new Set([...DEFAULT_UNLOCKED_SKINS, ...parsed.save.unlockedSkins]))
                   : [...DEFAULT_UNLOCKED_SKINS],
               },
-              settings: (() => {
-                const merged = mergeSettings(base.settings, parsed.settings ?? {});
-                const migKey = 'riftide.keybindMigration.tonicDigit1.v1';
-                try {
-                  if (merged.keybinds.tonic === 'KeyH' && !this.storage.getItem(migKey)) {
-                    merged.keybinds.tonic = 'Digit1';
-                  }
-                  if (!this.storage.getItem(migKey)) {
-                    this.storage.setItem(migKey, '1');
-                  }
-                } catch {
-                  // ignore storage errors in restricted environments
-                }
-                return merged;
-              })(),
+              // The tonic stays on H with the belt's slot 1 drinking it too (MOBA controls), so no KeyH -> Digit1
+              // migration any more.
+              settings: mergeSettings(base.settings, parsed.settings ?? {}),
             };
           }
         }
       } catch {
         // fall through to fresh save
-      }
-      try {
-        const migKey = 'riftide.keybindMigration.tonicDigit1.v1';
-        if (!this.storage.getItem(migKey)) {
-          this.storage.setItem(migKey, '1');
-        }
-      } catch {
-        // ignore storage errors
       }
     }
     return base;

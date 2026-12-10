@@ -82,7 +82,7 @@ void sync_online_world_binding() {
 				rp.name,
 		});
 	}
-	cc_wasm::set_online_world(&w, h.actor, h.player_slot, roster);
+	cc_wasm::set_online_world(&w, &g_session->confirmed_world(), h.actor, h.player_slot, roster);
 	g_synced_roster = true;
 }
 
@@ -285,7 +285,7 @@ CC_EXPORT const char *cc_net_decode_lobby_msg(const uint8_t *data, int len) {
 		case net::MessageId::kLobby: {
 			json squad = json::array();
 			for (const net::SquadMember &sm : m.view.squad) {
-				squad.push_back(json{{"name", sm.name}, {"ready", sm.ready}, {"leader", sm.leader}});
+				squad.push_back(json{{"name", sm.name}, {"ready", sm.ready}, {"leader", sm.leader}, {"classId", sm.class_id}});
 			}
 			out["you"] = m.view.you;
 			out["squad"] = std::move(squad);
@@ -294,6 +294,7 @@ CC_EXPORT const char *cc_net_decode_lobby_msg(const uint8_t *data, int len) {
 			out["queueSquads"] = m.view.queue_squads;
 			out["queueSecondsLeft"] = m.view.queue_seconds_left;
 			out["online"] = m.view.online;
+			out["preset"] = m.view.preset;
 			break;
 		}
 		case net::MessageId::kRaidStart:

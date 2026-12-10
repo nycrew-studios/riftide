@@ -24,10 +24,11 @@ export type MapId =
   | (string & {});
 
 export function normalizeMapId(raw?: string | null): MapId {
-  const s = (raw ?? '').trim().toLowerCase();
+  const s = (raw ?? '').trim().toLowerCase().replace(/_(solos|trios)$/, '');
   if (s === 'sunken_vault' || s.includes('sunken_vault')) return 'sunken_vault';
   if (s === 'rupture_camp' || s.includes('rupture_camp')) return 'rupture_camp';
   if (s === 'rupture_valley' || s.startsWith('rupture_valley')) return 'rupture_valley';
+  if (s === 'rupture_reaches' || s.startsWith('rupture_reaches')) return 'rupture_reaches';
   if (s === 'obsidian_citadel' || s.startsWith('obsidian_citadel')) return 'obsidian_citadel';
   if (s === 'citadel_grounds_2' || s.includes('citadel_grounds_2') || s.includes('citadel2')) {
     return 'citadel_grounds_2';
@@ -42,6 +43,7 @@ export function getMapTitle(mapId: MapId): string {
   if (mapId === 'sunken_vault') return 'THE SUNKEN VAULT';
   if (mapId === 'rupture_camp') return 'THE RUPTURE CAMP';
   if (mapId === 'rupture_valley') return 'RUPTURE VALLEY';
+  if (mapId === 'rupture_reaches') return 'RUPTURE REACHES';
   if (mapId === 'obsidian_citadel') return 'OBSIDIAN CITADEL';
   if (mapId === 'citadel_grounds_2') return 'THE DROWNED PARISH';
   if (mapId === 'citadel_grounds') return 'CITADEL GROUNDS';

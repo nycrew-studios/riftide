@@ -1,14 +1,35 @@
 // The lobby's account requests (#1889) and the market's view (#1799): see net/lobby.h, Account requests. Beside lobby.cpp, as lobby_friends.cpp is.
 #include "net/lobby.h"
 
+#include <nlohmann/json.hpp>
+
 namespace net {
 
+namespace {
+
+std::string normalize_squad_class_id(std::string_view raw) {
+	if (raw == "player" || raw == "sword" || raw == "swordmaster") return "sword";
+	if (raw == "z_archer" || raw == "archer" || raw == "ranger") return "archer";
+	if (raw == "wizard" || raw == "mage") return "wizard";
+	return std::string(raw);
+}
+
+} // namespace
+
 void Lobby::on_account(const std::string &name, const AccountMessage &request) {
-	const Player &player = players_.at(name);
+	Player &player = players_.at(name);
 	const std::string refusal = player.raid != 0
 			? std::string("In a raid.")
 			: saves_.account(name, request.rev, request.rid, AccountOp{request.op, request.args});
 	if (refusal.empty()) {
+		if (request.op == "switch_hero") {
+			const nlohmann::json args = nlohmann::json::parse(request.args, nullptr, false);
+			if (args.is_object() && args.contains("class") && args["class"].is_string()) {
+				player.class_id = normalize_squad_class_id(args["class"].get<std::string>());
+				touch_squad(player.squad);
+				send_skills(name);
+			}
+		}
 		send_save(name, request.rid);
 		return;
 	}

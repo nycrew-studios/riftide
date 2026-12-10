@@ -61,7 +61,7 @@ import { RaidHud } from './ui/hud';
 import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
-import { parseMetaCatalog, playerClassToServer } from './meta/catalog';
+import { parseMetaCatalog, playerClassToServer, serverClassToPlayer } from './meta/catalog';
 import { mountMapDropdown } from './ui/mapDropdown';
 import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
@@ -324,12 +324,35 @@ async function bootstrap(): Promise<void> {
   let cachedNetStatus: NetRaidStatus | null = null;
   let cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
   let onlineLobbyState: OnlineLobbyState | null = null;
+  let onlineOutcomeConfirmed = false;
+  let pendingOnlineDeathResult: Record<string, unknown> | null = null;
+  let lastCapturedSimTick = -1;
   let spectateActorId: number | null = null;
+  let lastSpectateActorId: number | null = null;
   let giveUpHoldTicks = 0;
   let warned3m = false;
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
   const actorVisMap = new Map<number, boolean>();
+  const prevSeamStates = new Map<number, number>();
+  const seamPulseTimers = new Map<number, number>();
+  const seamRingTimers = new Map<number, number>();
+
+  const triggerPortalChargeAlert = (x: number, z: number, seamIndex: number | null): void => {
+    vfx.spawnShockwaveRing(x, z, 6.0, '#ff9f43');
+    audio.playWorld('seam_charge_alert', x, z, {
+      volume: 1.0,
+      maxDistM: 180,
+      occluded: false,
+      priority: true,
+    });
+    audio.playPortalBeacon(x, z, { mode: 'activate', maxDistM: 180 });
+    showBanner('EXTRACTION PORTAL CHARGING · 60s TO STABILIZE — NEARBY RAIDERS ALERTED!', 4.0);
+    if (seamIndex !== null) {
+      seamPulseTimers.set(seamIndex, elapsed);
+      seamRingTimers.set(seamIndex, elapsed);
+    }
+  };
   const actorInterpolator = new ActorInterpolator();
   let cachedShapes: DebugShape[] = [];
   let invRefreshCounter = 0;
@@ -462,7 +485,39 @@ async function bootstrap(): Promise<void> {
     if (phase !== 'playing' || heroId < 0 || spectateActorId !== null) return;
     const hero = cachedActors.find((a) => a.id === heroId);
     if (!hero) return;
-    if (cachedRaidStatus?.heroDowned) return; // Hold-F handled per tick for Give Up
+
+    const triggerSeamInteract = (seam: SeamInfo): boolean => {
+      if (seam.state === SEAM_STATE.DORMANT) {
+        const firstTick = cachedRaidStatus?.firstTearTick ?? 0;
+        if (sim.getTick() < firstTick) {
+          const waitSec = Math.ceil((firstTick - sim.getTick()) / 60);
+          showBanner(`EXTRACTION RIFT UNLOCKS IN ${waitSec}s`, 1.8);
+          return true;
+        }
+        dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
+        showBanner(
+          seam.twoStage
+            ? 'ACTIVATING PORTAL · 60s CHARGE STARTED!'
+            : 'TEARING EXTRACTION RIFT · STAND STILL',
+          2.4
+        );
+        audio.play(seam.twoStage ? 'ui_click' : 'tear_channel', { volume: 0.9 });
+        return true;
+      }
+      if (seam.state === SEAM_STATE.OPEN && seam.twoStage) {
+        dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
+        showBanner('PORTING OUT · HOLD POSITION FOR 5s!', 2.8);
+        audio.play('tear_channel', { volume: 0.95 });
+        return true;
+      }
+      return false;
+    };
+
+    const nearSeam = findNearestSeam(hero);
+    if (cachedRaidStatus?.heroDowned) {
+      if (nearSeam) triggerSeamInteract(nearSeam);
+      return; // Otherwise Hold-F handled per tick for Give Up
+    }
 
     const downedAlly = findNearestDownedAlly(hero);
     if (downedAlly) {
@@ -500,17 +555,8 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    const seam = findNearestSeam(hero);
-    if (seam && seam.state === SEAM_STATE.DORMANT) {
-      const firstTick = cachedRaidStatus?.firstTearTick ?? 0;
-      if (sim.getTick() < firstTick) {
-        const waitSec = Math.ceil((firstTick - sim.getTick()) / 60);
-        showBanner(`EXTRACTION RIFT UNLOCKS IN ${waitSec}s`, 1.8);
-        return;
-      }
-      dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
-      showBanner('TEARING EXTRACTION RIFT · STAND STILL', 2.4);
-      audio.play('tear_channel', { volume: 0.9 });
+    if (nearSeam) {
+      triggerSeamInteract(nearSeam);
     }
   };
 
@@ -538,18 +584,68 @@ async function bootstrap(): Promise<void> {
     }
   };
 
+  const refreshRenderSnapshots = () => {
+    if (heroId < 0) return;
+    cachedActors = sim.getActors();
+    cachedShapes = sim.getDebugShapes();
+    cachedSeams = sim.getSeams();
+    cachedCooldowns = sim.getCooldowns(heroId);
+    cachedInventory = sim.getHeroInventory(heroId);
+    refreshPlayerMeta();
+    vfx.syncProjectiles(sim.getProjectiles());
+    vfx.syncHazards(sim.getHazards());
+    vfx.syncCombatShapes(cachedShapes, cachedActors);
+    gadgetsView.sync(phase === 'playing' ? (sim.getGadgets?.() ?? []) : [], elapsed);
+  };
+
   const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig) => {
     vfx.clear();
     void audio.unlock();
     onlineMode = false;
+    onlineOutcomeConfirmed = false;
+    pendingOnlineDeathResult = null;
     cachedNetStatus = null;
     if (mapWorld.activeMapId !== mapWorld.defaultMapId) {
       mapWorld.switchToCachedMap(mapWorld.defaultMapId, { reloadSimLevel: true });
     }
     currentClass = cid;
+    const targetServerClass = playerClassToServer(cid);
+    if (metaBackend.getSnapshot().save.classId !== targetServerClass) {
+      metaBackend.switchHeroClass(targetServerClass);
+    }
+    let saveSnap = metaBackend.getSnapshot().save;
+    if (!saveSnap.worn.weapon && !saveSnap.worn.body) {
+      metaBackend.ensureCharterStarterKit();
+      saveSnap = metaBackend.getSnapshot().save;
+    }
+    const serializeMetaItem = (it: MetaItemInstance | null | undefined) =>
+      it
+        ? {
+            id: it.id,
+            count: it.count ?? 1,
+            uid: it.uid ?? 0,
+            rarity: it.rarity ?? 0,
+            maxLives: it.maxLives ?? 0,
+            livesRemaining: it.livesRemaining ?? 0,
+            mythicPassiveId: it.mythicPassiveId ?? 0,
+            extracted: Boolean(it.extracted ?? it.fir),
+            perks: it.perks ?? [],
+          }
+        : null;
+    const wornObj: Record<string, unknown> = {};
+    for (const sName of WORN_SLOT_ORDER) {
+      const serialized = serializeMetaItem(saveSnap.worn[sName]);
+      if (serialized) wornObj[sName] = serialized;
+    }
+    const loadoutJson = JSON.stringify({
+      worn: wornObj,
+      bag: saveSnap.bag.map((b) => serializeMetaItem(b)),
+    });
     const activeBotCfg = overrideBots ?? botConfig;
     const botSpecs = buildBotSpawns(mapWorld.visualManifest, activeBotCfg, 1337);
-    heroId = sim.startRaid(cid, 1337, botSpecs);
+    heroId = sim.startRaidWithLoadout
+      ? sim.startRaidWithLoadout(cid, 1337, botSpecs, loadoutJson)
+      : sim.startRaid(cid, 1337, botSpecs);
     heroTeam = 1;
     actorView.setHeroId(heroId);
     actorView.clearCorrections();
@@ -567,14 +663,18 @@ async function bootstrap(): Promise<void> {
     openPileIdx = null;
     bagOpen = false;
     spectateActorId = null;
+    lastSpectateActorId = null;
     giveUpHoldTicks = 0;
     warned3m = false;
     warned1m = false;
+    prevSeamStates.clear();
+    seamPulseTimers.clear();
+    seamRingTimers.clear();
     raidStartElapsed = elapsed;
     invRefreshCounter = 0;
-    cachedActors = sim.getActors();
-    refreshPlayerMeta();
+    refreshRenderSnapshots();
     actorInterpolator.capture(cachedActors);
+    lastCapturedSimTick = sim.getTick();
     actorVisMap.clear();
     for (const a of cachedActors) {
       actorVisMap.set(a.id, true);
@@ -607,10 +707,15 @@ async function bootstrap(): Promise<void> {
     void audio.unlock();
     const targetMapId = normalizeMapId(info.floor || mapWorld.defaultMapId);
     await mapWorld.switchToMap(targetMapId, { reloadSimLevel: false });
+    if (localMetaBackend.getSnapshot().activeMap !== targetMapId) {
+      localMetaBackend.setActiveMap(targetMapId);
+    }
     applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
 
     onlineMode = true;
+    onlineOutcomeConfirmed = false;
+    pendingOnlineDeathResult = null;
     heroId = info.localActor;
     actorView.setHeroId(heroId);
     actorView.clearCorrections();
@@ -628,12 +733,15 @@ async function bootstrap(): Promise<void> {
     openPileIdx = null;
     bagOpen = false;
     spectateActorId = null;
+    lastSpectateActorId = null;
     giveUpHoldTicks = 0;
     warned3m = false;
     warned1m = false;
+    prevSeamStates.clear();
+    seamPulseTimers.clear();
+    seamRingTimers.clear();
     raidStartElapsed = elapsed;
-    cachedActors = sim.getActors();
-    refreshPlayerMeta();
+    refreshRenderSnapshots();
     const hero = cachedActors.find((a) => a.id === heroId);
     if (hero) {
       heroTeam = hero.team;
@@ -646,14 +754,11 @@ async function bootstrap(): Promise<void> {
       mapWorld.losOcclusion?.update(hero.x, hero.z, true);
     }
     actorInterpolator.capture(cachedActors);
+    lastCapturedSimTick = sim.getTick();
     actorVisMap.clear();
     for (const a of cachedActors) {
       actorVisMap.set(a.id, true);
     }
-    cachedSeams = sim.getSeams();
-    cachedInventory = sim.getHeroInventory(heroId);
-    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 };
-    cachedShapes = sim.getDebugShapes();
     minimap.clearPings();
     input.setEnabled(true);
     showBanner(`ONLINE RAID LIVE · ${mapWorld.activeMapTitle}`, 2.6);
@@ -752,13 +857,41 @@ async function bootstrap(): Promise<void> {
     },
     onRaidResult: (res) => {
       const out = String(res.outcome ?? '');
+      onlineOutcomeConfirmed = true;
       if (onlineMode && phase === 'playing') {
-        finalizeRaidOutcome(out === 'extracted' ? 'extracted' : 'fallen');
+        if (out === 'extracted') {
+          pendingOnlineDeathResult = null;
+          spectateActorId = null;
+          finalizeRaidOutcome('extracted');
+        } else {
+          const livingSquad = getLivingSquadmates();
+          if (livingSquad.length > 0 && !(cachedRaidStatus?.raidOver)) {
+            pendingOnlineDeathResult = res;
+            if (spectateActorId === null || !livingSquad.some((p) => p.actorId === spectateActorId)) {
+              spectateActorId = livingSquad[0].actorId;
+            }
+            openChestIdx = null;
+            openBodyIdx = null;
+            openPileIdx = null;
+            bagOpen = false;
+            showBanner(`FALLEN · SPECTATING ${livingSquad[0].name} (ESC / LEAVE TO EXIT)`, 3.0);
+          } else {
+            pendingOnlineDeathResult = null;
+            spectateActorId = null;
+            finalizeRaidOutcome('fallen');
+          }
+        }
       }
     },
   });
   onlineLobbyState = onlineClient.getState();
   metaBackend = new HybridMetaBackend(localMetaBackend, onlineClient);
+  // Playtest: no opening class picker. Boot with the last class played (a fresh save's default is the
+  // Swordmaster) and follow hub class switches while no raid is running.
+  currentClass = serverClassToPlayer(metaBackend.getSnapshot().save.classId);
+  metaBackend.subscribe((snap) => {
+    if (phase === 'pick') currentClass = serverClassToPlayer(snap.save.classId);
+  });
   if (
     urlParams.has('allies') ||
     urlParams.has('rivals') ||
@@ -771,10 +904,22 @@ async function bootstrap(): Promise<void> {
   }
 
   const returnToMainMenu = () => {
-    if (onlineMode && onlineClient.isInRaid()) {
-      onlineClient.quitRaid();
+    if (onlineMode && (onlineClient.isInRaid() || onlineClient.isReconnectingRaid())) {
+      if (
+        onlineOutcomeConfirmed ||
+        phase === 'extracted' ||
+        phase === 'fallen' ||
+        pendingOnlineDeathResult !== null
+      ) {
+        onlineClient.disconnectRaidQuietly();
+      } else {
+        onlineClient.quitRaid();
+      }
     }
     onlineMode = false;
+    onlineOutcomeConfirmed = false;
+    pendingOnlineDeathResult = null;
+    lastCapturedSimTick = -1;
     cachedNetStatus = null;
     cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
     if (mapWorld.activeMapId !== mapWorld.defaultMapId) {
@@ -787,7 +932,11 @@ async function bootstrap(): Promise<void> {
     openPileIdx = null;
     bagOpen = false;
     spectateActorId = null;
+    lastSpectateActorId = null;
     giveUpHoldTicks = 0;
+    prevSeamStates.clear();
+    seamPulseTimers.clear();
+    seamRingTimers.clear();
     actorView.clearCorrections();
     input.setEnabled(false);
     floatText.clear();
@@ -940,12 +1089,14 @@ async function bootstrap(): Promise<void> {
   };
 
   // Apply persisted UserSettings (Control Scheme, Keybinds, Audio, Graphics, Accessibility) live
+  let hudRef: RaidHud | null = null;
   const applyMetaSettings = (snap = metaBackend.getSnapshot()) => {
     const st = snap.settings;
     if (!urlParams.has('controls')) {
       input.setControlScheme(st.controlScheme);
     }
     input.setKeybinds(st.keybinds);
+    hudRef?.syncKeybinds(st.keybinds);
     audio.setMuted(st.audio.muted);
     audio.setMasterVolume((st.audio.masterVolume / 100) * (st.audio.sfxVolume / 100));
     if (!urlParams.has('style')) {
@@ -1025,7 +1176,13 @@ async function bootstrap(): Promise<void> {
       botConfig = { ...next };
     },
     onDiveAgain: () => returnToMainMenu(),
-    onRestartRaid: () => startRaid(currentClass),
+    onRestartRaid: () => {
+      if (onlineMode) {
+        returnToMainMenu();
+      } else {
+        startRaid(currentClass);
+      }
+    },
     onReturnToMenu: () => returnToMainMenu(),
     onTogglePause: () => setPaused(!paused),
     onToggleMute: () => {
@@ -1057,8 +1214,11 @@ async function bootstrap(): Promise<void> {
     onSpectateCycle: (delta) => cycleSpectator(delta),
     onLeaveSpectate: () => {
       spectateActorId = null;
-      phase = 'fallen';
-      input.setEnabled(false);
+      pendingOnlineDeathResult = null;
+      finalizeRaidOutcome('fallen');
+      if (onlineMode && (onlineClient.isInRaid() || onlineClient.isReconnectingRaid())) {
+        onlineClient.disconnectRaidQuietly();
+      }
     },
     onTakeChestItem: (chestIdx, slot) => {
       dispatchRaidAction(RAID_OP.TAKE, RAID_PLACE.CHEST, chestIdx, slot, -1, 0);
@@ -1121,6 +1281,9 @@ async function bootstrap(): Promise<void> {
       onSetClass: (cid) => {
         currentClass = cid;
         onlineClient.setClass(cid);
+      },
+      onSetPreset: (preset) => {
+        onlineClient.setLobbyPreset(preset);
       },
       onInvite: (name) => {
         onlineClient.invite(name);
@@ -1186,11 +1349,20 @@ async function bootstrap(): Promise<void> {
   };
 
   // Top-centre map drop-down: in a raid it restarts the raid on the picked map, otherwise it just loads it.
+  hudRef = hud;
+  hud.syncKeybinds(metaBackend.getSnapshot().settings.keybinds);
   const mapDropdown = mountMapDropdown(uiRoot, {
     getActiveMap: () => mapWorld.activeMapId,
     onPick: (nextMap) => {
       if (onlineMode) {
         showBanner('LEAVE THE ONLINE RAID TO CHANGE MAPS', 2.2);
+        mapDropdown.sync();
+        return;
+      }
+      const snap = metaBackend.getSnapshot();
+      const me = snap.squad.find((m) => m.name === snap.save.callsign);
+      if (snap.mode === 'online' && snap.squad.length > 1 && me && !me.leader) {
+        showBanner('ONLY THE PARTY LEADER CAN SELECT THE MAP', 2.2);
         mapDropdown.sync();
         return;
       }
@@ -1202,7 +1374,17 @@ async function bootstrap(): Promise<void> {
       }
     },
   });
-  metaBackend.subscribe(() => mapDropdown.sync());
+  const syncMapDropdownAccess = (snap = metaBackend.getSnapshot()) => {
+    const me = snap.squad.find((m) => m.name === snap.save.callsign);
+    const lockedByLeader = snap.mode === 'online' && snap.squad.length > 1 && Boolean(me && !me.leader);
+    mapDropdown.setDisabled(lockedByLeader, 'Only the party leader can change the map');
+    if (snap.mode === 'online' && lockedByLeader && snap.activeMap && mapWorld.activeMapId !== snap.activeMap && phase === 'pick') {
+      void switchActiveMap(snap.activeMap);
+    }
+    mapDropdown.sync();
+  };
+  syncMapDropdownAccess();
+  metaBackend.subscribe((snap) => syncMapDropdownAccess(snap));
 
   // Single authoritative keyboard handler for Esc, F3 Debug Quick-Dive, M Mute, and Step-1 Class Picker keys
   window.addEventListener('keydown', (e) => {
@@ -1331,7 +1513,6 @@ async function bootstrap(): Promise<void> {
           );
           const hitCue = pickHitCue(moveName, heavy, isPlayerHit, target?.kind ?? '');
           audio.playWorld(hitCue.cue, tx, tz, { ...hitCue, local: isPlayerHit || !attacker || attacker.id === heroId });
-          minimap.addPing(tx, tz, 'combat');
           break;
         }
 
@@ -1393,7 +1574,6 @@ async function bootstrap(): Promise<void> {
               'stagger'
             );
             audio.playWorld('enemy_ko', victim.x, victim.z, { volume: 0.95 });
-            minimap.addPing(victim.x, victim.z, 'combat');
             if (victim.kind === 'bellwarden') {
               showBanner('BELLWARDEN SLAIN · CLAIM THE VAULT & EXTRACT!', 3.2);
             } else if (isRivalRaider) {
@@ -1414,16 +1594,39 @@ async function bootstrap(): Promise<void> {
         case EV.HAZARD_BURST: {
           vfx.spawnShockwaveRing(ev.x, ev.z, 3.2, '#ff8a4c');
           audio.playWorld('spell_nova', ev.x, ev.z, { volume: 0.95 });
-          minimap.addPing(ev.x, ev.z, 'combat');
+          break;
+        }
+
+        case EV.SEAM_CHARGE: {
+          const sm = cachedSeams.find((s) => Math.hypot(s.x - ev.x, s.z - ev.z) < 4.0);
+          if (sm) prevSeamStates.set(sm.index, SEAM_STATE.CHARGING);
+          triggerPortalChargeAlert(ev.x, ev.z, sm ? sm.index : null);
           break;
         }
 
         case EV.SEAM_OPEN: {
           seamsTorn++;
-          vfx.spawnShockwaveRing(ev.x, ev.z, 3.8, '#4ec28c');
-          audio.playWorld('tear_open', ev.x, ev.z, { volume: 1.0 });
-          minimap.addPing(ev.x, ev.z, 'seam');
-          showBanner('EXTRACTION RIFT OPEN · STEP INSIDE TO ESCAPE!', 3.0);
+          const sm = cachedSeams.find((s) => Math.hypot(s.x - ev.x, s.z - ev.z) < 4.0);
+          if (sm) {
+            prevSeamStates.set(sm.index, SEAM_STATE.OPEN);
+            seamPulseTimers.delete(sm.index);
+          }
+          vfx.spawnShockwaveRing(ev.x, ev.z, sm?.extractRadiusM ?? 3.8, '#4ec28c');
+          audio.playWorld('tear_open', ev.x, ev.z, {
+            volume: 1.0,
+            maxDistM: sm?.twoStage ? 180 : undefined,
+            occluded: sm?.twoStage ? false : undefined,
+          });
+          if (sm?.twoStage) {
+            audio.playPortalBeacon(ev.x, ev.z, { mode: 'stabilized', maxDistM: 180 });
+            seamRingTimers.set(sm.index, elapsed);
+          }
+          showBanner(
+            sm?.twoStage
+              ? 'EXTRACTION PORTAL STABILIZED · TOUCH [F] FOR 5s TO PORT OUT!'
+              : 'EXTRACTION RIFT OPEN · STEP INSIDE TO ESCAPE!',
+            3.2
+          );
           break;
         }
 
@@ -1447,7 +1650,6 @@ async function bootstrap(): Promise<void> {
         case EV.DOWN: {
           const victim = actor;
           if (victim) {
-            minimap.addPing(victim.x, victim.z, 'combat');
             if (victim.id === heroId) {
               showBanner('DOWNED · CRAWL TO COVER OR CALL SQUAD FOR REVIVE', 3.0);
               audio.play('player_hurt', { volume: 1.0, priority: true });
@@ -1498,6 +1700,13 @@ async function bootstrap(): Promise<void> {
           break;
         }
 
+        case EV.DODGE_FAILED: {
+          if (ev.actor === heroId) {
+            showBanner('NOT ENOUGH STAMINA', 0.9);
+          }
+          break;
+        }
+
         case EV.COOLDOWN_BLOCKED: {
           if (ev.actor === heroId) {
             showBanner('SKILL ON COOLDOWN', 0.9);
@@ -1532,8 +1741,21 @@ async function bootstrap(): Promise<void> {
 
   const stepOneTick = (overrideInput?: FrameInput) => {
     if (phase !== 'playing' || heroId < 0) return;
-    // Snapshot previous actor transforms for smooth 60 Hz -> display refresh interpolation
-    actorInterpolator.capture(cachedActors);
+    if (onlineMode) {
+      if (onlineClient.isReconnectingRaid()) {
+        showBanner('RECONNECTING TO RAID…', 0.5);
+        return;
+      }
+      if (!onlineClient.isInRaid()) {
+        return;
+      }
+    }
+    // Snapshot previous actor transforms when sim tick advances for smooth 60 Hz -> display refresh interpolation
+    const preStepTick = sim.getTick();
+    if (preStepTick !== lastCapturedSimTick) {
+      actorInterpolator.capture(cachedActors);
+      lastCapturedSimTick = preStepTick;
+    }
     const prevHero = cachedActors.find((a) => a.id === heroId);
     const frameInput =
       overrideInput ??
@@ -1558,32 +1780,26 @@ async function bootstrap(): Promise<void> {
       giveUpHoldTicks = 0;
     }
 
-    if (onlineMode && onlineClient.isInRaid()) {
+    if (onlineMode) {
       cachedNetStatus = onlineClient.stepRaidTick(frameInput);
-      if (cachedNetStatus && cachedNetStatus.corrections.length > 0) {
+      if (cachedNetStatus && cachedNetStatus.corrections.length > 0 && spectateActorId === null) {
         actorView.applyCorrections(cachedNetStatus.corrections);
       }
     } else {
       sim.setInputAndStep(heroId, frameInput);
     }
     cachedActors = sim.getActors();
-    cachedShapes = sim.getDebugShapes();
-    cachedSeams = sim.getSeams();
-    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 };
     const events = sim.getEvents();
     processEvents(events, cachedActors);
-
-    // Sync projectiles, hazards, and active tactical gadgets
-    vfx.syncProjectiles(sim.getProjectiles());
-    vfx.syncHazards(sim.getHazards());
-    vfx.syncCombatShapes(cachedShapes, cachedActors);
-    gadgetsView.sync(phase === 'playing' ? (sim.getGadgets?.() ?? []) : [], elapsed);
 
     invRefreshCounter++;
     if (invRefreshCounter >= 6 || events.length > 0) {
       invRefreshCounter = 0;
       cachedInventory = sim.getHeroInventory(heroId);
       refreshPlayerMeta();
+    }
+    if (manualStepMode) {
+      refreshRenderSnapshots();
     }
 
     if (cachedRaidStatus && cachedRaidStatus.raidTickEnd > 0 && cachedRaidStatus.tick > 60) {
@@ -1628,9 +1844,11 @@ async function bootstrap(): Promise<void> {
 
     const outcome = sim.getRaidOutcome(heroId);
     if (outcome === 'extracted') {
+      onlineOutcomeConfirmed = true;
+      pendingOnlineDeathResult = null;
       spectateActorId = null;
       finalizeRaidOutcome('extracted');
-    } else if (outcome === 'fallen') {
+    } else if (outcome === 'fallen' || pendingOnlineDeathResult !== null) {
       const livingSquad = getLivingSquadmates();
       if (livingSquad.length > 0 && !(cachedRaidStatus?.raidOver)) {
         if (spectateActorId === null || !livingSquad.some((p) => p.actorId === spectateActorId)) {
@@ -1642,6 +1860,7 @@ async function bootstrap(): Promise<void> {
           showBanner(`FALLEN · SPECTATING ${livingSquad[0].name}`, 2.6);
         }
       } else {
+        pendingOnlineDeathResult = null;
         spectateActorId = null;
         finalizeRaidOutcome('fallen');
       }
@@ -1659,8 +1878,9 @@ async function bootstrap(): Promise<void> {
     const renderActors = actorInterpolator.interpolate(cachedActors, interpAlpha);
 
     const hero = renderActors.find((a) => a.id === heroId) ?? null;
-    const camActor =
-      (spectateActorId !== null ? renderActors.find((a) => a.id === spectateActorId) : null) ?? hero;
+    const spectateActor =
+      spectateActorId !== null ? renderActors.find((a) => a.id === spectateActorId) ?? null : null;
+    const camActor = spectateActorId !== null ? spectateActor : hero;
     const activeManifest = mapWorld.visualManifest;
     const activeLos = mapWorld.losOcclusion;
     if (activeManifest !== airManifest) applyMapAtmosphere(activeManifest);
@@ -1698,11 +1918,29 @@ async function bootstrap(): Promise<void> {
       if (activeLos) {
         activeLos.uniforms.uLosEnabled.value = activeLos.isEnabled() ? 1.0 : 0.0;
       }
-      const targetX = camActor ? camActor.x : activeManifest.playerStart.x;
+      const targetX = camActor
+        ? camActor.x
+        : spectateActorId !== null
+          ? camLook.x
+          : activeManifest.playerStart.x;
       const targetY = camActor
         ? camActor.y
-        : sampleGroundHeight(activeManifest, activeManifest.playerStart.x, activeManifest.playerStart.z);
-      const targetZ = camActor ? camActor.z : activeManifest.playerStart.z;
+        : spectateActorId !== null
+          ? camLook.y
+          : sampleGroundHeight(activeManifest, activeManifest.playerStart.x, activeManifest.playerStart.z);
+      const targetZ = camActor
+        ? camActor.z
+        : spectateActorId !== null
+          ? camLook.z
+          : activeManifest.playerStart.z;
+      if (spectateActorId !== lastSpectateActorId) {
+        if (camActor) {
+          camLook.set(targetX, targetY, targetZ);
+          lastSpectateActorId = spectateActorId;
+        } else if (spectateActorId === null) {
+          lastSpectateActorId = null;
+        }
+      }
       const followAlpha = Math.min(1, dt * 10);
       camLook.x += (targetX - camLook.x) * followAlpha;
       camLook.y += (targetY - camLook.y) * followAlpha;
@@ -1754,8 +1992,8 @@ async function bootstrap(): Promise<void> {
     // Update 2D raycasted LOS occlusion visibility mask from active camera actor
     if (activeLos && !overviewMode) {
       activeLos.update(
-        camActor ? camActor.x : activeManifest.playerStart.x,
-        camActor ? camActor.z : activeManifest.playerStart.z
+        camActor ? camActor.x : spectateActorId !== null ? camLook.x : activeManifest.playerStart.x,
+        camActor ? camActor.z : spectateActorId !== null ? camLook.z : activeManifest.playerStart.z
       );
     }
 
@@ -1781,13 +2019,12 @@ async function bootstrap(): Promise<void> {
         elapsed,
         sim,
         camActor,
-        spectateActorId !== null ? Math.atan2(camActor.faceX, camActor.faceZ) : input.getAimYaw(),
+        spectateActorId !== null ? Math.atan2(-camActor.faceX, -camActor.faceZ) : input.getAimYaw(),
         cachedActors,
         activeManifest.chests,
         (nx, nz) => {
           vfx.spawnSoundRipple(nx, nz, '#e63946');
           audio.playWorld('footstep_stone', nx, nz, { volume: 0.45, occluded: true });
-          minimap.addPing(nx, nz, 'sound');
         }
       );
       for (const a of cachedActors) {
@@ -1865,6 +2102,58 @@ async function bootstrap(): Promise<void> {
       chestVisuals,
       camActor ? { x: camActor.x, z: camActor.z } : activeManifest.playerStart
     );
+    if (phase === 'playing') {
+      for (const seam of cachedSeams) {
+        const prev = prevSeamStates.get(seam.index) ?? SEAM_STATE.DORMANT;
+        if (seam.state === SEAM_STATE.CHARGING) {
+          if (prev !== SEAM_STATE.CHARGING) {
+            triggerPortalChargeAlert(seam.x, seam.z, seam.index);
+          } else {
+            const total = Math.max(1, seam.chargeTicksTotal ?? 3600);
+            const left = Math.max(0, seam.chargeTicksLeft ?? total);
+            const progress = Math.max(0, Math.min(1, 1 - left / total));
+            const pulseInterval = 2.35 - progress * 1.6;
+            const lastPulse = seamPulseTimers.get(seam.index) ?? -999;
+            if (elapsed - lastPulse >= pulseInterval) {
+              seamPulseTimers.set(seam.index, elapsed);
+              audio.playPortalBeacon(seam.x, seam.z, {
+                mode: 'pulse',
+                progress,
+                maxDistM: 180,
+              });
+            }
+            const lastRing = seamRingTimers.get(seam.index) ?? -999;
+            if (elapsed - lastRing >= 2.2) {
+              seamRingTimers.set(seam.index, elapsed);
+              vfx.spawnShockwaveRing(seam.x, seam.z, 5.2, '#ff9f43');
+            }
+          }
+        } else if (seam.state === SEAM_STATE.OPEN && seam.twoStage) {
+          if (prev === SEAM_STATE.CHARGING) {
+            seamPulseTimers.delete(seam.index);
+            seamRingTimers.set(seam.index, elapsed);
+            vfx.spawnShockwaveRing(seam.x, seam.z, seam.extractRadiusM ?? 3.8, '#4ec28c');
+            audio.playWorld('tear_open', seam.x, seam.z, {
+              volume: 1.0,
+              maxDistM: 180,
+              occluded: false,
+            });
+            audio.playPortalBeacon(seam.x, seam.z, { mode: 'stabilized', maxDistM: 180 });
+            showBanner('EXTRACTION PORTAL STABILIZED · TOUCH [F] FOR 5s TO PORT OUT!', 3.2);
+          } else {
+            const lastRing = seamRingTimers.get(seam.index) ?? -999;
+            if (elapsed - lastRing >= 2.6) {
+              seamRingTimers.set(seam.index, elapsed);
+              vfx.spawnShockwaveRing(seam.x, seam.z, seam.extractRadiusM ?? 3.8, '#4ec28c');
+            }
+          }
+        } else if (seam.state === SEAM_STATE.SHUT || seam.state === SEAM_STATE.DORMANT) {
+          seamPulseTimers.delete(seam.index);
+          seamRingTimers.delete(seam.index);
+        }
+        prevSeamStates.set(seam.index, seam.state);
+      }
+    }
     const bodyLootWho = new Map<number, 'self' | 'ally' | 'rival'>();
     for (const [bIdx, info] of bodyLooters) {
       bodyLootWho.set(bIdx, info.who);
@@ -1931,9 +2220,6 @@ async function bootstrap(): Promise<void> {
       heroTeam,
       aimYaw: input.getAimYaw(),
       players: cachedPlayers,
-      seams: cachedSeams,
-      bodies: cachedBodies,
-      piles: cachedPiles,
       spectateActorId,
     });
 
@@ -1970,8 +2256,17 @@ async function bootstrap(): Promise<void> {
               interactPrompt = `[F] Search ${activeManifest.chests[nc].label}${tag}`;
             } else {
               const ns = findNearestSeam(hero);
-              if (ns && ns.state === SEAM_STATE.DORMANT) {
-                interactPrompt = `[F] Tear Extraction Rift`;
+              if (ns) {
+                if (ns.state === SEAM_STATE.DORMANT) {
+                  interactPrompt = ns.twoStage
+                    ? `[F] Activate Extraction Portal (60s Charge)`
+                    : `[F] Tear Extraction Rift`;
+                } else if (ns.state === SEAM_STATE.CHARGING) {
+                  const sec = Math.max(1, Math.ceil((ns.chargeTicksLeft ?? 0) / 60));
+                  interactPrompt = `Portal Charging… ${sec}s`;
+                } else if (ns.state === SEAM_STATE.OPEN && ns.twoStage) {
+                  interactPrompt = `[F] Hold / Touch Portal (5s Squad Extract)`;
+                }
               }
             }
           }
@@ -2253,13 +2548,21 @@ async function bootstrap(): Promise<void> {
     if (phase === 'playing' && !paused && !manualStepMode) {
       accumulator += frameDt;
       let steps = 0;
+      let stepped = false;
       while (accumulator >= FIXED_DT && steps < 4) {
         stepOneTick();
         accumulator -= FIXED_DT;
         steps++;
+        stepped = true;
       }
-    } else if (phase === 'pick' && onlineClient.isInRaid()) {
-      // Pump online raid handshake (kJoined -> kSnapshot) while transitioning out of lobby
+      if (stepped || onlineMode) {
+        refreshRenderSnapshots();
+      }
+    } else if (
+      onlineClient.isInRaid() &&
+      (phase === 'pick' || phase === 'extracted' || phase === 'fallen')
+    ) {
+      // Pump online raid handshake (kJoined -> kSnapshot) and post-outcome acks without combat step
       onlineClient.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
       accumulator = 0;
     } else {

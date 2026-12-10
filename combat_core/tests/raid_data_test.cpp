@@ -151,14 +151,15 @@ TEST(RaidData, TheRules) {
 	EXPECT_FLOAT_EQ(r.loot_reach_m, 2.5f);
 	EXPECT_EQ(r.timer_ticks, 54000) << "a level without a raid block uses no preset";
 	EXPECT_EQ(r.seam.channel_ticks, 300);
-	EXPECT_EQ(r.seam.open_ticks, 1200);
+	EXPECT_EQ(r.seam.charge_ticks, 3600);
+	EXPECT_EQ(r.seam.open_ticks, 3600);
 	EXPECT_EQ(r.seam.shut_ticks, 7200);
 	EXPECT_EQ(r.seam.first_tear_tick, 10800);
 	EXPECT_FLOAT_EQ(r.seam.reach_m, 2.5f);
-	EXPECT_FLOAT_EQ(r.seam.extract_radius_m, 1.5f);
-	EXPECT_FLOAT_EQ(r.seam.sound_m, 150.0f);
+	EXPECT_FLOAT_EQ(r.seam.extract_radius_m, 3.0f);
+	EXPECT_FLOAT_EQ(r.seam.sound_m, 180.0f);
 	EXPECT_FLOAT_EQ(r.seam.light_m, 0.0f);
-	EXPECT_EQ(r.presets, (std::vector<std::string>{"loop_short", "loop_test", "macro_12m", "macro_15m", "normal", "test"}));
+	EXPECT_EQ(r.presets, (std::vector<std::string>{"loop_short", "loop_test", "macro_12m", "macro_15m", "normal", "quick_raid", "test"}));
 	EXPECT_FALSE(w.raid_data().level.has_raid);
 	EXPECT_FALSE(w.raid_data().tuned);
 }

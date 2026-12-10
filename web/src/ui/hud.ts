@@ -643,7 +643,10 @@ export class RaidHud {
       const name = el('span', 'sk-name', label);
       const cd = el('span', 'sk-cd', '');
       btn.append(k, ico, name, cd);
-      btn.addEventListener('click', onClick);
+      btn.addEventListener('click', () => {
+        btn.blur(); // a focused button would swallow the next Space (dodge)
+        onClick();
+      });
       deckRow.append(btn);
       return { btn, key: k, ico, cd, name };
     };
@@ -1444,14 +1447,23 @@ export class RaidHud {
 
     // Active revive channel or extraction seam channel overrides prompt cleanly
     const channelingSeam = s.seams.find((sm) => sm.state === SEAM_STATE.CHANNELING);
+    const chargingSeam = s.seams.find((sm) => sm.state === SEAM_STATE.CHARGING);
     const openSeam = s.seams.find((sm) => sm.state === SEAM_STATE.OPEN);
     let prompt = s.interactPrompt;
     if (rs && rs.heroRevivingSlot >= 0) {
       prompt = `REVIVING SQUADMATE… ${Math.round(rs.heroRevivingProgress * 100)}% (HOLD F)`;
     } else if (channelingSeam) {
-      prompt = `TEARING EXTRACTION RIFT… ${Math.round(channelingSeam.channelProgress * 100)}%`;
+      prompt = channelingSeam.twoStage
+        ? `PORTING OUT… ${Math.round(channelingSeam.channelProgress * 100)}% (STAY INSIDE CIRCLE)`
+        : `TEARING EXTRACTION RIFT… ${Math.round(channelingSeam.channelProgress * 100)}%`;
     } else if (openSeam && !prompt) {
-      prompt = `EXTRACTION RIFT OPEN · STEP INSIDE (${Math.ceil(openSeam.openTicksLeft / 60)}s)`;
+      const secLeft = Math.ceil(openSeam.openTicksLeft / 60);
+      prompt = openSeam.twoStage
+        ? `PORTAL STABILIZED · TOUCH [F] FOR 5s TO EXTRACT (${secLeft}s)`
+        : `EXTRACTION RIFT OPEN · STEP INSIDE (${secLeft}s)`;
+    } else if (chargingSeam && !prompt) {
+      const secLeft = Math.max(1, Math.ceil((chargingSeam.chargeTicksLeft ?? 0) / 60));
+      prompt = `PORTAL CHARGING… ${secLeft}s TO STABILIZE`;
     }
     this.promptEl.classList.toggle('hidden', !prompt || isDowned || spectating);
     if (prompt) this.promptEl.textContent = prompt;
@@ -1469,11 +1481,13 @@ export class RaidHud {
 
     // Epic 11: Off-screen Extraction Rift compass, escalation alerts, kill feed, low-HP vignette, and 60s onboarding
     const totalDurationSec = rs && rs.raidTickEnd > 0 ? rs.raidTickEnd / 60 : 180;
+    const compassObserver =
+      spectating && s.spectateTarget ? { x: s.spectateTarget.x, z: s.spectateTarget.z } : s.hero;
     this.extractionCompass.update({
       phase: s.phase,
       paused: s.paused,
       drawerOpen: showDrawer,
-      hero: s.hero,
+      hero: compassObserver,
       seams: s.seams,
       remainingSec,
       elapsedSec: s.elapsedSec,
@@ -1488,13 +1502,21 @@ export class RaidHud {
         players,
         seams: s.seams,
       },
-      {
-        paused: s.paused,
-        hp: s.hero?.hp ?? 0,
-        maxHp: s.hero?.maxHp ?? 1,
-        downed: Boolean(rs?.heroDowned),
-        bleedRatio: rs?.heroBleedRatio ?? 1,
-      }
+      spectating
+        ? {
+            paused: s.paused,
+            hp: 1,
+            maxHp: 1,
+            downed: false,
+            bleedRatio: 1,
+          }
+        : {
+            paused: s.paused,
+            hp: s.hero?.hp ?? 0,
+            maxHp: s.hero?.maxHp ?? 1,
+            downed: Boolean(rs?.heroDowned),
+            bleedRatio: rs?.heroBleedRatio ?? 1,
+          }
     );
     this.onboardingStrip.update({
       phase: s.phase,
@@ -1504,4 +1526,14 @@ export class RaidHud {
       persistedDismissed: readOnboardingDismissed(this.metaBackend?.getSnapshot().settings),
     });
   }
+
+  /** Q/E/R key caps follow the player's binds (W's cap and the belt's 1-5 are fixed). */
+  syncKeybinds(kb: { skillQ: string; skillE: string; skillR: string }): void {
+    const fmt = (code: string) =>
+      code.startsWith('Key') ? code.slice(3) : code.startsWith('Digit') ? code.slice(5) : code;
+    this.skillSlots.q.key.textContent = fmt(kb.skillQ);
+    this.skillSlots.e.key.textContent = fmt(kb.skillE);
+    this.skillSlots.r.key.textContent = fmt(kb.skillR);
+  }
+
 }

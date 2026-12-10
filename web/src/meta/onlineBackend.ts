@@ -1,6 +1,7 @@
 import type { BotRaidConfig } from '../sim/types';
 import type { OnlineClient, OnlineLobbyState } from '../sim/onlineClient';
-import { computeGearStats, levelFromXp, serverClassToPlayer, stashCapacityFor, toCanonicalClassId } from './catalog';
+import { computeGearStats, levelFromXp, playerClassToServer, stashCapacityFor, toCanonicalClassId } from './catalog';
+import { normalizeMapId } from '../world/mapSwitcher';
 import { LocalMetaBackend } from './localBackend';
 import {
   WORN_SLOT_ORDER,
@@ -60,6 +61,11 @@ export class HybridMetaBackend implements MetaBackend {
   private readonly listeners = new Set<(snap: MetaSnapshot) => void>();
   private lobbyState: OnlineLobbyState | null = null;
   private authVerifiedOverride: boolean | null = null;
+  private pendingSyncClassId: ServerClassId | null = null;
+  private optimisticClassId: ServerClassId | null = null;
+  private syncedInitialClass = false;
+  private syncingFromLobby = false;
+  private pendingResultXp: { classId: ServerClassId; xp: number; level: number; revAtResult: number } | null = null;
 
   constructor(local: LocalMetaBackend, online: OnlineClient | null = null) {
     this.local = local;
@@ -68,11 +74,84 @@ export class HybridMetaBackend implements MetaBackend {
     if (online) {
       this.lobbyState = online.getState();
     }
-    this.local.subscribe(() => this.emit());
+    this.local.subscribe(() => {
+      if (!this.syncingFromLobby) this.emit();
+    });
   }
 
   onOnlineLobbyUpdate(state: OnlineLobbyState): void {
     this.lobbyState = state;
+    if (state.status === 'disconnected') {
+      this.pendingSyncClassId = null;
+      this.optimisticClassId = null;
+      this.syncedInitialClass = false;
+      this.pendingResultXp = null;
+    } else if (state.saveJson) {
+      const serverClass = toCanonicalClassId(String(state.saveJson.active_class_id ?? state.saveJson.class ?? 'sword'));
+      if (this.optimisticClassId && (serverClass === this.optimisticClassId || state.lastError)) {
+        this.optimisticClassId = null;
+      }
+      if (!this.syncedInitialClass && state.status === 'connected') {
+        this.syncedInitialClass = true;
+        const desired = this.pendingSyncClassId;
+        this.pendingSyncClassId = null;
+        if (desired && desired !== serverClass && typeof this.online?.sendAccountOp === 'function') {
+          this.optimisticClassId = desired;
+          this.online.sendAccountOp('switch_hero', { class: desired });
+        } else if (state.you && this.local.getSnapshot().save.classId !== serverClass) {
+          this.syncLocalClassQuietly(serverClass);
+        }
+      } else if (!this.optimisticClassId && state.you && this.local.getSnapshot().save.classId !== serverClass) {
+        this.syncLocalClassQuietly(serverClass);
+      }
+      if (this.pendingResultXp && state.saveRev > this.pendingResultXp.revAtResult) {
+        this.pendingResultXp = null;
+      }
+    }
+    if (state.squadPreset) {
+      const me = state.squad.find((m) => m.name === state.you);
+      const isNonLeaderInParty = state.squad.length > 1 && Boolean(me && !me.leader);
+      if (isNonLeaderInParty) {
+        const syncedMap = normalizeMapId(state.squadPreset);
+        if (this.local.getSnapshot().activeMap !== syncedMap) {
+          this.syncingFromLobby = true;
+          try {
+            this.local.setActiveMap(syncedMap);
+          } finally {
+            this.syncingFromLobby = false;
+          }
+        }
+      }
+    }
+    this.emit();
+  }
+
+  private syncLocalClassQuietly(classId: ServerClassId): void {
+    this.syncingFromLobby = true;
+    try {
+      this.local.switchHeroClass(classId);
+    } finally {
+      this.syncingFromLobby = false;
+    }
+  }
+
+  applyServerRaidResult(res: Record<string, unknown>): void {
+    const xpObj = res.xp && typeof res.xp === 'object' ? (res.xp as Record<string, unknown>) : null;
+    if (!xpObj) return;
+    const total = Number(xpObj.total ?? NaN);
+    if (!Number.isFinite(total)) return;
+    const snap = this.getSnapshot();
+    const cid = snap.save.classId;
+    const level = Math.max(
+      levelFromXp(total, this.catalog.progression),
+      Number(xpObj.level ?? 1) || 1
+    );
+    this.pendingResultXp = {
+      classId: cid,
+      xp: total,
+      level,
+      revAtResult: this.lobbyState?.saveRev ?? 0,
+    };
     this.emit();
   }
 
@@ -80,7 +159,9 @@ export class HybridMetaBackend implements MetaBackend {
     return Boolean(
       this.online &&
         this.lobbyState &&
-        (this.lobbyState.status === 'connected' || this.lobbyState.status === 'in_raid')
+        (this.lobbyState.status === 'connected' ||
+          this.lobbyState.status === 'in_raid' ||
+          this.lobbyState.status === 'reconnecting_raid')
     );
   }
 
@@ -91,10 +172,18 @@ export class HybridMetaBackend implements MetaBackend {
 
   private hydrateServerSave(base: MetaSaveState, raw: Record<string, unknown>): MetaSaveState {
     const clsRaw = String(raw.active_class_id ?? raw.class ?? base.classId);
-    const classId: ServerClassId = toCanonicalClassId(clsRaw);
-    const xp = typeof raw.xp === 'number' ? raw.xp : base.xp;
-    const level =
-      typeof raw.level === 'number' ? raw.level : levelFromXp(xp, this.catalog.progression);
+    const parsedClassId: ServerClassId = toCanonicalClassId(clsRaw);
+    const classId: ServerClassId = this.optimisticClassId ?? parsedClassId;
+    const isOptimisticPending = Boolean(this.optimisticClassId && this.optimisticClassId !== parsedClassId);
+    let serverXp = typeof raw.xp === 'number' ? raw.xp : base.xp;
+    let serverLevel = Math.max(
+      levelFromXp(serverXp, this.catalog.progression),
+      typeof raw.level === 'number' ? raw.level : 1
+    );
+    if (this.pendingResultXp && this.pendingResultXp.classId === parsedClassId && this.pendingResultXp.xp > serverXp) {
+      serverXp = this.pendingResultXp.xp;
+      serverLevel = Math.max(serverLevel, this.pendingResultXp.level);
+    }
     const kit = (raw.kit ?? {}) as Record<string, unknown>;
     const rawWorn = (kit.worn ?? {}) as Record<string, unknown>;
     const worn: Partial<Record<WornSlotName, MetaItemInstance | null>> = {};
@@ -126,17 +215,38 @@ export class HybridMetaBackend implements MetaBackend {
         const cWornRaw = (c.worn ?? {}) as Record<string, unknown>;
         const cWorn: Partial<Record<WornSlotName, MetaItemInstance | null>> = {};
         for (const slot of WORN_SLOT_ORDER) cWorn[slot] = parseServerItem(cWornRaw[slot]);
+        const cXp = Number(c.xp ?? (cid === parsedClassId ? serverXp : 0));
+        const cLv = Math.max(levelFromXp(cXp, this.catalog.progression), Number(c.level ?? 1) || 1);
+        const cMastery = Math.max(cXp, Number(c.mastery_xp ?? c.masteryXp ?? cXp) || 0);
         classes[cid] = {
           classId: cid,
-          level: Number(c.level ?? (cid === classId ? level : 1)),
-          xp: Number(c.xp ?? (cid === classId ? xp : 0)),
-          masteryXp: Number(c.mastery_xp ?? c.xp ?? (cid === classId ? xp : 0)),
+          level: cLv,
+          xp: cXp,
+          masteryXp: cMastery,
           skinId: String(c.skin_id || base.equippedSkins[cid]),
-          worn: cid === classId ? { ...worn } : cWorn,
+          worn: cid === parsedClassId ? { ...worn } : cWorn,
         };
       }
     }
-    classes[classId] = { ...classes[classId], level, xp, worn: { ...worn } };
+    const parsedCls = classes[parsedClassId] ?? {
+      classId: parsedClassId,
+      level: serverLevel,
+      xp: serverXp,
+      masteryXp: serverXp,
+      skinId: base.equippedSkins[parsedClassId],
+      worn: { ...worn },
+    };
+    classes[parsedClassId] = {
+      ...parsedCls,
+      level: serverLevel,
+      xp: serverXp,
+      masteryXp: Math.max(parsedCls.masteryXp ?? 0, serverXp),
+      worn: { ...worn },
+    };
+    const activeProfile = classes[classId];
+    const xp = isOptimisticPending ? (activeProfile?.xp ?? 0) : serverXp;
+    const level = isOptimisticPending ? (activeProfile?.level ?? 1) : serverLevel;
+    const activeWorn = isOptimisticPending ? (activeProfile?.worn ?? {}) : worn;
 
     const spent: Record<string, number> = { ...base.spent };
     const rep: Record<string, number> = { ...base.rep };
@@ -168,7 +278,7 @@ export class HybridMetaBackend implements MetaBackend {
       skillPoints: typeof raw.skill_points === 'number' ? raw.skill_points : base.skillPoints,
       skills: Array.isArray(raw.skills) ? (raw.skills as string[]) : base.skills,
       skillBar,
-      worn,
+      worn: activeWorn,
       bag,
       stash,
       stashUpgrades,
@@ -227,9 +337,12 @@ export class HybridMetaBackend implements MetaBackend {
 
     const st = this.lobbyState;
     const save = st.saveJson ? this.hydrateServerSave(snap.save, st.saveJson) : snap.save;
-    const stashCap = stashCapacityFor(this.catalog, save.stashUpgrades);
+    const stashCap = stashCapacityFor(this.catalog, save.stashUpgrades, save.hideoutStations.vault);
     const stats = computeGearStats(this.catalog, save);
     const serverMarket = st.marketJson ? this.hydrateServerMarket(st.marketJson, st.you) : null;
+    const me = st.squad.find((m) => m.name === st.you);
+    const isNonLeaderInParty = st.squad.length > 1 && Boolean(me && !me.leader);
+    const activeMap = isNonLeaderInParty && st.squadPreset ? normalizeMapId(st.squadPreset) : snap.activeMap;
 
     return {
       ...snap,
@@ -239,8 +352,18 @@ export class HybridMetaBackend implements MetaBackend {
       save,
       stashCapacity: stashCap,
       stats,
+      activeMap,
+      squadPreset: st.squadPreset || '',
       fillSquad: st.fill,
-      squad: st.squad.map((m) => ({ name: m.name, ready: m.ready, leader: m.leader })),
+      squad: st.squad.map((m) => ({
+        name: m.name,
+        ready: m.ready,
+        leader: m.leader,
+        classId:
+          m.name === st.you && this.optimisticClassId
+            ? this.optimisticClassId
+            : toCanonicalClassId(m.classId || 'sword'),
+      })),
       invites: [...st.invites],
       onlineRaiders: [...st.online],
       friends: st.friends.map((f) => ({ ...f })),
@@ -264,6 +387,15 @@ export class HybridMetaBackend implements MetaBackend {
     return this.local.setCallsign(callsign);
   }
   setActiveMap(mapId: MapId): void {
+    if (this.isOnlineConnected() && this.lobbyState) {
+      const me = this.lobbyState.squad.find((m) => m.name === this.lobbyState!.you);
+      if (this.lobbyState.squad.length > 1 && me && !me.leader) {
+        return;
+      }
+      this.local.setActiveMap(mapId);
+      this.online!.setLobbyPreset(mapId);
+      return;
+    }
     this.local.setActiveMap(mapId);
   }
   setFillSquad(fill: boolean): void {
@@ -274,11 +406,19 @@ export class HybridMetaBackend implements MetaBackend {
   }
 
   connectOnline(serverUrl: string, callsign: string, joinCode = '', lobbyToken?: string): void {
+    this.pendingSyncClassId = this.local.getSnapshot().save.classId;
+    this.optimisticClassId = null;
+    this.syncedInitialClass = false;
+    this.pendingResultXp = null;
     this.local.setCallsign(callsign);
     this.online?.connectLobby(serverUrl, callsign, joinCode, lobbyToken);
   }
 
   disconnectOnline(): void {
+    this.pendingSyncClassId = null;
+    this.optimisticClassId = null;
+    this.syncedInitialClass = false;
+    this.pendingResultXp = null;
     this.online?.disconnectAll();
   }
 
@@ -396,9 +536,14 @@ export class HybridMetaBackend implements MetaBackend {
 
   switchHeroClass(classId: ServerClassId): MetaActionResult {
     if (this.isOnlineConnected()) {
+      this.pendingSyncClassId = null;
+      this.optimisticClassId = classId;
+      this.syncLocalClassQuietly(classId);
       const sent = this.online!.sendAccountOp('switch_hero', { class: classId });
-      if (sent) this.online!.setClass(serverClassToPlayer(classId));
       return { ok: sent };
+    }
+    if (this.lobbyState?.status === 'connecting') {
+      this.pendingSyncClassId = classId;
     }
     return this.local.switchHeroClass(classId);
   }
@@ -567,6 +712,10 @@ export class HybridMetaBackend implements MetaBackend {
   }
 
   settleRaid(input: RaidSettlementInput): RaidSettlementReport {
+    const serverClass = playerClassToServer(input.classId);
+    if (this.local.getSnapshot().save.classId !== serverClass) {
+      this.syncLocalClassQuietly(serverClass);
+    }
     return this.local.settleRaid(input);
   }
 

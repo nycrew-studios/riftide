@@ -158,21 +158,46 @@ bool actor_is_audible(const combat::World &world, int actor) {
 	return false;
 }
 
-void compute_peer_visibility(
-		const combat::World &world, int viewer_actor, const LosCullingConfig &cfg, PeerVisibility &out) {
+void compute_peer_visibility(const combat::World &world, int viewer_actor, const LosCullingConfig &cfg,
+		PeerVisibility &out, int viewer_team_override) {
 	out = PeerVisibility{};
 	const combat::State &st = world.state();
 	const int32_t actor_limit = std::min(st.actor_count, combat::kMaxActors);
-	if (viewer_actor < 0 || viewer_actor >= actor_limit || !st.actors[viewer_actor].active) {
+	const bool viewer_valid = viewer_actor >= 0 && viewer_actor < actor_limit;
+	const bool viewer_active = viewer_valid && st.actors[viewer_actor].active != 0;
+	const bool viewer_alive = viewer_active && st.actors[viewer_actor].ko == 0;
+	const int32_t effective_team = (viewer_active && st.actors[viewer_actor].team > 0)
+			? st.actors[viewer_actor].team
+			: (viewer_team_override > 0 ? viewer_team_override : 0);
+
+	std::vector<int> observers;
+	if (viewer_alive) {
+		observers.push_back(viewer_actor);
+	} else {
+		if (!cfg.solo_ffa && effective_team > 0) {
+			for (int i = 0; i < actor_limit; ++i) {
+				if (st.actors[i].active != 0 && st.actors[i].ko == 0 && st.actors[i].team == effective_team) {
+					observers.push_back(i);
+				}
+			}
+		}
+		if (observers.empty() && viewer_active) {
+			observers.push_back(viewer_actor);
+		}
+	}
+	if (observers.empty()) {
 		return;
 	}
 
-	const combat::ActorState &viewer = st.actors[viewer_actor];
 	out.viewer_actor = viewer_actor;
-	out.viewer_slot = viewer.player_slot;
-	out.viewer_team = viewer.team;
+	out.viewer_slot = viewer_active ? st.actors[viewer_actor].player_slot : -1;
+	out.viewer_team = effective_team;
 
-	const combat::Vec3 viewer_eye = actor_eye_pos(world, viewer, cfg.eye_height_m);
+	std::vector<combat::Vec3> observer_eyes;
+	observer_eyes.reserve(observers.size());
+	for (int obs : observers) {
+		observer_eyes.push_back(actor_eye_pos(world, st.actors[obs], cfg.eye_height_m));
+	}
 	const combat::Real hear_r2 = cfg.hearing_radius_m > 0 ? cfg.hearing_radius_m * cfg.hearing_radius_m : combat::Real(0);
 
 	for (int i = 0; i < actor_limit; ++i) {
@@ -185,7 +210,7 @@ void compute_peer_visibility(
 			out.actor_reason[i] = VIS_SELF;
 			continue;
 		}
-		if (is_teammate(viewer, target, cfg)) {
+		if (is_team_value_teammate(effective_team, target.team, cfg)) {
 			out.actors.set(i);
 			out.actor_reason[i] = VIS_TEAMMATE;
 			continue;
@@ -198,15 +223,19 @@ void compute_peer_visibility(
 		const combat::Vec3 target_eye = actor_eye_pos(world, target, cfg.eye_height_m);
 		const combat::Vec3 target_feet{
 				target.pos.x, world.ground_at(target.pos.x, target.pos.z) + target.pos.y, target.pos.z};
-		if (point_in_flare(target_feet, viewer.team, cfg) || point_in_flare(target_eye, viewer.team, cfg)) {
+		if (point_in_flare(target_feet, effective_team, cfg) || point_in_flare(target_eye, effective_team, cfg)) {
 			reason |= VIS_FLARE;
 		}
-		if (cfg.hearing_radius_m > 0 && dist_sq_xz(viewer.pos.x, viewer.pos.z, target.pos.x, target.pos.z) <= hear_r2 &&
-				actor_is_audible(world, i)) {
-			reason |= VIS_HEARING;
-		}
-		if (visual_los_clear(world, viewer_eye, target_eye, cfg)) {
-			reason |= VIS_LOS;
+		for (size_t oi = 0; oi < observers.size(); ++oi) {
+			const combat::ActorState &obs_actor = st.actors[observers[oi]];
+			if (cfg.hearing_radius_m > 0 &&
+					dist_sq_xz(obs_actor.pos.x, obs_actor.pos.z, target.pos.x, target.pos.z) <= hear_r2 &&
+					actor_is_audible(world, i)) {
+				reason |= VIS_HEARING;
+			}
+			if (visual_los_clear(world, observer_eyes[oi], target_eye, cfg)) {
+				reason |= VIS_LOS;
+			}
 		}
 
 		if (reason != VIS_NONE) {
@@ -221,18 +250,21 @@ void compute_peer_visibility(
 
 	const combat::RaidState &raid = world.raid_state();
 	const combat::SearchState &search = world.search_state();
-	const int32_t vslot = out.viewer_slot;
+	const int32_t vslot = viewer_active ? out.viewer_slot : -1;
 
-	for (int c = 0; c < combat::kMaxChests; ++c) {
-		const combat::ContainerState &chest = raid.chests[c];
-		if (chest.active == 0 || vslot < 0 || vslot >= combat::kMaxPlayers) {
-			continue;
-		}
-		const bool in_reach = dist_sq_xz(viewer.pos.x, viewer.pos.z, chest.x, chest.z) <= loot_r2;
-		const bool open_now = search.open[vslot].place == combat::PLACE_CHEST && search.open[vslot].index == c;
-		const bool searched = search.chest[vslot][c] > 0;
-		if (in_reach && (open_now || searched)) {
-			out.chest_items_visible[c] = true;
+	if (viewer_active && vslot >= 0 && vslot < combat::kMaxPlayers) {
+		const combat::ActorState &viewer = st.actors[viewer_actor];
+		for (int c = 0; c < combat::kMaxChests; ++c) {
+			const combat::ContainerState &chest = raid.chests[c];
+			if (chest.active == 0) {
+				continue;
+			}
+			const bool in_reach = dist_sq_xz(viewer.pos.x, viewer.pos.z, chest.x, chest.z) <= loot_r2;
+			const bool open_now = search.open[vslot].place == combat::PLACE_CHEST && search.open[vslot].index == c;
+			const bool searched = search.chest[vslot][c] > 0;
+			if (in_reach && (open_now || searched)) {
+				out.chest_items_visible[c] = true;
+			}
 		}
 	}
 
@@ -242,10 +274,20 @@ void compute_peer_visibility(
 		if (body.active == 0) {
 			continue;
 		}
-		const bool in_reach = dist_sq_xz(viewer.pos.x, viewer.pos.z, body.x, body.z) <= loot_r2;
+		const bool in_reach = viewer_active &&
+				dist_sq_xz(st.actors[viewer_actor].pos.x, st.actors[viewer_actor].pos.z, body.x, body.z) <= loot_r2;
 		const combat::Vec3 body_pos{body.x, world.ground_at(body.x, body.z) + combat::Real(0.5), body.z};
-		if (is_team_value_teammate(viewer.team, body.team, cfg) || in_reach ||
-				point_in_flare(body_pos, viewer.team, cfg) || visual_los_clear(world, viewer_eye, body_pos, cfg)) {
+		bool visible = is_team_value_teammate(effective_team, body.team, cfg) || in_reach ||
+				point_in_flare(body_pos, effective_team, cfg);
+		if (!visible) {
+			for (const combat::Vec3 &obs_eye : observer_eyes) {
+				if (visual_los_clear(world, obs_eye, body_pos, cfg)) {
+					visible = true;
+					break;
+				}
+			}
+		}
+		if (visible) {
 			out.body_visible[b] = true;
 		}
 		if (in_reach && vslot >= 0 && vslot < combat::kMaxPlayers) {
@@ -268,10 +310,19 @@ void compute_peer_visibility(
 		if (pile.active == 0) {
 			continue;
 		}
-		const bool in_reach = dist_sq_xz(viewer.pos.x, viewer.pos.z, pile.x, pile.z) <= loot_r2;
+		const bool in_reach = viewer_active &&
+				dist_sq_xz(st.actors[viewer_actor].pos.x, st.actors[viewer_actor].pos.z, pile.x, pile.z) <= loot_r2;
 		const combat::Vec3 pile_pos{pile.x, world.ground_at(pile.x, pile.z) + combat::Real(0.4), pile.z};
-		if (in_reach || point_in_flare(pile_pos, viewer.team, cfg) ||
-				visual_los_clear(world, viewer_eye, pile_pos, cfg)) {
+		bool visible = in_reach || point_in_flare(pile_pos, effective_team, cfg);
+		if (!visible) {
+			for (const combat::Vec3 &obs_eye : observer_eyes) {
+				if (visual_los_clear(world, obs_eye, pile_pos, cfg)) {
+					visible = true;
+					break;
+				}
+			}
+		}
+		if (visible) {
 			out.pile_visible[i] = true;
 		}
 	}
@@ -313,12 +364,38 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 		combat::SearchState &search, combat::StoreyState *storeys, combat::BotsState *bots,
 		combat::ArcherState *archer, combat::WanderState *wander, combat::StatusState *statuses) {
 	const int32_t actor_limit = std::min(state.actor_count, combat::kMaxActors);
-	combat::Vec3 viewer_eye{};
-	const bool has_viewer = vis.viewer_actor >= 0 && vis.viewer_actor < actor_limit &&
-			world.state().actors[vis.viewer_actor].active != 0;
-	if (has_viewer) {
-		viewer_eye = actor_eye_pos(world, world.state().actors[vis.viewer_actor], cfg.eye_height_m);
+	std::vector<combat::Vec3> observer_eyes;
+	const combat::State &world_st = world.state();
+	const bool viewer_alive = vis.viewer_actor >= 0 && vis.viewer_actor < actor_limit &&
+			world_st.actors[vis.viewer_actor].active != 0 && world_st.actors[vis.viewer_actor].ko == 0;
+	if (viewer_alive) {
+		observer_eyes.push_back(actor_eye_pos(world, world_st.actors[vis.viewer_actor], cfg.eye_height_m));
+	} else {
+		if (!cfg.solo_ffa && vis.viewer_team > 0) {
+			for (int i = 0; i < actor_limit; ++i) {
+				const combat::ActorState &a = world_st.actors[i];
+				if (a.active != 0 && a.ko == 0 && a.team == vis.viewer_team) {
+					observer_eyes.push_back(actor_eye_pos(world, a, cfg.eye_height_m));
+				}
+			}
+		}
+		if (observer_eyes.empty() && vis.viewer_actor >= 0 && vis.viewer_actor < actor_limit &&
+				world_st.actors[vis.viewer_actor].active != 0) {
+			observer_eyes.push_back(actor_eye_pos(world, world_st.actors[vis.viewer_actor], cfg.eye_height_m));
+		}
 	}
+
+	const auto point_seen = [&](const combat::Vec3 &pt) {
+		if (point_in_flare(pt, vis.viewer_team, cfg)) {
+			return true;
+		}
+		for (const combat::Vec3 &eye : observer_eyes) {
+			if (visual_los_clear(world, eye, pt, cfg)) {
+				return true;
+			}
+		}
+		return false;
+	};
 
 	for (int i = 0; i < actor_limit; ++i) {
 		if (vis.actors.test(i)) {
@@ -346,8 +423,7 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 			continue;
 		}
 		const bool owner_vis = pr.owner >= 0 && pr.owner < combat::kMaxActors && vis.actors.test(pr.owner);
-		const bool pt_vis = has_viewer &&
-				(point_in_flare(pr.pos, vis.viewer_team, cfg) || visual_los_clear(world, viewer_eye, pr.pos, cfg));
+		const bool pt_vis = !observer_eyes.empty() && point_seen(pr.pos);
 		if (!owner_vis && !pt_vis) {
 			state.projectiles[k] = combat::ProjectileState{};
 		}
@@ -360,8 +436,7 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 		}
 		const bool owner_vis = hz.owner >= 0 && hz.owner < combat::kMaxActors && vis.actors.test(hz.owner);
 		const combat::Vec3 hz_pos{hz.x, world.ground_at(hz.x, hz.z) + combat::Real(0.5), hz.z};
-		const bool pt_vis = has_viewer &&
-				(point_in_flare(hz_pos, vis.viewer_team, cfg) || visual_los_clear(world, viewer_eye, hz_pos, cfg));
+		const bool pt_vis = !observer_eyes.empty() && point_seen(hz_pos);
 		if (!owner_vis && !pt_vis) {
 			state.hazards[k] = combat::HazardState{};
 		}

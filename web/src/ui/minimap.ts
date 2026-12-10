@@ -1,17 +1,11 @@
 import type { CompiledVisualManifest } from '../world/mapTypes';
-import {
-  SEAM_STATE,
-  type ActorSnapshot,
-  type BodyContainerInfo,
-  type FloorPileInfo,
-  type PlayerRosterEntry,
-  type SeamInfo,
-} from '../sim/types';
+import type { ActorSnapshot, PlayerRosterEntry } from '../sim/types';
 
 export interface MinimapPing {
   x: number;
   z: number;
-  kind: 'combat' | 'sound' | 'seam';
+  /** Only squad pings: the minimap shows layout, never raid intel (portals, loot, fights, sounds). */
+  kind: 'team';
   age: number;
   duration: number;
 }
@@ -22,9 +16,6 @@ export interface MinimapRenderState {
   heroTeam: number;
   aimYaw: number;
   players: PlayerRosterEntry[];
-  seams: SeamInfo[];
-  bodies: BodyContainerInfo[];
-  piles: FloorPileInfo[];
   spectateActorId: number | null;
 }
 
@@ -150,12 +141,6 @@ export class TacticalMinimap {
       parts.push(`<circle cx="${cx}" cy="${cy}" r="${rad}" fill="rgba(218,186,128,0.55)"/>`);
     }
 
-    for (const ch of this.manifest.chests) {
-      const cx = (this.toX(ch.x) - 1.5).toFixed(1);
-      const cy = (this.toY(ch.z) - 1.5).toFixed(1);
-      parts.push(`<rect x="${cx}" y="${cy}" width="3" height="3" fill="rgba(230,184,92,0.52)"/>`);
-    }
-
     return parts.join('');
   }
 
@@ -168,7 +153,7 @@ export class TacticalMinimap {
       z,
       kind,
       age: 0,
-      duration: kind === 'seam' ? 3.2 : kind === 'combat' ? 2.2 : 1.6,
+      duration: 4.0,
     });
   }
 
@@ -213,61 +198,16 @@ export class TacticalMinimap {
     const parts: string[] = [];
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.0);
 
-    // Extraction seams
-    for (const sm of state.seams) {
-      const sx = this.toX(sm.x);
-      const sy = this.toY(sm.z);
-      if (sm.state === SEAM_STATE.SHUT) {
-        parts.push(
-          `<path d="M${(sx - 3).toFixed(1)},${(sy - 3).toFixed(1)}L${(sx + 3).toFixed(1)},${(sy + 3).toFixed(1)}M${(sx + 3).toFixed(1)},${(sy - 3).toFixed(1)}L${(sx - 3).toFixed(1)},${(sy + 3).toFixed(1)}" stroke="rgba(130,140,160,0.6)" stroke-width="1.4"/>`
-        );
-      } else {
-        const isOpen = sm.state === SEAM_STATE.OPEN;
-        const isChannel = sm.state === SEAM_STATE.CHANNELING;
-        const color = isOpen
-          ? '#3be8b0'
-          : isChannel
-            ? '#ffd166'
-            : 'rgba(78,194,140,0.85)';
-        if (isOpen || isChannel) {
-          const r = (4.5 + pulse * 3.5).toFixed(1);
-          const stroke = isOpen ? 'rgba(59,232,176,0.65)' : 'rgba(255,209,102,0.7)';
-          parts.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${r}" fill="none" stroke="${stroke}" stroke-width="1.4"/>`);
-        }
-        parts.push(
-          `<polygon points="${sx.toFixed(1)},${(sy - 4).toFixed(1)} ${(sx + 4).toFixed(1)},${sy.toFixed(1)} ${sx.toFixed(1)},${(sy + 4).toFixed(1)} ${(sx - 4).toFixed(1)},${sy.toFixed(1)}" fill="${color}"/>`
-        );
-      }
-    }
-
-    // Floor loot piles & lootable bodies
-    for (const pile of state.piles) {
-      if (pile.slots.length === 0) continue;
-      parts.push(
-        `<circle cx="${this.toX(pile.x).toFixed(1)}" cy="${this.toY(pile.z).toFixed(1)}" r="2" fill="rgba(255,210,120,0.85)"/>`
-      );
-    }
-    for (const b of state.bodies) {
-      if (b.slots.length === 0) continue;
-      const col = b.isMonster ? 'rgba(180,160,220,0.72)' : 'rgba(255,138,76,0.85)';
-      parts.push(
-        `<rect x="${(this.toX(b.x) - 1.5).toFixed(1)}" y="${(this.toY(b.z) - 1.5).toFixed(1)}" width="3" height="3" fill="${col}"/>`
-      );
-    }
-
-    // Recent combat & sound pings
+    // Squad pings (where a teammate wants to go)
     for (const p of this.pings) {
       const t = Math.min(1, p.age / p.duration);
       const alpha = Math.max(0, 1 - t);
-      const r = (2.5 + t * (p.kind === 'seam' ? 14 : p.kind === 'combat' ? 10 : 7)).toFixed(1);
-      const col =
-        p.kind === 'combat'
-          ? `rgba(230,57,70,${alpha.toFixed(2)})`
-          : p.kind === 'seam'
-            ? `rgba(59,232,176,${alpha.toFixed(2)})`
-            : `rgba(255,166,77,${(alpha * 0.85).toFixed(2)})`;
+      const px = this.toX(p.x).toFixed(1);
+      const py = this.toY(p.z).toFixed(1);
+      const r = (3 + ((p.age * 1.6) % 1) * 9).toFixed(1);
       parts.push(
-        `<circle cx="${this.toX(p.x).toFixed(1)}" cy="${this.toY(p.z).toFixed(1)}" r="${r}" fill="none" stroke="${col}" stroke-width="1.5"/>`
+        `<circle cx="${px}" cy="${py}" r="${r}" fill="none" stroke="rgba(255,224,130,${alpha.toFixed(2)})" stroke-width="1.5"/>`,
+        `<circle cx="${px}" cy="${py}" r="2.4" fill="rgba(255,224,130,${alpha.toFixed(2)})"/>`
       );
     }
 

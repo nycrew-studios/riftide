@@ -106,7 +106,7 @@ const MIME_TYPES = {
   '.ogg': 'audio/ogg',
   '.ico': 'image/x-icon',
 };
-const MAPS = ['sunken_vault', 'citadel_grounds', 'rupture_camp', 'rupture_valley', 'rupture_reaches', 'obsidian_citadel'];
+const MAPS = ['sunken_vault', 'citadel_grounds', 'citadel_grounds_2', 'rupture_camp', 'rupture_valley', 'rupture_reaches', 'obsidian_citadel', 'summoners_rift'];
 
 function probeTcp(host, port, timeoutMs = 1500) {
   return new Promise((resolve) => {
@@ -515,6 +515,7 @@ export function createGatewayServer(cfg) {
       connected = true;
       if (isRaid) activeRaidPorts.set(targetPort, (activeRaidPorts.get(targetPort) || 0) + 1);
       upstream.setTimeout(0);
+      clientSocket.setTimeout(0);
       let rawReq = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
       for (let i = 0; i < req.rawHeaders.length; i += 2) rawReq += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
       upstream.write(rawReq + '\r\n');

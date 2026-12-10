@@ -129,11 +129,16 @@ export function normalizeSaveForPostgres(saveObj) {
   const classes = {};
   for (const cid of CANONICAL_CLASS_IDS) {
     const rawCls = rawClasses[cid] && typeof rawClasses[cid] === 'object' ? rawClasses[cid] : {};
-    const xp = Math.max(0, Math.floor(Number(rawCls.xp ?? (cid === activeClassId ? src.xp : 0)) || 0));
+    const clsXp = Math.max(0, Math.floor(Number(rawCls.xp ?? 0) || 0));
+    const srcXp = cid === activeClassId ? Math.max(0, Math.floor(Number(src.xp ?? 0) || 0)) : 0;
+    const xp = Math.max(clsXp, srcXp);
+    const clsLv = clampInt(rawCls.level, 1, 20, 1);
+    const srcLv = cid === activeClassId ? clampInt(src.level, 1, 20, Math.min(20, 1 + Math.floor(xp / 100))) : 1;
     const escrowRaw = rawCls.escrow_raid_id ?? (cid === activeClassId ? src.escrow?.raid_id : null);
     classes[cid] = {
-      level: clampInt(rawCls.level ?? (cid === activeClassId ? src.level : 1), 1, 20, Math.min(20, 1 + Math.floor(xp / 100))),
-      xp, mastery_xp: Math.max(xp, Math.floor(Number(rawCls.mastery_xp ?? rawCls.masteryXp ?? xp) || 0)),
+      level: Math.max(clsLv, srcLv, Math.min(20, 1 + Math.floor(xp / 100))),
+      xp,
+      mastery_xp: Math.max(xp, Math.floor(Number(rawCls.mastery_xp ?? rawCls.masteryXp ?? xp) || 0)),
       skin_id: typeof rawCls.skin_id === 'string' && rawCls.skin_id.trim() ? rawCls.skin_id : DEFAULT_SKINS[cid],
       escrow_raid_id: typeof escrowRaw === 'string' && UUID_RE.test(escrowRaw) ? escrowRaw : null,
     };

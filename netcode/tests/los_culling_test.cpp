@@ -483,4 +483,113 @@ TEST(LosCulling, RedactsUnsearchedPlayerCorpseHeldUntilOpenedWithinReach) {
 			<< "corpse held[] must reveal once opened within loot_reach_m";
 }
 
+TEST(LosCulling, DeadSpectatorInheritsLivingTeammateVisibility) {
+	combat::World world;
+	std::string err;
+	ASSERT_TRUE(load_raid_world(world, pose_texts(), culling_level_json(), 19, err)) << err;
+
+	const int dead_viewer = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-18.0f, 18.0f, 0});
+	const int living_mate = world.spawn("player", 1, combat::Loadout{}, combat::SpawnSpot{-15.0f, -42.0f, 0});
+	const int visible_enemy = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{-15.0f, -54.0f, 0});
+	const int hidden_enemy = world.spawn("player", 2, combat::Loadout{}, combat::SpawnSpot{18.0f, -20.0f, 0});
+	ASSERT_EQ(dead_viewer, 0);
+	ASSERT_EQ(living_mate, 1);
+	ASSERT_EQ(visible_enemy, 2);
+	ASSERT_EQ(hidden_enemy, 3);
+
+	ASSERT_TRUE(world.despawn(dead_viewer));
+	ASSERT_TRUE(world.step());
+
+	LosCullingConfig cfg;
+	PeerVisibility vis;
+	compute_peer_visibility(world, dead_viewer, cfg, vis, 1);
+
+	EXPECT_TRUE(vis.actors.test(living_mate));
+	EXPECT_TRUE(vis.actors.test(visible_enemy))
+			<< "dead spectator must inherit living squadmate's LOS onto nearby enemy";
+	EXPECT_FALSE(vis.actors.test(hidden_enemy))
+			<< "enemy hidden from living squadmate must stay culled for dead spectator";
+
+	combat::State st = world.state();
+	combat::RaidState rs = world.raid_state();
+	combat::DownState ds = world.down_state();
+	combat::DropsState dr = world.drops_state();
+	combat::SearchState se = world.search_state();
+	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se);
+	EXPECT_EQ(st.actors[visible_enemy].active, 1);
+	EXPECT_EQ(st.actors[hidden_enemy].active, 0);
+}
+
+TEST(LosCulling, PortalActivationBroadcastsChargingSnapshotAcrossWalls) {
+	std::string level = culling_level_json();
+	const std::string needle = "\"preset\": \"test\"";
+	const size_t pos = level.find(needle);
+	ASSERT_NE(pos, std::string::npos);
+	level.replace(pos, needle.size(), "\"preset\": \"quick_raid\"");
+
+	Roster roster;
+	roster.raid_id = 93;
+	roster.seed = 47;
+	roster.level = level;
+	roster.texts = pose_texts();
+	// Ana stands beside seam 1 at (0, 20); Bo stands behind the solid wall at (-18, -42), out of LOS & >14m away.
+	roster.players.push_back({"ana", 1, 101, {}, combat::SpawnSpot{0.0f, 18.5f, 0}});
+	roster.players.push_back({"bo", 2, 202, {}, combat::SpawnSpot{-18.0f, -42.0f, 0}});
+
+	VirtualClock clock;
+	LoopNetwork net_loop(clock);
+	std::unique_ptr<LoopTransport> server_wire = net_loop.endpoint();
+	RaidConfig cfg = base_raid_config();
+	cfg.los_culling = true;
+	RaidHost host(*server_wire, cfg);
+	ASSERT_TRUE(server_wire->listen(7422));
+	std::string err;
+	ASSERT_TRUE(host.start(roster, err)) << err;
+
+	auto ana_ptr = std::make_unique<CulledTestClient>();
+	ana_ptr->wire = net_loop.endpoint();
+	ana_ptr->ticket = 101;
+	auto bo_ptr = std::make_unique<CulledTestClient>();
+	bo_ptr->wire = net_loop.endpoint();
+	bo_ptr->ticket = 202;
+	CulledTestClient &ana = *ana_ptr;
+	CulledTestClient &bo = *bo_ptr;
+	ana.peer = ana.wire->connect("loop", 7422);
+	bo.peer = bo.wire->connect("loop", 7422);
+	ASSERT_NE(ana.peer, kNoPeer);
+	ASSERT_NE(bo.peer, kNoPeer);
+
+	for (int i = 0; i < 10 && (!ana.has_snapshot || !bo.has_snapshot); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(ana.joined && ana.has_snapshot);
+	ASSERT_TRUE(bo.joined && bo.has_snapshot);
+
+	ana.send_loaded();
+	bo.send_loaded();
+	for (int i = 0; i < 10 && !host.stepping(); ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	ASSERT_TRUE(host.stepping());
+	EXPECT_EQ(bo.raid.seams[1].phase, combat::SEAM_DORMANT);
+	EXPECT_EQ(bo.state.actors[0].active, 0) << "Ana must start occluded from Bo behind the wall";
+
+	const uint64_t bo_snaps_before = bo.snapshots;
+	InputRecord tear_cmd;
+	tear_cmd.tick = host.world().tick() + 1;
+	tear_cmd.actor = 0;
+	tear_cmd.has_raid_action = true;
+	tear_cmd.raid_action.op = combat::RAID_TEAR;
+	tear_cmd.raid_action.place = combat::PLACE_NONE;
+	tear_cmd.raid_action.seam = 1;
+	ana.send_input(host.world().tick(), tear_cmd);
+
+	for (int i = 0; i < 10 && bo.snapshots == bo_snaps_before; ++i) {
+		step_both(clock, host, ana, bo);
+	}
+	EXPECT_GT(bo.snapshots, bo_snaps_before) << "Bo must receive urgent snapshot when portal begins charging";
+	EXPECT_EQ(bo.raid.seams[1].phase, combat::SEAM_CHARGING);
+	EXPECT_EQ(bo.state.actors[0].active, 0) << "Ana must remain occluded even as seam 1 phase broadcasts";
+}
+
 } // namespace net

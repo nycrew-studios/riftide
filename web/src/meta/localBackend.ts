@@ -127,10 +127,21 @@ export class LocalMetaBackend implements MetaBackend {
           const parsed = JSON.parse(raw) as Partial<PersistedMetaBlob>;
           if (parsed.save && typeof parsed.save.gold === 'number') {
             const hideoutStations = { ...DEFAULT_HIDEOUT_STATIONS, ...(parsed.save.hideoutStations ?? {}) };
+            const activeCls = parsed.save.activeClassId ?? parsed.save.classId ?? base.save.classId;
             const classes = {
               ...buildDefaultHeroClasses(this.catalog, parsed.save.worn ?? base.save.worn),
               ...(parsed.save.classes ?? {}),
             };
+            if (!parsed.save.classes?.[activeCls] && classes[activeCls]) {
+              const savedXp = Math.max(0, parsed.save.xp ?? classes[activeCls].xp);
+              const savedLv = Math.max(1, parsed.save.level ?? classes[activeCls].level);
+              classes[activeCls] = {
+                ...classes[activeCls],
+                level: savedLv,
+                xp: savedXp,
+                masteryXp: Math.max(savedXp, classes[activeCls].masteryXp),
+              };
+            }
             return {
               ...base,
               ...parsed,
@@ -153,12 +164,34 @@ export class LocalMetaBackend implements MetaBackend {
                   ? Array.from(new Set([...DEFAULT_UNLOCKED_SKINS, ...parsed.save.unlockedSkins]))
                   : [...DEFAULT_UNLOCKED_SKINS],
               },
-              settings: mergeSettings(base.settings, parsed.settings ?? {}),
+              settings: (() => {
+                const merged = mergeSettings(base.settings, parsed.settings ?? {});
+                const migKey = 'riftide.keybindMigration.tonicDigit1.v1';
+                try {
+                  if (merged.keybinds.tonic === 'KeyH' && !this.storage.getItem(migKey)) {
+                    merged.keybinds.tonic = 'Digit1';
+                  }
+                  if (!this.storage.getItem(migKey)) {
+                    this.storage.setItem(migKey, '1');
+                  }
+                } catch {
+                  // ignore storage errors in restricted environments
+                }
+                return merged;
+              })(),
             };
           }
         }
       } catch {
         // fall through to fresh save
+      }
+      try {
+        const migKey = 'riftide.keybindMigration.tonicDigit1.v1';
+        if (!this.storage.getItem(migKey)) {
+          this.storage.setItem(migKey, '1');
+        }
+      } catch {
+        // ignore storage errors
       }
     }
     return base;

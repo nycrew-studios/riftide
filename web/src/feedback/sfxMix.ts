@@ -168,6 +168,16 @@ export function cueMix(cue: SfxCueId): CueMix {
  * Smooth distance falloff: 1 at the listener, half gain at HALF_GAIN_DIST_M,
  * easing to exactly 0 at maxDist (no audible floor, no hard step at the edge).
  */
+/**
+ * Straight-line falloff for long-range cues (extraction portals): full gain at the source, silence at
+ * `maxDist`, and an equal loss per metre in between. No floor, so a far portal really is faint.
+ */
+export function linearFalloff(dist: number, maxDist: number): number {
+  if (!(maxDist > 0) || dist >= maxDist) return 0;
+  if (!(dist > 0)) return 1;
+  return 1 - dist / maxDist;
+}
+
 export function distanceGain(dist: number, maxDist = MAX_HEAR_DIST_M): number {
   if (!(dist > 0)) return 1;
   if (dist >= maxDist) return 0;

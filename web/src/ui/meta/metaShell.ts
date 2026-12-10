@@ -85,7 +85,7 @@ export class MetaHubShell {
   private authBusy = false;
 
   private activeTab: MetaTabId = 'dive';
-  private showingClassPicker = true;
+  private showingClassPicker = false;
   private visible = true;
 
   constructor(parent: HTMLElement, backend: MetaBackend, cb: MetaShellCallbacks) {
@@ -151,7 +151,7 @@ export class MetaHubShell {
       onOpenDebug: () => this.toggleDebugModal(),
     });
 
-    this.hubFrame = el('div', 'meta-shell-frame hidden');
+    this.hubFrame = el('div', 'meta-shell-frame');
 
     // Top Navigation Bar (Hall & Dive merged into a single 'Dive' home tab)
     const topBar = el('header', 'meta-top-bar');
@@ -235,7 +235,7 @@ export class MetaHubShell {
       onSkinEquipped: () => cb.onTestAudio?.(),
     });
     this.merchantsView = new MerchantsTabView(backend, this.tooltip);
-    this.marketView = new MarketTabView(backend, () => this.openAccountModal());
+    this.marketView = new MarketTabView(backend, () => this.openAccountModal(), this.tooltip);
     this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio });
 
     this.stage.append(

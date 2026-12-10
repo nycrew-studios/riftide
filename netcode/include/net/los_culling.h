@@ -80,8 +80,9 @@ bool segment_hits_smoke_cylinder(const combat::Vec3 &a, const combat::Vec3 &b, c
 bool actor_is_audible(const combat::World &world, int actor);
 
 // Computes exact server-authoritative visibility for `viewer_actor`.
-void compute_peer_visibility(
-		const combat::World &world, int viewer_actor, const LosCullingConfig &cfg, PeerVisibility &out);
+// When `!cfg.solo_ffa` and `viewer_actor` is KO'd or despawned, spectators inherit the union visibility of all living teammates.
+void compute_peer_visibility(const combat::World &world, int viewer_actor, const LosCullingConfig &cfg,
+		PeerVisibility &out, int viewer_team_override = -1);
 
 // True if any actor, chest, body, corpse inventory, or ground pile transitioned from hidden -> visible.
 bool visibility_has_new_reveals(const PeerVisibility &prev, const PeerVisibility &curr);

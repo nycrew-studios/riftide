@@ -245,6 +245,11 @@ bool World::check_loadout_items(const Loadout &loadout, const std::string &actor
 					std::to_string(w);
 			return false;
 		}
+		if (d >= 0 && ((w >= WORN_UTILITY && !stack_fits(raid_data_.items, d, loadout.worn_count[w])) ||
+						  (w < WORN_UTILITY && loadout.worn_count[w] > 1))) {
+			last_error_ = "spawn: a loadout's worn item count in slot " + std::to_string(w) + " is more than its stack (#1353)";
+			return false;
+		}
 	}
 	for (int b = 0; b < kMaxBagSlots; ++b) {
 		const int32_t d = loadout.bag[b];
@@ -295,7 +300,7 @@ void World::give_loadout_items(int player_slot, const Loadout &loadout) {
 		ref.meta_flags = static_cast<uint8_t>(ITEM_META_BROUGHT_IN | (meta.extracted ? ITEM_META_EXTRACTED : 0));
 	};
 	for (int w = 0; w < kWornSlots; ++w) {
-		p.worn[w] = loadout.worn[w] >= 0 ? ItemRef{static_cast<int16_t>(loadout.worn[w]), 0, owner, loadout.worn_uid[w]} : ItemRef{};
+		p.worn[w] = loadout.worn[w] >= 0 ? stacked(ItemRef{static_cast<int16_t>(loadout.worn[w]), 0, owner, loadout.worn_uid[w]}, loadout.worn_count[w]) : ItemRef{};
 		apply_meta(p.worn[w], loadout.worn_meta[w]);
 	}
 	for (int b = 0; b < kMaxBagSlots; ++b) {

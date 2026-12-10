@@ -1,3 +1,4 @@
+import { xpProgressInLevel } from '../../meta/rules';
 import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
 import { renderHeroCrestSvg } from '../icons';
@@ -33,7 +34,9 @@ export function buildHeroSwitcherBar(
   for (const h of HERO_ORDER) {
     const active = snap.save.classId === h.id;
     const profile = snap.save.classes?.[h.id];
-    const lv = profile?.level ?? (active ? snap.save.level : 1);
+    const rawXp = active ? snap.save.xp : (profile?.xp ?? 0);
+    const derivedLv = xpProgressInLevel(rawXp, backend.catalog.progression).level;
+    const lv = Math.max(derivedLv, active ? snap.save.level : (profile?.level ?? 1));
     const wornWeaponId = active ? snap.save.worn.weapon?.id : profile?.worn?.weapon?.id;
     const weaponName = wornWeaponId
       ? backend.catalog.items.get(wornWeaponId)?.name ?? wornWeaponId

@@ -945,12 +945,14 @@ void write_view(ByteWriter &w, const LobbyView &view) {
 	for (const SquadMember &member : view.squad) {
 		write_string(w, member.name);
 		w.write_u8(static_cast<uint8_t>((member.ready ? kMemberReady : 0) | (member.leader ? kMemberLeader : 0)));
+		write_string(w, member.class_id);
 	}
 	w.write_u8(view.fill ? 1 : 0);
 	write_names(w, view.invites);
 	w.write_varint(view.queue_squads);
 	w.write_varint(view.queue_seconds_left);
 	write_names(w, view.online);
+	write_string(w, view.preset);
 }
 
 bool read_view(ByteReader &r, LobbyView &view) {
@@ -969,6 +971,9 @@ bool read_view(ByteReader &r, LobbyView &view) {
 		}
 		member.ready = (flags & kMemberReady) != 0;
 		member.leader = (flags & kMemberLeader) != 0;
+		if (!read_string(r, kMaxPresetBytes, member.class_id)) {
+			return false;
+		}
 	}
 	const uint8_t fill = r.read_u8();
 	if (fill > 1) {
@@ -985,7 +990,7 @@ bool read_view(ByteReader &r, LobbyView &view) {
 	}
 	view.queue_squads = static_cast<uint32_t>(squads);
 	view.queue_seconds_left = static_cast<uint32_t>(seconds);
-	return read_names(r, view.online);
+	return read_names(r, view.online) && read_string(r, kMaxPresetBytes, view.preset);
 }
 
 void write_friends(ByteWriter &w, const FriendsView &friends) {

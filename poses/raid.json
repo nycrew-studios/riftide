@@ -19,8 +19,8 @@
   "pile_merge_m": 1.0,
   "seam": {
     "reach_m": 2.5,
-    "extract_radius_m": 1.5,
-    "sound_m": 150,
+    "extract_radius_m": 3.0,
+    "sound_m": 180,
     "light_m": 0
   },
   "down": {
@@ -284,10 +284,23 @@
         "first_tear_tick": 10800
       }
     },
-    "test": {
+    "quick_raid": {
       "timer_ticks": 10800,
       "seam": {
         "first_tear_tick": 0
+      },
+      "run_through": {
+        "min_raid_s": 0,
+        "min_raid_xp": 0
+      }
+    },
+    "test": {
+      "timer_ticks": 10800,
+      "seam": {
+        "first_tear_tick": 0,
+        "charge_ticks": 0,
+        "open_ticks": 1200,
+        "extract_radius_m": 1.5
       },
       "run_through": {
         "min_raid_s": 0,

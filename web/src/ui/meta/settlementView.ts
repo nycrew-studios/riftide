@@ -1,4 +1,4 @@
-import { xpProgressInLevel } from '../../meta/catalog';
+import { classifyItemEquippability, xpProgressInLevel } from '../../meta/catalog';
 import {
   MAP_DEFS,
   type MetaCatalog,
@@ -119,8 +119,14 @@ export class SettlementOverlay {
         const chips = el('div', 'settle-chips');
         for (const it of items) {
           const def = catalog.items.get(it.id);
-          const chip = el('span', `haul-chip ${cls}`);
-          chip.innerHTML = `${itemGlyph(def, '', '', 22)} <span>${def?.name ?? it.id}${it.count > 1 ? ` ×${it.count}` : ''}</span>`;
+          const eq = def
+            ? classifyItemEquippability(
+                { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
+                report.classId
+              )
+            : null;
+          const chip = el('span', `haul-chip ${cls} ${eq?.cssClass ?? ''}`);
+          chip.innerHTML = `${itemGlyph(def, '', '', 22)} ${eq ? `<span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span>` : ''} <span>${def?.name ?? it.id}${it.count > 1 ? ` ×${it.count}` : ''}</span>`;
           chips.append(chip);
         }
         box.append(chips);

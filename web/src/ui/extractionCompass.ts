@@ -2,7 +2,7 @@ import { SEAM_STATE, type ActorSnapshot, type SeamInfo } from '../sim/types';
 
 export const ESCALATION_THRESHOLDS_SEC = [300, 120, 60, 30] as const;
 
-export type CompassSeamPhase = 'dormant' | 'channeling' | 'open' | 'closing' | 'shut';
+export type CompassSeamPhase = 'dormant' | 'charging' | 'channeling' | 'open' | 'closing' | 'shut';
 
 export interface CompassMarker {
   seamIndex: number;
@@ -26,6 +26,9 @@ export interface EscalationAlert {
 export function resolveSeamPhase(seam: SeamInfo): { phase: CompassSeamPhase; countdownSec: number } {
   if (seam.state === SEAM_STATE.SHUT) {
     return { phase: 'shut', countdownSec: 0 };
+  }
+  if (seam.state === SEAM_STATE.CHARGING) {
+    return { phase: 'charging', countdownSec: Math.max(1, Math.ceil((seam.chargeTicksLeft ?? 0) / 60)) };
   }
   if (seam.state === SEAM_STATE.CHANNELING) {
     return {
@@ -252,13 +255,15 @@ export class ExtractionCompass {
       const meta = node.querySelector('.compass-meta') as HTMLElement | null;
       if (meta) {
         const tag =
-          m.phase === 'open'
-            ? `OPEN ${m.countdownSec}s`
-            : m.phase === 'closing'
-              ? `CLOSING ${m.countdownSec}s`
-              : m.phase === 'channeling'
-                ? `TEAR ${m.countdownSec}s`
-                : 'SEALED';
+          m.phase === 'charging'
+            ? `CHARGING ${m.countdownSec}s`
+            : m.phase === 'open'
+              ? `OPEN ${m.countdownSec}s`
+              : m.phase === 'closing'
+                ? `CLOSING ${m.countdownSec}s`
+                : m.phase === 'channeling'
+                  ? `TEAR ${m.countdownSec}s`
+                  : 'SEALED';
         const txt = `${m.label} · ${m.distanceM}m · ${tag}`;
         if (meta.textContent !== txt) meta.textContent = txt;
       }

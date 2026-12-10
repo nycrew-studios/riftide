@@ -204,6 +204,7 @@ export const EV = {
   PASSIVE: 35,
   GADGET: 36,
   ITEM_SHATTER: 37,
+  SEAM_CHARGE: 38,
 } as const;
 
 export const GADGET_KIND = {
@@ -216,6 +217,7 @@ export const SEAM_STATE = {
   CHANNELING: 1,
   OPEN: 2,
   SHUT: 3,
+  CHARGING: 4,
 } as const;
 
 export const ACTOR_STRIDE = 26;
@@ -358,6 +360,10 @@ export interface SeamInfo {
   channelProgress: number;
   openTicksLeft: number;
   channeler: number;
+  chargeTicksLeft?: number;
+  chargeTicksTotal?: number;
+  extractRadiusM?: number;
+  twoStage?: boolean;
 }
 
 export interface ChestContainerInfo {
@@ -537,6 +543,12 @@ export interface SimBridge {
   init(posesBundleJson: string): void;
   loadLevel(arenaJson: string): void;
   startRaid(classKind: PlayerClassId, seed?: number, bots?: BotSpawnSpec[]): number;
+  startRaidWithLoadout?(
+    classKind: PlayerClassId,
+    seed?: number,
+    bots?: BotSpawnSpec[],
+    loadoutJson?: string
+  ): number;
   setInputAndStep(heroId: number, input: FrameInput): void;
   pushRaidAction(
     actorId: number,

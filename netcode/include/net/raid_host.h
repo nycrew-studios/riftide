@@ -41,6 +41,7 @@
 #include "combat/replay.h"
 #include "combat/world.h"
 
+#include <array>
 #include <deque>
 #include <map>
 #include <memory>
@@ -241,6 +242,10 @@ private:
 		int64_t close_us = -1;                             // when it is let go; -1: not yet
 		PeerVisibility last_visibility;                    // last LOS/hearing/flare/loot visibility sent (#24)
 		bool has_visibility = false;
+		uint64_t actor_vis_until[combat::kMaxActors] = {};
+		uint64_t last_reveal_snap_tick = 0;
+		std::array<uint8_t, combat::kSeams> last_seam_phase{};
+		bool has_seam_phase = false;
 	};
 	struct CulledSnapshotScratch;
 	// A roster player's raid, beside its actor (the same index).

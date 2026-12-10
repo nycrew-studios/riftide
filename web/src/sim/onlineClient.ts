@@ -10,6 +10,7 @@ export interface LobbySquadMember {
   name: string;
   ready: boolean;
   leader: boolean;
+  classId?: string;
 }
 
 export interface OnlineFriendEntry {
@@ -19,10 +20,11 @@ export interface OnlineFriendEntry {
 }
 
 export interface OnlineLobbyState {
-  status: 'disconnected' | 'connecting' | 'connected' | 'in_raid';
+  status: 'disconnected' | 'connecting' | 'connected' | 'in_raid' | 'reconnecting_raid';
   serverUrl: string;
   you: string;
   squad: LobbySquadMember[];
+  squadPreset?: string;
   fill: boolean;
   invites: string[];
   online: string[];
@@ -183,7 +185,15 @@ export class OnlineClient {
   private raidReadyNotified = false;
   private raidSessionSeq = 0;
   private raidRttMs = 20;
+  private lastJoinCode = '';
+  private lastAuthToken: string | undefined;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private lobbyKeepaliveTimer: ReturnType<typeof setInterval> | null = null;
+  private queueTickTimer: ReturnType<typeof setInterval> | null = null;
+  private raidReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private lobbyReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private raidReconnectAttempts = 0;
+  private pendingLobbyRejoin = false;
   private pendingRaidActions: Array<{
     op: number;
     place: number;
@@ -200,6 +210,7 @@ export class OnlineClient {
     serverUrl: '',
     you: '',
     squad: [],
+    squadPreset: '',
     fill: true,
     invites: [],
     online: [],
@@ -233,6 +244,10 @@ export class OnlineClient {
     return this.state.status === 'in_raid' && this.raidPeerId > 0;
   }
 
+  isReconnectingRaid(): boolean {
+    return this.state.status === 'reconnecting_raid';
+  }
+
   private emit(): void {
     this.callbacks.onLobbyChange(this.getState());
   }
@@ -241,35 +256,53 @@ export class OnlineClient {
     this.disconnectAll();
     const cleanUrl = serverUrl.trim();
     const cleanName = callsign.trim().toLowerCase();
+    this.lastJoinCode = joinCode;
+    this.lastAuthToken = authToken;
     this.state = {
       ...this.state,
       status: 'connecting',
       serverUrl: cleanUrl,
       you: cleanName,
+      squadPreset: '',
       lastError: '',
       rejoining: false,
     };
     this.emit();
+    this.openLobbySocket(false);
+  }
+
+  private openLobbySocket(isSilentReconnect: boolean): void {
+    this.clearLobbyTimers();
+    if (!this.state.serverUrl || !this.state.you) return;
 
     let helloBytes: Uint8Array;
     try {
-      const token = getOrCreateAuthToken(cleanName, authToken);
-      const wireJoinCode = token ? `${joinCode.trim()}:${token}` : joinCode.trim();
-      helloBytes = this.sim.netEncodeHello!(cleanName, wireJoinCode);
+      const token = getOrCreateAuthToken(this.state.you, this.lastAuthToken);
+      const wireJoinCode = token ? `${this.lastJoinCode.trim()}:${token}` : this.lastJoinCode.trim();
+      helloBytes = this.sim.netEncodeHello!(this.state.you, wireJoinCode);
     } catch (err) {
-      this.state.status = 'disconnected';
-      this.state.lastError = String(err);
-      this.emit();
+      if (!isSilentReconnect) {
+        this.state.status = 'disconnected';
+        this.state.lastError = String(err);
+        this.emit();
+      }
       return;
     }
 
-    const ws = new WebSocket(cleanUrl);
+    const ws = new WebSocket(this.state.serverUrl);
     ws.binaryType = 'arraybuffer';
     this.lobbyWs = ws;
 
     ws.onopen = () => {
       if (this.lobbyWs !== ws) return;
       ws.send(encodeWsFrame(WS_TAG_RELIABLE, helloBytes));
+      this.lobbyKeepaliveTimer = setInterval(() => {
+        if (this.lobbyWs === ws && ws.readyState === WebSocket.OPEN) {
+          const payload = new Uint8Array(8);
+          new DataView(payload.buffer).setBigUint64(0, BigInt(Math.round(performance.now() * 1000)), true);
+          ws.send(encodeWsFrame(WS_TAG_PING, payload));
+        }
+      }, 15000);
     };
 
     ws.onmessage = (ev) => {
@@ -291,20 +324,36 @@ export class OnlineClient {
 
     ws.onerror = () => {
       if (this.lobbyWs !== ws) return;
-      this.state.lastError = 'WebSocket connection error';
-      this.emit();
+      if (!isSilentReconnect && this.state.status !== 'in_raid' && this.state.status !== 'reconnecting_raid') {
+        this.state.lastError = 'WebSocket connection error';
+        this.emit();
+      }
     };
 
     ws.onclose = () => {
       if (this.lobbyWs !== ws) return;
+      this.clearLobbyKeepaliveTimer();
       this.lobbyWs = null;
-      if (this.state.status !== 'in_raid') {
-        this.state.status = 'disconnected';
-        if (!this.state.lastError) {
-          this.state.lastError = 'Disconnected from lobby server';
+      if (this.state.status === 'in_raid' || this.state.status === 'reconnecting_raid') {
+        if (this.state.status === 'reconnecting_raid') {
+          this.pendingLobbyRejoin = true;
         }
-        this.emit();
+        if (!this.lobbyReconnectTimer) {
+          this.lobbyReconnectTimer = setTimeout(() => {
+            this.lobbyReconnectTimer = null;
+            if (this.state.status === 'in_raid' || this.state.status === 'reconnecting_raid') {
+              this.openLobbySocket(true);
+            }
+          }, 1000);
+        }
+        return;
       }
+      this.clearQueueTimer();
+      this.state.status = 'disconnected';
+      if (!this.state.lastError) {
+        this.state.lastError = 'Disconnected from lobby server';
+      }
+      this.emit();
     };
   }
 
@@ -312,7 +361,9 @@ export class OnlineClient {
     const type = String(msg.type ?? '');
     switch (type) {
       case 'welcome': {
-        this.state.status = 'connected';
+        if (this.state.status !== 'in_raid' && this.state.status !== 'reconnecting_raid') {
+          this.state.status = 'connected';
+        }
         this.state.you = String(msg.name ?? this.state.you);
         this.state.lastError = '';
         try {
@@ -334,12 +385,25 @@ export class OnlineClient {
       }
       case 'lobby': {
         this.state.you = String(msg.you ?? this.state.you);
-        this.state.squad = (msg.squad as LobbySquadMember[]) ?? [];
+        this.state.squad = Array.isArray(msg.squad)
+          ? (msg.squad as Array<Record<string, unknown>>).map((m) => ({
+              name: String(m.name ?? ''),
+              ready: Boolean(m.ready),
+              leader: Boolean(m.leader),
+              classId: String(m.classId ?? m.class_id ?? 'sword'),
+            }))
+          : [];
+        this.state.squadPreset = String(msg.preset ?? '');
         this.state.fill = Boolean(msg.fill);
         this.state.invites = (msg.invites as string[]) ?? [];
         this.state.online = (msg.online as string[]) ?? [];
         this.state.queueSquads = Number(msg.queueSquads ?? 0);
         this.state.queueSecondsLeft = Number(msg.queueSecondsLeft ?? 0);
+        this.syncQueueTimer();
+        if (this.pendingLobbyRejoin && this.state.status === 'reconnecting_raid') {
+          this.pendingLobbyRejoin = false;
+          this.sendLobbyRequest({ type: 'profile', name: 'rejoin', text: '' });
+        }
         this.emit();
         break;
       }
@@ -362,6 +426,12 @@ export class OnlineClient {
         break;
       }
       case 'raid_result': {
+        if (this.state.status === 'reconnecting_raid') {
+          this.clearRaidReconnectTimer();
+          this.raidReconnectAttempts = 0;
+          this.state.rejoining = false;
+          this.state.status = 'connected';
+        }
         try {
           const res = JSON.parse(String(msg.text ?? '{}')) as Record<string, unknown>;
           const outcome = String(res.outcome ?? 'ended');
@@ -428,6 +498,10 @@ export class OnlineClient {
     return this.sendLobbyRequest({ type: 'profile', name: 'class', text: classIdToServerClass(cid) });
   }
 
+  setLobbyPreset(preset: string): boolean {
+    return this.sendLobbyRequest({ type: 'profile', name: 'preset', text: preset });
+  }
+
   invite(playerName: string): boolean {
     return this.sendLobbyRequest({ type: 'invite', name: playerName.trim().toLowerCase() });
   }
@@ -460,11 +534,11 @@ export class OnlineClient {
   }
 
   sendSkill(nodeId: string, learn: boolean): boolean {
-    return this.sendLobbyRequest({ type: 'skill', name: nodeId, on: learn });
+    return this.sendLobbyRequest({ type: 'skill', name: nodeId, text: learn ? 'learn' : 'unlearn' });
   }
 
   sendSkillBar(slots: string[]): boolean {
-    return this.sendLobbyRequest({ type: 'skill_bar', text: JSON.stringify(slots) });
+    return this.sendLobbyRequest({ type: 'skill_bar', text: slots.join(',') });
   }
 
   sendFriendRequest(name: string): boolean {
@@ -509,6 +583,8 @@ export class OnlineClient {
   }
 
   joinRaid(port: number, ticket: string): void {
+    this.clearRaidReconnectTimer();
+    this.pendingLobbyRejoin = false;
     this.closeRaidSocket();
     const raidUrl = resolveRaidWsUrl(this.state.serverUrl, port);
     const u = new URL(raidUrl);
@@ -526,26 +602,32 @@ export class OnlineClient {
     this.state.raidPort = port;
     this.state.raidTicket = ticket;
     this.state.lastError = '';
+    this.state.rejoining = false;
+    this.clearQueueTimer();
     this.emit();
 
     const ws = new WebSocket(raidUrl);
     ws.binaryType = 'arraybuffer';
     this.raidWs = ws;
 
+    const sendPing = () => {
+      if (this.raidWs === ws && ws.readyState === WebSocket.OPEN) {
+        const payload = new Uint8Array(8);
+        const dv = new DataView(payload.buffer);
+        dv.setBigUint64(0, BigInt(Math.round(performance.now() * 1000)), true);
+        ws.send(encodeWsFrame(WS_TAG_PING, payload));
+      }
+    };
+
     ws.onopen = () => {
       if (this.raidWs !== ws) return;
+      this.raidReconnectAttempts = 0;
       this.sim.netSetTimeUs!(Math.max(0, (performance.now() - this.raidStartTimeMs) * 1000));
       this.sim.netOnConnected!(this.raidPeerId);
       this.flushOutbound();
-      // Periodic client ping for accurate RTT estimation
-      this.pingTimer = setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) {
-          const payload = new Uint8Array(8);
-          const dv = new DataView(payload.buffer);
-          dv.setBigUint64(0, BigInt(Math.round(performance.now() * 1000)), true);
-          ws.send(encodeWsFrame(WS_TAG_PING, payload));
-        }
-      }, 500);
+      sendPing();
+      // Periodic client ping for accurate RTT estimation and background-tab keepalive
+      this.pingTimer = setInterval(sendPing, 500);
     };
 
     ws.onmessage = (ev) => {
@@ -588,9 +670,7 @@ export class OnlineClient {
         this.sim.netOnDisconnected!(this.raidPeerId);
       }
       if (this.state.status === 'in_raid') {
-        this.state.status = this.lobbyWs && this.lobbyWs.readyState === WebSocket.OPEN ? 'connected' : 'disconnected';
-        this.callbacks.onRaidDropped('Connection to raid host closed');
-        this.emit();
+        this.beginRaidReconnect();
       }
     };
   }
@@ -639,7 +719,22 @@ export class OnlineClient {
     return status;
   }
 
+  disconnectRaidQuietly(): void {
+    this.clearRaidReconnectTimer();
+    this.raidReconnectAttempts = 0;
+    this.pendingLobbyRejoin = false;
+    this.state.rejoining = false;
+    this.closeRaidSocket();
+    this.sim.netRaidClose?.();
+    this.state.status = this.lobbyWs && this.lobbyWs.readyState === WebSocket.OPEN ? 'connected' : 'disconnected';
+    this.emit();
+  }
+
   quitRaid(): void {
+    this.clearRaidReconnectTimer();
+    this.raidReconnectAttempts = 0;
+    this.pendingLobbyRejoin = false;
+    this.state.rejoining = false;
     if (this.isInRaid()) {
       this.sim.netRaidQuit!();
       this.flushOutbound();
@@ -651,6 +746,12 @@ export class OnlineClient {
   }
 
   disconnectAll(): void {
+    this.clearRaidReconnectTimer();
+    this.clearLobbyTimers();
+    this.clearQueueTimer();
+    this.raidReconnectAttempts = 0;
+    this.pendingLobbyRejoin = false;
+    this.state.rejoining = false;
     this.closeRaidSocket();
     this.sim.netRaidClose?.();
     if (this.lobbyWs) {
@@ -681,6 +782,93 @@ export class OnlineClient {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
     }
+  }
+
+  private clearLobbyKeepaliveTimer(): void {
+    if (this.lobbyKeepaliveTimer !== null) {
+      clearInterval(this.lobbyKeepaliveTimer);
+      this.lobbyKeepaliveTimer = null;
+    }
+  }
+
+  private clearLobbyTimers(): void {
+    this.clearLobbyKeepaliveTimer();
+    if (this.lobbyReconnectTimer !== null) {
+      clearTimeout(this.lobbyReconnectTimer);
+      this.lobbyReconnectTimer = null;
+    }
+  }
+
+  private clearQueueTimer(): void {
+    if (this.queueTickTimer !== null) {
+      clearInterval(this.queueTickTimer);
+      this.queueTickTimer = null;
+    }
+  }
+
+  private clearRaidReconnectTimer(): void {
+    if (this.raidReconnectTimer !== null) {
+      clearTimeout(this.raidReconnectTimer);
+      this.raidReconnectTimer = null;
+    }
+  }
+
+  private syncQueueTimer(): void {
+    if (this.state.status === 'connected' && this.state.queueSecondsLeft > 0) {
+      if (this.queueTickTimer === null) {
+        this.queueTickTimer = setInterval(() => {
+          if (this.state.status !== 'connected' || this.state.queueSecondsLeft <= 0) {
+            this.clearQueueTimer();
+            return;
+          }
+          this.state.queueSecondsLeft = Math.max(0, this.state.queueSecondsLeft - 1);
+          if (this.state.queueSecondsLeft === 0) {
+            this.clearQueueTimer();
+          }
+          this.emit();
+        }, 1000);
+      }
+    } else {
+      this.clearQueueTimer();
+    }
+  }
+
+  private beginRaidReconnect(): void {
+    this.clearRaidReconnectTimer();
+    this.sim.netRaidClose?.();
+    this.raidPeerId = 0;
+    this.state.status = 'reconnecting_raid';
+    this.state.rejoining = true;
+    this.state.lastError = '';
+    this.emit();
+
+    const DELAYS_MS = [500, 1000, 2000, 3500, 5000];
+    const scheduleNext = () => {
+      if (this.state.status !== 'reconnecting_raid') return;
+      if (this.raidReconnectAttempts >= DELAYS_MS.length) {
+        this.disconnectRaidQuietly();
+        this.callbacks.onRaidDropped('Connection to raid host lost (reconnect failed)');
+        return;
+      }
+      const delayMs = DELAYS_MS[this.raidReconnectAttempts];
+      this.raidReconnectTimer = setTimeout(() => {
+        this.raidReconnectTimer = null;
+        if (this.state.status !== 'reconnecting_raid') return;
+        this.raidReconnectAttempts++;
+        if (this.lobbyWs && this.lobbyWs.readyState === WebSocket.OPEN) {
+          this.sendLobbyRequest({ type: 'profile', name: 'rejoin', text: '' });
+        } else {
+          this.pendingLobbyRejoin = true;
+          if (!this.lobbyReconnectTimer) {
+            this.openLobbySocket(true);
+          }
+        }
+        if (this.state.status === 'reconnecting_raid') {
+          scheduleNext();
+        }
+      }, delayMs);
+    };
+    scheduleNext();
   }
 
   private closeRaidSocket(): void {

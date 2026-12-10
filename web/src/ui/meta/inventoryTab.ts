@@ -23,7 +23,7 @@ const STASH_FILTERS: Array<{ id: StashFilterId; label: string; kinds: string[] }
   { id: 'all', label: 'All', kinds: [] },
   { id: 'weapons', label: 'Weapons', kinds: ['weapon'] },
   { id: 'armour', label: 'Armour', kinds: ['armour'] },
-  { id: 'supplies', label: 'Supplies', kinds: ['potion', 'key'] },
+  { id: 'supplies', label: 'Supplies', kinds: ['potion', 'gadget', 'key'] },
   { id: 'valuables', label: 'Valuables', kinds: ['valuable'] },
 ];
 
@@ -76,10 +76,6 @@ export class InventoryTabView {
     const extracted = isItemExtracted(inst);
     const hasLives = Boolean(def && (def.kind === 'weapon' || def.kind === 'armour'));
     const lives = hasLives ? itemLivesOf(inst, def) : null;
-    const pips = lives ? `${'●'.repeat(lives.livesRemaining)}${'○'.repeat(Math.max(0, lives.maxLives - lives.livesRemaining))}` : '';
-    const badgeText = hasLives
-      ? `${pips}${extracted ? ' EXT' : ''}`.trim()
-      : extracted ? 'EXT' : undefined;
     return {
       loc,
       empty: false,
@@ -101,8 +97,8 @@ export class InventoryTabView {
       safePocket: opts.safePocket,
       dimmed: opts.dimmed,
       selected: this.selectedLoc === loc,
-      badgeText,
       hint: opts.hint,
+      activeClassId: snap.save.classId,
     };
   }
 

@@ -448,6 +448,19 @@ TEST_F(Saves, TheClassDecidesTheKitsWeaponAndTheRostersKind) {
 	EXPECT_EQ(roster["players"][1]["loadout"]["items"]["worn"]["weapon"], "charter_sword");
 }
 
+// Playtest: a class picked through the lobby's "class" profile must survive a reconnect, whose welcome reads
+// active_class_id before class.
+TEST_F(Saves, AClassChoiceAlsoMovesTheActiveClassId) {
+	FileSaveStore saves = store(rules);
+	saves.open("ana");
+	ASSERT_EQ(saves.set_choice("ana", "class", "wizard"), "");
+	json ana = read("ana");
+	EXPECT_EQ(ana["class"], "wizard");
+	EXPECT_EQ(ana["active_class_id"], "wizard");
+	ASSERT_EQ(saves.set_choice("ana", "class", "archer"), "");
+	EXPECT_EQ(read("ana")["active_class_id"], "archer");
+}
+
 // Riftide launch classes: sword, wizard, archer are playable in normal lobbies; assassin & spear remain parked.
 TEST_F(Saves, AParkedClassPlaysTheFirstClassOutsideADeveloperLobby) {
 	ASSERT_EQ(rules.skills.parked.count("wizard"), 0u);
@@ -886,6 +899,59 @@ TEST_F(Saves, TheDeveloperGrantNeedsItsFields) {
 	EXPECT_FALSE(load_dev_grant(repo_dir::poses(), renamed, grant, err));
 	EXPECT_NE(err.find("xp"), std::string::npos) << err;
 	EXPECT_FALSE(load_dev_grant((dir / "nowhere").string(), rules, grant, err));
+}
+
+TEST_F(Saves, UtilityStacksAndPhase1MetaRoundTripOnSettle) {
+	FileSaveStore saves = store(rules);
+	const json initial = json::parse(saves.open("ana"), nullptr, false);
+	const uint64_t rev = initial["rev"].get<uint64_t>();
+	SavedKit kit;
+	std::string err;
+	ASSERT_TRUE(saves.escrow("ana", 9, kit, err)) << err;
+
+	SavedItem pot;
+	pot.id = "healing_potion";
+	pot.fir = true;
+	pot.count = 3;
+
+	SavedItem rare_sword;
+	rare_sword.id = "arming_sword";
+	rare_sword.fir = true;
+	rare_sword.count = 1;
+	rare_sword.rarity = 3;
+	rare_sword.max_lives = 3;
+	rare_sword.lives_remaining = 2;
+	rare_sword.perks = {1, 4, 0};
+	rare_sword.has_extracted = true;
+	rare_sword.extracted = true;
+
+	const std::vector<HomeItem> home{
+			{static_cast<uint32_t>(combat::WORN_UTILITY), pot},
+			{static_cast<uint32_t>(combat::kWornSlots), rare_sword},
+	};
+	SettledXp xp;
+	ASSERT_TRUE(saves.settle(9, line_of("ana", "extracted", home, 30, 500), xp, err)) << err;
+
+	const json saved = read("ana");
+	EXPECT_EQ(saved["rev"], rev + 2);
+	const json &util = saved["kit"]["worn"]["utility_1"];
+	ASSERT_TRUE(util.is_object()) << saved.dump();
+	EXPECT_EQ(util["id"], "healing_potion");
+	EXPECT_EQ(util["count"], 3);
+	EXPECT_EQ(util["fir"], true);
+
+	// Reload from fresh store to verify Phase 1 metadata and utility stack count round-trip.
+	FileSaveStore reloaded = store(rules);
+	const json loaded = no_uids(json::parse(reloaded.open("ana"), nullptr, false));
+	EXPECT_EQ(loaded["kit"]["worn"]["utility_1"]["id"], "healing_potion");
+	EXPECT_EQ(loaded["kit"]["worn"]["utility_1"]["count"], 3);
+	ASSERT_FALSE(loaded["stash"].empty());
+	const json &st_sword = loaded["stash"].back();
+	EXPECT_EQ(st_sword["id"], "arming_sword");
+	EXPECT_EQ(st_sword["rarity"], 3);
+	EXPECT_EQ(st_sword["max_lives"], 3);
+	EXPECT_EQ(st_sword["lives_remaining"], 2);
+	EXPECT_EQ(st_sword["perks"], json::array({1, 4, 0}));
 }
 
 } // namespace

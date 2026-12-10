@@ -446,6 +446,7 @@ struct SquadMember {
 	std::string name;
 	bool ready = false;
 	bool leader = false;
+	std::string class_id;
 };
 
 // What one player sees: their squad (oldest first, the leader first of all), the invites they hold, the queue.
@@ -457,6 +458,7 @@ struct LobbyView {
 	uint32_t queue_squads = 0; // raid teams queued: fill-on squads merged as the start would (#1378)
 	uint32_t queue_seconds_left = 0; // 0 when nothing is queued
 	std::vector<std::string> online; // by name, the first kMaxListed
+	std::string preset; // leader's currently selected map/queue preset
 };
 
 // A player's friends (#1269): each with whether they are logged in now and, when they are, in a raid; the requests

@@ -160,6 +160,7 @@ public:
 	uint64_t confirmed_tick() const { return confirmed_->tick(); }
 	// The present is max_span_ticks past the confirmed tick: it steps none until the host is heard.
 	bool stalled() const { return stalled_; }
+	bool is_dead_spectator() const;
 	const NetStats &stats() const { return stats_; }
 	const ClientCounters &counters() const { return counters_; }
 	const std::vector<Desync> &desyncs() const { return desyncs_; }
@@ -198,6 +199,8 @@ private:
 	uint64_t rtt_ticks() const;
 	uint64_t clock_rtt_ticks() const; // rtt_ticks, at most what max_span_ticks leaves the lead room for (#870)
 	void hold(uint64_t lead, uint64_t until); // the lead to keep until the margin shows it (#870)
+	uint64_t tick_digest(uint64_t t, const TickSlot *s, const InputRecord *local) const;
+	uint64_t tick_digest_for(uint64_t t) const;
 	void step_predicted(std::vector<combat::Event> &predicted);
 	void measure(const combat::State &rebuilt); // corrections_ from drawn_ and the rebuild at drawn_tick_
 	void keep_drawn(const combat::State &present); // drawn_ from the prediction just built
@@ -259,6 +262,9 @@ private:
 	ClientCounters counters_;
 	std::vector<Desync> desyncs_;
 	std::vector<std::string> log_;
+	bool predicted_dirty_ = true;
+	std::array<uint64_t, kRecordRing> pred_tick_num_{};
+	std::array<uint64_t, kRecordRing> pred_tick_hash_{};
 };
 
 } // namespace net

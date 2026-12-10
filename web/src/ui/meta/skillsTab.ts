@@ -51,7 +51,7 @@ export class SkillsTabView {
       this.selectedNodeId = tree.nodes[0]?.id ?? null;
     }
 
-    const sig = `${snap.save.rev}|${snap.save.classId}|${this.activeSubTreeIdx}|${this.selectedNodeId ?? ''}|${snap.save.skills.join(',')}|${snap.save.skillBar.join(',')}`;
+    const sig = `${snap.save.rev}|${snap.save.classId}|${snap.save.xp}|${snap.save.level}|${snap.save.skillPoints}|${this.activeSubTreeIdx}|${this.selectedNodeId ?? ''}|${snap.save.skills.join(',')}|${snap.save.skillBar.join(',')}`;
     if (sig === this.lastSig) return;
     this.lastSig = sig;
 

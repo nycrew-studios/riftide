@@ -462,12 +462,13 @@ export { MAP_DEFS } from './catalog';
 
 export interface MetaSnapshot {
   mode: 'offline' | 'online';
-  connectionStatus: 'disconnected' | 'connecting' | 'connected' | 'in_raid';
+  connectionStatus: 'disconnected' | 'connecting' | 'connected' | 'in_raid' | 'reconnecting_raid';
   serverUrl: string;
   save: MetaSaveState;
   stashCapacity: number;
   stats: GearStatsSummary;
   activeMap: MapId;
+  squadPreset?: string;
   fillSquad: boolean;
   botConfig: BotRaidConfig;
   squad: SquadMemberView[];

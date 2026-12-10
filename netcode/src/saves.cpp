@@ -219,7 +219,8 @@ bool check_item(const SaveField &f, const json &v, const std::string &slot, std:
 		return false;
 	}
 	const auto limit = f.stack_of.find(id->get<std::string>());
-	const int32_t max_count = slot.empty() && limit != f.stack_of.end() ? limit->second : 1;
+	const bool utility_slot = slot.rfind("utility_", 0) == 0;
+	const int32_t max_count = (slot.empty() || utility_slot) && limit != f.stack_of.end() ? limit->second : 1;
 	if (v.contains("count") && (!v["count"].is_number_integer() || v["count"] < 2 || v["count"] > max_count)) {
 		err = "an item count must be in 2.." + std::to_string(max_count) + " (absent is one)";
 		return false;
@@ -1114,6 +1115,12 @@ std::string FileSaveStore::set_choice(std::string_view name_view, std::string_vi
 	}
 	save[f->name] = save_detail::kept_choice(*this, *f, save, value); // #2047: a saved parked class stays
 	if (rules_.classes && &rules_.fields[*rules_.classes] == f) {
+		// The lobby's welcome reads active_class_id first, so a class picked here must land there too, or a
+		// reconnect plays the old one. Only a launch class fits that field; a parked class kept above does not.
+		const SaveField *active = choice_field(rules_, save_rows::kActiveClassId);
+		if (active != nullptr && active->ids.count(std::string(value)) != 0) {
+			save[save_rows::kActiveClassId] = std::string(value);
+		}
 		fit_class(rules_, save, true);
 	}
 	std::string err;

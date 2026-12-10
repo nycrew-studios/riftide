@@ -7,13 +7,18 @@ import {
   type MetaSnapshot,
   type MetaTabId,
   type QueueModeId,
+  type SquadMemberView,
 } from '../../meta/types';
 import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseAuth';
 import type { BotDifficulty, PlayerClassId } from '../../sim/types';
 import { heroSplashUrl, mapArtUrl } from '../art';
 import { renderHeroCrestSvg, UI_ICONS } from '../icons';
 import { OnlineAuthBar } from '../onlineAuthBar';
-import { buildDiveOnlinePanel } from './diveOnlinePanel';
+import {
+  buildDiveOnlinePanel,
+  isSquadActivelyQueued,
+  resolvePartyMemberStatus,
+} from './diveOnlinePanel';
 import { buildHeroSwitcherBar } from './heroSwitcher';
 
 export interface DiveTabCallbacks {
@@ -166,7 +171,18 @@ export class DiveTabView {
   }
 
   render(snap: MetaSnapshot): void {
-    const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid';
+    const connected =
+      snap.connectionStatus === 'connected' ||
+      snap.connectionStatus === 'in_raid' ||
+      snap.connectionStatus === 'reconnecting_raid';
+    if (snap.mode === 'online' && snap.squadPreset) {
+      const meSync = snap.squad.find((m) => m.name === snap.save.callsign);
+      const isNonLeaderSync = snap.squad.length > 1 && Boolean(meSync && !meSync.leader);
+      if (isNonLeaderSync) {
+        if (snap.squadPreset.endsWith('_solos')) this.queueMode = 'solos';
+        else if (snap.squadPreset.endsWith('_trios')) this.queueMode = 'trios';
+      }
+    }
     if (!connected) {
       this.invitedTargets.clear();
     } else {
@@ -181,10 +197,15 @@ export class DiveTabView {
       m: snap.mode,
       cs: snap.connectionStatus,
       rev: snap.save.rev,
+      xp: snap.save.xp,
+      lv: snap.save.level,
+      clv: Object.values(snap.save.classes ?? {}).map((c) => `${c.classId}:${c.level}:${c.xp}:${c.masteryXp}`),
       cls: snap.save.classId,
       vr: snap.save.verifiedRaider,
       skin: resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins),
       map: snap.activeMap,
+      sp: snap.squadPreset ?? '',
+      qm: this.queueMode,
       fill: snap.fillSquad,
       bots: snap.botConfig,
       sq: snap.squad,
@@ -315,29 +336,54 @@ export class DiveTabView {
 
     const lineupRow = el('div', 'cm-lineup-row');
     const others = snap.squad.filter((m) => m.name !== snap.save.callsign);
+    const isOnline = snap.mode === 'online';
+    const squadQueued = isOnline && isSquadActivelyQueued(snap.squad, snap.connectionStatus);
+    const me = snap.squad.find((m) => m.name === snap.save.callsign);
 
-    const makeMateSlot = (slotIdx: number, mate?: { name: string; ready: boolean }) => {
-      const fig = el('div', `cm-lineup-member mate${mate ? ' filled' : ' empty'}`);
+    const makeMateSlot = (slotIdx: number, mate?: SquadMemberView) => {
+      const mateStatus = mate
+        ? resolvePartyMemberStatus(mate.ready, squadQueued, snap.connectionStatus)
+        : null;
+      const fig = el(
+        'div',
+        `cm-lineup-member mate${mate ? ` filled ${mateStatus?.cssClass ?? ''}` : ' empty'}`
+      );
+      const mateCls = mate?.classId ? this.backend.catalog.classes[mate.classId]?.label ?? 'Swordmaster' : '';
       const subText = mate
-        ? mate.ready ? 'Ready' : 'Preparing'
+        ? mateCls
         : snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount
           ? `Bot Ally (${snap.botConfig.difficulty})`
           : snap.fillSquad ? 'Open · Bot-Fill' : 'Empty Slot';
-      const mateGlyph = mate || (snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount)
-        ? UI_ICONS.botAlly(34)
-        : '<span class="cm-open-plus">+</span>';
+      const statusBadgeHtml =
+        mate && mateStatus && isOnline
+          ? `<div class="cm-np-status"><span class="party-status-badge ${mateStatus.cssClass}">${mateStatus.label}</span></div>`
+          : '';
+      const mateGlyph = mate
+        ? renderHeroCrestSvg(mate.classId ?? 'sword', undefined, 58)
+        : snap.mode === 'offline' && slotIdx <= snap.botConfig.allyCount
+          ? UI_ICONS.botAlly(34)
+          : '<span class="cm-open-plus">+</span>';
       fig.innerHTML = `
         <div class="cm-figure-stage mate"><div class="cm-figure-glyph">${mateGlyph}</div><div class="cm-ground-shadow"></div></div>
-        <div class="cm-nameplate"><div class="cm-np-name">${mate ? mate.name : `Squad Slot ${slotIdx + 1}`}</div><div class="cm-np-role">${subText}</div></div>
+        <div class="cm-nameplate"><div class="cm-np-name">${mate ? `${mate.leader ? '★ ' : ''}${mate.name}` : `Squad Slot ${slotIdx + 1}`}</div><div class="cm-np-role">${subText}</div>${statusBadgeHtml}</div>
       `;
       return fig;
     };
 
-    const heroFig = el('div', 'cm-lineup-member player');
+    const myStatus = isOnline
+      ? resolvePartyMemberStatus(Boolean(me?.ready), squadQueued, snap.connectionStatus)
+      : null;
+    const heroFig = el('div', `cm-lineup-member player${myStatus ? ` ${myStatus.cssClass}` : ''}`);
     if (equippedSkin) {
       heroFig.style.setProperty('--hero-skin-accent', equippedSkin.palette.accent);
       heroFig.style.setProperty('--hero-skin-glow', equippedSkin.palette.emissiveTint);
     }
+    const heroStatusHtml = myStatus
+      ? `<div class="cm-np-status"><span class="party-status-badge ${myStatus.cssClass}">${myStatus.label}</span></div>`
+      : '';
+    const masteryLabel = xp.isMax
+      ? `${clsMeta.label} · Mastery Lv ${xp.level}/20 (MAX)`
+      : `${clsMeta.label} · Mastery Lv ${xp.level}/20 (${xp.current}/${xp.needed} XP)`;
     heroFig.innerHTML = `
       <div class="cm-figure-stage player has-art">
         <img class="cm-hero-art" src="${heroSplashUrl(snap.save.classId)}" alt="" draggable="false" />
@@ -350,8 +396,9 @@ export class DiveTabView {
       </div>
       <div class="cm-nameplate player">
         <div class="cm-np-name">${snap.save.callsign}</div>
-        <div class="cm-np-role">${clsMeta.label} · Mastery Lv ${xp.level}/20</div>
+        <div class="cm-np-role">${masteryLabel}</div>
         <div class="cm-np-xp"><div style="width:${xp.pct}%"></div></div>
+        ${heroStatusHtml}
       </div>
     `;
     const skinLinkBtn = el('button', 'cm-locker-shortcut');
@@ -408,21 +455,25 @@ export class DiveTabView {
 
     card.append(el('div', 'cm-exp-tick'), el('div', 'cm-exp-heading', 'Expedition'));
 
-    // Destination row ("Selected Map ◆ <Map Name>") — opens Map Picker modal
-    const destBtn = el('button', 'cm-dest-row has-art');
+    const isLockedByLeader = snap.mode === 'online' && snap.squad.length > 1 && Boolean(me && !me.leader);
+
+    // Destination row ("Selected Map ◆ <Map Name>") — opens Map Picker modal; only the party leader picks online
+    const destBtn = el('button', `cm-dest-row has-art${isLockedByLeader ? ' locked' : ''}`);
     destBtn.type = 'button';
     destBtn.id = 'dive-select-map-btn';
-    destBtn.title = 'Choose destination map';
+    destBtn.disabled = isLockedByLeader;
+    destBtn.title = isLockedByLeader ? 'Party Leader selects map' : 'Choose destination map';
     destBtn.innerHTML = `
       <img class="cm-dest-art" src="${mapArtUrl(activeMapDef.id)}" alt="" draggable="false" />
       <span class="cm-dest-shade"></span>
       <span class="cm-dest-text">
-        <span class="cm-dest-cap">Selected Map</span>
+        <span class="cm-dest-cap">${isLockedByLeader ? 'Party Leader selects map' : 'Selected Map'}</span>
         <span class="cm-dest-val"><span class="cm-diamond">◆</span> ${activeMapDef.name}</span>
       </span>
-      <span class="cm-dest-change">Change ▸</span>
+      ${isLockedByLeader ? '' : '<span class="cm-dest-change">Change ▸</span>'}
     `;
     destBtn.addEventListener('click', () => {
+      if (isLockedByLeader) return;
       this.mapPickerOpen = true;
       this.lastSig = '';
       this.render(this.backend.getSnapshot());
@@ -435,7 +486,16 @@ export class DiveTabView {
     for (const [qm, lbl] of [['solos', 'Solos · 12p'], ['trios', 'Trios · 4–5×3']] as const) {
       const qb = el('button', `pill-btn${this.queueMode === qm ? ' active' : ''}`, lbl);
       qb.type = 'button';
-      qb.addEventListener('click', () => { this.queueMode = qm; this.lastSig = ''; this.render(this.backend.getSnapshot()); });
+      qb.disabled = isLockedByLeader;
+      qb.addEventListener('click', () => {
+        if (isLockedByLeader) return;
+        this.queueMode = qm;
+        if (snap.mode === 'online') {
+          this.backend.setActiveMap(activeMapDef.id);
+        }
+        this.lastSig = '';
+        this.render(this.backend.getSnapshot());
+      });
       qPills.append(qb);
     }
     qRow.append(qPills);
@@ -446,7 +506,7 @@ export class DiveTabView {
     fillCb.type = 'checkbox';
     const allowFill = this.queueMode !== 'solos' && activeMapDef.allowBotFill !== false;
     fillCb.checked = allowFill && snap.fillSquad;
-    fillCb.disabled = !allowFill;
+    fillCb.disabled = !allowFill || isLockedByLeader;
     fillCb.addEventListener('change', () => this.backend.setFillSquad(fillCb.checked));
     fillRow.append(fillCb, el('span', '', this.queueMode === 'solos' ? 'Solos Queue (No Squad Fill)' : activeMapDef.allowBotFill === false ? 'High-Risk (Zero Bot-Fill)' : 'Fill Squad (Online / Bot-Fill)'));
     card.append(fillRow);
@@ -470,13 +530,34 @@ export class DiveTabView {
       addMini('RIVALS', [0, 2, 4, 6].map((n) => ({ t: String(n), active: snap.botConfig.rivalCount === n, click: () => this.backend.setBotConfig({ ...snap.botConfig, rivalCount: n }) })));
       addMini('SKILL', (['easy', 'normal', 'hard'] as BotDifficulty[]).map((d) => ({ t: d[0].toUpperCase() + d.slice(1), active: snap.botConfig.difficulty === d, click: () => this.backend.setBotConfig({ ...snap.botConfig, difficulty: d }) })));
       card.append(botCompact);
-    } else if (snap.queueSquads > 0) {
-      card.append(el('div', 'online-queue-status', `Queue: ${snap.queueSquads} squad(s) · Bot-fill in ${snap.queueSecondsLeft}s`));
+    } else {
+      const squadQueued = isSquadActivelyQueued(snap.squad, snap.connectionStatus);
+      const readyCount = snap.squad.filter((m) => m.ready).length;
+      if (squadQueued) {
+        card.append(
+          el(
+            'div',
+            'online-queue-status status-queued',
+            `QUEUED · Searching Match (${Math.max(1, snap.queueSquads)} squad(s) · Bot-fill ${snap.queueSecondsLeft}s)`
+          )
+        );
+      } else if (snap.squad.length > 0) {
+        card.append(
+          el(
+            'div',
+            `online-queue-status ${readyCount === snap.squad.length ? 'status-ready' : 'status-not-ready'}`,
+            `PARTY: ${readyCount}/${snap.squad.length} READY${snap.queueSquads > 0 ? ` · ${snap.queueSquads} squad(s) queued` : ''}`
+          )
+        );
+      } else if (snap.queueSquads > 0) {
+        card.append(
+          el('div', 'online-queue-status', `Queue: ${snap.queueSquads} squad(s) · Bot-fill in ${snap.queueSecondsLeft}s`)
+        );
+      }
     }
 
     const needsVerified = Boolean(activeMapDef.verifiedRaiderRequired && snap.mode === 'online' && !snap.save.verifiedRaider);
-    const usesQueuePreset = activeMapDef.id === 'rupture_valley' || activeMapDef.id === 'obsidian_citadel';
-    const readyPreset = usesQueuePreset ? `${activeMapDef.id}_${this.queueMode}` : activeMapDef.id;
+    const readyPreset = `${activeMapDef.id}_${this.queueMode}`;
     const playBtn = el('button', 'action-btn cm-play-btn',
       needsVerified ? 'Verified Raider Required (Sign In / Link Account)' : snap.mode === 'online' ? (me?.ready ? 'Cancel Ready' : 'Ready & Queue') : `Dive · ${activeMapDef.name}`
     );
@@ -528,6 +609,11 @@ export class DiveTabView {
         </div>
       `;
       btn.addEventListener('click', () => {
+        const meNow = snap.squad.find((s) => s.name === snap.save.callsign);
+        if (snap.mode === 'online' && snap.squad.length > 1 && meNow && !meNow.leader) {
+          this.closeSubModal();
+          return;
+        }
         this.backend.setActiveMap(m.id);
         this.cb.onMapChange(m.id);
         this.closeSubModal();

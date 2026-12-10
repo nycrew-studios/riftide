@@ -104,6 +104,7 @@ enum EventType : int32_t {
 	EV_PASSIVE,         // actor, value: a bit per PassiveEffect that landed this tick (skills_v2 step 7, step_passives)
 	EV_GADGET,          // actor, value: GadgetKind (1=flare, 2=smoke); p=position, q=duration_ticks (Epic 12)
 	EV_ITEM_SHATTER,    // actor, value: item_def_index, v2: scrap_gold awarded when lives hit 0 (Epic 12)
+	EV_SEAM_CHARGE,     // actor: who triggered it, value: the seam, x / z: where it stands (2-stage extraction charge)
 	EV_COUNT
 };
 

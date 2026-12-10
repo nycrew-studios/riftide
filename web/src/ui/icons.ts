@@ -37,6 +37,12 @@ export const UI_ICONS = {
       'rf-ico rf-ico-potion',
       size
     ),
+  gadget: (size = 20) =>
+    svg(
+      `<rect x="8" y="6" width="8" height="13" rx="2" fill="currentColor" fill-opacity="0.22"/><path d="M10 6V4h4v2M8 11h8M12 11v4"/>`,
+      'rf-ico rf-ico-gadget',
+      size
+    ),
   key: (size = 20) =>
     svg(
       `<circle cx="8" cy="14" r="3.5" fill="currentColor" fill-opacity="0.18"/><path d="M10.8 11.5L19 4"/><path d="M16.5 6.5l2.5 2.5M14 9l2 2"/>`,

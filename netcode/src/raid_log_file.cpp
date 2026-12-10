@@ -86,11 +86,28 @@ json raid_result_json(const combat::World &world, const RaidFact &f) {
 	for (int k = 0; k < combat::kHeldSlots; ++k) {
 		const combat::ItemRef &r = f.result.home[k];
 		if (r.def >= 0 && static_cast<size_t>(r.def) < items.size()) {
-			home.push_back(json{{"slot", k}, {"item", items[static_cast<size_t>(r.def)].id},
-					{"found_in_raid", (r.flags & combat::ITEM_FOUND_IN_RAID) != 0}, {"owner", r.owner}, {"uid", r.uid}});
+			json entry{{"slot", k}, {"item", items[static_cast<size_t>(r.def)].id},
+					{"found_in_raid", (r.flags & combat::ITEM_FOUND_IN_RAID) != 0}, {"owner", r.owner}, {"uid", r.uid}};
 			if (combat::item_count(r) > 1) {
-				home.back()["count"] = combat::item_count(r);
+				entry["count"] = combat::item_count(r);
 			}
+			if (r.rarity >= 1 && r.rarity <= 5) {
+				entry["rarity"] = r.rarity;
+			}
+			if (r.max_lives >= 3 && r.max_lives <= 4) {
+				entry["lives_remaining"] = std::min<uint8_t>(r.lives_remaining, 4);
+				entry["max_lives"] = r.max_lives;
+			}
+			if (r.mythic_passive_id > 0) {
+				entry["mythic_passive_id"] = r.mythic_passive_id;
+			}
+			if (r.perks[0] != 0 || r.perks[1] != 0 || r.perks[2] != 0) {
+				entry["perks"] = json::array({r.perks[0], r.perks[1], r.perks[2]});
+			}
+			if ((r.meta_flags & combat::ITEM_META_EXTRACTED) != 0) {
+				entry["extracted"] = true;
+			}
+			home.push_back(std::move(entry));
 		}
 	}
 	const combat::XpResult &x = f.xp; // #1864: CombatWorld.raid_result's xp keys (gdextension/src/raid_result.cpp)

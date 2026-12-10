@@ -14,7 +14,7 @@ export interface MapDropdownOptions {
 export interface MapDropdown {
   /** Re-select the active map (after a switch made elsewhere, e.g. the Dive tab). */
   sync: () => void;
-  setDisabled: (disabled: boolean) => void;
+  setDisabled: (disabled: boolean, reason?: string) => void;
 }
 
 export function mountMapDropdown(root: HTMLElement, opts: MapDropdownOptions): MapDropdown {
@@ -36,10 +36,11 @@ export function mountMapDropdown(root: HTMLElement, opts: MapDropdownOptions): M
   wrap.append(caption, select);
   root.append(wrap);
 
+  let lockReason = '';
   const sync = () => {
     const active = opts.getActiveMap();
     if (select.value !== active) select.value = active;
-    wrap.title = MAP_DEFS.find((m) => m.id === active)?.subtitle ?? '';
+    wrap.title = lockReason || (MAP_DEFS.find((m) => m.id === active)?.subtitle ?? '');
   };
 
   select.addEventListener('change', () => {
@@ -56,8 +57,12 @@ export function mountMapDropdown(root: HTMLElement, opts: MapDropdownOptions): M
   sync();
   return {
     sync,
-    setDisabled: (disabled) => {
+    setDisabled: (disabled, reason) => {
       select.disabled = disabled;
+      wrap.classList.toggle('locked', disabled);
+      lockReason = disabled && reason ? reason : '';
+      caption.textContent = disabled && lockReason ? 'MAP (LEADER)' : 'MAP';
+      sync();
     },
   };
 }

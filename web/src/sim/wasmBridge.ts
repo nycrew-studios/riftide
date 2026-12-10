@@ -45,6 +45,7 @@ interface CombatCoreModule {
   _cc_load_level(arenaPtr: number): number;
   _cc_start_raid(classPtr: number, seed: number): number;
   _cc_start_raid_ex(classPtr: number, seed: number, botsPtr: number): number;
+  _cc_start_raid_with_loadout(classPtr: number, seed: number, botsPtr: number, loadoutPtr: number): number;
   _cc_set_input_and_step(
     heroId: number,
     moveX: number,
@@ -306,6 +307,25 @@ class WasmSimBridge implements SimBridge {
     });
     if (heroId < 0) {
       throw new Error(`cc_start_raid("${classKind}") failed: ${this.lastError()}`);
+    }
+    return heroId;
+  }
+
+  startRaidWithLoadout(
+    classKind: PlayerClassId,
+    seed = 1337,
+    bots: BotSpawnSpec[] = [],
+    loadoutJson = ''
+  ): number {
+    const heroId = this.withCString(classKind, (classPtr) =>
+      this.withCString(bots.length > 0 ? JSON.stringify(bots) : '', (botsPtr) =>
+        this.withCString(loadoutJson, (loadoutPtr) =>
+          this.mod._cc_start_raid_with_loadout(classPtr, seed >>> 0, botsPtr, loadoutPtr)
+        )
+      )
+    );
+    if (heroId < 0) {
+      throw new Error(`cc_start_raid_with_loadout("${classKind}") failed: ${this.lastError()}`);
     }
     return heroId;
   }

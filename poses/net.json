@@ -33,6 +33,102 @@
       }
     },
     "level_policies": {
+      "citadel_grounds": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "citadel_grounds"
+      },
+      "citadel_grounds_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "citadel_grounds"
+      },
+      "citadel_grounds_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "citadel_grounds"
+      },
+      "sunken_vault": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "sunken_vault"
+      },
+      "sunken_vault_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "sunken_vault"
+      },
+      "sunken_vault_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "sunken_vault"
+      },
+      "rupture_camp": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_camp"
+      },
+      "rupture_camp_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_camp"
+      },
+      "rupture_camp_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_camp"
+      },
+      "citadel_grounds_2": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "citadel_grounds_2"
+      },
+      "citadel_grounds_2_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "citadel_grounds_2"
+      },
+      "citadel_grounds_2_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "citadel_grounds_2"
+      },
       "rupture_valley": {
         "tier": "frontier",
         "queue": "macro_trios",
@@ -56,6 +152,54 @@
         "verified_raider_required": false,
         "open_gear_entry": true,
         "floor": "rupture_valley"
+      },
+      "rupture_reaches": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_reaches"
+      },
+      "rupture_reaches_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_reaches"
+      },
+      "rupture_reaches_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "rupture_reaches"
+      },
+      "summoners_rift": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "summoners_rift"
+      },
+      "summoners_rift_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "summoners_rift"
+      },
+      "summoners_rift_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "summoners_rift"
       },
       "obsidian_citadel": {
         "tier": "high_risk",
@@ -86,22 +230,52 @@
   "level": "web/public/maps/citadel_grounds.arena.json",
   "public_levels": [
     "citadel_grounds",
+    "citadel_grounds_solos",
+    "citadel_grounds_trios",
     "sunken_vault",
+    "sunken_vault_solos",
+    "sunken_vault_trios",
     "rupture_camp",
+    "rupture_camp_solos",
+    "rupture_camp_trios",
+    "citadel_grounds_2",
+    "citadel_grounds_2_solos",
+    "citadel_grounds_2_trios",
     "rupture_valley",
     "rupture_valley_solos",
     "rupture_valley_trios",
+    "rupture_reaches",
+    "rupture_reaches_solos",
+    "rupture_reaches_trios",
+    "summoners_rift",
+    "summoners_rift_solos",
+    "summoners_rift_trios",
     "obsidian_citadel",
     "obsidian_citadel_solos",
     "obsidian_citadel_trios"
   ],
   "levels": {
     "sunken_vault": "web/public/maps/sunken_vault.arena.json",
+    "sunken_vault_solos": "web/public/maps/sunken_vault.arena.json",
+    "sunken_vault_trios": "web/public/maps/sunken_vault.arena.json",
     "citadel_grounds": "web/public/maps/citadel_grounds.arena.json",
+    "citadel_grounds_solos": "web/public/maps/citadel_grounds.arena.json",
+    "citadel_grounds_trios": "web/public/maps/citadel_grounds.arena.json",
     "rupture_camp": "web/public/maps/rupture_camp.arena.json",
+    "rupture_camp_solos": "web/public/maps/rupture_camp.arena.json",
+    "rupture_camp_trios": "web/public/maps/rupture_camp.arena.json",
+    "citadel_grounds_2": "web/public/maps/citadel_grounds_2.arena.json",
+    "citadel_grounds_2_solos": "web/public/maps/citadel_grounds_2.arena.json",
+    "citadel_grounds_2_trios": "web/public/maps/citadel_grounds_2.arena.json",
     "rupture_valley": "web/public/maps/rupture_valley.arena.json",
     "rupture_valley_solos": "web/public/maps/rupture_valley.arena.json",
     "rupture_valley_trios": "web/public/maps/rupture_valley.arena.json",
+    "rupture_reaches": "web/public/maps/rupture_reaches.arena.json",
+    "rupture_reaches_solos": "web/public/maps/rupture_reaches.arena.json",
+    "rupture_reaches_trios": "web/public/maps/rupture_reaches.arena.json",
+    "summoners_rift": "web/public/maps/summoners_rift.arena.json",
+    "summoners_rift_solos": "web/public/maps/summoners_rift.arena.json",
+    "summoners_rift_trios": "web/public/maps/summoners_rift.arena.json",
     "obsidian_citadel": "web/public/maps/obsidian_citadel.arena.json",
     "obsidian_citadel_solos": "web/public/maps/obsidian_citadel.arena.json",
     "obsidian_citadel_trios": "web/public/maps/obsidian_citadel.arena.json"
@@ -109,12 +283,12 @@
   "raid_ports": [27016, 27031],
   "client": {"max_span_ticks": 24, "input_delay_ticks": 0},
   "view": {"blend_ticks": 6, "snap_m": 2.0},
-  "raid": {"input_margin_ticks": 2, "late_max_ticks": 6, "load_timeout_s": 20, "resync_after_ticks": 64},
+  "raid": {"input_margin_ticks": 2, "late_max_ticks": 12, "load_timeout_s": 20, "resync_after_ticks": 64},
   "event_match_ticks": 3,
   "event_policy": {
     "default": "predict",
     "player_ko": "confirmed", "body": "confirmed", "item": "confirmed", "item_refused": "confirmed",
-    "extract": "confirmed", "seam_open": "confirmed", "seam_shut": "confirmed", "seam_ready": "confirmed",
+    "extract": "confirmed", "seam_charge": "confirmed", "seam_open": "confirmed", "seam_shut": "confirmed", "seam_ready": "confirmed",
     "raid_end": "confirmed", "spawn": "confirmed", "despawn": "confirmed",
     "down": "confirmed", "revived": "confirmed", "down_out": "confirmed",
     "search_reveal": "predict", "passive": "confirmed"

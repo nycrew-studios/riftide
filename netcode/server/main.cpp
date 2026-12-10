@@ -497,7 +497,12 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 	config.join_code = args.join_code;
 	config.developer = args.developer; // #1468: a ready's preset is the raid's map
 	if (args.queue_wait_s > 0) {
-		config.queue_wait_s = static_cast<uint32_t>(args.queue_wait_s);
+		const uint32_t wait_s = static_cast<uint32_t>(args.queue_wait_s);
+		config.queue_wait_s = wait_s;
+		for (auto &[qid, rule] : config.queues) {
+			(void)qid;
+			rule.queue_wait_s = wait_s;
+		}
 	}
 	FileSaveStore saves(args.saves, std::move(rules), unix_now);
 	if (args.developer) {

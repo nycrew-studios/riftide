@@ -40,6 +40,7 @@ export class UnifiedInput {
   private heavyWasHeld = false;
   private lightWasHeld = false;
   private mobaHeavyKeyHeld = false;
+  private heldSkillCode: string | null = null;
   private pointerNdc = new THREE.Vector2(0, 0);
   private pointerActive = false;
   private aimYaw = 0;
@@ -133,6 +134,7 @@ export class UnifiedInput {
       this.pendingMobaAttackNearest = false;
       this.moba.reset();
       this.canvas.style.cursor = '';
+      this.heldSkillCode = null;
     }
   }
 
@@ -383,7 +385,9 @@ export class UnifiedInput {
     // Sustained LMB / Touch attack hold
     const lightHeld = this.mouseHeld.has(0) || this.touchAttackHeld;
     if (lightHeld) {
-      cmdMask |= 1 << CMD.LIGHT;
+      if (!this.lightWasHeld) {
+        cmdMask |= 1 << CMD.LIGHT;
+      }
       cmdMask |= 1 << CMD.LIGHT_HOLD;
     } else if (this.lightWasHeld) {
       cmdMask |= 1 << CMD.LIGHT_RELEASE;
@@ -458,6 +462,18 @@ export class UnifiedInput {
   private bindDesktop(canvas: HTMLCanvasElement): void {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled) return;
+      const targetEl =
+        (e.target instanceof HTMLElement ? e.target : null) ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
       if (
         ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)
       ) {
@@ -471,14 +487,17 @@ export class UnifiedInput {
       const mobaMode = this.isMobaActive();
 
       if (e.code === kb.skillQ) {
+        this.heldSkillCode = e.code;
         this.queueCmd(CMD.SKILL_Q);
       } else if (mobaMode && e.code === kb.skillW) {
         this.mobaHeavyKeyHeld = true;
         this.skillCastThisTick = true;
         this.moba.onSkillOrDodge();
       } else if (e.code === kb.skillE) {
+        this.heldSkillCode = e.code;
         this.queueCmd(CMD.SKILL_E);
       } else if (e.code === kb.skillR) {
+        this.heldSkillCode = e.code;
         this.queueCmd(CMD.SKILL_R);
       } else if (mobaMode && e.code === kb.stopMove) {
         this.moba.stop();
@@ -491,6 +510,7 @@ export class UnifiedInput {
       ) {
         this.triggerDodge();
       } else if (e.code === kb.tonic) {
+        // Tonic takes precedence over utility belt Digit1..Digit4 (default is Digit1)
         this.queueCmd(CMD.TONIC);
       } else if (
         e.code === 'Digit1' ||
@@ -536,12 +556,20 @@ export class UnifiedInput {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();
       }
+      if (this.heldSkillCode && e.code === this.heldSkillCode) {
+        this.heldSkillCode = null;
+        this.queueCmd(CMD.SKILL_RELEASE);
+      }
     });
 
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseHeld.clear();
       this.mobaHeavyKeyHeld = false;
+      if (this.heldSkillCode) {
+        this.heldSkillCode = null;
+        this.queueCmd(CMD.SKILL_RELEASE);
+      }
       if (this.interactHeld) {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();

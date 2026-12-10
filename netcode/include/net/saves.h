@@ -54,6 +54,7 @@
 #include "net/lobby.h"
 #include "net/skills.h"
 
+#include <array>
 #include <functional>
 #include <map>
 #include <memory>
@@ -124,6 +125,13 @@ struct SavedItem {
 	bool fir = false; // found in raid
 	int32_t count = 1;
 	uint32_t uid = 0; // #1994: its instance id (0: none yet; at or above combat::kRaidUid: minted in a raid)
+	uint8_t rarity = 0;
+	uint8_t lives_remaining = 0;
+	uint8_t max_lives = 0;
+	uint8_t mythic_passive_id = 0;
+	std::array<uint8_t, 3> perks = {};
+	bool has_extracted = false;
+	bool extracted = false;
 };
 
 // What a raid's XP did to a save (FileSaveStore::settle, #1864): the level before it, the level after it and the

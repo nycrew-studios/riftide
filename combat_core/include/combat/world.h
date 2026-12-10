@@ -159,8 +159,9 @@ struct Loadout {
 			-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 			-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 	int32_t body = BODY_FEMALE; // #874: the player's DelverBody (raid.h), kept in RaidState::player_body
-	// #1353: how many of bag[b] the slot holds, a stack; 0 and 1 are one. At most its item's stack (items.json).
+	// #1353: how many of bag[b] / worn[w] the slot holds, a stack; 0 and 1 are one. At most its item's stack (items.json).
 	int32_t bag_count[kMaxBagSlots] = {};
+	int32_t worn_count[kWornSlots] = {};
 	// #1994: the instance id of each item it brings (the save's; 0 none), worn and bag as above.
 	uint32_t worn_uid[kWornSlots] = {};
 	uint32_t bag_uid[kMaxBagSlots] = {};

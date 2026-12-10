@@ -170,5 +170,104 @@ TEST(DownOnline, AClientJoiningAfterADownMatchesTheHostThroughTheRevive) {
 	EXPECT_GT(rig.compared, 3u * (kRunTo - kJoinAfter) * 9 / 10);
 }
 
+TEST(DownOnline, DeadSpectatorPinsPresentAndStaysInSyncWithLivingTeammate) {
+	using namespace testrig;
+	Rig rig("80", [](Roster &r) {
+		r.players.clear();
+		r.players.push_back({"ana", 1, 101, {}, combat::SpawnSpot{0, -12, 0}});
+		r.players.push_back({"bo", 2, 202, {}, combat::SpawnSpot{0, -10.6f, 0}});
+		r.players.push_back({"cy", 1, 303, {}, combat::SpawnSpot{6, -12, 0}});
+	});
+
+	bool ana_gave_up = false;
+	Player *ana_ptr = nullptr;
+	Player &ana = rig.add(
+			101,
+			[&](uint64_t) {
+				LocalInput in;
+				if (!ana_gave_up && ana_ptr && ana_ptr->session->ready() &&
+						ana_ptr->session->confirmed_world().down_state().players[0].down != 0) {
+					ana_gave_up = true;
+					combat::RaidAction give_up{};
+					give_up.op = combat::RAID_GIVE_UP;
+					in.raid_action = give_up;
+				}
+				return in;
+			},
+			rig.clock.now_us());
+	ana_ptr = &ana;
+
+	rig.add(
+			202,
+			[](uint64_t tick) {
+				LocalInput in;
+				in.yaw = combat::Real(0);
+				in.commands = (tick >= 20 && tick % 25 == 0) ? bit(combat::CMD_LIGHT) : 0;
+				return in;
+			},
+			rig.clock.now_us());
+
+	bool cy_move = false;
+	rig.add(
+			303,
+			[&](uint64_t tick) {
+				LocalInput in;
+				if (cy_move) {
+					in.move_x = combat::Real(0.7);
+					in.move_z = combat::Real(-0.5);
+					in.yaw = combat::Real(0.03) * combat::Real(tick % 100);
+				}
+				return in;
+			},
+			rig.clock.now_us());
+
+	for (int ms = 0; ms < 25000 && !ana.session->is_dead_spectator(); ++ms) {
+		rig.run_ms();
+	}
+	ASSERT_TRUE(ana.session->is_dead_spectator()) << "Ana should reach RAID_DIED after giving up while downed";
+
+	// Drain any pre-death prediction lead monotonically so confirmed catches up 1:1 before spectator soak.
+	const uint64_t drain_to = std::max(rig.host.world().tick(), ana.session->present_tick()) + 2;
+	rig.run_until_host_at(drain_to);
+	rig.run_until_confirmed(drain_to);
+	const uint64_t spec_start_host = rig.host.world().tick();
+	const uint64_t ana_conf_start = ana.session->confirmed_tick();
+	const combat::Vec3 cy_start = rig.host.world().state().actors[2].pos;
+	cy_move = true;
+
+	size_t spec_checks = 0;
+	rig.on_advance = [&](size_t i) {
+		if (i != 0 || !ana.session->is_dead_spectator()) {
+			return;
+		}
+		++spec_checks;
+		EXPECT_EQ(ana.session->present_tick(), ana.session->confirmed_tick());
+		EXPECT_TRUE(ana.session->corrections().empty());
+		EXPECT_EQ(ana.steps.back(), 0);
+	};
+
+	const uint64_t target_tick = spec_start_host + 240;
+	rig.run_until_host_at(target_tick);
+	rig.run_until_confirmed(target_tick);
+
+	EXPECT_GT(spec_checks, 150u);
+	EXPECT_TRUE(ana.session->is_dead_spectator());
+	EXPECT_GE(ana.session->confirmed_tick(), target_tick);
+	EXPECT_GE(ana.session->confirmed_tick() - ana_conf_start, 200u);
+	EXPECT_EQ(ana.session->counters().mismatches, 0u);
+	EXPECT_EQ(ana.session->counters().resyncs, 0u);
+	EXPECT_EQ(rig.differ, 0u);
+	EXPECT_TRUE(ana.session->log().empty());
+
+	const combat::Vec3 cy_in_ana = ana.session->world().state().actors[2].pos;
+	EXPECT_GT(std::hypot(cy_in_ana.x - cy_start.x, cy_in_ana.z - cy_start.z), combat::Real(3.0))
+			<< "dead spectator should track living teammate Cy moving cleanly across the dungeon";
+	if (const auto it = rig.host_copies.find(ana.session->confirmed_tick()); it != rig.host_copies.end()) {
+		const combat::Vec3 cy_on_host = it->second->state.actors[2].pos;
+		EXPECT_NEAR(cy_in_ana.x, cy_on_host.x, 1e-4);
+		EXPECT_NEAR(cy_in_ana.z, cy_on_host.z, 1e-4);
+	}
+}
+
 } // namespace
 } // namespace net

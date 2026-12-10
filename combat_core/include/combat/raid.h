@@ -193,8 +193,9 @@ enum RunThrough : int32_t {
 const char *run_through_name(int why); // "", "time", "xp"
 
 struct SeamDef {
-	int32_t channel_ticks = 0;   // the tear's channel
-	int32_t open_ticks = 0;      // how long a torn seam stays open
+	int32_t channel_ticks = 0;   // the tear's channel (legacy stage-1 or two-stage final 5s touch)
+	int32_t charge_ticks = 0;    // >0: two-stage portal charge duration before stabilizing (Arc Raiders style)
+	int32_t open_ticks = 0;      // how long a torn/stabilized seam stays open
 	int32_t shut_ticks = 0;      // how long it then stays healed shut
 	int32_t first_tear_tick = 0; // the raid tick from which seams can be torn
 	Real reach_m = 0;            // how close a player must stand to tear
@@ -388,9 +389,10 @@ struct ContainerState {
 };
 
 enum SeamPhase : int32_t {
-	SEAM_DORMANT = 0, // can be torn (from seam.first_tear_tick)
-	SEAM_OPEN,        // torn: players within extract_radius_m extract
-	SEAM_SHUT,        // healed shut for seam.shut_ticks
+	SEAM_DORMANT = 0,  // can be torn / triggered (from seam.first_tear_tick)
+	SEAM_OPEN,         // torn (1-stage auto-extract) or stabilized (2-stage: awaiting 5s channel)
+	SEAM_SHUT,         // healed shut for seam.shut_ticks
+	SEAM_CHARGING,     // 2-stage: charging for seam.charge_ticks while emitting alert glow & sound
 };
 
 struct SeamState {

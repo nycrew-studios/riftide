@@ -234,7 +234,8 @@ void lobby_every_message_round_trips() {
 	all.push_back(refused);
 	all.push_back(message(MessageId::kInvited, "ann"));
 	LobbyMessage view = message(MessageId::kLobby);
-	view.view = {"bob", {{"ann", true, true}, {"bob", false, false}}, true, {"cat"}, 2, 41, {"ann", "bob", "cat"}};
+	view.view = {"bob", {{"ann", true, true, "sword"}, {"bob", false, false, "wizard"}}, true, {"cat"}, 2, 41,
+			{"ann", "bob", "cat"}, "rupture_valley_trios"};
 	all.push_back(view);
 	LobbyMessage start = message(MessageId::kRaidStart);
 	start.port = 7400;
@@ -1030,6 +1031,69 @@ TEST(Lobby, AResultWaitsInTheSaveAcrossALobbyRestartAndAConnectedPlayerGetsTheSa
 		EXPECT_EQ(file("ann")["last_raid"]["shown"], true);
 		Client &again = rig.login("ann"); // told once
 		EXPECT_EQ(ids_from(again, 0), (std::vector<MessageId>{MessageId::kWelcome, MessageId::kSkills}));
+	}
+	fs::remove_all(dir);
+}
+
+TEST(Lobby, SquadClassPresetAndLiveQueueCountdownBroadcast) {
+	namespace fs = std::filesystem;
+	const fs::path dir = fs::temp_directory_path() / ("combat_lobby_class_preset_test_" + std::to_string(getpid()));
+	fs::remove_all(dir);
+	SaveRules rules;
+	std::string err;
+	ASSERT_TRUE(load_save_rules(repo_dir::poses(), rules, err)) << err;
+	{
+		FileSaveStore saves(dir.string(), rules, [] { return int64_t{1794524400}; });
+		Rig rig({}, false, &saves);
+		Client &a = rig.login("ann");
+		Client &b = rig.login("bob");
+		rig.squad(a, {&b});
+
+		// Teammate changing class broadcasts live in kLobby to squadmates.
+		LobbyMessage cls = message(MessageId::kProfile, "class");
+		cls.text = "wizard";
+		b.send(cls);
+		rig.run_ms(kSettleMs);
+		const LobbyMessage *a_lobby = a.last(MessageId::kLobby);
+		ASSERT_NE(a_lobby, nullptr);
+		ASSERT_EQ(a_lobby->view.squad.size(), 2u);
+		EXPECT_EQ(a_lobby->view.squad[1].name, "bob");
+		EXPECT_EQ(a_lobby->view.squad[1].class_id, "wizard");
+
+		// Only the party leader may change the squad preset; non-leader attempt is refused.
+		LobbyMessage preset = message(MessageId::kProfile, "preset");
+		preset.text = "sunken_vault";
+		b.send(preset);
+		rig.run_ms(kSettleMs);
+		ASSERT_NE(b.last(MessageId::kRefused), nullptr);
+		EXPECT_EQ(b.last(MessageId::kRefused)->about, MessageId::kProfile);
+		EXPECT_EQ(b.last(MessageId::kRefused)->text, "leader");
+		EXPECT_TRUE(a.last(MessageId::kLobby)->view.preset.empty());
+
+		// Leader preset update broadcasts to both leader and squadmate.
+		a.send(preset);
+		rig.run_ms(kSettleMs);
+		EXPECT_EQ(a.last(MessageId::kLobby)->view.preset, "sunken_vault");
+		EXPECT_EQ(b.last(MessageId::kLobby)->view.preset, "sunken_vault");
+
+		// Queuing broadcasts live per-second queue_seconds_left countdown updates.
+		b.send(ready(true, true, "sunken_vault_trios"));
+		rig.run_ms(kSettleMs);
+		const size_t before_idx = a.got.size();
+		a.send(ready(true, true, "sunken_vault_trios"));
+		rig.run_ms(3200);
+		std::vector<uint32_t> countdowns;
+		for (size_t i = before_idx; i < a.got.size(); ++i) {
+			if (a.got[i].id == MessageId::kLobby && a.got[i].view.queue_squads > 0) {
+				const uint32_t sec = a.got[i].view.queue_seconds_left;
+				if (countdowns.empty() || countdowns.back() != sec) {
+					countdowns.push_back(sec);
+				}
+			}
+		}
+		ASSERT_GE(countdowns.size(), 3u) << "expected per-second countdown ticks while queued";
+		EXPECT_GT(countdowns[0], countdowns[1]);
+		EXPECT_GT(countdowns[1], countdowns[2]);
 	}
 	fs::remove_all(dir);
 }

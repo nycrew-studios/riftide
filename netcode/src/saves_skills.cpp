@@ -25,6 +25,13 @@ constexpr const char *kPointsField = save_rows::kSkillPoints;
 constexpr const char *kLevelField = save_rows::kLevel;
 constexpr const char *kEpochField = save_rows::kSkillsEpoch;
 
+std::string canonical_cls(std::string_view raw) {
+	if (raw == "player" || raw == "sword" || raw == "swordmaster") return "sword";
+	if (raw == "z_archer" || raw == "archer" || raw == "ranger") return "archer";
+	if (raw == "wizard" || raw == "mage") return "wizard";
+	return std::string(raw);
+}
+
 std::vector<std::string> strings_of(const json &save, const char *field) {
 	std::vector<std::string> out;
 	const auto it = save.find(field);
@@ -148,6 +155,23 @@ SettledXp save_detail::add_xp(const SaveRules &rules, json &save, int64_t kept, 
 	save[kXpField] = skills.xp;
 	save[kLevelField] = out.level;
 	save[kPointsField] = skill_points_free(rules.skills, skills);
+
+	// Keep per-class profile & character mastery_xp synchronized for the active hero.
+	const std::string cls_field = rules.classes ? rules.fields[*rules.classes].name : std::string("class");
+	const std::string raw_cls = save.value(save_rows::kActiveClassId, save.value(cls_field, std::string("sword")));
+	const std::string active_cls = canonical_cls(raw_cls.empty() ? std::string("sword") : raw_cls);
+	if (!save.contains(save_rows::kClasses) || !save[save_rows::kClasses].is_object()) {
+		save[save_rows::kClasses] = json::object();
+	}
+	json &classes = save[save_rows::kClasses];
+	json cls_obj = classes.contains(active_cls) && classes[active_cls].is_object()
+			? classes[active_cls]
+			: json::object();
+	const int64_t prev_mastery = cls_obj.value("mastery_xp", int64_t{0});
+	cls_obj["level"] = out.level;
+	cls_obj["xp"] = skills.xp;
+	cls_obj["mastery_xp"] = std::max(skills.xp, prev_mastery + std::max<int64_t>(kept, 0));
+	classes[active_cls] = std::move(cls_obj);
 	return out;
 }
 

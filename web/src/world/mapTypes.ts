@@ -23,6 +23,25 @@ export interface MapPoiDef {
   lootTierHint: string;
 }
 
+/** Which renderer builds the world. Absent means the classic dungeon kit. */
+export type MapVisualKit = 'hollow';
+
+/** What a room is for, as the renderer dresses it (floor material, railings, props). */
+export type RoomTag = 'court' | 'camp' | 'yard' | 'bridge' | 'causeway' | 'pocket' | 'node';
+
+/** A collidable prop's look. Its footprint is always the pillar's radius. */
+export type PillarKind = 'column' | 'statue' | 'tree' | 'grave' | 'lamp' | 'urn' | 'fountain';
+
+/** Where one squad starts a raid: one seat per member, all facing yawDeg. */
+export interface MapSquadStart {
+  name: string;
+  /** Squad colour as #rrggbb (banners, team rings). */
+  color: string;
+  roomId: number;
+  yawDeg: number;
+  seats: Array<{ x: number; z: number }>;
+}
+
 export interface MapRoomSource {
   id: number;
   name: string;
@@ -31,6 +50,7 @@ export interface MapRoomSource {
   zoneType?: ZoneType;
   /** Optional custom hex color override (defaults to ZONE_PALETTE[zoneType].color) */
   zoneColor?: string;
+  tag?: RoomTag;
   /** Grid coordinates (inclusive min, exclusive max) in 2.0m tile units */
   gx: number;
   gz: number;
@@ -56,6 +76,7 @@ export interface MapPillarSource {
   radius: number;
   height?: number;
   roomId: number;
+  kind?: PillarKind;
 }
 
 export interface MapBrazierSource {
@@ -116,6 +137,11 @@ export interface MapSource {
   gravityMps2: number;
   ringRadius: number;
   raidPreset: string;
+  /** Display name, when it differs from the map id. */
+  title?: string;
+  visualKit?: MapVisualKit;
+  /** Authored rich squad landings (name, color, roomId, seats) for hollow-kit maps. */
+  squadLandings?: MapSquadStart[];
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
   squadStarts?: MapSquadSeatSource[][];
   soloStarts?: MapSquadSeatSource[];
@@ -144,6 +170,7 @@ export interface CompiledPillar {
   radius: number;
   height: number;
   roomId: number;
+  kind?: PillarKind;
 }
 
 export interface CompiledFloorTile {
@@ -163,6 +190,7 @@ export interface CompiledRoom {
   role: RoomRole;
   zoneType?: ZoneType;
   zoneColor?: string;
+  tag?: RoomTag;
   minX: number;
   minZ: number;
   maxX: number;
@@ -179,6 +207,27 @@ export interface CompiledDoorway {
   toRoom: number;
 }
 
+export interface GroundHeightGrid {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  cols: number;
+  rows: number;
+  heights: number[];
+}
+
+export interface MapStructureInstance {
+  kind: 'turret_order' | 'turret_chaos' | 'inhibitor_order' | 'inhibitor_chaos' | 'nexus_order' | 'nexus_chaos';
+  x: number;
+  y: number;
+  z: number;
+  yawDeg: number;
+  scale: number;
+  colliderRadius: number;
+  label: string;
+}
+
 export interface CompiledVisualManifest {
   name: string;
   biome?: string;
@@ -187,6 +236,16 @@ export interface CompiledVisualManifest {
   tileSize: number;
   wallHeight: number;
   wallThickness: number;
+  title?: string;
+  visualKit?: MapVisualKit;
+  /** Authored rich squad landings (name, color, roomId, seats) for hollow-kit maps. */
+  squadLandings?: MapSquadStart[];
+  /** Optional external full-world GLB map (e.g., Summoner's Rift) */
+  glbMapUrl?: string;
+  /** Optional bilinear terrain heightfield for ground snapping props/shadows/VFX */
+  groundHeightGrid?: GroundHeightGrid;
+  /** Optional GLB structures (Turrets, Inhibitors, Nexuses) placed in world space */
+  structures?: MapStructureInstance[];
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
   squadStarts: Array<Array<{ x: number; z: number; yawDeg: number }>>;
@@ -200,4 +259,24 @@ export interface CompiledVisualManifest {
   chests: Array<MapChestSource & { index: number }>;
   seams: Array<MapSeamSource & { index: number }>;
   spawns: MapSpawnSource[];
+}
+
+export function sampleGroundHeight(manifest: CompiledVisualManifest, x: number, z: number): number {
+  const g = manifest.groundHeightGrid;
+  if (!g || g.cols < 2 || g.rows < 2 || g.heights.length < g.cols * g.rows) {
+    return 0;
+  }
+  const u = Math.max(0, Math.min(1, (x - g.minX) / Math.max(1e-5, g.maxX - g.minX)));
+  const v = Math.max(0, Math.min(1, (z - g.minZ) / Math.max(1e-5, g.maxZ - g.minZ)));
+  const fx = u * (g.cols - 1);
+  const fz = v * (g.rows - 1);
+  const x0 = Math.min(g.cols - 2, Math.floor(fx));
+  const z0 = Math.min(g.rows - 2, Math.floor(fz));
+  const tx = fx - x0;
+  const tz = fz - z0;
+  const h00 = g.heights[z0 * g.cols + x0];
+  const h10 = g.heights[z0 * g.cols + x0 + 1];
+  const h01 = g.heights[(z0 + 1) * g.cols + x0];
+  const h11 = g.heights[(z0 + 1) * g.cols + x0 + 1];
+  return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
 }

@@ -26,10 +26,12 @@ import {
   applyGltfActorSkin,
   disposeGltfActorInstance,
   GltfActorLibrary,
+  resetGltfActorSmoothing,
   resolveActorArchetype,
   syncGltfActor,
   syncGltfActorWeapon,
   type GltfActorInstance,
+  type HeroModelPack,
   type KayKitArchetype,
 } from './gltfActors';
 import { getSkinById } from '../meta/skinsCatalog';
@@ -147,7 +149,8 @@ export class ActorViewManager {
   constructor(
     parent?: THREE.Object3D,
     maxActors = 48,
-    theme: ArtThemeConfig = getArtTheme('chiaroscuro')
+    theme: ArtThemeConfig = getArtTheme('chiaroscuro'),
+    initialModelPack: HeroModelPack = 'league'
   ) {
     this.maxActors = maxActors;
     this.theme = theme;
@@ -156,7 +159,7 @@ export class ActorViewManager {
     this.rigPool = new RigInstancedPool(maxActors, theme);
     this.group.add(this.rigPool.group);
 
-    this.gltfLib = new GltfActorLibrary(theme);
+    this.gltfLib = new GltfActorLibrary(theme, initialModelPack);
     this.gltfGroup.name = 'GltfRiggedActors';
     this.group.add(this.gltfGroup);
 
@@ -332,6 +335,32 @@ export class ActorViewManager {
     this.heroId = heroId;
   }
 
+  public getHeroModelPack(): HeroModelPack {
+    return this.gltfLib.getHeroModelPack();
+  }
+
+  public async setHeroModelPack(pack: HeroModelPack): Promise<void> {
+    if (this.gltfLib.getHeroModelPack() === pack) return;
+    this.gltfLib.setHeroModelPack(pack);
+    await this.gltfLib.preloadHeroes();
+    for (const rec of this.records.values()) {
+      if (rec.archetype === 'knight' || rec.archetype === 'ranger' || rec.archetype === 'mage') {
+        if (rec.gltf) {
+          this.gltfGroup.remove(rec.gltf.root);
+          disposeGltfActorInstance(rec.gltf);
+          rec.gltf = null;
+        }
+        const scale = getActorScale(rec.kind);
+        const isHero = rec.id === this.heroId;
+        const inst = this.gltfLib.instantiate(rec.archetype, isHero || rec.kind === 'player' || rec.kind === 'z_archer' || rec.kind === 'wizard', scale, isHero);
+        if (inst) {
+          this.gltfGroup.add(inst.root);
+          rec.gltf = inst;
+        }
+      }
+    }
+  }
+
   public applyCorrections(
     corrections: ReadonlyArray<{ actor: number; dx: number; dy: number; dz: number; dyaw: number }>
   ): void {
@@ -432,7 +461,12 @@ export class ActorViewManager {
     if (rec.gltf?.rightHandBone && rec.gltf.root.visible) {
       rec.gltf.root.updateMatrixWorld(true);
       rec.gltf.rightHandBone.getWorldPosition(out);
-      out.y += 0.35;
+      if (
+        !rec.gltf.rightHandBone.name.includes('Barrel') &&
+        !rec.gltf.rightHandBone.name.includes('Weapon_1')
+      ) {
+        out.y += 0.35;
+      }
       return out;
     }
     return getWeaponTipWorldPos(rec.rig, out);
@@ -656,7 +690,10 @@ export class ActorViewManager {
       }
       const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
       if (hidden) {
-        if (rec.gltf) rec.gltf.root.visible = false;
+        if (rec.gltf) {
+          rec.gltf.root.visible = false;
+          resetGltfActorSmoothing(rec.gltf); // re-shown actors snap to the sim facing instead of sweeping
+        }
         rec.lastHp = actor.hp;
         rec.ghostHp = actor.hp;
         continue;
@@ -824,7 +861,7 @@ export class ActorViewManager {
       // Ground contact shadow
       if (shadowCount < this.maxActors) {
         const sScale = rec.rig.scale * (actor.ko ? 1.15 : 1.0);
-        this.tmpPos.set(rx, 0.02, rz);
+        this.tmpPos.set(rx, ry + 0.03, rz);
         this.tmpScl.set(sScale, sScale, 1);
         this.tmpMat.compose(this.tmpPos, this.flatQuat, this.tmpScl);
         this.shadowMesh.setMatrixAt(shadowCount++, this.tmpMat);

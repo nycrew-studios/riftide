@@ -107,6 +107,18 @@ if ( uEnabled > 0.5 && vWorldPos.y > 0.35 ) {
 }
 `;
 
+/** The cutaway's shader chunks, for world kits that assemble their own material shaders. */
+export const CUTAWAY_GLSL = {
+  /** Declares `varying vec3 vWorldPos`; goes after `#include <common>` in the vertex shader. */
+  vertexPars: VERTEX_PARS,
+  /** Replaces `#include <worldpos_vertex>`; fills `vWorldPos`. */
+  vertexWorldPos: VERTEX_WORLD_POS,
+  /** Uniforms, the varying and the Bayer matrix; goes after `#include <common>` in the fragment shader. */
+  fragmentPars: FRAGMENT_PARS,
+  /** Replaces `#include <clipping_planes_fragment>`; discards the dithered hole. */
+  fragmentCutaway: FRAGMENT_CUTAWAY,
+} as const;
+
 /**
  * Injects screen-space 4x4 Bayer ordered-dither wall/pillar cutaway into a
  * MeshStandardMaterial so tall masonry between camera and hero dissolves cleanly

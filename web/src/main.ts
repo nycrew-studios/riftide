@@ -30,20 +30,24 @@ import { buildBotSpawns, parseBotConfigFromUrl } from './sim/botRoster';
 import { OnlineClient, type OnlineLobbyState } from './sim/onlineClient';
 import { ActorInterpolator } from './sim/actorInterpolator';
 import { UnifiedInput } from './sim/input';
-import type { CompiledVisualManifest } from './world/mapTypes';
+import { sampleGroundHeight, type CompiledVisualManifest } from './world/mapTypes';
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
+import { resolveAtmosphere } from './world/atmosphere';
+import { createSkyEnvironment, type SkyEnvironment } from './world/skyEnvironment';
 import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
 import { createFogOfWar } from './world/fogOfWar';
-import { normalizeMapId, WorldMapController } from './world/mapSwitcher';
+import { normalizeMapId, WorldMapController, type MapId } from './world/mapSwitcher';
 import { createPostProcessing, type PostProcessingPipeline } from './world/postProcessing';
 import { LootWorldMarkers } from './world/lootPilesView';
 import { GadgetsWorldView } from './world/gadgetsView';
 import { isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
 import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
+import { resolveHeroModelPack, type HeroModelPack } from './actors/gltfActors';
 import { HitFeedbackSystem } from './feedback/hitFeedback';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
+import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
 import { RaidHud } from './ui/hud';
 import { BotNameplateLayer } from './ui/botOverlay';
 import { TacticalMinimap } from './ui/minimap';
@@ -55,7 +59,6 @@ import { HybridMetaBackend } from './meta/onlineBackend';
 import { readInjectedServerAuth } from './sim/supabaseAuth';
 import {
   WORN_SLOT_ORDER,
-  type MapId,
   type MetaItemInstance,
   type MetaTabId,
   type RaidSettlementReport,
@@ -77,6 +80,8 @@ interface RiftideDebugApi {
   setBotConfig(botConfig: BotRaidConfig): void;
   showClassPicker?(): void;
   toggleDebugMenu?(): void;
+  setMap(mapId: MapId): Promise<void>;
+  setHeroModelPack(pack: HeroModelPack): Promise<void>;
   teleportHero(x: number, z: number): void;
   stepTicks(count: number, input?: Partial<FrameInput>): void;
   setDebugColliders(on: boolean): void;
@@ -126,15 +131,15 @@ async function bootstrap(): Promise<void> {
   const uiRoot = document.getElementById('ui-root')!;
   const floatLayer = document.getElementById('float-layer')!;
 
-  // Resolve art style ('chiaroscuro' | 'vaultbreakers' | 'deaths_door') and map
-  const styleId = resolveArtStyle('chiaroscuro');
-  const theme = getArtTheme(styleId);
-  document.documentElement.dataset.theme = theme.id;
-
+  // Resolve the map and the active art style ('chiaroscuro' | 'vaultbreakers' | 'deaths_door')
   const urlParams = new URLSearchParams(window.location.search);
   const requestedMap =
     urlParams.get('map')?.trim() || document.documentElement.dataset.defaultMap?.trim();
   const initialMapId = normalizeMapId(requestedMap);
+
+  const styleId = resolveArtStyle('chiaroscuro');
+  const theme = getArtTheme(styleId);
+  document.documentElement.dataset.theme = theme.id;
 
   // 1. Renderer, Scene, Camera, Lighting (driven by active ArtThemeConfig)
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -148,13 +153,29 @@ async function bootstrap(): Promise<void> {
   renderer.info.autoReset = false;
   document.body.prepend(renderer.domElement);
 
+  const isGlbMap = initialMapId === 'summoners_rift';
+  const activeBg = isGlbMap ? '#1b2a38' : theme.background;
+  const activeFogColor = isGlbMap ? '#243747' : theme.fogColor;
+  const activeFogNear = isGlbMap ? 105 : theme.fogNear;
+  const activeFogFar = isGlbMap ? 275 : theme.fogFar;
+  const activeHemiIntensity = isGlbMap ? 1.12 : theme.hemiIntensity;
+
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(theme.background);
-  scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
+  scene.background = new THREE.Color(activeBg);
+  scene.fog = new THREE.Fog(activeFogColor, activeFogNear, activeFogFar);
 
-  const camera = new THREE.PerspectiveCamera(CAM_FOV, window.innerWidth / window.innerHeight, 0.5, 280);
+  const camera = new THREE.PerspectiveCamera(
+    CAM_FOV,
+    window.innerWidth / window.innerHeight,
+    0.5,
+    640
+  );
 
-  const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, theme.hemiIntensity);
+  const hemi = new THREE.HemisphereLight(
+    isGlbMap ? '#eef6ff' : theme.hemiSky,
+    isGlbMap ? '#3e5344' : theme.hemiGround,
+    activeHemiIntensity
+  );
   scene.add(hemi);
 
   const isDeathsDoor = theme.id === 'deaths_door';
@@ -214,12 +235,19 @@ async function bootstrap(): Promise<void> {
     initialManifest,
     initialArenaJson: arenaJsonText,
   });
+  await mapWorld.ready;
 
-  const fog = createFogOfWar(theme.defaultTorchFog, theme.heroTorchColor, true);
+  const fog = createFogOfWar(
+    initialManifest.glbMapUrl ? false : theme.defaultTorchFog,
+    theme.heroTorchColor,
+    !initialManifest.glbMapUrl
+  );
   scene.add(fog.group);
   mapWorld.attachFog(fog);
 
-  const actorView = new ActorViewManager(scene, 48, theme);
+  const initialModelPack = resolveHeroModelPack(urlParams.get('models'));
+  // Room for a full raid on the largest map: 15 players and its 46 monsters.
+  const actorView = new ActorViewManager(scene, 64, theme, initialModelPack);
 
   const lootMarkers = new LootWorldMarkers();
   scene.add(lootMarkers.group);
@@ -242,11 +270,12 @@ async function bootstrap(): Promise<void> {
   let paused = false;
   let onlineMode = false;
   let currentClass: PlayerClassId = 'player';
-  let botConfig: BotRaidConfig = parseBotConfigFromUrl(window.location.search) ?? {
-    allyCount: 1,
-    rivalCount: 2,
-    difficulty: 'normal',
-  };
+  // A map with squad landings fills them by default: the hero's squad of three and four rival squads of three.
+  let botConfig: BotRaidConfig =
+    parseBotConfigFromUrl(window.location.search) ??
+    (initialManifest.squadLandings && initialManifest.squadLandings.length > 1
+      ? { allyCount: 2, rivalCount: 12, difficulty: 'normal' }
+      : { allyCount: 1, rivalCount: 2, difficulty: 'normal' });
   let heroId = -1;
   let heroTeam = 1;
   let kills = 0;
@@ -491,6 +520,7 @@ async function bootstrap(): Promise<void> {
   };
 
   const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig) => {
+    vfx.clear();
     void audio.unlock();
     onlineMode = false;
     cachedNetStatus = null;
@@ -558,6 +588,7 @@ async function bootstrap(): Promise<void> {
     void audio.unlock();
     const targetMapId = normalizeMapId(info.floor || mapWorld.defaultMapId);
     await mapWorld.switchToMap(targetMapId, { reloadSimLevel: false });
+    applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
 
     onlineMode = true;
@@ -709,7 +740,12 @@ async function bootstrap(): Promise<void> {
   });
   onlineLobbyState = onlineClient.getState();
   metaBackend = new HybridMetaBackend(localMetaBackend, onlineClient);
-  if (urlParams.has('allies') || urlParams.has('rivals') || urlParams.has('botLevel')) {
+  if (
+    urlParams.has('allies') ||
+    urlParams.has('rivals') ||
+    urlParams.has('botLevel') ||
+    (initialManifest.squadLandings && initialManifest.squadLandings.length > 1)
+  ) {
     metaBackend.setBotConfig(botConfig);
   } else {
     botConfig = { ...metaBackend.getSnapshot().botConfig };
@@ -810,15 +846,25 @@ async function bootstrap(): Promise<void> {
   const minimap = new TacticalMinimap(uiRoot, mapWorld.visualManifest, input.isTouchMode);
   mapWorld.attachMinimap(minimap);
 
-  const switchActiveMap = async (nextMap: MapId) => {
-    if (nextMap === mapWorld.activeMapId) return;
+  let switchingMap = false;
+  const switchActiveMap = async (nextMap: MapId): Promise<void> => {
+    if (nextMap === mapWorld.activeMapId || switchingMap) return;
+    switchingMap = true;
     try {
       await mapWorld.switchToMap(nextMap, { reloadSimLevel: true });
       mapWorld.defaultMapId = mapWorld.activeMapId; // local raids now start on the picked map
-      camLook.set(mapWorld.visualManifest.playerStart.x, 0, mapWorld.visualManifest.playerStart.z);
+      const manifest = mapWorld.visualManifest;
+      applyMapAtmosphere(manifest);
+      const sy = sampleGroundHeight(manifest, manifest.playerStart.x, manifest.playerStart.z);
+      camLook.set(manifest.playerStart.x, sy, manifest.playerStart.z);
+      lastHeroX = manifest.playerStart.x;
+      lastHeroZ = manifest.playerStart.z;
+      renderFrame(FIXED_DT);
       showBanner(`MAP LOADED · ${mapWorld.activeMapTitle}`, 1.8);
     } catch (err) {
       showBanner(`FAILED TO LOAD MAP ${nextMap}: ${String(err)}`, 2.5);
+    } finally {
+      switchingMap = false;
     }
   };
 
@@ -851,7 +897,55 @@ async function bootstrap(): Promise<void> {
 
   const injectedAuth = readInjectedServerAuth(window.location.origin);
 
+  // Light and air belong to the map: its world kit's, or else the art theme's.
+  let air = resolveAtmosphere(mapWorld.visualManifest, theme);
+  let airManifest: CompiledVisualManifest | null = null;
+  let skyEnv: SkyEnvironment | null = null;
+  const applyMapAtmosphere = (manifest: CompiledVisualManifest): void => {
+    air = resolveAtmosphere(manifest, theme);
+    airManifest = manifest;
+    scene.background = new THREE.Color(air.background);
+    if (!overviewMode) {
+      scene.fog = new THREE.Fog(air.fogColor, air.fogNear, air.fogFar);
+    }
+    hemi.color.set(air.hemiSky);
+    hemi.groundColor.set(air.hemiGround);
+    hemi.intensity = air.hemiIntensity;
+    sun.color.set(air.sunColor);
+    sun.intensity = air.sunIntensity;
+    renderer.toneMappingExposure = air.exposure;
+    camera.far = air.cameraFar;
+    camera.updateProjectionMatrix();
+    fog.setTorchFog(air.torchFog);
+    fog.setHeroLightScale(air.heroLightScale);
+    fog.setSightRadius(air.sightRadius);
+    postFx?.setLook({
+      bloomThreshold: air.bloomThreshold,
+      bloomStrength: air.bloomStrength,
+      vignette: air.vignette,
+      tiltShift: air.tiltShift,
+    });
+    skyEnv?.dispose();
+    skyEnv = air.skyLight > 0 ? createSkyEnvironment(renderer, air.hemiSky, air.fogColor, air.hemiGround) : null;
+    scene.environment = skyEnv ? skyEnv.texture : null;
+    scene.environmentIntensity = air.skyLight;
+  };
+  // A map with its own world kit starts in that kit's light; the rest keep the bootstrap lighting above.
+  if (mapWorld.visualManifest.visualKit) {
+    applyMapAtmosphere(mapWorld.visualManifest);
+  } else {
+    airManifest = mapWorld.visualManifest;
+  }
+
   const hud = new RaidHud(uiRoot, input, {
+    initialMapId,
+    initialModelPack,
+    onMapChange: (nextMap) => {
+      void switchActiveMap(nextMap);
+    },
+    onModelPackChange: (nextPack) => {
+      void actorView.setHeroModelPack(nextPack).then(() => renderFrame(FIXED_DT));
+    },
     onSelectClass: (cid) => startRaid(cid),
     onBotConfigChange: (next) => {
       botConfig = { ...next };
@@ -969,9 +1063,6 @@ async function bootstrap(): Promise<void> {
     defaultServerUrl,
     autoOpenOnline: urlParams.has('server') || injectedAuth?.mode === 'supabase',
     metaBackend,
-    onMapChange: (nextMap) => {
-      void switchActiveMap(nextMap);
-    },
     onQuickDive: (cid, nextMap, bots) => {
       void quickDive(cid, nextMap, bots);
     },
@@ -1100,20 +1191,24 @@ async function bootstrap(): Promise<void> {
       switch (ev.type) {
         case EV.MOVE_START: {
           const moveName = sim.getMoveName(ev.move);
-          if (moveName.includes('dodge') || moveName.includes('roll') || moveName.includes('step') || moveName.includes('leap')) {
-            audio.playWorld('dodge_whoosh', ex, ez, { volume: 0.7 });
-          } else if (moveName.includes('bow')) {
-            audio.playWorld('bow_twang', ex, ez, { volume: 0.85 });
-          } else if (moveName.includes('staff') || moveName.includes('wz_') || moveName.includes('bolt') || moveName.includes('flare')) {
-            audio.playWorld('firebolt_cast', ex, ez, { volume: 0.85 });
-          } else if (moveName.includes('roar')) {
-            audio.playWorld('boss_roar', ex, ez, { volume: 1.0, priority: true });
+          const mLow = moveName.toLowerCase();
+          const isHeroActor =
+            Boolean(actor) &&
+            actor!.team === 1 &&
+            (actor!.kind === 'player' || actor!.kind === 'z_archer' || actor!.kind === 'wizard');
+          const isBaseHeroActor = isHeroActor && actorView.getHeroModelPack() === 'base';
+
+          if (isHeroActor && actor) {
+            vfx.triggerClassSkillVfx(actor, moveName);
+          }
+
+          // Per-class / per-move cue selection lives in feedback/combatSfx.ts (unit tested).
+          const startCue = pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHeroActor);
+          if (startCue) {
+            audio.playWorld(startCue.cue, ex, ez, { ...startCue, local: !actor || actor.id === heroId });
+          }
+          if (mLow.includes('roar')) {
             vfx.spawnShockwaveRing(ex, ez, 4.5, '#ff4d6d');
-          } else if (moveName.includes('tonic')) {
-            audio.playWorld('potion_drink', ex, ez, { volume: 0.9 });
-          } else if (!moveName.includes('block') && !moveName.includes('jump')) {
-            const heavy = moveName.includes('heavy') || moveName.includes('break') || moveName.includes('slam') || moveName.includes('overhead') || moveName.includes('cleave');
-            audio.playWorld(heavy ? 'slash_heavy' : 'slash_light', ex, ez, { volume: 0.75 });
           }
           break;
         }
@@ -1127,8 +1222,6 @@ async function bootstrap(): Promise<void> {
           const heavy = dmg >= 70 || ev.reaction >= 2;
           const isPlayerHit = target?.id === heroId;
           const moveName = sim.getMoveName(ev.move);
-          const isArrow = moveName.includes('bow');
-          const isMagic = moveName.includes('staff') || moveName.includes('wz_') || moveName.includes('bolt') || moveName.includes('flare');
 
           const hitDx = attacker ? tx - attacker.x : 0;
           const hitDz = attacker ? tz - attacker.z : 1;
@@ -1158,16 +1251,8 @@ async function bootstrap(): Promise<void> {
             hitDx,
             hitDz
           );
-          const hitCue = isPlayerHit
-            ? 'player_hurt'
-            : isArrow
-              ? 'arrow_hit'
-              : isMagic
-                ? 'firebolt_boom'
-                : heavy
-                  ? 'impact_heavy'
-                  : 'impact_flesh';
-          audio.playWorld(hitCue, tx, tz, { volume: heavy ? 0.95 : 0.8, priority: isPlayerHit });
+          const hitCue = pickHitCue(moveName, heavy, isPlayerHit, target?.kind ?? '');
+          audio.playWorld(hitCue.cue, tx, tz, { ...hitCue, local: isPlayerHit || !attacker || attacker.id === heroId });
           minimap.addPing(tx, tz, 'combat');
           break;
         }
@@ -1499,6 +1584,7 @@ async function bootstrap(): Promise<void> {
       (spectateActorId !== null ? renderActors.find((a) => a.id === spectateActorId) : null) ?? hero;
     const activeManifest = mapWorld.visualManifest;
     const activeLos = mapWorld.losOcclusion;
+    if (activeManifest !== airManifest) applyMapAtmosphere(activeManifest);
 
     // Camera positioning (either top-down overview for Gate 2 or smooth hero/spectator follow)
     vfx.update(dt);
@@ -1515,30 +1601,41 @@ async function bootstrap(): Promise<void> {
         camera.fov = CAM_FOV;
         camera.updateProjectionMatrix();
       }
-      camera.position.set(cx, Math.max(76, span * 1.95), cz + 0.01);
+      // High enough to hold the whole map in frame, whatever its shape and the window's.
+      const halfTan = Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5));
+      const fitZ = (activeManifest.bounds.maxZ - activeManifest.bounds.minZ) * 0.5 / halfTan;
+      const fitX = (activeManifest.bounds.maxX - activeManifest.bounds.minX) * 0.5 / (halfTan * camera.aspect);
+      const fitHeight = Math.min(Math.max(fitX, fitZ) * 1.06, camera.far * 0.9);
+      camera.position.set(cx, Math.max(76, span * 1.65, fitHeight), cz + 0.01);
       camera.lookAt(cx, 0, cz);
       scene.fog = null;
-      hemi.intensity = 1.65;
+      hemi.intensity = air.overviewHemiIntensity;
       if (activeLos) activeLos.uniforms.uLosEnabled.value = 0.0;
     } else {
-      if (!scene.fog) scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
-      hemi.intensity = theme.hemiIntensity;
+      if (!scene.fog) {
+        scene.fog = new THREE.Fog(air.fogColor, air.fogNear, air.fogFar);
+      }
+      hemi.intensity = air.hemiIntensity;
       if (activeLos) {
         activeLos.uniforms.uLosEnabled.value = activeLos.isEnabled() ? 1.0 : 0.0;
       }
       const targetX = camActor ? camActor.x : activeManifest.playerStart.x;
+      const targetY = camActor
+        ? camActor.y
+        : sampleGroundHeight(activeManifest, activeManifest.playerStart.x, activeManifest.playerStart.z);
       const targetZ = camActor ? camActor.z : activeManifest.playerStart.z;
       const followAlpha = Math.min(1, dt * 10);
       camLook.x += (targetX - camLook.x) * followAlpha;
+      camLook.y += (targetY - camLook.y) * followAlpha;
       camLook.z += (targetZ - camLook.z) * followAlpha;
 
-      // Keep directional sun shadow frustum centered on hero across the 78m x 72m citadel
+      // Keep directional sun shadow frustum centered on hero across the world
       sun.position.set(
-        camLook.x + theme.sunPos[0],
-        theme.sunPos[1],
-        camLook.z + theme.sunPos[2]
+        camLook.x + air.sunPos[0],
+        camLook.y + air.sunPos[1],
+        camLook.z + air.sunPos[2]
       );
-      sun.target.position.set(camLook.x, 0, camLook.z);
+      sun.target.position.set(camLook.x, camLook.y, camLook.z);
       sun.target.updateMatrixWorld();
 
       // Smooth optional scroll-wheel zoom (locked on hero — no mouse-driven camera panning)
@@ -1564,12 +1661,12 @@ async function bootstrap(): Promise<void> {
       const camOffset = useTuner ? cameraTuner.getOffset(tunedCamOffset) : CAM_OFFSET_BASE;
       camera.position.set(
         lookX + camOffset.x * camScale + camKick.x,
-        camOffset.y * camScale,
+        camLook.y + camOffset.y * camScale,
         lookZ + camOffset.z * camScale + camKick.z
       );
       camera.lookAt(
         lookX + camKick.x * 0.5,
-        useTuner ? cameraTuner.getLookY() : 0.72,
+        camLook.y + (useTuner ? cameraTuner.getLookY() : 0.72),
         lookZ + camKick.z * 0.5
       );
     }
@@ -1801,6 +1898,8 @@ async function bootstrap(): Promise<void> {
       paused,
       muted: audio.isMuted(),
       classId: currentClass,
+      mapId: mapWorld.activeMapId,
+      modelPack: actorView.getHeroModelPack(),
       botConfig,
       players: cachedPlayers,
       hero,
@@ -1866,6 +1965,13 @@ async function bootstrap(): Promise<void> {
     toggleDebugMenu: () => {
       hud.toggleDebugQuickDive();
     },
+    setMap: async (targetMapId) => {
+      await switchActiveMap(targetMapId);
+    },
+    setHeroModelPack: async (pack) => {
+      await actorView.setHeroModelPack(pack);
+      renderFrame(FIXED_DT);
+    },
     teleportHero: (x, z) => {
       if (onlineMode) return;
       if (heroId >= 0 && sim.teleportActor) {
@@ -1892,6 +1998,7 @@ async function bootstrap(): Promise<void> {
     setDebugColliders: (on) => mapWorld.debugOverlay.setVisible(on),
     setCameraOverview: (on) => {
       overviewMode = on;
+      fog.setTorchFog(!on);
       renderFrame(FIXED_DT);
     },
     setTorchFog: (on) => {

@@ -1,18 +1,29 @@
+import fs from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
 const PORT = Number(process.env.PLAYWRIGHT_PORT || 4173);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+const linuxChromium = '/usr/bin/chromium';
+const windowsChrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const resolvedExecutablePath =
+  process.platform === 'linux' && fs.existsSync(linuxChromium)
+    ? linuxChromium
+    : process.platform === 'win32' && fs.existsSync(windowsChrome)
+      ? windowsChrome
+      : undefined;
+
 export default defineConfig({
   testDir: './tests',
-  testMatch: 'visual.spec.ts',
+  // Vitest owns the other *.spec.ts files; browser suites are visual.spec.ts and *.visual.ts
+  testMatch: ['visual.spec.ts', '*.visual.ts'],
   timeout: 60000,
   retries: 0,
   use: {
     baseURL: BASE_URL,
     headless: true,
     launchOptions: {
-      executablePath: '/usr/bin/chromium',
+      ...(resolvedExecutablePath ? { executablePath: resolvedExecutablePath } : {}),
       args: [
         '--use-gl=angle',
         '--use-angle=swiftshader',

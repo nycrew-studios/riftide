@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ActorSnapshot, DebugShape } from '../sim/types';
-import type { CompiledVisualManifest } from '../world/mapTypes';
+import { sampleGroundHeight, type CompiledVisualManifest } from '../world/mapTypes';
 
 export interface DebugColliderOverlay {
   group: THREE.Group;
@@ -112,25 +112,28 @@ function pushCapsuleXZ(
 
 function buildStaticColliderGeometry(manifest: CompiledVisualManifest): THREE.BufferGeometry {
   const verts: number[] = [];
-  const heights = [0.10, 1.20];
 
   for (const w of manifest.wallSegments) {
-    for (const y of heights) {
-      pushCapsuleXZ(verts, w.ax, w.az, w.bx, w.bz, y, w.radius, 8);
-    }
+    const gy = sampleGroundHeight(manifest, (w.ax + w.bx) * 0.5, (w.az + w.bz) * 0.5);
+    const yLo = gy + 0.14;
+    const yHi = gy + 1.35;
+    pushCapsuleXZ(verts, w.ax, w.az, w.bx, w.bz, yLo, w.radius, 6);
+    pushCapsuleXZ(verts, w.ax, w.az, w.bx, w.bz, yHi, w.radius, 6);
     // Vertical posts at capsule endpoints to show height parity
-    pushLine(verts, w.ax, 0.10, w.az, w.ax, 1.20, w.az);
-    pushLine(verts, w.bx, 0.10, w.bz, w.bx, 1.20, w.bz);
+    pushLine(verts, w.ax, yLo, w.az, w.ax, yHi, w.az);
+    pushLine(verts, w.bx, yLo, w.bz, w.bx, yHi, w.bz);
   }
 
   for (const p of manifest.pillars) {
-    for (const y of heights) {
-      pushCircleXZ(verts, p.x, y, p.z, p.radius, 20);
-    }
-    pushLine(verts, p.x + p.radius, 0.10, p.z, p.x + p.radius, 1.20, p.z);
-    pushLine(verts, p.x - p.radius, 0.10, p.z, p.x - p.radius, 1.20, p.z);
-    pushLine(verts, p.x, 0.10, p.z + p.radius, p.x, 1.20, p.z + p.radius);
-    pushLine(verts, p.x, 0.10, p.z - p.radius, p.x, 1.20, p.z - p.radius);
+    const gy = sampleGroundHeight(manifest, p.x, p.z);
+    const yLo = gy + 0.14;
+    const yHi = gy + 1.55;
+    pushCircleXZ(verts, p.x, yLo, p.z, p.radius, 24);
+    pushCircleXZ(verts, p.x, yHi, p.z, p.radius, 24);
+    pushLine(verts, p.x + p.radius, yLo, p.z, p.x + p.radius, yHi, p.z);
+    pushLine(verts, p.x - p.radius, yLo, p.z, p.x - p.radius, yHi, p.z);
+    pushLine(verts, p.x, yLo, p.z + p.radius, p.x, yHi, p.z + p.radius);
+    pushLine(verts, p.x, yLo, p.z - p.radius, p.x, yHi, p.z - p.radius);
   }
 
   const geo = new THREE.BufferGeometry();

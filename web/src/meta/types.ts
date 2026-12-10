@@ -17,7 +17,9 @@ export type MetaTabId = 'hall' | 'dive' | 'inventory' | 'skills' | 'skins' | 'me
 export type ServerClassId = 'sword' | 'archer' | 'wizard';
 export type QueueModeId = 'solos' | 'trios';
 export type MapId =
+  | 'summoners_rift'
   | 'citadel_grounds'
+  | 'citadel_grounds_2'
   | 'sunken_vault'
   | 'rupture_camp'
   | 'rupture_valley'

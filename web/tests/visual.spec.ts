@@ -338,8 +338,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const tracker = attachErrorTracker(page);
 
     for (const app of [
-      { slug: 'chiaroscuro', url: '/' },
-      { slug: 'vaultbreakers', url: '/vaultbreakers.html' },
+      { slug: 'chiaroscuro', url: '/?map=citadel_grounds' },
+      { slug: 'vaultbreakers', url: '/vaultbreakers.html?map=citadel_grounds' },
     ] as const) {
       // Desktop 1920x1080 in 24m x 24m Grand Contested Hall (zoomed-out 38m telephoto view)
       await page.setViewportSize({ width: 1920, height: 1080 });
@@ -370,7 +370,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
       // Mobile Landscape 844x390 (?touch=1) in Grand Contested Hall
       await page.setViewportSize({ width: 844, height: 390 });
-      await page.goto(`${app.url}?touch=1`);
+      await page.goto(`${app.url}&touch=1`);
       await waitForRiftide(page);
       await page.evaluate(() => {
         const api = window.__riftide!;
@@ -443,7 +443,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/');
+    await page.goto('/?map=citadel_grounds');
     await waitForRiftide(page);
 
     // Pick class (step 1), then expand Online Squad panel on merged Dive screen
@@ -770,6 +770,380 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       ])
     ).toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-mobile-844x390.png') });
+
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Caitlyn Archer model: Idle, Light Attack, Q (Spell1), E (Spell3), R (Spell4) & mobile', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=sunken_vault&models=league');
+    await waitForRiftide(page);
+
+    // Select z_archer (Caitlyn) in clear open torch-lit space away from the dummy
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('z_archer');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(4, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+    });
+    // Zoom camera closer with mouse wheel to inspect model silhouette, lighting, and rifle
+    await page.mouse.move(640, 360);
+    for (let i = 0; i < 16; i++) {
+      await page.mouse.wheel(0, -180);
+    }
+    await page.waitForTimeout(250);
+    await page.evaluate(() => window.__riftide!.renderNow());
+    await page.screenshot({ path: path.join(SHOT_DIR, 'caitlyn-01-idle.png') });
+
+    // Light attack (Attack1) mid-shot
+    const lightTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 0 }); // CMD.LIGHT
+      api.stepTicks(7, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(lightTel.hero?.moveName).toContain('zz_bow');
+    expect(lightTel.weaponTipPos).not.toBeNull();
+    expect(lightTel.drawCalls).toBeLessThanOrEqual(50);
+    expect(lightTel.triangles).toBeLessThanOrEqual(150000);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'caitlyn-02-light-attack.png') });
+
+    // Q Skill: Piercing Arrow -> Spell1 (Piltover Peacemaker crouched shot)
+    const qTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(30, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 3 }); // CMD.SKILL_Q
+      api.stepTicks(30, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(qTel.hero?.moveName).toBe('zz_bow_pierce');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'caitlyn-03-skill-q-spell1.png') });
+
+    // E Skill: Wind Leap -> Spell3 (90 Caliber Net backward recoil vault)
+    const eTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 4 }); // CMD.SKILL_E
+      api.stepTicks(12, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(eTel.hero?.moveName).toBe('zz_bow_leap');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'caitlyn-04-skill-e-spell3.png') });
+
+    // R Skill: Nature Barrage -> Spell4 (Ace in the Hole kneeling sniper shot)
+    const rTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(40, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 5 }); // CMD.SKILL_R
+      api.stepTicks(24, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(rTel.hero?.moveName).toBe('zz_bow_barrage');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'caitlyn-05-skill-r-spell4.png') });
+
+    // Mobile landscape 844x390 (?touch=1) with Caitlyn
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?map=sunken_vault&models=league&touch=1');
+    await waitForRiftide(page);
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('z_archer');
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(6);
+      api.renderNow();
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'caitlyn-06-mobile-844x390.png') });
+
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Sentinel Riven Swordsman: optimized GLB model, sword attacks & skill animations', async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=sunken_vault&models=league');
+    await waitForRiftide(page);
+
+    // Select player (Swordsman -> Sentinel Riven) in torch-lit open space
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(4, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+    });
+    // Zoom camera closer to inspect silhouette, normals, Sentinel greatsword & shading
+    await page.mouse.move(640, 360);
+    for (let i = 0; i < 16; i++) {
+      await page.mouse.wheel(0, -180);
+    }
+    await page.waitForTimeout(250);
+    await page.evaluate(() => window.__riftide!.renderNow());
+    await page.screenshot({ path: path.join(SHOT_DIR, 'riven-01-idle.png') });
+
+    // Light attack 1 (Attack1 horizontal greatsword slash)
+    const lightTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 0 }); // CMD.LIGHT
+      api.stepTicks(7, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(lightTel.hero?.moveName).toContain('light_');
+    expect(lightTel.weaponTipPos).not.toBeNull();
+    expect(lightTel.drawCalls).toBeLessThanOrEqual(50);
+    expect(lightTel.triangles).toBeLessThanOrEqual(150000);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'riven-02-light-attack.png') });
+
+    // Q Skill: Leaping Strike (gap_closer -> Spell1C front-flip leaping sword slam!)
+    const qTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(30, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 3 }); // CMD.SKILL_Q
+      api.stepTicks(14, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(qTel.hero?.moveName).toBe('gap_closer');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'riven-03-skill-q-spell1c.png') });
+
+    // E Skill: Sovereign Judgement (zzz_sw_judgement -> Spell2 Ki Burst shockwave). The no-block kit retired
+    // guard_break; tests/epics3_4.spec.ts holds the sim to the same move.
+    const eTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(35, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 4 }); // CMD.SKILL_E
+      api.stepTicks(18, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(eTel.hero?.moveName).toBe('zzz_sw_judgement');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'riven-04-skill-e-spell2.png') });
+
+    // R Skill: Whirling Blade (spinning_attack -> Whirling Broken Wings spin!)
+    const rTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(40, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 5 }); // CMD.SKILL_R
+      api.stepTicks(28, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(rTel.hero?.moveName).toBe('spinning_attack');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'riven-05-skill-r-whirling.png') });
+
+    // Mobile landscape 844x390 (?touch=1) with Sentinel Riven
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?map=sunken_vault&models=league&touch=1');
+    await waitForRiftide(page);
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.teleportHero(3.2, 14.6);
+      api.stepTicks(6);
+      api.renderNow();
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'riven-06-mobile-844x390.png') });
+
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test("Summoner's Rift + 30 Structures + Colliders: Mid Lane, Bases, Physics, Overview & Mobile", async ({
+    page,
+  }) => {
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/?map=summoners_rift&models=league');
+    await waitForRiftide(page);
+
+    // 1. Mid Lane spawn & Order Mid Outer Turret view
+    const midTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.teleportHero(-15.0, 12.0);
+      api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(midTel.roomName).toBe('Mid Lane');
+    expect(midTel.hero).not.toBeNull();
+    console.log(
+      `[SR Default Mid] drawCalls=${midTel.drawCalls} tris=${midTel.triangles} heroY=${midTel.hero?.y.toFixed(2)}`
+    );
+    await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-01-midlane-1920x1080.png') });
+
+    // 1b. REAL COLLIDER TEST 1: Walk straight toward Order Mid Outer Turret (-20.202, 13.052, r=1.60)
+    // Sample every 4 ticks: hero MUST hit the boundary (~1.95m) and NEVER penetrate inside r=1.60+0.35=1.95m!
+    const turretCol = await page.evaluate(() => {
+      const api = window.__riftide!;
+      const tx = -20.202;
+      const tz = 13.052;
+      api.teleportHero(-15.5, 11.2);
+      const dx = tx - -15.5;
+      const dz = tz - 11.2;
+      const len = Math.hypot(dx, dz);
+      let minDist = Infinity;
+      for (let t = 0; t < 30; t++) {
+        api.stepTicks(4, { moveX: dx / len, moveZ: dz / len, aimYaw: Math.atan2(dx, dz), cmdMask: 0 });
+        const h = api.getTelemetry().hero!;
+        const d = Math.hypot(h.x - tx, h.z - tz);
+        if (d < minDist) minDist = d;
+      }
+      const h = api.getTelemetry().hero!;
+      return { x: h.x, z: h.z, minDist };
+    });
+    console.log(`[Collider Turret] minDist=${turretCol.minDist.toFixed(2)}m final=(${turretCol.x.toFixed(2)}, ${turretCol.z.toFixed(2)})`);
+    expect(turretCol.minDist).toBeGreaterThanOrEqual(1.90);
+    expect(turretCol.minDist).toBeLessThan(2.35);
+
+    // 1c. REAL COLLIDER TEST 2: Sprint straight into Mid-River Jungle Rock Wall (solid cliff wall!)
+    const wallCol = await page.evaluate(() => {
+      const api = window.__riftide!;
+      // Stand at open Mid Lane (-12, 6) and sprint straight West into the Order Mid-River cliff wall (x ~ -18..-22)
+      api.teleportHero(-12.0, 6.0);
+      api.stepTicks(140, { moveX: -1.0, moveZ: 0.0, aimYaw: -Math.PI * 0.5, cmdMask: 0 });
+      const h = api.getTelemetry().hero!;
+      return { x: h.x, z: h.z };
+    });
+    console.log(`[Collider Jungle Wall] hero stopped at (${wallCol.x.toFixed(2)}, ${wallCol.z.toFixed(2)})`);
+    // Free sprint for 140 ticks (~2.33s @ ~5.5m/s) would travel >12m to x < -24m if wall were missing!
+    expect(wallCol.x).toBeGreaterThan(-21.5);
+
+    // 2. Order (Blue) Base: Nexus + Nexus Turrets + Inhibitors filling all terrain sockets!
+    const orderBaseTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.teleportHero(-65.0, 65.0);
+      api.stepTicks(30, { moveX: 0, moveZ: 0, aimYaw: -Math.PI * 0.75, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(orderBaseTel.roomName).toBe('Order Base');
+    expect(orderBaseTel.hero!.y).toBeGreaterThan(0.3);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-02-order-base-structures.png') });
+
+    // 2b. REAL COLLIDER TEST 3: Walk straight into Order Nexus (-75.998, 74.555, r=4.15)
+    const nexusCol = await page.evaluate(() => {
+      const api = window.__riftide!;
+      const nx = -75.998;
+      const nz = 74.555;
+      api.teleportHero(-68.0, 67.0);
+      const dx = nx - -68.0;
+      const dz = nz - 67.0;
+      const len = Math.hypot(dx, dz);
+      let minDist = Infinity;
+      for (let t = 0; t < 30; t++) {
+        api.stepTicks(4, { moveX: dx / len, moveZ: dz / len, aimYaw: Math.atan2(dx, dz), cmdMask: 0 });
+        const h = api.getTelemetry().hero!;
+        const d = Math.hypot(h.x - nx, h.z - nz);
+        if (d < minDist) minDist = d;
+      }
+      const h = api.getTelemetry().hero!;
+      return { x: h.x, z: h.z, minDist };
+    });
+    console.log(`[Collider Nexus] minDist=${nexusCol.minDist.toFixed(2)}m final=(${nexusCol.x.toFixed(2)}, ${nexusCol.z.toFixed(2)})`);
+    expect(nexusCol.minDist).toBeGreaterThanOrEqual(4.45);
+    expect(nexusCol.minDist).toBeLessThan(4.95);
+
+    // 3. Chaos (Red) Base: Chaos Nexus + Nexus Turrets + Inhibitors
+    const chaosBaseTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.teleportHero(65.0, -65.0);
+      api.stepTicks(30, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(chaosBaseTel.roomName).toBe('Chaos Base');
+    expect(chaosBaseTel.hero!.y).toBeGreaterThan(0.3);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-03-chaos-base-structures.png') });
+
+    // 4. Baron Pit (-30, -36) with Caitlyn Ranger (verify recessed river ground_mesh Y < -1.0m!)
+    const baronTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('z_archer');
+      api.setManualStep(true);
+      api.teleportHero(-30.0, -36.0);
+      api.stepTicks(35, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(baronTel.roomName).toBe('Baron Pit');
+    expect(baronTel.hero!.y).toBeLessThan(-1.0);
+
+    // 5. Debug Colliders overlay (?debug=colliders) in Mid Lane showing exact walls + Turret pillar rings
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.teleportHero(-16.0, 12.0);
+      api.setDebugColliders(true);
+      api.stepTicks(6);
+      api.renderNow();
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-04-colliders-debug.png') });
+
+    // 6. Full overhead Default Summoner's Rift Overview (colliders off)
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.setDebugColliders(false);
+      api.setCameraOverview(true);
+      api.renderNow();
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-05-overview.png') });
+
+    // 7. Mobile landscape 844x390 (?touch=1) on Summoner's Rift
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?map=summoners_rift&models=league&touch=1');
+    await waitForRiftide(page);
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.stepTicks(6);
+      api.renderNow();
+    });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'sr-default-06-mobile-844x390.png') });
+
+    // 8. Top-center MAP dropdown + Hero Model Pack switch: Summoner's Rift + League -> Citadel Grounds + Base Heroes
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=summoners_rift&models=league');
+    await waitForRiftide(page);
+    await expect(page.locator('.map-dropdown-select')).toHaveValue('summoners_rift');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'picker-01-league-sr.png') });
+
+    // Switch map to Citadel Grounds via MAP dropdown & Hero Model Pack to Base Heroes, then launch into dungeon
+    await page.selectOption('.map-dropdown-select', 'citadel_grounds');
+    await expect(page.locator('.map-dropdown-select')).toHaveValue('citadel_grounds');
+    await page.evaluate(() => window.__riftide!.setHeroModelPack('base'));
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'picker-02-base-dungeon.png') });
+
+    await page.click('.class-card[data-class-id="player"]');
+    await page.click('#dive-quick-btn');
+    const switchedTel = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      api.renderNow();
+      return api.getTelemetry();
+    });
+    expect(switchedTel.phase).toBe('playing');
+    expect(switchedTel.roomName).not.toBe('Mid Lane');
 
     expect(tracker.errors).toEqual([]);
   });

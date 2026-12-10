@@ -83,6 +83,28 @@ export const MAP_DEFS: MapDef[] = [
     description: 'The paced variant of Rupture Valley: 24 private switchback Spawn Pockets (each with its own guard and cache) open onto Muster Lanes, so no rival can reach your spawn in under ~25 s and you can loot your home pocket before anyone arrives. Docs: docs/maps/rupture_reaches.md.',
     allowBotFill: true,
   },
+  {
+    id: 'citadel_grounds_2',
+    name: 'The Drowned Parish',
+    subtitle: 'Death\'s Door Hollow Kit · 5 Squads of 3',
+    tierLabel: 'T2–T3 · Flooded Causeways',
+    recommendedGear: 'Charter / Foundry',
+    extractNote: '3 Rifts · 5 Moored Landings',
+    description: 'Flooded timber causeways, ivy-draped courtyards, and five colour-flagged squad landings circling the Bellwarden\'s drowned nave.',
+    verifiedRaiderRequired: false,
+    allowBotFill: true,
+  },
+  {
+    id: 'summoners_rift',
+    name: "Summoner's Rift",
+    subtitle: 'Full 3D Lane Arena · 30 Structures',
+    tierLabel: 'T1–T3 · Classic 3-Lane PvPvE',
+    recommendedGear: 'Any (Open Entry)',
+    extractNote: '3 Rifts · Turrets, Inhibitors & Nexuses',
+    description: 'Classic three-lane battlefield with terrain heightfield, river crossing, jungle camps, and 30 collidable lane structures.',
+    verifiedRaiderRequired: false,
+    allowBotFill: true,
+  },
 ];
 
 export function playerClassToServer(cid: PlayerClassId): ServerClassId {

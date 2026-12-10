@@ -237,7 +237,9 @@ export class OnlineLobbyPanel {
 
     this.mapSelect = el('select', 'online-select');
     [
+      { id: 'summoners_rift', label: "Summoner's Rift" },
       { id: 'citadel_grounds', label: 'Citadel Grounds' },
+      { id: 'citadel_grounds_2', label: 'The Drowned Parish' },
       { id: 'sunken_vault', label: 'Sunken Vault' },
       { id: 'rupture_camp', label: 'Rupture Camp' },
     ].forEach((m) => {

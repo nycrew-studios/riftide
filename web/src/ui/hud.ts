@@ -21,7 +21,6 @@ import { LootDrawer } from './lootDrawer';
 import { OnlineLobbyPanel, type OnlinePanelActions } from './onlinePanel';
 import type { OnlineLobbyState } from '../sim/onlineClient';
 import type {
-  MapId,
   MetaBackend,
   MetaTabId,
   RaidSettlementReport,
@@ -36,6 +35,8 @@ import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
 import { OnboardingStrip } from './onboardingStrip';
 import { mountFeedbackModal, type FeedbackModalController } from './feedbackModal';
+import type { HeroModelPack } from '../actors/gltfActors';
+import { getMapTitle, type MapId } from '../world/mapSwitcher';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -63,11 +64,14 @@ export interface HudActions {
   onMergeBagSlot?: (fromSlot: number, toSlot: number, count: number) => void;
   onSortBag?: () => void;
   onCloseChest: () => void;
+  onMapChange?: (mapId: MapId) => void;
+  onModelPackChange?: (pack: HeroModelPack) => void;
+  initialMapId?: MapId;
+  initialModelPack?: HeroModelPack;
   online?: OnlinePanelActions;
   defaultServerUrl?: string;
   autoOpenOnline?: boolean;
   metaBackend?: MetaBackend;
-  onMapChange?: (mapId: MapId) => void;
   onQuickDive?: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
   onToggleColliders?: () => void;
   onOpenMetaTab?: (tab: MetaTabId) => void;
@@ -79,6 +83,8 @@ export interface HudState {
   paused: boolean;
   muted: boolean;
   classId: PlayerClassId;
+  mapId?: MapId;
+  modelPack?: HeroModelPack;
   botConfig?: BotRaidConfig;
   players?: PlayerRosterEntry[];
   hero: ActorSnapshot | null;
@@ -132,6 +138,12 @@ export class RaidHud {
 
   // Screens
   private readonly pickerScreen: HTMLElement;
+  private readonly pickerEyebrow: HTMLElement | null = null;
+  private readonly classModelTags: Partial<Record<PlayerClassId, HTMLElement>> = {};
+  private readonly mapButtons: Array<{ id: MapId; btn: HTMLButtonElement }> = [];
+  private readonly modelPackButtons: Array<{ pack: HeroModelPack; btn: HTMLButtonElement }> = [];
+  private activeMapId: MapId;
+  private activeModelPack: HeroModelPack;
   private readonly pauseScreen: HTMLElement;
   private readonly pauseMuteBtn: HTMLButtonElement;
   private readonly outcomeScreen: HTMLElement;
@@ -210,6 +222,8 @@ export class RaidHud {
     this.input = input;
     this.actions = actions;
     this.metaBackend = actions.metaBackend ?? null;
+    this.activeMapId = actions.initialMapId ?? 'citadel_grounds';
+    this.activeModelPack = actions.initialModelPack ?? 'league';
 
     if (this.metaBackend) {
       this.metaShell = new MetaHubShell(this.root, this.metaBackend, {
@@ -235,17 +249,19 @@ export class RaidHud {
       this.pickerScreen = el('div', 'screen show', '');
       this.pickerScreen.id = 'picker-screen';
       const pickerCard = el('div', 'modal-card picker-card');
+      this.pickerEyebrow = el('div', 'eyebrow', `${getMapTitle(this.activeMapId)} · EXTRACTION SLICE`);
       pickerCard.append(
-        el('div', 'eyebrow', 'THE SUNKEN VAULT · EXTRACTION SLICE'),
+        this.pickerEyebrow,
         el('h1', 'brand-title', 'RIFTIDE'),
         el(
           'p',
           'subtitle',
-          'Choose your class. Armor boosts your stats while your look stays true for future Skins — only your weapon visibly changes. Battle monsters and rival bot raiders, then tear an extraction rift.'
+          'Choose your arena, hero models, and class. Battle monsters and rival bot raiders, then tear an extraction rift.'
         )
       );
 
       const grid = el('div', 'class-grid');
+      const modelTags: Partial<Record<PlayerClassId, HTMLElement>> = {};
       (['player', 'z_archer', 'wizard'] as PlayerClassId[]).forEach((cid, i) => {
         const meta = CLASS_META[cid];
         const card = el('button', 'class-card');
@@ -259,10 +275,71 @@ export class RaidHud {
           <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
           <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
         `;
+        const tag = el('div', 'class-sub', '');
+        tag.dataset.modelTag = cid;
+        card.append(tag);
+        modelTags[cid] = tag;
         card.addEventListener('click', () => this.actions.onSelectClass(cid));
         grid.append(card);
       });
+      this.classModelTags = modelTags;
       pickerCard.append(grid);
+
+      // Map & Character Model Pack selector bar
+      const arenaModelBar = el('div', 'bot-config-bar');
+      arenaModelBar.id = 'arena-model-bar';
+
+      const mapWrap = el('div', 'bot-group');
+      mapWrap.append(el('span', 'bot-group-lbl', 'Map'));
+      const mapRow = el('div', 'bot-pill-row');
+      const MAP_OPTIONS: Array<{ id: MapId; text: string }> = [
+        { id: 'summoners_rift', text: "Summoner's Rift" },
+        { id: 'citadel_grounds', text: 'Citadel Grounds' },
+        { id: 'citadel_grounds_2', text: 'The Drowned Parish' },
+        { id: 'sunken_vault', text: 'Sunken Vault' },
+        { id: 'rupture_camp', text: 'Rupture Camp' },
+      ];
+      for (const opt of MAP_OPTIONS) {
+        const b = el('button', 'pill-btn bot-opt-btn', opt.text);
+        b.type = 'button';
+        b.dataset.mapOption = opt.id;
+        b.addEventListener('click', () => {
+          if (this.activeMapId === opt.id) return;
+          this.activeMapId = opt.id;
+          this.syncArenaModelButtons();
+          this.actions.onMapChange?.(opt.id);
+        });
+        this.mapButtons.push({ id: opt.id, btn: b });
+        mapRow.append(b);
+      }
+      mapWrap.append(mapRow);
+      arenaModelBar.append(mapWrap);
+
+      const modelWrap = el('div', 'bot-group');
+      modelWrap.append(el('span', 'bot-group-lbl', 'Models'));
+      const modelRow = el('div', 'bot-pill-row');
+      const MODEL_OPTIONS: Array<{ pack: HeroModelPack; text: string }> = [
+        { pack: 'league', text: 'League (Riven · Caitlyn · Veigar)' },
+        { pack: 'base', text: 'Base Heroes (3 Original)' },
+      ];
+      for (const opt of MODEL_OPTIONS) {
+        const b = el('button', 'pill-btn bot-opt-btn', opt.text);
+        b.type = 'button';
+        b.dataset.modelPack = opt.pack;
+        b.addEventListener('click', () => {
+          if (this.activeModelPack === opt.pack) return;
+          this.activeModelPack = opt.pack;
+          this.syncArenaModelButtons();
+          this.actions.onModelPackChange?.(opt.pack);
+        });
+        this.modelPackButtons.push({ pack: opt.pack, btn: b });
+        modelRow.append(b);
+      }
+      modelWrap.append(modelRow);
+      arenaModelBar.append(modelWrap);
+
+      this.syncArenaModelButtons();
+      pickerCard.append(arenaModelBar);
 
       const botBar = el('div', 'bot-config-bar');
       const addBotGroup = (
@@ -769,6 +846,28 @@ export class RaidHud {
     pad.addEventListener('pointercancel', end);
   }
 
+  private syncArenaModelButtons(): void {
+    if (this.pickerEyebrow) {
+      setText(this.pickerEyebrow, `${getMapTitle(this.activeMapId)} · EXTRACTION SLICE`);
+    }
+    for (const item of this.mapButtons) {
+      item.btn.classList.toggle('active', item.id === this.activeMapId);
+    }
+    for (const item of this.modelPackButtons) {
+      item.btn.classList.toggle('active', item.pack === this.activeModelPack);
+    }
+    const isLeague = this.activeModelPack === 'league';
+    if (this.classModelTags.player) {
+      setText(this.classModelTags.player, isLeague ? 'Model: Sentinel Riven (LoL)' : 'Model: Base Knight (Original)');
+    }
+    if (this.classModelTags.z_archer) {
+      setText(this.classModelTags.z_archer, isLeague ? 'Model: Caitlyn (LoL)' : 'Model: Base Ranger (Original)');
+    }
+    if (this.classModelTags.wizard) {
+      setText(this.classModelTags.wizard, isLeague ? 'Model: Final Boss Veigar (LoL)' : 'Model: Base Mage (Original)');
+    }
+  }
+
   private syncBotConfigButtons(): void {
     for (const item of this.botConfigButtons) {
       const active =
@@ -786,6 +885,14 @@ export class RaidHud {
 
   render(s: HudState): void {
     this.lastClassId = s.classId;
+    if (s.mapId && s.mapId !== this.activeMapId) {
+      this.activeMapId = s.mapId;
+      this.syncArenaModelButtons();
+    }
+    if (s.modelPack && s.modelPack !== this.activeModelPack) {
+      this.activeModelPack = s.modelPack;
+      this.syncArenaModelButtons();
+    }
     if (s.botConfig) {
       const changed =
         s.botConfig.allyCount !== this.botConfig.allyCount ||

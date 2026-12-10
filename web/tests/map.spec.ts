@@ -11,6 +11,7 @@ describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
   for (const mapName of [
     'sunken_vault',
     'citadel_grounds',
+    'citadel_grounds_2',
     'rupture_camp',
     'rupture_valley',
     'obsidian_citadel',

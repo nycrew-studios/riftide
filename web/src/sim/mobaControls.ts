@@ -74,14 +74,17 @@ export function yawToward(dx: number, dz: number, fallback: number): number {
   return Math.atan2(-dx, -dz);
 }
 
+/**
+ * An enemy that can still be hit: standing, or downed (health 0 but not KO'd: its bleed pool is what a hit drains,
+ * and emptying it finishes the player, so it must stay clickable).
+ */
 function isLiveHostile(actor: ActorSnapshot, heroId: number, heroTeam: number): boolean {
-  return (
-    actor.id !== heroId &&
-    actor.active &&
-    !actor.ko &&
-    actor.hp > 0 &&
-    actor.team !== heroTeam
-  );
+  return actor.id !== heroId && actor.active && !actor.ko && actor.team !== heroTeam;
+}
+
+/** Downed (crawling, bleeding out): hittable, but an automatic pick prefers anyone still standing. */
+function isDownedActor(actor: ActorSnapshot): boolean {
+  return !actor.ko && actor.hp <= 0;
 }
 
 /**
@@ -272,7 +275,7 @@ export class MobaController {
     let bestDist = Infinity;
     for (const a of ctx.actors) {
       if (!isLiveHostile(a, ctx.hero.id, ctx.heroTeam)) continue;
-      const d = Math.hypot(a.x - ctx.hero.x, a.z - ctx.hero.z);
+      const d = Math.hypot(a.x - ctx.hero.x, a.z - ctx.hero.z) + (isDownedActor(a) ? 1e6 : 0);
       if (d < bestDist) {
         nearest = a;
         bestDist = d;
@@ -367,7 +370,8 @@ export class MobaController {
       if (!isLiveHostile(a, ctx.hero.id, ctx.heroTeam)) continue;
       const fromHero = Math.hypot(a.x - ctx.hero.x, a.z - ctx.hero.z);
       if (fromHero > baseRange + getActorTargetPadding(a)) continue;
-      const dist = Math.hypot(a.x - x, a.z - z);
+      // a downed enemy only when nobody standing is in range (clicking it still picks it, via pickHostileAt)
+      const dist = Math.hypot(a.x - x, a.z - z) + (isDownedActor(a) ? 1e6 : 0);
       if (dist < bestDist && this.hasClearShot(ctx, a)) {
         best = a;
         bestDist = dist;

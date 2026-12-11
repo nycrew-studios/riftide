@@ -171,6 +171,11 @@ const char *drop_detail_name(int detail) {
 	return (detail >= DROP_EXPIRED && detail <= DROP_FULL_HEALTH) ? kDropDetailNames[detail] : "";
 }
 
+const char *regen_end_name(int detail) {
+	static const char *const kNames[] = {"done", "downed", "replaced"}; // RegenEnd (SPEC-0002)
+	return (detail >= REGEN_DONE && detail <= REGEN_REPLACED) ? kNames[detail] : "";
+}
+
 const char *leash_detail_name(int detail) {
 	return (detail >= LEASH_LOST_SIGHT && detail <= LEASH_RADIUS) ? kLeashDetailNames[detail] : "";
 }

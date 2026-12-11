@@ -23,7 +23,7 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   KO: { channels: ['vfx', 'float', 'sound', 'banner'] },
   BLOCKED: { channels: ['vfx', 'float', 'sound'] },
   GUARD_BREAK: { channels: ['vfx', 'float', 'sound'] },
-  HEAL: { channels: ['float'] },
+  HEAL: { channels: ['float', 'sound', 'vfx'] }, // SPEC-0002: a drink's commit adds the glow chime and the motes
   PHASE: { silent: 'TODO(SPEC-0003): boss phase change has no sting or banner' },
   HAZARD: { silent: 'TODO(SPEC-0003): hazard spawn shown only by the per-frame hazard sync, no cue' },
   HAZARD_BURST: { channels: ['vfx', 'sound'] },
@@ -54,6 +54,7 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
   SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
+  REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero
 };
 
 /**
@@ -92,4 +93,5 @@ export const UNFORWARDED_EVENTS: Record<string, string> = {
   SIGIL_PULSE: 'sigils, unused on current maps',
   DOOR: 'TODO(SPEC-0003): doors have no open/close cue',
   GROUND_RESCUE: 'a fall rescue needs no cue',
+  REGEN_END: "SPEC-0002: the HP bars read the regen from the actor snapshot (regenHp, regenTicks); its end needs no cue",
 };

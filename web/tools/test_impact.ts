@@ -129,7 +129,8 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'web/tools/generate_sfx.py' ||
     f.startsWith('web/public/sfx/') ||
     f === 'web/tests/audio.spec.ts' ||
-    f === 'web/tests/combatSfx.spec.ts'
+    f === 'web/tests/combatSfx.spec.ts' ||
+    f === 'web/tests/drinkFeedback.spec.ts'
   ) {
     return 'audio-sfx';
   }
@@ -296,6 +297,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.typecheckWeb = true;
     pureTests.add(PURE_TESTS.audio);
     pureTests.add(PURE_TESTS.combatSfx);
+    pureTests.add(PURE_TESTS.drinkFeedback);
     pureTests.add(PURE_TESTS.playtestFixes);
     if (fullInfra || files.includes('web/tools/generate_sfx.py')) {
       plan.generateSfx = true;
@@ -397,7 +399,8 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     // Every orphan pure suite runs here: sim, poses data and web config all feed these specs. Keeps
     // web/package.json and vitest.config.ts changes from skipping them.
     const SIM_AND_CONFIG_PURE = [
-      PURE_TESTS.actorInterpolator, PURE_TESTS.animBlend, PURE_TESTS.combatSfx, PURE_TESTS.fullMap, PURE_TESTS.hollow,
+      PURE_TESTS.actorInterpolator, PURE_TESTS.animBlend, PURE_TESTS.combatSfx, PURE_TESTS.drinkFeedback, PURE_TESTS.fullMap,
+      PURE_TESTS.hollow,
       PURE_TESTS.mobaControls, PURE_TESTS.onlineClientSession, PURE_TESTS.playtestFixes, PURE_TESTS.spectate,
     ];
     for (const t of SIM_AND_CONFIG_PURE) pureTests.add(t);

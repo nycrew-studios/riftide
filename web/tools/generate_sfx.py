@@ -636,6 +636,57 @@ def synth_potion_drink() -> List[float]:
     return master_dungeon(out, gain=0.72, wet=0.15, lpf_hz=4600.0)
 
 
+# SPEC-0002 feel matrix: the drink's commit chime, the interrupted drink's glass clink, the regen's quiet pulse.
+def synth_potion_glow() -> List[float]:
+    dur = 0.62
+    n = int(dur * SR)
+    bell = [0.0] * n
+    for idx, (off, freq, amp) in enumerate(((0.0, D4 * 2.0, 0.40), (0.045, A4 * 2.0, 0.34), (0.095, F4 * 4.0, 0.22))):
+        ks = karplus_strong(int((dur - off) * SR), freq, 431 + idx, damping=0.998, brightness=0.30, excite_cutoff=2600.0)
+        for j in range(len(ks)):
+            ks[j] *= env_exp(j / SR, 0.022, 0.34)
+        add_at(bell, ks, off, amp)
+    bell = norm_peak(biquad_lowpass(bell, 3400.0, 0.707), 1.0)
+    air = bp_pink(n, 433, 5200.0, 0.8)
+    out = [0.0] * n
+    for i in range(n):
+        t = i / SR
+        out[i] = bell[i] * 0.8 + air[i] * env_exp(t, 0.06, 0.18) * 0.08
+    return master_dungeon(out, gain=0.6, wet=0.28, lpf_hz=6200.0)
+
+
+def synth_potion_clink() -> List[float]:
+    dur = 0.2
+    n = int(dur * SR)
+    glass = [0.0] * n
+    for idx, (off, freq, amp) in enumerate(((0.0, 2380.0, 0.5), (0.012, 3170.0, 0.36))):
+        ks = karplus_strong(int((dur - off) * SR), freq, 437 + idx, damping=0.996, brightness=0.62, excite_cutoff=7000.0)
+        for j in range(len(ks)):
+            ks[j] *= env_exp(j / SR, 0.0008, 0.06)
+        add_at(glass, ks, off, amp)
+    tick = bp_pink(n, 439, 4200.0, 1.4)
+    out = [0.0] * n
+    for i in range(n):
+        t = i / SR
+        out[i] = glass[i] + tick[i] * env_exp(t, 0.0004, 0.004) * 0.4
+    return master_dungeon(norm_peak(out, 1.0), gain=0.55, wet=0.14, lpf_hz=9000.0)
+
+
+def synth_regen_shimmer() -> List[float]:
+    dur = 0.7
+    n = int(dur * SR)
+    out = [0.0] * n
+    ph1 = ph2 = 0.0
+    for i in range(n):
+        t = i / SR
+        ph1 += 2.0 * math.pi * D4 / SR
+        ph2 += 2.0 * math.pi * (A4 * 1.003) / SR
+        swell = math.sin(math.pi * min(1.0, t / dur)) ** 2
+        trem = 0.75 + 0.25 * math.sin(2.0 * math.pi * 5.0 * t)
+        out[i] = (math.sin(ph1) * 0.5 + math.sin(ph2) * 0.35) * swell * trem
+    return master_dungeon(out, gain=0.32, wet=0.3, lpf_hz=3000.0)
+
+
 def synth_tear_channel() -> List[float]:
     dur = 0.40
     n = int(dur * SR)
@@ -819,6 +870,9 @@ CUES: dict[str, Callable[[], List[float]]] = {
     "chest_open": synth_chest_open,
     "loot_equip": synth_loot_equip,
     "potion_drink": synth_potion_drink,
+    "potion_glow": synth_potion_glow,
+    "potion_clink": synth_potion_clink,
+    "regen_shimmer": synth_regen_shimmer,
     "tear_channel": synth_tear_channel,
     "tear_open": synth_tear_open,
     "extract_success": synth_extract_success,

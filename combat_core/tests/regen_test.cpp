@@ -387,3 +387,28 @@ TEST(Regen, HealTicksWithoutABeltIsRefused) {
 	too_long["heal"]["ticks"] = kMaxRegenTicks + 1;
 	EXPECT_FALSE(load_moves_json(d, too_long.dump(), err));
 }
+
+// AC-7: the corpus's regen replay (replays/r16_regen_drink.json, which wasm/verify_determinism.mjs runs native vs
+// WASM) keeps its committed checksum: the drink, the regen ticks, the replace and the end, as committed.
+TEST(Regen, AC7_TheRegenReplayKeepsItsChecksum) {
+	Script s;
+	std::string err;
+	ASSERT_TRUE(parse_script(read_text(repo_dir::repo() + "/replays/r16_regen_drink.json"), s, err)) << err;
+	World w;
+	ASSERT_TRUE(load_real_poses(w, err)) << err;
+	ASSERT_TRUE(spawn_script(w, s, err)) << err;
+	std::vector<Event> ev;
+	while (w.tick() < s.ticks) {
+		apply_script_tick(w, s, w.tick() + 1);
+		ASSERT_TRUE(w.step());
+		for (const Event &e : w.drain_events()) {
+			ev.push_back(e);
+		}
+	}
+	const std::vector<Event> ends = of_type(ev, EV_REGEN_END);
+	ASSERT_EQ(ends.size(), 2u);
+	EXPECT_EQ(ends[0].detail, REGEN_REPLACED);
+	EXPECT_EQ(ends[1].detail, REGEN_DONE);
+	EXPECT_EQ(count(ev, EV_HEAL, P), 2);
+	EXPECT_EQ(checksum_hex(w.checksum()), s.expect_checksum);
+}

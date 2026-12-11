@@ -255,6 +255,7 @@ const char *event_name(int type);
 const char *hit_detail_name(int detail);
 const char *drop_detail_name(int detail);
 const char *leash_detail_name(int detail);
+const char *regen_end_name(int detail); // SPEC-0002: RegenEnd's names (done, downed, replaced)
 const char *descent_outcome_name(int outcome);
 const char *spawn_refusal_name(int refusal);
 const char *item_refusal_name(int refusal);

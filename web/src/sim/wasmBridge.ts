@@ -444,6 +444,8 @@ class WasmSimBridge implements SimBridge {
         walkSpeed: f32[o + 23],
         weaponRarity: f32[o + 24] | 0,
         gearRarityMax: f32[o + 25] | 0,
+        regenHp: f32[o + 26] | 0,
+        regenTicks: f32[o + 27] | 0,
       };
     }
     return out;

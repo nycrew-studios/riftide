@@ -61,7 +61,9 @@ test('client trace: down, revive and drink are presented with their causing even
       api.stepTicks(1, { cmdMask: 1 << CMD_TONIC });
       const drinkTick = tick();
       step(40);
-      return { a, b, r, downTick, reviveStart, revived, hpBefore, drinkTick, hpAfter: api.getTelemetry().hero!.hp };
+      const hpCommitted = api.getTelemetry().hero!.hp; // SPEC-0002: the drink committed, the regen just began
+      step(300);
+      return { a, b, r, downTick, reviveStart, revived, hpBefore, drinkTick, hpCommitted, hpAfter: api.getTelemetry().hero!.hp };
     },
     { CMD_LIGHT, CMD_TONIC, RAID_OP_REVIVE }
   );
@@ -102,10 +104,22 @@ test('client trace: down, revive and drink are presented with their causing even
   // No get-up clip on REVIVED: the hero's next clip change is the drink. TODO(SPEC-0001): a get-up clip.
   expect(heroClips.filter((e) => e.tick >= run.reviveStart + 299 && e.tick < run.drinkTick)).toEqual([]);
 
-  // drink_tonic: EV HEAL on frame 30 → the '+300' float, nothing else.
+  // drink_tonic (SPEC-0002): EV HEAL on frame 30 commits 300 over 5 s → the '+300' float, the glow chime and the
+  // green motes; the health then comes over the regen, not at once.
+  expect(run.hpCommitted - run.hpBefore, why).toBeLessThan(60);
   expect(run.hpAfter - run.hpBefore).toBe(300);
   const heal = causedBy(trace, 'HEAL').filter((e) => e.cause!.actor === run.a);
-  expect(heal.map((e) => `${e.kind}:${e.id}`)).toEqual(['float:+300']);
+  expect(heal.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['float:+300', 'sound:potion_glow', 'vfx:gear_swap_burst']);
+  // EV REGEN_TICK once a second of the regen (4 of them: the 5th second is its end): the ring and the hero's shimmer.
+  const regenTicks = causedBy(trace, 'REGEN_TICK').filter((e) => e.cause!.actor === run.a);
+  expect(ofKind(regenTicks, 'sound').map((e) => e.id)).toEqual(Array(4).fill('regen_shimmer'));
+  expect(ofKind(regenTicks, 'vfx').map((e) => e.id)).toEqual(Array(4).fill('shockwave_ring'));
+  // The HP bar's regen icon shows for the regen and hides at its end (AC-8's countdown pill).
+  const icon = ofKind(trace, 'hud', 'regen_icon');
+  const iconShown = icon.filter((e) => e.data?.value === 'shown');
+  expect(iconShown.length, why).toBe(1);
+  expect(iconShown[0].tick).toBe(heal[0].cause!.tick);
+  expect(icon.at(-1)?.data?.value ?? null).toBe(null);
   // The press is buffered behind the get-up (the reaction still runs), so the drink starts when control returns.
   const drinkStart = causedBy(trace, 'MOVE_START').filter((e) => e.cause!.actor === run.a && e.tick >= run.drinkTick);
   expect(drinkStart.length, why).toBeGreaterThan(0);

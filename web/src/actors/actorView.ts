@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REGEN_GREEN, regenGhost } from '../feedback/drinkFeedback';
 import type { ActorSnapshot, HeroInventoryInfo } from '../sim/types';
 import { CLASS_META, type PlayerClassId } from '../sim/types';
 import type { CanonicalRarityId } from '../shared/phase1Contract';
@@ -963,6 +964,22 @@ export class ActorViewManager {
         this.tmpScl.set(barW + 0.08, isBoss ? 1.35 : 1.0, 1);
         this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
         this.hpBackMesh.setMatrixAt(hpCount, this.tmpMat);
+
+        // SPEC-0002: a drinker's regen still to come, a pulsing green segment past the fill (allies and enemies read it)
+        const regen = regenGhost(actor.hp, actor.maxHp, actor.regenHp ?? 0).ghost;
+        if (regen > ratio + 0.003 && hpGhostCount < this.maxActors) {
+          const regenW = Math.max(0.02, barW * regen);
+          this.tmpPos.set(-(barW - regenW) * 0.5, 0, 0.002).applyQuaternion(camQuat);
+          this.tmpPos.x += rx;
+          this.tmpPos.y += barY;
+          this.tmpPos.z += rz;
+          this.tmpScl.set(regenW, barH, 1);
+          this.tmpMat.compose(this.tmpPos, camQuat, this.tmpScl);
+          this.hpGhostMesh.setMatrixAt(hpGhostCount, this.tmpMat);
+          this.tmpCol.set(REGEN_GREEN).multiplyScalar(0.75 + 0.25 * Math.sin(performance.now() * 0.006));
+          this.hpGhostMesh.setColorAt(hpGhostCount, this.tmpCol);
+          hpGhostCount++;
+        }
 
         // White-drain ghost bar (only pushed while draining -> 0 DC at rest, +1 DC during drain!)
         if (ghostRatio > ratio + 0.003 && hpGhostCount < this.maxActors) {

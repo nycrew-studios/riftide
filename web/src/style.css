@@ -134,6 +134,7 @@ canvas {
 }
 
 .bar-track {
+  position: relative;
   flex: 1;
   height: 9px;
   background: rgba(255, 255, 255, 0.09);
@@ -149,7 +150,51 @@ canvas {
 }
 
 .hp-fill {
+  position: relative;
+  z-index: 1;
   background: linear-gradient(90deg, #b8323e, #e86248);
+}
+
+/* SPEC-0002 (AC-8): the regen still to come, a shimmering green segment behind the HP fill */
+.hp-regen-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 0;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(125, 255, 178, 0.35), rgba(125, 255, 178, 0.75));
+}
+
+.hp-regen-ghost.active {
+  opacity: 1;
+  animation: regen-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes regen-shimmer {
+  0%,
+  100% {
+    filter: brightness(0.85);
+  }
+  50% {
+    filter: brightness(1.35);
+  }
+}
+
+.regen-pill {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 13px;
+  color: #08210f;
+  background: #7dffb2;
+  white-space: nowrap;
+}
+
+.regen-pill.hidden {
+  display: none;
 }
 
 .stam-fill {
@@ -424,6 +469,50 @@ canvas {
 
 .consumable-slot.on-cd {
   opacity: 0.55;
+}
+
+/* SPEC-0002: the drink's radial fill to its commit, and the red flash when it is interrupted (potion kept) */
+.consumable-slot.drinking::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(rgba(125, 255, 178, 0.38) calc(var(--drink, 0) * 360deg), transparent 0);
+}
+
+.consumable-slot.interrupted {
+  border-color: #ff4d4d;
+  animation: drink-interrupted 0.36s ease-out 3;
+}
+
+@keyframes drink-interrupted {
+  0% {
+    background: rgba(255, 77, 77, 0.55);
+  }
+  100% {
+    background: var(--panel);
+  }
+}
+
+.cb-flash {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(190, 40, 40, 0.92);
+  pointer-events: none;
+}
+
+.consumable-slot.interrupted .cb-flash {
+  display: block;
 }
 
 .cb-key {

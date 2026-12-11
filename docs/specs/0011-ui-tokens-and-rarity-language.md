@@ -81,8 +81,8 @@ Events: none.
 ## 8. Out of scope / open questions
 
 - [ ] T3's ◆ pip vs the ◇◆ lives pips: is the different position and size (pip top-left, lives along the bottom) enough, or should T3 change shape? **Pablo decides after a greyscale check.**
-- [ ] Final font choice. Big Shoulders Display (round 3) vs Cormorant SC (round 2) for the display face. **Pablo decides.**
-- [ ] Whether `aaaTheme.css` and `meta/themeRevamp.css` merge into `tokens.css` in this spec or in a follow-up cleanup. **Haran decides.**
+- [x] Final font choice: **Big Shoulders Display**, Barlow / Barlow Semi Condensed, Spectral italic (Pablo, 2026-12-11).
+- [ ] Whether `aaaTheme.css` and `meta/themeRevamp.css` merge into `tokens.css` in this spec or in a follow-up cleanup. The port plan puts it in Phase 8 (cleanup); Phase 0 only adds the new files. **Haran confirms.**
 - World-space rarity (loot beams, ground glow) is backlog #8, not this spec.
 
 ## 9. Changelog
@@ -91,3 +91,4 @@ Events: none.
 - 2026-12-11: Added the painted frame layer (`--pk-*` tokens, facet recipe, solid fills, AC-5) from round 2, after Pablo asked for the UI to match the low-poly painted art and then for solid fills instead of the cloudy texture.
 - 2026-12-11: Round 3 "Riftcut Ledger" replaces the painted frame layer: `--rc-*` tokens, thicker ink + hard shadow, paper reading surfaces and icon tiles, one shard banner per screen, state-coloured row titles, new type stack. Pablo asked for something more distinctive, after the principles of Supergiant-style menus.
 - 2026-12-11: Riftcut design 2 is the **decided** design. Kit paths now point at `riftcut-d2`. Added `.rc-topnav`, `.rc-action` and `.rc-raid` (smaller, see-through raid chrome that turns solid on hover; `prefers-contrast: more` makes it near-opaque). Port order is in [ui-riftcut-port-plan.md](../ui-riftcut-port-plan.md).
+- 2026-12-11: Fonts decided (Big Shoulders Display, Barlow, Spectral). Phase 0 of the port plan delivers AC-2, AC-4, AC-5 and AC-1 for the new kit files; AC-1 and AC-3 across all UI land in Phase 8.

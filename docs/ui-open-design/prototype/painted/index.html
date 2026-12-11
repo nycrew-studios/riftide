@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · Painted set</title>
+<meta name="description" content="Launcher for the painted rift-ink restyle of the Riftide UI: in-raid HUD, Guildhall lobby, inventory and the shared component kit.">
+<link rel="icon" href="../assets/emblem.webp">
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cormorant+SC:wght@600;700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="shared/paint.css">
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+  .od-nowrap  { white-space: nowrap; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+/* Launcher tokens (--launch-*) */
+:root {
+  --launch-max: 1240px;
+  --launch-gutter: clamp(16px, 4vw, 48px);
+  --launch-veil: linear-gradient(180deg, rgba(11, 13, 20, 0.72) 0%, rgba(11, 13, 20, 0.9) 45%, var(--pk-slate-0) 100%);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--pk-slate-0); }
+body { margin: 0; min-height: 100dvh; color: var(--pk-text); font-family: var(--pk-font-ui); font-size: var(--pk-fs-m); line-height: 1.55; background: var(--launch-veil), url("../assets/bg/guildhall.webp") center top / cover no-repeat fixed, var(--pk-slate-0); }
+h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+
+.launch { max-width: var(--launch-max); margin: 0 auto; padding: var(--pk-space-7) var(--launch-gutter) var(--pk-space-7); display: grid; gap: var(--pk-space-6); }
+
+/* Component: Masthead */
+.launch-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--pk-space-5); align-items: center; }
+.launch-head img { width: 96px; height: 96px; filter: var(--pk-ink-outline) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
+.launch-head__text { display: grid; gap: var(--pk-space-2); }
+.launch-lede { max-width: 64ch; color: var(--pk-text); }
+.launch-cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-3) var(--pk-space-5); }
+
+/* Component: FlowCard */
+.launch-flows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pk-space-5); align-items: start; }
+.launch-card { --pk-pad: 14px 18px 20px; display: grid; gap: var(--pk-space-3); align-content: start; }
+.launch-thumb { filter: var(--pk-ink-outline); }
+.launch-thumb img { display: block; width: 100%; height: auto; clip-path: polygon(12px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 4px 100%, 0 calc(100% - 4px), 0 12px); }
+.launch-card p { font-size: var(--pk-fs-s); color: var(--pk-text-dim); }
+.launch-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.launch-links .pk-btn { min-height: var(--pk-hit); }
+.launch-sub { font: 800 var(--pk-fs-label)/1.2 var(--pk-font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--pk-text-bronze); }
+.launch-k { font-family: var(--pk-font-num); font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+
+/* Component: KitCard + footer */
+.launch-kit { --pk-pad: 18px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--pk-space-4); align-items: center; }
+.launch-foot { display: flex; flex-wrap: wrap; gap: var(--pk-space-3) var(--pk-space-5); align-items: center; font-size: var(--pk-fs-s); color: var(--pk-text-dim); }
+.launch-foot a { color: var(--pk-gold); }
+.launch-foot a:focus-visible { outline: 2px solid var(--pk-bronze-hi); outline-offset: 2px; }
+
+@media (max-width: 980px) { .launch-flows { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .launch-head { grid-template-columns: minmax(0, 1fr); }
+  .launch-head img { width: 72px; height: 72px; }
+  .launch-kit { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></g></symbol>
+  </defs>
+</svg>
+
+<main class="launch">
+  <!-- Component: Masthead -->
+  <header class="launch-head pk-anim-slam">
+    <img src="../assets/emblem.webp" width="256" height="256" alt="">
+    <div class="launch-head__text">
+      <span class="pk-eyebrow pk-halo">Riftide · UI exploration · round 2</span>
+      <h1 class="pk-title pk-title--lg pk-anim-brush">Painted rift-ink</h1>
+      <p class="launch-lede pk-halo">The v1 layouts and flows, repainted to match the game: bronze-framed panels, inked outlines, painted portraits in medallions, and colour only where something happens.</p>
+      <div class="launch-cta">
+        <a class="pk-btn pk-btn--primary pk-btn--lg" href="lobby/index.html"><span class="pk-btn__label">Enter the Guildhall</span><span class="pk-btn__sub">Start the loop: prepare → dive → settle</span></a>
+        <a class="pk-btn pk-btn--secondary" href="shared/kit.html"><span class="pk-btn__row"><span>Open the kit</span><svg class="od-icon" aria-hidden="true"><use href="#i-arrow"/></svg></span></a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Component: FlowCards -->
+  <section class="launch-flows" aria-label="Flows">
+    <article class="pk-panel launch-card pk-anim-reveal" style="--i:0" aria-labelledby="fLobby">
+      <figure class="launch-thumb"><img src="../assets/bg/guildhall.webp" width="1600" height="900" alt="The Guildhall backdrop"></figure>
+      <h2 class="pk-title pk-title--sm" id="fLobby">Guildhall lobby</h2>
+      <p>Hero, loadout, expedition and one Dive. Settlement for Extracted or Fallen, plus Contracts, Sanctuary, Market and Merchants.</p>
+      <span class="launch-sub">Prepare &amp; dive</span>
+      <ul class="launch-links">
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=hero">Pick a hero</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=loadout">Loadout</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=map">Map &amp; queue</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=dive">Dive</a></li>
+      </ul>
+      <span class="launch-sub">Settlement</span>
+      <ul class="launch-links">
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=settlement&amp;result=extracted">Extracted</a></li>
+        <li><a class="pk-btn pk-btn--danger pk-btn--sm" href="lobby/index.html?step=settlement&amp;result=fallen">Fallen</a></li>
+      </ul>
+      <span class="launch-sub">Hub panels</span>
+      <ul class="launch-links">
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=contracts">Contracts</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=sanctuary">Sanctuary</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=market">Market</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=merchants">Merchants</a></li>
+      </ul>
+      <ul class="launch-links">
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=loadout&amp;vp=1280">At 1280×720</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="lobby/index.html?step=hero&amp;vp=touch">844×390 touch</a></li>
+      </ul>
+    </article>
+
+    <article class="pk-panel launch-card pk-anim-reveal" style="--i:1" aria-labelledby="fHud">
+      <figure class="launch-thumb"><img src="../context/style/raid-clean-sunken_vault-1920.jpg" width="1920" height="1080" alt="In-engine frame of the Sunken Vault with the HUD hidden"></figure>
+      <h2 class="pk-title pk-title--sm" id="fHud">In-raid HUD</h2>
+      <p>Edges-only HUD over the live frame: kit bar, 4-slot belt, bars, channel ring, pings, downed and extraction.</p>
+      <span class="launch-sub">Steps</span>
+      <ul class="launch-links">
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=deploy">Deploy</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=play">Play</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=refusal">Refusal</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=attack">Attacked</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=drink">Drink</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=ping">Ping</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=downed">Downed</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=extract">Extract</a></li>
+        <li><a class="pk-btn pk-btn--danger pk-btn--sm" href="hud/index.html?step=fallen">Fallen</a></li>
+      </ul>
+      <ul class="launch-links">
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=play&amp;vp=small">At 1280×720</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="hud/index.html?step=play&amp;vp=touch">844×390 touch</a></li>
+      </ul>
+    </article>
+
+    <article class="pk-panel launch-card pk-anim-reveal" style="--i:2" aria-labelledby="fInv">
+      <figure class="launch-thumb"><img src="../context/style/raid-clean-chest-1920.jpg" width="1920" height="1080" alt="In-engine frame of a vault room with an open chest"></figure>
+      <h2 class="pk-title pk-title--sm" id="fInv">Inventory</h2>
+      <p>Loot a chest mid-raid, the satchel on Tab, and the hub Vault &amp; Kit with the Safe Pocket.</p>
+      <span class="launch-sub">Journeys</span>
+      <ul class="launch-links">
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="inventory/index.html?from=hud">Loot a chest</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="inventory/index.html?from=hud&amp;view=pack">Satchel (Tab)</a></li>
+        <li><a class="pk-btn pk-btn--secondary pk-btn--sm" href="inventory/index.html?from=lobby">Vault &amp; Kit</a></li>
+      </ul>
+    </article>
+  </section>
+
+  <!-- Component: KitCard -->
+  <section class="pk-panel pk-panel--rift launch-kit" aria-labelledby="fKit">
+    <div class="launch-head__text">
+      <h2 class="pk-title pk-title--sm pk-title--rift" id="fKit">The painted kit</h2>
+      <p>Every shared component, state and tier: panels, buttons, medallions, item slots, abilities, bars, channel rings, tags, toasts and navigation, over a real frame and at 844×390.</p>
+    </div>
+    <a class="pk-btn pk-btn--secondary" href="shared/kit.html"><span class="pk-btn__row"><span>Living style sheet</span><svg class="od-icon" aria-hidden="true"><use href="#i-arrow"/></svg></span></a>
+  </section>
+
+  <footer class="launch-foot">
+    <a href="../index.html">← v1 launcher (clean dark set)</a>
+    <span>Sample data throughout · vanilla HTML/CSS/JS, no build step</span>
+  </footer>
+</main>
+</body>
+</html>

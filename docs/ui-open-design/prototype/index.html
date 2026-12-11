@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · UI exploration</title>
+<meta name="description" content="Flow launcher for the Riftide UI exploration: Lobby, Deploy & Raid HUD, Loot & Pack, Settlement.">
+<link rel="icon" href="assets/emblem.webp">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cormorant+SC:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+:root {
+  --ln-line: rgba(217, 174, 95, 0.2);
+  --ln-on-amber: #1b1208;
+  --ln-radius: 12px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--rt-obsidian-0); color: var(--rt-parchment);
+  font-family: var(--rt-font-ui); font-size: 16px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 3px; }
+
+/* Component: LauncherBackdrop (decorative) */
+.bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.bg img { width: 100%; height: 100%; object-fit: cover; opacity: 0.28; display: block; }
+.bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 9, 14, 0.4), var(--rt-obsidian-0) 85%); }
+
+.wrap { max-width: 1280px; margin: 0 auto; padding: 48px 32px 64px; display: grid; gap: 32px; }
+
+/* Component: LauncherHeader */
+.head { display: flex; align-items: center; gap: 16px; }
+.head img { width: 56px; height: 56px; flex: none; }
+.head h1 { font-family: var(--rt-font-display); font-weight: 700; font-size: clamp(32px, 4vw, 48px); letter-spacing: 0.08em; color: var(--rt-brass-bright); line-height: 1.1; }
+.head p { color: var(--rt-parchment-dim); }
+
+/* Component: LoopStrip */
+.loop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--rt-parchment-dim); }
+.loop li { display: flex; align-items: center; gap: 8px; }
+.loop li + li::before { content: "→"; color: var(--rt-brass); }
+.loop b { color: var(--rt-parchment); font-weight: 500; }
+
+/* Component: FlowCard */
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; list-style: none; margin: 0; padding: 0; }
+.card {
+  position: relative; display: grid; grid-template-rows: auto 1fr; height: 100%;
+  background: var(--rt-panel); border: 1px solid var(--ln-line); border-radius: var(--ln-radius); overflow: hidden;
+  transition: border-color var(--rt-dur-med) var(--rt-ease-out), transform var(--rt-dur-med) var(--rt-ease-out);
+}
+.card:hover { border-color: var(--rt-brass); transform: translateY(-3px); }
+.card-media { --od-ratio: 16 / 9; }
+.card-body { display: grid; gap: 8px; align-content: start; padding: 16px 20px 20px; }
+.card-step { display: block; font-family: var(--rt-font-num); font-size: 12px; color: var(--rt-brass); letter-spacing: 0.06em; }
+.card h2 { font-family: var(--rt-font-display); font-weight: 600; font-size: 26px; line-height: 1.15; }
+.card h2 a { color: var(--rt-parchment); text-decoration: none; }
+.card h2 a::after { content: ""; position: absolute; inset: 0; }
+.card p { color: var(--rt-parchment-dim); font-size: 15px; }
+.card-owner { display: block; font-size: 12px; color: var(--rt-parchment-dim); opacity: 0.8; }
+.card-links { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.chip {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--rt-brass-rim); border-radius: 8px; color: var(--rt-parchment); text-decoration: none; font-size: 14px; font-weight: 700;
+}
+.chip:hover { background: rgba(217, 174, 95, 0.12); border-color: var(--rt-brass); }
+.chip.is-fallen { border-color: rgba(234, 102, 93, 0.5); }
+.chip.is-fallen:hover { background: rgba(234, 102, 93, 0.12); }
+
+/* Component: ItemMosaic (code-built tile for Loot & Pack) */
+.mosaic { aspect-ratio: 16 / 9; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 16px; place-content: center; background: radial-gradient(circle at 50% 40%, #1c1a26, #0d0c12 75%); }
+.mf { --tc: var(--rt-t1); padding: 2px; background: var(--tc); clip-path: var(--shape, none); }
+.mf[data-tier="2"] { --tc: var(--rt-t2); --shape: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+.mf[data-tier="3"] { --tc: var(--rt-t3); --shape: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%, 0 8px); }
+.mf[data-tier="4"] { --tc: var(--rt-t4); --shape: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.mf[data-tier="5"] { --tc: var(--rt-t5); --shape: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.mf span { display: block; clip-path: var(--shape, none); background: #121119; }
+.mf img { display: block; width: 100%; height: auto; }
+
+.foot { font-size: 14px; color: var(--rt-parchment-dim); max-width: 72ch; }
+.foot code { font-family: var(--rt-font-num); font-size: 13px; color: var(--rt-parchment); }
+
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .cards { grid-template-columns: minmax(0, 1fr); } .wrap { padding: 32px 16px 48px; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><img src="assets/bg/title.webp" width="1600" height="900" alt=""></div>
+<main class="wrap">
+  <!-- Component: LauncherHeader -->
+  <header class="head">
+    <img src="assets/emblem.webp" width="256" height="256" alt="Riftide emblem">
+    <div>
+      <h1>Riftide</h1>
+      <p>UI exploration · connected flows · exploratory concept</p>
+    </div>
+  </header>
+
+  <!-- Component: LoopStrip -->
+  <ol class="loop" aria-label="The raid loop">
+    <li><b>Lobby</b></li><li>Deploy</li><li>Raid HUD</li><li>Loot / Pack</li><li>Extract or Death</li><li><b>Settlement</b></li><li><b>Lobby</b></li>
+  </ol>
+
+  <ul class="cards">
+    <!-- Component: FlowCard · Lobby -->
+    <li><article class="card">
+      <img class="od-media od-media-cover card-media" src="assets/bg/guildhall.webp" width="1600" height="900" alt="">
+      <div class="card-body">
+        <span class="card-step">01 · Prepare</span>
+        <h2><a href="lobby/index.html">Guildhall lobby</a></h2>
+        <p>Pick a hero, check loadout readiness, choose map and queue, one DIVE. Contracts, Sanctuary and Market open as panels.</p>
+      </div>
+    </article></li>
+
+    <!-- Component: FlowCard · Raid HUD -->
+    <li><article class="card">
+      <img class="od-media od-media-cover card-media" src="assets/maps/sunken_vault.webp" width="768" height="432" alt="">
+      <div class="card-body">
+        <span class="card-step">02 · Deploy &amp; raid</span>
+        <h2><a href="hud/index.html?step=deploy">Deploy &amp; Raid HUD</a></h2>
+        <p>Drop in, fight, read the Rift Storm, find a way out.</p>
+        <span class="card-owner">Built by a parallel run</span>
+      </div>
+    </article></li>
+
+    <!-- Component: FlowCard · Loot & Pack -->
+    <li><article class="card">
+      <div class="mosaic" aria-hidden="true">
+        <span class="mf" data-tier="1"><span><img src="assets/items/potion.webp" width="160" height="160" alt=""></span></span>
+        <span class="mf" data-tier="2"><span><img src="assets/items/necklace.webp" width="160" height="160" alt=""></span></span>
+        <span class="mf" data-tier="3"><span><img src="assets/items/gem.webp" width="160" height="160" alt=""></span></span>
+        <span class="mf" data-tier="4"><span><img src="assets/items/shield.webp" width="160" height="160" alt=""></span></span>
+        <span class="mf" data-tier="2"><span><img src="assets/items/helm.webp" width="160" height="160" alt=""></span></span>
+        <span class="mf" data-tier="1"><span><img src="assets/items/key.webp" width="160" height="160" alt=""></span></span>
+        <span class="mf" data-tier="5"><span><img src="assets/items/relic.webp" width="160" height="160" alt=""></span></span>
+        <span class="mf" data-tier="3"><span><img src="assets/items/gloves.webp" width="160" height="160" alt=""></span></span>
+      </div>
+      <div class="card-body">
+        <span class="card-step">03 · Loot</span>
+        <h2><a href="inventory/index.html">Loot &amp; Pack</a></h2>
+        <p>Chest reveal, compare, quick-move into Pack, Belt and Safe Pocket. Also the vault and loadout.</p>
+        <span class="card-owner">Built by a parallel run</span>
+      </div>
+    </article></li>
+
+    <!-- Component: FlowCard · Settlement -->
+    <li><article class="card">
+      <img class="od-media od-media-cover card-media" src="assets/bg/settle_extracted.webp" width="1200" height="440" alt="">
+      <div class="card-body">
+        <span class="card-step">04 · Settle</span>
+        <h2><a href="lobby/index.html?step=settlement&amp;result=extracted">Settlement</a></h2>
+        <p>Haul, XP and contracts after an extraction; what the Safe Pocket kept after a death. Then back to the Guildhall.</p>
+        <div class="card-links">
+          <a class="chip" href="lobby/index.html?step=settlement&amp;result=extracted">Extracted</a>
+          <a class="chip is-fallen" href="lobby/index.html?step=settlement&amp;result=fallen">Fallen</a>
+        </div>
+      </div>
+    </article></li>
+  </ul>
+
+  <p class="foot">All content is sample data. Every flow links <code>shared/tokens.css</code> first, so they share one palette, rarity set, type and motion. Each prototype has a presenter rail and an 844×390 touch view.</p>
+</main>
+</body>
+</html>

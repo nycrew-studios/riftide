@@ -216,6 +216,11 @@ bool World::check_loadout_items(const Loadout &loadout, const std::string &actor
 							", which drinks it, heals " + std::to_string(m.heal.amount) + " (#603: they must be equal)";
 					return false;
 				}
+				if (it.kind == ITEM_POTION && it.heal_ticks != m.heal.ticks) { // SPEC-0002: and over the same ticks
+					last_error_ = "spawn: items.json's " + it.id + " heals over " + std::to_string(it.heal_ticks) + " ticks but " +
+							m.name + ", which drinks it, over " + std::to_string(m.heal.ticks) + " (SPEC-0002: they must be equal)";
+					return false;
+				}
 			}
 		}
 	}

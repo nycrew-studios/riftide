@@ -126,6 +126,7 @@ struct ItemDef {
 	int32_t guard_permille = 0;     // #1338: a shield's saving of a block's stamina cost (gear_tiers.h)
 	int32_t armor_class = ARMOR_CLASS_NONE; // #1335: a body, head, legs, hands, feet or back piece's construction
 	int32_t heal = 0;               // potions: the health one gives
+	int32_t heal_ticks = 1;         // SPEC-0002: over how many ticks (stats.heal_ticks; 1 instant); its drink's heal.ticks
 	int32_t value = 0;              // gold; the trader's prices (game-only until phase 5)
 	int32_t stack = 1;              // #1353: the most one slot holds (items.json "stack"; 1 = it does not stack)
 	int32_t mass_g = 0;             // #1333: its mass in grams (items.json "mass_g", weight.h); tier never adds mass

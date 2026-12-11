@@ -826,15 +826,21 @@ bool parse_heal(const json &o, MoveDef &m, const Reader &r) {
 	if (m.kind != MoveKind::Attack) {
 		return rh.fail("only kind \"attack\" has a heal block");
 	}
-	if (!check_keys(*heal, {"amount", "frame", "cooldown_frames", "interrupt_on_damage", "notes"}, rh) ||
+	if (!check_keys(*heal, {"amount", "frame", "ticks", "cooldown_frames", "interrupt_on_damage", "notes"}, rh) ||
 			!req_int(*heal, "amount", m.heal.amount, rh) || !req_int(*heal, "frame", m.heal.frame, rh) ||
+			!opt_int(*heal, "ticks", m.heal.ticks, 1, rh) ||
 			!opt_int(*heal, "cooldown_frames", m.heal.cooldown_frames, 0, rh) ||
 			!opt_bool(*heal, "interrupt_on_damage", m.heal.interrupt_on_damage, false, rh)) {
 		return false;
 	}
 	const int total = m.total();
-	if (m.heal.amount < 1 || m.heal.cooldown_frames < 0 || m.heal.frame < 2 || m.heal.frame > total) {
-		return rh.fail("amount >= 1, cooldown_frames >= 0, frame in [2, " + std::to_string(total) + "]");
+	if (m.heal.amount < 1 || m.heal.amount > kMaxRegenDose || m.heal.cooldown_frames < 0 || m.heal.frame < 2 ||
+			m.heal.frame > total) {
+		return rh.fail("amount in [1, " + std::to_string(kMaxRegenDose) + "], cooldown_frames >= 0, frame in [2, " +
+				std::to_string(total) + "]");
+	}
+	if (m.heal.ticks < 1 || m.heal.ticks > kMaxRegenTicks) { // SPEC-0002
+		return rh.at("ticks").fail("must be in [1, " + std::to_string(kMaxRegenTicks) + "]");
 	}
 	m.heal.enabled = true;
 	return true;
@@ -853,6 +859,14 @@ bool parse_belt_slot(const json &o, MoveDef &m, const Reader &r) {
 	}
 	if (!m.heal.enabled) {
 		return r.at("belt_slot").fail("needs a heal block: the heal frame takes one from the belt");
+	}
+	return true;
+}
+
+// SPEC-0002: a heal over time (heal.ticks > 1) is a drink's: only a belt move commits a regen.
+bool check_regen_heal(const MoveDef &m, const Reader &r) {
+	if (m.heal.enabled && m.heal.ticks > 1 && m.belt_slot < 0) {
+		return r.at("heal").at("ticks").fail("above 1 needs a belt_slot: only a drink heals over time");
 	}
 	return true;
 }
@@ -895,7 +909,7 @@ bool parse_move(const json &o, MoveDef &m, std::string &err) {
 			parse_charge(o, m, r) && parse_move_cancel(o, m, r) && parse_steer(o, m, r) && parse_carry(o, m, r) &&
 			parse_jump(o, m, r) && parse_drop(o, m, r) && parse_hazards(o, m, r) && parse_projectiles(o, m, r) &&
 			parse_vs_guard(o, m, r) &&
-			parse_guard(o, m, r) && parse_heal(o, m, r) && parse_belt_slot(o, m, r) && parse_scales_with(o.contains("scales_with") ? (o["scales_with"].is_string() ? o["scales_with"].get<std::string>() : std::string("?")) : std::string("none"), m, err); // #1336
+			parse_guard(o, m, r) && parse_heal(o, m, r) && parse_belt_slot(o, m, r) && check_regen_heal(m, r) && parse_scales_with(o.contains("scales_with") ? (o["scales_with"].is_string() ? o["scales_with"].get<std::string>() : std::string("?")) : std::string("none"), m, err); // #1336
 }
 
 bool parse_reaction(const json &o, ReactionDef &d, const Reader &r) {
@@ -2753,10 +2767,22 @@ bool metres(const json &o, const char *key, Real &out, Real hi, bool zero_ok, co
 constexpr int kMaxRaidTicks = 60 * 60 * 60 * 4; // four hours of ticks: a bound on every raid time, not a rule
 
 bool parse_raid_rules(const json &root, RaidRulesDef &out, const Reader &r) {
-	if (!check_keys(root, {"schema", "bag_slots", "worn_slots", "stash_slots", "container_slots", "loot_reach_m", "pile_merge_m", "timer_ticks", "seam", "run_through", "down", "weight", "bulk", "bots", "search", "objectives", "channel_interrupts", "presets", "notes"},
+	if (!check_keys(root, {"schema", "bag_slots", "worn_slots", "stash_slots", "container_slots", "loot_reach_m", "pile_merge_m", "timer_ticks", "seam", "run_through", "down", "weight", "bulk", "bots", "search", "objectives", "channel_interrupts", "regen", "presets", "notes"},
 				r) ||
 			!check_schema(root, r)) {
 		return false;
+	}
+	// SPEC-0002 §4: how a second drink meets a running regen. One rule so far, refresh_max (regen.cpp: the fresh dose
+	// replaces what is left unless that is larger); the key names it so a second one is a data change.
+	if (const json *regen = member(root, "regen"); regen != nullptr) {
+		const Reader rr = r.at("regen");
+		std::string stack;
+		if (!check_keys(*regen, {"stack", "notes"}, rr) || !opt_string(*regen, "stack", stack, rr)) {
+			return false;
+		}
+		if (stack != "refresh_max") {
+			return rr.at("stack").fail("expected refresh_max");
+		}
 	}
 	RaidRulesDef rules;
 	std::vector<std::string> worn;
@@ -2912,7 +2938,7 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 		if (!check_keys(*stats, {}, rs)) {
 			return false;
 		}
-	} else if (!check_keys(*stats, {stat, "max_hp_permille", "max_stamina", "stamina_regen_centi", "max_mana_permille", "mana_regen_permille"}, rs)) {
+	} else if (!check_keys(*stats, {stat, it.kind == ITEM_POTION ? "heal_ticks" : stat, "max_hp_permille", "max_stamina", "stamina_regen_centi", "max_mana_permille", "mana_regen_permille"}, rs)) {
 		return false;
 	} else if (it.kind == ITEM_WEAPON) {
 		if (!int_in(*stats, "damage", it.damage_permille, 1, 10000, rs)) {
@@ -2922,8 +2948,10 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 		if (!int_in(*stats, "armor", it.armor, 0, 100000, rs)) { // #1335: hundredths of a point (gear_tiers.h)
 			return false;
 		}
-	} else if (!int_in(*stats, "heal", it.heal, 1, 100000, rs)) {
+	} else if (!int_in(*stats, "heal", it.heal, 1, kMaxRegenDose, rs)) {
 		return false;
+	} else if (member(*stats, "heal_ticks") != nullptr && !int_in(*stats, "heal_ticks", it.heal_ticks, 1, kMaxRegenTicks, rs)) {
+		return false; // SPEC-0002: 1 (absent) instant
 	}
 	out = std::move(it);
 	return true;

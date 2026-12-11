@@ -35,7 +35,7 @@ namespace {
 using nlohmann::json;
 
 // Exact strides matching web/src/sim/types.ts
-constexpr int kActorStride = 26;
+constexpr int kActorStride = 28; // 26, 27: SPEC-0002's regen (health still to come, ticks left)
 constexpr int kProjStride = 10;
 constexpr int kHazardStride = 8;
 constexpr int kGadgetStride = 9;
@@ -149,6 +149,7 @@ int map_event_type(int32_t t) {
 		case combat::EV_GADGET:           return 36;
 		case combat::EV_ITEM_SHATTER:     return 37;
 		case combat::EV_SEAM_CHARGE:      return 38;
+		case combat::EV_REGEN_TICK:       return 39; // SPEC-0002 (EV_REGEN_END stays here: the bars read the snapshot)
 		default:                          return -1;
 	}
 }
@@ -329,6 +330,11 @@ void snapshot_buffers() {
 		}
 		dst[24] = static_cast<float>(weapon_rarity);
 		dst[25] = static_cast<float>(gear_rarity_max);
+		int32_t regen_hp = 0;
+		int32_t regen_ticks = 0;
+		w->regen_left(i, regen_hp, regen_ticks); // SPEC-0002 AC-8: the HP bar's ghost segment
+		dst[26] = static_cast<float>(regen_hp);
+		dst[27] = static_cast<float>(regen_ticks);
 		++g_actor_count;
 
 		if (!hidden) {

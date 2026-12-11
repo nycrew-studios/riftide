@@ -318,6 +318,9 @@ public:
 	State snapshot() const { return state_; }
 	void restore(const State &s) { state_ = s; }
 	uint64_t checksum() const;
+	// SPEC-0002 (regen.cpp): the heal over time an actor's drink committed, its health still to come and ticks left;
+	// false (both 0) when it has none.
+	bool regen_left(int actor, int32_t &hp_left, int32_t &ticks_left) const;
 
 	const std::vector<Event> &events() const { return events_; }
 	std::vector<Event> drain_events();
@@ -644,6 +647,10 @@ private:
 	void advance_move(int i, uint64_t t);
 	void release_charge(int i, uint64_t t, bool automatic);
 	void heal(int i, uint64_t t);
+	bool regen_outlasts(int i, int32_t dose) const; // SPEC-0002 refresh_max (regen.cpp)
+	void start_regen(int i, int move, uint64_t t); // SPEC-0002 (regen.cpp)
+	void step_regen(int i, uint64_t t);
+	void end_regen(int i, int detail, uint64_t t);
 	bool consume_buffer(int i, uint64_t t);
 	bool consume_sequence(int i, uint64_t t); // #699: input.queue_sequence
 	bool urgent_command(int i, int cmd) const;

@@ -144,6 +144,10 @@ const CUE_MIX_SPEC: Record<SfxCueId, CueMixSpec> = {
   chest_open: { category: 'world', trimDb: -10, jitter: 0.03 }, // -12.1
   loot_equip: { category: 'ui', trimDb: -10, jitter: 0.02 }, // -12.6
   potion_drink: { category: 'world', trimDb: -8, jitter: 0.02 }, // -15.2
+  // SPEC-0002: the drink's commit chime, an interrupted drink's clink, the regen's quiet self-only pulse
+  potion_glow: tonal('world', -6),
+  potion_clink: { category: 'world', trimDb: -6, jitter: 0.03 },
+  regen_shimmer: { category: 'ui', trimDb: -12, jitter: 0 },
   tear_channel: { category: 'world', trimDb: -8, jitter: 0.02 }, // -13.7
   tear_open: { category: 'world', trimDb: -6.5, jitter: 0.02 }, // -13.5
   extract_success: { category: 'ui', trimDb: -6, jitter: 0 }, // -13.1

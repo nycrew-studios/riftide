@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted |
+| Status | Implemented |
 | Owner | Pablo |
 | Reviewers | Haran (combat pacing overlap) |
 | Created | 2026-12-10 |
@@ -45,15 +45,15 @@ A heal of 300 HP is roughly 30–35% of an 850–1000 HP hero. Drinking mid-figh
 | Tunable | File · key | Default | Bounds | Notes |
 |---|---|---|---|---|
 | Drink length | `poses/moves/drink_tonic.json` · phases | 45 frames (startup 30, recovery 15) | 1–240 | The heal frame stays the commit point. |
-| Walk while drinking | `drink_tonic.json` · `move_speed_permille` (new) | 500 | 0–1000 | 0 is the current behaviour, rooted in place. |
-| Total heal | `poses/items.json` · `stats.heal` | 300 | 1–100000 | Already exists. |
-| Regen length | `poses/items.json` · `stats.heal_ticks` (new) | 300 (5 s) | 1–3600 | 1 means instant, the rare "Vita" tier. |
+| Walk while drinking | `drink_tonic.json` · `cast_walk_permille` (existing key, replaces the proposed `move_speed_permille`) | 500 | 0–1000 | 0 is the current behaviour, rooted in place. Thousandths of the run speed. |
+| Total heal | `poses/balance.json` · `drink_tonic.heal.amount`, mirrored by `poses/items.json` · `stats.heal` | 300 | 1–100000 | Already exists. Spawn refuses a potion that differs from its drink (#603). |
+| Regen length | `poses/balance.json` · `drink_tonic.heal.ticks` (new), mirrored by `poses/items.json` · `stats.heal_ticks` (new) | 300 (5 s) | 1–3600 | 1 means instant, the rare "Vita" tier. Spawn refuses a potion that differs from its drink, as for `heal`. |
 | Restack rule | `poses/raid.json` · `regen.stack` (new) | `"refresh_max"` | `refresh_max` | Only one value until a second one is needed. |
 
 The sim emits:
 
 - `EV_HEAL` on the commit frame, with `detail = heal_total`, so it still serves as the "a potion was drunk" signal.
-- New `EV_REGEN_TICK`, which is **not** emitted every tick. The client interpolates instead.
+- New `EV_REGEN_TICK`, which is **not** emitted every tick: once a second of regen, with the health still to come and the ticks left. The client interpolates instead.
 - New `EV_REGEN_END`, with a detail of `done | downed | replaced`.
 
 Health gained per tick uses integer math: `floor(total * (k+1) / ticks) - floor(total * k / ticks)`, so the sum equals `total` exactly and the result stays deterministic.
@@ -104,3 +104,17 @@ Health gained per tick uses integer math: `floor(total * (k+1) / ticks) - floor(
 
 - 2026-12-10: Draft, from the gameplay feel review.
 - 2026-12-11: Accepted with the 300 HP / 5 s default and a walk-slow while drinking (GDD §4.1, gdd-changes 2026-12-11).
+- 2026-12-11: Implemented. Decisions made while building, none of them a change to design intent:
+  - **Where the tunables live.** The dose and its length are the drink move's (`balance.json` `heal.amount`, `heal.ticks`), and `items.json`'s `stats.heal` and `stats.heal_ticks` must equal them. This is the rule #603 already applies to `heal`. While every potion is one dose, `refresh_max` always restarts with a fresh dose.
+  - **Walk-slow.** It uses the existing `cast_walk_permille` key (500, half of the run speed) instead of a new `move_speed_permille`.
+  - **State.** The regen lives in `ActorState::regen`, the never-written `reserved_2`. The State layout, the netcode protocol and every committed checksum of a run without a drink stay the same. Snapshot, restore and the state checksum carry the regen like any other actor field.
+  - **Events.** `EV_HEAL` on the commit has value 0, with value2 and detail set to the dose. `EV_REGEN_END` (`done`, `downed`, `replaced`) is not forwarded to the client: the HP bars read `regenHp` and `regenTicks` from the actor snapshot. A KO ends the regen as `downed`.
+  - **Timing.** The regen runs on wall-clock ticks: hit-stop does not pause it, as with the statuses.
+  - **AC-5's test** is in `regen_test.cpp`, because `downed_test.cpp` is past the 600-line cap.
+  - **Feel matrix, client.** The drink's start (clip, cork pop) stays with SPEC-0001's presentation PR #44. A separate gulp cue and a shader rim light are follow-ups. Until then the regen shows as a faint green ring at the feet once a second.
+- 2026-12-11: Review follow-ups, still within the design intent:
+  - **A larger regen still running.** When the running regen has more HP left than a fresh dose would give, the drink is refused at its commit and the potion stays. Spending a potion for nothing is never right, and the remainder can't be re-timed without storing the dose in state. This case can't happen while every potion is one dose (#603). A second tier would make it reachable.
+  - **Bots** drink once and wait for the regen to finish (`bots_raid.cpp` `bot_drink`). Before this they chain-drank and every drink threw away the last.
+  - **Which potion a utility press uses.** It drinks from the one potion pool (`drink_potions`: the bag first, then the utility slots), not necessarily the stack in the slot pressed.
+  - **The drink's cancel list** in `drink_tonic.json` names every class's attack, skill and dodge. A new player move has to be added to it so that it cancels the drink.
+  - **The HUD.** The HP fill eases only while a regen runs; a respawn, a revive or a new hero snaps. A KO or going down mid-drink shows no "potion kept" flash.

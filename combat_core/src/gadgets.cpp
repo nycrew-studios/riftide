@@ -204,28 +204,24 @@ void World::raid_use_utility(int actor, const RaidAction &a, uint64_t t) {
 		return;
 	}
 
+	// SPEC-0002 AC-6, one heal path: a potion starts the drink (drink_tonic, the TONIC key's move) as the belt key
+	// does, buffered for the next tick. Nothing is taken here: the drink's heal frame drinks a potion off the belt
+	// (World::heal, drink_potions), and a drink a hit or a cancel ends before it keeps the potion (AC-2).
+	if (gkind == GADGET_HEAL_POTION) {
+		if (effective_binding(actor, CMD_TONIC).moves.empty()) {
+			emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_USE_UTILITY, slot.def, -1, REFUSE_BUSY));
+			return;
+		}
+		buffer_push(actor, CMD_TONIC, data_.kinds[s.kind].buffer_frames, t);
+		return;
+	}
+
 	const int used_def = slot.def;
 	take_one(slot);
 	if (belt_idx >= 0 && belt_idx < kBeltSlots) {
 		s.belt[belt_idx] = (slot.def >= 0) ? item_count(slot) : 0;
 	}
 	s.utility_cd_ticks = def.cooldown_ticks > 0 ? def.cooldown_ticks : kDefaultGadgetCooldownTicks;
-
-	if (gkind == GADGET_HEAL_POTION) {
-		const int32_t before = s.hp;
-		const int32_t gain = def.heal > 0 ? def.heal : 35;
-		s.hp = std::min(s.max_hp, s.hp + gain);
-		Event e{};
-		e.tick = t;
-		e.type = EV_HEAL;
-		e.actor = actor;
-		e.move = -1;
-		e.value = s.hp - before;
-		e.value2 = s.hp;
-		emit(e);
-		raid_stats(actor);
-		return;
-	}
 
 	if (gkind == GADGET_HASTE_STIM) {
 		const Real smax = stamina_max_of(actor);

@@ -208,8 +208,10 @@ TEST(Phase1KitsGadgets, VisionFlareSmokeVialAndTacticalBeltWorkDeterministically
 	heal_act.place = PLACE_WORN;
 	heal_act.index = WORN_UTILITY;
 	ASSERT_TRUE(w.push_raid_action(w.tick() + 1, hero, heal_act));
-	const std::vector<Event> hev = steps(w, 1);
+	// SPEC-0002: the potion starts the drink; its frame-30 commit begins a regen.
+	const std::vector<Event> hev = steps(w, 40);
 	EXPECT_GE(count(hev, EV_HEAL, hero), 1);
+	steps(w, 60);
 	EXPECT_GT(actor(w, hero).hp, 400);
 
 	// Wall occlusion prevents Vision Flare reveal through solid wall at z = -3.

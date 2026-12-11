@@ -283,9 +283,15 @@ struct GuardDef {
 // frame loses this swing's heal (the timer is not spent; the swing goes on).
 // cooldown_frames 0 (v1's drink_tonic): no timer, the heal neither waits for
 // nor starts the launcher's.
+constexpr int kMaxRegenTicks = 3600;  // SPEC-0002 §4: heal.ticks and items.json stats.heal_ticks in [1, 3600]
+constexpr int kMaxRegenDose = 100000; // and heal.amount, stats.heal in [1, 100000]
+// ticks (SPEC-0002, optional, 1 to kMaxRegenTicks, default 1): over how many ticks the amount comes. 1 is the
+// instant heal; above 1 only a belt move (a drink) may have it: its heal frame commits a regen (regen.cpp) that gives
+// floor(amount * (k + 1) / ticks) - floor(amount * k / ticks) on the k-th tick after it. Real time: tempo leaves it.
 struct HealDef {
 	bool enabled = false;
 	int amount = 0;
+	int ticks = 1;
 	int frame = 0;
 	int cooldown_frames = 0;
 	bool interrupt_on_damage = false;

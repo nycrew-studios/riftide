@@ -891,6 +891,7 @@ void World::update_actor(int i, uint64_t t) {
 	// actor is back on tick KO + respawn_frames. Level monsters stay down (#191),
 	// and so does a player in a raid (#605): its KO is its death.
 	const bool respawns = kd.respawn_frames > 0 && s.wake == WAKE_NONE && !in_raid(s);
+	step_regen(i, t); // SPEC-0002: wall-clock, before a KO or a down returns; it ends the regen there
 	if (s.ko) {
 		if (s.ko_frames < INT32_MAX) {
 			++s.ko_frames;
@@ -1099,6 +1100,10 @@ void World::heal(int i, uint64_t t) {
 	}
 	// #591: a belt move's heal takes one from its slot; with none left (set_belt emptied it mid-drink) no heal.
 	// #1499: nor at full health (another heal filled it mid-drink): the potion stays on the belt.
+	// SPEC-0002 refresh_max: a running regen with more left than this dose keeps running and the potion stays.
+	if (hd.ticks > 1 && regen_outlasts(i, hd.amount)) {
+		return;
+	}
 	const int slot = data_.moves[s.move].belt_slot;
 	if (slot >= 0) {
 		if (s.belt[slot] <= 0 || belt_heal_full(s, s.move)) {
@@ -1106,12 +1111,17 @@ void World::heal(int i, uint64_t t) {
 		}
 		--s.belt[slot];
 	}
-	const int32_t before = s.hp;
-	s.hp = std::min(s.max_hp, s.hp + hd.amount);
 	if (hd.cooldown_frames > 0) {
 		s.heal_cooldown = hd.cooldown_frames;
 	}
-	emit(make_event(t, EV_HEAL, i, -1, s.move, s.hp - before, hd.amount));
+	if (hd.ticks > 1) { // SPEC-0002: a drink commits its heal over time (regen.cpp); nothing comes on this tick
+		start_regen(i, s.move, t);
+		emit(make_event(t, EV_HEAL, i, -1, s.move, 0, hd.amount, -1, hd.amount));
+		return;
+	}
+	const int32_t before = s.hp;
+	s.hp = std::min(s.max_hp, s.hp + hd.amount);
+	emit(make_event(t, EV_HEAL, i, -1, s.move, s.hp - before, hd.amount, -1, hd.amount));
 }
 
 void World::release_charge(int i, uint64_t t, bool automatic) {

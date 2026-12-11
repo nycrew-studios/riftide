@@ -16,6 +16,7 @@ export const PURE_TESTS = {
   actorInterpolator: 'tests/actor_interpolator.spec.ts',
   animBlend: 'tests/animBlend.spec.ts',
   combatSfx: 'tests/combatSfx.spec.ts',
+  drinkFeedback: 'tests/drinkFeedback.spec.ts', // SPEC-0002: the drink's HUD and presentation helpers
   fullMap: 'tests/full_map.spec.ts',
   hollow: 'tests/hollow.spec.ts',
   mobaControls: 'tests/mobaControls.spec.ts',

@@ -49,6 +49,7 @@ import { getSkinById, resolveEquippedSkinId } from '../meta/skinsCatalog';
 import type { HeroModelPack } from '../actors/gltfActors';
 import { getMapTitle, type MapId } from '../world/mapSwitcher';
 import { feelTrace, traceHud } from '../trace/feelTrace';
+import { DrinkSlotView, HeroHpBar } from './hpBar';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -179,6 +180,8 @@ export class RaidHud {
   private lastCrestSig = '';
   private readonly hpFill: HTMLElement;
   private readonly hpVal: HTMLElement;
+  private readonly heroHp: HeroHpBar; // SPEC-0002 (AC-8): the smoothed fill, the regen's ghost and countdown
+  private readonly drinkSlot = new DrinkSlotView(); // SPEC-0002: the drink slot's fill and interrupted flash
   private readonly stamFill: HTMLElement;
   private readonly stamVal: HTMLElement;
   private readonly manaRow: HTMLElement;
@@ -562,6 +565,7 @@ export class RaidHud {
     const hpRow = this.makeBar('HP', 'hp-fill');
     this.hpFill = hpRow.fill;
     this.hpVal = hpRow.val;
+    this.heroHp = new HeroHpBar(this.hpFill, this.hpVal, hpRow.row);
 
     const stamRow = this.makeBar('STM', 'stam-fill');
     this.stamFill = stamRow.fill;
@@ -679,7 +683,7 @@ export class RaidHud {
       const name = el('span', 'cb-name', '—');
       const count = el('span', 'cb-count', '');
       const cd = el('span', 'cb-cd', '');
-      btn.append(key, ico, name, count, cd);
+      btn.append(key, ico, name, count, cd, DrinkSlotView.flashLabel());
       btn.addEventListener('click', () => {
         if (this.actions.onUseConsumable) {
           this.actions.onUseConsumable(i);
@@ -816,6 +820,11 @@ export class RaidHud {
 
   public handleMetaEscape(): boolean {
     return this.metaShell?.handleEscape() ?? false;
+  }
+
+  /** SPEC-0002: the hero's drink ended before its commit; the potion was kept. */
+  flashDrinkInterrupted(): void {
+    this.drinkSlot.flashInterrupted();
   }
 
   private makeBar(label: string, fillClass: string) {
@@ -1178,10 +1187,7 @@ export class RaidHud {
     }
 
     if (s.hero) {
-      const hpPct = Math.max(0, Math.min(100, (s.hero.hp / Math.max(1, s.hero.maxHp)) * 100));
-      const hpW = `${hpPct.toFixed(1)}%`;
-      if (this.hpFill.style.width !== hpW) this.hpFill.style.width = hpW;
-      setText(this.hpVal, `${Math.ceil(s.hero.hp)}/${Math.ceil(s.hero.maxHp)}`);
+      this.heroHp.render(s.hero);
 
       const stamPct = Math.max(0, Math.min(100, s.hero.stamina));
       const stW = `${stamPct.toFixed(1)}%`;
@@ -1444,6 +1450,11 @@ export class RaidHud {
       setText(uiSlot.count, item && item.count > 0 ? `×${item.count}` : '');
       setText(uiSlot.cd, !isEmpty && item.kind === 'tonic' ? tonicCdTxt : '');
     }
+    this.drinkSlot.render(
+      this.consumableSlots.map((c) => c.btn),
+      belt.findIndex((b) => b && (b.kind === 'tonic' || b.kind === 'consumable')),
+      s.hero,
+    );
 
     // Banner
     if (s.bannerText) {

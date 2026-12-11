@@ -52,6 +52,7 @@ add_library(combat_core STATIC
 	src/projectiles.cpp
 	src/raid.cpp
 	src/recording.cpp
+	src/regen.cpp
 	src/pose_texts.cpp
 	src/reactions.cpp
 	src/replay.cpp

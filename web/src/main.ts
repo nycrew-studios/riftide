@@ -56,6 +56,7 @@ import { HitFeedbackSystem } from './feedback/hitFeedback';
 import { MobaGroundMarkers } from './feedback/mobaMarkers';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
+import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
 import { RaidHud } from './ui/hud';
 import { preloadUiArt } from './ui/art';
@@ -303,6 +304,7 @@ async function bootstrap(): Promise<void> {
   const botNameplates = new BotNameplateLayer(floatLayer);
 
   const audio = new AudioEngine('./');
+  const drinkWatch = new DrinkWatcher(); // SPEC-0002: an interrupted drink keeps its potion
   audio.setLineClear((x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r));
   void audio.preloadAll();
 
@@ -1658,7 +1660,27 @@ async function bootstrap(): Promise<void> {
 
         case EV.HEAL: {
           if (actor) {
-            floatText.spawn(`+${Math.round(ev.value)}`, actor.x, 1.8, actor.z, 'heal');
+            // SPEC-0002: a drink's commit floats the dose it committed (the bar's ghost shows it coming in) and gets
+            // the glow chime, green motes from the feet and, on touch, a light rumble; an instant heal floats its gain.
+            const heal = healPresentation(ev);
+            floatText.spawn(`+${heal.amount}`, actor.x, 1.8, actor.z, 'heal');
+            if (heal.regen) {
+              audio.playWorld('potion_glow', actor.x, actor.z, { volume: 0.85 });
+              vfx.spawnGearSwapBurst(actor.x, 0.25, actor.z, REGEN_GREEN);
+              if (actor.id === heroId) {
+                drinkWatch.noteCommit();
+                drinkRumble(input.isTouchMode);
+              }
+            }
+          }
+          break;
+        }
+
+        case EV.REGEN_TICK: {
+          // SPEC-0002: once a second of regen, a faint green ring at the drinker's feet; the hero hears a quiet shimmer.
+          if (actor) {
+            vfx.spawnShockwaveRing(actor.x, actor.z, 0.95, REGEN_GREEN, 0.6, 0.35);
+            if (actor.id === heroId) audio.play('regen_shimmer', { volume: 0.55 });
           }
           break;
         }
@@ -1972,6 +1994,10 @@ async function bootstrap(): Promise<void> {
     const renderActors = actorInterpolator.interpolate(cachedActors, interpAlpha);
 
     const hero = renderActors.find((a) => a.id === heroId) ?? null;
+    if (drinkWatch.update(hero) === 'interrupted') {
+      audio.play('potion_clink', { volume: 0.8 }); // SPEC-0002: the drink was lost before its commit
+      hud.flashDrinkInterrupted();
+    }
     const spectateActor =
       spectateActorId !== null ? renderActors.find((a) => a.id === spectateActorId) ?? null : null;
     const camActor = spectateActorId !== null ? spectateActor : hero;

@@ -8,6 +8,7 @@ import {
   isItemExtracted,
   itemLivesOf,
   quoteVendorItem,
+  scoutMissionRewards,
   stashCapacityFor,
   tradePostRulesForTier,
   tradePostTaxGold,
@@ -140,13 +141,10 @@ export function localClaimScoutMission(ctx: LocalEconomyOpsContext): MetaActionR
   if (!cur?.active) return ctx.fail('No Scout mission in progress.');
   if (Date.now() < cur.completesAtMs) return ctx.fail('Scout team has not returned yet.');
   const tier = ctx.state.save.hideoutStations?.scout_roost ?? 1;
-  const rewards: MetaItemInstance[] =
-    cur.durationHours === 8
-      ? [
-          { ...ctx.makeItem('healing_potion', 2 + tier, false), extracted: false },
-          { ...ctx.makeItem('vision_flare', 2, false), extracted: false },
-        ]
-      : [{ ...ctx.makeItem('smoke_vial', 1 + tier, false), extracted: false }];
+  const rewards: MetaItemInstance[] = scoutMissionRewards(cur.durationHours, tier).map((r) => ({
+    ...ctx.makeItem(r.itemId, r.count, false),
+    extracted: false,
+  }));
   for (const r of rewards) {
     if (!ctx.addItemToStash(r)) return ctx.fail('Vault full — make room to claim Scout Roost haul.');
   }

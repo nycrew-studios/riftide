@@ -42,8 +42,8 @@ const model: ListLedgerModel<string> = {
 
 function mount() {
   const cb = {
-    onVerb: vi.fn(() => ({ ok: true })),
-    onAux: vi.fn(() => ({ ok: true })),
+    onVerb: vi.fn((_row: ListRowSpec<string>, _action: string | undefined) => ({ ok: true })),
+    onAux: vi.fn((_cell: SkinCellSpec<string>) => ({ ok: true })),
     onTab: vi.fn(),
     onBack: vi.fn(),
   } satisfies ListLedgerCallbacks<string>;

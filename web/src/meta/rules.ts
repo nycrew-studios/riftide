@@ -688,3 +688,13 @@ export function classifyItemEquippability(
     detailText: 'NOT EQUIPPABLE · SELL / BARTER LOOT',
   };
 }
+
+/** What a Scout Roost run returns (item id and count). The Sanctuary screen and the claim both read this. */
+export function scoutMissionRewards(hours: 2 | 8, tier: number): Array<{ itemId: string; count: number }> {
+  return hours === 8
+    ? [
+        { itemId: 'healing_potion', count: 2 + tier },
+        { itemId: 'vision_flare', count: 2 },
+      ]
+    : [{ itemId: 'smoke_vial', count: 1 + tier }];
+}

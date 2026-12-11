@@ -8,6 +8,7 @@ import {
   armoryBenchScrapBps,
   HIDEOUT_MAX_TIER,
   hideoutStationUpgradeCost,
+  scoutMissionRewards,
   stashCapacityFor,
   tradePostRulesForTier,
   wardShrineDeathXpPermille,
@@ -123,12 +124,11 @@ function stationRow(id: HideoutStationId, i: number, snap: MetaSnapshot, catalog
   };
 }
 
-/** What a Scout Roost run returns. Mirrors `localClaimScoutMission` (the backend decides the real haul). */
+/** What a Scout Roost run returns, from the same `scoutMissionRewards` the claim uses. */
 function scoutReturns(hours: 2 | 8, tier: number, catalog: MetaCatalog): string {
-  const name = (id: string): string => catalog.items.get(id)?.name ?? id;
-  return hours === 8
-    ? `${2 + tier}× ${name('healing_potion')}, 2× ${name('vision_flare')}`
-    : `${1 + tier}× ${name('smoke_vial')}`;
+  return scoutMissionRewards(hours, tier)
+    .map((r) => `${r.count}× ${catalog.items.get(r.itemId)?.name ?? r.itemId}`)
+    .join(', ');
 }
 
 export function formatTimeLeft(ms: number): string {

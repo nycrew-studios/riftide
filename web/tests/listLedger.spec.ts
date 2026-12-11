@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
+import { getSkinsForClass } from '../src/meta/skinsCatalog';
 import { HIDEOUT_MAX_TIER, hideoutStationUpgradeCost } from '../src/meta/rules';
 import { HIDEOUT_STATION_ORDER, type MetaSnapshot } from '../src/meta/types';
 import {
@@ -284,8 +285,30 @@ describe('SPEC-0016 AC-8: the Class model has the unlock track and no passive or
       ok: true,
       navigate: { screen: 'store', skinId: 'archer:nightshade' },
     });
-    const toast = runClassAction(b, { kind: 'earnOnly', text: 'x: Class Lv 20 mastery · earn only.' });
-    expect(toast).toMatchObject({ ok: true, title: 'Earn only' });
-    expect(toast.navigate).toBeUndefined();
+
+    // Build the picker from a catalog with one mastery and one prestige skin (re-sourced Store skins, restored after).
+    const [mastery, prestige] = getSkinsForClass('wizard').filter((x) => x.source === 'store');
+    mastery.source = 'mastery';
+    prestige.source = 'prestige';
+    try {
+      const cells = buildClassModel(b.getSnapshot(), catalog).rows.find((r) => r.id === 'wizard')!.aux!.cells;
+      for (const skin of [mastery, prestige]) {
+        const cell = cells.find((c) => c.id === skin.id)!;
+        expect(cell.owned, skin.id).toBe(false);
+        expect(cell.howKind, skin.id).toBe(skin.source);
+        expect(cell.action.kind, skin.id).toBe('earnOnly');
+        expect(JSON.stringify(cell), skin.id).not.toMatch(/openStore|"store"/);
+        const toast = runClassAction(b, cell.action);
+        expect(toast, skin.id).toMatchObject({ ok: true, title: 'Earn only' });
+        expect(toast.message, skin.id).toMatch(/earn only/);
+        expect(toast.navigate, skin.id).toBeUndefined();
+      }
+      // a plain Store skin in another class's picker still links to the Store
+      const archer = buildClassModel(b.getSnapshot(), catalog).rows.find((r) => r.id === 'archer')!.aux!.cells;
+      expect(archer.find((c) => c.id === 'archer:nightshade')!.action).toEqual({ kind: 'openStore', skinId: 'archer:nightshade' });
+    } finally {
+      mastery.source = 'store';
+      prestige.source = 'store';
+    }
   });
 });

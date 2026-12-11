@@ -141,6 +141,8 @@ Events: none.
   - Default taken (2026-12-11): station chits show gold only, what `hideoutStationUpgradeCost()` returns.
 - [ ] **Haran:** even-level caches and class emblems (GDD §6.1) have no data. Leave them out of the track until they do?
   - Default taken (2026-12-11): even-level caches and emblems stay out of the unlock track until they have data.
+- [ ] **Pablo:** who owns skins online? The server does not own skins yet, so the client cannot tell a real online unlock from a skin granted in the offline sandbox.
+  - Default taken (2026-12-11): online, ownership = starter skins only. `equipSkin` online refuses any non-starter skin with its "how to get it" text, and the online snapshot lists only starter skins as unlocked. Skins granted offline stay in the local save and show again offline.
 - Not verified: whether the online server persists `unlocked_skins` / equipped skins (the DB column exists per `epic9_economy_roster.spec.ts`, but `OnlineMetaBackend` skin calls only delegate to the local mirror).
 - Contract tracking (prototype **T · Track**), vendor dialogue beats and Market search UX are out of scope.
 
@@ -148,3 +150,4 @@ Events: none.
 
 - 2026-12-11 — Draft, from the port plan phase 3 and Pablo's decisions of 2026-12-11.
 - 2026-12-11 — Models + backend slice. Open questions answered with defaults, for Pablo to check: (1) price chit "— · price TBD", online purchases refused; (2) Lv 20 step "Mastery skin (coming)", no new catalog items; (3) the 220 g / 350 g skins stay in the Store (`source: 'store'`, no gold price); (4) station chits show gold only; (5) even-level caches and emblems left out of the unlock track. Built: `listLedgerModel.ts`, `listLedgerView.ts`, `listLedger.css`, the Sanctuary / Class / Store models, `CosmeticSkinDef.source` and `price: null`, `purchaseCosmetic`; `unlockSkin` removed. Note: a Class row is `maxed` (brass, verb disabled) for the active hero and `ok` for the others; the prototype used the reverse.
+- 2026-12-11: review fixes. Old saves keep skins bought with gold (no refund). Online ownership = starter skins only until the server owns skins (default; Pablo to check).

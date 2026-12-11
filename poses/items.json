@@ -125,7 +125,8 @@
       "slot": "utility",
       "rarity": "common",
       "stats": {
-        "heal": 300
+        "heal": 300,
+        "heal_ticks": 300
       },
       "mass_g": 300,
       "stack": 5,

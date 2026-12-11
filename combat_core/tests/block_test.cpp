@@ -228,8 +228,8 @@ TEST(Block, AGuardBreakOnAnImmuneBlockerStartsNoStagger) {
 	EXPECT_EQ(actor(w, P).move, -1) << "the guard is spent";
 }
 
-// The parry's re-arm field (reserved_2 since P2a) stays 0 through raises, drops and re-raises (its window flag is
-// ActorState::casts since #2212).
+// The parry's re-arm field (reserved_2 from P2a, the regen's since SPEC-0002) stays 0 through raises, drops and
+// re-raises: nothing but a drink writes it (its window flag is ActorState::casts since #2212).
 TEST(Block, TheOldParryFieldsAreNeverWritten) {
 	World w = blocking({"player", "grunt"});
 	face_grunt(w, kDist);
@@ -242,7 +242,7 @@ TEST(Block, TheOldParryFieldsAreNeverWritten) {
 	press(w, P, CMD_GUARD); // a re-raise 4 ticks after the drop
 	const std::vector<Event> ev = steps(w, slash_lead(w));
 	EXPECT_EQ(count(ev, EV_BLOCKED), 1);
-	EXPECT_EQ(actor(w, P).reserved_2, 0);
+	EXPECT_EQ(actor(w, P).regen, 0);
 }
 
 // A front slash on a held guard is blocked: no damage, no reaction, 13 stamina (0.65 of 20, #572), the regen paused,

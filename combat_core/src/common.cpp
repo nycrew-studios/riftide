@@ -130,6 +130,8 @@ const char *const kEventNames[EV_COUNT] = {
 		"gadget",
 		"item_shatter",
 		"seam_charge",
+		"regen_tick",
+		"regen_end",
 };
 
 const char *const kHitDetailNames[] = {"normal", "juggle", "armor", "down", "downed"};

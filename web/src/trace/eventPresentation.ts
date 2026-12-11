@@ -43,13 +43,15 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   PROJECTILE: { silent: 'projectiles render from the projectile list each frame; launch cue rides MOVE_START' },
   PROJECTILE_END: { silent: 'TODO(SPEC-0003): no impact cue when a projectile ends on rock or ground' },
   DOWN: { channels: ['banner', 'sound'] },
-  REVIVE: { silent: 'TODO(SPEC-0001): no revive ring, reviver kneel clip or start cue; prompt text only' },
+  // The reviver kneels (anim), everyone sees the ring on the downed ally and hears the cast start (SPEC-0001).
+  REVIVE: { channels: ['anim', 'sound', 'vfx'] },
   REVIVED: { channels: ['float', 'sound', 'banner'] },
   DOWN_OUT: { channels: ['banner'], heroOnly: true },
   SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
   SEARCH_CLOSE: { silent: 'TODO(SPEC-0007): no close cue' },
-  REVIVE_END: { channels: ['banner'], heroOnly: true },
+  // The banner is the hero's only (main.ts); the anim, ending the kneel, is for every reviver.
+  REVIVE_END: { channels: ['banner', 'anim'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
   GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },

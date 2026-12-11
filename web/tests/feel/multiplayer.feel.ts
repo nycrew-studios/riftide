@@ -270,10 +270,11 @@ test.describe('multiplayer feel harness', () => {
     for (const n of NAMES) {
       const floats = presented.get(n)!.filter((e) => e.kind === 'float' && e.cause!.type === 'REVIVED').map((e) => e.id);
       expect(floats, `${n}\n${summary}`).toEqual(['REVIVED!']);
-      // TODO(SPEC-0001 AC-4/AC-9): every client should present the revive's start (ring, cue); today none does.
-      // (Clip changes are left out: their cause is the latest event on the actor, so the reviver stopping to
-      // walk reads as caused by REVIVE.)
-      expect(presented.get(n)!.filter((e) => e.cause!.type === 'REVIVE' && e.kind !== 'anim'), n).toEqual([]);
+      // Every client presents the revive's start: the ring on the downed ally and the cast sound (SPEC-0001 AC-4/AC-9).
+      // Clip changes are left out: their cause is the latest event on the actor, so the reviver stopping to walk
+      // reads as caused by REVIVE. A retried revive repeats the pair, so compare the set of presented kinds.
+      const startKinds = [...new Set(presented.get(n)!.filter((e) => e.cause!.type === 'REVIVE' && e.kind !== 'anim').map((e) => `${e.kind}:${e.id}`))].sort();
+      expect(startKinds, n).toEqual(['sound:tear_channel', 'vfx:revive_ring', 'vfx:shockwave_ring']);
       // Online, the ledger confirms an event before the client presents it: today 10-25 ticks after its sim tick.
       for (const e of presented.get(n)!.filter((x) => x.kind === 'banner' || x.kind === 'float')) {
         expect(e.tick - e.cause!.tick, `${n} ${e.id}`).toBeLessThan(90);

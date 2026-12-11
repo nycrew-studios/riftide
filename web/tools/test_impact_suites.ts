@@ -23,6 +23,9 @@ export const PURE_TESTS = {
   onlineClientSession: 'tests/online_client_session.spec.ts',
   playtestFixes: 'tests/playtest_fixes.spec.ts',
   spectate: 'tests/spectate.spec.ts',
+  // Downed / revive / tonic client presentation (SPEC-0001 AC-2/3/4/5): pure modules, no WASM.
+  presentationPose: 'tests/presentationPose.spec.ts',
+  downedPresentation: 'tests/downedPresentation.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

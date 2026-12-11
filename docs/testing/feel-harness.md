@@ -82,7 +82,7 @@ An entry's `kind` is one of:
 |---|---|---|
 | `anim` | Clip name (glTF) or `rig:<key>` | `{from}` |
 | `sound` | Cue id (`portal_beacon:<mode>` for the beacon) | `{volume, priority, played, muted}` and, for world sounds, `{x, z, listenerDist, atten}`. Out-of-range world sounds are `{played: false, inaudible: true}` |
-| `vfx` | `impact_burst:<tier>`, `camera_kick`, `hit_flash`, `hitstop:<tier>`, `shockwave_ring`, `gear_swap_burst`, `class_skill:<move>`, `textured:<kind>` | Position, strength, size |
+| `vfx` | `impact_burst:<tier>`, `camera_kick`, `hit_flash`, `hitstop:<tier>`, `shockwave_ring`, `gear_swap_burst`, `class_skill:<move>`, `textured:<kind>`, `revive_ring` (the revive channel's ring, per revive in view) | Position, strength, size |
 | `banner` | Banner text | `{duration}` |
 | `hud` / `prompt` | `downed_panel` / `interact_prompt` | `{value}`: the new state (`null` when hidden) |
 | `float` | Float text | `{kind, x, z}` |

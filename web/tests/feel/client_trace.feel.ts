@@ -46,6 +46,10 @@ test('client trace: down, revive and drink are presented with their causing even
         if (abi.down(a).down) downTick = abi.down(a).downTick ?? tick();
       }
       step(60); // the knockdown plays out; the hero lies
+      api.scriptInput!({ moveX: 1, moveZ: 0 }); // the hero (client-driven) crawls east while downed
+      step(40);
+      api.scriptInput!(null);
+      step(30); // stops: lies still until the revive
       const v = api.getTelemetry().hero!;
       abi.place(r, v.x - 20, v.z);
       abi.place(b, v.x + 1.5, v.z);
@@ -84,15 +88,18 @@ test('client trace: down, revive and drink are presented with their causing even
   const panel = ofKind(trace, 'hud', 'downed_panel');
   const shown = panel.find((e) => e.data?.value === 'shown');
   expect(shown?.tick, why).toBe(run.downTick);
-  // The hero's clip from the down to the revive: today the hit reaction holds through the whole down and the
-  // get-up (no down, crawl or get-up clips). TODO(SPEC-0001 AC-2/AC-3): expect Down_Fall, then the crawl clip.
+  // The hero's clip from the down to the revive: it lies on Death_A, crawls on the walk cycle while it moves
+  // (no crawl clip exists), and lies again when it stops. Its hit reaction is replaced by the lying pose.
   const heroClips = trace.filter((e) => e.kind === 'anim' && e.actor === run.a && e.tick >= run.downTick);
   const duringDown = heroClips.filter((e) => e.tick < run.reviveStart + 299).map((e) => e.id);
-  expect(duringDown, why).toEqual(['Hit_A']);
+  expect(duringDown, why).toEqual(['Death_A', 'Walking_A', 'Death_A']);
 
-  // EV REVIVE (start): silent today.
-  // TODO(SPEC-0001 AC-4): flip to expect the revive ring and the reviver's kneel clip.
-  expect(causedBy(trace, 'REVIVE')).toEqual([]);
+  // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
+  const start = causedBy(trace, 'REVIVE');
+  expect(ofKind(start, 'vfx').map((e) => e.id).sort()).toEqual(['revive_ring', 'shockwave_ring']);
+  // cast_gather resolves to the tear_channel file (sfxManifest alias): the trace records the file.
+  expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['tear_channel']);
+  expect(ofKind(start, 'anim').map((e) => e.id)).toEqual(['Spellcast_Long']);
 
   // EV REVIVED, 299 ticks after the start: float + sound + banner, the panel hides.
   const revived = causedBy(trace, 'REVIVED');
@@ -101,8 +108,8 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(ofKind(revived, 'banner').map((e) => e.id)).toEqual(['BACK IN THE FIGHT!']);
   expect(revived[0].cause!.tick).toBe(run.reviveStart + 299);
   expect(panel.at(-1)).toMatchObject({ tick: run.reviveStart + 299, data: { value: null } });
-  // No get-up clip on REVIVED: the hero's next clip change is the drink. TODO(SPEC-0001): a get-up clip.
-  expect(heroClips.filter((e) => e.tick >= run.reviveStart + 299 && e.tick < run.drinkTick)).toEqual([]);
+  // Get-up: no stand-up clip exists, so the hero returns to Idle once it is no longer downed.
+  expect(heroClips.filter((e) => e.tick >= run.reviveStart + 299 && e.tick < run.drinkTick).map((e) => e.id)).toEqual(['Idle']);
 
   // drink_tonic (SPEC-0002): EV HEAL on frame 30 commits 300 over 5 s → the '+300' float, the glow chime and the
   // green motes; the health then comes over the regen, not at once.
@@ -130,6 +137,6 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(drinkStart.length, why).toBeGreaterThan(0);
   const startTick = drinkStart[0].cause!.tick;
   expect(heal[0].cause!.tick - startTick).toBe(29); // frame 30
-  // Its start: a sound and a clip. TODO(SPEC-0002): a drink clip, not an attack swing.
-  expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:2H_Melee_Attack_Slice', 'sound:potion_drink']);
+  // Its start: a sound and a clip. The drink clip is a short cast (no drink clip exists), not an attack swing.
+  expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:Spellcast_Shoot', 'sound:potion_drink']);
 });

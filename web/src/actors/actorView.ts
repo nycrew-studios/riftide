@@ -38,6 +38,7 @@ import {
 import { getSkinById } from '../meta/skinsCatalog';
 import { resolveHeroWeaponLoadout } from './weaponGltf';
 import { feelTrace, traceAnim, traceEmit } from '../trace/feelTrace';
+import { CRAWL_MIN_SPEED, type PresentationPose } from './presentationPose';
 
 interface GearBatch {
   mesh: THREE.InstancedMesh;
@@ -115,6 +116,11 @@ export class ActorViewManager {
   private readonly maxActors: number;
   private readonly theme: ArtThemeConfig;
   private readonly records = new Map<number, ActorViewRecord>();
+  /** Client-side poses (presentationPose.ts): downed from the player roster each tick, reviving from REVIVE. */
+  private readonly downedIds = new Set<number>();
+  private readonly revivingIds = new Set<number>();
+  /** Last render position of each downed actor, to tell a crawl from a lie (CRAWL_MIN_SPEED). */
+  private readonly downedPrev = new Map<number, { x: number; z: number }>();
   private readonly gearBatches = new Map<string, GearBatch>();
   private readonly gearMat: THREE.MeshStandardMaterial;
   private readonly gltfWeaponMat: THREE.MeshStandardMaterial;
@@ -428,6 +434,36 @@ export class ActorViewManager {
 
   public setOnGearSwap(cb: GearSwapCallback | null): void {
     this.onGearSwap = cb;
+  }
+
+  /** Replace the set of downed actors (from the player roster, every tick). */
+  public setDownedActors(ids: Iterable<number>): void {
+    this.downedIds.clear();
+    for (const id of ids) this.downedIds.add(id);
+  }
+
+  /** The client-side pose of one actor this frame; a downed actor's speed is measured from its render position. */
+  private presentationPoseFor(actor: ActorSnapshot, rx: number, rz: number, dt: number): PresentationPose {
+    const downed = this.downedIds.has(actor.id);
+    let crawling = false;
+    if (downed) {
+      const prev = this.downedPrev.get(actor.id);
+      if (prev && dt > 0) crawling = Math.hypot(rx - prev.x, rz - prev.z) / dt > CRAWL_MIN_SPEED;
+      this.downedPrev.set(actor.id, { x: rx, z: rz });
+    } else {
+      this.downedPrev.delete(actor.id);
+    }
+    return { downed, crawling, reviving: this.revivingIds.has(actor.id) };
+  }
+
+  /** The reviver starts kneeling into the channel (EV.REVIVE). */
+  public startRevive(actorId: number): void {
+    this.revivingIds.add(actorId);
+  }
+
+  /** The channel ended, completed or interrupted (EV.REVIVE_END). */
+  public endRevive(actorId: number): void {
+    this.revivingIds.delete(actorId);
   }
 
   public setActorVisibility(actorId: number, visible: boolean, alpha = 1.0): void {
@@ -847,7 +883,8 @@ export class ActorViewManager {
           poiseGlow,
           pose.isWindup,
           squashScale,
-          { x: rx, y: ry, z: rz, yaw }
+          { x: rx, y: ry, z: rz, yaw },
+          this.presentationPoseFor(actor, rx, rz, dt)
         );
       } else {
         if (feelTrace.on) {

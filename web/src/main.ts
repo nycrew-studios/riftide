@@ -58,6 +58,8 @@ import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
 import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
+import { downOutBanner, REVIVE_REACH_M, reviveEndBanner } from './feedback/downedText';
+import { ReviveRings } from './feedback/reviveRing';
 import { RaidHud } from './ui/hud';
 import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
@@ -468,11 +470,12 @@ async function bootstrap(): Promise<void> {
     return best;
   };
 
+  /** Any downed, living player within revive reach: a squadmate or a stranger (the sim allows both). */
   const findNearestDownedAlly = (hero: ActorSnapshot): PlayerRosterEntry | null => {
     let best: PlayerRosterEntry | null = null;
-    let bestDist = 2.25;
+    let bestDist = REVIVE_REACH_M;
     for (const p of cachedPlayers) {
-      if (p.actorId === heroId || p.team !== heroTeam || !p.downed || !p.alive) continue;
+      if (p.actorId === heroId || !p.downed || !p.alive) continue;
       const d = Math.hypot(hero.x - p.x, hero.z - p.z);
       if (d <= bestDist) {
         bestDist = d;
@@ -601,6 +604,7 @@ async function bootstrap(): Promise<void> {
 
   const refreshPlayerMeta = () => {
     cachedPlayers = sim.getPlayers();
+    actorView.setDownedActors(cachedPlayers.filter((p) => p.downed).map((p) => p.actorId));
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
     cachedPiles = sim.getPiles();
     cachedRaidStatus = heroId >= 0 ? sim.getRaidStatus(heroId) : null;
@@ -1508,6 +1512,9 @@ async function bootstrap(): Promise<void> {
   });
 
   // Process discrete combat_core events
+  const reviveRings = new ReviveRings();
+  scene.add(reviveRings.group);
+
   const processEvents = (events: SimEvent[], actors: ActorSnapshot[]) => {
     const byId = new Map<number, ActorSnapshot>();
     for (const a of actors) byId.set(a.id, a);
@@ -1751,6 +1758,22 @@ async function bootstrap(): Promise<void> {
               const allyEntry = cachedPlayers.find((p) => p.actorId === victim.id);
               showBanner(`${allyEntry?.name ?? 'SQUADMATE'} DOWNED · HOLD [F] TO REVIVE!`, 2.8);
             }
+            if (victim.id !== heroId) {
+              // Allies and rivals hear the vocal and the floor thud where the body is (heard within range).
+              audio.playWorld('player_hurt', victim.x, victim.z, { volume: 0.9 });
+              audio.playWorld('knockdown', victim.x, victim.z, { volume: 0.7 });
+            }
+          }
+          break;
+        }
+
+        case EV.REVIVE: {
+          // The reviver kneels into the channel; every client sees the ring on the downed ally and hears the cast start.
+          actorView.startRevive(ev.actor);
+          if (other) {
+            vfx.spawnShockwaveRing(other.x, other.z, 1.2, '#ffd166', 0.45, 0.2);
+            audio.playWorld('cast_gather', other.x, other.z, { volume: 0.8, local: ev.actor === heroId });
+            reviveRings.start(other.id, other.x, other.z, sim.getTick());
           }
           break;
         }
@@ -1767,15 +1790,19 @@ async function bootstrap(): Promise<void> {
         }
 
         case EV.REVIVE_END: {
-          if (ev.actor === heroId && ev.detail !== 0) {
-            showBanner('REVIVE INTERRUPTED', 1.8);
+          actorView.endRevive(ev.actor);
+          reviveRings.end(ev.other, ev.detail !== 0, sim.getTick());
+          const cut = reviveEndBanner(ev.detail);
+          if (ev.actor === heroId && cut) {
+            showBanner(cut, 1.8);
           }
           break;
         }
 
         case EV.DOWN_OUT: {
           if (ev.actor === heroId) {
-            showBanner('BLED OUT · SAFE POCKET ITEMS SECURED', 2.4);
+            const killer = cachedPlayers.find((p) => p.actorId === ev.other);
+            showBanner(downOutBanner(ev.detail, killer?.name ?? null), 2.4);
           }
           break;
         }
@@ -2277,6 +2304,7 @@ async function bootstrap(): Promise<void> {
 
     // Sync interpolated actors & debug overlay
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
+    reviveRings.update(sim.getTick());
     if (heroId >= 0) {
       const srvCls = playerClassToServer(currentClass);
       const wantSkin = resolveEquippedSkinId(srvCls, metaBackend.getSnapshot().save.equippedSkins);

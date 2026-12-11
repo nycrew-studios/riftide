@@ -285,6 +285,7 @@ function fillTile(node: HTMLElement, tile: GridTileData, opts: ItemSlotOptions):
 
 function applyTileAttributes(node: HTMLElement, tile: GridTileData, opts: ItemSlotOptions): void {
   node.dataset.loc = tile.loc;
+  node.dataset.slotV = '1'; // set only here: SPEC-0012 AC-6 checks that every item node on every surface carries it
   node.className = tileClasses(tile, opts).join(' ');
   if (typeof opts.size === 'number') node.style.setProperty('--rc-size', `${opts.size}px`);
   // An inert slot sits inside another control that carries the name: hide it from the accessibility tree.

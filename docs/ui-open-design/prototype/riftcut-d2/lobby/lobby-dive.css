@@ -1,0 +1,180 @@
+/* Riftide · Riftcut Ledger (design 2) · Dive tab: step chips (Party → Map → Dive), party, kit check, map, recap.
+   Uses the same list | ledger frame as every hub tab (lobby.css). Page styles only (.lobby-*). */
+
+/* ---------- Step chips: the flow (kit gap: numbered step tabs) ---------- */
+.lobby-steps { display: flex; align-items: center; gap: 0; margin: 0 0 0 4px; padding: 0; list-style: none; }
+.lobby-step { min-height: 52px; padding: 5px 20px 7px 8px; gap: 10px; text-align: left; color: var(--rc-text); }
+.lobby-step__n { display: grid; place-items: center; width: 30px; height: 34px; flex: none; font: 900 19px/1 var(--rc-font-display); color: var(--rc-paper-hi);
+  background: var(--rc-ink); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.lobby-step__n svg { width: 18px; height: 18px; color: var(--rc-teal-hi); }
+.lobby-step__txt { display: grid; gap: 2px; min-width: 0; }
+.lobby-step__txt b { font: 800 21px/1 var(--rc-font-display); letter-spacing: var(--rc-track); }
+.lobby-step__txt small { font: 600 var(--rc-fs-label)/1.1 var(--rc-font-cond); letter-spacing: .04em; text-transform: none; color: var(--rc-text-dim); white-space: nowrap; }
+.lobby-step.is-current .lobby-step__n { background: var(--rc-cobalt); box-shadow: inset 0 0 0 2px var(--rc-ink); }
+.lobby-step.is-current .lobby-step__txt small { color: var(--rc-on-paper-dim); }
+.lobby-step.is-done .lobby-step__txt b { color: var(--rc-teal-hi); }
+.lobby-steps__link { width: 34px; height: 12px; background: var(--rc-crack-h-teal) left center / 140px 12px repeat-x; filter: drop-shadow(0 0 4px rgba(42, 209, 198, .5)); }
+.lobby-step:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 2px; }
+
+/* ---------- 1 · Party: hero picks + art ---------- */
+.lobby-hero { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 24px; height: 100%; min-height: 0; }
+.lobby-picks { display: grid; align-content: start; gap: 14px; }
+.lobby-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 4px; min-height: 44px; background: none; border: 0; color: var(--rc-text); cursor: pointer; text-align: left; }
+.lobby-pick .rc-medallion--lg { --rc-size: 84px; }
+.lobby-pick:not([aria-pressed="true"]) .rc-medallion { --rc-ring: #39415a; }
+.lobby-pick:not([aria-pressed="true"]) .rc-medallion img { filter: saturate(.55) brightness(.8); }
+.lobby-pick__text { display: grid; gap: 2px; }
+.lobby-pick__name { font: 800 22px/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); text-shadow: var(--rc-halo); }
+.lobby-pick[aria-pressed="true"] .lobby-pick__name { color: var(--rc-amber); }
+.lobby-pick__sub { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.lobby-pick:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 2px; }
+@media (hover: hover) { .lobby-pick:hover .rc-medallion { transform: translateY(-2px); } }
+.lobby-heroart { --rc-c1: 0px; --rc-c2: 34px; --rc-c3: 0px; --rc-c4: 18px; --rc-lw: 3px; margin: 0; height: 100%; max-height: 760px; aspect-ratio: 2 / 3; max-width: 100%; justify-self: start; filter: drop-shadow(var(--rc-drop)); }
+.lobby-heroart img { position: absolute; inset: var(--rc-lw); width: calc(100% - 6px); height: calc(100% - 6px); object-fit: cover; object-position: 50% 30%; clip-path: var(--rc-poly-in); }
+
+/* Party aux: queue + fill · squad slots · worn-kit strip */
+.lobby-party { display: grid; gap: 12px; }
+.lobby-party__q { display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; }
+.lobby-tab2 { display: grid; gap: 2px; text-align: left; }
+.lobby-tab2 b { font-weight: 800; }
+.lobby-tab2 small { font: 600 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .04em; text-transform: none; opacity: .85; }
+.lobby-squad { display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; }
+.lobby-slot { display: flex; align-items: center; gap: 8px; }
+.lobby-slot__txt { display: grid; gap: 1px; }
+.lobby-slot__txt b { font: 800 17px/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); text-shadow: var(--rc-halo); }
+.lobby-slot__txt small { font: 600 13px/1.2 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.lobby-slot.is-open .lobby-slot__txt b { color: var(--rc-text-dim); }
+.lobby-open { font: 900 22px/1 var(--rc-font-display); color: var(--rc-text-dim); }
+.lobby-kitstrip { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.lobby-wornbtn { padding: 0; border: 0; background: none; cursor: pointer; display: grid; }
+.lobby-wornbtn:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 3px; }
+@media (hover: hover) { .lobby-wornbtn:hover .rc-tile { transform: translateY(-2px); } }
+
+/* Switch (kit gap): slanted track, diamond knob */
+.lobby-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--rc-text); cursor: pointer; font: 800 var(--rc-fs-m)/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); text-shadow: var(--rc-halo); }
+.lobby-switch__track { position: relative; width: 50px; height: 24px; background: var(--rc-ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.lobby-switch__track::before { content: ""; position: absolute; inset: 3px; background: #2a3044; clip-path: inherit; }
+.lobby-switch__track::after { content: ""; position: absolute; top: 3px; left: 7px; width: 18px; height: 18px; background: var(--rc-text-dim); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); transition: left var(--rc-dur-fast) var(--rc-ease-out); }
+.lobby-switch[aria-checked="true"] .lobby-switch__track::before { background: var(--rc-teal-deep); }
+.lobby-switch[aria-checked="true"] .lobby-switch__track::after { left: 25px; background: var(--rc-teal-hi); }
+.lobby-switch:disabled { opacity: .5; cursor: not-allowed; }
+.lobby-switch:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 2px; }
+
+/* ---------- 1b · Kit check: belt + Safe Pocket ---------- */
+.lobby-kit { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px 30px; align-items: start; }
+.lobby-kit__head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.lobby-cells { display: flex; gap: 10px; align-items: flex-start; }
+.lobby-cells .rc-tilecell { gap: 6px; }
+.lobby-cells .rc-tilecell__cap { text-shadow: var(--rc-halo); color: var(--rc-text); }
+.lobby-kit .lobby-note { align-self: center; max-width: 340px; }
+
+/* ---------- 2 · Map cards (kit gap: choice cards) + offline bots ---------- */
+.lobby-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; padding-left: 4px; }
+.lobby-map { --rc-c1: 0px; --rc-c2: 18px; --rc-c3: 0px; --rc-c4: 10px; --rc-lw: 3px;
+  display: grid; gap: 2px; align-content: start; padding: 6px 6px 10px; border: 0; background: none; color: var(--rc-text); cursor: pointer; text-align: left;
+  filter: drop-shadow(var(--rc-drop-s)); transition: transform var(--rc-dur-fast) var(--rc-ease-out); }
+.lobby-map__thumb { position: relative; display: block; aspect-ratio: 16 / 8; margin-bottom: 6px; }
+.lobby-map__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%); outline: 3px solid var(--rc-ink); outline-offset: -3px; }
+.lobby-map__thumb .rc-tag { position: absolute; left: 6px; bottom: 6px; }
+.lobby-tagicon { width: 14px; height: 14px; }
+.lobby-map__name { padding: 0 6px; font: 800 22px/1.05 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); }
+.lobby-map__meta { padding: 0 6px; font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); }
+.lobby-map[aria-pressed="true"] { --rc-line: var(--rc-cobalt-lite); --rc-fill: linear-gradient(180deg, rgba(51, 80, 216, .6), rgba(27, 42, 134, .9)); filter: drop-shadow(0 0 0 var(--rc-ink)) drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 10px rgba(109, 134, 255, .5)); transform: translateY(-3px); }
+.lobby-map[aria-pressed="true"] .lobby-map__name { color: var(--rc-paper-hi); }
+.lobby-map[aria-pressed="true"] .lobby-map__meta { color: var(--rc-paper); }
+.lobby-map[aria-disabled="true"] { cursor: not-allowed; }
+.lobby-map[aria-disabled="true"] img { filter: saturate(.25) brightness(.6); }
+.lobby-map[aria-disabled="true"] .lobby-map__name { color: var(--rc-text-mute); }
+.lobby-map:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 3px; }
+@media (hover: hover) { .lobby-map:not([aria-pressed="true"]):not([aria-disabled="true"]):hover { transform: translateY(-2px); } }
+.lobby-bots { display: flex; align-items: center; gap: 10px 28px; flex-wrap: wrap; }
+.lobby-seg { display: flex; align-items: center; gap: 10px; }
+.lobby-seg .rc-tab { min-width: 44px; padding: 4px 12px 6px; font-size: 18px; }
+.lobby-bots .lobby-note { flex: 1 1 220px; }
+
+/* ---------- 3 · Dive recap rows ---------- */
+.lobby-edit { color: var(--rc-cobalt-hi); font-size: 14px; }
+[data-tab="dive"] .lobby-rows .rc-row__meta { text-wrap: pretty; }
+
+/* Dive: the one primary action */
+.lobby-dive { min-width: 260px; text-decoration: none; }
+.lobby-dive .rc-btn__stack > span:first-child { font-size: 34px; }
+.lobby-dive.is-spot { animation: lobby-spot 1.6s ease-in-out infinite; }
+@keyframes lobby-spot { 50% { filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 18px rgba(243, 175, 101, .85)); } }
+
+/* ==========================================================================
+   1280×720
+   ========================================================================== */
+@container app (max-height: 820px) {
+  .lobby-step { min-height: 46px; padding: 3px 14px 5px 6px; }
+  .lobby-step__txt b { font-size: 18px; }
+  .lobby-steps__link { width: 22px; }
+  .lobby-hero { grid-template-columns: 210px minmax(0, 1fr); gap: 16px; }
+  .lobby-pick .rc-medallion--lg { --rc-size: 64px; }
+  .lobby-pick__name { font-size: 19px; }
+  .lobby-picks { gap: 8px; }
+  .lobby-party { gap: 8px; }
+  .lobby-party__q .rc-tab, .lobby-seg .rc-tab { padding: 3px 12px 5px; }
+  .lobby-slot .rc-medallion--sm { --rc-size: 40px; }
+  .lobby-maps { gap: 12px; }
+  .lobby-map__thumb { aspect-ratio: 16 / 6.6; margin-bottom: 4px; }
+  .lobby-map__name { font-size: 18px; }
+  .lobby-map { padding: 5px 5px 7px; }
+  .lobby-kit { grid-template-columns: auto auto; }
+  .lobby-kit .lobby-note { grid-column: 1 / -1; max-width: none; }
+  .lobby-dive { min-height: 56px; min-width: 220px; padding: 4px 26px; }
+  .lobby-dive .rc-btn__stack > span:first-child { font-size: 28px; }
+}
+
+/* ==========================================================================
+   844×390 touch: chips stay (numbers + names), hero left, squad compact, 44 px targets
+   ========================================================================== */
+@container app (max-width: 960px) or (max-height: 560px) {
+  .lobby-steps { margin-left: 0; }
+  .lobby-step { min-height: 44px; padding: 2px 10px 4px 4px; gap: 6px; }
+  .lobby-step__n { width: 24px; height: 27px; font-size: 15px; }
+  .lobby-step__txt b { font-size: 16px; }
+  .lobby-step__txt small { display: none; }
+  .lobby-steps__link { width: 12px; }
+  .lobby-hero { grid-template-columns: 150px minmax(0, 1fr); gap: 8px; }
+  .lobby-picks { gap: 4px; }
+  .lobby-pick { gap: 6px; padding: 0; }
+  .lobby-pick .rc-medallion--lg { --rc-size: 42px; }
+  .lobby-pick__name { font-size: 15px; }
+  .lobby-pick__sub { display: none; }
+  .lobby-party { gap: 4px; }
+  .lobby-party__q { gap: 4px 10px; flex-wrap: nowrap; }
+  .lobby-party__q .rc-tab, .lobby-seg .rc-tab { min-height: 44px; padding: 2px 10px 4px; }
+  .lobby-tab2 small { display: none; }
+  .lobby-switch { font-size: 14px; gap: 6px; }
+  .lobby-squad, .lobby-kitstrip .rc-eyebrow { display: none; }
+  .lobby-kitstrip { flex-wrap: nowrap; gap: 6px; }
+  .lobby-kitstrip .rc-tile--sm { --rc-size: 44px; }
+  .lobby-kitstrip .rc-btn { min-height: 44px; padding: 2px 10px; font-size: 14px; }
+  .lobby-maps { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lobby-map { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 4px; min-height: 52px; }
+  .lobby-map__thumb { grid-row: span 2; aspect-ratio: 16 / 9; margin: 0; }
+  .lobby-map__thumb .rc-tag { display: none; }
+  .lobby-map__name { font-size: 16px; padding: 0; align-self: end; }
+  .lobby-map__meta { font-size: 12px; padding: 0; align-self: start; }
+  .lobby-map[aria-pressed="true"] { transform: none; }
+  .lobby-bots { display: grid; gap: 4px; }
+  .lobby-bots .lobby-note { display: none; }
+  .lobby-seg { gap: 6px; }
+  .lobby-seg .rc-eyebrow { width: 52px; font-size: 12px; letter-spacing: .06em; }
+  .lobby-seg .rc-tab { min-width: 40px; font-size: 15px; }
+  .lobby-kit { grid-template-columns: auto auto; gap: 4px 14px; }
+  .lobby-kit .rc-tile--sm { --rc-size: 44px; }
+  .lobby-kit .lobby-note, .lobby-kit .rc-key--sm, .lobby-kit .rc-tilecell__cap { display: none; }
+  .lobby-kit__head { margin-bottom: 3px; }
+  .lobby-edit { display: none; }
+  .lobby-dive { min-height: 46px; min-width: 0; padding: 2px 18px; font-size: 20px; }
+  .lobby-dive .rc-btn__stack > span:first-child { font-size: 24px; }
+  .lobby-dive .rc-btn__sub { display: none; }
+  .lobby-pv { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lobby-dive.is-spot { animation: none; filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 14px rgba(243, 175, 101, .8)); }
+  .lobby-map, .lobby-switch__track::after { transition: none; }
+}
+[data-tab="dive"] .rc-list__knob { display: none; }

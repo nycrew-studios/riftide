@@ -270,3 +270,22 @@ Belt 4. Safe Pocket 1 → 3 (keys, valuables, consumables, quest items; never we
 - **Art gaps:** no station art (item art stands in for the six stations); no art for Stim, Vision Flare, Smoke Vial; no LMB chain icon.
 - **Fonts** still load from Google Fonts (SPEC-0011 self-hosts).
 - **Originality check** before any port: the structure is a common list + detail pattern, but the screen-level resemblance to the reference should be reviewed by someone outside the project.
+
+## 8. Round 3, design 2: same look, the game's flow
+
+Design 1 is frozen in [riftcut-d1/](ui-open-design/prototype/riftcut-d1/index.html). Pablo liked it a lot ("exactly what I was looking for") and asked for three changes. Everything else (components, colours, type, motion, steps) is kept.
+
+1. **Copy the game's flow, not its placement.** The Sanctuary hub keeps the game's top tab bar: Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Settings. The Dive tab walks through **1 Party → 2 Map → 3 Dive** as numbered steps. Where things sit stays design 1's; Pablo said the current game is not well laid out. In a raid the **middle of the screen stays clear**, with the coffer on the left and the satchel on the right.
+2. **Actions above the skills, never centre screen.** A new kit component, the **action bar** (`.rc-action`), sits directly above the kit bar for drinking, searching, reviving, being revived (stacked on the downed bar, bleed-out paused), downed with Call for help / give up, extraction charge ("heard up to 180 m") and the 5 s group channel. The centre rings and the deploy countdown ring are gone. Small world tags on actors stay.
+3. **No guild.** The fiction is the end of the world: ruptures spew monsters, raiders go in to clear them, close or stabilise the ruptures, take what they can and get out. "Guildhall" is now the **Sanctuary** everywhere; Guild Cobalt and Guild Brass are now Ward Cobalt and Relic Brass.
+
+Other changes: a **Class** tab (Mastery 1 → 20 and the GDD §6.1 unlock track; the §3.4 passive tree shown as planned, with no numbers) replaces Locker. **Take all** on a coffer moved from `E` to `F`, because `E` is an ability.
+
+| | |
+|---|---|
+| ![](ui-open-design/proposed/riftcut-d2-lobby-hero-1920.jpg) | ![](ui-open-design/proposed/riftcut-d2-hud-downed-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d2-inv-chest-searching-1920.jpg) | ![](ui-open-design/proposed/riftcut-d2-lobby-class-1920.jpg) |
+
+Snapshot: [prototype/riftcut-d2/](ui-open-design/prototype/riftcut-d2/index.html) (opens offline). Notes and kit gaps are in each flow's `DESIGN_NOTES.md`. Screenshots: `proposed/riftcut-d2-*.jpg`.
+
+**Still open:** the `.rc-topnav` needs a compact mode for 1280 and touch, which the pages currently handle themselves. The kit bar is copied into the inventory page, so it can drift from the HUD's. The ping wheel still opens around the player while G is held; it's a menu, not a progress circle, but it is centre screen.

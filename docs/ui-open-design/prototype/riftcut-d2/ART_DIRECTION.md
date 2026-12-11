@@ -5,7 +5,7 @@ Pablo on round 2 (painted rift-ink): *"closer but not quite there… I want it t
 Round 2's problem was not the palette, it was the **timidity**: every surface was the same dark slate card with a thin bronze hairline, so nothing led the eye and it read as generic dark fantasy. This round takes the *principles* that make Supergiant's menus work and rebuilds Riftide's UI on its own motifs.
 
 > **Design 2 (this folder)** keeps every component, colour, type and motion choice of design 1 (`../riftcut-d1/`) and changes three things, on Pablo's direction:
-> 1. **Layout follows the current game**, not a new structure: hub = top nav bar with tabs (Dive · Vault & Kit · Sanctuary · Locker · Merchants · Market · Settings), Dive screen with the hero centred; HUD with player frame top-left, raid stats top-right, kit bar bottom-centre, minimap bottom-right; loot and satchel as one centred window. See §3.
+> 1. **The flow follows the current game; the placement does not.** The hub keeps the game's top tab bar (Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Settings) and the Dive sequence *party up → select the map → dive*. Where things sit on screen stays design 1's (Pablo: the current game is not well laid out). In a raid the middle of the screen stays clear; the inventory sits on the left and right.
 > 2. **No centre-screen action circles.** Downed, being revived, reviving, drinking, searching and extracting all show in the **action bar** just above the kit bar (`.rc-action`), so the player's view stays clear.
 > 3. **No guild.** The fiction is the end of the world: ruptures spew monsters, raiders go in, clear them, close or stabilise the ruptures, and get out. The hub is the **Sanctuary**.
 
@@ -111,13 +111,13 @@ Floor: 12 px, nothing smaller. Display caps never below 14 px.
 - Cost chit shakes once (coral) on a refused purchase.
 - Respect `prefers-reduced-motion`: no slides, just fades.
 
-## 3. Layout (design 2): the current game's structure
+## 3. Flow and placement (design 2)
 
-| Surface | Structure (from `docs/ui-open-design/current/`) | Riftcut pieces |
+| Surface | Flow (kept from the current game) | Placement |
 |---|---|---|
-| Hub shell | Full-width **top nav bar**: emblem + RIFTIDE left; tabs centred (Dive, Vault & Kit, Sanctuary, Locker, Merchants, Market, Settings); account, level, gold and Friends right. | `.rc-topnav` with `.rc-topnav__tab` (current = paper, like `.rc-tab`). One shard banner per tab as the page title, under the nav. |
-| Dive tab | Hero roster strip at the top; the **hero standing centre stage** on the dais, flanked by squad slots 2 and 3; kit & lives card on the left; contracts card and the **Expedition** card (map, queue, fill, Dive) on the right; status strip + Quick Dive along the bottom. | Medallions in the roster, plate tiles in the kit card, ledger rows for contracts, map card art, `.rc-btn--primary` Dive, prompt footer as the status strip. |
-| Vault & Kit tab | Two columns: the **shared vault grid** left; right column = hero roster, worn loadout + character stats, then pack & Safe Pocket. | Paper tiles, tabs for filters, ledger pane for the inspected item, carry bar. |
-| Sanctuary / Merchants / Market tabs | Content under the nav. | The keystone list + ledger + cost chits + prompts, placed under the nav. |
-| Raid HUD | Player frame **top-left** (portrait, HP, stamina, weapon/belt/carry) with squad under it; map name **top-centre**; raid stats **top-right** (slain, rivals, haul, time) with kill feed under; **kit bar bottom-centre** (abilities + 4-slot belt, control hint under); **minimap bottom-right**. | Medallion + `.rc-bar`, `.rc-plate`, `.rc-ability`, dark tiles, obsidian minimap panel. **Action bar** (`.rc-action`) sits directly above the kit bar. |
-| Loot / satchel | One **centred window** over the raid: container column, then carry + worn + belt, then pack & Safe Pocket. Kit bar stays visible. | `.rc-panel` window with a teal banner, rows/tiles, ledger compare. |
+| Hub shell | A top tab bar you move through: Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Settings. | `.rc-topnav` with `.rc-tab--nav` (current = paper). One shard banner per tab as the page title. Content placement is design 1's. |
+| Dive tab | Party up → select the map → dive. One amber Dive at the end. | Design 1's list + ledger strengths, the Sanctuary scene visible. |
+| Class tab | Class Mastery 1 → 20 and the (planned) passive/stat tree, GDD §3.4. | Placeholder in the kit language; no invented numbers. |
+| Vault & Kit tab | A hub tab, reached from the bar. | Design 1's vault grid + kit column + docked ledger, under the nav. |
+| Raid HUD | Unchanged flow. | Design 1's edges-only layout. **Every in-progress action** (drinking, searching, reviving, being revived, downed, extraction charge and channel) is in `.rc-action` directly above the kit bar. No centre-screen rings. |
+| Loot / satchel | Unchanged flow. | Side panels as in design 1 (coffer left, satchel right); the middle stays clear; search progress in the action bar. |

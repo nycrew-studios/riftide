@@ -97,7 +97,7 @@ window.LOBBY_DATA = (() => {
       rule: 'Done. The Scholar added the rubbings to her ledger.',
       flavour: 'Three lamps, three lines, one sentence she will not read aloud.',
       reward: [['gold', 200]] },
-    { id: 'quiet', f: 'broker', name: 'A Quiet Ledger', art: 'necklace', state: 'ok', where: 'Guildhall', p: 0, n: 1,
+    { id: 'quiet', f: 'broker', name: 'A Quiet Ledger', art: 'necklace', state: 'ok', where: 'Sanctuary', p: 0, n: 1,
       obj: 'List <b>1 Extracted item</b> on the Player Market.',
       rule: 'Uses one of your Trade Post listing slots (2 at tier I). Market tax is 15%.',
       flavour: 'The Broker keeps two ledgers. This goes in the first.',
@@ -155,12 +155,35 @@ window.LOBBY_DATA = (() => {
   ];
 
   const STEPS = [
-    { id: 'hero', label: 'Pick a hero', j: 'A' }, { id: 'loadout', label: 'Check loadout', j: 'A' },
-    { id: 'map', label: 'Map & queue', j: 'A' }, { id: 'dive', label: 'Dive', j: 'A' },
+    { id: 'hero', label: 'Party · hero & squad', j: 'A' }, { id: 'loadout', label: 'Party · check kit', j: 'A' },
+    { id: 'map', label: 'Pick the map', j: 'A' }, { id: 'dive', label: 'Ready to dive', j: 'A' },
     { id: 'extracted', label: 'Settlement · extracted', j: 'B' }, { id: 'fallen', label: 'Settlement · fallen', j: 'B' },
     { id: 'contracts', label: 'Contracts', j: 'C' }, { id: 'sanctuary', label: 'Sanctuary', j: 'C' }, { id: 'market', label: 'Market', j: 'C' },
+    { id: 'merchants', label: 'Merchants', j: 'C' }, { id: 'class', label: 'Class mastery', j: 'D' }, { id: 'settings', label: 'Settings (stub)', j: 'D' },
   ];
+  /* Design 2 hub shell: top-nav tabs (the current game's flow). Hrefs are shared with the inventory flow; keep them identical. */
+  const NAV = [
+    { id: 'dive', label: 'Dive', short: 'Dive', icon: 'dive', href: 'index.html?step=hero' },
+    { id: 'vault', label: 'Vault & Kit', short: 'Vault', icon: 'vault', href: '../inventory/index.html?from=lobby' },
+    { id: 'class', label: 'Class', short: 'Class', icon: 'class', href: '?step=class' },
+    { id: 'sanctuary', label: 'Sanctuary', short: 'Sanctum', icon: 'hearth', href: '?step=sanctuary' },
+    { id: 'merchants', label: 'Merchants', short: 'Traders', icon: 'bag', href: '?step=merchants' },
+    { id: 'market', label: 'Market', short: 'Market', icon: 'scales', href: '?step=market' },
+    { id: 'settings', label: 'Settings', short: 'Settings', icon: 'gear', href: '?step=settings' },
+  ];
+  /* GDD §3.4 (planned): per-class passive & stat tree; branch themes are the GDD's own examples. No node values exist yet. */
+  const TREES = {
+    sword: [['Frontline poise', 'bruised frontline poise'], ['Stamina sustain', 'stamina sustain']],
+    archer: [['Quiver tempo', 'quiver tempo'], ['Dodge recovery', 'dodge recovery']],
+    wizard: [['Mana weave', 'mana weave'], ['Hazard burn', 'hazard burn']],
+  };
+  /* GDD §6.1 class level unlock track */
+  const UNLOCKS = [[5, 'Armory sells baseline Uncommon weapons for this class'], [10, 'Armory sells baseline Magic weapons'], [15, 'Armory sells baseline Rare weapons'],
+    [20, 'Class Mastery skin + Mastery weapon skin · overflow XP becomes Champion Mastery Ranks']];
+  const ACCOUNT = { callsign: 'delver_01', level: 4, friends: 0, gearScore: 183 }; // SAMPLE
+  const ALLIES = [0, 1, 2, 3];   // offline sandbox bot allies
+  const RIVALS = [0, 2, 4, 6];   // offline rival bots
 
   return { A, TIER_NAME, VAULT_CAP, POCKET, KEPT_XP, LISTINGS, TAX, BELT, XP_NEXT, HEROES, HERO_ORDER, ARMOUR_SLOTS, ARMOUR, MAPS,
-    CONSUMABLES, ARMORY, FACTIONS, CONTRACTS, VAL, HAVE, STATIONS, MARKET, MINE, HAUL, STEPS };
+    CONSUMABLES, ARMORY, FACTIONS, CONTRACTS, VAL, HAVE, STATIONS, MARKET, MINE, HAUL, STEPS, NAV, ACCOUNT, ALLIES, RIVALS, TREES, UNLOCKS };
 })();

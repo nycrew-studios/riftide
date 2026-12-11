@@ -13,7 +13,7 @@ const C = {
   VAULT_CAP: 100,     // Vault tier II (GDD ladder 60 → 100 → 150 → 220)
   ASSET: '../../assets/',
   CLOSE_HREF: '../hud/index.html?step=play',
-  BACK_HREF: '../lobby/index.html',
+  BACK_HREF: '../lobby/index.html?step=sanctuary',
   LAUNCHER_HREF: '../index.html',
   FRAME_DESK: '../../context/style/raid-clean-chest-1920.jpg',
   FRAME_TOUCH: '../../context/style/raid-clean-chest-844.jpg',
@@ -21,6 +21,19 @@ const C = {
   LONGPRESS_MS: 350,
   HERO_CLASS: 'Swordmaster',
 };
+/* Static HUD kit bar replica under the raid screens (same kit as ../hud: LMB RMB Shift Q E R) */
+const KIT = [
+  { cap: 'LMB', img: 'items/sword.webp' }, { cap: 'RMB', img: 'skills/heavy_sword.webp' },
+  { cap: 'Shift', img: 'skills/leaping_strike.webp', gap: true }, { cap: 'Q', img: 'skills/whirling_blade.webp', gap: true },
+  { cap: 'E', img: 'skills/guard_break.webp', cd: 0.6, sec: 7 }, { cap: 'R', img: 'skills/sovereign_judgement.webp', ult: true },
+];
+/* Hub top nav: identical tabs + hrefs to ../lobby */
+const NAV = [
+  ['dive', 'Dive', '../lobby/index.html?step=hero'], ['vault', 'Vault &amp; Kit', 'index.html?from=lobby'],
+  ['class', 'Class', '../lobby/index.html?step=class'], ['sanctuary', 'Sanctuary', '../lobby/index.html?step=sanctuary'],
+  ['merchants', 'Merchants', '../lobby/index.html?step=merchants'], ['market', 'Market', '../lobby/index.html?step=market'],
+  ['settings', 'Settings', '../lobby/index.html?step=settings'],
+];
 const TIERS = { 1: 'Common', 2: 'Uncommon', 3: 'Magic', 4: 'Rare', 5: 'Mythic' };
 const SLOT_LABEL = { weapon: 'Weapon', helmet: 'Helmet', chest: 'Chest-piece', gloves: 'Gloves', boots: 'Boots' };
 const KIND_LABEL = { weapon: 'Weapon', helmet: 'Helmet', chest: 'Chest-piece', gloves: 'Gloves', boots: 'Boots', consumable: 'Belt supply', valuable: 'Valuable', quest: 'Quest item' };
@@ -37,7 +50,7 @@ const DEFS = {
   lampstaff:  { name: 'Lampwood Staff', icon: 'staff', tier: 1, kind: 'weapon', cls: 'Mage', w: 2.4, v: 170, lives: 3, stats: { 'Power': 36, 'Attack speed': 0.9, 'Reach (m)': 11 }, fl: 'Lampwood never quite stops glowing. Mages sleep with it under a blanket.' },
   pothelm:    { name: 'Pot Helm', icon: 'helm', tier: 1, kind: 'helmet', w: 1.8, v: 90, lives: 3, stats: { 'Armour': 8, 'Bulk': 1 }, fl: 'Dented in the shape of every lesson its owners refused to learn.' },
   hood:       { name: "Hunter's Hood", icon: 'hood', tier: 2, kind: 'helmet', w: 0.6, v: 240, lives: 3, stats: { 'Armour': 6, 'Bulk': 0 }, perks: ['Keen ear: footsteps show from 20% further away'], fl: 'Quiet cloth. You hear the rift breathe through it.' },
-  hauberk:    { name: 'Scale Hauberk', icon: 'tunic', tier: 1, kind: 'chest', w: 5.2, v: 210, lives: 3, stats: { 'Armour': 22, 'Bulk': 3 }, fl: 'Every scale is stamped with the guild mark, so the guild can bill you for each one lost.' },
+  hauberk:    { name: 'Scale Hauberk', icon: 'tunic', tier: 1, kind: 'chest', w: 5.2, v: 210, lives: 3, stats: { 'Armour': 22, 'Bulk': 3 }, fl: 'Every scale is stamped with a Sanctuary number, so the quartermaster can bill you for each one lost.' },
   cuirass:    { name: "Warden's Cuirass", icon: 'cuirass', tier: 3, kind: 'chest', w: 11.4, v: 620, lives: 3, stats: { 'Armour': 38, 'Bulk': 4 }, perks: ['Bulwark: take 8% less damage from behind'], fl: 'Cut for a warden twice your width. The straps remember him.' },
   tidegloves: { name: 'Tidecaller Gloves', icon: 'gloves', tier: 4, kind: 'gloves', w: 1.1, v: 1180, lives: 4, stats: { 'Armour': 9, 'Bulk': 0 }, perks: ['Riptide: +6% attack speed for 3 s after a dodge roll'], fl: 'Damp at the cuffs no matter how long they sit by the fire.' },
   ironhide:   { name: 'Ironhide Gloves', icon: 'gloves', tier: 1, kind: 'gloves', w: 0.9, v: 90, lives: 3, stats: { 'Armour': 5, 'Bulk': 1 }, fl: 'Stiff for the first dive, honest for every one after.' },
@@ -218,6 +231,6 @@ function ruleLine(d) {
   return 'Fits the Safe Pocket. It survives a fall there, but loses the Extracted tag and can no longer be listed.';
 }
 
-window.INV = { C, TIERS, SLOT_LABEL, KIND_LABEL, GEAR, STAT_DIR, DEFS, R, H, ctx, M, MSG, make, freshChest,
+window.INV = { C, KIT, NAV, TIERS, SLOT_LABEL, KIND_LABEL, GEAR, STAT_DIR, DEFS, R, H, ctx, M, MSG, make, freshChest,
   classOk, classMsg, get, set, itemW, itemV, weight, band, risk, vsWorn, canPlace, beltDest, packDest, safeDest, autoDest, place, ruleLine };
 })();

@@ -130,10 +130,9 @@ function cofferBodyHTML() {
   const value = shown.reduce((s, { it }) => s + I.itemV(it), 0), wt = shown.reduce((s, { it }) => s + I.itemW(it), 0);
   const st = U.sting ? R.chest.find((x) => x && x.uid === U.sting) : null;
   const sd = st ? DEFS[st.def] : null;
-  const ring = `<span class="rc-ring rc-ring--search inv-minring" data-search-ring style="--p:${total ? Math.min(1, R.revealed / total) : 1}" aria-hidden="true"><span class="rc-ring__center"><span class="rc-ring__time">${Math.min(R.revealed, total)}</span></span></span>`;
   const status = U.searching
-    ? `${ring}<span class="inv-status__main">Searching · <b>${R.revealed} of ${total}</b></span><span class="inv-status__aside">Hold still: moving cancels</span>`
-    : (present.length ? `${ring}<span class="inv-status__main"><b>${shown.length}</b> finds</span><span class="inv-status__aside"><span class="rc-num rc-gold">${gold(value)}</span></span>` : '<span class="inv-status__main">Searched</span>');
+    ? `<span class="inv-status__main">Searching · <b>${R.revealed} of ${total}</b></span><span class="inv-status__aside">Hold still: moving cancels</span>`
+    : (present.length ? `<span class="inv-status__main"><b>${shown.length}</b> finds</span><span class="inv-status__aside"><span class="rc-num rc-gold">${gold(value)}</span></span>` : '<span class="inv-status__main">Searched</span>');
   const rows = R.chest.map((it, i) => (!it ? '' : i < R.revealed ? rowHTML(it, `chest:${i}`) : skelRow())).join('');
   const emptied = !U.searching && !present.length;
   return `<p class="inv-status rc-halo" aria-live="polite">${status}</p>
@@ -141,7 +140,7 @@ function cofferBodyHTML() {
     ${emptied ? `<div class="rc-ledger inv-empty"><p class="rc-ledger__title">The coffer is empty</p><p class="rc-ledger__flavour">Everything is in your satchel. Close the bag before someone hears the lid.</p></div>`
       : `<ul class="rc-list rc-list--rail inv-list" aria-label="Coffer contents">${rows}</ul>`}
     ${U.guard ? guardHTML() : ''}
-    ${emptied ? '' : `<button type="button" class="rc-btn rc-btn--primary rc-btn--block inv-takeall" data-act="take-all"${U.searching || !shown.length ? ' disabled' : ''}><span class="rc-btn__stack"><span>${U.searching ? 'Searching…' : 'Take all'}</span>${U.searching ? '' : `<span class="rc-btn__sub">${kg(wt)} kg · ${gold(value)}</span>`}</span>${U.searching ? '' : key('E', 'inv-btnkey')}</button>`}`;
+    ${emptied ? '' : `<button type="button" class="rc-btn rc-btn--primary rc-btn--block inv-takeall" data-act="take-all"${U.searching || !shown.length ? ' disabled' : ''}><span class="rc-btn__stack"><span>${U.searching ? 'Searching…' : 'Take all'}</span>${U.searching ? '' : `<span class="rc-btn__sub">${kg(wt)} kg · ${gold(value)}</span>`}</span>${U.searching ? '' : key('F', 'inv-btnkey')}</button>`}`;
 }
 function guardHTML() {
   const after = I.weight() + U.guard.add;
@@ -279,10 +278,29 @@ function promptsHTML() {
   const hover = key('Hover', 'rc-key--mouse inv-k');
   const left = `${p('quick', shiftClick, U.journey === 'C' ? 'Equip / store' : 'Quick move', 'paper')}${p('compare', hover, 'Compare', 'paper')}`;
   let right = '';
-  if (U.journey === 'A') right += p('take-all', key('E', 'inv-k'), 'Take all', 'amber', U.searching);
+  if (U.journey === 'A') right += p('take-all', key('F', 'inv-k'), 'Take all', 'amber', U.searching);
   if (U.journey !== 'C') right += p('drop-sel', key('X', 'inv-k'), 'Drop', 'coral', !sel);
-  right += U.journey === 'C' ? `<a class="rc-prompt" href="${C.BACK_HREF}">${key('Esc', 'inv-k')}Guildhall</a>` : `<a class="rc-prompt" href="${C.CLOSE_HREF}" data-close>${key('Esc', 'inv-k')}Close</a>`;
+  right += U.journey === 'C' ? `<a class="rc-prompt" href="${C.BACK_HREF}">${key('Esc', 'inv-k')}Sanctuary</a>` : `<a class="rc-prompt" href="${C.CLOSE_HREF}" data-close>${key('Esc', 'inv-k')}Close</a>`;
   return `<footer class="rc-prompts inv-prompts"><div class="rc-prompts__group">${left}</div><div class="rc-prompts__group">${right}</div></footer>`;
+}
+
+/* ---------- Static HUD kit bar replica (raid): abilities + the live belt, non-interactive ---------- */
+function kitbarHTML() {
+  const ab = I.KIT.map((k) => `<span class="inv-kb__cell${k.gap ? ' inv-kb__cell--gap' : ''}"><span class="rc-ability${k.cd ? '' : ' is-ready'}${k.ult ? ' rc-ability--ult' : ''}"${k.cd ? ` style="--cd:${k.cd}"` : ''}><img class="rc-ability__art" src="${C.ASSET}${k.img}" alt="">${k.cd ? `<span class="rc-ability__cd"></span><span class="rc-ability__sec">${k.sec}</span>` : ''}</span>${key(k.cap, 'rc-key--sm')}</span>`).join('');
+  const belt = R.belt.map((it, i) => { const d = it ? DEFS[it.def] : null; return `<span class="inv-kb__cell"><span class="rc-tile rc-tile--dark${it ? '' : ' is-empty'}"${d ? ` data-tier="${d.tier}"` : ''}>${d ? `<img class="rc-tile__art" src="${art(d)}" alt=""><span class="rc-pip"></span>${it.qty > 1 ? `<span class="rc-tile__count">×${it.qty}</span>` : ''}` : ''}</span>${key(i + 1, 'rc-key--sm')}</span>`; }).join('');
+  return `<div class="inv-kb__kit">${ab}</div><div class="inv-kb__belt">${belt}</div>`;
+}
+
+/* ---------- Hub shell: the shared top nav (same tabs + hrefs as ../lobby) ---------- */
+function topnavHTML() {
+  const tabs = I.NAV.map(([id, label, href]) => `<a class="rc-tab rc-tab--nav${id === 'vault' ? ' is-current' : ''}" href="${href}"${id === 'vault' ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+  return `<header class="rc-topnav inv-topnav">
+    <a class="rc-topnav__brand" href="${I.NAV[0][2]}"><img src="${C.ASSET}emblem.webp" alt=""><span class="rc-topnav__name">Riftide</span><span class="rc-topnav__where">Sanctuary</span></a>
+    <nav class="rc-topnav__tabs" aria-label="Sanctuary">${tabs}</nav>
+    <div class="rc-topnav__end"><span class="rc-tag rc-tag--muted inv-nav-off">Offline</span><span class="inv-callsign">delver_01</span><span class="rc-tag rc-tag--cobalt">Lv 4</span>
+      <span class="rc-plate inv-navgold"><span class="rc-coin" aria-hidden="true"></span><span class="rc-num rc-gold">2,450</span><span class="inv-sr">gold</span></span>
+      <button type="button" class="rc-btn rc-btn--sm inv-friends">Friends <span class="inv-friends__n">(0)</span></button></div>
+  </header>`;
 }
 
 /* ---------- Screens ---------- */
@@ -290,7 +308,7 @@ function raidHTML() {
   const B = U.journey === 'B';
   return `<div class="inv-raid${B ? ' inv-raid--pack' : ''}">
     ${B ? '<div class="rc-banner rc-banner--teal is-slam inv-banner inv-banner--b"><h1 class="rc-banner__title">Satchel</h1><span class="rc-banner__sub">Belt · Safe Pocket · pack</span><span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span></div>' : cofferHTML()}
-    <p class="rc-plate inv-threat" role="status">${icon('steps')}<span><b>Footsteps</b> · north-east, close</span></p>
+    <p class="rc-plate inv-threat" role="status">${icon('steps')}<span><b>Footsteps</b><span class="inv-threat__where"> · north-east, close</span></span></p>
     <div class="inv-satcol">
       <section class="rc-panel inv-sat" data-tab="${U.tab}" aria-labelledby="satchel-title">${satchelHTML('raid')}</section>
     </div>
@@ -299,12 +317,12 @@ function raidHTML() {
 }
 function hubHTML() {
   return `<div class="inv-hub">
+    ${topnavHTML()}
     <header class="inv-hubhead">
       <div class="rc-banner is-slam inv-banner"><h1 class="rc-banner__title">Vault &amp; Kit</h1><span class="rc-banner__sub">Shared by all three heroes · Vault tier II</span><span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span></div>
     </header>
     <div class="inv-plates">
       <div class="rc-plate"><span class="rc-label">Vault</span><span class="rc-num">${H.vault.length}/${C.VAULT_CAP}</span></div>
-      <div class="rc-plate"><span class="rc-coin" aria-hidden="true"></span><span class="rc-label">Purse</span><span class="rc-num rc-gold">2,450 g</span></div>
     </div>
     ${vaultHTML()}
     <div class="inv-kitcol">${riskHTML()}<section class="rc-panel inv-sat inv-kit" data-tab="${U.tab}" aria-labelledby="satchel-title">${satchelHTML('hub')}</section></div>
@@ -313,5 +331,5 @@ function hubHTML() {
   </div>`;
 }
 
-window.INVV = { U, esc, kg, gold, icon, key, tileHTML, cofferBodyHTML, raidHTML, hubHTML, ledgerHTML, promptsHTML, FILTERS };
+window.INVV = { U, esc, kg, gold, icon, key, tileHTML, kitbarHTML, cofferBodyHTML, raidHTML, hubHTML, ledgerHTML, promptsHTML, FILTERS };
 })();

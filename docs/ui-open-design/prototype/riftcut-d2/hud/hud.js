@@ -1,6 +1,6 @@
-/* Riftide · In-raid HUD · Riftcut Ledger (round 3).
-   Behaviour is round 2's (painted/hud) one-for-one: same steps, URL params, presenter, controls,
-   anchors and stage scaling. Only the markup now uses the Riftcut kit (.rc-*). */
+/* Riftide · In-raid HUD · Riftcut Ledger (round 3), design 2.
+   Design 1's placements, steps, URL params, presenter, controls and anchors. One change in behaviour:
+   every action in progress runs in the action bar (.rc-action) above the kit bar, never centre screen. */
 (() => {
 'use strict';
 /* ------------------------------------------------------------------ utils */
@@ -35,7 +35,7 @@ function anchor(k) {
 const S = {
   vp: 'desktop', map: 'sunken', step: 0, hp: 1000, max: 1000, ghost: null, stam: 100, cds: {}, chain: 0,
   belt: [{ name: 'Healing Potion', img: 'items/potion.webp', n: 3, tier: 1 }, null, null, null],
-  drinking: false, downed: false, bleed: null, helpCalled: false, reviveTry: 0,
+  drinking: false, searching: false, downed: false, bleed: null, revive: null, helpCalled: false, reviveTry: 0,
   raidEnd: 0, haul: 500, act: null, veilLifting: false, riftOpen: false, lastClock: ''
 };
 /* ------------------------------------------------------- world helpers */
@@ -66,33 +66,33 @@ function floatDmg(n) {
   setTimeout(() => el.remove(), 950);
 }
 const gon12 = (rx, ry, cx = 50, cy = 50) => Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `${(cx + rx * Math.cos(a)).toFixed(1)},${(cy + ry * Math.sin(a)).toFixed(1)}`; }).join(' ');
-/* ChannelRing: controller around the kit's .rc-ring (tag hangs above it) */
-function channel({ pos, who, verb, dur, onDone, cls = 'rc-ring--extract' }) {
-  const label = `${who} · ${verb}`;
-  const pin = addMarker(`<span class="rc-tag ${RING_TAG[cls] || 'rc-tag--teal'}"></span>
-    <div class="rc-ring ${cls}" style="--p:0" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <span class="rc-ring__center"><span class="rc-ring__time"></span><span class="rc-ring__label">sec</span></span></div>`, pos, 'hud-ringpin is-new');
-  const ring = $('.rc-ring', pin), time = $('.rc-ring__time', pin), unit = $('.rc-ring__label', pin), lab = $('.rc-tag', pin);
-  lab.textContent = label; ring.setAttribute('aria-label', label);
-  const setP = (p) => { ring.style.setProperty('--p', p.toFixed(4)); ring.setAttribute('aria-valuenow', String(Math.round(p * 100))); };
+/* ActionBar (design 2): one .rc-action per thing in progress, stacked above the kit bar. Newest on top. */
+const ACT_ICON = { drink: () => `<img src="${A}items/potion.webp" alt="">`, revive: () => icon('help'), search: () => icon('loot'), extract: () => icon('sound'), downed: () => icon('danger') };
+function action({ kind, label, what = '', dur = 0, hint = '', fmt, onDone, ico }) {
+  const el = document.createElement('div');
+  el.className = `rc-action rc-action--${kind} hud-act is-in${S.vp === 'touch' ? ' rc-action--sm' : ''}`;
+  el.innerHTML = `<span class="rc-action__icon">${ico ? icon(ico) : ACT_ICON[kind]()}</span><span class="rc-action__label"><span class="hud-act__lab"></span><span class="rc-action__what"></span></span>
+    <span class="rc-action__time"></span><span class="rc-action__track"><span class="rc-action__fill"></span></span>${hint ? `<span class="rc-action__hint">${hint}</span>` : ''}`;
+  const lab = $('.hud-act__lab', el), wh = $('.rc-action__what', el), time = $('.rc-action__time', el);
+  if (!hint) { el.setAttribute('role', 'progressbar'); el.setAttribute('aria-valuemin', '0'); el.setAttribute('aria-valuemax', '100'); }
+  const text = (l, w = '') => { lab.textContent = l; wh.textContent = w; el.setAttribute('aria-label', w ? `${l}, ${w}` : l); };
+  const setP = (p, t) => { el.style.setProperty('--p', p.toFixed(4)); if (!hint) el.setAttribute('aria-valuenow', String(Math.round(p * 100))); if (t != null) time.textContent = t; };
+  text(label, what); setP(0, ''); $('#actions').prepend(el);
   let tw = null;
   const ctl = {
-    el: pin,
+    el, text, set: setP,
     run() {
-      tw = tween(dur, (p) => { setP(p); time.textContent = ((1 - p) * dur / 1000).toFixed(1); },
-        () => { pin.classList.add('is-done'); setTimeout(() => pin.remove(), 220); if (onDone) onDone(); });
+      tw = tween(dur, (p) => setP(p, fmt ? fmt(p) : ((1 - p) * dur / 1000).toFixed(1) + ' s'),
+        () => { el.classList.add('is-done'); time.textContent = '✓'; const h = $('.rc-action__hint', el); if (h) h.remove(); if (onDone) onDone(ctl); });
     },
-    interrupt(reason) {
-      if (tw) tw.dead = true;
-      restart(pin, 'is-interrupted'); time.textContent = '✕'; unit.textContent = '';
-      lab.className = 'rc-tag rc-tag--coral'; lab.textContent = reason; say(reason);
-    },
-    setProgress(p, t, u = '') { setP(p); time.textContent = t; unit.textContent = u; },
-    remove() { if (tw) tw.dead = true; pin.remove(); }
+    interrupt(reason) { if (tw) tw.dead = true; restart(el, 'is-interrupted'); text(reason); time.textContent = '✕'; say(reason); },
+    remove() { if (tw) tw.dead = true; el.remove(); }
   };
   if (dur) ctl.run();
   return ctl;
 }
+/* Small world tag over an actor (allowed: a marker, not a progress ring) */
+const worldTag = (txt, at, tone) => { const m = addMarker(`<span class="rc-tag ${tone}"></span>`, anchor(at), `hud-wtag hud-wtag--${at === 'sera' ? 'squad' : 'obj'}`); m.firstChild.textContent = txt; return m; };
 /* EdgeArrow: on the screen edge, from the player toward an off-screen target */
 let edges = [];
 function addEdge({ target, tone = 'enemy', name, dist }) {
@@ -174,6 +174,7 @@ function refuse(el, msg) {
   const b = document.createElement('span'); b.className = 'hud-refusal'; b.setAttribute('role', 'status');
   b.innerHTML = `<span class="rc-toast rc-toast--refusal is-in"><span class="rc-toast__icon">${icon('hand')}</span><span class="rc-toast__title"></span></span>`;
   $('.rc-toast__title', b).textContent = msg;
+  const acts = $('#actions'); if (acts.childElementCount && S.vp !== 'touch') b.style.bottom = `calc(100% + ${acts.offsetHeight + 40}px)`;
   cell.classList.add('has-refusal'); cell.append(b); say(msg);
   setTimeout(() => b.classList.add('is-leaving'), 1800);
   setTimeout(() => { b.remove(); el.classList.remove('is-refused'); cell.classList.remove('has-refusal'); }, 2000);
@@ -215,8 +216,9 @@ function useBelt(i) {
   if (S.drinking) { refuse(el, 'Already drinking'); return; }
   if (S.hp >= S.max) { refuse(el, 'Already at full health'); return; }
   S.drinking = true; say('Drinking Healing Potion');
-  channel({ pos: anchor('player'), who: 'You', verb: 'Drinking', dur: 1600, cls: 'hud-ring--drink' });
+  const bar = action({ kind: 'drink', label: 'Drinking', what: it.name, dur: 1600 });
   tween(1600, (p) => { const s = slotEl(i); if (s) s.style.setProperty('--fill', p); }, () => {
+    at(260, () => bar.remove());
     S.belt[i].n -= 1; renderBelt();
     const from = S.hp, to = Math.min(S.max, S.hp + 350);
     S.ghost = to; renderHP(); showRegen(to - from);
@@ -257,36 +259,30 @@ function setBrief(state, force = false) {
   el.hidden = state === 'hidden';
   if (state !== 'hidden') { el.dataset.state = state; $('#brief-toggle').setAttribute('aria-expanded', String(state === 'open')); }
 }
-/* Outcome lists: kit row + paper tile; title colour = state */
-function itemRow(o) {
-  const lives = o.lives ? `<span class="rc-lives${o.lives[0] === 1 ? ' rc-lives--last' : ''}">${Array.from({ length: o.lives[1] }, (_, i) => `<i${i >= o.lives[0] ? ' class="is-spent"' : ''}></i>`).join('')}</span>` : '';
-  const seal = o.seal === undefined ? '' : `<span class="rc-tile__seal${o.seal ? '' : ' rc-tile__seal--none'}"></span>`;
-  return `<li><div class="rc-row rc-row--${o.st}">
-    <span class="rc-tile" data-tier="${o.tier}"><img class="rc-tile__art" src="${A}${o.img}" alt=""><span class="rc-pip" role="img" aria-label="T${o.tier} ${TIER[o.tier]}"></span>${seal}${lives}${o.count ? `<span class="rc-tile__count">×${o.count}</span>` : ''}</span>
-    <span class="rc-row__main"><span class="rc-row__title">${esc(o.name)}</span><span class="rc-row__meta"><span class="rc-tiername" data-tier="${o.tier}">T${o.tier} ${TIER[o.tier]}</span><span>${esc(o.kind)}</span>${o.tag || ''}</span></span>
-    <span class="rc-row__aside"><span>${esc(o.v)}</span>${o.w ? `<small>${o.w}</small>` : ''}</span>
-  </div></li>`;
-}
-function buildItems() {
-  $('#out-items').innerHTML = OUT_ITEMS.map(itemRow).join('');
-  $('#recap-lost').innerHTML = LOST_ITEMS.map(itemRow).join('');
-  $('#recap-kept').innerHTML = KEPT_ITEMS.map(itemRow).join('');
-  $('#dsrc').innerHTML = DSRC.map(([l, n, v, pve]) => `<li class="${pve ? 'is-pve' : ''}"><div class="rc-barhead"><span>${l}</span><b>${n}</b></div><div class="rc-bar rc-bar--enemy" style="--v:${v}"><i class="rc-bar__fill"></i></div></li>`).join('');
-}
 /* ------------------------------------------------- context action (F) */
 function setAct(act) {
   S.act = act;
   const btn = $('#touch-act'); btn.hidden = !act; if (act) btn.textContent = act.short;
   $$('.hud-prompt').forEach((p) => p.remove());
   if (!act) return;
-  const el = document.createElement(act.href ? 'a' : 'button');
-  el.className = 'rc-plate hud-prompt is-interactive';
-  if (act.href) el.href = act.href; else { el.type = 'button'; el.addEventListener('click', act.run); }
+  const el = document.createElement('button');
+  el.type = 'button'; el.className = 'rc-plate hud-prompt is-interactive'; el.addEventListener('click', () => act.run());
   el.innerHTML = `${key('F')}<span class="hud-prompt__verb"></span>`;
   $('.hud-prompt__verb', el).textContent = act.label;
   place(el, anchor(act.at)); $('#markers').append(el);
 }
-const CHEST_ACT = { label: 'Search vault chest', short: 'Search', at: 'chest', href: INV, run: () => { location.href = INV; } };
+/* Search: 1.2 s in the action bar + a small tag over the chest, then the loot window opens */
+function search(nav = true) {
+  if (S.searching || S.downed) return;
+  S.searching = true; setAct(null); say('Searching the vault chest');
+  const tag = worldTag('Searching', 'chest', 'rc-tag--brass');
+  action({ kind: 'search', label: 'Searching', what: 'Vault chest', dur: 1200, hint: 'Moving or taking a hit cancels it', onDone: (c) => {
+    tag.remove(); S.searching = false;
+    if (nav) { location.href = INV; return; }
+    c.text('Chest open', 'F to loot'); at(2600, () => { c.remove(); setAct(CHEST_ACT); });
+  } });
+}
+const CHEST_ACT = { label: 'Search vault chest', short: 'Search', at: 'chest', run: () => search(true) };
 /* ----------------------------------------------------------- ping wheel */
 function pingSpot(kind) {
   const p = anchor('player');
@@ -307,22 +303,21 @@ function choosePing(kind, by = 'You') {
   const g = mmPing(kind, pos); say(`${PING_NAME[kind]} pinged`);
   at(8000, () => { m.remove(); g.remove(); });
 }
-/* --------------------------------------------------- downed + revive */
+/* --------------------------------------------------- downed + revive (both in the action bar) */
+const DOWN_HINT = `<button class="rc-btn rc-btn--sm" type="button" id="btn-help" aria-pressed="false"><span class="rc-key rc-key--sm">C</span><span id="help-label">Call for help</span></button>
+  <button class="rc-btn rc-btn--danger rc-btn--sm" type="button" id="btn-giveup"><i class="hud-hold" aria-hidden="true"></i><span class="rc-key rc-key--sm">X</span><span>Hold to give up</span></button>`;
 function goDown() {
   if (S.downed) return;
   S.downed = true; S.helpCalled = false; closeWheel(); setAct(null);
   stage.classList.add('is-downed'); stage.classList.remove('is-critical');
   setHP(0); $('#crit').hidden = true;
-  $('#downed').hidden = false; $('#btn-help').setAttribute('aria-pressed', 'false'); $('#help-label').textContent = 'Call for help';
-  const ring = channel({ pos: anchor('player'), who: 'You', verb: 'Bleeding out', dur: 0, cls: 'rc-ring--danger' });
-  ring.setProgress(1, '30', 'sec');
-  S.bleed = { left: 30, total: 30, paused: false, ring };
+  const bar = action({ kind: 'downed', label: 'Downed', what: 'bleeding out', hint: DOWN_HINT });
+  bar.set(1, '30 s'); S.bleed = { left: 30, total: 30, paused: false, bar };
   say('Downed. Bleeding out in 30 seconds. Press C to call for help.');
 }
 function tickBleed(dt) {
   const b = S.bleed; if (!b || b.paused) return;
-  b.left = Math.max(0, b.left - dt); const s = Math.ceil(b.left);
-  b.ring.setProgress(b.left / b.total, String(s), 'sec'); $('#bleed-num').textContent = `${s} s`;
+  b.left = Math.max(0, b.left - dt); b.bar.set(b.left / b.total, `${Math.ceil(b.left)} s`);
   if (b.left <= 0) die('bled');
 }
 function callHelp() {
@@ -337,27 +332,28 @@ function callHelp() {
 function startRevive() {
   if (!S.downed) return;
   S.reviveTry += 1;
-  S.bleed.paused = true; $('#bleed-cap').textContent = 'Paused · Sera is reviving you';
-  S.bleed.ring.el.classList.add('is-dim'); setMate('sera', 'reviving');
-  const ring = channel({ pos: anchor('sera'), who: 'Sera', verb: 'Reviving you', dur: 4000, onDone: revived, cls: 'rc-ring--revive' });
+  S.bleed.paused = true; S.bleed.bar.text('Downed', 'bleed-out paused'); S.bleed.bar.el.classList.add('is-paused'); setMate('sera', 'reviving');
+  const tag = worldTag('Reviving you', 'sera', 'rc-tag--emerald');
+  const rv = action({ kind: 'revive', label: 'Being revived', what: 'by Sera', dur: 4000, onDone: () => { tag.remove(); revived(); } });
+  S.revive = rv;
   if (S.reviveTry === 1) {
     at(1700, () => {
-      ring.interrupt('Interrupted · Sera was hit');
-      S.bleed.paused = false; S.bleed.ring.el.classList.remove('is-dim'); $('#bleed-cap').textContent = 'Bleeding out';
+      rv.interrupt('Interrupted · Sera was hit'); tag.remove();
+      S.bleed.paused = false; S.bleed.bar.text('Downed', 'bleeding out'); S.bleed.bar.el.classList.remove('is-paused');
       setMate('sera', 'coming', 'Retrying');
-      at(1400, () => { ring.remove(); startRevive(); });
+      at(1400, () => { rv.remove(); startRevive(); });
     });
   }
 }
+function clearDown() { if (S.bleed) S.bleed.bar.remove(); if (S.revive) S.revive.remove(); S.bleed = null; S.revive = null; holdEnd(); }
 function revived() {
   if (!S.downed) return;
-  S.downed = false; if (S.bleed) S.bleed.ring.remove(); S.bleed = null;
-  stage.classList.remove('is-downed'); $('#downed').hidden = true;
+  S.downed = false; clearDown();
+  stage.classList.remove('is-downed');
   setHP(300); setMate('sera', 'ok'); say('Revived by Sera');
 }
 function die(cause) {
-  if (S.bleed) S.bleed.ring.remove(); S.bleed = null;
-  $('#downed').hidden = true;
+  clearDown();
   $('#killer-blow').innerHTML = cause === 'gaveup' ? 'You gave up while downed · last hit: <b>Piercing Arrow</b>' : 'Last hit: <b>Piercing Arrow</b> from 22 m';
   at(cause === 'gaveup' ? 200 : 500, () => { killEdges(); $('#recap').hidden = false; $('#recap-continue').focus({ preventScroll: true }); });
 }
@@ -365,12 +361,13 @@ function showOutro() { $('#outro').hidden = false; $('#out-continue').focus({ pr
 /* Give up: hold-to-confirm (pointer or X) */
 let hold = null;
 function holdStart() {
-  if (!S.downed || hold) return;
   const btn = $('#btn-giveup');
-  hold = tween(1200, (p) => btn.style.setProperty('--hold', p), () => { hold = null; btn.style.setProperty('--hold', 0); S.downed = false; die('gaveup'); });
+  if (!S.downed || hold || !btn) return;
+  hold = tween(1200, (p) => btn.style.setProperty('--hold', p), () => { hold = null; S.downed = false; die('gaveup'); });
 }
-function holdEnd() { if (hold) { hold.dead = true; hold = null; } $('#btn-giveup').style.setProperty('--hold', 0); }
+function holdEnd() { if (hold) { hold.dead = true; hold = null; } const b = $('#btn-giveup'); if (b) b.style.setProperty('--hold', 0); }
 /* ------------------------------------------------------------ deploy */
+const setVeilCount = (n) => { $('#veil-num').textContent = String(n); $('#veil-btnnum').textContent = String(n); };
 function liftVeil() {
   if (S.veilLifting) return; S.veilLifting = true;
   const v = $('#veil'); v.classList.add('is-out');
@@ -387,26 +384,24 @@ function showBeacon() {
 }
 function openRift() {
   if (S.riftOpen) return; S.riftOpen = true; setAct(null);
-  $('#xstrip').hidden = false; $('#xstrip-title').textContent = 'Rift tear charging'; $('#xstrip-sub').textContent = 'Loud: heard up to 180 m away';
   pushFeed({ sys: 'A rift tear is charging' }); say('Rift tear charging, 60 seconds. Loud: it can be heard up to 180 metres away.');
-  tween(6000, (p) => { $('#xstrip-bar').style.setProperty('--v', p.toFixed(4)); $('#xstrip-t').textContent = Math.ceil(60 * (1 - p)) + ' s'; }, groupChannel);
+  action({ kind: 'extract', label: 'Rift tear charging', what: 'loud · heard up to 180 m', dur: 6000, fmt: (p) => Math.ceil(60 * (1 - p)) + ' s',
+    onDone: (c) => { c.remove(); groupChannel(); } });
 }
 function groupChannel() {
   addMarker(`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${gon12(48, 48)}" fill="rgba(42,209,198,.14)" stroke="#0c0a12" stroke-width="7" vector-effect="non-scaling-stroke"/><polygon points="${gon12(48, 48)}" fill="none" stroke="#8ff4ea" stroke-width="3" stroke-dasharray="10 6" vector-effect="non-scaling-stroke"/></svg>`, anchor('portal'), 'hud-xcircle', '#plates');
-  $('#xstrip-title').textContent = 'Hold the circle'; $('#xstrip-t').textContent = '3/3';
-  $('#xstrip-sub').textContent = 'Everyone within 3 m · stepping out resets it';
-  $('#xstrip-bar').style.setProperty('--v', 1); say('Group extraction channel, 5 seconds');
-  channel({ pos: anchor('portal'), who: 'Squad 3/3', verb: 'Extracting', dur: 5000, cls: 'rc-ring--extract', onDone: () => at(350, showOutro) });
+  say('Group extraction channel, 5 seconds');
+  action({ kind: 'extract', ico: 'go', label: 'Extracting', what: 'squad 3/3 in the circle', dur: 5000, hint: 'Everyone within 3 m · stepping out resets it', onDone: () => at(350, showOutro) });
 }
 /* ================================================================ STEPS */
 const STEPS = [
-  { id: 'deploy', j: 'A', label: 'Deploy', cap: '<b>Deploy veil.</b> The raid\'s one saturated plane: a teal shard banner with the map name over a ≥ 90 % scrim, a 12-facet countdown ring, and the First Raid Brief as guild field orders on ledger paper. When the count ends (or Drop now) the paper folds into the top-left corner.', run() {
+  { id: 'deploy', j: 'A', label: 'Deploy', cap: '<b>Deploy veil.</b> The raid\'s one saturated plane: a teal shard banner with the map name over a ≥ 90 % scrim, and the First Raid Brief as field orders on ledger paper. <b>Design 2:</b> no countdown ring; the count runs in the banner line and on the Drop now button. When it ends (or Drop now) the paper folds into the top-left corner.', run() {
       stage.classList.add('is-deploying'); setBrief('hidden'); S.veilLifting = false;
-      $('#veil').hidden = false; $('#veil-num').textContent = '5'; $('#veil-ring').style.setProperty('--p', 1); restart($('#veil-banner'), 'is-slam');
-      for (let i = 1; i <= 5; i++) at(i * 1000, () => { $('#veil-num').textContent = String(5 - i); $('#veil-ring').style.setProperty('--p', (5 - i) / 5); if (i === 5) liftVeil(); });
+      $('#veil').hidden = false; setVeilCount(5); restart($('#veil-banner'), 'is-slam');
+      for (let i = 1; i <= 5; i++) at(i * 1000, () => { setVeilCount(5 - i); if (i === 5) liftVeil(); });
       at(100, () => $('#veil-skip').focus({ preventScroll: true }));
     } },
-  { id: 'play', j: 'A', label: 'Settle in', cap: '<b>Normal play.</b> Kit LMB · RMB · Shift · Q · E · R on cut ability plates: conic cooldown and big seconds, brass rim and a burst when ready. 4-slot belt (keys 1–4), obsidian minimap (layout, squad, pings; no extraction marks), squad, kill feed. <b>I</b> / <b>Tab</b> (or F at the chest) opens the satchel.', run() {
+  { id: 'play', j: 'A', label: 'Settle in', cap: '<b>Normal play.</b> Design 1\'s edges-only layout. The action bar above the kit is empty until something is in progress. Kit LMB · RMB · Shift · Q · E · R on cut ability plates: conic cooldown and big seconds, brass rim and a burst when ready. 4-slot belt (keys 1–4), obsidian minimap (layout, squad, pings; no extraction marks), squad, kill feed. <b>I</b> / <b>Tab</b> opens the satchel; F at the chest searches it first.', run() {
       setBrief('open'); setAct(CHEST_ACT);
       at(1200, () => cast('q')); at(2200, () => cast('e'));
       at(3200, () => pushFeed({ a: 'Odile', ak: 'ally', b: 'Drowned Thrall', bk: 'pve' }));
@@ -421,8 +416,11 @@ const STEPS = [
       const e = addEdge({ target: [-14, 34], name: 'Kestrel', dist: '22 m' });
       [[700, 190], [1500, 210], [2300, 190], [3100, 100]].forEach(([t, d]) => at(t, () => { damage(d); pulseEdge(e); }));
     } },
-  { id: 'drink', j: 'B', label: 'Drink', cap: '<b>Heal over time.</b> Drinking fills the belt tile radially under an amber channel ring; then an emerald striped ghost shows the incoming heal and the bar fills toward it over 5 s, with a regen tag and countdown. Click Belt 1 to drink again.', run() {
+  { id: 'drink', j: 'B', label: 'Drink', cap: '<b>Heal over time.</b> Drinking runs in the amber <b>action bar above the kit</b> (no ring on the player) while the belt tile fills radially; then an emerald striped ghost shows the incoming heal and the bar fills toward it over 5 s, with a regen tag and countdown. Click Belt 1 again to see the “Already drinking” refusal lift above the action bar.', run() {
       setBrief('closed'); setHP(310); at(900, () => useBelt(0));
+    } },
+  { id: 'search', j: 'B', label: 'Search', cap: '<b>Search a chest.</b> F at the chest: a 1.2 s brass “Searching · Vault chest” bar above the kit and a small tag over the chest in the world; the middle of the screen stays clear. In play, the loot window opens when it fills (here it stops at “Chest open”).', run() {
+      setBrief('closed'); setAct(CHEST_ACT); at(900, () => search(false));
     } },
   { id: 'ping', j: 'B', label: 'Ping', cap: '<b>Ping wheel.</b> Press <b>G</b> (or Ping on touch): Enemy · Loot · Go here · Danger on a faceted, ink-outlined wheel. Diamond pins land in the world and on the minimap; an ally’s off-screen ping gets an emerald edge arrow.', run() {
       setBrief('closed');
@@ -434,14 +432,17 @@ const STEPS = [
         at(2500, () => setMate('sera', 'ok'));
       });
     } },
-  { id: 'downed', j: 'C', label: 'Downed + revive', cap: '<b>Downed.</b> Coral danger panel and coral bleed-out ring, Call for help (<b>C</b>) and hold-to-give-up (<b>X</b>). Sera revives you on an emerald ring; the first try is interrupted, shakes and says why.', run() {
+  { id: 'downed', j: 'C', label: 'Downed + revive', cap: '<b>Downed.</b> A coral “Downed · bleeding out” bar drains above the kit, with Call for help (<b>C</b>) and hold-to-give-up (<b>X</b>) on it. When Sera starts the revive, an emerald “Being revived” bar stacks on top and the bleed-out pauses; the first try is interrupted, shakes and says why. Over Sera, only a small world tag.', run() {
       setBrief('closed'); setHP(260); at(600, () => damage(260)); at(2200, () => callHelp());
     } },
-  { id: 'extract', j: 'C', label: 'Extract', cap: '<b>Extraction.</b> Find the tear by its beacon and its sound (never on the map), open it, survive the loud charge, heard up to 180 m (compressed ×10 here: 60 s → 6 s), then hold a 5 s group channel inside the 3 m circle. Success: the teal “Extracted” banner.', run() {
+  { id: 'extract', j: 'C', label: 'Extract', cap: '<b>Extraction.</b> Find the tear by its beacon and its sound (never on the map), open it, then a teal “Rift tear charging · loud, heard up to 180 m” bar runs above the kit (compressed ×10: 60 s → 6 s). Then the 5 s group channel “Extracting · squad 3/3” replaces it while the 3 m circle shows on the ground. Success: the teal “Extracted” banner.', run() {
       setBrief('closed'); setHP(640); S.riftOpen = false; showBeacon();
       const th = $('#plate-thrall'); if (th) th.remove();
       setAct({ label: 'Open rift tear', short: 'Open', at: 'portal', run: openRift });
       at(1400, openRift);
+    } },
+  { id: 'extracted', j: 'C', label: 'Extracted', cap: '<b>Extracted.</b> The end of the extract step, shown directly: teal banner over the Extracted painting, plate stats and the items now tagged Extracted. Continue goes to the lobby settlement.', run() {
+      setBrief('closed'); showBeacon(); showOutro();
     } },
   { id: 'fallen', j: 'C', label: 'Death recap', cap: '<b>Death recap.</b> Coral “Fallen” banner, who brought you down, damage by source, what you lost vs what the Safe Pocket kept (it loses its Extracted tag). Continue goes to the lobby settlement.', run() {
       setBrief('closed'); setHP(380);
@@ -453,14 +454,13 @@ const STEPS = [
 ];
 function resetAll() {
   killAll(); holdEnd();
-  Object.assign(S, { hp: 1000, ghost: null, stam: 100, cds: {}, chain: 0, drinking: false, downed: false, bleed: null, helpCalled: false, reviveTry: 0, riftOpen: false, act: null });
+  Object.assign(S, { hp: 1000, ghost: null, stam: 100, cds: {}, chain: 0, drinking: false, searching: false, downed: false, bleed: null, revive: null, helpCalled: false, reviveTry: 0, riftOpen: false, act: null });
   S.belt[0].n = 3;
   S.cds.r = { end: performance.now() + 0.62 * 48000, dur: 48000 };
   S.raidEnd = performance.now() + (12 * 60 + 41) * 1000;
   closeWheel(); hideRegen(); setAct(null);
-  ['veil', 'outro', 'recap', 'downed', 'xstrip'].forEach((id) => { $('#' + id).hidden = true; });
-  $('#bleed-cap').textContent = 'Bleeding out'; $('#bleed-num').textContent = '30 s';
-  $('#xstrip-bar').style.setProperty('--v', 0);
+  ['veil', 'outro', 'recap'].forEach((id) => { $('#' + id).hidden = true; });
+  $('#actions').innerHTML = '';
   $('#markers').innerHTML = ''; killEdges(); $('#mm-pings').innerHTML = '';
   stage.classList.remove('is-downed', 'is-critical', 'is-deploying', 'is-hit');
   setFrame(); buildPlates();
@@ -539,7 +539,8 @@ function bind() {
   stage.addEventListener('click', (e) => {
     const ab = e.target.closest('[data-ability]'); if (ab) { cast(ab.dataset.ability); return; }
     const sl = e.target.closest('[data-belt]'); if (sl) { useBelt(+sl.dataset.belt); return; }
-    const pw = e.target.closest('[data-ping]'); if (pw) choosePing(pw.dataset.ping);
+    const pw = e.target.closest('[data-ping]'); if (pw) { choosePing(pw.dataset.ping); return; }
+    if (e.target.closest('#btn-help')) callHelp();
   });
   $('#world').addEventListener('click', () => { if (!S.downed) cast('lmb'); });
   $('#world').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.downed) cast('rmb'); });
@@ -549,24 +550,14 @@ function bind() {
   $('#hint-ping').addEventListener('click', toggleWheel);
   $('#touch-ping').addEventListener('click', toggleWheel);
   $('#touch-act').addEventListener('click', () => { if (S.act) S.act.run(); });
-  $('#btn-help').addEventListener('click', callHelp);
-  const gu = $('#btn-giveup');
-  gu.addEventListener('pointerdown', (e) => { e.preventDefault(); holdStart(); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => gu.addEventListener(ev, holdEnd));
-  gu.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } });
-  gu.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') holdEnd(); });
-  /* Virtual stick (touch) */
-  const stick = $('#stick'), knob = $('#knob'); let sid = null;
-  const moveKnob = (e) => {
-    const r = stick.getBoundingClientRect(); const s = r.width / 116;
-    let dx = (e.clientX - (r.left + r.width / 2)) / s, dy = (e.clientY - (r.top + r.height / 2)) / s;
-    const d = Math.hypot(dx, dy), m = 34; if (d > m) { dx = dx / d * m; dy = dy / d * m; }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-  };
-  stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; stick.setPointerCapture(sid); stick.classList.add('is-drag'); moveKnob(e); });
-  stick.addEventListener('pointermove', (e) => { if (e.pointerId === sid) moveKnob(e); });
-  const endStick = () => { sid = null; stick.classList.remove('is-drag'); knob.style.transform = ''; };
-  stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+  /* Downed controls live on the action bar and are rebuilt each time: delegate */
+  const onGU = (e) => e.target.closest && e.target.closest('#btn-giveup');
+  stage.addEventListener('pointerdown', (e) => { if (onGU(e)) { e.preventDefault(); holdStart(); } });
+  stage.addEventListener('pointerout', (e) => { if (onGU(e)) holdEnd(); });
+  ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, holdEnd));
+  stage.addEventListener('keydown', (e) => { if (onGU(e) && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); holdStart(); } });
+  stage.addEventListener('keyup', (e) => { if (onGU(e) && (e.key === ' ' || e.key === 'Enter')) holdEnd(); });
+  bindStick(); /* hud.data.js */
   /* Keyboard */
   document.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;

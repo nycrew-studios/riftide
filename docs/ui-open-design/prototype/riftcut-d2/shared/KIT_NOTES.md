@@ -70,5 +70,5 @@ Text rules: `--rc-text-mute` only ≥ 14 px. On paper use `--rc-on-paper`, `--rc
 4. State = `.rc-row--ok/--short/--maxed` title colour **plus** a badge glyph.
 5. Every screen with actions ends in `.rc-prompts` with specific verbs.
 6. Hub scenery stays visible: use `--rc-veil-left` / `--rc-veil-bottom`, not blur.
-7. **Design 2:** layouts follow the current game (see ART_DIRECTION §3). In-progress actions use `.rc-action` above the kit bar; `.rc-ring` is for world-space markers only, never a centre-screen progress circle.
+7. **Design 2:** the hub follows the game's flow (top tab bar; party → map → dive) while placement stays design 1's (see ART_DIRECTION §3). In a raid the centre stays clear. In-progress actions use `.rc-action` above the kit bar; `.rc-ring` is for world-space markers only, never a centre-screen progress circle.
 8. **Copy:** no guild wording. The hub is the Sanctuary; raiders dive into ruptures, clear the monsters, close or stabilise the ruptures and extract.

@@ -20,18 +20,34 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 /* raid: veil only where panels sit, the coffer in the middle stays clear */
 [data-journey="A"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .86) 0, rgba(8, 9, 14, .62) 22%, rgba(8, 9, 14, 0) 32%, rgba(8, 9, 14, 0) 62%, rgba(8, 9, 14, .62) 68%, rgba(8, 9, 14, .88) 100%), var(--rc-veil-bottom); }
 [data-journey="B"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .5) 0, rgba(8, 9, 14, 0) 22%, rgba(8, 9, 14, 0) 52%, rgba(8, 9, 14, .66) 60%, rgba(8, 9, 14, .88) 100%), var(--rc-veil-bottom); }
-/* hub: the Guildhall stays vivid; veil behind the UI side only */
+/* hub: the Sanctuary stays vivid; veil behind the UI side only */
 [data-journey="C"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .86) 0%, rgba(8, 9, 14, .66) 40%, rgba(8, 9, 14, .2) 62%, rgba(8, 9, 14, 0) 74%), var(--rc-veil-bottom); }
 .inv-app { position: absolute; inset: 0; z-index: 2; outline: 0; }
 
-/* world ring over the coffer (frame centres the player at the coffer) */
-.inv-worldring { position: absolute; left: 50%; top: 47%; z-index: 1; display: grid; justify-items: center; gap: 6px; transform: translate(-50%, -50%); pointer-events: none; }
-.inv-worldring .rc-ring { filter: drop-shadow(0 0 14px rgba(230, 180, 90, .45)); }
-.inv-worldring .rc-ring.is-done { --rc-ring-c: var(--rc-teal-hi); filter: drop-shadow(0 0 14px rgba(42, 209, 198, .5)); }
-.inv-worldring .rc-ring__time { font-size: 30px; }
-.inv-worldring .rc-ring.is-sting { animation: inv-sting-ring 700ms var(--rc-ease-out); }
-@keyframes inv-sting-ring { 0% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); } 35% { transform: scale(1.18); filter: drop-shadow(0 0 26px var(--rc-t4)) brightness(1.3); } 100% { transform: scale(1); } }
-[data-journey="B"] .inv-worldring, [data-journey="C"] .inv-worldring { display: none; }
+/* small world marker on the coffer (the frame centres the player at the coffer). Progress itself is in the action bar. */
+.inv-worldmark { position: absolute; left: 50%; top: 47%; z-index: 1; display: grid; justify-items: center; gap: 4px; transform: translate(-50%, -50%); pointer-events: none; }
+.inv-worldmark .rc-ring { filter: drop-shadow(0 0 8px rgba(230, 180, 90, .45)); }
+.inv-worldmark .rc-ring.is-done { --rc-ring-c: var(--rc-teal-hi); filter: drop-shadow(0 0 8px rgba(42, 209, 198, .5)); }
+.inv-worldmark .rc-ring.is-sting, .inv-action.is-sting { animation: inv-sting-ring 700ms var(--rc-ease-out); }
+@keyframes inv-sting-ring { 0% { transform: scale(1); } 35% { transform: scale(1.12); filter: drop-shadow(0 0 22px var(--rc-t4)) brightness(1.3); } 100% { transform: scale(1); } }
+[data-journey="C"] .inv-worldmark, [data-journey="B"] .inv-worldmark, [data-journey="C"] .inv-hudbar { display: none; }
+.inv-action[hidden] { display: none; }   /* the kit's display:grid would otherwise beat [hidden] */
+
+/* raid HUD under the screen: action bar directly above a static kit bar replica, bottom-centre */
+.inv-hudbar { --kb-ab: 60px; --kb-ult: 70px; --kb-belt: 54px; --kb-gap: 10px;
+  position: absolute; left: 50%; bottom: 22px; z-index: 1; transform: translateX(-50%); display: grid; justify-items: center; gap: 14px; pointer-events: none; }
+.inv-action { width: min(440px, 80vw); }
+.inv-action .rc-action__icon img { filter: drop-shadow(0 1px 0 var(--rc-ink)); }
+.inv-kitbar { display: flex; align-items: flex-end; gap: calc(var(--kb-gap) * 2.6); padding: 10px 18px 16px; background: linear-gradient(180deg, rgba(8, 9, 14, 0), rgba(8, 9, 14, .55)); }
+.inv-kb__kit, .inv-kb__belt { display: flex; align-items: flex-end; gap: var(--kb-gap); }
+.inv-kb__belt { gap: 8px; }
+.inv-kb__cell { position: relative; display: grid; }
+.inv-kb__cell--gap { margin-left: calc(var(--kb-gap) * 1.4); }
+.inv-kb__cell > .rc-key { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); z-index: 3; white-space: nowrap; }
+.inv-kitbar .rc-ability { --rc-size: var(--kb-ab); cursor: default; }
+.inv-kitbar .rc-ability--ult { --rc-size: var(--kb-ult); }
+.inv-kitbar .rc-ability:not(.is-ready) { --rc-line: #3a4460; }
+.inv-kitbar .rc-tile { --rc-size: var(--kb-belt); cursor: default; }
 
 /* ---------- Shared parts ---------- */
 .inv-banner { align-self: start; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
@@ -94,8 +110,6 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 .inv-status b { color: var(--rc-brass); font-weight: 700; }
 .inv-status__aside { margin-left: auto; color: var(--rc-text-dim); font-size: var(--rc-fs-s); }
 .inv-status__aside .rc-num { font-size: 20px; }
-.inv-minring { --rc-size: 40px; flex: none; display: none; }
-.inv-minring .rc-ring__time { font-size: 13px; }
 .inv-sting { --rc-c1: 0px; --rc-c2: 10px; --rc-c3: 0px; --rc-c4: 10px; --rc-lw: 3px; --rc-fill: linear-gradient(90deg, var(--rc-tc) 0 55%, color-mix(in srgb, var(--rc-tc) 55%, #141824)); align-self: flex-start;
   display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 18px 7px 12px; color: var(--rc-ink); font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .12em; text-transform: uppercase;
   filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 12px var(--rc-tc)); animation: inv-slide 420ms var(--rc-ease-over) both; }
@@ -163,9 +177,18 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 /* ---------- Hub layout (C Vault & Kit) ---------- */
 .inv-hub { position: absolute; inset: 0; display: grid;
   grid-template-columns: minmax(0, 540px) minmax(0, 600px) minmax(300px, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "head head plates" "vault kit dock" "prompts prompts prompts";
-  gap: 14px 28px; padding: clamp(14px, 2.2cqh, 26px) clamp(16px, 2cqw, 40px) clamp(8px, 1.2cqh, 14px); }
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "nav nav nav" "head kit plates" "vault kit dock" "prompts prompts prompts";
+  --inv-padx: clamp(16px, 2cqw, 40px);
+  gap: 14px 28px; padding: 0 var(--inv-padx) clamp(8px, 1.2cqh, 14px); }
+/* shared hub top nav (kit .rc-topnav), full bleed above design 1's content */
+.inv-topnav { grid-area: nav; margin: 0 calc(-1 * var(--inv-padx)) 4px; }
+.inv-topnav .rc-topnav__tabs { gap: 4px; }
+.inv-callsign { font: 700 var(--rc-fs-s)/1 var(--rc-font-cond); letter-spacing: .06em; color: var(--rc-text); white-space: nowrap; }
+.inv-navgold { display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
+.inv-navgold .rc-coin { width: 22px; height: 22px; }
+.inv-navgold .rc-num { font-size: 20px; }
+.inv-friends { white-space: nowrap; }
 .inv-hubhead { grid-area: head; display: flex; align-items: center; }
 .inv-plates { grid-area: plates; justify-self: end; align-self: start; display: flex; gap: 10px; }
 .inv-plates .rc-plate { display: flex; align-items: center; gap: 10px; }
@@ -185,7 +208,7 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 .inv-seal { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: var(--rc-teal); box-shadow: 0 0 0 2px var(--rc-ink); }
 .inv-seal--none { background: var(--rc-paper-shade); box-shadow: inset 0 0 0 2px rgba(35, 27, 42, .45); outline: 1px dashed rgba(35, 27, 42, .6); outline-offset: -1px; }
 .inv-lbadge { display: inline-grid; place-items: center; width: 18px; height: 18px; font: 800 12px/1 var(--rc-font-display); color: var(--rc-ink); background: var(--rc-teal); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-.inv-kitcol { grid-area: kit; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.inv-kitcol { grid-area: kit; padding-top: 6px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .inv-risk { --rc-pad: 12px 18px; display: grid; gap: 6px; flex: none; }
 .inv-risk__main { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .inv-risk__num { font-size: 44px; line-height: .95; color: var(--rc-brass); text-shadow: 0 3px 0 var(--rc-ink); }
@@ -252,6 +275,7 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 .inv-proto.is-open { background: #18181c; border: 1px dashed #6b6b75; padding: 4px; }
 .inv-proto button, .inv-proto a { font: inherit; color: #e6e6ea; background: #2b2b31; border: 1px solid #45454e; min-height: 22px; padding: 0 8px; display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
 .inv-proto__chip { opacity: .7; }
+body:has([data-journey="C"]) .inv-proto { top: auto; bottom: 2px; }   /* keep the hub top nav's Friends button clear */
 .inv-proto button[aria-pressed="true"] { background: #e6e6ea; color: #16161a; }
 
 /* ============================================================
@@ -259,6 +283,18 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
    ============================================================ */
 @container inv (max-height: 820px) {
   .inv-raid, .inv-hub { gap: 10px 24px; }
+  /* raid: a bottom band holds the prompts left/right and the kit bar replica centred between them */
+  .inv-raid { grid-template-rows: minmax(0, 1fr) 62px; }
+  .inv-raid .inv-prompts { align-self: end; }
+  .inv-prompts .rc-prompt { font-size: 19px; }
+  .inv-hudbar { --kb-ab: 40px; --kb-ult: 46px; --kb-belt: 38px; --kb-gap: 5px; bottom: 6px; gap: 8px; }
+  .inv-kitbar { gap: 14px; padding: 6px 10px 12px; }
+  .inv-kb__cell > .rc-key { bottom: -10px; }
+  .inv-action { width: 330px; padding: 5px 12px 7px 16px; gap: 3px 8px; }
+  .inv-action .rc-action__icon { width: 26px; height: 26px; }
+  .inv-action .rc-action__label { font-size: 16px; }
+  .inv-action .rc-action__time { font-size: 17px; }
+  .inv-action .rc-action__track { height: 10px; }
   .rc-banner { --rc-banner-h: 56px; --rc-banner-break: 36px; padding: 5px 54px 14px 28px; }
   .rc-banner__title { font-size: 28px; }
   .inv-guard__acts { gap: 6px; }
@@ -292,6 +328,11 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
   .inv-stats { font-size: 15px; }
 }
 @container inv (max-width: 1400px) {
+  .inv-topnav { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+  .inv-topnav .rc-topnav__tabs { justify-self: center; }
+  .inv-topnav .rc-tab--nav { font-size: 16px; padding: 4px 11px 8px; }
+  .inv-topnav .rc-topnav__where { display: none; }
+  .inv-topnav .rc-topnav__end { gap: 6px; }
   .inv-vaulttabs { flex-wrap: nowrap; gap: 4px; }
   .inv-vaulttabs .rc-tab { padding: 4px 8px 6px; font-size: 14px; min-width: 0; gap: 5px; }
   .inv-legend > div:nth-child(5) { display: none; }
@@ -306,12 +347,21 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
   .rc-banner__title { font-size: 22px; }
   .rc-banner__sub { display: none; }
   .rc-banner__shards { right: -48px; transform: scale(.6); transform-origin: left center; }
-  .inv-worldring { display: none; }
-  .inv-minring { display: grid; --rc-size: 30px; }
-  .inv-minring .rc-ring__time { font-size: 12px; }
-  .inv-raid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "coffer sat" "prompts prompts"; gap: 6px 12px; padding: 8px 10px 4px; }
+  .inv-worldmark { display: none; }
+  .inv-raid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "coffer sat" "prompts prompts"; gap: 6px 12px; padding: 8px 10px 4px; }
+  /* touch: the window is full height, so no kit bar replica; the search action bar sits in the footer gap */
+  .inv-kitbar { display: none; }
+  .inv-hudbar { bottom: 4px; z-index: 3; }
+  .inv-action { width: 250px; padding: 3px 10px 5px 14px; }
+  .inv-action .rc-action__icon { width: 22px; height: 22px; }
+  .inv-action .rc-action__label { font-size: 14px; }
+  .inv-action .rc-action__what { display: none; }
+  .inv-action .rc-action__time { font-size: 15px; }
+  .inv-action .rc-action__track { height: 8px; }
   .inv-raid--pack { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); grid-template-areas: "banner sat" ". sat" "prompts prompts"; }
-  .inv-threat { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); padding: 4px 10px; font-size: 12px; z-index: 3; }
+  .inv-threat { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 4px 10px; font-size: 12px; z-index: 3; }
+  .inv-raid:not(.inv-raid--pack) .inv-threat { top: auto; bottom: 6px; left: 23%; }
+  .inv-raid:not(.inv-raid--pack) .inv-threat__where { display: none; }
   .inv-raid--pack .inv-threat { position: static; transform: none; grid-area: auto; grid-row: 2; grid-column: 1; align-self: start; justify-self: start; }
   .inv-threat b { font-size: 14px; }
   .inv-coffer, .inv-coffer__body { gap: 5px; }
@@ -381,7 +431,18 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
   .rc-toast__text { font-size: 12px; }
 
   .inv-hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: "head plates" "vault kit" "prompts prompts"; gap: 6px 12px; padding: 8px 10px 4px; }
+    grid-template-areas: "nav nav" "vault kit" "prompts prompts"; gap: 6px 12px; padding: 0 10px 4px; --inv-padx: 10px; }
+  /* compact top tab row: emblem, the seven tabs, level + gold; the current tab names the screen (banner row dropped) */
+  .inv-topnav { min-height: 46px; gap: 8px; padding: 0 8px; margin-bottom: 2px; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .inv-topnav .rc-topnav__name, .inv-topnav .rc-topnav__where, .inv-nav-off, .inv-callsign, .inv-friends { display: none; }
+  .inv-topnav .rc-topnav__brand img { width: 28px; height: 28px; }
+  .inv-topnav .rc-topnav__tabs { gap: 2px; padding-top: 2px; justify-self: center; }
+  .inv-topnav .rc-tab--nav { min-height: var(--rc-hit); font-size: 13px; padding: 2px 7px 6px; --rc-c3: 6px; --rc-c4: 6px; }
+  .inv-navgold { padding: 2px 8px; gap: 5px; }
+  .inv-navgold .rc-coin { width: 18px; height: 18px; }
+  .inv-navgold .rc-num { font-size: 16px; }
+  .inv-hubhead { display: none; }
+  .inv-plates { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 3; }
   .inv-dock { display: none; }
   .inv-hub .inv-sat__head { display: none; }
   .inv-plates { gap: 6px; }
@@ -408,6 +469,6 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 
 @media (max-width: 900px), (max-height: 560px) { .inv-proto:not(.is-open) { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .inv-reveal, .rc-row.inv-reveal, .inv-reveal--rare .inv-rowtile, .rc-tile.inv-reveal--rare, .inv-burst, .inv-sting, .inv-worldring .rc-ring.is-sting { animation: none; }
+  .inv-reveal, .rc-row.inv-reveal, .inv-reveal--rare .inv-rowtile, .rc-tile.inv-reveal--rare, .inv-burst, .inv-sting, .inv-worldmark .rc-ring.is-sting, .inv-action.is-sting { animation: none; }
   .inv-carry .rc-bar__ghost { transition: none; }
 }

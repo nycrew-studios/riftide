@@ -1,4 +1,4 @@
-/* Riftide · Riftcut lobby · state, screen placement, events, presenter controls. */
+/* Riftide · Riftcut lobby (design 2) · state, top-nav shell, screen placement, events, presenter controls. */
 'use strict';
 (() => {
   const D = window.LOBBY_DATA;
@@ -7,21 +7,24 @@
 
   /* ---------- State ---------- */
   const S = {
-    screen: 'war', tab: 'hero', diveFocus: false, result: 'extracted', step: 0, vp: 'fit',
-    hero: 'sword', slot: 'weapon', map: 'sunken_vault', queue: 'trios', fill: true,
+    screen: 'dive', tab: 'hero', result: 'extracted', step: 0, vp: 'fit',
+    hero: 'sword', slot: 'weapon', map: 'sunken_vault', queue: 'trios', fill: true, allies: 1, rivals: 2,
     gold: D.HAVE.gold, vaultCount: 12, newItems: 0,
     armour: clone(D.ARMOUR), belt: [{ ...D.CONSUMABLES[0], qty: 3 }, null, null, null],
     pocket: [{ name: 'Rusted vault key', icon: 'items/key.webp', tier: 1, ex: true }, null, null],
     stations: clone(D.STATIONS), have: { ...D.HAVE },
-    sel: { contracts: 4, sanctuary: 0, market: 0, merchants: 0 }, ctab: 'all', mtab: 'buy', btab: 'apoth',
+    sel: { contracts: 4, sanctuary: 0, market: 0, merchants: 0, class: 0, settings: 0 }, ctab: 'all', mtab: 'buy', btab: 'apoth',
     accepted: {}, tracked: {}, bought: {}, listed: {}, applied: false,
   };
   Object.defineProperty(S.have, 'gold', { get: () => S.gold, set: (v) => { S.gold = v; }, enumerable: true });
   const V = window.LobbyViews(D, S);
+  const VD = window.LobbyDive(D, S, V);
   const $ = (id) => document.getElementById(id);
   const fmt = V.fmt;
-  const HUB = ['contracts', 'sanctuary', 'market', 'merchants'];
-  const LISTS = { contracts: () => V.contractList().length, sanctuary: () => S.stations.length, market: () => (S.mtab === 'sell' ? D.MINE : D.MARKET).length, merchants: () => (S.btab === 'armory' ? D.ARMORY : D.CONSUMABLES).length };
+  const HUB = ['contracts', 'class', 'sanctuary', 'market', 'merchants', 'settings'];
+  const VIEW = { dive: () => VD.dive(), contracts: V.contracts, class: V.classTab, settings: V.settings, sanctuary: V.sanctuary, market: V.market, merchants: V.merchants, settle: V.settle };
+  const DIVE_STEPS = ['hero', 'map', 'dive'];
+  const LISTS = { class: () => D.HERO_ORDER.length, settings: () => V.settingsCount, contracts: () => V.contractList().length, sanctuary: () => S.stations.length, market: () => (S.mtab === 'sell' ? D.MINE : D.MARKET).length, merchants: () => (S.btab === 'armory' ? D.ARMORY : D.CONSUMABLES).length };
 
   /* ---------- Render ---------- */
   function banner(b) {
@@ -35,14 +38,13 @@
   let lastBanner = '';
   function render(opts = {}) {
     const app = $('app');
-    const v = V[S.screen]();
+    const v = VIEW[S.screen]();
     app.dataset.screen = S.screen;
-    app.dataset.tab = S.screen === 'war' ? S.tab : '';
+    app.dataset.tab = S.screen === 'dive' ? S.tab : '';
     app.classList.toggle('is-settle', S.screen === 'settle');
     const bkey = v.banner.title;
-    $('head').innerHTML = (bkey === lastBanner ? banner(v.banner).replace(' is-slam', '') : banner(v.banner)) + tabs(v.tabs);
+    $('head').innerHTML = (bkey === lastBanner ? banner(v.banner).replace(' is-slam', '') : banner(v.banner)) + (v.chips || tabs(v.tabs));
     lastBanner = bkey;
-    $('purse').innerHTML = `<div class="rc-plate lobby-gold"><span class="rc-coin" aria-hidden="true"></span><span class="rc-label">Gold</span><span class="rc-num">${fmt(S.gold)}</span></div>`;
     $('list').innerHTML = v.list || '';
     $('aux').innerHTML = v.aux || '';
     $('aux').hidden = !v.aux;
@@ -72,15 +74,20 @@
     const box = $('list'), r = cur.getBoundingClientRect(), b = box.getBoundingClientRect();
     if (r.top < b.top || r.bottom > b.bottom) cur.scrollIntoView({ block: 'nearest' });
   }
+  /* Top nav (kit .rc-topnav): brand · tabs · Offline, callsign, level, gold, Friends. Contracts live under the Dive tab. */
   function renderNav() {
-    const open = D.CONTRACTS.filter((c) => c.state === 'ok' && !S.accepted[c.id]).length;
-    const cb = $('contractBadge'); cb.textContent = open; cb.hidden = !open; cb.setAttribute('aria-label', `${open} available`);
-    const vb = $('vaultBadge'); vb.textContent = S.newItems; vb.hidden = !S.newItems; vb.setAttribute('aria-label', `${S.newItems} new`);
-    ['war', ...HUB].forEach((k) => {
-      const b = $('nav-' + k);
-      if (S.screen === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    });
-    $('rail').parentElement.hidden = S.screen === 'settle';
+    const nav = $('nav'), cur = S.screen === 'contracts' ? 'dive' : S.screen, A = D.ACCOUNT;
+    nav.hidden = S.screen === 'settle';
+    const tabsHtml = D.NAV.map((n) => {
+      const badge = n.id === 'vault' && S.newItems ? `<span class="rc-rail__badge" aria-label="${S.newItems} new">${S.newItems}</span>` : '';
+      return `<a class="rc-tab rc-tab--nav" href="${n.href}"${n.id === 'vault' ? '' : ` data-go="${n.id}"`}${n.id === cur ? ' aria-current="page"' : ''} id="nav-${n.id}">
+        <svg class="rc-tab__icon" aria-hidden="true"><use href="#i-${n.icon}"/></svg><span class="lobby-nav__full">${n.label}</span><span class="lobby-nav__short" aria-hidden="true">${n.short}</span>${badge}</a>`;
+    }).join('');
+    nav.innerHTML = `<a class="rc-topnav__brand" href="index.html?step=hero" data-go="dive"><img src="${D.A}emblem.webp" alt=""><span class="rc-topnav__name">Riftide</span><span class="rc-topnav__where">Sanctuary</span></a>
+      <nav class="rc-topnav__tabs" aria-label="Sanctuary">${tabsHtml}</nav>
+      <div class="rc-topnav__end"><span class="rc-tag rc-tag--muted lobby-nav__off">Offline</span><span class="lobby-nav__who">${A.callsign}</span><span class="rc-tag rc-tag--cobalt">Lv ${A.level}</span>
+        <span class="rc-plate lobby-gold" aria-label="Gold ${fmt(S.gold)}"><span class="rc-coin" aria-hidden="true"></span><span class="rc-num">${fmt(S.gold)}</span></span>
+        <button class="rc-btn rc-btn--sm lobby-friends" type="button" data-act="friends" aria-label="Friends, ${A.friends} online"><svg aria-hidden="true"><use href="#i-users"/></svg><span class="lobby-nav__full">Friends</span> (${A.friends})</button></div>`;
   }
   let booting = true;
   function focusMain(what) {
@@ -98,29 +105,29 @@
   /* ---------- Navigation ---------- */
   let opener = null;
   function go(screen, o = {}) {
-    if (screen !== S.screen && HUB.includes(screen)) opener = $('nav-' + screen);
+    if (screen !== S.screen && HUB.includes(screen)) opener = document.activeElement;
     if (screen !== S.screen) { clearTimeout(toastT); $('toast').innerHTML = ''; }
+    if (screen === 'class' && S.screen !== 'class') S.sel.class = D.HERO_ORDER.indexOf(S.hero);
     S.screen = screen;
     if (o.tab) S.tab = o.tab;
-    S.diveFocus = !!o.dive;
-    render({ focus: o.focus || (screen === 'settle' ? 'return' : o.dive ? 'dive' : 'list') });
+    render({ focus: o.focus || (screen === 'settle' ? 'return' : screen === 'dive' && S.tab === 'dive' ? 'dive' : 'list') });
     if (o.step !== undefined) S.step = o.step; else syncStep();
     renderSteps(); setURL();
   }
   function syncStep() {
-    const id = S.screen === 'war' ? (S.diveFocus ? 'dive' : S.tab === 'map' ? 'map' : S.tab) : S.screen === 'settle' ? S.result : S.screen;
+    const id = S.screen === 'dive' ? S.tab : S.screen === 'settle' ? S.result : S.screen;
     const i = D.STEPS.findIndex((s) => s.id === id);
     if (i >= 0) S.step = i;
   }
   function back() {
-    if (S.screen === 'war' || S.screen === 'settle') return;
-    const from = $('nav-' + S.screen);
-    go('war', { focus: from || opener });
+    if (S.screen === 'settle') return;
+    if (S.screen === 'dive') return S.tab === 'loadout' ? go('dive', { tab: 'hero' }) : undefined;
+    go('dive', { focus: S.screen === 'contracts' ? opener : $('nav-dive') });
   }
   function move(d) {
-    if (S.screen === 'war') {
-      const order = ['hero', 'loadout', 'map'];
-      return go('war', { tab: order[(order.indexOf(S.tab) + d + 3) % 3] });
+    if (S.screen === 'dive') {
+      if (S.tab === 'loadout') { const k = D.ARMOUR_SLOTS.map(([x]) => x); k.unshift('weapon'); S.slot = k[(k.indexOf(S.slot) + d + k.length) % k.length]; return render({ focus: 'list' }); }
+      return go('dive', { tab: DIVE_STEPS[(DIVE_STEPS.indexOf(S.tab) + d + 3) % 3] });
     }
     if (!LISTS[S.screen]) return;
     const n = LISTS[S.screen]();
@@ -158,7 +165,13 @@
       }
       s.cost.forEach(([k, n]) => { S.have[k] -= n; }); s.tier++;
       render({ focus: 'list' });
-      return toast('success', `${s.name} · tier ${['0', 'I', 'II', 'III', 'IV'][s.tier]}`, 'Recorded in the guild ledger.');
+      return toast('success', `${s.name} · tier ${['0', 'I', 'II', 'III', 'IV'][s.tier]}`, 'Recorded in the Sanctuary ledger.');
+    }
+    if (sc === 'class') {
+      const id = D.HERO_ORDER[S.sel.class];
+      if (id === S.hero) return;
+      S.hero = id; S.slot = 'weapon'; render({ focus: 'list' });
+      return toast('success', `${D.HEROES[id].name} is your active hero`, 'Carried pack loot dropped into the shared vault.');
     }
     if (sc === 'market') {
       const sell = S.mtab === 'sell', it = (sell ? D.MINE : D.MARKET)[S.sel.market];
@@ -209,8 +222,8 @@
         msg = `Your pocketed key is home without its Extracted tag.${scrap ? ` Shattered gear paid ${scrap} g.` : ''}`;
       }
     } else msg = 'Settlement already recorded.';
-    go('war', { tab: 'loadout', step: 1, focus: $('nav-war') });
-    toast('success', 'Welcome back to the Guildhall', msg);
+    go('dive', { tab: 'loadout', step: 1, focus: $('nav-dive') });
+    toast('success', 'Welcome back to the Sanctuary', msg);
   }
 
   /* ---------- Events ---------- */
@@ -219,24 +232,26 @@
     if (!t || t.closest('#pres')) return;
     if (t.getAttribute('aria-disabled') === 'true' && !t.dataset.map) return;
     const d = t.dataset;
-    if (d.go) return d.go === 'war' ? go('war', { focus: t }) : go(d.go);
+    if (d.go) { e.preventDefault(); return d.go === 'dive' ? go('dive', { tab: S.screen === 'dive' ? S.tab : 'hero', focus: t }) : go(d.go); }
+    if (d.allies !== undefined || d.rivals !== undefined) { const k = d.allies !== undefined ? 'allies' : 'rivals'; S[k] = +d[k]; render(); return focusMain(document.querySelector(`[data-${k}="${S[k]}"]`)); }
     if (d.hero) { S.hero = d.hero; S.slot = 'weapon'; const m = D.MAPS.find((x) => x.id === S.map); if (m.needMastery && D.HEROES[S.hero].mastery < m.needMastery) S.map = 'sunken_vault'; render(); return focusMain(document.querySelector(`[data-hero="${S.hero}"]`)); }
     if (d.map) {
       if (t.getAttribute('aria-disabled') === 'true') { const m = D.MAPS.find((x) => x.id === d.map); return toast('refusal', 'Locked', `${m.name} needs Mastery ${m.needMastery} with the hero you bring.`); }
-      S.map = d.map; S.diveFocus = false; render(); syncStep(); renderSteps(); setURL(); return focusMain(document.querySelector(`[data-map="${S.map}"]`));
+      S.map = d.map; render(); syncStep(); renderSteps(); setURL(); return focusMain(document.querySelector(`[data-map="${S.map}"]`));
     }
     if (d.queue) { S.queue = d.queue; render(); return focusMain(document.querySelector(`[data-queue="${S.queue}"]`)); }
     if (t.hasAttribute('data-fill')) { S.fill = !S.fill; render(); return focusMain(document.querySelector('[data-fill]')); }
     if (d.tab) {
-      if (S.screen === 'war') return go('war', { tab: d.tab });
+      if (S.screen === 'dive') { if (d.slot) S.slot = d.slot; return go('dive', { tab: d.tab }); }
       if (S.screen === 'contracts') { S.ctab = d.tab; S.sel.contracts = 0; }
       else if (S.screen === 'market') { S.mtab = d.tab; S.sel.market = 0; }
       else if (S.screen === 'merchants') { S.btab = d.tab; S.sel.merchants = 0; }
+      else if (S.screen === 'class') return toast('brass', 'Passive tree · planned', 'Not in this round. GDD §3.4: bounded passives, free respecs in the Sanctuary.');
       else return toast('brass', 'Scout Roost not built', 'Build it to send scavengers on 2 h / 8 h runs.');
       return render({ focus: 'list' });
     }
     if (d.sel !== undefined) {
-      if (S.screen === 'war') { S.slot = d.slot; return render({ focus: 'list' }); }
+      if (S.screen === 'dive') { S.slot = d.slot; return render({ focus: 'list' }); }
       S.sel[S.screen] = +d.sel; return render({ focus: 'list' });
     }
     switch (d.act) {
@@ -245,6 +260,7 @@
       case 'back': return back();
       case 'do': return act();
       case 'return': return returnHome();
+      case 'friends': return toast('brass', 'Friends (0)', 'Offline guest. Link an account to party up with friends online.');
       case 'track': {
         const c = V.contractList()[S.sel.contracts];
         if (!c) return;
@@ -265,10 +281,12 @@
     if (k === 'Escape') { e.preventDefault(); if (!$('presBody').hidden) return togglePres(false); return back(); }
     if (inPres) return;
     const lower = k.toLowerCase();
-    if (lower === 'q' || (k === 'ArrowUp' && S.screen !== 'war')) { e.preventDefault(); return move(-1); }
-    if (lower === 'e' || (k === 'ArrowDown' && S.screen !== 'war')) { e.preventDefault(); return move(1); }
+    const listy = S.screen !== 'dive' || S.tab === 'loadout';
+    if (lower === 'q' || (k === 'ArrowUp' && listy)) { e.preventDefault(); return move(-1); }
+    if (lower === 'e' || (k === 'ArrowDown' && listy)) { e.preventDefault(); return move(1); }
+    if (lower === 'c' && S.screen === 'dive') { e.preventDefault(); return go('contracts'); }
     if (lower === 't' && S.screen === 'contracts') { const b = document.querySelector('[data-act="track"]'); if (b) b.click(); return; }
-    if (lower === 'v' && S.screen === 'war') { location.href = '../inventory/index.html?from=lobby'; return; }
+    if (lower === 'v' && S.screen === 'dive') { location.href = '../inventory/index.html?from=lobby'; return; }
     if (k === 'Enter') {
       if (S.screen === 'settle') { e.preventDefault(); return returnHome(); }
       if (HUB.includes(S.screen) && e.target.closest('#list .rc-row, body') && (e.target === document.body || e.target.closest('.rc-row'))) { e.preventDefault(); return act(); }
@@ -282,12 +300,12 @@
     const s = D.STEPS[S.step];
     if (s.id === 'extracted' || s.id === 'fallen') { S.result = s.id; S.applied = false; return go('settle', { step: S.step }); }
     if (HUB.includes(s.id)) return go(s.id, { step: S.step });
-    return go('war', { tab: s.id === 'dive' ? 'map' : s.id, dive: s.id === 'dive', step: S.step });
+    return go('dive', { tab: s.id, step: S.step });
   }
   function renderSteps() {
     $('presSteps').innerHTML = D.STEPS.map((s, i) => `<li><button type="button" data-step="${i}"${i === S.step ? ' aria-current="step"' : ''}><span class="k">${i + 1}</span>${s.j} · ${s.label}</button></li>`).join('');
     const s = D.STEPS[S.step];
-    $('presCaption').textContent = S.screen === 'merchants' ? 'C · Merchants' : `${S.step + 1}/9 · ${s.j} · ${s.label}`;
+    $('presCaption').textContent = `${S.step + 1}/${D.STEPS.length} · ${s.j} · ${s.label}`;
   }
   function togglePres(open) {
     $('presBody').hidden = !open;
@@ -305,7 +323,6 @@
     try {
       const q = new URLSearchParams();
       if (S.screen === 'settle') { q.set('step', 'settlement'); q.set('result', S.result); }
-      else if (S.screen === 'merchants') q.set('step', 'merchants');
       else q.set('step', D.STEPS[S.step].id);
       if (S.vp !== 'fit') q.set('vp', S.vp);
       history.replaceState(null, '', `${location.pathname}?${q}`);
@@ -337,8 +354,7 @@
   const vpRaw = (q.get('vp') || (q.has('touch') ? 'touch' : 'fit')).toLowerCase();
   setViewport({ small: '1280', phone: 'touch', desktop: 'fit' }[vpRaw] || vpRaw);
   const step = (q.get('step') || 'hero').toLowerCase();
-  if (step === 'merchants') { S.step = 0; go('merchants'); }
-  else if (step === 'settlement') goStep((q.get('result') || '').toLowerCase() === 'fallen' ? 5 : 4);
+  if (step === 'settlement') goStep((q.get('result') || '').toLowerCase() === 'fallen' ? 5 : 4);
   else { const i = D.STEPS.findIndex((s) => s.id === step); goStep(i >= 0 ? i : 0); }
   booting = false;
 })();

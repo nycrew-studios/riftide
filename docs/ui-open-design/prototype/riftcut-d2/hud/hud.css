@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Riftide · In-raid HUD · Riftcut Ledger (round 3)
+   Riftide · In-raid HUD · Riftcut Ledger (round 3), design 2
+   Design 1's edges-only placements; every action in progress sits in the action bar above the kit.
    Built on ../shared/riftcut.css (.rc-*). Page-only pieces use .hud-* / --hud-*.
    Raid = edges only over the real in-engine frame; teal is the raid banner colour.
    ========================================================================== */
@@ -46,17 +47,17 @@ body.is-bare .viewport { padding: 0; }
   font: 500 var(--rc-fs-m)/1.35 var(--rc-font-ui); color: var(--rc-text); background: #0b0d14;
   --hud-gut: 32px; --hud-gut-y: 30px; --hud-ab: 72px; --hud-ult: 88px; --hud-belt: 60px;
   --hud-medal: 104px; --hud-frame-w: 440px; --hud-mate-w: 300px; --hud-mate-pt: 52px;
-  --hud-map: 232px; --hud-ring: 104px; --hud-lift: 54px; --hud-wheel: 290px; --hud-kit-gap: 12px;
+  --hud-map: 232px; --hud-ring: 104px; --hud-lift: 54px; --hud-wheel: 290px; --hud-kit-gap: 12px; --hud-act-w: 480px;
 }
 .stage[data-vp="small"] {
   width: 1280px; height: 720px; --hud-gut: 20px; --hud-gut-y: 20px; --hud-ab: 56px; --hud-ult: 68px; --hud-belt: 50px;
   --hud-medal: 72px; --hud-frame-w: 282px; --hud-mate-w: 250px; --hud-mate-pt: 42px;
-  --hud-map: 168px; --hud-ring: 86px; --hud-lift: 40px; --hud-wheel: 240px; --hud-kit-gap: 8px;
+  --hud-map: 168px; --hud-ring: 86px; --hud-lift: 40px; --hud-wheel: 240px; --hud-kit-gap: 8px; --hud-act-w: 430px;
 }
 .stage[data-vp="touch"] {
   width: 844px; height: 390px; --hud-gut: 12px; --hud-gut-y: 10px; --hud-ab: 48px; --hud-ult: 48px; --hud-belt: 46px;
   --hud-medal: 46px; --hud-frame-w: 250px; --hud-mate-w: 206px; --hud-mate-pt: 34px;
-  --hud-map: 84px; --hud-ring: 66px; --hud-lift: 26px; --hud-wheel: 212px; --hud-kit-gap: 0px;
+  --hud-map: 84px; --hud-ring: 66px; --hud-lift: 26px; --hud-wheel: 212px; --hud-kit-gap: 0px; --hud-act-w: 320px;
 }
 :where(.stage svg) { flex: none; width: 18px; height: 18px; } /* default icon size; any class rule wins */
 .rc-toast__icon svg { width: 100%; height: 100%; }
@@ -82,14 +83,10 @@ body.is-bare .viewport { padding: 0; }
 .stage[data-vp="touch"] .hud-plate .rc-bar { width: 48px; --rc-bar-h: 9px; }
 .stage[data-vp="touch"] .hud-plate__name { font-size: 13px; }
 
-/* Channel ring pin: kit .rc-ring lifted above the actor; the tag hangs above (the ring clips its own children) */
-.hud-ringpin { position: absolute; display: grid; justify-items: center; gap: 6px; transform: translate(-50%, calc(-100% - var(--hud-lift) * .4)); filter: drop-shadow(var(--rc-drop-s)); }
-.hud-ringpin .rc-ring { --rc-size: var(--hud-ring); }
-.hud-ring--drink { --rc-ring-c: var(--rc-amber); }
-.hud-ringpin.is-dim { opacity: .4; }
-.hud-ringpin.is-done { opacity: 0; transition: opacity 200ms ease-in; }
-.hud-ringpin.is-interrupted .rc-ring { --rc-ring-c: var(--rc-coral); animation: rc-shake 300ms ease-in-out; }
-.stage[data-vp="touch"] .hud-ringpin .rc-ring__label { display: none; }
+/* Small world tag over an actor while something happens there (search, revive). A marker, not a progress ring. */
+.hud-wtag { position: absolute; transform: translate(-50%, calc(-100% - var(--hud-lift) * .7)); filter: drop-shadow(var(--rc-drop-s)); }
+.hud-wtag .rc-tag { height: 24px; font-size: 13px; }
+.stage[data-vp="touch"] .hud-wtag--squad { display: none; } /* touch: the squad row already says "Reviving you"; the tag would sit on the nameplate */
 
 /* Group circle (3 m) + Rift beacon: faceted 12-gons; rift light may glow */
 .hud-xcircle, .hud-beacon { position: absolute; transform: translate(-50%, -50%); }
@@ -184,14 +181,6 @@ body.is-bare .viewport { padding: 0; }
 .hud-stat__num .rc-coin { width: 20px; height: 20px; }
 .hud-stat--haul .hud-stat__num { color: var(--rc-brass); }
 
-/* Extraction strip */
-.hud-xstrip { width: 100%; min-width: 260px; display: grid; gap: 7px; --rc-pad: 16px 18px 12px; }
-.hud-xstrip__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font: 800 18px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-teal-hi); }
-.hud-xstrip__title { display: flex; align-items: center; gap: 7px; }
-.hud-xstrip__title svg { width: 20px; height: 20px; }
-.hud-xstrip__t { color: var(--rc-text); white-space: nowrap; }
-.hud-xstrip__sub { font: 600 13px/1.2 var(--rc-font-cond); color: var(--rc-text-dim); }
-
 /* Minimap: obsidian panel. Layout, squad, pings. Never extraction. */
 .hud-map { width: var(--hud-map); display: grid; gap: 6px; --rc-pad: 8px 10px 10px; }
 .hud-map__head { display: flex; justify-content: space-between; gap: 8px; padding-right: 14px; font: 800 14px/1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-text-dim); }
@@ -235,7 +224,7 @@ body.is-bare .viewport { padding: 0; }
 @media (hover: hover) { .hud-cell:hover .hud-tip { opacity: 1; } }
 .hud-cell:focus-within .hud-tip { opacity: 1; }
 .hud-cell.has-refusal .hud-tip { opacity: 0; }
-.is-downed .hud-kit, .is-downed .hud-belt { opacity: .35; }
+.is-downed .hud-kit, .is-downed .hud-belt { opacity: .35; } /* the action bar above stays at full strength */
 
 /* Tactical belt: exactly 4 dark tiles, keys 1–4 */
 .hud-belt { display: flex; align-items: flex-end; gap: 8px; }
@@ -252,17 +241,18 @@ body.is-bare .viewport { padding: 0; }
 .hud-refusal .rc-toast__title { font-size: 17px; white-space: nowrap; }
 .hud-refusal.is-leaving { opacity: 0; transition: opacity 200ms ease-in; }
 
-/* Downed */
-.hud-downed { position: absolute; left: 50%; bottom: calc(var(--hud-gut-y) + var(--hud-ult) + 48px); transform: translateX(-50%); z-index: var(--hud-z-downed); display: grid; justify-items: center; gap: 8px; text-align: center; --rc-pad: 20px 30px 18px; pointer-events: auto; }
-.hud-downed__head { display: flex; align-items: baseline; gap: 18px; }
-.hud-downed__title { margin: 0; font: 900 40px/1 var(--rc-font-display); letter-spacing: .05em; text-transform: uppercase; color: var(--rc-coral); text-shadow: 0 3px 0 var(--rc-ink); }
-.hud-downed__num { font: 900 36px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-paper-hi); white-space: nowrap; }
-.hud-downed__cap { font: 600 15px/1.2 var(--rc-font-cond); color: var(--rc-coral-hi); }
-.hud-downed__actions { display: flex; gap: 12px; margin-top: 4px; }
-.hud-downed .rc-btn { font-size: 17px; gap: 8px; }
-.hud-downed .rc-btn > :not(.hud-hold) { position: relative; z-index: 1; }
+/* ActionBar (design 2): kit .rc-action stack, centred directly above the kit bar. Grows upward. */
+.hud-actions { position: absolute; left: 50%; bottom: calc(100% + 22px); transform: translateX(-50%); width: var(--hud-act-w); z-index: 4; pointer-events: auto; }
+.hud-actions:empty { display: none; }
+.hud-act { width: 100%; }
+.hud-act .rc-action__hint { gap: 8px; margin-top: 4px; }
+.hud-act .rc-btn { gap: 7px; font-size: 16px; }
+.hud-act .rc-btn > :not(.hud-hold) { position: relative; z-index: 1; }
+.hud-act.is-paused .rc-action__fill { animation: none; opacity: .5; }
+.hud-act.is-done { opacity: 1; }
 .hud-hold { position: absolute; inset: var(--rc-lw); z-index: 0; clip-path: var(--rc-poly-in); transform-origin: left center; transform: scaleX(var(--hold, 0)); background: rgba(255, 192, 179, .45); pointer-events: none; }
 #btn-help[aria-pressed="true"] { --rc-fill: linear-gradient(180deg, #2a7a5a, #164a37); color: var(--rc-text); }
+.is-downed .hud-actions { opacity: 1; }
 
 /* Ping wheel */
 .hud-wheel { position: absolute; z-index: var(--hud-z-wheel); width: var(--hud-wheel); height: var(--hud-wheel); transform: translate(-50%, -50%); pointer-events: auto; }
@@ -289,9 +279,8 @@ body.is-bare .viewport { padding: 0; }
 .hud-veil__banner { margin-left: 72px; }
 .hud-veil__banner .rc-banner__title { font-size: 64px; }
 .hud-veil__banner { --rc-banner-h: 92px; --rc-banner-break: 56px; padding-left: 44px; }
-.hud-veil__count { display: grid; justify-items: center; gap: 6px; }
-.hud-veil__count .rc-ring { --rc-size: 112px; }
-.hud-veil__cap { font: 700 14px/1 var(--rc-font-cond); letter-spacing: .14em; text-transform: uppercase; color: var(--rc-teal-hi); }
+.hud-veil__count b { font: 900 1.2em/1 var(--rc-font-display); color: #fbfff9; font-variant-numeric: tabular-nums; }
+.hud-veil__btnnum { display: inline-grid; place-items: center; min-width: 1.4em; margin-left: 4px; padding: 0 6px; font: 900 1em/1.2 var(--rc-font-display); font-variant-numeric: tabular-nums; background: rgba(12, 10, 18, .22); }
 .hud-orders { width: 100%; --rc-pad: 18px 26px 22px; }
 .hud-orders .rc-ledger__head { margin-bottom: 14px; }
 .hud-orders__cols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1.35fr repeat(4, minmax(0, 1fr)); gap: 0; }
@@ -366,7 +355,6 @@ body.is-bare .viewport { padding: 0; }
 .stage[data-vp="small"] .hud-veil__inner { gap: 14px; }
 .stage[data-vp="small"] .hud-veil__banner .rc-banner__title { font-size: 46px; }
 .stage[data-vp="small"] .hud-veil__banner { --rc-banner-h: 72px; }
-.stage[data-vp="small"] .hud-veil__count .rc-ring { --rc-size: 84px; }
 .stage[data-vp="small"] .hud-orders { --rc-pad: 14px 20px 16px; }
 .stage[data-vp="small"] .hud-orders__col { padding: 2px 12px; }
 .stage[data-vp="small"] .hud-orders__col b { font-size: 17px; }
@@ -380,8 +368,6 @@ body.is-bare .viewport { padding: 0; }
 .stage[data-vp="small"] .hud-killer { --rc-pad: 14px 14px 10px; }
 .stage[data-vp="small"] .hud-killer__name { font-size: 24px; }
 .stage[data-vp="small"] .hud-dsrc { gap: 4px; }
-.stage[data-vp="small"] .hud-downed__title { font-size: 32px; }
-.stage[data-vp="small"] .hud-downed__num { font-size: 28px; }
 
 /* 844×390 touch landscape */
 .stage[data-vp="touch"] .hud-bl { top: var(--hud-gut-y); bottom: auto; }
@@ -406,9 +392,6 @@ body.is-bare .viewport { padding: 0; }
 .stage[data-vp="touch"] .hud-stat__label { display: none; }
 .stage[data-vp="touch"] .hud-stat__num { font-size: 18px; }
 .stage[data-vp="touch"] .hud-stat__num svg, .stage[data-vp="touch"] .hud-stat__num .rc-coin { width: 14px; height: 14px; }
-.stage[data-vp="touch"] .hud-xstrip { grid-column: 1; grid-row: 1; min-width: 0; width: 236px; --rc-pad: 10px 12px 8px; gap: 5px; }
-.stage[data-vp="touch"] .hud-xstrip__top { font-size: 14px; }
-.stage[data-vp="touch"] .hud-xstrip__sub { display: none; }
 .stage[data-vp="touch"] .hud-tbtns { grid-column: 1; grid-row: 2; display: grid; gap: 10px; }
 .stage[data-vp="touch"] .hud-map { grid-column: 2; grid-row: 2; --rc-pad: 5px 6px 6px; gap: 3px; }
 .stage[data-vp="touch"] .hud-map__head { font-size: 12px; padding-right: 0; }
@@ -423,11 +406,10 @@ body.is-bare .viewport { padding: 0; }
 .stage[data-vp="touch"] .hud-kit [data-ability="lmb"] { --rc-size: 76px; }
 .stage[data-vp="touch"] .hud-kit .hud-refusal { left: auto; right: calc(100% + 10px); bottom: auto; top: 50%; transform: translateY(-50%); }
 .stage[data-vp="touch"] .hud-refusal .rc-toast__title { font-size: 15px; }
-.stage[data-vp="touch"] .hud-downed { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 16px); --rc-pad: 12px 18px 12px; gap: 4px; }
-.stage[data-vp="touch"] .hud-downed__title { font-size: 26px; }
-.stage[data-vp="touch"] .hud-downed__num { font-size: 22px; }
-.stage[data-vp="touch"] .hud-downed .rc-key { display: none; }
-.stage[data-vp="touch"] .hud-downed .rc-btn { min-height: 44px; font-size: 15px; }
+.stage[data-vp="touch"] .hud-actions { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 14px); }
+.stage[data-vp="touch"] .hud-act .rc-key { display: none; }
+.stage[data-vp="touch"] .hud-act .rc-btn { min-height: 44px; font-size: 14px; padding: 2px 10px; }
+.stage[data-vp="touch"] .hud-act .rc-action__hint { font-size: 12px; }
 .stage[data-vp="touch"] .hud-stick { display: block; position: absolute; left: var(--hud-gut); bottom: var(--hud-gut-y); width: 116px; height: 116px; pointer-events: auto; touch-action: none;
   --rc-c1: 34px; --rc-c2: 34px; --rc-c3: 34px; --rc-c4: 34px; --rc-fill: rgba(20, 24, 36, .7); filter: drop-shadow(var(--rc-drop-s)); }
 .hud-stick__knob { position: absolute; left: 50%; top: 50%; z-index: 1; width: 52px; height: 56px; margin: -28px 0 0 -26px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
@@ -440,8 +422,6 @@ body.is-bare .viewport { padding: 0; }
 .stage[data-vp="touch"] .hud-veil__banner .rc-banner__title { font-size: 30px; }
 .stage[data-vp="touch"] .hud-veil__banner .rc-banner__sub { display: none; }
 .stage[data-vp="touch"] .hud-veil__banner .rc-banner__shards { right: -50px; transform: scale(.65); transform-origin: left center; }
-.stage[data-vp="touch"] .hud-veil__count { grid-auto-flow: column; align-items: center; gap: 10px; }
-.stage[data-vp="touch"] .hud-veil__count .rc-ring { --rc-size: 56px; }
 .stage[data-vp="touch"] .hud-orders { --rc-pad: 8px 14px 10px; }
 .stage[data-vp="touch"] .hud-orders .rc-ledger__head { display: none; }
 .stage[data-vp="touch"] .hud-orders__col { padding: 0 8px; gap: 3px; }
@@ -484,7 +464,6 @@ body.is-bare .viewport { padding: 0; }
    Motion: only when the player allows it
    ========================================================================== */
 @media (prefers-reduced-motion: no-preference) {
-  .hud-ringpin.is-new { animation: hud-pop var(--rc-dur-slam) var(--rc-ease-over) both; }
   .hud-ping { animation: hud-drop 260ms var(--rc-ease-out) both; }
   .hud-dmg { animation: hud-float 900ms var(--rc-ease-out) forwards; }
   .hud-edge.is-hit .hud-edge__chev { animation: hud-edge-hit 380ms var(--rc-ease-out); }
@@ -498,7 +477,6 @@ body.is-bare .viewport { padding: 0; }
   .hud-brief.is-landing { animation: hud-fold 520ms var(--rc-ease-over) both; transform-origin: top left; }
   .hud-veil__banner.is-slam { animation: rc-slam var(--rc-dur-slam) var(--rc-ease-over) both; }
 }
-@keyframes hud-pop { from { opacity: 0; transform: translate(-50%, calc(-100% - var(--hud-lift) * .4)) scale(.8); } }
 @keyframes hud-drop { from { opacity: 0; transform: translate(-50%, -130%); } }
 @keyframes hud-float { to { opacity: 0; transform: translate(-50%, -260%); } }
 @keyframes hud-edge-hit { 0% { transform: rotate(var(--ang)) scale(1.3); } }
@@ -509,4 +487,4 @@ body.is-bare .viewport { padding: 0; }
 @keyframes hud-wheel-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.86); } }
 @keyframes hud-fade { from { opacity: 0; } }
 @keyframes hud-fold { 0% { opacity: 0; transform: translate(380px, 260px) scale(1.7) rotate(4deg); } 60% { opacity: 1; } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .hud-veil, .world__img, .hud-ringpin.is-done, .hud-bar__trail { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hud-veil, .world__img, .hud-bar__trail { transition: none; } }

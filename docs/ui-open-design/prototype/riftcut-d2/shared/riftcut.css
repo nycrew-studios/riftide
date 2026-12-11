@@ -116,6 +116,9 @@
   --rc-grid: repeating-linear-gradient(0deg, rgba(35, 27, 42, .055) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, rgba(35, 27, 42, .055) 0 1px, transparent 1px 24px);
 }
 
+/* hidden always wins over a component's display rule (design 2 fix) */
+[hidden]:not([hidden="until-found" i]) { display: none !important; }
+
 /* ---------- 2. Type helpers ---------- */
 .rc-display { font-family: var(--rc-font-display); font-weight: 800; text-transform: uppercase; letter-spacing: var(--rc-track); line-height: 1; }
 .rc-title { margin: 0; font: 800 var(--rc-fs-title)/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-text); }

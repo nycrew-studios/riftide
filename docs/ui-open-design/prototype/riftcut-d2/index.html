@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Riftide · Riftcut Ledger (UI round 3)</title>
+<title>Riftide · Riftcut Ledger · design 2</title>
 <link rel="icon" href="../assets/emblem.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,22 +31,22 @@ body { margin: 0; min-height: 100dvh; color: var(--rc-text); font: 500 var(--rc-
 <body>
 <main class="ln">
   <header class="rc-banner is-slam" style="max-width: 820px">
-    <h1 class="rc-banner__title">Riftcut Ledger</h1>
-    <span class="rc-banner__sub">UI round 3 · cut from the rift, recorded in the guild ledger</span>
+    <h1 class="rc-banner__title">Riftcut · Design 2</h1>
+    <span class="rc-banner__sub">Same Riftcut look, the game's flow</span>
     <span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>
   </header>
 
   <section class="rc-ledger ln-lede">
-    <div class="rc-ledger__kicker">What changed since the painted round</div>
-    <p class="rc-ledger__body">Round 2 put every surface on the same dark slate card with a thin bronze line, so nothing led the eye. This round spends saturation on <b>one cobalt shard banner</b> per screen, reads on <b>field-ledger paper</b>, browses on <b>obsidian rows whose titles change colour with state</b>, puts illustrated icons on <b>pale plate tiles</b>, ends each screen in a <b>prompt footer</b>, and leaves the Guildhall painting visible. Teal is the rift, coral is danger, everything is outlined in ink.</p>
-    <p class="rc-ledger__flavour">Same flows, steps and UX as the painted round. Only the language changed.</p>
+    <div class="rc-ledger__kicker">What changed since design 1</div>
+    <p class="rc-ledger__body">Every component, colour and motion from <a href="../riftcut-d1/index.html">design 1</a> is kept. Three things changed: the hub follows the <b>game's flow</b> (a top tab bar: Dive, Vault &amp; Kit, Class, Sanctuary, Merchants, Market; and on Dive: party up, pick the map, dive); every action in progress (<b>drinking, searching, reviving, downed, extracting</b>) shows in an <b>action bar above the skills</b>, never in the middle of the screen; and there is <b>no guild</b>: the world is ending, ruptures spew monsters, and raiders go in to clear them, close the ruptures and get out.</p>
+    <p class="rc-ledger__flavour">Same flows and steps as design 1. Placement stays design 1's: in a raid the middle of the screen stays clear and the inventory sits at the sides.</p>
   </section>
 
   <section class="ln-flows" aria-label="Flows">
     <article class="rc-panel ln-card">
-      <a class="ln-thumb" href="hud/index.html?step=play"><img src="../../proposed/riftcut-d1-hud-play-1920.jpg" alt="In-raid HUD" width="1920" height="1080"></a>
+      <a class="ln-thumb" href="hud/index.html?step=play"><img src="../../proposed/riftcut-d2-hud-play-1920.jpg" alt="In-raid HUD" width="1920" height="1080"></a>
       <h2 class="rc-title rc-title--sm">In-raid HUD</h2>
-      <p class="rc-label">Edges only over the real frame. Teal banner for deploy and Extracted, coral for Fallen. Paper field-orders brief.</p>
+      <p class="rc-label">Design 1's edges-only HUD. Every action in progress sits in the action bar above the skills; the middle stays clear.</p>
       <div class="ln-links">
         <a class="rc-btn rc-btn--sm rc-btn--teal" href="hud/index.html?step=deploy">Deploy</a>
         <a class="rc-btn rc-btn--sm" href="hud/index.html?step=play">Play</a>
@@ -58,11 +58,11 @@ body { margin: 0; min-height: 100dvh; color: var(--rc-text); font: 500 var(--rc-
       </div>
     </article>
     <article class="rc-panel ln-card">
-      <a class="ln-thumb" href="lobby/index.html?step=sanctuary"><img src="../../proposed/riftcut-d1-lobby-sanctuary-1920.jpg" alt="Guildhall Sanctuary" width="1920" height="1080"></a>
-      <h2 class="rc-title rc-title--sm">Guildhall lobby</h2>
-      <p class="rc-label">War Table, then the list + ledger screens: Sanctuary, Contracts, Market, Merchants. Settlement over its painting.</p>
+      <a class="ln-thumb" href="lobby/index.html?step=hero"><img src="../../proposed/riftcut-d2-lobby-hero-1920.jpg" alt="Sanctuary, Dive tab" width="1920" height="1080"></a>
+      <h2 class="rc-title rc-title--sm">Sanctuary hub</h2>
+      <p class="rc-label">The game's top tab bar. Dive walks you through party, map, dive; Class, Sanctuary, Merchants and Market follow. Settlement over its painting.</p>
       <div class="ln-links">
-        <a class="rc-btn rc-btn--sm rc-btn--cobalt" href="lobby/index.html?step=hero">War Table</a>
+        <a class="rc-btn rc-btn--sm rc-btn--cobalt" href="lobby/index.html?step=hero">Dive tab</a>
         <a class="rc-btn rc-btn--sm" href="lobby/index.html?step=loadout">Loadout</a>
         <a class="rc-btn rc-btn--sm" href="lobby/index.html?step=map">Map</a>
         <a class="rc-btn rc-btn--sm" href="lobby/index.html?step=sanctuary">Sanctuary</a>
@@ -74,9 +74,9 @@ body { margin: 0; min-height: 100dvh; color: var(--rc-text); font: 500 var(--rc-
       </div>
     </article>
     <article class="rc-panel ln-card">
-      <a class="ln-thumb" href="inventory/index.html?from=hud"><img src="../../proposed/riftcut-d1-inv-chest-1920.jpg" alt="Loot the coffer" width="1920" height="1080"></a>
+      <a class="ln-thumb" href="inventory/index.html?from=hud"><img src="../../proposed/riftcut-d2-inv-chest-1920.jpg" alt="Loot the coffer" width="1920" height="1080"></a>
       <h2 class="rc-title rc-title--sm">Inventory &amp; loot</h2>
-      <p class="rc-label">Coffer rows with paper tiles, compare on a ledger, satchel with belt 4 and Safe Pocket, Vault &amp; Kit in the hall.</p>
+      <p class="rc-label">Coffer left, satchel right, middle clear; search progress in the action bar. Vault &amp; Kit is a tab in the Sanctuary bar.</p>
       <div class="ln-links">
         <a class="rc-btn rc-btn--sm rc-btn--teal" href="inventory/index.html?from=hud">Loot coffer</a>
         <a class="rc-btn rc-btn--sm" href="inventory/index.html?from=hud&amp;view=pack">Satchel</a>
@@ -95,7 +95,7 @@ body { margin: 0; min-height: 100dvh; color: var(--rc-text); font: 500 var(--rc-
       <ul class="rc-ledger__body">
         <li><a href="ART_DIRECTION.md">ART_DIRECTION.md</a>: why the reference works, what we took, what we refused, Riftide's own motifs.</li>
         <li><a href="shared/kit.html">Kit sheet</a> and <a href="shared/KIT_NOTES.md">KIT_NOTES.md</a> (class API).</li>
-        <li>Previous rounds: <a href="../painted/index.html">painted (round 2)</a>, <a href="../index.html">v1</a>.</li>
+        <li>Previous: <a href="../riftcut-d1/index.html">Riftcut design 1</a>, <a href="../painted/index.html">painted (round 2)</a>, <a href="../index.html">v1</a>.</li>
       </ul>
     </article>
     <div class="rc-panel">

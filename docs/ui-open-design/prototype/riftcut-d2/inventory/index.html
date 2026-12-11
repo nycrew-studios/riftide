@@ -16,17 +16,26 @@
 
 <!-- Stage: one screen, three journeys (A coffer · B satchel · C Vault & Kit). Container queries size the layout. -->
 <div class="inv" id="stage" data-journey="A">
-  <!-- Scenery: the real in-engine raid frame, or the Guildhall painting (un-blurred) -->
+  <!-- Scenery: the real in-engine raid frame, or the Sanctuary painting (un-blurred) -->
   <div class="inv-scene inv-scene--raid" aria-hidden="true"><img id="raidFrame" src="../../context/style/raid-clean-chest-1920.jpg" alt=""></div>
   <div class="inv-scene inv-scene--hub" aria-hidden="true"></div>
   <div class="inv-veil" aria-hidden="true"></div>
 
-  <!-- World-space search ring over the coffer (the HUD's faceted channel ring) -->
-  <div class="inv-worldring" aria-hidden="true">
-    <div class="rc-ring rc-ring--search" id="worldRing" style="--rc-size:112px">
-      <span class="rc-ring__center"><span class="rc-ring__time" id="worldRingTime">0/6</span><span class="rc-ring__label">found</span></span>
+  <!-- Small world-space marker on the coffer (no centre-screen progress circle: progress lives in the action bar) -->
+  <div class="inv-worldmark" aria-hidden="true">
+    <div class="rc-ring rc-ring--search" id="worldRing" style="--rc-size:44px"></div>
+    <span class="rc-tag rc-tag--brass" id="worldRingLabel">Coffer</span>
+  </div>
+
+  <!-- Raid HUD under the screen: action bar (search progress) above a static, non-interactive kit bar replica -->
+  <div class="inv-hudbar" aria-hidden="true">
+    <div class="rc-action rc-action--search inv-action" id="searchAct" hidden>
+      <span class="rc-action__icon"><img src="../../assets/items/crate.webp" alt=""></span>
+      <span class="rc-action__label"><span id="searchActLabel">Searching</span><span class="rc-action__what">Warden's coffer</span></span>
+      <span class="rc-action__time" id="searchActTime">0/6</span>
+      <span class="rc-action__track"><span class="rc-action__fill"></span></span>
     </div>
-    <span class="rc-tag rc-tag--brass" id="worldRingLabel">Searching</span>
+    <div class="inv-kitbar" id="kitbar" inert></div>
   </div>
 
   <main class="inv-app" id="app" tabindex="-1"></main>

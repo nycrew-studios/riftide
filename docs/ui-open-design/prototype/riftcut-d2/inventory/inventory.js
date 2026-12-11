@@ -9,7 +9,8 @@ const { U, esc, kg, icon } = V;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const stage = $('#stage'), app = $('#app'), detail = $('#detail'), pinEl = $('#refusal'), toastEl = $('#toast'), live = $('#live'), proto = $('#proto');
-const worldRing = $('#worldRing');
+const worldRing = $('#worldRing'), searchAct = $('#searchAct'), kitbar = $('#kitbar');
+let actHideT = null;
 const SLOT_SEL = '.inv-slot[data-loc]';
 const announce = (m) => { live.textContent = ''; requestAnimationFrame(() => { live.textContent = m; }); };
 const docked = () => U.journey === 'C' && !U.touch;
@@ -26,6 +27,7 @@ function render() {
   stage.dataset.journey = U.journey;
   if (U.journey === 'C' && (!U.dock || !I.get(U.dock))) U.dock = H.vault.length ? 'vault:0' : null;
   app.innerHTML = U.journey === 'C' ? V.hubHTML() : V.raidHTML();
+  if (U.journey !== 'C') kitbar.innerHTML = V.kitbarHTML();
   syncRings();
   if (focusLoc) app.querySelector(`[data-loc="${focusLoc}"]`)?.focus({ preventScroll: true });
   else if (focusKey) app.querySelector(focusKey)?.focus({ preventScroll: true });
@@ -57,12 +59,20 @@ function startSearch() {
     syncRings();
   }, C.REVEAL_MS);
 }
-function stingRing() { worldRing.classList.remove('is-sting'); void worldRing.offsetWidth; worldRing.classList.add('is-sting'); }
+/* T4/T5 sting pulses the action bar (and the small world marker), never a centre-screen circle */
+function stingRing() { [worldRing, searchAct].forEach((el) => { el.classList.remove('is-sting'); void el.offsetWidth; el.classList.add('is-sting'); }); }
 function syncRings() {
   const n = R.chest.length, p = n ? Math.min(1, R.revealed / n) : 1, done = !U.searching && p >= 1;
-  [worldRing, ...$$('[data-search-ring]', app)].forEach((r) => { r.style.setProperty('--p', p.toFixed(3)); r.classList.toggle('is-done', done); });
-  $('#worldRingTime').textContent = `${Math.min(R.revealed, n)}/${n}`;
-  $('#worldRingLabel').textContent = done ? 'Searched' : 'Searching';
+  worldRing.style.setProperty('--p', p.toFixed(3)); worldRing.classList.toggle('is-done', done);
+  $('#worldRingLabel').textContent = done ? 'Searched' : 'Coffer';
+  // action bar above the kit bar: shown while searching, flashes "Searched" on completion, then clears
+  searchAct.style.setProperty('--p', p.toFixed(3));
+  searchAct.classList.toggle('is-done', done);
+  $('#searchActLabel').textContent = done ? 'Searched' : 'Searching';
+  $('#searchActTime').textContent = `${Math.min(R.revealed, n)}/${n}`;
+  clearTimeout(actHideT);
+  if (U.searching) { if (searchAct.hidden) { searchAct.hidden = false; searchAct.classList.add('is-in'); } }
+  else if (!searchAct.hidden) actHideT = setTimeout(() => { searchAct.hidden = true; searchAct.classList.remove('is-in'); }, 1400);
 }
 
 /* ============================================================ Ledger detail: docked (hub desktop) · floating (raid) · sheet (touch) */
@@ -345,7 +355,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '`') { U.proto = !U.proto; renderRail(); return; }
   const slot = document.activeElement?.closest ? document.activeElement.closest(SLOT_SEL) : null;
   if (e.key === 'Enter' && e.shiftKey && slot) { e.preventDefault(); quickMove(slot.dataset.loc); return; }
-  if ((e.key === 'e' || e.key === 'E') && U.journey === 'A' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); handleAct('take-all'); return; }
+  if ((e.key === 'f' || e.key === 'F') && U.journey === 'A' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); handleAct('take-all'); return; }
   if ((e.key === 'x' || e.key === 'X' || e.key === 'Delete') && U.journey !== 'C') {
     const loc = U.sel || (slot && slot.dataset.loc);
     if (loc && I.get(loc)) { e.preventDefault(); dropItem(loc); }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Riftide · In-raid HUD · Riftcut Ledger</title>
-<meta name="description" content="Riftide in-raid HUD in the Riftcut Ledger direction (UI round 3): deploy, fight and recover, squad crisis, extraction and death recap over real in-engine frames at 1920×1080, 1280×720 and 844×390 touch.">
+<title>Riftide · In-raid HUD · Riftcut Ledger · design 2</title>
+<meta name="description" content="Riftide in-raid HUD in the Riftcut Ledger direction (UI round 3, design 2): deploy, fight and recover, squad crisis, extraction and death recap, with every action in progress in an action bar above the kit over real in-engine frames at 1920×1080, 1280×720 and 844×390 touch.">
 <link rel="icon" href="../../assets/emblem.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -40,7 +40,7 @@
 <header class="pr" id="pr" aria-label="Prototype controls">
   <div class="pr__top">
     <a class="pbtn" href="../index.html">← Launcher</a>
-    <span class="pr__name">Riftide · In-raid HUD · <b>Riftcut Ledger</b></span>
+    <span class="pr__name">Riftide · In-raid HUD · <b>Riftcut Ledger · design 2</b></span>
     <nav class="pr__rail" id="rail" aria-label="Journey steps"></nav>
     <div class="pr__ctrl">
       <button class="pbtn" type="button" id="prev" aria-label="Previous step">← Prev</button>
@@ -104,16 +104,11 @@
           </section>
         </div>
 
-        <!-- Top-right: clock, extraction strip, minimap, feed -->
+        <!-- Top-right: clock, minimap, feed (extraction progress lives in the action bar) -->
         <div class="hud-tr">
           <div class="rc-plate hud-clock">
             <div class="hud-stat"><span class="hud-stat__label">Time left</span><span class="hud-stat__num"><svg aria-hidden="true"><use href="#i-hex"/></svg><span id="clock">12:41</span></span></div>
             <div class="hud-stat hud-stat--haul"><span class="hud-stat__label">Haul</span><span class="hud-stat__num"><span class="rc-coin" aria-hidden="true"></span><span id="haul">500g</span></span></div>
-          </div>
-          <div class="rc-panel rc-panel--rift hud-xstrip" id="xstrip" hidden role="status">
-            <div class="hud-xstrip__top"><span class="hud-xstrip__title"><svg aria-hidden="true"><use href="#i-sound"/></svg><span id="xstrip-title">Rift tear charging</span></span><span class="hud-xstrip__t" id="xstrip-t">60 s</span></div>
-            <div class="rc-bar rc-bar--teal rc-bar--sm" id="xstrip-bar" style="--v:0"><i class="rc-bar__fill"></i></div>
-            <span class="hud-xstrip__sub" id="xstrip-sub">Loud: heard up to 180 m away</span>
           </div>
           <div class="hud-tbtns">
             <a class="rc-btn rc-btn--icon" href="../inventory/index.html?from=hud&amp;view=pack" aria-label="Open satchel"><svg aria-hidden="true"><use href="#i-pack"/></svg></a>
@@ -160,8 +155,10 @@
           </div>
         </div>
 
-        <!-- Bottom-centre: kit + belt (+ touch-only controls) -->
+        <!-- Bottom-centre: action bar over kit + belt (+ touch-only controls) -->
         <div class="hud-bc">
+          <!-- ActionBar (design 2): every action in progress, directly above the kit. Never centre screen. -->
+          <div class="rc-actions hud-actions" id="actions" aria-live="polite"></div>
           <div class="hud-kit" id="kit" role="toolbar" aria-label="Abilities"></div>
           <div class="hud-belt" id="belt" role="toolbar" aria-label="Tactical belt"></div>
           <button class="rc-btn rc-btn--primary rc-btn--sm hud-touchact" type="button" id="touch-act" hidden>Search</button>
@@ -172,16 +169,6 @@
         <div class="rc-prompts hud-br">
           <button class="rc-prompt" type="button" id="hint-ping"><span class="rc-key">G</span>Ping</button>
           <a class="rc-prompt" href="../inventory/index.html?from=hud&amp;view=pack"><span class="rc-key">Tab</span>Satchel</a>
-        </div>
-      </div>
-
-      <!-- DownedPanel -->
-      <div class="rc-panel rc-panel--danger hud-downed" id="downed" hidden role="group" aria-label="Downed">
-        <div class="hud-downed__head"><h2 class="hud-downed__title">Downed</h2><span class="hud-downed__num" id="bleed-num">30 s</span></div>
-        <span class="hud-downed__cap" id="bleed-cap">Bleeding out</span>
-        <div class="hud-downed__actions">
-          <button class="rc-btn rc-btn--sm" type="button" id="btn-help" aria-pressed="false"><span class="rc-key rc-key--sm">C</span><svg aria-hidden="true"><use href="#i-help"/></svg><span id="help-label">Call for help</span></button>
-          <button class="rc-btn rc-btn--danger rc-btn--sm" type="button" id="btn-giveup"><i class="hud-hold" aria-hidden="true"></i><span class="rc-key rc-key--sm">X</span><svg aria-hidden="true"><use href="#i-giveup"/></svg><span>Hold to give up</span></button>
         </div>
       </div>
 
@@ -211,19 +198,15 @@
         <div class="hud-veil__inner">
           <div class="rc-banner rc-banner--teal hud-veil__banner" id="veil-banner">
             <h1 class="rc-banner__title" id="veil-title">The Sunken Vault</h1>
-            <span class="rc-banner__sub">Trio with Sera and Odile · 12 raiders</span>
+            <span class="rc-banner__sub">Trio with Sera and Odile · 12 raiders · <span class="hud-veil__count" aria-live="polite">dropping in <b id="veil-num">5</b> s</span></span>
             <span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>
-          </div>
-          <div class="hud-veil__count" aria-live="polite">
-            <div class="rc-ring rc-ring--extract" id="veil-ring" style="--p:1"><span class="rc-ring__center"><span class="rc-ring__time" id="veil-num">5</span></span></div>
-            <span class="hud-veil__cap">Dropping in</span>
           </div>
           <article class="rc-ledger hud-orders" aria-label="First raid brief">
             <div class="rc-ledger__head"><span class="rc-ledger__stamp"><img src="../../assets/emblem.webp" alt=""></span>
               <div><div class="rc-ledger__kicker">Field orders · first raid</div><h2 class="rc-ledger__title">Read before the drop</h2></div></div>
             <ol class="hud-orders__cols" id="veil-brief"></ol>
           </article>
-          <button class="rc-btn rc-btn--primary rc-btn--lg" type="button" id="veil-skip"><span class="rc-key">Space</span>Drop now</button>
+          <button class="rc-btn rc-btn--primary rc-btn--lg" type="button" id="veil-skip"><span class="rc-key">Space</span>Drop now<span class="hud-veil__btnnum" id="veil-btnnum" aria-hidden="true">5</span></button>
         </div>
       </section>
 

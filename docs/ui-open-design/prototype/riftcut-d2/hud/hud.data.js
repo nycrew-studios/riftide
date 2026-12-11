@@ -1,4 +1,4 @@
-/* Riftide · In-raid HUD · Riftcut Ledger: static sample data (loaded before hud.js).
+/* Riftide · In-raid HUD · Riftcut Ledger, design 2: sample data + static builders (loaded before hud.js).
    Top-level consts in classic scripts share the global lexical scope, so hud.js reads these directly.
    Names, numbers and item lists are sample data carried over from round 2. */
 'use strict';
@@ -43,7 +43,6 @@ const FEED0 = [{ a: 'Odile', ak: 'ally', b: 'Hollow Warden', bk: 'pve' }, { a: '
 const PING_NAME = { enemy: 'Enemy', loot: 'Loot', go: 'Go here', danger: 'Danger', help: 'Help' };
 const PING_TAG = { enemy: 'rc-tag--coral', loot: 'rc-tag--brass', go: 'rc-tag--emerald', danger: 'rc-tag--amber', help: 'rc-tag--emerald' };
 const PING_MM = { enemy: '#ff745c', loot: '#e6b45a', go: '#4ec28c', danger: '#f3af65', help: '#4ec28c' };
-const RING_TAG = { 'rc-ring--extract': 'rc-tag--teal', 'rc-ring--revive': 'rc-tag--emerald', 'hud-ring--drink': 'rc-tag--amber', 'rc-ring--danger': 'rc-tag--coral', 'rc-ring--search': 'rc-tag--brass' };
 
 const TIER = { 1: 'Common', 2: 'Uncommon', 3: 'Magic', 4: 'Rare', 5: 'Mythic' };
 const T_EXT = '<span class="rc-tag rc-tag--teal">Extracted</span>';
@@ -62,3 +61,37 @@ const KEPT_ITEMS = [
   { tier: 3, img: 'items/seal.webp', name: 'Gilded seal', kind: 'Kept, but no longer tradeable', v: '240g', seal: false, st: 'maxed', tag: '<span class="rc-tag rc-tag--muted hud-tag--struck">Extracted</span>' }
 ];
 const DSRC = [['Piercing Arrow · Kestrel', 412, 1], ['Bramble Snare · Kestrel', 236, .57], ['Arcane bolt · rival Mage', 220, .53], ['Drowned Thrall · claws', 132, .32, true]];
+
+/* ------------------------------------------- outcome lists (Extracted / Fallen cards) */
+const escD = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* Outcome lists: kit row + paper tile; title colour = state */
+function itemRow(o) {
+  const lives = o.lives ? `<span class="rc-lives${o.lives[0] === 1 ? ' rc-lives--last' : ''}">${Array.from({ length: o.lives[1] }, (_, i) => `<i${i >= o.lives[0] ? ' class="is-spent"' : ''}></i>`).join('')}</span>` : '';
+  const seal = o.seal === undefined ? '' : `<span class="rc-tile__seal${o.seal ? '' : ' rc-tile__seal--none'}"></span>`;
+  return `<li><div class="rc-row rc-row--${o.st}">
+    <span class="rc-tile" data-tier="${o.tier}"><img class="rc-tile__art" src="../../assets/${o.img}" alt=""><span class="rc-pip" role="img" aria-label="T${o.tier} ${TIER[o.tier]}"></span>${seal}${lives}${o.count ? `<span class="rc-tile__count">×${o.count}</span>` : ''}</span>
+    <span class="rc-row__main"><span class="rc-row__title">${escD(o.name)}</span><span class="rc-row__meta"><span class="rc-tiername" data-tier="${o.tier}">T${o.tier} ${TIER[o.tier]}</span><span>${escD(o.kind)}</span>${o.tag || ''}</span></span>
+    <span class="rc-row__aside"><span>${escD(o.v)}</span>${o.w ? `<small>${o.w}</small>` : ''}</span>
+  </div></li>`;
+}
+function buildItems() {
+  document.getElementById('out-items').innerHTML = OUT_ITEMS.map(itemRow).join('');
+  document.getElementById('recap-lost').innerHTML = LOST_ITEMS.map(itemRow).join('');
+  document.getElementById('recap-kept').innerHTML = KEPT_ITEMS.map(itemRow).join('');
+  document.getElementById('dsrc').innerHTML = DSRC.map(([l, n, v, pve]) => `<li class="${pve ? 'is-pve' : ''}"><div class="rc-barhead"><span>${l}</span><b>${n}</b></div><div class="rc-bar rc-bar--enemy" style="--v:${v}"><i class="rc-bar__fill"></i></div></li>`).join('');
+}
+
+/* ------------------------------------------------------------- virtual stick (touch) */
+function bindStick() {
+  const stick = document.getElementById('stick'), knob = document.getElementById('knob'); let sid = null;
+  const moveKnob = (e) => {
+    const r = stick.getBoundingClientRect(); const s = r.width / 116;
+    let dx = (e.clientX - (r.left + r.width / 2)) / s, dy = (e.clientY - (r.top + r.height / 2)) / s;
+    const d = Math.hypot(dx, dy), m = 34; if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; stick.setPointerCapture(sid); stick.classList.add('is-drag'); moveKnob(e); });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === sid) moveKnob(e); });
+  const endStick = () => { sid = null; stick.classList.remove('is-drag'); knob.style.transform = ''; };
+  stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+}

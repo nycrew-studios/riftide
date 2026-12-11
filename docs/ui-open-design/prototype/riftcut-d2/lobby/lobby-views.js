@@ -46,10 +46,10 @@ window.LobbyViews = (D, S) => {
   }
   const prompt = (key, verb, tone = '', attrs = '') => `<button class="rc-prompt${tone ? ' rc-prompt--' + tone : ''}" type="button" ${attrs}><span class="rc-key">${key}</span>${verb}</button>`;
   const paging = (a = 'Previous', b = 'Next') => `<div class="rc-prompts__group">${prompt('Q', a, 'paper', 'data-act="prev"')}${prompt('E', b, 'paper', 'data-act="next"')}</div>`;
-  const back = (verb = 'Guildhall') => prompt('Esc', verb, '', 'data-act="back"');
+  const back = (verb = 'Back to Dive') => prompt('Esc', verb, '', 'data-act="back"');
   const bar = (v, cls, label, now, max) => `<div class="rc-bar rc-bar--sm ${cls}" style="--v:${Math.min(1, v).toFixed(3)}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${now}"><i class="rc-bar__fill"></i></div>`;
 
-  /* ---------- War table (Journey A) ---------- */
+  /* ---------- Gear helpers (shared with the Dive tab and settlement) ---------- */
   function equipped() {
     const l = [['weapon', 'Weapon', hero().weapon]];
     D.ARMOUR_SLOTS.forEach(([k, label]) => l.push([k, label, S.armour[k]]));
@@ -68,98 +68,6 @@ window.LobbyViews = (D, S) => {
     return c;
   }
   const checkList = () => `<ul class="lobby-checks">${checks().map(([l, t]) => `<li class="is-${l}">${ico(l === 'info' ? 'info' : 'warn')}<span>${t}</span></li>`).join('')}</ul>`;
-  const warTabs = () => [['hero', 'Delver'], ['loadout', 'Loadout'], ['map', 'Expedition']].map(([k, t]) => ({ k, t, on: S.tab === k }));
-  function diveBtn() {
-    const m = D.MAPS.find((x) => x.id === S.map);
-    return `<a class="rc-btn rc-btn--primary rc-btn--lg lobby-dive${S.diveFocus ? ' is-spot' : ''}" id="diveBtn" href="../hud/index.html?step=deploy">
-      <span class="rc-btn__stack"><span>Dive</span><span class="rc-btn__sub">${m.name} · ${S.queue === 'trios' ? 'Trios' + (S.fill ? ' · fill on' : '') : 'Solos'}</span></span></a>`;
-  }
-  function warPrompts() {
-    return `${paging('Prev tab', 'Next tab')}<div class="rc-prompts__group">
-      <a class="rc-prompt rc-prompt--paper" href="../inventory/index.html?from=lobby"><span class="rc-key">V</span>Vault &amp; Kit</a>${diveBtn()}</div>`;
-  }
-
-  function viewHero() {
-    const h = hero();
-    const picks = D.HERO_ORDER.map((id) => {
-      const x = D.HEROES[id], on = id === S.hero;
-      return `<button class="lobby-pick" type="button" data-hero="${id}" aria-pressed="${on}">
-        <span class="rc-medallion rc-medallion--lg${on ? ' rc-medallion--self' : ''}"><img src="${D.A}${x.portrait}" alt=""><span class="rc-medallion__badge" aria-hidden="true">${x.mastery}</span></span>
-        <span class="lobby-pick__text"><span class="lobby-pick__name">${x.name}</span><span class="lobby-pick__sub">Mastery ${x.mastery}</span></span></button>`;
-    }).join('');
-    const nx = D.XP_NEXT[h.mastery], w = h.weapon;
-    return {
-      list: `<div class="lobby-hero"><div class="lobby-picks" role="group" aria-label="Heroes">${picks}</div>
-        <figure class="rc-cut lobby-heroart"><img src="${D.A}${h.art}" alt="${h.alt}"></figure></div>`,
-      ledger: ledger({ stamp: D.A + h.portrait, kicker: 'Hero · one per class · one shared vault', title: h.name, body: h.role + '. Your worn kit, belt and mastery stay with this hero; the vault is shared by all three.',
-        mid: `<div class="lobby-xp"><span class="rc-label">Mastery ${h.mastery} → ${h.mastery + 1}</span><span class="rc-num rc-num--ui">${h.xp} / ${nx} XP</span></div>${bar(h.xp / nx, 'rc-bar--teal', `${h.name} mastery XP`, h.xp, nx)}`,
-        facts: [['Weapon', `${w.name} · T${w.tier} ${D.TIER_NAME[w.tier]} · ${w.lives}/${w.max} lives`], ['Switch', 'One click. Carried pack loot drops into the shared vault.'], ['Unlocks', 'Mastery 5 / 10 / 15: Armory sells Uncommon / Magic / Rare weapons']],
-        flavour: h.flavour }),
-    };
-  }
-
-  function viewLoadout() {
-    const eq = equipped(), si = Math.max(0, eq.findIndex(([k]) => k === S.slot));
-    const rows = eq.map(([k, label, it], i) => {
-      if (!it) return row(i, si, 'short', tile(null, { cls: 'lobby-rowtile' }), `${label}: empty`, 'Pick one in Vault & Kit', '', `data-slot="${k}"`);
-      const st = it.lives === 1 ? 'short' : 'ok';
-      const meta = `${label} · T${it.tier} ${D.TIER_NAME[it.tier]} · ${it.lives}/${it.max} lives${it.ex ? ' · Extracted' : ''}`;
-      return row(i, si, st, tile(it, { cls: 'lobby-rowtile', badge: it.lives === 1 ? ['short', '!'] : null }), it.name, meta,
-        `<span class="rc-num rc-gold">${fmt(it.value)} g</span><span class="rc-label">at risk</span>`, `data-slot="${k}"`);
-    }).join('');
-    const belt = S.belt.map((b, i) => `<span class="rc-tilecell">${tile(b, { cls: 'rc-tile--sm', noSeal: true, count: b ? '×' + b.qty : '', label: `Belt ${i + 1}: ${b ? b.name + ' ×' + b.qty : 'empty'}` })}<span class="rc-key rc-key--sm" aria-hidden="true">${i + 1}</span></span>`).join('');
-    const open = pocketOpen();
-    const pocket = [0, 1, 2].map((i) => {
-      if (i >= open) return `<span class="rc-tilecell"><span class="rc-tile rc-tile--sm is-locked" role="img" aria-label="Pocket ${i + 1}: locked, Ward Shrine tier ${i + 1}">${ico('lock', 'rc-tile__glyph')}</span><span class="rc-tilecell__cap">Ward ${['I', 'II', 'III'][i]}</span></span>`;
-      const p = S.pocket[i];
-      return `<span class="rc-tilecell">${tile(p, { cls: 'rc-tile--sm', label: `Pocket ${i + 1}: ${p ? p.name : 'open'}` })}<span class="rc-tilecell__cap">${p ? 'Key' : 'Open'}</span></span>`;
-    }).join('');
-    const [, label, it] = eq[si];
-    const led = it ? ledger({ stamp: D.A + it.icon, kicker: `${label} · T${it.tier} ${D.TIER_NAME[it.tier]}`, title: it.name,
-      body: it.lives === 1 ? 'On its <b>last life</b>. If you fall wearing it, it shatters into gold scrap.' : `Loses one life each time you fall wearing it. ${it.max - it.lives ? `${it.max - it.lives} already spent.` : 'No lives spent yet.'}`,
-      facts: [['Lives', `${it.lives} of ${it.max}`], ['Market', it.ex ? '<span class="rc-ok">Extracted</span>: can be listed' : '<span class="rc-short">Not Extracted</span>: cannot be listed'], ['At risk', `${fmt(it.value)} g if you fall`]],
-      after: `<hr class="rc-ledger__rule"><div class="lobby-ready"><span class="rc-ledger__kicker">Readiness</span>${checkList()}</div>
-        <div class="lobby-paperstats"><span><b class="rc-num">${fmt(atRisk())} g</b>gold at risk</span><span><b class="rc-num">${S.vaultCount}/${vaultCap()}</b>vault slots</span><span><b class="rc-num">${hero().carry.toFixed(1)} kg</b>carry · light</span></div>` })
-      : ledger({ kicker: label, title: 'Empty slot', body: 'Raiding without it leaves that armour value at zero.' });
-    return {
-      list: list('Equipped weapon and armour', rows), ledger: led,
-      aux: `<div class="lobby-kit"><div><div class="lobby-kit__head"><span class="rc-eyebrow">Tactical belt</span><span class="rc-label">${S.belt.filter(Boolean).length}/${D.BELT}</span></div><div class="lobby-cells">${belt}</div></div>
-        <div><div class="lobby-kit__head"><span class="rc-eyebrow">Safe Pocket</span><span class="rc-label">${open}/3 open</span></div><div class="lobby-cells">${pocket}</div></div>
-        <p class="lobby-note">Pocket: keys, valuables, consumables, quest items. No weapons or armour. A death save strips the Extracted tag.</p></div>`,
-    };
-  }
-
-  function viewMap() {
-    const m = D.MAPS.find((x) => x.id === S.map);
-    const cards = D.MAPS.map((x) => {
-      const locked = x.needMastery && hero().mastery < x.needMastery;
-      const flag = locked ? `<span class="rc-tag rc-tag--muted">${ico('lock', 'lobby-tagicon')}Mastery ${x.needMastery}</span>` : x.storm ? `<span class="rc-tag rc-tag--coral">${ico('storm', 'lobby-tagicon')}Rift Storm</span>` : '';
-      return `<button class="rc-cut lobby-map" type="button" data-map="${x.id}" aria-pressed="${S.map === x.id}"${locked ? ' aria-disabled="true"' : ''}>
-        <span class="lobby-map__thumb"><img src="${D.A}${x.img}" alt="">${flag}</span>
-        <span class="lobby-map__name">${x.name}</span><span class="lobby-map__meta">${x.risk} · ${x.loot} · ${x.rifts} Rifts</span></button>`;
-    }).join('');
-    const trios = S.queue === 'trios', h = hero();
-    const squad = trios ? `<span class="rc-medallion rc-medallion--sm rc-medallion--self"><img src="${D.A}${h.portrait}" alt="You"></span><span class="rc-medallion rc-medallion--sm rc-medallion--ally"><img src="${D.A}heroes/archer_portrait.webp" alt="Sera, bot ally"></span><span class="rc-medallion rc-medallion--sm rc-medallion--open" title="${S.fill ? 'Fills on dive' : 'Empty'}"><span class="lobby-open">${S.fill ? '+' : '–'}</span></span>` : '<span class="rc-label">Solo · no squad</span>';
-    const queue = `<div class="lobby-queue"><div class="rc-tabs" role="group" aria-label="Queue">
-        <button class="rc-tab${!trios ? ' is-current' : ''}" type="button" data-queue="solos" aria-pressed="${!trios}"><span class="lobby-tab2"><b>Solos</b><small>12 raiders</small></span></button>
-        <button class="rc-tab${trios ? ' is-current' : ''}" type="button" data-queue="trios" aria-pressed="${trios}"><span class="lobby-tab2"><b>Trios</b><small>4–5 squads of 3</small></span></button></div>
-      <button class="lobby-switch" type="button" role="switch" data-fill aria-checked="${trios && S.fill}"${trios ? '' : ' disabled'}><span class="lobby-switch__track" aria-hidden="true"></span>Fill squad</button>
-      <div class="lobby-squad" aria-label="Squad">${squad}</div></div>`;
-    const portals = `${m.rifts} Rift portals. Each charges 60 s and is heard up to 180 m.`;
-    const led = S.diveFocus ? ledger({ stamp: D.A + h.portrait, kicker: 'Dive manifest · check before you go', title: `${h.name} → ${m.name}`,
-      body: `Everything you wear and carry is at risk. ${fmt(atRisk())} g of gear goes in; the Safe Pocket keeps ${pocketOpen()} item.`,
-      facts: [['Queue', trios ? `Trios · 4–5 squads of 3${S.fill ? ' · fill on' : ''}` : 'Solos · 12 raiders'], ['Map', `${m.risk} · ${m.loot} loot`], ['Exits', portals], ['Belt', `${S.belt.filter(Boolean).length}/${D.BELT} filled`]],
-      after: `<hr class="rc-ledger__rule">${checkList()}`, flavour: 'The portal shuts behind you. Bring it all home.' })
-      : ledger({ stamp: D.A + m.img, kicker: `${m.risk} · ${m.loot} loot · ${m.rifts} Rifts`, title: m.name, body: m.body,
-        facts: [['Exits', portals], ['Minimap', 'Portals are never marked. Follow the beacon and the sound.'], ...(m.storm ? [['Storm', 'Rift Storm path: loot one tier higher where it passes.']] : []), ...(m.needMastery ? [['Gate', `Mastery ${m.needMastery} with the hero you bring`]] : [])],
-        flavour: m.flavour });
-    return { list: `<div class="lobby-maps" role="group" aria-label="Expeditions">${cards}</div>`, aux: queue, ledger: led };
-  }
-
-  function war() {
-    const v = S.tab === 'hero' ? viewHero() : S.tab === 'loadout' ? viewLoadout() : viewMap();
-    return { banner: { title: 'War Table', sub: 'Pick a delver, check the kit, choose where to dive' }, tabs: warTabs(), ...v, prompts: warPrompts() };
-  }
 
   /* ---------- Contracts (Journey C) ---------- */
   const CSTATE = { ok: ['ok', 'Available', 'new', '✦'], short: ['short', 'Missing a requirement', 'short', '✕'], done: ['maxed', 'Done', 'up', '✓'] };
@@ -192,11 +100,11 @@ window.LobbyViews = (D, S) => {
         after: `<hr class="rc-ledger__rule"><div class="lobby-rewards"><div class="lobby-costs__head"><span class="rc-ledger__kicker">Reward · paid on extraction</span><span class="rc-tag rc-tag--muted lobby-sample">Sample rewards</span></div>
           <div class="rc-costs">${c.reward.map(([k, n, cap]) => (k === 'gold' ? chit('Gold', null, '+' + fmt(n), `purse ${fmt(S.gold)}`) : chit(cap, k, '+' + n, 'unlock'))).join('')}</div></div>`,
         flavour: c.flavour }) : '',
-      prompts: `${paging()}<div class="rc-prompts__group">${prompt('Enter', verb, tone, `data-act="do"${!tone ? ' aria-disabled="true"' : ''}`)}${c && c.state !== 'done' ? prompt('T', S.tracked[c.id] ? 'Untrack' : 'Track', 'paper', 'data-act="track"') : ''}${back('Back')}</div>`,
+      prompts: `${paging()}<div class="rc-prompts__group">${prompt('Enter', verb, tone, `data-act="do"${!tone ? ' aria-disabled="true"' : ''}`)}${c && c.state !== 'done' ? prompt('T', S.tracked[c.id] ? 'Untrack' : 'Track', 'paper', 'data-act="track"') : ''}${back()}</div>`,
     };
   }
 
-  /* ---------- Sanctuary (keystone, full screen) ---------- */
+  /* ---------- Sanctuary tab (keystone: list + chits + ledger) ---------- */
   const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
   const stShort = (s) => s.cost.some(([k, n]) => S.have[k] < n);
   const stState = (s) => (s.tier >= s.max ? 'maxed' : stShort(s) ? 'short' : 'ok');
@@ -249,7 +157,7 @@ window.LobbyViews = (D, S) => {
         facts: sell ? [['Price', `${fmt(it.price)} g → you get ${fmt(net)} g`], ['Tax', `${tax}% at Trade Post tier ${ROMAN[tradeTier()]} (15 → 10 → 6%)`], ['Slots', `${used} of ${slots} in use (2 → 5 → 10)`]]
           : [['Seller', `listed ${it.ago}`], ...(it.max ? [['Lives', `${it.lives} of ${it.max}`]] : []), ['Tag', '<span class="rc-ok">Extracted</span>'], ['Tax', `Paid by the seller (${tax}%)`]],
         flavour: sell ? 'The Broker reads every listing. He has not yet bought one.' : 'Somebody bled for this. Now it has a price.' }),
-      prompts: `${paging()}<div class="rc-prompts__group">${prompt('Enter', verb, blocked ? (S.bought[it.id] || S.listed[it.id] ? '' : 'coral') : 'teal', `data-act="do"${S.bought[it.id] || S.listed[it.id] ? ' aria-disabled="true"' : ''}`)}${back('Back')}</div>`,
+      prompts: `${paging()}<div class="rc-prompts__group">${prompt('Enter', verb, blocked ? (S.bought[it.id] || S.listed[it.id] ? '' : 'coral') : 'teal', `data-act="do"${S.bought[it.id] || S.listed[it.id] ? ' aria-disabled="true"' : ''}`)}${back()}</div>`,
     };
   }
 
@@ -268,7 +176,7 @@ window.LobbyViews = (D, S) => {
     const belt = S.belt.map((b, i) => `<span class="rc-tilecell">${tile(b, { cls: 'rc-tile--sm', noSeal: true, count: b ? '×' + b.qty : '', label: `Belt ${i + 1}: ${b ? b.name : 'empty'}` })}<span class="rc-key rc-key--sm" aria-hidden="true">${i + 1}</span></span>`).join('');
     const locked = armory && h.mastery < it.need;
     return {
-      banner: { title: 'Merchants', sub: 'Guildhall traders · prices are sample' },
+      banner: { title: 'Merchants', sub: 'Sanctuary traders · prices are sample' },
       tabs: [{ k: 'apoth', t: 'Apothecary', n: 4, on: !armory }, { k: 'armory', t: 'Armory', n: 3, on: armory }],
       list: list(armory ? 'Armory requisitions' : 'Apothecary stock', rows),
       aux: `<div class="lobby-costs__head"><span class="rc-eyebrow">Price</span><span class="rc-label">${armory ? 'Baseline weapon, no perks' : 'Goes to your Tactical belt'}</span></div>
@@ -278,9 +186,60 @@ window.LobbyViews = (D, S) => {
         facts: armory ? [['Unlock', `${h.name} Mastery ${it.need} (you have ${h.mastery})`], ['Discount', 'Armory Bench tiers lower the price (value TBD)']]
           : [['Belt', `${D.BELT} slots shared by all four consumables · stacks of 5 (sample)`], ['Discount', 'Apothecary tier I · value TBD'], ['On death', 'Lost with the belt, unless in the Safe Pocket']],
         flavour: armory ? 'The Smith sells what she would carry herself. Nothing fancier.' : 'Corked, labelled, and only slightly warm.' }),
-      prompts: `${paging()}<div class="rc-prompts__group">${prompt('Enter', 'Buy', locked || it.price > S.gold ? 'coral' : 'teal', 'data-act="do"')}${back('Back')}</div>`,
+      prompts: `${paging()}<div class="rc-prompts__group">${prompt('Enter', 'Buy', locked || it.price > S.gold ? 'coral' : 'teal', 'data-act="do"')}${back()}</div>`,
     };
   }
+
+  /* ---------- Class tab: Class Mastery 1 → 20 + planned passive tree (GDD §3.4, §6.1) ---------- */
+  function classTab() {
+    const sel = S.sel.class, h = D.HEROES[D.HERO_ORDER[sel]], nx = D.XP_NEXT[h.mastery];
+    const rows = D.HERO_ORDER.map((id, i) => {
+      const x = D.HEROES[id], on = id === S.hero;
+      return row(i, sel, on ? 'ok' : 'maxed', tile({ icon: x.portrait }, { cls: 'lobby-rowtile lobby-portrait', badge: on ? ['new', '★'] : null }), x.name,
+        `${x.role} · ${x.xp} / ${D.XP_NEXT[x.mastery]} XP${on ? ' · active hero' : ''}`,
+        `<span class="rc-num rc-gold">${x.mastery}<small class="lobby-of">/20</small></span><span class="rc-label">Mastery</span>`);
+    }).join('');
+    const nodes = (n) => Array.from({ length: n }, () => `<span class="rc-tile rc-tile--sm is-locked" role="img" aria-label="Node not designed yet">${ico('lock', 'rc-tile__glyph')}</span>`).join('<i class="lobby-branch__link" aria-hidden="true"></i>');
+    const tree = D.TREES[h.id].map(([name]) => `<div class="lobby-branch"><span class="lobby-branch__name">${name}</span><div class="lobby-branch__nodes">${nodes(4)}</div></div>`).join('');
+    const track = D.UNLOCKS.map(([lv, t]) => `<li class="${h.mastery >= lv ? 'is-done' : ''}">${ico(h.mastery >= lv ? 'check' : 'lock')}<b>Lv ${lv}</b><span>${t}</span></li>`).join('');
+    const active = h.id === S.hero;
+    return {
+      banner: { title: 'Class', sub: 'Class Mastery 1 → 20 · permanent, never resets' },
+      tabs: [{ k: 'mastery', t: 'Mastery', on: true }, { k: 'tree', t: 'Passive tree', n: 'planned', on: false }],
+      list: list('Classes', rows),
+      aux: `<div class="lobby-costs__head"><span class="rc-eyebrow">Passive &amp; stat tree · ${h.name}</span><span class="rc-tag rc-tag--brass lobby-sample">Planned · not in this round</span></div>
+        <span class="rc-tag rc-tag--brass lobby-treetag">Passive tree · planned, not in this round</span>
+        <div class="lobby-tree">${tree}</div>
+        <p class="lobby-note">Bounded, deterministic passives only. Points come from Class Mastery up to a cap; respecs are free in the Sanctuary. Abilities never change. No node values exist yet.</p>`,
+      ledger: ledger({ stamp: D.A + h.portrait, kicker: `Class Mastery · ${h.mastery} of 20`, title: h.name,
+        body: `${h.role}. Mastery unlocks gear access and cosmetics, never raw stats over a level 1 raider.`,
+        mid: `<div class="lobby-xp"><span class="rc-label">Mastery ${h.mastery} → ${h.mastery + 1}</span><span class="rc-num rc-num--ui">${h.xp} / ${nx} XP</span></div>${bar(h.xp / nx, 'rc-bar--teal', `${h.name} mastery XP`, h.xp, nx)}`,
+        facts: [['Abilities', 'LMB · RMB · Shift · Q · E · R are fixed from level 1'], ['XP from', 'Monster KOs, takedowns, first-time loot, extraction bonus · part kept on death'], ['Even levels', 'Gold and consumable caches + class emblems']],
+        after: `<hr class="rc-ledger__rule"><span class="rc-ledger__kicker">Unlock track</span><ul class="lobby-track">${track}</ul>`, flavour: h.flavour }),
+      prompts: `${paging('Prev class', 'Next class')}<div class="rc-prompts__group">${prompt('Enter', active ? 'Active hero' : 'Make active', active ? '' : 'teal', `data-act="do"${active ? ' aria-disabled="true"' : ''}`)}${back()}</div>`,
+    };
+  }
+
+  /* ---------- Settings tab (stub) ---------- */
+  const SETTINGS = [
+    ['Audio', 'storm', 'Master, music, effects and voice levels. Footstep and Rift-portal cues stay audible at any mix: portals are found by sound.'],
+    ['Video', 'flare', 'Resolution, frame cap, quality preset and the low-poly outline weight.'],
+    ['Controls', 'scroll', 'Keybinds for LMB / RMB / Shift / Q / E / R, belt slots 1–4, and the touch layout for phones.'],
+    ['Accessibility', 'info', 'Reduced motion, tier shape pips always on, text size, colour-blind-safe state glyphs.'],
+    ['Account', 'lock', 'Link a guest account to trade on the Player Market and party with friends.'],
+  ];
+  function settings() {
+    const sel = S.sel.settings, [name, , body] = SETTINGS[sel];
+    const rows = SETTINGS.map(([n, g], i) => row(i, sel, 'locked', tile({ glyph: g }, { cls: 'lobby-rowtile', noSeal: true }), n, 'Not in this round', '')).join('');
+    return {
+      banner: { title: 'Settings', sub: 'Audio · video · controls · accessibility · account' },
+      list: list('Settings', rows),
+      ledger: ledger({ glyph: SETTINGS[sel][1], kicker: 'Settings · not in this round', title: name, body,
+        after: '<hr class="rc-ledger__rule"><span class="rc-tag rc-tag--muted">Stub · layout only</span>' }),
+      prompts: `${paging()}<div class="rc-prompts__group">${back()}</div>`,
+    };
+  }
+  const settingsCount = SETTINGS.length;
 
   function xpAfter(h, add) {
     let lvl = h.mastery, xp = h.xp + add;
@@ -318,9 +277,10 @@ window.LobbyViews = (D, S) => {
       stats: [[ext ? fmt(total) + ' g' : '120 g', ext ? 'Haul value' : 'Kept value'], ['+' + xp, 'Mastery XP'], [ext ? '0' : String(equipped().filter(([, , it]) => it).length), 'Lives lost']]
         .map(([n, l]) => `<div class="rc-plate lobby-stat${!ext && l === 'Lives lost' ? ' rc-plate--coral' : ''}"><span class="rc-num">${n}</span><span class="rc-label">${l}</span></div>`).join(''),
       prompts: `<div class="rc-prompts__group"><span class="rc-label lobby-settle-note">New items land in the shared vault, flagged New.</span></div>
-        <div class="rc-prompts__group"><button class="rc-btn rc-btn--primary rc-btn--lg" type="button" data-act="return" id="returnBtn"><span class="rc-key">Enter</span>Return to Guildhall</button></div>`,
+        <div class="rc-prompts__group"><button class="rc-btn rc-btn--primary rc-btn--lg" type="button" data-act="return" id="returnBtn"><span class="rc-key">Enter</span>Return to Sanctuary</button></div>`,
     };
   }
 
-  return { war, contracts, sanctuary, market, merchants, settle, equipped, vaultCap, stShort, contractList, fmt };
+  return { contracts, classTab, settings, settingsCount, sanctuary, market, merchants, settle, equipped, atRisk, checkList, vaultCap, pocketOpen, stShort, contractList, fmt,
+    ico, tile, row, list, chit, ledger, prompt, paging, back, bar, lives, hero, ROMAN, xpAfter };
 };

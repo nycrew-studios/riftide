@@ -96,8 +96,13 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(classifyFile('poses/feedback.json')).toBe('audio-sfx');
     const plan = resolveImpactPlan(['poses/feedback.json']);
 
-    // combatSfx and playtest_fixes read the same feedback data (sfx manifest, audio engine).
-    expect(plan.pureVitestFiles).toEqual(['tests/audio.spec.ts', 'tests/combatSfx.spec.ts', 'tests/playtest_fixes.spec.ts']);
+    // combatSfx, drinkFeedback and playtest_fixes read the same feedback data (sfx manifest, audio engine).
+    expect(plan.pureVitestFiles).toEqual([
+      'tests/audio.spec.ts',
+      'tests/combatSfx.spec.ts',
+      'tests/drinkFeedback.spec.ts',
+      'tests/playtest_fixes.spec.ts',
+    ]);
     expect(plan.wasmVitestFiles).toEqual([]);
     expect(plan.runNetcodeCtest).toBe(false);
     expect(plan.needsWasmBinary).toBe(false);

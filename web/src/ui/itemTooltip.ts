@@ -24,6 +24,8 @@ export interface TooltipItemInput {
   maxStack: number;
   massG: number;
   fir?: boolean;
+  /** Found in this raid, not extracted yet (GDD §5.2). */
+  foundInRaid?: boolean;
   dur?: [number, number];
   def?: ItemDef;
   compareDef?: ItemDef;
@@ -111,6 +113,7 @@ export class ItemTooltipHost implements ItemLedgerHost {
 
   /** Touch: the ledger as a bottom sheet with a close button. Tap outside, the close button or Escape closes it. */
   openSheet(item: TooltipItemInput): void {
+    this.closeSheet();
     this.element.innerHTML = buildItemLedgerHtml(item, { context: this.context, sheet: true });
     this.element.dataset.tier = String(ledgerTier(item));
     this.element.classList.add('is-sheet');
@@ -122,7 +125,11 @@ export class ItemTooltipHost implements ItemLedgerHost {
     this.visible = true;
     this.outsideHandler = (ev) => {
       if (ev instanceof KeyboardEvent) {
-        if (ev.key === 'Escape') this.closeSheet();
+        if (ev.key === 'Escape') {
+          // One Esc closes only the sheet, not the drawer behind it.
+          ev.stopPropagation();
+          this.closeSheet();
+        }
       } else if (!this.element.contains(ev.target as Node)) {
         this.closeSheet();
       }

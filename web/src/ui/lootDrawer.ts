@@ -1,4 +1,3 @@
-import { isSafePocketAllowedKind, RARITY_TIERS, type CanonicalRarityId } from '../shared/phase1Contract';
 import { playerClassToServer } from '../meta/catalog';
 import { classifyItemEquippability } from '../meta/rules';
 import {
@@ -26,59 +25,27 @@ import {
   createItemSlot,
   DRAG_MIME,
   flashRefused,
-  resolveCanonicalRarityId,
   SAFE_POCKET_LABEL,
   type GridTileData,
 } from './itemSlot';
 import { ItemTooltipHost } from './itemTooltip';
 import { UI_ICONS } from './icons';
+import {
+  buildScanBar,
+  checkSafePocketItem,
+  el,
+  fmtKg,
+  summarizeContainerForQuickScan,
+  updateScanBar,
+} from './lootDrawerParts';
 import './lootSlots.css';
 
-export interface SafePocketCheckResult {
-  allowed: boolean;
-  reason?: string;
-}
+// Re-exported: the Safe Pocket and quick-scan helpers live in `lootDrawerParts.ts` (file-size budget).
+export { checkSafePocketItem, summarizeContainerForQuickScan };
+export type { ContainerScanSummary, SafePocketCheckResult } from './lootDrawerParts';
 
-export function checkSafePocketItem(
-  item: { kind?: string; name?: string; displayName?: string } | null | undefined
-): SafePocketCheckResult {
-  if (!item) return { allowed: true };
-  const kind = item.kind ?? '';
-  if (!isSafePocketAllowedKind(kind)) {
-    const label = item.displayName || item.name || 'Item';
-    return {
-      allowed: false,
-      reason: `SAFE POCKET REJECTED: ${label} (${kind.toUpperCase()}) — Weapons & Armor cannot be pocketed.`,
-    };
-  }
-  return { allowed: true };
-}
-
-export interface ContainerScanSummary {
-  totalGold: number;
-  revealedCount: number;
-  highestRarity: CanonicalRarityId;
-  highestLabel: string;
-}
-
-export function summarizeContainerForQuickScan(slots: ItemSlotInfo[]): ContainerScanSummary {
-  let totalGold = 0;
-  let revealedCount = 0;
-  let highestRarity: CanonicalRarityId = 1;
-  for (const s of slots) {
-    if (!s.revealed) continue;
-    revealedCount++;
-    totalGold += s.value * s.count;
-    const rid = resolveCanonicalRarityId(undefined, s.tier);
-    if (rid > highestRarity) highestRarity = rid;
-  }
-  return {
-    totalGold,
-    revealedCount,
-    highestRarity,
-    highestLabel: RARITY_TIERS[highestRarity].label,
-  };
-}
+/** How long a refused Safe Pocket keeps its shake across a rebuild. */
+const REFUSED_MS = 300;
 
 export interface LootDrawerActions {
   onTakeChestItem: (chestIdx: number, slot: number) => void;
@@ -112,20 +79,6 @@ const WORN_SLOT_BY_NAME: Record<string, number> = {
   utility_4: WORN_SLOT.UTILITY_4,
 };
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function fmtKg(grams: number): string {
-  return `${(grams / 1000).toFixed(1)}kg`;
-}
 
 /**
  * Upgraded Epic 5B in-raid grid inventory & side-by-side extraction looting drawer.
@@ -149,6 +102,7 @@ export class LootDrawer {
   private activeContainerSlots: ItemSlotInfo[] = [];
   private lastInv: HeroInventoryInfo | null = null;
   private safePocketRejectUntil = 0;
+  private refusedAt = 0;
 
   constructor(parent: HTMLElement, actions: LootDrawerActions) {
     this.actions = actions;
@@ -202,6 +156,7 @@ export class LootDrawer {
   ): void {
     this.element.classList.toggle('hidden', !visible);
     if (!visible) {
+      this.tooltip.closeSheet();
       this.tooltip.hide();
       this.selectedLoc = null;
       return;
@@ -236,10 +191,10 @@ export class LootDrawer {
     }
 
     const cSig = chest
-      ? `C:${chest.index}:${chest.scanning}:${chest.scanningSlot ?? -1}:${Math.round((chest.scanProgress ?? 0) * 20)}:${chest.slots.map((x) => `${x.slot}-${x.itemId}-${x.count}-${x.revealed}`).join(',')}`
+      ? `C:${chest.index}:${chest.scanning}:${chest.scanningSlot ?? -1}:${chest.slots.map((x) => `${x.slot}-${x.itemId}-${x.count}-${x.revealed}`).join(',')}`
       : 'C:none';
     const bSig = body
-      ? `D:${body.index}:${body.scanning}:${body.scanningSlot ?? -1}:${Math.round((body.scanProgress ?? 0) * 20)}:${body.slots.map((x) => `${x.slot}-${x.itemId}-${x.count}-${x.revealed}`).join(',')}`
+      ? `D:${body.index}:${body.scanning}:${body.scanningSlot ?? -1}:${body.slots.map((x) => `${x.slot}-${x.itemId}-${x.count}-${x.revealed}`).join(',')}`
       : 'D:none';
     const pSig = pile
       ? `P:${pile.index}:${pile.slots.map((x) => `${x.slot}-${x.itemId}-${x.count}`).join(',')}`
@@ -249,6 +204,8 @@ export class LootDrawer {
       : 'B:none';
 
     const sig = `${this.classId}|${this.selectedLoc ?? ''}|${cSig}|${bSig}|${pSig}|${invSig}`;
+    // The scan bar moves in place: scan progress is not part of the signature (no tile rebuild per tick).
+    updateScanBar(this.element, chest?.scanProgress ?? body?.scanProgress ?? 0);
     if (sig === this.lastSig) return;
     this.lastSig = sig;
 
@@ -310,6 +267,7 @@ export class LootDrawer {
 
     cols.append(this.buildHeroPane(inv, hasContainer));
     this.bodyEl.append(cols);
+    this.reapplyRefusal();
   }
 
   private itemSlotToTile(
@@ -339,7 +297,9 @@ export class LootDrawer {
       count: item.count,
       maxStack: item.maxStack ?? def?.stack ?? 1,
       massG: item.massG ?? def?.massG ?? 500,
-      fir: item.extracted || item.foundInRaid,
+      // GDD §5.2: the Extracted seal only after extracting alive. A found item reads "Found in raid".
+      fir: item.extracted,
+      foundInRaid: item.foundInRaid && !item.extracted,
       dur: item.maxLives ? [item.livesRemaining ?? item.maxLives, item.maxLives] : undefined,
       perks: item.perks,
       mythicPassiveId: item.mythicPassiveId,
@@ -390,13 +350,7 @@ export class LootDrawer {
     pane.append(head);
 
     if (scanning) {
-      const scanBar = el('div', 'scan-progress-wrap');
-      const pct = Math.round(Math.max(0, Math.min(1, scanProgress)) * 100);
-      scanBar.innerHTML = `
-        <div class="scan-progress-lbl"><span>Searching…</span><span>${pct}%</span></div>
-        <div class="scan-progress-track"><div class="scan-progress-fill" style="width:${pct}%"></div></div>
-      `;
-      pane.append(scanBar);
+      pane.append(buildScanBar(scanProgress));
     }
 
     if (slots.length === 0) {
@@ -419,15 +373,19 @@ export class LootDrawer {
             hint: 'Click, Shift-click, Right-click, or Drag to Pack to take',
           })
         : { loc, empty: true };
-      const node = createItemSlot(tile, {
-        tooltip: this.tooltip,
-        onClick: (t) => {
-          if (!t.empty && t.revealed !== false) onTake(i);
+      const node = createItemSlot(
+        tile,
+        {
+          tooltip: this.tooltip,
+          onClick: (t) => {
+            if (!t.empty && t.revealed !== false) onTake(i);
+          },
+          onQuickAction: (t) => {
+            if (!t.empty && t.revealed !== false) onTake(i);
+          },
         },
-        onQuickAction: (t) => {
-          if (!t.empty && t.revealed !== false) onTake(i);
-        },
-      });
+        { scope: `${this.activeContainerKind}:${this.activeContainerIdx}` }
+      );
       grid.append(node);
     }
     pane.append(grid);
@@ -466,7 +424,18 @@ export class LootDrawer {
     this.rejectBannerEl.textContent = reason;
     this.rejectBannerEl.classList.remove('hidden');
     this.safePocketRejectUntil = Date.now() + 3500;
+    this.refusedAt = Date.now();
     flashRefused(this.element.querySelector('.rc-tile.is-safe'));
+  }
+
+  /** A rebuild replaces the Safe Pocket node: put the shake back for what is left of its 300 ms. */
+  private reapplyRefusal(): void {
+    const left = REFUSED_MS - (Date.now() - this.refusedAt);
+    if (left <= 0) return;
+    const node = this.element.querySelector('.rc-tile.is-safe');
+    if (!node) return;
+    node.classList.add('is-refused');
+    window.setTimeout(() => node.classList.remove('is-refused'), left);
   }
 
   private handleDropInRaid(fromLoc: string, toLoc: string): void {

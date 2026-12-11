@@ -66,8 +66,10 @@ export interface GridTileData {
   count?: number;
   maxStack?: number;
   massG?: number;
-  /** Extracted (found in raid): the teal seal. */
+  /** Extracted (GDD §5.2: only after extracting alive): the teal seal. */
   fir?: boolean;
+  /** Found in this raid but not extracted yet. Shows no seal; the ledger says "Found in raid". */
+  foundInRaid?: boolean;
   /** `[lives left, max lives]`. */
   dur?: [number, number];
   def?: ItemDef;
@@ -115,6 +117,8 @@ export interface ItemSlotOptions {
   hub?: boolean;
   /** `false` hides the `new` and `better than worn` badges (HUD, settlement). Default `true`. */
   badges?: boolean;
+  /** Container identity (`chest:3`). Reveal pulses are tracked per scope, so `container:0` of one chest is not `container:0` of another. */
+  scope?: string;
 }
 
 const GLYPHS: Record<string, string> = {
@@ -193,6 +197,7 @@ export function itemSlotAriaLabel(tile: GridTileData, hub = false): string {
   if (lives) parts.push(`${lives.left} of ${lives.max} lives`);
   if ((tile.count ?? 1) > 1) parts.push(`stack of ${tile.count}`);
   if (tile.fir) parts.push('extracted');
+  else if (tile.foundInRaid) parts.push('found in raid');
   else if (hub) parts.push('not extracted');
   if (tile.isNew) parts.push('new');
   if (betterThanWorn(tile)) parts.push('better than worn');
@@ -213,6 +218,7 @@ export function tileToLedgerInput(tile: GridTileData): TooltipItemInput {
     maxStack: tile.maxStack ?? 1,
     massG: tile.massG ?? 500,
     fir: tile.fir,
+    foundInRaid: tile.foundInRaid,
     dur: tile.dur,
     def: tile.def,
     compareDef: tile.compareDef,
@@ -223,8 +229,13 @@ export function tileToLedgerInput(tile: GridTileData): TooltipItemInput {
   };
 }
 
-/** Slots seen unrevealed: when one turns revealed it plays the reveal pulse once (SPEC-0012 §5). */
+/** Slots seen unrevealed (key: `scope|loc`): when one turns revealed it plays the reveal pulse once (SPEC-0012 §5). */
 const seenUnrevealed = new Set<string>();
+
+/** Forget every seen-unrevealed slot. Tests call it between cases. */
+export function resetRevealPulses(): void {
+  seenUnrevealed.clear();
+}
 
 let activeDragLoc: string | null = null;
 
@@ -300,13 +311,14 @@ function applyTileAttributes(node: HTMLElement, tile: GridTileData, opts: ItemSl
 }
 
 /** Reveal pulse: a slot the sim has just revealed pulses in its tier colour for `REVEAL_MS` (T4/T5 stronger). */
-function applyRevealPulse(node: HTMLElement, tile: GridTileData): void {
+function applyRevealPulse(node: HTMLElement, tile: GridTileData, scope = ''): void {
   if (tile.empty) return;
+  const key = `${scope}|${tile.loc}`;
   if (tile.revealed === false) {
-    seenUnrevealed.add(tile.loc);
+    seenUnrevealed.add(key);
     return;
   }
-  if (!seenUnrevealed.delete(tile.loc)) return;
+  if (!seenUnrevealed.delete(key)) return;
   const rarityId = tile.rarityId ?? resolveCanonicalRarityId(tile.rarity, tile.tier);
   node.style.setProperty('--rc-reveal-ms', `${REVEAL_MS}ms`);
   node.classList.add('is-revealing');
@@ -347,12 +359,15 @@ export function bindItemLedger(node: HTMLElement, tile: GridTileData, cb: GridTi
     timer = undefined;
   };
   node.addEventListener('pointerdown', (ev) => {
+    swallowClick = false; // a new press starts clean: a swallowed click that never came must not eat the next tap
     if (ev.pointerType !== 'touch') return;
     startX = ev.clientX;
     startY = ev.clientY;
     cancel();
     timer = window.setTimeout(() => {
       timer = undefined;
+      // The drawer may have rebuilt this tile while the finger was down: a detached node must not open a sheet.
+      if (!node.isConnected) return;
       swallowClick = true;
       host.openSheet(input);
     }, LONG_PRESS_MS);
@@ -398,7 +413,9 @@ function bindDrag(node: HTMLElement, tile: GridTileData, cb: GridTileCallbacks):
     node.addEventListener('dragover', (ev) => {
       ev.preventDefault();
       const allowed = cb.onCanDropOnTile && activeDragLoc ? cb.onCanDropOnTile(activeDragLoc, tile.loc) : true;
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = allowed ? 'move' : 'none';
+      // SPEC-0018: the client does not block the move. An illegal target shows the coral preview, the drop still
+      // fires, and the sim refusal path runs (shake + reason).
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
       node.classList.toggle('is-drop', allowed);
       node.classList.toggle('is-drop-no', !allowed);
     });
@@ -435,7 +452,7 @@ export function createItemSlot(tile: GridTileData, cb: GridTileCallbacks = {}, o
   applyTileAttributes(node, tile, opts);
   fillTile(node, tile, opts);
   if (isTouchLayout()) node.dataset.touch = '1';
-  applyRevealPulse(node, tile);
+  applyRevealPulse(node, tile, opts.scope);
   if (opts.inert) return node;
 
   bindDrag(node, tile, cb);

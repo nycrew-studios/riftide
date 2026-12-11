@@ -36,6 +36,7 @@ import {
 } from './gltfActors';
 import { getSkinById } from '../meta/skinsCatalog';
 import { resolveHeroWeaponLoadout } from './weaponGltf';
+import { feelTrace, traceAnim, traceEmit } from '../trace/feelTrace';
 
 interface GearBatch {
   mesh: THREE.InstancedMesh;
@@ -439,6 +440,7 @@ export class ActorViewManager {
   public triggerHitFlash(actorId: number, frames = 2, recoilStrength = -0.35): void {
     const rec = this.records.get(actorId);
     if (!rec) return;
+    if (feelTrace.on) traceEmit('vfx', 'hit_flash', actorId, { frames });
     rec.hitFlashFrames = Math.max(rec.hitFlashFrames, frames);
     rec.recoilPitch = recoilStrength;
     // Synchronized impact squash/stretch scale punch (0..1, damped over 0.12s)
@@ -450,6 +452,7 @@ export class ActorViewManager {
   public triggerHitstop(actorId: number, tier: HitstopTier): void {
     const rec = this.records.get(actorId);
     if (!rec) return;
+    if (feelTrace.on) traceEmit('vfx', `hitstop:${tier}`, actorId);
     rec.hitstopLeft = Math.max(rec.hitstopLeft, HITSTOP_SECONDS[tier]);
   }
 
@@ -847,6 +850,10 @@ export class ActorViewManager {
           { x: rx, y: ry, z: rz, yaw }
         );
       } else {
+        if (feelTrace.on) {
+          const key = actor.moveName || (actor.reactPhase > 0 ? `react_${actor.reactPhase}` : actor.walkSpeed > 0.35 ? 'walk' : 'idle');
+          traceAnim(actor.id, `rig:${key}`);
+        }
         this.rigPool.pushActor(rec.rig, rec.palette, {
           hitFlash,
           poiseGlow,

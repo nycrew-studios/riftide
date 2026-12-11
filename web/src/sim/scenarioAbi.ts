@@ -50,6 +50,10 @@ export interface ScenarioAbi {
   /** Input for `actor` on the next tick; step with setInputAndStep(-1, ...). */
   queueInput(actor: number, input: FrameInput): boolean;
   setHp(actor: number, hp: number): boolean;
+  /** Teleports any actor (as SimBridge.teleportActor). */
+  place(actor: number, x: number, z: number): boolean;
+  /** A raid action (RAID_OP.*) for any actor, stamped with the next tick (as SimBridge.pushRaidAction). */
+  act(actor: number, op: number, o?: { place?: number; index?: number; slot?: number; seam?: number; count?: number }): boolean;
   /** Every event of the last offline step, with combat_core's names. */
   rawEvents(): RawSimEvent[];
   down(actor: number): DownInfo;
@@ -64,6 +68,16 @@ export interface ScenarioModule {
   _cc_scn_spawn_player?(kindPtr: number, team: number, x: number, z: number, yawDeg: number, withKit: number): number;
   _cc_scn_queue_input?(actor: number, moveX: number, moveZ: number, aimYaw: number, cmdMask: number): number;
   _cc_scn_set_hp?(actor: number, hp: number): number;
+  _cc_teleport_actor(actorId: number, x: number, z: number): number;
+  _cc_push_raid_action(
+    actorId: number,
+    op: number,
+    place: number,
+    index: number,
+    slot: number,
+    seam: number,
+    count: number
+  ): number;
   _cc_scn_events_json?(): number;
   _cc_scn_down_json?(actor: number): number;
 }
@@ -94,6 +108,22 @@ export function createScenarioAbi(mod: ScenarioModule): ScenarioAbi | null {
     },
     setHp(actor, hp) {
       return setHp.call(mod, actor | 0, hp | 0) !== 0;
+    },
+    place(actor, x, z) {
+      return mod._cc_teleport_actor(actor | 0, x, z) !== 0;
+    },
+    act(actor, op, o = {}) {
+      return (
+        mod._cc_push_raid_action(
+          actor | 0,
+          op | 0,
+          o.place ?? -1,
+          o.index ?? 0,
+          o.slot ?? -1,
+          o.seam ?? -1,
+          o.count ?? 0
+        ) !== 0
+      );
     },
     rawEvents() {
       return JSON.parse(mod.UTF8ToString(events.call(mod))) as RawSimEvent[];

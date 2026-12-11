@@ -69,6 +69,15 @@ import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
 import { readInjectedServerAuth } from './sim/supabaseAuth';
+import type { ScenarioAbi } from './sim/scenarioAbi';
+import {
+  enableFeelTrace,
+  feelTrace,
+  setTraceCause,
+  setTraceTick,
+  traceEmit,
+  type FeelTraceApi,
+} from './trace/feelTrace';
 import {
   WORN_SLOT_ORDER,
   type ControlScheme,
@@ -110,6 +119,8 @@ interface RiftideDebugApi {
   getCameraPreset(): CameraPreset;
   setManualStep(on: boolean): void;
   renderNow(): void;
+  /** Test-only scenario ABI (spawn scripted players, queue their input, set health); null unless ?trace=1. */
+  scenario?(): ScenarioAbi | null;
   openNearestChestAndEquip(): boolean;
   openNearestChestDrawer?(): boolean;
   openMetaTab?(tab: MetaTabId): void;
@@ -142,6 +153,8 @@ interface RiftideDebugApi {
 declare global {
   interface Window {
     __riftide?: RiftideDebugApi;
+    /** The feel trace (trace/feelTrace.ts), present only with ?trace=1. */
+    __riftideTrace?: FeelTraceApi;
   }
 }
 
@@ -152,6 +165,7 @@ async function bootstrap(): Promise<void> {
 
   // Resolve the map and the active art style ('chiaroscuro' | 'vaultbreakers' | 'deaths_door')
   const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('trace') === '1') enableFeelTrace(window);
   const requestedMap =
     urlParams.get('map')?.trim() || document.documentElement.dataset.defaultMap?.trim();
   const initialMapId = normalizeMapId(requestedMap);
@@ -374,6 +388,7 @@ async function bootstrap(): Promise<void> {
   const cameraTuner = createCameraTuner(uiRoot, renderer.domElement, theme.id);
 
   const showBanner = (text: string, duration = 2.0) => {
+    if (feelTrace.on) traceEmit('banner', text, undefined, { duration });
     bannerText = text;
     bannerTimer = duration;
   };
@@ -1487,6 +1502,7 @@ async function bootstrap(): Promise<void> {
     for (const a of actors) byId.set(a.id, a);
 
     for (const ev of events) {
+      if (feelTrace.on) setTraceCause(ev);
       const actor = byId.get(ev.actor);
       const other = byId.get(ev.other);
       const ex = actor ? actor.x : ev.x;
@@ -1784,6 +1800,7 @@ async function bootstrap(): Promise<void> {
         }
       }
     }
+    if (feelTrace.on) setTraceCause(null);
   };
 
   const stepOneTick = (overrideInput?: FrameInput) => {
@@ -1846,6 +1863,7 @@ async function bootstrap(): Promise<void> {
     }
     cachedActors = sim.getActors();
     const events = sim.getEvents();
+    if (feelTrace.on) setTraceTick(sim.getTick());
     processEvents(events, cachedActors);
 
     invRefreshCounter++;
@@ -2500,6 +2518,7 @@ async function bootstrap(): Promise<void> {
       manualStepMode = on;
     },
     renderNow: () => renderFrame(FIXED_DT),
+    scenario: () => (feelTrace.on && !onlineMode ? (sim.scenarioAbi?.() ?? null) : null),
     openNearestChestAndEquip: () => {
       const hero = cachedActors.find((a) => a.id === heroId);
       if (!hero || heroId < 0) return false;

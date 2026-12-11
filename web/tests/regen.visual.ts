@@ -45,11 +45,10 @@ for (const vp of VIEWPORTS) {
     expect(run.hp, 'a second of regen came in').toBeGreaterThan(300);
     expect(run.hp).toBeLessThan(600);
 
+    // The width the HUD sets (a % of the track). The laid-out box trails it by .bar-fill's width transition, which
+    // does not advance between manual steps, so the inline style is what the HUD decided this frame.
     const widthPct = (sel: string) =>
-      page.locator(sel).first().evaluate((el) => {
-        const track = el.parentElement!.getBoundingClientRect().width;
-        return track > 0 ? (el.getBoundingClientRect().width / track) * 100 : 0;
-      });
+      page.locator(sel).first().evaluate((el) => Number.parseFloat((el as HTMLElement).style.width) || 0);
     // Let the HUD's smoothed fill settle onto the sim's health before measuring.
     await page.waitForTimeout(1500);
     await page.evaluate(() => window.__riftide!.renderNow());

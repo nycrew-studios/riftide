@@ -185,6 +185,17 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(webCfgPlan.viteBuildWeb).toBe(true);
   });
 
+  it('selects the SPEC-0016 suites when the poses bundle or poses/** changes (listLedger and storeModel read the bundle)', () => {
+    for (const file of ['web/public/poses-bundle.json', 'poses/combat.json']) {
+      const plan = resolveImpactPlan([file]);
+      for (const t of [PURE_TESTS.listLedger, PURE_TESTS.storeModel, PURE_TESTS.listLedgerView]) {
+        expect(plan.pureVitestFiles, `${file} -> ${t}`).toContain(t);
+      }
+    }
+    // happy-dom lives in package.json: the view spec rides with web-config changes.
+    expect(resolveImpactPlan(['web/package.json']).pureVitestFiles).toContain(PURE_TESTS.listLedgerView);
+  });
+
   it('scopes the feel harness: scenario specs, EV coverage, and the local-only client / multiplayer runs', () => {
     const scenario = resolveImpactPlan(['web/tests/feel/scenario.ts']);
     expect(scenario.areas).toEqual(['feel-harness']);

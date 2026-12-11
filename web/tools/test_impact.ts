@@ -352,7 +352,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.fullMap);
     pureTests.add(PURE_TESTS.hollow);
     pureTests.add(PURE_TESTS.playtestFixes);
-    for (const t of [PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.listLedger, PURE_TESTS.storeModel]) pureTests.add(t);
+    for (const t of [PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel]) pureTests.add(t);
     wasmTests.add(WASM_TESTS.epics1_2);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic11_hud);
@@ -402,7 +402,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     // web/package.json and vitest.config.ts changes from skipping them.
     const SIM_AND_CONFIG_PURE = [
       PURE_TESTS.actorInterpolator, PURE_TESTS.animBlend, PURE_TESTS.combatSfx, PURE_TESTS.drinkFeedback, PURE_TESTS.fullMap,
-      PURE_TESTS.hollow,
+      PURE_TESTS.hollow, PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel,
       PURE_TESTS.mobaControls, PURE_TESTS.onlineClientSession, PURE_TESTS.playtestFixes, PURE_TESTS.spectate,
     ];
     for (const t of SIM_AND_CONFIG_PURE) pureTests.add(t);

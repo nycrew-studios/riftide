@@ -1,11 +1,11 @@
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WEB_ROOT = path.resolve(__dirname, '..');
-const REPO_ROOT = path.resolve(WEB_ROOT, '..');
+export const WEB_ROOT = path.resolve(__dirname, '..');
+export const REPO_ROOT = path.resolve(WEB_ROOT, '..');
 
 export type AreaId =
   | 'docs-only'
@@ -22,6 +22,7 @@ export type AreaId =
   | 'wasm-bridge'
   | 'combat-core'
   | 'web-config'
+  | 'feel-harness'
   | 'build-infra';
 
 export interface ImpactPlan {
@@ -45,6 +46,10 @@ export interface ImpactPlan {
   pureVitestFiles: string[];
   wasmVitestFiles: string[];
   runPlaywrightVisual: boolean;
+  /** Local only (like the visual suite): the traced single-client feel scenario, `npm run test:feel`. */
+  runFeelClient: boolean;
+  /** Local only: the scratch-server squad + rival harness, `npm run test:feel:mp` (needs combat_server). */
+  runFeelMultiplayer: boolean;
 }
 
 const PURE_TESTS = {
@@ -55,6 +60,8 @@ const PURE_TESTS = {
   los: 'tests/losOcclusion.spec.ts',
   mapEditor: 'tests/mapEditor.spec.ts',
   phase1Contract: 'tests/phase1Contract.spec.ts',
+  // Text-only: every client EV has a declared presentation (main.ts, src/trace, events.h, combat_wasm.cpp).
+  feelCoverage: 'tests/feel/coverage.spec.ts',
 } as const;
 
 const WASM_TESTS = {
@@ -71,7 +78,18 @@ const WASM_TESTS = {
   supabaseAuth: 'tests/supabase_auth.spec.ts',
   // Not pure: its drain case spawns build/net/combat_server, which only this job builds (needs_combat_server).
   epic10Gateway: 'tests/epic10_gateway_telemetry.spec.ts',
+  // Headless sim scenarios (the cc_scn_* exports in wasm/scenario_wasm.cpp).
+  feelDowned: 'tests/feel/downed.spec.ts',
+  feelHeal: 'tests/feel/heal.spec.ts',
 } as const;
+
+// Feel-harness files whose change re-runs the multiplayer harness, beside the online/netcode/core graph.
+const FEEL_MP_FILES = [
+  'web/tests/feel/multiplayer.feel.ts',
+  'web/tests/feel/onlineServer.ts',
+  'web/tests/feel/trace.ts',
+  'web/playwright.feel.config.ts',
+];
 
 export function classifyFile(rawPath: string): AreaId {
   const f = rawPath.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -93,6 +111,7 @@ export function classifyFile(rawPath: string): AreaId {
   if (
     f === 'docs/test-impact-map.md' ||
     f === 'web/tools/test_impact.ts' ||
+    f === 'web/tools/test_impact_run.ts' ||
     f === 'web/tests/testImpact.spec.ts'
   ) {
     return 'test-impact';
@@ -221,7 +240,12 @@ export function classifyFile(rawPath: string): AreaId {
     return 'web-meta';
   }
 
-  // 14. Web Visual Renderer, Actors, UI, Shaders & Entry HTML
+  // 14. Feel harness: scenario runner, client feedback trace, multiplayer harness
+  if (f.startsWith('web/tests/feel/') || f.startsWith('web/src/trace/') || f === 'web/playwright.feel.config.ts') {
+    return 'feel-harness';
+  }
+
+  // 15. Web Visual Renderer, Actors, UI, Shaders & Entry HTML
   return 'web-visual-ui';
 }
 
@@ -268,6 +292,8 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureVitestFiles: [],
     wasmVitestFiles: [],
     runPlaywrightVisual: false,
+    runFeelClient: false,
+    runFeelMultiplayer: false,
   };
 
   if (has('gdd-governance') || fullWeb) {
@@ -386,12 +412,45 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     }
   }
 
+  // Feel harness. The scenario specs ride with the WASM suites above; the event coverage check is
+  // text-only; the two Playwright runs are local-only, like the visual suite.
+  const feel = has('feel-harness');
+  if (feel || has('web-visual-ui') || has('wasm-bridge') || fullCore || fullWeb) {
+    plan.typecheckWeb = true;
+    pureTests.add(PURE_TESTS.feelCoverage);
+  }
+  if (feel) {
+    plan.packPoses = true;
+    plan.compileAndCheckMaps = true;
+    plan.needsWasmBinary = true;
+    wasmTests.add(WASM_TESTS.feelDowned);
+    wasmTests.add(WASM_TESTS.feelHeal);
+  }
+  if (feel || has('web-visual-ui') || has('wasm-bridge') || fullCore) {
+    plan.runFeelClient = true;
+  }
+  if (
+    files.some((f) => FEEL_MP_FILES.includes(f)) ||
+    has('online-gateway-auth') ||
+    has('netcode-cpp') ||
+    fullCore
+  ) {
+    plan.runFeelMultiplayer = true;
+    plan.needsCombatServerBinary = true;
+  }
+  if (plan.runFeelClient || plan.runFeelMultiplayer) {
+    plan.viteBuildWeb = true; // both serve web/dist
+    plan.packPoses = true;
+    plan.compileAndCheckMaps = true;
+    plan.needsWasmBinary = true;
+  }
+
   plan.pureVitestFiles = Array.from(pureTests).sort();
   plan.wasmVitestFiles = Array.from(wasmTests).sort();
   return plan;
 }
 
-function detectGitChangedFiles(baseRef?: string, headRef?: string): string[] {
+export function detectGitChangedFiles(baseRef?: string, headRef?: string): string[] {
   if (baseRef && headRef) {
     const safeBase = /^0+$/.test(baseRef) ? `${headRef}~1` : baseRef;
     const out = execFileSync('git', ['diff', '--name-only', safeBase, headRef], {
@@ -446,81 +505,6 @@ function detectGitChangedFiles(baseRef?: string, headRef?: string): string[] {
   return Array.from(changed);
 }
 
-function runShell(cmd: string, cwd = REPO_ROOT): void {
-  console.log(`\n▶ ${cmd}`);
-  execSync(cmd, { cwd, stdio: 'inherit' });
-}
-
-function executePlan(plan: ImpactPlan, opts: { skipVisual: boolean }): void {
-  const hasAnyWork =
-    plan.checkGdd ||
-    plan.verifyAssetMeasurements ||
-    plan.runNetcodeCtest ||
-    plan.typecheckWeb ||
-    plan.viteBuildWeb ||
-    plan.verifyWasmDeterminism ||
-    plan.pureVitestFiles.length > 0 ||
-    plan.wasmVitestFiles.length > 0 ||
-    plan.runPlaywrightVisual;
-
-  if (!hasAnyWork) {
-    console.log('✓ Only non-code documentation touched — 0 builds and 0 tests required.');
-    return;
-  }
-
-  if (plan.checkGdd) {
-    runShell('npm run check-gdd', WEB_ROOT);
-  }
-  if (plan.verifyAssetMeasurements) {
-    runShell('python3 -m asset_pipeline verify-measurements', REPO_ROOT);
-  }
-  if (plan.generateSfx) {
-    runShell('make sfx', REPO_ROOT);
-  }
-
-  const nativeBin = path.join(REPO_ROOT, 'build', 'native', 'combat_replay');
-  if (plan.forceRebuildNativeReplay || (plan.needsNativeReplayBinary && !fs.existsSync(nativeBin))) {
-    runShell('make native', REPO_ROOT);
-  }
-
-  const serverBin = path.join(REPO_ROOT, 'build', 'net', 'combat_server');
-  if (plan.runNetcodeCtest) {
-    runShell('make net-test', REPO_ROOT);
-  } else if (plan.forceRebuildCombatServer || (plan.needsCombatServerBinary && !fs.existsSync(serverBin))) {
-    runShell('make net-build', REPO_ROOT);
-  }
-
-  const wasmBin = path.join(WEB_ROOT, 'public', 'wasm', 'combat_core.wasm');
-  if (plan.forceRebuildWasm || (plan.needsWasmBinary && !fs.existsSync(wasmBin))) {
-    runShell('make wasm', REPO_ROOT);
-  }
-
-  if (plan.packPoses) {
-    runShell('make poses', REPO_ROOT);
-  }
-  if (plan.compileAndCheckMaps) {
-    runShell('make map', REPO_ROOT);
-  }
-  if (plan.verifyWasmDeterminism) {
-    runShell('node wasm/verify_determinism.mjs', REPO_ROOT);
-  }
-
-  if (plan.viteBuildWeb) {
-    runShell('npm run build', WEB_ROOT);
-  } else if (plan.typecheckWeb) {
-    runShell('npx tsc --noEmit', WEB_ROOT);
-  }
-
-  const allVitest = Array.from(new Set([...plan.pureVitestFiles, ...plan.wasmVitestFiles]));
-  if (allVitest.length > 0) {
-    runShell(`npx vitest run ${allVitest.join(' ')}`, WEB_ROOT);
-  }
-
-  if (plan.runPlaywrightVisual && !opts.skipVisual) {
-    runShell('npm run test:visual', WEB_ROOT);
-  }
-}
-
 function writeGithubOutputs(plan: ImpactPlan): void {
   const runWebFast =
     plan.checkGdd ||
@@ -562,7 +546,6 @@ function main(): void {
   let mode: 'plan' | 'run' | 'github-outputs' = 'plan';
   let baseRef: string | undefined;
   let headRef: string | undefined;
-  let skipVisual = false;
   const explicitFiles: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
@@ -570,7 +553,7 @@ function main(): void {
     if (arg === '--run') mode = 'run';
     else if (arg === '--plan') mode = 'plan';
     else if (arg === '--github-outputs') mode = 'github-outputs';
-    else if (arg === '--skip-visual') skipVisual = true;
+    else if (arg === '--skip-visual' || arg === '--skip-feel') continue; // flags of test_impact_run.ts
     else if (arg === '--base') baseRef = argv[++i];
     else if (arg === '--head') headRef = argv[++i];
     else if (arg === '--files') {
@@ -592,13 +575,15 @@ function main(): void {
   console.log(`Changed files (${plan.files.length}): ${plan.files.join(', ') || '(none)'}`);
   console.log(`Touched areas: ${plan.areas.join(', ') || '(none)'}`);
   console.log(
-    `Checks: checkGdd=${plan.checkGdd} | assets=${plan.verifyAssetMeasurements} | netcodeCtest=${plan.runNetcodeCtest} | wasmDeterminism=${plan.verifyWasmDeterminism} | playwrightVisual=${plan.runPlaywrightVisual}`
+    `Checks: checkGdd=${plan.checkGdd} | assets=${plan.verifyAssetMeasurements} | netcodeCtest=${plan.runNetcodeCtest} | wasmDeterminism=${plan.verifyWasmDeterminism} | playwrightVisual=${plan.runPlaywrightVisual} | feelClient=${plan.runFeelClient} | feelMultiplayer=${plan.runFeelMultiplayer}`
   );
   console.log(`Pure Vitest: ${plan.pureVitestFiles.join(', ') || '(none)'}`);
   console.log(`WASM/Sim Vitest: ${plan.wasmVitestFiles.join(', ') || '(none)'}`);
 
   if (mode === 'run') {
-    executePlan(plan, { skipVisual });
+    // Kept out of this file so CI's `node --experimental-strip-types` run of it needs no relative imports.
+    console.error('\n--run lives in tools/test_impact_run.ts (npm run test:changed / make test-changed).');
+    process.exitCode = 2;
   }
 }
 

@@ -16,6 +16,7 @@ import {
 import { ANIM_BLEND_ENABLED, ActorAnimBlender, isNockedArrowVisible, type AnimBlendFrame } from './animBlend';
 import { syncLegacyClipPlayback } from './animLegacyPlayback';
 import { ANIM_QA_ENABLED, recordAnimQaSample } from './animQa';
+import { feelTrace, traceAnim } from '../trace/feelTrace';
 
 export type KayKitArchetype =
   | 'knight'
@@ -932,6 +933,7 @@ export function syncGltfActor(
     frame = syncLegacyClipPlayback(inst.mixer, inst.actions, inst.activeClipName, chosen, actor, dt, hitstopActive);
   }
 
+  if (feelTrace.on) traceAnim(actor.id, chosen.name, { tickLocked: chosen.tickLocked, loop: chosen.loop });
   if (frame) {
     inst.activeClipName = frame.clipName;
     if (inst.rangedArrowNode) inst.rangedArrowNode.visible = isNockedArrowVisible(chosen.name, frame);

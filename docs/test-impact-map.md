@@ -19,6 +19,9 @@ flowchart TD
     Editor["web/src/editor/ + losOcclusion.ts"] --> EditorGate["mapEditor.spec.ts + losOcclusion.spec.ts"]
     GDD["docs/gdd* + AGENTS.md + CLAUDE.md + build_gdd.ts"] --> GddGate["check-gdd + gdd.spec.ts"]
     Docs["README.md + non-GDD docs/*.md + moodboard"] --> Zero["0 Builds · 0 Tests"]
+    Wasm --> Feel["web/tests/feel/ + web/src/trace/\n• downed · heal (sim scenarios) · coverage\n• client_trace.feel.ts (Playwright, local)"]
+    Client --> Feel
+    Online --> FeelMp["multiplayer.feel.ts (scratch combat_server + gateway, local)"]
 ```
 
 ---
@@ -29,7 +32,7 @@ flowchart TD
 |---|---|---|---|
 | **`docs-only`** | `README.md`, `docs/*.md` *(except `gdd*` & `test-impact-map.md`)*, `art-study/**`, `deploy/README.md`, `asset_pipeline/*.md`, `asset_pipeline/*.html`, `.gitignore`, `.dockerignore` | **None** | **None (`0` tests)** |
 | **`gdd-governance`** | `docs/gdd.md`, `docs/gdd-changes.md`, `docs/gdd.html`, `AGENTS.md`, `CLAUDE.md`, `web/tools/build_gdd.ts`, `web/tests/gdd.spec.ts` | **None** | `npm run check-gdd`<br>`tests/gdd.spec.ts` |
-| **`test-impact`** | `docs/test-impact-map.md`, `web/tools/test_impact.ts`, `web/tests/testImpact.spec.ts` | `tsc --noEmit` | `tests/testImpact.spec.ts` |
+| **`test-impact`** | `docs/test-impact-map.md`, `web/tools/test_impact.ts`, `web/tools/test_impact_run.ts`, `web/tests/testImpact.spec.ts` | `tsc --noEmit` | `tests/testImpact.spec.ts` |
 | **`assets-glb`** | `asset_pipeline/**/*.py`, `asset_pipeline/manifest.json`, `asset_pipeline/config.json`, `asset_pipeline/style/**`, `asset_pipeline/assets/**`, `web/public/assets/**/*.glb`, `web/src/actors/weaponGltf.ts`, `web/tests/weaponGltf.spec.ts` | `tsc --noEmit` | `python3 -m asset_pipeline verify-measurements` *(when `asset_pipeline/` or `.glb` touched)*<br>`tests/weaponGltf.spec.ts` |
 | **`audio-sfx`** | `poses/feedback.json`, `web/src/feedback/**`, `web/tools/generate_sfx.py`, `web/public/sfx/**`, `web/tests/audio.spec.ts` | `sfx` *(if `generate_sfx.py` touched)*, `tsc --noEmit` | `tests/audio.spec.ts` |
 | **`editor-and-los`** | `web/src/editor/**`, `web/src/world/losOcclusion.ts`, `web/src/world/mapZones.ts`, `web/tools/mapEditorPlugin.ts`, `web/map-editor.html`, `web/tests/mapEditor.spec.ts`, `web/tests/losOcclusion.spec.ts` | `tsc --noEmit` *(+ `vite build` if HTML/plugin touched)* | `tests/mapEditor.spec.ts`<br>`tests/losOcclusion.spec.ts` |
@@ -40,7 +43,19 @@ flowchart TD
 | **`netcode-cpp`** | `netcode/**` | `net-build` (`combat_server` + `combat_net_tests`), `wasm` *(if missing)*, `poses`, `map` | `ctest --test-dir build/net`<br>`tests/epics3_4.spec.ts`<br>`tests/supabase_auth.spec.ts` |
 | **`wasm-bridge`** | `wasm/**`, `web/src/sim/**` *(core sim bridge/types/bots/input)*, `web/tools/pack_poses.ts`, `web/tests/wasm.spec.ts`, `web/tests/gameplay.spec.ts`, `web/tests/epics1_2.spec.ts` | `native` (`combat_replay`), `combat_server`, `wasm`, `poses`, `map`, `npm run build` | `node wasm/verify_determinism.mjs`<br>All WASM-backed Vitest suites *(skips C++ `netcode` `ctest`)* |
 | **`combat-core`** | `combat_core/**`, `poses/**` *(non-feedback)*, `replays/**` | `native`, `net-build`, `wasm`, `poses`, `map`, `npm run build` | `ctest --test-dir build/net`<br>`node wasm/verify_determinism.mjs`<br>All sim, map, meta & online Vitest suites |
+| **`feel-harness`** | `web/tests/feel/**`, `web/src/trace/**`, `web/playwright.feel.config.ts` *(see [testing/feel-harness.md](testing/feel-harness.md))* | `wasm` *(if missing)*, `poses`, `map`, `npm run build` *(+ `combat_server` for the multiplayer harness)* | `tests/feel/coverage.spec.ts`, `tests/feel/downed.spec.ts`, `tests/feel/heal.spec.ts`<br>+ **`npm run test:feel`** locally<br>+ **`npm run test:feel:mp`** locally, only when `multiplayer.feel.ts`, `onlineServer.ts`, `trace.ts` or `playwright.feel.config.ts` change |
 | **`build-infra`** | `.github/workflows/ci.yml`, `Makefile`, `web/package*.json`, `web/tsconfig.json`, `web/vitest.config.ts`, `web/playwright.config.ts` | Full affected toolchain | Full CI verification so build-pipeline edits prove every target works |
+
+### Feel harness fan-in
+
+The feel harness also runs when its dependencies change, not only its own files:
+
+- `tests/feel/coverage.spec.ts` *(text-only: `main.ts` `processEvents`, `src/trace/eventPresentation.ts`, `events.h`, `combat_wasm.cpp`)* runs with `web-visual-ui`, `wasm-bridge`, `combat-core` and web config changes.
+- `tests/feel/downed.spec.ts` + `heal.spec.ts` are WASM suites: they run with every `wasm-bridge` / `combat-core` change (they use the test-only `cc_scn_*` exports in `wasm/scenario_wasm.cpp`).
+- `npm run test:feel` (one traced client in Chromium) runs locally with `web-visual-ui`, `wasm-bridge` and `combat-core` changes.
+- `npm run test:feel:mp` (a scratch lobby + gateway, a 3-player squad and a rival) runs locally with `online-gateway-auth`, `netcode-cpp` and `combat-core` changes. It needs `build/net/combat_server`.
+
+Both Playwright runs are local-only, like the visual suite; CI does not run them yet. Skip them with `npm run test:changed -- --skip-feel`.
 
 ---
 

@@ -615,4 +615,6 @@ export interface SimBridge {
   netRaidTeamPing?(x: number, z: number): boolean;
   /** Teammates' pings since the last call, oldest first. */
   netRaidTakeTeamPings?(): NetTeamPing[];
+  /** Test-only scenario ABI (scenarioAbi.ts, docs/testing/feel-harness.md); null on a binary without it. */
+  scenarioAbi?(): import('./scenarioAbi').ScenarioAbi | null;
 }

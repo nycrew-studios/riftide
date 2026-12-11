@@ -48,6 +48,7 @@ import {
 import { getSkinById, resolveEquippedSkinId } from '../meta/skinsCatalog';
 import type { HeroModelPack } from '../actors/gltfActors';
 import { getMapTitle, type MapId } from '../world/mapSwitcher';
+import { feelTrace, traceHud } from '../trace/feelTrace';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -1339,6 +1340,7 @@ export class RaidHud {
     // Downed overlay bar
     const isDowned = Boolean(rs?.heroDowned && !s.spectateTarget && !s.spectating);
     this.downedPanel.classList.toggle('hidden', !isDowned);
+    if (feelTrace.on) traceHud('downed_panel', isDowned ? 'shown' : null);
     if (isDowned && rs) {
       this.downedFill.style.width = `${Math.round(rs.heroBleedRatio * 100)}%`;
       this.downedTimer.textContent =
@@ -1473,6 +1475,7 @@ export class RaidHud {
     }
     this.promptEl.classList.toggle('hidden', !prompt || isDowned || spectating);
     if (prompt) this.promptEl.textContent = prompt;
+    if (feelTrace.on) traceHud('interact_prompt', !prompt || isDowned || spectating ? null : prompt, 'prompt');
 
     // Loot / Bag / Pile / Body drawer
     this.lootDrawer.setClassId(s.classId);

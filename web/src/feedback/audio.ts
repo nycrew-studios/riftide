@@ -4,6 +4,7 @@ import {
   SFX_MANIFEST,
   type SfxCueId,
 } from './sfxManifest';
+import { feelTrace, traceEmit } from '../trace/feelTrace';
 import {
   compressorMakeupGain,
   cueMix,
@@ -100,6 +101,8 @@ export class AudioEngine {
   private listenerY = 1.1;
   private listenerZ = 0;
   private lineClearFn: LineClearFn | null = null;
+  /** The world position of the playWorld call in flight, for the feel trace only. */
+  private traceWorld: Record<string, unknown> | null = null;
   private readonly baseUrl: string;
 
   constructor(baseUrl = './') {
@@ -274,6 +277,26 @@ export class AudioEngine {
    * Plays a cue by SfxCueId or any feedback.json key / move name.
    */
   public play(keyOrCue: string, opts?: PlayOptions): boolean {
+    if (!feelTrace.on) return this.playCue(keyOrCue, opts);
+    const world = this.traceWorld;
+    this.traceWorld = null;
+    const played = this.playCue(keyOrCue, opts);
+    traceEmit('sound', resolveFeedbackCueId(keyOrCue), undefined, {
+      volume: opts?.volume ?? DEFAULT_PLAY_VOLUME,
+      priority: opts?.priority ?? false,
+      played,
+      muted: this.muted,
+      ...world,
+    });
+    return played;
+  }
+
+  private traceInaudible(keyOrCue: string, x: number, z: number, listenerDist: number): false {
+    traceEmit('sound', resolveFeedbackCueId(keyOrCue), undefined, { x, z, listenerDist, played: false, inaudible: true });
+    return false;
+  }
+
+  private playCue(keyOrCue: string, opts?: PlayOptions): boolean {
     if (this.muted) return false;
     const ctx = this.ensureContext();
     if (!ctx || !this.combatBus || !this.priorityBus) return false;
@@ -405,11 +428,12 @@ export class AudioEngine {
     const dz = z - this.listenerZ;
     const dist = Math.hypot(dx, dz);
     const maxRange = opts?.maxDistM && opts.maxDistM > MAX_HEAR_DIST_M ? opts.maxDistM : MAX_HEAR_DIST_M;
-    if (dist >= maxRange) return false;
+    if (dist >= maxRange) return feelTrace.on ? this.traceInaudible(keyOrCue, x, z, dist) : false;
 
     const atten = maxRange > MAX_HEAR_DIST_M ? linearFalloff(dist, maxRange) : distanceGain(dist);
-    if (atten <= 0.001) return false;
+    if (atten <= 0.001) return feelTrace.on ? this.traceInaudible(keyOrCue, x, z, dist) : false;
     const pan = Math.max(-0.85, Math.min(0.85, dx / Math.max(12, maxRange * 0.25)));
+    if (feelTrace.on) this.traceWorld = { x, z, listenerDist: dist, atten };
 
     let occluded = opts?.occluded;
     if (occluded === undefined && this.lineClearFn && dist > 1.2) {
@@ -442,6 +466,7 @@ export class AudioEngine {
     z: number,
     opts: { mode: 'activate' | 'pulse' | 'stabilized'; progress?: number; maxDistM?: number }
   ): boolean {
+    if (feelTrace.on) traceEmit('sound', `portal_beacon:${opts.mode}`, undefined, { x, z, muted: this.muted });
     if (this.muted) return false;
     const ctx = this.ensureContext();
     if (!ctx || !this.priorityBus) return false;

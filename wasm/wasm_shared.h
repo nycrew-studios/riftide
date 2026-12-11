@@ -46,4 +46,12 @@ void snapshot_active_world();
 void write_events_buffer(const combat::World &w, const std::vector<combat::Event> &events);
 void set_last_error(const std::string &err);
 
+// Test-only scenario hooks (scenario_wasm.cpp, docs/testing/feel-harness.md): the offline world (null online or
+// before a raid), a roster entry for a player the scenario spawned, every event of the last offline step (named and
+// unforwarded ones too, before map_event_type), and the flat buffers refreshed after a scenario's own state change.
+combat::World *offline_world();
+void offline_roster_add(const RosterEntry &entry);
+const std::vector<combat::Event> &last_offline_events();
+void offline_refresh();
+
 } // namespace cc_wasm

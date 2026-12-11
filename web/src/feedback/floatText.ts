@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { feelTrace, traceEmit } from '../trace/feelTrace';
 
 export type FloatTextKind =
   | 'normal'
@@ -227,6 +228,7 @@ export class FloatTextPool {
     dirX?: number,
     dirZ?: number
   ): void {
+    if (feelTrace.on) traceEmit('float', text, undefined, { kind, x, z });
     // Pick an inactive slot if available, otherwise overwrite oldest via ring cursor
     let slot: FloatSlot | null = null;
     for (let i = 0; i < POOL_SIZE; i++) {

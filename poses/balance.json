@@ -94,7 +94,8 @@
       "stamina_cost": 15
     },
     "drink_tonic": {
-      "heal.amount": 300
+      "heal.amount": 300,
+      "heal.ticks": 300
     },
     "finisher": {
       "damage": 126,

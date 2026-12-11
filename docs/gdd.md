@@ -54,6 +54,7 @@ flowchart LR
 * **3v1 Focus-Fire Collapse (`~2–3 seconds`):** Overextending alone through a choke or face-checking Fog of War into a coordinated 3-man combo is swiftly lethal. Positioning, line-of-sight (`World::line_clear()`), wall-occluded footstep audio, and **Level-1 accessible Vision Flares** are core survival tools.
 * **Downed State & Physical Squad Recovery / Friend Sharing:**
   * In Trios, fatal damage puts a player into a **Downed** state first (revivable by teammates if they win or smoke off the fight).
+  * **Downed feel & rules ([SPEC-0001](specs/0001-downed-and-revive-feel.md)):** A downed raider can crawl, but **crawling drains the bleed-out faster** than lying still. **Any standing raider** (squadmate or stranger) can revive with a **5s stationary channel**. Its sound **carries to enemies**, so a revive is a tactical risk. A downed rival can be **executed** with a short, committed finisher that can be interrupted (the executor is rooted for its duration).
   * **No Magic Soul Shards:** Once fully eliminated, all worn and carried items remain on the physical body. Surviving teammates can loot a friend's prized weapon into their own bag/hands (sacrificing personal carry space) to extract and hand it back next raid, or freely gift/share items with friends in raid.
   * **Anti-Laundering Sharing Rule:** Gear looted *together inside the same raid* keeps the `Extracted` (Found-in-Raid) Market tag when the receiving friend extracts. Gear *brought in from a player's Vault* and dropped for a squadmate can be equipped and used freely, but loses the `Extracted` tag so it cannot be flipped on the Player Market.
 
@@ -72,7 +73,7 @@ Character body geometry stays locked to the class silhouette + cosmetic `skinId`
 |---|---:|---|---|
 | **Primary Weapon** | `1` | **Class-Unique** | 2H Greatswords (*Swordmaster*), Bows (*Ranger*), Staves (*Mage*). Swaps live in 3D (`handslot.r` / `handslot.l`). |
 | **Armor** | `4` | **Universal (All Classes)** | `Helmet`, `Chest-piece`, `Gloves`, `Boots`. Unified base mitigation per tier; differentiated by randomized Perks. |
-| **Tactical Belt** | `4` | **Universal (All Classes)** | Quick-use consumables & MOBA gadgets unlocked from **Level 1**: Healing Potions, Stamina/Haste Stims, **Vision Flares** (reveal Fog of War), **Smoke Vials** (break LOS for revives/extracts). |
+| **Tactical Belt** | `4` | **Universal (All Classes)** | Quick-use consumables & MOBA gadgets unlocked from **Level 1**: Healing Potions (**heal over time**: a short drink while walk-slowed, then `300 HP` over `5s`; [SPEC-0002](specs/0002-heal-over-time-consumables.md)), Stamina/Haste Stims, **Vision Flares** (reveal Fog of War), **Smoke Vials** (break LOS for revives/extracts). |
 | **Backpack** | Grid/Slots | **Universal** | Holds looted gear, valuables, consumables, and spare weapons. |
 | **Safe Pocket** | `1 → 3` | **Universal (No Gear)** | Upgraded via Sanctuary Hideout. Retains quest items, keys, valuables, and consumables on death, **but items saved via Safe Pocket on death lose their `Extracted` tag** (cannot be listed on the Player Market or turned in for extract-required quests). **Weapons and Armor cannot enter the Safe Pocket.** |
 

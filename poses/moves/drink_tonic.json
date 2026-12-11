@@ -2,9 +2,9 @@
   "schema": 1,
   "move": "drink_tonic",
   "kind": "attack",
-  "notes": "The tonic (v1, docs/v1/design.md Economy and loadout; provisional): TONIC (key 1). 50 frames: the free hand brings the vial to the mouth, the head tips back, then back to guard. On frame 30 the player gets 300 health back (heal, up to max_hp; event heal) and the sim takes one tonic off belt slot 0 (belt_slot 0, #591). No hitbox and no armor: any reaction before frame 30 ends the drink with no heal and keeps the tonic. A held movement key walks out from frame 40. With none left on the belt TONIC is dropped (command_dropped, detail empty).",
+  "notes": "The tonic (v1, docs/v1/design.md Economy and loadout; SPEC-0002 heal over time): TONIC (key 1), and a healing potion used from a utility slot (USE_UTILITY starts this move: one heal path). 45 frames: the free hand brings the vial to the mouth, the head tips back (startup 30), then back to guard (recovery 15). While drinking the hero walks at half speed (cast_walk_permille 500) and cannot sprint. Frame 30 is the commit: the sim takes one tonic off belt slot 0 (belt_slot 0, #591) and starts a regen of heal.amount over heal.ticks (balance.json; items.json's potion must match), event heal with value 0. No hitbox and no armor: any reaction before frame 30, or an attack, skill or dodge pressed (cancel), ends the drink with no regen and keeps the tonic. A held movement key walks out from frame 31. With none left on the belt TONIC is dropped (command_dropped, detail empty); at full health too (detail full_health, #1499).",
   "fps": 60,
-  "phases": { "startup": 30, "active": 0, "recovery": 20 },
+  "phases": { "startup": 30, "active": 0, "recovery": 15 },
   "from_idle": true,
   "facing": "input",
   "damage": 0,
@@ -15,17 +15,20 @@
   "heal": { "frame": 30 },
   "belt_slot": 0,
   "root_motion": [],
-  "cancel": [],
-  "move_cancel": 40,
+  "cancel": [
+    { "frames": [1, 45], "into": ["light_1", "heavy", "block", "gap_closer", "guard_break", "spinning_attack", "zzz_sw_judgement", "staff_1", "staff_heavy", "wz_blink", "wz_shatter", "wz_tempest", "wz_nova", "wz_meteor", "zzz_wz_step", "zz_bow_1", "zz_bow_heavy", "zz_bow_pierce", "zz_bow_scatter", "zz_bow_barrage", "zz_bow_leap", "zzzz_as_1", "zzzzz_as_guard", "zzzz_as_step", "zzzz_as_blossom", "zzzz_as_fan", "zzzz_as_back", "zzzz_as_execute", "zzzz_as_vanish", "zzzz_sp_1", "zzzz_sp_guard", "zzzz_sp_charge", "zzzz_sp_whirl", "zzzz_sp_pierce", "zzzz_sp_vault", "zzzz_sp_hurl", "dodge", "roll"] }
+  ],
+  "move_cancel": 31,
+  "cast_walk_permille": 500,
   "carry": null,
   "armor": [],
   "charge": null,
   "rig": "anime_v1",
   "keys": [
     { "frame": 0, "pose": "guard" },
-    { "frame": 14, "pose": "tonic_drink", "ease": "out" },
+    { "frame": 12, "pose": "tonic_drink", "ease": "out" },
     { "frame": 30, "pose": "tonic_drink", "ease": "in_out", "hips": [0.01, -0.07, -0.02] },
-    { "frame": 50, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
+    { "frame": 45, "pose": "guard", "settle": true, "feet": "pose", "path": "ik" }
   ],
   "follow_through": {
     "chain": ["Hips", "Spine", "Chest", "UpperChest"],

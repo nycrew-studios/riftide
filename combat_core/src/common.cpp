@@ -130,6 +130,8 @@ const char *const kEventNames[EV_COUNT] = {
 		"gadget",
 		"item_shatter",
 		"seam_charge",
+		"regen_tick",
+		"regen_end",
 };
 
 const char *const kHitDetailNames[] = {"normal", "juggle", "armor", "down", "downed"};
@@ -167,6 +169,11 @@ int command_from_name(std::string_view name) {
 
 const char *drop_detail_name(int detail) {
 	return (detail >= DROP_EXPIRED && detail <= DROP_FULL_HEALTH) ? kDropDetailNames[detail] : "";
+}
+
+const char *regen_end_name(int detail) {
+	static const char *const kNames[] = {"done", "downed", "replaced"}; // RegenEnd (SPEC-0002)
+	return (detail >= REGEN_DONE && detail <= REGEN_REPLACED) ? kNames[detail] : "";
 }
 
 const char *leash_detail_name(int detail) {

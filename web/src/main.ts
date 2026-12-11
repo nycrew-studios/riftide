@@ -56,7 +56,11 @@ import { HitFeedbackSystem } from './feedback/hitFeedback';
 import { MobaGroundMarkers } from './feedback/mobaMarkers';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
+import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
+import { downOutBanner, reviveEndBanner } from './feedback/downedText';
+import { parseDownedTuning, strangerReviveAllowed } from './feedback/downedTuning';
+import { ReviveRings } from './feedback/reviveRing';
 import { RaidHud } from './ui/hud';
 import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
@@ -69,6 +73,15 @@ import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
 import { readInjectedServerAuth } from './sim/supabaseAuth';
+import type { ScenarioAbi } from './sim/scenarioAbi';
+import {
+  enableFeelTrace,
+  feelTrace,
+  setTraceCause,
+  setTraceTick,
+  traceEmit,
+  type FeelTraceApi,
+} from './trace/feelTrace';
 import {
   WORN_SLOT_ORDER,
   type ControlScheme,
@@ -110,6 +123,14 @@ interface RiftideDebugApi {
   getCameraPreset(): CameraPreset;
   setManualStep(on: boolean): void;
   renderNow(): void;
+  /** Test-only scenario ABI (spawn scripted players, queue their input, set health); null unless ?trace=1. */
+  scenario?(): ScenarioAbi | null;
+  /** Test-only (?trace=1): the hero's input for live ticks, offline or online, until null; `press` rides one tick. */
+  scriptInput?(input: Partial<FrameInput> | null, press?: number): void;
+  /** Test-only (?trace=1): a raid action for the hero, sent as the game sends it (online: queued to the host). */
+  raidAction?(op: number, place: number, index: number, slot?: number, seam?: number, count?: number): void;
+  /** Test-only (?trace=1): the lobby client, for scripted squads (tests/feel/multiplayer.feel.ts). */
+  online?(): OnlineClient | null;
   openNearestChestAndEquip(): boolean;
   openNearestChestDrawer?(): boolean;
   openMetaTab?(tab: MetaTabId): void;
@@ -142,6 +163,8 @@ interface RiftideDebugApi {
 declare global {
   interface Window {
     __riftide?: RiftideDebugApi;
+    /** The feel trace (trace/feelTrace.ts), present only with ?trace=1. */
+    __riftideTrace?: FeelTraceApi;
   }
 }
 
@@ -152,6 +175,7 @@ async function bootstrap(): Promise<void> {
 
   // Resolve the map and the active art style ('chiaroscuro' | 'vaultbreakers' | 'deaths_door')
   const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('trace') === '1') enableFeelTrace(window);
   const requestedMap =
     urlParams.get('map')?.trim() || document.documentElement.dataset.defaultMap?.trim();
   const initialMapId = normalizeMapId(requestedMap);
@@ -234,6 +258,7 @@ async function bootstrap(): Promise<void> {
   ]);
 
   sim.init(posesBundleText);
+  const downedTuning = parseDownedTuning(posesBundleText);
   sim.loadLevel(arenaJsonText);
   const metaCatalog = parseMetaCatalog(posesBundleText);
   const localMetaBackend = new LocalMetaBackend(metaCatalog);
@@ -283,6 +308,7 @@ async function bootstrap(): Promise<void> {
   const botNameplates = new BotNameplateLayer(floatLayer);
 
   const audio = new AudioEngine('./');
+  const drinkWatch = new DrinkWatcher(); // SPEC-0002: an interrupted drink keeps its potion
   audio.setLineClear((x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r));
   void audio.preloadAll();
 
@@ -316,6 +342,9 @@ async function bootstrap(): Promise<void> {
   let bagOpen = false;
   let overviewMode = false;
   let manualStepMode = false;
+  // Test-only scripted hero input (?trace=1 hooks): persistent move/aim and one-tick command presses.
+  let scriptedInput: Partial<FrameInput> | null = null;
+  let scriptedPress = 0;
   let cachedInventory: HeroInventoryInfo | null = null;
   let cachedSeams: SeamInfo[] = [];
   let cachedActors: ActorSnapshot[] = [];
@@ -374,6 +403,7 @@ async function bootstrap(): Promise<void> {
   const cameraTuner = createCameraTuner(uiRoot, renderer.domElement, theme.id);
 
   const showBanner = (text: string, duration = 2.0) => {
+    if (feelTrace.on) traceEmit('banner', text, undefined, { duration });
     bannerText = text;
     bannerTimer = duration;
   };
@@ -442,11 +472,18 @@ async function bootstrap(): Promise<void> {
     return best;
   };
 
+  /** Item names the hero carries (worn and in the bag), for the stranger-revive item check. */
+  const carriedItemNames = (): string[] =>
+    cachedInventory ? [...Object.values(cachedInventory.worn), ...cachedInventory.bag.map((i) => i.name)] : [];
+
+  /** A downed, living squadmate within revive reach; a stranger only while the hero carries the stranger-revive item. */
   const findNearestDownedAlly = (hero: ActorSnapshot): PlayerRosterEntry | null => {
     let best: PlayerRosterEntry | null = null;
-    let bestDist = 2.25;
+    let bestDist = downedTuning.reviveReachM;
+    const strangersOk = strangerReviveAllowed(carriedItemNames());
     for (const p of cachedPlayers) {
-      if (p.actorId === heroId || p.team !== heroTeam || !p.downed || !p.alive) continue;
+      if (p.actorId === heroId || !p.downed || !p.alive) continue;
+      if (p.team !== heroTeam && !strangersOk) continue;
       const d = Math.hypot(hero.x - p.x, hero.z - p.z);
       if (d <= bestDist) {
         bestDist = d;
@@ -575,6 +612,8 @@ async function bootstrap(): Promise<void> {
 
   const refreshPlayerMeta = () => {
     cachedPlayers = sim.getPlayers();
+    actorView.setRosterState(cachedPlayers, sim.getTick(), downedTuning.reviveChannelTicks);
+    reviveRings.retain(actorView.revivalTargets());
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
     cachedPiles = sim.getPiles();
     cachedRaidStatus = heroId >= 0 ? sim.getRaidStatus(heroId) : null;
@@ -605,6 +644,8 @@ async function bootstrap(): Promise<void> {
 
   const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig) => {
     vfx.clear();
+    actorView.clearPresentation();
+    reviveRings.clear();
     void audio.unlock();
     onlineMode = false;
     onlineOutcomeConfirmed = false;
@@ -718,6 +759,8 @@ async function bootstrap(): Promise<void> {
     if (localMetaBackend.getSnapshot().activeMap !== targetMapId) {
       localMetaBackend.setActiveMap(targetMapId);
     }
+    actorView.clearPresentation();
+    reviveRings.clear();
     applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
 
@@ -1482,11 +1525,15 @@ async function bootstrap(): Promise<void> {
   });
 
   // Process discrete combat_core events
+  const reviveRings = new ReviveRings(downedTuning.reviveChannelTicks);
+  scene.add(reviveRings.group);
+
   const processEvents = (events: SimEvent[], actors: ActorSnapshot[]) => {
     const byId = new Map<number, ActorSnapshot>();
     for (const a of actors) byId.set(a.id, a);
 
     for (const ev of events) {
+      if (feelTrace.on) setTraceCause(ev);
       const actor = byId.get(ev.actor);
       const other = byId.get(ev.other);
       const ex = actor ? actor.x : ev.x;
@@ -1633,7 +1680,27 @@ async function bootstrap(): Promise<void> {
 
         case EV.HEAL: {
           if (actor) {
-            floatText.spawn(`+${Math.round(ev.value)}`, actor.x, 1.8, actor.z, 'heal');
+            // SPEC-0002: a drink's commit floats the dose it committed (the bar's ghost shows it coming in) and gets
+            // the glow chime, green motes from the feet and, on touch, a light rumble; an instant heal floats its gain.
+            const heal = healPresentation(ev);
+            floatText.spawn(`+${heal.amount}`, actor.x, 1.8, actor.z, 'heal');
+            if (heal.regen) {
+              audio.playWorld('potion_glow', actor.x, actor.z, { volume: 0.85 });
+              vfx.spawnGearSwapBurst(actor.x, 0.25, actor.z, REGEN_GREEN);
+              if (actor.id === heroId) {
+                drinkWatch.noteCommit();
+                drinkRumble(input.isTouchMode);
+              }
+            }
+          }
+          break;
+        }
+
+        case EV.REGEN_TICK: {
+          // SPEC-0002: once a second of regen, a faint green ring at the drinker's feet; the hero hears a quiet shimmer.
+          if (actor) {
+            vfx.spawnShockwaveRing(actor.x, actor.z, 0.95, REGEN_GREEN, 0.6, 0.35);
+            if (actor.id === heroId) audio.play('regen_shimmer', { volume: 0.55 });
           }
           break;
         }
@@ -1696,6 +1763,7 @@ async function bootstrap(): Promise<void> {
 
         case EV.DOWN: {
           const victim = actor;
+          if (victim) actorView.markDown(victim.id, ev.tick);
           if (victim) {
             if (victim.id === heroId) {
               showBanner('DOWNED · CRAWL TO COVER OR CALL SQUAD FOR REVIVE', 3.0);
@@ -1704,11 +1772,28 @@ async function bootstrap(): Promise<void> {
               const allyEntry = cachedPlayers.find((p) => p.actorId === victim.id);
               showBanner(`${allyEntry?.name ?? 'SQUADMATE'} DOWNED · HOLD [F] TO REVIVE!`, 2.8);
             }
+            if (victim.id !== heroId) {
+              // Allies and rivals hear the vocal and the floor thud where the body is (heard within range).
+              audio.playWorld('player_hurt', victim.x, victim.z, { volume: 0.9, priority: false });
+              audio.playWorld('knockdown', victim.x, victim.z, { volume: 0.7 });
+            }
+          }
+          break;
+        }
+
+        case EV.REVIVE: {
+          // The reviver kneels into the channel; every client sees the ring on the downed ally and hears the cast start.
+          actorView.startRevive(ev.actor, ev.other, ev.tick);
+          if (other) {
+            vfx.spawnShockwaveRing(other.x, other.z, 1.2, '#ffd166', 0.45, 0.2);
+            audio.playWorld('cast_gather', other.x, other.z, { volume: 0.8, local: ev.actor === heroId });
+            reviveRings.start(other.id, other.x, other.z, ev.tick);
           }
           break;
         }
 
         case EV.REVIVED: {
+          actorView.markGetUp(ev.actor, ev.tick);
           if (actor) {
             floatText.spawn('REVIVED!', actor.x, 1.9, actor.z, 'heal');
             audio.playWorld('potion_drink', actor.x, actor.z, { volume: 0.9 });
@@ -1720,15 +1805,19 @@ async function bootstrap(): Promise<void> {
         }
 
         case EV.REVIVE_END: {
-          if (ev.actor === heroId && ev.detail !== 0) {
-            showBanner('REVIVE INTERRUPTED', 1.8);
+          actorView.endRevive(ev.actor, ev.tick);
+          reviveRings.end(ev.other, ev.detail !== 0);
+          const cut = reviveEndBanner(ev.detail);
+          if (ev.actor === heroId && cut) {
+            showBanner(cut, 1.8);
           }
           break;
         }
 
         case EV.DOWN_OUT: {
           if (ev.actor === heroId) {
-            showBanner('BLED OUT · SAFE POCKET ITEMS SECURED', 2.4);
+            const killer = cachedPlayers.find((p) => p.actorId === ev.other);
+            showBanner(downOutBanner(ev.detail, killer?.name ?? null), 2.4);
           }
           break;
         }
@@ -1784,6 +1873,7 @@ async function bootstrap(): Promise<void> {
         }
       }
     }
+    if (feelTrace.on) setTraceCause(null);
   };
 
   const stepOneTick = (overrideInput?: FrameInput) => {
@@ -1812,8 +1902,19 @@ async function bootstrap(): Promise<void> {
       lastCapturedSimTick = preStepTick;
     }
     const prevHero = cachedActors.find((a) => a.id === heroId);
+    const scripted: FrameInput | undefined =
+      scriptedInput || scriptedPress
+        ? {
+            moveX: scriptedInput?.moveX ?? 0,
+            moveZ: scriptedInput?.moveZ ?? 0,
+            aimYaw: scriptedInput?.aimYaw ?? input.getAimYaw(),
+            cmdMask: (scriptedInput?.cmdMask ?? 0) | scriptedPress,
+          }
+        : undefined;
+    scriptedPress = 0;
     const frameInput =
       overrideInput ??
+      scripted ??
       (spectateActorId !== null
         ? { moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 }
         : input.sample(
@@ -1846,6 +1947,7 @@ async function bootstrap(): Promise<void> {
     }
     cachedActors = sim.getActors();
     const events = sim.getEvents();
+    if (feelTrace.on) setTraceTick(sim.getTick());
     processEvents(events, cachedActors);
 
     invRefreshCounter++;
@@ -1934,6 +2036,10 @@ async function bootstrap(): Promise<void> {
     const renderActors = actorInterpolator.interpolate(cachedActors, interpAlpha);
 
     const hero = renderActors.find((a) => a.id === heroId) ?? null;
+    if (drinkWatch.update(hero) === 'interrupted') {
+      audio.play('potion_clink', { volume: 0.8 }); // SPEC-0002: the drink was lost before its commit
+      hud.flashDrinkInterrupted();
+    }
     const spectateActor =
       spectateActorId !== null ? renderActors.find((a) => a.id === spectateActorId) ?? null : null;
     const camActor = spectateActorId !== null ? spectateActor : hero;
@@ -2212,7 +2318,9 @@ async function bootstrap(): Promise<void> {
     lootMarkers.sync(cachedPiles, cachedBodies, elapsed, bodyLootWho, activeChestHalos);
 
     // Sync interpolated actors & debug overlay
+    actorView.setSimTick(sim.getTick());
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
+    reviveRings.update(sim.getTick());
     if (heroId >= 0) {
       const srvCls = playerClassToServer(currentClass);
       const wantSkin = resolveEquippedSkinId(srvCls, metaBackend.getSnapshot().save.equippedSkins);
@@ -2300,7 +2408,8 @@ async function bootstrap(): Promise<void> {
     if (hero && phase === 'playing' && spectateActorId === null && !cachedRaidStatus?.heroDowned) {
       const da = findNearestDownedAlly(hero);
       if (da) {
-        interactPrompt = `[HOLD F] Revive ${da.name}`;
+        const stranger = da.team !== heroTeam;
+        interactPrompt = `[HOLD F] Revive ${da.name}${stranger ? ' (stranger)' : ''}`;
       } else {
         const np = findNearestPile(hero);
         if (np && openPileIdx === null) {
@@ -2500,6 +2609,16 @@ async function bootstrap(): Promise<void> {
       manualStepMode = on;
     },
     renderNow: () => renderFrame(FIXED_DT),
+    scenario: () => (feelTrace.on && !onlineMode ? (sim.scenarioAbi?.() ?? null) : null),
+    scriptInput: (next, press = 0) => {
+      if (!feelTrace.on) return;
+      scriptedInput = next;
+      scriptedPress |= press;
+    },
+    raidAction: (op, place, index, slot = -1, seam = -1, count = 0) => {
+      if (feelTrace.on) dispatchRaidAction(op, place, index, slot, seam, count);
+    },
+    online: () => (feelTrace.on ? onlineClient : null),
     openNearestChestAndEquip: () => {
       const hero = cachedActors.find((a) => a.id === heroId);
       if (!hero || heroId < 0) return false;
@@ -2559,7 +2678,7 @@ async function bootstrap(): Promise<void> {
         const tip = actorView.getWeaponTipPos(heroId);
         if (tip) weaponTipPos = { x: tip.x, y: tip.y, z: tip.z };
       }
-      const isProdOnline = onlineMode && !import.meta.env.DEV;
+      const isProdOnline = onlineMode && !import.meta.env.DEV && !feelTrace.on; // the feel harness sees all
       const telemetryActors = isProdOnline
         ? cachedActors.filter(
             (a) => a.id === heroId || a.team === heroTeam || (actorVisMap.get(a.id) ?? false)

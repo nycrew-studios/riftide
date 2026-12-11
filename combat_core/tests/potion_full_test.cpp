@@ -51,7 +51,8 @@ TEST(PotionFull, OnePointShortItDrinksThenTheNextIsDropped) {
 	std::vector<Event> ev = steps(w, 60);
 	const Event *h = first(ev, EV_HEAL, P);
 	ASSERT_NE(h, nullptr);
-	EXPECT_EQ(h->value, 1);
+	EXPECT_EQ(h->value, 0) << "SPEC-0002: the commit starts a regen";
+	EXPECT_EQ(actor(w, P).hp, actor(w, P).max_hp) << "its first tick filled the last point";
 	EXPECT_EQ(actor(w, P).belt[0], 1);
 	press(w, P, CMD_TONIC);
 	ev = steps(w, 60);

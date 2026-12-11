@@ -1,0 +1,69 @@
+{
+ "fps": 30,
+ "last": 431,
+ "clips": [
+  {
+   "name": "Down_Fall",
+   "loop": false,
+   "start": 10,
+   "frames": 24,
+   "fps": 30
+  },
+  {
+   "name": "Down_Idle",
+   "loop": true,
+   "start": 44,
+   "frames": 60,
+   "fps": 30
+  },
+  {
+   "name": "Down_Crawl",
+   "loop": true,
+   "start": 114,
+   "frames": 40,
+   "fps": 30
+  },
+  {
+   "name": "Revive_Kneel_In",
+   "loop": false,
+   "start": 164,
+   "frames": 18,
+   "fps": 30
+  },
+  {
+   "name": "Revive_Loop",
+   "loop": true,
+   "start": 192,
+   "frames": 60,
+   "fps": 30
+  },
+  {
+   "name": "Revive_Kneel_Out",
+   "loop": false,
+   "start": 262,
+   "frames": 15,
+   "fps": 30
+  },
+  {
+   "name": "Down_Being_Revived",
+   "loop": true,
+   "start": 287,
+   "frames": 60,
+   "fps": 30
+  },
+  {
+   "name": "Get_Up",
+   "loop": false,
+   "start": 357,
+   "frames": 36,
+   "fps": 30
+  },
+  {
+   "name": "Drink",
+   "loop": false,
+   "start": 403,
+   "frames": 18,
+   "fps": 30
+  }
+ ]
+}

@@ -307,9 +307,12 @@ void loadout_a_tonic_with_a_full_belt_heals_and_leaves_three() {
 	ev = step1(w);
 	const Event *h = first(ev, EV_HEAL, P);
 	ASSERT_NE(h, nullptr);
-	EXPECT_EQ(h->value, 300);
-	EXPECT_EQ(actor(w, P).hp, 800);
+	EXPECT_EQ(h->value, 0) << "SPEC-0002: the commit gives nothing at once";
+	EXPECT_EQ(h->value2, 300);
+	EXPECT_EQ(actor(w, P).hp, 500);
 	EXPECT_EQ(actor(w, P).belt[0], 3);
+	steps(w, move_def(w, "drink_tonic").heal.ticks);
+	EXPECT_EQ(actor(w, P).hp, 800) << "the regen gave it all";
 	EXPECT_EQ(move_def(w, "drink_tonic").belt_slot, 0);
 }
 

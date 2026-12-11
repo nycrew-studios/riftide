@@ -186,6 +186,7 @@ TEST(V1Hazards, FallingMarrowDropsThreeRoundTheTarget) {
 
 // --- Heal ---------------------------------------------------------------
 
+// SPEC-0002: frame 30 commits a regen; the HP arrives over heal.ticks.
 TEST(V1Heal, TheTonicHealsOnFrame30UpToMaxHp) {
 	World w = tonic_world(2);
 	face_off(w, 6.0f);
@@ -197,15 +198,18 @@ TEST(V1Heal, TheTonicHealsOnFrame30UpToMaxHp) {
 	ev = step1(w);
 	const Event *h = first(ev, EV_HEAL, P);
 	ASSERT_NE(h, nullptr);
-	EXPECT_EQ(h->value, 300);
+	EXPECT_EQ(h->value, 0);
+	EXPECT_EQ(h->value2, 300);
+	EXPECT_EQ(actor(w, P).hp, 500);
+	const int ticks = move_def(w, "drink_tonic").heal.ticks;
+	steps(w, ticks);
 	EXPECT_EQ(actor(w, P).hp, 800);
-	steps(w, 30);
 	set_hp(w, P, 900);
 	press(w, P, CMD_TONIC);
 	ev = steps(w, 30);
 	ASSERT_NE(first(ev, EV_HEAL, P), nullptr);
-	EXPECT_EQ(first(ev, EV_HEAL, P)->value, 100);
-	EXPECT_EQ(actor(w, P).hp, 1000);
+	steps(w, ticks);
+	EXPECT_EQ(actor(w, P).hp, 1000) << "the regen stops at max hp";
 }
 
 TEST(V1Heal, AReactionBeforeFrame30CancelsTheHeal) {

@@ -270,6 +270,10 @@
     "ROLL_FORWARD",
     "LEAVE"
   ],
+  "regen": {
+    "stack": "refresh_max",
+    "notes": "SPEC-0002: a second drink during a heal over time restarts it with the larger of what was left and a fresh dose; the two never add up. The dose and its length are the drink's (balance.json drink_tonic heal.amount and heal.ticks; items.json potions match them)."
+  },
   "presets": {
     "normal": {},
     "macro_12m": {

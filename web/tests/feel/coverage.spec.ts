@@ -1,0 +1,98 @@
+// Feel harness, coverage: every sim event the client receives has a declared presentation or an explicit silent
+// mark (src/trace/eventPresentation.ts), the declarations match what main.ts's processEvents really does, and the
+// events the bridge drops are listed too. Pure: reads sources, no WASM, no browser.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { EV } from '../../src/sim/types';
+import { EVENT_PRESENTATION, UNFORWARDED_EVENTS, type EvKey } from '../../src/trace/eventPresentation';
+import { forwardedEvents, unforwardedEvents } from './eventCatalog';
+
+const MAIN_TS = fs.readFileSync(path.resolve(__dirname, '../../src/main.ts'), 'utf8');
+
+/** processEvents' `case EV.X:` blocks, key -> body text up to the next case or the switch's end. */
+function processEventsCases(): Map<string, string> {
+  const start = MAIN_TS.indexOf('const processEvents = ');
+  const end = MAIN_TS.indexOf('const stepOneTick = ', start);
+  const fn = MAIN_TS.slice(start, end);
+  const marks = [...fn.matchAll(/case EV\.([A-Z_]+):/g)];
+  const out = new Map<string, string>();
+  marks.forEach((m, i) => out.set(m[1], fn.slice(m.index!, i + 1 < marks.length ? marks[i + 1].index : fn.length)));
+  return out;
+}
+
+// What a case body must call for each declared channel (helpers that present are expanded first).
+const HELPERS: Record<string, string> = {
+  'triggerPortalChargeAlert(': 'vfx.spawnShockwaveRing( audio.playWorld( showBanner(',
+  'finalizeRaidOutcome(': 'cachedInventory',
+};
+const CHANNEL_CALLS: Record<string, RegExp> = {
+  banner: /showBanner\(/,
+  sound: /audio\.play(World|PortalBeacon)?\(/,
+  float: /floatText\.spawn\(/,
+  vfx: /vfx\.|reviveRings\.|actorView\.trigger/,
+  state: /cachedInventory|finalizeRaidOutcome\(/,
+  anim: /actorView\.(startRevive|endRevive|markGetUp)\(/,
+};
+
+const evKeys = Object.keys(EV) as EvKey[];
+const silent = evKeys.filter((k) => 'silent' in EVENT_PRESENTATION[k]);
+const presented = evKeys.filter((k) => 'channels' in EVENT_PRESENTATION[k]);
+
+describe('feel harness · event presentation coverage', () => {
+  it('every EV the client receives is declared, and nothing else is', () => {
+    expect(Object.keys(EVENT_PRESENTATION).sort()).toEqual([...evKeys].sort());
+  });
+
+  it("the client's EV codes are exactly what the bridge forwards (wasm/combat_wasm.cpp map_event_type)", () => {
+    expect(Object.fromEntries(forwardedEvents())).toEqual({ ...EV });
+  });
+
+  it('a presented event has a processEvents case calling each declared channel; a silent one has no case', () => {
+    const cases = processEventsCases();
+    expect([...cases.keys()].sort()).toEqual([...presented].sort());
+    for (const k of presented) {
+      let body = cases.get(k)!;
+      for (const [call, expands] of Object.entries(HELPERS)) if (body.includes(call)) body += expands;
+      const p = EVENT_PRESENTATION[k] as { channels: string[]; heroOnly?: boolean };
+      for (const ch of p.channels) {
+        const re = CHANNEL_CALLS[ch];
+        expect(re, `no call pattern for channel ${ch}`).toBeDefined();
+        expect(re.test(body), `EV.${k} declares '${ch}' but its case never presents it`).toBe(true);
+      }
+      for (const [ch, re] of Object.entries(CHANNEL_CALLS)) {
+        if (re.test(body)) expect(p.channels, `EV.${k} presents '${ch}' undeclared`).toContain(ch);
+      }
+      if (p.heroOnly) expect(body, `EV.${k} is heroOnly`).toMatch(/heroId/);
+    }
+  });
+
+  it('every silent event says why, and gaps carry a TODO(SPEC-xxxx)', () => {
+    for (const k of silent) {
+      const why = (EVENT_PRESENTATION[k] as { silent: string }).silent;
+      expect(why.length, `EV.${k}`).toBeGreaterThan(10);
+    }
+    // Today's silent events, visible in the test output; shrink this as SPEC-0001/0002/0003 land.
+    const gaps = silent.filter((k) => /TODO\(SPEC-\d{4}/.test((EVENT_PRESENTATION[k] as { silent: string }).silent));
+    expect(gaps).toEqual([
+      'EVADE',
+      'PHASE',
+      'HAZARD',
+      'BODY',
+      'SEAM_CHANNEL',
+      'RAID_END',
+      'PROJECTILE_END',
+      'SEARCH_OPEN',
+      'SEARCH_CLOSE',
+      'PASSIVE',
+      'GADGET',
+      'ITEM_SHATTER',
+    ]);
+    expect(silent.length).toBe(15); // REVIVE is presented now (SPEC-0001)
+  });
+
+  it('every event the bridge drops is listed with a reason (UNFORWARDED_EVENTS)', () => {
+    expect(Object.keys(UNFORWARDED_EVENTS).sort()).toEqual([...unforwardedEvents()].sort());
+    for (const [k, why] of Object.entries(UNFORWARDED_EVENTS)) expect(why.length, k).toBeGreaterThan(5);
+  });
+});

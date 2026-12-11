@@ -1,0 +1,113 @@
+{
+  "notes": "SPEC-0002 AC-7, the regen in the replay corpus (wasm/verify_determinism.mjs runs it native vs WASM; combat_core/tests/replay_test.cpp checks the checksum): squad 2's player lands five lights on squad 1's (228 damage), which drinks a tonic at tick 240 (commit on 269: 300 over 300 ticks, a regen_tick a second) and walks while it heals, then drinks again at 400: the second commit on 429 replaces the 140 left (regen_end replaced) with a fresh 300, which ends on 729 (regen_end done).",
+  "spawn": [
+    {
+      "kind": "player",
+      "team": 1,
+      "loadout": {
+        "belt": [
+          3
+        ]
+      },
+      "at": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "player",
+      "team": 2,
+      "at": [
+        0,
+        -1.5,
+        180
+      ]
+    }
+  ],
+  "ticks": 760,
+  "inputs": [
+    {
+      "tick": 1,
+      "actor": 1,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 45,
+      "actor": 1,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 90,
+      "actor": 1,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 135,
+      "actor": 1,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 180,
+      "actor": 1,
+      "commands": [
+        "LIGHT"
+      ]
+    },
+    {
+      "tick": 230,
+      "actor": 1,
+      "move": [
+        1,
+        0
+      ]
+    },
+    {
+      "tick": 240,
+      "actor": 0,
+      "commands": [
+        "TONIC"
+      ]
+    },
+    {
+      "tick": 260,
+      "actor": 1,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 280,
+      "actor": 0,
+      "move": [
+        0,
+        1
+      ]
+    },
+    {
+      "tick": 320,
+      "actor": 0,
+      "move": [
+        0,
+        0
+      ]
+    },
+    {
+      "tick": 400,
+      "actor": 0,
+      "commands": [
+        "TONIC"
+      ]
+    }
+  ],
+  "expect_checksum": "a3b96107adf73bc0"
+}

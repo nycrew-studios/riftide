@@ -43,7 +43,9 @@ enum EventType : int32_t {
 	EV_GUARD_BREAK,     // actor: the blocker, other: the attacker, move (attacker's), value2: hitstop, reaction: the
 						// blocker's (the guard's break_reaction), value: its frames (#492; also a vs_guard "break" move, v1).
 						// The three guard events' x / z: the point in front of the blocker where the blade met the guard
-	EV_HEAL,            // actor, move: the heal's move, value: the health it gave (0 at max), value2: its amount (#493)
+	EV_HEAL,            // actor, move: the heal's move, value: the health it gave (0 at max), value2: its amount (#493),
+						// detail: its amount. A regen drink (SPEC-0002, heal.ticks > 1) gives nothing on this tick
+						// (value 0) and commits value2 over the next heal.ticks ticks (EV_REGEN_TICK, EV_REGEN_END)
 	EV_PHASE,           // actor: a monster whose health fell below its brain's next phase (v1), value: the phase
 						// number (1..n); its transition move, if any, starts on its next free tick
 	EV_HAZARD,          // actor: the owner, move: the move that spawned it, value: fuse ticks, value2: the hazard
@@ -105,6 +107,10 @@ enum EventType : int32_t {
 	EV_GADGET,          // actor, value: GadgetKind (1=flare, 2=smoke); p=position, q=duration_ticks (Epic 12)
 	EV_ITEM_SHATTER,    // actor, value: item_def_index, v2: scrap_gold awarded when lives hit 0 (Epic 12)
 	EV_SEAM_CHARGE,     // actor: who triggered it, value: the seam, x / z: where it stands (2-stage extraction charge)
+	// Heal over time (SPEC-0002, regen.cpp): a belt drink with heal.ticks > 1 commits a regen on its heal frame.
+	EV_REGEN_TICK,      // actor, move: the drink's, value: health still to come, value2: ticks left, detail: the dose.
+						// Once a second of regen (kRegenTickEvery ticks), not every tick: the client interpolates
+	EV_REGEN_END,       // actor, move: the drink's, value: health it never gave, detail RegenEnd
 	EV_COUNT
 };
 
@@ -151,6 +157,13 @@ enum ChannelEnd : int32_t {
 	CHANNEL_COMMAND,  // an attack, a dodge or another command
 	CHANNEL_REACH,    // the player left the seam's reach
 	CHANNEL_KO,       // the player went down
+};
+
+// How a regen ended (SPEC-0002): EV_REGEN_END's detail.
+enum RegenEnd : int32_t {
+	REGEN_DONE = 0,  // the whole dose was given (health above max_hp is lost, the dose still ends on schedule)
+	REGEN_DOWNED,    // the actor went down or was KO'd: no further health
+	REGEN_REPLACED,  // a second drink committed: its fresh dose replaces what was left (never stacks)
 };
 
 // EV_ITEM's detail: where the item came from and went, a RaidPlace and an index each (both below 256).
@@ -242,6 +255,7 @@ const char *event_name(int type);
 const char *hit_detail_name(int detail);
 const char *drop_detail_name(int detail);
 const char *leash_detail_name(int detail);
+const char *regen_end_name(int detail); // SPEC-0002: RegenEnd's names (done, downed, replaced)
 const char *descent_outcome_name(int outcome);
 const char *spawn_refusal_name(int refusal);
 const char *item_refusal_name(int refusal);

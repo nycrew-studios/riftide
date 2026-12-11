@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildConsumableBelt, CONSUMABLE_BELT_SIZE } from '../src/sim/consumables';
 import type { UnifiedInput } from '../src/sim/input';
+import { CMD, EV, type SimEvent } from '../src/sim/types';
+import { DROP_DETAIL } from '../src/sim/refusalCodes';
+import { RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
+import { RefusalToasts } from '../src/ui/hud/refusalToast';
 import type { HeroInventoryInfo, ItemSlotInfo, PlayerRosterEntry, RaidStatusInfo } from '../src/sim/types';
 import { TacticalBelt } from '../src/ui/hud/belt';
 import { derivePrompt, showsBoss } from '../src/ui/hud/feed';
@@ -300,5 +304,27 @@ describe('modularity: every HUD module stays under 600 lines', () => {
       const n = fs.readFileSync(f, 'utf8').split('\n').length;
       expect(n, `${path.basename(f)} has ${n} lines`).toBeLessThan(600);
     }
+  });
+});
+
+describe('SPEC-0013 AC-3: a refused belt press shakes slot 0 and pins its toast, with no centre banner', () => {
+  it('belt key 1 at full HP: slot 0 gets .is-refused in the frame of the event; the toast sits in the toast layer', () => {
+    const kit = new KitBar(stubInput());
+    const belt = new TacticalBelt(() => {});
+    const mount = document.createElement('div');
+    const root = document.createElement('div');
+    document.body.append(root, kit.element, belt.element, mount);
+    const refusals = new RefusalToasts(root, mount);
+    const hud = { kitBar: kit, tacticalBelt: belt, promptEl: document.createElement('div'), refusals, actionStack: { noteEnd() {}, reviverName: null } } as unknown as FeedbackHud;
+    const fb = new RaidFeedback({ hud, root, heroId: () => 1, moveRoles: () => new Map(), moveName: () => '', roster: () => [], className: () => 'Swordmaster', touch: false });
+    belt.render(inventory([item('Healing Potion', 'potion', 3)]), 0, null);
+
+    fb.noteBeltPress(0);
+    fb.commandDropped({ tick: 1, type: EV.COMMAND_DROPPED, actor: 1, other: -1, move: -1, value: CMD.TONIC, detail: DROP_DETAIL.FULL_HEALTH } as SimEvent);
+
+    expect(belt.tileEl(0)!.classList.contains('is-refused')).toBe(true);
+    expect(belt.cellEl(0).classList.contains('has-refusal')).toBe(true);
+    expect(root.querySelector('.hud-refusal')!.textContent).toBe('Already at full health');
+    expect(belt.tileEl(1)?.classList.contains('is-refused') ?? false).toBe(false);
   });
 });

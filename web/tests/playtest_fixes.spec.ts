@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
 import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
 import { AudioEngine } from '../src/feedback/audio';
 import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
-import { SEAM_STATE, type SeamInfo } from '../src/sim/types';
+import { CMD, EV, SEAM_STATE, type PlayerRosterEntry, type SeamInfo, type SimEvent } from '../src/sim/types';
+import { DROP_DETAIL } from '../src/sim/refusalCodes';
+import { RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
 import { resolveSeamPhase } from '../src/ui/extractionCompass';
 import { computeDangerIntensity } from '../src/ui/killFeed';
 import { getMapTitle, normalizeMapId } from '../src/world/mapSwitcher';
@@ -307,6 +309,63 @@ describe('Playtest fixes regression suite', () => {
       } else {
         delete g.window;
       }
+    }
+  });
+});
+
+describe('SPEC-0017 AC-3 / SPEC-0013 AC-3: a belt refusal pins a toast above the slot, with no centre banner', () => {
+  const cells = [0, 1, 2, 3].map((i) => ({ slot: i }) as unknown as HTMLElement);
+  const tiles = [0, 1, 2, 3].map((i) => ({ tile: i }) as unknown as HTMLElement);
+  const other = {} as HTMLElement;
+  const pin = vi.fn();
+  const hud = {
+    kitBar: { element: other, plateEl: () => other, cellEl: () => other, skillName: () => 'Skill' },
+    tacticalBelt: { element: other, cellEl: (i: number) => cells[i], tileEl: (i: number) => tiles[i] },
+    promptEl: other,
+    refusals: { pin },
+    actionStack: { noteEnd() {}, reviverName: null },
+  } as unknown as FeedbackHud;
+  const feedback = new RaidFeedback({
+    hud, root: {} as ParentNode, heroId: () => 1, moveRoles: () => new Map(), moveName: () => '', roster: () => [] as PlayerRosterEntry[],
+    className: () => 'Swordmaster', touch: false,
+  });
+  const dropped = (detail: number, cmd: number): SimEvent => ({ tick: 5, type: EV.COMMAND_DROPPED, actor: 1, other: -1, move: -1, value: cmd, value2: 0, detail } as SimEvent);
+
+  it('full HP, belt key 1: "Already at full health" above belt slot 0 (its tile shakes)', () => {
+    pin.mockClear();
+    feedback.noteBeltPress(0); // useConsumableSlot(0): the client sends CMD.TONIC and remembers the slot
+    feedback.commandDropped(dropped(DROP_DETAIL.FULL_HEALTH, CMD.TONIC));
+    expect(pin).toHaveBeenCalledTimes(1);
+    const [control, text, opts] = pin.mock.calls[0];
+    expect(control).toBe(cells[0]);
+    expect(text).toBe('Already at full health');
+    expect(opts.flash).toBe(tiles[0]);
+  });
+
+  it('the same refusal for slot 3, and a press with no remembered slot falls back to slot 0', () => {
+    pin.mockClear();
+    feedback.noteBeltPress(3);
+    feedback.commandDropped(dropped(DROP_DETAIL.BUSY, CMD.TONIC));
+    expect(pin.mock.calls[0][0]).toBe(cells[3]);
+    expect(pin.mock.calls[0][1]).toBe('Already drinking');
+    feedback.commandDropped(dropped(DROP_DETAIL.EMPTY, CMD.TONIC));
+    expect(pin.mock.calls[1][0]).toBe(cells[0]);
+  });
+
+  it('drops the client does not present (expired, superseded) pin nothing', () => {
+    pin.mockClear();
+    feedback.commandDropped(dropped(DROP_DETAIL.EXPIRED, CMD.LIGHT));
+    feedback.commandDropped(dropped(DROP_DETAIL.SUPERSEDED, CMD.LIGHT));
+    expect(pin).not.toHaveBeenCalled();
+  });
+
+  it('no refusal case in processEvents calls showBanner (the banner stays for raid moments)', () => {
+    const main = fs.readFileSync(path.resolve(__dirname, '../src/main.ts'), 'utf8');
+    for (const k of ['COMMAND_DROPPED', 'ITEM_REFUSED', 'COOLDOWN_BLOCKED', 'MANA_BLOCKED', 'DODGE_FAILED', 'SEARCH_CLOSE', 'SEAM_CHANNEL_END', 'REVIVE_END']) {
+      const at = main.indexOf(`case EV.${k}:`);
+      expect(at, k).toBeGreaterThan(0);
+      const body = main.slice(at, main.indexOf('break;', at));
+      expect(body, `EV.${k}`).not.toMatch(/showBanner\(/);
     }
   });
 });

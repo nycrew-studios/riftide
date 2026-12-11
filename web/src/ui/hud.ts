@@ -198,12 +198,7 @@ export class RaidHud {
       this.pickerScreen = this.legacyPicker.pickerScreen;
     }
 
-    this.pauseScreen = new PauseScreen(this.root, actions, () => ({
-      callsign: this.metaBackend?.getSnapshot().save.callsign,
-      classId: playerClassToServer(this.lastClassId),
-      mapId: this.metaBackend?.getSnapshot().activeMap,
-    }));
-
+    this.pauseScreen = new PauseScreen(this.root, actions, () => ({ callsign: this.metaBackend?.getSnapshot().save.callsign, classId: playerClassToServer(this.lastClassId), mapId: this.metaBackend?.getSnapshot().activeMap }));
 
     // 3. Outcome Screen (Extracted / Fallen) — upgraded SettlementOverlay when metaBackend is present
     if (this.metaBackend) {
@@ -370,7 +365,7 @@ export class RaidHud {
     return this.kit;
   }
 
-  /** The Tactical Belt, for Phase 5 (pinned refusal toasts read `cellEl(i)`). */
+  /** The Tactical Belt (pinned refusal toasts read `cellEl(i)`). */
   get tacticalBelt(): TacticalBelt {
     return this.belt;
   }
@@ -395,7 +390,7 @@ export class RaidHud {
     return this.raidActions.toasts;
   }
 
-  /** The channel lengths the action bar's time text counts from (`parseActionTuning`); the bar stays empty until they are set. */
+  /** The channel lengths for the action bar's time text (`parseActionTuning`); the bar stays empty until set. */
   setActionTuning(t: ActionTuning): void {
     this.raidActions.setTuning(t);
   }

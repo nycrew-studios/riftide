@@ -40,7 +40,7 @@ Crawl cadence: `poses/raid.json` `down.crawl_speed_mps` = 0.45 m/s. One 40-frame
 - `merge_clips.py`: retargets the dump by bone name onto `knight_heroic`, `ranger_heroic`, `mage_heroic` (29-bone
   heroic rig, the client's default) and `knight`, `ranger`, `mage` (41-bone KayKit fallback): world-rotation delta
   plus bone-direction correction, hips offset scaled by the rig's hips height, then a per-frame ground fit (the hips
-  move so the rig's lowest body vertex matches `knight_heroic`'s). Bones the dump lacks (KayKit IK and roll
+  move so the rig's lowest body vertex matches `knight_heroic`'s) and a cloak fit (heroic rigs). Bones the dump lacks (KayKit IK and roll
   controls) are pinned at rest. Appends with `gltf_anim.Glb.add_animation`; refuses existing names without
   `--replace`. Options: `--dump`, `--only`, `--out-dir`, `--backup-dir`, `--dry-run`, `--no-ground-fit`.
 - `check_clips.py`: lists each GLB's clips (`--keep` JSON of names that must remain), the new clips' durations and,
@@ -84,10 +84,15 @@ and drops these clips: run `merge_clips.py` again after it.
 - Fixed: plain BEZIER intervals overshot the standing-to-lying drops (hips 24 cm under the floor in
   `Down_Being_Revived`). Intervals are now CLAMPED_BEZIER.
 - Fixed: Cascadeur's frame 0 is FBX frame 1, so the dump was one frame late.
-- Open (authoring): in the lying poses the left leg sinks about 15 cm into the floor (`lowerleg.l` joint at
-  -0.05 m in `Down_Idle`; toes and thigh vertices lower), and the cloak hangs up to about 0.27 m through it. The
-  torso rests on the floor. Fix it in `poses.py` (left foot / knee targets) and re-solve; the ground fit copies the
-  same depth onto the other rigs.
+- Fixed (authoring): the left leg sank about 15 cm into the floor when lying, and the cloak up to 0.27 m.
+  `poses.py` now lies the pelvis at `DOWN_REST_Y` = 22 cm (was 17; the left shoulder and hip shells sank 5-6 cm),
+  rolls -50 deg (was -55) and keeps the left leg nearly straight with the ankle at 18 cm and the foot pointed back,
+  so the knee cannot fold into the floor (`lowerleg.l` joint +0.12 m in `Down_Idle`, was -0.05 m).
+  `Down_Being_Revived` lies 3 cm higher (it rolls further). The cloak bones are not auto-posing controllers, so
+  `merge_clips.py` swings them up per frame (cloak fit) on the heroic rigs. Still under the floor on
+  `knight_heroic` (body, cloak excluded): `Down_Idle` -4.8 cm (left upper thigh at the hip), `Down_Being_Revived`
+  -4.7 cm, `Down_Crawl` -11.3 cm (left forearm on its return swing), `Down_Fall` -10.6 cm and `Get_Up` -9.2 cm in
+  transition frames.
 - Open: the last solve left `wrist.l_AdditionalPoint` 16.8 cm off its target at frame 375 (`Get_Up`), a secondary
   hand-orientation controller.
 - The KayKit rigs' hand-slot props (shield, sword, bow) go below the floor in the lying and kneeling clips.

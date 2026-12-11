@@ -122,18 +122,28 @@ STAND = {
 }
 
 
-def _down(roll=-55.0, lift=0.0, breathe=0.0, reach_r=0.0, pull_l=0.0, knee_l=0.0, knee_r=0.0, head_up=0.0, z=0.0):
+DOWN_REST_Y = 22.0     # pelvis height when lying (cm); 17 sank the left shoulder and hip shells 5-6 cm into the floor
+DOWN_ANKLE_L_Y = 18.0  # left ankle height when lying (cm); 9 with the knee folded put the left shin 15 cm under
+
+
+def _down(roll=-50.0, lift=0.0, breathe=0.0, reach_r=0.0, pull_l=0.0, knee_l=0.0, knee_r=0.0, head_up=0.0, z=0.0):
     """The downed pose: half on the left side, propped on the left forearm, head forward (+Z), legs trailing.
 
     reach_r: right hand reach forward (cm); pull_l: left forearm slides back (cm, the drag); knee_*: knee drawn up.
+
+    Ground contact (measured on knight_heroic after the solve, see the README): the pelvis rides DOWN_REST_Y above the
+    floor so the left shoulder and hip shells touch it instead of sinking 5-6 cm. The left (lower) leg lies nearly
+    straight (hip to ankle about the leg's length), so the knee cannot fold down into the floor, with the ankle
+    raised to DOWN_ANKLE_L_Y and the foot pointed back along the shin, sole up and turned with the roll; its toe
+    controllers stay above the floor. knee_l draws that foot outward (+X) more than forward.
     """
     return {
-        "body": {"rot": [("x", 88), ("z", roll)], "pos": (0, 17.0 + lift, z)},
+        "body": {"rot": [("x", 88), ("z", roll)], "pos": (0, DOWN_REST_Y + lift, z)},
         "spine": [("x", -18 - breathe), ("z", 4)],
         "head": [("x", -38 - head_up), ("y", -8)],
-        "hand_l": {"w": (14, 6.0, z + 46 - pull_l), "wrot": [("x", 80), ("y", 10), ("z", -60)]},
-        "hand_r": {"w": (-18, 6.0 + 0.3 * max(reach_r, 0.0), z + 50 + reach_r), "wrot": [("x", 90), ("z", 80)]},
-        "foot_l": {"w": (10, 9.0, z - 78 + knee_l), "wrot": [("x", 80), ("z", -55)]},
+        "hand_l": {"w": (14, 8.0, z + 46 - pull_l), "wrot": [("x", 80), ("y", 10), ("z", -60)]},
+        "hand_r": {"w": (-18, 8.0 + 0.3 * max(reach_r, 0.0), z + 50 + reach_r), "wrot": [("x", 90), ("z", 80)]},
+        "foot_l": {"w": (14 + 0.6 * knee_l, DOWN_ANKLE_L_Y + 0.3 * knee_l, z - 84 + 0.25 * knee_l), "wrot": [("x", 141), ("z", roll)]},
         "foot_r": {"w": (-12, 15.0, z - 74 + knee_r), "wrot": [("x", 80), ("z", -45)]},
     }
 
@@ -209,7 +219,7 @@ def clip_down_crawl():
                      knee_l=18 * max(0.0, np.sin(2 * np.pi * ph)), knee_r=18 * max(0.0, -np.sin(2 * np.pi * ph)),
                      lift=1.5 * abs(np.sin(2 * np.pi * ph)), head_up=3 * np.sin(2 * np.pi * ph))
         if 0.75 < ph < 1.0:
-            pose["hand_l"]["w"] = (pose["hand_l"]["w"][0], 12.0, pose["hand_l"]["w"][2])
+            pose["hand_l"]["w"] = (pose["hand_l"]["w"][0], 18.0, pose["hand_l"]["w"][2])  # 12 put the forearm 11 cm under
         keys.append((int(round(ph * CRAWL_FRAMES)), pose))
     keys[-1] = (CRAWL_FRAMES, keys[0][1])
     return True, keys
@@ -230,9 +240,10 @@ def clip_revive_kneel_out():
 
 
 def clip_down_being_revived():
-    a = _down(roll=-62, breathe=1.0)
+    # rolled further onto the left side than Down_Idle, so the pelvis rides 3 cm higher to keep the trunk out of the floor
+    a = _down(roll=-62, breathe=1.0, lift=3.0)
     a["hand_r"] = {"w": (-6, 12.0, 30), "wrot": [("x", 60), ("z", 40)]}  # right hand drawn to the chest
-    b = _down(roll=-66, breathe=3.0, head_up=6)
+    b = _down(roll=-66, breathe=3.0, head_up=6, lift=3.0)
     b["hand_r"] = {"w": (-8, 16.0, 34), "wrot": [("x", 60), ("z", 40)]}
     return True, [(0, a), (30, b), (60, a)]
 

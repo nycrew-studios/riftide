@@ -24,6 +24,14 @@ the torso's thickness, and the KayKit chibi torso is far thicker for its height)
 lowered so the target's lowest body vertex (skinned, cloak and hand-slot vertices skipped) matches the lowest body
 vertex of knight_heroic, the authoring rig, in the same frame. The lift is 0 on knight_heroic and on standing frames.
 
+Cloak fit (default on rigs with a cloak chain; --no-cloak-fit skips it): the cloak bones (cloak, cloak_mid,
+cloak_lower) are not auto-posing controllers, so in the solved clips they keep their rest angle to the chest and the
+cape hangs through the floor when the body lies down. Per frame, after the ground fit, cloak_mid, then cloak_lower,
+then cloak are swung up (about the axis that lifts their lowest vertex) by the smallest angle, up to CLOAK_MAX_DEG
+each, that puts the lowest cloak vertex at the floor, or at the lowest the rig's cloak reaches in its own rest pose
+and Idle clip when that is lower (ranger_heroic and mage_heroic capes dip about 5 cm below 0 standing), less
+CLOAK_TOL. Frames already above that line are untouched.
+
 Every existing clip and its name are kept. A clip name that already exists is refused unless --replace, which drops
 the old one (its bytes stay in the buffer as dead weight, see gltf_anim.remove_animation).
 """
@@ -41,7 +49,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from gltf_anim import Glb, SkinMesh, q_between, q_continuous, q_from_mat, qinv, qmul, qnorm, qrot  # noqa: E402
+from gltf_anim import Glb, SkinMesh, q_between, q_continuous, q_from_mat, qinv, qmul, qnorm, qrot, quat_mat  # noqa: E402
 
 REPO = HERE.parents[1]
 SRC = REPO / "asset_pipeline/assets/char_swordmaster_ai/source"
@@ -217,6 +225,89 @@ def ground_fit(tgt: Target, times, tracks, const, ref_lows: np.ndarray) -> np.nd
     return lift
 
 
+CLOAK_CHAIN = ("cloak_mid", "cloak_lower", "cloak")  # tried in this order: lower pieces first
+CLOAK_MAX_DEG = 100.0
+CLOAK_FLOOR = 0.0
+CLOAK_TOL = 0.01
+
+
+def cloak_fit(tgt: Target, times, tracks, const) -> float:
+    """Swing the cloak bones up per frame so the lowest cloak vertex is not under the floor; returns the largest angle (deg)."""
+    chain = [tgt.by_name[n] for n in CLOAK_CHAIN if n in tgt.by_name]
+    if not chain:
+        return 0.0
+    names = [n.get("name", "") for n in tgt.glb.nodes]
+    mesh = SkinMesh(tgt.glb, tuple(n for n in names if n and not n.startswith("cloak")))
+    if not mesh.prims:
+        return 0.0
+    g = tgt.glb
+    stand = [mesh.lowest(tgt.rest_wt, tgt.rest_wr)]
+    if "Idle" in g.animation_names():  # the rig's own standing hem height, so standing frames are left alone
+        stand += [mesh.lowest(*g.world_pose(g.sample_animation("Idle", float(t))))
+                  for t in np.linspace(0, g.animation_duration("Idle"), 8)]
+    floor = min(CLOAK_FLOOR, *stand) - CLOAK_TOL
+    for j in chain:  # a cloak bone the clip leaves constant gets its own track so it can bend per frame
+        if "rotation" not in tracks.get(j, {}):
+            tracks.setdefault(j, {})["rotation"] = np.repeat(const[j].pop("rotation")[None], len(times), 0)
+    worst = 0.0
+    for i in range(len(times)):
+        for j in chain:
+            wt, wr = frame_pose(tgt, tracks, const, i)
+            if mesh.lowest(wt, wr) >= floor:
+                break
+            low = _lowest_point(mesh, wt, wr)
+            arm = low - wt[j]
+            axis = np.cross(arm, [0.0, 1.0, 0.0])
+            if np.linalg.norm(axis) < 1e-6:
+                continue
+            axis /= np.linalg.norm(axis)
+            q0 = tracks[j]["rotation"][i].copy()
+            pw = wr[tgt.par[j]]
+
+            def lowest_at(deg):
+                h = np.radians(deg) / 2
+                world = qmul(np.array([*(axis * np.sin(h)), np.cos(h)]), qmul(pw, q0))
+                tracks[j]["rotation"][i] = qnorm(qmul(qinv(pw), world))
+                return mesh.lowest(*frame_pose(tgt, tracks, const, i))
+
+            lo, hi = 0.0, CLOAK_MAX_DEG
+            if lowest_at(hi) < floor:
+                lo = hi
+            else:
+                for _ in range(14):
+                    mid = (lo + hi) / 2
+                    if lowest_at(mid) >= floor:
+                        hi = mid
+                    else:
+                        lo = mid
+                lo = hi
+            lowest_at(lo)
+            worst = max(worst, lo)
+    for j in chain:
+        tracks[j]["rotation"] = q_continuous(tracks[j]["rotation"])
+    return worst
+
+
+def _lowest_point(mesh: SkinMesh, wt, wr) -> np.ndarray:
+    """World position of the lowest vertex of a skinned mesh."""
+    best, best_y = None, np.inf
+    mats = []
+    for k, j in enumerate(mesh.joints):
+        m = np.eye(4)
+        m[:3, :3] = quat_mat(wr[j])
+        m[:3, 3] = wt[j]
+        mats.append(m @ mesh.ibm[k])
+    mats = np.array(mats)
+    for ph, jn, w in mesh.prims:
+        pts = np.zeros((len(ph), 4))
+        for c in range(4):
+            pts += w[:, c, None] * np.einsum("nij,nj->ni", mats[jn[:, c]], ph)
+        i = int(pts[:, 1].argmin())
+        if pts[i, 1] < best_y:
+            best, best_y = pts[i, :3], pts[i, 1]
+    return best
+
+
 def reference_lows(src: Source) -> dict[str, np.ndarray]:
     ref = Target(Glb(ACTORS / f"{GROUND_REF}.glb"))
     corr = corrections(src, ref)
@@ -224,7 +315,7 @@ def reference_lows(src: Source) -> dict[str, np.ndarray]:
 
 
 def merge(glb_path: Path, src: Source, replace: bool, dry_run: bool, backup_dir: Path | None,
-          out_dir: Path | None = None, ref_lows: dict[str, np.ndarray] | None = None) -> dict:
+          out_dir: Path | None = None, ref_lows: dict[str, np.ndarray] | None = None, fit_cloak: bool = True) -> dict:
     glb = Glb(glb_path)
     tgt = Target(glb)
     check_frames(src, tgt)
@@ -235,12 +326,14 @@ def merge(glb_path: Path, src: Source, replace: bool, dry_run: bool, backup_dir:
         raise SystemExit(f"{glb_path.name}: already has {clash}; pass --replace to swap them")
     for name in clash:
         glb.remove_animation(name)
-    lifts = {}
+    lifts, cloak_deg = {}, {}
     for clip in src.clips:
         times, tracks, const = retarget_clip(src, tgt, clip, corr)
         if ref_lows is not None:
             lift = ground_fit(tgt, times, tracks, const, ref_lows[clip["name"]])
             lifts[clip["name"]] = [round(float(lift.min()), 3), round(float(lift.max()), 3)]
+        if fit_cloak:
+            cloak_deg[clip["name"]] = round(cloak_fit(tgt, times, tracks, const), 1)
         glb.add_animation(clip["name"], times, tracks, const)
     after = glb.animation_names()
     lost = [n for n in before if n not in after]
@@ -259,7 +352,7 @@ def merge(glb_path: Path, src: Source, replace: bool, dry_run: bool, backup_dir:
             "rest_pinned": sorted(tgt.name[j] for j in tgt.joints if tgt.name[j] not in src.idx),
             "corrected_deg": {b: round(float(np.degrees(2 * np.arccos(min(1.0, abs(q[3]))))), 1)
                               for b, q in corr.items()},
-            "added": [c["name"] for c in src.clips], "animations": len(after), "ground_lift_m": lifts,
+            "added": [c["name"] for c in src.clips], "animations": len(after), "ground_lift_m": lifts, "cloak_fit_max_deg": cloak_deg,
             "written": None if dry_run else str(out_dir / glb_path.name if out_dir else glb_path)}
 
 
@@ -273,6 +366,7 @@ def main(argv=None) -> int:
     ap.add_argument("--backup-dir", type=Path, help="copy each GLB here before writing it")
     ap.add_argument("--out-dir", type=Path, help="write the merged GLBs here instead of over the shipped ones")
     ap.add_argument("--no-ground-fit", action="store_true", help="only scale the hips offset by rig height")
+    ap.add_argument("--no-cloak-fit", action="store_true", help="leave the cloak bones at their solved angle")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     lay = json.loads(a.layout.read_text())
@@ -285,7 +379,7 @@ def main(argv=None) -> int:
     ref_lows = None if a.no_ground_fit else reference_lows(src)
     for stem in a.only:
         print(json.dumps(merge(ACTORS / f"{stem}.glb", src, a.replace, a.dry_run, a.backup_dir, a.out_dir,
-                               ref_lows)))
+                               ref_lows, not a.no_cloak_fit)))
     return 0
 
 

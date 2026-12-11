@@ -42,6 +42,7 @@ const CHANNEL_CALLS: Record<string, RegExp> = {
   vfx: /vfx\.|reviveRings\.|actorView\.trigger/,
   state: /cachedInventory|finalizeRaidOutcome\(/,
   anim: /actorView\.(startRevive|endRevive|markGetUp)\(/,
+  hud: /raidFeedback\./, // SPEC-0017: refusal toasts and the action bar's end notes (ui/hud/raidFeedback.ts)
 };
 
 const evKeys = Object.keys(EV) as EvKey[];
@@ -92,13 +93,11 @@ describe('feel harness · event presentation coverage', () => {
       'RAID_END',
       'PROJECTILE_END',
       'SEARCH_OPEN',
-      'SEARCH_CLOSE',
       'PASSIVE',
       'GADGET',
       'ITEM_SHATTER',
-      'COMMAND_DROPPED', // SPEC-0017: forwarded; its UI slice presents it (hud)
     ]);
-    expect(silent.length).toBe(16); // REVIVE is presented now (SPEC-0001); COMMAND_DROPPED forwarded (SPEC-0017)
+    expect(silent.length).toBe(14); // REVIVE (SPEC-0001), COMMAND_DROPPED and SEARCH_CLOSE (SPEC-0017) are presented now
   });
 
   it("SPEC-0017: the client's refusal codes mirror events.h's ItemRefusal and DropDetail in order", () => {

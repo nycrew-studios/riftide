@@ -252,7 +252,7 @@ describe('HUD split: pure models', () => {
   it('derives the prompt from a revive channel', () => {
     const players = [{ playerSlot: 2, name: 'Mira' }] as PlayerRosterEntry[];
     expect(derivePrompt(null, rs({ heroRevivingSlot: 2, heroRevivingProgress: 0.5 }), [], players)).toBe(
-      'REVIVING MIRA… 50% (HOLD F)'
+      'HOLD F · REVIVE MIRA'
     );
     expect(derivePrompt('Press F', rs({ heroRevivingSlot: -1 }), [], players)).toBe('Press F');
   });

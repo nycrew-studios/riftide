@@ -54,7 +54,6 @@
 .hud-bar--mana { --rc-bar-c: var(--rc-cobalt-lite); --rc-bar-c2: var(--rc-cobalt); --rc-bar-h: 10px; width: 86%; }
 .boss-bar .hud-bar { --rc-bar-h: 12px; }
 .boss-fill { --rc-bar-c: var(--rc-coral); --rc-bar-c2: var(--rc-coral-deep); }
-.downed-fill { --rc-bar-c: var(--rc-coral); --rc-bar-c2: var(--rc-coral-deep); }
 .squad-fill { transition: width 120ms linear; }
 .hud-bar.is-down .bar-fill { filter: none; opacity: .6; }
 @media (max-height: 820px) {
@@ -141,26 +140,21 @@
 .touch-mode .hud-feed__row:nth-child(n+3) { display: none; }
 .touch-mode .hud-br { display: none; }
 
-/* ---------- Centre-edge messages: boss bar (top), banner, prompt, spectator, downed ---------- */
+/* ---------- Centre-edge messages: boss bar (top), banner, prompt, spectator. The downed bar is in the action bar (actions.css). ---------- */
 .boss-bar { position: fixed; top: var(--hud-gut-y); left: 50%; transform: translateX(-50%); width: min(380px, 42vw); box-sizing: border-box; display: grid; gap: 5px; padding: 6px 14px; --rc-c1: 0px; --rc-c3: 0px; }
 .boss-header { display: flex; justify-content: space-between; gap: 10px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .08em; color: var(--rc-coral-hi); }
 .raid-banner { position: fixed; top: calc(var(--hud-gut-y) + 52px); left: 50%; transform: translateX(-50%); padding: 6px 18px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--rc-brass-hi); white-space: nowrap; opacity: 0; transition: opacity 200ms ease; }
 .raid-banner.show { opacity: 1; }
-.interact-prompt { position: fixed; bottom: calc(var(--hud-kit-top) + 12px); left: 50%; transform: translateX(-50%); padding: 8px 20px; border: 0; font: 800 var(--rc-fs-s)/1.1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-teal-hi); cursor: pointer; pointer-events: auto; }
-.downed-panel, .spectator-panel { position: fixed; bottom: calc(var(--hud-kit-top) + 12px); left: 50%; transform: translateX(-50%); width: min(380px, 80vw); box-sizing: border-box; display: grid; gap: 6px; padding: 8px 16px 10px; pointer-events: auto; color: var(--rc-paper-hi); }
-.downed-head { display: flex; justify-content: space-between; align-items: center; font: 800 var(--rc-fs-s)/1 var(--rc-font-display); letter-spacing: .06em; }
-.downed-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.giveup-wrap { display: grid; gap: 3px; flex: 1; font: 600 var(--rc-fs-label)/1.2 var(--rc-font-cond); }
-.giveup-track { height: 6px; background: var(--rc-ink); }
-.giveup-fill { height: 100%; width: 0; background: var(--rc-brass); }
+.interact-prompt { position: fixed; bottom: calc(var(--hud-kit-top) + 12px + var(--hud-act-h, 0px)); left: 50%; transform: translateX(-50%); padding: 8px 20px; border: 0; font: 800 var(--rc-fs-s)/1.1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-teal-hi); cursor: pointer; pointer-events: auto; }
+.spectator-panel { position: fixed; bottom: calc(var(--hud-kit-top) + 12px); left: 50%; transform: translateX(-50%); width: min(380px, 80vw); box-sizing: border-box; display: grid; gap: 6px; padding: 8px 16px 10px; pointer-events: auto; color: var(--rc-paper-hi); }
 .spectator-panel { grid-auto-flow: column; align-items: center; width: auto; gap: 10px; }
 .spectator-name { font: 800 var(--rc-fs-s)/1 var(--rc-font-display); letter-spacing: .08em; color: var(--rc-teal-hi); }
-.downed-panel .rc-btn, .spectator-panel .rc-btn { min-height: var(--rc-hit); }
-.touch-mode .interact-prompt { font-size: var(--rc-fs-label); padding: 6px 12px; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px); }
-.touch-mode .downed-panel, .touch-mode .spectator-panel { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px); }
+.spectator-panel .rc-btn { min-height: var(--rc-hit); }
+.touch-mode .interact-prompt { font-size: var(--rc-fs-label); padding: 6px 12px; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px + var(--hud-act-h, 0px)); }
+.touch-mode .spectator-panel { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px); }
 .touch-mode .raid-banner { top: auto; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 120px); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---------- Action bar mount (SPEC-0017 fills it; empty here) ---------- */
+/* ---------- Action bar mount (SPEC-0017: `actionBar.ts` fills it, `actions.css` sizes the bars) ---------- */
 .hud-actions { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); width: var(--hud-act-w); z-index: 4; pointer-events: auto; }
 .hud-actions:empty { display: none; }
 .touch-mode .hud-actions { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 14px); position: fixed; }

@@ -17,7 +17,6 @@ import { readOnboardingDismissed, writeOnboardingDismissed } from '../meta/setti
 import { playerClassToServer } from '../meta/catalog';
 import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
-import { UI_ICONS } from './icons';
 import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
 import { OnboardingStrip } from './onboardingStrip';
@@ -25,6 +24,7 @@ import type { HeroModelPack } from '../actors/gltfActors';
 import type { MapId } from '../world/mapSwitcher';
 import './hud/hud.css';
 import './hud/kit.css';
+import './hud/actions.css';
 import { el } from './hud/dom';
 import { LegacyPicker } from './hud/legacyPicker';
 import { PauseScreen } from './hud/pauseScreen';
@@ -33,6 +33,9 @@ import { HudSquad } from './hud/squad';
 import { HudStats } from './hud/stats';
 import { HudFeed, derivePrompt, showsBoss } from './hud/feed';
 import { KitBar } from './hud/kitBar';
+import { RaidActions } from './hud/raidActions';
+import { renderLegacyOutcome } from './hud/legacyOutcome';
+import type { ActionTuning } from './hud/actionModel';
 import { TacticalBelt } from './hud/belt';
 import { buildTouchControls } from './hud/touch';
 import { heavyCharge, formatKeyCode, type KitBinds, type KitRole } from './hud/kitModel';
@@ -51,7 +54,10 @@ export interface HudActions {
   onToggleCameraTuner?: () => void;
   onToggleBag: () => void;
   onInteract: () => void;
-  onGiveUp?: () => void;
+  /** The Give up button is held or released (pointer); the hold counts against the sim's `giveUpHoldTicks` in main. */
+  onGiveUpHold?: (held: boolean) => void;
+  /** The "nope" cue, once per pinned refusal toast. */
+  onRefusalCue?: () => void;
   onSpectateCycle?: (delta: number) => void;
   onLeaveSpectate?: () => void;
   onTakeChestItem: (chestIdx: number, slot: number) => void;
@@ -112,6 +118,8 @@ export interface HudState {
   activePile?: FloorPileInfo | null;
   bagOpen: boolean;
   interactPrompt: string | null;
+  /** What the hero is searching, for the action bar: the chest's label or the body's owner. */
+  searchPlace?: string | null;
   bannerText: string | null;
   seams: SeamInfo[];
   bossAlive: boolean;
@@ -145,6 +153,7 @@ export class RaidHud {
   private readonly belt: TacticalBelt;
   private readonly bottomCluster: HTMLElement;
   private readonly actionsMount: HTMLElement;
+  private readonly raidActions: RaidActions;
   private readonly hintEl: HTMLElement;
   private lastHintScheme = '';
   private readonly lootDrawer: LootDrawer;
@@ -248,7 +257,6 @@ export class RaidHud {
     });
     this.feed = new HudFeed({
       onInteract: () => this.actions.onInteract(),
-      onGiveUp: () => this.actions.onGiveUp?.(),
       onSpectateCycle: (d) => this.actions.onSpectateCycle?.(d),
       onLeaveSpectate: () => this.actions.onLeaveSpectate?.(),
     });
@@ -261,6 +269,11 @@ export class RaidHud {
     });
     this.actionsMount = el('div', 'hud-actions');
     this.actionsMount.id = 'raid-actions';
+    this.raidActions = new RaidActions(this.raidLayer, this.actionsMount, {
+      touch: this.input.isTouchMode,
+      onGiveUpHold: (held) => this.actions.onGiveUpHold?.(held),
+      onRefusalCue: () => this.actions.onRefusalCue?.(),
+    });
     this.bottomCluster = el('div', 'hud-bc skill-bar-hold');
     this.bottomCluster.append(this.actionsMount, this.kit.element, this.belt.element);
     this.hintEl = el('div', 'hud-br hud-hint');
@@ -344,6 +357,7 @@ export class RaidHud {
   /** SPEC-0002: the hero's drink ended before its commit; the potion was kept. */
   flashDrinkInterrupted(): void {
     this.belt.flashInterrupted();
+    this.raidActions.stack.noteEnd('drink', { kind: 'interrupted', label: 'Drink cancelled', what: 'potion kept' });
   }
 
   /** The tactical minimap lives inside the raid HUD so it shares its size table (`--hud-*`) and `.rc-raid` density. */
@@ -364,6 +378,26 @@ export class RaidHud {
   /** `#raid-actions`: the empty mount directly above the kit bar where SPEC-0017's action bar renders. */
   get actionBarMount(): HTMLElement {
     return this.actionsMount;
+  }
+
+  /** The action bar's stack model: the event router notes how an action ended (interrupted, done) so the bar can hold it. */
+  get actionStack(): RaidActions['stack'] {
+    return this.raidActions.stack;
+  }
+
+  /** The interact prompt (`.interact-prompt`): a refusal of F (reach, locked, tear) pins its toast above it. */
+  get promptEl(): HTMLElement {
+    return this.feed.promptEl;
+  }
+
+  /** The pinned refusal toasts (SPEC-0017 §3.2): `pin(controlEl, reason)` shakes the control and pins the reason above it. */
+  get refusals(): RaidActions['toasts'] {
+    return this.raidActions.toasts;
+  }
+
+  /** The channel lengths the action bar's time text counts from (`parseActionTuning`); the bar stays empty until they are set. */
+  setActionTuning(t: ActionTuning): void {
+    this.raidActions.setTuning(t);
   }
 
   /** The refusal look (coral outline, 2×4 px shake, 160 ms) on a kit plate (a `KitRole`) or a belt slot (0-3). */
@@ -469,7 +503,6 @@ export class RaidHud {
     this.frame.setDowned(isDowned);
     this.kit.setDowned(isDowned);
     this.belt.setDowned(isDowned);
-    this.feed.renderDowned(isDowned, rs, s.giveUpProgress ?? 0);
     this.feed.renderSpectator(spectating, s.spectateTarget);
     this.feed.renderBoss(showsBoss(s.bossAlive, s.roomName), s.roomName, s.bossHp, s.bossMaxHp);
 
@@ -499,6 +532,22 @@ export class RaidHud {
       charge: heavyCharge(rs),
     });
     this.belt.render(s.inventory, s.cooldowns.tonic, s.hero);
+
+    // Action bar (SPEC-0017): every action in progress, above the kit; refusals pin above their control (`refusals`)
+    this.raidActions.render({
+      playing: s.phase === 'playing',
+      spectating,
+      hero: s.hero,
+      heroTeam,
+      inventory: s.inventory,
+      raid: rs ?? null,
+      roster: players,
+      seams: s.seams,
+      activeChest: s.activeChest,
+      activeBody: s.activeBody ?? null,
+      searchPlace: s.searchPlace ?? '',
+      giveUpProgress: s.giveUpProgress ?? 0,
+    });
 
     // Banner, and the interact / channel prompt (an active revive or seam channel overrides the plain prompt)
     this.feed.renderBanner(s.bannerText);
@@ -540,33 +589,7 @@ export class RaidHud {
 
   /** The plain Extracted / Fallen card used when no `MetaBackend` supplies the settlement overlay. */
   private renderLegacyOutcome(s: HudState): void {
-    const ok = s.phase === 'extracted';
-    this.outcomeTitle.textContent = ok ? 'EXTRACTED' : 'FALLEN IN THE VAULT';
-    this.outcomeTitle.className = `brand-title ${ok ? 'ok' : 'fail'}`;
-    this.outcomeSub.textContent = ok
-      ? 'You tore the rift and escaped with your haul.'
-      : 'The dungeon claimed your delve. Any valuable in your Safe Pocket (Slot 0) was recovered.';
-    const mins = Math.floor(s.elapsedSec / 60);
-    const secs = Math.floor(s.elapsedSec % 60)
-      .toString()
-      .padStart(2, '0');
-    const safeItem = s.inventory?.bag.find((it) => it.slot === (s.inventory?.safeSlot ?? 0));
-    const safeVal = safeItem && (safeItem.kind === 'valuable') ? safeItem.value * safeItem.count : 0;
-    this.outcomeStats.innerHTML = `
-        <div><span>Class</span><strong>${CLASS_META[s.classId].title}</strong></div>
-        <div><span>Haul Value</span><strong>${ok ? s.haulValue : safeVal}g</strong></div>
-        <div><span>Slain</span><strong>${s.kills}</strong></div>
-        <div><span>Time</span><strong>${mins}:${secs}</strong></div>
-      `;
-    const items = s.inventory?.bag ?? [];
-    this.outcomeItems.innerHTML = ok
-      ? items.length
-        ? `<div class="haul-label">EXTRACTED LOOT</div>` +
-          items.map((it) => `<span class="haul-chip">${it.displayName}${it.count > 1 ? ` ×${it.count}` : ''} (${it.value}g)</span>`).join('')
-        : `<div class="haul-label">Escaped safely with equipped gear</div>`
-      : safeItem && safeItem.kind === 'valuable'
-        ? `<div class="haul-label meta-head-with-ico">${UI_ICONS.lock(12)} SAFE POCKET RECOVERED</div><span class="haul-chip">${safeItem.displayName} (${safeItem.value}g)</span>`
-        : `<div class="haul-label">Unsecured bag lost in the dungeon</div>`;
+    renderLegacyOutcome({ title: this.outcomeTitle, sub: this.outcomeSub, stats: this.outcomeStats, items: this.outcomeItems }, s);
   }
 
   /** Keycaps follow the player's binds: the kit plates (Light/Heavy/Mobility/Q/E/R) and the pause menu's mute label. */

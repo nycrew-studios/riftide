@@ -303,3 +303,9 @@ What changed, in raid screens only (HUD and the in-raid coffer and satchel):
 Snapshot: [prototype/riftcut-d2/](ui-open-design/prototype/riftcut-d2/index.html). The raid screenshots `proposed/riftcut-d2-hud-*` and `riftcut-d2-inv-chest*` / `pack*` show the lighter version.
 
 **Plan to build it in the game:** [ui-riftcut-port-plan.md](ui-riftcut-port-plan.md) (foundations → hub shell and Dive flow → ItemSlot → list and ledger screens; raid HUD → action bar → loot side panels → moments; then cleanup).
+
+**Follow-up decisions (Pablo, 2026-12-11):**
+- **Skins:** equipped in the **Class** tab and bought in a new **Store** tab. The tabs are now Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Store · Settings.
+- **Passive tree:** taken off the Class tab. It stays "planned" in the GDD and is not shown anywhere in the UI.
+- **Lore:** "the world is ending; close or stabilise the ruptures; no guild" is now in GDD §6.3.
+- **Specs:** the HUD prototype follows the newly merged SPEC-0001/0002: a 0.75 s drink, then 300 HP over 5 s; Hold G to call for help and Hold F to give up when downed.

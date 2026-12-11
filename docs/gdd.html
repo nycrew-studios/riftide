@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="gdd-source-sha256" content="446c53088d28b3c630f307672583fb026b7bbbf35446aecfc6816449401b8f4a">
+<meta name="gdd-source-sha256" content="b9e56dc006a35bac07f091c1d3787df83a5bc96ecdc250e7008c86daf0e4cc3c">
 <title>Riftide — Canonical Game Design Document</title>
 <style>
   :root {
@@ -288,7 +288,7 @@
 <tr><td style="text-align:left"><strong>5. Apothecary</strong></td><td style="text-align:right"><code>1 → 3</code></td><td style="text-align:left">Discounts Healing Potions, Stims, <strong>Vision Flares</strong>, and <strong>Smoke Vials</strong> <em>(all unlocked at Level 1 for every player)</em>.</td></tr>
 <tr><td style="text-align:left"><strong>6. Scout Roost</strong></td><td style="text-align:right"><code>1 → 3</code></td><td style="text-align:left">Dispatches passive real-time NPC scavengers (<code>2h / 8h</code> timers) returning non-Market consumables and Sanctuary upgrade curios.</td></tr></tbody></table></div>
 <h3 id="6-3-story-factions-high-impact-quests">6.3 Story, Factions &amp; High-Impact Quests</h3>
-<ul><li><strong>World Premise:</strong> The <strong>Riftide</strong> shattered reality into unstable pocket ruins rich in relics and haunted by Rupture Revenants. Your Sanctuary sits on the fracture's rim.</li>
+<ul><li><strong>World Premise:</strong> The <strong>Riftide</strong> shattered reality into unstable pocket ruins rich in relics and haunted by Rupture Revenants. Your Sanctuary sits on the fracture's rim.<ul><li><strong>The world is ending.</strong> Ruptures keep tearing open and spilling Rupture Revenants into what is left of the world. <strong>Raiders</strong> dive through them to clear the monsters, <strong>close or stabilise the ruptures</strong>, take what relics they can carry, and get out before the rift takes them.</li><li><strong>Raiders are survivors, not a guild.</strong> There is no guild, order or company in the fiction; the Sanctuary is a refuge, and the four Faction Contacts are independent survivors with their own agendas. UI copy and quests use this framing (&quot;Sanctuary&quot;, &quot;raider&quot;, &quot;rupture&quot;), never &quot;guild&quot;.</li></ul></li>
 <li>*<em>4 Faction Contacts (</em>Hades<em>-Style Concise Dialogue Beats):</em>*<ul><li><em>The Charter Warden</em> (order, Vault &amp; Ward Shrine progression)</li><li><em>The Foundry Smith</em> (weapons, Armory Bench mastery, boss hunting)</li><li><em>The Rift Scholar</em> (lore anomalies, Apothecary gadgets, dungeon keys)</li><li><em>The Black-Market Broker</em> (Trade Post upgrades, PvP bounties, high-risk heists)</li></ul></li>
 <li><strong>In-Raid Story Quests:</strong> Focus on interactive flashpoints (<em>&quot;Activate the Sunken Bell Altar, survive the 20s acoustic wave, and extract alive with the Resonant Core&quot;</em>) rather than tedious grind counters. Rewards grant <strong>Merchant stock unlocks, Boss Keys, Sanctuary relics, and Skins</strong>.</li></ul>
 <hr class="divider">
@@ -350,6 +350,10 @@
 - **Why:** &lt;Design, player-retention, readability, economy, or scalability rationale behind the decision.&gt;</code></pre>
 <hr class="divider">
 <h2 id="chg-change-log">Change Log</h2>
+<h3 id="chg-2026-12-11-world-premise-ruptures-raiders-and-no-guild-section-6-3">2026-12-11 — World Premise: Ruptures, Raiders and No Guild (Section 6.3)</h3>
+<ul><li class="diff-item diff-before"><strong>Before:</strong> §6.3 World Premise said only that the Riftide shattered reality into pocket ruins haunted by Rupture Revenants, with the Sanctuary on the fracture's rim. Why raiders dive, and who they are, was not stated. UI mock-ups had used a &quot;guild&quot; and &quot;Guildhall&quot; framing that the GDD never defined.</li>
+<li class="diff-item diff-after"><strong>After:</strong> §6.3 adds that the world is ending: ruptures keep opening and spilling Revenants, and raiders dive to clear them, close or stabilise the ruptures, take relics and get out. Raiders are survivors, not a guild; the Sanctuary is a refuge and the Faction Contacts are independent. UI copy and quests never say &quot;guild&quot;.</li>
+<li class="diff-item diff-why"><strong>Why:</strong> Pablo, 2026-12-11, during the UI redesign (Riftcut design 2): the fiction should be the end of the world and the ruptures, not a guild. Putting it in the GDD keeps UI, quest and marketing copy consistent.</li></ul>
 <h3 id="chg-2026-12-11-downed-crawl-cost-audible-revives-execute-finisher-heal-over-time-potions-sections-3-3-4-1">2026-12-11 — Downed Crawl Cost, Audible Revives, Execute Finisher &amp; Heal-Over-Time Potions (Sections 3.3 &amp; 4.1)</h3>
 <ul><li class="diff-item diff-before"><strong>Before:</strong> The GDD only said that fatal damage in Trios puts a player into a revivable Downed state. Crawl cost, who can revive, revive audibility and finishing a downed player were not specified, and in practice a downed rival was finished with ordinary hits. Healing Potions were listed without a heal model, and in the build they restored <code>300 HP</code> in a single tick (two code paths, one with no animation).</li>
 <li class="diff-item diff-after"><strong>After:</strong> §3.3 says that crawling drains the bleed-out faster, any standing raider may revive with a 5s stationary channel whose sound carries to enemies, and a downed rival can be executed with a short, committed finisher that can be interrupted. §4.1 makes Healing Potions heal over time: a short drink while walk-slowed (an interrupted drink keeps the potion), then <code>300 HP</code> over <code>5s</code>. Details, tunables and acceptance criteria are in SPEC-0001 and SPEC-0002.</li>

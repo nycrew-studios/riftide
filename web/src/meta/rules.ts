@@ -140,6 +140,9 @@ export function computeScrapGold(
   return { canScrap: true, gold: unit * Math.max(1, item.count), livesRemaining, maxLives };
 }
 
+/** Highest tier every Sanctuary station reaches today (`upgradeHideoutStation` refuses past it). */
+export const HIDEOUT_MAX_TIER = 3;
+
 export function hideoutStationUpgradeCost(stationId: HideoutStationId, nextTier: number): number {
   const base = stationId === 'vault' || stationId === 'trade_post' ? 600 : 500;
   return nextTier <= 2 ? base : base * 3;

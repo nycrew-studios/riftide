@@ -141,6 +141,8 @@ export interface LedgerSpec {
   body?: string;
   facts: Array<[label: string, value: string]>;
   bar?: { label: string; now: number; max: number; caption: string };
+  /** A skin on the hero art: the splash with the skin's colour wash and swatches. */
+  preview?: { splash: 'sword' | 'archer' | 'wizard'; tint?: string; accent?: string; caption?: string };
   /** Class unlock track: done steps get a check, the rest a lock. */
   track?: Array<{ done: boolean; level: string; text: string }>;
   flavour?: string;
@@ -314,6 +316,8 @@ export function ledgerKeyAction(ev: KeyLike, ctx: KeyContext = {}): LedgerKeyAct
 /** Outcome of a verb or aux action. `navigate` asks the shell to open another screen. */
 export interface ActionOutcome {
   ok: boolean;
+  /** Notice title. Default: the row's verb label, or "Not now" on a refusal. */
+  title?: string;
   message?: string;
   error?: string;
   navigate?: { screen: 'class' | 'store'; heroClass?: 'sword' | 'archer' | 'wizard'; skinId?: string };

@@ -474,7 +474,7 @@ export class LocalMetaBackend implements MetaBackend {
       return this.fail(`${def.name} is not yours yet. ${skinAcquireHint(def.source)}`);
     }
     this.state.save.equippedSkins[def.classId] = def.id;
-    return this.ok(`Equipped ${def.name} cosmetic (zero stat change).`);
+    return this.ok(`Equipped ${def.name} · looks only, zero stats.`);
   }
 
   /** Offline sandbox grant. The Store has no price yet, so this never touches `save.gold`. */

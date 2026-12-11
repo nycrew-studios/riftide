@@ -5,7 +5,7 @@
  *
  * Mount `view.element`, call `view.setModel(model)` on every snapshot, and `view.destroy()` to unmount.
  */
-import { artUrl, heroPortraitUrl } from '../art';
+import { artUrl, heroPortraitUrl, heroSplashUrl } from '../art';
 import {
   chitModel,
   ledgerKeyAction,
@@ -434,6 +434,7 @@ export class ListLedgerView<A> {
     head.append(stamp, titles);
     el.append(head);
     if (l.body) el.append(this.make('p', 'rc-ledger__body', l.body));
+    if (l.preview) el.append(this.previewFigure(l.preview));
     if (l.bar) {
       const bar = this.make('div', 'rc-ll__xp');
       const line = this.make('div', 'rc-ll__xp-line');
@@ -469,6 +470,34 @@ export class ListLedgerView<A> {
     }
     if (l.flavour) el.append(this.make('p', 'rc-ledger__flavour', l.flavour));
     if (swap) this.restartAnimation(el, 'is-swap');
+  }
+
+  private previewFigure(p: NonNullable<LedgerSpec['preview']>): HTMLElement {
+    const wrap = this.make('div', 'rc-ll__preview');
+    const fig = this.make('figure', 'rc-ll__preview-fig');
+    const img = this.make('img');
+    img.src = heroSplashUrl(p.splash);
+    img.alt = '';
+    fig.append(img);
+    if (p.tint) {
+      const tint = this.make('span', 'rc-ll__tint rc-ll__tint--full');
+      tint.style.setProperty('--tint', p.tint);
+      tint.setAttribute('aria-hidden', 'true');
+      fig.append(tint);
+    }
+    wrap.append(fig);
+    if (p.tint && p.accent) {
+      const sw = this.make('span', 'rc-ll__swatch rc-ll__swatch--lg');
+      sw.setAttribute('aria-hidden', 'true');
+      const a = this.make('i');
+      a.style.background = p.tint;
+      const b = this.make('i');
+      b.style.background = p.accent;
+      sw.append(a, b);
+      wrap.append(sw);
+    }
+    if (p.caption) wrap.append(this.make('span', 'rc-label', p.caption));
+    return wrap;
   }
 
   private renderPrompts(row: ListRowSpec<A> | undefined): void {
@@ -574,7 +603,7 @@ export class ListLedgerView<A> {
     this.notice.replaceChildren();
     this.notice.className = `rc-toast rc-ll__toast rc-toast--${outcome.ok ? 'success' : 'refusal'} is-in`;
     this.notice.append(
-      this.make('span', 'rc-toast__title', outcome.ok ? (row?.verb?.label ?? 'Done') : 'Not now'),
+      this.make('span', 'rc-toast__title', outcome.title ?? (outcome.ok ? (row?.verb?.label ?? 'Done') : 'Not now')),
       this.make('span', 'rc-toast__text', text)
     );
     this.notice.hidden = false;

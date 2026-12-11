@@ -3,6 +3,7 @@ import {
   computeScrapGold,
   computeVendorLoyalty,
   currentUtcDay,
+  HIDEOUT_MAX_TIER,
   hideoutStationUpgradeCost,
   isItemExtracted,
   itemLivesOf,
@@ -111,7 +112,7 @@ export function localRepairWithMerchant(_ctx: LocalEconomyOpsContext, _vendorId:
 export function localUpgradeHideoutStation(ctx: LocalEconomyOpsContext, stationId: HideoutStationId): MetaActionResult {
   const stations = ctx.state.save.hideoutStations;
   const curTier = stations[stationId] ?? 1;
-  if (curTier >= 3) return ctx.fail('Station already at Tier 3.');
+  if (curTier >= HIDEOUT_MAX_TIER) return ctx.fail(`Station already at Tier ${HIDEOUT_MAX_TIER}.`);
   const nextTier = curTier + 1;
   const cost = hideoutStationUpgradeCost(stationId, nextTier);
   if (ctx.state.save.gold < cost) return ctx.fail(`Need ${cost}g to upgrade ${stationId.replace(/_/g, ' ')}.`);

@@ -28,6 +28,9 @@ export const PURE_TESTS = {
   downedPresentation: 'tests/downedPresentation.spec.ts',
   // SPEC-0011: reads web/src/**/*.css, web/src/ui/riftcut/* and web/public/fonts/* as text.
   uiTokens: 'tests/uiTokens.spec.ts',
+  // SPEC-0016: ListLedger model, key filter, Sanctuary / Class / Store models. Pure TS over meta and ui modules.
+  listLedger: 'tests/listLedger.spec.ts',
+  storeModel: 'tests/storeModel.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

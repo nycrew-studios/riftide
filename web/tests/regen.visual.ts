@@ -19,7 +19,7 @@ const VIEWPORTS = [
 
 for (const vp of VIEWPORTS) {
   test(`SPEC-0002 AC-8: the HP bar's regen ghost and smooth fill at ${vp.name}`, async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000); // swiftshader under parallel workers: the 1080p load alone can take over a minute
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     await page.setViewportSize({ width: vp.width, height: vp.height });

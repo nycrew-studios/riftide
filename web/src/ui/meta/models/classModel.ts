@@ -151,7 +151,7 @@ export function buildClassModel(snap: MetaSnapshot, catalog: MetaCatalog, select
     banner: { title: 'Class', sub: 'Class Mastery 1 → 20 · permanent, never resets' },
     listLabel: 'Classes',
     rows: CLASS_ORDER.map((id) => classRow(id, snap, catalog)),
-    backLabel: 'Dive',
+    backLabel: 'Back to Dive',
     selectId: selectClass ?? snap.save.classId,
   };
 }

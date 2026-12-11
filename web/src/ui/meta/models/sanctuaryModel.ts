@@ -207,7 +207,7 @@ export function buildSanctuaryModel(
       ? scavengerRows(snap, catalog, now)
       : HIDEOUT_STATION_ORDER.map((id, i) => stationRow(id, i, snap, catalog)),
     costsLabel: scavengers ? 'Time' : 'Upgrade cost',
-    backLabel: 'Dive',
+    backLabel: 'Back to Dive',
   };
 }
 

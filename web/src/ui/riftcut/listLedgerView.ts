@@ -28,7 +28,9 @@ export interface ListLedgerCallbacks<A> {
   onVerb(row: ListRowSpec<A>, action: A | undefined): ActionOutcome;
   /** A skin picker cell (equip, open the Store, earn-only toast). */
   onAux?(cell: SkinCellSpec<A>): ActionOutcome;
-  onTab?(tabId: string): void;
+  onTab?(tabId: string, level?: 'tab' | 'sub'): void;
+  /** A number field changed (Market price, quantity). The host updates its state and calls `setModel`. */
+  onInput?(rowId: string, inputId: string, value: number): void;
   /** The selected row changed (keys, tap or model refresh with a new id). */
   onSelect?(row: ListRowSpec<A> | undefined): void;
   /** Esc, or the Back prompt. Close a sub-view first, else go back to Dive (SPEC-0015). */
@@ -44,6 +46,8 @@ export interface ListLedgerOptions {
   renderTile?: (tile: TileSpec, ctx: { size: TileSize; state?: string; label?: string }) => HTMLElement;
   /** True while the Settings rebind capture listens: keys are ignored. */
   rebindCapturing?: () => boolean;
+  /** The hub shell routes Esc (main.ts → `handleEscape`): the view must not also act on the key. The Esc prompt still calls `onBack`. */
+  hostHandlesEscape?: boolean;
   doc?: Document;
 }
 
@@ -174,6 +178,7 @@ export class ListLedgerView<A> {
       extraKeys: this.extraKeyMap(),
     });
     if (!action) return;
+    if (action === 'back' && this.opts.hostHandlesEscape) return;
     ev.preventDefault();
     if (action === 'prev') this.step(-1);
     else if (action === 'next') this.step(1);
@@ -201,23 +206,9 @@ export class ListLedgerView<A> {
     if (m.banner.sub) banner.append(this.d.make('span', 'rc-banner__sub', m.banner.sub));
     banner.append(this.shards());
     this.head.append(banner);
-    if (m.tabs && m.tabs.length > 0) {
-      const tabs = this.d.make('div', 'rc-tabs');
-      tabs.setAttribute('role', 'tablist');
-      tabs.setAttribute('aria-label', `${m.banner.title} views`);
-      for (const t of m.tabs) {
-        const on = t.id === (m.activeTab ?? m.tabs[0].id);
-        const b = this.d.make('button', `rc-tab${on ? ' is-current' : ''}`);
-        b.type = 'button';
-        b.setAttribute('role', 'tab');
-        b.setAttribute('aria-selected', String(on));
-        b.dataset.tab = t.id;
-        b.append(this.doc.createTextNode(t.label));
-        if (t.count !== undefined) b.append(' ', this.d.make('span', 'rc-tab__count', String(t.count)));
-        b.addEventListener('click', () => this.cb.onTab?.(t.id));
-        tabs.append(b);
-      }
-      this.head.append(tabs);
+    if (m.tabs && m.tabs.length > 0) this.head.append(this.tabRow(m.tabs, m.activeTab, 'tab', `${m.banner.title} views`));
+    if (m.subTabs && m.subTabs.length > 0) {
+      this.head.append(this.tabRow(m.subTabs, m.activeSubTab, 'sub', `${m.banner.title} sections`, 'rc-ll__subtabs'));
     }
     this.purse.replaceChildren();
     this.purse.hidden = !m.purse;
@@ -231,6 +222,32 @@ export class ListLedgerView<A> {
       plate.firstElementChild?.setAttribute('aria-hidden', 'true');
       this.purse.append(plate);
     }
+  }
+
+  private tabRow(
+    tabs: ReadonlyArray<{ id: string; label: string; count?: number }>,
+    active: string | undefined,
+    level: 'tab' | 'sub',
+    label: string,
+    extra = ''
+  ): HTMLElement {
+    const row = this.d.make('div', `rc-tabs${extra ? ` ${extra}` : ''}`);
+    row.setAttribute('role', 'tablist');
+    row.setAttribute('aria-label', label);
+    for (const t of tabs) {
+      const on = t.id === (active ?? tabs[0].id);
+      const b = this.d.make('button', `rc-tab${on ? ' is-current' : ''}`);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(on));
+      b.dataset.tab = t.id;
+      if (level === 'sub') b.dataset.level = 'sub';
+      b.append(this.doc.createTextNode(t.label));
+      if (t.count !== undefined) b.append(' ', this.d.make('span', 'rc-tab__count', String(t.count)));
+      b.addEventListener('click', () => this.cb.onTab?.(t.id, level));
+      row.append(b);
+    }
+    return row;
   }
 
   private shards(): HTMLElement {
@@ -317,10 +334,13 @@ export class ListLedgerView<A> {
 
   private renderCosts(row: ListRowSpec<A> | undefined): void {
     const m = this.model!;
+    const focused = this.doc.activeElement;
+    const keep = focused instanceof HTMLInputElement && this.costs.contains(focused) ? { id: focused.dataset.input, at: focused.selectionStart } : null;
     this.costs.replaceChildren();
     const chits = (row?.chits ?? []).map(chitModel);
     const aux = row?.aux;
-    this.costs.hidden = chits.length === 0 && !aux && !m.note;
+    const inputs = row?.inputs ?? [];
+    this.costs.hidden = chits.length === 0 && !aux && !m.note && inputs.length === 0;
     if (chits.length > 0) {
       if (m.costsLabel) {
         const head = this.d.make('div', 'rc-ll__costs-head');
@@ -331,8 +351,37 @@ export class ListLedgerView<A> {
       for (const c of chits) wrap.append(chitEl(this.d, c));
       this.costs.append(wrap);
     }
+    if (inputs.length > 0 && row) this.costs.append(this.inputsEl(row, inputs));
     if (m.note) this.costs.append(this.d.make('p', 'rc-ll__note', m.note));
+    if (keep?.id) {
+      const again = this.costs.querySelector<HTMLInputElement>(`input[data-input="${keep.id}"]`);
+      again?.focus();
+      if (again && keep.at !== null) again.setSelectionRange(keep.at, keep.at);
+    }
     if (aux) this.costs.append(auxEl(this.d, aux, this.tile, (cell) => this.showOutcome(this.cb.onAux?.(cell), this.selectedRow)));
+  }
+
+  private inputsEl(row: ListRowSpec<A>, inputs: NonNullable<ListRowSpec<A>['inputs']>): HTMLElement {
+    const wrap = this.d.make('div', 'rc-ll__inputs');
+    for (const spec of inputs) {
+      const label = this.d.make('label', 'rc-ll__field');
+      label.append(this.d.make('span', 'rc-label', spec.label));
+      const input = this.d.make('input', 'rc-ll__input');
+      input.type = 'number';
+      input.inputMode = 'numeric';
+      input.min = String(spec.min);
+      input.max = String(spec.max);
+      input.step = '1';
+      input.value = String(spec.value);
+      input.dataset.input = spec.id;
+      input.addEventListener('input', () => {
+        const n = Number(input.value);
+        if (Number.isFinite(n)) this.cb.onInput?.(row.id, spec.id, n);
+      });
+      label.append(input);
+      wrap.append(label);
+    }
+    return wrap;
   }
 
   private renderLedger(row: ListRowSpec<A> | undefined, swap: boolean): void {

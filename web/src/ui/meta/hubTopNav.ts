@@ -3,6 +3,12 @@ import { UI_ART } from '../art';
 import { HUB_TABS, type HubBadges } from './hubNav';
 import { hubIcon } from './hubIcons';
 
+/** True on touch layouts and narrow windows: the top bar switches to its compact row (SPEC-0015 §3.1). */
+export function wantsCompactNav(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('touch') === '1' || window.matchMedia('(max-width: 900px)').matches;
+}
+
 /** Everything the top bar shows. `MetaHubShell` builds one per render. */
 export interface HubTopNavState {
   activeTab: MetaTabId;

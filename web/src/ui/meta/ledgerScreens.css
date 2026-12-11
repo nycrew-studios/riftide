@@ -1,0 +1,6 @@
+/* ListLedger hub screens (SPEC-0016): Sanctuary, Class, Store, Merchants, Market. Page rules over riftcut/listLedger.css.
+   Tokens only: no raw colour, no text under 12 px, no backdrop-filter. */
+.meta-ledger-page { display: block; height: 100%; min-height: 0; box-sizing: border-box; }
+.meta-ledger-page .rc-ll { height: 100%; }
+/* Gold lives in the top bar (SPEC-0015): the model's purse plate stays hidden on hub screens. */
+.meta-ledger-page .rc-ll__purse { display: none; }

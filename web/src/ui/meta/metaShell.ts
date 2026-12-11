@@ -11,21 +11,24 @@ import { UI_ART } from '../art';
 import { ItemTooltipHost } from '../itemTooltip';
 import { AccountAuthModal } from './accountAuthModal';
 import { ClassPickerView } from './classPickerView';
+import { ClassTabView } from './classTab';
 import { afterSettlement, back, canBack, firstEntryFlow, nextStep, openSub, prevStep, type DiveFlow } from './diveFlow';
 import { diveKeyAction, keyLikeFromEvent } from './diveKeys';
+import { el } from './diveParts';
 import { DiveTabView } from './diveTab';
 import { HUB_ICON_SPRITE } from './hubIcons';
 import { authPillState, connectionLabel, hubBadges, tabOfTarget } from './hubNav';
-import { HubTopNav } from './hubTopNav';
+import { HubTopNav, wantsCompactNav } from './hubTopNav';
 import { InventoryTabView } from './inventoryTab';
+import type { LedgerTabHost } from './ledgerTab';
 import { MarketTabView } from './marketTab';
 import { MerchantsTabView } from './merchantsTab';
-import { PlaceholderTabView } from './placeholderTab';
 import { SanctuaryTabView } from './sanctuaryTab';
 import { SettingsTabView } from './settingsTab';
-import { SkinsTabView } from './skinsTab';
+import { StoreTabView } from './storeTab';
 import { DebugQuickDiveModal, FriendsDrawerModal } from './socialAndDebugModals';
 import './hubShell.css';
+import './ledgerScreens.css';
 import './diveFlow.css';
 
 export interface MetaShellCallbacks {
@@ -36,23 +39,6 @@ export interface MetaShellCallbacks {
   onMapChange: (mapId: MapId) => void;
   onToggleColliders?: () => void;
   onTestAudio?: () => void;
-}
-
-/** True on touch layouts and narrow windows: the top bar switches to its compact row (SPEC-0015 §3.1). */
-function wantsCompactNav(): boolean {
-  const params = new URLSearchParams(window.location.search);
-  return params.get('touch') === '1' || window.matchMedia('(max-width: 900px)').matches;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 export class MetaHubShell {
@@ -68,8 +54,8 @@ export class MetaHubShell {
   private readonly diveView: DiveTabView;
   private readonly inventoryView: InventoryTabView;
   private readonly sanctuaryView: SanctuaryTabView;
-  private readonly classView: SkinsTabView;
-  private readonly storeView: PlaceholderTabView;
+  private readonly classView: ClassTabView;
+  private readonly storeView: StoreTabView;
   private readonly merchantsView: MerchantsTabView;
   private readonly marketView: MarketTabView;
   private readonly settingsView: SettingsTabView;
@@ -192,16 +178,11 @@ export class MetaHubShell {
       onFlowChange: (flow) => this.setFlow(flow),
     });
     this.inventoryView = new InventoryTabView(backend, this.tooltip);
-    this.sanctuaryView = new SanctuaryTabView(backend);
-    // Class: the existing skin picker stands in until SPEC-0016 builds the Class tab (Phase 3).
-    this.classView = new SkinsTabView(backend, {
-      onSkinEquipped: () => cb.onTestAudio?.(),
-    });
-    this.storeView = new PlaceholderTabView(
-      'Store',
-      'Cosmetic shop',
-      'Hero skins and weapon looks will be sold here. Looks only, never stats. Mastery and prestige skins stay earn-only.'
-    );
+    // List + ledger tabs (SPEC-0016). Esc is routed by `handleEscape`, so their views do not act on it.
+    const ledgerHost: LedgerTabHost = { open: (target) => this.setActiveTab(target), back: () => void this.handleEscape() };
+    this.sanctuaryView = new SanctuaryTabView(backend, ledgerHost);
+    this.classView = new ClassTabView(backend, ledgerHost, { onSkinEquipped: () => cb.onTestAudio?.() });
+    this.storeView = new StoreTabView(backend, ledgerHost);
     this.merchantsView = new MerchantsTabView(backend, this.tooltip);
     this.marketView = new MarketTabView(backend, () => this.openAccountModal(), this.tooltip);
     this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio });
@@ -449,6 +430,7 @@ export class MetaHubShell {
     this.visible = show;
     if (!changed) return;
     this.element.classList.toggle('show', show);
+    this.syncLedgerKeys();
     if (!show) {
       this.tooltip.hide();
       this.friendsModal.setOpen(false);
@@ -479,6 +461,11 @@ export class MetaHubShell {
       this.backend.refreshMarket();
     }
     this.render(this.backend.getSnapshot());
+    // Deep link from Store / Class: select that hero or skin (SPEC-0016 §3.3, §3.4).
+    if (typeof target !== 'string') {
+      if (normalized === 'class') this.classView.focusOn(target.classId);
+      else if (normalized === 'store') this.storeView.focusOn(target.skinId);
+    }
   }
 
   /** The Dive flow changed (a chip, a prompt, a key or Esc). */
@@ -517,6 +504,15 @@ export class MetaHubShell {
     this.marketView.element.classList.toggle('hidden', this.activeTab !== 'market');
     this.storeView.element.classList.toggle('hidden', this.activeTab !== 'store');
     this.settingsView.element.classList.toggle('hidden', this.activeTab !== 'settings');
+    this.syncLedgerKeys();
+  }
+
+  /** List + ledger tabs listen for Q / E / Enter only while they are the shown tab. */
+  private syncLedgerKeys(): void {
+    const shown = this.visible && !this.showingClassPicker;
+    this.sanctuaryView.setActive(shown && this.activeTab === 'sanctuary');
+    this.classView.setActive(shown && this.activeTab === 'class');
+    this.storeView.setActive(shown && this.activeTab === 'store');
   }
 
   render(snap: MetaSnapshot): void {
@@ -587,7 +583,7 @@ export class MetaHubShell {
         this.marketView.render(snap);
         break;
       case 'store':
-        this.storeView.render();
+        this.storeView.render(snap);
         break;
       case 'settings':
         this.settingsView.render(snap);

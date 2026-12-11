@@ -133,7 +133,7 @@ export function buildStoreModel(
     empty: hero ? undefined : { title: 'Weapon skins & VFX', text: EMPTY_SHELF_TEXT },
     costsLabel: 'Price',
     note: NO_P2W_LINE,
-    backLabel: 'Dive',
+    backLabel: 'Back to Dive',
     selectId: selectSkinId,
   };
 }

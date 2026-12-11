@@ -30,6 +30,12 @@ export interface TileSpec {
   /** Skin palette: colour wash and two-colour swatch. */
   tint?: string;
   accent?: string;
+  /** A real item: the host's `renderTile` draws it with the SPEC-0012 item slot (name, tier, lives come from the catalog). */
+  itemId?: string;
+  count?: number;
+  /** Extracted (found alive, GDD §5.2). */
+  fir?: boolean;
+  dur?: [number, number];
   /** `undefined` = the default badge for the row state, `null` = none. */
   badge?: BadgeSpec | null;
 }
@@ -169,6 +175,15 @@ export interface AuxSpec<A> {
   cells: SkinCellSpec<A>[];
 }
 
+/** A number field the player types into (Market price and quantity). Keys are ignored while it has focus. */
+export interface InputSpec {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+}
+
 export interface ListRowSpec<A> {
   id: string;
   state: RowState;
@@ -180,6 +195,8 @@ export interface ListRowSpec<A> {
   chits?: ChitSpec[];
   ledger: LedgerSpec;
   aux?: AuxSpec<A>;
+  /** Number fields under the chits. The host keeps the values and rebuilds the model on `onInput`. */
+  inputs?: InputSpec[];
   /** A header is drawn before the first row of each group. */
   group?: { id: string; name: string; remit?: string; tile?: TileSpec };
 }
@@ -189,6 +206,9 @@ export interface ListLedgerModel<A> {
   banner: { title: string; sub?: string };
   tabs?: Array<{ id: string; label: string; count?: number }>;
   activeTab?: string;
+  /** A second tab row under the first (Merchants: vendor tabs, then Buy · Sell · Barter · Repair · Tasks). */
+  subTabs?: Array<{ id: string; label: string; count?: number }>;
+  activeSubTab?: string;
   purse?: { label: string; value: number };
   listLabel: string;
   rows: ListRowSpec<A>[];

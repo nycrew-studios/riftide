@@ -12,7 +12,15 @@
   color: var(--rc-text); font: 500 var(--rc-fs-m)/1.45 var(--rc-font-ui);
 }
 .rc-ll [hidden] { display: none; }
-.rc-ll__head { grid-area: head; display: grid; gap: 6px; align-content: start; }
+.rc-ll__head { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; align-content: start; min-width: 0; }
+.rc-ll__head .rc-banner { flex: none; width: max-content; }
+.rc-ll__head .rc-banner__sub { white-space: nowrap; }
+.rc-ll__subtabs { flex-basis: 100%; }
+.rc-ll__inputs { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.rc-ll__field { display: grid; gap: 2px; }
+.rc-ll__field .rc-label { color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.rc-ll__input { box-sizing: border-box; width: 120px; min-height: 40px; padding: 4px 10px; background: var(--rc-ink); color: var(--rc-text); border: 2px solid var(--rc-slate); font: 700 var(--rc-fs-m)/1 var(--rc-font-cond); }
+.rc-ll__input:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 1px; }
 .rc-ll__purse { grid-area: purse; justify-self: end; align-self: start; }
 .rc-ll__purse .rc-plate { display: flex; align-items: center; gap: 10px; }
 .rc-ll__purse-num { font-size: 26px; color: var(--rc-brass); }
@@ -110,7 +118,11 @@
 @media (max-width: 960px), (max-height: 560px) {
   .rc-ll { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
     grid-template-areas: "head purse" "list ledger" "list costs" "prompts prompts"; gap: 6px 14px; }
-  .rc-ll__head .rc-tabs { display: none; }
+  .rc-ll__head { flex-wrap: wrap; gap: 4px 6px; }
+  .rc-ll__head .rc-tabs { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .rc-ll__head .rc-tab { min-height: var(--rc-hit); padding: 2px 12px 6px; font-size: 16px; white-space: nowrap; }
+  .rc-ll__subtabs { flex: 1 1 100%; }
+  .rc-ll__head .rc-tab__count { display: none; }
   .rc-ll .rc-banner { --rc-banner-h: 40px; --rc-banner-break: 26px; padding: 4px 36px 7px 22px; margin-right: 46px; }
   .rc-ll .rc-banner__title { font-size: 24px; }
   .rc-ll .rc-banner__sub { display: none; }

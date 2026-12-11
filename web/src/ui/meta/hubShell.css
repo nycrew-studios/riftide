@@ -13,8 +13,9 @@
 /* ---------- Sanctuary painting: un-blurred, opacity 1, veil gradients only (SPEC-0015 §3.5) ---------- */
 .meta-backdrop-layer.scene-sanctuary { background-position: 62% 40%; inset: 0; filter: none; }
 .meta-shell-screen[data-scene='sanctuary'] .meta-backdrop-vignette { background: var(--rc-veil-left), var(--rc-veil-bottom); }
-/* Dense tabs (every tab but Dive) sit on a flat veil so legacy cards stay readable over the painting. */
-.meta-shell-screen[data-scene='sanctuary']:not([data-hub-tab='dive']) .meta-backdrop-vignette {
+/* Dense tabs still on legacy cards (Vault & Kit, Settings) sit on a flat veil so they stay readable over the painting.
+   The list + ledger tabs (SPEC-0016) use the lighter veil like Dive: the painting shows through. */
+.meta-shell-screen[data-scene='sanctuary']:is([data-hub-tab='inventory'], [data-hub-tab='settings']) .meta-backdrop-vignette {
   background: var(--rc-veil-left), var(--rc-veil-bottom), linear-gradient(var(--rc-cd-veil), var(--rc-cd-veil));
 }
 

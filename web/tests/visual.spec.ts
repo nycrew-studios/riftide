@@ -29,6 +29,63 @@ function attachErrorTracker(page: Page): ErrorTracker {
   return tracker;
 }
 
+/**
+ * SPEC-0016 AC-9: on a list + ledger screen (`.rc-ll`) the list, the ledger, the cost block and the footer never overlap,
+ * no visible text is under 12 px, and on touch every list row is at least 44 px tall.
+ */
+async function expectLedgerLayout(page: Page, label: string, touch: boolean): Promise<void> {
+  const found = await page.evaluate((isTouch) => {
+    const root = document.querySelector<HTMLElement>('.meta-ledger-page:not(.hidden) .rc-ll, .meta-dive-hall-page .rc-ll');
+    if (!root) return { missing: true, overlaps: [] as string[], smallRows: [] as string[], smallText: [] as string[] };
+    const visible = (el: Element): DOMRect | null => {
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    };
+    const parts = ['.rc-ll__list', '.rc-ll__ledger', '.rc-ll__costs', '.rc-ll__prompts']
+      .map((sel) => ({ sel, r: root.querySelector(sel) ? visible(root.querySelector(sel)!) : null }))
+      .filter((x): x is { sel: string; r: DOMRect } => Boolean(x.r));
+    const overlaps: string[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      for (let j = i + 1; j < parts.length; j++) {
+        const a = parts[i].r;
+        const b = parts[j].r;
+        if (a.right - 1 > b.left && a.left + 1 < b.right && a.bottom - 1 > b.top && a.top + 1 < b.bottom) overlaps.push(`${parts[i].sel} <-> ${parts[j].sel}`);
+      }
+    }
+    const smallRows = isTouch
+      ? [...root.querySelectorAll('.rc-row')].filter((r) => (visible(r)?.height ?? 99) < 43.5).map((r) => (r.textContent ?? '').slice(0, 30))
+      : [];
+    const smallText: string[] = [];
+    for (const el of root.querySelectorAll('*')) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim())) continue;
+      if (!visible(el)) continue;
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      if (px < 11.95) smallText.push(`${px}px ${(el.textContent ?? '').slice(0, 24)}`);
+    }
+    return { missing: false, overlaps, smallRows, smallText };
+  }, touch);
+  expect(found.missing, `${label}: no .rc-ll screen mounted`).toBe(false);
+  expect(found.overlaps, `${label}: list / ledger / costs / footer overlap`).toEqual([]);
+  expect(found.smallRows, `${label}: touch rows under 44 px`).toEqual([]);
+  expect(found.smallText, `${label}: text under 12 px`).toEqual([]);
+}
+
+/** The seven list + ledger screens (SPEC-0016). Contracts is the Dive sub-view; Market needs the offline sandbox unlocked. */
+const LEDGER_SCREENS = ['sanctuary', 'merchants', 'market', 'contracts', 'class', 'store', 'settings'] as const;
+
+async function openLedgerScreen(page: Page, screen: (typeof LEDGER_SCREENS)[number]): Promise<void> {
+  await page.evaluate((target) => {
+    window.__riftide!.openMetaTab!(target === 'contracts' ? { tab: 'dive', step: 'party', sub: 'contracts' } : target);
+  }, screen);
+  if (screen === 'market') {
+    const unlock = page.locator('#market-sandbox-unlock-btn');
+    if (await unlock.isVisible()) await unlock.click();
+  }
+  await page.waitForTimeout(200);
+}
+
 async function waitForRiftide(page: Page): Promise<void> {
   await page.waitForFunction(() => Boolean((window as unknown as { __riftide?: { ready?: boolean } }).__riftide?.ready), {
     timeout: 20000,
@@ -582,10 +639,11 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     for (const tab of ['inventory', 'class', 'sanctuary', 'merchants', 'market', 'store', 'settings'] as const) {
       await page.click(`.meta-nav-btn[data-meta-tab="${tab}"]`);
       if (tab === 'class') {
-        // Equip Crimson Oathbreaker cosmetic skin (free artisan variant) and verify live preview updates!
-        await page.click('.skin-card[data-skin-id="sword:crimson_oath"]');
-        await page.click('#skins-primary-action-btn');
-        await expect(page.locator('#skins-primary-action-btn')).toBeDisabled();
+        // SPEC-0016 AC-9: equip Crimson Oathbreaker (the owned artisan skin) in the Class skin picker. It shows the ✓.
+        const crimson = page.locator('.rc-ll__skintile[data-skin="sword:crimson_oath"]');
+        await crimson.click();
+        await expect(crimson).toHaveAttribute('aria-pressed', 'true');
+        await expect(crimson.locator('.rc-tile__badge')).toHaveText('✓');
       }
       if (tab === 'market') {
         const unlock = page.locator('#market-sandbox-unlock-btn');
@@ -593,6 +651,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
           await unlock.click();
         }
       }
+      if (tab !== 'inventory') await expectLedgerLayout(page, `${tab} 1280x720`, false);
       await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`) });
     }
 
@@ -602,8 +661,14 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Also capture the Contracts ledger, now a Dive sub-view (SPEC-0015: reached from the Dive recap or with C)
     await page.keyboard.press('c');
-    await expect(page.locator('.meta-dive-hall-page .hub-ledger .rc-ledger__title')).toBeVisible();
+    await expect(page.locator('.meta-dive-hall-page .meta-contracts-page .rc-ledger__title')).toBeVisible();
+    await expectLedgerLayout(page, 'contracts 1280x720', false);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-contracts-1280x720.png') });
+    // Esc closes the sub-view and lands on the step it was opened from (the shell routes the key once)
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.meta-dive-hall-page .meta-contracts-page')).toHaveCount(0);
+    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('c');
 
     // Verify Debug Quick-Dive launches straight into a raid with Mage via F3 modal!
     await page.keyboard.press('F3');
@@ -656,6 +721,12 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       window.__riftide!.openMetaTab!('inventory');
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inventory-1920x1080.png') });
+    for (const screen of LEDGER_SCREENS) {
+      await openLedgerScreen(page, screen);
+      await expectLedgerLayout(page, `${screen} 1920x1080`, false);
+      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${screen}-1920x1080.png`) });
+    }
+    await page.evaluate(() => window.__riftide!.openMetaTab!('inventory'));
 
     const openedChest1920 = await page.evaluate(() => {
       const api = window.__riftide!;
@@ -711,6 +782,12 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
+    // SPEC-0016 AC-9 (touch): every list + ledger screen keeps its list, ledger and footer apart, rows >= 44 px, text >= 12 px
+    for (const screen of LEDGER_SCREENS) {
+      await openLedgerScreen(page, screen);
+      await expectLedgerLayout(page, `${screen} 844x390 touch`, true);
+      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${screen}-mobile-844x390.png`) });
+    }
 
     expect(tracker.errors).toEqual([]);
   });

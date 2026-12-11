@@ -54,11 +54,12 @@ function browseRows(snap: MetaSnapshot, catalog: MetaCatalog, form: MarketForm):
     const def = catalog.items.get(l.itemId);
     if (!def) continue;
     const id = `listing-${l.id}`;
-    const qty = clamp(form[id]?.qty ?? 1, 1, l.count);
+    const typedQty = form[id]?.qty;
+    const qty = clamp(typedQty ?? 1, 1, l.count);
     const total = qty * l.unitPrice;
     const state = listingState(l, total, snap.save.gold);
     const lives = l.livesRemaining !== undefined && l.maxLives !== undefined ? `${l.livesRemaining} of ${l.maxLives} lives` : undefined;
-    const inputs: InputSpec[] | undefined = l.count > 1 && !l.isMine ? [{ id: 'qty', label: 'Quantity', value: qty, min: 1, max: l.count }] : undefined;
+    const inputs: InputSpec[] | undefined = l.count > 1 && !l.isMine ? [{ id: 'qty', label: 'Quantity', value: typedQty ?? qty, min: 1, max: l.count }] : undefined;
     rows.push({
       id,
       state,
@@ -96,8 +97,10 @@ function sellRows(snap: MetaSnapshot, catalog: MetaCatalog, form: MarketForm): L
     const def = catalog.items.get(inst.id);
     if (!def || !def.marketable || def.value <= 0 || !isItemExtracted(inst)) return;
     const loc = `stash:${i}`;
-    const qty = clamp(form[loc]?.qty ?? inst.count, 1, inst.count);
-    const price = clamp(form[loc]?.price ?? suggestedPrice(def.value, minPrice), minPrice, maxPrice);
+    // The fields show what the player typed; the action and the chits use the clamped values (never rewrite a field mid-typing).
+    const typed = form[loc] ?? {};
+    const qty = clamp(typed.qty ?? inst.count, 1, inst.count);
+    const price = clamp(typed.price ?? suggestedPrice(def.value, minPrice), minPrice, maxPrice);
     const gross = price * qty;
     const net = gross - tradePostTaxGold(catalog, gross, tier);
     const chits: ChitSpec[] = [
@@ -114,8 +117,8 @@ function sellRows(snap: MetaSnapshot, catalog: MetaCatalog, form: MarketForm): L
       verb: { label: 'List', action: { kind: 'list', loc, unitPrice: price, count: qty } },
       chits,
       inputs: [
-        { id: 'price', label: 'Unit price (gold)', value: price, min: minPrice, max: maxPrice },
-        ...(inst.count > 1 ? [{ id: 'qty', label: 'Quantity', value: qty, min: 1, max: inst.count }] : []),
+        { id: 'price', label: 'Unit price (gold)', value: typed.price ?? price, min: minPrice, max: maxPrice },
+        ...(inst.count > 1 ? [{ id: 'qty', label: 'Quantity', value: typed.qty ?? qty, min: 1, max: inst.count }] : []),
       ],
       ledger: itemLedger(catalog, inst.id, snap.save.classId, 'Your Vault', [
         ['Asking', `${g(price)} each · ${g(gross)} total`],

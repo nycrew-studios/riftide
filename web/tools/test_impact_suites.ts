@@ -38,6 +38,9 @@ export const PURE_TESTS = {
   listLedger: 'tests/listLedger.spec.ts', // also reads web/public/poses-bundle.json (the meta catalog)
   listLedgerView: 'tests/listLedgerView.spec.ts', // happy-dom (devDependency): the view's key routing
   storeModel: 'tests/storeModel.spec.ts', // also reads web/public/poses-bundle.json
+  merchantsModel: 'tests/merchantsModel.spec.ts', // Merchants, Market and Contracts models: pure TS, also read the meta catalog
+  marketModel: 'tests/marketModel.spec.ts',
+  contractsModel: 'tests/contractsModel.spec.ts',
 } as const;
 
 /** Pure suites that every `web-visual-ui` change runs (the Riftcut UI port adds its suites here, SPEC-0011..0018). */
@@ -45,6 +48,7 @@ export const WEB_UI_PURE_TESTS: readonly string[] = [
   PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot,
   PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TESTS.noGuildCopy,
   PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel,
+  PURE_TESTS.merchantsModel, PURE_TESTS.marketModel, PURE_TESTS.contractsModel,
 ];
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

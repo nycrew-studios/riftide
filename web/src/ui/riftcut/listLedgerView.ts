@@ -49,6 +49,18 @@ export interface ListLedgerOptions {
 
 const NOTICE_MS = 4200;
 
+/**
+ * True when Enter or Space targets a focused control that is not a list row (picker tile, tab, prompt).
+ * That control activates itself; the view must not confirm the selected row or block the click.
+ */
+function ownsActivation(ev: KeyboardEvent): boolean {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return false;
+  const t = ev.target as Element | null;
+  if (!t || typeof t.closest !== 'function') return false;
+  const control = t.closest('button, [role="button"], [aria-pressed]');
+  return !!control && !control.classList.contains('rc-row');
+}
+
 export class ListLedgerView<A> {
   readonly element: HTMLElement;
 
@@ -156,6 +168,7 @@ export class ListLedgerView<A> {
 
   handleKey(ev: KeyboardEvent): void {
     if (!this.element.isConnected) return;
+    if (ownsActivation(ev)) return;
     const action = ledgerKeyAction(ev as KeyLike, {
       rebindCapturing: this.opts.rebindCapturing?.() ?? false,
       extraKeys: this.extraKeyMap(),

@@ -67,7 +67,7 @@ function skinRow(skin: CosmeticSkinDef, snap: MetaSnapshot, catalog: MetaCatalog
       ? { label: 'Owned · equip in Class' }
       : earnOnly
         ? { label: 'Earn in game', tone: 'muted' }
-        : { label: '— · price TBD', tone: 'gold' },
+        : { label: '— · price TBD' },
     verb,
     chits: state === 'ok' ? [PRICE_TBD_CHIT] : [],
     group: {

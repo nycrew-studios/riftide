@@ -114,4 +114,19 @@ describe('ListLedgerView Enter routing (SPEC-0016 §3.3)', () => {
     press(tile, 'Escape');
     expect(cb.onBack).toHaveBeenCalledTimes(1);
   });
+
+  it('a label-only aside applies its tone to the label ("Earn in game" is muted); an aside with text keeps the label neutral', () => {
+    const { view } = mount();
+    view.setModel({
+      ...model,
+      rows: [
+        { ...row, id: 'm', aside: { label: 'Earn in game', tone: 'muted' } },
+        { ...row, id: 't', aside: { text: '3 / 20', tone: 'gold', label: 'Mastery' } },
+      ],
+    });
+    const asides = view.element.querySelectorAll('.rc-row__aside');
+    expect(asides[0].querySelector('.rc-label')?.classList.contains('rc-ll__tone-muted')).toBe(true);
+    expect(asides[1].querySelector('.rc-ll__aside-num')?.classList.contains('rc-ll__tone-gold')).toBe(true);
+    expect(asides[1].querySelector('.rc-label')?.className).toBe('rc-label');
+  });
 });

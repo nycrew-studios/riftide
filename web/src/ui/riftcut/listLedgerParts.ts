@@ -131,7 +131,8 @@ export function asideEl(d: Dom, a: AsideSpec): HTMLElement {
     el.append(pips);
   }
   if (a.text) el.append(d.make('span', `rc-num rc-ll__aside-num rc-ll__tone-${a.tone ?? 'gold'}`, a.text));
-  if (a.label) el.append(d.make('span', 'rc-label', a.label));
+  // A label-only aside takes its tone from the spec; with text, the label stays neutral.
+  if (a.label) el.append(d.make('span', `rc-label${a.tone && !a.text ? ` rc-ll__tone-${a.tone}` : ''}`, a.label));
   return el;
 }
 

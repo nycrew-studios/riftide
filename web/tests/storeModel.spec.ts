@@ -41,6 +41,7 @@ describe('SPEC-0016 AC-6: Store model from the catalog', () => {
     expect(buyable).toHaveLength(6);
     for (const r of buyable) {
       expect(r.aside?.label).toBe('— · price TBD');
+      expect(r.aside?.tone).toBeUndefined(); // never gold
       expect(r.verb).toMatchObject({ label: 'Buy', action: { kind: 'buy', skinId: r.id } });
       expect(verbPrompt(r)).toMatchObject({ tone: 'teal', enabled: true });
       const chits = r.chits!.map(chitModel);
@@ -58,7 +59,11 @@ describe('SPEC-0016 AC-6: Store model from the catalog', () => {
           expect(c.icon).not.toBe('coin');
           expect(c.id).not.toBe('gold');
         }
-        expect(r.aside?.text ?? '').not.toMatch(/\d\s?g\b/);
+        // The whole row, ledger facts included: no "120 g" amount, no gold coin glyph or chit.
+        const json = JSON.stringify(r);
+        expect(json, r.id).not.toMatch(/\d\s?g\b/);
+        expect(json, r.id).not.toMatch(/"icon":"coin"|"id":"gold"|\bcoin\b/i);
+        expect(r.aside?.tone, r.id).not.toBe('gold');
       }
       expect(model.purse).toBeUndefined();
     }
@@ -77,7 +82,11 @@ describe('SPEC-0016 AC-6: Store model from the catalog', () => {
         expect(r.verb?.action).toBeUndefined();
         expect(verbPrompt(r)).toMatchObject({ enabled: false, tone: 'none' });
         expect(r.ledger.facts.find(([k]) => k === 'Get it')?.[1]).toMatch(/Earn only, never sold/);
-        expect(JSON.stringify(r)).not.toMatch(/TBD|"buy"/);
+        const json = JSON.stringify(r);
+        expect(json).not.toMatch(/TBD|"buy"/);
+        expect(r.verb?.label).not.toMatch(/buy/i);
+        expect(json).not.toMatch(/\d\s?g\b|"icon":"coin"|"id":"gold"/);
+        expect(r.aside?.tone).toBe('muted');
       } finally {
         target.source = 'store';
       }

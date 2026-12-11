@@ -393,10 +393,13 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     if (fullCore) {
       plan.forceRebuildNativeReplay = true;
     }
-    // Sim-side and poses-data pure suites, like the WASM suites below.
-    for (const t of [PURE_TESTS.actorInterpolator, PURE_TESTS.mobaControls, PURE_TESTS.spectate, PURE_TESTS.combatSfx]) {
-      pureTests.add(t);
-    }
+    // Every orphan pure suite runs here: sim, poses data and web config all feed these specs. Keeps
+    // web/package.json and vitest.config.ts changes from skipping them.
+    const SIM_AND_CONFIG_PURE = [
+      PURE_TESTS.actorInterpolator, PURE_TESTS.animBlend, PURE_TESTS.combatSfx, PURE_TESTS.fullMap, PURE_TESTS.hollow,
+      PURE_TESTS.mobaControls, PURE_TESTS.onlineClientSession, PURE_TESTS.playtestFixes, PURE_TESTS.spectate,
+    ];
+    for (const t of SIM_AND_CONFIG_PURE) pureTests.add(t);
     for (const t of Object.values(WASM_TESTS)) {
       wasmTests.add(t);
     }
@@ -433,6 +436,12 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.packPoses = true;
     plan.compileAndCheckMaps = true;
     plan.needsWasmBinary = true;
+  }
+
+  // The no-orphans guard (tests/testImpact.spec.ts) runs whenever any Vitest spec changes, so a PR that only adds
+  // an unregistered spec still fails here.
+  if (files.some((f) => /^web\/tests\/.+\.spec\.ts$/.test(f))) {
+    pureTests.add(PURE_TESTS.impact);
   }
 
   plan.pureVitestFiles = Array.from(pureTests).sort();

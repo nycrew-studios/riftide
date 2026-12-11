@@ -19,6 +19,10 @@ describe('Path-scoped test impact map (what touches what)', () => {
       .map((p) => `tests/${p}`)
       .sort();
 
+    // Guard against a vacuous pass (wrong WEB_ROOT, or a readdir that returned nothing).
+    expect(specs.length).toBeGreaterThan(20);
+    expect(specs).toContain('tests/feel/coverage.spec.ts');
+
     const orphans = specs.filter((s) => !REGISTERED.includes(s) && !(s in NOT_IMPACT_MAPPED));
     expect(orphans).toEqual([]);
   });

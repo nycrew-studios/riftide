@@ -12,6 +12,8 @@ export interface ConsumableSlot {
   shortLabel: string;
   count: number;
   kind: 'tonic' | 'consumable' | 'empty';
+  /** Rarity tier of the carried item (1-5) for the tile's band; absent on an empty slot. */
+  tier?: number;
 }
 
 function isConsumableItem(kind: string, name: string): boolean {
@@ -50,7 +52,7 @@ function toShortLabel(displayName: string): string {
 export function buildConsumableBelt(inv: HeroInventoryInfo | null): ConsumableSlot[] {
   const grouped = new Map<
     string,
-    { itemName: string; label: string; count: number; isTonic: boolean }
+    { itemName: string; label: string; count: number; isTonic: boolean; tier?: number }
   >();
 
   if (inv) {
@@ -71,6 +73,7 @@ export function buildConsumableBelt(inv: HeroInventoryInfo | null): ConsumableSl
           label: item.displayName || item.name,
           count: item.count,
           isTonic,
+          tier: item.tier,
         });
       }
     }
@@ -109,6 +112,7 @@ export function buildConsumableBelt(inv: HeroInventoryInfo | null): ConsumableSl
         shortLabel: toShortLabel(entry.label),
         count: entry.count,
         kind: entry.isTonic ? 'tonic' : 'consumable',
+        tier: entry.tier,
       });
     } else {
       slots.push({

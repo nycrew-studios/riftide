@@ -1,6 +1,6 @@
 // SPEC-0002 heal-over-time HUD: the hero's HP bar (a smoothed fill, the regen's ghost segment and its countdown pill,
 // AC-8) and the drink slot (its radial fill to the commit, its red flash when a drink is interrupted). RaidHud owns the
-// elements; this owns how they show the regen.
+// elements; this owns how they show the regen. The drink slot is the belt cell (`.hud-cell`) in `ui/hud/belt.ts`.
 import './regenHud.css';
 import type { ActorSnapshot } from '../sim/types';
 import { feelTrace, traceHud } from '../trace/feelTrace';
@@ -64,15 +64,7 @@ export class HeroHpBar {
 export class DrinkSlotView {
   private flashUntilMs = 0;
 
-  /** Makes the "Interrupted (potion kept)" label for a consumable button. */
-  static flashLabel(): HTMLElement {
-    const flash = document.createElement('span');
-    flash.className = 'cb-flash';
-    flash.textContent = 'Interrupted (potion kept)';
-    return flash;
-  }
-
-  /** The drink slot's radial fill to the commit, and its red flash when a drink is interrupted. */
+  /** The drink slot's radial fill to the commit, and its amber flash when a drink is interrupted. */
   render(buttons: readonly HTMLElement[], slotIdx: number, hero: ActorSnapshot | null): void {
     const now = performance.now();
     for (let i = 0; i < buttons.length; i++) {

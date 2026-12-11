@@ -96,12 +96,13 @@
 .hub-rows .rc-row__meta { text-wrap: pretty; }
 
 /* The one amber button, always bottom right */
-.hub-divewrap { display: grid; justify-items: end; gap: 4px; }
+.hub-divewrap { position: relative; isolation: isolate; display: grid; justify-items: end; gap: 4px; }
 .hub-dive { min-width: 260px; text-decoration: none; }
 .hub-dive .hub-dive__verb { font-size: 34px; }
-.hub-dive.is-spot { animation: hub-spot 1.6s ease-in-out infinite; }
+/* Step 3 pulse: a glow pseudo-element animates opacity and transform, never `filter` (the button's own ::before/::after are the facet). */
+.hub-divewrap:has(> .is-spot)::before { content: ""; position: absolute; inset: -16px; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, var(--rc-glow-amber-a55), transparent); opacity: .3; animation: hub-spot 1.6s ease-in-out infinite; }
 .hub-dive__why { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-coral-hi); text-shadow: var(--rc-halo); }
-@keyframes hub-spot { 50% { filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 18px var(--rc-glow-amber-a55)); } }
+@keyframes hub-spot { 50% { opacity: 1; transform: scale(1.06); } }
 
 /* ---------- 1280×720 ---------- */
 @media (max-height: 820px) {
@@ -171,6 +172,6 @@
   .hub-dive__why { max-width: 160px; text-align: right; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hub-dive.is-spot { animation: none; filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 14px var(--rc-glow-amber-a55)); }
+  .hub-divewrap:has(> .is-spot)::before { animation: none; opacity: .8; }
   .hub-map, .hub-switch__track::after { transition: none; }
 }

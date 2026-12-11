@@ -13,9 +13,8 @@
 /* ---------- Sanctuary painting: un-blurred, opacity 1, veil gradients only (SPEC-0015 §3.5) ---------- */
 .meta-backdrop-layer.scene-sanctuary { background-position: 62% 40%; inset: 0; filter: none; }
 .meta-shell-screen[data-scene='sanctuary'] .meta-backdrop-vignette { background: var(--rc-veil-left), var(--rc-veil-bottom); }
-/* Dense tabs still on legacy cards (Vault & Kit, Settings) sit on a flat veil so they stay readable over the painting.
-   The list + ledger tabs (SPEC-0016) use the lighter veil like Dive: the painting shows through. */
-.meta-shell-screen[data-scene='sanctuary']:is([data-hub-tab='inventory'], [data-hub-tab='settings']) .meta-backdrop-vignette {
+/* Only Vault & Kit is dense enough for a flat veil (SPEC-0015 §3.5). Every other tab keeps the side and bottom veils. */
+.meta-shell-screen[data-scene='sanctuary'][data-hub-tab='inventory'] .meta-backdrop-vignette {
   background: var(--rc-veil-left), var(--rc-veil-bottom), linear-gradient(var(--rc-cd-veil), var(--rc-cd-veil));
 }
 
@@ -32,22 +31,32 @@
 .hub-friends svg { width: 18px; height: 18px; }
 .hub-friends.is-attention { color: var(--rc-amber); }
 .hub-debug { color: var(--rc-text-dim); }
-/* The end group shares a 1fr column with the brand's twin; drop the least useful parts first so it never overlaps the tabs. */
-@media (max-width: 2300px) { .hub-debug { display: none; } }
-@media (max-width: 2300px) { .hub-nav:not(.rc-topnav--compact) .hub-nav__who, .hub-nav:not(.rc-topnav--compact) .hub-nav__mode { display: none; } }
-/* 1280×720: the Offline / Online pill drops out so the eight tabs fit on one line. Labels stay full. */
-@media (max-width: 1400px) {
-  .hub-nav:not(.rc-topnav--compact) { grid-template-columns: auto auto minmax(0, 1fr); gap: 12px; }
-  .hub-nav:not(.rc-topnav--compact) .rc-topnav__tabs { justify-content: center; gap: 4px; }
-  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav { padding: 4px 10px 8px; font-size: 16px; gap: 6px; }
+/* Brand and end group take their natural width; the tabs take the rest and centre in it, so nothing overlaps (SPEC-0015 §3.1). */
+.hub-nav:not(.rc-topnav--compact) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+.hub-nav:not(.rc-topnav--compact) .rc-topnav__tabs { justify-content: center; gap: 4px; }
+.hub-nav:not(.rc-topnav--compact) .rc-tab--nav { flex: none; padding: 4px 12px 8px; font-size: 17px; gap: 7px; }
+.hub-nav:not(.rc-topnav--compact) .rc-topnav__end { gap: 6px; }
+.hub-nav:not(.rc-topnav--compact) .hub-gold { padding: 3px 11px; }
+.hub-nav:not(.rc-topnav--compact) .hub-friends { padding: 4px 10px; }
+/* Below 1760 px the bar tightens (smaller tab padding, brand, gold, Friends) so all eight tabs keep full labels. */
+@media (max-width: 1760px) {
+  .hub-nav:not(.rc-topnav--compact) { gap: 8px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav { padding: 4px 6px 8px; font-size: 15px; gap: 4px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-topnav__tabs { gap: 2px; }
   .hub-nav:not(.rc-topnav--compact) .rc-tab--nav .rc-tab__icon { width: 16px; height: 16px; }
-  .hub-nav:not(.rc-topnav--compact) .rc-topnav__where, .hub-nav:not(.rc-topnav--compact) .hub-nav__mode { display: none; }
-  .hub-nav:not(.rc-topnav--compact) .rc-topnav__name { font-size: 21px; }
-  .hub-nav:not(.rc-topnav--compact) .rc-topnav__end { gap: 6px; }
-  .hub-nav:not(.rc-topnav--compact) .hub-gold { padding: 3px 10px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-topnav__name { font-size: 18px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-topnav__brand { gap: 7px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-topnav__brand img { width: 28px; height: 28px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-topnav__end { gap: 5px; }
+  .hub-nav:not(.rc-topnav--compact) .hub-gold { padding: 3px 6px; gap: 6px; }
   .hub-nav:not(.rc-topnav--compact) .hub-gold .rc-num { font-size: 18px; }
   .hub-nav:not(.rc-topnav--compact) .hub-gold .rc-coin { width: 18px; height: 18px; }
-  .hub-nav:not(.rc-topnav--compact) .hub-friends { padding: 4px 10px; font-size: 15px; }
+  .hub-nav:not(.rc-topnav--compact) .hub-friends, .hub-nav:not(.rc-topnav--compact) .hub-debug { padding: 4px 6px; font-size: 14px; }
+}
+/* 1280×720: the Offline / Online pill drops out so the eight tabs fit on one line. Labels stay full.
+   The callsign also drops: the tabs do not fit with the pill alone (SPEC-0015 §3.1 note, Pablo to check). */
+@media (max-width: 1440px) {
+  .hub-nav:not(.rc-topnav--compact) .hub-nav__mode, .hub-nav:not(.rc-topnav--compact) .hub-nav__who { display: none; }
 }
 /* Compact (touch / narrow): short labels, 44 px targets, scroll-snap. Structure rules live in riftcut/controls.css. */
 .hub-nav.rc-topnav--compact .hub-friends { min-width: var(--rc-hit); min-height: var(--rc-hit); padding: 0 8px; font-size: 14px; }

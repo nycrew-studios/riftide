@@ -1,4 +1,5 @@
 import { serverClassToPlayer } from '../../meta/catalog';
+import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import {
   MAP_DEFS,
   type MapId,
@@ -183,13 +184,18 @@ export class DiveTabView {
     this.render(this.backend.getSnapshot(), this.flow);
   }
 
-  hasOpenSubModal(): boolean {
-    return this.onlineExpanded;
+  /** The online panel is drawn on Party and on Party · Kit check only (SPEC-0015 §3.3). */
+  private onlinePanelShown(flow: DiveFlow): boolean {
+    return flow.step === 'party' && flow.sub !== 'contracts';
   }
 
-  /** Esc: collapse the online panel first. Returns true if it closed something. */
+  hasOpenSubModal(): boolean {
+    return this.onlineExpanded && this.onlinePanelShown(this.flow);
+  }
+
+  /** Esc: collapse the online panel first, only when it is drawn and open. Returns true if it closed something. */
   closeSubModal(): boolean {
-    if (!this.onlineExpanded) return false;
+    if (!this.hasOpenSubModal()) return false;
     this.onlineExpanded = false;
     this.lastSig = '';
     this.render(this.backend.getSnapshot(), this.flow);
@@ -243,6 +249,7 @@ export class DiveTabView {
       cls: snap.save.classId,
       clv: Object.values(snap.save.classes ?? {}).map((c) => `${c.classId}:${c.level}:${c.xp}`),
       vr: snap.save.verifiedRaider,
+      skin: resolveEquippedSkinId(snap.save.classId, snap.save.equippedSkins),
       map: snap.activeMap,
       sp: snap.squadPreset ?? '',
       qm: this.queueMode,
@@ -290,7 +297,11 @@ export class DiveTabView {
   }
 
   private buildView(ctx: DiveCtx, flow: DiveFlow): StepView {
-    if (flow.sub === 'kit') return buildKitCheck(ctx.snap, this.backend, this.kitSlot);
+    if (flow.sub === 'kit') {
+      const kit = buildKitCheck(ctx.snap, this.backend, this.kitSlot);
+      kit.side = this.buildOnlinePanel(ctx.snap);
+      return kit;
+    }
     if (flow.step === 'map') return buildMapStep(ctx);
     if (flow.step === 'dive') return buildRecap(ctx);
     const view = buildParty(ctx);

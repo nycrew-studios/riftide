@@ -39,6 +39,8 @@ function copyActorSnapshot(dst: ActorSnapshot, src: ActorSnapshot): void {
   dst.walkSpeed = src.walkSpeed;
   dst.weaponRarity = src.weaponRarity;
   dst.gearRarityMax = src.gearRarityMax;
+  dst.regenHp = src.regenHp;
+  dst.regenTicks = src.regenTicks;
 }
 
 /**

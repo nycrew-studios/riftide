@@ -1,0 +1,232 @@
+{
+ "hips_MainPoint": [
+  0.0,
+  96.641,
+  -0.123
+ ],
+ "hips_AdditionalPoint": [
+  0.0,
+  97.128,
+  6.314
+ ],
+ "upperleg.l_MainPoint": [
+  18.25,
+  92.7,
+  0.175
+ ],
+ "lowerleg.l_MainPoint": [
+  19.336,
+  51.806,
+  8.988
+ ],
+ "lowerleg.l_AdditionalPoint": [
+  32.915,
+  51.833,
+  7.438
+ ],
+ "foot.l_MainPoint": [
+  18.25,
+  13.52,
+  -1.2
+ ],
+ "foot.l_Self0Point": [
+  18.007,
+  2.4,
+  -3.326
+ ],
+ "toes.l_MainPoint": [
+  19.463,
+  2.4,
+  9.431
+ ],
+ "toes.l_DirectionPoint": [
+  19.867,
+  2.4,
+  12.975
+ ],
+ "toes.l_AdditionalPoint": [
+  23.007,
+  2.4,
+  9.027
+ ],
+ "upperleg.r_MainPoint": [
+  -18.25,
+  92.7,
+  0.175
+ ],
+ "lowerleg.r_MainPoint": [
+  -19.336,
+  51.806,
+  8.988
+ ],
+ "lowerleg.r_AdditionalPoint": [
+  -32.915,
+  51.833,
+  7.438
+ ],
+ "foot.r_MainPoint": [
+  -18.25,
+  13.52,
+  -1.2
+ ],
+ "foot.r_Self0Point": [
+  -18.007,
+  2.4,
+  -3.326
+ ],
+ "toes.r_MainPoint": [
+  -19.463,
+  2.4,
+  9.431
+ ],
+ "toes.r_DirectionPoint": [
+  -19.867,
+  2.4,
+  12.975
+ ],
+ "toes.r_AdditionalPoint": [
+  -23.007,
+  2.4,
+  9.027
+ ],
+ "spine_MainPoint": [
+  0.0,
+  115.308,
+  -1.536
+ ],
+ "spine_AdditionalPoint": [
+  0.0,
+  115.519,
+  5.634
+ ],
+ "chest_MainPoint": [
+  0.0,
+  136.099,
+  -2.147
+ ],
+ "chest_AdditionalPoint": [
+  0.0,
+  135.91,
+  2.691
+ ],
+ "clavicle.l_MainPoint": [
+  8.398,
+  147.361,
+  -2.708
+ ],
+ "clavicle.l_AdditionalPoint": [
+  21.689,
+  155.904,
+  -3.576
+ ],
+ "upperarm.l_MainPoint": [
+  20.014,
+  148.416,
+  -2.594
+ ],
+ "lowerarm.l_MainPoint": [
+  25.511,
+  119.621,
+  -4.173
+ ],
+ "lowerarm.l_AdditionalPoint": [
+  33.906,
+  121.162,
+  -3.057
+ ],
+ "wrist.l_MainPoint": [
+  28.731,
+  95.852,
+  4.447
+ ],
+ "wrist.l_DirectionPoint": [
+  29.182,
+  92.677,
+  5.435
+ ],
+ "wrist.l_AdditionalPoint": [
+  30.852,
+  88.872,
+  14.132
+ ],
+ "clavicle.r_MainPoint": [
+  -8.398,
+  147.361,
+  -2.708
+ ],
+ "clavicle.r_AdditionalPoint": [
+  -21.689,
+  155.904,
+  -3.576
+ ],
+ "upperarm.r_MainPoint": [
+  -20.014,
+  148.416,
+  -2.594
+ ],
+ "lowerarm.r_MainPoint": [
+  -25.511,
+  119.621,
+  -4.173
+ ],
+ "lowerarm.r_AdditionalPoint": [
+  -33.906,
+  121.162,
+  -3.057
+ ],
+ "wrist.r_MainPoint": [
+  -28.731,
+  95.852,
+  4.447
+ ],
+ "wrist.r_DirectionPoint": [
+  -29.182,
+  92.677,
+  5.435
+ ],
+ "wrist.r_AdditionalPoint": [
+  -30.852,
+  88.872,
+  14.13
+ ],
+ "neck_MainPoint": [
+  0.0,
+  150.128,
+  -1.599
+ ],
+ "neck_AdditionalPoint": [
+  0.0,
+  150.222,
+  -5.722
+ ],
+ "head_MainPoint": [
+  0.0,
+  162.085,
+  -1.326
+ ],
+ "head_DirectionPoint": [
+  0.0,
+  180.018,
+  -1.819
+ ],
+ "head_AdditionalPoint": [
+  0.0,
+  162.255,
+  4.858
+ ],
+ "direction_controller_chest": [
+  0.0,
+  136.4,
+  9.8
+ ],
+ "direction_controller_head": [
+  0.0,
+  162.6,
+  16.7
+ ],
+ "direction_controller_pelvis": [
+  0.0,
+  97.3,
+  24.9
+ ]
+}

@@ -195,13 +195,14 @@ struct ActorState {
 	int32_t mana_delay = 0;
 
 	// The guard (#492): ticks held at the guard move's hold frame (the raise's age is move_frame - 1 + this).
-	// reserved_2 was the parry's re-arm countdown: the parry is gone (P2a, docs/research/skill-loadout.md 8.2), the
-	// field stays so the layout does not move. Never written. casts (the parry's window flag until #2212): the moves
-	// this actor has started, wrapping at 0x8000; a hazard or projectile keeps the count of the cast that made it, so
-	// crowd control's diminishing returns tell one cast's hits from a recast of the same move (World::cc_source).
+	// regen (SPEC-0002, regen.h) was reserved_2, the parry's re-arm countdown until P2a: the heal over time a drink
+	// committed, packed in the same 4 bytes so the layout does not move (0: none). casts (the parry's window flag
+	// until #2212): the moves this actor has started, wrapping at 0x8000; a hazard or projectile keeps the count of the
+	// cast that made it, so crowd control's diminishing returns tell one cast's hits from a recast of the same move
+	// (World::cc_source).
 	int32_t guard_held = 0;
 	int32_t casts = 0;
-	int32_t reserved_2 = 0;
+	int32_t regen = 0;
 	// The launcher's heal (#493): its own timer, apart from cooldown[]; 1 when a damaging hit in this swing's
 	// windup lost its heal.
 	int32_t heal_cooldown = 0;

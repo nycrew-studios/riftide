@@ -7,6 +7,7 @@ import type {
 } from '../sim/types';
 import { ComfyVfxLayer, type ComfyVfxKind } from './comfyVfxLayer';
 import { StylizedSkillVfx } from './stylizedSkillVfx';
+import { feelTrace, traceEmit } from '../trace/feelTrace';
 
 const MAX_RIBBONS = 8;
 const RIBBON_SEGS = 14;
@@ -573,6 +574,7 @@ export class HitFeedbackSystem {
    * Layer 3: Directional micro camera kick along the strike vector (no random noisy shake!).
    */
   public triggerCameraKick(dirX: number, dirZ: number, strength = 0.22): void {
+    if (feelTrace.on) traceEmit('vfx', 'camera_kick', undefined, { strength });
     const [nx, nz] = normalizeXZ(dirX, dirZ, 0, -1);
     const impulse = Math.min(0.45, Math.max(0.04, strength));
     this.kickVx += nx * impulse * 18;
@@ -598,6 +600,7 @@ export class HitFeedbackSystem {
     tier: ImpactTier = 'light',
     colorHex?: string
   ): void {
+    if (feelTrace.on) traceEmit('vfx', `impact_burst:${tier}`, undefined, { x, z });
     const [nx, nz] = normalizeXZ(dirX, dirZ, 0, 1);
     const yaw = Math.atan2(nx, nz);
 
@@ -751,6 +754,7 @@ export class HitFeedbackSystem {
   }
 
   public spawnGearSwapBurst(x: number, y: number, z: number, colorHex = '#64f2ff'): void {
+    if (feelTrace.on) traceEmit('vfx', 'gear_swap_burst', undefined, { x, z });
     for (let i = 0; i < 16; i++) {
       const p = this.sparks[this.sparkCursor];
       this.sparkCursor = (this.sparkCursor + 1) % MAX_SPARKS;
@@ -850,6 +854,7 @@ export class HitFeedbackSystem {
     startRadius = 0.25,
     y = 0.05
   ): void {
+    if (feelTrace.on) traceEmit('vfx', 'shockwave_ring', undefined, { x, z, maxRadius, colorHex });
     const r = this.rings[this.ringCursor];
     this.ringCursor = (this.ringCursor + 1) % MAX_RINGS;
     r.active = true;
@@ -1012,12 +1017,14 @@ export class HitFeedbackSystem {
       opacity?: number;
     }
   ): void {
+    if (feelTrace.on) traceEmit('vfx', `textured:${kind}`, undefined, { x, z });
     this.comfyVfx.spawn(kind, x, y, z, opts);
   }
 
   public triggerClassSkillVfx(actor: ActorSnapshot, moveName: string): void {
     const m = (moveName || '').toLowerCase();
     if (!m || m.includes('parry') || m.includes('block') || m.includes('guard_hold') || m.includes('tonic')) return;
+    if (feelTrace.on) traceEmit('vfx', `class_skill:${m}`, actor.id);
     const dedupeKey = `${actor.moveId}:${Math.floor(actor.moveFrame / 8)}`;
     if (this.seenSkillVfxKey.get(actor.id) === dedupeKey) return;
     this.seenSkillVfxKey.set(actor.id, dedupeKey);

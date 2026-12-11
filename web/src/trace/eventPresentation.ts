@@ -1,0 +1,99 @@
+// Event → presentation declarations (docs/testing/feel-harness.md). Every sim event the client receives (EV in
+// sim/types.ts) is declared here: the channels main.ts's processEvents presents it on, or an explicit `silent`
+// mark with the reason and the spec that will give it feedback. web/tests/feelCoverage.spec.ts checks this table
+// against EV, against processEvents' `case EV.X` list, and against the bridge's forwarded set, so a new event
+// cannot ship silently and a silent one cannot hide. Seeded from the client as of 2026-12-11.
+import type { EV } from '../sim/types';
+import type { TraceKind } from './feelTrace';
+
+export type EvKey = keyof typeof EV;
+
+export type Presentation =
+  /** Channels processEvents presents it on ('state': no feedback, only client state such as an inventory refresh). */
+  | { channels: Array<TraceKind | 'state'>; heroOnly?: boolean }
+  /** Received and deliberately not presented: why, and the TODO that will change it. */
+  | { silent: string };
+
+export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
+  MOVE_START: { channels: ['sound', 'vfx'] },
+  HIT: { channels: ['vfx', 'float', 'sound'] },
+  EVADE: { silent: 'TODO(SPEC-0003): no dodge whiff cue or i-frame flash' },
+  DODGE_FAILED: { channels: ['banner'], heroOnly: true },
+  COOLDOWN_BLOCKED: { channels: ['banner'], heroOnly: true },
+  KO: { channels: ['vfx', 'float', 'sound', 'banner'] },
+  BLOCKED: { channels: ['vfx', 'float', 'sound'] },
+  GUARD_BREAK: { channels: ['vfx', 'float', 'sound'] },
+  HEAL: { channels: ['float', 'sound', 'vfx'] }, // SPEC-0002: a drink's commit adds the glow chime and the motes
+  PHASE: { silent: 'TODO(SPEC-0003): boss phase change has no sting or banner' },
+  HAZARD: { silent: 'TODO(SPEC-0003): hazard spawn shown only by the per-frame hazard sync, no cue' },
+  HAZARD_BURST: { channels: ['vfx', 'sound'] },
+  MANA_BLOCKED: { channels: ['banner'], heroOnly: true },
+  SPAWN: { silent: 'actor views follow the actor list each frame; no spawn cue by design' },
+  DESPAWN: { silent: 'actor views follow the actor list each frame; no despawn cue by design' },
+  BODY: { silent: 'TODO(SPEC-0003): a body settling has no cue; bodies render from the body list' },
+  ITEM: { channels: ['state'], heroOnly: true },
+  ITEM_REFUSED: { channels: ['banner'], heroOnly: true },
+  SEAM_CHANNEL: { silent: 'TODO(SPEC-0003): tear start has no cue; progress shows only as prompt text' },
+  SEAM_CHANNEL_END: { channels: ['banner'], heroOnly: true },
+  SEAM_OPEN: { channels: ['vfx', 'sound', 'banner'] },
+  SEAM_SHUT: { channels: ['banner'] },
+  SEAM_READY: { channels: ['banner'] },
+  EXTRACT: { channels: ['sound', 'state'], heroOnly: true },
+  RAID_END: { silent: 'TODO(SPEC-0003): the outcome screen comes from raid status, not this event' },
+  PROJECTILE: { silent: 'projectiles render from the projectile list each frame; launch cue rides MOVE_START' },
+  PROJECTILE_END: { silent: 'TODO(SPEC-0003): no impact cue when a projectile ends on rock or ground' },
+  DOWN: { channels: ['banner', 'sound'] },
+  // The reviver kneels (anim), everyone sees the ring on the downed ally and hears the cast start (SPEC-0001).
+  REVIVE: { channels: ['anim', 'sound', 'vfx'] },
+  REVIVED: { channels: ['float', 'sound', 'banner', 'anim'] },
+  DOWN_OUT: { channels: ['banner'], heroOnly: true },
+  SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
+  SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
+  SEARCH_CLOSE: { silent: 'TODO(SPEC-0007): no close cue' },
+  // The banner is the hero's only (main.ts); the anim ends the kneel for every reviver; the vfx cuts the ring.
+  REVIVE_END: { channels: ['banner', 'anim', 'vfx'] },
+  PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
+  GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },
+  ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
+  SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
+  REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero
+};
+
+/**
+ * combat_core events the bridge never forwards (wasm/combat_wasm.cpp map_event_type returns -1), as events.h names
+ * them without EV_. Each is either a gap to close (TODO) or noise the client never needs.
+ */
+export const UNFORWARDED_EVENTS: Record<string, string> = {
+  MOVE_UPGRADE: 'TODO(SPEC-0003): combo upgrades are invisible',
+  CHARGE_LEVEL: 'TODO(SPEC-0003): charge levels have no tick-up cue',
+  CHARGE_RELEASE: 'TODO(SPEC-0003): charged release has no distinct cue',
+  REACTION_END: 'control returning needs no cue',
+  LAND: 'TODO(SPEC-0001): knockdown landing thud (down fall)',
+  BOUNCE: 'TODO(SPEC-0001): knockdown bounce',
+  FORCED_REACTION: 'debug input only',
+  MOVE_CANCEL: 'move cancels show through the actor state',
+  COMMAND_DROPPED: 'TODO(SPEC-0002/SPEC-0004): refused inputs (full-HP drink, downed) are silent',
+  JUMP: 'TODO(SPEC-0003): no jump cue',
+  JUMP_LAND: 'TODO(SPEC-0003): no jump landing cue',
+  RESPAWN: 'not used in raids',
+  PACK_WOKE: 'TODO(SPEC-0003): a pack waking has no sting',
+  LEASHED: 'monster leash needs no cue',
+  HAUL: 'not used in raids',
+  DESCENT_END: 'not used in raids',
+  PARRIED: 'never emitted since the parry went',
+  CONTROL_LIMIT: 'TODO(SPEC-0003): unflinchable window has no cue',
+  SPAWN_REFUSED: 'world-command diagnostics',
+  CHECKPOINT: 'traversal checkpoints are opt-in and unused in raids',
+  STOREY: 'storey handoff is a camera concern',
+  TOLL: 'TODO(SPEC-0003): the great bell is unused on current maps',
+  INTERACT: 'TODO(SPEC-0003): interact channel start has no cue',
+  INTERACT_END: 'TODO(SPEC-0003): interact channel end has no cue',
+  WARDED: 'TODO(SPEC-0003): a warded hit has no deflect cue',
+  WAKE: 'TODO(SPEC-0003): boss wake has no sting',
+  HOLD_DONE: 'bell hold, unused on current maps',
+  SIGIL_RETURN: 'sigils, unused on current maps',
+  SIGIL_PULSE: 'sigils, unused on current maps',
+  DOOR: 'TODO(SPEC-0003): doors have no open/close cue',
+  GROUND_RESCUE: 'a fall rescue needs no cue',
+  REGEN_END: "SPEC-0002: the HP bars read the regen from the actor snapshot (regenHp, regenTicks); its end needs no cue",
+};

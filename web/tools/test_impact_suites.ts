@@ -1,0 +1,57 @@
+// Test-file names the impact resolver (test_impact.ts) schedules. Kept apart so test_impact.ts stays under 600 lines.
+// Every `tests/**/*.spec.ts` must appear here or in the allowlist of tests/testImpact.spec.ts (no-orphans guard).
+
+/** Vitest suites that load no WASM: they run with a plain `vitest run`. */
+export const PURE_TESTS = {
+  gdd: 'tests/gdd.spec.ts',
+  impact: 'tests/testImpact.spec.ts',
+  weaponGltf: 'tests/weaponGltf.spec.ts',
+  audio: 'tests/audio.spec.ts',
+  los: 'tests/losOcclusion.spec.ts',
+  mapEditor: 'tests/mapEditor.spec.ts',
+  phase1Contract: 'tests/phase1Contract.spec.ts',
+  // Text-only: every client EV has a declared presentation (main.ts, src/trace, events.h, combat_wasm.cpp).
+  feelCoverage: 'tests/feel/coverage.spec.ts',
+  // Pure TS over sim / actor / UI / meta modules (none imports src/sim/wasmBridge).
+  actorInterpolator: 'tests/actor_interpolator.spec.ts',
+  animBlend: 'tests/animBlend.spec.ts',
+  combatSfx: 'tests/combatSfx.spec.ts',
+  drinkFeedback: 'tests/drinkFeedback.spec.ts', // SPEC-0002: the drink's HUD and presentation helpers
+  fullMap: 'tests/full_map.spec.ts',
+  hollow: 'tests/hollow.spec.ts',
+  mobaControls: 'tests/mobaControls.spec.ts',
+  onlineClientSession: 'tests/online_client_session.spec.ts',
+  playtestFixes: 'tests/playtest_fixes.spec.ts',
+  spectate: 'tests/spectate.spec.ts',
+  // Downed / revive / tonic client presentation (SPEC-0001 AC-2/3/4/5): pure modules, no WASM.
+  presentationPose: 'tests/presentationPose.spec.ts',
+  downedPresentation: 'tests/downedPresentation.spec.ts',
+} as const;
+
+/** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */
+export const WASM_TESTS = {
+  wasm: 'tests/wasm.spec.ts',
+  gameplay: 'tests/gameplay.spec.ts',
+  epics1_2: 'tests/epics1_2.spec.ts',
+  epics3_4: 'tests/epics3_4.spec.ts',
+  epic5_meta: 'tests/epic5_meta.spec.ts',
+  epic7_skins: 'tests/epic7_skins_ui.spec.ts',
+  epic9_roster: 'tests/epic9_economy_roster.spec.ts',
+  epic11_hud: 'tests/epic11_hud_queues.spec.ts',
+  map: 'tests/map.spec.ts',
+  raidPacing: 'tests/raidPacing.spec.ts',
+  supabaseAuth: 'tests/supabase_auth.spec.ts',
+  // Not pure: its drain case spawns build/net/combat_server, which only this job builds (needs_combat_server).
+  epic10Gateway: 'tests/epic10_gateway_telemetry.spec.ts',
+  // Headless sim scenarios (the cc_scn_* exports in wasm/scenario_wasm.cpp).
+  feelDowned: 'tests/feel/downed.spec.ts',
+  feelHeal: 'tests/feel/heal.spec.ts',
+} as const;
+
+// Feel-harness files whose change re-runs the multiplayer harness, beside the online/netcode/core graph.
+export const FEEL_MP_FILES = [
+  'web/tests/feel/multiplayer.feel.ts',
+  'web/tests/feel/onlineServer.ts',
+  'web/tests/feel/trace.ts',
+  'web/playwright.feel.config.ts',
+];

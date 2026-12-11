@@ -16,6 +16,10 @@ export const SFX_MANIFEST = {
   chest_open: 'sfx/chest_open.ogg',
   loot_equip: 'sfx/loot_equip.ogg',
   potion_drink: 'sfx/potion_drink.ogg',
+  // SPEC-0002: the drink's commit, an interrupted drink, the regen's once-a-second pulse
+  potion_glow: 'sfx/potion_glow.ogg',
+  potion_clink: 'sfx/potion_clink.ogg',
+  regen_shimmer: 'sfx/regen_shimmer.ogg',
   tear_channel: 'sfx/tear_channel.ogg',
   tear_open: 'sfx/tear_open.ogg',
   extract_success: 'sfx/extract_success.ogg',

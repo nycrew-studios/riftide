@@ -16,6 +16,8 @@ import {
 import { ANIM_BLEND_ENABLED, ActorAnimBlender, isNockedArrowVisible, type AnimBlendFrame } from './animBlend';
 import { syncLegacyClipPlayback } from './animLegacyPlayback';
 import { ANIM_QA_ENABLED, recordAnimQaSample } from './animQa';
+import { feelTrace, traceAnim } from '../trace/feelTrace';
+import { DRINK_CLIP, presentationClip, type PresentationPose, SIM_TICKS_PER_SECOND } from './presentationPose';
 
 export type KayKitArchetype =
   | 'knight'
@@ -613,6 +615,8 @@ function pickCombatClipName(
 
   const m = (actor.moveName || '').toLowerCase();
   if (m) {
+    // drink_tonic: no drink clip exists; the old fallback played a 2H slice. See presentationPose.ts.
+    if (m.includes('tonic')) return { name: pick(DRINK_CLIP, 'Idle'), tickLocked: true, loop: false };
     // Sentinel Riven / Swordsman dedicated native sword attack & skill clips (sentinel_riven.glb)
     if (archetype === 'knight' && (has('Spell1C') || has('Spell2') || has('Whirling'))) {
       // Q: Leaping Strike (gap_closer) / Sovereign Judgement -> Spell1C (front-flip leaping sword slam!)
@@ -904,7 +908,8 @@ export function syncGltfActor(
   poiseGlow: number,
   isWindup: boolean,
   squashScale: { xz: number; y: number },
-  renderTransform?: { x: number; y: number; z: number; yaw: number }
+  renderTransform?: { x: number; y: number; z: number; yaw: number },
+  presentation?: PresentationPose
 ): void {
   const rx = renderTransform ? renderTransform.x : actor.x;
   const ry = renderTransform ? renderTransform.y : actor.y;
@@ -914,7 +919,17 @@ export function syncGltfActor(
   inst.root.rotation.set(0, yaw, 0);
   inst.root.scale.set(squashScale.xz, squashScale.y, squashScale.xz);
 
-  const chosen = pickCombatClipName(inst.archetype, actor, inst.actions);
+  // A move the sim has started shows over a get-up or a kneel (the sim allows a press buffered during a get-up);
+  // a lying player has no move, so the downed pose always holds.
+  const moveRunning = Boolean(actor.moveName) && !presentation?.downed;
+  const posed =
+    !actor.ko && presentation && !moveRunning
+      ? presentationClip(presentation, (n) => {
+          const act = inst.actions.get(n);
+          return act ? Math.round(act.getClip().duration * SIM_TICKS_PER_SECOND) : null;
+        })
+      : null;
+  const chosen = posed ?? pickCombatClipName(inst.archetype, actor, inst.actions);
   const nextAct = inst.actions.get(chosen.name);
 
   // Clip playback: blended (weight cross-fades + phase-warped, sub-tick-smoothed tick-locked time)
@@ -932,6 +947,7 @@ export function syncGltfActor(
     frame = syncLegacyClipPlayback(inst.mixer, inst.actions, inst.activeClipName, chosen, actor, dt, hitstopActive);
   }
 
+  if (feelTrace.on) traceAnim(actor.id, chosen.name, { tickLocked: chosen.tickLocked, loop: chosen.loop });
   if (frame) {
     inst.activeClipName = frame.clipName;
     if (inst.rangedArrowNode) inst.rangedArrowNode.visible = isNockedArrowVisible(chosen.name, frame);

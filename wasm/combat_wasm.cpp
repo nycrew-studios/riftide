@@ -35,7 +35,7 @@ namespace {
 using nlohmann::json;
 
 // Exact strides matching web/src/sim/types.ts
-constexpr int kActorStride = 26;
+constexpr int kActorStride = 28; // 26, 27: SPEC-0002's regen (health still to come, ticks left)
 constexpr int kProjStride = 10;
 constexpr int kHazardStride = 8;
 constexpr int kGadgetStride = 9;
@@ -83,6 +83,9 @@ int g_hero_player_slot = -1;
 
 using RosterMeta = cc_wasm::RosterEntry;
 std::vector<RosterMeta> g_roster;
+
+// Every event of the last offline step, kept for the scenario ABI (scenario_wasm.cpp); moved in, never copied.
+std::vector<combat::Event> g_last_events;
 
 const combat::World *active_world() {
 	return g_online_world != nullptr ? g_online_world : g_world.get();
@@ -146,6 +149,7 @@ int map_event_type(int32_t t) {
 		case combat::EV_GADGET:           return 36;
 		case combat::EV_ITEM_SHATTER:     return 37;
 		case combat::EV_SEAM_CHARGE:      return 38;
+		case combat::EV_REGEN_TICK:       return 39; // SPEC-0002 (EV_REGEN_END stays here: the bars read the snapshot)
 		default:                          return -1;
 	}
 }
@@ -326,6 +330,11 @@ void snapshot_buffers() {
 		}
 		dst[24] = static_cast<float>(weapon_rarity);
 		dst[25] = static_cast<float>(gear_rarity_max);
+		int32_t regen_hp = 0;
+		int32_t regen_ticks = 0;
+		w->regen_left(i, regen_hp, regen_ticks); // SPEC-0002 AC-8: the HP bar's ghost segment
+		dst[26] = static_cast<float>(regen_hp);
+		dst[27] = static_cast<float>(regen_ticks);
 		++g_actor_count;
 
 		if (!hidden) {
@@ -459,11 +468,12 @@ void write_events_from(const combat::World &w, const std::vector<combat::Event> 
 
 void drain_events_to_buffer() {
 	g_event_count = 0;
+	g_last_events.clear();
 	if (!g_world) {
 		return;
 	}
-	const std::vector<combat::Event> events = g_world->drain_events();
-	write_events_from(*g_world, events);
+	g_last_events = g_world->drain_events();
+	write_events_from(*g_world, g_last_events);
 }
 
 int resolve_player_slot(int actor_id) {
@@ -578,6 +588,22 @@ void write_events_buffer(const combat::World &w, const std::vector<combat::Event
 
 void set_last_error(const std::string &err) {
 	g_last_error = err;
+}
+
+combat::World *offline_world() {
+	return g_online_world == nullptr ? g_world.get() : nullptr;
+}
+
+void offline_roster_add(const RosterEntry &entry) {
+	g_roster.push_back(entry);
+}
+
+const std::vector<combat::Event> &last_offline_events() {
+	return g_last_events;
+}
+
+void offline_refresh() {
+	snapshot_buffers();
 }
 
 } // namespace cc_wasm

@@ -21,7 +21,9 @@
     "test:unit": "vitest run",
     "test:visual": "playwright test",
     "test:plan": "tsx tools/test_impact.ts --plan",
-    "test:changed": "tsx tools/test_impact.ts --run",
+    "test:changed": "tsx tools/test_impact_run.ts",
+    "test:feel": "playwright test -c playwright.feel.config.ts client_trace",
+    "test:feel:mp": "playwright test -c playwright.feel.config.ts multiplayer",
     "test": "vitest run && playwright test"
   },
   "dependencies": {

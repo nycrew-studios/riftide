@@ -205,6 +205,7 @@ export const EV = {
   GADGET: 36,
   ITEM_SHATTER: 37,
   SEAM_CHARGE: 38,
+  REGEN_TICK: 39, // SPEC-0002: once a second of a drink's heal over time
 } as const;
 
 export const GADGET_KIND = {
@@ -220,7 +221,7 @@ export const SEAM_STATE = {
   CHARGING: 4,
 } as const;
 
-export const ACTOR_STRIDE = 26;
+export const ACTOR_STRIDE = 28;
 export const PROJ_STRIDE = 10;
 export const HAZARD_STRIDE = 8;
 export const GADGET_STRIDE = 9;
@@ -256,6 +257,9 @@ export interface ActorSnapshot {
   walkSpeed: number;
   weaponRarity?: number;
   gearRarityMax?: number;
+  /** SPEC-0002: a drink's heal over time, its health still to come and ticks left (0 when none). */
+  regenHp?: number;
+  regenTicks?: number;
 }
 
 export interface GadgetSnapshot {
@@ -615,4 +619,6 @@ export interface SimBridge {
   netRaidTeamPing?(x: number, z: number): boolean;
   /** Teammates' pings since the last call, oldest first. */
   netRaidTakeTeamPings?(): NetTeamPing[];
+  /** Test-only scenario ABI (scenarioAbi.ts, docs/testing/feel-harness.md); null on a binary without it. */
+  scenarioAbi?(): import('./scenarioAbi').ScenarioAbi | null;
 }

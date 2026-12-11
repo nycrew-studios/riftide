@@ -41,7 +41,7 @@ test-plan:
 	cd web && npx tsx tools/test_impact.ts --plan
 
 test-changed:
-	cd web && npx tsx tools/test_impact.ts --run
+	cd web && npx tsx tools/test_impact_run.ts
 
 web-dev: poses map
 	cd web && npm run dev

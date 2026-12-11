@@ -1,0 +1,1497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · Satchel &amp; Vault (painted)</title>
+<meta name="description" content="Riftide in-raid loot, satchel and hub Vault & Kit, restyled in the painted rift-ink kit.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0d14'/%3E%3Cpath d='M16 4l10 12-10 12L6 16z' fill='%23c99844' stroke='%2306070b' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%2341d4d1'/%3E%3C/svg%3E">
+<!-- Kit setup (KIT_NOTES §1): v1 tokens first, then fonts, then the painted kit -->
+<link rel="stylesheet" href="../../shared/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cormorant+SC:wght@600;700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="../shared/paint.css">
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+/* ============================================================
+   Inventory-local tokens (--inv-*), on top of --rt-* and --pk-*
+   ============================================================ */
+:root {
+  /* columns + edge (1920 defaults; container queries step them down) */
+  --inv-edge: 32px;
+  --inv-col-chest: 404px;
+  --inv-col-satchel: 548px;
+  /* slot geometry fed into the kit's --pk-slot-size */
+  --inv-slot: 64px;
+  --inv-slot-lg: 96px;
+  --inv-row-well: 56px;
+  /* type steps used by this page (kit floor stays 12px) */
+  --inv-fs-cap: 13px;
+  --inv-fs-meta: 14px;
+  --inv-fs-body: 16px;
+  --inv-fs-big: clamp(24px, 2vw, 30px);
+  /* backdrop treatments */
+  --inv-raid-dim:
+    radial-gradient(ellipse 30% 38% at 50% 52%, rgba(11, 13, 20, 0.08), rgba(11, 13, 20, 0.58) 72%),
+    linear-gradient(90deg, rgba(11, 13, 20, 0.78) 0%, rgba(11, 13, 20, 0.12) 32%, rgba(11, 13, 20, 0.12) 68%, rgba(11, 13, 20, 0.82) 100%);
+  --inv-hub-warm:
+    radial-gradient(70% 55% at 50% 0%, rgba(243, 175, 101, 0.22), transparent 70%),
+    radial-gradient(60% 50% at 12% 100%, rgba(201, 152, 68, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(24, 15, 8, 0.6), rgba(11, 13, 20, 0.88));
+  /* timing */
+  --inv-reveal-ms: 640ms;
+  --inv-longpress-ms: 350ms;
+  /* layers */
+  --inv-z-world: 0; --inv-z-ring: 2; --inv-z-app: 10; --inv-z-refusal: 40; --inv-z-tip: 45; --inv-z-toast: 46; --inv-z-drag: 60; --inv-z-proto: 70;
+}
+
+/* ---------- base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--pk-slate-0);
+  color: var(--pk-text);
+  font-family: var(--pk-font-ui);
+  font-size: var(--inv-fs-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+}
+button, a { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { max-width: 100%; }
+h1, h2, h3, p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 8px; top: -64px; z-index: 100; padding: 8px 12px; background: var(--pk-amber); color: var(--pk-on-amber); font-weight: 800; }
+.skip:focus { top: 8px; }
+.inv-meta { font-size: var(--inv-fs-meta); color: var(--pk-text-dim); line-height: 1.4; }
+.inv-hint { font-size: var(--inv-fs-cap); color: var(--pk-text-dim); line-height: 1.45; }
+
+/* ---------- Component: Stage (container for responsive rules) ---------- */
+.stage { position: relative; width: 100%; flex: 1 1 auto; min-height: 0; container: stage / size; overflow: hidden; background: var(--pk-slate-0); }
+body.is-touch-preview { overflow: auto; display: grid; place-content: center; gap: 16px; padding: 24px; background: #07080c; }
+body.is-touch-preview .stage { flex: none; width: 844px; height: 390px; border-radius: 18px; outline: 1px solid #2a3247; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); }
+
+/* ---------- Component: Backdrop (real in-engine frame, or warm Guildhall vault) ---------- */
+.inv-backdrop { position: absolute; inset: 0; z-index: var(--inv-z-world); overflow: hidden; }
+.inv-backdrop > img { display: block; width: 100%; height: 100%; object-fit: cover; } /* decorative backdrop: cropping allowed */
+.inv-backdrop::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.inv-backdrop--raid::after { background: var(--inv-raid-dim); }
+.inv-backdrop--hub > img { filter: blur(3px) saturate(0.85) brightness(0.62); transform: scale(1.04); }
+.inv-backdrop--hub::after { background: var(--inv-hub-warm); }
+[data-journey="C"] .inv-backdrop--raid, [data-journey="C"] .inv-worldring { display: none; }
+[data-journey="A"] .inv-backdrop--hub, [data-journey="B"] .inv-backdrop--hub { display: none; }
+[data-journey="B"] .inv-worldring { display: none; }
+
+/* ---------- Component: ChannelRing (world-space copy above the coffer) ---------- */
+.inv-worldring { position: absolute; z-index: var(--inv-z-ring); left: 50%; top: 46%; transform: translate(-50%, -50%); --pk-size: 92px; pointer-events: none; }
+.inv-ring .pk-ring__prog { transition: stroke-dashoffset var(--inv-reveal-ms) linear; }
+.inv-ring.is-done { --pk-ring-color: var(--pk-gold); }
+.inv-ring .od-icon { --od-icon-size: 40%; color: var(--pk-gold); position: relative; }
+.inv-ring--head { --pk-size: 60px; }
+.inv-ring--head .od-icon { --od-icon-size: 24px; }
+
+/* ---------- app root & responsive tokens ---------- */
+.app { position: absolute; inset: 0; z-index: var(--inv-z-app); --pk-slot-size: var(--inv-slot); }
+.app .pk-slot--lg { --pk-slot: var(--inv-slot-lg); }
+@container stage (max-width: 1500px) {
+  .app, .inv-tip, .inv-refusal { --inv-col-chest: 344px; --inv-col-satchel: 468px; --inv-edge: 24px; --inv-slot: 56px; --inv-slot-lg: 80px; --inv-row-well: 48px; }
+}
+
+/* ============================================================
+   Panels built on .pk-panel (flush: the page owns the inner padding)
+   ============================================================ */
+.inv-col { --pk-pad: 0; display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
+.inv-head { flex: none; display: flex; align-items: center; gap: var(--pk-space-3); padding: var(--pk-space-4) var(--pk-space-5) var(--pk-space-2); }
+.inv-head .pk-title { font-size: 26px; }
+.inv-sec { margin: 0; }
+.inv-pad { padding: 0 var(--pk-space-5); }
+
+/* ---------- Component: ThreatCue (world awareness while the bag is open) ---------- */
+.raid { position: absolute; inset: 0; display: flex; align-items: stretch; gap: var(--pk-space-5); padding: var(--inv-edge); }
+.raid__mid { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.inv-threat { --pk-pad: 8px 16px; display: flex; align-items: center; gap: var(--pk-space-2); font-size: var(--inv-fs-meta); --od-icon-size: 18px; }
+.inv-threat .od-icon { color: var(--pk-coral); }
+.inv-threat b { color: #ffc0b3; font-weight: 800; }
+
+/* ---------- Component: ChestPanel ---------- */
+.chest { width: var(--inv-col-chest); flex: none; align-self: flex-start; }
+.chest__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.chest__status { display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-2); padding: var(--pk-space-1) var(--pk-space-5) var(--pk-space-2); font-size: var(--inv-fs-meta); color: var(--pk-text-dim); }
+.chest__status b { color: var(--pk-text); font-weight: 800; }
+.chest__status .pk-num { color: var(--pk-gold); }
+/* rarity sting: tier tag + ember burst (T4/T5 only) */
+.inv-sting { margin: 0 var(--pk-space-5) var(--pk-space-2); white-space: normal; align-self: flex-start; letter-spacing: 0.06em; }
+.inv-sting .pk-fx-embers { --pk-fx-color: var(--pk-tc); inset: -60% -10%; }
+.chest__list { flex: 1 1 auto; list-style: none; margin: 0; padding: var(--pk-space-1) var(--pk-space-4) var(--pk-space-2); display: grid; align-content: start; gap: 6px; }
+.chest__foot { flex: none; padding: var(--pk-space-3) var(--pk-space-5) var(--pk-space-5); display: grid; gap: var(--pk-space-2); }
+.inv-empty { padding: var(--pk-space-5); display: grid; gap: var(--pk-space-1); text-align: center; }
+.inv-empty b { font-family: var(--pk-font-display); font-size: 20px; color: var(--pk-gold); }
+
+/* Row slots: kit row variant sized by this page */
+.app .pk-slot--row { --pk-row-well: var(--inv-row-well); min-height: calc(var(--inv-row-well) + 16px); }
+.pk-slot--row .pk-slot__name { font-size: var(--inv-fs-body); }
+.pk-slot--row.is-selected .pk-slot__name, .pk-slot--row[aria-pressed="true"] .pk-slot__name { color: var(--pk-amber-hi); }
+/* reveal fx sized for rows (the default inset would splash across the whole row) */
+.pk-slot--row > .pk-fx-splash, .pk-slot--row > .pk-fx-embers { inset: auto; left: -18px; top: 50%; width: calc(var(--inv-row-well) * 1.9); height: calc(var(--inv-row-well) * 1.9); translate: 0 -50%; }
+.pk-fx-splash, .pk-fx-embers { --pk-fx-color: color-mix(in srgb, var(--pk-tc, var(--pk-gold)) 70%, transparent); }
+/* unsearched skeleton rows */
+.inv-skel { pointer-events: none; }
+.inv-skel .pk-slot__well { overflow: hidden; }
+.inv-skel__bar { display: block; height: 10px; width: 70%; background: rgba(244, 234, 214, 0.1); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.inv-skel__bar + .inv-skel__bar { width: 42%; margin-top: 8px; }
+
+/* ---------- Component: TakeAllGuard (inline, not a modal) ---------- */
+.inv-guard { --pk-pad: 12px 16px; display: grid; gap: var(--pk-space-2); }
+.inv-guard__title { display: flex; align-items: center; gap: var(--pk-space-2); font-weight: 800; color: #ffc0b3; --od-icon-size: 18px; }
+.inv-guard__title .od-icon { color: var(--pk-coral); }
+.inv-guard p { font-size: var(--inv-fs-meta); }
+.inv-guard__acts { display: flex; flex-wrap: wrap; gap: var(--pk-space-2); }
+
+/* ---------- Component: SatchelPanel / KitPanel ---------- */
+.satchel { width: var(--inv-col-satchel); flex: none; }
+[data-journey="B"] .satchel { margin-left: auto; }
+.satchel__head .inv-who { display: grid; gap: 0; min-width: 0; flex: 1 1 0; }
+.satchel__body { flex: 1 1 auto; min-height: 0; padding: var(--pk-space-3) var(--pk-space-5) var(--pk-space-4); display: grid; gap: var(--pk-space-5); align-content: start; }
+.pane { display: grid; gap: var(--pk-space-3); }
+.pane__head { display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-2); }
+.satchel__foot { flex: none; display: flex; align-items: center; gap: var(--pk-space-3); padding: var(--pk-space-3) var(--pk-space-5) var(--pk-space-5); }
+.inv-tabs { display: none; }
+.pk-btn .pk-key { margin-left: 4px; }
+
+/* ---------- Component: LoadoutDoll (1 weapon + 4 armour) ---------- */
+.loadout { display: flex; align-items: flex-end; gap: var(--pk-space-3); flex-wrap: wrap; }
+.loadout > .pk-slotcell:first-child { margin-right: var(--pk-space-2); }
+
+/* ---------- Component: BeltAndPocket ---------- */
+.beltsafe { display: flex; flex-wrap: wrap; gap: var(--pk-space-4) var(--pk-space-6); }
+.slotrow { display: flex; gap: var(--pk-space-2); }
+.pocket-note { display: flex; align-items: flex-start; gap: var(--pk-space-2); --od-icon-size: 16px; }
+.pocket-note .od-icon { color: var(--pk-teal); margin-top: 2px; }
+
+/* ---------- Component: PackGrid ---------- */
+.packgrid { display: grid; grid-template-columns: repeat(5, var(--pk-slot-size)); gap: var(--pk-space-2); }
+
+/* Empty-slot glyph (kit gap: the kit has no empty-slot glyph part) */
+.inv-ghost { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(180, 169, 149, 0.4); --od-icon-size: 42%; pointer-events: none; }
+.pk-slot.is-empty.is-open .inv-ghost { color: rgba(143, 240, 236, 0.55); }
+.pk-slot .pk-slot__lock .od-icon { --od-icon-size: 40%; }
+
+/* Drag feedback on kit slots */
+.pk-slot.inv-drop-ok { filter: brightness(1.18); }
+.pk-slot.inv-drop-no { --pk-frame: var(--pk-paint-coral); }
+
+/* ---------- Component: CarryMeter (built on .pk-bar) ---------- */
+.inv-carry { display: grid; gap: 6px; padding: var(--pk-space-1) var(--pk-space-5) var(--pk-space-2); }
+.inv-carry .pk-bar { --pk-bar-ghost: repeating-linear-gradient(115deg, rgba(255, 210, 154, 0.85) 0 4px, rgba(243, 175, 101, 0.35) 4px 8px); }
+.inv-carry[data-band="medium"] .pk-bar { --pk-bar-fill: linear-gradient(180deg, #fff7e6, var(--pk-text) 45%, #a89c84); }
+.inv-carry[data-band="heavy"] .pk-bar { --pk-bar-fill: linear-gradient(180deg, #ffe0b3, var(--pk-amber) 50%, var(--pk-amber-deep)); }
+.inv-carry .pk-bar__num small { font-weight: 700; color: var(--pk-amber); margin-left: 6px; }
+.pk-bar__well > .inv-tick { left: var(--x); right: auto; width: 2px; background: rgba(6, 7, 11, 0.95); transform: none; }
+.pk-bar__well > .inv-over { left: 83.333%; transform: none; background: repeating-linear-gradient(135deg, rgba(255, 116, 92, 0.35) 0 4px, transparent 4px 8px); }
+.inv-carry__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-3); flex-wrap: wrap; }
+.inv-band { display: inline-flex; align-items: center; gap: 6px; font-size: var(--inv-fs-meta); font-weight: 700; --od-icon-size: 16px; }
+.inv-carry[data-band="light"] .inv-band { color: var(--pk-emerald); }
+.inv-carry[data-band="medium"] .inv-band { color: var(--pk-text); }
+.inv-carry[data-band="heavy"] .inv-band { color: var(--pk-amber); }
+.inv-carry[data-band="over"] .inv-band { color: var(--pk-coral); }
+.inv-legend-bands { display: flex; gap: var(--pk-space-3); font-family: var(--pk-font-num); font-size: 12px; color: var(--pk-text-dim); }
+
+/* ---------- Component: DropZone ---------- */
+.dropzone { flex: 1 1 auto; display: flex; align-items: center; gap: var(--pk-space-2); min-height: 44px; padding: 0 var(--pk-space-3);
+  border: 2px dashed rgba(201, 152, 68, 0.45); background: rgba(6, 7, 11, 0.4); font-size: var(--inv-fs-meta); color: var(--pk-text-dim); --od-icon-size: 18px;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.dropzone.is-drop-ok { border-color: var(--pk-coral); color: #ffc0b3; background: rgba(255, 116, 92, 0.14); }
+
+/* ---------- Component: CompareCard (tooltip / touch sheet) on .pk-panel--raised ---------- */
+.inv-tip { position: absolute; z-index: var(--inv-z-tip); width: 340px; max-width: calc(100% - 16px); --pk-pad: 14px 18px 16px; display: grid; gap: 10px; pointer-events: none; }
+.inv-tip__head { display: flex; align-items: flex-start; gap: var(--pk-space-2); }
+.inv-tip__head > .pk-pip { margin-top: 6px; }
+.inv-tip__name { display: block; font-family: var(--pk-font-display); font-weight: 700; font-size: 23px; line-height: 1.1; letter-spacing: 0.02em; color: color-mix(in srgb, var(--pk-tc) 62%, white); text-shadow: 0 2px 0 var(--pk-ink); text-wrap: balance; }
+.inv-tip__tier { display: block; font-size: var(--inv-fs-meta); color: var(--pk-text-dim); }
+.inv-tip__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.inv-lifetag { display: inline-flex; align-items: center; gap: 6px; font-size: var(--inv-fs-meta); font-weight: 700; }
+.inv-lifetag.is-last { color: #ffc0b3; }
+.inv-tip table { width: 100%; border-collapse: collapse; font-size: var(--inv-fs-meta); }
+.inv-tip th { text-align: left; font-weight: 500; color: var(--pk-text-dim); padding: 2px 0; }
+.inv-tip td { text-align: right; font-family: var(--pk-font-num); font-weight: 700; padding: 2px 0 2px var(--pk-space-2); white-space: nowrap; }
+.inv-tip thead th { font-size: 12px; text-align: right; letter-spacing: 0.06em; text-transform: uppercase; }
+.inv-tip thead th:first-child { text-align: left; }
+.d-up { color: var(--pk-emerald); } .d-down { color: var(--pk-coral); } .d-eq { color: var(--pk-text-dim); }
+.inv-tip__vs, .inv-tip__use { font-size: var(--inv-fs-meta); color: var(--pk-text-dim); }
+.inv-tip__use { color: var(--pk-text); }
+.inv-tip__perks { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--inv-fs-meta); }
+.inv-tip__perks li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; }
+.inv-tip__perks li::before { content: ""; height: 3px; margin-top: 9px; background: color-mix(in srgb, var(--pk-tc) 70%, white); clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%); }
+.inv-tip__foot { display: flex; flex-wrap: wrap; gap: 4px var(--pk-space-4); font-size: var(--inv-fs-meta); --od-icon-size: 15px; }
+.inv-tip__foot > span { display: inline-flex; align-items: center; gap: 6px; }
+.inv-tip__foot .od-icon { color: var(--pk-text-dim); }
+.inv-tip__foot .after { color: var(--pk-amber); }
+.inv-tip__warn { display: flex; gap: 6px; align-items: flex-start; font-size: var(--inv-fs-meta); color: #ffc0b3; --od-icon-size: 15px; }
+.inv-tip__warn .od-icon { color: var(--pk-coral); margin-top: 3px; }
+.inv-tip__keys { font-size: 12px; color: var(--pk-text-dim); }
+.inv-tip--sheet { pointer-events: auto; left: 8px !important; right: 8px; bottom: 8px; top: auto !important; width: auto; max-width: none; max-height: calc(100% - 16px); overflow-y: auto; }
+.inv-tip__acts { display: flex; flex-wrap: wrap; gap: var(--pk-space-2); }
+.inv-tip__acts .pk-btn { min-height: 44px; }
+
+/* ---------- Component: RefusalTip (kit toast, pinned to the refused slot) ---------- */
+.inv-refusal { position: absolute; z-index: var(--inv-z-refusal); max-width: 300px; pointer-events: none; padding: 10px 16px 10px 12px; --od-icon-size: 20px; }
+.inv-refusal .pk-toast__icon { width: 24px; height: 24px; }
+.inv-refusal .pk-toast__title { font-size: var(--inv-fs-meta); line-height: 1.35; }
+
+/* ---------- Component: ActionToast ---------- */
+.inv-toast { position: absolute; z-index: var(--inv-z-toast); left: 50%; bottom: var(--pk-space-5); transform: translateX(-50%); width: max-content; max-width: min(520px, calc(100% - 32px)); align-items: center; }
+.inv-toast.pk-anim-slide { animation-name: inv-toast-in; }
+@keyframes inv-toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---------- Component: DragGhost (a kit slot following the pointer) ---------- */
+.inv-dragghost { position: fixed; left: 0; top: 0; z-index: var(--inv-z-drag); pointer-events: none; --pk-slot: 64px; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.6)); }
+.inv-dragghost { --pk-frame: var(--pk-paint-amber); }
+
+/* ============================================================
+   HUB LAYOUT (journey C — Vault & Kit)
+   ============================================================ */
+.hub { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) var(--inv-col-satchel); gap: var(--pk-space-4) var(--pk-space-5); padding: var(--pk-space-4) var(--inv-edge) var(--inv-edge); }
+/* Component: HubBar */
+.hubbar { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--pk-space-5); }
+.hubbar .pk-title { font-size: var(--pk-fs-title); }
+.hubbar__stats { margin-left: auto; display: flex; gap: var(--pk-space-6); }
+.hubbar__stats .od-stat { justify-items: end; }
+.hubbar__stats b { font-family: var(--pk-font-num); font-weight: 800; font-size: 20px; color: var(--pk-gold); text-shadow: var(--pk-text-halo); white-space: nowrap; }
+.hubbar__stats span { font-size: var(--inv-fs-cap); color: var(--pk-text-dim); text-shadow: var(--pk-text-halo); }
+/* Component: VaultPanel */
+.vault { min-height: 0; }
+.vault__head { display: flex; align-items: baseline; gap: var(--pk-space-3); flex-wrap: wrap; padding: var(--pk-space-4) var(--pk-space-5) var(--pk-space-2); }
+.vault__tabs { margin: 0 var(--pk-space-5); }
+.vault__grid { flex: 1 1 auto; padding: var(--pk-space-4) var(--pk-space-5); display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pk-slot-size), 1fr)); gap: var(--pk-space-3) var(--pk-space-2); align-content: start; justify-items: center; }
+.vault__grid.is-drop-ok { box-shadow: inset 0 0 0 2px rgba(65, 212, 209, 0.55), inset 0 0 40px rgba(65, 212, 209, 0.12); }
+.inv-legend { margin: 0; padding: var(--pk-space-3) var(--pk-space-5) var(--pk-space-5); display: flex; flex-wrap: wrap; gap: var(--pk-space-2) var(--pk-space-5); font-size: var(--inv-fs-cap); color: var(--pk-text-dim); }
+.inv-legend > div { display: flex; align-items: center; gap: var(--pk-space-2); }
+.inv-legend dt { display: flex; gap: 4px; align-items: center; }
+.inv-legend dd { margin: 0; }
+.inv-legend .pk-pip { --pk-pip-size: 12px; }
+.inv-legend .pk-slot__seal { position: relative; right: auto; top: auto; }
+.inv-legend .inv-notch { display: block; width: 18px; height: 4px; background: var(--pk-amber); box-shadow: 0 0 0 1.5px var(--pk-ink); }
+/* Component: GoldAtRisk */
+.inv-risk { --pk-pad: 12px 16px; margin: var(--pk-space-1) var(--pk-space-5) 0; display: grid; gap: 6px; }
+.inv-risk__main { display: flex; align-items: baseline; gap: var(--pk-space-3); flex-wrap: wrap; }
+.inv-risk__num { font-family: var(--pk-font-num); font-weight: 800; font-size: var(--inv-fs-big); color: var(--pk-gold); text-shadow: 0 2px 0 var(--pk-ink); white-space: nowrap; }
+.inv-risk__delta { font-family: var(--pk-font-num); font-weight: 700; font-size: var(--inv-fs-meta); white-space: nowrap; }
+.inv-risk__delta.up { color: var(--pk-coral); } .inv-risk__delta.down { color: var(--pk-emerald); }
+.inv-risk__split { display: flex; flex-wrap: wrap; gap: 2px var(--pk-space-4); font-size: var(--inv-fs-meta); color: var(--pk-text-dim); }
+.inv-risk__split .pk-num { color: var(--pk-text); font-weight: 700; }
+.inv-risk__warn { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--inv-fs-meta); color: #ffc0b3; --od-icon-size: 15px; }
+.inv-risk__warn li { display: flex; gap: 6px; align-items: flex-start; }
+.inv-risk__warn .od-icon { color: var(--pk-coral); margin-top: 3px; }
+.kit { min-height: 0; }
+
+/* ============================================================
+   COMPACT / TOUCH LANDSCAPE (844×390 and any short viewport)
+   ============================================================ */
+@container stage (max-height: 560px) {
+  .app, .inv-tip, .inv-refusal { --inv-slot: 48px; --inv-slot-lg: 56px; --inv-row-well: 44px; --inv-edge: 8px; }
+  /* scale tier chamfers + corner parts down for the 48 px slot */
+  .app .pk-slot[data-tier="2"] { --pk-cut-a: 10px; }
+  .app .pk-slot[data-tier="3"] { --pk-cut-a: 10px; --pk-cut-b: 10px; }
+  .app .pk-slot[data-tier="4"], .app .pk-slot[data-tier="5"] { --pk-cut-a: 10px; --pk-cut-b: 10px; --pk-cut-c: 10px; --pk-cut-d: 10px; }
+  .app .pk-slot:not(.pk-slot--row) .pk-slot__pip { --pk-pip-size: 11px; left: 4px; top: 4px; }
+  .app .pk-slot:not(.pk-slot--row) .pk-slot__seal { width: 12px; height: 12px; right: 4px; top: 4px; }
+  .app .pk-slot:not(.pk-slot--row) .pk-slot__lives { left: 4px; bottom: 4px; gap: 2px; }
+  .app .pk-slot:not(.pk-slot--row) .pk-slot__lives > i { width: 5px; height: 5px; }
+  .app .pk-slot--row { min-height: 52px; padding: 4px 10px 4px 4px; gap: var(--pk-space-2); }
+  .pk-slot--row .pk-slot__name { font-size: 14px; line-height: 1.2; }
+  .pk-slot--row .pk-slot__value { font-size: 12px; }
+  .raid { gap: var(--pk-space-2); padding: 44px var(--pk-space-2) var(--pk-space-2); }
+  .raid__mid { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); }
+  .inv-threat { --pk-pad: 4px 12px; font-size: var(--inv-fs-cap); }
+  .inv-worldring { display: none; }
+  .chest { width: 44%; align-self: stretch; }
+  .satchel { width: auto; flex: 1 1 0; }
+  [data-journey="B"] .satchel { width: 100%; }
+  .inv-head { padding: var(--pk-space-2) var(--pk-space-3) 2px; gap: var(--pk-space-2); }
+  .inv-head .pk-title { font-size: 18px; }
+  .inv-head .inv-meta { display: none; }
+  .inv-ring--head { --pk-size: 40px; }
+  .inv-ring--head .od-icon { --od-icon-size: 16px; }
+  .chest__status { padding: 0 var(--pk-space-3) 2px; font-size: var(--inv-fs-cap); }
+  .inv-sting { margin: 0 var(--pk-space-3) 4px; }
+  .chest__list { padding: 2px var(--pk-space-2); gap: 4px; }
+  .chest__foot { padding: var(--pk-space-2) var(--pk-space-3) var(--pk-space-3); }
+  .chest__foot .inv-hint { display: none; }
+  .chest__foot .pk-btn { min-height: 44px; }
+  .satchel__head .pk-frame { --pk-size: 36px; --pk-fw: 3px; }
+  .satchel__head .pk-btn .pk-key { display: none; }
+  .inv-carry { padding: 0 var(--pk-space-3) 2px; gap: 2px; }
+  .inv-carry .pk-bar { --pk-bar-h: 8px; --pk-bar-slant: 6px; }
+  .inv-legend-bands { display: none; }
+  .inv-tabs { display: flex; margin: 0 var(--pk-space-3); }
+  .inv-tabs .pk-tab { flex: 1 1 0; justify-content: center; padding: 0 8px; font-size: 13px; }
+  .satchel__body { padding: var(--pk-space-2) var(--pk-space-3); gap: var(--pk-space-2); }
+  .satchel__body > .pane:not(.is-active) { display: none; }
+  .loadout { gap: var(--pk-space-2); }
+  .packgrid { gap: 6px; }
+  .beltsafe { gap: var(--pk-space-2) var(--pk-space-4); }
+  .satchel__foot { display: none; } /* touch drops via the long-press sheet */
+  .kit .satchel__head { display: none; }
+  .hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--pk-space-2); padding: var(--pk-space-2); }
+  .hubbar { gap: var(--pk-space-3); }
+  .hubbar .pk-title { font-size: 20px; }
+  .hubbar__stats { gap: var(--pk-space-4); }
+  .hubbar__stats b { font-size: 15px; }
+  .hubbar .pk-btn { min-height: 44px; }
+  .vault__head, .inv-legend { display: none; }
+  .vault__tabs { margin: var(--pk-space-2) var(--pk-space-2) 0; }
+  .vault__tabs .pk-tab { padding: 0 10px; font-size: 12px; }
+  .vault__grid { padding: var(--pk-space-2); gap: 6px 4px; }
+  .inv-risk { --pk-pad: 6px 10px; margin: 0 var(--pk-space-3); gap: 2px; }
+  .inv-risk__split, .inv-risk__note { display: none; }
+  .inv-risk__num { font-size: 20px; }
+  .inv-risk__warn { font-size: 12px; }
+  .inv-tip { --pk-pad: 10px 14px; gap: 6px; }
+  .inv-tip__name { font-size: 19px; }
+}
+
+/* ---------- Component: PrototypeRail (presenter chrome — NOT game UI) ---------- */
+.proto { flex: none; z-index: var(--inv-z-proto); font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 12px; color: #cfcfd6;
+  background: #18181c; border-top: 1px dashed #6b6b75; padding: 6px 12px; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px 12px; overflow-x: auto; white-space: nowrap; }
+body.is-touch-preview .proto { border: 1px dashed #6b6b75; border-radius: 4px; flex-wrap: wrap; white-space: normal; max-width: 844px; }
+.proto__tag { text-transform: uppercase; letter-spacing: 0.08em; color: #9a9aa5; }
+.proto__grp { display: flex; gap: 2px; }
+.proto button, .proto a { font-family: inherit; font-size: 12px; color: #e6e6ea; background: #2b2b31; border: 1px solid #45454e; border-radius: 3px; min-height: 32px; padding: 0 8px; display: inline-flex; align-items: center; text-decoration: none; }
+.proto button[aria-pressed="true"] { background: #e6e6ea; color: #16161a; }
+.proto :focus-visible { outline: 2px solid #e6e6ea; outline-offset: 2px; }
+.proto__steps { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0; padding: 0; list-style: none; color: #9a9aa5; }
+.proto__steps li { display: inline-flex; align-items: center; gap: 4px; }
+.proto__steps li.done { color: #c9f3e4; }
+.proto__steps .od-icon { --od-icon-size: 12px; }
+.proto.is-collapsed > :not(.proto__toggle) { display: none; }
+
+/* page-owned motion, gated like the kit's */
+@media (prefers-reduced-motion: no-preference) {
+  .inv-skel .pk-slot__well::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(244, 234, 214, 0.12) 50%, transparent 70%) 0 0 / 300% 100%; animation: inv-shimmer 1.4s linear infinite; }
+  .inv-threat .od-icon { animation: inv-nudge 1.2s ease-in-out infinite; }
+  .inv-tip:not(.inv-tip--sheet) { animation: inv-tip-in var(--pk-dur-fast) var(--pk-ease-out); }
+  .inv-tip--sheet { animation: inv-sheet-in var(--pk-dur-med) var(--pk-ease-out); }
+}
+@keyframes inv-shimmer { to { background-position: -300% 0; } }
+@keyframes inv-nudge { 50% { transform: translate(2px, -2px); } }
+@keyframes inv-tip-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes inv-sheet-in { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) {
+  .inv-ring .pk-ring__prog { transition: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#app">Skip to inventory</a>
+
+<!-- Component: Stage -->
+<div class="stage" id="stage" data-journey="A">
+  <!-- Component: Backdrop — the live raid frame behind the satchel, or the warm Guildhall vault -->
+  <div class="inv-backdrop inv-backdrop--raid" aria-hidden="true">
+    <img id="raidFrame" src="../../context/style/raid-clean-chest-1920.jpg" width="1920" height="1080" alt="">
+  </div>
+  <div class="inv-backdrop inv-backdrop--hub" aria-hidden="true">
+    <img src="../../assets/bg/guildhall.webp" width="1600" height="900" alt="">
+  </div>
+  <!-- Component: ChannelRing (world-space copy over the coffer; same faceted ring as the HUD) -->
+  <div class="pk-ring pk-ring--extract inv-ring inv-worldring" data-search-ring aria-hidden="true">
+    <svg class="pk-ring__svg" viewBox="0 0 100 100">
+      <polygon class="pk-ring__disc" points="50,14 68,18.82 81.18,32 86,50 81.18,68 68,81.18 50,86 32,81.18 18.82,68 14,50 18.82,32 32,18.82"/>
+      <polygon class="pk-ring__ink" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63"/>
+      <polygon class="pk-ring__bronze" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63"/>
+      <polygon class="pk-ring__facets" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63" pathLength="12"/>
+      <polygon class="pk-ring__rim" points="50,3 73.5,9.3 90.7,26.5 97,50 90.7,73.5 73.5,90.7 50,97 26.5,90.7 9.3,73.5 3,50 9.3,26.5 26.5,9.3"/>
+      <polygon class="pk-ring__seam" points="50,13 68.5,17.96 82.04,31.5 87,50 82.04,68.5 68.5,82.04 50,87 31.5,82.04 17.96,68.5 13,50 17.96,31.5 31.5,17.96"/>
+      <polygon class="pk-ring__prog" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63" pathLength="100"/>
+    </svg>
+    <span class="pk-ring__center"><span class="pk-ring__time" id="worldRingTime">0/6</span><span class="pk-ring__unit">found</span></span>
+    <span class="pk-ring__label pk-tag pk-tag--extracted" id="worldRingLabel">Searching</span>
+  </div>
+
+  <main class="app" id="app" tabindex="-1"></main>
+
+  <div class="inv-tip pk-panel pk-panel--raised" id="tip" role="tooltip" hidden></div>
+  <div class="inv-refusal pk-toast pk-toast--refusal" id="refusal" role="alert" hidden></div>
+  <div class="inv-toast pk-toast pk-toast--info" id="toast" role="status" hidden></div>
+</div>
+
+<!-- Component: PrototypeRail — presenter controls, visually separate from the game UI -->
+<aside class="proto" id="proto" aria-label="Prototype controls"></aside>
+<div class="sr-only" id="live" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================================================
+   Data
+   ============================================================ */
+const CAP = 30;          // kg carry limit (GDD)
+const SCALE = 36;        // carry track length in kg (30 + overweight zone)
+const PACK_N = 20;       // 5 × 4 pack
+const VAULT_CAP = 100;   // Vault level II, matches the lobby (GDD: 60 → 100 → 150 → 220)
+const ASSET = '../../assets/';
+// Painted HUD / lobby siblings (../hud, ../lobby) don't exist yet, so these point at the v1 screens.
+// Swap to '../hud/index.html?step=play' and '../lobby/index.html' once the painted versions ship.
+const CLOSE_HREF = '../../hud/index.html?step=play';
+const BACK_HREF = '../../lobby/index.html';
+const LAUNCHER_HREF = '../../index.html';
+const FRAME_DESK = '../../context/style/raid-clean-chest-1920.jpg';
+const FRAME_TOUCH = '../../context/style/raid-clean-chest-844.jpg';
+const REVEAL_MS = 640;
+const LONGPRESS_MS = 350;
+const TIERS = { 1: 'Common', 2: 'Uncommon', 3: 'Magic', 4: 'Rare', 5: 'Mythic' };
+const SLOT_LABEL = { weapon: 'Weapon', helmet: 'Helmet', chest: 'Chest-piece', gloves: 'Gloves', boots: 'Boots' };
+const KIND_LABEL = { weapon: 'Weapon', helmet: 'Helmet', chest: 'Chest-piece', gloves: 'Gloves', boots: 'Boots', consumable: 'Belt supply', valuable: 'Valuable' };
+const GEAR = new Set(['weapon', 'helmet', 'chest', 'gloves', 'boots']);
+const STAT_DIR = { 'Power': 1, 'Attack speed': 1, 'Reach (m)': 1, 'Armour': 1, 'Bulk': -1 };
+const HERO_CLASS = 'Swordmaster';
+
+// Sample data: names, stats and values are placeholders for the prototype.
+const DEFS = {
+  longsword:  { name: 'Charter Longsword', icon: 'sword', tier: 1, kind: 'weapon', cls: 'Swordmaster', w: 3.6, v: 180, lives: 3, stats: { 'Power': 41, 'Attack speed': 1.0, 'Reach (m)': 2.4 }, perks: [] },
+  riftblade:  { name: 'Rift-forged Greatsword', icon: 'sword', tier: 5, kind: 'weapon', cls: 'Swordmaster', w: 7.2, v: 2400, lives: 4, stats: { 'Power': 64, 'Attack speed': 0.92, 'Reach (m)': 2.9 }, perks: ['Tidecleave: every third heavy swing sends out a Rift wave', 'Lifedrinker: heal 4% of damage dealt'] },
+  arming:     { name: 'Arming Sword', icon: 'sword', tier: 1, kind: 'weapon', cls: 'Swordmaster', w: 3.1, v: 150, lives: 3, stats: { 'Power': 38, 'Attack speed': 1.08, 'Reach (m)': 2.2 }, perks: [] },
+  shortbow:   { name: "Delver's Shortbow", icon: 'bow', tier: 1, kind: 'weapon', cls: 'Ranger', w: 1.8, v: 160, lives: 3, stats: { 'Power': 33, 'Attack speed': 1.2, 'Reach (m)': 14 }, perks: [] },
+  lampstaff:  { name: 'Lampwood Staff', icon: 'staff', tier: 1, kind: 'weapon', cls: 'Mage', w: 2.4, v: 170, lives: 3, stats: { 'Power': 36, 'Attack speed': 0.9, 'Reach (m)': 11 }, perks: [] },
+  pothelm:    { name: 'Pot Helm', icon: 'helm', tier: 1, kind: 'helmet', w: 1.8, v: 90, lives: 3, stats: { 'Armour': 8, 'Bulk': 1 }, perks: [] },
+  hood:       { name: "Hunter's Hood", icon: 'hood', tier: 2, kind: 'helmet', w: 0.6, v: 240, lives: 3, stats: { 'Armour': 6, 'Bulk': 0 }, perks: ['Keen ear: footsteps show from 20% further away'] },
+  hauberk:    { name: 'Scale Hauberk', icon: 'tunic', tier: 1, kind: 'chest', w: 5.2, v: 210, lives: 3, stats: { 'Armour': 22, 'Bulk': 3 }, perks: [] },
+  cuirass:    { name: "Warden's Cuirass", icon: 'cuirass', tier: 3, kind: 'chest', w: 9.5, v: 620, lives: 3, stats: { 'Armour': 38, 'Bulk': 4 }, perks: ['Bulwark: take 8% less damage from behind'] },
+  tidegloves: { name: 'Tidecaller Gloves', icon: 'gloves', tier: 4, kind: 'gloves', w: 1.1, v: 1180, lives: 4, stats: { 'Armour': 9, 'Bulk': 0 }, perks: ['Riptide: +6% attack speed for 3 s after a dodge roll'] },
+  ironhide:   { name: 'Ironhide Gloves', icon: 'gloves', tier: 1, kind: 'gloves', w: 0.9, v: 90, lives: 3, stats: { 'Armour': 5, 'Bulk': 1 }, perks: [] },
+  tideboots:  { name: 'Tidewalker Boots', icon: 'boots', tier: 2, kind: 'boots', w: 1.4, v: 310, lives: 3, stats: { 'Armour': 7, 'Bulk': 1 }, perks: ['Out of combat: +4% move speed'] },
+  potion:     { name: 'Healing Potion', icon: 'potion', tier: 1, kind: 'consumable', w: 0.3, v: 25, stack: 5, use: 'Restores 350 HP over 5 s. Drinking is a channel; taking a hit interrupts it.' },
+  flare:      { name: 'Vision Flare', icon: 'crate', tier: 1, kind: 'consumable', w: 0.3, v: 40, stack: 3, use: 'Lights a 12 m circle for 20 s and reveals hidden raiders.' },
+  chalice:    { name: 'Silver Chalice', icon: 'chalice', tier: 1, kind: 'valuable', w: 1.2, v: 140, stack: 2, use: 'Trade good. Sells at the Trade Post.' },
+  seal:       { name: 'Gilded Seal', icon: 'seal', tier: 2, kind: 'valuable', w: 0.4, v: 260, use: 'Trade good. Sells at the Trade Post.' },
+  gem:        { name: 'Marrow Shard', icon: 'gem', tier: 1, kind: 'valuable', w: 0.2, v: 60, stack: 10, use: 'Crafting material for stash upgrades.' },
+  band:       { name: 'Hale Band', icon: 'ring', tier: 2, kind: 'valuable', w: 0.1, v: 320, use: 'Trade good. Small and light: a good Safe Pocket pick.' },
+  pendant:    { name: 'Hale Pendant', icon: 'necklace', tier: 2, kind: 'valuable', w: 0.2, v: 380, use: 'Trade good.' },
+  key:        { name: 'Drowned Vault Key', icon: 'key', tier: 3, kind: 'valuable', w: 0.1, v: 540, use: 'Opens one sealed coffer in the Sunken Vault.' },
+  relic:      { name: 'Tide Relic', icon: 'relic', tier: 4, kind: 'valuable', w: 0.8, v: 1450, use: 'Rare trade good. Wanted by the Scout Roost.' },
+};
+
+let uidN = 0;
+function make(def, o = {}) {
+  const d = DEFS[def];
+  return { uid: ++uidN, def, qty: o.qty || 1, lives: d.lives ? (o.lives ?? d.lives) : 0, ext: !!o.ext, isNew: !!o.isNew };
+}
+const freshChest = () => [make('chalice'), make('potion', { qty: 2 }), make('cuirass'), make('seal'), make('tidegloves'), make('riftblade')];
+
+/* Raid model (journeys A + B share it, so loot taken in A shows up in B) */
+const R = {
+  equip: { weapon: make('longsword', { ext: true }), helmet: make('pothelm', { lives: 2, ext: true }), chest: make('hauberk', { ext: true }), gloves: null, boots: null },
+  belt: [make('potion', { qty: 2, ext: true }), make('flare', { ext: true }), null, null],
+  safe: [null, null, null], safeOpen: 1,
+  pack: Object.assign(new Array(PACK_N).fill(null), { 0: make('band', { ext: true }), 1: make('gem', { qty: 2, ext: true }), 2: make('key') }),
+  chest: freshChest(),
+  revealed: 0,
+};
+/* Hub model (journey C) */
+const H = {
+  equip: { weapon: make('longsword', { ext: true }), helmet: make('pothelm', { lives: 1, ext: true }), chest: make('hauberk', { ext: true }), gloves: null, boots: null },
+  belt: [make('potion', { qty: 2, ext: true }), make('flare', { ext: true }), null, null],
+  safe: [null, null, null], safeOpen: 1,
+  pack: new Array(PACK_N).fill(null),
+  vault: [
+    make('tideboots', { ext: true, isNew: true }), make('relic', { ext: true, isNew: true }), make('key', { ext: true, isNew: true }), make('hood', { lives: 2, ext: true, isNew: true }),
+    make('potion', { qty: 5, ext: true }), make('flare', { qty: 2, ext: true }), make('arming', { ext: true }), make('cuirass', { lives: 2, ext: true }),
+    make('ironhide', { lives: 1, ext: true }), make('shortbow', { ext: true }), make('lampstaff', { ext: true }), make('gem', { qty: 4, ext: true }),
+    make('pendant', { ext: true }), make('band', { ext: true }), make('seal', { ext: false }), make('chalice', { qty: 2, ext: true }),
+  ],
+};
+
+/* UI state */
+const U = {
+  journey: 'A', sel: null, guard: null, flash: null, sting: null, sheet: null, tab: 'gear', filter: 'all',
+  touch: false, searching: false, lastDrop: null, riskDelta: 0, protoOpen: true,
+  done: new Set(),
+};
+const M = () => (U.journey === 'C' ? H : R);
+
+/* ============================================================
+   Helpers
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const stage = $('#stage'), app = $('#app'), tip = $('#tip'), refusalEl = $('#refusal'), toastEl = $('#toast'), live = $('#live'), proto = $('#proto');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kg = (n) => (Math.round(n * 10) / 10).toFixed(1);
+const gold = (n) => `${Math.round(n).toLocaleString('en-US')} g`;
+const announce = (m) => { live.textContent = ''; requestAnimationFrame(() => { live.textContent = m; }); };
+const classOk = (d) => d.kind !== 'weapon' || d.cls === HERO_CLASS;
+const classMsg = (d) => `${d.name} is a ${d.cls} weapon. A Swordmaster can't wield it.`;
+const isTouchView = () => document.body.classList.contains('is-touch-preview');
+
+/* Icon family: one 24px line set, 1.6 stroke, round caps */
+const ICONS = {
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  drop: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  sort: '<path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/>',
+  warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>',
+  hand: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-2.6 0-4.2-1.4-5.6-3.6L4 13.6a1.5 1.5 0 0 1 2.4-1.8L8 13.5"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.1"/>',
+  weight: '<path d="M7 9h10l3 11H4z"/><circle cx="12" cy="6" r="2.4"/>',
+  coin: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>',
+  chestI: '<rect x="3" y="10" width="18" height="10" rx="1"/><path d="M3 10a9 5 0 0 1 18 0M12 13v3"/>',
+  threat: '<path d="M7 15l5-5 5 5M7 10l5-5 5 5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  circle: '<circle cx="12" cy="12" r="7"/>',
+  pocket: '<path d="M5 5h14v7a7 7 0 0 1-14 0z"/><path d="M9 9h6"/>',
+  dot: '<circle cx="12" cy="12" r="1.5"/>',
+  weapon: '<path d="M5 19L17 7M14 4h6v6M7 13l4 4M5 21l-2-2"/>',
+  helmet: '<path d="M5 16a7 7 0 0 1 14 0v3H5z"/><path d="M10 19v-4h4v4"/>',
+  chest: '<path d="M8 4h8l3 4v12H5V8z"/><path d="M12 8v12M8 4l4 4 4-4"/>',
+  gloves: '<path d="M7 21v-7L5 10V7h2v3M7 10V4h2.2v6M9.2 9V3h2.3v6M11.5 9V4h2.3v6l2.3-2 2 1.2-4.3 6V21"/>',
+  boots: '<path d="M8 3h5v10l6 3v4H5v-3l3-1.5z"/>',
+  vial: '<path d="M10 3h4M10.5 3v5L6 18a2 2 0 0 0 2 3h8a2 2 0 0 0 2-3l-4.5-10V3"/>',
+};
+function icon(name, extra = '') {
+  return `<svg class="od-icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`;
+}
+/* Rarity pip — the kit's .pk-pip; shape + colour come from data-tier (● ▲ ◆ ⬢ ★) */
+const pip = (t, cls = '') => `<span class="pk-pip ${cls}" data-tier="${t}" aria-hidden="true"></span>`;
+function bandGlyph(n) {
+  const bars = [0, 1, 2, 3].map((i) => `<rect x="${3 + i * 5}" y="${16 - i * 4}" width="3.4" height="${5 + i * 4}" rx="0.6" ${i < n ? 'fill="currentColor"' : 'fill="none"'} stroke="currentColor" stroke-width="1.2"/>`).join('');
+  return `<svg class="od-icon" viewBox="0 0 24 24" aria-hidden="true">${bars}</svg>`;
+}
+
+/* ============================================================
+   Model operations (unchanged from v1)
+   ============================================================ */
+function get(loc) {
+  const [z, k] = loc.split(':');
+  const m = M();
+  if (z === 'equip') return m.equip[k] || null;
+  if (!m[z] || k === 'new') return null;
+  return m[z][+k] || null;
+}
+function set(loc, it) {
+  const [z, k] = loc.split(':');
+  const m = M();
+  if (z === 'equip') { m.equip[k] = it; return; }
+  if (z === 'vault' && k === 'new') { if (it) m.vault.push(it); return; }
+  m[z][+k] = it;
+}
+function tidy() { if (H.vault) H.vault = H.vault.filter(Boolean); }
+const allCarried = (m) => [...Object.values(m.equip), ...m.belt, ...m.safe, ...m.pack].filter(Boolean);
+const itemW = (it) => DEFS[it.def].w * it.qty;
+const itemV = (it) => DEFS[it.def].v * it.qty;
+const weight = () => allCarried(M()).reduce((s, it) => s + itemW(it), 0);
+function band(w) {
+  if (w > CAP) return { key: 'over', n: 4, label: 'Overweight · 70% speed, no dodge roll' };
+  if (w > 24) return { key: 'heavy', n: 3, label: 'Heavy · 84% speed' };
+  if (w > 15) return { key: 'medium', n: 2, label: 'Medium · 92% speed' };
+  return { key: 'light', n: 1, label: 'Light · 100% speed' };
+}
+function risk() {
+  const m = H;
+  const worn = Object.values(m.equip).filter(Boolean).reduce((s, it) => s + itemV(it), 0);
+  const belt = m.belt.filter(Boolean).reduce((s, it) => s + itemV(it), 0);
+  const pack = m.pack.filter(Boolean).reduce((s, it) => s + itemV(it), 0);
+  const kept = m.safe.filter(Boolean).reduce((s, it) => s + itemV(it), 0);
+  return { total: worn + belt + pack, worn, belt, pack, kept };
+}
+
+function canPlace(it, to) {
+  const [z, k] = to.split(':');
+  const d = DEFS[it.def];
+  const m = M();
+  if (z === 'safe') {
+    if (+k >= m.safeOpen) return 'This pocket slot is locked. Unlock it at the Ward Shrine.';
+    if (GEAR.has(d.kind)) return "Weapons and armour can't go in the Safe Pocket";
+    return true;
+  }
+  if (z === 'belt') return d.kind === 'consumable' ? true : 'Only belt supplies fit the Tactical Belt: potions, stims, flares, smoke';
+  if (z === 'equip') {
+    if (d.kind !== k) return `${d.name} doesn't fit the ${SLOT_LABEL[k]} slot`;
+    if (!classOk(d)) return classMsg(d);
+    return true;
+  }
+  if (z === 'chest') return U.journey === 'A' ? true : 'The coffer is out of reach';
+  if (z === 'pack') return +k < PACK_N ? true : 'Pack is full';
+  if (z === 'vault') return U.journey === 'C' ? true : 'The vault is back in the Sanctuary';
+  return 'That item can’t go there';
+}
+
+function stackDest(z, n, it) {
+  const d = DEFS[it.def];
+  if ((d.stack || 1) > 1) {
+    for (let i = 0; i < n; i++) { const b = M()[z][i]; if (b && b.def === it.def && b.qty + it.qty <= d.stack) return `${z}:${i}`; }
+  }
+  for (let i = 0; i < n; i++) if (!M()[z][i]) return `${z}:${i}`;
+  return null;
+}
+const beltDest = (it) => stackDest('belt', 4, it);
+const packDest = (it) => stackDest('pack', PACK_N, it);
+function safeDest() { const m = M(); for (let i = 0; i < m.safeOpen; i++) if (!m.safe[i]) return `safe:${i}`; return null; }
+
+/* Where does a quick-move (shift/right-click, tap) send this item? */
+function autoDest(it, zone) {
+  const d = DEFS[it.def];
+  const gear = GEAR.has(d.kind);
+  const ok = (to) => ({ to }), err = (e) => ({ err: e });
+  if (U.journey === 'C' && zone !== 'vault') return ok('vault:new');
+  if (zone === 'chest') {
+    if (gear && !M().equip[d.kind] && classOk(d)) return ok(`equip:${d.kind}`);
+    if (d.kind === 'consumable') { const b = beltDest(it); if (b) return ok(b); }
+    const p = packDest(it); return p ? ok(p) : err('Your pack is full. Drop something or use the Safe Pocket.');
+  }
+  if (zone === 'vault' || zone === 'pack') {
+    if (gear) return classOk(d) ? ok(`equip:${d.kind}`) : err(classMsg(d));
+    if (d.kind === 'consumable') { const b = beltDest(it); if (b) return ok(b); if (zone === 'pack') return err('Tactical Belt is full'); }
+    if (zone === 'pack') { const s = safeDest(); return s ? ok(s) : err('Safe Pocket is full. Unlock more slots at the Ward Shrine.'); }
+    const p = packDest(it); return p ? ok(p) : err('Pack is full');
+  }
+  const p = packDest(it); return p ? ok(p) : err('Pack is full');
+}
+
+/* place(): mutate the model only; returns true or a refusal reason */
+function place(from, to) {
+  if (from === to) return true;
+  const a = get(from);
+  if (!a) return true;
+  if (to.startsWith('vault')) { if (from.startsWith('vault')) return true; to = 'vault:new'; }
+  const r = canPlace(a, to);
+  if (r !== true) return r;
+  const b = to === 'vault:new' ? null : get(to);
+  if (b) {
+    const d = DEFS[a.def];
+    if (b.def === a.def && (d.stack || 1) > 1) {
+      const room = d.stack - b.qty;
+      if (room <= 0) return `That stack is full (${d.stack} max)`;
+      const n = Math.min(room, a.qty); b.qty += n; a.qty -= n;
+      if (a.qty <= 0) set(from, null);
+    } else {
+      const r2 = canPlace(b, from);
+      if (r2 !== true) return `Can't swap: ${r2}`;
+      set(to, a); set(from, b);
+    }
+  } else { set(to, a); set(from, null); }
+  tidy();
+  return true;
+}
+
+function move(from, to) {
+  const it = get(from);
+  const wasOver = weight() > CAP;
+  const riskBefore = U.journey === 'C' ? risk().total : 0;
+  const r = place(from, to);
+  U.sel = null;
+  if (r === true) {
+    const fz = from.split(':')[0], tz = to.split(':')[0];
+    if (fz === 'belt' && tz === 'belt') U.done.add('beltswap');
+    if (tz === 'safe' && it && DEFS[it.def].kind === 'valuable') U.done.add('safe');
+    if (U.journey === 'C') {
+      if (tz === 'equip') U.done.add('equip');
+      U.riskDelta = risk().total - riskBefore;
+      if (U.riskDelta) U.done.add('risk');
+    }
+    render();
+    if (!wasOver && weight() > CAP) toast('Overweight: 70% move speed and no dodge roll until you shed weight.', null, null, 'warn');
+    if (it) announce(`${DEFS[it.def].name} moved to ${zoneName(to)}.`);
+    return true;
+  }
+  render();
+  refuse(to.startsWith('vault') ? from : to, r);
+  return false;
+}
+function zoneName(loc) {
+  const [z, k] = loc.split(':');
+  return { pack: 'the pack', belt: 'the Tactical Belt', safe: 'the Safe Pocket', chest: 'the coffer', vault: 'the vault', equip: `the ${SLOT_LABEL[k]} slot` }[z] || z;
+}
+function quickMove(loc) {
+  const it = get(loc);
+  if (!it) return;
+  const res = autoDest(it, loc.split(':')[0]);
+  if (res.err) { refuse(loc, res.err); return; }
+  if (move(loc, res.to)) { U.done.add('quick'); renderRail(); }
+}
+function dropItem(loc) {
+  const it = get(loc);
+  if (!it || U.journey === 'C') return;
+  set(loc, null);
+  U.lastDrop = { it, loc };
+  U.sel = null;
+  U.done.add('drop');
+  render();
+  toast(`Dropped ${DEFS[it.def].name} on the floor beside you.`, 'Undo', 'undo-drop');
+}
+
+/* ============================================================
+   Search (shared faceted channel ring + rarity reveal)
+   ============================================================ */
+let searchT = null;
+function startSearch() {
+  clearInterval(searchT);
+  R.revealed = 0; U.searching = true; U.sting = null; U.guard = null;
+  if (U.journey === 'A') render();
+  syncRings();
+  searchT = setInterval(() => {
+    R.revealed++;
+    const it = R.chest[R.revealed - 1];
+    if (it) { U.flash = it.uid; if (DEFS[it.def].tier >= 4) U.sting = it.uid; }
+    if (R.revealed >= R.chest.length) { clearInterval(searchT); U.searching = false; U.done.add('search'); renderRail(); }
+    if (U.journey === 'A') renderChestBody();
+    syncRings();
+  }, REVEAL_MS);
+}
+function syncRings() {
+  const n = R.chest.length;
+  const p = n ? Math.min(1, R.revealed / n) : 1;
+  const done = !U.searching && p >= 1;
+  $$('[data-search-ring]').forEach((r) => { r.style.setProperty('--p', p.toFixed(3)); r.classList.toggle('is-done', done); });
+  const t = $('#worldRingTime'), l = $('#worldRingLabel');
+  if (t) t.textContent = `${Math.min(R.revealed, n)}/${n}`;
+  if (l) l.textContent = done ? 'Searched' : 'Searching';
+}
+
+/* ============================================================
+   Templates
+   ============================================================ */
+function livesHTML(it, cls = 'pk-slot__lives') {
+  const max = DEFS[it.def].lives;
+  let s = '';
+  for (let i = 0; i < max; i++) s += `<i${i >= it.lives ? ' class="is-lost"' : ''}></i>`;
+  return `<span class="pk-lives ${cls}${it.lives === 1 ? ' pk-lives--last' : ''}" aria-hidden="true">${s}</span>`;
+}
+function ariaFor(it) {
+  const d = DEFS[it.def];
+  return `${d.name}, ${TIERS[d.tier]} tier ${d.tier}, ${KIND_LABEL[d.kind]}${d.lives ? `, ${it.lives} of ${d.lives} lives` : ''}${it.qty > 1 ? `, stack of ${it.qty}` : ''}${it.ext ? ', extracted' : (U.journey === 'C' ? ', not extracted' : '')}${it.isNew ? ', new' : ''}`;
+}
+const RING_SVG = `<svg class="pk-ring__svg" viewBox="0 0 100 100" aria-hidden="true">
+  <polygon class="pk-ring__disc" points="50,14 68,18.82 81.18,32 86,50 81.18,68 68,81.18 50,86 32,81.18 18.82,68 14,50 18.82,32 32,18.82"/>
+  <polygon class="pk-ring__ink" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63"/>
+  <polygon class="pk-ring__bronze" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63"/>
+  <polygon class="pk-ring__facets" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63" pathLength="12"/>
+  <polygon class="pk-ring__rim" points="50,3 73.5,9.3 90.7,26.5 97,50 90.7,73.5 73.5,90.7 50,97 26.5,90.7 9.3,73.5 3,50 9.3,26.5 26.5,9.3"/>
+  <polygon class="pk-ring__seam" points="50,13 68.5,17.96 82.04,31.5 87,50 82.04,68.5 68.5,82.04 50,87 31.5,82.04 17.96,68.5 13,50 17.96,31.5 31.5,17.96"/>
+  <polygon class="pk-ring__prog" points="50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63" pathLength="100"/>
+</svg>`;
+
+/* Component: ItemSlot — the kit's .pk-slot. Anatomy: pip TL · rosette TR · lives BL · count BR · new notch on the top edge. */
+function slotHTML(it, loc, o = {}) {
+  const d = it ? DEFS[it.def] : null;
+  const cls = ['pk-slot'];
+  if (o.row) cls.push('pk-slot--row');
+  if (o.size === 'lg') cls.push('pk-slot--lg');
+  if (!it) cls.push('is-empty');
+  if (!it && o.open) cls.push('is-open');
+  if (o.locked) cls.push('is-locked');
+  if (it && it.isNew) cls.push('is-new');
+  if (U.sel === loc) cls.push('is-selected');
+  if (U.sel && U.sel !== loc && !o.locked) { const s = get(U.sel); if (s && canPlace(s, loc) === true) cls.push('is-target'); }
+  const revealing = it && it.uid === U.flash;
+  if (revealing) cls.push('pk-anim-reveal');
+  const label = it ? ariaFor(it) : (o.locked ? `${o.name}, locked` : `${o.name || 'Empty slot'}, empty`);
+  let seal = '';
+  if (it && it.ext) seal = '<span class="pk-slot__seal" aria-hidden="true"></span>';
+  else if (it && U.journey === 'C') seal = '<span class="pk-slot__seal pk-slot__seal--none" aria-hidden="true"></span>';
+  const fx = revealing ? (d.tier >= 4 ? '<span class="pk-fx-embers is-on" aria-hidden="true"></span>' : '<span class="pk-fx-splash is-on" aria-hidden="true"></span>') : '';
+  const well = `<span class="pk-slot__well">
+      ${it ? `<img class="pk-slot__art" src="${ASSET}items/${d.icon}.webp" width="160" height="160" alt="" draggable="false">`
+           : (o.locked ? `<span class="pk-slot__lock" aria-hidden="true">${icon('lock')}</span>` : `<span class="inv-ghost" aria-hidden="true">${icon(o.glyph || 'dot')}</span>`)}
+      ${it ? '<span class="pk-pip pk-slot__pip" aria-hidden="true"></span>' : ''}
+      ${seal}
+      ${it && d.lives ? livesHTML(it) : ''}
+      ${it && it.qty > 1 ? `<span class="pk-slot__count" aria-hidden="true">×${it.qty}</span>` : ''}
+    </span>`;
+  const text = o.row && it ? `
+    <span class="pk-slot__text">
+      <span class="pk-slot__name">${esc(d.name)}</span>
+      <span class="pk-slot__meta"><span class="pk-slot__tier">T${d.tier} ${TIERS[d.tier]}</span><span>${KIND_LABEL[d.kind]}</span></span>
+    </span>
+    <span class="pk-slot__value"><span>${gold(itemV(it))}</span><small>${kg(itemW(it))} kg</small></span>` : '';
+  return `<button type="button" class="${cls.join(' ')}" data-loc="${loc}"${it ? ` data-tier="${d.tier}"` : ''} aria-label="${esc(label)}"${o.locked ? ' aria-disabled="true"' : ''}${U.sel === loc ? ' aria-pressed="true"' : ''}>${fx}${well}${text}</button>`;
+}
+/* Component: SlotCell — caption (or keycap) under the slot, never on the art */
+function cellHTML(it, loc, cap, o = {}) {
+  return `<div class="pk-slotcell">${slotHTML(it, loc, o)}${cap}</div>`;
+}
+const capHTML = (t) => `<span class="pk-slotcell__cap">${t}</span>`;
+
+/* Component: ChannelRing (header copy) */
+function ringHTML(label) {
+  return `<span class="pk-ring pk-ring--extract inv-ring inv-ring--head" data-search-ring role="img" aria-label="${esc(label)}">${RING_SVG}${icon('chestI')}</span>`;
+}
+
+/* Component: CarryMeter — the kit's .pk-bar with band ticks and a hover preview (ghost) */
+function carryHTML() {
+  const w = weight(), b = band(w);
+  const ticks = [15, 24, 30].map((t) => `<i class="inv-tick" style="--x:${((t / SCALE) * 100).toFixed(2)}%"></i>`).join('');
+  return `<div class="inv-carry" data-band="${b.key}">
+    <div class="pk-bar${b.key === 'over' ? ' is-critical' : ''}" style="--v:${(Math.min(w, SCALE) / SCALE).toFixed(4)};--ghost:0" role="meter" aria-valuemin="0" aria-valuemax="${CAP}" aria-valuenow="${kg(w)}" aria-label="Carry weight ${kg(w)} of ${CAP} kilograms">
+      <div class="pk-bar__head"><span class="pk-bar__label">Carry</span><span class="pk-bar__num">${kg(w)} / ${CAP} kg<small data-carry-preview></small></span></div>
+      <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__ghost"></i><i class="pk-bar__fill"></i><i class="inv-over"></i>${ticks}</div></div>
+    </div>
+    <div class="inv-carry__foot">
+      <span class="inv-band">${bandGlyph(b.n)}<span>${b.label}</span></span>
+      <span class="inv-legend-bands" aria-hidden="true"><span>Light ≤15</span><span>Medium ≤24</span><span>Heavy ≤30</span></span>
+    </div>
+  </div>`;
+}
+function setGhost(addKg) {
+  const bar = app.querySelector('.inv-carry .pk-bar');
+  const p = app.querySelector('[data-carry-preview]');
+  if (!bar) return;
+  const target = addKg > 0 ? Math.min(weight() + addKg, SCALE) / SCALE : 0;
+  bar.style.setProperty('--ghost', target.toFixed(4));
+  if (p) p.textContent = addKg > 0 ? `→ ${kg(weight() + addKg)} kg` : '';
+}
+
+/* Component: ChestPanel */
+function chestHTML() {
+  return `<section class="pk-panel inv-col chest" aria-labelledby="chest-title">
+    <header class="inv-head">
+      ${ringHTML('Search progress')}
+      <div class="od-stack od-fill" style="--od-gap:2px">
+        <h2 class="pk-title pk-title--sm" id="chest-title">Warden's coffer</h2>
+        <p class="inv-meta">Pillar Hall · Sunken Vault</p>
+      </div>
+    </header>
+    <div id="chestBody" class="chest__body">${chestBodyHTML()}</div>
+  </section>`;
+}
+function chestBodyHTML() {
+  const total = R.chest.length;
+  const present = R.chest.filter(Boolean);
+  const shown = R.chest.map((it, i) => ({ it, i })).filter(({ it, i }) => it && i < R.revealed);
+  const value = shown.reduce((s, { it }) => s + itemV(it), 0);
+  const stingIt = U.sting ? R.chest.find((x) => x && x.uid === U.sting) : null;
+  const status = U.searching
+    ? `<span>Searching · <b>${R.revealed} of ${total}</b></span><span>Hold still: moving cancels</span>`
+    : (present.length ? `<span><b>${shown.length}</b> finds</span><span class="pk-num">${gold(value)}</span>` : '<span>Searched</span>');
+  let rows = '';
+  R.chest.forEach((it, i) => {
+    if (!it) return;
+    if (i < R.revealed) rows += `<li>${slotHTML(it, `chest:${i}`, { row: true })}</li>`;
+    else rows += `<li><div class="pk-slot pk-slot--row is-empty inv-skel" aria-hidden="true"><span class="pk-slot__well"></span><span class="pk-slot__text"><span class="inv-skel__bar"></span><span class="inv-skel__bar"></span></span></div></li>`;
+  });
+  const emptied = !U.searching && !present.length;
+  const guard = U.guard ? guardHTML() : '';
+  const totalW = shown.reduce((s, { it }) => s + itemW(it), 0);
+  const st = stingIt ? DEFS[stingIt.def] : null;
+  return `
+    <p class="chest__status" aria-live="polite">${status}</p>
+    ${st ? `<p class="inv-sting pk-tag pk-tag--tier" data-tier="${st.tier}"><span class="pk-fx-embers is-on" aria-hidden="true"></span><span class="pk-pip" aria-hidden="true"></span><span>${TIERS[st.tier]} find · ${esc(st.name)}</span></p>` : ''}
+    ${emptied ? `<div class="inv-empty"><b>The coffer is empty</b><span class="inv-meta">Everything is in your satchel. Close the bag before someone finds you here.</span></div>`
+              : `<ul class="chest__list od-scroll" aria-label="Coffer contents">${rows}</ul>`}
+    <footer class="chest__foot">
+      ${guard}
+      ${emptied ? '' : `<button type="button" class="pk-btn pk-btn--primary pk-btn--block" data-act="take-all"${U.searching || !shown.length ? ' disabled' : ''}><span class="pk-btn__label">${U.searching ? 'Searching…' : 'Take all'}</span>${U.searching ? '' : `<span class="pk-btn__sub">${kg(totalW)} kg · ${gold(value)}</span>`}</button>`}
+      <p class="inv-hint">Shift-click or right-click to quick-move · drag to place · hover to compare</p>
+    </footer>`;
+}
+/* Component: TakeAllGuard */
+function guardHTML() {
+  const after = weight() + U.guard.add;
+  return `<div class="pk-panel pk-panel--danger inv-guard" role="alertdialog" aria-labelledby="guard-t" aria-describedby="guard-d">
+    <p class="inv-guard__title" id="guard-t">${icon('warn')}<span>This puts you over 30 kg</span></p>
+    <p id="guard-d">Taking everything brings you to <b class="pk-num">${kg(after)} kg</b>. Overweight: 70% move speed and no dodge roll.</p>
+    <div class="inv-guard__acts">
+      <button type="button" class="pk-btn pk-btn--secondary pk-btn--sm" data-act="take-fit">Take what fits</button>
+      <button type="button" class="pk-btn pk-btn--danger pk-btn--sm" data-act="take-anyway">Take all anyway</button>
+      <button type="button" class="pk-btn pk-btn--secondary pk-btn--sm" data-act="guard-cancel">Cancel</button>
+    </div>
+  </div>`;
+}
+function renderChestBody() {
+  const el = $('#chestBody');
+  if (el) el.innerHTML = chestBodyHTML();
+  setTimeout(() => { U.flash = null; }, 50);
+}
+
+/* Component: SatchelPanel (raid) / KitPanel (hub) */
+function satchelHTML(mode) {
+  const m = M();
+  const raid = mode === 'raid';
+  const packCount = m.pack.filter(Boolean).length;
+  const tab = (id, label, count) => `<button type="button" class="pk-tab" role="tab" data-act="tab" data-tab="${id}" aria-selected="${U.tab === id}">${label}${count ? `<span class="pk-tab__count">${count}</span>` : ''}</button>`;
+  const pane = (id) => `pane${U.tab === id ? ' is-active' : ''}`;
+  const order = ['weapon', 'helmet', 'chest', 'gloves', 'boots'];
+  return `
+    <header class="inv-head satchel__head">
+      <span class="pk-frame pk-frame--medallion pk-frame--sm pk-frame--self"><img src="${ASSET}heroes/sword_portrait.webp" width="192" height="192" alt="Swordmaster portrait"></span>
+      <div class="inv-who">
+        <h2 class="pk-title pk-title--sm" id="satchel-title">${raid ? 'Satchel' : 'Kit for the next dive'}</h2>
+        <p class="inv-meta">Swordmaster · ${raid ? 'raid in progress' : 'Sanctuary'}</p>
+      </div>
+      ${raid ? `<a class="pk-btn pk-btn--secondary pk-btn--sm" href="${CLOSE_HREF}" aria-label="Close satchel and return to the raid"><span class="pk-btn__row">${icon('close')}<span>Close</span><span class="pk-key" aria-hidden="true">Esc</span></span></a>` : ''}
+    </header>
+    ${carryHTML()}
+    ${raid ? '' : riskHTML()}
+    <div class="pk-tabs inv-tabs" role="tablist" aria-label="Satchel sections">${tab('gear', 'Gear')}${tab('belt', 'Belt & pocket')}${tab('pack', 'Pack', `${packCount}/${PACK_N}`)}</div>
+    <div class="satchel__body od-scroll">
+      <!-- Component: LoadoutDoll -->
+      <section class="${pane('gear')}" aria-label="Worn gear">
+        <h3 class="pk-eyebrow inv-sec">Worn gear</h3>
+        <div class="loadout">
+          ${order.map((k) => cellHTML(m.equip[k], `equip:${k}`, capHTML(SLOT_LABEL[k]), { size: k === 'weapon' ? 'lg' : null, name: SLOT_LABEL[k], glyph: k })).join('')}
+        </div>
+      </section>
+      <!-- Component: BeltAndPocket -->
+      <section class="${pane('belt')}" aria-label="Tactical belt and safe pocket">
+        <div class="beltsafe">
+          <div class="pane">
+            <h3 class="pk-eyebrow inv-sec">Tactical belt</h3>
+            <div class="slotrow">${m.belt.map((it, i) => cellHTML(it, `belt:${i}`, `<span class="pk-key" aria-hidden="true">${i + 1}</span>`, { name: `Belt slot ${i + 1}`, glyph: 'vial' })).join('')}</div>
+          </div>
+          <div class="pane">
+            <h3 class="pk-eyebrow inv-sec">Safe pocket</h3>
+            <div class="slotrow">${m.safe.map((it, i) => cellHTML(it, `safe:${i}`, capHTML(i < m.safeOpen ? 'Kept' : (i === 1 ? 'Shrine II' : 'Shrine III')), { name: `Safe Pocket slot ${i + 1}`, glyph: 'pocket', locked: i >= m.safeOpen, open: i < m.safeOpen })).join('')}</div>
+          </div>
+        </div>
+        <p class="inv-hint pocket-note">${icon('pocket')}<span>The Safe Pocket survives death. Keys, valuables, consumables and quest items — never weapons or armour. Saved items lose the Extracted tag.</span></p>
+      </section>
+      <!-- Component: PackGrid -->
+      <section class="${pane('pack')}" aria-label="Pack">
+        <div class="pane__head">
+          <h3 class="pk-eyebrow inv-sec">Pack · <span class="pk-num">${packCount}/${PACK_N}</span></h3>
+          <button type="button" class="pk-btn pk-btn--secondary pk-btn--sm" data-act="sort"><span class="pk-btn__row">${icon('sort')}<span>Sort</span></span></button>
+        </div>
+        <div class="packgrid">${m.pack.map((it, i) => slotHTML(it, `pack:${i}`, { name: `Pack cell ${i + 1}` })).join('')}</div>
+      </section>
+    </div>
+    ${raid ? `<footer class="satchel__foot">
+      <!-- Component: DropZone -->
+      <div class="dropzone" data-drop="drop">${icon('drop')}<span>Drag here to drop · or select, then press <span class="pk-key">X</span></span></div>
+      <button type="button" class="pk-btn pk-btn--danger pk-btn--sm" data-act="drop-sel"${U.sel ? '' : ' aria-disabled="true"'}>Drop</button>
+    </footer>` : ''}`;
+}
+
+/* Component: GoldAtRisk */
+function riskHTML() {
+  const r = risk();
+  const lastLife = Object.values(H.equip).filter((it) => it && DEFS[it.def].lives && it.lives === 1);
+  const delta = U.riskDelta;
+  return `<section class="pk-panel pk-panel--quiet inv-risk" aria-label="Gold at risk">
+    <div class="inv-risk__main">
+      <span class="pk-eyebrow">Gold at risk</span>
+      <b class="inv-risk__num">${gold(r.total)}</b>
+      ${delta ? `<span class="inv-risk__delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲ +' : '▼ −'}${gold(Math.abs(delta))}</span>` : ''}
+    </div>
+    <div class="inv-risk__split"><span>Worn <span class="pk-num">${gold(r.worn)}</span></span><span>Belt <span class="pk-num">${gold(r.belt)}</span></span><span>Pack <span class="pk-num">${gold(r.pack)}</span></span><span>Safe Pocket (kept) <span class="pk-num">${gold(r.kept)}</span></span></div>
+    <p class="inv-hint inv-risk__note">If you fall, everything outside the Safe Pocket is lost and each worn piece loses one life.</p>
+    ${lastLife.length ? `<ul class="inv-risk__warn">${lastLife.map((it) => `<li>${icon('warn')}<span>${esc(DEFS[it.def].name)} is on its last life. If you fall, it shatters to gold.</span></li>`).join('')}</ul>` : ''}
+  </section>`;
+}
+
+/* Component: VaultPanel */
+const FILTERS = [
+  ['all', 'All', () => true],
+  ['weapons', 'Weapons', (d) => d.kind === 'weapon'],
+  ['armour', 'Armour', (d) => GEAR.has(d.kind) && d.kind !== 'weapon'],
+  ['supplies', 'Supplies', (d) => d.kind === 'consumable'],
+  ['valuables', 'Valuables', (d) => d.kind === 'valuable'],
+];
+function vaultHTML() {
+  const f = FILTERS.find((x) => x[0] === U.filter) || FILTERS[0];
+  const items = H.vault.map((it, i) => ({ it, i })).filter(({ it }) => f[2](DEFS[it.def]));
+  const tabs = FILTERS.map(([id, label, fn]) => `<button type="button" class="pk-tab" role="tab" data-act="filter" data-filter="${id}" aria-selected="${U.filter === id}">${label}<span class="pk-tab__count">${H.vault.filter((it) => fn(DEFS[it.def])).length}</span></button>`).join('');
+  const emptyCopy = {
+    all: 'The vault is empty. Extract with loot to fill it.',
+    weapons: 'No weapons in the vault. Equipped weapons sit in your kit.',
+    armour: 'No spare armour. Pieces you extract with land here.',
+    supplies: 'No supplies left. The Apothecary brews potions and flares.',
+    valuables: 'No valuables yet. Extract with relics, seals or gems to see them here.',
+  }[f[0]];
+  return `<section class="pk-panel inv-col vault" aria-labelledby="vault-title">
+    <div class="vault__head"><h2 class="pk-title pk-title--sm" id="vault-title">Shared vault</h2><p class="inv-meta">All three heroes draw from it · <span class="pk-num">${H.vault.length}/${VAULT_CAP}</span> slots</p></div>
+    <div class="pk-tabs vault__tabs" role="tablist" aria-label="Filter the vault">${tabs}</div>
+    <div class="vault__grid od-scroll" data-loc="vault:new" aria-label="Vault items">
+      ${items.length ? items.map(({ it, i }) => slotHTML(it, `vault:${i}`)).join('') : `<div class="inv-empty" style="grid-column:1/-1"><b>Nothing here</b><span class="inv-meta">${emptyCopy}</span></div>`}
+    </div>
+    <dl class="inv-legend" aria-label="Slot legend">
+      <div><dt>${[1, 2, 3, 4, 5].map((t) => pip(t)).join('')}</dt><dd>Rarity T1–T5 by colour and shape</dd></div>
+      <div><dt><span class="pk-lives"><i></i><i></i><i class="is-lost"></i></span></dt><dd>Durability lives</dd></div>
+      <div><dt><span class="pk-slot__seal"></span></dt><dd>Extracted · can be sold on the Market</dd></div>
+      <div><dt><span class="pk-slot__seal pk-slot__seal--none"></span></dt><dd>Not extracted · can't be listed</dd></div>
+      <div><dt><span class="inv-notch"></span></dt><dd>New since the last dive</dd></div>
+    </dl>
+  </section>`;
+}
+
+/* Component: ThreatCue */
+function threatHTML() {
+  return `<div class="raid__mid"><p class="pk-panel pk-panel--quiet pk-panel--danger inv-threat" role="status">${icon('threat')}<span><b>Footsteps</b> · north-east, close</span></p></div>`;
+}
+
+function raidHTML() {
+  return `<div class="raid">
+    ${U.journey === 'A' ? chestHTML() : ''}
+    ${threatHTML()}
+    <section class="pk-panel inv-col satchel" aria-labelledby="satchel-title">${satchelHTML('raid')}</section>
+  </div>`;
+}
+function hubHTML() {
+  return `<div class="hub">
+    <!-- Component: HubBar -->
+    <header class="hubbar">
+      <a class="pk-btn pk-btn--secondary pk-btn--sm" href="${BACK_HREF}"><span class="pk-btn__row">${icon('back')}<span>Guildhall</span></span></a>
+      <h1 class="pk-title">Vault &amp; kit</h1>
+      <div class="hubbar__stats">
+        <div class="od-stat"><b>${H.vault.length}/${VAULT_CAP}</b><span>vault slots</span></div>
+        <div class="od-stat"><b>650 g</b><span>purse (sample)</span></div>
+      </div>
+    </header>
+    ${vaultHTML()}
+    <section class="pk-panel inv-col kit" aria-labelledby="satchel-title">${satchelHTML('hub')}</section>
+  </div>`;
+}
+
+/* Component: CompareCard */
+function compareHTML(loc, sheet) {
+  const it = get(loc);
+  if (!it) return '';
+  const d = DEFS[it.def];
+  const zone = loc.split(':')[0];
+  const cmp = GEAR.has(d.kind) && zone !== 'equip';
+  const worn = cmp ? M().equip[d.kind] : null;
+  const wd = worn ? DEFS[worn.def] : null;
+  let stats = '';
+  if (d.stats) {
+    const rows = Object.entries(d.stats).map(([k, v]) => {
+      const wv = wd && wd.stats ? wd.stats[k] : null;
+      let delta = '';
+      if (wv != null) {
+        const diff = (v - wv) * (STAT_DIR[k] || 1);
+        const fmt = (n) => (Number.isInteger(n) ? n : n.toFixed(2));
+        delta = diff > 0 ? `<span class="d-up">▲ ${fmt(Math.abs(v - wv))}</span>` : diff < 0 ? `<span class="d-down">▼ ${fmt(Math.abs(v - wv))}</span>` : '<span class="d-eq">=</span>';
+      }
+      const fv = Number.isInteger(v) ? v : v.toFixed(2);
+      const fw = wv == null ? '—' : (Number.isInteger(wv) ? wv : wv.toFixed(2));
+      return `<tr><th scope="row">${k}</th><td>${fv}</td>${cmp ? `<td>${fw}</td><td>${delta}</td>` : ''}</tr>`;
+    }).join('');
+    const head = cmp ? '<thead><tr><th>Stat</th><th>This</th><th>Worn</th><th></th></tr></thead>' : '';
+    stats = `<table>${head}<tbody>${rows}</tbody></table>`;
+  }
+  const vs = cmp ? `<p class="inv-tip__vs">${worn ? `Compared with your worn ${esc(wd.name)} (T${wd.tier} ${TIERS[wd.tier]}, ${worn.lives}/${wd.lives} lives)` : `Your ${SLOT_LABEL[d.kind]} slot is empty. Any armour is an upgrade.`}</p>` : '';
+  const lives = d.lives ? `<span class="inv-lifetag${it.lives === 1 ? ' is-last' : ''}">${livesHTML(it, 'pk-lives--lg')}<span>Lives ${it.lives}/${d.lives}</span></span>` : '';
+  const ext = it.ext ? '<span class="pk-tag pk-tag--extracted">Extracted · Market-listable</span>'
+    : `<span class="pk-tag pk-tag--muted">Not extracted${U.journey === 'C' ? ' · can’t be listed' : ' · extract to list'}</span>`;
+  const warn = !classOk(d) ? `<p class="inv-tip__warn">${icon('warn')}<span>${esc(classMsg(d))}</span></p>`
+    : (d.lives && it.lives === 1 ? `<p class="inv-tip__warn">${icon('warn')}<span>Last life. If you fall wearing it, it shatters to gold.</span></p>` : '');
+  const addW = (zone === 'chest' || zone === 'vault') ? itemW(it) : 0;
+  const after = addW ? `<span class="pk-num after">→ carry ${kg(weight() + addW)} kg</span>` : '';
+  const acts = sheet ? sheetActsHTML(loc) : '';
+  return `
+    <div class="inv-tip__head" data-tier="${d.tier}">${pip(d.tier, 'pk-pip--lg')}
+      <div class="od-stack od-fill" style="--od-gap:2px"><b class="inv-tip__name">${esc(d.name)}</b><span class="inv-tip__tier">T${d.tier} ${TIERS[d.tier]} · ${KIND_LABEL[d.kind]}${d.cls ? ` · ${d.cls}` : ''}${it.qty > 1 ? ` · ×${it.qty}` : ''}</span></div>
+      ${sheet ? `<button type="button" class="pk-btn pk-btn--secondary pk-btn--icon" data-act="sheet-close" aria-label="Close details">${icon('close')}</button>` : ''}
+    </div>
+    <div class="inv-tip__tags">${lives}${ext}${it.isNew ? '<span class="pk-tag pk-tag--new">New</span>' : ''}</div>
+    ${warn}${stats}${vs}
+    ${d.perks && d.perks.length ? `<ul class="inv-tip__perks" data-tier="${d.tier}">${d.perks.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+    ${d.use ? `<p class="inv-tip__use">${esc(d.use)}</p>` : ''}
+    <span class="pk-divider" aria-hidden="true"></span>
+    <div class="inv-tip__foot"><span>${icon('weight')}<span class="pk-num">${kg(itemW(it))} kg</span>${after}</span><span>${icon('coin')}<span class="pk-num">${gold(itemV(it))}</span></span></div>
+    ${acts || (U.touch ? '' : '<p class="inv-tip__keys">Shift-click or right-click: quick-move · drag to place</p>')}`;
+}
+function sheetActsHTML(loc) {
+  const it = get(loc), d = DEFS[it.def], z = loc.split(':')[0], hub = U.journey === 'C';
+  const a = [];
+  if (GEAR.has(d.kind) && z !== 'equip') a.push([`Equip · ${SLOT_LABEL[d.kind]}`, `equip:${d.kind}`]);
+  if (d.kind === 'consumable' && z !== 'belt') a.push(['To belt', beltDest(it) || 'belt:0']);
+  if (z !== 'safe') a.push(['Safe Pocket', safeDest() || 'safe:0']);
+  if (z !== 'pack') a.push(['To pack', packDest(it) || 'pack:0']);
+  if (hub && z !== 'vault') a.push(['Back to vault', 'vault:new']);
+  const btns = a.map(([l, to], i) => `<button type="button" class="pk-btn ${i === 0 ? 'pk-btn--primary' : 'pk-btn--secondary'} pk-btn--sm" data-act="sheet-move" data-to="${to}">${l}</button>`).join('');
+  return `<div class="inv-tip__acts">${btns}${hub ? '' : '<button type="button" class="pk-btn pk-btn--danger pk-btn--sm" data-act="sheet-drop">Drop</button>'}</div>`;
+}
+
+/* ============================================================
+   Render
+   ============================================================ */
+function render() {
+  const ae = document.activeElement;
+  const focusLoc = ae && ae.dataset ? ae.dataset.loc : null;
+  const focusAct = ae && ae.dataset ? ae.dataset.act : null;
+  const focusKey = focusAct === 'tab' ? `[data-tab="${ae.dataset.tab}"]` : focusAct === 'filter' ? `[data-filter="${ae.dataset.filter}"]` : focusAct ? `[data-act="${focusAct}"]` : null;
+  hideTip();
+  stage.dataset.journey = U.journey;
+  app.innerHTML = U.journey === 'C' ? hubHTML() : raidHTML();
+  syncRings();
+  if (focusLoc) { const el = app.querySelector(`[data-loc="${focusLoc}"]`); (el || app.querySelector('.satchel .pk-slot, .kit .pk-slot'))?.focus({ preventScroll: true }); }
+  else if (focusKey) { app.querySelector(focusKey)?.focus({ preventScroll: true }); }
+  if (U.guard) app.querySelector('[data-act="take-fit"]')?.focus();
+  setTimeout(() => { U.flash = null; }, 50);
+  renderRail();
+}
+
+/* ============================================================
+   Feedback: tooltip, refusal, toast
+   ============================================================ */
+let tipLoc = null;
+function showTip(slotEl, sheet = false) {
+  const loc = slotEl.dataset.loc;
+  if (!get(loc)) return;
+  tipLoc = loc;
+  tip.innerHTML = compareHTML(loc, sheet);
+  tip.classList.toggle('inv-tip--sheet', sheet);
+  tip.setAttribute('role', sheet ? 'dialog' : 'tooltip');
+  if (sheet) tip.setAttribute('aria-label', `${DEFS[get(loc).def].name} details`); else tip.removeAttribute('aria-label');
+  tip.hidden = false;
+  U.done.add('compare');
+  renderRail();
+  const zone = loc.split(':')[0];
+  if (zone === 'chest' || zone === 'vault') setGhost(itemW(get(loc)));
+  if (sheet) { tip.style.left = ''; tip.style.top = ''; tip.querySelector('[data-act]')?.focus(); return; }
+  const r = slotEl.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let x = r.right - s.left + 14;
+  if (x + tw > s.width - 8) x = r.left - s.left - tw - 14;
+  if (x < 8) x = 8;
+  let y = r.top - s.top;
+  y = Math.max(8, Math.min(y, s.height - th - 8));
+  tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+}
+function hideTip() { tip.hidden = true; tipLoc = null; U.sheet = null; setGhost(0); }
+
+/* Component: RefusalTip — the refused slot turns coral and shakes; the kit toast states the exact rule next to it */
+let refT = null;
+function refuse(loc, msg) {
+  const el = loc ? app.querySelector(`[data-loc="${loc}"]`) : null;
+  if (el) {
+    el.classList.remove('is-refused', 'pk-anim-shake'); void el.offsetWidth; el.classList.add('is-refused', 'pk-anim-shake');
+    setTimeout(() => el.classList.remove('is-refused', 'pk-anim-shake'), 900);
+  }
+  refusalEl.innerHTML = `<span class="pk-toast__icon">${icon('hand')}</span><span class="pk-toast__text"><span class="pk-toast__title">${esc(msg)}</span></span>`;
+  refusalEl.classList.remove('pk-anim-shake'); void refusalEl.offsetWidth; refusalEl.classList.add('pk-anim-shake');
+  refusalEl.hidden = false;
+  const s = stage.getBoundingClientRect();
+  const r = el ? el.getBoundingClientRect() : { left: s.left + s.width / 2 - 150, bottom: s.top + s.height / 2, top: s.top + s.height / 2 };
+  const w = refusalEl.offsetWidth, h = refusalEl.offsetHeight;
+  let x = r.left - s.left; let y = r.bottom - s.top + 10;
+  if (x + w > s.width - 8) x = s.width - w - 8;
+  if (y + h > s.height - 8) y = r.top - s.top - h - 10;
+  refusalEl.style.left = `${Math.max(8, x)}px`; refusalEl.style.top = `${Math.max(8, y)}px`;
+  clearTimeout(refT); refT = setTimeout(() => { refusalEl.hidden = true; }, 2800);
+  announce(msg);
+  if (/Safe Pocket/.test(msg) && /Weapons/.test(msg)) U.done.add('refuse');
+  renderRail();
+}
+/* Component: ActionToast */
+let toastT = null;
+function toast(msg, actLabel, act, kind = 'info') {
+  toastEl.className = `inv-toast pk-toast ${kind === 'warn' ? 'pk-toast--refusal' : kind === 'success' ? 'pk-toast--success' : 'pk-toast--info'}`;
+  toastEl.innerHTML = `<span class="pk-toast__icon">${icon(kind === 'warn' ? 'warn' : kind === 'success' ? 'check' : 'info')}</span><span class="pk-toast__text"><span class="pk-toast__title">${esc(msg)}</span></span>${actLabel ? `<button type="button" class="pk-btn pk-btn--secondary pk-btn--sm pk-toast__action" data-act="${act}">${actLabel}</button>` : ''}`;
+  toastEl.hidden = false;
+  void toastEl.offsetWidth; toastEl.classList.add('pk-anim-slide');
+  clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 4200);
+}
+
+/* ============================================================
+   Actions
+   ============================================================ */
+function takeAll(fitOnly) {
+  let idx = R.chest.map((it, i) => (it && i < R.revealed ? i : -1)).filter((i) => i >= 0);
+  if (fitOnly) idx.sort((a, b) => (DEFS[R.chest[b].def].v / DEFS[R.chest[b].def].w) - (DEFS[R.chest[a].def].v / DEFS[R.chest[a].def].w));
+  let taken = 0; const left = [];
+  idx.forEach((i) => {
+    const it = R.chest[i];
+    if (!it) return;
+    if (fitOnly && weight() + itemW(it) > CAP) { left.push(DEFS[it.def].name); return; }
+    const res = autoDest(it, 'chest');
+    if (res.err || place(`chest:${i}`, res.to) !== true) { left.push(DEFS[it.def].name); return; }
+    taken++;
+  });
+  U.guard = null; U.done.add('takeall');
+  render();
+  toast(`Took ${taken} item${taken === 1 ? '' : 's'}${left.length ? ` · left ${left.join(', ')} in the coffer` : ''}.`, null, null, 'success');
+}
+function sortPack() {
+  const order = { weapon: 0, helmet: 1, chest: 2, gloves: 3, boots: 4, consumable: 5, valuable: 6 };
+  const items = M().pack.filter(Boolean).sort((a, b) => order[DEFS[a.def].kind] - order[DEFS[b.def].kind] || itemV(b) - itemV(a));
+  M().pack = Object.assign(new Array(PACK_N).fill(null), items);
+  render();
+}
+function handleAct(act, el) {
+  switch (act) {
+    case 'take-all': {
+      if (U.searching) return;
+      const add = R.chest.reduce((s, it, i) => s + (it && i < R.revealed ? itemW(it) : 0), 0);
+      if (weight() + add > CAP) { U.guard = { add }; renderChestBody(); app.querySelector('[data-act="take-fit"]')?.focus(); }
+      else takeAll(false);
+      break;
+    }
+    case 'take-anyway': takeAll(false); break;
+    case 'take-fit': takeAll(true); break;
+    case 'guard-cancel': U.guard = null; renderChestBody(); app.querySelector('[data-act="take-all"]')?.focus(); break;
+    case 'drop-sel':
+      if (!U.sel) { refuse('', 'Select an item first, then drop it'); return; }
+      dropItem(U.sel); break;
+    case 'undo-drop': {
+      const d = U.lastDrop; if (!d) return;
+      const to = get(d.loc) ? packDest(d.it) : d.loc;
+      if (to) set(to, d.it);
+      U.lastDrop = null; toastEl.hidden = true; render(); break;
+    }
+    case 'sort': sortPack(); break;
+    case 'tab': U.tab = el.dataset.tab; render(); app.querySelector(`[data-tab="${U.tab}"]`)?.focus(); break;
+    case 'filter': U.filter = el.dataset.filter; U.done.add('filter'); render(); app.querySelector(`[data-filter="${U.filter}"]`)?.focus(); break;
+    case 'sheet-move': { const from = tipLoc; hideTip(); if (from) move(from, el.dataset.to); break; }
+    case 'sheet-drop': { const from = tipLoc; hideTip(); if (from) dropItem(from); break; }
+    case 'sheet-close': { const from = tipLoc; hideTip(); if (from) app.querySelector(`[data-loc="${from}"]`)?.focus({ preventScroll: true }); break; }
+    default: break;
+  }
+}
+
+/* ============================================================
+   Input: click / tap / right-click / drag / long-press (350 ms) / keys
+   ============================================================ */
+const SLOT_SEL = '.pk-slot[data-loc]';
+let lastPT = 'mouse', drag = null, lpT = null, longPressed = false, suppressClick = false, hoverEl = null, hoverT = null;
+
+stage.addEventListener('pointerdown', (e) => {
+  lastPT = e.pointerType || 'mouse';
+  U.touch = lastPT !== 'mouse' || isTouchView();
+  if (e.button > 0) return;
+  const slot = e.target.closest(SLOT_SEL);
+  if (!slot || !get(slot.dataset.loc)) return;
+  drag = { from: slot.dataset.loc, x: e.clientX, y: e.clientY, active: false, slot };
+  longPressed = false;
+  if (lastPT !== 'mouse') {
+    clearTimeout(lpT);
+    lpT = setTimeout(() => { if (drag && !drag.active) { longPressed = true; const s = drag.slot; drag = null; U.sheet = s.dataset.loc; showTip(s, true); } }, LONGPRESS_MS);
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    clearTimeout(lpT);
+    if (lastPT !== 'mouse' && drag.slot.classList.contains('pk-slot--row')) { drag = null; return; } // let the list scroll
+    startDrag();
+  }
+  drag.ghost.style.transform = `translate(${e.clientX - 32}px, ${e.clientY - 32}px)`;
+  const over = document.elementFromPoint(e.clientX, e.clientY);
+  const tgt = over ? over.closest('[data-loc], [data-drop]') : null;
+  if (tgt !== drag.over) {
+    if (drag.over) drag.over.classList.remove('inv-drop-ok', 'inv-drop-no', 'is-drop-ok');
+    drag.over = tgt;
+    if (tgt) {
+      const it = get(drag.from);
+      const ok = tgt.dataset.drop ? U.journey !== 'C' : canPlace(it, tgt.dataset.loc) === true;
+      if (tgt.classList.contains('pk-slot')) tgt.classList.add(ok ? 'inv-drop-ok' : 'inv-drop-no');
+      else if (ok) tgt.classList.add('is-drop-ok');
+    }
+  }
+});
+function startDrag() {
+  drag.active = true;
+  hideTip();
+  const it = get(drag.from);
+  const d = DEFS[it.def];
+  const g = document.createElement('div');
+  g.className = 'pk-slot inv-dragghost';
+  g.dataset.tier = d.tier;
+  g.setAttribute('aria-hidden', 'true');
+  g.innerHTML = `<span class="pk-slot__well"><img class="pk-slot__art" src="${ASSET}items/${d.icon}.webp" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip"></span></span>`;
+  document.body.appendChild(g);
+  drag.ghost = g;
+  drag.slot.classList.add('is-dragging');
+  $$(SLOT_SEL, app).forEach((el) => { if (el !== drag.slot && !el.classList.contains('is-locked') && canPlace(it, el.dataset.loc) === true) el.classList.add('is-target'); });
+}
+function endDrag(x, y, commit) {
+  const d = drag; drag = null;
+  d.ghost?.remove();
+  $$('.is-target, .inv-drop-ok, .inv-drop-no, .is-drop-ok, .is-dragging', app).forEach((el) => el.classList.remove('is-target', 'inv-drop-ok', 'inv-drop-no', 'is-drop-ok', 'is-dragging'));
+  if (!commit) return;
+  const over = document.elementFromPoint(x, y);
+  const tgt = over ? over.closest('[data-loc], [data-drop]') : null;
+  if (!tgt) return;
+  if (tgt.dataset.drop) { dropItem(d.from); return; }
+  move(d.from, tgt.dataset.loc);
+}
+window.addEventListener('pointerup', (e) => {
+  clearTimeout(lpT);
+  if (!drag) return;
+  if (drag.active) { endDrag(e.clientX, e.clientY, true); suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
+  else drag = null;
+});
+window.addEventListener('pointercancel', () => { clearTimeout(lpT); if (drag && drag.active) endDrag(0, 0, false); drag = null; });
+
+stage.addEventListener('click', (e) => {
+  if (suppressClick) return;
+  if (longPressed) { longPressed = false; return; }
+  const act = e.target.closest('[data-act]');
+  if (act) { if (act.getAttribute('aria-disabled') === 'true' && act.dataset.act !== 'drop-sel') return; handleAct(act.dataset.act, act); return; }
+  const slot = e.target.closest(SLOT_SEL);
+  if (!slot) return;
+  const loc = slot.dataset.loc;
+  if (slot.getAttribute('aria-disabled') === 'true') {
+    if (U.sel) { const from = U.sel; U.sel = null; render(); refuse(loc, canPlace(get(from), loc)); }
+    else refuse(loc, 'This pocket slot is locked. Unlock it at the Ward Shrine.');
+    return;
+  }
+  const isTouch = lastPT !== 'mouse' && e.detail !== 0;
+  if ((e.shiftKey || isTouch) && !U.sel) { quickMove(loc); return; }
+  if (U.sel) {
+    if (U.sel === loc) { U.sel = null; render(); return; }
+    move(U.sel, loc);
+    return;
+  }
+  if (get(loc)) {
+    U.sel = loc; render();
+    announce(`${DEFS[get(loc).def].name} picked up. Choose a slot, or press Escape to cancel.`);
+  }
+});
+stage.addEventListener('contextmenu', (e) => {
+  const slot = e.target.closest(SLOT_SEL);
+  if (!slot) return;
+  e.preventDefault();
+  if (get(slot.dataset.loc)) quickMove(slot.dataset.loc);
+});
+stage.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse' || (drag && drag.active)) return;
+  const s = e.target.closest(SLOT_SEL);
+  if (!s || s === hoverEl) return;
+  hoverEl = s; clearTimeout(hoverT);
+  hoverT = setTimeout(() => { if (hoverEl === s && s.isConnected) showTip(s); }, 160);
+});
+stage.addEventListener('pointerout', (e) => {
+  const s = e.target.closest(SLOT_SEL);
+  if (s && !s.contains(e.relatedTarget)) { hoverEl = null; clearTimeout(hoverT); if (!U.sheet) hideTip(); }
+});
+stage.addEventListener('focusin', (e) => {
+  const s = e.target.closest && e.target.closest(SLOT_SEL);
+  if (s && s.matches(':focus-visible') && !U.sheet) showTip(s);
+});
+stage.addEventListener('focusout', (e) => {
+  const s = e.target.closest && e.target.closest(SLOT_SEL);
+  if (s && !U.sheet) hideTip();
+});
+document.addEventListener('keydown', (e) => {
+  const slot = document.activeElement && document.activeElement.closest ? document.activeElement.closest(SLOT_SEL) : null;
+  if (e.key === 'Enter' && e.shiftKey && slot) { e.preventDefault(); quickMove(slot.dataset.loc); return; }
+  if ((e.key === 'x' || e.key === 'X' || e.key === 'Delete') && U.journey !== 'C') {
+    const loc = U.sel || (slot && slot.dataset.loc);
+    if (loc && get(loc)) { e.preventDefault(); dropItem(loc); }
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (!tip.hidden) { const from = tipLoc; const wasSheet = !!U.sheet; hideTip(); if (wasSheet && from) app.querySelector(`[data-loc="${from}"]`)?.focus({ preventScroll: true }); return; }
+    if (U.guard) { U.guard = null; renderChestBody(); return; }
+    if (U.sel) { U.sel = null; render(); announce('Cancelled.'); return; }
+    if (U.journey !== 'C') window.location.href = CLOSE_HREF;
+  }
+});
+
+/* ============================================================
+   Component: PrototypeRail (journeys, viewport, step checklist)
+   ============================================================ */
+const STEPS = {
+  A: [['search', 'Search reveals'], ['compare', 'Compare'], ['quick', 'Quick-move'], ['refuse', 'Armour → Safe Pocket refused'], ['takeall', 'Take all']],
+  B: [['beltswap', 'Swap belt order'], ['safe', 'Valuable → Safe Pocket'], ['drop', 'Drop an item'], ['close', 'Close → HUD (link)']],
+  C: [['filter', 'Filter vault'], ['compare', 'Compare vs worn'], ['equip', 'Equip for next dive'], ['risk', 'Gold at risk updates']],
+};
+function renderRail() {
+  const j = U.journey;
+  const b = (attr, val, label, pressed) => `<button type="button" data-proto="${attr}" data-v="${val}" aria-pressed="${pressed}">${label}</button>`;
+  proto.classList.toggle('is-collapsed', !U.protoOpen);
+  proto.innerHTML = `
+    <button type="button" class="proto__toggle" data-proto="toggle" aria-expanded="${U.protoOpen}">${U.protoOpen ? 'Hide' : 'Prototype ▸'}</button>
+    <span class="proto__tag">Prototype · painted</span>
+    <a href="${LAUNCHER_HREF}">Launcher</a>
+    <div class="proto__grp" role="group" aria-label="Journey">${b('j', 'A', 'A · Loot chest', j === 'A')}${b('j', 'B', 'B · Pack (Tab)', j === 'B')}${b('j', 'C', 'C · Vault & kit', j === 'C')}</div>
+    <div class="proto__grp" role="group" aria-label="Viewport">${b('view', 'desk', 'Desktop', !isTouchView())}${b('view', 'touch', '844×390 touch', isTouchView())}</div>
+    ${j === 'A' ? '<button type="button" data-proto="replay">Replay search</button>' : ''}
+    <ol class="proto__steps" aria-label="Journey checklist">${STEPS[j].map(([k, l]) => `<li class="${U.done.has(k) ? 'done' : ''}">${icon(U.done.has(k) ? 'check' : 'circle')}${l}</li>`).join('')}</ol>`;
+}
+function setURL() {
+  try {
+    const p = new URLSearchParams();
+    p.set('from', U.journey === 'C' ? 'lobby' : 'hud');
+    if (U.journey === 'B') p.set('view', 'pack');
+    if (isTouchView()) p.set('device', 'touch');
+    history.replaceState(null, '', `?${p.toString()}`);
+  } catch (err) { /* sandboxed preview: URL is optional */ }
+}
+function syncFrame() {
+  const img = $('#raidFrame');
+  const touch = isTouchView();
+  img.src = touch ? FRAME_TOUCH : FRAME_DESK;
+  img.width = touch ? 844 : 1920; img.height = touch ? 390 : 1080;
+  stage.classList.toggle('pk-touch', touch);
+}
+function setJourney(j) {
+  U.journey = j; U.sel = null; U.guard = null; U.tab = j === 'B' ? 'belt' : 'gear';
+  U.done = new Set();
+  hideTip(); refusalEl.hidden = true; toastEl.hidden = true;
+  render(); setURL();
+  if (j === 'A' && R.revealed === 0) setTimeout(startSearch, 400);
+}
+proto.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-proto]');
+  if (!btn) return;
+  const k = btn.dataset.proto;
+  if (k === 'toggle') { U.protoOpen = !U.protoOpen; renderRail(); return; }
+  if (k === 'j') { setJourney(btn.dataset.v); return; }
+  if (k === 'view') { document.body.classList.toggle('is-touch-preview', btn.dataset.v === 'touch'); U.touch = btn.dataset.v === 'touch'; syncFrame(); hideTip(); render(); setURL(); return; }
+  if (k === 'replay') { R.chest = freshChest(); startSearch(); }
+});
+/* the Close link counts as the "Close → HUD" step before navigating */
+stage.addEventListener('pointerdown', (e) => { if (e.target.closest(`a[href="${CLOSE_HREF}"]`)) U.done.add('close'); });
+
+/* ============================================================
+   Boot from URL: ?from=hud (raid, chest) · ?from=hud&view=pack · ?from=lobby (hub) · &device=touch
+   ============================================================ */
+let params;
+try { params = new URLSearchParams(window.location.search); } catch (err) { params = new URLSearchParams(); }
+const from = params.get('from');
+U.journey = from === 'lobby' ? 'C' : (params.get('view') === 'pack' ? 'B' : 'A');
+if (params.get('device') === 'touch') { document.body.classList.add('is-touch-preview'); U.touch = true; }
+U.tab = U.journey === 'B' ? 'belt' : 'gear';
+syncFrame();
+render();
+if (U.journey === 'A') setTimeout(startSearch, 500);
+})();
+</script>
+</body>
+</html>

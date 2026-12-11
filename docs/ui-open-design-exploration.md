@@ -4,6 +4,8 @@
 
 **Result in one line:** OD produced three linked, clickable prototypes in about 15 minutes each. They are clearly better than today's screens on hierarchy, item tiles and in-raid feedback. They also drifted from the GDD in places and didn't agree on a rarity language. The parts worth porting first are the foundations (tokens and rarity, the item tile, the kit bar and belt, the deploy veil), written up as SPEC-0011 to SPEC-0014.
 
+**Round 2 (painted rift-ink).** Pablo asked for the UI to match the game's low-poly, painted 2.5D look. OD built a shared painted kit first, then repainted all three flows on top of it, keeping the v1 layouts and UX. That painted look is now the recommended direction; see [§6](#6-round-2-painted-rift-ink).
+
 ## 1. How it was run
 
 | Step | What happened |
@@ -129,3 +131,88 @@ The output is better than a moodboard because it is interactive and covers touch
 4. **Runs can stop early.** The first attempt ended after writing a plan instead of files, and OD's strategy layer resumed it automatically.
 
 Next time, ask for one shared `components.css` run first, then the surfaces.
+
+## 6. Round 2: painted rift-ink
+
+**Ask (Pablo):** "focus on our low-poly 2.5D style … reflect more of our current art style … think of painted Hades style". Follow-up: "remove that weird midnight painted colour from the background of things … make it just be something more solid".
+
+### How it was run
+
+1. **Art reference.**
+   - Clean in-engine frames with the HUD hidden: Sunken Vault, Citadel Grounds and the chest room, at 1920 and 844. These are now in [prototype/context/style/](ui-open-design/prototype/context/style/).
+   - The live Guildhall and the asset mood board.
+   - A written direction, [ART_STYLE.md](ui-open-design/prototype/painted/ART_STYLE.md), covering:
+     - **Palette:** the mood board's Obsidian Slate, Tarnished Bronze, Rupture Coral, Huntress Emerald and Arcane Indigo.
+     - **Frames:** chamfered and drawn only in CSS/SVG, with an ink outline plus rim light.
+     - **Shapes:** faceted, echoing the low-poly world (hex medallions, angled bars, a 12-sided bronze ring).
+     - **Type:** carved display type, with colour used only where something happens.
+     - **Must-stay-true GDD facts.**
+     - **Originality:** nothing borrowed from a specific game, so no Greek keys or laurels.
+2. **One kit run first** (the lesson from round 1), producing [`painted/shared/paint.css`](ui-open-design/prototype/painted/shared/paint.css), the living style sheet [`kit.html`](ui-open-design/prototype/painted/shared/kit.html) and [`KIT_NOTES.md`](ui-open-design/prototype/painted/shared/KIT_NOTES.md), which is a stable class API.
+   - **Components:** `.pk-panel`, `.pk-btn`, `.pk-frame--medallion`, `.pk-slot` (the SPEC-0012 anatomy), `.pk-ability`, `.pk-bar`, `.pk-ring`, `.pk-tag`/`.pk-pip`, `.pk-toast`, `.pk-tabs` and `.pk-rail-item`.
+   - **How a frame is built:** each painted surface is one "facet". `::before` draws the ink outline and bronze frame clipped to a chamfered polygon, and `::after` draws the fill.
+   - **Timing:** about 12 min.
+3. **Three parallel restyles** into `painted/hud/`, `painted/lobby/` (plus the [painted launcher](ui-open-design/prototype/painted/index.html)) and `painted/inventory/`. Each one:
+   - was built only from kit classes;
+   - used the real in-engine frames as the backdrop for the HUD and the in-raid satchel;
+   - was told to fix the round-1 bugs and GDD drift.
+
+   Each took about 10 min.
+4. **Pablo's "more solid" pass.** I made this one directly in `paint.css`, not through an OD run. The kit's fills had two feTurbulence layers on every panel, a warm noise "wash" and dark dry-brush streaks, which read as a cloudy midnight blotch. Both were removed from the facet fill. The radial-gradient fills became near-flat slate, coral and teal. The bronze frame, ink outline and bevel are kept.
+
+### Before and after
+
+| v1 (round 1) | Painted (round 2) |
+|---|---|
+| ![](ui-open-design/proposed/hud-play-1920.jpg) | ![](ui-open-design/proposed/painted-hud-play-1920.jpg) |
+| ![](ui-open-design/proposed/lobby-loadout-1920.jpg) | ![](ui-open-design/proposed/painted-lobby-hero-1920.jpg) |
+| ![](ui-open-design/proposed/inv-chest-1920.jpg) | ![](ui-open-design/proposed/painted-inv-hud-1920.jpg) |
+| ![](ui-open-design/proposed/inv-vault-1920.jpg) | ![](ui-open-design/proposed/painted-inv-lobby-1920.jpg) |
+
+More views:
+- **Kit:** [kit sheet](ui-open-design/proposed/painted-kit.jpg).
+- **HUD:** [deploy veil](ui-open-design/proposed/painted-hud-deploy-1920.jpg), [refusal at 1280](ui-open-design/proposed/painted-hud-refusal-1280.jpg), [downed](ui-open-design/proposed/painted-hud-downed-1920.jpg), [extract](ui-open-design/proposed/painted-hud-extract-1920.jpg), [HUD touch](ui-open-design/proposed/painted-hud-touch.jpg).
+- **Lobby:** [loadout at 1280](ui-open-design/proposed/painted-lobby-loadout-1280.jpg), [Sanctuary](ui-open-design/proposed/painted-lobby-sanctuary-1920.jpg), [settlement](ui-open-design/proposed/painted-lobby-settlement-1920.jpg), [lobby touch](ui-open-design/proposed/painted-lobby-touch.jpg).
+- **Inventory:** [satchel touch](ui-open-design/proposed/painted-inv-touch.jpg).
+- **Launcher:** [launcher](ui-open-design/proposed/painted-launcher.jpg).
+
+**Preview links (OD running locally):**
+- Painted launcher: <http://127.0.0.1:7456/api/projects/riftide-ui-exploration/raw/painted/index.html>
+- Kit: `…/raw/painted/shared/kit.html`
+- The flows: `…/raw/painted/{hud,lobby,inventory}/index.html`, which take the same query params as v1. The lobby also accepts `?vp=1920|1280|touch`.
+
+The repo snapshot is [prototype/painted/](ui-open-design/prototype/painted/index.html) and opens offline from `file://`.
+
+### What round 2 fixed from §3
+
+- **One rarity language.** All three flows use the kit's ●▲◆⬢★ pips and the same ItemSlot anatomy. The lives diamonds sit bottom-left, away from the tier pip.
+- **GDD facts.**
+  - Belt: exactly 4 slots everywhere.
+  - Safe Pocket: 1 → 3 slots, holding keys, valuables, consumables and quest items, with no weapons or armour.
+  - Vault: 60 → 100 → 150 → 220. Both the lobby and Vault & Kit now show Vault II, `/100`. The inventory run had used `/60`; I aligned it.
+  - Extraction: heard up to 180 m.
+  - Sanctuary: effects are written in GDD words, and any number the GDD lacks is tagged **Placeholder values** instead of being made up.
+  - Minimap: no Rift markers on it.
+- **Layout.**
+  - The deploy veil scrim is ≥ 90 % opaque.
+  - The HUD stage scales to the real viewport, so nothing is clipped.
+  - Lobby gear rows wrap instead of truncating, and the hero art can no longer ride over its heading.
+  - The lobby shell grid overflowed by 100 px at 1280×720 because the presenter bar set the column's min-content width. I fixed it with `grid-template-columns: minmax(0, 1fr)`.
+
+### Still open
+
+- **Fonts** still load from Google Fonts in the prototype (SPEC-0011 self-hosts them).
+- **Art gaps** are unchanged: there's no art for Vision Flare, Smoke Vial or Stim, and no LMB chain icon. The lobby shows a line glyph for them, and the inventory reuses `crate.webp`.
+- **Kit gaps** the inventory run found are listed in [inventory/DESIGN_NOTES.md](ui-open-design/prototype/painted/inventory/DESIGN_NOTES.md#kit-gaps-found). The ones that matter for porting:
+  - `--pk-fill-extra` states collide; for example, a *new* item that is also *selected* loses its notch.
+  - Chamfers don't scale with slot size.
+  - There are no drag-over states.
+  - There is no pinned-toast variant for "reason next to the slot".
+
+  These go into SPEC-0012 and SPEC-0013 when they are picked up.
+- **Touch lobby.** At 844×390 the three columns become a horizontal swipe deck, which is intentional. It still needs a real-device check that the swipe is discoverable.
+
+### Effect on the port plan
+
+The order in §4 stays the same. SPEC-0011 now also takes on the painted frame layer, with the `--pk-*` tokens, the facet recipe and solid fills, so that every later port gets the painted look for free.
+

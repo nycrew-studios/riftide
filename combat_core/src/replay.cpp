@@ -233,7 +233,7 @@ bool parse_raid_entry(const json &e, const std::string &where, ScriptRaidEntry &
 	auto op = e.find("op");
 	const int o = (op != e.end() && op->is_string()) ? raid_op_from_name(op->get<std::string>()) : -1;
 	if (o < 0) {
-		err = where + ": op must be take, drop, equip, unequip, tear, revive, revive_stop, open, close, interact, split, merge, give_up or sort";
+		err = where + ": op must be take, drop, equip, unequip, tear, revive, revive_stop, open, close, interact, split, merge, give_up, sort or execute";
 		return false;
 	}
 	RaidAction &a = out.action;
@@ -259,12 +259,13 @@ bool parse_raid_entry(const json &e, const std::string &where, ScriptRaidEntry &
 		}
 		return o == RAID_TEAR ? integer("seam", a.seam, 0, kSeams - 1) : integer("place", a.index, 0, kMaxPlaces - 1);
 	}
-	if (o == RAID_REVIVE || o == RAID_REVIVE_STOP || o == RAID_GIVE_UP || o == RAID_SORT) { // #836: revive takes the down actor as "target"
-		if (e.contains("from") || e.contains("slot") || e.contains("seam") || e.contains("place") || (o == RAID_SORT && e.contains("count")) || e.contains("target") != (o == RAID_REVIVE)) {
-			err = where + ": revive takes \"target\" only, revive_stop, give_up and sort take nothing";
+	if (o == RAID_REVIVE || o == RAID_EXECUTE || o == RAID_REVIVE_STOP || o == RAID_GIVE_UP || o == RAID_SORT) { // #836: revive (and execute) take the down actor as "target"
+		const bool targeted = o == RAID_REVIVE || o == RAID_EXECUTE;
+		if (e.contains("from") || e.contains("slot") || e.contains("seam") || e.contains("place") || (o == RAID_SORT && e.contains("count")) || e.contains("target") != targeted) {
+			err = where + ": revive and execute take \"target\" only, revive_stop, give_up and sort take nothing";
 			return false;
 		}
-		return o != RAID_REVIVE || integer("target", a.index, 0, kMaxActors - 1);
+		return !targeted || integer("target", a.index, 0, kMaxActors - 1);
 	}
 	if (e.contains("seam") || e.contains("target") || e.contains("place") || (e.contains("count") && o != RAID_SPLIT && o != RAID_MERGE)) {
 		err = where + ": only tear takes \"seam\", only revive \"target\", only interact \"place\", only split and merge \"count\"";

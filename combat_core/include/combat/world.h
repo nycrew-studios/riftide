@@ -778,6 +778,11 @@ private:
 	void end_revive(int slot, int actor, int end, uint64_t t);
 	void revive_actions(uint64_t t);
 	void step_down(uint64_t t);
+	bool down_crawls(int i) const; // SPEC-0001 AC-8: this tick it crawls (and bleeds faster)
+	// The execute finisher (SPEC-0001 AC-7, execute.cpp): its action, its channels after the revives', its end.
+	void execute_action(int i, int target, uint64_t t);
+	void step_execute(uint64_t t);
+	void end_execute(int slot, int actor, int end, uint64_t t);
 	// Monster drops (#928, monster_drops.cpp): each monster body not rolled yet rolls its kind's table.
 	void roll_drops();
 	// Bot players (#1014, bots.cpp): after the brains, each standing bot in actor id order writes its input.

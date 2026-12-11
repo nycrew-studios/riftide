@@ -186,7 +186,7 @@ bool raid_json(const RecordingInput &r, json &out) {
 		out["seam"] = a.seam;
 		return a.seam >= 0 && a.seam < kSeams;
 	}
-	if (a.op == RAID_REVIVE) { // #836: the down actor
+	if (a.op == RAID_REVIVE || a.op == RAID_EXECUTE) { // #836: the down actor
 		out["target"] = a.index;
 		return a.index >= 0 && a.index < kMaxActors;
 	}

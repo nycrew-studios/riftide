@@ -75,7 +75,7 @@
   display: grid; gap: 2px; align-content: start; padding: 6px 6px 10px; border: 0; background: none; color: var(--rc-text); cursor: pointer; text-align: left;
   filter: drop-shadow(var(--rc-drop-s)); transition: transform var(--rc-dur-fast) var(--rc-ease-out);
 }
-.hub-map__thumb { position: relative; display: block; aspect-ratio: 16 / 8; margin-bottom: 6px; }
+.hub-map__thumb { position: relative; display: block; aspect-ratio: 16 / 6.2; margin-bottom: 6px; }
 .hub-map__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%); outline: 3px solid var(--rc-ink); outline-offset: -3px; }
 .hub-map__thumb .rc-tag { position: absolute; left: 6px; bottom: 6px; }
 .hub-tagicon { width: 14px; height: 14px; }
@@ -144,7 +144,7 @@
   .hub-party__q .rc-tab, .hub-seg .rc-tab { min-height: var(--rc-hit); padding: 2px 10px 4px; }
   .hub-tab2 small { display: none; }
   .hub-switch { font-size: 14px; gap: 6px; }
-  .hub-squad, .hub-kitstrip .rc-eyebrow { display: none; }
+  .hub-squad, .hub-kitstrip .rc-eyebrow, #dive-change-class-btn { display: none; } /* Class overview: use the Class tab on touch */
   .hub-kitstrip { flex-wrap: wrap; gap: 6px; }
   .hub-kitstrip .rc-tile--sm { --rc-size: 40px; }
   .hub-kitstrip .rc-btn { min-height: var(--rc-hit); padding: 2px 10px; font-size: 14px; }

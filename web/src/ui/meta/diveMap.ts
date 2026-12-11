@@ -28,7 +28,7 @@ export function buildMapStep(ctx: DiveCtx): StepView {
         ? `<span class="rc-tag rc-tag--coral">${hubIcon('storm', 'hub-tagicon')}High risk</span>`
         : '';
     return `<button class="rc-cut hub-map dive-map-card" type="button" data-map="${m.id}" data-map-id="${m.id}" aria-pressed="${snap.activeMap === m.id}"${lockedByLeader ? ' aria-disabled="true"' : ''}>
-      <span class="hub-map__thumb"><img src="${mapArtUrl(m.id)}" alt="" draggable="false" loading="lazy">${flag}</span>
+      <span class="hub-map__thumb"><img src="${mapArtUrl(m.id)}" alt="" draggable="false" onerror="this.style.visibility='hidden'">${flag}</span>
       <span class="hub-map__name">${esc(m.name)}</span><span class="hub-map__meta">${esc(m.tierLabel)}</span></button>`;
   }).join('');
 

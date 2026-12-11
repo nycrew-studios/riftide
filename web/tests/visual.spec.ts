@@ -322,6 +322,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('#pause-screen')).toHaveClass(/show/);
     await page.click('#pause-mainmenu-btn');
     await expect(page.locator('#picker-screen')).toHaveClass(/show/);
+    // SPEC-0015 AC-5: the return lands on the kit check; close it (Back) to reach the Party step's class button
+    await page.click('.hub-prompts [data-act="back"]');
     await page.click('#dive-change-class-btn');
     await page.click('.class-card[data-class-id="z_archer"]');
     await page.click('#dive-quick-btn');
@@ -493,6 +495,26 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('.meta-dive-hall-page .class-card')).toHaveCount(0);
     await expect(page.locator('#dive-quick-btn')).toBeVisible();
     await expect(page.locator('#friends-modal')).toHaveClass(/hidden/);
+    // SPEC-0015 AC-6: eight tabs on one line, no overlap, current tab marked with aria-current
+    const navTabs = page.locator('.hub-nav .meta-nav-btn[data-meta-tab]');
+    await expect(navTabs).toHaveCount(8);
+    const navBoxes = await navTabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, t: r.top })));
+    for (let i = 1; i < navBoxes.length; i += 1) {
+      expect(navBoxes[i].l).toBeGreaterThanOrEqual(navBoxes[i - 1].r - 1);
+      expect(Math.abs(navBoxes[i].t - navBoxes[0].t)).toBeLessThan(10);
+    }
+    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
+    // SPEC-0015 AC-7: one primary action, the Dive button
+    await expect(page.locator('.meta-dive-hall-page .rc-btn--primary')).toHaveCount(1);
+    await expect(page.locator('#dive-quick-btn.rc-btn--primary')).toHaveCount(1);
+    // SPEC-0015 AC-9: the Sanctuary backdrop is sharp (no blur filter) and fully opaque
+    const backdropStyle = await page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector('.meta-backdrop-layer.scene-sanctuary')!);
+      return { filter: cs.filter, backdrop: cs.getPropertyValue('backdrop-filter') || 'none', opacity: cs.opacity };
+    });
+    expect(backdropStyle.filter).toBe('none');
+    expect(backdropStyle.backdrop).toBe('none');
+    expect(backdropStyle.opacity).toBe('1');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-1280x720.png') });
 
     // Friends & Invites opens on demand with zero mock players, and Escape closes it cleanly
@@ -511,9 +533,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#debug-quickdive-modal')).toHaveClass(/hidden/);
 
-    for (const tab of ['inventory', 'skills', 'skins', 'merchants', 'market', 'settings'] as const) {
+    for (const tab of ['inventory', 'class', 'sanctuary', 'merchants', 'market', 'store', 'settings'] as const) {
       await page.click(`.meta-nav-btn[data-meta-tab="${tab}"]`);
-      if (tab === 'skins') {
+      if (tab === 'class') {
         // Equip Crimson Oathbreaker cosmetic skin (free artisan variant) and verify live preview updates!
         await page.click('.skin-card[data-skin-id="sword:crimson_oath"]');
         await page.click('#skins-primary-action-btn');
@@ -530,11 +552,11 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Pressing Escape on Settings tab returns to Dive tab (never opens pause menu)
     await page.keyboard.press('Escape');
-    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveClass(/active/);
+    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
 
-    // Also capture Contracts Ledger inside Merchants tab
-    await page.click('.meta-nav-btn[data-meta-tab="merchants"]');
-    await page.click('#merchants-contracts-btn');
+    // Also capture the Contracts ledger, now a Dive sub-view (SPEC-0015: reached from the Dive recap or with C)
+    await page.keyboard.press('c');
+    await expect(page.locator('.meta-dive-hall-page .hub-ledger .rc-ledger__title')).toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-contracts-1280x720.png') });
 
     // Verify Debug Quick-Dive launches straight into a raid with Mage via F3 modal!
@@ -618,12 +640,28 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-settlement-extracted-1280x720.png') });
     await page.click('#settle-hall-btn');
     await expect(page.locator('#picker-screen')).toHaveClass(/show/);
+    // SPEC-0015 AC-5: returning from a raid lands on Dive step 1 with the kit check open
+    await expect(page.locator('.hub-kit')).toBeVisible();
 
     // 4. Mobile Landscape 844x390 (?touch=1): Class Picker -> Merged Dive & Inventory responsive layout
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/?map=sunken_vault&touch=1');
     await waitForRiftide(page);
     await expect(page.locator('#dive-quick-btn')).toBeVisible();
+    // SPEC-0015 AC-6 (touch): short labels, every tab target at least 44 px
+    const touchTabs = await page.locator('.hub-nav .meta-nav-btn[data-meta-tab]').evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { w: r.width, h: r.height, short: getComputedStyle(e.querySelector('.rc-tab__short')!).display, full: getComputedStyle(e.querySelector('.rc-tab__full')!).display };
+      })
+    );
+    expect(touchTabs).toHaveLength(8);
+    for (const t of touchTabs) {
+      expect(t.h).toBeGreaterThanOrEqual(43.5);
+      expect(t.w).toBeGreaterThanOrEqual(43.5);
+      expect(t.full).toBe('none');
+      expect(t.short).not.toBe('none');
+    }
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
@@ -1126,7 +1164,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Switch map to Citadel Grounds via the Dive tab's destination picker (the top dropdown hides while the hub is up)
     // & Hero Model Pack to Base Heroes, then launch into dungeon
-    await page.click('#dive-select-map-btn');
+    await page.click('[data-dive-step="map"]');
     await page.click('.dive-map-card[data-map-id="citadel_grounds"]');
     await expect(page.locator('.map-dropdown-select')).toHaveValue('citadel_grounds');
     await page.evaluate(() => window.__riftide!.setHeroModelPack('base'));

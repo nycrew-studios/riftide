@@ -31,7 +31,9 @@
 .hub-friends svg { width: 18px; height: 18px; }
 .hub-friends.is-attention { color: var(--rc-amber); }
 .hub-debug { color: var(--rc-text-dim); }
-@media (max-width: 1500px) { .hub-debug { display: none; } }
+/* The end group shares a 1fr column with the brand's twin; drop the least useful parts first so it never overlaps the tabs. */
+@media (max-width: 2300px) { .hub-debug { display: none; } }
+@media (max-width: 2300px) { .hub-nav:not(.rc-topnav--compact) .hub-nav__who, .hub-nav:not(.rc-topnav--compact) .hub-nav__mode { display: none; } }
 /* 1280×720: the Offline / Online pill drops out so the eight tabs fit on one line. Labels stay full. */
 @media (max-width: 1400px) {
   .hub-nav:not(.rc-topnav--compact) { grid-template-columns: auto auto minmax(0, 1fr); gap: 12px; }
@@ -140,7 +142,8 @@
   .rc-row__meta { display: none; }
   .hub-rows .rc-row__aside .rc-num { font-size: 15px; }
   .hub-rows .rc-row__aside .rc-label { display: none; }
-  .hub-side { width: 100%; align-self: stretch; }
+  .hub-side { width: 100%; align-self: stretch; gap: 6px; }
+  .hub-side > .online-panel { max-height: 44px; min-height: var(--rc-hit); padding: 0 8px; }
   .hub-side .rc-ledger { --rc-pad: 10px 14px; --rc-c2: 22px; }
   .hub-side .rc-ledger__stamp { width: 36px; height: 42px; }
   .hub-side .rc-ledger__head { gap: 10px; margin-bottom: 6px; }
@@ -149,6 +152,8 @@
   .hub-side .rc-ledger__flavour { display: none; }
   .hub-side .rc-ledger__facts { font-size: 13px; }
   .hub-side .rc-ledger__rule { margin: 8px 0; }
+  /* Touch ledger keeps the head and the blurb; facts, XP and the online summary live a tap away. */
+  .hub-ledger__in > .hub-xp, .hub-ledger__in > .rc-bar, .hub-ledger__in > .rc-ledger__rule, .hub-ledger__in > .rc-ledger__facts { display: none; }
   .hub-paperstats b { font-size: 18px; }
   .hub-prompts { gap: 4px 12px; flex-wrap: nowrap; }
   .hub-prompts .rc-prompts__group { gap: 2px 10px; flex-wrap: nowrap; }

@@ -141,11 +141,15 @@ Events: none. Badges and step sub-lines read existing `MetaSnapshot` fields (`co
 ## 8. Out of scope / open questions
 
 - [ ] **Pablo:** rename `web/public/ui/bg/guildhall.webp` to `sanctuary.webp`? It is not user-facing, the prototype assets are byte-identical to `web/public/ui`, and the art manifest id is `bg_guildhall`. Default: keep the file name, rename only the TS key.
+  - Default taken: kept `guildhall.webp`; renamed only the TS key to `UI_ART.bgSanctuary`.
 - [ ] **Pablo:** the art manifest prompts (`ui_art_manifest.json`) describe a "guild emblem" and "Guildhall". They are generation prompts, not copy. Rewrite them the next time that art is regenerated?
+  - Default taken: prompts unchanged. `web/tools/ui_art_manifest.json` is allow-listed in the no-guild test (it is not user-facing copy).
 - [ ] **Haran:** should the online party panel move whole into Party, or split (account and server into the Offline/Online pill, party into Party)? Default: move whole; split later.
+  - Default taken: the online party panel moves whole into Party (it sits in the side column).
 - Online party and invite flow redesign, Quick Dive from outside the Dive tab, and contract tracking (the prototype's **T · Track**) are out of scope.
 - Class, Store, Contracts, Sanctuary, Merchants, Market and Settings screen content is [SPEC-0016](0016-list-and-ledger-screens.md).
 
 ## 9. Changelog
 
 - 2026-12-11 — Draft, from the port plan phase 1 and Pablo's decisions of 2026-12-11.
+- 2026-12-11 — Phase 1 implementation. Open questions answered with the defaults above, for Pablo to check. Notes: the compact nav is the kit class `.rc-topnav--compact`, set by the shell for `?touch=1` or a width of 900 px or less. Page classes use the `hub-` prefix. The Class tab temporarily mounts the existing skins view and Store is a placeholder, until SPEC-0016. On touch, the Class overview button is hidden (use the Class tab) and the ledger keeps the head and the blurb.

@@ -98,6 +98,8 @@ export class ListLedgerView<A> {
   private footerExtra: HTMLElement | null = null;
   /** The two typing controls outlive `setModel`: a rebuild would drop focus and the caret mid-typing. */
   private inputsWrap: HTMLElement | null = null;
+  private banner: HTMLElement | null = null;
+  private bannerKey = '';
   private readonly searchWrap: HTMLElement;
   private readonly searchInput: HTMLInputElement;
 
@@ -252,11 +254,17 @@ export class ListLedgerView<A> {
 
   private renderHead(): void {
     const m = this.model!;
-    const banner = this.d.make('div', 'rc-banner is-slam');
-    banner.append(this.d.make('h1', 'rc-banner__title', m.banner.title));
-    if (m.banner.sub) banner.append(this.d.make('span', 'rc-banner__sub', m.banner.sub));
-    banner.append(this.shards());
-    const parts: Node[] = [banner];
+    // The banner slams in once per title and sub-line. Typing in a field redraws the head on every key: keep the same node then.
+    const bannerKey = `${m.banner.title}|${m.banner.sub ?? ''}`;
+    if (!this.banner || this.bannerKey !== bannerKey) {
+      const banner = this.d.make('div', 'rc-banner is-slam');
+      banner.append(this.d.make('h1', 'rc-banner__title', m.banner.title));
+      if (m.banner.sub) banner.append(this.d.make('span', 'rc-banner__sub', m.banner.sub));
+      banner.append(this.shards());
+      this.banner = banner;
+      this.bannerKey = bannerKey;
+    }
+    const parts: Node[] = [this.banner];
     if (m.tabs && m.tabs.length > 0) parts.push(this.tabRow(m.tabs, m.activeTab, 'tab', `${m.banner.title} views`));
     if (m.subTabs && m.subTabs.length > 0) {
       parts.push(this.tabRow(m.subTabs, m.activeSubTab, 'sub', `${m.banner.title} sections`, 'rc-ll__subtabs'));

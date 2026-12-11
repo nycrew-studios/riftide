@@ -385,7 +385,7 @@ describe('SPEC-0012 AC-6: every item surface uses createItemSlot, and createItem
   it.each([
     ['loot panels and satchel', 'ui/lootDrawer.ts'],
     ['paper doll (satchel + hub loadout)', 'ui/inventoryGrid.ts'],
-    ['HUD belt', 'ui/hud.ts'],
+    ['HUD belt', 'ui/hud/belt.ts'],
     ['hub Vault & Kit: vault grid', 'ui/meta/inventoryTab.ts'],
     ['hub Vault & Kit: kit column', 'ui/meta/vaultKitParts.ts'],
     ['settlement haul', 'ui/meta/settlementView.ts'],

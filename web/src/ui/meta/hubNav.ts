@@ -66,3 +66,18 @@ export function hubBadges(snap: HubBadgeSnapshot, now: number): HubBadges {
   badges.market = snap.market.mailbox.length;
   return badges;
 }
+
+export type AuthTone = 'muted' | 'teal' | 'brass' | 'cobalt';
+
+/** Label and tone of the sign-in pill in the top bar. */
+export function authPillState(o: { verified: boolean; guest: boolean; online: boolean; supabaseServer: boolean }): { label: string; tone: AuthTone } {
+  if (o.verified) return { label: 'Verified ✓', tone: 'teal' };
+  if (o.guest || o.online) return { label: 'Guest · link', tone: 'brass' };
+  return { label: 'Sign in', tone: o.supabaseServer ? 'cobalt' : 'muted' };
+}
+
+/** Label of the Offline / Online pill. */
+export function connectionLabel(status: MetaSnapshot['connectionStatus']): string {
+  if (status === 'connected' || status === 'in_raid') return 'Online';
+  return status === 'connecting' ? 'Connecting…' : 'Offline';
+}

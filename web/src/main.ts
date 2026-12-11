@@ -87,7 +87,7 @@ import {
   WORN_SLOT_ORDER,
   type ControlScheme,
   type MetaItemInstance,
-  type MetaTabId,
+  type MetaTabTarget,
   type RaidSettlementReport,
   type WornSlotName,
 } from './meta/types';
@@ -134,7 +134,7 @@ interface RiftideDebugApi {
   online?(): OnlineClient | null;
   openNearestChestAndEquip(): boolean;
   openNearestChestDrawer?(): boolean;
-  openMetaTab?(tab: MetaTabId): void;
+  openMetaTab?(tab: MetaTabTarget): void;
   setHeroSkin?(skinId: string): boolean;
   triggerSettlement?(outcome: 'extracted' | 'fallen'): RaidSettlementReport | null;
   getTelemetry(): {

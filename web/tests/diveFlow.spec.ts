@@ -12,6 +12,7 @@ import {
   openSub,
   prevStep,
 } from '../src/ui/meta/diveFlow';
+import { diveKeyAction } from '../src/ui/meta/diveKeys';
 
 describe('SPEC-0015 AC-4: DiveFlow steps', () => {
   it('has the steps party, map, dive', () => {
@@ -81,5 +82,31 @@ describe('SPEC-0015 AC-5: where the flow starts', () => {
 
   it('lands on Party · Kit check on first hub entry', () => {
     expect(firstEntryFlow()).toEqual({ step: 'party', sub: 'kit' });
+  });
+});
+
+describe('SPEC-0015 §3.3: Dive keys', () => {
+  const at = (step: 'party' | 'map' | 'dive', sub: 'kit' | 'contracts' | null = null) => diveFlowAt(step, sub);
+
+  it('maps Q, E, C and V', () => {
+    expect(diveKeyAction({ code: 'KeyQ' }, at('map'))).toBe('prev');
+    expect(diveKeyAction({ code: 'KeyE' }, at('map'))).toBe('next');
+    expect(diveKeyAction({ code: 'KeyC' }, at('party'))).toBe('contracts');
+    expect(diveKeyAction({ code: 'KeyV' }, at('party'))).toBe('vault');
+  });
+
+  it('dives on Enter only on step 3, with no sub-view open and no button focused', () => {
+    expect(diveKeyAction({ code: 'Enter' }, at('dive'))).toBe('dive');
+    expect(diveKeyAction({ code: 'Enter' }, at('map'))).toBeNull();
+    expect(diveKeyAction({ code: 'Enter' }, at('dive', 'contracts'))).toBeNull();
+    expect(diveKeyAction({ code: 'Enter', targetTag: 'BUTTON' }, at('dive'))).toBeNull();
+  });
+
+  it('ignores keys in a text field, with a modifier, or on repeat', () => {
+    expect(diveKeyAction({ code: 'KeyQ', targetTag: 'INPUT' }, at('map'))).toBeNull();
+    expect(diveKeyAction({ code: 'KeyE', targetEditable: true }, at('map'))).toBeNull();
+    expect(diveKeyAction({ code: 'KeyC', ctrlKey: true }, at('map'))).toBeNull();
+    expect(diveKeyAction({ code: 'KeyV', repeat: true }, at('map'))).toBeNull();
+    expect(diveKeyAction({ code: 'KeyX' }, at('map'))).toBeNull();
   });
 });

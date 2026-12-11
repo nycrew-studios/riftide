@@ -1,5 +1,5 @@
 import { xpProgressInLevel } from '../../meta/catalog';
-import type { MapId, MetaBackend, MetaSnapshot, MetaTabId } from '../../meta/types';
+import type { MapId, MetaBackend, MetaSnapshot, MetaTabId, MetaTabTarget } from '../../meta/types';
 import {
   deriveHttpOrigin,
   readInjectedServerAuth,
@@ -11,14 +11,22 @@ import { UI_ART } from '../art';
 import { ItemTooltipHost } from '../itemTooltip';
 import { AccountAuthModal } from './accountAuthModal';
 import { ClassPickerView } from './classPickerView';
+import { afterSettlement, back, canBack, firstEntryFlow, nextStep, openSub, prevStep, type DiveFlow } from './diveFlow';
+import { diveKeyAction, keyLikeFromEvent } from './diveKeys';
 import { DiveTabView } from './diveTab';
+import { HUB_ICON_SPRITE } from './hubIcons';
+import { authPillState, connectionLabel, hubBadges, tabOfTarget } from './hubNav';
+import { HubTopNav } from './hubTopNav';
 import { InventoryTabView } from './inventoryTab';
 import { MarketTabView } from './marketTab';
 import { MerchantsTabView } from './merchantsTab';
-import { SettingsTabView } from './settingsTab';
+import { PlaceholderTabView } from './placeholderTab';
 import { SanctuaryTabView } from './sanctuaryTab';
+import { SettingsTabView } from './settingsTab';
 import { SkinsTabView } from './skinsTab';
 import { DebugQuickDiveModal, FriendsDrawerModal } from './socialAndDebugModals';
+import './hubShell.css';
+import './diveFlow.css';
 
 export interface MetaShellCallbacks {
   defaultServerUrl: string;
@@ -30,15 +38,11 @@ export interface MetaShellCallbacks {
   onTestAudio?: () => void;
 }
 
-const NAV_TABS: Array<{ id: MetaTabId; label: string }> = [
-  { id: 'dive', label: 'Dive' },
-  { id: 'inventory', label: 'Vault & Kit' },
-  { id: 'skills', label: 'Sanctuary' },
-  { id: 'skins', label: 'Locker' },
-  { id: 'merchants', label: 'Merchants' },
-  { id: 'market', label: 'Market' },
-  { id: 'settings', label: 'Settings' },
-];
+/** True on touch layouts and narrow windows: the top bar switches to its compact row (SPEC-0015 §3.1). */
+function wantsCompactNav(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('touch') === '1' || window.matchMedia('(max-width: 900px)').matches;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -56,15 +60,7 @@ export class MetaHubShell {
   private readonly backend: MetaBackend;
   private readonly tooltip: ItemTooltipHost;
   private readonly hubFrame: HTMLElement;
-  private readonly navBtns = new Map<MetaTabId, HTMLButtonElement>();
-  private readonly statusBar: HTMLElement;
-  private readonly modePill: HTMLButtonElement;
-  private readonly authPill: HTMLButtonElement;
-  private readonly namePill: HTMLElement;
-  private readonly lvPill: HTMLElement;
-  private readonly goldPill: HTMLElement;
-  private readonly friendsBtn: HTMLButtonElement;
-  private readonly debugBtn: HTMLButtonElement;
+  private readonly topNav: HubTopNav;
   private readonly noticeBar: HTMLElement;
   private readonly stage: HTMLElement;
 
@@ -72,7 +68,8 @@ export class MetaHubShell {
   private readonly diveView: DiveTabView;
   private readonly inventoryView: InventoryTabView;
   private readonly sanctuaryView: SanctuaryTabView;
-  private readonly skinsView: SkinsTabView;
+  private readonly classView: SkinsTabView;
+  private readonly storeView: PlaceholderTabView;
   private readonly merchantsView: MerchantsTabView;
   private readonly marketView: MarketTabView;
   private readonly settingsView: SettingsTabView;
@@ -85,6 +82,10 @@ export class MetaHubShell {
   private authBusy = false;
 
   private activeTab: MetaTabId = 'dive';
+  /** Dive tab step and sub-view. View state, not game state (SPEC-0015 §3.4). First entry shows the kit check. */
+  private flow: DiveFlow = firstEntryFlow();
+  /** A deep link set the flow while the shell was hidden: keep it when the shell shows. */
+  private keepFlowOnShow = false;
   private showingClassPicker = false;
   private visible = true;
 
@@ -108,14 +109,15 @@ export class MetaHubShell {
     // Keep #picker-screen id and .screen.show classes so existing selectors stay consistent
     this.element = el('div', 'screen show meta-shell-screen');
     this.element.id = 'picker-screen';
+    this.element.insertAdjacentHTML('afterbegin', HUB_ICON_SPRITE);
 
-    // Painted backdrops: title key art behind the Class Picker, Guildhall interior behind the Hub
+    // Painted backdrops: title key art behind the Class Picker, the Sanctuary painting behind the Hub (un-blurred)
     const backdrop = el('div', 'meta-backdrop');
     const titleLayer = el('div', 'meta-backdrop-layer scene-title');
     titleLayer.style.backgroundImage = `url(${UI_ART.bgTitle})`;
-    const hallLayer = el('div', 'meta-backdrop-layer scene-guildhall');
-    hallLayer.style.backgroundImage = `url(${UI_ART.bgGuildhall})`;
-    backdrop.append(titleLayer, hallLayer, el('div', 'meta-backdrop-vignette'));
+    const sanctuaryLayer = el('div', 'meta-backdrop-layer scene-sanctuary');
+    sanctuaryLayer.style.backgroundImage = `url(${UI_ART.bgSanctuary})`;
+    backdrop.append(titleLayer, sanctuaryLayer, el('div', 'meta-backdrop-vignette'));
     this.element.append(backdrop);
 
     // Step 1: Class Picker Entry Screen (before entering the Hub)
@@ -153,56 +155,15 @@ export class MetaHubShell {
 
     this.hubFrame = el('div', 'meta-shell-frame');
 
-    // Top Navigation Bar (Hall & Dive merged into a single 'Dive' home tab)
-    const topBar = el('header', 'meta-top-bar');
-    const brand = el('div', 'meta-brand');
-    brand.innerHTML = `<img class="meta-brand-emblem" src="${UI_ART.emblem}" alt="" draggable="false" /><span class="meta-brand-title">RIFTIDE</span><span class="meta-brand-ver">GUILDHALL</span>`;
-
-    const nav = el('nav', 'meta-nav');
-    for (const t of NAV_TABS) {
-      const btn = el('button', `meta-nav-btn${t.id === this.activeTab ? ' active' : ''}`, t.label);
-      btn.type = 'button';
-      btn.dataset.metaTab = t.id;
-      btn.addEventListener('click', () => this.setActiveTab(t.id));
-      this.navBtns.set(t.id, btn);
-      nav.append(btn);
-    }
-
-    this.statusBar = el('div', 'meta-top-status');
-    this.modePill = el('button', 'mts-pill mts-pill-btn offline', 'OFFLINE');
-    this.modePill.type = 'button';
-    this.modePill.id = 'top-online-btn';
-    this.modePill.title = 'Manage Online Connection & Server';
-    this.modePill.addEventListener('click', () => this.openAccountModal());
-    this.authPill = el('button', 'mts-pill mts-pill-btn', 'SIGN IN');
-    this.authPill.type = 'button';
-    this.authPill.id = 'top-auth-btn';
-    this.authPill.title = 'Sign In or Manage Sanctuary Account';
-    this.authPill.addEventListener('click', () => this.openAccountModal());
-    this.namePill = el('span', 'mts-pill', 'Raider');
-    this.lvPill = el('span', 'mts-pill', 'Lv 1');
-    this.goldPill = el('span', 'mts-pill gold', '0g');
-
-    this.friendsBtn = el('button', 'pill-btn mts-action-btn', 'Friends (0)');
-    this.friendsBtn.type = 'button';
-    this.friendsBtn.id = 'top-friends-btn';
-    this.friendsBtn.addEventListener('click', () => this.toggleFriendsModal());
-
-    this.debugBtn = el('button', 'pill-btn mts-action-btn', 'Debug (F3)');
-    this.debugBtn.type = 'button';
-    this.debugBtn.id = 'top-debug-btn';
-    this.debugBtn.addEventListener('click', () => this.toggleDebugModal());
-
-    this.statusBar.append(
-      this.modePill,
-      this.authPill,
-      this.namePill,
-      this.lvPill,
-      this.goldPill,
-      this.friendsBtn,
-      this.debugBtn
-    );
-    topBar.append(brand, nav, this.statusBar);
+    // Top bar: kit .rc-topnav, eight tabs (SPEC-0015 §3.1)
+    this.topNav = new HubTopNav({
+      onTab: (tab) => this.setActiveTab(tab),
+      onOpenAccount: () => this.openAccountModal(),
+      onFriends: () => this.toggleFriendsModal(),
+      onDebug: () => this.toggleDebugModal(),
+    });
+    this.topNav.setCompact(wantsCompactNav());
+    window.addEventListener('resize', () => this.topNav.setCompact(wantsCompactNav()));
 
     this.noticeBar = el('div', 'meta-notice-bar hidden');
     this.stage = el('main', 'meta-stage');
@@ -228,12 +189,19 @@ export class MetaHubShell {
       onLaunchClass: cb.onLaunchClass,
       onSwitchTab: (tab) => this.setActiveTab(tab),
       onChangeClassStep: () => this.showClassPicker(),
+      onFlowChange: (flow) => this.setFlow(flow),
     });
     this.inventoryView = new InventoryTabView(backend, this.tooltip);
     this.sanctuaryView = new SanctuaryTabView(backend);
-    this.skinsView = new SkinsTabView(backend, {
+    // Class: the existing skin picker stands in until SPEC-0016 builds the Class tab (Phase 3).
+    this.classView = new SkinsTabView(backend, {
       onSkinEquipped: () => cb.onTestAudio?.(),
     });
+    this.storeView = new PlaceholderTabView(
+      'Store',
+      'Cosmetic shop',
+      'Hero skins and weapon looks will be sold here. Looks only, never stats. Mastery and prestige skins stay earn-only.'
+    );
     this.merchantsView = new MerchantsTabView(backend, this.tooltip);
     this.marketView = new MarketTabView(backend, () => this.openAccountModal(), this.tooltip);
     this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio });
@@ -241,14 +209,15 @@ export class MetaHubShell {
     this.stage.append(
       this.diveView.element,
       this.inventoryView.element,
+      this.classView.element,
       this.sanctuaryView.element,
-      this.skinsView.element,
       this.merchantsView.element,
       this.marketView.element,
+      this.storeView.element,
       this.settingsView.element
     );
 
-    this.hubFrame.append(topBar, this.noticeBar, this.stage);
+    this.hubFrame.append(this.topNav.element, this.noticeBar, this.stage);
     this.element.append(this.classPickerView.element, this.hubFrame);
     parent.append(this.element);
 
@@ -271,6 +240,7 @@ export class MetaHubShell {
       onToggleColliders: cb.onToggleColliders,
     });
 
+    document.addEventListener('keydown', (e) => this.onDiveKey(e));
     this.backend.subscribe((snap) => this.render(snap));
     this.syncTabVisibility();
     this.render(this.backend.getSnapshot());
@@ -387,6 +357,11 @@ export class MetaHubShell {
     return this.activeTab;
   }
 
+  /** Current Dive step and sub-view (view state; tests and deep links read it). */
+  getDiveFlow(): DiveFlow {
+    return this.flow;
+  }
+
   isClassPickerOpen(): boolean {
     return this.visible && this.showingClassPicker;
   }
@@ -404,8 +379,22 @@ export class MetaHubShell {
     this.render(this.backend.getSnapshot());
   }
 
-  enterHub(tab: MetaTabId = 'dive'): void {
+  /**
+   * Deep link (SPEC-0015 §3.2): a tab id, an old alias, or `{ tab, step?, sub? }`.
+   * Called while the shell is hidden (back from a raid), the Dive tab lands on Party · Kit check unless the link says otherwise.
+   */
+  enterHub(target: MetaTabTarget = 'dive'): void {
+    const tab = tabOfTarget(target);
     this.showingClassPicker = false;
+    const link = typeof target === 'string' ? null : target;
+    if (!this.visible) {
+      this.flow = afterSettlement();
+      this.keepFlowOnShow = true;
+    }
+    if (tab === 'dive' && link && (link.step || link.sub)) {
+      this.flow = link.sub === 'kit' ? { step: 'party', sub: 'kit' } : { step: link.step ?? 'party', sub: link.sub ?? null };
+      this.keepFlowOnShow = true;
+    }
     this.setActiveTab(tab);
   }
 
@@ -440,13 +429,17 @@ export class MetaHubShell {
       return true;
     }
     if (this.visible && !this.showingClassPicker) {
-      if (this.activeTab === 'dive' && this.diveView.closeSubModal()) {
-        return true;
+      if (this.activeTab === 'dive') {
+        if (this.diveView.closeSubModal()) return true;
+        // Close Contracts or Kit check, then step back Dive → Map → Party. Nothing left to close: stay.
+        if (canBack(this.flow)) {
+          this.setFlow(back(this.flow));
+          return true;
+        }
+        return false;
       }
-      if (this.activeTab !== 'dive') {
-        this.setActiveTab('dive');
-        return true;
-      }
+      this.setActiveTab('dive');
+      return true;
     }
     return false;
   }
@@ -461,20 +454,26 @@ export class MetaHubShell {
       this.friendsModal.setOpen(false);
       this.accountModal.setOpen(false);
     } else {
+      // Back from a raid: land on Party · Kit check so the player sees what came back (SPEC-0015 §3.4).
+      if (!this.keepFlowOnShow) this.flow = afterSettlement();
+      this.keepFlowOnShow = false;
+      this.diveView.invalidate();
       this.syncTabVisibility();
       this.render(this.backend.getSnapshot());
     }
   }
 
-  setActiveTab(tab: MetaTabId): void {
-    const normalized: MetaTabId = tab === 'hall' ? 'dive' : tab;
+  setActiveTab(target: MetaTabTarget): void {
+    const normalized = tabOfTarget(target);
     this.showingClassPicker = false;
+    const changed = this.activeTab !== normalized;
     this.activeTab = normalized;
     const focused = document.activeElement as HTMLElement | null;
     if (focused && focused.classList.contains('meta-nav-btn')) {
       focused.blur();
     }
     this.tooltip.hide();
+    if (changed && normalized === 'dive') this.diveView.markShown();
     this.syncTabVisibility();
     if (normalized === 'market') {
       this.backend.refreshMarket();
@@ -482,25 +481,41 @@ export class MetaHubShell {
     this.render(this.backend.getSnapshot());
   }
 
+  /** The Dive flow changed (a chip, a prompt, a key or Esc). */
+  private setFlow(flow: DiveFlow): void {
+    if (flow.step === this.flow.step && flow.sub === this.flow.sub) return;
+    this.flow = flow;
+    this.diveView.invalidate();
+    this.render(this.backend.getSnapshot());
+  }
+
+  private onDiveKey(e: KeyboardEvent): void {
+    if (!this.visible || this.showingClassPicker || this.activeTab !== 'dive') return;
+    if (this.accountModal.isOpen() || this.friendsModal.isOpen() || this.debugModal.isOpen()) return;
+    const action = diveKeyAction(keyLikeFromEvent(e), this.flow);
+    if (!action) return;
+    e.preventDefault();
+    if (action === 'prev') this.setFlow(prevStep(this.flow));
+    else if (action === 'next') this.setFlow(nextStep(this.flow));
+    else if (action === 'contracts') this.setFlow(openSub(this.flow, 'contracts'));
+    else if (action === 'vault') this.setActiveTab('inventory');
+    else this.diveView.launch();
+  }
+
   private syncTabVisibility(): void {
     this.classPickerView.element.classList.toggle('hidden', !this.showingClassPicker);
     this.hubFrame.classList.toggle('hidden', this.showingClassPicker);
-    // Drives which painted backdrop is shown and how strongly it is dimmed behind dense tabs
-    this.element.dataset.scene = this.showingClassPicker
-      ? 'picker'
-      : this.activeTab === 'dive'
-        ? 'hall'
-        : 'hub';
+    // Drives which painted backdrop is shown. The Sanctuary painting is un-blurred behind every hub tab (SPEC-0015 §3.5).
+    this.element.dataset.scene = this.showingClassPicker ? 'picker' : 'sanctuary';
+    this.element.dataset.hubTab = this.activeTab;
 
-    for (const [id, btn] of this.navBtns) {
-      btn.classList.toggle('active', id === this.activeTab);
-    }
     this.diveView.element.classList.toggle('hidden', this.activeTab !== 'dive');
     this.inventoryView.element.classList.toggle('hidden', this.activeTab !== 'inventory');
-    this.sanctuaryView.element.classList.toggle('hidden', this.activeTab !== 'skills');
-    this.skinsView.element.classList.toggle('hidden', this.activeTab !== 'skins');
+    this.classView.element.classList.toggle('hidden', this.activeTab !== 'class');
+    this.sanctuaryView.element.classList.toggle('hidden', this.activeTab !== 'sanctuary');
     this.merchantsView.element.classList.toggle('hidden', this.activeTab !== 'merchants');
     this.marketView.element.classList.toggle('hidden', this.activeTab !== 'market');
+    this.storeView.element.classList.toggle('hidden', this.activeTab !== 'store');
     this.settingsView.element.classList.toggle('hidden', this.activeTab !== 'settings');
   }
 
@@ -520,48 +535,27 @@ export class MetaHubShell {
 
     const xp = xpProgressInLevel(snap.save.xp, this.backend.catalog.progression);
     const pendingBadge = snap.invites.length + snap.friendRequestsIn.length;
-
-    const modeCls = snap.mode === 'online' ? 'online' : 'offline';
-    const modeLabel =
-      snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid'
-        ? 'ONLINE'
-        : snap.connectionStatus === 'connecting'
-          ? 'CONNECTING…'
-          : 'OFFLINE';
-    const modeClass = `mts-pill mts-pill-btn ${modeCls}`;
-    if (this.modePill.className !== modeClass) this.modePill.className = modeClass;
-    if (this.modePill.textContent !== modeLabel) this.modePill.textContent = modeLabel;
-
     const sbSession = this.auth.getSession();
-    const isVerified = sbSession ? !sbSession.user.isAnonymous : snap.save.verifiedRaider;
-    const isGuestSession = Boolean(sbSession?.user.isAnonymous);
-    let authLabel = 'SIGN IN';
-    let authCls = 'mts-pill mts-pill-btn';
-    if (isVerified) {
-      authLabel = 'VERIFIED ✓';
-      authCls = 'mts-pill mts-pill-btn online';
-    } else if (isGuestSession || snap.mode === 'online') {
-      authLabel = 'GUEST · LINK';
-      authCls = 'mts-pill mts-pill-btn gold';
-    } else if (this.serverAuth.mode === 'supabase') {
-      authLabel = 'SIGN IN';
-      authCls = 'mts-pill mts-pill-btn cta';
-    }
-    if (this.authPill.textContent !== authLabel) this.authPill.textContent = authLabel;
-    if (this.authPill.className !== authCls) this.authPill.className = authCls;
-    if (this.namePill.textContent !== snap.save.callsign) this.namePill.textContent = snap.save.callsign;
-    const lvText = `Lv ${xp.level}`;
-    if (this.lvPill.textContent !== lvText) this.lvPill.textContent = lvText;
-    const goldText = `${snap.save.gold}g`;
-    if (this.goldPill.textContent !== goldText) this.goldPill.textContent = goldText;
+    const auth = authPillState({
+      verified: sbSession ? !sbSession.user.isAnonymous : snap.save.verifiedRaider,
+      guest: Boolean(sbSession?.user.isAnonymous),
+      online: snap.mode === 'online',
+      supabaseServer: this.serverAuth.mode === 'supabase',
+    });
 
-    const friendsCls = `pill-btn mts-action-btn${pendingBadge > 0 ? ' active' : ''}`;
-    const friendsTxt =
-      pendingBadge > 0
-        ? `Friends (${snap.friends.length}) · ${pendingBadge}!`
-        : `Friends (${snap.friends.length})`;
-    if (this.friendsBtn.className !== friendsCls) this.friendsBtn.className = friendsCls;
-    if (this.friendsBtn.textContent !== friendsTxt) this.friendsBtn.textContent = friendsTxt;
+    this.topNav.update({
+      activeTab: this.activeTab,
+      badges: hubBadges(snap, Date.now()),
+      modeLabel: connectionLabel(snap.connectionStatus),
+      modeOnline: snap.mode === 'online',
+      authLabel: auth.label,
+      authTone: auth.tone,
+      callsign: snap.save.callsign,
+      level: xp.level,
+      gold: snap.save.gold,
+      friendsCount: snap.friends.length,
+      friendsPending: pendingBadge,
+    });
 
     if (snap.lastError) {
       this.noticeBar.textContent = `⚠ ${snap.lastError}`;
@@ -574,24 +568,26 @@ export class MetaHubShell {
     }
 
     switch (this.activeTab) {
-      case 'hall':
       case 'dive':
-        this.diveView.render(snap);
+        this.diveView.render(snap, this.flow);
         break;
       case 'inventory':
         this.inventoryView.render(snap);
         break;
-      case 'skills':
-        this.sanctuaryView.render(snap);
+      case 'class':
+        this.classView.render(snap);
         break;
-      case 'skins':
-        this.skinsView.render(snap);
+      case 'sanctuary':
+        this.sanctuaryView.render(snap);
         break;
       case 'merchants':
         this.merchantsView.render(snap);
         break;
       case 'market':
         this.marketView.render(snap);
+        break;
+      case 'store':
+        this.storeView.render();
         break;
       case 'settings':
         this.settingsView.render(snap);

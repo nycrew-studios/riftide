@@ -9,9 +9,9 @@
 .rc-bar::before { content: ""; position: absolute; inset: 0; background: var(--rc-ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); z-index: -2; }
 .rc-bar::after { content: ""; position: absolute; inset: 3px 4px; background: var(--rc-well-lo); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); z-index: -1; }
 .rc-bar__ghost, .rc-bar__fill { position: absolute; top: 3px; bottom: 3px; left: 4px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: width 300ms var(--rc-ease-out); }
-.rc-bar__ghost { width: calc((100% - 8px) * var(--g)); background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .5) 0 3px, rgba(255, 255, 255, .2) 3px 6px); }
-.rc-bar__fill { width: calc((100% - 8px) * var(--v)); background: linear-gradient(180deg, rgba(255, 255, 255, .35) 0 2px, var(--rc-bar-c) 2px 60%, var(--rc-bar-c2)); }
-.rc-bar--seg .rc-bar__fill { -webkit-mask: repeating-linear-gradient(90deg, black 0 calc(var(--rc-seg-w, 10%) - 2px), transparent calc(var(--rc-seg-w, 10%) - 2px) var(--rc-seg-w, 10%)); mask: repeating-linear-gradient(90deg, black 0 calc(var(--rc-seg-w, 10%) - 2px), transparent calc(var(--rc-seg-w, 10%) - 2px) var(--rc-seg-w, 10%)); }
+.rc-bar__ghost { width: calc((100% - 8px) * var(--g)); background: repeating-linear-gradient(135deg, var(--rc-white-a5) 0 3px, var(--rc-white-a2) 3px 6px); }
+.rc-bar__fill { width: calc((100% - 8px) * var(--v)); background: linear-gradient(180deg, var(--rc-white-a35) 0 2px, var(--rc-bar-c) 2px 60%, var(--rc-bar-c2)); }
+.rc-bar--seg .rc-bar__fill { -webkit-mask: repeating-linear-gradient(90deg, var(--rc-mask-on) 0 calc(var(--rc-seg-w, 10%) - 2px), transparent calc(var(--rc-seg-w, 10%) - 2px) var(--rc-seg-w, 10%)); mask: repeating-linear-gradient(90deg, var(--rc-mask-on) 0 calc(var(--rc-seg-w, 10%) - 2px), transparent calc(var(--rc-seg-w, 10%) - 2px) var(--rc-seg-w, 10%)); }
 .rc-bar--hp { --rc-bar-c: var(--rc-hp); --rc-bar-c2: var(--rc-coral-deep); }
 .rc-bar--ally { --rc-bar-c: var(--rc-emerald); --rc-bar-c2: var(--rc-emerald-deep); --rc-bar-h: 12px; }
 .rc-bar--enemy { --rc-bar-c: var(--rc-coral); --rc-bar-c2: var(--rc-coral-deep); --rc-bar-h: 10px; }
@@ -39,10 +39,10 @@
   border: 0; padding: 0; background: none; font: inherit; color: var(--rc-text); cursor: pointer;
 }
 .rc-ability__art { position: absolute; inset: var(--rc-lw); width: calc(100% - var(--rc-lw) * 2); height: calc(100% - var(--rc-lw) * 2); object-fit: cover; clip-path: var(--rc-poly-in); z-index: 0; }
-.rc-ability__cd { position: absolute; inset: var(--rc-lw); clip-path: var(--rc-poly-in); z-index: 1; background: conic-gradient(rgba(8, 9, 14, .74) calc(var(--cd) * 1turn), transparent 0); pointer-events: none; }
+.rc-ability__cd { position: absolute; inset: var(--rc-lw); clip-path: var(--rc-poly-in); z-index: 1; background: conic-gradient(var(--rc-cd-veil) calc(var(--cd) * 1turn), transparent 0); pointer-events: none; }
 .rc-ability__sec { position: relative; z-index: 2; font: 900 calc(var(--rc-size) * .42)/1 var(--rc-font-display); color: var(--rc-paper-hi); text-shadow: var(--rc-halo); }
 .rc-ability > .rc-key { position: absolute; z-index: 3; bottom: -13px; left: 50%; transform: translateX(-50%); }
-.rc-ability.is-ready { --rc-line: var(--rc-brass); filter: drop-shadow(0 0 0 var(--rc-ink)) drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 8px rgba(243, 175, 101, .55)); }
+.rc-ability.is-ready { --rc-line: var(--rc-brass); filter: drop-shadow(0 0 0 var(--rc-ink)) drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 8px var(--rc-glow-amber-a55)); }
 .rc-ability.is-ready::before { background: linear-gradient(180deg, var(--rc-brass-hi), var(--rc-brass-deep)); }
 .rc-ability.is-burst { animation: rc-burst 420ms var(--rc-ease-out); }
 .rc-ability.is-refused { --rc-line: var(--rc-coral); animation: rc-shake 300ms ease-in-out; }
@@ -76,7 +76,7 @@
   position: relative; display: grid; place-items: center; width: var(--rc-size); height: var(--rc-size);
   clip-path: var(--rc-12); background: var(--rc-ink);
 }
-.rc-ring::before { content: ""; position: absolute; inset: 4px; clip-path: var(--rc-12); background: conic-gradient(var(--rc-ring-c) calc(var(--p) * 1turn), rgba(42, 48, 68, .9) 0); }
+.rc-ring::before { content: ""; position: absolute; inset: 4px; clip-path: var(--rc-12); background: conic-gradient(var(--rc-ring-c) calc(var(--p) * 1turn), var(--rc-obs-ring-track) 0); }
 .rc-ring::after { content: ""; position: absolute; inset: 14%; clip-path: var(--rc-12); background: radial-gradient(circle at 40% 35%, var(--rc-well-hi), var(--rc-well-lo)); box-shadow: inset 0 0 0 3px var(--rc-ink); }
 .rc-ring__center { position: relative; z-index: 1; display: grid; justify-items: center; gap: 1px; text-align: center; }
 .rc-ring__time { font: 900 calc(var(--rc-size) * .3)/1 var(--rc-font-display); color: var(--rc-paper-hi); }
@@ -93,7 +93,7 @@
 .rc-action {
   --p: 0; --rc-act: var(--rc-brass); --rc-act-deep: var(--rc-brass-deep);
   --rc-c1: 0px; --rc-c2: 14px; --rc-c3: 0px; --rc-c4: 14px; --rc-lw: 3px;
-  --rc-fill: linear-gradient(180deg, rgba(35, 43, 64, .96), rgba(16, 19, 29, .96));
+  --rc-fill: linear-gradient(180deg, var(--rc-obs-action-top), var(--rc-obs-action-bot));
   --rc-fill-x: linear-gradient(90deg, var(--rc-act) 0 6px, var(--rc-ink) 6px 9px, transparent 9px);
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon label time" "icon track track";
   align-items: center; gap: 4px 12px; width: min(460px, 100%); padding: 8px 16px 10px 20px; box-sizing: border-box;
@@ -105,13 +105,13 @@
 .rc-action__what { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); text-transform: none; letter-spacing: 0; color: var(--rc-text-dim); margin-left: 6px; }
 .rc-action__time { grid-area: time; font: 900 22px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-paper-hi); }
 .rc-action__track { grid-area: track; position: relative; height: 12px; background: var(--rc-ink); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
-.rc-action__fill { position: absolute; top: 3px; bottom: 3px; left: 4px; width: calc((100% - 8px) * var(--p)); background: linear-gradient(180deg, rgba(255, 255, 255, .4) 0 2px, var(--rc-act) 2px 60%, var(--rc-act-deep)); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); transition: width 120ms linear; }
+.rc-action__fill { position: absolute; top: 3px; bottom: 3px; left: 4px; width: calc((100% - 8px) * var(--p)); background: linear-gradient(180deg, var(--rc-white-a4) 0 2px, var(--rc-act) 2px 60%, var(--rc-act-deep)); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); transition: width 120ms linear; }
 .rc-action__hint { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; justify-content: flex-end; font: 600 var(--rc-fs-label)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); }
 .rc-action--drink { --rc-act: var(--rc-amber); --rc-act-deep: var(--rc-amber-deep); }
 .rc-action--revive { --rc-act: var(--rc-emerald); --rc-act-deep: var(--rc-emerald-deep); }
 .rc-action--search { --rc-act: var(--rc-brass); --rc-act-deep: var(--rc-brass-deep); }
 .rc-action--extract { --rc-act: var(--rc-teal-hi); --rc-act-deep: var(--rc-teal-deep); }
-.rc-action--downed { --rc-act: var(--rc-coral); --rc-act-deep: var(--rc-coral-deep); --rc-fill: linear-gradient(180deg, rgba(74, 26, 24, .96), rgba(34, 14, 16, .96)); }
+.rc-action--downed { --rc-act: var(--rc-coral); --rc-act-deep: var(--rc-coral-deep); --rc-fill: linear-gradient(180deg, var(--rc-danger-action-top), var(--rc-danger-action-bot)); }
 .rc-action--downed .rc-action__fill { animation: rc-pulse 900ms ease-in-out infinite; }
 .rc-action.is-interrupted { --rc-act: var(--rc-coral); --rc-act-deep: var(--rc-coral-deep); animation: rc-shake 300ms ease-in-out; }
 .rc-action.is-in { animation: rc-action-in var(--rc-dur-med) var(--rc-ease-over) both; }
@@ -130,21 +130,21 @@
    Chrome is see-through so movement behind it stays visible; ink outlines stay solid so shapes still read;
    a panel goes solid while you point at it or it holds focus. Text gets an ink halo on the thinner fills.
    Knobs: --rc-raid-a (chrome alpha), --rc-raid-a-read (paper / panes you read), --rc-raid-a-hot (hover/focus). */
-.rc-raid { --rc-raid-a: .58; --rc-raid-a-read: .86; --rc-raid-a-hot: .94; --rc-drop: 3px 4px 0 rgba(12, 10, 18, .7); --rc-drop-s: 2px 2px 0 rgba(12, 10, 18, .7); }
+.rc-raid { --rc-raid-a: .58; --rc-raid-a-read: .86; --rc-raid-a-hot: .94; --rc-drop: 3px 4px 0 var(--rc-ink-a7); --rc-drop-s: 2px 2px 0 var(--rc-ink-a7); }
 .rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-toast, .rc-rail__item):not(.rc-panel--paper) {
-  --rc-fill: linear-gradient(180deg, rgba(31, 38, 56, var(--rc-raid-a)), rgba(14, 17, 26, var(--rc-raid-a)));
-  text-shadow: 0 1px 0 var(--rc-ink), 0 0 6px rgba(0, 0, 0, .6);
+  --rc-fill: linear-gradient(180deg, rgb(var(--rc-obs-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-obs-lo-rgb) / var(--rc-raid-a)));
+  text-shadow: 0 1px 0 var(--rc-ink), 0 0 6px var(--rc-text-shadow-soft);
 }
-.rc-raid .rc-panel--danger { --rc-fill: linear-gradient(180deg, rgba(74, 26, 24, var(--rc-raid-a)), rgba(34, 14, 16, var(--rc-raid-a))); }
-.rc-raid .rc-panel--rift, .rc-raid .rc-plate--teal { --rc-fill: linear-gradient(180deg, rgba(12, 58, 60, var(--rc-raid-a)), rgba(10, 26, 32, var(--rc-raid-a))); }
-.rc-raid .rc-action { --rc-fill: linear-gradient(180deg, rgba(35, 43, 64, .78), rgba(16, 19, 29, .78)); text-shadow: 0 1px 0 var(--rc-ink); }
-.rc-raid .rc-action--downed { --rc-fill: linear-gradient(180deg, rgba(74, 26, 24, .8), rgba(34, 14, 16, .8)); }
-.rc-raid .rc-tile--dark { --rc-fill: linear-gradient(180deg, rgba(35, 43, 64, var(--rc-raid-a)), rgba(20, 24, 36, var(--rc-raid-a))); }
-.rc-raid .rc-tile--dark.is-empty { --rc-fill: repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 6px, transparent 6px 12px), rgba(14, 17, 26, calc(var(--rc-raid-a) - .1)); }
-.rc-raid :is(.rc-ledger, .rc-panel--paper) { --rc-fill: var(--rc-grid), linear-gradient(180deg, rgba(248, 238, 216, var(--rc-raid-a-read)), rgba(220, 202, 160, var(--rc-raid-a-read))); }
-.rc-raid .rc-tile:not(.rc-tile--dark):not(.is-empty):not(.is-locked) { --rc-fill: radial-gradient(90% 80% at 40% 30%, rgba(248, 238, 216, .9), rgba(239, 226, 196, .86) 60%, rgba(220, 202, 160, .84)); }
-.rc-raid .rc-tile.is-empty:not(.rc-tile--dark) { --rc-fill: repeating-linear-gradient(135deg, rgba(35, 27, 42, .07) 0 6px, transparent 6px 12px), rgba(220, 202, 160, .5); }
-.rc-raid .rc-bar::after { background: rgba(16, 19, 29, .6); }
+.rc-raid .rc-panel--danger { --rc-fill: linear-gradient(180deg, rgb(var(--rc-danger-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-danger-lo-rgb) / var(--rc-raid-a))); }
+.rc-raid .rc-panel--rift, .rc-raid .rc-plate--teal { --rc-fill: linear-gradient(180deg, rgb(var(--rc-rift-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-rift-lo-rgb) / var(--rc-raid-a))); }
+.rc-raid .rc-action { --rc-fill: linear-gradient(180deg, var(--rc-obs-action-raid-top), var(--rc-obs-action-raid-bot)); text-shadow: 0 1px 0 var(--rc-ink); }
+.rc-raid .rc-action--downed { --rc-fill: linear-gradient(180deg, var(--rc-danger-action-raid-top), var(--rc-danger-action-raid-bot)); }
+.rc-raid .rc-tile--dark { --rc-fill: linear-gradient(180deg, rgb(var(--rc-plate-rgb) / var(--rc-raid-a)), rgb(var(--rc-row-rgb) / var(--rc-raid-a))); }
+.rc-raid .rc-tile--dark.is-empty { --rc-fill: repeating-linear-gradient(135deg, var(--rc-white-a04) 0 6px, transparent 6px 12px), rgb(var(--rc-obs-lo-rgb) / calc(var(--rc-raid-a) - .1)); }
+.rc-raid :is(.rc-ledger, .rc-panel--paper) { --rc-fill: var(--rc-grid), linear-gradient(180deg, rgb(var(--rc-paper-hi-rgb) / var(--rc-raid-a-read)), rgb(var(--rc-paper-shade-rgb) / var(--rc-raid-a-read))); }
+.rc-raid .rc-tile:not(.rc-tile--dark):not(.is-empty):not(.is-locked) { --rc-fill: radial-gradient(90% 80% at 40% 30%, var(--rc-paper-raid-hi), var(--rc-paper-raid-mid) 60%, var(--rc-paper-raid-lo)); }
+.rc-raid .rc-tile.is-empty:not(.rc-tile--dark) { --rc-fill: repeating-linear-gradient(135deg, var(--rc-paper-ink-a07) 0 6px, transparent 6px 12px), var(--rc-paper-shade-a5); }
+.rc-raid .rc-bar::after { background: var(--rc-obs-bar-raid); }
 /* solid while in use */
 .rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-ledger):is(:hover, :focus-within) { --rc-raid-a: var(--rc-raid-a-hot); --rc-raid-a-read: .97; }
 .rc-raid .rc-panel:is(:hover, :focus-within) .rc-row { --rc-raid-a: .8; }

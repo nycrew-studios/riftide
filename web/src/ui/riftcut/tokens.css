@@ -5,7 +5,7 @@
 :root {
   /* ink + obsidian */
   --rc-ink: #0c0a12;
-  --rc-row: rgba(20, 24, 36, 0.92);
+  --rc-row: rgb(var(--rc-row-rgb) / 0.92);
   --rc-row-solid: #141824;
   --rc-row-hi: #1f2638;
   --rc-row-lo: #0e111a;
@@ -26,6 +26,7 @@
   --rc-coral: #ff745c;
   --rc-coral-hi: #ffa08e;
   --rc-coral-deep: #b8372a;
+  --rc-coral-pale: #ffc8bc;       /* new: .rc-row--short title while selected, on the cobalt wash: 4.8:1 (coral-hi gave 3.6 over a mid backdrop) */
 
   /* Relic Brass: hardware, gold numbers, maxed */
   --rc-brass: #e6b45a;
@@ -54,7 +55,7 @@
   /* text on obsidian */
   --rc-text: #f4ead6;             /* 14.8:1 */
   --rc-text-dim: #b9b0c4;         /* 8.5:1 */
-  --rc-text-mute: #928ba3;        /* 5.4:1 (4.6 on row-hi). Prototype was #8f88a0 = 4.45 on row-hi, under AA; SPEC-0011 AC-4 */
+  --rc-text-mute: #9d97ac;        /* 6.9:1 on solid, 4.58 on the row hover fill, 5.4 on chip-hi. Prototype #8f88a0, phase 0 first cut #928ba3: 3.96 on the row hover fill; SPEC-0011 AC-4. Not for use on --rc-btn-hi (4.43): use --rc-text-dim there */
 
   /* rarity (SPEC-0011 §4): colour ladder T1..T5, AA on --rt-panel. Shape + weight live in surfaces.css */
   --rt-t1: #9a9a9f;
@@ -63,6 +64,13 @@
   --rt-t4: #a66be0;
   --rt-t5: #e0a43c;
   --rt-t5-accent: #c8363f;
+  /* tier names are text: lighter, same hue, to read on the lightest dark chip (--rc-chip-hi) too. Frames and bands keep --rt-tN.
+     was --rt-t3 on chip-hi 4.31, --rt-t4 on chip-hi 3.89 and on row-hi 4.17; -text values give 4.56 / 4.55 */
+  --rt-t1-text: var(--rt-t1);
+  --rt-t2-text: var(--rt-t2);
+  --rt-t3-text: #5694e9;
+  --rt-t4-text: #b07be3;
+  --rt-t5-text: var(--rt-t5);
   --rt-panel: var(--rc-row-solid);   /* the panel colour the tier colours must read on */
   --rc-t1: var(--rt-t1);
   --rc-t2: var(--rt-t2);
@@ -119,20 +127,113 @@
   --rc-btn-lo: #181e30;
   --rc-teal-white: #fbfff9;       /* text on teal planes */
   --rc-teal-mid: #19b3a9;
-  --rc-teal-banner: #13a69d;
+  --rc-teal-plate: #12837b;       /* new: .rc-plate--teal top stop; teal-white 4.56 (teal-mid gave 2.58) */
+  --rc-teal-banner: #13a39a;       /* was #13a69d: teal-white title 2.98 -> 3.09 (large text, 3:1) */
   --rc-teal-banner-hi: #4fe3d8;
-  --rc-teal-rail: #1aa69d;
+  --rc-teal-rail: #1aa39a;        /* was #1aa69d: teal-white rail label 2.97 -> 3.08 (large text, 3:1) */
   --rc-teal-rail-deep: #0d5f5b;
   --rc-coral-banner: #d64a36;
   --rc-coral-banner-deep: #7e2219;
+  --rc-coral-plate: #c33b28;      /* new: .rc-plate--coral top stop; paper-hi 4.58 (coral-banner gave 3.72) */
   --rc-coral-bar: #c23d2b;
   --rc-danger-hi: #e2604b;
   --rc-danger-mid: #a83226;
   --rc-danger-lo: #6a1b14;
   --rc-hp: #f0604a;
-  --rc-brass-banner: #b8842e;
+  --rc-brass-banner: #b17f2c;      /* was #b8842e: paper-hi title 2.86 -> 3.07 (large text, 3:1) */
   --rc-brass-banner-deep: #5f4113;
   --rc-amber-low: #d98a3a;
+
+
+  /* ---- translucent colours moved out of the kit files (SPEC-0011 AC-1); values are the ones the prototype used ---- */
+  /* ink shadows, veils and glows (alpha washes over art; "a" + digits after the decimal point = alpha) */
+  --rc-ink-a55: rgba(12, 10, 18, .55);
+  --rc-ink-a7: rgba(12, 10, 18, .7);
+  --rc-facet-lo-dark: rgba(0, 0, 0, .3);
+  --rc-text-shadow-soft: rgba(0, 0, 0, .6);
+  --rc-cd-veil: rgba(8, 9, 14, .74);
+  --rc-glow-coral-a55: rgba(255, 116, 92, .55);
+  --rc-glow-teal-a55: rgba(42, 209, 198, .55);
+  --rc-glow-teal-a8: rgba(42, 209, 198, .8);
+  --rc-glow-amber-a55: rgba(243, 175, 101, .55);
+  --rc-glow-cobalt-a35: rgba(109, 134, 255, .35);
+  --rc-glow-cobalt-a6: rgba(109, 134, 255, .6);
+  --rc-glyph-light: rgba(244, 234, 214, .28);
+
+  /* white washes (bevel highlights, bar sheen, empty-slot hatching) */
+  --rc-white-a035: rgba(255, 255, 255, .035);
+  --rc-white-a04: rgba(255, 255, 255, .04);
+  --rc-white-a1: rgba(255, 255, 255, .1);
+  --rc-white-a14: rgba(255, 255, 255, .14);
+  --rc-white-a2: rgba(255, 255, 255, .2);
+  --rc-white-a35: rgba(255, 255, 255, .35);
+  --rc-white-a4: rgba(255, 255, 255, .4);
+  --rc-white-a5: rgba(255, 255, 255, .5);
+
+  /* paper-ink washes (rules, hatching, drop shadow and glyph tint on paper) */
+  --rc-paper-ink-a07: rgba(35, 27, 42, .07);
+  --rc-paper-ink-a16: rgba(35, 27, 42, .16);
+  --rc-paper-ink-a22: rgba(35, 27, 42, .22);
+  --rc-paper-ink-a28: rgba(35, 27, 42, .28);
+  --rc-paper-ink-a3: rgba(35, 27, 42, .3);
+  --rc-paper-ink-a38: rgba(35, 27, 42, .38);
+  --rc-paper-ink-a45: rgba(35, 27, 42, .45);
+  --rc-paper-ink-a5: rgba(35, 27, 42, .5);
+  --rc-facet-lo-ledger: rgba(110, 80, 40, .22);
+  --rc-facet-lo-tile: rgba(120, 90, 40, .25);
+
+  /* obsidian fills (panel, row, rail, nav, plate, action; top/bot = gradient stops over art) */
+  --rc-obs-panel-top: rgba(31, 38, 56, .94);
+  --rc-obs-panel-bot: rgba(18, 22, 33, .94);
+  --rc-obs-row-top: rgba(30, 36, 52, .94);
+  --rc-obs-rail-top: rgba(30, 36, 52, .9);
+  --rc-obs-rail-bot: rgba(18, 22, 33, .9);
+  --rc-obs-sel-end: rgba(31, 38, 56, .96);
+  --rc-obs-hover-top: rgba(40, 48, 70, .96);
+  --rc-obs-hover-bot: rgba(24, 29, 44, .96);
+  --rc-obs-nav-top: rgba(31, 38, 56, .97);
+  --rc-obs-nav-bot: rgba(16, 19, 29, .97);
+  --rc-obs-plate-top: rgba(35, 43, 64, .94);
+  --rc-obs-plate-bot: rgba(16, 19, 29, .94);
+  --rc-obs-action-top: rgba(35, 43, 64, .96);
+  --rc-obs-action-bot: rgba(16, 19, 29, .96);
+  --rc-obs-action-raid-top: rgba(35, 43, 64, .78);
+  --rc-obs-action-raid-bot: rgba(16, 19, 29, .78);
+  --rc-obs-tile-empty: rgba(14, 17, 26, .82);
+  --rc-obs-bar-raid: rgba(16, 19, 29, .6);
+  --rc-obs-ring-track: rgba(42, 48, 68, .9);
+
+  /* danger / rift / cobalt / paper fills */
+  --rc-danger-fill-top: rgba(74, 26, 24, .95);
+  --rc-danger-fill-bot: rgba(34, 14, 16, .95);
+  --rc-danger-action-top: rgba(74, 26, 24, .96);
+  --rc-danger-action-bot: rgba(34, 14, 16, .96);
+  --rc-danger-action-raid-top: rgba(74, 26, 24, .8);
+  --rc-danger-action-raid-bot: rgba(34, 14, 16, .8);
+  --rc-rift-fill-top: rgba(12, 58, 60, .95);
+  --rc-rift-fill-bot: rgba(10, 26, 32, .95);
+  --rc-cobalt-fill-top: rgba(40, 58, 160, .96);
+  --rc-cobalt-fill-bot: rgba(22, 30, 92, .96);
+  --rc-cobalt-sel: rgba(51, 80, 216, .55);
+  --rc-paper-raid-hi: rgba(248, 238, 216, .9);
+  --rc-paper-raid-mid: rgba(239, 226, 196, .86);
+  --rc-paper-raid-lo: rgba(220, 202, 160, .84);
+  --rc-paper-shade-a5: rgba(220, 202, 160, .5);
+
+  /* r g b triplets for the see-through raid chrome, which needs a variable alpha: rgb(var(--x-rgb) / var(--rc-raid-a)) */
+  --rc-obs-hi-rgb: 31 38 56;
+  --rc-obs-lo-rgb: 14 17 26;
+  --rc-plate-rgb: 35 43 64;
+  --rc-row-rgb: 20 24 36;      /* same colour as --rc-row, which derives from it */
+  --rc-danger-hi-rgb: 74 26 24;
+  --rc-danger-lo-rgb: 34 14 16;
+  --rc-rift-hi-rgb: 12 58 60;
+  --rc-rift-lo-rgb: 10 26 32;
+  --rc-paper-hi-rgb: 248 238 216;
+  --rc-paper-shade-rgb: 220 202 160;
+
+  /* mask colour for the segmented bar (only the alpha matters) */
+  --rc-mask-on: #000;
 
   /* facet light (low-poly bevel on cut corners) */
   --rc-facet-hi: rgba(255, 255, 255, 0.10);

@@ -199,8 +199,8 @@ void World::raid_use_utility(int actor, const RaidAction &a, uint64_t t) {
 	}
 
 	// Refuse healing potion at full HP (mirrors belt_heal_full).
-	if (gkind == GADGET_HEAL_POTION && s.hp >= s.max_hp) {
-		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_USE_UTILITY, slot.def, -1, REFUSE_BUSY));
+	if (gkind == GADGET_HEAL_POTION && s.hp >= s.max_hp) { // SPEC-0017: its own reason, not REFUSE_BUSY
+		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_USE_UTILITY, slot.def, -1, REFUSE_FULL_HEALTH));
 		return;
 	}
 

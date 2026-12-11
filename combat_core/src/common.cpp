@@ -136,7 +136,7 @@ const char *const kEventNames[EV_COUNT] = {
 
 const char *const kHitDetailNames[] = {"normal", "juggle", "armor", "down", "downed"};
 
-const char *const kDropDetailNames[] = {"expired", "superseded", "empty", "full", "downed", "full_health"};
+const char *const kDropDetailNames[] = {"expired", "superseded", "empty", "full", "downed", "full_health", "busy"};
 
 const char *const kLeashDetailNames[] = {"lost_sight", "radius"};
 
@@ -168,7 +168,7 @@ int command_from_name(std::string_view name) {
 }
 
 const char *drop_detail_name(int detail) {
-	return (detail >= DROP_EXPIRED && detail <= DROP_FULL_HEALTH) ? kDropDetailNames[detail] : "";
+	return (detail >= DROP_EXPIRED && detail <= DROP_BUSY) ? kDropDetailNames[detail] : "";
 }
 
 const char *regen_end_name(int detail) {

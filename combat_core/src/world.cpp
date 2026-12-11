@@ -1475,6 +1475,16 @@ bool World::try_command(int i, int cmd, bool &started, uint64_t t, bool chord) {
 						: type == EV_MANA_BLOCKED ? static_cast<int32_t>(s.mana)
 												  : static_cast<int32_t>(s.stamina)));
 	};
+	// SPEC-0017: a belt heal pressed while a belt heal (the drink) runs is dropped at once (DROP_BUSY), not
+	// buffered behind it; nothing starts and the belt keeps its potion.
+	if (s.move >= 0 && belt_heal(s.move)) {
+		for (int m : b.moves) {
+			if (belt_heal(m)) {
+				emit_dropped(i, cmd, DROP_BUSY, -1, t);
+				return true;
+			}
+		}
+	}
 	// #591: a belt move with none left in its slot is used up as a drop (DROP_EMPTY).
 	auto belt_empty = [&](int m) {
 		const int slot = data_.moves[m].belt_slot;

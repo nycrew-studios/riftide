@@ -667,8 +667,13 @@ void World::raid_unequip(int actor, const RaidAction &a, uint64_t t) {
 // (DROP_FULL_HEALTH on the press, nothing taken on the heal frame), so the potion stays on the belt. Everywhere, not
 // only in a raid: the court's tonic follows the same rule.
 bool World::belt_heal_full(const ActorState &s, int move) const {
+	return belt_heal(move) && s.hp >= s.max_hp;
+}
+
+// Move `move` drinks from the belt (a tonic, a potion): SPEC-0017's DROP_BUSY and #1499's DROP_FULL_HEALTH.
+bool World::belt_heal(int move) const {
 	const MoveDef &md = data_.moves[move];
-	return md.belt_slot >= 0 && md.heal.enabled && s.hp >= s.max_hp;
+	return md.belt_slot >= 0 && md.heal.enabled;
 }
 
 // This tick's heals from a move on the potion belt slot (EV_HEAL, emitted earlier in the tick and still the tail of

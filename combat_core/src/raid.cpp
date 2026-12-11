@@ -23,7 +23,7 @@ constexpr int kRaidPlaceSize[PLACE_COUNT] = {kMaxChests, kMaxPiles, kMaxBagSlots
 const char *const kWornSlotNames[kWornSlots] = {"weapon", "head", "body", "hands", "feet", "utility_1", "utility_2", "utility_3", "utility_4"};
 const char *const kRaidOutcomeNames[] = {"running", "extracted", "died", "timed_out"};
 const char *const kSeamPhaseNames[] = {"dormant", "open", "shut", "charging"};
-const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot"};
+const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot", "full_health"};
 const char *const kChannelEndNames[] = {"done", "hit", "moved", "command", "reach", "ko"};
 
 } // namespace
@@ -109,7 +109,7 @@ const char *seam_phase_name(int phase) {
 }
 
 const char *item_refusal_name(int refusal) {
-	return (refusal >= REFUSE_REACH && refusal <= REFUSE_SAFE_SLOT) ? kItemRefusalNames[refusal] : "";
+	return (refusal >= REFUSE_REACH && refusal <= REFUSE_FULL_HEALTH) ? kItemRefusalNames[refusal] : "";
 }
 
 const char *channel_end_name(int end) {

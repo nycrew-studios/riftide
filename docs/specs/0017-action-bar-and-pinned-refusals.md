@@ -159,10 +159,11 @@ Sim and bridge changes:
 - [ ] The heavy-attack charge gauge (`RaidStatusInfo.charging`, `chargeLevel`, `chargeProgress`, today `hud.ts`'s "CHARGING HEAVY") is a combat input, not an action. Does it move into the action bar or stay a small gauge by the kit? **Haran decides.** (Note: the port plan lists `chargeProgress` as the portal charge; it is the heavy charge. The portal charge is `SeamInfo.chargeTicksLeft`.)
 - [ ] "Extracting · squad 3/3 in the circle" (prototype) needs a count of squadmates inside `extractRadiusM`. The client can derive it from roster positions; is that acceptable as display, or should the sim send it? **Haran decides.**
 - [ ] Hold G "call for help" is specified in SPEC-0001 but not built yet; the downed bar shows the button only once it exists. **SPEC-0001 owner.**
-- [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.**
+- [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.** Default taken: fixed in the sim/bridge PR.
 - [ ] On touch (844×390) the downed + being-revived stack with its 44 px hold buttons reaches about y = 180 of 390 (prototype measurement), inside the middle 40 % × 40 % box (y 117–273). Accept it on touch, shorten the hint row there, or put the hold buttons beside the stick? **Pablo decides.**
 - The ping wheel still opens around the player while G is held (a momentary menu, not a progress circle). Moving it is out of scope.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the decided Riftcut design 2 and port plan phase 5. Amends SPEC-0001 §3.1 (the self-HUD bleed ring becomes the downed bar in the action bar; Hold G / Hold F unchanged).
+- 2026-12-11: sim/bridge slice. Default taken for §8 giveUpHoldTicks: fixed in this bridge change (reads `down.give_up_hold_ticks`).

@@ -102,8 +102,9 @@ const CAM_ZOOM_DEFAULT = 1.0;
 
 interface RiftideDebugApi {
   ready: boolean;
-  selectClass(cid: PlayerClassId, botConfig?: BotRaidConfig): void;
-  quickDive(cid: PlayerClassId, mapId?: MapId, botConfig?: BotRaidConfig): Promise<void>;
+  /** QA start: no deploy veil unless `opts.deploy` (SPEC-0014). */
+  selectClass(cid: PlayerClassId, botConfig?: BotRaidConfig, opts?: { deploy?: boolean }): void;
+  quickDive(cid: PlayerClassId, mapId?: MapId, botConfig?: BotRaidConfig, opts?: { deploy?: boolean }): Promise<void>;
   setBotConfig(botConfig: BotRaidConfig): void;
   showClassPicker?(): void;
   toggleDebugMenu?(): void;
@@ -2516,9 +2517,14 @@ async function bootstrap(): Promise<void> {
   // Expose QA & Telemetry API for Playwright gates
   window.__riftide = {
     ready: true,
-    selectClass: (cid, overrideBots) =>
-      startRaid(cid, overrideBots ?? { allyCount: 0, rivalCount: 0, difficulty: 'normal' }),
-    quickDive: (cid, targetMapId, overrideBots) => quickDive(cid, targetMapId, overrideBots),
+    selectClass: (cid, overrideBots, opts) => {
+      if (!opts?.deploy) hud.suppressNextDeploy();
+      startRaid(cid, overrideBots ?? { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+    },
+    quickDive: (cid, targetMapId, overrideBots, opts) => {
+      if (!opts?.deploy) hud.suppressNextDeploy();
+      return quickDive(cid, targetMapId, overrideBots);
+    },
     setBotConfig: (next) => {
       botConfig = { ...next };
       hud.setBotConfig(botConfig);
@@ -2730,6 +2736,11 @@ async function bootstrap(): Promise<void> {
   // drops a peer silent for 5 s: desync review C5); the hero just gets neutral input. Load and outcome phases pump
   // the raid session on the same 60 Hz clock rather than once per display frame (C6). Returns true if a tick stepped.
   const advanceFixed = (dt: number, maxSteps: number): boolean => {
+    // SPEC-0014: a local raid waits out the deploy veil (the hero is not attackable while the count runs).
+    if (phase === 'playing' && !onlineMode && hud.isDeployHeld()) {
+      accumulator = 0;
+      return false;
+    }
     if (phase === 'playing' && (!paused || onlineMode) && !manualStepMode) {
       accumulator += dt;
       let steps = 0;
@@ -2763,7 +2774,7 @@ async function bootstrap(): Promise<void> {
     advanceFixed(frameDt, 4);
     if (!manualStepMode) {
       // Online raids keep stepping while paused (desync review C5), so they keep interpolating too.
-      const ticking = phase === 'playing' && (!paused || onlineMode);
+      const ticking = phase === 'playing' && (!paused || onlineMode) && !(!onlineMode && hud.isDeployHeld());
       const alpha = ticking ? Math.min(1, accumulator / FIXED_DT) : 1.0;
       // The Guildhall's painted backdrop is opaque, so drawing the 3D world underneath it only
       // burns GPU time. Explicit renders (renderNow / stepTicks / map switches) still always draw.

@@ -155,12 +155,16 @@
   --rc-brass-banner: #b17f2c;      /* was #b8842e: paper-hi title 2.86 -> 3.07 (large text, 3:1) */
   --rc-brass-banner-deep: #5f4113;
   --rc-amber-low: #d98a3a;
+  --rc-amber-key-lo: #6a3a10;      /* keycap on the amber primary button; amber-hi text on it 6.9:1 */
 
 
   /* ---- translucent colours moved out of the kit files (SPEC-0011 AC-1); values are the ones the prototype used ---- */
   /* ink shadows, veils and glows (alpha washes over art; "a" + digits after the decimal point = alpha) */
+  --rc-ink-a22: rgba(12, 10, 18, .22);
   --rc-ink-a55: rgba(12, 10, 18, .55);
   --rc-ink-a7: rgba(12, 10, 18, .7);
+  --rc-scrim-veil: rgba(8, 9, 14, .92);        /* deploy veil centre: >= 90 % opaque (SPEC-0014 AC-5) */
+  --rc-scrim-veil-edge: rgba(8, 9, 14, .97);   /* deploy veil edge */
   --rc-facet-lo-dark: rgba(0, 0, 0, .3);
   --rc-text-shadow-soft: rgba(0, 0, 0, .6);
   --rc-cd-veil: rgba(8, 9, 14, .74);

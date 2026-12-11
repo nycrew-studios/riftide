@@ -16,7 +16,6 @@ import {
   mergeSettings,
   readOnboardingDismissed,
 } from '../src/meta/settingsStore';
-import { ONBOARDING_AUTO_HIDE_SEC, ONBOARDING_TIPS, shouldShowOnboardingStrip } from '../src/ui/onboardingStrip';
 import { getMapPolicy, getMapTitle, normalizeMapId } from '../src/world/mapSwitcher';
 import { SEAM_STATE, type ItemSlotInfo, type PlayerRosterEntry, type SeamInfo } from '../src/sim/types';
 
@@ -205,40 +204,11 @@ describe('Epic 11: Visual Gear-Tier Cues, Compass, Kill Feed & Safe Pocket', () 
     });
   });
 
-  it('persists onboardingDismissed in settingsStore and bounds onboarding visibility to first 60s', () => {
+  it('persists onboardingDismissed in settingsStore (SPEC-0014: it now hides only the brief)', () => {
     const def = createDefaultSettings();
     expect(readOnboardingDismissed(def)).toBe(false);
     const updated = mergeSettings(def, { onboardingDismissed: true });
     expect(readOnboardingDismissed(updated)).toBe(true);
     expect(mergeSettings(updated, {}).onboardingDismissed).toBe(true);
-
-    expect(ONBOARDING_TIPS).toHaveLength(4);
-    expect(
-      shouldShowOnboardingStrip({
-        phase: 'playing',
-        elapsedSec: 12,
-        dismissed: false,
-        paused: false,
-        drawerOpen: false,
-      })
-    ).toBe(true);
-    expect(
-      shouldShowOnboardingStrip({
-        phase: 'playing',
-        elapsedSec: ONBOARDING_AUTO_HIDE_SEC + 1,
-        dismissed: false,
-        paused: false,
-        drawerOpen: false,
-      })
-    ).toBe(false);
-    expect(
-      shouldShowOnboardingStrip({
-        phase: 'playing',
-        elapsedSec: 5,
-        dismissed: true,
-        paused: false,
-        drawerOpen: false,
-      })
-    ).toBe(false);
   });
 });

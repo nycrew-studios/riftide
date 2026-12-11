@@ -29,6 +29,26 @@ export function writeOnboardingDismissed(dismissed: boolean): void {
   }
 }
 
+export const FIRST_RAID_SEEN_STORAGE_KEY = 'riftide.firstRaidSeen.v1';
+
+/** SPEC-0014: true once the deploy veil has handed over a raid on this browser (the veil holds longer for a first raid). */
+export function readFirstRaidSeen(): boolean {
+  try {
+    if (typeof localStorage !== 'undefined') return localStorage.getItem(FIRST_RAID_SEEN_STORAGE_KEY) === '1';
+  } catch {
+    // Ignore storage access errors in headless/private contexts
+  }
+  return false;
+}
+
+export function writeFirstRaidSeen(): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(FIRST_RAID_SEEN_STORAGE_KEY, '1');
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export const DEFAULT_KEYBINDS: KeybindMap = {
   moveUp: 'KeyW',
   moveDown: 'KeyS',

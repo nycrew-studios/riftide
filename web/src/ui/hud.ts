@@ -14,13 +14,14 @@ import type {
   UserSettings,
 } from '../meta/types';
 import { readOnboardingDismissed, writeOnboardingDismissed } from '../meta/settingsStore';
-import { playerClassToServer } from '../meta/catalog';
+import { MAP_DEFS, playerClassToServer } from '../meta/catalog';
 import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
 import { UI_ICONS } from './icons';
 import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
-import { OnboardingStrip } from './onboardingStrip';
+import { DeployVeil } from './deployVeil';
+import { mapArtUrl } from './art';
 import type { HeroModelPack } from '../actors/gltfActors';
 import type { MapId } from '../world/mapSwitcher';
 import './hud/hud.css';
@@ -150,7 +151,7 @@ export class RaidHud {
   private readonly lootDrawer: LootDrawer;
   private readonly extractionCompass: ExtractionCompass;
   private readonly killFeed: KillFeedController;
-  private readonly onboardingStrip: OnboardingStrip;
+  private readonly deploy: DeployVeil;
   private lastClassId: PlayerClassId = 'player';
   private readonly metaShell: MetaHubShell | null;
   private readonly settlementOverlay: SettlementOverlay | null;
@@ -236,8 +237,18 @@ export class RaidHud {
     this.raidLayer.id = 'raid-hud';
 
     // Top-left: squad rows and the online pill. The player frame (`.hud-bl`) is bottom-left, top-left on touch.
+    this.deploy = new DeployVeil({
+      input: this.input,
+      touch: this.input.isTouchMode,
+      isDismissed: () => readOnboardingDismissed(this.metaBackend?.getSnapshot().settings),
+      onDismiss: () => {
+        writeOnboardingDismissed(true);
+        this.metaBackend?.updateSettings({ onboardingDismissed: true } as Partial<UserSettings>);
+      },
+    });
+    this.deploy.element.classList.toggle('touch-mode', this.input.isTouchMode);
     const topLeft = el('div', 'hud-tl');
-    topLeft.append(this.squad.element, this.squad.netBadge);
+    topLeft.append(this.squad.element, this.squad.netBadge, this.deploy.brief.element);
 
     this.stats = new HudStats({
       onToggleFog: () => this.actions.onToggleFog(),
@@ -285,13 +296,6 @@ export class RaidHud {
 
     this.killFeed = new KillFeedController(this.raidLayer);
     this.extractionCompass = new ExtractionCompass(this.raidLayer);
-    this.onboardingStrip = new OnboardingStrip(this.raidLayer, {
-      initialDismissed: readOnboardingDismissed(this.metaBackend?.getSnapshot().settings),
-      onDismiss: () => {
-        writeOnboardingDismissed(true);
-        this.metaBackend?.updateSettings({ onboardingDismissed: true } as Partial<UserSettings>);
-      },
-    });
 
     // Touch controls layer (the thumb arc is the kit bar itself)
     this.touchLayer = buildTouchControls(this.input, this.kit);
@@ -314,6 +318,7 @@ export class RaidHud {
     } else {
       this.root.append(this.raidLayer, this.pickerScreen, this.pauseScreen.element, this.outcomeScreen);
     }
+    this.root.append(this.deploy.element);
   }
 
   public openMetaTab(tab: MetaTabId): void {
@@ -326,6 +331,16 @@ export class RaidHud {
 
   public isClassPickerOpen(): boolean {
     return this.metaShell?.isClassPickerOpen() ?? false;
+  }
+
+  /** SPEC-0014: a local raid is held (sim paused, input off) while the deploy veil counts down. Online raids are never held. */
+  public isDeployHeld(): boolean {
+    return this.deploy.held;
+  }
+
+  /** QA entry points (`__riftide.selectClass`) start raids without the veil; the next raid start skips it. */
+  public suppressNextDeploy(): void {
+    this.deploy.suppressNext();
   }
 
   /** True while the Sanctuary shell's opaque painted backdrop hides the whole 3D canvas. */
@@ -378,6 +393,24 @@ export class RaidHud {
 
   render(s: HudState): void {
     this.lastClassId = s.classId;
+    const mapName = MAP_DEFS.find((m) => m.id === s.mapId)?.name ?? s.roomName;
+    const heroTeam = s.heroTeam ?? 1;
+    const heroId = s.hero?.id ?? -1;
+    const players = s.players ?? [];
+    const lobby = s.onlineLobby ?? null;
+    this.deploy.update({
+      phase: s.phase,
+      paused: s.paused,
+      elapsedSec: s.elapsedSec,
+      mapName,
+      mapArt: s.mapId ? mapArtUrl(s.mapId) : undefined,
+      heroId,
+      heroTeam,
+      players,
+      lobbyStatus: lobby?.status,
+      lobbySquad: lobby ? lobby.squad.map((m) => m.name).filter((n) => n !== lobby.you) : undefined,
+      rejoining: lobby?.rejoining,
+    });
     const showPick = s.phase === 'pick';
     const showOutcome = s.phase === 'extracted' || s.phase === 'fallen';
     const showPause = s.phase === 'playing' && s.paused;
@@ -416,12 +449,6 @@ export class RaidHud {
         remainingSec: 0,
         elapsedSec: s.elapsedSec,
       });
-      this.onboardingStrip.update({
-        phase: s.phase,
-        elapsedSec: s.elapsedSec,
-        paused: s.paused,
-        drawerOpen: false,
-      });
     }
 
     if (showOutcome) {
@@ -442,9 +469,6 @@ export class RaidHud {
     });
 
     // Allied squadmates + the rival raiders alive counter (offline bots and online human squadmates alike)
-    const heroTeam = s.heroTeam ?? 1;
-    const heroId = s.hero?.id ?? -1;
-    const players = s.players ?? [];
     const allies = players.filter((p) => p.team === heroTeam && p.actorId !== heroId);
     const rivals = players.filter((p) => p.team !== heroTeam);
     this.squad.render(allies);
@@ -461,6 +485,7 @@ export class RaidHud {
       torchFog: s.torchFog,
       fogLabel: s.fogButtonLabel ?? (s.torchFog ? 'Torch: ON' : 'Torch: OFF'),
       cameraTunerOpen: Boolean(s.cameraTunerOpen),
+      mode: this.deploy.modeParts({ players, heroId, heroTeam, mapName }),
     });
 
     // Downed: the portrait greys, kit + belt stay in place dimmed and inert (SPEC-0013 AC-4); the panel is Phase 5's to replace
@@ -510,7 +535,7 @@ export class RaidHud {
     const showDrawer = Boolean((s.activeChest || s.activeBody || s.activePile || s.bagOpen) && !isDowned && !spectating);
     this.lootDrawer.render(showDrawer, s.activeChest, s.activeBody ?? null, s.activePile ?? null, s.inventory);
 
-    // Epic 11: off-screen extraction rift compass, escalation alerts, kill feed, low-HP vignette, and the 60 s onboarding
+    // Epic 11: off-screen extraction rift compass, escalation alerts, kill feed, low-HP vignette.
     const totalDurationSec = rs && rs.raidTickEnd > 0 ? rs.raidTickEnd / 60 : 180;
     const compassObserver = spectating && s.spectateTarget ? { x: s.spectateTarget.x, z: s.spectateTarget.z } : s.hero;
     this.extractionCompass.update({
@@ -529,13 +554,6 @@ export class RaidHud {
         ? { paused: s.paused, hp: 1, maxHp: 1, downed: false, bleedRatio: 1 }
         : { paused: s.paused, hp: s.hero?.hp ?? 0, maxHp: s.hero?.maxHp ?? 1, downed: Boolean(rs?.heroDowned), bleedRatio: rs?.heroBleedRatio ?? 1 }
     );
-    this.onboardingStrip.update({
-      phase: s.phase,
-      elapsedSec: s.elapsedSec,
-      paused: s.paused,
-      drawerOpen: showDrawer,
-      persistedDismissed: readOnboardingDismissed(this.metaBackend?.getSnapshot().settings),
-    });
   }
 
   /** The plain Extracted / Fallen card used when no `MetaBackend` supplies the settlement overlay. */

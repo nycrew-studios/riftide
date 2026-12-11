@@ -1,0 +1,116 @@
+/* Deploy veil and the corner First Raid Brief (SPEC-0014). Ported from docs/ui-open-design/prototype/riftcut-d2/hud/hud.css.
+   Tokens only (no raw colour); text >= 12 px; touch targets >= 44 px; no backdrop-filter, no ring, no transform: scale.
+   The veil is a full-screen moment mounted on the HUD root, outside `.rc-raid`, so the kit's solid fills apply.
+   The card lives inside `.hud-tl` (raid chrome): `.rc-raid` makes the paper alpha .86. */
+
+/* ---------- Veil ---------- */
+.hud-veil {
+  --hud-scrim-veil: var(--rc-scrim-veil);
+  --hud-scrim-veil-edge: var(--rc-scrim-veil-edge);
+  --hud-gut: 32px; --hud-gut-y: 30px; --hud-wipe: 320ms;
+  --rc-drop: 4px 5px 0 var(--rc-ink); --rc-drop-s: 2px 3px 0 var(--rc-ink);
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--rc-ink);
+  transition: opacity var(--hud-wipe) ease-in; pointer-events: auto;
+}
+.hud-veil[hidden] { display: none; }
+.hud-veil.is-out { opacity: 0; pointer-events: none; }
+.hud-veil__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hud-veil__scrim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, var(--hud-scrim-veil), var(--hud-scrim-veil-edge) 78%); }
+.hud-veil__inner { position: relative; display: grid; gap: 22px; justify-items: center; width: min(1240px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); }
+.hud-veil__banner { --rc-banner-h: 92px; --rc-banner-break: 56px; margin-left: 72px; padding-left: 44px; }
+.hud-veil__banner .rc-banner__title { font-size: 64px; }
+.hud-veil__count b { font: 900 1.2em/1 var(--rc-font-display); color: var(--rc-teal-white); font-variant-numeric: tabular-nums; }
+.hud-veil__drop { gap: 14px; }
+.hud-veil__btnnum { display: inline-grid; place-items: center; min-width: 1.4em; margin-left: 4px; padding: 0 6px; font: 900 1em/1.2 var(--rc-font-display); font-variant-numeric: tabular-nums; background: var(--rc-ink-a22); }
+.hud-veil__btnnum[hidden] { display: none; }
+.hud-veil__drop:disabled { cursor: default; filter: grayscale(.6) brightness(.85); }
+.hud-veil__drop .rc-key { --rc-fill: var(--rc-amber-key-lo); color: var(--rc-amber-hi); }
+
+/* Field orders: one ledger sheet, five columns */
+.hud-orders { width: 100%; --rc-pad: 18px 26px 22px; }
+.hud-orders .rc-ledger__head { grid-template-columns: auto minmax(0, 1fr) auto; margin-bottom: 14px; }
+.hud-orders[hidden] { display: none; }
+.hud-orders__cols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1.35fr repeat(4, minmax(0, 1fr)); gap: 0; }
+.hud-orders__col { display: grid; gap: 6px; align-content: start; padding: 2px 18px; border-left: 2px solid var(--rc-paper-ink-a22); }
+.hud-orders__col:first-child { border-left: 0; padding-left: 0; }
+.hud-orders__col b { font: 900 20px/1.05 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-on-paper); }
+.hud-orders__col span.hud-orders__text { font: 500 15px/1.42 var(--rc-font-ui); color: var(--rc-on-paper-dim); }
+.hud-keys { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.hud-keys .rc-tag { height: 24px; }
+.hud-orders__dismiss, .hud-brief__dismiss {
+  border: 0; background: none; cursor: pointer; padding: 4px 6px; font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond);
+  letter-spacing: .08em; text-transform: uppercase; color: var(--rc-on-paper-dim); text-decoration: underline; text-underline-offset: 3px;
+}
+.hud-orders__dismiss:hover, .hud-brief__dismiss:hover { color: var(--rc-on-paper); }
+.hud-orders__dismiss:focus-visible, .hud-brief__dismiss:focus-visible, .hud-brief__toggle:focus-visible { outline: 3px solid var(--rc-cobalt); outline-offset: 2px; }
+
+@media (max-height: 820px) {
+  .hud-veil { --hud-gut: 20px; --hud-gut-y: 20px; }
+  .hud-veil__inner { gap: 14px; }
+  .hud-veil__banner { --rc-banner-h: 72px; }
+  .hud-veil__banner .rc-banner__title { font-size: 46px; }
+  .hud-orders { --rc-pad: 14px 20px 16px; }
+  .hud-orders__col { padding: 2px 12px; }
+  .hud-orders__col b { font-size: 17px; }
+  .hud-orders__col span.hud-orders__text { font-size: 13px; }
+}
+
+/* Touch (844x390): sub-line and key chips hidden, only the button counts */
+.hud-veil.touch-mode { --hud-gut: 12px; --hud-gut-y: 10px; }
+.hud-veil.touch-mode .hud-veil__inner { gap: 8px; }
+.hud-veil.touch-mode .hud-veil__banner { --rc-banner-h: 48px; --rc-banner-break: 30px; margin-right: 52px; padding: 4px 40px 8px 26px; }
+.hud-veil.touch-mode .hud-veil__banner .rc-banner__title { font-size: 30px; }
+.hud-veil.touch-mode .hud-veil__banner .rc-banner__sub { display: none; }
+.hud-veil.touch-mode .hud-veil__banner .rc-banner__shards { right: -50px; transform: scale(.65); transform-origin: left center; }
+.hud-veil.touch-mode .hud-orders { --rc-pad: 8px 14px 10px; --rc-c2: 14px; --rc-fill-x: linear-gradient(transparent, transparent); }
+.hud-veil.touch-mode .hud-orders .rc-ledger__head { display: none; }
+.hud-veil.touch-mode .hud-orders__cols { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.hud-veil.touch-mode .hud-orders__col { padding: 0 8px; gap: 3px; }
+.hud-veil.touch-mode .hud-orders__col b { font-size: 14px; }
+.hud-veil.touch-mode .hud-orders__col .hud-keys { display: none; }
+.hud-veil.touch-mode .hud-orders__col span.hud-orders__text { font-size: 12px; line-height: 1.3; }
+.hud-veil.touch-mode .hud-veil__drop { min-height: 48px; font-size: 22px; }
+.hud-veil.touch-mode .hud-veil__drop .rc-key { display: none; }
+
+/* ---------- Corner brief card (raid chrome, under the squad frames) ---------- */
+.hud-brief { --rc-pad: 4px 12px 10px; --rc-c2: 18px; width: 100%; box-sizing: border-box; pointer-events: auto; }
+.hud-brief[hidden] { display: none; }
+.hud-brief[data-state="closed"] { --rc-pad: 1px 10px 2px; --rc-c2: 13px; width: auto; }
+.hud-brief__toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; padding: 0 16px 0 0; border: 0; background: none; cursor: pointer; color: var(--rc-on-paper); text-align: left; }
+.hud-brief__heading { display: grid; gap: 1px; }
+.hud-brief__title { font: 900 18px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
+.hud-brief__chev { width: 18px; height: 18px; flex: none; color: var(--rc-paper-teal); transition: transform var(--rc-dur-med) var(--rc-ease-out); }
+.hud-brief[data-state="closed"] .hud-brief__chev { transform: rotate(-90deg); }
+.hud-brief[data-state="closed"] .rc-ledger__kicker { display: none; }
+.hud-brief[data-state="closed"] .hud-brief__title { font-size: 15px; }
+.hud-brief__list { list-style: none; margin: 2px 0 0; padding: 7px 0 0; display: grid; gap: 7px; border-top: 2px solid var(--rc-paper-ink-a22); }
+.hud-brief[data-state="closed"] .hud-brief__list { display: none; }
+.hud-brief__row { display: grid; gap: 2px; font: 500 12px/1.3 var(--rc-font-ui); color: var(--rc-on-paper-dim); }
+.hud-brief__row b { font: 800 13px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-on-paper); }
+.hud-brief .hud-keys .rc-tag { height: 22px; }
+.hud-brief .hud-keys .rc-key { min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; }
+.hud-brief__foot { display: flex; justify-content: flex-end; }
+@media (max-height: 820px) {
+  .hud-brief__title { font-size: 16px; }
+  .hud-brief__list { gap: 6px; padding-top: 6px; }
+  .hud-brief .rc-ledger__kicker { display: none; }
+  .hud-brief__row { grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-items: center; }
+  .hud-brief__row > span:last-child { grid-column: 1 / -1; }
+  .hud-brief__row .hud-keys .rc-key { min-width: 20px; height: 20px; padding: 0 4px; }
+}
+.touch-mode .hud-brief__title { font-size: 14px; }
+.touch-mode .hud-brief__toggle { min-height: 44px; }
+.touch-mode .hud-brief__list { max-height: 104px; overflow-y: auto; }
+.touch-mode .hud-brief__row .hud-keys { display: none; }
+.touch-mode .hud-brief__dismiss { min-height: 44px; }
+
+/* ---------- Mode line in the top-right plate (the squad word and the map, kept after hand-over) ---------- */
+.hud-stat--mode .hud-stat__num { font-size: 15px; font-family: var(--rc-font-cond); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--rc-text); }
+.touch-mode .hud-stat--mode { display: none; }
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .hud-brief.is-landing { animation: hud-fold 520ms var(--rc-ease-over) both; transform-origin: top left; }
+}
+@keyframes hud-fold { from { transform: translate(-12px, -8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hud-veil { transition: none; } }

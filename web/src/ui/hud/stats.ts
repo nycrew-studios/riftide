@@ -34,10 +34,15 @@ export interface StatsRender {
   torchFog: boolean;
   fogLabel: string;
   cameraTunerOpen: boolean;
+  /** SPEC-0014 §8: the mode line kept after hand-over, e.g. `Trio` over `The Sunken Vault`. */
+  mode?: { label: string; value: string };
 }
 
 export class HudStats {
   readonly element: HTMLElement;
+  private readonly modeBox: HTMLElement;
+  private readonly modeLabel: HTMLElement;
+  private readonly modeVal: HTMLElement;
   private readonly killsVal: HTMLElement;
   private readonly raidersBox: HTMLElement;
   private readonly raidersVal: HTMLElement;
@@ -58,6 +63,10 @@ export class HudStats {
       clock.append(box);
       return { box, num };
     };
+    const mode = stat('hud-stat--mode hidden', 'Raid', '');
+    this.modeBox = mode.box;
+    this.modeLabel = mode.box.firstElementChild as HTMLElement;
+    this.modeVal = mode.num;
     this.killsVal = stat('hud-stat--kills', 'Slain', '0').num;
     const rivals = stat('hud-stat--rivals hidden', 'Rivals', '0');
     this.raidersBox = rivals.box;
@@ -87,6 +96,11 @@ export class HudStats {
   }
 
   render(s: StatsRender): void {
+    this.modeBox.classList.toggle('hidden', !s.mode);
+    if (s.mode) {
+      setText(this.modeLabel, s.mode.label);
+      setText(this.modeVal, s.mode.value);
+    }
     setText(this.killsVal, String(s.kills));
     setText(this.haulVal, `${s.haulValue}g`);
     setText(this.timerVal, formatClock(s.remainingSec));

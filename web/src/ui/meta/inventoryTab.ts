@@ -27,7 +27,7 @@ const STASH_FILTERS: Array<{ id: StashFilterId; label: string; kinds: string[] }
 ];
 
 /** Empty Vault cells shown after the last item (drop targets), so a drag can still land in a free slot. */
-const VAULT_SPARE_CELLS = 10;
+const VAULT_SPARE_CELLS = 6;
 
 export class InventoryTabView {
   readonly element: HTMLElement;

@@ -1,6 +1,6 @@
 import type { ItemDef, MetaCatalog, MetaItemInstance, ServerClassId } from '../meta/types';
 import { itemArtImg } from './art';
-import { buildItemLedgerHtml } from './itemLedger';
+import { buildItemLedgerHtml, ledgerTier } from './itemLedger';
 
 /** Painted item icon markup; CSS scales it to fill inventory tiles, `size` is the inline fallback. */
 export function itemGlyph(
@@ -68,7 +68,7 @@ export class ItemTooltipHost implements ItemLedgerHost {
     this.docked = Boolean(opts.docked);
     this.context = opts.context ?? 'hub';
     this.element = document.createElement('article');
-    this.element.className = `rc-ledger rc-ledger--item${this.docked ? ' rc-ledger--dock' : ' rc-ledger--float'}`;
+    this.element.className = `rc-ledger rc-ledger--item${this.docked ? ' rc-ledger--dock' : ' rc-ledger--float'}${this.context === 'raid' ? ' rc-raid' : ''}`;
     this.element.setAttribute(this.docked ? 'aria-live' : 'role', this.docked ? 'polite' : 'tooltip');
     if (this.docked) this.element.innerHTML = DOCK_PROMPT;
     else this.element.hidden = true;
@@ -81,6 +81,7 @@ export class ItemTooltipHost implements ItemLedgerHost {
   show(item: TooltipItemInput, clientX: number, clientY: number): void {
     if (this.sheetOpen) return;
     this.element.innerHTML = buildItemLedgerHtml(item, { context: this.context });
+    this.element.dataset.tier = String(ledgerTier(item));
     this.element.classList.add('is-swap');
     this.visible = true;
     if (this.docked) return;
@@ -111,6 +112,7 @@ export class ItemTooltipHost implements ItemLedgerHost {
   /** Touch: the ledger as a bottom sheet with a close button. Tap outside, the close button or Escape closes it. */
   openSheet(item: TooltipItemInput): void {
     this.element.innerHTML = buildItemLedgerHtml(item, { context: this.context, sheet: true });
+    this.element.dataset.tier = String(ledgerTier(item));
     this.element.classList.add('is-sheet');
     this.element.setAttribute('role', 'dialog');
     this.element.removeAttribute('aria-live');

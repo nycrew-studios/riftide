@@ -288,7 +288,7 @@ button.rc-tile { transition: transform var(--rc-dur-fast) var(--rc-ease-out); }
 .rc-ledger--dock { width: 100%; max-width: 470px; }
 .rc-ledger__who { display: grid; gap: 4px; min-width: 0; }
 .rc-ledger__tierline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.rc-ledger__tierchip { --rc-fill: var(--rc-tc); color: var(--rc-ink); height: 24px; font-size: var(--rc-fs-label); }
+.rc-ledger .rc-ledger__tierchip { --rc-fill: var(--rc-tc); color: var(--rc-ink); height: 24px; font-size: var(--rc-fs-label); }
 .rc-ledger__tierchip .rc-pip { width: 12px; height: 12px; }
 .rc-ledger__tierchip .rc-pip::after { background: var(--rc-paper-hi); }
 .rc-ledger__lives { display: inline-flex; align-items: center; gap: 6px; font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .06em; text-transform: uppercase; color: var(--rc-on-paper-dim); }

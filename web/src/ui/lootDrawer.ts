@@ -32,6 +32,7 @@ import {
 } from './itemSlot';
 import { ItemTooltipHost } from './itemTooltip';
 import { UI_ICONS } from './icons';
+import './lootSlots.css';
 
 export interface SafePocketCheckResult {
   allowed: boolean;
@@ -153,7 +154,7 @@ export class LootDrawer {
     this.actions = actions;
     this.tooltip = new ItemTooltipHost(document.body, { context: 'raid' });
 
-    this.element = el('div', 'hud-panel loot-drawer loot-grid-drawer hidden');
+    this.element = el('div', 'hud-panel loot-drawer loot-grid-drawer rc-raid hidden');
     this.element.id = 'loot-drawer';
 
     const header = el('div', 'loot-header');

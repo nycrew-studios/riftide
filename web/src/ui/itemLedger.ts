@@ -102,6 +102,12 @@ export interface LedgerOptions {
   sheet?: boolean;
 }
 
+/** 1-5: the `data-tier` of the `.rc-ledger` root, so the kit's tier colour (`--rc-tc`) reaches the chip and the pip. */
+export function ledgerTier(item: TooltipItemInput): number {
+  const tier = item.tier > 0 ? item.tier : resolveCanonicalRarityId(item.rarity, item.tier);
+  return Math.min(5, Math.max(1, tier));
+}
+
 /** The inner HTML of the `.rc-ledger` pane for one item. */
 export function buildItemLedgerHtml(item: TooltipItemInput, opts: LedgerOptions = {}): string {
   const def = item.def;
@@ -144,7 +150,7 @@ export function buildItemLedgerHtml(item: TooltipItemInput, opts: LedgerOptions 
       <div class="rc-ledger__who">
         <div class="rc-ledger__kicker">${esc(kicker)}</div>
         <h2 class="rc-ledger__title">${esc(item.name)}</h2>
-        <span class="rc-ledger__tierline" data-tier="${Math.min(5, Math.max(1, tier))}"><span class="rc-tag rc-ledger__tierchip"><span class="rc-pip" aria-hidden="true"></span>T${tier} ${esc(tierName)}</span>${livesLine}</span>
+        <span class="rc-ledger__tierline"><span class="rc-tag rc-ledger__tierchip"><span class="rc-pip" aria-hidden="true"></span>T${tier} ${esc(tierName)}</span>${livesLine}</span>
       </div>
       ${opts.sheet ? '<button type="button" class="rc-btn rc-btn--paper rc-btn--icon rc-btn--sm" data-act="sheet-close" aria-label="Close details"><span aria-hidden="true">✕</span></button>' : ''}
     </div>

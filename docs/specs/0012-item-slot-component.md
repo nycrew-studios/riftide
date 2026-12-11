@@ -101,9 +101,12 @@ Events: none new.
 ## 8. Out of scope / open questions
 
 - [ ] Do the item art keys need dedicated icons for Gloves/Boots variants and the flare/smoke/stim belt items? Today there is only `potion.webp`, and the prototype reuses crate art for the Vision Flare. **Art pipeline, Pablo decides.**
+  - Default taken: no new icons. Reuse the art in `web/public/ui`. The Vision Flare uses the crate art, as in the prototype.
 - [ ] The sim has one safe slot (`kSafeBagSlot`, bag 0); GDD §4.1 says 1 → 3 via the Ward Shrine. The locked pocket slots are display only until the sim has them. **Pablo decides when the extra slots ship.**
+  - Default taken: the Safe Pocket has 1 usable slot (the sim's bag 0). Further slots show as locked, display only, with `aria-disabled`.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the Open Design UI exploration.
 - 2026-12-11: Aligned with the decided Riftcut design 2. The tile is the kit's `.rc-tile` (paper plate, tier band + pip, seal, lives, count, badges); details and compare move to the docked `.rc-ledger`; unrevealed slots show a dim `?` and a reveal pulse only, with search progress in the action bar (SPEC-0017) instead of the old "channel-ring sweep"; raid tile sizes and alpha come from the design 2 raid density table; the per-tile scan bar in `createItemTile` is removed. References now point at the riftcut-d2 prototype and screenshots.
+- 2026-12-11: Phase 2 implementation. Open questions answered with defaults, for Pablo to check: (1) no new icons, reuse `web/public/ui` and the crate art for the flare; (2) the Safe Pocket has 1 usable slot (bag 0), and further slots are locked and display only.

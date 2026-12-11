@@ -56,6 +56,8 @@ export class HubTopNav {
   private readonly friendsBtn: HTMLButtonElement;
   private readonly friendsLabel: HTMLElement;
   private lastActive: MetaTabId | null = null;
+  private badgeKey = '';
+  private badgeTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(cb: HubTopNavCallbacks) {
     this.element = el('header', 'rc-topnav hub-nav');
@@ -117,6 +119,31 @@ export class HubTopNav {
     this.element.classList.toggle('rc-topnav--compact', compact);
   }
 
+  /**
+   * Re-read the badges every 1 s while the hub is visible, so a finished Scout mission shows without a snapshot change.
+   * The DOM changes only when a count changes.
+   */
+  watchBadges(read: () => HubBadges, isVisible: () => boolean): void {
+    if (this.badgeTimer !== null) clearInterval(this.badgeTimer);
+    this.badgeTimer = setInterval(() => {
+      if (isVisible()) this.applyBadges(read());
+    }, 1000);
+  }
+
+  private applyBadges(badges: HubBadges): void {
+    const key = HUB_TABS.map((t) => badges[t.id] ?? 0).join(',');
+    if (key === this.badgeKey) return;
+    this.badgeKey = key;
+    for (const t of HUB_TABS) {
+      const entry = this.tabs.get(t.id);
+      if (!entry) continue;
+      const n = badges[t.id] ?? 0;
+      entry.badge.hidden = n <= 0;
+      setText(entry.badge, n > 0 ? String(n) : '');
+      entry.btn.setAttribute('aria-label', n > 0 ? `${t.label}, ${n} waiting` : t.label);
+    }
+  }
+
   update(s: HubTopNavState): void {
     for (const t of HUB_TABS) {
       const entry = this.tabs.get(t.id);
@@ -125,11 +152,8 @@ export class HubTopNav {
       entry.btn.classList.toggle('is-current', current);
       if (current) entry.btn.setAttribute('aria-current', 'page');
       else entry.btn.removeAttribute('aria-current');
-      const n = s.badges[t.id] ?? 0;
-      entry.badge.hidden = n <= 0;
-      setText(entry.badge, n > 0 ? String(n) : '');
-      entry.btn.setAttribute('aria-label', n > 0 ? `${t.label}, ${n} waiting` : t.label);
     }
+    this.applyBadges(s.badges);
     if (this.lastActive !== s.activeTab) {
       this.lastActive = s.activeTab;
       this.tabs.get(s.activeTab)?.btn.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });

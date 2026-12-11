@@ -200,7 +200,7 @@
   background: color-mix(in srgb, var(--cls-color, #d4a656) 32%, rgba(16, 17, 26, 0.95));
 }
 
-/* ─── GUILDHALL TOP NAV & DIVE LOBBY POLISH ─── */
+/* ─── SANCTUARY TOP NAV & DIVE LOBBY POLISH ─── */
 .meta-top-bar {
   padding: 8px 16px !important;
   border-radius: 12px !important;

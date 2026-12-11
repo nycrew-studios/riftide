@@ -11,7 +11,7 @@ import { UI_ART } from '../art';
 import { ItemTooltipHost } from '../itemTooltip';
 import { AccountAuthModal } from './accountAuthModal';
 import { ClassPickerView } from './classPickerView';
-import { afterSettlement, back, canBack, firstEntryFlow, nextStep, openSub, prevStep, type DiveFlow } from './diveFlow';
+import { afterSettlement, back, canBack, diveFlowAt, firstEntryFlow, nextStep, openSub, prevStep, type DiveFlow } from './diveFlow';
 import { diveKeyAction, keyLikeFromEvent } from './diveKeys';
 import { DiveTabView } from './diveTab';
 import { HUB_ICON_SPRITE } from './hubIcons';
@@ -243,6 +243,8 @@ export class MetaHubShell {
     document.addEventListener('keydown', (e) => this.onDiveKey(e));
     this.backend.subscribe((snap) => this.render(snap));
     this.syncTabVisibility();
+    if (cb.autoOpenOnline) [this.flow, this.keepFlowOnShow] = [diveFlowAt('party'), true]; // Party, no sub-view
+    this.topNav.watchBadges(() => hubBadges(this.backend.getSnapshot(), Date.now()), () => this.visible);
     this.render(this.backend.getSnapshot());
     if (cb.autoOpenOnline || this.serverAuth.mode === 'supabase') {
       void this.bootstrapAuth();

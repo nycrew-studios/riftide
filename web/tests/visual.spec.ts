@@ -35,6 +35,53 @@ async function waitForRiftide(page: Page): Promise<void> {
   });
 }
 
+const HUB_TAB_LABELS = ['Dive', 'Vault & Kit', 'Class', 'Sanctuary', 'Merchants', 'Market', 'Store', 'Settings'];
+
+/** SPEC-0015 AC-6: all eight tabs present, on one line, none overlapping each other, the brand plate or the end group. */
+async function expectHubNavFits(page: Page): Promise<void> {
+  const nav = await page.evaluate(() => {
+    const box = (e: Element | null) => {
+      const r = e?.getBoundingClientRect();
+      return r ? { l: r.left, r: r.right, t: r.top } : null;
+    };
+    return {
+      tabs: [...document.querySelectorAll('.hub-nav .meta-nav-btn[data-meta-tab]')].map(box),
+      brand: box(document.querySelector('.hub-nav .rc-topnav__brand')),
+      end: box(document.querySelector('.hub-nav .rc-topnav__end')),
+      width: window.innerWidth,
+    };
+  });
+  expect(nav.tabs).toHaveLength(8);
+  expect(nav.brand).not.toBeNull();
+  expect(nav.end).not.toBeNull();
+  const tabs = nav.tabs as Array<{ l: number; r: number; t: number }>;
+  for (let i = 1; i < tabs.length; i += 1) {
+    expect(tabs[i].l).toBeGreaterThanOrEqual(tabs[i - 1].r - 1);
+    expect(Math.abs(tabs[i].t - tabs[0].t)).toBeLessThan(10);
+  }
+  expect(tabs[0].l).toBeGreaterThanOrEqual(nav.brand!.r - 1);
+  expect(tabs[7].r).toBeLessThanOrEqual(nav.end!.l + 1);
+  expect(nav.end!.r).toBeLessThanOrEqual(nav.width + 1);
+  for (let i = 0; i < 8; i += 1) {
+    expect(await page.locator('.hub-nav .meta-nav-btn[data-meta-tab] .rc-tab__full').nth(i).textContent()).toBe(HUB_TAB_LABELS[i]);
+  }
+}
+
+/** SPEC-0015 AC-9: the Sanctuary backdrop is sharp (no blur filter) and fully opaque. */
+async function expectSharpBackdrop(page: Page, tab: string): Promise<void> {
+  const style = await page.evaluate(() => {
+    const cs = getComputedStyle(document.querySelector('.meta-backdrop-layer.scene-sanctuary')!);
+    return { filter: cs.filter, backdrop: cs.getPropertyValue('backdrop-filter') || 'none', opacity: cs.opacity };
+  });
+  expect(style, `backdrop on ${tab}`).toEqual({ filter: 'none', backdrop: 'none', opacity: '1' });
+}
+
+/** SPEC-0015 AC-7: exactly one visible amber primary button, and it is the Dive button. */
+async function expectOnlyDivePrimary(page: Page, where: string): Promise<void> {
+  const ids = await page.locator('.rc-btn--primary:visible').evaluateAll((els) => els.map((e) => e.id));
+  expect(ids, `primary buttons on ${where}`).toEqual(['dive-quick-btn']);
+}
+
 test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   test.describe.configure({ timeout: 120_000 });
 
@@ -495,26 +542,26 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('.meta-dive-hall-page .class-card')).toHaveCount(0);
     await expect(page.locator('#dive-quick-btn')).toBeVisible();
     await expect(page.locator('#friends-modal')).toHaveClass(/hidden/);
-    // SPEC-0015 AC-6: eight tabs on one line, no overlap, current tab marked with aria-current
-    const navTabs = page.locator('.hub-nav .meta-nav-btn[data-meta-tab]');
-    await expect(navTabs).toHaveCount(8);
-    const navBoxes = await navTabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, t: r.top })));
-    for (let i = 1; i < navBoxes.length; i += 1) {
-      expect(navBoxes[i].l).toBeGreaterThanOrEqual(navBoxes[i - 1].r - 1);
-      expect(Math.abs(navBoxes[i].t - navBoxes[0].t)).toBeLessThan(10);
+    // SPEC-0015 AC-6 at 1280x720 and 1920x1080: eight tabs with full labels, the debug button reachable at 1920
+    await expectHubNavFits(page);
+    await expect(page.locator('#top-debug-btn')).toBeVisible();
+    await expect(page.locator('.hub-nav__mode')).toBeHidden(); // 1280: only the pill (and the callsign) drop
+    await expect(page.locator('.hub-nav .rc-topnav__where')).toBeVisible();
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expectHubNavFits(page);
+    for (const sel of ['.hub-nav__mode', '.hub-nav__who', '#top-auth-btn', '#top-friends-btn', '#top-debug-btn', '.hub-gold']) {
+      await expect(page.locator(sel), `${sel} at 1920`).toBeVisible();
     }
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-nav-1920x1080.png'), clip: { x: 0, y: 0, width: 1920, height: 120 } });
+    await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
-    // SPEC-0015 AC-7: one primary action, the Dive button
-    await expect(page.locator('.meta-dive-hall-page .rc-btn--primary')).toHaveCount(1);
-    await expect(page.locator('#dive-quick-btn.rc-btn--primary')).toHaveCount(1);
-    // SPEC-0015 AC-9: the Sanctuary backdrop is sharp (no blur filter) and fully opaque
-    const backdropStyle = await page.evaluate(() => {
-      const cs = getComputedStyle(document.querySelector('.meta-backdrop-layer.scene-sanctuary')!);
-      return { filter: cs.filter, backdrop: cs.getPropertyValue('backdrop-filter') || 'none', opacity: cs.opacity };
-    });
-    expect(backdropStyle.filter).toBe('none');
-    expect(backdropStyle.backdrop).toBe('none');
-    expect(backdropStyle.opacity).toBe('1');
+    // SPEC-0015 AC-7: one primary action, the Dive button, on Party (kit check), Party, Map and Dive
+    await expectOnlyDivePrimary(page, 'Party · Kit check');
+    await expectSharpBackdrop(page, 'dive');
+    for (const step of ['party', 'map', 'dive'] as const) {
+      await page.click(`[data-dive-step="${step}"]`);
+      await expectOnlyDivePrimary(page, step);
+    }
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-1280x720.png') });
 
     // Friends & Invites opens on demand with zero mock players, and Escape closes it cleanly
@@ -547,6 +594,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
           await unlock.click();
         }
       }
+      await expectSharpBackdrop(page, tab);
       await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`) });
     }
 
@@ -554,10 +602,23 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
 
-    // Also capture the Contracts ledger, now a Dive sub-view (SPEC-0015: reached from the Dive recap or with C)
+    // Contracts is a Dive sub-view (SPEC-0015 §3.3): C opens it on the step you came from, Esc returns there.
+    await page.click('[data-dive-step="map"]');
     await page.keyboard.press('c');
-    await expect(page.locator('.meta-dive-hall-page .hub-ledger .rc-ledger__title')).toBeVisible();
+    await expect(page.locator('.hub-frame[data-sub="contracts"]')).toBeVisible();
+    await expect(page.locator('.hub-frame[data-step="map"]')).toBeVisible();
+    await expectOnlyDivePrimary(page, 'Contracts');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-contracts-1280x720.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.hub-frame[data-step="map"][data-sub=""]')).toBeVisible();
+    // Esc from Contracts opened on Kit check returns to Party
+    await page.click('[data-dive-step="party"]');
+    await page.click('#dive-check-kit-btn');
+    await expect(page.locator('.hub-frame[data-sub="kit"]')).toBeVisible();
+    await page.keyboard.press('c');
+    await expect(page.locator('.hub-frame[data-sub="contracts"][data-step="party"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.hub-frame[data-step="party"][data-sub=""]')).toBeVisible();
 
     // Verify Debug Quick-Dive launches straight into a raid with Mage via F3 modal!
     await page.keyboard.press('F3');
@@ -652,10 +713,11 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const touchTabs = await page.locator('.hub-nav .meta-nav-btn[data-meta-tab]').evaluateAll((els) =>
       els.map((e) => {
         const r = e.getBoundingClientRect();
-        return { w: r.width, h: r.height, short: getComputedStyle(e.querySelector('.rc-tab__short')!).display, full: getComputedStyle(e.querySelector('.rc-tab__full')!).display };
+        return { w: r.width, h: r.height, aria: e.getAttribute('aria-label') ?? '', short: getComputedStyle(e.querySelector('.rc-tab__short')!).display, full: getComputedStyle(e.querySelector('.rc-tab__full')!).display };
       })
     );
     expect(touchTabs).toHaveLength(8);
+    touchTabs.forEach((t, i) => expect(t.aria.startsWith(HUB_TAB_LABELS[i]), `aria-label of tab ${i}: ${t.aria}`).toBe(true));
     for (const t of touchTabs) {
       expect(t.h).toBeGreaterThanOrEqual(43.5);
       expect(t.w).toBeGreaterThanOrEqual(43.5);

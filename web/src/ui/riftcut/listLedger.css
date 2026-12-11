@@ -1,0 +1,142 @@
+/* Riftcut ListLedger layout (SPEC-0016). Ported from riftcut-d2/shared/keystone.html (.ks-*) and lobby/lobby.css (.lobby-*).
+   One layout for every list + ledger screen: banner + tabs · state-coloured list · cost chits · paper ledger · prompt footer.
+   Tokens only: no raw colours here (SPEC-0011 AC-1). The host (hub shell, SPEC-0015) draws the scene and sets the width. */
+
+.rc-ll {
+  --rc-ll-gap-x: 36px; --rc-ll-gap-y: 14px;
+  position: relative; display: grid; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; overflow: hidden;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "head purse" "list ledger" "costs ledger" "prompts prompts";
+  gap: var(--rc-ll-gap-y) var(--rc-ll-gap-x);
+  color: var(--rc-text); font: 500 var(--rc-fs-m)/1.45 var(--rc-font-ui);
+}
+.rc-ll [hidden] { display: none; }
+.rc-ll__head { grid-area: head; display: grid; gap: 6px; align-content: start; }
+.rc-ll__purse { grid-area: purse; justify-self: end; align-self: start; }
+.rc-ll__purse .rc-plate { display: flex; align-items: center; gap: 10px; }
+.rc-ll__purse-num { font-size: 26px; color: var(--rc-brass); }
+.rc-ll__list { grid-area: list; min-height: 0; overflow: auto; padding: 10px 14px 10px 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
+.rc-ll__costs { grid-area: costs; display: grid; gap: 8px; }
+.rc-ll__costs-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.rc-ll__ledger { grid-area: ledger; align-self: end; justify-self: end; width: min(100%, 760px); max-height: 100%; overflow: auto; }
+.rc-ll__ledger.is-swap > * { animation-duration: 120ms; }
+.rc-ll__ledger.is-empty { align-self: start; }
+.rc-ll__prompts { grid-area: prompts; padding-top: 6px; }
+.rc-ll__actions { position: relative; }
+
+/* Rows */
+.rc-ll__tile { --rc-size: 62px; }
+.rc-ll__tile--cell { --rc-size: 96px; }
+.rc-ll__tile--stamp { --rc-size: 56px; }
+.rc-ll__aside-num { font-size: 18px; }
+.rc-ll__tone-gold { color: var(--rc-brass); }
+.rc-ll__tone-short { color: var(--rc-coral); }
+.rc-ll__tone-ok { color: var(--rc-teal-hi); }
+.rc-ll__tone-muted { color: var(--rc-text-dim); }
+.rc-ll__pips { display: inline-flex; gap: 3px; }
+.rc-ll__pips i { position: relative; width: 18px; height: 12px; background: var(--rc-ink); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); }
+.rc-ll__pips i::after { content: ""; position: absolute; inset: 2px 3px; clip-path: inherit; background: var(--rc-slate); }
+.rc-ll__pips i.on::after { background: var(--rc-brass); }
+.rc-ll__pips i.next::after { background: var(--rc-teal); }
+.rc-ll__group { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 10px 0 0 -2px; }
+.rc-ll__group:first-child { margin-top: 0; }
+.rc-ll__group .rc-ll__tile { --rc-size: 40px; }
+.rc-ll__group-name { font: 800 18px/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-brass); text-shadow: var(--rc-halo); }
+.rc-ll__group-remit { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.rc-ll__empty { padding: 12px 4px; font: 500 var(--rc-fs-m)/1.4 var(--rc-font-ui); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+
+/* Skin tint and swatch (zero-stat cosmetics: a colour wash over the portrait) */
+.rc-ll__tile { position: relative; }
+.rc-ll__tint { position: absolute; inset: var(--rc-lw); z-index: 1; background: var(--tint); mix-blend-mode: color; opacity: .78; clip-path: var(--rc-poly-in); pointer-events: none; }
+.rc-ll__swatch { position: absolute; z-index: 2; right: 7px; bottom: 9px; display: flex; gap: 2px; pointer-events: none; }
+.rc-ll__swatch i { width: 10px; height: 10px; border: 2px solid var(--rc-ink); transform: rotate(45deg); }
+
+/* Chits, note, glyphs */
+.rc-ll__glyph { display: grid; place-items: center; color: var(--rc-on-paper); }
+.rc-ll__glyph .rc-ll__svg { width: 30px; height: 30px; }
+.rc-ll__note { margin: 0; font: 600 var(--rc-fs-s)/1.35 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+
+/* Skin picker (Class aux) */
+.rc-ll__aux { display: grid; gap: 8px; }
+.rc-ll__worn { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.rc-ll__skins { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px 12px; }
+.rc-ll__skin { justify-items: center; align-content: start; gap: 6px; }
+.rc-ll__skintile { cursor: pointer; border: 0; padding: 0; background: none; }
+.rc-ll__skincap { text-align: center; text-transform: none; letter-spacing: .01em; font: 600 13px/1.2 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.rc-ll__skincap b { display: block; font: 700 15px/1.15 var(--rc-font-ui); color: var(--rc-text); }
+.rc-ll__how--equipped { color: var(--rc-teal-hi); }
+.rc-ll__how--owned { color: var(--rc-brass); }
+.rc-ll__how--mastery, .rc-ll__how--prestige { color: var(--rc-text-dim); font-style: italic; }
+
+/* Ledger extras: mastery bar and the unlock track */
+.rc-ll__xp { display: grid; gap: 6px; margin: var(--rc-space-3) 0 0; }
+.rc-ll__xp-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rc-ll__track { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; font: 500 var(--rc-fs-s)/1.35 var(--rc-font-ui); }
+.rc-ll__track li { display: grid; grid-template-columns: 18px 44px minmax(0, 1fr); gap: 8px; align-items: start; color: var(--rc-on-paper-dim); }
+.rc-ll__track .rc-ll__svg { width: 18px; height: 18px; margin-top: 1px; }
+.rc-ll__track b { font: 800 15px/1.2 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
+.rc-ll__track .is-done { color: var(--rc-on-paper); }
+.rc-ll__track .is-done .rc-ll__svg { color: var(--rc-paper-teal); }
+
+/* Notice bar (backend toast or refusal) sits above the footer verb */
+.rc-ll__toast { position: absolute; right: 0; bottom: calc(100% + 10px); width: max-content; max-width: 360px; z-index: 3; }
+
+/* Compact: 1280×720 */
+@media (max-height: 820px) {
+  .rc-ll { --rc-ll-gap-y: 10px; --rc-ll-gap-x: 28px; }
+  .rc-ll .rc-row { min-height: 52px; }
+  .rc-ll__tile { --rc-size: 54px; }
+  .rc-ll .rc-list { gap: 6px; }
+  .rc-ll .rc-cost { width: 92px; }
+  .rc-ll .rc-cost__art { width: 38px; height: 38px; }
+  .rc-ll .rc-cost__need { font-size: 22px; }
+  .rc-ll .rc-ledger { --rc-pad: 16px 20px; }
+  .rc-ll .rc-ledger__body, .rc-ll .rc-ledger__flavour { font-size: 15px; }
+  .rc-ll__tile--cell { --rc-size: 72px; }
+}
+
+/* Touch and narrow: 844×390 `?touch=1`. List left, ledger and chits right, rows >= 44 px, Enter as a 44 px button. */
+@media (max-width: 960px), (max-height: 560px) {
+  .rc-ll { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-areas: "head purse" "list ledger" "list costs" "prompts prompts"; gap: 6px 14px; }
+  .rc-ll__head .rc-tabs { display: none; }
+  .rc-ll .rc-banner { --rc-banner-h: 40px; --rc-banner-break: 26px; padding: 4px 36px 7px 22px; margin-right: 46px; }
+  .rc-ll .rc-banner__title { font-size: 24px; }
+  .rc-ll .rc-banner__sub { display: none; }
+  .rc-ll .rc-banner__shards { right: -48px; transform: scale(.65); transform-origin: left center; }
+  .rc-ll__purse .rc-plate { padding: 4px 10px; }
+  .rc-ll__purse-num { font-size: 20px; }
+  .rc-ll__purse .rc-label { display: none; }
+  .rc-ll__list { padding: 4px 10px 4px 0; }
+  .rc-ll .rc-list--rail { padding-left: 18px; }
+  .rc-ll .rc-row { min-height: 52px; padding: 4px 18px 4px 4px; gap: 10px; }
+  .rc-ll__tile { --rc-size: 44px; }
+  .rc-ll .rc-row__title { font-size: 17px; }
+  .rc-ll .rc-row__meta { display: none; }
+  .rc-ll__aside-num { font-size: 15px; }
+  .rc-ll__ledger { width: 100%; align-self: stretch; }
+  .rc-ll .rc-ledger { --rc-pad: 10px 14px; }
+  .rc-ll .rc-ledger__stamp { width: 40px; height: 46px; }
+  .rc-ll .rc-ledger__title { font-size: 21px; }
+  .rc-ll .rc-ledger__body { font-size: 14px; line-height: 1.38; }
+  .rc-ll .rc-ledger__flavour { display: none; }
+  .rc-ll .rc-ledger__facts { font-size: 13px; }
+  .rc-ll__costs-head { display: none; }
+  .rc-ll .rc-costs { flex-wrap: nowrap; gap: 6px; }
+  .rc-ll .rc-cost { width: auto; flex: 1 1 0; grid-template-columns: auto auto; grid-template-areas: "art need" "name have"; column-gap: 6px; padding: 4px 8px 6px; justify-items: start; }
+  .rc-ll .rc-cost__art { grid-area: art; width: 28px; height: 28px; }
+  .rc-ll .rc-cost__need { grid-area: need; font-size: 19px; align-self: center; }
+  .rc-ll .rc-cost__art.rc-coin { width: 28px; height: 28px; margin: 0; }
+  .rc-ll .rc-cost__name { grid-area: name; font-size: 12px; }
+  .rc-ll .rc-cost__have { grid-area: have; }
+  .rc-ll .rc-prompt { font-size: 17px; min-height: var(--rc-hit); }
+  .rc-ll__skins { gap: 6px; }
+  .rc-ll__skincap { display: none; }
+  .rc-ll__tile--cell { --rc-size: 46px; }
+  .rc-ll__worn { display: block; }
+}
+.rc-touch.rc-ll .rc-row { min-height: var(--rc-hit); }
+.rc-touch.rc-ll .rc-ll__paging { display: none; }
+.rc-touch.rc-ll .rc-ll__verb { min-width: var(--rc-hit); min-height: var(--rc-hit); }
+.rc-touch.rc-ll .rc-ll__skintile { min-width: var(--rc-hit); min-height: var(--rc-hit); }

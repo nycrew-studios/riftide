@@ -1,0 +1,45 @@
+# Riftide Specs: Spec-Driven Development
+
+The GDD ([docs/gdd.md](../gdd.md)) says **what** the game is and **why**. A spec says **exactly how** a single feature behaves, what it looks and sounds like, and how we'll prove it works. Write the spec first, agree on it, and then build it.
+
+## When a spec is required
+
+Write one before implementing any of these:
+
+- A new player interaction, or a change to an existing one (revive, heal, loot, extract, emote, ping, and so on).
+- A change to a `combat_core` rule or a `poses/*.json` tunable that players will notice.
+- A new HUD element, prompt, or feedback loop (sound, animation, or VFX tied to a game event).
+- Any change that touches more than one of: sim, client presentation, server/netcode, or UI.
+
+You don't need one for bug fixes that restore specified behaviour, for pure refactors, for asset swaps, or for tuning a number inside the bounds a spec already sets.
+
+## Lifecycle
+
+```
+Draft ──► Review ──► Accepted ──► Implementing ──► Shipped
+                │                                    │
+                └──► Rejected            Superseded ◄┘ (by SPEC-MMMM)
+```
+
+1. **Draft:** Copy [TEMPLATE.md](TEMPLATE.md) to `NNNN-short-slug.md`, taking the next free number. Fill in §1–§5. It's fine to leave §6–§7 rough at this stage.
+2. **Review:** Open a docs-only PR. Pure docs changes run 0 builds and 0 tests (see [test-impact-map](../test-impact-map.md)). Reviewers push back on behaviour, tunables, and gaps in the feel matrix. Open questions in §8 get an owner.
+3. **Accepted:** The PR merges once §6 has testable acceptance criteria and §8 has no blocking questions left. If the spec changes the design, update the GDD in the same PR and log it in [gdd-changes.md](../gdd-changes.md) with Before / After / Why.
+4. **Implementing:** Code PRs link to the spec (`Implements SPEC-NNNN AC-1..AC-4`). If implementation forces a behaviour change, edit the spec first and note it in its §9 changelog.
+5. **Shipped:** Every AC has a passing test or a recorded playtest check. Set the status and link the PRs.
+
+## Rules
+
+- **The sim is the source of truth.** §4 lists only rules `combat_core` enforces. The client only presents events and never decides outcomes (see [AGENTS.md](../../AGENTS.md) principle 1).
+- **Every tunable lives in data.** Each one has a file, key, default, and bounds, and times are given in ticks at 60 Hz.
+- **No empty cells in the feel matrix.** Each phase needs an animation, a sound, and a HUD state, or a written reason it doesn't need one. Most "it feels cheap" feedback comes from an empty cell.
+- **Acceptance criteria name their test.** An AC with no test, and no manual playtest step, isn't finished.
+- **One feature per spec.** If you find yourself writing "and also…", start a second spec.
+
+## Index
+
+| Spec | Title | Status |
+|---|---|---|
+| [0001](0001-downed-and-revive-feel.md) | Downed, revive & finisher feel | Draft |
+| [0002](0002-heal-over-time-consumables.md) | Heal-over-time consumables | Draft |
+
+The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

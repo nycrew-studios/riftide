@@ -9,7 +9,7 @@ import {
   resolveSeamPhase,
 } from '../src/ui/extractionCompass';
 import { computeDangerIntensity, diffRaidEvents, type KillFeedSnapshotInput } from '../src/ui/killFeed';
-import { renderDurabilityPips, resolveCanonicalRarityId } from '../src/ui/inventoryGrid';
+import { resolveCanonicalRarityId, tileLives } from '../src/ui/itemSlot';
 import { checkSafePocketItem, summarizeContainerForQuickScan } from '../src/ui/lootDrawer';
 import {
   createDefaultSettings,
@@ -190,10 +190,8 @@ describe('Epic 11: Visual Gear-Tier Cues, Compass, Kill Feed & Safe Pocket', () 
 
     expect(resolveCanonicalRarityId('mythic', 3)).toBe(5);
     expect(resolveCanonicalRarityId('common', 4)).toBe(4);
-    const pipsHtml = renderDurabilityPips([3, 4]);
-    expect(pipsHtml).toContain('3/4');
-    expect(pipsHtml.match(/class="dur-pip alive"/g)?.length).toBe(3);
-    expect(pipsHtml.match(/class="dur-pip lost"/g)?.length).toBe(1);
+    // Lives diamonds (SPEC-0012): 3 of 4 lives left. The markup itself is covered by itemSlot.spec.ts.
+    expect(tileLives({ loc: 'x', empty: false, kind: 'armour', dur: [3, 4] })).toEqual({ left: 3, max: 4 });
 
     const slots: ItemSlotInfo[] = [
       { slot: 0, itemId: 1, name: 'foundry_blade', displayName: 'Foundry Blade', kind: 'weapon', wornSlot: 'weapon', tier: 3, value: 400, count: 1, revealed: true },

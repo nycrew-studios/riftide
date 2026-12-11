@@ -17,14 +17,19 @@ import {
   type PlayerClassId,
 } from '../sim/types';
 import {
-  createItemTile,
   createPaperDoll,
-  DRAG_MIME,
   openStackSplitModal,
-  resolveCanonicalRarityId,
   type BeltSlotSpec,
-  type GridTileData,
 } from './inventoryGrid';
+import {
+  beltSlotLabel,
+  createItemSlot,
+  DRAG_MIME,
+  flashRefused,
+  resolveCanonicalRarityId,
+  SAFE_POCKET_LABEL,
+  type GridTileData,
+} from './itemSlot';
 import { ItemTooltipHost } from './itemTooltip';
 import { UI_ICONS } from './icons';
 
@@ -146,7 +151,7 @@ export class LootDrawer {
 
   constructor(parent: HTMLElement, actions: LootDrawerActions) {
     this.actions = actions;
-    this.tooltip = new ItemTooltipHost(document.body);
+    this.tooltip = new ItemTooltipHost(document.body, { context: 'raid' });
 
     this.element = el('div', 'hud-panel loot-drawer loot-grid-drawer hidden');
     this.element.id = 'loot-drawer';
@@ -208,7 +213,7 @@ export class LootDrawer {
     if (this.safePocketRejectUntil > 0 && Date.now() > this.safePocketRejectUntil) {
       this.safePocketRejectUntil = 0;
       this.rejectBannerEl.classList.add('hidden');
-      this.element.querySelector('.inv-tile.safe-pocket')?.classList.remove('safe-pocket-rejected');
+      this.element.querySelector('.rc-tile.is-safe')?.classList.remove('is-refused');
     }
 
     if (chest) {
@@ -333,7 +338,10 @@ export class LootDrawer {
       count: item.count,
       maxStack: item.maxStack ?? def?.stack ?? 1,
       massG: item.massG ?? def?.massG ?? 500,
-      fir: item.foundInRaid,
+      fir: item.extracted || item.foundInRaid,
+      dur: item.maxLives ? [item.livesRemaining ?? item.maxLives, item.maxLives] : undefined,
+      perks: item.perks,
+      mythicPassiveId: item.mythicPassiveId,
       def,
       compareDef,
       revealed: item.revealed,
@@ -410,7 +418,7 @@ export class LootDrawer {
             hint: 'Click, Shift-click, Right-click, or Drag to Pack to take',
           })
         : { loc, empty: true };
-      const node = createItemTile(tile, {
+      const node = createItemSlot(tile, {
         tooltip: this.tooltip,
         onClick: (t) => {
           if (!t.empty && t.revealed !== false) onTake(i);
@@ -457,13 +465,7 @@ export class LootDrawer {
     this.rejectBannerEl.textContent = reason;
     this.rejectBannerEl.classList.remove('hidden');
     this.safePocketRejectUntil = Date.now() + 3500;
-    const safeNode = this.element.querySelector('.inv-tile.safe-pocket');
-    if (safeNode) {
-      safeNode.classList.remove('safe-pocket-rejected');
-      // Force style flush to restart shake feedback cleanly on repeated drops
-      void (safeNode as HTMLElement).offsetWidth;
-      safeNode.classList.add('safe-pocket-rejected');
-    }
+    flashRefused(this.element.querySelector('.rc-tile.is-safe'));
   }
 
   private handleDropInRaid(fromLoc: string, toLoc: string): void {
@@ -566,7 +568,7 @@ export class LootDrawer {
       if (uItem) {
         return {
           loc: `worn:${slotName}`,
-          label: `BELT ${i + 1}`,
+          label: beltSlotLabel(i),
           tile: this.itemSlotToTile(`worn:${slotName}`, uItem, {
             hint: 'Right-click / Drag to Pack to unequip · Drag to Drop Zone to drop',
           }),
@@ -574,7 +576,7 @@ export class LootDrawer {
       }
       return {
         loc: `worn:${slotName}`,
-        label: `BELT ${i + 1}`,
+        label: beltSlotLabel(i),
       };
     });
 
@@ -687,10 +689,10 @@ export class LootDrawer {
             loc,
             empty: true,
             safePocket: isSafe,
-            slotLabel: isSafe ? 'SAFE 0' : undefined,
+            slotLabel: isSafe ? SAFE_POCKET_LABEL : `Pack slot ${s + 1}`,
           };
 
-      const node = createItemTile(tile, {
+      const node = createItemSlot(tile, {
         tooltip: this.tooltip,
         onClick: (t, ev) => {
           if (ev.altKey && !t.empty && (t.count ?? 1) > 1) {

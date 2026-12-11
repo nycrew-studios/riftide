@@ -293,7 +293,7 @@ function kitbarHTML() {
 
 /* ---------- Hub shell: the shared top nav (same tabs + hrefs as ../lobby) ---------- */
 function topnavHTML() {
-  const tabs = I.NAV.map(([id, label, href]) => `<a class="rc-tab rc-tab--nav${id === 'vault' ? ' is-current' : ''}" href="${href}"${id === 'vault' ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+  const tabs = I.NAV.map(([id, label, href, short]) => `<a class="rc-tab rc-tab--nav${id === 'vault' ? ' is-current' : ''}" href="${href}" aria-label="${label}"${id === 'vault' ? ' aria-current="page"' : ''}><span class="inv-nav__full">${label}</span><span class="inv-nav__short" aria-hidden="true">${short}</span></a>`).join('');
   return `<header class="rc-topnav inv-topnav">
     <a class="rc-topnav__brand" href="${I.NAV[0][2]}"><img src="${C.ASSET}emblem.webp" alt=""><span class="rc-topnav__name">Riftide</span><span class="rc-topnav__where">Sanctuary</span></a>
     <nav class="rc-topnav__tabs" aria-label="Sanctuary">${tabs}</nav>

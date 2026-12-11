@@ -21,6 +21,10 @@ body { margin: 0; color: var(--rc-text); font: 500 var(--rc-fs-m)/1.5 var(--rc-f
 .ks-sw { display: grid; gap: 6px; width: 120px; font: 600 12px/1.3 var(--rc-font-cond); color: var(--rc-text-dim); }
 .ks-sw i { height: 54px; border: 3px solid var(--rc-ink); box-shadow: var(--rc-drop-s); }
 code { font: 600 12px/1 ui-monospace, monospace; color: var(--rc-brass-hi); }
+/* 8 nav tabs in a 1320 px sheet: tighter tabs (page override, same as the lobby's 1280 rule) */
+.ks .rc-topnav { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+.ks .rc-topnav__tabs { justify-content: center; gap: 4px; }
+.ks .rc-tab--nav { padding: 4px 12px 8px; font-size: 17px; white-space: nowrap; }
 @media (max-width: 900px) { .ks-grid2 { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
@@ -34,15 +38,15 @@ code { font: 600 12px/1 ui-monospace, monospace; color: var(--rc-brass-hi); }
   <section class="ks-sec"><h2>Design 2 · top nav (hub shell)</h2>
     <header class="rc-topnav">
       <a class="rc-topnav__brand" href="#"><img src="../../assets/emblem.webp" alt=""><span class="rc-topnav__name">Riftide</span><span class="rc-topnav__where">Sanctuary</span></a>
-      <nav class="rc-topnav__tabs" aria-label="Sanctuary"><a class="rc-tab rc-tab--nav is-current" aria-current="page" href="#">Dive</a><a class="rc-tab rc-tab--nav" href="#">Vault &amp; Kit</a><a class="rc-tab rc-tab--nav" href="#">Class</a><a class="rc-tab rc-tab--nav" href="#">Sanctuary</a><a class="rc-tab rc-tab--nav" href="#">Merchants</a><a class="rc-tab rc-tab--nav" href="#">Market</a><a class="rc-tab rc-tab--nav" href="#">Settings</a></nav>
+      <nav class="rc-topnav__tabs" aria-label="Sanctuary"><a class="rc-tab rc-tab--nav is-current" aria-current="page" href="#">Dive</a><a class="rc-tab rc-tab--nav" href="#">Vault &amp; Kit</a><a class="rc-tab rc-tab--nav" href="#">Class</a><a class="rc-tab rc-tab--nav" href="#">Sanctuary</a><a class="rc-tab rc-tab--nav" href="#">Merchants</a><a class="rc-tab rc-tab--nav" href="#">Market</a><a class="rc-tab rc-tab--nav" href="#">Store</a><a class="rc-tab rc-tab--nav" href="#">Settings</a></nav>
       <div class="rc-topnav__end"><span class="rc-tag rc-tag--muted">Offline</span><span class="rc-tag rc-tag--cobalt">Lv 4</span><span class="rc-plate" style="display:flex;gap:8px;align-items:center;padding:4px 12px"><span class="rc-coin" style="width:22px;height:22px"></span><span class="rc-num rc-gold" style="font-size:20px">2,450</span></span></div>
     </header>
   </section>
   <section class="ks-sec"><h2>Design 2 · action bar (above the kit bar, never centre screen)</h2>
     <div class="ks-row">
-      <div class="rc-action rc-action--drink" style="--p:.45"><span class="rc-action__icon"><img src="../../assets/items/potion.webp" alt=""></span><span class="rc-action__label">Drinking<span class="rc-action__what">Healing potion</span></span><span class="rc-action__time">2.8 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span></div>
+      <div class="rc-action rc-action--drink" style="--p:.45"><span class="rc-action__icon"><img src="../../assets/items/potion.webp" alt=""></span><span class="rc-action__label">Drinking<span class="rc-action__what">Healing potion</span></span><span class="rc-action__time">0.4 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span></div>
       <div class="rc-action rc-action--revive" style="--p:.7"><span class="rc-action__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg></span><span class="rc-action__label">Reviving<span class="rc-action__what">Sera</span></span><span class="rc-action__time">1.2 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span></div>
-      <div class="rc-action rc-action--downed" style="--p:.6"><span class="rc-action__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 3v10M12 18v2"/></svg></span><span class="rc-action__label">Downed<span class="rc-action__what">bleeding out</span></span><span class="rc-action__time">18 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span><span class="rc-action__hint"><span class="rc-key rc-key--sm">C</span>Call for help · hold <span class="rc-key rc-key--sm">X</span> give up</span></div>
+      <div class="rc-action rc-action--downed" style="--p:.6"><span class="rc-action__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 3v10M12 18v2"/></svg></span><span class="rc-action__label">Downed<span class="rc-action__what">bleeding out</span></span><span class="rc-action__time">18 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span><span class="rc-action__hint">Hold <span class="rc-key rc-key--sm">G</span> call for help · hold <span class="rc-key rc-key--sm">F</span> give up</span></div>
       <div class="rc-action rc-action--extract rc-action--sm" style="--p:.3"><span class="rc-action__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 20V6M6 11l6-6 6 6"/></svg></span><span class="rc-action__label">Extracting<span class="rc-action__what">hold the circle</span></span><span class="rc-action__time">3.5 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span></div>
     </div>
   </section>

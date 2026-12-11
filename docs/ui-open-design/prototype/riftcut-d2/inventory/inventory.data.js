@@ -27,12 +27,12 @@ const KIT = [
   { cap: 'Shift', img: 'skills/leaping_strike.webp', gap: true }, { cap: 'Q', img: 'skills/whirling_blade.webp', gap: true },
   { cap: 'E', img: 'skills/guard_break.webp', cd: 0.6, sec: 7 }, { cap: 'R', img: 'skills/sovereign_judgement.webp', ult: true },
 ];
-/* Hub top nav: identical tabs + hrefs to ../lobby */
+/* Hub top nav: identical tabs + hrefs to ../lobby (label, short label for the touch row) */
 const NAV = [
-  ['dive', 'Dive', '../lobby/index.html?step=hero'], ['vault', 'Vault &amp; Kit', 'index.html?from=lobby'],
-  ['class', 'Class', '../lobby/index.html?step=class'], ['sanctuary', 'Sanctuary', '../lobby/index.html?step=sanctuary'],
-  ['merchants', 'Merchants', '../lobby/index.html?step=merchants'], ['market', 'Market', '../lobby/index.html?step=market'],
-  ['settings', 'Settings', '../lobby/index.html?step=settings'],
+  ['dive', 'Dive', '../lobby/index.html?step=hero', 'Dive'], ['vault', 'Vault &amp; Kit', 'index.html?from=lobby', 'Vault'],
+  ['class', 'Class', '../lobby/index.html?step=class', 'Class'], ['sanctuary', 'Sanctuary', '../lobby/index.html?step=sanctuary', 'Sanctum'],
+  ['merchants', 'Merchants', '../lobby/index.html?step=merchants', 'Traders'], ['market', 'Market', '../lobby/index.html?step=market', 'Market'],
+  ['store', 'Store', '../lobby/index.html?step=store', 'Store'], ['settings', 'Settings', '../lobby/index.html?step=settings', 'Settings'],
 ];
 const TIERS = { 1: 'Common', 2: 'Uncommon', 3: 'Magic', 4: 'Rare', 5: 'Mythic' };
 const SLOT_LABEL = { weapon: 'Weapon', helmet: 'Helmet', chest: 'Chest-piece', gloves: 'Gloves', boots: 'Boots' };
@@ -55,7 +55,7 @@ const DEFS = {
   tidegloves: { name: 'Tidecaller Gloves', icon: 'gloves', tier: 4, kind: 'gloves', w: 1.1, v: 1180, lives: 4, stats: { 'Armour': 9, 'Bulk': 0 }, perks: ['Riptide: +6% attack speed for 3 s after a dodge roll'], fl: 'Damp at the cuffs no matter how long they sit by the fire.' },
   ironhide:   { name: 'Ironhide Gloves', icon: 'gloves', tier: 1, kind: 'gloves', w: 0.9, v: 90, lives: 3, stats: { 'Armour': 5, 'Bulk': 1 }, fl: 'Stiff for the first dive, honest for every one after.' },
   tideboots:  { name: 'Tidewalker Boots', icon: 'boots', tier: 2, kind: 'boots', w: 1.4, v: 310, lives: 3, stats: { 'Armour': 7, 'Bulk': 1 }, perks: ['Out of combat: +4% move speed'], fl: 'Salt-white soles. They leave no prints on wet stone.' },
-  potion:     { name: 'Healing Potion', icon: 'potion', tier: 1, kind: 'consumable', w: 0.3, v: 25, stack: 5, use: 'Restores 350 HP over 5 s. Drinking is a channel; taking a hit interrupts it.', fl: 'Tastes of copper and pine. The Apothecary calls that a feature.' },
+  potion:     { name: 'Healing Potion', icon: 'potion', tier: 1, kind: 'consumable', w: 0.3, v: 25, stack: 5, use: 'A 0.75 s drink (walk at half speed), then 300 HP over 5 s. A hit, attack or dodge cancels the drink and keeps the potion.', fl: 'Tastes of copper and pine. The Apothecary calls that a feature.' },
   flare:      { name: 'Vision Flare', icon: 'crate', tier: 1, kind: 'consumable', w: 0.3, v: 40, stack: 3, use: 'Lights a 12 m circle for 20 s and reveals hidden raiders.', fl: 'Crack the seal, count to two, and look away. Most people only skip one of those.' },
   chalice:    { name: 'Silver Chalice', icon: 'chalice', tier: 1, kind: 'valuable', w: 1.2, v: 140, stack: 2, use: 'Trade good. Sells at the Trade Post.', fl: 'Still sticky with whatever the last owner toasted.' },
   seal:       { name: 'Gilded Seal', icon: 'seal', tier: 2, kind: 'valuable', w: 0.4, v: 260, use: 'Trade good. Sells at the Trade Post.', fl: 'Pressed with the crest of a house that no longer has a door.' },

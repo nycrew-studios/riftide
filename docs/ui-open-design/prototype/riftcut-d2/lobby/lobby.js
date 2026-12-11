@@ -13,18 +13,21 @@
     armour: clone(D.ARMOUR), belt: [{ ...D.CONSUMABLES[0], qty: 3 }, null, null, null],
     pocket: [{ name: 'Rusted vault key', icon: 'items/key.webp', tier: 1, ex: true }, null, null],
     stations: clone(D.STATIONS), have: { ...D.HAVE },
-    sel: { contracts: 4, sanctuary: 0, market: 0, merchants: 0, class: 0, settings: 0 }, ctab: 'all', mtab: 'buy', btab: 'apoth',
+    sel: { contracts: 4, sanctuary: 0, market: 0, merchants: 0, store: 0, class: 0, settings: 0 }, ctab: 'all', mtab: 'buy', btab: 'apoth', stab: 'hero',
+    owned: Object.fromEntries(D.SKINS.filter((k) => k.get === 'default' || k.get === 'owned').map((k) => [k.id, true])),
+    skin: { sword: 'sword:crimson_oath', archer: 'archer:default', wizard: 'wizard:default' },
     accepted: {}, tracked: {}, bought: {}, listed: {}, applied: false,
   };
   Object.defineProperty(S.have, 'gold', { get: () => S.gold, set: (v) => { S.gold = v; }, enumerable: true });
   const V = window.LobbyViews(D, S);
   const VD = window.LobbyDive(D, S, V);
+  const VC = window.LobbyClass(D, S, V);
   const $ = (id) => document.getElementById(id);
   const fmt = V.fmt;
-  const HUB = ['contracts', 'class', 'sanctuary', 'market', 'merchants', 'settings'];
-  const VIEW = { dive: () => VD.dive(), contracts: V.contracts, class: V.classTab, settings: V.settings, sanctuary: V.sanctuary, market: V.market, merchants: V.merchants, settle: V.settle };
+  const HUB = ['contracts', 'class', 'sanctuary', 'market', 'merchants', 'store', 'settings'];
+  const VIEW = { dive: () => VD.dive(), contracts: V.contracts, class: VC.classTab, settings: V.settings, sanctuary: V.sanctuary, market: V.market, merchants: V.merchants, store: VC.store, settle: V.settle };
   const DIVE_STEPS = ['hero', 'map', 'dive'];
-  const LISTS = { class: () => D.HERO_ORDER.length, settings: () => V.settingsCount, contracts: () => V.contractList().length, sanctuary: () => S.stations.length, market: () => (S.mtab === 'sell' ? D.MINE : D.MARKET).length, merchants: () => (S.btab === 'armory' ? D.ARMORY : D.CONSUMABLES).length };
+  const LISTS = { class: () => D.HERO_ORDER.length, settings: () => V.settingsCount, contracts: () => V.contractList().length, sanctuary: () => S.stations.length, market: () => (S.mtab === 'sell' ? D.MINE : D.MARKET).length, merchants: () => (S.btab === 'armory' ? D.ARMORY : D.CONSUMABLES).length, store: VC.storeCount };
 
   /* ---------- Render ---------- */
   function banner(b) {
@@ -80,7 +83,7 @@
     nav.hidden = S.screen === 'settle';
     const tabsHtml = D.NAV.map((n) => {
       const badge = n.id === 'vault' && S.newItems ? `<span class="rc-rail__badge" aria-label="${S.newItems} new">${S.newItems}</span>` : '';
-      return `<a class="rc-tab rc-tab--nav" href="${n.href}"${n.id === 'vault' ? '' : ` data-go="${n.id}"`}${n.id === cur ? ' aria-current="page"' : ''} id="nav-${n.id}">
+      return `<a class="rc-tab rc-tab--nav" href="${n.href}" aria-label="${n.label}${badge ? `, ${S.newItems} new` : ''}"${n.id === 'vault' ? '' : ` data-go="${n.id}"`}${n.id === cur ? ' aria-current="page"' : ''} id="nav-${n.id}">
         <svg class="rc-tab__icon" aria-hidden="true"><use href="#i-${n.icon}"/></svg><span class="lobby-nav__full">${n.label}</span><span class="lobby-nav__short" aria-hidden="true">${n.short}</span>${badge}</a>`;
     }).join('');
     nav.innerHTML = `<a class="rc-topnav__brand" href="index.html?step=hero" data-go="dive"><img src="${D.A}emblem.webp" alt=""><span class="rc-topnav__name">Riftide</span><span class="rc-topnav__where">Sanctuary</span></a>
@@ -107,7 +110,7 @@
   function go(screen, o = {}) {
     if (screen !== S.screen && HUB.includes(screen)) opener = document.activeElement;
     if (screen !== S.screen) { clearTimeout(toastT); $('toast').innerHTML = ''; }
-    if (screen === 'class' && S.screen !== 'class') S.sel.class = D.HERO_ORDER.indexOf(S.hero);
+    if (screen === 'class' && S.screen !== 'class') S.sel.class = D.HERO_ORDER.indexOf(o.cls || S.hero);
     S.screen = screen;
     if (o.tab) S.tab = o.tab;
     render({ focus: o.focus || (screen === 'settle' ? 'return' : screen === 'dive' && S.tab === 'dive' ? 'dive' : 'list') });
@@ -205,8 +208,10 @@
       render({ focus: 'list' });
       return toast('success', `${c.name} added`, `Tactical belt slot ${stack ? S.belt.indexOf(stack) + 1 : free + 1}.`);
     }
+    if (sc === 'store') { VC.storeAct(toast, goClass); return S.screen === 'store' ? render({ focus: 'list' }) : undefined; }
     if (sc === 'settle') return returnHome();
   }
+  const goClass = (cls) => go('class', { cls });
   function returnHome() {
     let msg;
     if (!S.applied) {
@@ -241,12 +246,21 @@
     }
     if (d.queue) { S.queue = d.queue; render(); return focusMain(document.querySelector(`[data-queue="${S.queue}"]`)); }
     if (t.hasAttribute('data-fill')) { S.fill = !S.fill; render(); return focusMain(document.querySelector('[data-fill]')); }
+    if (d.skin) {
+      const k = D.SKINS.find((x) => x.id === d.skin);
+      if (VC.owned(k)) {
+        S.skin[k.cls] = k.id; render(); focusMain(document.querySelector(`[data-skin="${k.id}"]`));
+        return toast('success', `${k.name} equipped`, `${D.HEROES[k.cls].name} · looks only, zero stats.`);
+      }
+      if (k.get === 'store') { S.stab = 'hero'; S.sel.store = VC.storeIndex(k.id); return go('store'); }
+      return toast('brass', `${k.name} · earn only`, k.get === 'mastery' ? `Reach Class Mastery 20 with the ${D.HEROES[k.cls].name}. Never sold.` : 'A Seasonal Prestige milestone. Never sold.');
+    }
     if (d.tab) {
       if (S.screen === 'dive') { if (d.slot) S.slot = d.slot; return go('dive', { tab: d.tab }); }
       if (S.screen === 'contracts') { S.ctab = d.tab; S.sel.contracts = 0; }
       else if (S.screen === 'market') { S.mtab = d.tab; S.sel.market = 0; }
       else if (S.screen === 'merchants') { S.btab = d.tab; S.sel.merchants = 0; }
-      else if (S.screen === 'class') return toast('brass', 'Passive tree · planned', 'Not in this round. GDD §3.4: bounded passives, free respecs in the Sanctuary.');
+      else if (S.screen === 'store') { S.stab = d.tab; S.sel.store = 0; }
       else return toast('brass', 'Scout Roost not built', 'Build it to send scavengers on 2 h / 8 h runs.');
       return render({ focus: 'list' });
     }
@@ -260,6 +274,7 @@
       case 'back': return back();
       case 'do': return act();
       case 'return': return returnHome();
+      case 'equipin': { const k = VC.current(); return k && k.cls ? goClass(k.cls) : undefined; }
       case 'friends': return toast('brass', 'Friends (0)', 'Offline guest. Link an account to party up with friends online.');
       case 'track': {
         const c = V.contractList()[S.sel.contracts];

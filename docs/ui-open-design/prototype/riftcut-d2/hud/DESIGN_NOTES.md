@@ -16,14 +16,20 @@ Only three things changed:
 
 | Action | Design 1 | Design 2 |
 |---|---|---|
-| Drinking | Amber ring on the player | `rc-action--drink` "Drinking · Healing Potion". The belt tile's radial fill, the HP ghost and the regen tag are kept. |
+| Drinking | Amber ring on the player | `rc-action--drink` "Drinking · Healing Potion", **0.75 s** (SPEC-0002), hint "Walking at 50 % · a hit, attack or dodge cancels it". A hit, an ability or a dodge during it turns the bar coral: **"Drink cancelled · potion kept"** (the belt count does not drop). After the commit: 300 HP over 5 s, shown by the HP ghost and the regen tag; hits do not stop the regen, and drinking again restarts it at the larger of what is left or a fresh dose. The belt tile's radial fill is kept. |
 | Searching a chest | None (F jumped straight to the satchel) | `rc-action--search` "Searching · Vault chest", 1.2 s, then the loot window opens. A small brass "Searching" tag sits over the chest. New step **`?step=search`** stops at "Chest open · F to loot" instead of leaving the page. |
-| Downed / bleeding out | Coral panel + coral ring on the player | `rc-action--downed` "Downed · bleeding out", draining over 30 s. **Call for help (C)** and **Hold to give up (X)** sit on its hint row. While a revive runs it reads "bleed-out paused" and the fill dims. |
-| Being revived | Emerald ring on Sera | `rc-action--revive` "Being revived · by Sera", stacked above the downed bar. On interrupt it turns coral and shakes ("Interrupted · Sera was hit"), then retries. A small "Reviving you" tag sits over Sera (desktop only; on touch the squad row already says it). |
+| Downed / bleeding out | Coral panel + coral ring on the player | `rc-action--downed` "Downed · bleeding out", draining over 30 s. **Hold G · Call for help** (0.5 s hold) and **Hold F · Give up** (1.2 s hold) sit on its hint row (SPEC-0001 §3.1). While downed, G never opens the ping wheel and the G Ping hint / touch Ping button dim. While a revive runs it reads "bleed-out paused" and the fill dims. |
+| Being revived | Emerald ring on Sera | `rc-action--revive` "Being revived · by Sera", stacked above the downed bar. On interrupt it turns coral, shakes and names the cause (SPEC-0001 §3.2): "Interrupted · **Hit** · Sera took a hit" in the step; "Moved" and "Out of reach" use the same bar (`REVIVE_CAUSE` in `hud.data.js`). Then it retries. SPEC-0001's world-space revive ring under the pair is a world marker and is not drawn as a HUD ring. A small "Reviving you" tag sits over Sera (desktop only; on touch the squad row already says it). |
 | Rift tear charging | Teal strip top-right | `rc-action--extract` "Rift tear charging · loud, heard up to 180 m" (60 s, compressed to 6 s). |
 | 5 s group channel | Teal ring at the portal | `rc-action--extract` "Extracting · squad 3/3 in the circle", with the hint "Everyone within 3 m · stepping out resets it". The faceted 3 m ground circle and the beacon stay as world markers. |
 | Deploy countdown | 12-facet ring | "dropping in **N** s" in the banner sub, plus a number chip on **Drop now**. The banner sub is hidden on touch, so there only the button counts. |
 | Refusals | Pinned above the control | Same. While an action bar is showing, the toast lifts above it (`refuse()` measures `#actions`). Example: drink, then click Belt 1 again. |
+
+## Spec alignment (SPEC-0001 downed/revive, SPEC-0002 heal over time)
+
+- **Drink:** `DRINK = { ms: 750, heal: 300, regenMs: 5000 }` in `hud.data.js` (was 1600 ms and 350 HP). The `drink` step now drinks, takes a hit at ~0.35 s ("Drink cancelled · potion kept", still ×3), then drinks again and commits.
+- **Downed keys:** G = call for help, F = give up (were C and X), both as holds on the keyboard, the pointer, or Space/Enter on the focused button. The `downed` step holds G at 2.2 s. `say()` reads "Hold G to call for help, hold F to give up".
+- All progress stays in the action bar above the kit; no centre or HUD rings were added.
 
 ## Steps and params
 
@@ -71,7 +77,7 @@ Touch keeps every control at ≥ 44 px (abilities 48, attack 76, belt 46, stick 
 
 ## Files
 
-`index.html` 270 lines · `hud.css` 531 · `hud.js` 601 · `hud.data.js` 97. To keep `hud.js` near 600, the outcome-list builders and the virtual-stick binding moved to `hud.data.js`.
+`index.html` 270 lines · `hud.css` 534 · `hud.js` 596 · `hud.data.js` 125. To keep `hud.js` under 600, the outcome-list builders, the virtual-stick binding, the kill feed, the presenter rail, the drink/downed constants and the downed hint markup live in `hud.data.js`.
 
 ## Kit gaps (riftcut.css v1.1, not edited)
 

@@ -31,6 +31,13 @@ const KIT = [
 ];
 const ARC = { rmb: 180, shift: 202.5, q: 225, e: 247.5, r: 270 }; /* touch thumb arc, degrees */
 const ARC_R = 145;
+/* SPEC-0002 §3: drink commit ~0.75 s, then 300 HP over 5 s (60 HP/s) */
+const DRINK = { ms: 750, heal: 300, regenMs: 5000 };
+/* SPEC-0001 §3.1 / §3.2: downed controls on the action bar, and the causes an interrupted revive names */
+const DOWN_HINT = `<button class="rc-btn rc-btn--sm" type="button" id="btn-help" aria-pressed="false"><i class="hud-hold" aria-hidden="true"></i><span class="rc-key rc-key--sm">G</span><span id="help-label">Hold · Call for help</span></button>
+  <button class="rc-btn rc-btn--danger rc-btn--sm" type="button" id="btn-giveup"><i class="hud-hold" aria-hidden="true"></i><span class="rc-key rc-key--sm">F</span><span>Hold · Give up</span></button>`;
+const REVIVE_CAUSE = { hit: ['Hit', 'Sera took a hit'], moved: ['Moved', 'Sera stepped away'], reach: ['Out of reach', 'you crawled too far'] };
+const gon12 = (rx, ry, cx = 50, cy = 50) => Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `${(cx + rx * Math.cos(a)).toFixed(1)},${(cy + ry * Math.sin(a)).toFixed(1)}`; }).join(' ');
 
 const BRIEF = [
   { keys: ['LMB', 'RMB', 'Shift', 'Q', 'E', 'R'], title: 'Your kit', text: 'Light chain, heavy, leap, two skills and an ultimate. Set by your class.' },
@@ -62,6 +69,20 @@ const KEPT_ITEMS = [
 ];
 const DSRC = [['Piercing Arrow · Kestrel', 412, 1], ['Bramble Snare · Kestrel', 236, .57], ['Arcane bolt · rival Mage', 220, .53], ['Drowned Thrall · claws', 132, .32, true]];
 
+/* ------------------------------------------------------------- kill feed (top-right, 4 rows) */
+function pushFeed(r, fresh = true) {
+  const li = document.createElement('li'); li.className = 'rc-cut hud-feed__row' + (fresh ? ' is-new' : '');
+  const ic = (id) => `<svg aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  if (r.sys) { li.innerHTML = `${ic('sound')}<span class="hud-feed__sys"></span>`; li.querySelector('.hud-feed__sys').textContent = r.sys; }
+  else {
+    li.innerHTML = `<span class="hud-feed__who is-${r.ak}"></span>${ic('skull')}<span class="hud-feed__who is-${r.bk}"></span>`;
+    const w = li.querySelectorAll('.hud-feed__who'); w[0].textContent = r.a; w[1].textContent = r.b;
+  }
+  const feed = document.getElementById('feed'); feed.prepend(li);
+  while (feed.children.length > 4) feed.lastElementChild.remove();
+}
+function resetFeed() { document.getElementById('feed').innerHTML = ''; FEED0.slice().reverse().forEach((r) => pushFeed(r, false)); }
+
 /* ------------------------------------------- outcome lists (Extracted / Fallen cards) */
 const escD = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /* Outcome lists: kit row + paper tile; title colour = state */
@@ -79,6 +100,13 @@ function buildItems() {
   document.getElementById('recap-lost').innerHTML = LOST_ITEMS.map(itemRow).join('');
   document.getElementById('recap-kept').innerHTML = KEPT_ITEMS.map(itemRow).join('');
   document.getElementById('dsrc').innerHTML = DSRC.map(([l, n, v, pve]) => `<li class="${pve ? 'is-pve' : ''}"><div class="rc-barhead"><span>${l}</span><b>${n}</b></div><div class="rc-bar rc-bar--enemy" style="--v:${v}"><i class="rc-bar__fill"></i></div></li>`).join('');
+}
+
+/* ------------------------------------------------------------- presenter rail (steps from hud.js) */
+function buildRail(steps) {
+  const groups = { A: 'A · Deploy', B: 'B · Fight', C: 'C · Crisis & end' };
+  document.getElementById('rail').innerHTML = Object.entries(groups).map(([j, name]) => `<div class="pr__group"><span class="pr__j">${name}</span>
+    ${steps.map((s, i) => (s.j === j ? `<button class="pbtn" type="button" data-step="${i}">${i + 1} ${s.label}</button>` : '')).join('')}</div>`).join('');
 }
 
 /* ------------------------------------------------------------- virtual stick (touch) */

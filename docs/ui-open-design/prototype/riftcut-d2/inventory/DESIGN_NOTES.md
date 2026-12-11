@@ -17,7 +17,7 @@ Files: `index.html` 57 lines, `inventory.css` 570, `inventory.data.js` 236, `inv
   - At 1280×720 the raid grid reserves a 62 px bottom band, so the kit bar sits between the left and right prompt groups without touching the coffer or satchel columns.
 - **Hub top nav.** The shared `.rc-topnav` is at full width:
   - **Left:** emblem, RIFTIDE and "Sanctuary".
-  - **Centre:** the tabs Dive · Vault & Kit (current) · Class · Sanctuary · Merchants · Market · Settings, with the same hrefs as the lobby.
+  - **Centre:** the tabs Dive · Vault & Kit (current) · Class · Sanctuary · Merchants · Market · Store · Settings, with the same hrefs as the lobby (Store → `../lobby/index.html?step=store`). On touch they switch to the lobby's short labels (Dive, Vault, Class, Sanctum, Traders, Market, Store, Settings); each link keeps its full name as `aria-label`.
   - **Right:** Offline, callsign, Lv 4, gold 2,450 and Friends (0).
 
   The Purse plate moved into the nav, and the Vault `n/100` plate stays. The kit column now starts at the banner row so the whole pack fits at 1920 under the nav.

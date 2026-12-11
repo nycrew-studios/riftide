@@ -49,7 +49,7 @@ window.LOBBY_DATA = (() => {
 
   /* GDD belt consumables. Only the potion has art; the rest show a line glyph. */
   const CONSUMABLES = [
-    { id: 'heal', name: 'Healing potion', icon: 'items/potion.webp', tier: 1, price: 45, body: 'Restores health over 3 seconds. Drinking slows you; a hit cancels the rest.' },
+    { id: 'heal', name: 'Healing potion', icon: 'items/potion.webp', tier: 1, price: 45, body: 'A 0.75 s drink, then 300 HP over 5 s. You can walk at half speed while drinking; a hit, attack or dodge cancels the drink and the potion is kept.' },
     { id: 'stim', name: 'Stim tonic', glyph: 'vial', tier: 1, price: 60, body: 'A burst of stamina and haste for a short sprint between cover.' },
     { id: 'flare', name: 'Vision flare', glyph: 'flare', tier: 1, price: 50, body: 'Lights up the Fog of War around where it lands, for you and your squad.' },
     { id: 'smoke', name: 'Smoke vial', glyph: 'smoke', tier: 1, price: 55, body: 'Breaks line of sight. Cover a revive or the last seconds of an extract.' },
@@ -159,7 +159,8 @@ window.LOBBY_DATA = (() => {
     { id: 'map', label: 'Pick the map', j: 'A' }, { id: 'dive', label: 'Ready to dive', j: 'A' },
     { id: 'extracted', label: 'Settlement · extracted', j: 'B' }, { id: 'fallen', label: 'Settlement · fallen', j: 'B' },
     { id: 'contracts', label: 'Contracts', j: 'C' }, { id: 'sanctuary', label: 'Sanctuary', j: 'C' }, { id: 'market', label: 'Market', j: 'C' },
-    { id: 'merchants', label: 'Merchants', j: 'C' }, { id: 'class', label: 'Class mastery', j: 'D' }, { id: 'settings', label: 'Settings (stub)', j: 'D' },
+    { id: 'merchants', label: 'Merchants', j: 'C' }, { id: 'store', label: 'Store · cosmetics', j: 'D' }, { id: 'class', label: 'Class · mastery & skins', j: 'D' },
+    { id: 'settings', label: 'Settings (stub)', j: 'D' },
   ];
   /* Design 2 hub shell: top-nav tabs (the current game's flow). Hrefs are shared with the inventory flow; keep them identical. */
   const NAV = [
@@ -169,14 +170,43 @@ window.LOBBY_DATA = (() => {
     { id: 'sanctuary', label: 'Sanctuary', short: 'Sanctum', icon: 'hearth', href: '?step=sanctuary' },
     { id: 'merchants', label: 'Merchants', short: 'Traders', icon: 'bag', href: '?step=merchants' },
     { id: 'market', label: 'Market', short: 'Market', icon: 'scales', href: '?step=market' },
+    { id: 'store', label: 'Store', short: 'Store', icon: 'store', href: '?step=store' },
     { id: 'settings', label: 'Settings', short: 'Settings', icon: 'gear', href: '?step=settings' },
   ];
-  /* GDD §3.4 (planned): per-class passive & stat tree; branch themes are the GDD's own examples. No node values exist yet. */
-  const TREES = {
-    sword: [['Frontline poise', 'bruised frontline poise'], ['Stamina sustain', 'stamina sustain']],
-    archer: [['Quiver tempo', 'quiver tempo'], ['Dodge recovery', 'dodge recovery']],
-    wizard: [['Mana weave', 'mana weave'], ['Hazard burn', 'hazard burn']],
-  };
+  /* Hero skins (GDD §8.2, §6.1): zero-stat cosmetics, one equipped per class (`skinId`).
+     Catalog rows are copied from web/src/meta/skinsCatalog.ts (name, title, rarity, palette; lore lightly edited, no guild wording).
+     get: 'default' / 'owned' = in your wardrobe · 'store' = Cosmetic Shop · 'mastery' (Class Lv 20) and 'prestige' (Rift Cycle) = earn only.
+     Mastery + prestige names are SAMPLE: the catalog has none yet. */
+  const RARITY = { standard: ['Standard', 1], artisan: ['Artisan', 3], relic: ['Relic', 4], mastery: ['Mastery', 5], prestige: ['Prestige', 5] };
+  const sk = (id, cls, name, title, rarity, get, tint, accent, lore) => ({ id, cls, name, title, rarity, get, tint, accent, lore });
+  const SKINS = [
+    sk('sword:default', 'sword', 'Charter Vanguard', 'Standard Issue Plate', 'standard', 'default', '#2c303a', '#e2b86b', 'Oiled gunmetal steel and Charter brass, worn by the first sworn delvers of the Sanctuary.'),
+    sk('sword:crimson_oath', 'sword', 'Crimson Oathbreaker', 'Blood-Quenched Coat', 'artisan', 'owned', '#5a1e24', '#e86a4c', 'Quenched in hearth-cinder beneath the Foundry Houses; a dark carmine surcoat feared across the Sanctuary.'),
+    sk('sword:ash_revenant', 'sword', 'Ashen Revenant', 'Frost-Slate Mantle', 'artisan', 'store', '#263845', '#7de2e8', 'Pale glacial slate dusted with rift-ash, woven for silent flankers in the Sunken Vault.'),
+    sk('sword:gilded_warden', 'sword', 'Gilded Belfry Warden', 'Ceremonial Sun-Brass', 'relic', 'store', '#6d5428', '#ffd166', 'Burnished gold leaf hammered over bell-bronze. Zero extra armour: pure prestige in the deep.'),
+    sk('sword:mastery', 'sword', 'Twentieth Bell', 'Class Mastery 20 plate', 'mastery', 'mastery', '#1d2a4a', '#9fb7ff', 'Rung once for every level the Swordmaster survived. Only the ones who reach twenty hear it.'),
+    sk('sword:prestige', 'sword', 'Tidebreaker', 'Rift Cycle I prestige', 'prestige', 'prestige', '#123a3a', '#2ad1c6', 'Cut from the seawall of the first Rift Cycle. Earned on the season\'s last expeditions.'),
+    sk('archer:default', 'archer', 'Verdant Huntress', 'Charter Stalker Leathers', 'standard', 'default', '#244736', '#5fd492', 'Supple forest-dyed hides and ash-limbed bows issued to the outer palisade scouts.'),
+    sk('archer:autumn_stalker', 'archer', 'Autumn Stalker', 'Russet Briar Cloak', 'artisan', 'owned', '#6b361f', '#f09f4c', 'Dyed in dried marigold and smoked cedar to melt into the warm torchlight of the Citadel.'),
+    sk('archer:frostpine', 'archer', 'Frostpine Tracker', 'Glacial Silver-Teal', 'artisan', 'store', '#23424a', '#82eef5', 'Pale pine-needle grey and hoarfrost trim favoured by solo runners of the Rupture Camp.'),
+    sk('archer:nightshade', 'archer', 'Nightshade Scout', 'Moonlit Indigo Weave', 'relic', 'store', '#25214a', '#b494ff', 'Stitched under a sunless rift with iridescent indigo thread and obsidian arrow-nocks.'),
+    sk('archer:mastery', 'archer', 'Last Arrow', 'Class Mastery 20 leathers', 'mastery', 'mastery', '#2a2a1a', '#e6b45a', 'Fletched from the feathers of every bird that ever followed her home.'),
+    sk('archer:prestige', 'archer', 'Undertow', 'Rift Cycle I prestige', 'prestige', 'prestige', '#0f3040', '#2ad1c6', 'Woven from tide-rope the first Rift Cycle pulled under. Earned, never sold.'),
+    sk('wizard:default', 'wizard', 'Amethyst Scholar', 'Collegium Violet Robes', 'standard', 'default', '#35275c', '#9c92ff', 'Silver-hemmed violet vestments worn by licensed arcanists of the Riftide Collegium.'),
+    sk('wizard:cinder_pyromancer', 'wizard', 'Cinder Pyromancer', 'Volcanic Hearth Vestments', 'artisan', 'owned', '#521e1b', '#ff8a4c', 'Charred basalt silk lined with ember-gold embroidery that shimmers around every cast.'),
+    sk('wizard:verdigris_alchemist', 'wizard', 'Verdigris Alchemist', 'Patina Copper & Jade', 'artisan', 'store', '#1f473a', '#5ce6b0', 'Tarnished sea-copper brocade steeped in lampmoss tincture; unmistakable in the dark.'),
+    sk('wizard:astral_archivist', 'wizard', 'Astral Archivist', 'Starlight Cobalt Mantle', 'relic', 'store', '#1b3159', '#f0c975', 'Charted with brass astrolabe rings and deep midnight cobalt ink from the High Archive.'),
+    sk('wizard:mastery', 'wizard', 'Lampkeeper', 'Class Mastery 20 robes', 'mastery', 'mastery', '#2a1f10', '#ffcf5c', 'The lamp never goes out. The robe was sewn around it.'),
+    sk('wizard:prestige', 'wizard', 'Deepglass', 'Rift Cycle I prestige', 'prestige', 'prestige', '#10243a', '#7de2e8', 'Blown from the glass the first Rift Cycle left on the shore.'),
+  ];
+  /* Store second filter: weapon skins + VFX packs (GDD §8.2). Names SAMPLE; prices not set by the GDD. */
+  const STORE_EXTRA = [
+    { id: 'w:bellbronze', kind: 'weapon', cls: 'sword', name: 'Bell-bronze Greatsword', title: 'Weapon skin · Swordmaster', icon: 'items/sword.webp', tier: 4, lore: 'The blade keeps its shape and its reach; only the metal changes colour.' },
+    { id: 'w:briarbow', kind: 'weapon', cls: 'archer', name: 'Briarwood Bow', title: 'Weapon skin · Ranger', icon: 'items/bow.webp', tier: 3, lore: 'Thorned limbs, same draw weight. The arrows do not notice.' },
+    { id: 'w:tidestaff', kind: 'weapon', cls: 'wizard', name: 'Tideglass Staff', title: 'Weapon skin · Mage', icon: 'items/staff.webp', tier: 4, lore: 'A lamp of sea-glass. It lights exactly as far as the old one.' },
+    { id: 'v:embertear', kind: 'vfx', name: 'Ember Tear', title: 'VFX pack · extraction tear', glyph: 'flare', tier: 3, lore: 'Your rift tear opens in coals and sparks. It hums at the same loudness: 180 m, like every tear.' },
+    { id: 'v:deepwake', kind: 'vfx', name: 'Deepwake', title: 'VFX pack · dodge + ultimate trails', glyph: 'storm', tier: 4, lore: 'Teal wake on your dodge and ultimate. Same frames, same hitboxes.' },
+  ];
   /* GDD §6.1 class level unlock track */
   const UNLOCKS = [[5, 'Armory sells baseline Uncommon weapons for this class'], [10, 'Armory sells baseline Magic weapons'], [15, 'Armory sells baseline Rare weapons'],
     [20, 'Class Mastery skin + Mastery weapon skin · overflow XP becomes Champion Mastery Ranks']];
@@ -185,5 +215,5 @@ window.LOBBY_DATA = (() => {
   const RIVALS = [0, 2, 4, 6];   // offline rival bots
 
   return { A, TIER_NAME, VAULT_CAP, POCKET, KEPT_XP, LISTINGS, TAX, BELT, XP_NEXT, HEROES, HERO_ORDER, ARMOUR_SLOTS, ARMOUR, MAPS,
-    CONSUMABLES, ARMORY, FACTIONS, CONTRACTS, VAL, HAVE, STATIONS, MARKET, MINE, HAUL, STEPS, NAV, ACCOUNT, ALLIES, RIVALS, TREES, UNLOCKS };
+    CONSUMABLES, ARMORY, FACTIONS, CONTRACTS, VAL, HAVE, STATIONS, MARKET, MINE, HAUL, STEPS, NAV, ACCOUNT, ALLIES, RIVALS, UNLOCKS, RARITY, SKINS, STORE_EXTRA };
 })();

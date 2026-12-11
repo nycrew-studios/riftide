@@ -186,6 +186,7 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 /* shared hub top nav (kit .rc-topnav), full bleed above design 1's content */
 .inv-topnav { grid-area: nav; margin: 0 calc(-1 * var(--inv-padx)) 4px; }
 .inv-topnav .rc-topnav__tabs { gap: 4px; }
+.inv-nav__short { display: none; }
 .inv-callsign { font: 700 var(--rc-fs-s)/1 var(--rc-font-cond); letter-spacing: .06em; color: var(--rc-text); white-space: nowrap; }
 .inv-navgold { display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
 .inv-navgold .rc-coin { width: 22px; height: 22px; }
@@ -440,6 +441,7 @@ body:has([data-journey="C"]) .inv-proto { top: auto; bottom: 2px; }   /* keep th
   .inv-topnav .rc-topnav__brand img { width: 28px; height: 28px; }
   .inv-topnav .rc-topnav__tabs { gap: 2px; padding-top: 2px; justify-self: center; }
   .inv-topnav .rc-tab--nav { min-height: var(--rc-hit); font-size: 13px; padding: 2px 7px 6px; --rc-c3: 6px; --rc-c4: 6px; }
+  .inv-topnav .inv-nav__full { display: none; } .inv-topnav .inv-nav__short { display: inline; }
   .inv-navgold { padding: 2px 8px; gap: 5px; }
   .inv-navgold .rc-coin { width: 18px; height: 18px; }
   .inv-navgold .rc-num { font-size: 16px; }

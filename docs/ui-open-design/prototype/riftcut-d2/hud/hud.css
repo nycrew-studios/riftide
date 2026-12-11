@@ -262,6 +262,9 @@ body.is-bare .viewport { padding: 0; }
 .hud-hold { position: absolute; inset: var(--rc-lw); z-index: 0; clip-path: var(--rc-poly-in); transform-origin: left center; transform: scaleX(var(--hold, 0)); background: rgba(255, 192, 179, .45); pointer-events: none; }
 #btn-help[aria-pressed="true"] { --rc-fill: linear-gradient(180deg, #2a7a5a, #164a37); color: var(--rc-text); }
 .is-downed .hud-actions { opacity: 1; }
+#btn-help .hud-hold { background: rgba(143, 244, 234, .4); }
+/* Downed: G calls for help (SPEC-0001), so the G Ping hint and the touch Ping button stand down */
+.is-downed #hint-ping, .is-downed #touch-ping { opacity: .35; pointer-events: none; }
 
 /* Ping wheel */
 .hud-wheel { position: absolute; z-index: var(--hud-z-wheel); width: var(--hud-wheel); height: var(--hud-wheel); transform: translate(-50%, -50%); pointer-events: auto; }

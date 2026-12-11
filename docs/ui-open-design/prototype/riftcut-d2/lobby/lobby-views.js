@@ -190,36 +190,6 @@ window.LobbyViews = (D, S) => {
     };
   }
 
-  /* ---------- Class tab: Class Mastery 1 → 20 + planned passive tree (GDD §3.4, §6.1) ---------- */
-  function classTab() {
-    const sel = S.sel.class, h = D.HEROES[D.HERO_ORDER[sel]], nx = D.XP_NEXT[h.mastery];
-    const rows = D.HERO_ORDER.map((id, i) => {
-      const x = D.HEROES[id], on = id === S.hero;
-      return row(i, sel, on ? 'ok' : 'maxed', tile({ icon: x.portrait }, { cls: 'lobby-rowtile lobby-portrait', badge: on ? ['new', '★'] : null }), x.name,
-        `${x.role} · ${x.xp} / ${D.XP_NEXT[x.mastery]} XP${on ? ' · active hero' : ''}`,
-        `<span class="rc-num rc-gold">${x.mastery}<small class="lobby-of">/20</small></span><span class="rc-label">Mastery</span>`);
-    }).join('');
-    const nodes = (n) => Array.from({ length: n }, () => `<span class="rc-tile rc-tile--sm is-locked" role="img" aria-label="Node not designed yet">${ico('lock', 'rc-tile__glyph')}</span>`).join('<i class="lobby-branch__link" aria-hidden="true"></i>');
-    const tree = D.TREES[h.id].map(([name]) => `<div class="lobby-branch"><span class="lobby-branch__name">${name}</span><div class="lobby-branch__nodes">${nodes(4)}</div></div>`).join('');
-    const track = D.UNLOCKS.map(([lv, t]) => `<li class="${h.mastery >= lv ? 'is-done' : ''}">${ico(h.mastery >= lv ? 'check' : 'lock')}<b>Lv ${lv}</b><span>${t}</span></li>`).join('');
-    const active = h.id === S.hero;
-    return {
-      banner: { title: 'Class', sub: 'Class Mastery 1 → 20 · permanent, never resets' },
-      tabs: [{ k: 'mastery', t: 'Mastery', on: true }, { k: 'tree', t: 'Passive tree', n: 'planned', on: false }],
-      list: list('Classes', rows),
-      aux: `<div class="lobby-costs__head"><span class="rc-eyebrow">Passive &amp; stat tree · ${h.name}</span><span class="rc-tag rc-tag--brass lobby-sample">Planned · not in this round</span></div>
-        <span class="rc-tag rc-tag--brass lobby-treetag">Passive tree · planned, not in this round</span>
-        <div class="lobby-tree">${tree}</div>
-        <p class="lobby-note">Bounded, deterministic passives only. Points come from Class Mastery up to a cap; respecs are free in the Sanctuary. Abilities never change. No node values exist yet.</p>`,
-      ledger: ledger({ stamp: D.A + h.portrait, kicker: `Class Mastery · ${h.mastery} of 20`, title: h.name,
-        body: `${h.role}. Mastery unlocks gear access and cosmetics, never raw stats over a level 1 raider.`,
-        mid: `<div class="lobby-xp"><span class="rc-label">Mastery ${h.mastery} → ${h.mastery + 1}</span><span class="rc-num rc-num--ui">${h.xp} / ${nx} XP</span></div>${bar(h.xp / nx, 'rc-bar--teal', `${h.name} mastery XP`, h.xp, nx)}`,
-        facts: [['Abilities', 'LMB · RMB · Shift · Q · E · R are fixed from level 1'], ['XP from', 'Monster KOs, takedowns, first-time loot, extraction bonus · part kept on death'], ['Even levels', 'Gold and consumable caches + class emblems']],
-        after: `<hr class="rc-ledger__rule"><span class="rc-ledger__kicker">Unlock track</span><ul class="lobby-track">${track}</ul>`, flavour: h.flavour }),
-      prompts: `${paging('Prev class', 'Next class')}<div class="rc-prompts__group">${prompt('Enter', active ? 'Active hero' : 'Make active', active ? '' : 'teal', `data-act="do"${active ? ' aria-disabled="true"' : ''}`)}${back()}</div>`,
-    };
-  }
-
   /* ---------- Settings tab (stub) ---------- */
   const SETTINGS = [
     ['Audio', 'storm', 'Master, music, effects and voice levels. Footstep and Rift-portal cues stay audible at any mix: portals are found by sound.'],
@@ -281,6 +251,6 @@ window.LobbyViews = (D, S) => {
     };
   }
 
-  return { contracts, classTab, settings, settingsCount, sanctuary, market, merchants, settle, equipped, atRisk, checkList, vaultCap, pocketOpen, stShort, contractList, fmt,
+  return { contracts, settings, settingsCount, sanctuary, market, merchants, settle, equipped, atRisk, checkList, vaultCap, pocketOpen, stShort, contractList, fmt,
     ico, tile, row, list, chit, ledger, prompt, paging, back, bar, lives, hero, ROMAN, xpAfter };
 };

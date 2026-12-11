@@ -109,7 +109,7 @@ These are constants at the top of `inventory.data.js`. The riftcut `hud/` and `l
 
 ## Verified
 
-- Headless screenshots, all with no page errors and no scroll overflow: `../../../proposed/riftcut-inv-*.jpg`.
+- Headless screenshots, all with no page errors and no scroll overflow: `../../../proposed/riftcut-d1-inv-*.jpg`.
   - chest at 1920, 1280 and touch, plus the guard at 1280
   - pack at 1920, refusal at 1280, and touch
   - vault at 1920, 1280 and touch, plus the touch sheet

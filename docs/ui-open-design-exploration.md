@@ -217,11 +217,11 @@ The repo snapshot is [prototype/painted/](ui-open-design/prototype/painted/index
 The order in §4 stays the same. SPEC-0011 now also takes on the painted frame layer, with the `--pk-*` tokens, the facet recipe and solid fills, so that every later port gets the painted look for free.
 
 
-## 7. Round 3: "Riftcut Ledger"
+## 7. Round 3: "Riftcut Ledger" (design 1)
 
 Pablo on round 2: *"closer but not quite there… I want it to be more unique. Similar to the UI elements of Hades."* He attached a Hades II menu (a ritual list, a parchment description pane, ingredient cost cards, a controller-prompt footer).
 
-Round 2's problem was timidity, not palette: every surface was the same dark slate card with a bronze hairline, so nothing led the eye. Round 3 takes the **principles** behind that reference and rebuilds the UI on Riftide's own motifs. The full write-up, including what we deliberately did *not* take, is [riftcut/ART_DIRECTION.md](ui-open-design/prototype/riftcut/ART_DIRECTION.md).
+Round 2's problem was timidity, not palette: every surface was the same dark slate card with a bronze hairline, so nothing led the eye. Round 3 takes the **principles** behind that reference and rebuilds the UI on Riftide's own motifs. The full write-up, including what we deliberately did *not* take, is [riftcut-d1/ART_DIRECTION.md](ui-open-design/prototype/riftcut-d1/ART_DIRECTION.md).
 
 ### Principles taken, made ours
 
@@ -242,8 +242,8 @@ Type: **Big Shoulders Display** (condensed, chiselled caps) + **Barlow** + **Spe
 
 Built directly, not through Open Design runs: round 2 showed OD needs a tight brief and screenshot review anyway.
 
-1. Art direction, then the kit [`riftcut/shared/riftcut.css`](ui-open-design/prototype/riftcut/shared/riftcut.css) ([KIT_NOTES](ui-open-design/prototype/riftcut/shared/KIT_NOTES.md), [kit sheet](ui-open-design/prototype/riftcut/shared/kit.html)).
-2. A **keystone** screen modelled on the reference's structure: [Sanctuary stations](ui-open-design/prototype/riftcut/shared/keystone.html) (list + ledger + cost chits + prompt footer, interactive: Q/E, Enter; Ward Shrine refuses because it is short a Rift Shard).
+1. Art direction, then the kit [`riftcut-d1/shared/riftcut.css`](ui-open-design/prototype/riftcut-d1/shared/riftcut.css) ([KIT_NOTES](ui-open-design/prototype/riftcut-d1/shared/KIT_NOTES.md), [kit sheet](ui-open-design/prototype/riftcut-d1/shared/kit.html)).
+2. A **keystone** screen modelled on the reference's structure: [Sanctuary stations](ui-open-design/prototype/riftcut-d1/shared/keystone.html) (list + ledger + cost chits + prompt footer, interactive: Q/E, Enter; Ward Shrine refuses because it is short a Rift Shard).
 3. Three parallel restyles (HUD, lobby, inventory) briefed with the kit, the keystone and the round-2 flow as the behaviour spec. Same steps, URL params and UX as round 2. Files are split into HTML/CSS/JS under ~600 lines each.
 4. Every flow screenshotted at 1920×1080, 1280×720 and 844×390 touch, reviewed, and fixed (≈ 30 layout bugs fixed in total; see each flow's DESIGN_NOTES).
 
@@ -251,14 +251,14 @@ Built directly, not through Open Design runs: round 2 showed OD needs a tight br
 
 | | |
 |---|---|
-| ![](ui-open-design/proposed/riftcut-keystone-1920.jpg) | ![](ui-open-design/proposed/riftcut-lobby-contracts-1920.jpg) |
-| ![](ui-open-design/proposed/riftcut-hud-play-1920.jpg) | ![](ui-open-design/proposed/riftcut-inv-chest-1920.jpg) |
-| ![](ui-open-design/proposed/riftcut-lobby-hero-1920.jpg) | ![](ui-open-design/proposed/riftcut-inv-vault-1920.jpg) |
-| ![](ui-open-design/proposed/riftcut-hud-deploy-1920.jpg) | ![](ui-open-design/proposed/riftcut-lobby-settlement-fallen-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d1-keystone-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-lobby-contracts-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d1-hud-play-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-inv-chest-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d1-lobby-hero-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-inv-vault-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d1-hud-deploy-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-lobby-settlement-fallen-1920.jpg) |
 
-All screenshots: `ui-open-design/proposed/riftcut-*.jpg` (keystone, kit, launcher, 15 HUD, 13 lobby, 11 inventory).
+All screenshots: `ui-open-design/proposed/riftcut-d1-*.jpg` (keystone, kit, launcher, 15 HUD, 13 lobby, 11 inventory).
 
-**Previews:** the repo snapshot opens offline from [prototype/riftcut/index.html](ui-open-design/prototype/riftcut/index.html). With the OD daemon running: <http://127.0.0.1:7456/api/projects/riftide-ui-exploration/raw/riftcut/index.html>.
+**Previews:** the repo snapshot opens offline from [prototype/riftcut-d1/index.html](ui-open-design/prototype/riftcut-d1/index.html). With the OD daemon running: <http://127.0.0.1:7456/api/projects/riftide-ui-exploration/raw/riftcut-d1/index.html>.
 
 ### GDD facts checked
 

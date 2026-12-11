@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · Riftcut kit sheet</title>
+<link rel="icon" href="../../assets/emblem.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&family=Spectral:ital@1&display=swap">
+<link rel="stylesheet" href="riftcut.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; color: var(--rc-text); font: 500 var(--rc-fs-m)/1.5 var(--rc-font-ui);
+  background: linear-gradient(rgba(8,9,14,.72), rgba(8,9,14,.88)), url("../../assets/bg/guildhall.webp") center / cover fixed, #08090e; }
+.ks { max-width: 1320px; margin: 0 auto; padding: 32px clamp(16px, 3vw, 40px) 64px; display: grid; gap: 30px; }
+.ks-sec { display: grid; gap: 14px; }
+.ks-sec > h2 { margin: 0; font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--rc-brass); }
+.ks-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; }
+.ks-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ks-sw { display: grid; gap: 6px; width: 120px; font: 600 12px/1.3 var(--rc-font-cond); color: var(--rc-text-dim); }
+.ks-sw i { height: 54px; border: 3px solid var(--rc-ink); box-shadow: var(--rc-drop-s); }
+code { font: 600 12px/1 ui-monospace, monospace; color: var(--rc-brass-hi); }
+@media (max-width: 900px) { .ks-grid2 { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main class="ks">
+  <header class="rc-banner is-slam" style="max-width: 760px">
+    <h1 class="rc-banner__title">Riftcut kit</h1><span class="rc-banner__sub">v1.1 · design 2 · see KIT_NOTES.md for the API</span>
+    <span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>
+  </header>
+
+  <section class="ks-sec"><h2>Design 2 · top nav (hub shell)</h2>
+    <header class="rc-topnav">
+      <a class="rc-topnav__brand" href="#"><img src="../../assets/emblem.webp" alt=""><span class="rc-topnav__name">Riftide</span><span class="rc-topnav__where">Sanctuary</span></a>
+      <nav class="rc-topnav__tabs" aria-label="Sanctuary"><a class="rc-tab rc-tab--nav is-current" aria-current="page" href="#">Dive</a><a class="rc-tab rc-tab--nav" href="#">Vault &amp; Kit</a><a class="rc-tab rc-tab--nav" href="#">Sanctuary</a><a class="rc-tab rc-tab--nav" href="#">Locker</a><a class="rc-tab rc-tab--nav" href="#">Merchants</a><a class="rc-tab rc-tab--nav" href="#">Market</a><a class="rc-tab rc-tab--nav" href="#">Settings</a></nav>
+      <div class="rc-topnav__end"><span class="rc-tag rc-tag--muted">Offline</span><span class="rc-tag rc-tag--cobalt">Lv 4</span><span class="rc-plate" style="display:flex;gap:8px;align-items:center;padding:4px 12px"><span class="rc-coin" style="width:22px;height:22px"></span><span class="rc-num rc-gold" style="font-size:20px">2,450</span></span></div>
+    </header>
+  </section>
+  <section class="ks-sec"><h2>Design 2 · action bar (above the kit bar, never centre screen)</h2>
+    <div class="ks-row">
+      <div class="rc-action rc-action--drink" style="--p:.45"><span class="rc-action__icon"><img src="../../assets/items/potion.webp" alt=""></span><span class="rc-action__label">Drinking<span class="rc-action__what">Healing potion</span></span><span class="rc-action__time">2.8 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span></div>
+      <div class="rc-action rc-action--revive" style="--p:.7"><span class="rc-action__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg></span><span class="rc-action__label">Reviving<span class="rc-action__what">Sera</span></span><span class="rc-action__time">1.2 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span></div>
+      <div class="rc-action rc-action--downed" style="--p:.6"><span class="rc-action__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 3v10M12 18v2"/></svg></span><span class="rc-action__label">Downed<span class="rc-action__what">bleeding out</span></span><span class="rc-action__time">18 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span><span class="rc-action__hint"><span class="rc-key rc-key--sm">C</span>Call for help · hold <span class="rc-key rc-key--sm">X</span> give up</span></div>
+      <div class="rc-action rc-action--extract rc-action--sm" style="--p:.3"><span class="rc-action__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 20V6M6 11l6-6 6 6"/></svg></span><span class="rc-action__label">Extracting<span class="rc-action__what">hold the circle</span></span><span class="rc-action__time">3.5 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span></div>
+    </div>
+  </section>
+
+  <section class="ks-sec"><h2>Palette</h2>
+    <div class="ks-row">
+      <span class="ks-sw"><i style="background:var(--rc-cobalt)"></i>Ward Cobalt · banners, current</span>
+      <span class="ks-sw"><i style="background:var(--rc-teal)"></i>Rift Teal · available, Extracted</span>
+      <span class="ks-sw"><i style="background:var(--rc-coral)"></i>Rupture Coral · danger, short</span>
+      <span class="ks-sw"><i style="background:var(--rc-brass)"></i>Relic Brass · hardware, gold</span>
+      <span class="ks-sw"><i style="background:var(--rc-paper)"></i>Ledger paper · reading, tiles</span>
+      <span class="ks-sw"><i style="background:var(--rc-row-solid)"></i>Obsidian · rows, plates</span>
+      <span class="ks-sw"><i style="background:var(--rc-emerald)"></i>Emerald · ally, heal</span>
+      <span class="ks-sw"><i style="background:var(--rc-amber)"></i>Amber · you, the one primary</span>
+    </div>
+  </section>
+
+  <section class="ks-sec"><h2>Banners · one per screen</h2>
+    <div class="ks-row">
+      <div class="rc-banner rc-banner--teal rc-banner--sm"><span class="rc-banner__title">Extracted</span><span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span></div>
+      <div class="rc-banner rc-banner--coral rc-banner--sm"><span class="rc-banner__title">Fallen</span><span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span></div>
+      <div class="rc-banner rc-banner--brass rc-banner--sm"><span class="rc-banner__title">Mythic find</span><span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span></div>
+    </div>
+    <span class="rc-seam" style="max-width:520px"></span><span class="rc-seam rc-seam--coral" style="max-width:520px"></span>
+  </section>
+
+  <section class="ks-sec"><h2>Rows · title colour is state</h2>
+    <ul class="rc-list" style="max-width: 720px">
+      <li><button class="rc-row rc-row--ok" aria-selected="true"><span class="rc-tile" data-tier="3"><img class="rc-tile__art" src="../../assets/items/crate.webp" alt=""><span class="rc-pip"></span><span class="rc-tile__badge rc-tile__badge--up">▲</span></span><span class="rc-row__main"><span class="rc-row__title">Ready · selected</span><span class="rc-row__meta">teal title, cobalt wash, teal crack</span></span><span class="rc-num rc-gold">1,800 g</span></button></li>
+      <li><button class="rc-row rc-row--short"><span class="rc-tile"><img class="rc-tile__art" src="../../assets/items/seal.webp" alt=""><span class="rc-tile__badge rc-tile__badge--short">✕</span></span><span class="rc-row__main"><span class="rc-row__title">Short</span><span class="rc-row__meta">coral title + ✕ badge</span></span><span class="rc-num rc-short">2,900 g</span></button></li>
+      <li><button class="rc-row rc-row--maxed"><span class="rc-tile"><img class="rc-tile__art" src="../../assets/items/shield.webp" alt=""></span><span class="rc-row__main"><span class="rc-row__title">Complete</span><span class="rc-row__meta">brass title</span></span><span class="rc-tag rc-tag--brass">Max</span></button></li>
+    </ul>
+  </section>
+
+  <section class="ks-sec"><h2>Tiles · rarity band + shape pip · states</h2>
+    <div class="ks-row">
+      <span class="rc-tile" data-tier="1"><img class="rc-tile__art" src="../../assets/items/dagger.webp" alt=""><span class="rc-pip"></span><span class="rc-lives"><i></i><i></i><i class="is-spent"></i></span></span>
+      <span class="rc-tile" data-tier="2"><img class="rc-tile__art" src="../../assets/items/helm.webp" alt=""><span class="rc-pip"></span><span class="rc-tile__seal"></span></span>
+      <span class="rc-tile" data-tier="3"><img class="rc-tile__art" src="../../assets/items/cuirass.webp" alt=""><span class="rc-pip"></span><span class="rc-tile__seal rc-tile__seal--none"></span></span>
+      <span class="rc-tile" data-tier="4"><img class="rc-tile__art" src="../../assets/items/gem.webp" alt=""><span class="rc-pip"></span><span class="rc-tile__count">×4</span></span>
+      <span class="rc-tile rc-tile--lg" data-tier="5"><img class="rc-tile__art" src="../../assets/items/sword.webp" alt=""><span class="rc-pip"></span><span class="rc-tile__badge rc-tile__badge--new">✦</span></span>
+      <span class="rc-tile is-selected" data-tier="2"><img class="rc-tile__art" src="../../assets/items/potion.webp" alt=""><span class="rc-pip"></span><span class="rc-tile__count">×3</span></span>
+      <span class="rc-tile is-empty"></span>
+      <span class="rc-tile is-locked"></span>
+      <span class="rc-tile rc-tile--dark" data-tier="2"><img class="rc-tile__art" src="../../assets/items/potion.webp" alt=""><span class="rc-tile__count">×3</span></span>
+      <span class="rc-tile rc-tile--dark is-empty"></span>
+    </div>
+  </section>
+
+  <div class="ks-grid2">
+    <section class="ks-sec"><h2>Ledger pane + cost chits</h2>
+      <article class="rc-ledger">
+        <div class="rc-ledger__head"><span class="rc-ledger__stamp"><img src="../../assets/items/key.webp" alt=""></span><div><div class="rc-ledger__kicker">Key · T2 uncommon</div><h3 class="rc-ledger__title">Bell-tower key</h3></div></div>
+        <p class="rc-ledger__body">Opens the Keyed Reliquary in the Sunken Vault. <b>Fits the Safe Pocket.</b></p>
+        <hr class="rc-ledger__rule">
+        <dl class="rc-ledger__facts"><dt>Uses</dt><dd>1</dd><dt>Market</dt><dd class="rc-ok">Extracted · listable</dd></dl>
+        <p class="rc-ledger__flavour">It rings when it is near the right door. Usually.</p>
+      </article>
+      <div class="rc-costs"><div class="rc-cost"><span class="rc-cost__name">Gold</span><span class="rc-cost__art rc-coin"></span><span class="rc-cost__need">1,800</span><span class="rc-cost__have">have 2,450</span></div><div class="rc-cost is-short"><span class="rc-cost__name">Rift Shard</span><img class="rc-cost__art" src="../../assets/items/gem.webp" alt=""><span class="rc-cost__need">1</span><span class="rc-cost__have">have 0 · short 1</span></div></div>
+    </section>
+    <section class="ks-sec"><h2>Buttons · keys · prompts · tabs · tags</h2>
+      <div class="ks-row"><button class="rc-btn rc-btn--primary rc-btn--lg"><span class="rc-btn__stack">Dive<span class="rc-btn__sub">Sunken Vault · Trios</span></span></button><button class="rc-btn rc-btn--cobalt">Upgrade</button><button class="rc-btn">Secondary</button><button class="rc-btn rc-btn--danger rc-btn--sm">Give up</button><button class="rc-btn rc-btn--paper rc-btn--sm">Paper</button></div>
+      <div class="ks-row"><span class="rc-key">Q</span><span class="rc-key">Esc</span><span class="rc-key rc-key--mouse">LMB</span><span class="rc-key rc-key--sm">4</span></div>
+      <div class="rc-prompts" style="max-width: 640px"><div class="rc-prompts__group"><button class="rc-prompt rc-prompt--paper"><span class="rc-key">Q</span>Previous</button></div><div class="rc-prompts__group"><button class="rc-prompt rc-prompt--teal"><span class="rc-key">Enter</span>Accept</button><button class="rc-prompt"><span class="rc-key">Esc</span>Back</button></div></div>
+      <div class="rc-tabs"><button class="rc-tab is-current">All <span class="rc-tab__count">18</span></button><button class="rc-tab">Weapons <span class="rc-tab__count">4</span></button></div>
+      <div class="ks-row"><span class="rc-tag rc-tag--teal">Extracted</span><span class="rc-tag rc-tag--coral">Last life</span><span class="rc-tag rc-tag--brass">Max</span><span class="rc-tag rc-tag--cobalt">Tier II</span><span class="rc-tag rc-tag--muted">Sample</span></div>
+    </section>
+  </div>
+
+  <section class="ks-sec"><h2>HUD pieces</h2>
+    <div class="ks-row">
+      <span class="rc-medallion rc-medallion--self"><img src="../../assets/heroes/sword_portrait.webp" alt=""><span class="rc-medallion__badge">4</span></span>
+      <span class="rc-medallion rc-medallion--ally rc-medallion--sm"><img src="../../assets/heroes/archer_portrait.webp" alt=""></span>
+      <div style="width: 280px; display: grid; gap: 10px"><div class="rc-bar rc-bar--hp rc-bar--seg" style="--v:.62; --g:.74"><span class="rc-bar__ghost"></span><span class="rc-bar__fill"></span></div><div class="rc-bar rc-bar--ally" style="--v:.8"><span class="rc-bar__fill"></span></div><div class="rc-bar rc-bar--carry is-heavy" style="--v:.86"><span class="rc-bar__fill"></span><span class="rc-bar__tick" style="--at:.5"></span><span class="rc-bar__tick" style="--at:.8"></span></div></div>
+      <span class="rc-ability is-ready"><img class="rc-ability__art" src="../../assets/skills/whirling_blade.webp" alt=""><span class="rc-key rc-key--sm">Q</span></span>
+      <span class="rc-ability" style="--cd:.6"><img class="rc-ability__art" src="../../assets/skills/guard_break.webp" alt=""><span class="rc-ability__cd"></span><span class="rc-ability__sec">6</span><span class="rc-key rc-key--sm">E</span></span>
+      <span class="rc-ring rc-ring--extract" style="--p:.7"><span class="rc-ring__center"><span class="rc-ring__time">3.5</span><span class="rc-ring__label">Extract</span></span></span>
+      <div class="rc-toast rc-toast--refusal"><svg class="rc-toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="rc-toast__title">Already full</span><span class="rc-toast__text">Healing potion: you're at full health.</span></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

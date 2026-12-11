@@ -62,4 +62,4 @@ Entry: `riftcut/hud/index.html`, with `hud.css` (styles), `hud.data.js` (sample 
 - **`hud.data.js`:** the brief asked for three files. A fourth (`hud.data.js`, 64 lines) holds the sample data so `hud.js` stays near the 600-line rule (610). `hud.css` is 512 lines; `index.html` is about 290.
 - **Ready plates are brass-rimmed all the time** (not only during the burst), so ready vs cooling reads at a glance. LMB is always ready.
 - **Known overlap:** on Citadel Grounds at 1280, the chest's F prompt sits partly under the open brief until the brief folds (9 s). This is the same as round 2.
-- **Screenshot set** (`docs/ui-open-design/proposed/riftcut-hud-*`): play 1920/1280/touch, deploy 1920/touch, refusal 1280, downed 1920/touch, extract 1920 (group channel), extracted 1920 (success card), fallen 1920/touch, ping, drink and attack 1920.
+- **Screenshot set** (`docs/ui-open-design/proposed/riftcut-d1-hud-*`): play 1920/1280/touch, deploy 1920/touch, refusal 1280, downed 1920/touch, extract 1920 (group channel), extracted 1920 (success card), fallen 1920/touch, ping, drink and attack 1920.

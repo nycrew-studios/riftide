@@ -71,7 +71,9 @@ namespace net {
 // 34: the raid's team ping (net/team_ping.h), either way.
 // 35: culling hardening: a spawn record names the server's slot and generation; a culled tick packet's hash is the
 // view hash (net/view_hash.h), 0 while the view is changing; bots in a culled raid arrive as input records.
-constexpr uint32_t kProtocolVersion = 35;
+// 36: a belt-heal press while a drink runs is dropped at once (DROP_BUSY, SPEC-0017) instead of buffered, and a
+// full-HP utility potion is refused with REFUSE_FULL_HEALTH: the same inputs give a different sim result.
+constexpr uint32_t kProtocolVersion = 36;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.

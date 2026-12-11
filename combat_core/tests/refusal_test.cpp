@@ -120,13 +120,32 @@ TEST(Refusal, AC5_AfterTheDrinkEndsTheBeltHealStartsAgain) {
 	steps(w, 2);
 	const int drink = move_id(w, "drink_tonic");
 	ASSERT_EQ(actor(w, P).move, drink);
-	while (actor(w, P).move == drink) {
+	for (int i = 0; i < 600 && actor(w, P).move == drink; ++i) {
 		step1(w);
 	}
+	ASSERT_NE(actor(w, P).move, drink) << "the drink ends within 10 s";
 	press(w, P, CMD_TONIC);
 	const std::vector<Event> ev = steps(w, 2);
 	EXPECT_EQ(drops(ev, DROP_BUSY), 0) << "busy only while the drink move runs";
 	const Event *s = first(ev, EV_MOVE_START, P);
 	ASSERT_NE(s, nullptr);
 	EXPECT_EQ(s->move, drink);
+}
+
+// Review finding: a utility-slot potion pushes CMD_TONIC, so used mid-drink it is dropped busy as the belt key is.
+TEST(Refusal, AC5_AUtilityPotionWhileDrinkingIsDroppedBusy) {
+	World w = refusal_world(3);
+	set_hp(w, P, 400);
+	press(w, P, CMD_TONIC);
+	steps(w, 2);
+	const int drink = move_id(w, "drink_tonic");
+	ASSERT_EQ(actor(w, P).move, drink);
+	RaidAction use;
+	use.op = RAID_USE_UTILITY;
+	use.index = 0;
+	ASSERT_TRUE(w.push_raid_action(w.tick() + 1, P, use));
+	const std::vector<Event> ev = steps(w, 2);
+	EXPECT_EQ(drops(ev, DROP_BUSY), 1);
+	EXPECT_EQ(count(ev, EV_ITEM_REFUSED, P), 0);
+	EXPECT_EQ(actor(w, P).belt[0], 3) << "the busy use takes no potion";
 }

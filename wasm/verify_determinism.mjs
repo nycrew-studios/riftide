@@ -91,7 +91,10 @@ async function main() {
 
     const tickMatch = nativeRes.tick === wasmRes.tick;
     const checksumMatch = nativeRes.checksum === String(wasmRes.checksum).toLowerCase();
-    const ok = tickMatch && checksumMatch && wasmRes.ok === true;
+    // SPEC-0017 AC-11: a committed replay's expect_checksum pins its hash across sim changes.
+    const expected = JSON.parse(scriptText).expect_checksum;
+    const expectedMatch = expected === undefined || String(expected).toLowerCase() === nativeRes.checksum;
+    const ok = tickMatch && checksumMatch && expectedMatch && wasmRes.ok === true;
 
     const status = ok ? 'PASS' : 'FAIL';
     console.log(
@@ -105,6 +108,9 @@ async function main() {
       if (!tickMatch) {
         console.error(`       tick mismatch: native=${nativeRes.tick} vs wasm=${wasmRes.tick}`);
       }
+      if (!expectedMatch) {
+        console.error(`       expect_checksum mismatch: script=${expected} vs native=${nativeRes.checksum}`);
+      }
       if (!checksumMatch) {
         console.error(`       checksum mismatch: native=${nativeRes.checksum} vs wasm=${wasmRes.checksum}`);
       }
@@ -116,7 +122,7 @@ async function main() {
     console.error('Determinism check FAILED.');
     process.exit(1);
   }
-  console.log(`All ${replayFiles.length} replays matched bit-for-bit (native C++20 == Emscripten WASM).`);
+  console.log(`All ${replayFiles.length} replays matched bit-for-bit (native C++20 == Emscripten WASM == expect_checksum).`);
 }
 
 main().catch((err) => {

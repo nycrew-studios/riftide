@@ -102,7 +102,7 @@ The sim decides every refusal and every progress value; the client maps codes to
 Sim and bridge changes:
 
 1. Add `REFUSE_FULL_HEALTH` to `ItemRefusal` (`combat_core/include/combat/events.h`) and use it in `gadgets.cpp` for the full-HP utility potion. Add it to `item_refusal_name` (`raid.cpp`).
-2. Add `DROP_BUSY` to `DropDetail`: a belt-heal press while the hero's drink move runs is dropped at once with this detail. The potion is not used (as today).
+2. Add `DROP_BUSY` to `DropDetail`: a belt-heal press while the actor's drink move runs is dropped at once with this detail, for every actor (players and bots), from the frame the press arrives to the end of the drink, recovery frames included. The potion is not used. Before this change such a press was buffered and could start a second drink when the first ended; this is a feel change. The protocol version goes to 36.
 3. Forward `EV_COMMAND_DROPPED` in `wasm/combat_wasm.cpp` `map_event_type`, add it to `EV` in `web/src/sim/types.ts`, and move it from `UNFORWARDED_EVENTS` to `EVENT_PRESENTATION` with channel `hud`. The client presents it for the hero only and only for `DROP_EMPTY`, `DROP_FULL_HEALTH`, `DROP_DOWNED`, `DROP_BUSY`.
 4. New enum values are appended, so existing replays and checksums keep their values.
 

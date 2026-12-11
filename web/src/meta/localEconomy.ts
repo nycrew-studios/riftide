@@ -3,10 +3,12 @@ import {
   computeScrapGold,
   computeVendorLoyalty,
   currentUtcDay,
+  HIDEOUT_MAX_TIER,
   hideoutStationUpgradeCost,
   isItemExtracted,
   itemLivesOf,
   quoteVendorItem,
+  scoutMissionRewards,
   stashCapacityFor,
   tradePostRulesForTier,
   tradePostTaxGold,
@@ -111,7 +113,7 @@ export function localRepairWithMerchant(_ctx: LocalEconomyOpsContext, _vendorId:
 export function localUpgradeHideoutStation(ctx: LocalEconomyOpsContext, stationId: HideoutStationId): MetaActionResult {
   const stations = ctx.state.save.hideoutStations;
   const curTier = stations[stationId] ?? 1;
-  if (curTier >= 3) return ctx.fail('Station already at Tier 3.');
+  if (curTier >= HIDEOUT_MAX_TIER) return ctx.fail(`Station already at Tier ${HIDEOUT_MAX_TIER}.`);
   const nextTier = curTier + 1;
   const cost = hideoutStationUpgradeCost(stationId, nextTier);
   if (ctx.state.save.gold < cost) return ctx.fail(`Need ${cost}g to upgrade ${stationId.replace(/_/g, ' ')}.`);
@@ -139,13 +141,10 @@ export function localClaimScoutMission(ctx: LocalEconomyOpsContext): MetaActionR
   if (!cur?.active) return ctx.fail('No Scout mission in progress.');
   if (Date.now() < cur.completesAtMs) return ctx.fail('Scout team has not returned yet.');
   const tier = ctx.state.save.hideoutStations?.scout_roost ?? 1;
-  const rewards: MetaItemInstance[] =
-    cur.durationHours === 8
-      ? [
-          { ...ctx.makeItem('healing_potion', 2 + tier, false), extracted: false },
-          { ...ctx.makeItem('vision_flare', 2, false), extracted: false },
-        ]
-      : [{ ...ctx.makeItem('smoke_vial', 1 + tier, false), extracted: false }];
+  const rewards: MetaItemInstance[] = scoutMissionRewards(cur.durationHours, tier).map((r) => ({
+    ...ctx.makeItem(r.itemId, r.count, false),
+    extracted: false,
+  }));
   for (const r of rewards) {
     if (!ctx.addItemToStash(r)) return ctx.fail('Vault full — make room to claim Scout Roost haul.');
   }

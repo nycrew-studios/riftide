@@ -15,13 +15,18 @@ export interface CosmeticSkinPalette {
   emissiveTint: string;
 }
 
+export type CosmeticSkinSource = 'starter' | 'store' | 'mastery' | 'prestige';
+
 export interface CosmeticSkinDef {
   id: string;
   classId: ServerClassId;
   name: string;
   title: string;
   rarity: CosmeticSkinRarity;
-  unlockGold: number;
+  /** How the player gets it. Mastery and prestige skins are earn-only and never sold (GDD §8.2). */
+  source: CosmeticSkinSource;
+  /** Store price. `null` until pricing is decided (SPEC-0016 §8); never gold. */
+  price: null;
   lore: string;
   /** Multiplicative tint applied to 3D GLTF body materials (#ffffff = unmodified original) */
   bodyTintHex: string;
@@ -41,7 +46,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Charter Vanguard',
     title: 'Standard Issue Plate',
     rarity: 'standard',
-    unlockGold: 0,
+    source: 'starter',
+    price: null,
     lore: 'Oiled gunmetal steel and Charter brass worn by sworn raiders of the Sanctuary.',
     bodyTintHex: '#ffffff',
     weaponTintHex: '#ffffff',
@@ -61,7 +67,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Crimson Oathbreaker',
     title: 'Blood-Quenched Coat',
     rarity: 'artisan',
-    unlockGold: 0,
+    source: 'starter',
+    price: null,
     lore: 'Quenched in hearth-cinder beneath the Foundry Houses; a dark carmine surcoat feared in the Hall.',
     bodyTintHex: '#d48a84',
     weaponTintHex: '#f0a692',
@@ -81,7 +88,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Gilded Belfry Warden',
     title: 'Ceremonial Sun-Brass',
     rarity: 'relic',
-    unlockGold: 350,
+    source: 'store',
+    price: null,
     lore: 'Burnished gold leaf hammered over bell-bronze. Zero extra armour — pure prestige in the deep.',
     bodyTintHex: '#f2d99b',
     weaponTintHex: '#ffe39c',
@@ -101,7 +109,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Ashen Revenant',
     title: 'Frost-Slate Mantle',
     rarity: 'artisan',
-    unlockGold: 220,
+    source: 'store',
+    price: null,
     lore: 'Pale glacial slate dusted with rift-ash, woven for silent flankers in the Sunken Vault.',
     bodyTintHex: '#9ec4d4',
     weaponTintHex: '#b8e8f5',
@@ -123,7 +132,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Verdant Huntress',
     title: 'Charter Stalker Leathers',
     rarity: 'standard',
-    unlockGold: 0,
+    source: 'starter',
+    price: null,
     lore: 'Supple forest-dyed hides and ash-limbed bows issued to the outer palisade scouts.',
     bodyTintHex: '#ffffff',
     weaponTintHex: '#ffffff',
@@ -143,7 +153,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Autumn Stalker',
     title: 'Russet Briar Cloak',
     rarity: 'artisan',
-    unlockGold: 0,
+    source: 'starter',
+    price: null,
     lore: 'Dyed in dried marigold and smoked cedar to melt into the warm torchlight of the Citadel.',
     bodyTintHex: '#e2ae7e',
     weaponTintHex: '#f0bc84',
@@ -163,7 +174,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Nightshade Scout',
     title: 'Moonlit Indigo Weave',
     rarity: 'relic',
-    unlockGold: 350,
+    source: 'store',
+    price: null,
     lore: 'Stitched under a sunless rift with iridescent indigo thread and obsidian arrow-nocks.',
     bodyTintHex: '#9c92d8',
     weaponTintHex: '#b8a8ff',
@@ -183,7 +195,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Frostpine Tracker',
     title: 'Glacial Silver-Teal',
     rarity: 'artisan',
-    unlockGold: 220,
+    source: 'store',
+    price: null,
     lore: 'Pale pine-needle grey and hoarfrost trim favoured by solo runners of the Rupture Camp.',
     bodyTintHex: '#a4d4d2',
     weaponTintHex: '#c6f0ee',
@@ -205,7 +218,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Amethyst Scholar',
     title: 'Collegium Violet Robes',
     rarity: 'standard',
-    unlockGold: 0,
+    source: 'starter',
+    price: null,
     lore: 'Silver-hemmed violet vestments worn by licensed arcanists of the Riftide Collegium.',
     bodyTintHex: '#ffffff',
     weaponTintHex: '#ffffff',
@@ -225,7 +239,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Cinder Pyromancer',
     title: 'Volcanic Hearth Vestments',
     rarity: 'artisan',
-    unlockGold: 0,
+    source: 'starter',
+    price: null,
     lore: 'Charred basalt silk lined with ember-gold embroidery that shimmers around every cast.',
     bodyTintHex: '#e2987c',
     weaponTintHex: '#ffb07c',
@@ -245,7 +260,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Astral Archivist',
     title: 'Starlight Cobalt Mantle',
     rarity: 'relic',
-    unlockGold: 350,
+    source: 'store',
+    price: null,
     lore: 'Charted with brass astrolabe rings and deep midnight cobalt ink from the High Archive.',
     bodyTintHex: '#8db8f2',
     weaponTintHex: '#a8d4ff',
@@ -265,7 +281,8 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     name: 'Verdigris Alchemist',
     title: 'Patina Copper & Jade',
     rarity: 'artisan',
-    unlockGold: 220,
+    source: 'store',
+    price: null,
     lore: 'Tarnished sea-copper brocade steeped in lampmoss tincture; unmistakably distinct in the dark.',
     bodyTintHex: '#8ad4b0',
     weaponTintHex: '#9ef2c8',
@@ -287,7 +304,7 @@ export const DEFAULT_EQUIPPED_SKINS: Record<ServerClassId, string> = {
   wizard: 'wizard:default',
 };
 
-export const DEFAULT_UNLOCKED_SKINS: string[] = COSMETIC_SKINS.filter((s) => s.unlockGold === 0).map(
+export const DEFAULT_UNLOCKED_SKINS: string[] = COSMETIC_SKINS.filter((s) => s.source === 'starter').map(
   (s) => s.id
 );
 
@@ -310,4 +327,32 @@ export function resolveEquippedSkinId(
   const def = candidate ? SKIN_MAP.get(candidate) : undefined;
   if (def && def.classId === classId) return def.id;
   return DEFAULT_EQUIPPED_SKINS[classId];
+}
+
+/** One line on how to get a skin you do not own (UI text and `equipSkin` refusals). */
+export function skinAcquireHint(source: CosmeticSkinSource): string {
+  switch (source) {
+    case 'store':
+      return 'Get it in the Store.';
+    case 'mastery':
+      return 'Reach Class Mastery 20 · earn only.';
+    case 'prestige':
+      return 'Season prestige · earn only.';
+    case 'starter':
+      return 'Starter skins come with the class.';
+  }
+}
+
+/** Short "how to get it" label for a skin you do not own (picker and Store rows). */
+export function skinSourceLabel(source: CosmeticSkinSource): string {
+  switch (source) {
+    case 'store':
+      return 'In the Store';
+    case 'mastery':
+      return 'Class Lv 20 mastery · earn only';
+    case 'prestige':
+      return 'Season prestige · earn only';
+    case 'starter':
+      return 'Starter';
+  }
 }

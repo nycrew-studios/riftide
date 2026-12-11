@@ -150,6 +150,12 @@
 .rc-raid .rc-panel:is(:hover, :focus-within) .rc-row { --rc-raid-a: .8; }
 @media (prefers-contrast: more) { .rc-raid { --rc-raid-a: .9; --rc-raid-a-read: .97; } }
 
+/* Raid tile sizes (SPEC-0012 §4, design 2 "Raid density"): worn / belt + pocket / pack / coffer-row tile, in px.
+   The raid loot layout (SPEC-0018) reads these vars; the hub keeps the kit sizes. */
+.rc-raid { --rc-raid-tile-worn: 58px; --rc-raid-tile-belt: 56px; --rc-raid-tile-pack: 41px; --rc-raid-tile-row: 48px; }
+@media (max-height: 820px) { .rc-raid { --rc-raid-tile-worn: 54px; --rc-raid-tile-belt: 50px; --rc-raid-tile-pack: 42px; --rc-raid-tile-row: 42px; } }
+@media (max-height: 560px) { .rc-raid { --rc-raid-tile-worn: 48px; --rc-raid-tile-belt: 48px; --rc-raid-tile-pack: 46px; --rc-raid-tile-row: 42px; } }   /* touch: tap targets stay >= 44 px */
+
 /* ---------- 23. Motion safety ---------- */
 @media (prefers-reduced-motion: reduce) {
   .rc-banner.is-slam, .rc-banner.is-slam .rc-banner__shards > i, .rc-toast.is-in, .rc-ability.is-burst, .rc-tile.is-refused, .rc-cost.is-refused, .rc-bar.is-low .rc-bar__fill, .rc-action.is-in, .rc-action.is-interrupted, .rc-action--downed .rc-action__fill { animation: none; }

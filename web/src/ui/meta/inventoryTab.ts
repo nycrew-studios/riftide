@@ -4,6 +4,7 @@ import { openStackSplitModal } from '../inventoryGrid';
 import { ItemTooltipHost, type ItemLedgerHost, type TooltipItemInput } from '../itemTooltip';
 import { createItemSlot, tileToLedgerInput, type GridTileCallbacks, type GridTileData } from '../itemSlot';
 import { buildHeroSwitcherBar } from './heroSwitcher';
+import './vaultKit.css';
 import {
   buildKitPanel,
   buildLegend,

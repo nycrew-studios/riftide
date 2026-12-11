@@ -316,7 +316,8 @@ function applyRevealPulse(node: HTMLElement, tile: GridTileData): void {
   if (typeof window !== 'undefined') window.setTimeout(clear, REVEAL_MS + 80);
 }
 
-function bindLedger(node: HTMLElement, tile: GridTileData, cb: GridTileCallbacks): { longPressed: () => boolean } {
+/** Hover / focus show the ledger, a touch long-press opens the sheet. Shared by tiles and rows. */
+export function bindItemLedger(node: HTMLElement, tile: GridTileData, cb: GridTileCallbacks): { longPressed: () => boolean } {
   const host = cb.tooltip;
   let swallowClick = false;
   if (!host || tile.empty || tile.revealed === false || !tile.itemId) return { longPressed: () => false };
@@ -439,7 +440,7 @@ export function createItemSlot(tile: GridTileData, cb: GridTileCallbacks = {}, o
 
   bindDrag(node, tile, cb);
   if (tile.locked) return node;
-  const press = bindLedger(node, tile, cb);
+  const press = bindItemLedger(node, tile, cb);
 
   node.addEventListener('click', (ev) => {
     if (tile.disabled || press.longPressed()) return;

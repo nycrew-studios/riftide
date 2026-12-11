@@ -3,6 +3,7 @@ import type { OnlineClient, OnlineLobbyState } from '../sim/onlineClient';
 import { computeGearStats, levelFromXp, playerClassToServer, stashCapacityFor, toCanonicalClassId } from './catalog';
 import { normalizeMapId } from '../world/mapSwitcher';
 import { LocalMetaBackend } from './localBackend';
+import { DEFAULT_EQUIPPED_SKINS, DEFAULT_UNLOCKED_SKINS, getSkinById, skinAcquireHint } from './skinsCatalog';
 import {
   WORN_SLOT_ORDER,
   type HideoutStationId,
@@ -21,6 +22,20 @@ import {
   type UserSettings,
   type WornSlotName,
 } from './types';
+
+/**
+ * Online, the server does not own skins yet, so only starter skins count as owned.
+ * Skins granted offline stay in the local save but are hidden here, and a non-starter equipped skin falls back to the default.
+ */
+function onlineSkinOwnership(save: MetaSaveState): MetaSaveState {
+  const starters = new Set(DEFAULT_UNLOCKED_SKINS);
+  const equippedSkins = { ...save.equippedSkins };
+  for (const cid of Object.keys(DEFAULT_EQUIPPED_SKINS) as ServerClassId[]) {
+    const id = equippedSkins[cid];
+    if (id && !starters.has(id)) equippedSkins[cid] = DEFAULT_EQUIPPED_SKINS[cid];
+  }
+  return { ...save, unlockedSkins: save.unlockedSkins.filter((id) => starters.has(id)), equippedSkins };
+}
 
 function parseServerItem(raw: unknown): MetaItemInstance | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -336,7 +351,8 @@ export class HybridMetaBackend implements MetaBackend {
     }
 
     const st = this.lobbyState;
-    const save = st.saveJson ? this.hydrateServerSave(snap.save, st.saveJson) : snap.save;
+    const hydrated = st.saveJson ? this.hydrateServerSave(snap.save, st.saveJson) : snap.save;
+    const save = this.isOnlineConnected() ? onlineSkinOwnership(hydrated) : hydrated;
     const stashCap = stashCapacityFor(this.catalog, save.stashUpgrades, save.hideoutStations.vault);
     const stats = computeGearStats(this.catalog, save);
     const serverMarket = st.marketJson ? this.hydrateServerMarket(st.marketJson, st.you) : null;
@@ -732,6 +748,13 @@ export class HybridMetaBackend implements MetaBackend {
   }
 
   equipSkin(skinId: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      // Online ownership = starter skins only until the server owns skins (SPEC-0016 §8).
+      const def = getSkinById(skinId);
+      if (def && def.source !== 'starter') {
+        return { ok: false, error: `${def.name} is not yours yet. ${skinAcquireHint(def.source)}` };
+      }
+    }
     return this.local.equipSkin(skinId);
   }
 

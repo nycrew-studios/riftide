@@ -115,6 +115,51 @@ describe('Epic 7: Zero-Stat Cosmetic Skins Locker & Bespoke SVG Iconography', ()
     expect(local.getSnapshot().save.unlockedSkins).not.toContain('sword:gilded_warden');
   });
 
+  it('online ownership is starter skins only: a skin granted offline cannot be equipped or shown as owned online (SPEC-0016 §8)', () => {
+    const lobby = {
+      status: 'connected',
+      serverUrl: 'ws://test',
+      you: 'Raider',
+      squad: [],
+      invites: [],
+      online: [],
+      friends: [],
+      friendRequestsIn: [],
+      friendRequestsOut: [],
+      queueSquads: 0,
+      queueSecondsLeft: 0,
+      squadPreset: '',
+      fill: false,
+      lastError: '',
+    };
+    const connected = { getState: () => lobby } as unknown as OnlineClient;
+    const local = new LocalMetaBackend(catalog, makeMemoryStorage());
+    const hybrid = new HybridMetaBackend(local, connected);
+
+    // Grant and equip a Store skin offline (straight on the local backend).
+    expect(local.purchaseCosmetic('sword:gilded_warden').ok).toBe(true);
+    expect(local.equipSkin('sword:gilded_warden').ok).toBe(true);
+    expect(local.getSnapshot().save.unlockedSkins).toContain('sword:gilded_warden');
+
+    // Online view: not owned, not equipped, starters still owned.
+    const view = hybrid.getSnapshot();
+    expect(view.mode).toBe('online');
+    expect(view.save.unlockedSkins).not.toContain('sword:gilded_warden');
+    expect(view.save.unlockedSkins).toEqual(expect.arrayContaining(DEFAULT_UNLOCKED_SKINS));
+    expect(view.save.equippedSkins.sword).toBe('sword:default');
+
+    // Online equip of the non-starter skin is refused with the "how to get it" text; a starter still works.
+    const refused = hybrid.equipSkin('sword:gilded_warden');
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toMatch(/Store/);
+    expect(hybrid.equipSkin('sword:crimson_oath').ok).toBe(true);
+    expect(hybrid.getSnapshot().save.equippedSkins.sword).toBe('sword:crimson_oath');
+
+    // The offline grant is not lost: with no connection the local save still owns it.
+    const offline = new HybridMetaBackend(local, null);
+    expect(offline.getSnapshot().save.unlockedSkins).toContain('sword:gilded_warden');
+  });
+
   it('skins carry a source and no gold price; starter skins are the default unlocks (SPEC-0016 §4)', () => {
     for (const s of COSMETIC_SKINS) {
       expect(['starter', 'store', 'mastery', 'prestige']).toContain(s.source);

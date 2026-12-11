@@ -128,7 +128,9 @@ export function buildItemLedgerHtml(item: TooltipItemInput, opts: LedgerOptions 
   const hub = opts.context !== 'raid';
   const extractedTag = item.fir
     ? '<span class="rc-tag rc-tag--teal">Extracted · Market-listable</span>'
-    : `<span class="rc-tag rc-tag--muted">Not extracted${hub ? " · can't be listed" : ' · extract to list'}</span>`;
+    : item.foundInRaid && !hub
+      ? '<span class="rc-tag rc-tag--muted">Found in raid · extract to list</span>'
+      : `<span class="rc-tag rc-tag--muted">Not extracted${hub ? " · can't be listed" : ' · extract to list'}</span>`;
   const livesLine = lives
     ? `<span class="rc-ledger__lives${last ? ' is-last' : ''}"><span class="rc-lives${last ? ' rc-lives--last' : ''}" aria-hidden="true">${Array.from({ length: lives.max }, (_, i) => `<i${i >= lives.left ? ' class="is-spent"' : ''}></i>`).join('')}</span>${lives.left}/${lives.max} lives</span>`
     : '';

@@ -49,6 +49,7 @@ import { createDefaultSettings, mergeSettings } from './settingsStore';
 import {
   DEFAULT_EQUIPPED_SKINS,
   DEFAULT_UNLOCKED_SKINS,
+  skinAcquireHint,
   getSkinById,
 } from './skinsCatalog';
 import {
@@ -470,26 +471,22 @@ export class LocalMetaBackend implements MetaBackend {
     const def = getSkinById(skinId);
     if (!def) return this.fail(`Unknown cosmetic skin "${skinId}".`);
     if (!this.state.save.unlockedSkins.includes(def.id)) {
-      return this.fail(`Unlock ${def.name} (${def.unlockGold}g) before equipping.`);
+      return this.fail(`${def.name} is not yours yet. ${skinAcquireHint(def.source)}`);
     }
     this.state.save.equippedSkins[def.classId] = def.id;
     return this.ok(`Equipped ${def.name} cosmetic (zero stat change).`);
   }
 
-  unlockSkin(skinId: string): MetaActionResult {
-    const def = getSkinById(skinId);
-    if (!def) return this.fail(`Unknown cosmetic skin "${skinId}".`);
-    if (this.state.save.unlockedSkins.includes(def.id)) {
-      this.state.save.equippedSkins[def.classId] = def.id;
-      return this.ok(`${def.name} equipped.`);
+  /** Offline sandbox grant. The Store has no price yet, so this never touches `save.gold`. */
+  purchaseCosmetic(cosmeticId: string): MetaActionResult {
+    const def = getSkinById(cosmeticId);
+    if (!def) return this.fail(`Unknown cosmetic "${cosmeticId}".`);
+    if (def.source === 'mastery' || def.source === 'prestige') {
+      return this.fail(`${def.name} is not for sale. ${skinAcquireHint(def.source)}`);
     }
-    if (this.state.save.gold < def.unlockGold) {
-      return this.fail(`Need ${def.unlockGold}g to unlock ${def.name} (have ${this.state.save.gold}g).`);
-    }
-    this.state.save.gold -= def.unlockGold;
+    if (this.state.save.unlockedSkins.includes(def.id)) return this.fail(`${def.name} is already yours.`);
     this.state.save.unlockedSkins.push(def.id);
-    this.state.save.equippedSkins[def.classId] = def.id;
-    return this.ok(`Unlocked & equipped ${def.name} for ${def.unlockGold}g.`);
+    return this.ok(`${def.name} added to your wardrobe. Equip it in Class · looks only, zero stats.`);
   }
 
   buyFromMerchant(vendorId: string, itemId: string): MetaActionResult { return localBuyFromMerchant(this.econCtx(), vendorId, itemId); }

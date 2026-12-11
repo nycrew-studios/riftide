@@ -7,7 +7,14 @@ import { createWasmSimBridge } from '../src/sim/wasmBridge';
 import { RAID_OP, RAID_PLACE } from '../src/sim/types';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
-import { COSMETIC_SKINS, getSkinsForClass, resolveEquippedSkinId } from '../src/meta/skinsCatalog';
+import {
+  COSMETIC_SKINS,
+  DEFAULT_UNLOCKED_SKINS,
+  getSkinsForClass,
+  resolveEquippedSkinId,
+} from '../src/meta/skinsCatalog';
+import { HybridMetaBackend } from '../src/meta/onlineBackend';
+import type { OnlineClient } from '../src/sim/onlineClient';
 import { itemGlyph } from '../src/ui/itemTooltip';
 import { renderHeroCrestSvg } from '../src/ui/icons';
 
@@ -45,15 +52,19 @@ describe('Epic 7: Zero-Stat Cosmetic Skins Locker & Bespoke SVG Iconography', ()
     // Zero stat impact!
     expect(backend.getSnapshot().stats).toEqual(statsBefore);
 
-    // Locked relic skin cannot be equipped until unlocked
+    // A Store skin you do not own cannot be equipped, and the refusal says how to get it
     const eqLocked = backend.equipSkin('sword:gilded_warden');
     expect(eqLocked.ok).toBe(false);
+    expect(eqLocked.error).toMatch(/Store/);
 
-    // Unlocking deducts gold and equips without changing stats or gearScore
+    // SPEC-0016 AC-5: purchaseCosmetic never touches gold; equipping stays a separate step (AC-7)
     const goldBefore = backend.getSnapshot().save.gold;
-    const unlock = backend.unlockSkin('sword:gilded_warden');
-    expect(unlock.ok).toBe(true);
-    expect(backend.getSnapshot().save.gold).toBe(goldBefore - 350);
+    const buy = backend.purchaseCosmetic('sword:gilded_warden');
+    expect(buy.ok).toBe(true);
+    expect(backend.getSnapshot().save.gold).toBe(goldBefore);
+    expect(backend.getSnapshot().save.unlockedSkins).toContain('sword:gilded_warden');
+    expect(backend.getSnapshot().save.equippedSkins.sword).toBe('sword:crimson_oath');
+    expect(backend.equipSkin('sword:gilded_warden').ok).toBe(true);
     expect(backend.getSnapshot().save.equippedSkins.sword).toBe('sword:gilded_warden');
     expect(backend.getSnapshot().stats).toEqual(statsBefore);
 
@@ -63,6 +74,57 @@ describe('Epic 7: Zero-Stat Cosmetic Skins Locker & Bespoke SVG Iconography', ()
       'sword:gilded_warden'
     );
     expect(reloaded.getSnapshot().save.unlockedSkins).toContain('sword:gilded_warden');
+  });
+
+  it('purchaseCosmetic refuses owned, unknown, mastery and prestige ids, and online purchases (SPEC-0016 AC-5)', () => {
+    const backend = new LocalMetaBackend(catalog, makeMemoryStorage());
+    const gold = backend.getSnapshot().save.gold;
+
+    expect(backend.purchaseCosmetic('sword:crimson_oath').ok).toBe(false); // starter, already owned
+    expect(backend.purchaseCosmetic('sword:nope').ok).toBe(false);
+    expect(backend.purchaseCosmetic('archer:frostpine').ok).toBe(true);
+    expect(backend.purchaseCosmetic('archer:frostpine').ok).toBe(false); // already owned
+
+    // mastery / prestige skins are earn-only: re-source a store skin for the check, then restore it
+    const target = getSkinsForClass('wizard').find((s) => s.source === 'store')!;
+    for (const source of ['mastery', 'prestige'] as const) {
+      target.source = source;
+      try {
+        const res = backend.purchaseCosmetic(target.id);
+        expect(res.ok, source).toBe(false);
+        expect(res.error).toMatch(/earn only/);
+        expect(backend.equipSkin(target.id).error).toMatch(/earn only/);
+        expect(backend.getSnapshot().save.unlockedSkins).not.toContain(target.id);
+      } finally {
+        target.source = 'store';
+      }
+    }
+    expect(backend.getSnapshot().save.gold).toBe(gold);
+
+    // online: every purchase is refused, nothing changes
+    const connected = {
+      getState: () => ({ status: 'connected' }),
+    } as unknown as OnlineClient;
+    const local = new LocalMetaBackend(catalog, makeMemoryStorage());
+    const online = new HybridMetaBackend(local, connected);
+    for (const skin of COSMETIC_SKINS) {
+      const res = online.purchaseCosmetic(skin.id);
+      expect(res.ok).toBe(false);
+      expect(res.error).toBe('The Store opens later.');
+    }
+    expect(local.getSnapshot().save.unlockedSkins).not.toContain('sword:gilded_warden');
+  });
+
+  it('skins carry a source and no gold price; starter skins are the default unlocks (SPEC-0016 §4)', () => {
+    for (const s of COSMETIC_SKINS) {
+      expect(['starter', 'store', 'mastery', 'prestige']).toContain(s.source);
+      expect(s.price).toBeNull();
+      expect('unlockGold' in s).toBe(false);
+    }
+    expect([...DEFAULT_UNLOCKED_SKINS].sort()).toEqual(
+      COSMETIC_SKINS.filter((s) => s.source === 'starter').map((s) => s.id).sort()
+    );
+    expect(COSMETIC_SKINS.filter((s) => s.source === 'store')).toHaveLength(6);
   });
 
   it('renders painted item art (zero raw emoji) for items and bespoke SVG skin-tinted hero crests', () => {

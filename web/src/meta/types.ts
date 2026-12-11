@@ -545,7 +545,8 @@ export interface MetaBackend {
 
   // 7A: Cosmetic Skins Locker (zero gameplay stats)
   equipSkin(skinId: string): MetaActionResult;
-  unlockSkin(skinId: string): MetaActionResult;
+  /** Cosmetic Store (SPEC-0016). Never touches `save.gold`; mastery and prestige skins are earn-only. */
+  purchaseCosmetic(cosmeticId: string): MetaActionResult;
 
   // 5D: Merchants & Contracts
   buyFromMerchant(vendorId: string, itemId: string): MetaActionResult;

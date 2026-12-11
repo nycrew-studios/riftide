@@ -735,7 +735,10 @@ export class HybridMetaBackend implements MetaBackend {
     return this.local.equipSkin(skinId);
   }
 
-  unlockSkin(skinId: string): MetaActionResult {
-    return this.local.unlockSkin(skinId);
+  purchaseCosmetic(cosmeticId: string): MetaActionResult {
+    if (this.isOnlineConnected()) {
+      return { ok: false, error: 'The Store opens later.' };
+    }
+    return this.local.purchaseCosmetic(cosmeticId);
   }
 }

@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildConsumableBelt, CONSUMABLE_BELT_SIZE } from '../src/sim/consumables';
+import { RAID_OP, RAID_PLACE, WORN_SLOT } from '../src/sim/types';
+import { buildConsumableBelt, CONSUMABLE_BELT_SIZE, lastBeltUseIndex, resetBeltUse, useBeltSlot } from '../src/sim/consumables';
 import type { UnifiedInput } from '../src/sim/input';
 import type { HeroInventoryInfo, ItemSlotInfo, PlayerRosterEntry, RaidStatusInfo } from '../src/sim/types';
 import { TacticalBelt } from '../src/ui/hud/belt';
@@ -38,8 +39,8 @@ function item(name: string, kind: string, count: number, tier = 1): ItemSlotInfo
   return { name, kind, count, tier } as unknown as ItemSlotInfo;
 }
 
-function inventory(bag: ItemSlotInfo[]): HeroInventoryInfo {
-  return { worn: {}, bag, potions: 0, damagePermille: 0, armourPermille: 0, haulValue: 0 } as HeroInventoryInfo;
+function inventory(bag: ItemSlotInfo[], worn: Record<string, ItemSlotInfo> = {}): HeroInventoryInfo {
+  return { worn: {}, wornItems: worn, bag, potions: 0, damagePermille: 0, armourPermille: 0, haulValue: 0 } as HeroInventoryInfo;
 }
 
 describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
@@ -51,16 +52,53 @@ describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
     expect(CONSUMABLE_BELT_SIZE).toBe(4);
   });
 
-  it('builds exactly 4 belt slots, even for 5 distinct consumables', () => {
+  it('builds exactly 4 belt slots from worn utility_1..4, one each, no grouping or reordering', () => {
     expect(buildConsumableBelt(null)).toHaveLength(4);
-    const many = inventory([
-      item('Healing Potion', 'potion', 3),
-      item('Bandage', 'consumable', 2),
-      item('Ember Flask', 'consumable', 2),
-      item('Smoke Bomb', 'consumable', 1),
-      item('Whetstone', 'consumable', 1),
-    ]);
-    expect(buildConsumableBelt(many)).toHaveLength(4);
+    const inv = inventory([], {
+      utility_1: item('Healing Potion', 'potion', 3),
+      utility_2: item('Healing Potion', 'potion', 1),
+      utility_4: item('Smoke Bomb', 'consumable', 1),
+    });
+    const belt = buildConsumableBelt(inv);
+    expect(belt).toHaveLength(4);
+    expect(belt.map((b) => b.kind)).toEqual(['tonic', 'tonic', 'empty', 'consumable']);
+    expect(belt.map((b) => b.count)).toEqual([3, 1, 0, 1]);
+  });
+
+  it('shows a gadget on utility_3 at belt index 2, and a bag potion does not show on the belt', () => {
+    const inv = inventory([item('Healing Potion', 'potion', 5)], { utility_3: item('vision_flare', 'consumable', 2) });
+    const belt = buildConsumableBelt(inv);
+    expect(belt[2].itemName).toBe('vision_flare');
+    expect(belt[2].kind).toBe('consumable');
+    expect(belt[0].kind).toBe('empty');
+    expect(belt.every((b, i) => i === 2 || b.kind === 'empty')).toBe(true);
+    const tb = new TacticalBelt(() => {});
+    tb.render(inv, 0, null);
+    expect(tb.cellEl(2).classList.contains('is-empty')).toBe(false);
+    for (const i of [0, 1, 3]) expect(tb.cellEl(i).classList.contains('is-empty')).toBe(true);
+  });
+
+  it('sends USE_UTILITY on worn utility_{i+1} for a filled slot, nothing for an empty one, and remembers the index', () => {
+    const sent: number[][] = [];
+    const send = (...a: number[]) => void sent.push(a);
+    const inv = inventory([item('Healing Potion', 'potion', 5)], { utility_3: item('vision_flare', 'consumable', 2) });
+    resetBeltUse();
+    expect(lastBeltUseIndex()).toBe(-1);
+    expect(useBeltSlot(0, inv, send)).toBe(false); // the bag potion is not on the belt
+    expect(sent).toHaveLength(0);
+    expect(lastBeltUseIndex()).toBe(-1);
+    expect(useBeltSlot(2, inv, send)).toBe(true);
+    expect(sent).toEqual([[RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + 2, -1, -1, 700]]);
+    expect(lastBeltUseIndex()).toBe(2);
+    expect(useBeltSlot(4, inv, send)).toBe(false);
+    resetBeltUse();
+  });
+
+  it('routes the key path and the click path through the same useConsumableSlot', () => {
+    const main = read('../src/main.ts');
+    expect(main).not.toMatch(/buildConsumableBelt/);
+    expect(main).not.toMatch(/WORN_SLOT\.UTILITY_1/);
+    expect(main).not.toMatch(/queueCmd\(CMD\.TONIC\)/);
   });
 
   it('renders 4 keycaps 1-4 and no key 5', () => {

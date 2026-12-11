@@ -250,11 +250,12 @@ export class KitBar {
       this.renderCooldown(p, ticksByRole[role]);
       const name = s.names[role] ?? '';
       const cdTxt = cooldownText(ticksByRole[role]);
-      const label = plateLabel(role, name, p.key.textContent ?? '', cdTxt);
+      const cap = this.touch ? '' : (p.key.textContent ?? '');
+      const label = plateLabel(role, name, cap, cdTxt);
       if (p.btn.getAttribute('aria-label') !== label) p.btn.setAttribute('aria-label', label);
       const tipName = name || KIT_ROLE_LABEL[role];
       if (p.tipName.textContent !== tipName) p.tipName.textContent = tipName;
-      const meta = `${KIT_ROLE_LABEL[role]} · ${p.key.textContent ?? ''}${cdTxt ? ` · ${cdTxt} s` : ''}`;
+      const meta = `${KIT_ROLE_LABEL[role]}${cap ? ` · ${cap}` : ''}${cdTxt ? ` · ${cdTxt} s` : ''}`;
       if (p.tipMeta.textContent !== meta) p.tipMeta.textContent = meta;
     }
     this.renderCharge(s.charge);

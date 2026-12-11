@@ -123,3 +123,4 @@ The sim rules don't change for 3.1 and 3.2. The work is presentation plus two da
 
 - 2026-12-10: Draft, from the gameplay feel review.
 - 2026-12-11: Accepted. Execute finisher, crawl bleed cost and audible revives decided in scope (GDD §3.3, gdd-changes 2026-12-11).
+- 2026-12-11: AC-3, AC-7 and AC-8 implemented. `execute` raid action and channel (`combat_core/src/execute.cpp`), `EV_EXECUTE` / `EV_EXECUTE_END` forwarded to the client, `down.execute_ticks = 90` and `down.crawl_bleed_permille = 1500` in `poses/balance.json`. `revive_stop` (F released) ends either channel. A squadmate is refused (`squadmate`). The crawl clip's rate is the measured ground speed over the clip's own speed.

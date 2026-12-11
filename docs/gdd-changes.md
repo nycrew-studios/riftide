@@ -15,6 +15,11 @@
 
 ## Change Log
 
+### 2026-12-11 — Execute Finisher & Crawl Cost Numbers (Section 3.3)
+- **Before:** §3.3 said a downed rival can be executed with a "short" finisher and that crawling drains the bleed-out "faster", with no numbers, no kill credit and no rule for squadmates.
+- **After:** The finisher is a `1.5s` hold (`down.execute_ticks = 90`), interrupted by moving, a hit, an attack or command, leaving reach, or the executor going down; an interrupted finisher leaves the rival down. A finish is credited to whoever downed the rival, as for a bleed-out or a finishing hit. A squadmate can only be revived, never executed. Crawling drains the bleed-out `1.5×` as fast as lying still (`down.crawl_bleed_permille = 1500`, bounds `1000–5000`). Both tunables are in `poses/balance.json`.
+- **Why:** SPEC-0001 AC-7 and AC-8 need concrete numbers for the sim. `1.5s` matches the give-up hold and is long enough to punish, which is the Apex model the spec chose: a finisher that is stylish but costly. Crediting the downer keeps kill credit consistent with the other ways a downed player dies (#981). `1.5×` makes crawling a real trade (Arc Raiders' "don't scoot") without making a short crawl to cover fatal. All values are provisional until the AC-9 playtest.
+
 ### 2026-12-11 — Downed Crawl Cost, Audible Revives, Execute Finisher & Heal-Over-Time Potions (Sections 3.3 & 4.1)
 - **Before:** The GDD only said that fatal damage in Trios puts a player into a revivable Downed state. Crawl cost, who can revive, revive audibility and finishing a downed player were not specified, and in practice a downed rival was finished with ordinary hits. Healing Potions were listed without a heal model, and in the build they restored `300 HP` in a single tick (two code paths, one with no animation).
 - **After:** §3.3 says that crawling drains the bleed-out faster, any standing raider may revive with a 5s stationary channel whose sound carries to enemies, and a downed rival can be executed with a short, committed finisher that can be interrupted. §4.1 makes Healing Potions heal over time: a short drink while walk-slowed (an interrupted drink keeps the potion), then `300 HP` over `5s`. Details, tunables and acceptance criteria are in SPEC-0001 and SPEC-0002.

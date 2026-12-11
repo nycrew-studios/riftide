@@ -5,10 +5,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EV } from '../../src/sim/types';
+import { DROP_DETAIL_NAMES, ITEM_REFUSAL_NAMES } from '../../src/sim/refusalCodes';
 import { EVENT_PRESENTATION, UNFORWARDED_EVENTS, type EvKey } from '../../src/trace/eventPresentation';
 import { forwardedEvents, unforwardedEvents } from './eventCatalog';
 
 const MAIN_TS = fs.readFileSync(path.resolve(__dirname, '../../src/main.ts'), 'utf8');
+const EVENTS_H = fs.readFileSync(path.resolve(__dirname, '../../../combat_core/include/combat/events.h'), 'utf8');
+
+/** An events.h enum's names in order, without `prefix` (each value implicit or `= 0`, as the refusal enums are). */
+function coreEnum(name: string, prefix: string): string[] {
+  const start = EVENTS_H.indexOf(`enum ${name}`);
+  const body = EVENTS_H.slice(start, EVENTS_H.indexOf('};', start));
+  return [...body.matchAll(new RegExp(`^\\s*${prefix}([A-Z0-9_]+)\\s*(?:=\\s*0\\s*)?,`, 'gm'))].map((m) => m[1]);
+}
 
 /** processEvents' `case EV.X:` blocks, key -> body text up to the next case or the switch's end. */
 function processEventsCases(): Map<string, string> {
@@ -87,8 +96,14 @@ describe('feel harness · event presentation coverage', () => {
       'PASSIVE',
       'GADGET',
       'ITEM_SHATTER',
+      'COMMAND_DROPPED', // SPEC-0017: forwarded; its UI slice presents it (hud)
     ]);
-    expect(silent.length).toBe(15); // REVIVE is presented now (SPEC-0001)
+    expect(silent.length).toBe(16); // REVIVE is presented now (SPEC-0001); COMMAND_DROPPED forwarded (SPEC-0017)
+  });
+
+  it("SPEC-0017: the client's refusal codes mirror events.h's ItemRefusal and DropDetail in order", () => {
+    expect([...ITEM_REFUSAL_NAMES]).toEqual(coreEnum('ItemRefusal', 'REFUSE_'));
+    expect([...DROP_DETAIL_NAMES]).toEqual(coreEnum('DropDetail', 'DROP_'));
   });
 
   it('every event the bridge drops is listed with a reason (UNFORWARDED_EVENTS)', () => {

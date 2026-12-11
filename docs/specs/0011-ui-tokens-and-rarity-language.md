@@ -48,11 +48,11 @@ No sim rules. This is client presentation only (AGENTS.md principle 1).
 
 | Tunable | File · key | Default | Bounds | Notes |
 |---|---|---|---|---|
-| Rarity T1–T5 colours | `web/src/ui/tokens.css` · `--rt-t1..t5` | `#9a9a9f #6fbf5a #4f8fe8 #a66be0 #e0a43c` | AA contrast on `--rt-panel` | T5 accent `#c8363f` |
-| Type scale | `web/src/ui/tokens.css` · `--rt-fs-{xs,sm,md,lg,xl,display}` | 12/13/15/18/24/36 px at 1080p | min 12 px | Scales with `clamp()` down to 844×390 |
-| Riftcut palette | `web/src/ui/tokens.css` · `--rc-ink`, `--rc-row`, `--rc-cobalt*`, `--rc-teal*`, `--rc-coral*`, `--rc-brass*`, `--rc-paper*`, `--rc-on-paper`, `--rc-flavour`, `--rc-emerald`, `--rc-amber` | Values from `riftcut.css` | Mood-board colours (cobalt = Arcane Indigo saturated) | Text on paper uses `--rc-on-paper` (13.0:1), `--rc-paper-coral`, `--rc-paper-teal`; `--rc-slate` never for text |
-| Fills | `web/src/ui/riftcut.css` · `--rc-fill`, `--rc-fill-x` | Near-flat 2-stop gradients; paper adds a 24 px survey grid at 5.5 % ink | No `feTurbulence` or noise layers | Pablo, 2026-12-11: "more solid" |
-| Facet cuts | `web/src/ui/riftcut.css` · `--rc-c1..c4`, `--rc-lw`, `--rc-line` | Per component (5–30 px); tiles scale with `--rc-size` | Tile corner parts still don't scale (round-3 kit gap) | |
+| Rarity T1–T5 colours | `web/src/ui/riftcut/tokens.css` · `--rt-t1..t5` | `#9a9a9f #6fbf5a #4f8fe8 #a66be0 #e0a43c` | AA contrast on `--rt-panel` | T5 accent `#c8363f` |
+| Type scale | `web/src/ui/riftcut/tokens.css` · `--rt-fs-{xs,sm,md,lg,xl,display}` | 12/13/15/18/24/36 px at 1080p | min 12 px | Scales with `clamp()` down to 844×390 |
+| Riftcut palette | `web/src/ui/riftcut/tokens.css` · `--rc-ink`, `--rc-row`, `--rc-cobalt*`, `--rc-teal*`, `--rc-coral*`, `--rc-brass*`, `--rc-paper*`, `--rc-on-paper`, `--rc-flavour`, `--rc-emerald`, `--rc-amber` | Values from `riftcut.css` | Mood-board colours (cobalt = Arcane Indigo saturated) | Text on paper uses `--rc-on-paper` (13.0:1), `--rc-paper-coral`, `--rc-paper-teal`; `--rc-slate` never for text |
+| Fills | `web/src/ui/riftcut/*.css` · `--rc-fill`, `--rc-fill-x` | Near-flat 2-stop gradients; paper adds a 24 px survey grid at 5.5 % ink | No `feTurbulence` or noise layers | Pablo, 2026-12-11: "more solid" |
+| Facet cuts | `web/src/ui/riftcut/*.css` · `--rc-c1..c4`, `--rc-lw`, `--rc-line` | Per component (5–30 px); tiles scale with `--rc-size` | Tile corner parts still don't scale (round-3 kit gap) | |
 | Fonts | `web/public/fonts/*` · `--rt-font-{display,ui,num,flavour}` | Big Shoulders Display / Barlow (+ Semi Condensed) / Spectral italic | self-hosted `woff2`, total ≤ 250 KB | Fallbacks to today's stacks |
 
 Events: none.
@@ -66,11 +66,11 @@ Events: none.
 
 ## 6. Acceptance criteria
 
-1. **AC-1:** Given the built client, when any UI stylesheet is grepped, then there are no raw hex colours outside `web/src/ui/tokens.css` and the art/skin files. → `web/tests/uiTokens.spec.ts` (new, Vitest, reads the CSS files)
+1. **AC-1:** Given the built client, when any UI stylesheet is grepped, then there are no raw colours (hex, `rgb()`/`rgba()`/`hsl()` with numbers, named colours) outside `web/src/ui/riftcut/tokens.css` and the art/skin files. Phase 0 enforces this on the kit files `web/src/ui/riftcut/*.css`; the legacy sheets join in Phase 8. → `web/tests/uiTokens.spec.ts` (new, Vitest, reads the CSS files)
 2. **AC-2:** Given an item tile of tier N (1..5), when it renders, then it has class `tier-N`, a `--rt-tN` frame colour and a `.tier-pip` with the N-specific shape. → `web/tests/uiTokens.spec.ts`
 3. **AC-3:** Given the 1280×720 viewport, when the raid HUD, loot drawer and hub render, then no text node has a computed `font-size` under 12 px. → `web/tests/visual.spec.ts` (Gate 6 extension)
-4. **AC-4:** Given the token colour pairs, when contrast is computed, then every text/panel pair is ≥ 4.5:1. → `web/tests/uiTokens.spec.ts`
-5. **AC-5:** Given any UI stylesheet, when it is grepped, then there is no `feTurbulence` or raster frame image (`border-image: url(…png|webp)`) on UI chrome. Painted surfaces use the facet classes from `riftcut.css`. → `web/tests/uiTokens.spec.ts`
+4. **AC-4:** Given the token colour pairs, when contrast is computed, then every text/fill pair of every kit component is ≥ 4.5:1 (≥ 3:1 for large display text: ≥ 24 px, or ≥ 18.66 px bold). → `web/tests/uiTokens.spec.ts`
+5. **AC-5:** Given any UI stylesheet, when it is grepped, then there is no `feTurbulence` or raster frame image (`border-image: url(…png|webp)`) on UI chrome. Painted surfaces use the facet classes from `web/src/ui/riftcut/*.css`. → `web/tests/uiTokens.spec.ts`
 
 ## 7. Test plan
 
@@ -92,3 +92,4 @@ Events: none.
 - 2026-12-11: Round 3 "Riftcut Ledger" replaces the painted frame layer: `--rc-*` tokens, thicker ink + hard shadow, paper reading surfaces and icon tiles, one shard banner per screen, state-coloured row titles, new type stack. Pablo asked for something more distinctive, after the principles of Supergiant-style menus.
 - 2026-12-11: Riftcut design 2 is the **decided** design. Kit paths now point at `riftcut-d2`. Added `.rc-topnav`, `.rc-action` and `.rc-raid` (smaller, see-through raid chrome that turns solid on hover; `prefers-contrast: more` makes it near-opaque). Port order is in [ui-riftcut-port-plan.md](../ui-riftcut-port-plan.md).
 - 2026-12-11: Fonts decided (Big Shoulders Display, Barlow, Spectral). Phase 0 of the port plan delivers AC-2, AC-4, AC-5 and AC-1 for the new kit files; AC-1 and AC-3 across all UI land in Phase 8.
+- 2026-12-11: Phase 0: paths (`web/src/ui/riftcut/tokens.css`, `web/src/ui/riftcut/*.css`); contrast fixes (AC-4 now tests every component text/fill pair; banners, coloured plates, tier-name text variants `--rt-t3-text` / `--rt-t4-text`, `--rc-text-mute`); every kit `rgba()` moved to a token (AC-1).

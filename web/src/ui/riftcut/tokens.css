@@ -1,7 +1,19 @@
 /* Riftide Riftcut kit (SPEC-0011): design tokens.
-   The only kit file allowed to hold raw hex colours (AC-1), including the SVG data URIs.
+   The only kit file allowed to hold raw colours (hex, rgb(), rgba(); AC-1), including the SVG data URIs.
    Ported from docs/ui-open-design/prototype/riftcut-d2/shared/riftcut.css (section 1).
-   Kit tokens use --rc-*; the cross-UI rarity ladder, type scale and font stacks use --rt-*. */
+   Kit tokens use --rc-*; the cross-UI rarity ladder, type scale and font stacks use --rt-*.
+
+   Contrast fixes (SPEC-0011 AC-4, 2026-12-11), before -> after (WCAG ratio; large = 3:1 needed, else 4.5:1):
+     --rc-teal-banner  #13a69d -> #13a39a   teal-white title (large)   2.98 -> 3.09
+     --rc-brass-banner #b8842e -> #b17f2c   paper-hi title (large)     2.86 -> 3.07
+     --rc-teal-rail    #1aa69d -> #1aa39a   teal-white rail label      2.97 -> 3.08
+     --rc-text-mute    #928ba3 -> #9d97ac   on row hover fill 3.96 -> 4.58, on chip-hi 4.32 -> 5.0
+     --rt-t3-text / --rt-t4-text (new, lighter) on chip-hi: t3 4.31 -> 4.57, t4 3.89 -> 4.55 (row-hi 4.17 -> 4.87)
+     --rc-teal-plate   (new #12837b, top stop of .rc-plate--teal)  teal-white 2.58 -> 4.56
+     --rc-coral-plate  (new #c33b28 top stop for .rc-plate--coral)          paper-hi 3.72 -> 4.58
+     --rc-coral-pale   (new, selected short row title)                      coral-hi 3.62 -> 4.83 over a mid backdrop
+   Text switched to --rc-ink (no colour change): banner body/sub on teal/coral/brass banners (2.76-3.59 -> 4.58-6.31).
+   .rc-btn--teal bottom stop is --rc-teal-banner, not --rc-teal-deep: ink on teal-deep is 3.28. */
 :root {
   /* ink + obsidian */
   --rc-ink: #0c0a12;
@@ -55,7 +67,7 @@
   /* text on obsidian */
   --rc-text: #f4ead6;             /* 14.8:1 */
   --rc-text-dim: #b9b0c4;         /* 8.5:1 */
-  --rc-text-mute: #9d97ac;        /* 6.9:1 on solid, 4.58 on the row hover fill, 5.4 on chip-hi. Prototype #8f88a0, phase 0 first cut #928ba3: 3.96 on the row hover fill; SPEC-0011 AC-4. Not for use on --rc-btn-hi (4.43): use --rc-text-dim there */
+  --rc-text-mute: #9d97ac;        /* 6.9:1 on solid, 4.58 on the row hover fill, 5.4 on chip-hi. Prototype #8f88a0, phase 0 first cut #928ba3: 3.96 on the row hover fill; SPEC-0011 AC-4. Not for use on --rc-btn-hi (4.42): use --rc-text-dim there */
 
   /* rarity (SPEC-0011 §4): colour ladder T1..T5, AA on --rt-panel. Shape + weight live in surfaces.css */
   --rt-t1: #9a9a9f;

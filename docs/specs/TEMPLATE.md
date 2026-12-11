@@ -57,6 +57,12 @@ Write numbered Given / When / Then statements. Each one should be testable and n
 
 The impact areas this touches, from `make test-plan`, the new tests, and a manual playtest script of three to five steps for the next session.
 
+How each kind of AC is tested is in [`docs/testing/feel-harness.md`](../testing/feel-harness.md):
+
+- **Sim ACs** (rules, timings, outcomes): `web/tests/feel/*.spec.ts`, driven through `Scenario` (`web/tests/feel/scenario.ts`).
+- **Presentation ACs** (what a client shows or plays): `web/tests/feel/client_trace.feel.ts`, read from `window.__riftideTrace`.
+- **Multiplayer ACs** (every client of a real online raid): `web/tests/feel/multiplayer.feel.ts`, run with `npm run test:feel:mp`.
+
 ## 8. Out of scope / open questions
 
 - [ ] Open question, plus who decides it.

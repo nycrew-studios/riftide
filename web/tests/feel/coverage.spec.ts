@@ -30,8 +30,9 @@ const CHANNEL_CALLS: Record<string, RegExp> = {
   banner: /showBanner\(/,
   sound: /audio\.play(World|PortalBeacon)?\(/,
   float: /floatText\.spawn\(/,
-  vfx: /vfx\.|actorView\.trigger/,
+  vfx: /vfx\.|reviveRings\.|actorView\.trigger/,
   state: /cachedInventory|finalizeRaidOutcome\(/,
+  anim: /actorView\.(startRevive|endRevive|markGetUp)\(/,
 };
 
 const evKeys = Object.keys(EV) as EvKey[];
@@ -81,14 +82,13 @@ describe('feel harness · event presentation coverage', () => {
       'SEAM_CHANNEL',
       'RAID_END',
       'PROJECTILE_END',
-      'REVIVE',
       'SEARCH_OPEN',
       'SEARCH_CLOSE',
       'PASSIVE',
       'GADGET',
       'ITEM_SHATTER',
     ]);
-    expect(silent.length).toBe(16);
+    expect(silent.length).toBe(15); // REVIVE is presented now (SPEC-0001)
   });
 
   it('every event the bridge drops is listed with a reason (UNFORWARDED_EVENTS)', () => {

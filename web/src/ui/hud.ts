@@ -50,6 +50,7 @@ import type { HeroModelPack } from '../actors/gltfActors';
 import { getMapTitle, type MapId } from '../world/mapSwitcher';
 import { feelTrace, traceHud } from '../trace/feelTrace';
 import { DrinkSlotView, HeroHpBar } from './hpBar';
+import { executingPrompt } from '../feedback/executeTarget';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -1479,6 +1480,10 @@ export class RaidHud {
       // Named from the roster: a squadmate or a stranger, whoever the channel is on.
       const revivingName = s.players?.find((p) => p.playerSlot === rs.heroRevivingSlot)?.name ?? 'DOWNED PLAYER';
       prompt = `REVIVING ${revivingName.toUpperCase()}… ${Math.round(rs.heroRevivingProgress * 100)}% (HOLD F)`;
+    } else if (rs && (rs.heroExecutingSlot ?? -1) >= 0) {
+      // SPEC-0001 AC-7: the hero's finisher on a downed rival.
+      const rivalName = s.players?.find((p) => p.playerSlot === rs.heroExecutingSlot)?.name ?? 'DOWNED RIVAL';
+      prompt = executingPrompt(rivalName, rs.heroExecutingProgress ?? 0);
     } else if (channelingSeam) {
       prompt = channelingSeam.twoStage
         ? `PORTING OUT… ${Math.round(channelingSeam.channelProgress * 100)}% (STAY INSIDE CIRCLE)`

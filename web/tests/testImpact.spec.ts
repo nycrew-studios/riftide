@@ -119,7 +119,9 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(corePlan.forceRebuildWasm).toBe(true);
     expect(corePlan.runNetcodeCtest).toBe(true);
     expect(corePlan.verifyWasmDeterminism).toBe(true);
-    expect(corePlan.wasmVitestFiles.length).toBe(12);
+    expect(corePlan.wasmVitestFiles.length).toBe(14);
+    expect(corePlan.runFeelClient).toBe(true);
+    expect(corePlan.runFeelMultiplayer).toBe(true);
   });
 
   it('keeps web/package.json changes scoped to web builds & tests without C++ netcode ctest or Python GLBs', () => {
@@ -128,5 +130,29 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(webCfgPlan.runNetcodeCtest).toBe(false);
     expect(webCfgPlan.verifyAssetMeasurements).toBe(false);
     expect(webCfgPlan.viteBuildWeb).toBe(true);
+  });
+
+  it('scopes the feel harness: scenario specs, EV coverage, and the local-only client / multiplayer runs', () => {
+    const scenario = resolveImpactPlan(['web/tests/feel/scenario.ts']);
+    expect(scenario.areas).toEqual(['feel-harness']);
+    expect(scenario.pureVitestFiles).toEqual(['tests/feel/coverage.spec.ts']);
+    expect(scenario.wasmVitestFiles).toEqual(['tests/feel/downed.spec.ts', 'tests/feel/heal.spec.ts']);
+    expect(scenario.runFeelClient).toBe(true);
+    expect(scenario.runFeelMultiplayer).toBe(false);
+    expect(scenario.runNetcodeCtest).toBe(false);
+    expect(scenario.runPlaywrightVisual).toBe(false);
+
+    // The multiplayer harness follows its own files and the online / netcode graph, not every UI edit.
+    expect(resolveImpactPlan(['web/tests/feel/onlineServer.ts']).runFeelMultiplayer).toBe(true);
+    expect(resolveImpactPlan(['netcode/src/lobby.cpp']).runFeelMultiplayer).toBe(true);
+    expect(resolveImpactPlan(['web/src/sim/onlineClient.ts']).runFeelMultiplayer).toBe(true);
+    const ui = resolveImpactPlan(['web/src/main.ts']);
+    expect(ui.runFeelMultiplayer).toBe(false);
+    expect(ui.runFeelClient).toBe(true);
+    expect(ui.pureVitestFiles).toContain('tests/feel/coverage.spec.ts');
+
+    // Docs and the meta domain never pull in the harness.
+    expect(resolveImpactPlan(['docs/testing/feel-harness.md']).runFeelClient).toBe(false);
+    expect(resolveImpactPlan(['web/src/meta/localBackend.ts']).runFeelClient).toBe(false);
   });
 });

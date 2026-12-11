@@ -13,11 +13,12 @@ import {
 
 /**
  * Market (SPEC-0016 §3.2): Browse · Sell · My listings · Mailbox on the shared ListLedgerView.
- * The price and quantity stay number inputs (the view ignores keys while one has focus).
+ * The price and quantity stay number inputs (the view ignores keys while one has focus). Browse has a search by item name.
  * Without a Verified Raider or the offline sandbox, a sign-in card replaces the list (GDD §8.2).
  */
 export class MarketTabView extends LedgerTab<MarketAction> {
   private form: MarketForm = {};
+  private search = '';
   private readonly lock: HTMLElement;
   private readonly onOpenAuthModal?: () => void;
 
@@ -42,7 +43,7 @@ export class MarketTabView extends LedgerTab<MarketAction> {
   }
 
   protected build(snap: MetaSnapshot): ListLedgerModel<MarketAction> {
-    return buildMarketModel(snap, this.backend.catalog, this.tab as MarketTabId, this.form);
+    return buildMarketModel(snap, this.backend.catalog, this.tab as MarketTabId, this.form, this.search);
   }
 
   protected run(action: MarketAction | undefined, _row: ListRowSpec<MarketAction>): ActionOutcome {
@@ -51,10 +52,17 @@ export class MarketTabView extends LedgerTab<MarketAction> {
     return out;
   }
 
-  protected override onInput(rowId: string, inputId: string, value: number): void {
+  /** The form keeps the typed number, unclamped; an empty field clears it (the model falls back to its default). */
+  protected override onInput(rowId: string, inputId: string, value: number | null): void {
     const entry = (this.form[rowId] ??= {});
-    if (inputId === 'price') entry.price = value;
-    else entry.qty = value;
+    const field = inputId === 'price' ? 'price' : 'qty';
+    if (value === null) delete entry[field];
+    else entry[field] = value;
+    this.rebuild();
+  }
+
+  protected override onSearch(text: string): void {
+    this.search = text;
     this.rebuild();
   }
 

@@ -1,3 +1,4 @@
+import { COSMETIC_SKINS } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
 import type { ActionOutcome, ListLedgerModel, ListRowSpec, SkinCellSpec } from '../riftcut/listLedgerModel';
 import { LedgerTab, type LedgerTabHost } from './ledgerTab';
@@ -36,11 +37,13 @@ export class ClassTabView extends LedgerTab<ClassAction> {
     return out;
   }
 
-  /** Deep link from the Store: select the hero. */
-  focusOn(classId: ServerClassId | undefined): void {
-    if (!classId) return;
-    this.wanted = classId;
+  /** Deep link from the Store: select the hero, and focus the skin in its picker when the link names one (SPEC-0016 §3.4). */
+  focusOn(classId: ServerClassId | undefined, skinId?: string): void {
+    const hero = classId ?? COSMETIC_SKINS.find((s) => s.id === skinId)?.classId;
+    if (!hero) return;
+    this.wanted = hero;
     this.rebuild();
-    this.selectRow(classId);
+    this.selectRow(hero);
+    if (skinId) this.focusAux(skinId);
   }
 }

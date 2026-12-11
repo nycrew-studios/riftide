@@ -21,6 +21,8 @@
 .rc-ll__field .rc-label { color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
 .rc-ll__input { box-sizing: border-box; width: 120px; min-height: 40px; padding: 4px 10px; background: var(--rc-ink); color: var(--rc-text); border: 2px solid var(--rc-slate); font: 700 var(--rc-fs-m)/1 var(--rc-font-cond); }
 .rc-ll__input:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 1px; }
+.rc-ll__search { display: block; margin-left: auto; }
+.rc-ll__input--search { width: min(260px, 30vw); }
 .rc-ll__purse { grid-area: head; justify-self: end; align-self: start; }
 .rc-ll__purse .rc-plate { display: flex; align-items: center; gap: 10px; }
 .rc-ll__purse-num { font-size: 26px; color: var(--rc-brass); }
@@ -150,6 +152,8 @@
   .rc-ll__costs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
   .rc-ll__note { display: none; }
   .rc-ll__input { min-height: var(--rc-hit); width: 96px; }
+  .rc-ll__search { flex: 0 1 150px; }
+  .rc-ll__input--search { width: 100%; }
   .rc-ll .rc-costs { flex-wrap: nowrap; gap: 6px; }
   .rc-ll .rc-cost { width: auto; flex: 1 1 0; grid-template-columns: auto auto; grid-template-areas: "art need" "name have"; column-gap: 6px; padding: 4px 8px 6px; justify-items: start; }
   .rc-ll .rc-cost__art { grid-area: art; width: 28px; height: 28px; }

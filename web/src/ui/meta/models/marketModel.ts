@@ -1,7 +1,8 @@
 /**
  * Market screen model (SPEC-0016 §3.2). Pure: snapshot + catalog + the player's form values in, `ListLedgerModel` out.
  * Tabs: Browse · Sell · My listings · Mailbox. Tax and listing slots come from the Trade Post tier through the meta rules;
- * the net payout is `tradePostTaxGold()`, never computed here. Price and quantity are number inputs the host keeps.
+ * the net payout is `tradePostTaxGold()`, never computed here. Price and quantity are number inputs the host keeps; Browse has a
+ * search by item name (the host keeps the text).
  */
 import { suggestedPrice } from '../../../meta/marketRules';
 import { isItemExtracted, tradePostRulesForTier, tradePostTaxGold } from '../../../meta/rules';
@@ -43,19 +44,19 @@ function listingState(l: MarketListing, total: number, gold: number): RowState {
   return gold < total ? 'short' : 'ok';
 }
 
-function browseRows(snap: MetaSnapshot, catalog: MetaCatalog, form: MarketForm): ListRowSpec<MarketAction>[] {
+function browseRows(snap: MetaSnapshot, catalog: MetaCatalog, form: MarketForm, search: string): ListRowSpec<MarketAction>[] {
+  const needle = search.trim().toLowerCase();
   const rows: ListRowSpec<MarketAction>[] = [];
   const sorted = [...snap.market.listings].sort((a, b) => a.unitPrice - b.unitPrice || a.id - b.id);
   for (const l of sorted) {
     const def = catalog.items.get(l.itemId);
-    if (!def) continue;
+    if (!def || (needle && !def.name.toLowerCase().includes(needle))) continue;
     const id = `listing-${l.id}`;
-    const typedQty = form[id]?.qty;
-    const qty = clamp(typedQty ?? 1, 1, l.count);
+    const qty = clamp(form[id]?.qty ?? 1, 1, l.count);
     const total = qty * l.unitPrice;
     const state = listingState(l, total, snap.save.gold);
     const lives = l.livesRemaining !== undefined && l.maxLives !== undefined ? `${l.livesRemaining} of ${l.maxLives} lives` : undefined;
-    const inputs: InputSpec[] | undefined = l.count > 1 && !l.isMine ? [{ id: 'qty', label: 'Quantity', value: typedQty ?? qty, min: 1, max: l.count }] : undefined;
+    const inputs: InputSpec[] | undefined = l.count > 1 && !l.isMine ? [{ id: 'qty', label: 'Quantity', value: qty, min: 1, max: l.count }] : undefined;
     rows.push({
       id,
       state,
@@ -93,7 +94,8 @@ function sellRows(snap: MetaSnapshot, catalog: MetaCatalog, form: MarketForm): L
     const def = catalog.items.get(inst.id);
     if (!def || !def.marketable || def.value <= 0 || !isItemExtracted(inst)) return;
     const loc = `stash:${i}`;
-    // The fields show what the player typed; the action and the chits use the clamped values (never rewrite a field mid-typing).
+    // The form keeps what the player typed. The action, the chits and the field values use the clamped numbers; the view leaves a
+    // field with focus alone, so nothing is rewritten mid-typing (SPEC-0016 §3.1).
     const typed = form[loc] ?? {};
     const qty = clamp(typed.qty ?? inst.count, 1, inst.count);
     const price = clamp(typed.price ?? suggestedPrice(def.value, minPrice), minPrice, maxPrice);
@@ -113,8 +115,8 @@ function sellRows(snap: MetaSnapshot, catalog: MetaCatalog, form: MarketForm): L
       verb: { label: 'List', action: { kind: 'list', loc, unitPrice: price, count: qty } },
       chits,
       inputs: [
-        { id: 'price', label: 'Unit price (gold)', value: typed.price ?? price, min: minPrice, max: maxPrice },
-        ...(inst.count > 1 ? [{ id: 'qty', label: 'Quantity', value: typed.qty ?? qty, min: 1, max: inst.count }] : []),
+        { id: 'price', label: 'Unit price (gold)', value: price, min: minPrice, max: maxPrice },
+        ...(inst.count > 1 ? [{ id: 'qty', label: 'Quantity', value: qty, min: 1, max: inst.count }] : []),
       ],
       ledger: itemLedger(catalog, inst.id, snap.save.classId, 'Your Vault', [
         ['Asking', `${g(price)} each · ${g(gross)} total`],
@@ -182,12 +184,12 @@ const EMPTY: Record<MarketTabId, { title: string; text: string }> = {
   mail: { title: 'Mailbox is empty', text: 'Purchased items and gold earnings arrive here.' },
 };
 
-export function buildMarketModel(snap: MetaSnapshot, catalog: MetaCatalog, tab: MarketTabId = 'browse', form: MarketForm = {}): ListLedgerModel<MarketAction> {
+export function buildMarketModel(snap: MetaSnapshot, catalog: MetaCatalog, tab: MarketTabId = 'browse', form: MarketForm = {}, search = ''): ListLedgerModel<MarketAction> {
   const tier = snap.save.hideoutStations?.trade_post ?? 1;
   const tp = tradePostRulesForTier(catalog, tier);
   const mine = snap.market.listings.filter((l) => l.isMine).length;
   const rowsByTab: Record<MarketTabId, () => ListRowSpec<MarketAction>[]> = {
-    browse: () => browseRows(snap, catalog, form),
+    browse: () => browseRows(snap, catalog, form, search),
     sell: () => sellRows(snap, catalog, form),
     listings: () => myRows(snap, catalog),
     mail: () => mailRows(snap, catalog),
@@ -205,11 +207,14 @@ export function buildMarketModel(snap: MetaSnapshot, catalog: MetaCatalog, tab: 
     activeTab: tab,
     purse: { label: 'Gold', value: snap.save.gold },
     listLabel: tab === 'browse' ? 'Listings' : tab === 'sell' ? 'Your Extracted items' : tab === 'listings' ? 'Your listings' : 'Mailbox',
+    search: tab === 'browse' ? { value: search, placeholder: 'Search listings…', label: 'Search listings by item name' } : undefined,
     rows: rowsByTab[tab](),
     empty:
       tab === 'sell' && excluded > 0
         ? { title: EMPTY.sell.title, text: `${EMPTY.sell.text} ${excluded} item(s) in your Vault do not have the Extracted tag.` }
-        : EMPTY[tab],
+        : tab === 'browse' && search.trim() && snap.market.listings.length > 0
+          ? { title: 'No matches', text: `No listing matches "${search.trim()}".` }
+          : EMPTY[tab],
     costsLabel: tab === 'sell' ? 'Listing' : 'Price',
     note: 'Extracted items only. Bought items arrive in your Mailbox.',
     extraPrompts: tab === 'browse' ? [{ key: 'R', label: 'Refresh', id: 'refresh' }] : undefined,

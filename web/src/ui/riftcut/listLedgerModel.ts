@@ -175,7 +175,10 @@ export interface AuxSpec<A> {
   cells: SkinCellSpec<A>[];
 }
 
-/** A number field the player types into (Market price and quantity). Keys are ignored while it has focus. */
+/**
+ * A number field the player types into (Market price and quantity). Keys are ignored while it has focus.
+ * `value` is the number the host will use (already clamped). The view shows the typed text while the field has focus.
+ */
 export interface InputSpec {
   id: string;
   label: string;
@@ -210,6 +213,8 @@ export interface ListLedgerModel<A> {
   subTabs?: Array<{ id: string; label: string; count?: number }>;
   activeSubTab?: string;
   purse?: { label: string; value: number };
+  /** A text field in the head (Market Browse): the host keeps the text and filters `rows`. */
+  search?: { value: string; placeholder: string; label: string };
   listLabel: string;
   rows: ListRowSpec<A>[];
   /** Shown instead of the ledger when there are no rows. */

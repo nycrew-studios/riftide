@@ -22,6 +22,19 @@ import { asideEl, auxEl, chitEl, Dom, fillLedger, groupHeaderEl, tileEl, type Ti
 
 export type { TileSize };
 
+/**
+ * Make `parent`'s children exactly `nodes`, in order, without detaching a node that is already in place
+ * (a detached input loses focus and its caret).
+ */
+function reconcile(parent: HTMLElement, nodes: Node[]): void {
+  const want = new Set(nodes);
+  for (const child of [...parent.childNodes]) if (!want.has(child)) child.remove();
+  nodes.forEach((node, i) => {
+    const at = parent.childNodes[i];
+    if (at !== node) parent.insertBefore(node, at ?? null);
+  });
+}
+
 
 export interface ListLedgerCallbacks<A> {
   /** Enter, or a tap on the verb. The backend decides; return its outcome. */
@@ -29,8 +42,10 @@ export interface ListLedgerCallbacks<A> {
   /** A skin picker cell (equip, open the Store, earn-only toast). */
   onAux?(cell: SkinCellSpec<A>): ActionOutcome;
   onTab?(tabId: string, level?: 'tab' | 'sub'): void;
-  /** A number field changed (Market price, quantity). The host updates its state and calls `setModel`. */
-  onInput?(rowId: string, inputId: string, value: number): void;
+  /** A number field changed (Market price, quantity). `null` = the field is empty. The host updates its state and calls `setModel`. */
+  onInput?(rowId: string, inputId: string, value: number | null): void;
+  /** The search field changed. The host keeps the text, filters the rows and calls `setModel`. */
+  onSearch?(text: string): void;
   /** The selected row changed (keys, tap or model refresh with a new id). */
   onSelect?(row: ListRowSpec<A> | undefined): void;
   /** Esc, or the Back prompt. Close a sub-view first, else go back to Dive (SPEC-0015). */
@@ -81,6 +96,10 @@ export class ListLedgerView<A> {
   private noticeTimer: number | undefined;
   /** Host-owned prompts appended to the footer (the Dive tab adds V and the Dive button to Contracts). */
   private footerExtra: HTMLElement | null = null;
+  /** The two typing controls outlive `setModel`: a rebuild would drop focus and the caret mid-typing. */
+  private inputsWrap: HTMLElement | null = null;
+  private readonly searchWrap: HTMLElement;
+  private readonly searchInput: HTMLInputElement;
 
   private readonly head: HTMLElement;
   private readonly purse: HTMLElement;
@@ -106,6 +125,22 @@ export class ListLedgerView<A> {
     this.promptsEl = this.d.make('footer', 'rc-prompts rc-ll__prompts');
     this.notice = this.d.make('div', 'rc-ll__notice');
     this.notice.hidden = true;
+    this.searchWrap = this.d.make('label', 'rc-ll__search');
+    this.searchInput = this.d.make('input', 'rc-ll__input rc-ll__input--search');
+    this.searchInput.type = 'search';
+    this.searchInput.autocomplete = 'off';
+    this.searchInput.addEventListener('input', () => this.cb.onSearch?.(this.searchInput.value));
+    this.searchInput.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      // Esc in the field clears it, then leaves it. It never reaches the hub's Esc routing (that would close the screen).
+      ev.stopPropagation();
+      ev.preventDefault();
+      if (this.searchInput.value) {
+        this.searchInput.value = '';
+        this.cb.onSearch?.('');
+      } else this.searchInput.blur();
+    });
+    this.searchWrap.append(this.searchInput);
     this.element.append(this.head, this.purse, this.listEl, this.costs, this.ledgerEl, this.promptsEl);
   }
 
@@ -142,6 +177,13 @@ export class ListLedgerView<A> {
     this.renderList();
     this.renderSelection(this.selectedId !== prevId, hadFocus);
     if (this.selectedId !== prevId) this.cb.onSelect?.(this.selectedRow);
+  }
+
+  /** Deep link: focus one picker tile (Store → Class with a skin). Returns false when the selected row has no such tile. */
+  focusAux(cellId: string): boolean {
+    const tile = [...this.costs.querySelectorAll<HTMLElement>('.rc-ll__skintile')].find((t) => t.dataset.skin === cellId);
+    tile?.focus({ preventScroll: false });
+    return Boolean(tile);
   }
 
   /** Move the selection by key, wheel or a prompt tap. Wraps at both ends. */
@@ -210,16 +252,24 @@ export class ListLedgerView<A> {
 
   private renderHead(): void {
     const m = this.model!;
-    this.head.replaceChildren();
     const banner = this.d.make('div', 'rc-banner is-slam');
     banner.append(this.d.make('h1', 'rc-banner__title', m.banner.title));
     if (m.banner.sub) banner.append(this.d.make('span', 'rc-banner__sub', m.banner.sub));
     banner.append(this.shards());
-    this.head.append(banner);
-    if (m.tabs && m.tabs.length > 0) this.head.append(this.tabRow(m.tabs, m.activeTab, 'tab', `${m.banner.title} views`));
+    const parts: Node[] = [banner];
+    if (m.tabs && m.tabs.length > 0) parts.push(this.tabRow(m.tabs, m.activeTab, 'tab', `${m.banner.title} views`));
     if (m.subTabs && m.subTabs.length > 0) {
-      this.head.append(this.tabRow(m.subTabs, m.activeSubTab, 'sub', `${m.banner.title} sections`, 'rc-ll__subtabs'));
+      parts.push(this.tabRow(m.subTabs, m.activeSubTab, 'sub', `${m.banner.title} sections`, 'rc-ll__subtabs'));
     }
+    if (m.search) {
+      const input = this.searchInput;
+      input.id = `${m.screen}-search-input`;
+      input.placeholder = m.search.placeholder;
+      input.setAttribute('aria-label', m.search.label);
+      if (this.doc.activeElement !== input) input.value = m.search.value;
+      parts.push(this.searchWrap);
+    }
+    reconcile(this.head, parts);
     this.purse.replaceChildren();
     this.purse.hidden = !m.purse;
     if (m.purse) {
@@ -344,54 +394,71 @@ export class ListLedgerView<A> {
 
   private renderCosts(row: ListRowSpec<A> | undefined): void {
     const m = this.model!;
-    const focused = this.doc.activeElement;
-    const keep = focused instanceof HTMLInputElement && this.costs.contains(focused) ? { id: focused.dataset.input, at: focused.selectionStart } : null;
-    this.costs.replaceChildren();
     const chits = (row?.chits ?? []).map(chitModel);
     const aux = row?.aux;
     const inputs = row?.inputs ?? [];
     this.costs.hidden = chits.length === 0 && !aux && !m.note && inputs.length === 0;
+    const parts: Node[] = [];
     if (chits.length > 0) {
       if (m.costsLabel) {
         const head = this.d.make('div', 'rc-ll__costs-head');
         head.append(this.d.make('span', 'rc-eyebrow', m.costsLabel));
-        this.costs.append(head);
+        parts.push(head);
       }
       const wrap = this.d.make('div', 'rc-costs');
       for (const c of chits) wrap.append(chitEl(this.d, c));
-      this.costs.append(wrap);
+      parts.push(wrap);
     }
-    if (inputs.length > 0 && row) this.costs.append(this.inputsEl(row, inputs));
-    if (m.note) this.costs.append(this.d.make('p', 'rc-ll__note', m.note));
-    if (keep?.id) {
-      const again = this.costs.querySelector<HTMLInputElement>(`input[data-input="${keep.id}"]`);
-      again?.focus();
-      if (again && keep.at !== null) again.setSelectionRange(keep.at, keep.at);
-    }
-    if (aux) this.costs.append(auxEl(this.d, aux, this.tile, (cell) => this.showOutcome(this.cb.onAux?.(cell), this.selectedRow)));
+    if (inputs.length > 0 && row) parts.push(this.inputsEl(row, inputs));
+    if (m.note) parts.push(this.d.make('p', 'rc-ll__note', m.note));
+    if (aux) parts.push(auxEl(this.d, aux, this.tile, (cell) => this.showOutcome(this.cb.onAux?.(cell), this.selectedRow)));
+    reconcile(this.costs, parts);
   }
 
+  /**
+   * The number fields of the selected row. While the same row shows the same fields, the elements stay: a field with focus
+   * keeps the text the player typed (an empty field stays empty, "12" can grow to "120"); the other fields follow the model.
+   * The text is replaced by the model's clamped value when the field loses focus.
+   */
   private inputsEl(row: ListRowSpec<A>, inputs: NonNullable<ListRowSpec<A>['inputs']>): HTMLElement {
+    const sig = `${row.id}|${inputs.map((i) => i.id).join(',')}`;
+    const keep = this.inputsWrap;
+    if (keep && keep.dataset.sig === sig) {
+      for (const spec of inputs) this.syncInput(keep.querySelector<HTMLInputElement>(`input[data-input="${spec.id}"]`)!, spec);
+      return keep;
+    }
     const wrap = this.d.make('div', 'rc-ll__inputs');
+    wrap.dataset.sig = sig;
     for (const spec of inputs) {
       const label = this.d.make('label', 'rc-ll__field');
       label.append(this.d.make('span', 'rc-label', spec.label));
       const input = this.d.make('input', 'rc-ll__input');
       input.type = 'number';
       input.inputMode = 'numeric';
-      input.min = String(spec.min);
-      input.max = String(spec.max);
       input.step = '1';
-      input.value = String(spec.value);
       input.dataset.input = spec.id;
+      this.syncInput(input, spec);
       input.addEventListener('input', () => {
-        const n = Number(input.value);
-        if (Number.isFinite(n)) this.cb.onInput?.(row.id, spec.id, n);
+        const raw = input.value.trim();
+        const n = Number(raw);
+        if (raw === '') this.cb.onInput?.(row.id, spec.id, null);
+        else if (Number.isFinite(n)) this.cb.onInput?.(row.id, spec.id, n);
+      });
+      input.addEventListener('blur', () => {
+        const now = this.selectedRow?.inputs?.find((i) => i.id === spec.id);
+        if (now && this.selectedRow?.id === row.id) input.value = String(now.value);
       });
       label.append(input);
       wrap.append(label);
     }
+    this.inputsWrap = wrap;
     return wrap;
+  }
+
+  private syncInput(input: HTMLInputElement, spec: NonNullable<ListRowSpec<A>['inputs']>[number]): void {
+    input.min = String(spec.min);
+    input.max = String(spec.max);
+    if (this.doc.activeElement !== input) input.value = String(spec.value);
   }
 
   private renderLedger(row: ListRowSpec<A> | undefined, swap: boolean): void {

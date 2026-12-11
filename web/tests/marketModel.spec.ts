@@ -62,12 +62,12 @@ describe('Market model: Browse', () => {
     expect(stackRow.verb?.action).toEqual({ kind: 'buy', listingId: stack.id, count: 3 });
   });
 
-  it('keeps what the player typed in the field, and buys the clamped quantity (above the stack, or below one)', () => {
+  it('the field value and the action are the clamped quantity (above the stack, or below one); the view keeps the typed text while focused', () => {
     const snap = withGold(openBackend().getSnapshot(), 100000);
     const stack = snap.market.listings.find((l) => l.count > 1)!;
     const id = `listing-${stack.id}`;
     const over = buildMarketModel(snap, catalog, 'browse', { [id]: { qty: 999 } }).rows.find((r) => r.id === id)!;
-    expect(over.inputs![0].value).toBe(999);
+    expect(over.inputs![0].value).toBe(stack.count);
     expect(over.verb?.action).toEqual({ kind: 'buy', listingId: stack.id, count: stack.count });
     const under = buildMarketModel(snap, catalog, 'browse', { [id]: { qty: 0 } }).rows.find((r) => r.id === id)!;
     expect(under.verb?.action).toEqual({ kind: 'buy', listingId: stack.id, count: 1 });
@@ -82,6 +82,23 @@ describe('Market model: Browse', () => {
     const after = backend.getSnapshot();
     expect(after.save.gold).toBe(snap.save.gold - listing.unitPrice);
     expect(buildMarketModel(after, catalog, 'mail').rows.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Market model: Browse search', () => {
+  it('filters listings by item name, case-insensitively, and says so when nothing matches', () => {
+    const snap = openBackend().getSnapshot();
+    const all = buildMarketModel(snap, catalog, 'browse').rows;
+    expect(all.length).toBeGreaterThan(1);
+    const name = catalog.items.get(snap.market.listings.find((l) => `listing-${l.id}` === all[0].id)!.itemId)!.name;
+    const hit = buildMarketModel(snap, catalog, 'browse', {}, name.toUpperCase());
+    expect(hit.rows.length).toBeGreaterThan(0);
+    expect(hit.rows.length).toBeLessThanOrEqual(all.length);
+    expect(hit.search).toEqual({ value: name.toUpperCase(), placeholder: 'Search listings…', label: 'Search listings by item name' });
+    const none = buildMarketModel(snap, catalog, 'browse', {}, 'zzzz');
+    expect(none.rows).toEqual([]);
+    expect(none.empty?.title).toBe('No matches');
+    expect(buildMarketModel(snap, catalog, 'sell', {}, 'zzzz').search).toBeUndefined();
   });
 });
 
@@ -107,9 +124,10 @@ describe('Market model: Sell', () => {
     const price = first.inputs!.find((i) => i.id === 'price')!;
     expect(price.min).toBe(catalog.market.minPrice);
     expect(price.max).toBe(catalog.market.maxPrice);
-    // A half-typed price is not rewritten in the field (typing "1" on the way to "120" must not jump to the minimum)
+    // The model carries the clamped price. A half-typed "1" on the way to "120" stays in the focused field because
+    // the view does not rewrite a focused field (listLedgerView.spec.ts); the action already uses the clamp.
     const typed = buildMarketModel(snap, catalog, 'sell', { [first.id]: { price: 1 } }).rows[0];
-    expect(typed.inputs!.find((i) => i.id === 'price')!.value).toBe(1);
+    expect(typed.inputs!.find((i) => i.id === 'price')!.value).toBe(catalog.market.minPrice);
     expect(typed.verb?.action).toMatchObject({ kind: 'list', unitPrice: catalog.market.minPrice });
     const huge = buildMarketModel(snap, catalog, 'sell', { [first.id]: { price: 99999999 } }).rows[0];
     expect(huge.verb?.action).toMatchObject({ kind: 'list', unitPrice: catalog.market.maxPrice });

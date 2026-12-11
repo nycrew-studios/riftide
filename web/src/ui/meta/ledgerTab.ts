@@ -49,6 +49,7 @@ export abstract class LedgerTab<A> {
           this.render(this.backend.getSnapshot());
         },
         onInput: (rowId, inputId, value) => this.onInput(rowId, inputId, value),
+        onSearch: (text) => this.onSearch(text),
         onExtra: (id, row) => this.onExtra(id, row),
         onBack: () => this.host.back(),
         onSelect: (row) => this.onSelectRow(row),
@@ -68,7 +69,8 @@ export abstract class LedgerTab<A> {
   protected runAux(cell: SkinCellSpec<A>): ActionOutcome {
     return this.run(cell.action, this.view.selectedRow as ListRowSpec<A>);
   }
-  protected onInput(_rowId: string, _inputId: string, _value: number): void {}
+  protected onInput(_rowId: string, _inputId: string, _value: number | null): void {}
+  protected onSearch(_text: string): void {}
   protected onExtra(_id: string, _row: ListRowSpec<A> | undefined): ActionOutcome | void {}
   /** The selected row changed (keys, tap, or a model refresh with another row). Do not rebuild the model synchronously here. */
   protected onSelectRow(_row: ListRowSpec<A> | undefined): void {}
@@ -94,6 +96,11 @@ export abstract class LedgerTab<A> {
     if (!id || !this.model) return;
     const idx = this.model.rows.findIndex((r) => r.id === id);
     if (idx >= 0) this.view.select(idx);
+  }
+
+  /** Deep link: focus a picker tile of the selected row. */
+  protected focusAux(id: string): boolean {
+    return this.view.focusAux(id);
   }
 
   protected rebuild(): void {

@@ -32,7 +32,10 @@ export class MerchantsTabView extends LedgerTab<MerchantAction> {
   }
 
   override setActive(on: boolean): void {
-    if (!on) this.disarm();
+    if (!on && this.armed) {
+      this.disarm();
+      this.rebuild();
+    }
     super.setActive(on);
   }
 

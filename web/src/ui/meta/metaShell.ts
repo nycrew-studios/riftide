@@ -476,7 +476,7 @@ export class MetaHubShell {
     this.render(this.backend.getSnapshot());
     // Deep link from Store / Class: select that hero or skin (SPEC-0016 §3.3, §3.4).
     if (typeof target !== 'string') {
-      if (normalized === 'class') this.classView.focusOn(target.classId);
+      if (normalized === 'class') this.classView.focusOn(target.classId, target.skinId);
       else if (normalized === 'store') this.storeView.focusOn(target.skinId);
     }
   }

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { assertHudLayout } from './hudGeometry';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SHOT_DIR = path.resolve(THIS_DIR, '../qa-screenshots');
@@ -219,6 +220,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
+    // SPEC-0013 AC-5 at 1280x720: the hint (`.hud-br`) must clear the belt
+    await assertHudLayout(page, 'compact');
 
     // 2. 1920x1080 Full HD + Ranger + Chest loot & live 3D gear equip!
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -235,22 +238,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(rangerWeapons.right).toBe('weapon_huntress_arrow');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
 
-    // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
-    const desktopOverlap = await page.evaluate(() => {
-      const rects = ['.hud-tl', '.hud-tr', '.hud-bl', '.hud-kit', '#consumable-belt', '#raid-actions', '#tactical-minimap']
-        .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
-        .filter((r): r is DOMRect => Boolean(r && r.width > 0 && r.height > 0));
-      for (let i = 0; i < rects.length; i++) {
-        for (let j = i + 1; j < rects.length; j++) {
-          const a = rects[i];
-          const b = rects[j];
-          const overlap = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-          if (overlap) return true;
-        }
-      }
-      return false;
-    });
-    expect(desktopOverlap).toBe(false);
+    // SPEC-0013 AC-5: zero overlap, §4 sizes and the belt at 1920x1080
+    await assertHudLayout(page, 'desktop');
 
     // 3. Mage class cast screenshot
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -275,28 +264,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
 
-    // Verify touch controls + minimap visible & zero overlapping rects at 844x390
-    const mobileCheck = await page.evaluate(() => {
-      const selectors = ['.hud-tl', '.hud-tr', '.hud-bl', '#tactical-minimap', '.stick-left', '.touch-arc', '#consumable-belt'];
-      const rects = selectors.map((sel) => {
-        const r = document.querySelector(sel)?.getBoundingClientRect();
-        return { sel, r };
-      });
-      const missing = rects.filter((x) => !x.r || x.r.width === 0).map((x) => x.sel);
-      const overlaps: string[] = [];
-      for (let i = 0; i < rects.length; i++) {
-        for (let j = i + 1; j < rects.length; j++) {
-          const a = rects[i].r;
-          const b = rects[j].r;
-          if (!a || !b) continue;
-          const ov = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-          if (ov) overlaps.push(`${rects[i].sel} <-> ${rects[j].sel}`);
-        }
-      }
-      return { missing, overlaps };
-    });
-    expect(mobileCheck.missing).toEqual([]);
-    expect(mobileCheck.overlaps).toEqual([]);
+    // Touch controls + minimap visible, zero overlap, §4 sizes, targets >= 44 px at 844x390
+    await assertHudLayout(page, 'touch');
 
     // 5. Verify Pause / Restart / Main Menu reset flow cleanly
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -329,6 +298,49 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(afterClassSwitch.phase).toBe('playing');
     expect(afterClassSwitch.hero?.kind).toBe('z_archer');
 
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 6b: downed dims the kit bar and the belt but keeps them in the DOM (SPEC-0013 AC-4)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=citadel_grounds&trace=1');
+    await waitForRiftide(page);
+    const downed = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.stepTicks(1);
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      const hero = api.getTelemetry().hero!;
+      abi.spawnPlayer('player', 1, hero.x - 4, hero.z, 0, true); // a living squadmate, so the hero is downed, not dead
+      const rival = abi.spawnPlayer('player', 2, hero.x + 1.2, hero.z, 90, true);
+      api.stepTicks(1);
+      abi.setHp(hero.id, 1);
+      let isDown = false;
+      for (let i = 0; i < 240 && !isDown; i++) {
+        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 : 0 });
+        api.stepTicks(1);
+        isDown = Boolean(abi.down(hero.id).down);
+      }
+      api.stepTicks(30);
+      api.renderNow();
+      return isDown;
+    });
+    expect(downed, 'the hero was knocked down').toBe(true);
+    await page.waitForTimeout(600); // the HUD catches up, and its 200 ms opacity transition ends
+    for (const sel of ['.hud-kit', '#consumable-belt']) {
+      const el = page.locator(sel);
+      await expect(el, `${sel} stays in the DOM`).toHaveCount(1);
+      await expect(el).toBeVisible();
+      const opacity = await el.evaluate((n) => Number(getComputedStyle(n).opacity));
+      expect(opacity, `${sel} opacity while downed`).toBeLessThanOrEqual(0.5);
+      expect(opacity, `${sel} is dimmed, not hidden`).toBeGreaterThan(0.2);
+    }
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6b-downed-1280x720.png') });
     expect(tracker.errors).toEqual([]);
   });
 

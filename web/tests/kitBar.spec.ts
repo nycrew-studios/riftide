@@ -12,6 +12,8 @@ import { TacticalBelt } from '../src/ui/hud/belt';
 import { derivePrompt, showsBoss } from '../src/ui/hud/feed';
 import { statusChips } from '../src/ui/hud/frame';
 import { KitBar } from '../src/ui/hud/kitBar';
+import { RaidHud } from '../src/ui/hud';
+import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
 import {
   beltKeycaps,
   CD_DECIMALS_UNDER,
@@ -156,6 +158,43 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     kit.setControls('moba');
     expect(kit.keycaps()).toEqual(['A/LMB', 'W', 'Space', 'Q', 'E', 'R']);
     expect(kit.element.querySelector('[data-ability="r"]')!.classList.contains('rc-ability--ult')).toBe(true);
+  });
+
+  it('RaidHud.syncKeybinds(KeybindMap) rewrites the plate keycaps for a rebound key, in both schemes', () => {
+    const scheme = { v: 'moba' as 'moba' | 'wasd' };
+    const input = { ...stubInput(), getControlScheme: () => scheme.v } as unknown as UnifiedInput;
+    const root = document.createElement('div');
+    document.body.append(root);
+    const actions = {
+      onSelectClass() {}, onDiveAgain() {}, onRestartRaid() {}, onReturnToMenu() {}, onTogglePause() {}, onToggleMute() {},
+      onToggleFog() {}, onToggleBag() {}, onInteract() {}, onTakeChestItem() {}, onEquipBagSlot() {}, onCloseChest() {},
+    };
+    const hud = new RaidHud(root, input, actions);
+    const caps = () => [...root.querySelectorAll('#kit-bar .rc-key')].map((k) => k.textContent);
+    hud.syncKeybinds({ ...DEFAULT_KEYBINDS, skillQ: 'KeyZ', skillR: 'KeyV', skillW: 'KeyX', attackMove: 'KeyG', dodge: 'KeyB' });
+    expect(caps()).toEqual(['G/LMB', 'X', 'B', 'Z', 'E', 'V']);
+    scheme.v = 'wasd';
+    hud.syncKeybinds({ ...DEFAULT_KEYBINDS, skillQ: 'KeyZ', skillR: 'KeyV', dodge: 'KeyB' });
+    expect(caps()).toEqual(['LMB', 'RMB', 'B', 'Z', 'E', 'V']);
+    root.remove();
+  });
+
+  it('on touch the plates name no keyboard key in aria-label or tooltip', () => {
+    const kit = new KitBar(stubInput(true));
+    kit.render({
+      classId: 'player',
+      names: { light: 'Sunder Strike', q: 'Rift Slam' },
+      boundArt: ['', '', ''],
+      cooldowns: { q: 120, e: 0, r: 0 },
+      charge: heavyCharge(null),
+    });
+    for (const role of KIT_ROLES) {
+      const label = kit.plateEl(role).getAttribute('aria-label') ?? '';
+      const mobaCaps = ['A/LMB', 'W', 'Space', 'Q', 'E', 'R'];
+      expect(label.split(', ').filter((part) => mobaCaps.includes(part)), label).toEqual([]);
+      const meta = (kit.cellEl(role).querySelector('.hud-tip__meta')?.textContent ?? '').split(' · ');
+      expect(meta.filter((part) => mobaCaps.includes(part)), role).toEqual([]);
+    }
   });
 
   it('keeps the skill name out of the visible plate (tooltip and aria only)', () => {

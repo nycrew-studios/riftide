@@ -28,6 +28,10 @@ export const PURE_TESTS = {
   downedPresentation: 'tests/downedPresentation.spec.ts',
   // SPEC-0011: reads web/src/**/*.css, web/src/ui/riftcut/* and web/public/fonts/* as text.
   uiTokens: 'tests/uiTokens.spec.ts',
+  // SPEC-0015: hub tab model, Dive flow state and the no-guild copy scan. Pure modules / text scans, no DOM.
+  hubNav: 'tests/hubNav.spec.ts',
+  diveFlow: 'tests/diveFlow.spec.ts',
+  noGuildCopy: 'tests/noGuildCopy.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

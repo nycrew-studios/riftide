@@ -160,7 +160,7 @@ export class FriendsDrawerModal {
       for (const f of snap.friends) {
         const row = el('div', 'friend-row');
         const dot = f.inRaid ? 'in-raid' : f.online ? 'online' : 'offline';
-        const statusTxt = f.inRaid ? 'IN RAID' : f.online ? 'HALL' : 'OFFLINE';
+        const statusTxt = f.inRaid ? 'IN RAID' : f.online ? 'SANCTUARY' : 'OFFLINE';
         const info = el('div', 'friend-info');
         info.innerHTML = `<span class="friend-dot ${dot}"></span><span>${f.name}</span><span class="friend-status">${statusTxt}</span>`;
         const btns = el('div', 'loot-btn-row');

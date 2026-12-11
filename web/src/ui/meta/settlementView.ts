@@ -173,7 +173,7 @@ export class SettlementOverlay {
 
     // One-click actions
     const actions = el('div', 'settle-actions');
-    const hallBtn = el('button', 'action-btn', 'Return to Hall');
+    const hallBtn = el('button', 'action-btn', 'Return to Sanctuary');
     hallBtn.type = 'button';
     hallBtn.id = 'settle-hall-btn';
     hallBtn.addEventListener('click', () => this.cb.onReturnToHall());

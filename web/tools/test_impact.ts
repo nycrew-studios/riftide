@@ -352,6 +352,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.hollow);
     pureTests.add(PURE_TESTS.playtestFixes);
     for (const t of [PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens]) pureTests.add(t);
+    for (const t of [PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TESTS.noGuildCopy]) pureTests.add(t); // SPEC-0015
     wasmTests.add(WASM_TESTS.epics1_2);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic11_hud);

@@ -478,7 +478,7 @@ export class RaidHud {
     restartBtn.id = 'pause-restart-btn';
     restartBtn.addEventListener('click', () => this.actions.onRestartRaid());
 
-    const menuBtn = el('button', 'action-btn secondary', 'Guildhall / Class');
+    const menuBtn = el('button', 'action-btn secondary', 'Return to Sanctuary');
     menuBtn.type = 'button';
     menuBtn.id = 'pause-mainmenu-btn';
     menuBtn.addEventListener('click', () => this.actions.onReturnToMenu());
@@ -815,7 +815,7 @@ export class RaidHud {
     return this.metaShell?.isClassPickerOpen() ?? false;
   }
 
-  /** True while the Guildhall shell's opaque painted backdrop hides the whole 3D canvas. */
+  /** True while the Sanctuary shell's opaque painted backdrop hides the whole 3D canvas. */
   public isWorldCovered(): boolean {
     return this.metaShell?.isVisible() ?? false;
   }

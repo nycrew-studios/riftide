@@ -33,6 +33,8 @@ export interface TraceEntry {
 
 export interface FeelTraceApi {
   entries(): TraceEntry[];
+  /** Every sim event the client processed (offline: the bridge's; online: the raid session's), in order. */
+  events(): TraceCause[];
   since(seq: number): TraceEntry[];
   clear(): void;
   tick(): number;
@@ -46,6 +48,7 @@ const MAX_ENTRIES = 20000;
 const EV_NAME: Record<number, string> = Object.fromEntries(Object.entries(EV).map(([k, v]) => [v, k]));
 
 let entries: TraceEntry[] = [];
+let simEvents: TraceCause[] = [];
 let seq = 0;
 let simTick = 0;
 let cause: TraceCause | null = null;
@@ -62,9 +65,11 @@ export function enableFeelTrace(target: { __riftideTrace?: FeelTraceApi } | null
   feelTrace.on = true;
   const api: FeelTraceApi = {
     entries: () => entries.slice(),
+    events: () => simEvents.slice(),
     since: (n) => entries.filter((e) => e.seq > n),
     clear: () => {
       entries = [];
+      simEvents = [];
       lastCauseByActor.clear();
       animByActor.clear();
       hudByKey.clear();
@@ -96,6 +101,8 @@ export function setTraceCause(ev: SimEvent | null): void {
     detail: ev.detail,
     value: ev.value,
   };
+  if (simEvents.length >= MAX_ENTRIES) simEvents.shift();
+  simEvents.push(cause);
   if (ev.actor >= 0) lastCauseByActor.set(ev.actor, cause);
   if (ev.other >= 0) lastCauseByActor.set(ev.other, cause);
 }

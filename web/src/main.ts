@@ -121,6 +121,12 @@ interface RiftideDebugApi {
   renderNow(): void;
   /** Test-only scenario ABI (spawn scripted players, queue their input, set health); null unless ?trace=1. */
   scenario?(): ScenarioAbi | null;
+  /** Test-only (?trace=1): the hero's input for live ticks, offline or online, until null; `press` rides one tick. */
+  scriptInput?(input: Partial<FrameInput> | null, press?: number): void;
+  /** Test-only (?trace=1): a raid action for the hero, sent as the game sends it (online: queued to the host). */
+  raidAction?(op: number, place: number, index: number, slot?: number, seam?: number, count?: number): void;
+  /** Test-only (?trace=1): the lobby client, for scripted squads (tests/feel/multiplayer.feel.ts). */
+  online?(): OnlineClient | null;
   openNearestChestAndEquip(): boolean;
   openNearestChestDrawer?(): boolean;
   openMetaTab?(tab: MetaTabId): void;
@@ -330,6 +336,9 @@ async function bootstrap(): Promise<void> {
   let bagOpen = false;
   let overviewMode = false;
   let manualStepMode = false;
+  // Test-only scripted hero input (?trace=1 hooks): persistent move/aim and one-tick command presses.
+  let scriptedInput: Partial<FrameInput> | null = null;
+  let scriptedPress = 0;
   let cachedInventory: HeroInventoryInfo | null = null;
   let cachedSeams: SeamInfo[] = [];
   let cachedActors: ActorSnapshot[] = [];
@@ -1829,8 +1838,19 @@ async function bootstrap(): Promise<void> {
       lastCapturedSimTick = preStepTick;
     }
     const prevHero = cachedActors.find((a) => a.id === heroId);
+    const scripted: FrameInput | undefined =
+      scriptedInput || scriptedPress
+        ? {
+            moveX: scriptedInput?.moveX ?? 0,
+            moveZ: scriptedInput?.moveZ ?? 0,
+            aimYaw: scriptedInput?.aimYaw ?? input.getAimYaw(),
+            cmdMask: (scriptedInput?.cmdMask ?? 0) | scriptedPress,
+          }
+        : undefined;
+    scriptedPress = 0;
     const frameInput =
       overrideInput ??
+      scripted ??
       (spectateActorId !== null
         ? { moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 }
         : input.sample(
@@ -2519,6 +2539,15 @@ async function bootstrap(): Promise<void> {
     },
     renderNow: () => renderFrame(FIXED_DT),
     scenario: () => (feelTrace.on && !onlineMode ? (sim.scenarioAbi?.() ?? null) : null),
+    scriptInput: (next, press = 0) => {
+      if (!feelTrace.on) return;
+      scriptedInput = next;
+      scriptedPress |= press;
+    },
+    raidAction: (op, place, index, slot = -1, seam = -1, count = 0) => {
+      if (feelTrace.on) dispatchRaidAction(op, place, index, slot, seam, count);
+    },
+    online: () => (feelTrace.on ? onlineClient : null),
     openNearestChestAndEquip: () => {
       const hero = cachedActors.find((a) => a.id === heroId);
       if (!hero || heroId < 0) return false;
@@ -2578,7 +2607,7 @@ async function bootstrap(): Promise<void> {
         const tip = actorView.getWeaponTipPos(heroId);
         if (tip) weaponTipPos = { x: tip.x, y: tip.y, z: tip.z };
       }
-      const isProdOnline = onlineMode && !import.meta.env.DEV;
+      const isProdOnline = onlineMode && !import.meta.env.DEV && !feelTrace.on; // the feel harness sees all
       const telemetryActors = isProdOnline
         ? cachedActors.filter(
             (a) => a.id === heroId || a.team === heroTeam || (actorVisMap.get(a.id) ?? false)

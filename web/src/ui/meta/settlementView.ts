@@ -6,8 +6,8 @@ import {
   type RaidSettlementReport,
 } from '../../meta/types';
 import { createItemSlot } from '../itemSlot';
-import { UI_ART } from '../art';
-import { UI_ICONS } from '../icons';
+import { UI_ART, heroPortraitUrl } from '../art';
+import './settlement.css';
 
 export interface SettlementCallbacks {
   onReturnToHall: () => void;
@@ -26,18 +26,31 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** `m:ss` raid time. */
+export function raidTime(elapsedSec: number): string {
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = Math.floor(elapsedSec % 60).toString().padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+/**
+ * The Extracted / Fallen full-screen moment (SPEC-0014 phase 7, Riftcut design 2): the painting fills the screen, a kit
+ * banner (teal / coral) and one ledger sheet sit top-left, three plates and "Return to Sanctuary" bottom-right. Solid fills,
+ * no raid density. The haul uses the shared ItemSlot (SPEC-0012). Ids the gates click are kept: `#outcome-screen`,
+ * `#settle-hall-btn`, `#settle-inv-btn`, `#dive-again-btn`.
+ */
 export class SettlementOverlay {
   readonly element: HTMLElement;
-  private readonly card: HTMLElement;
+  private readonly frame: HTMLElement;
   private readonly cb: SettlementCallbacks;
   private lastSig = '';
 
   constructor(parent: HTMLElement, cb: SettlementCallbacks) {
     this.cb = cb;
-    this.element = el('div', 'screen');
+    this.element = el('div', 'settle-screen');
     this.element.id = 'outcome-screen';
-    this.card = el('div', 'modal-card settlement-card');
-    this.element.append(this.card);
+    this.frame = el('div', 'settle-frame');
+    this.element.append(this.frame);
     parent.append(this.element);
   }
 
@@ -50,161 +63,167 @@ export class SettlementOverlay {
     this.lastSig = sig;
 
     const ok = report.outcome === 'extracted';
+    this.element.dataset.outcome = report.outcome;
+    this.element.style.setProperty('--settle-art', `url("${ok ? UI_ART.settleExtracted : UI_ART.settleFallen}")`);
     const mapName = MAP_DEFS.find((m) => m.id === report.mapId)?.name ?? report.mapId;
     const clsName = catalog.classes[report.classId]?.label ?? report.classId;
-    const mins = Math.floor(report.elapsedSec / 60);
-    const secs = Math.floor(report.elapsedSec % 60)
-      .toString()
-      .padStart(2, '0');
     const xp = xpProgressInLevel(report.xpAfter, catalog.progression);
+    const levelUp = report.levelAfter > report.levelBefore;
 
-    this.card.innerHTML = '';
+    // Banner: the one banner of the moment
+    const banner = el('div', `rc-banner ${ok ? 'rc-banner--teal' : 'rc-banner--coral'} settle-banner is-slam`);
+    const sub = el('span', 'rc-banner__sub', `${mapName} · ${raidTime(report.elapsedSec)} raid time`);
+    const shards = el('span', 'rc-banner__shards');
+    shards.setAttribute('aria-hidden', 'true');
+    shards.append(el('i', 'rc-shard'), el('i', 'rc-shard'), el('i', 'rc-shard'));
+    banner.append(el('h1', 'rc-banner__title', ok ? 'Extracted' : 'Fallen'), sub, shards);
 
-    const head = el('div', `settle-head has-art ${ok ? 'ok' : 'fail'}`);
-    const banner = el('img', 'settle-banner');
-    banner.src = ok ? UI_ART.settleExtracted : UI_ART.settleFallen;
-    banner.alt = '';
-    banner.draggable = false;
-    head.append(
-      banner,
-      el('div', 'settle-banner-shade'),
-      el('div', 'eyebrow', `${mapName.toUpperCase()} · ${clsName.toUpperCase()} · ${mins}:${secs}`),
-      el('h1', `brand-title ${ok ? 'ok' : 'fail'}`, ok ? 'EXTRACTED' : 'FALLEN IN THE VAULT'),
-      el(
-        'p',
-        'subtitle',
-        ok
-          ? 'You tore the extraction rift and secured your haul into your Stash.'
-          : 'Your delve ended in the vault. Items secured in your Safe Pocket (Slot 0) were recovered.'
-      )
+    // Ledger sheet
+    const ledger = el('article', 'rc-ledger settle-ledger');
+    ledger.setAttribute('aria-label', ok ? 'What came home' : 'What was lost');
+    const stamp = el('span', 'rc-ledger__stamp');
+    const portrait = el('img');
+    portrait.src = heroPortraitUrl(report.classId);
+    portrait.alt = '';
+    portrait.draggable = false;
+    stamp.append(portrait);
+    const heading = el('div');
+    heading.append(
+      el('div', 'rc-ledger__kicker', `${clsName} ${ok ? 'came home through a Rift' : 'fell before reaching a Rift'}`),
+      el('h2', 'rc-ledger__title', ok ? 'What came home' : 'What was lost')
     );
-    this.card.append(head);
+    ledger.append(el('div', 'rc-ledger__head'));
+    (ledger.firstElementChild as HTMLElement).append(stamp, heading);
 
-    // XP & Level-Up Banner
-    const xpBox = el('div', `settle-xp-box${report.levelAfter > report.levelBefore ? ' level-up' : ''}`);
-    xpBox.innerHTML = `
-      <div class="sxp-top">
-        <span>${report.levelAfter > report.levelBefore ? `★ LEVEL UP! LEVEL ${report.levelBefore} → ${report.levelAfter} (+${report.skillPointsGained} Skill Pt)` : `LEVEL ${xp.level}`}</span>
-        <strong>+${report.xpEarned} XP</strong>
-      </div>
-      <div class="hh-xp-bar"><div style="width:${xp.pct}%"></div></div>
-      <div class="sxp-sub">${xp.isMax ? 'Max Level Reached' : `${xp.current} / ${xp.needed} XP to Level ${xp.level + 1}`}</div>
-    `;
-    this.card.append(xpBox);
-
-    // Stats strip
-    const stats = el('div', 'outcome-stats settle-stats');
-    stats.innerHTML = `
-      <div><span>Slain</span><strong>${report.kills}</strong></div>
-      <div><span>Rivals</span><strong>${report.playerKills}</strong></div>
-      <div><span>Damage</span><strong>${Math.round(report.damageDealt)}</strong></div>
-      <div><span>Value Kept</span><strong>${report.goldValueKept}g</strong></div>
-    `;
-    this.card.append(stats);
-
-    // Items Kept vs Safe Pocket vs Lost
-    const makeChipList = (
-      titleHtml: string,
-      cls: string,
-      items: MetaItemInstance[],
-      emptyText: string
-    ) => {
-      const box = el('div', `settle-items-box ${cls}`);
-      const lbl = el('div', 'haul-label meta-head-with-ico');
-      lbl.innerHTML = `${titleHtml} (${items.length})`;
-      box.append(lbl);
+    const section = (kicker: string, items: MetaItemInstance[], emptyText: string, capOf: (it: MetaItemInstance, name: string) => string, cls = '') => {
+      const sect = el('div', `settle-sect ${cls}`);
+      sect.append(el('span', 'rc-ledger__kicker', `${kicker} · ${items.length}`));
       if (items.length === 0) {
-        box.append(el('div', 'online-dim', emptyText));
-      } else {
-        const chips = el('div', 'settle-chips');
-        for (const it of items) {
-          const def = catalog.items.get(it.id);
-          const chip = el('span', `haul-chip ${cls}`);
-          // The haul uses the shared ItemSlot (SPEC-0012); the item name sits beside the plate, never over the art.
-          chip.append(
-            createItemSlot(
-              {
-                loc: `haul:${it.id}`,
-                empty: false,
-                itemId: it.id,
-                name: def?.name ?? it.id,
-                kind: def?.kind,
-                slot: def?.slot,
-                rarity: def?.rarity,
-                tier: def?.tier,
-                count: it.count,
-                fir: it.fir,
-                dur: it.dur,
-                def,
-                activeClassId: report.classId,
-              },
-              {},
-              { size: 'sm', inert: true, badges: false }
-            ),
-            el('span', 'haul-chip__name', def?.name ?? it.id)
-          );
-          chips.append(chip);
-        }
-        box.append(chips);
+        sect.append(el('span', 'settle-empty', emptyText));
+        return sect;
       }
-      return box;
-    };
-
-    const itemsGrid = el('div', 'settle-items-grid');
-    if (ok) {
-      itemsGrid.append(
-        makeChipList('EXTRACTED TO VAULT & WORN (MARKET ELIGIBLE)', 'kept', report.keptItems, 'Escaped safely with starter gear')
-      );
-      itemsGrid.append(
-        el('div', 'settle-note', 'Zero durability wear on survival & extraction — all worn gear retained full Durability Lives.')
-      );
-    } else {
-      itemsGrid.append(
-        makeChipList(`${UI_ICONS.lock(12)} SAFE POCKET RECOVERED (NON-EXTRACTED)`, 'safe', report.safePocketItems, 'No items in Safe Pocket'),
-        makeChipList('DROPPED IN RAID (-1 DURABILITY LIFE ON WEARER DEATH)', 'lost', report.lostItems, 'No unsecured gear lost')
-      );
-      if (report.shatterGold && report.shatterGold > 0) {
-        itemsGrid.append(
-          el(
-            'div',
-            'settle-note',
-            `Shattered at 0 Lives (${report.shatteredItems?.join(', ') ?? 'gear'}) -> Paid +${report.shatterGold}g clean Gold scrap.`
-          )
+      const grid = el('div', 'settle-grid');
+      for (const it of items) {
+        const def = catalog.items.get(it.id);
+        const name = def?.name ?? it.id;
+        const cell = el('span', `rc-tilecell settle-cell${cls ? ` is-${cls}` : ''}`);
+        const cap = el('span', 'rc-tilecell__cap settle-cap');
+        cap.append(el('b', undefined, name));
+        cap.insertAdjacentHTML('beforeend', capOf(it, name));
+        // The name sits beside the plate, never over the art.
+        cell.append(
+          createItemSlot(
+            {
+              loc: `haul:${it.id}`,
+              empty: false,
+              itemId: it.id,
+              name,
+              kind: def?.kind,
+              slot: def?.slot,
+              rarity: def?.rarity,
+              tier: def?.tier,
+              count: it.count,
+              fir: it.fir,
+              dur: it.dur,
+              def,
+              activeClassId: report.classId,
+            },
+            {},
+            { size: 'sm', inert: true, badges: false }
+          ),
+          cap
         );
+        grid.append(cell);
+      }
+      sect.append(grid);
+      return sect;
+    };
+    const qty = (it: MetaItemInstance) => (it.count > 1 ? `×${it.count} · ` : '');
+    const gold = (it: MetaItemInstance) => {
+      const v = catalog.items.get(it.id)?.value;
+      return v ? `${v * Math.max(1, it.count)} g · ` : '';
+    };
+    const rule = () => el('hr', 'rc-ledger__rule');
+
+    if (ok) {
+      ledger.append(section('Came home', report.keptItems, 'Escaped safely with starter gear', (it) => `${qty(it)}${gold(it)}Extracted`, 'kept'));
+      ledger.append(el('p', 'settle-note', 'No durability wear on survival and extraction: worn gear keeps every life.'));
+    } else {
+      ledger.append(section('Kept · Safe Pocket', report.safePocketItems, 'Nothing in the Safe Pocket', (it) => `${qty(it)}${gold(it)}not extracted`, 'safe'));
+      ledger.append(rule());
+      ledger.append(section('Lost with your pack', report.lostItems, 'No unsecured gear lost', (it) => `${qty(it)}${gold(it)}<span class="rc-short">lost</span>`, 'lost'));
+      if (report.shatterGold && report.shatterGold > 0) {
+        ledger.append(el('p', 'settle-note', `Shattered at 0 lives (${report.shatteredItems?.join(', ') ?? 'gear'}): paid +${report.shatterGold} g in scrap.`));
       }
     }
-    this.card.append(itemsGrid);
 
-    // Contract progress updates
+    // XP
+    ledger.append(rule());
+    const xpRow = el('div', 'settle-xp');
+    xpRow.append(
+      el('span', 'rc-label', levelUp ? `${clsName} level ${report.levelBefore} → ${report.levelAfter} · +${report.xpEarned} XP · +${report.skillPointsGained} skill point` : `${clsName} level ${xp.level} · +${report.xpEarned} XP`)
+    );
+    if (levelUp) xpRow.append(el('span', 'rc-tag rc-tag--teal', 'Level up'));
+    xpRow.append(el('span', 'rc-num rc-num--ui', xp.isMax ? 'Max level' : `${xp.current} / ${xp.needed}`));
+    ledger.append(xpRow);
+    const bar = el('div', `rc-bar ${ok ? 'rc-bar--teal' : 'rc-bar--ward'}`);
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', xp.isMax ? 'Max level' : `${xp.current} of ${xp.needed} XP`);
+    bar.style.setProperty('--v', String(Math.max(0, Math.min(1, xp.pct / 100))));
+    bar.append(el('i', 'rc-bar__fill'));
+    ledger.append(bar);
+
+    // Contract progress
     if (report.contractUpdates.length > 0) {
       const cBox = el('div', 'settle-contracts');
-      cBox.append(el('div', 'haul-label', 'CONTRACT PROGRESS'));
+      cBox.append(el('span', 'rc-ledger__kicker', 'Contract progress'));
       for (const cu of report.contractUpdates) {
-        const row = el('div', `sc-row${cu.completedNow ? ' done' : ''}`);
-        row.innerHTML = `<span>${cu.title}</span><strong>${cu.before} → ${cu.after}/${cu.target}${cu.completedNow ? ' · READY TO CLAIM!' : ''}</strong>`;
+        const row = el('div', `settle-contract${cu.completedNow ? ' is-done' : ''}`);
+        row.append(el('span', undefined, cu.title), el('b', undefined, `${cu.before} → ${cu.after}/${cu.target}${cu.completedNow ? ' · ready to claim' : ''}`));
         cBox.append(row);
       }
-      this.card.append(cBox);
+      ledger.append(cBox);
     }
+    ledger.append(
+      el(
+        'p',
+        'rc-ledger__flavour',
+        ok
+          ? 'You tore the extraction rift and secured your haul into your Stash.'
+          : 'Your delve ended in the vault. Anything in your Safe Pocket was recovered.'
+      )
+    );
 
-    // One-click actions
+    // Stat plates (bottom right)
+    const stats = el('div', 'settle-stats');
+    const plate = (num: string, label: string, coral = false) => {
+      const p = el('div', `rc-plate settle-stat${coral ? ' rc-plate--coral' : ''}`);
+      p.append(el('span', 'rc-num', num), el('span', 'rc-label', label));
+      return p;
+    };
+    stats.append(
+      plate(`${report.goldValueKept} g`, ok ? 'Haul value' : 'Kept value'),
+      plate(`+${report.xpEarned}`, 'XP'),
+      ok ? plate(String(report.kills), 'Slain') : plate(String(report.lostItems.length), 'Items lost', true)
+    );
+
+    // Actions
     const actions = el('div', 'settle-actions');
-    const hallBtn = el('button', 'action-btn', 'Return to Hall');
+    const hallBtn = el('button', 'rc-btn rc-btn--primary rc-btn--lg settle-return');
     hallBtn.type = 'button';
     hallBtn.id = 'settle-hall-btn';
+    hallBtn.append(el('span', 'rc-key', 'Enter'), document.createTextNode('Return to Sanctuary'));
     hallBtn.addEventListener('click', () => this.cb.onReturnToHall());
-
-    const invBtn = el('button', 'action-btn secondary', 'Open Inventory & Stash');
+    const invBtn = el('button', 'rc-btn rc-btn--sm', 'Open Inventory & Stash');
     invBtn.type = 'button';
     invBtn.id = 'settle-inv-btn';
     invBtn.addEventListener('click', () => this.cb.onOpenInventory());
-
-    const diveBtn = el('button', 'action-btn secondary', 'Dive Again');
+    const diveBtn = el('button', 'rc-btn rc-btn--sm', 'Dive Again');
     diveBtn.type = 'button';
     diveBtn.id = 'dive-again-btn';
     diveBtn.addEventListener('click', () => this.cb.onDiveAgain());
+    actions.append(el('span', 'rc-label settle-hint', 'New items land in the shared vault, flagged New.'), invBtn, diveBtn, hallBtn);
 
-    actions.append(hallBtn, invBtn, diveBtn);
-    this.card.append(actions);
+    this.frame.replaceChildren(banner, ledger, stats, actions);
   }
 }

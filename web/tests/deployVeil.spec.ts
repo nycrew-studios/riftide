@@ -5,7 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import { parseMetaCatalog } from '../src/meta/catalog';
+import type { RaidSettlementReport } from '../src/meta/types';
 import type { PlayerRosterEntry } from '../src/sim/types';
+import { SettlementOverlay } from '../src/ui/meta/settlementView';
 import { BRIEF_COLUMNS, squadLine, squadWord } from '../src/ui/deploy/briefData';
 import {
   BRIEF_FOLD_MS,
@@ -380,5 +383,66 @@ describe('deploy sources', () => {
   it('is gone from the top centre: the old strip is retired', () => {
     expect(fs.existsSync(path.resolve(here, '../src/ui/onboardingStrip.ts'))).toBe(false);
     expect(read('src/style.css')).not.toContain('onboarding-strip');
+  });
+});
+
+describe('Extracted / Fallen settlement (phase 7)', () => {
+  const catalog = parseMetaCatalog(fs.readFileSync(path.resolve(here, '../public/poses-bundle.json'), 'utf8'));
+  const report: RaidSettlementReport = {
+    outcome: 'extracted', mapId: 'sunken_vault', classId: 'sword', elapsedSec: 822, kills: 3, playerKills: 0, damageDealt: 100,
+    xpEarned: 620, xpBefore: 0, xpAfter: 620, levelBefore: 1, levelAfter: 2, skillPointsGained: 1,
+    keptItems: [{ id: 'arming_sword', count: 1, fir: true }], safePocketItems: [{ id: 'healing_potion', count: 2 }],
+    lostItems: [{ id: 'marrow_shard', count: 1 }], goldValueKept: 1350, durabilityWorn: false,
+    contractUpdates: [{ title: 'Clear the vault', before: 1, after: 2, target: 3, completedNow: false }],
+  };
+  const mount = (r: RaidSettlementReport) => {
+    document.body.replaceChildren();
+    const calls = { hall: 0 };
+    const overlay = new SettlementOverlay(document.body, { onReturnToHall: () => void calls.hall++, onOpenInventory: () => undefined, onDiveAgain: () => undefined });
+    overlay.render(true, r, catalog);
+    return { overlay, calls };
+  };
+
+  it('keeps the gate selectors and says "Return to Sanctuary"', () => {
+    const { overlay, calls } = mount(report);
+    expect(overlay.element.id).toBe('outcome-screen');
+    expect(overlay.element.classList.contains('show')).toBe(true);
+    const hall = overlay.element.querySelector('#settle-hall-btn') as HTMLButtonElement;
+    expect(hall.textContent).toContain('Return to Sanctuary');
+    hall.click();
+    expect(calls.hall).toBe(1);
+    expect(overlay.element.querySelector('#settle-inv-btn')).not.toBeNull();
+    expect(overlay.element.querySelector('#dive-again-btn')).not.toBeNull();
+  });
+
+  it('draws one kit banner (teal when extracted, coral when fallen), one ledger and three plates, with no guild copy and no ring', () => {
+    for (const outcome of ['extracted', 'fallen'] as const) {
+      const { overlay } = mount({ ...report, outcome });
+      const banners = overlay.element.querySelectorAll('.rc-banner');
+      expect(banners).toHaveLength(1);
+      expect(banners[0].classList.contains(outcome === 'extracted' ? 'rc-banner--teal' : 'rc-banner--coral')).toBe(true);
+      expect(banners[0].querySelector('.rc-banner__title')?.textContent).toBe(outcome === 'extracted' ? 'Extracted' : 'Fallen');
+      expect(overlay.element.querySelectorAll('.rc-ledger')).toHaveLength(1);
+      expect(overlay.element.querySelectorAll('.settle-stat')).toHaveLength(3);
+      expect(overlay.element.textContent?.toLowerCase()).not.toContain('guild');
+      expect(overlay.element.querySelector('.rc-ring, .modal-card, .settlement-card')).toBeNull();
+    }
+  });
+
+  it('lists the haul with createItemSlot tiles: kept when extracted, safe pocket and lost when fallen', () => {
+    const ext = mount(report).overlay.element;
+    expect(ext.querySelectorAll('.rc-tile[data-slot-v="1"]')).toHaveLength(1);
+    const fell = mount({ ...report, outcome: 'fallen' }).overlay.element;
+    expect(fell.querySelectorAll('.rc-tile[data-slot-v="1"]')).toHaveLength(2);
+    expect(fell.querySelector('.settle-cell.is-lost')).not.toBeNull();
+  });
+
+  it('keeps the CSS to tokens, solid fills and the text and touch floors', () => {
+    const css = read('src/ui/meta/settlement.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toMatch(/backdrop-filter/);
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\b(?:rgba?|hsla?)\(\s*[-+.\d]/);
+    for (const m of css.matchAll(/font(?:-size)?:\s*(?:\d{3}\s+)?(\d+)px/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(12);
+    expect(css).toMatch(/\.settle-screen \.rc-btn \{ min-height: 44px/);
   });
 });

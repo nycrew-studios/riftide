@@ -31,6 +31,8 @@ async function enterParish(page: Page, url = PARISH): Promise<void> {
   // selectClass seats no bots unless told to
   await expect(page.locator('#dive-quick-btn')).toBeVisible();
   await page.click('#dive-quick-btn');
+  await page.click('#deploy-drop-btn'); // SPEC-0014: the deploy veil, as a player skips it
+  await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
   await page.evaluate(() => {
     const api = window.__riftide!;
     api.setManualStep(true);

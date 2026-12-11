@@ -35,6 +35,38 @@ async function waitForRiftide(page: Page): Promise<void> {
   });
 }
 
+/** SPEC-0014: press Drop now and wait for the deploy veil to fade out (`WIPE_MS` 320 ms), as a player does after Dive. */
+async function dropIn(page: Page): Promise<void> {
+  await page.click('#deploy-drop-btn');
+  await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
+}
+
+/**
+ * SPEC-0014 AC-1: once the veil is gone, no brief element sits in the top-centre band (x 30-70 %, y 0-25 %) or in the
+ * middle 40 % x 40 % (x 30-70 %, y 30-70 %).
+ */
+async function expectBriefClear(page: Page): Promise<void> {
+  await expect(page.locator('#deploy-veil')).toBeHidden();
+  const hits = await page.evaluate(() => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const zones: Array<[string, number, number, number, number]> = [
+      ['top-centre', 0.3 * w, 0, 0.7 * w, 0.25 * h],
+      ['middle', 0.3 * w, 0.3 * h, 0.7 * w, 0.7 * h],
+    ];
+    const out: string[] = [];
+    for (const node of document.querySelectorAll<HTMLElement>('#raid-brief, #raid-brief *')) {
+      const r = node.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      for (const [name, x0, y0, x1, y1] of zones) {
+        if (!(r.right <= x0 || r.left >= x1 || r.bottom <= y0 || r.top >= y1)) out.push(`${node.id || node.className} in ${name}`);
+      }
+    }
+    return out;
+  });
+  expect(hits, `brief elements in a clear zone: ${hits.join(', ')}`).toEqual([]);
+}
+
 test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   test.describe.configure({ timeout: 120_000 });
 
@@ -212,6 +244,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await dropIn(page); // SPEC-0014: the real Dive path shows the deploy veil first
     const swordmasterWeapons = await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
       return window.__riftide!.getTelemetry().heroWeapons;
@@ -219,6 +252,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
+    await expectBriefClear(page); // SPEC-0014 AC-1 at 1280x720
 
     // 2. 1920x1080 Full HD + Ranger + Chest loot & live 3D gear equip!
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -234,6 +268,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(rangerWeapons.left).toMatch(/^weapon_(shortbow|huntress_bow|belfry_warbow)$/);
     expect(rangerWeapons.right).toBe('weapon_huntress_arrow');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
+    await expectBriefClear(page); // SPEC-0014 AC-1 at 1920x1080
 
     // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
     const desktopOverlap = await page.evaluate(() => {
@@ -270,10 +305,15 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await waitForRiftide(page);
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await expect(page.locator('#deploy-veil')).toBeVisible();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-veil-844x390.png') });
+    await dropIn(page);
     await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
+    await expectBriefClear(page); // SPEC-0014 AC-1 at 844x390 (the card starts folded on touch)
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
 
     // Verify touch controls + minimap visible & zero overlapping rects at 844x390
     const mobileCheck = await page.evaluate(() => {
@@ -304,6 +344,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await waitForRiftide(page);
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await dropIn(page);
     await page.evaluate(() => window.__riftide!.stepTicks(15));
     const tickBeforeReset = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
     expect(tickBeforeReset).toBeGreaterThan(10);
@@ -677,7 +718,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(tracker.errors).toEqual([]);
   });
 
-  test('Gate 12 (Epic 11): Macro Open-Entry Maps, Compass, Onboarding Strip, Safe Pocket Reject & 3-Viewport Non-Overlap', async ({
+  test('Gate 12 (Epic 11, SPEC-0014): Macro Open-Entry Maps, Compass, Deploy Veil and Brief Card, Safe Pocket Reject & 3-Viewport Non-Overlap', async ({
     page,
   }) => {
     const tracker = attachErrorTracker(page);
@@ -712,8 +753,65 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       }, selectors);
     };
 
-    // 1. 1920x1080 Rupture Valley (Frontier macro map) + Onboarding Strip + Extraction Compass + Zero Overlap
+    // 0. SPEC-0014 deploy veil on a fresh account (QA start with `{ deploy: true }`): five field orders, one count on the
+    // banner and the Drop now chip, no ring, contrast >= 4.5:1 under the brief text (AC-5), then the hand-over (AC-1).
     await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/?map=sunken_vault');
+    await waitForRiftide(page);
+    await page.evaluate(() => {
+      window.__riftide!.selectClass('player', { allyCount: 2, rivalCount: 9, difficulty: 'normal' }, { deploy: true });
+    });
+    await expect(page.locator('#deploy-veil')).toBeVisible();
+    await expect(page.locator('#deploy-orders .hud-orders__col')).toHaveCount(5);
+    const veilCheck = await page.evaluate(() => {
+      const num = (document.querySelector('#deploy-veil-count b') as HTMLElement | null)?.textContent ?? '';
+      const chip = (document.querySelector('#deploy-drop-num') as HTMLElement | null)?.textContent ?? '';
+      const veil = document.querySelector('#deploy-veil') as HTMLElement;
+      const rootStyle = getComputedStyle(document.documentElement);
+      const rgb = (hex: string): number[] => {
+        const h = hex.trim().replace('#', '');
+        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+      };
+      const lum = (c: number[]) => {
+        const f = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+      };
+      const contrast = (a: number[], b: number[]) => {
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+      };
+      const textOf = (sel: string): number[] => {
+        const m = getComputedStyle(document.querySelector(sel) as Element).color.match(/[\d.]+/g) ?? ['0', '0', '0'];
+        return m.slice(0, 3).map((v) => Number(v) / 255);
+      };
+      // Worst case under the text: the darkest paper stop (the ledger paper fades from --rc-paper-hi to --rc-paper-shade).
+      const shade = rgb(rootStyle.getPropertyValue('--rc-paper-shade'));
+      const scrimA = Number(/([\d.]+)\s*\)\s*$/.exec(rootStyle.getPropertyValue('--rc-scrim-veil'))?.[1] ?? 0);
+      return {
+        num,
+        chip,
+        rings: veil.querySelectorAll('.rc-ring, svg, circle, [role="progressbar"]').length,
+        scrimA,
+        bodyContrast: contrast(textOf('.hud-orders__text'), shade),
+        titleContrast: contrast(textOf('.hud-orders__col b'), shade),
+        fits: veil.scrollHeight <= veil.clientHeight,
+      };
+    });
+    expect(veilCheck.num).toBe(veilCheck.chip);
+    expect(veilCheck.num).toMatch(/^[1-5]$/);
+    expect(veilCheck.rings).toBe(0);
+    expect(veilCheck.scrimA).toBeGreaterThanOrEqual(0.9);
+    expect(veilCheck.bodyContrast).toBeGreaterThanOrEqual(4.5);
+    expect(veilCheck.titleContrast).toBeGreaterThanOrEqual(4.5);
+    expect(veilCheck.fits).toBe(true);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-veil-1920x1080.png') });
+    await dropIn(page);
+    await page.evaluate(() => window.__riftide!.stepTicks(6));
+    await expect(page.locator('#raid-brief')).toBeVisible();
+    await expectBriefClear(page);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-brief-card-1920x1080.png') });
+
+    // 1. 1920x1080 Rupture Valley (Frontier macro map) + Brief Card + Extraction Compass + Zero Overlap
     await page.goto('/?map=rupture_valley');
     await waitForRiftide(page);
     const rvTel = await page.evaluate(() => {
@@ -725,14 +823,13 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(rvTel.drawCalls, `rupture_valley drawCalls=${rvTel.drawCalls}`).toBeLessThanOrEqual(50);
     expect(rvTel.triangles, `rupture_valley triangles=${rvTel.triangles}`).toBeLessThanOrEqual(750000);
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    await expect(page.locator('#raid-brief')).toBeVisible();
     expect(await page.locator('#extraction-compass .compass-pip:not(.hidden)').count()).toBeGreaterThan(0);
     expect(
       await checkOverlaps([
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
-        '#onboarding-strip',
         '#tactical-minimap',
         '.hud-bl',
         '.hud-kit',
@@ -742,7 +839,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     ).toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-rupture-1920x1080.png') });
 
-    // 2. 1280x720 Obsidian Citadel (High-Risk macro map) + Onboarding Strip + Loot Drawer Safe Pocket Rejection
+    // 2. 1280x720 Obsidian Citadel (High-Risk macro map) + Brief Card + Loot Drawer Safe Pocket Rejection
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/?map=obsidian_citadel');
     await waitForRiftide(page);
@@ -755,13 +852,12 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(ocTel.drawCalls, `obsidian_citadel drawCalls=${ocTel.drawCalls}`).toBeLessThanOrEqual(50);
     expect(ocTel.triangles, `obsidian_citadel triangles=${ocTel.triangles}`).toBeLessThanOrEqual(750000);
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    await expect(page.locator('#raid-brief')).toBeVisible();
     expect(
       await checkOverlaps([
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
-        '#onboarding-strip',
         '#tactical-minimap',
         '.hud-bl',
         '.hud-kit',
@@ -782,19 +878,26 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-loot-safe-reject.png') });
     await page.keyboard.press('Escape');
 
-    // Dismiss Onboarding Strip & verify persistence across reload
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
-    await page.click('#onboarding-dismiss-btn');
-    await expect(page.locator('#onboarding-strip')).toHaveClass(/hidden/);
+    // AC-6: F1 reopens the folded card, the next move input folds it. "Don't show the brief" persists across reload.
+    await page.keyboard.press('KeyD'); // a move input folds the card if it is still open (it auto-folds after 9 s too)
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
+    await page.keyboard.press('F1');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'open');
+    await page.keyboard.press('KeyD');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
+    await page.keyboard.press('F1');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'open');
+    await page.click('#raid-brief-dismiss');
+    await expect(page.locator('#raid-brief')).toBeHidden();
     await page.reload();
     await waitForRiftide(page);
     await page.evaluate(() => {
       window.__riftide!.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
       window.__riftide!.stepTicks(6);
     });
-    await expect(page.locator('#onboarding-strip')).toHaveClass(/hidden/);
+    await expect(page.locator('#raid-brief')).toBeHidden();
 
-    // 3. Mobile Landscape 844x390 (?touch=1) zero HUD overlap (clear storage so onboarding strip is visible too!)
+    // 3. Mobile Landscape 844x390 (?touch=1) zero HUD overlap (clear storage so the brief card is back, folded on touch)
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => localStorage.clear());
     await page.goto('/?map=rupture_valley&touch=1');
@@ -803,14 +906,13 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       window.__riftide!.selectClass('player', { allyCount: 1, rivalCount: 4, difficulty: 'normal' });
       window.__riftide!.stepTicks(8);
     });
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
     expect(
       await checkOverlaps([
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
         '#tactical-minimap',
-        '#onboarding-strip',
         '.hud-bl',
         '.stick-left',
         '.touch-arc',
@@ -1186,6 +1288,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await dropIn(page);
     const switchedTel = await page.evaluate(() => {
       const api = window.__riftide!;
       api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });

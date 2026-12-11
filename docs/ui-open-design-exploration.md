@@ -216,3 +216,96 @@ The repo snapshot is [prototype/painted/](ui-open-design/prototype/painted/index
 
 The order in §4 stays the same. SPEC-0011 now also takes on the painted frame layer, with the `--pk-*` tokens, the facet recipe and solid fills, so that every later port gets the painted look for free.
 
+
+## 7. Round 3: "Riftcut Ledger" (design 1)
+
+Pablo on round 2: *"closer but not quite there… I want it to be more unique. Similar to the UI elements of Hades."* He attached a Hades II menu (a ritual list, a parchment description pane, ingredient cost cards, a controller-prompt footer).
+
+Round 2's problem was timidity, not palette: every surface was the same dark slate card with a bronze hairline, so nothing led the eye. Round 3 takes the **principles** behind that reference and rebuilds the UI on Riftide's own motifs. The full write-up, including what we deliberately did *not* take, is [riftcut-d1/ART_DIRECTION.md](ui-open-design/prototype/riftcut-d1/ART_DIRECTION.md).
+
+### Principles taken, made ours
+
+| Principle (reference) | Riftide's version |
+|---|---|
+| One saturated header ribbon per screen, torn ends | **Shard banner**: Guild Cobalt plane (hub), Rift Teal (raid), Rupture Coral (Fallen). The right end **fractures like crystal** with trailing shards; a teal **rift crack** glows along its edge. |
+| Thick ink outlines everywhere | 3 px ink on big shapes, 2 px on small, plus a hard offset ink shadow. Cut (faceted) corners with low-poly facet shading, never rounded. |
+| Light parchment pane for reading vs dark list rows | **Guild ledger paper** with a faint survey grid, a folded dog-ear and a brass hex stamp. Rules in dark ink, lore in italic Spectral. |
+| Illustrated icons on pale cards | **Plate tiles**: paper octagons; the real item art pops on them. Rarity = bottom facet band + SPEC-0011 shape pip. |
+| Row title colour = state | Teal = you can, coral = you can't (with ✕ badge), brass = complete. |
+| Ingredient cost cards | **Cost chits**: name, art, big number needed, "have N · short N". Shake + pinned refusal when short. |
+| Scene visible around the menu | Guildhall painting **un-blurred**; veils only behind the UI. List + pane screens leave ~45 % of the hall showing. |
+| Controller-prompt footer | **Prompt footer** with faceted keycaps and specific verbs (Upgrade, Accept contract, Take all, Dive). |
+
+Type: **Big Shoulders Display** (condensed, chiselled caps) + **Barlow** + **Spectral italic** for flavour. The carved serif from round 2 was a large part of the "generic dark fantasy" feel.
+
+### How it was run
+
+Built directly, not through Open Design runs: round 2 showed OD needs a tight brief and screenshot review anyway.
+
+1. Art direction, then the kit [`riftcut-d1/shared/riftcut.css`](ui-open-design/prototype/riftcut-d1/shared/riftcut.css) ([KIT_NOTES](ui-open-design/prototype/riftcut-d1/shared/KIT_NOTES.md), [kit sheet](ui-open-design/prototype/riftcut-d1/shared/kit.html)).
+2. A **keystone** screen modelled on the reference's structure: [Sanctuary stations](ui-open-design/prototype/riftcut-d1/shared/keystone.html) (list + ledger + cost chits + prompt footer, interactive: Q/E, Enter; Ward Shrine refuses because it is short a Rift Shard).
+3. Three parallel restyles (HUD, lobby, inventory) briefed with the kit, the keystone and the round-2 flow as the behaviour spec. Same steps, URL params and UX as round 2. Files are split into HTML/CSS/JS under ~600 lines each.
+4. Every flow screenshotted at 1920×1080, 1280×720 and 844×390 touch, reviewed, and fixed (≈ 30 layout bugs fixed in total; see each flow's DESIGN_NOTES).
+
+### Screens
+
+| | |
+|---|---|
+| ![](ui-open-design/proposed/riftcut-d1-keystone-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-lobby-contracts-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d1-hud-play-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-inv-chest-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d1-lobby-hero-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-inv-vault-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d1-hud-deploy-1920.jpg) | ![](ui-open-design/proposed/riftcut-d1-lobby-settlement-fallen-1920.jpg) |
+
+All screenshots: `ui-open-design/proposed/riftcut-d1-*.jpg` (keystone, kit, launcher, 15 HUD, 13 lobby, 11 inventory).
+
+**Previews:** the repo snapshot opens offline from [prototype/riftcut-d1/index.html](ui-open-design/prototype/riftcut-d1/index.html). With the OD daemon running: <http://127.0.0.1:7456/api/projects/riftide-ui-exploration/raw/riftcut-d1/index.html>.
+
+### GDD facts checked
+
+Belt 4. Safe Pocket 1 → 3 (keys, valuables, consumables, quest items; never weapons or armour; saved items lose Extracted). Vault 60 → 100 → 150 → 220, shown at tier II (/100). Extraction heard up to 180 m and never on the minimap. Sanctuary per GDD §6.2, including numbers round 2 had marked TBD: Ward Shrine kept XP 40 → 48 → 55 %, Trade Post listings 2 → 5 → 10 and tax 15 → 10 → 6 %. Contracts use the four GDD faction contacts. Costs, rewards and prices are labelled sample.
+
+### Still open
+
+- **Kit gaps** found by the flows (all worked around with page CSS, listed in each DESIGN_NOTES): ring children are clipped; no damage trail on bars; tile badge and Extracted seal share a corner; tile corner parts don't scale at small sizes; no pinned-arrow toast; no switch, group header or card-button; `.rc-label`/`.rc-num` need paper variants inside a ledger.
+- **Art gaps:** no station art (item art stands in for the six stations); no art for Stim, Vision Flare, Smoke Vial; no LMB chain icon.
+- **Fonts** still load from Google Fonts (SPEC-0011 self-hosts).
+- **Originality check** before any port: the structure is a common list + detail pattern, but the screen-level resemblance to the reference should be reviewed by someone outside the project.
+
+## 8. Round 3, design 2: same look, the game's flow
+
+Design 1 is frozen in [riftcut-d1/](ui-open-design/prototype/riftcut-d1/index.html). Pablo liked it a lot ("exactly what I was looking for") and asked for three changes. Everything else (components, colours, type, motion, steps) is kept.
+
+1. **Copy the game's flow, not its placement.** The Sanctuary hub keeps the game's top tab bar: Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Settings. The Dive tab walks through **1 Party → 2 Map → 3 Dive** as numbered steps. Where things sit stays design 1's; Pablo said the current game is not well laid out. In a raid the **middle of the screen stays clear**, with the coffer on the left and the satchel on the right.
+2. **Actions above the skills, never centre screen.** A new kit component, the **action bar** (`.rc-action`), sits directly above the kit bar for drinking, searching, reviving, being revived (stacked on the downed bar, bleed-out paused), downed with Call for help / give up, extraction charge ("heard up to 180 m") and the 5 s group channel. The centre rings and the deploy countdown ring are gone. Small world tags on actors stay.
+3. **No guild.** The fiction is the end of the world: ruptures spew monsters, raiders go in to clear them, close or stabilise the ruptures, take what they can and get out. "Guildhall" is now the **Sanctuary** everywhere; Guild Cobalt and Guild Brass are now Ward Cobalt and Relic Brass.
+
+Other changes: a **Class** tab (Mastery 1 → 20 and the GDD §6.1 unlock track; the §3.4 passive tree shown as planned, with no numbers) replaces Locker. **Take all** on a coffer moved from `E` to `F`, because `E` is an ability.
+
+| | |
+|---|---|
+| ![](ui-open-design/proposed/riftcut-d2-lobby-hero-1920.jpg) | ![](ui-open-design/proposed/riftcut-d2-hud-downed-1920.jpg) |
+| ![](ui-open-design/proposed/riftcut-d2-inv-chest-searching-1920.jpg) | ![](ui-open-design/proposed/riftcut-d2-lobby-class-1920.jpg) |
+
+Snapshot: [prototype/riftcut-d2/](ui-open-design/prototype/riftcut-d2/index.html) (opens offline). Notes and kit gaps are in each flow's `DESIGN_NOTES.md`. Screenshots: `proposed/riftcut-d2-*.jpg`.
+
+**Still open:** the `.rc-topnav` needs a compact mode for 1280 and touch, which the pages currently handle themselves. The kit bar is copied into the inventory page, so it can drift from the HUD's. The ping wheel still opens around the player while G is held; it's a menu, not a progress circle, but it is centre screen.
+
+## 9. Decision: design 2, with lighter raid chrome
+
+Pablo, 2026-12-11: design 2 is "exactly what we needed" and is the **decided design**. One last change, for raids only: the chrome should take up less of the screen, and what's shown should be see-through, so you can tell when something moves or a team comes by behind it. The hub, menus and moments stay as they are ("everything looks perfect").
+
+What changed, in raid screens only (HUD and the in-raid coffer and satchel):
+
+- **Smaller.** Raid chrome is about 20 % smaller at 1920 and about 15 % at 1280, through size variables rather than a blanket scale. Text stays at 12 px or more and touch targets at 44 px or more.
+- **See-through.** A new kit scope, `.rc-raid`, lowers the fill alpha of panels, plates, rows, toasts and rails (≈ .58; the minimap ≈ .45). Text keeps a hard ink outline so it still reads over bright scenes. Reading surfaces (ledger, action bar, downed) stay more opaque (≈ .78–.9).
+- **Solid when you need it.** A panel turns near-solid while you point at it or it has focus. `prefers-contrast: more` makes all raid chrome near-opaque.
+
+Snapshot: [prototype/riftcut-d2/](ui-open-design/prototype/riftcut-d2/index.html). The raid screenshots `proposed/riftcut-d2-hud-*` and `riftcut-d2-inv-chest*` / `pack*` show the lighter version.
+
+**Plan to build it in the game:** [ui-riftcut-port-plan.md](ui-riftcut-port-plan.md) (foundations → hub shell and Dive flow → ItemSlot → list and ledger screens; raid HUD → action bar → loot side panels → moments; then cleanup).
+
+**Follow-up decisions (Pablo, 2026-12-11):**
+- **Skins:** equipped in the **Class** tab and bought in a new **Store** tab. The tabs are now Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Store · Settings.
+- **Passive tree:** taken off the Class tab. It stays "planned" in the GDD and is not shown anywhere in the UI.
+- **Lore:** "the world is ending; close or stabilise the ruptures; no guild" is now in GDD §6.3.
+- **Specs:** the HUD prototype follows the newly merged SPEC-0001/0002: a 0.75 s drink, then 300 HP over 5 s; Hold G to call for help and Hold F to give up when downed.

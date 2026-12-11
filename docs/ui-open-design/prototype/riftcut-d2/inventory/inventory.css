@@ -1,0 +1,572 @@
+/* Riftcut Ledger · Inventory / Loot page styles (.inv-*). Built on ../shared/riftcut.css (.rc-*).
+   Never touches the kit's ::before / ::after; extra parts are child elements. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #08090e; color: var(--rc-text); font: 500 var(--rc-fs-m)/1.45 var(--rc-font-ui); overflow: hidden; }
+button { font: inherit; }
+.inv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.inv-skip { position: absolute; left: -999px; top: 8px; z-index: 99; }
+.inv-skip:focus { left: 8px; background: var(--rc-paper); color: var(--rc-on-paper); padding: 6px 10px; }
+.inv-ico { width: 20px; height: 20px; flex: none; }
+
+/* ---------- Stage + scenery ---------- */
+.inv { position: fixed; inset: 0; overflow: hidden; container: inv / size; }
+body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px); height: min(100vh, 390px); transform: translate(-50%, -50%); }
+.inv-scene { position: absolute; inset: 0; z-index: 0; }
+.inv-scene--raid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.inv-scene--hub { background: url("../../assets/bg/guildhall.webp") 62% 40% / cover no-repeat; }
+[data-journey="C"] .inv-scene--raid, [data-journey="A"] .inv-scene--hub, [data-journey="B"] .inv-scene--hub { display: none; }
+.inv-veil { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+/* raid: veil only where panels sit, the coffer in the middle stays clear */
+/* raid density: lighter side veils so movement behind the windows still reads (was .86/.62 · .5/.66/.88, bottom .85) */
+.rc-raid { --inv-veil-bottom: linear-gradient(0deg, rgba(8, 9, 14, .6) 0%, rgba(8, 9, 14, 0) 18%); }
+[data-journey="A"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .55) 0, rgba(8, 9, 14, .36) 20%, rgba(8, 9, 14, 0) 28%, rgba(8, 9, 14, 0) 68%, rgba(8, 9, 14, .36) 74%, rgba(8, 9, 14, .55) 100%), var(--inv-veil-bottom); }
+[data-journey="B"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .3) 0, rgba(8, 9, 14, 0) 20%, rgba(8, 9, 14, 0) 62%, rgba(8, 9, 14, .38) 70%, rgba(8, 9, 14, .55) 100%), var(--inv-veil-bottom); }
+/* hub: the Sanctuary stays vivid; veil behind the UI side only */
+[data-journey="C"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .86) 0%, rgba(8, 9, 14, .66) 40%, rgba(8, 9, 14, .2) 62%, rgba(8, 9, 14, 0) 74%), var(--rc-veil-bottom); }
+.inv-app { position: absolute; inset: 0; z-index: 2; outline: 0; }
+
+/* small world marker on the coffer (the frame centres the player at the coffer). Progress itself is in the action bar. */
+.inv-worldmark { position: absolute; left: 50%; top: 47%; z-index: 1; display: grid; justify-items: center; gap: 4px; transform: translate(-50%, -50%); pointer-events: none; }
+.inv-worldmark .rc-ring { filter: drop-shadow(0 0 8px rgba(230, 180, 90, .45)); }
+.inv-worldmark .rc-ring.is-done { --rc-ring-c: var(--rc-teal-hi); filter: drop-shadow(0 0 8px rgba(42, 209, 198, .5)); }
+.inv-worldmark .rc-ring.is-sting, .inv-action.is-sting { animation: inv-sting-ring 700ms var(--rc-ease-out); }
+@keyframes inv-sting-ring { 0% { transform: scale(1); } 35% { transform: scale(1.12); filter: drop-shadow(0 0 22px var(--rc-t4)) brightness(1.3); } 100% { transform: scale(1); } }
+[data-journey="C"] .inv-worldmark, [data-journey="B"] .inv-worldmark, [data-journey="C"] .inv-hudbar { display: none; }
+.inv-action[hidden] { display: none; }   /* the kit's display:grid would otherwise beat [hidden] */
+
+/* raid HUD under the screen: action bar directly above a static kit bar replica, bottom-centre */
+.inv-hudbar { --kb-ab: 60px; --kb-ult: 70px; --kb-belt: 54px; --kb-gap: 10px;
+  position: absolute; left: 50%; bottom: 22px; z-index: 1; transform: translateX(-50%); display: grid; justify-items: center; gap: 14px; pointer-events: none; }
+.inv-action { width: min(440px, 80vw); }
+.inv-action .rc-action__icon img { filter: drop-shadow(0 1px 0 var(--rc-ink)); }
+.inv-kitbar { display: flex; align-items: flex-end; gap: calc(var(--kb-gap) * 2.6); padding: 10px 18px 16px; background: linear-gradient(180deg, rgba(8, 9, 14, 0), rgba(8, 9, 14, .55)); }
+.inv-kb__kit, .inv-kb__belt { display: flex; align-items: flex-end; gap: var(--kb-gap); }
+.inv-kb__belt { gap: 8px; }
+.inv-kb__cell { position: relative; display: grid; }
+.inv-kb__cell--gap { margin-left: calc(var(--kb-gap) * 1.4); }
+.inv-kb__cell > .rc-key { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); z-index: 3; white-space: nowrap; }
+.inv-kitbar .rc-ability { --rc-size: var(--kb-ab); cursor: default; }
+.inv-kitbar .rc-ability--ult { --rc-size: var(--kb-ult); }
+.inv-kitbar .rc-ability:not(.is-ready) { --rc-line: #3a4460; }
+.inv-kitbar .rc-tile { --rc-size: var(--kb-belt); cursor: default; }
+
+/* ---------- Shared parts ---------- */
+.inv-banner { align-self: start; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+.inv-banner .rc-banner__sub { white-space: nowrap; }
+.inv-sec { margin: 0 0 8px; }
+.rc-tilecell__cap { max-width: calc(var(--inv-cell, 72px) + 16px); }
+.inv-note { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font: 500 var(--rc-fs-s)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); }
+.inv-note .inv-ico { color: var(--rc-teal); width: 18px; height: 18px; margin-top: 1px; }
+/* tile badges straddle the top edge: the kit puts them top-right, where the Extracted seal lives (kit gap) */
+.inv-badges { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; z-index: 2; }
+.inv-badges .rc-tile__badge { position: static; }
+.rc-tile--sm .inv-badges .rc-tile__badge { min-width: 18px; height: 18px; font-size: 12px; }
+.rc-tile.is-inspected { --rc-line: var(--rc-brass); --rc-lw: 3px; }
+.rc-tile.is-drop { filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 6px rgba(42, 209, 198, .55)); }
+.rc-tile.is-hot { --rc-line: var(--rc-teal-hi); --rc-lw: 3px; transform: scale(1.06); }
+.rc-tile.inv-drop-no { --rc-line: var(--rc-coral); --rc-lw: 3px; }
+.rc-tile.is-dragging { opacity: .4; }
+.rc-tile.is-empty .rc-tile__glyph, .rc-tile.is-locked .rc-tile__glyph { width: 42%; height: 42%; }
+.inv-dragghost { position: fixed; left: 0; top: 0; z-index: 100; --rc-size: 64px; pointer-events: none; opacity: .92; }
+
+/* reveal: tile pops out of the facet; T4/T5 get a tier-coloured shard burst + sting */
+.inv-reveal { animation: inv-pop 480ms var(--rc-ease-over) both; }
+.rc-row.inv-reveal { animation: inv-slide 420ms var(--rc-ease-over) both; }
+.inv-reveal--rare .inv-rowtile, .rc-tile.inv-reveal--rare { animation: inv-rare 900ms var(--rc-ease-out) both; }
+@keyframes inv-pop { from { transform: scale(.3) rotate(-10deg); opacity: 0; } }
+@keyframes inv-slide { from { transform: translateX(-30px); opacity: 0; filter: brightness(2); } }
+@keyframes inv-rare { 0% { transform: scale(.3) rotate(-12deg); opacity: 0; } 40% { transform: scale(1.22); filter: drop-shadow(0 0 18px var(--rc-tc)) brightness(1.4); } 100% { transform: scale(1); } }
+.inv-burst { position: absolute; inset: -22px; z-index: -3; pointer-events: none; background: conic-gradient(from 10deg, var(--rc-tc) 0 8%, transparent 8% 17%, var(--rc-tc) 17% 22%, transparent 22% 36%, var(--rc-tc) 36% 43%, transparent 43% 55%, var(--rc-tc) 55% 61%, transparent 61% 74%, var(--rc-tc) 74% 82%, transparent 82%); clip-path: polygon(50% 0, 62% 30%, 100% 22%, 72% 50%, 100% 80%, 60% 70%, 50% 100%, 40% 70%, 0 80%, 28% 50%, 0 22%, 38% 30%); animation: inv-burst 900ms var(--rc-ease-out) both; }
+@keyframes inv-burst { 0% { transform: scale(.2) rotate(0); opacity: 1; } 70% { opacity: .9; } 100% { transform: scale(1.5) rotate(40deg); opacity: 0; } }
+
+/* ---------- Carry meter ---------- */
+.inv-carry { display: grid; gap: 4px; }
+.inv-carry__lab { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.inv-band { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-carry[data-band="light"] .inv-band { color: var(--rc-emerald); }
+.inv-carry[data-band="heavy"] .inv-band { color: var(--rc-amber); }
+.inv-carry[data-band="over"] .inv-band { color: var(--rc-coral); }
+.inv-carry__num { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; }
+.inv-carry__num .rc-num { font-size: 22px; color: var(--rc-text); }
+.inv-carry__ghost { color: var(--rc-teal-hi); font-weight: 700; }
+.inv-carry__ghost.rc-short { color: var(--rc-coral); }
+.inv-carry .rc-bar__ghost { transition: width 200ms var(--rc-ease-out); }
+.inv-overzone { position: absolute; top: 3px; bottom: 3px; right: 4px; left: calc(4px + (100% - 8px) * .8333); background: repeating-linear-gradient(135deg, rgba(255, 116, 92, .42) 0 3px, transparent 3px 7px); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); pointer-events: none; }
+.inv-ticklabels { position: relative; height: 14px; font: 600 var(--rc-fs-label)/1 var(--rc-font-cond); color: var(--rc-text-dim); }
+.inv-ticklabels > span { position: absolute; top: 0; left: calc(4px + (100% - 8px) * var(--at)); transform: translateX(-50%); }
+.inv-ticklabels > .inv-ticklabels__over { left: auto; right: 2px; transform: none; color: var(--rc-coral); letter-spacing: .08em; text-transform: uppercase; }
+
+/* ---------- Raid layout (A coffer + satchel · B satchel) ---------- */
+.inv-raid { position: absolute; inset: 0; display: grid;
+  grid-template-columns: minmax(0, clamp(380px, 26vw, 500px)) minmax(0, 1fr) minmax(0, clamp(440px, 31vw, 600px));
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "coffer threat sat" "prompts prompts prompts";
+  gap: 12px 32px; padding: clamp(14px, 2.2cqh, 26px) clamp(16px, 2cqw, 40px) clamp(8px, 1.2cqh, 14px); }
+.inv-raid--pack { grid-template-columns: minmax(0, 1fr) minmax(0, clamp(460px, 36vw, 660px)); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "banner sat" ". sat" "prompts prompts"; }
+.inv-banner--b { grid-area: banner; justify-self: start; }
+.inv-raid--pack .inv-threat { grid-area: banner; justify-self: end; }
+.inv-coffer { grid-area: coffer; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.inv-coffer__body { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1 1 auto; }
+.inv-status { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; font: 600 var(--rc-fs-m)/1.2 var(--rc-font-cond); color: var(--rc-text); }
+.inv-status b { color: var(--rc-brass); font-weight: 700; }
+.inv-status__aside { margin-left: auto; color: var(--rc-text-dim); font-size: var(--rc-fs-s); }
+.inv-status__aside .rc-num { font-size: 20px; }
+.inv-sting { --rc-c1: 0px; --rc-c2: 10px; --rc-c3: 0px; --rc-c4: 10px; --rc-lw: 3px; --rc-fill: linear-gradient(90deg, var(--rc-tc) 0 55%, color-mix(in srgb, var(--rc-tc) 55%, #141824)); align-self: flex-start;
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 18px 7px 12px; color: var(--rc-ink); font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .12em; text-transform: uppercase;
+  filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 12px var(--rc-tc)); animation: inv-slide 420ms var(--rc-ease-over) both; }
+.inv-sting b { font: 900 20px/1 var(--rc-font-display); letter-spacing: var(--rc-track); color: var(--rc-ink); }
+.inv-sting .rc-pip { width: 16px; height: 16px; }
+.inv-sting .rc-pip::after { background: var(--rc-paper-hi); }
+.inv-list { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 4px 14px 8px 22px; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
+.inv-list > li { min-width: 0; }
+.inv-row { min-height: 74px; }
+.inv-rowtile { --rc-size: 60px; }
+.inv-row .rc-row__meta { display: flex; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-row .rc-tiername { font-size: var(--rc-fs-s); letter-spacing: .06em; line-height: 1.3; }
+.inv-row__v { font-size: 20px; }
+.inv-row__w { font-size: var(--rc-fs-s); color: var(--rc-text-dim); }
+.inv-skel { cursor: default; opacity: .7; }
+.inv-skel .rc-row__main { gap: 8px; }
+.inv-skel__q { font: 900 24px/1 var(--rc-font-display); color: rgba(35, 27, 42, .35); }
+.inv-skel__bar { display: block; height: 12px; width: 70%; background: rgba(185, 176, 196, .18); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.inv-skel__bar--s { width: 40%; }
+.inv-takeall { flex: none; min-height: 64px; margin-right: 18px; }
+.inv-takeall .rc-btn__stack { font-size: 28px; }
+.inv-btnkey { margin-left: 6px; }
+.inv-empty { --rc-pad: 16px 20px; margin-right: 18px; }
+.inv-empty .rc-ledger__title { font-size: var(--rc-fs-l); }
+.inv-guard { --rc-pad: 14px 16px; margin-right: 18px; display: grid; gap: 8px; }
+.inv-guard__t { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 var(--rc-fs-l)/1.1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-coral); }
+.inv-guard__d { margin: 0; font-size: var(--rc-fs-s); color: var(--rc-text); }
+.inv-guard__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.inv-threat { grid-area: threat; justify-self: center; align-self: start; display: flex; align-items: center; gap: 8px; margin: 0; font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text); }
+.inv-threat b { color: var(--rc-coral); font: 800 var(--rc-fs-m)/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); }
+.inv-threat .inv-ico { color: var(--rc-coral); }
+@media (prefers-reduced-motion: no-preference) { .inv-threat .inv-ico { animation: inv-nudge 1.2s ease-in-out infinite; } }
+@keyframes inv-nudge { 50% { transform: translateY(-3px); } }
+.inv-satcol { grid-area: sat; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+/* satchel / kit panel */
+.inv-sat { --rc-pad: 16px 20px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 0 1 auto; }
+.inv-sat__head { display: flex; align-items: center; gap: 12px; }
+.inv-sat__who { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.inv-sat__who .rc-title { font-size: 24px; }
+.inv-sat__who .rc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-close { gap: 8px; flex: none; }
+.inv-close .inv-ico { width: 16px; height: 16px; }
+.inv-sattabs { display: none; }
+.inv-sattabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 15px; }
+.inv-sat__body { display: grid; gap: 16px; min-height: 0; overflow: auto; padding: 10px 6px 6px 2px; margin: -10px -6px 0 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
+.inv-worn { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.inv-beltsafe { display: flex; flex-wrap: wrap; gap: 12px 30px; }
+.inv-slotrow { display: flex; gap: 10px; align-items: flex-start; }
+.inv-slotrow .rc-tilecell { gap: 6px; }
+.inv-slotrow .rc-tilecell__cap { white-space: nowrap; max-width: none; }
+.inv-pack { display: grid; grid-template-columns: repeat(auto-fill, 50px); gap: 10px 5px; }
+.inv-pack .rc-tile { --rc-size: 50px; }
+.inv-t2 { display: none; }
+.inv-dropzone { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 6px 12px; flex: none;
+  font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); background: repeating-linear-gradient(135deg, rgba(255, 116, 92, .07) 0 8px, transparent 8px 16px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); outline: 2px dashed rgba(255, 116, 92, .45); outline-offset: -4px; }
+.inv-dropzone .inv-ico { color: var(--rc-coral); }
+.inv-dropzone.is-hot { color: var(--rc-paper-hi); background: rgba(255, 116, 92, .22); }
+
+.inv-prompts { grid-area: prompts; }
+.inv-keys { display: inline-flex; gap: 3px; }
+.rc-key--mouse.inv-k { padding: 0 9px; }
+
+/* ---------- Hub layout (C Vault & Kit) ---------- */
+.inv-hub { position: absolute; inset: 0; display: grid;
+  grid-template-columns: minmax(0, 540px) minmax(0, 600px) minmax(300px, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "nav nav nav" "head kit plates" "vault kit dock" "prompts prompts prompts";
+  --inv-padx: clamp(16px, 2cqw, 40px);
+  gap: 14px 28px; padding: 0 var(--inv-padx) clamp(8px, 1.2cqh, 14px); }
+/* shared hub top nav (kit .rc-topnav), full bleed above design 1's content */
+.inv-topnav { grid-area: nav; margin: 0 calc(-1 * var(--inv-padx)) 4px; }
+.inv-topnav .rc-topnav__tabs { gap: 4px; }
+.inv-nav__short { display: none; }
+.inv-callsign { font: 700 var(--rc-fs-s)/1 var(--rc-font-cond); letter-spacing: .06em; color: var(--rc-text); white-space: nowrap; }
+.inv-navgold { display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
+.inv-navgold .rc-coin { width: 22px; height: 22px; }
+.inv-navgold .rc-num { font-size: 20px; }
+.inv-friends { white-space: nowrap; }
+.inv-hubhead { grid-area: head; display: flex; align-items: center; }
+.inv-plates { grid-area: plates; justify-self: end; align-self: start; display: flex; gap: 10px; }
+.inv-plates .rc-plate { display: flex; align-items: center; gap: 10px; }
+.inv-plates .rc-num { font-size: 26px; }
+.inv-vault { grid-area: vault; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.inv-vaulttabs { flex-wrap: wrap; }
+.inv-vaulttabs .rc-tab { padding: 4px 13px 6px; }
+.inv-vaultgrid { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, var(--rc-tile)); gap: 16px 12px; align-content: start; padding: 14px 8px 8px 2px; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
+.inv-vaultgrid.is-hot { outline: 2px dashed var(--rc-teal); outline-offset: -2px; }
+.inv-none { grid-column: 1 / -1; }
+.inv-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font: 600 var(--rc-fs-label)/1.3 var(--rc-font-cond); letter-spacing: .04em; color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.inv-legend > div { display: flex; align-items: center; gap: 6px; }
+.inv-legend dt { display: flex; align-items: center; gap: 3px; }
+.inv-legend dd { margin: 0; }
+.inv-legend .rc-pip { width: 12px; height: 12px; }
+.inv-legend .rc-lives > i::after { background: var(--rc-paper); }
+.inv-seal { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: var(--rc-teal); box-shadow: 0 0 0 2px var(--rc-ink); }
+.inv-seal--none { background: var(--rc-paper-shade); box-shadow: inset 0 0 0 2px rgba(35, 27, 42, .45); outline: 1px dashed rgba(35, 27, 42, .6); outline-offset: -1px; }
+.inv-lbadge { display: inline-grid; place-items: center; width: 18px; height: 18px; font: 800 12px/1 var(--rc-font-display); color: var(--rc-ink); background: var(--rc-teal); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.inv-kitcol { grid-area: kit; padding-top: 6px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.inv-risk { --rc-pad: 12px 18px; display: grid; gap: 6px; flex: none; }
+.inv-risk__main { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.inv-risk__num { font-size: 44px; line-height: .95; color: var(--rc-brass); text-shadow: 0 3px 0 var(--rc-ink); }
+.inv-risk__d { font-size: 20px; }
+.inv-risk__split { display: flex; flex-wrap: wrap; gap: 2px 16px; font: 500 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-text-dim); }
+.inv-risk__split b { color: var(--rc-text); font-weight: 700; }
+.inv-risk__warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; font: 600 var(--rc-fs-s)/1.35 var(--rc-font-cond); color: var(--rc-coral-hi); }
+.inv-risk__warn .inv-ico { width: 18px; height: 18px; color: var(--rc-coral); }
+.inv-kit { flex: 0 1 auto; }
+.inv-dock { grid-area: dock; align-self: end; justify-self: end; width: min(100%, 470px); max-height: 100%; overflow: auto; scrollbar-width: thin; }
+
+/* ---------- Ledger (detail + compare) ---------- */
+.inv-detail { position: absolute; z-index: 20; width: min(350px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; pointer-events: none; }
+.inv-detail.is-pinned, .inv-detail--sheet { pointer-events: auto; }
+.inv-detail--sheet { left: auto !important; right: 10px; top: 10px !important; bottom: 10px; width: min(440px, 58%); z-index: 40; }
+.rc-ledger .rc-ledger__head { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
+.rc-ledger .rc-ledger__stamp { width: 66px; height: 76px; }
+.inv-lhead { display: grid; gap: 4px; min-width: 0; }
+.inv-tierline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.inv-tierchip { --rc-fill: var(--rc-tc); color: var(--rc-ink); height: 24px; font-size: 12px; }
+.inv-tierchip .rc-pip { width: 12px; height: 12px; }
+.inv-tierchip .rc-pip::after { background: var(--rc-paper-hi); }
+.inv-llives { display: inline-flex; align-items: center; gap: 6px; font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .06em; text-transform: uppercase; color: var(--rc-on-paper-dim); }
+.inv-llives .rc-lives > i { width: 10px; height: 10px; }
+.inv-llives .rc-lives > i::after { background: var(--rc-paper-teal); }
+.inv-llives .rc-lives > i.is-spent::after { background: var(--rc-paper); }
+.inv-llives.is-last { color: var(--rc-paper-coral); }
+.inv-llives.is-last .rc-lives > i:not(.is-spent)::after { background: var(--rc-paper-coral); }
+.inv-ltags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.inv-lwarn { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; font: 700 var(--rc-fs-s)/1.35 var(--rc-font-ui); }
+.inv-lwarn .inv-ico { width: 18px; height: 18px; }
+.inv-stats { width: 100%; border-collapse: collapse; font: 600 var(--rc-fs-m)/1.25 var(--rc-font-ui); font-variant-numeric: tabular-nums; }
+.inv-stats th, .inv-stats td { padding: 4px 8px 4px 0; text-align: right; }
+.inv-stats th[scope="row"] { text-align: left; font: 700 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-on-paper-dim); }
+.inv-stats thead th { font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--rc-on-paper-dim); border-bottom: 2px solid rgba(35, 27, 42, .18); }
+.inv-stats tbody tr + tr { border-top: 1px solid rgba(35, 27, 42, .1); }
+.inv-stats td:last-child { width: 64px; font-weight: 800; }
+.inv-eq { color: var(--rc-on-paper-dim); }
+.inv-vs { margin: 6px 0 0; font: 500 var(--rc-fs-s)/1.35 var(--rc-font-cond); color: var(--rc-on-paper-dim); }
+.inv-perks { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font: 500 var(--rc-fs-s)/1.4 var(--rc-font-ui); }
+.inv-perks li { padding-left: 16px; position: relative; }
+.inv-perks li::before { content: ""; position: absolute; left: 0; top: .45em; width: 8px; height: 8px; background: var(--rc-paper-teal); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.inv-use { margin-top: 8px; font-size: var(--rc-fs-s); }
+.inv-rule { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; font: 700 var(--rc-fs-s)/1.35 var(--rc-font-ui); color: var(--rc-on-paper); }
+.inv-rule .inv-ico { width: 18px; height: 18px; color: var(--rc-paper-teal); margin-top: 1px; }
+.inv-lfacts dd b { font-weight: 700; }
+.inv-lacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.inv-x .inv-ico { width: 18px; height: 18px; }
+
+/* ---------- Refusal pin + toast ---------- */
+.inv-pin { position: absolute; z-index: 30; width: max-content; max-width: min(380px, calc(100% - 16px)); pointer-events: none; }
+.inv-pin .rc-toast { max-width: none; }
+.inv-pin__arrow { position: absolute; width: 14px; height: 20px; background: var(--rc-coral); clip-path: polygon(0 0, 100% 50%, 0 100%); filter: drop-shadow(0 0 0 var(--rc-ink)); }
+.inv-pin[data-side="right"] .inv-pin__arrow { left: calc(100% - 1px); top: calc(var(--ay) - 10px); }
+.inv-pin[data-side="top"] .inv-pin__arrow { top: -16px; left: calc(var(--ax) - 7px); transform: rotate(-90deg); }
+.inv-pin[data-side="bottom"] .inv-pin__arrow { bottom: -16px; left: calc(var(--ax) - 7px); transform: rotate(90deg); }
+.rc-tile.is-refused { --rc-lw: 3px; filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 10px rgba(255, 116, 92, .7)); }
+.inv-toast { position: absolute; z-index: 35; left: 50%; bottom: 72px; transform: translateX(-50%); width: max-content; max-width: min(520px, calc(100% - 24px)); }
+.inv-toast .rc-toast { max-width: none; grid-template-columns: auto minmax(0, 1fr) auto; }
+.inv-undo { grid-row: span 2; }
+
+/* ---------- Presenter rail (not game UI) ---------- */
+.inv-proto { position: fixed; top: 2px; right: 2px; z-index: 200; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: calc(100vw - 8px); font: 12px/1 ui-monospace, Menlo, Consolas, monospace; }
+.inv-proto.is-open { background: #18181c; border: 1px dashed #6b6b75; padding: 4px; }
+.inv-proto button, .inv-proto a { font: inherit; color: #e6e6ea; background: #2b2b31; border: 1px solid #45454e; min-height: 22px; padding: 0 8px; display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
+.inv-proto__chip { opacity: .7; }
+body:has([data-journey="C"]) .inv-proto { top: auto; bottom: 2px; }   /* keep the hub top nav's Friends button clear */
+.inv-proto button[aria-pressed="true"] { background: #e6e6ea; color: #16161a; }
+
+/* ============================================================
+   Compact desktop (1280×720 and other short screens): satchel sections become tabs
+   ============================================================ */
+@container inv (max-height: 820px) {
+  .inv-raid, .inv-hub { gap: 10px 24px; }
+  /* raid: a bottom band holds the prompts left/right and the kit bar replica centred between them */
+  .inv-raid { grid-template-rows: minmax(0, 1fr) 62px; }
+  .inv-raid .inv-prompts { align-self: end; }
+  .inv-prompts .rc-prompt { font-size: 19px; }
+  .inv-hudbar { --kb-ab: 40px; --kb-ult: 46px; --kb-belt: 38px; --kb-gap: 5px; bottom: 6px; gap: 8px; }
+  .inv-kitbar { gap: 14px; padding: 6px 10px 12px; }
+  .inv-kb__cell > .rc-key { bottom: -10px; }
+  .inv-action { width: 330px; padding: 5px 12px 7px 16px; gap: 3px 8px; }
+  .inv-action .rc-action__icon { width: 26px; height: 26px; }
+  .inv-action .rc-action__label { font-size: 16px; }
+  .inv-action .rc-action__time { font-size: 17px; }
+  .inv-action .rc-action__track { height: 10px; }
+  .rc-banner { --rc-banner-h: 56px; --rc-banner-break: 36px; padding: 5px 54px 14px 28px; }
+  .rc-banner__title { font-size: 28px; }
+  .inv-guard__acts { gap: 6px; }
+  .inv-guard__acts .rc-btn { font-size: 15px; padding: 4px 9px; }
+  .inv-row { min-height: 62px; }
+  .inv-rowtile { --rc-size: 50px; }
+  .inv-takeall { min-height: 54px; }
+  .inv-takeall .rc-btn__stack { font-size: 24px; }
+  .inv-sattabs { display: flex; }
+  .inv-pane:not(.is-active) { display: none; }
+  /* 1280×720: Gear and Belt & pocket share one tab, Pack gets the other */
+  .inv-raid .inv-sat[data-tab="gear"] .inv-pane--belt, .inv-raid .inv-sat[data-tab="belt"] .inv-pane--gear { display: block; }
+  .inv-raid .inv-sattabs [data-tab="belt"] { display: none; }
+  .inv-raid .inv-sattabs [data-tab="gear"] .inv-t1 { display: none; }
+  .inv-raid .inv-sattabs [data-tab="gear"] .inv-t2 { display: inline; }
+  .inv-raid .inv-sat[data-tab="belt"] .inv-sattabs [data-tab="gear"] { --rc-fill: linear-gradient(180deg, var(--rc-paper-hi), var(--rc-paper)); color: var(--rc-on-paper); }
+  .inv-worn .rc-tile { --rc-size: 64px; }
+  .inv-worn { gap: 8px 10px; --inv-cell: 64px; }
+  .inv-slotrow .rc-tile { --rc-size: 58px; }
+  .inv-sat__body { gap: 12px; }
+  .inv-dropzone { display: none; }
+  .inv-sat { --rc-pad: 14px 18px; gap: 10px; }
+  .inv-hub { grid-template-columns: minmax(0, 450px) minmax(0, 410px) minmax(300px, 1fr); }
+  .inv-vaultgrid { --rc-tile: 64px; gap: 14px 10px; }
+  .inv-risk__num { font-size: 36px; }
+  .inv-risk__split { display: none; }
+  .rc-ledger { --rc-pad: 16px 20px; }
+  .rc-ledger .rc-ledger__stamp { width: 56px; height: 64px; }
+  .rc-ledger__title { font-size: 24px; }
+  .rc-ledger__flavour { font-size: 15px; }
+  .inv-stats { font-size: 15px; }
+}
+@container inv (max-width: 1400px) {
+  .inv-topnav { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+  .inv-topnav .rc-topnav__tabs { justify-self: center; }
+  .inv-topnav .rc-tab--nav { font-size: 16px; padding: 4px 11px 8px; }
+  .inv-topnav .rc-topnav__where { display: none; }
+  .inv-topnav .rc-topnav__end { gap: 6px; }
+  .inv-vaulttabs { flex-wrap: nowrap; gap: 4px; }
+  .inv-vaulttabs .rc-tab { padding: 4px 8px 6px; font-size: 14px; min-width: 0; gap: 5px; }
+  .inv-legend > div:nth-child(5) { display: none; }
+  .inv-plates .rc-num { font-size: 22px; }
+}
+
+/* ============================================================
+   Touch landscape 844×390 (and any very short screen)
+   ============================================================ */
+@container inv (max-height: 560px) {
+  .rc-banner { --rc-banner-h: 38px; --rc-banner-break: 24px; padding: 3px 34px 6px 20px; margin-right: 44px; }
+  .rc-banner__title { font-size: 22px; }
+  .rc-banner__sub { display: none; }
+  .rc-banner__shards { right: -48px; transform: scale(.6); transform-origin: left center; }
+  .inv-worldmark { display: none; }
+  .inv-raid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "coffer sat" "prompts prompts"; gap: 6px 12px; padding: 8px 10px 4px; }
+  /* touch: the window is full height, so no kit bar replica; the search action bar sits in the footer gap */
+  .inv-kitbar { display: none; }
+  .inv-hudbar { bottom: 4px; z-index: 3; }
+  .inv-action { width: 250px; padding: 3px 10px 5px 14px; }
+  .inv-action .rc-action__icon { width: 22px; height: 22px; }
+  .inv-action .rc-action__label { font-size: 14px; }
+  .inv-action .rc-action__what { display: none; }
+  .inv-action .rc-action__time { font-size: 15px; }
+  .inv-action .rc-action__track { height: 8px; }
+  .inv-raid--pack { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); grid-template-areas: "banner sat" ". sat" "prompts prompts"; }
+  .inv-threat { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 4px 10px; font-size: 12px; z-index: 3; }
+  .inv-raid:not(.inv-raid--pack) .inv-threat { top: auto; bottom: 6px; left: 23%; }
+  .inv-raid:not(.inv-raid--pack) .inv-threat__where { display: none; }
+  .inv-raid--pack .inv-threat { position: static; transform: none; grid-area: auto; grid-row: 2; grid-column: 1; align-self: start; justify-self: start; }
+  .inv-threat b { font-size: 14px; }
+  .inv-coffer, .inv-coffer__body { gap: 5px; }
+  .inv-status { font-size: 14px; gap: 8px; }
+  .inv-status__aside { font-size: 12px; }
+  .inv-status__aside .rc-num { font-size: 16px; }
+  .inv-sting { padding: 4px 12px 5px 8px; gap: 6px; }
+  .inv-sting b { font-size: 15px; }
+  .inv-list { padding: 2px 10px 4px 18px; gap: 5px; }
+  .rc-list--rail::before { left: 4px; }
+  .inv-row { min-height: 50px; padding: 3px 18px 3px 4px; gap: 8px; }
+  .inv-rowtile { --rc-size: 42px; }
+  .inv-row .rc-row__title { font-size: 16px; }
+  .inv-row .rc-row__meta { font-size: 12px; }
+  .inv-row .rc-tiername { font-size: 12px; }
+  .inv-row__v { font-size: 15px; }
+  .inv-row__w { font-size: 12px; }
+  .inv-takeall { min-height: 44px; margin-right: 12px; }
+  .inv-takeall .rc-btn__stack { font-size: 20px; gap: 1px; }
+  .inv-takeall .inv-btnkey { display: none; }
+  .inv-guard { --rc-pad: 8px 10px; gap: 4px; margin-right: 12px; }
+  .inv-guard__t { font-size: 15px; }
+  .inv-guard__d { font-size: 12px; }
+  .inv-sat { --rc-pad: 8px 10px; gap: 6px; }
+  .inv-sat__head .rc-medallion { --rc-size: 34px; }
+  .inv-sat__who .rc-title { font-size: 18px; }
+  .inv-sat__who .rc-label { display: none; }
+  .inv-close { min-height: var(--rc-hit); }
+  .inv-close .rc-key { display: none; }
+  .inv-carry { gap: 2px; }
+  .inv-carry .rc-bar { --rc-bar-h: 12px; }
+  .inv-carry__num .rc-num { font-size: 17px; }
+  .inv-band { font-size: 12px; }
+  .inv-ticklabels { display: none; }
+  .inv-sattabs .rc-tab { font-size: 13px; padding: 2px 6px 4px; min-width: 0; }
+  .inv-raid .inv-sattabs [data-tab="belt"] { display: inline-flex; }
+  .inv-raid .inv-sattabs [data-tab="gear"] .inv-t1 { display: inline; }
+  .inv-raid .inv-sattabs [data-tab="gear"] .inv-t2 { display: none; }
+  .inv-raid .inv-sat[data-tab="gear"] .inv-pane--belt, .inv-raid .inv-sat[data-tab="belt"] .inv-pane--gear { display: none; }
+  .inv-raid .inv-sat[data-tab="belt"] .inv-sattabs [data-tab="gear"] { --rc-fill: linear-gradient(180deg, #232b40, #141824); color: var(--rc-text-dim); }
+  .inv-worn .rc-tile { --rc-size: 48px; }
+  .inv-sat__body { gap: 6px; padding-top: 8px; margin-top: -6px; }
+  .inv-sec { margin-bottom: 4px; }
+  .inv-worn .rc-tile, .inv-slotrow .rc-tile { --rc-size: 48px; }
+  .inv-worn, .inv-slotrow { gap: 6px 8px; --inv-cell: 48px; }
+  .inv-beltsafe { gap: 6px 14px; flex-wrap: nowrap; }
+  .inv-c-long { display: none; }
+  .inv-slotrow { gap: 6px; }
+  .rc-tilecell { gap: 2px; }
+  .inv-note { font-size: 12px; margin-top: 4px; }
+  .inv-pack { grid-template-columns: repeat(auto-fill, 46px); gap: 6px; }
+  .inv-pack .rc-tile { --rc-size: 46px; }
+  .inv-dropzone { display: none; }
+  .rc-tile > .rc-pip { top: 3px; left: 3px; }
+  .rc-tile__seal { width: 11px; height: 11px; top: 3px; right: 3px; }
+  .rc-tile .rc-lives > i { width: 6px; height: 6px; }
+  .rc-tile__count { font-size: 13px; }
+  .inv-badges .rc-tile__badge { min-width: 18px; height: 18px; font-size: 12px; }
+  .inv-prompts { gap: 4px 12px; }
+  .inv-prompts .rc-prompts__group { gap: 2px 10px; }
+  .inv-prompts .rc-prompt { font-size: 17px; min-height: var(--rc-hit); }
+  .inv-prompts .rc-key, .inv-prompts .inv-keys { display: none; }
+  .inv-prompts [data-act="quick"] { display: none; }
+  .inv-toast { bottom: 52px; }
+  .inv-pin { max-width: min(320px, calc(100% - 16px)); }
+  .rc-toast__title { font-size: 16px; }
+  .rc-toast__text { font-size: 12px; }
+
+  .inv-hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "nav nav" "vault kit" "prompts prompts"; gap: 6px 12px; padding: 0 10px 4px; --inv-padx: 10px; }
+  /* compact top tab row: emblem, the seven tabs, level + gold; the current tab names the screen (banner row dropped) */
+  .inv-topnav { min-height: 46px; gap: 8px; padding: 0 8px; margin-bottom: 2px; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .inv-topnav .rc-topnav__name, .inv-topnav .rc-topnav__where, .inv-nav-off, .inv-callsign, .inv-friends { display: none; }
+  .inv-topnav .rc-topnav__brand img { width: 28px; height: 28px; }
+  .inv-topnav .rc-topnav__tabs { gap: 2px; padding-top: 2px; justify-self: center; }
+  .inv-topnav .rc-tab--nav { min-height: var(--rc-hit); font-size: 13px; padding: 2px 7px 6px; --rc-c3: 6px; --rc-c4: 6px; }
+  .inv-topnav .inv-nav__full { display: none; } .inv-topnav .inv-nav__short { display: inline; }
+  .inv-navgold { padding: 2px 8px; gap: 5px; }
+  .inv-navgold .rc-coin { width: 18px; height: 18px; }
+  .inv-navgold .rc-num { font-size: 16px; }
+  .inv-hubhead { display: none; }
+  .inv-plates { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 3; }
+  .inv-dock { display: none; }
+  .inv-hub .inv-sat__head { display: none; }
+  .inv-plates { gap: 6px; }
+  .inv-plates .rc-plate { padding: 4px 10px; gap: 6px; }
+  .inv-plates .rc-label { display: none; }
+  .inv-plates .rc-num { font-size: 17px; }
+  .inv-plates .rc-coin { width: 20px; height: 20px; }
+  .inv-vault { gap: 4px; }
+  .inv-vaulttabs { flex-wrap: nowrap; gap: 3px; }
+  .inv-vaulttabs .rc-tab { flex: 1 1 auto; min-width: 0; padding: 2px 5px 4px; font-size: 13px; gap: 3px; }
+  .inv-vaultgrid { --rc-tile: 48px; gap: 12px 8px; padding: 12px 4px 4px 2px; }
+  .inv-legend { display: none; }
+  .inv-risk { --rc-pad: 5px 12px; gap: 0; }
+  .inv-risk__main { gap: 8px; }
+  .inv-risk__num { font-size: 22px; }
+  .inv-risk__d { font-size: 14px; }
+  .inv-risk__warn { font-size: 12px; }
+  .inv-kitcol { gap: 6px; }
+  .inv-detail--sheet { width: min(420px, 62%); top: 6px !important; bottom: 6px; right: 6px; }
+  .inv-detail--sheet .rc-ledger__flavour { display: none; }
+  .inv-detail--sheet .inv-stats { font-size: 13px; }
+  .inv-detail--sheet .inv-perks, .inv-detail--sheet .inv-use { font-size: 13px; }
+}
+
+/* ============================================================
+   Raid density (decided): journeys A/B only (.rc-raid is set on #stage when not in the Vault & Kit hub).
+   Sizes per container band so desktop, 1280×720 and touch never leak into each other.
+   ============================================================ */
+.rc-raid .inv-kitbar { background: linear-gradient(180deg, rgba(8, 9, 14, 0), rgba(8, 9, 14, .32)); }
+.rc-raid .inv-sat { --rc-raid-a: .64; }        /* the satchel holds the most small text: a touch more body than other chrome */
+.rc-raid .inv-sat__head .rc-medallion { --rc-size: 40px; }
+@container inv (min-height: 821px) {
+  .rc-raid .inv-raid { grid-template-columns: minmax(0, clamp(320px, 21vw, 410px)) minmax(0, 1fr) minmax(0, clamp(380px, 25vw, 490px)); gap: 10px 26px; padding: 18px 30px 10px; }
+  .rc-raid .inv-raid--pack { grid-template-columns: minmax(0, 1fr) minmax(0, clamp(400px, 28vw, 540px)); }
+  .rc-raid .inv-banner { --rc-banner-h: 52px; --rc-banner-break: 36px; }
+  .rc-raid .inv-banner .rc-banner__title { font-size: 32px; }
+  .rc-raid .inv-status { font-size: 15px; }
+  .rc-raid .inv-status__aside .rc-num { font-size: 17px; }
+  .rc-raid .inv-sting { padding: 5px 15px 6px 10px; }
+  .rc-raid .inv-sting b { font-size: 17px; }
+  .rc-raid .inv-list { padding: 3px 12px 6px 20px; }
+  .rc-raid .inv-list.rc-list { gap: 6px; }
+  .rc-raid .inv-row { min-height: 60px; gap: 11px; padding: 4px 20px 4px 5px; }
+  .rc-raid .inv-rowtile { --rc-size: 48px; }
+  .rc-raid .inv-row .rc-row__title { font-size: 19px; }
+  .rc-raid .inv-row__v { font-size: 17px; }
+  .rc-raid .inv-takeall { min-height: 52px; margin-right: 14px; }
+  .rc-raid .inv-takeall .rc-btn__stack { font-size: 23px; }
+  .rc-raid .inv-threat { padding: 5px 12px; }
+  .rc-raid .inv-satcol { gap: 10px; }
+  .rc-raid .inv-sat { --rc-pad: 12px 16px; gap: 9px; }
+  .rc-raid .inv-sat__who .rc-title { font-size: 20px; }
+  .rc-raid .inv-carry__num .rc-num { font-size: 19px; }
+  .rc-raid .inv-sat__body { gap: 12px; }
+  .rc-raid .inv-worn { gap: 8px 10px; --inv-cell: 58px; }
+  .rc-raid .inv-worn .rc-tile { --rc-size: 58px; }
+  .rc-raid .inv-slotrow { gap: 8px; }
+  .rc-raid .inv-slotrow .rc-tile { --rc-size: 56px; }
+  .rc-raid .inv-beltsafe { gap: 10px 24px; }
+  .rc-raid .inv-pack { grid-template-columns: repeat(auto-fill, 41px); gap: 8px 4px; }
+  .rc-raid .inv-pack .rc-tile { --rc-size: 41px; }
+  .rc-raid .inv-dropzone { min-height: 36px; padding: 4px 10px; }
+  .rc-raid .inv-prompts .rc-prompt { font-size: 18px; min-height: 34px; gap: 7px; }
+  .rc-raid .inv-prompts .rc-key { min-width: 26px; height: 26px; padding: 0 6px; font-size: 12px; }
+  .rc-raid .inv-hudbar { --kb-ab: 48px; --kb-ult: 56px; --kb-belt: 43px; --kb-gap: 8px; bottom: 16px; gap: 10px; }
+  .rc-raid .inv-kitbar { padding: 8px 14px 13px; }
+  .rc-raid .inv-action { width: 360px; padding: 6px 13px 8px 16px; gap: 3px 10px; }
+  .rc-raid .inv-action .rc-action__icon { width: 29px; height: 29px; }
+  .rc-raid .inv-action .rc-action__label { font-size: 17px; }
+  .rc-raid .inv-action .rc-action__time { font-size: 18px; }
+  .rc-raid .inv-action .rc-action__track { height: 10px; }
+  .rc-raid .inv-detail { width: min(300px, calc(100% - 24px)); --rc-pad: 16px 18px; }
+  .rc-raid .inv-detail .rc-ledger__title { font-size: 24px; }
+  .rc-raid .inv-toast { bottom: 60px; }
+}
+@container inv (min-height: 561px) and (max-height: 820px) {
+  .rc-raid .inv-raid { grid-template-columns: minmax(0, clamp(336px, 21vw, 410px)) minmax(0, 1fr) minmax(0, clamp(386px, 25vw, 490px)); grid-template-rows: minmax(0, 1fr) 54px; }
+  .rc-raid .inv-raid--pack { grid-template-columns: minmax(0, 1fr) minmax(0, clamp(400px, 28vw, 540px)); grid-template-rows: auto minmax(0, 1fr) 54px; }
+  .rc-raid .inv-sting { padding: 4px 13px 5px 9px; gap: 8px; }
+  .rc-raid .inv-sting b { font-size: 15px; }
+  .rc-raid .inv-row .rc-row__meta { font-size: 13px; }
+  .rc-raid .inv-list { padding: 3px 10px 6px 20px; }
+  .rc-raid .inv-banner { --rc-banner-h: 48px; --rc-banner-break: 30px; padding: 4px 46px 11px 24px; }
+  .rc-raid .inv-banner .rc-banner__title { font-size: 24px; }
+  .rc-raid .inv-row { min-height: 54px; gap: 11px; padding: 4px 20px 4px 5px; }
+  .rc-raid .inv-rowtile { --rc-size: 42px; }
+  .rc-raid .inv-row .rc-row__title { font-size: 17px; }
+  .rc-raid .inv-row__v { font-size: 17px; }
+  .rc-raid .inv-takeall { min-height: 46px; }
+  .rc-raid .inv-takeall .rc-btn__stack { font-size: 20px; }
+  .rc-raid .inv-sat { --rc-pad: 12px 15px; gap: 8px; }
+  .rc-raid .inv-sat__who .rc-title { font-size: 20px; }
+  .rc-raid .inv-worn { --inv-cell: 54px; }
+  .rc-raid .inv-worn .rc-tile { --rc-size: 54px; }
+  .rc-raid .inv-slotrow .rc-tile { --rc-size: 50px; }
+  .rc-raid .inv-pack { grid-template-columns: repeat(auto-fill, 41px); gap: 8px 4px; }
+  .rc-raid .inv-pack .rc-tile { --rc-size: 41px; }
+  .rc-raid .inv-prompts .rc-prompt { font-size: 16px; min-height: 32px; }
+  .rc-raid .inv-prompts .rc-key { min-width: 24px; height: 24px; padding: 0 5px; font-size: 12px; }
+  .rc-raid .inv-hudbar { --kb-ab: 34px; --kb-ult: 40px; --kb-belt: 32px; --kb-gap: 4px; }
+  .rc-raid .inv-action { width: 290px; }
+  .rc-raid .inv-detail { width: min(300px, calc(100% - 24px)); --rc-pad: 14px 17px; }
+  .rc-raid .inv-detail .rc-ledger__title { font-size: 21px; }
+}
+@container inv (max-height: 560px) {
+  /* touch: rows, tiles, tabs and buttons keep their >= 44 px; only padding and non-interactive chrome shrink (~10 %) */
+  .rc-raid .inv-raid { gap: 5px 10px; padding: 7px 9px 4px; }
+  .rc-raid .inv-banner { --rc-banner-h: 34px; --rc-banner-break: 22px; }
+  .rc-raid .inv-banner .rc-banner__title { font-size: 20px; }
+  .rc-raid .inv-status { font-size: 13px; }
+  .rc-raid .inv-sat { --rc-pad: 7px 9px; gap: 5px; }
+  .rc-raid .inv-sat__head .rc-medallion { --rc-size: 30px; }
+  .rc-raid .inv-sat__who .rc-title { font-size: 16px; }
+  .rc-raid .inv-list { padding: 2px 9px 4px 16px; }
+  .rc-raid .inv-action { width: 226px; }
+  .rc-raid .inv-threat { padding: 3px 9px; }
+}
+
+@media (max-width: 900px), (max-height: 560px) { .inv-proto:not(.is-open) { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .inv-reveal, .rc-row.inv-reveal, .inv-reveal--rare .inv-rowtile, .rc-tile.inv-reveal--rare, .inv-burst, .inv-sting, .inv-worldmark .rc-ring.is-sting, .inv-action.is-sting { animation: none; }
+  .inv-carry .rc-bar__ghost { transition: none; }
+}

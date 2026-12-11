@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · In-raid HUD · Riftcut Ledger · design 2</title>
+<meta name="description" content="Riftide in-raid HUD in the Riftcut Ledger direction (UI round 3, design 2): deploy, fight and recover, squad crisis, extraction and death recap, with every action in progress in an action bar above the kit over real in-engine frames at 1920×1080, 1280×720 and 844×390 touch.">
+<link rel="icon" href="../../assets/emblem.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&family=Spectral:ital@1&display=swap">
+<link rel="stylesheet" href="../shared/riftcut.css">
+<link rel="stylesheet" href="hud.css">
+</head>
+<body>
+
+<!-- Icon sprite: one stroked family, 24 px grid -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-skull" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="bevel"><path d="M12 3L19 7v6l-3 3v3H8v-3l-3-3V7z"/><path d="M8.5 10.5h2.5v2H8.5zM13 10.5h2.5v2H13z"/></g></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="bevel"><path d="M3 12h4l2-5 4 10 2-5h6"/></g></symbol>
+    <symbol id="i-regen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="bevel"><path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 8v8M8 12h8"/></g></symbol>
+    <symbol id="i-hex" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="bevel"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 7.5v4.8l3 1.9"/></g></symbol>
+    <symbol id="i-enemy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="bevel"><path d="M12 6l6 6-6 6-6-6z"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></g></symbol>
+    <symbol id="i-loot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="bevel"><path d="M4 10h16v9H4z"/><path d="M4 10l2-4h12l2 4M12 10v4"/></g></symbol>
+    <symbol id="i-go" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="bevel"><path d="M6 21V4h11l-2.5 4L17 12H6"/></g></symbol>
+    <symbol id="i-danger" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="bevel"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17v1"/></g></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="bevel"><path d="M12 3l8 9-8 9-8-9z"/><path d="M12 8.5v7M8.5 12h7"/></g></symbol>
+    <symbol id="i-giveup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="bevel"><path d="M12 3l8 9-8 9-8-9z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></g></symbol>
+    <symbol id="i-pack" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="bevel"><path d="M6 8h12l1 12H5z"/><path d="M9 8V5h6v3M9 13h6"/></g></symbol>
+    <symbol id="i-ping" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="bevel"><path d="M12 21l-6-9 2-6h8l2 6z"/><path d="M12 8v4"/></g></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="bevel"><path d="M4 10v4h3l4 4V6l-4 4z"/><path d="M15 9l1.5 3-1.5 3M18 6.5l2.5 5.5-2.5 5.5"/></g></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="bevel"><path d="M12 3l9 9-9 9-9-9z"/><path d="M8 8l8 8"/></g></symbol>
+    <symbol id="i-fold" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="bevel"><path d="M6 9l6 6 6-6"/></g></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M2 4l20 8-20 8 5-8z" fill="currentColor" stroke="#0c0a12" stroke-width="2.2" stroke-linejoin="bevel"/></symbol>
+  </defs>
+</svg>
+
+<!-- Presenter bar: prototype chrome, not game UI -->
+<header class="pr" id="pr" aria-label="Prototype controls">
+  <div class="pr__top">
+    <a class="pbtn" href="../index.html">← Launcher</a>
+    <span class="pr__name">Riftide · In-raid HUD · <b>Riftcut Ledger · design 2</b></span>
+    <nav class="pr__rail" id="rail" aria-label="Journey steps"></nav>
+    <div class="pr__ctrl">
+      <button class="pbtn" type="button" id="prev" aria-label="Previous step">← Prev</button>
+      <button class="pbtn" type="button" id="replay">Replay</button>
+      <button class="pbtn" type="button" id="next" aria-label="Next step">Next →</button>
+      <div class="pr__seg" role="group" aria-label="Viewport">
+        <button class="pbtn" type="button" data-vp="desktop" aria-pressed="true">1920×1080</button>
+        <button class="pbtn" type="button" data-vp="small" aria-pressed="false">1280×720</button>
+        <button class="pbtn" type="button" data-vp="touch" aria-pressed="false">844×390 touch</button>
+      </div>
+      <div class="pr__seg" role="group" aria-label="Map frame">
+        <button class="pbtn" type="button" data-map="sunken" aria-pressed="true">Sunken Vault</button>
+        <button class="pbtn" type="button" data-map="citadel" aria-pressed="false">Citadel Grounds</button>
+      </div>
+      <a class="pbtn" href="../inventory/index.html?from=hud&amp;view=pack">Satchel (I / Tab)</a>
+    </div>
+  </div>
+  <p class="pr__caption" id="caption"></p>
+</header>
+
+<main class="viewport" id="viewport">
+  <div class="stage-wrap" id="stage-wrap">
+    <div class="stage rc-raid" id="stage" data-vp="desktop">
+
+      <!-- WorldFrame: the real in-engine frame, HUD hidden -->
+      <div class="world" id="world">
+        <img class="world__img" id="world-img" src="../../context/style/raid-clean-sunken_vault-1920.jpg" width="1920" height="1080" alt="In-engine frame of the raid, top-down: the player's lit room in the centre, dark rooms around it">
+      </div>
+      <div class="plates" id="plates" aria-hidden="true"></div>
+      <div class="markers" id="markers"></div>
+      <div class="edges" id="edges"></div>
+      <div class="hud-vignette" aria-hidden="true"></div>
+      <div class="hud-hitflash" aria-hidden="true"></div>
+
+      <div class="hud" id="hud">
+        <!-- Top-left: squad + folded brief -->
+        <div class="hud-tl">
+          <div class="hud-squad" aria-label="Squad">
+            <div class="hud-mate" data-mate="sera">
+              <span class="rc-medallion rc-medallion--ally"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Sera, Ranger, ally"></span>
+              <div class="hud-mate__body">
+                <div class="hud-mate__head"><span class="hud-mate__name">Sera</span><span class="hud-mate__class">Ranger</span><span data-mate-state></span></div>
+                <div class="rc-bar rc-bar--ally" style="--v:.78" data-mate-bar><i class="rc-bar__fill"></i></div>
+              </div>
+            </div>
+            <div class="hud-mate" data-mate="odile">
+              <span class="rc-medallion rc-medallion--ally"><img src="../../assets/heroes/wizard_portrait.webp" width="192" height="192" alt="Odile, Mage, ally"></span>
+              <div class="hud-mate__body">
+                <div class="hud-mate__head"><span class="hud-mate__name">Odile</span><span class="hud-mate__class">Mage</span><span data-mate-state></span></div>
+                <div class="rc-bar rc-bar--ally" style="--v:.52" data-mate-bar><i class="rc-bar__fill"></i></div>
+              </div>
+            </div>
+          </div>
+          <!-- BriefCard: folded field-ledger paper -->
+          <section class="rc-ledger hud-brief" id="brief" data-state="open" aria-label="First raid brief">
+            <button class="hud-brief__toggle" type="button" id="brief-toggle" aria-expanded="true" aria-controls="brief-list">
+              <span class="hud-brief__heading"><span class="rc-ledger__kicker">Field orders</span><span class="hud-brief__title">First raid brief</span></span>
+              <svg class="hud-brief__chev" aria-hidden="true"><use href="#i-fold"/></svg>
+            </button>
+            <ul class="hud-brief__list" id="brief-list"></ul>
+          </section>
+        </div>
+
+        <!-- Top-right: clock, minimap, feed (extraction progress lives in the action bar) -->
+        <div class="hud-tr">
+          <div class="rc-plate hud-clock">
+            <div class="hud-stat"><span class="hud-stat__label">Time left</span><span class="hud-stat__num"><svg aria-hidden="true"><use href="#i-hex"/></svg><span id="clock">12:41</span></span></div>
+            <div class="hud-stat hud-stat--haul"><span class="hud-stat__label">Haul</span><span class="hud-stat__num"><span class="rc-coin" aria-hidden="true"></span><span id="haul">500g</span></span></div>
+          </div>
+          <div class="hud-tbtns">
+            <a class="rc-btn rc-btn--icon" href="../inventory/index.html?from=hud&amp;view=pack" aria-label="Open satchel"><svg aria-hidden="true"><use href="#i-pack"/></svg></a>
+            <button class="rc-btn rc-btn--icon" type="button" id="touch-ping" aria-label="Ping"><svg aria-hidden="true"><use href="#i-ping"/></svg></button>
+          </div>
+          <div class="rc-panel rc-panel--solid hud-map" aria-label="Minimap: layout, squad and pings">
+            <div class="hud-map__head"><span id="map-name">Sunken Vault</span><span>N ▲</span></div>
+            <svg class="hud-map__svg" viewBox="0 0 200 200" role="img" aria-label="Minimap showing rooms, your squad and pings. Extraction is not marked.">
+              <rect width="200" height="200" fill="#0e111a"/>
+              <g fill="#2a3350" stroke="#0c0a12" stroke-width="3" stroke-linejoin="bevel">
+                <path d="M72 92h56v44H72z M24 74h40v48H24z M136 84h44v44h-44z M72 40h56v44H72z"/>
+                <path d="M64 104h8v12h-8z M128 104h8v12h-8z M94 84h12v8H94z" fill="#3a4568"/>
+              </g>
+              <g fill="none" stroke="#4b5875" stroke-width="2" stroke-dasharray="5 4">
+                <path d="M20 18h44v40H20z M140 20h40v44h-40z M68 150h64v32H68z"/>
+              </g>
+              <g id="mm-pings"></g>
+              <g stroke="#0c0a12" stroke-width="2.4" stroke-linejoin="bevel">
+                <path d="M88 108l5 3v6l-5 3-5-3v-6z" fill="#4ec28c"/>
+                <path d="M44 94l5 3v6l-5 3-5-3v-6z" fill="#4ec28c"/>
+                <path d="M100 103l8 17-8-4.5-8 4.5z" fill="#f3af65"/>
+              </g>
+            </svg>
+          </div>
+          <ul class="hud-feed" id="feed" aria-label="Kill feed" aria-live="polite"></ul>
+        </div>
+
+        <!-- Bottom-left: player frame -->
+        <div class="hud-bl">
+          <div class="hud-pframe">
+            <span class="rc-medallion rc-medallion--self"><img src="../../assets/heroes/sword_portrait.webp" width="192" height="192" alt="Swordmaster, you"></span>
+            <div class="hud-pframe__body">
+              <div class="hud-pframe__top">
+                <h2 class="hud-pframe__name">Swordmaster</h2>
+                <span class="rc-tag rc-tag--coral" id="crit" hidden><svg aria-hidden="true"><use href="#i-pulse"/></svg>Critical</span>
+                <span class="rc-tag rc-tag--emerald" id="regen" hidden><svg aria-hidden="true"><use href="#i-regen"/></svg><span id="regen-amt">+350</span> · <span id="regen-t">5.0 s</span></span>
+                <span class="hud-hpnum" id="hpnum">1000 / 1000</span>
+              </div>
+              <div class="rc-bar rc-bar--hp rc-bar--seg rc-bar--lg hud-hp" id="hpbar" style="--v:1;--g:0;--t:1" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="1000">
+                <i class="hud-bar__trail"></i><i class="rc-bar__ghost"></i><i class="rc-bar__fill"></i><i class="rc-bar__tick" style="--at:.35"></i>
+              </div>
+              <div class="rc-bar rc-bar--sm hud-stam" id="stambar" style="--v:1" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="rc-bar__fill"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-centre: action bar over kit + belt (+ touch-only controls) -->
+        <div class="hud-bc">
+          <!-- ActionBar (design 2): every action in progress, directly above the kit. Never centre screen. -->
+          <div class="rc-actions hud-actions" id="actions" aria-live="polite"></div>
+          <div class="hud-kit" id="kit" role="toolbar" aria-label="Abilities"></div>
+          <div class="hud-belt" id="belt" role="toolbar" aria-label="Tactical belt"></div>
+          <button class="rc-btn rc-btn--primary rc-btn--sm hud-touchact" type="button" id="touch-act" hidden>Search</button>
+          <div class="rc-cut hud-stick" id="stick" aria-hidden="true"><span class="hud-stick__knob" id="knob"></span></div>
+        </div>
+
+        <!-- Bottom-right: prompt hints -->
+        <div class="rc-prompts hud-br">
+          <button class="rc-prompt" type="button" id="hint-ping"><span class="rc-key">G</span>Ping</button>
+          <a class="rc-prompt" href="../inventory/index.html?from=hud&amp;view=pack"><span class="rc-key">Tab</span>Satchel</a>
+        </div>
+      </div>
+
+      <!-- PingWheel: faceted octagon, four choices -->
+      <div class="hud-wheel" id="pingwheel" hidden role="menu" aria-label="Ping wheel">
+        <svg class="hud-wheel__bg" viewBox="0 0 100 100" aria-hidden="true">
+          <g stroke="#0c0a12" stroke-width="1.4" stroke-linejoin="bevel">
+            <path d="M50 50L50 3 83 17z" fill="#28314a"/><path d="M50 50L83 17 97 50z" fill="#1c2336"/>
+            <path d="M50 50L97 50 83 83z" fill="#161b2a"/><path d="M50 50L83 83 50 97z" fill="#121624"/>
+            <path d="M50 50L50 97 17 83z" fill="#161b2a"/><path d="M50 50L17 83 3 50z" fill="#1c2336"/>
+            <path d="M50 50L3 50 17 17z" fill="#28314a"/><path d="M50 50L17 17 50 3z" fill="#313b58"/>
+          </g>
+          <polygon points="50,3 83,17 97,50 83,83 50,97 17,83 3,50 17,17" fill="none" stroke="#0c0a12" stroke-width="4" stroke-linejoin="bevel"/>
+          <polygon points="50,31 63,37 69,50 63,63 50,69 37,63 31,50 37,37" fill="#0e111a" stroke="#0c0a12" stroke-width="3" stroke-linejoin="bevel"/>
+        </svg>
+        <button class="rc-btn rc-btn--sm pw pw--n" type="button" role="menuitem" data-ping="enemy"><svg aria-hidden="true"><use href="#i-enemy"/></svg>Enemy</button>
+        <button class="rc-btn rc-btn--sm pw pw--e" type="button" role="menuitem" data-ping="loot"><svg aria-hidden="true"><use href="#i-loot"/></svg>Loot</button>
+        <button class="rc-btn rc-btn--sm pw pw--s" type="button" role="menuitem" data-ping="go"><svg aria-hidden="true"><use href="#i-go"/></svg>Go here</button>
+        <button class="rc-btn rc-btn--sm pw pw--w" type="button" role="menuitem" data-ping="danger"><svg aria-hidden="true"><use href="#i-danger"/></svg>Danger</button>
+        <span class="rc-key hud-wheel__hub">G</span>
+      </div>
+
+      <!-- DeployVeil: ≥90 % scrim, teal banner, field orders on paper -->
+      <section class="hud-veil" id="veil" hidden aria-labelledby="veil-title">
+        <img class="hud-veil__art" id="veil-art" src="../../assets/maps/sunken_vault.webp" width="768" height="432" alt="">
+        <div class="hud-veil__scrim"></div>
+        <div class="hud-veil__inner">
+          <div class="rc-banner rc-banner--teal hud-veil__banner" id="veil-banner">
+            <h1 class="rc-banner__title" id="veil-title">The Sunken Vault</h1>
+            <span class="rc-banner__sub">Trio with Sera and Odile · 12 raiders · <span class="hud-veil__count" aria-live="polite">dropping in <b id="veil-num">5</b> s</span></span>
+            <span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>
+          </div>
+          <article class="rc-ledger hud-orders" aria-label="First raid brief">
+            <div class="rc-ledger__head"><span class="rc-ledger__stamp"><img src="../../assets/emblem.webp" alt=""></span>
+              <div><div class="rc-ledger__kicker">Field orders · first raid</div><h2 class="rc-ledger__title">Read before the drop</h2></div></div>
+            <ol class="hud-orders__cols" id="veil-brief"></ol>
+          </article>
+          <button class="rc-btn rc-btn--primary rc-btn--lg" type="button" id="veil-skip"><span class="rc-key">Space</span>Drop now<span class="hud-veil__btnnum" id="veil-btnnum" aria-hidden="true">5</span></button>
+        </div>
+      </section>
+
+      <!-- OutcomeModal: Extracted -->
+      <section class="hud-modal hud-modal--out" id="outro" hidden role="dialog" aria-modal="true" aria-labelledby="out-title">
+        <div class="rc-panel rc-panel--solid hud-card">
+          <div class="rc-banner rc-banner--teal is-slam hud-card__banner">
+            <h2 class="rc-banner__title" id="out-title">Extracted</h2>
+            <span class="rc-banner__sub" id="out-kicker">Sunken Vault · 3 of 3 squad out · 11:02 left</span>
+            <span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>
+          </div>
+          <div class="hud-outstats">
+            <div class="rc-plate hud-outstat"><span class="hud-outstat__num">500g</span><span class="hud-outstat__cap">Haul banked</span></div>
+            <div class="rc-plate hud-outstat"><span class="hud-outstat__num">3:39</span><span class="hud-outstat__cap">Time in raid</span></div>
+            <div class="rc-plate hud-outstat"><span class="hud-outstat__num">2</span><span class="hud-outstat__cap">Squad kills</span></div>
+            <div class="rc-plate hud-outstat"><span class="hud-outstat__num">3/3</span><span class="hud-outstat__cap">Gear lives kept</span></div>
+          </div>
+          <h3 class="rc-eyebrow hud-card__h">Now tagged Extracted · can be listed on the Market</h3>
+          <ul class="hud-items" id="out-items"></ul>
+          <div class="rc-prompts hud-card__foot"><span></span><a class="rc-btn rc-btn--primary" id="out-continue" href="../lobby/index.html?step=settlement&amp;result=extracted"><span class="rc-key">Enter</span>Continue</a></div>
+        </div>
+      </section>
+
+      <!-- OutcomeModal: death recap -->
+      <section class="hud-modal hud-modal--fallen" id="recap" hidden role="dialog" aria-modal="true" aria-labelledby="recap-title">
+        <div class="rc-panel rc-panel--solid hud-card">
+          <div class="rc-banner rc-banner--coral is-slam hud-card__banner">
+            <h2 class="rc-banner__title" id="recap-title">Fallen</h2>
+            <span class="rc-banner__sub" id="recap-kicker">Sunken Vault · raid over at 11:48</span>
+            <span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>
+          </div>
+          <div class="hud-recap">
+            <section class="hud-recap__col" aria-labelledby="rk-h">
+              <h3 class="rc-eyebrow hud-card__h" id="rk-h">Brought down by</h3>
+              <div class="rc-panel rc-panel--danger hud-killer">
+                <span class="rc-medallion hud-medallion--enemy"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Kestrel, Ranger, rival"></span>
+                <div class="hud-killer__info"><span class="hud-killer__name">Kestrel</span><span class="hud-killer__meta">Ranger · rival trio</span><span class="hud-killer__meta" id="killer-blow">Last hit: <b>Piercing Arrow</b> from 22 m</span></div>
+              </div>
+              <h3 class="rc-eyebrow hud-card__h">Damage taken · last 14 s</h3>
+              <ul class="hud-dsrc" id="dsrc"></ul>
+            </section>
+            <section class="hud-recap__col" aria-labelledby="rl-h">
+              <h3 class="rc-eyebrow hud-card__h" id="rl-h">Lost · left on your body</h3>
+              <ul class="hud-items" id="recap-lost"></ul>
+              <h3 class="rc-eyebrow hud-card__h">Kept · Safe Pocket</h3>
+              <ul class="hud-items" id="recap-kept"></ul>
+            </section>
+          </div>
+          <div class="rc-prompts hud-card__foot"><span class="hud-card__note">Gear lives spent: 1 each on the weapon and the hauberk.</span><a class="rc-btn rc-btn--primary" id="recap-continue" href="../lobby/index.html?step=settlement&amp;result=fallen"><span class="rc-key">Enter</span>Continue</a></div>
+        </div>
+      </section>
+
+      <p class="sr" id="sr" aria-live="assertive"></p>
+    </div>
+  </div>
+</main>
+
+<script src="hud.data.js"></script>
+<script src="hud.js"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · Riftcut Ledger · Loot, Satchel, Vault &amp; Kit</title>
+<link rel="icon" href="../../assets/emblem.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&family=Spectral:ital@1&display=swap">
+<link rel="stylesheet" href="../shared/riftcut.css">
+<link rel="stylesheet" href="inventory.css">
+</head>
+<body>
+<a class="inv-skip" href="#app">Skip to inventory</a>
+
+<!-- Stage: one screen, three journeys (A coffer · B satchel · C Vault & Kit). Container queries size the layout. -->
+<div class="inv" id="stage" data-journey="A">
+  <!-- Scenery: the real in-engine raid frame, or the Sanctuary painting (un-blurred) -->
+  <div class="inv-scene inv-scene--raid" aria-hidden="true"><img id="raidFrame" src="../../context/style/raid-clean-chest-1920.jpg" alt=""></div>
+  <div class="inv-scene inv-scene--hub" aria-hidden="true"></div>
+  <div class="inv-veil" aria-hidden="true"></div>
+
+  <!-- Small world-space marker on the coffer (no centre-screen progress circle: progress lives in the action bar) -->
+  <div class="inv-worldmark" aria-hidden="true">
+    <div class="rc-ring rc-ring--search" id="worldRing" style="--rc-size:44px"></div>
+    <span class="rc-tag rc-tag--brass" id="worldRingLabel">Coffer</span>
+  </div>
+
+  <!-- Raid HUD under the screen: action bar (search progress) above a static, non-interactive kit bar replica -->
+  <div class="inv-hudbar" aria-hidden="true">
+    <div class="rc-action rc-action--search inv-action" id="searchAct" hidden>
+      <span class="rc-action__icon"><img src="../../assets/items/crate.webp" alt=""></span>
+      <span class="rc-action__label"><span id="searchActLabel">Searching</span><span class="rc-action__what">Warden's coffer</span></span>
+      <span class="rc-action__time" id="searchActTime">0/6</span>
+      <span class="rc-action__track"><span class="rc-action__fill"></span></span>
+    </div>
+    <div class="inv-kitbar" id="kitbar" inert></div>
+  </div>
+
+  <main class="inv-app" id="app" tabindex="-1"></main>
+
+  <!-- Ledger pane for detail + compare: floats beside the item in the raid, becomes a sheet on touch -->
+  <article class="rc-ledger inv-detail" id="detail" role="tooltip" hidden></article>
+  <div class="inv-pin" id="refusal" role="alert" hidden></div>
+  <div class="inv-toast" id="toast" role="status" hidden></div>
+</div>
+
+<!-- Presenter rail (not game UI). Toggle with the chip or the ` key. -->
+<aside class="inv-proto" id="proto" aria-label="Prototype controls"></aside>
+<div class="inv-sr" id="live" aria-live="polite"></div>
+
+<script src="inventory.data.js"></script>
+<script src="inventory.view.js"></script>
+<script src="inventory.js"></script>
+</body>
+</html>

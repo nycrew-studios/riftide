@@ -15,6 +15,11 @@
 
 ## Change Log
 
+### 2026-12-11 — World Premise: Ruptures, Raiders and No Guild (Section 6.3)
+- **Before:** §6.3 World Premise said only that the Riftide shattered reality into pocket ruins haunted by Rupture Revenants, with the Sanctuary on the fracture's rim. Why raiders dive, and who they are, was not stated. UI mock-ups had used a "guild" and "Guildhall" framing that the GDD never defined.
+- **After:** §6.3 adds that the world is ending: ruptures keep opening and spilling Revenants, and raiders dive to clear them, close or stabilise the ruptures, take relics and get out. Raiders are survivors, not a guild; the Sanctuary is a refuge and the Faction Contacts are independent. UI copy and quests never say "guild".
+- **Why:** Pablo, 2026-12-11, during the UI redesign (Riftcut design 2): the fiction should be the end of the world and the ruptures, not a guild. Putting it in the GDD keeps UI, quest and marketing copy consistent.
+
 ### 2026-12-11 — Downed Crawl Cost, Audible Revives, Execute Finisher & Heal-Over-Time Potions (Sections 3.3 & 4.1)
 - **Before:** The GDD only said that fatal damage in Trios puts a player into a revivable Downed state. Crawl cost, who can revive, revive audibility and finishing a downed player were not specified, and in practice a downed rival was finished with ordinary hits. Healing Potions were listed without a heal model, and in the build they restored `300 HP` in a single tick (two code paths, one with no animation).
 - **After:** §3.3 says that crawling drains the bleed-out faster, any standing raider may revive with a 5s stationary channel whose sound carries to enemies, and a downed rival can be executed with a short, committed finisher that can be interrupted. §4.1 makes Healing Potions heal over time: a short drink while walk-slowed (an interrupted drink keeps the potion), then `300 HP` over `5s`. Details, tunables and acceptance criteria are in SPEC-0001 and SPEC-0002.

@@ -6,7 +6,7 @@
 | Decided design | Riftcut Ledger, **design 2** with raid density: [`docs/ui-open-design/prototype/riftcut-d2/`](ui-open-design/prototype/riftcut-d2/index.html) |
 | Kit (source to port) | [`riftcut-d2/shared/riftcut.css`](ui-open-design/prototype/riftcut-d2/shared/riftcut.css) + [`KIT_NOTES.md`](ui-open-design/prototype/riftcut-d2/shared/KIT_NOTES.md) |
 | Direction | [`riftcut-d2/ART_DIRECTION.md`](ui-open-design/prototype/riftcut-d2/ART_DIRECTION.md) · history in [ui-open-design-exploration.md](ui-open-design-exploration.md) §6–§9 |
-| Specs | [0011](specs/0011-ui-tokens-and-rarity-language.md) tokens & kit · [0012](specs/0012-item-slot-component.md) ItemSlot · [0013](specs/0013-kit-bar-and-tactical-belt.md) kit bar & belt · [0014](specs/0014-deploy-veil-and-raid-brief.md) deploy veil · 0015–0018 to write (below) |
+| Specs | [0011](specs/0011-ui-tokens-and-rarity-language.md) tokens & kit · [0012](specs/0012-item-slot-component.md) ItemSlot · [0013](specs/0013-kit-bar-and-tactical-belt.md) kit bar & belt · [0014](specs/0014-deploy-veil-and-raid-brief.md) deploy veil · 0015–0018 (Draft) |
 
 ## 1. What was decided
 
@@ -49,7 +49,7 @@
   - search: `.scan-progress-fill` in the loot drawer
   - drink: since SPEC-0002 merged, `drinkProgress()` (`feedback/drinkFeedback.ts`) gives the 0.75 s commit as 0..1 and the snapshot carries `regenHp` / `regenTicks`; today they drive a radial fill on the belt slot and a ghost on the HP bar.
   - revive: since SPEC-0001 merged, `feedback/reviveRing.ts` draws a **world-space** ring under the pair for everyone in view. That stays (a world marker, not HUD); only the self-HUD "bleed ring" of SPEC-0001 §3.1 moves into the action bar.
-  - The data already exists in `RaidStatusInfo` (`heroRevivingProgress`, `heroBeingRevivedProgress`, `chargeProgress`) and `SeamInfo.channelProgress`.
+  - The data already exists in `RaidStatusInfo` (`heroRevivingProgress`, `heroBeingRevivedProgress`) and `SeamInfo` (`channelProgress`; portal charge from `chargeTicksLeft` / `chargeTicksTotal`). `RaidStatusInfo.chargeProgress` is the heavy-attack charge, not the portal.
 - **Refusals** go through one centre banner, `showBanner()` in `main.ts`. `EV.ITEM_REFUSED` has a single generic message.
 - **Belt mismatch:** the client has `CONSUMABLE_BELT_SIZE = 5`; the sim has `kBeltSlots = 4`.
 - **Art:** `docs/ui-open-design/prototype/assets` is byte-identical to `web/public/ui`, so the port needs **no new raster art**.
@@ -91,7 +91,7 @@
 | **2** | **ItemSlot + Vault & Kit:** one `createItemSlot()` (paper plate tile, tier band + shape pip, lives, Extracted seal, count) replacing `createItemTile`. Vault & Kit gets design 2's vault grid, kit column and docked ledger. | 0012 | `ui/inventoryGrid.ts`, `ui/itemTooltip.ts` → ledger, `ui/meta/inventoryTab.ts` | 0 | M |
 | **3** | **List + ledger screens:** Sanctuary stations (keystone), Merchants, Market, Contracts (from Dive), Class (mastery + GDD §6.1 unlock track + **skin picker**, moved from `skinsTab.ts`; **no passive tree on screen**), **Store** (GDD §8.2 Cosmetic Shop: buy skins; mastery and prestige skins never for sale), Settings restyle. | **0016** (new) | `sanctuaryTab.ts`, `merchantsTab.ts`, `marketTab.ts`, `settingsTab.ts`, `skinsTab.ts` → new `classTab.ts` + `storeTab.ts` | 1, 2 | M |
 | **4** | **Raid HUD:** split `hud.ts` (1545 lines) into frame, kit bar, top-right stats, feed and touch modules. Kit bar by role (LMB · RMB · Shift · Q · E · R) with control-scheme keycaps and a conic cooldown sweep. Cut the **belt to 4** (`CONSUMABLE_BELT_SIZE` → 4, matching `kBeltSlots`). Restyle the minimap and kill feed. Add **raid density** (`.rc-raid`, smaller sizes from design 2). | 0013 | `ui/hud.ts`, `sim/consumables.ts`, `ui/minimap.ts`, `ui/killFeed.ts`, `main.ts` render wiring | 0, 2 | L |
-| **5** | **Action bar + refusals:** `.rc-action` above the kit bar, driven by `RaidStatusInfo` (reviving, being revived, downed bleed-out, portal charge, seam channel), container scan, and drink (`drinkProgress()` for the commit, `regenHp`/`regenTicks` for the regen tag; SPEC-0002 is merged, so nothing blocks it). Downed controls follow SPEC-0001: Hold G call for help, Hold F give up; an interrupted revive names its cause (Moved / Hit / Out of reach) on the bar. `.interact-prompt` keeps only the verb. Refusals move from the centre `showBanner` to a pinned toast beside the control, with **reason codes from the sim** (`EV.ITEM_REFUSED` payload, cooldown / mana / full-HP reasons). | **0017** (new) | `ui/hud.ts` (new `actionBar.ts`), `main.ts` event switch, `combat_core` event payloads, `wasmBridge.ts` | 4 | M (+ sim) |
+| **5** | **Action bar + refusals:** `.rc-action` above the kit bar, driven by `RaidStatusInfo` (reviving, being revived, downed bleed-out) and `SeamInfo` (portal charge, seam channel), container scan, and drink (`drinkProgress()` for the commit, `regenHp`/`regenTicks` for the regen tag; SPEC-0002 is merged, so nothing blocks it). Downed controls follow SPEC-0001: Hold G call for help, Hold F give up; an interrupted revive names its cause (Moved / Hit / Out of reach) on the bar. `.interact-prompt` keeps only the verb. Refusals move from the centre `showBanner` to a pinned toast beside the control, with **reason codes from the sim** (`EV.ITEM_REFUSED` payload, cooldown / mana / full-HP reasons). | **0017** (new) | `ui/hud.ts` (new `actionBar.ts`), `main.ts` event switch, `combat_core` event payloads, `wasmBridge.ts` | 4 | M (+ sim) |
 | **6** | **Loot + satchel as side panels:** split `lootDrawer.ts` (741 lines): coffer column on the left, satchel on the right, centre clear, compare ledger beside the hovered item; search progress goes to the action bar; Take all on **F**; Safe Pocket and belt refusals with exact reasons. | **0018** (new) | `ui/lootDrawer.ts`, `inventoryGrid.ts` | 2, 5 | M |
 | **7** | **Moments:** deploy veil and folding brief (no countdown ring); Extracted / Fallen settlement over the paintings. | 0014 | `ui/onboardingStrip.ts`, new deploy veil, `ui/meta/settlementView.ts` | 4 | S–M |
 | **8** | **Cleanup:** delete legacy rules no longer used (`style.css`, `meta.css`, `aaaTheme*.css`, `artTheme*.css`, `themeRevamp.css`); enforce SPEC-0011 AC-1 (no raw hex outside tokens) and AC-3 (no text under 12 px) across `web/src/ui`; bring every UI file under 600 lines. | 0011 | all UI CSS | 1–7 | M |
@@ -110,7 +110,7 @@
 - Selectors the gates use still resolve.
 - No new file is over 600 lines.
 
-## 5. New specs to write (same template as 0011–0014)
+## 5. New specs (written 2026-12-11, Draft)
 
 - **SPEC-0015 Hub shell and Dive flow:**
   - top tab bar

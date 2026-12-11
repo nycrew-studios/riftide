@@ -362,6 +362,8 @@ async function bootstrap(): Promise<void> {
   let spectateActorId: number | null = null;
   let lastSpectateActorId: number | null = null;
   let giveUpHoldTicks = 0;
+  /** F started a revive or an execute channel: release sends revive_stop even before the sim reports the channel. */
+  let channelHeld = false;
   let warned3m = false;
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
@@ -565,6 +567,7 @@ async function bootstrap(): Promise<void> {
     const downedAlly = findNearestDownedAlly(hero);
     if (downedAlly) {
       dispatchRaidAction(RAID_OP.REVIVE, -1, downedAlly.actorId, -1, -1, 0);
+      channelHeld = true;
       showBanner(`REVIVING ${downedAlly.name} · HOLD F`, 2.0);
       return;
     }
@@ -573,6 +576,7 @@ async function bootstrap(): Promise<void> {
     const rival = findNearestDownedRival(cachedPlayers, hero, heroId, heroTeam, downedTuning.reviveReachM);
     if (rival) {
       dispatchRaidAction(RAID_OP.EXECUTE, -1, rival.actorId, -1, -1, 0);
+      channelHeld = true;
       return;
     }
 
@@ -613,8 +617,15 @@ async function bootstrap(): Promise<void> {
   const handleInteractRelease = () => {
     giveUpHoldTicks = 0;
     if (phase !== 'playing' || heroId < 0) return;
-    // F released: revive_stop ends the hero's revive or execute channel (SPEC-0001 AC-7).
-    if (cachedRaidStatus && (cachedRaidStatus.heroRevivingSlot >= 0 || (cachedRaidStatus.heroExecutingSlot ?? -1) >= 0)) {
+    // F released: revive_stop ends the hero's revive or execute channel (SPEC-0001 AC-7). It is sent also when the sim
+    // has not reported the channel yet (a tap shorter than the action's trip): the sim ignores a stop with nothing to
+    // stop, and a tap must never finish a rival.
+    const held = channelHeld;
+    channelHeld = false;
+    if (
+      held ||
+      (cachedRaidStatus && (cachedRaidStatus.heroRevivingSlot >= 0 || (cachedRaidStatus.heroExecutingSlot ?? -1) >= 0))
+    ) {
       dispatchRaidAction(RAID_OP.REVIVE_STOP, -1, 0, -1, -1, 0);
     }
   };

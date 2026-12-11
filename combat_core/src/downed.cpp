@@ -275,8 +275,10 @@ void World::drop_down_commands(int i, uint32_t commands, uint64_t t) {
 }
 
 // Whether down actor i crawls this tick (SPEC-0001 AC-8): it lies at the end of its down phase, no revive channels
-// on it, and its held direction is past the dead zone. update_down moves it on exactly these ticks, and the bleed
-// charges down.crawl_bleed_permille on them.
+// on it, and its held direction is past the dead zone. update_down moves it when this holds before its reaction step,
+// and the bleed charges down.crawl_bleed_permille when it holds after it. The two differ only on the tick the fall
+// ends with a direction held, or a revive is cut with one held: that tick bleeds the crawl rate with no step
+// (accepted: 150 points of a 1,080,000 pool, and no state is kept between the two).
 bool World::down_crawls(int i) const {
 	const ActorState &s = state_.actors[i];
 	const bool lying = s.react_phase == RP_NONE || (s.react_phase == RP_DOWN && s.react_frame >= s.react_len);

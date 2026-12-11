@@ -224,3 +224,80 @@ TEST(DownedExecute, CrawlingBleedsFasterByCrawlBleedPermille) {
 	EXPECT_EQ(crawler * 1000, still * down_def(w).crawl_bleed_permille);
 	EXPECT_GT(actor(w, P).pos.x, Real(8 + 4)) << "it crawled the whole time (0.45 m/s x 10 s)";
 }
+
+// AC-7: the executor going down ends it down; the rival stays down.
+TEST(DownedExecute, TheExecutorGoingDownEndsItDown) {
+	World w = execute_world({1, 1, 2, 2});
+	start_execute(w);
+	steps(w, 5);
+	set_hp(w, E2, 1);
+	place(w, P1, 9, Real(3.5), 0, 1); // P's squadmate swings at E2 from 1.5 m south
+	press(w, P1, CMD_LIGHT);
+	std::vector<Event> ev;
+	const Event *end = nullptr;
+	for (int k = 0; k < 60 && end == nullptr; ++k) {
+		const std::vector<Event> e = step1(w);
+		ev.insert(ev.end(), e.begin(), e.end());
+		end = first(ev, EV_EXECUTE_END, E2);
+	}
+	ASSERT_NE(end, nullptr);
+	ASSERT_EQ(count(ev, EV_DOWN, E2), 1);
+	EXPECT_EQ(end->detail, REVIVE_DOWN) << revive_end_name(end->detail);
+	EXPECT_TRUE(w.is_down(P));
+	EXPECT_EQ(count(ev, EV_DOWN_OUT, P), 0);
+}
+
+// AC-7: a reviving player executes nothing; a down one, a dead one and one out of the raid are refused.
+TEST(DownedExecute, RefusedWhileRevivingDownOrDead) {
+	World w = execute_world({1, 1, 2, 2});
+	down_at(w, P, 8, 5);
+	down_at(w, E2, 8, 15, P1); // a down rival in reach of P1, who revives P
+	place(w, P1, 7, 5, 1, 0);
+	act(w, P1, RAID_REVIVE, P);
+	ASSERT_EQ(count(step1(w), EV_REVIVE, P1), 1);
+	place(w, E2, 7, 6, 0, -1); // E2 lies within P1's reach
+	act(w, P1, RAID_EXECUTE, E2);
+	act(w, P, RAID_EXECUTE, E2); // a down player executes nothing
+	std::vector<Event> ev = step1(w);
+	EXPECT_EQ(refusal(ev, P1, RAID_EXECUTE), REFUSE_BUSY) << "a reviver executes nothing";
+	EXPECT_EQ(refusal(ev, P, RAID_EXECUTE), REFUSE_DOWNED);
+}
+
+// Pablo to decide (SPEC-0001 open point): a revive and an execute may run on one target at once. Today the shorter
+// execute (90 ticks) finishes it under a running revive (300), and the revive then ends gone.
+TEST(DownedExecute, AnExecuteUnderARunningReviveFinishesFirst) {
+	World w = execute_world({1, 1, 2, 2});
+	down_at(w, P, 8, 5);
+	place(w, P1, 7, 5, 1, 0);
+	act(w, P1, RAID_REVIVE, P);
+	step1(w);
+	place(w, E2, 9, 5, -1, 0);
+	act(w, E2, RAID_EXECUTE, P);
+	const std::vector<Event> ev = steps(w, down_def(w).execute_ticks + 2);
+	const Event *out = first(ev, EV_DOWN_OUT, P);
+	ASSERT_NE(out, nullptr);
+	EXPECT_EQ(out->detail, DOWN_OUT_FINISHED);
+	const Event *rend = first(ev, EV_REVIVE_END, P1);
+	ASSERT_NE(rend, nullptr);
+	EXPECT_EQ(rend->detail, REVIVE_GONE);
+	EXPECT_EQ(count(ev, EV_REVIVED), 0);
+}
+
+// The execute's state is DownState's: restoring the snapshot mid-channel replays to the same raid checksum.
+TEST(DownedExecute, ARestoreMidChannelReplaysTheSameChecksum) {
+	World w = execute_world({1, 1, 2, 2});
+	start_execute(w);
+	steps(w, 10);
+	const State s = w.snapshot();
+	const RaidState r = w.raid_snapshot();
+	const DownState d = w.down_snapshot();
+	steps(w, 100);
+	const uint64_t a = w.raid_checksum();
+	ASSERT_FALSE(w.is_down(P)) << "the channel finished";
+	w.restore(s);
+	w.raid_restore(r);
+	w.down_restore(d);
+	EXPECT_EQ(w.down_state().players[actor(w, E2).player_slot].executing, actor(w, P).player_slot);
+	steps(w, 100);
+	EXPECT_EQ(w.raid_checksum(), a);
+}

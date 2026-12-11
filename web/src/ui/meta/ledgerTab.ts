@@ -51,6 +51,7 @@ export abstract class LedgerTab<A> {
         onInput: (rowId, inputId, value) => this.onInput(rowId, inputId, value),
         onExtra: (id, row) => this.onExtra(id, row),
         onBack: () => this.host.back(),
+        onSelect: (row) => this.onSelectRow(row),
       },
       {
         touch: isTouchLayout(),
@@ -69,6 +70,8 @@ export abstract class LedgerTab<A> {
   }
   protected onInput(_rowId: string, _inputId: string, _value: number): void {}
   protected onExtra(_id: string, _row: ListRowSpec<A> | undefined): ActionOutcome | void {}
+  /** The selected row changed (keys, tap, or a model refresh with another row). Do not rebuild the model synchronously here. */
+  protected onSelectRow(_row: ListRowSpec<A> | undefined): void {}
 
   /** `setModel` on every snapshot: the view keeps the selected row by id. */
   render(snap: MetaSnapshot): void {

@@ -428,7 +428,7 @@ export class ListLedgerView<A> {
       right.append(verb);
     }
     for (const x of m.extraPrompts ?? []) {
-      right.append(this.prompt(x.key, x.label, 'paper', () => this.runExtra(x.id)));
+      right.append(this.prompt(x.key, x.label, x.tone ?? 'paper', () => this.runExtra(x.id)));
     }
     right.append(this.prompt('Esc', m.backLabel, '', () => this.cb.onBack?.()));
     if (this.footerExtra) right.append(this.footerExtra);

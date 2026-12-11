@@ -8,7 +8,8 @@ import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { isItemExtracted, tradePostRulesForTier, tradePostTaxGold } from '../src/meta/rules';
 import type { MetaSnapshot } from '../src/meta/types';
 import { chitModel, ledgerKeyAction, verbPrompt } from '../src/ui/riftcut/listLedgerModel';
-import { buildMarketModel, marketUnlocked, runMarketAction, suggestedPrice } from '../src/ui/meta/models/marketModel';
+import { suggestedPrice } from '../src/meta/marketRules';
+import { buildMarketModel, marketUnlocked, runMarketAction } from '../src/ui/meta/models/marketModel';
 
 const WEB_ROOT = path.resolve(__dirname, '..');
 const catalog = parseMetaCatalog(fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8'));

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
-import { computeScrapGold, quoteVendorItem } from '../src/meta/rules';
+import { quoteSellStack, stashCountOf } from '../src/meta/merchantRules';
+import { computeScrapGold, quoteVendorItem, stashCapacityFor } from '../src/meta/rules';
 import type { MetaSnapshot } from '../src/meta/types';
 import { chitModel, verbPrompt } from '../src/ui/riftcut/listLedgerModel';
 import { buildMerchantsModel, MERCHANT_MODES, runMerchantAction, runScrap } from '../src/ui/meta/models/merchantsModel';
@@ -84,10 +85,40 @@ describe('Merchants model: Sell and Scrap', () => {
     expect(sellable.length).toBeGreaterThan(0);
     for (const r of sellable) {
       const inst = r.id.startsWith('bag:') ? snap.save.bag[Number(r.id.slice(4))] : snap.save.stash[Number(r.id.slice(6))];
-      const q = quoteVendorItem(catalog, snap.save, vendor.id, inst!.id);
-      expect(r.aside?.text).toBe(`${(q.sell * inst!.count).toLocaleString('en-US')} g`);
+      const q = quoteSellStack(catalog, snap.save, vendor.id, inst!);
+      expect(r.aside?.text).toBe(`${q.payout.toLocaleString('en-US')} g`);
     }
     for (const r of model.rows.filter((x) => x.state === 'locked')) expect(verbPrompt(r).enabled).toBe(false);
+  });
+
+  it('the S prompt is coral and reads "Confirm scrap" once Scrap is armed', () => {
+    const snap = newBackend().getSnapshot();
+    expect(buildMerchantsModel(snap, catalog, vendor.id, 'sell', true).extraPrompts).toEqual([{ key: 'S', label: 'Confirm scrap', id: 'scrap', tone: 'coral' }]);
+    expect(buildMerchantsModel(snap, catalog, vendor.id, 'buy', true).extraPrompts).toBeUndefined();
+  });
+
+  it('lists worn gear as scrap-only rows: no sell verb, scrap value from computeScrapGold, and S scraps it', () => {
+    const backend = newBackend();
+    backend.ensureCharterStarterKit();
+    const snap = backend.getSnapshot();
+    const wornSlots = Object.entries(snap.save.worn).filter(([, i]) => i && computeScrapGold(catalog, snap.save, i).canScrap);
+    expect(wornSlots.length).toBeGreaterThan(0);
+    const model = buildMerchantsModel(snap, catalog, vendor.id, 'sell');
+    for (const [slot, inst] of wornSlots) {
+      const row = model.rows.find((r) => r.id === `worn:${slot}`)!;
+      expect(row, `worn:${slot}`).toBeDefined();
+      expect(row.verb?.action).toBeUndefined();
+      expect(verbPrompt(row).enabled).toBe(false);
+      expect(row.aside?.text).toBe(`${computeScrapGold(catalog, snap.save, inst!).gold.toLocaleString('en-US')} g`);
+      expect(row.meta).toMatch(/scrap only/i);
+    }
+    // the backend agrees: worn gear is not for sale, but it can be scrapped
+    const [slot] = wornSlots[0];
+    expect(backend.sellToMerchant(vendor.id, `worn:${slot}`).ok).toBe(false);
+    const gold = backend.getSnapshot().save.gold;
+    const expected = computeScrapGold(catalog, snap.save, snap.save.worn[slot as keyof typeof snap.save.worn]!).gold;
+    expect(runScrap(backend, `worn:${slot}`).ok).toBe(true);
+    expect(backend.getSnapshot().save.gold).toBe(gold + expected);
   });
 
   it('Scrap calls scrapItem with the row location and pays computeScrapGold', () => {
@@ -115,15 +146,29 @@ describe('Merchants model: Barter, Repair, Tasks', () => {
     }
   });
 
-  it('Repair lists only gear that has lost lives, and a repair is the backend call (which may refuse)', () => {
+  it('Repair is an empty ledger with the Death-Only Lives line and no repair verbs', () => {
     const backend = newBackend();
     const snap = backend.getSnapshot();
     const worn = { ...snap.save.stash[3]!, livesRemaining: 1, maxLives: 3, dur: [1, 3] as [number, number] };
     const damaged = { ...snap, save: { ...snap.save, stash: snap.save.stash.map((x, i) => (i === 3 ? worn : x)) } };
-    const model = buildMerchantsModel(damaged, catalog, vendor.id, 'repair');
-    expect(model.rows.map((r) => r.id)).toEqual(['stash:3']);
-    expect(runMerchantAction(backend, model.rows[0].verb!.action).ok).toBe(false);
-    expect(buildMerchantsModel(snap, catalog, vendor.id, 'repair').rows).toEqual([]);
+    for (const s of [snap, damaged]) {
+      const model = buildMerchantsModel(s, catalog, vendor.id, 'repair');
+      expect(model.rows).toEqual([]);
+      expect(model.empty?.text).toBe("Gear doesn't wear out. Lives only drop when you fall (GDD §4.3).");
+    }
+  });
+
+  it('a barter "have" counts only the open Vault slots, like the backend (stashCountOf)', () => {
+    const snap = newBackend().getSnapshot();
+    const itemId = 'test_material';
+    const cap = stashCapacityFor(catalog, snap.save.stashUpgrades, snap.save.hideoutStations?.vault ?? 1);
+    const stash = snap.save.stash.map(() => null) as typeof snap.save.stash;
+    while (stash.length <= cap + 2) stash.push(null);
+    const base = snap.save.stash.find(Boolean)!;
+    stash[0] = { ...base, id: itemId, count: 2 };
+    stash[cap + 1] = { ...base, id: itemId, count: 50 }; // past the capacity: the backend ignores it
+    expect(stashCountOf(catalog, { ...snap.save, stash }, itemId)).toBe(2);
+    expect(stashCountOf(catalog, snap.save, itemId)).toBe(0);
   });
 
   it('Tasks lists the vendor chain: in progress, locked, accept and claim map to the backend calls', () => {

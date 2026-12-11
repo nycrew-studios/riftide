@@ -218,7 +218,7 @@ export interface ListLedgerModel<A> {
   /** One line under the chits (for example the no-P2W rule). */
   note?: string;
   /** Extra screen keys shown in the prompt footer (for example R · Reroll). */
-  extraPrompts?: Array<{ key: string; label: string; id: string }>;
+  extraPrompts?: Array<{ key: string; label: string; id: string; /** `coral` marks a prompt that is armed and waits for a second press. */ tone?: 'coral' }>;
   backLabel: string;
   /** Row id to select when it exists. */
   selectId?: string;

@@ -1,9 +1,11 @@
 /**
  * Merchants screen model (SPEC-0016 §3.2). Pure: snapshot + catalog in, `ListLedgerModel` out.
  * Vendors are the tabs; Buy · Sell · Barter · Repair · Tasks are the sub-tabs. Prices, payouts and scrap values come from the
- * meta rules (`quoteVendorItem`, `computeScrapGold`, `computeVendorLoyalty`); the UI never computes one.
+ * meta rules (`quoteVendorItem`, `quoteSellStack`, `computeScrapGold`, `computeVendorLoyalty`); the UI never computes one.
+ * Repair is an empty ledger: gear has Death-Only Lives and never wears out (GDD §4.3).
  * Daily and weekly contracts live in Dive (SPEC-0015); vendor task chains stay here.
  */
+import { quoteSellStack, stashCountOf } from '../../../meta/merchantRules';
 import {
   armoryBenchScrapBps,
   computeScrapGold,
@@ -11,7 +13,6 @@ import {
   quoteVendorItem,
 } from '../../../meta/rules';
 import type {
-  ItemDef,
   MerchantDef,
   MetaBackend,
   MetaCatalog,
@@ -43,18 +44,11 @@ export type MerchantAction =
   | { kind: 'buy'; vendorId: string; itemId: string }
   | { kind: 'sell'; vendorId: string; loc: string }
   | { kind: 'barter'; vendorId: string; index: number }
-  | { kind: 'repair'; vendorId: string; loc: string }
   | { kind: 'acceptTask'; taskId: string }
   | { kind: 'claimTask'; taskId: string };
 
 const g = (n: number): string => `${n.toLocaleString('en-US')} g`;
 const goldState = (gold: number, cost: number): RowState => (gold < cost ? 'short' : 'ok');
-
-function stashCount(snap: MetaSnapshot, itemId: string): number {
-  let n = 0;
-  for (const it of snap.save.stash) if (it && it.id === itemId) n += it.count;
-  return n;
-}
 
 /* ───────── Buy ───────── */
 
@@ -88,10 +82,14 @@ function buyRows(snap: MetaSnapshot, catalog: MetaCatalog, vendor: MerchantDef):
 
 /* ───────── Sell (and Scrap) ───────── */
 
-function sellSources(snap: MetaSnapshot): Array<{ loc: string; inst: MetaItemInstance }> {
-  const out: Array<{ loc: string; inst: MetaItemInstance }> = [];
-  snap.save.stash.forEach((inst, i) => inst && out.push({ loc: `stash:${i}`, inst }));
-  snap.save.bag.forEach((inst, i) => inst && out.push({ loc: `bag:${i}`, inst }));
+/** Where a Sell row comes from. Worn gear can only be scrapped: the backend refuses to sell it ("Unequip an item before selling it"). */
+type SellSource = { loc: string; inst: MetaItemInstance; where: 'Vault' | 'Pack' | 'Worn' };
+
+function sellSources(snap: MetaSnapshot): SellSource[] {
+  const out: SellSource[] = [];
+  snap.save.stash.forEach((inst, i) => inst && out.push({ loc: `stash:${i}`, inst, where: 'Vault' }));
+  snap.save.bag.forEach((inst, i) => inst && out.push({ loc: `bag:${i}`, inst, where: 'Pack' }));
+  for (const [slot, inst] of Object.entries(snap.save.worn)) if (inst) out.push({ loc: `worn:${slot}`, inst, where: 'Worn' });
   return out;
 }
 
@@ -99,25 +97,40 @@ function sellRows(snap: MetaSnapshot, catalog: MetaCatalog, vendor: MerchantDef)
   const loyalty = computeVendorLoyalty(catalog, snap.save, vendor.id);
   const armory = snap.save.hideoutStations?.armory_bench ?? 1;
   const rows: ListRowSpec<MerchantAction>[] = [];
-  for (const { loc, inst } of sellSources(snap)) {
+  for (const { loc, inst, where } of sellSources(snap)) {
     const def = catalog.items.get(inst.id);
     if (!def) continue;
-    const q = quoteVendorItem(catalog, snap.save, vendor.id, inst.id);
-    const payout = q.sell * inst.count;
     const scrap = computeScrapGold(catalog, snap.save, inst);
-    const where = loc.startsWith('bag:') ? 'Pack' : 'Vault';
+    const scrapFact: [string, string] = ['Scrap', scrap.canScrap ? `${g(scrap.gold)} (Armory Bench tier ${armory}, ${Math.round(armoryBenchScrapBps(armory) / 100)}%)` : 'No scrap value'];
+    const title = inst.count > 1 ? `${def.name} ×${inst.count}` : def.name;
+    if (where === 'Worn') {
+      if (!scrap.canScrap) continue;
+      rows.push({
+        id: loc,
+        state: 'locked',
+        title,
+        meta: 'Worn · scrap only. Unequip it to sell.',
+        tile: itemTile(def, inst),
+        aside: { text: g(scrap.gold), tone: 'muted', label: 'scrap' },
+        verb: { label: 'Worn: scrap only' },
+        chits: [{ id: 'scrap', name: 'Scrap pays', icon: 'coin', need: scrap.gold, note: 'gold', short: false }],
+        ledger: itemLedger(catalog, inst.id, snap.save.classId, 'Worn', [['Sell to', 'Unequip it first. Worn gear can only be scrapped.'], scrapFact]),
+      });
+      continue;
+    }
+    const quote = quoteSellStack(catalog, snap.save, vendor.id, inst);
     rows.push({
       id: loc,
-      state: q.canSell ? 'ok' : 'locked',
-      title: inst.count > 1 ? `${def.name} ×${inst.count}` : def.name,
-      meta: `${where} · ${q.canSell ? `${vendor.name} pays ${g(payout)}` : `${vendor.name} does not buy this`}`,
+      state: quote.canSell ? 'ok' : 'locked',
+      title,
+      meta: `${where} · ${quote.canSell ? `${vendor.name} pays ${g(quote.payout)}` : `${vendor.name} does not buy this`}`,
       tile: itemTile(def, inst),
-      aside: q.canSell ? { text: g(payout), tone: 'gold', label: 'you get' } : { label: 'not bought', tone: 'muted' },
-      verb: { label: q.canSell ? 'Sell' : 'Not bought', action: { kind: 'sell', vendorId: vendor.id, loc } },
-      chits: q.canSell ? [{ id: 'payout', name: 'You get', icon: 'coin', need: payout, note: 'gold', short: false }] : [],
+      aside: quote.canSell ? { text: g(quote.payout), tone: 'gold', label: 'you get' } : { label: 'not bought', tone: 'muted' },
+      verb: { label: quote.canSell ? 'Sell' : 'Not bought', action: { kind: 'sell', vendorId: vendor.id, loc } },
+      chits: quote.canSell ? [{ id: 'payout', name: 'You get', icon: 'coin', need: quote.payout, note: 'gold', short: false }] : [],
       ledger: itemLedger(catalog, inst.id, snap.save.classId, where, [
-        ['Sell to', q.canSell ? `${vendor.name}: ${g(payout)} at loyalty Lv ${loyalty.level}` : `${vendor.name} does not buy this`],
-        ['Scrap', scrap.canScrap ? `${g(scrap.gold)} (Armory Bench tier ${armory}, ${Math.round(armoryBenchScrapBps(armory) / 100)}%)` : 'No scrap value'],
+        ['Sell to', quote.canSell ? `${vendor.name}: ${g(quote.payout)} at loyalty Lv ${loyalty.level}` : `${vendor.name} does not buy this`],
+        scrapFact,
       ]),
     });
   }
@@ -132,7 +145,7 @@ function barterRows(snap: MetaSnapshot, catalog: MetaCatalog, vendor: MerchantDe
     const def = catalog.items.get(b.gives);
     const chits: ChitSpec[] = b.takes.map((t) => {
       const tDef = catalog.items.get(t.id);
-      return { id: t.id, name: tDef?.name ?? t.id, icon: 'item' as const, art: tDef ? itemArtKey(tDef) : undefined, need: t.count, have: stashCount(snap, t.id) };
+      return { id: t.id, name: tDef?.name ?? t.id, icon: 'item' as const, art: tDef ? itemArtKey(tDef) : undefined, need: t.count, have: stashCountOf(catalog, snap.save, t.id) };
     });
     const haveAll = chits.every((c) => (c.have ?? 0) >= (c.need as number));
     const loyal = loyalty.level >= b.loyalty;
@@ -156,35 +169,6 @@ function barterRows(snap: MetaSnapshot, catalog: MetaCatalog, vendor: MerchantDe
         : { stamp: {}, kicker: 'Barter', title: name, facts: [] },
     };
   });
-}
-
-/* ───────── Repair ───────── */
-
-function repairRows(snap: MetaSnapshot, catalog: MetaCatalog, vendor: MerchantDef): ListRowSpec<MerchantAction>[] {
-  const rows: ListRowSpec<MerchantAction>[] = [];
-  const add = (loc: string, inst: MetaItemInstance, where: string): void => {
-    const def = catalog.items.get(inst.id) as ItemDef | undefined;
-    if (!def || (def.kind !== 'weapon' && def.kind !== 'armour')) return;
-    const scrap = computeScrapGold(catalog, snap.save, inst);
-    if (scrap.maxLives <= 0 || scrap.livesRemaining >= scrap.maxLives) return;
-    rows.push({
-      id: loc,
-      state: 'short',
-      title: def.name,
-      meta: `${where} · lives ${scrap.livesRemaining} of ${scrap.maxLives}`,
-      tile: itemTile(def, inst),
-      aside: { label: `${scrap.livesRemaining}/${scrap.maxLives} lives`, tone: 'short' },
-      verb: { label: 'Repair', action: { kind: 'repair', vendorId: vendor.id, loc } },
-      chits: [],
-      ledger: itemLedger(catalog, inst.id, snap.save.classId, where, [
-        ['Lives', `${scrap.livesRemaining} of ${scrap.maxLives}`],
-        ['Rule', 'Gear loses a life only when you fall. The meta backend decides if a repair is offered.'],
-      ]),
-    });
-  };
-  snap.save.stash.forEach((inst, i) => inst && add(`stash:${i}`, inst, 'Vault'));
-  snap.save.bag.forEach((inst, i) => inst && add(`bag:${i}`, inst, 'Pack'));
-  return rows;
 }
 
 /* ───────── Tasks ───────── */
@@ -245,7 +229,7 @@ const EMPTY: Record<MerchantMode, { title: string; text: string }> = {
   buy: { title: 'Nothing for sale', text: 'This merchant has no stock for you yet.' },
   sell: { title: 'Nothing to sell', text: 'No items in your Vault or Pack.' },
   barter: { title: 'No barters', text: 'This merchant offers no barters.' },
-  repair: { title: 'No damaged gear', text: 'No gear is missing lives. Gear loses a life only when you fall.' },
+  repair: { title: 'Gear does not wear out', text: "Gear doesn't wear out. Lives only drop when you fall (GDD §4.3)." },
   tasks: { title: 'No tasks', text: 'This merchant has no task chain.' },
 };
 
@@ -253,7 +237,9 @@ export function buildMerchantsModel(
   snap: MetaSnapshot,
   catalog: MetaCatalog,
   vendorId?: string,
-  mode: MerchantMode = 'buy'
+  mode: MerchantMode = 'buy',
+  /** Scrap is a two-press action: the first S arms it, the second S scraps (see `MerchantsTabView`). */
+  scrapArmed = false
 ): ListLedgerModel<MerchantAction> {
   const vendor = catalog.merchantById.get(vendorId ?? '') ?? catalog.merchants[0];
   const loyalty = computeVendorLoyalty(catalog, snap.save, vendor.id);
@@ -261,7 +247,7 @@ export function buildMerchantsModel(
     buy: () => buyRows(snap, catalog, vendor),
     sell: () => sellRows(snap, catalog, vendor),
     barter: () => barterRows(snap, catalog, vendor),
-    repair: () => repairRows(snap, catalog, vendor),
+    repair: () => [],
     tasks: () => taskRows(snap, catalog, vendor),
   };
   const rows = build[mode]();
@@ -283,7 +269,7 @@ export function buildMerchantsModel(
     empty: EMPTY[mode],
     costsLabel: mode === 'sell' ? 'Payout' : mode === 'barter' ? 'You give' : 'Price',
     note: mode === 'sell' ? 'Scrap pays gold at the Armory Bench rate.' : vendor.line,
-    extraPrompts: mode === 'sell' ? [{ key: 'S', label: 'Scrap', id: 'scrap' }] : undefined,
+    extraPrompts: mode === 'sell' ? [scrapArmed ? { key: 'S', label: 'Confirm scrap', id: 'scrap', tone: 'coral' as const } : { key: 'S', label: 'Scrap', id: 'scrap' }] : undefined,
     backLabel: 'Back to Dive',
   };
 }
@@ -298,8 +284,6 @@ export function runMerchantAction(backend: MetaBackend, action: MerchantAction |
       return backend.sellToMerchant(action.vendorId, action.loc);
     case 'barter':
       return backend.barterWithMerchant(action.vendorId, action.index);
-    case 'repair':
-      return backend.repairWithMerchant(action.vendorId, action.loc);
     case 'acceptTask':
       return backend.acceptVendorTask(action.taskId);
     case 'claimTask':

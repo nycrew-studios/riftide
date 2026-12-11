@@ -3,6 +3,7 @@
  * Tabs: Browse · Sell · My listings · Mailbox. Tax and listing slots come from the Trade Post tier through the meta rules;
  * the net payout is `tradePostTaxGold()`, never computed here. Price and quantity are number inputs the host keeps.
  */
+import { suggestedPrice } from '../../../meta/marketRules';
 import { isItemExtracted, tradePostRulesForTier, tradePostTaxGold } from '../../../meta/rules';
 import type { MarketListing, MetaBackend, MetaCatalog, MetaItemInstance, MetaSnapshot } from '../../../meta/types';
 import {
@@ -33,11 +34,6 @@ const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.m
 /** The Market needs a Verified Raider, or the offline sandbox (GDD §8.2). The host shows a sign-in card when this is false. */
 export function marketUnlocked(snap: MetaSnapshot, catalog: MetaCatalog): boolean {
   return catalog.market.requireVerifiedRaider === false || snap.save.verifiedRaider || snap.market.sandboxUnlocked;
-}
-
-/** A suggested listing price: a little above the vendor value (the old Sell page's default). */
-export function suggestedPrice(value: number, minPrice: number): number {
-  return Math.max(minPrice, 10, Math.round(value * 1.15));
 }
 
 /* ───────── Browse ───────── */

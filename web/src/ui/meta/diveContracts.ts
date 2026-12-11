@@ -26,6 +26,11 @@ export class ContractsTabView extends LedgerTab<ContractAction> {
     this.backLabel = label;
   }
 
+  /** Host prompts (V and the Dive button) drawn after Esc in the footer. */
+  setFooterExtra(node: HTMLElement | null): void {
+    this.view.setFooterExtra(node);
+  }
+
   protected build(snap: MetaSnapshot): ListLedgerModel<ContractAction> {
     return buildContractsModel(snap, this.backend.catalog, this.tab as ContractsTabId, this.backLabel);
   }

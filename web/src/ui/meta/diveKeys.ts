@@ -1,6 +1,6 @@
 /**
  * Dive tab keys (SPEC-0015 §3.3). Pure: maps one key press to an action, so it can be tested in node.
- * Q / E move between steps. Enter on step 3 dives. C opens Contracts. V opens Vault & Kit. Esc is handled by
+ * Q / E move between steps. Enter on step 3 dives. C opens Contracts. V opens Vault & Kit (also inside Contracts, where the other keys belong to the list). Esc is handled by
  * `MetaHubShell.handleEscape()` because main.ts routes it. Keys are ignored while focus is in a text field.
  */
 import type { DiveFlow } from './diveFlow';
@@ -29,6 +29,8 @@ export function isTextTarget(k: Pick<KeyLike, 'targetTag' | 'targetEditable'>): 
 export function diveKeyAction(k: KeyLike, flow: DiveFlow): DiveKeyAction | null {
   if (k.repeat || k.ctrlKey || k.metaKey || k.altKey) return null;
   if (isTextTarget(k)) return null;
+  // Contracts owns Q / E / Enter / R (list and verb). Only V still works from the Dive footer.
+  if (flow.sub === 'contracts') return k.code === 'KeyV' ? 'vault' : null;
   switch (k.code) {
     case 'KeyQ':
       return 'prev';

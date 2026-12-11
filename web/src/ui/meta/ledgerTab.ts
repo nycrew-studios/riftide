@@ -15,6 +15,8 @@ export interface LedgerTabHost {
   open(target: MetaTabTarget): void;
   /** Esc prompt: back to Dive. */
   back(): void;
+  /** True while a hub modal (account, friends, debug) is open: the screen's keys do nothing. */
+  isBlocked?(): boolean;
 }
 
 export abstract class LedgerTab<A> {
@@ -53,6 +55,7 @@ export abstract class LedgerTab<A> {
       {
         touch: isTouchLayout(),
         hostHandlesEscape: true,
+        isBlocked: () => this.host.isBlocked?.() ?? false,
         renderTile: (tile, ctx) => this.renderTile(tile, ctx.size, ctx.state),
       }
     );

@@ -12,14 +12,14 @@ import {
 import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseAuth';
 import type { PlayerClassId } from '../../sim/types';
 import { OnlineAuthBar } from '../onlineAuthBar';
-import { bannerHtml, chipsHtml, promptsHtml } from './diveChrome';
+import { bannerHtml, chipsHtml, diveButtonHtml, promptsHtml } from './diveChrome';
 import { ContractsTabView } from './diveContracts';
 import { back, canBack, goStep, nextStep, openSub, prevStep, type DiveFlow, type DiveStep } from './diveFlow';
 import { buildKitCheck } from './diveKit';
 import { buildMapStep } from './diveMap';
 import { buildDiveOnlinePanel } from './diveOnlinePanel';
 import { buildParty } from './diveParty';
-import { el, type DiveCtx, type StepView } from './diveParts';
+import { el, promptHtml, type DiveCtx, type StepView } from './diveParts';
 import { buildRecap } from './diveRecap';
 
 export interface DiveTabCallbacks {
@@ -36,6 +36,8 @@ export interface DiveTabCallbacks {
   onChangeClassStep: () => void;
   /** The flow is view state owned by `MetaHubShell`; the tab asks it to change. */
   onFlowChange: (flow: DiveFlow) => void;
+  /** True while a hub modal is open: the Contracts keys do nothing. */
+  isBlocked?: () => boolean;
 }
 
 /** Data hooks that identify a control, so focus survives the innerHTML rebuild. */
@@ -60,6 +62,8 @@ export class DiveTabView {
   private kitSlot: WornSlotName = 'weapon';
   /** The Contracts sub-view (list + ledger), built the first time C opens it. */
   private contractsView: ContractsTabView | null = null;
+  /** The Dive frame around the Contracts view: banner and step chips on top, the view below, V and the Dive button in its footer. */
+  private contractsFrame: { frame: HTMLElement; head: HTMLElement; foot: HTMLElement } | null = null;
   private shown = false;
   private lastDiscoveredUrl = '';
   private lastSig = '';
@@ -158,17 +162,37 @@ export class DiveTabView {
     this.contractsView?.setActive(on && this.flow.sub === 'contracts');
   }
 
-  /** Contracts sub-view: a ListLedgerView replaces the step frame. Back goes to the step you came from. */
+  /**
+   * Contracts sub-view: the ListLedgerView sits inside the Dive frame. The banner and step chips stay on top;
+   * the footer keeps V and the one amber Dive button (SPEC-0015 AC-7). Esc goes back to the step you came from.
+   */
   private renderContracts(snap: MetaSnapshot, flow: DiveFlow): void {
     if (!this.contractsView) {
       this.contractsView = new ContractsTabView(this.backend, {
         open: (target) => this.cb.onSwitchTab(typeof target === 'string' ? (target as MetaTabId) : (target.tab as MetaTabId)),
         back: () => this.cb.onFlowChange(back(this.flow)),
+        isBlocked: () => this.cb.isBlocked?.() ?? false,
       });
     }
     const view = this.contractsView;
+    if (!this.contractsFrame) {
+      const frame = el('div', 'hub-frame');
+      const head = el('header', 'hub-head');
+      const body = el('div', 'hub-body');
+      const foot = el('div', 'hub-contracts-foot');
+      body.append(view.element);
+      frame.append(head, body);
+      view.setFooterExtra(foot);
+      this.contractsFrame = { frame, head, foot };
+    }
+    const { frame, head, foot } = this.contractsFrame;
+    const ctx = this.buildCtx(snap);
+    frame.dataset.step = flow.step;
+    frame.dataset.sub = 'contracts';
+    head.innerHTML = bannerHtml(false) + chipsHtml(flow, ctx);
+    foot.innerHTML = promptHtml('V', 'Vault &amp; Kit', 'data-act="vault"', 'paper') + diveButtonHtml(flow, ctx);
     view.setBackLabel(`Back to ${{ party: 'party', map: 'map', dive: 'the recap' }[flow.step]}`);
-    if (view.element.parentElement !== this.element) this.element.replaceChildren(view.element);
+    if (this.element.firstElementChild !== frame) this.element.replaceChildren(frame);
     view.setActive(this.shown);
     view.render(snap);
     this.lastSig = '';

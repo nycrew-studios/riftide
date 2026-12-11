@@ -3,6 +3,7 @@
  * Order and labels are fixed: Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Store · Settings.
  */
 import type { MetaSnapshot, MetaTabId, MetaTabTarget } from '../../meta/types';
+import type { HubTopNavState } from './hubTopNav';
 
 export interface HubTabDef {
   id: MetaTabId;
@@ -80,4 +81,42 @@ export function authPillState(o: { verified: boolean; guest: boolean; online: bo
 export function connectionLabel(status: MetaSnapshot['connectionStatus']): string {
   if (status === 'connected' || status === 'in_raid') return 'Online';
   return status === 'connecting' ? 'Connecting…' : 'Offline';
+}
+
+/** The hub notice bar: a backend error wins over a toast; null hides the bar. */
+export function noticeOf(snap: Pick<MetaSnapshot, 'lastError' | 'lastToast'>): { text: string; tone: 'err' | 'ok' } | null {
+  if (snap.lastError) return { text: `⚠ ${snap.lastError}`, tone: 'err' };
+  if (snap.lastToast) return { text: `✓ ${snap.lastToast}`, tone: 'ok' };
+  return null;
+}
+
+/** Everything the top bar draws, from one snapshot. `session` is the Supabase user when signed in. */
+export function topNavStateOf(o: {
+  snap: MetaSnapshot;
+  activeTab: MetaTabId;
+  level: number;
+  now: number;
+  session: { isAnonymous: boolean } | null;
+  supabaseServer: boolean;
+}): HubTopNavState {
+  const { snap, session } = o;
+  const auth = authPillState({
+    verified: session ? !session.isAnonymous : snap.save.verifiedRaider,
+    guest: Boolean(session?.isAnonymous),
+    online: snap.mode === 'online',
+    supabaseServer: o.supabaseServer,
+  });
+  return {
+    activeTab: o.activeTab,
+    badges: hubBadges(snap, o.now),
+    modeLabel: connectionLabel(snap.connectionStatus),
+    modeOnline: snap.mode === 'online',
+    authLabel: auth.label,
+    authTone: auth.tone,
+    callsign: snap.save.callsign,
+    level: o.level,
+    gold: snap.save.gold,
+    friendsCount: snap.friends.length,
+    friendsPending: snap.invites.length + snap.friendRequestsIn.length,
+  };
 }

@@ -48,6 +48,8 @@ export interface ListLedgerOptions {
   rebindCapturing?: () => boolean;
   /** The hub shell routes Esc (main.ts → `handleEscape`): the view must not also act on the key. The Esc prompt still calls `onBack`. */
   hostHandlesEscape?: boolean;
+  /** True while something on top of the screen owns the keys (a hub modal): the window handler does nothing. */
+  isBlocked?: () => boolean;
   doc?: Document;
 }
 
@@ -77,6 +79,8 @@ export class ListLedgerView<A> {
   private selectedId: string | undefined;
   private keyTarget: Window | null = null;
   private noticeTimer: number | undefined;
+  /** Host-owned prompts appended to the footer (the Dive tab adds V and the Dive button to Contracts). */
+  private footerExtra: HTMLElement | null = null;
 
   private readonly head: HTMLElement;
   private readonly purse: HTMLElement;
@@ -170,8 +174,14 @@ export class ListLedgerView<A> {
     this.showOutcome(outcome, row);
   }
 
+  /** Add host prompts after Esc in the footer. Pass `null` to remove them. The next render draws them. */
+  setFooterExtra(node: HTMLElement | null): void {
+    this.footerExtra = node;
+  }
+
   handleKey(ev: KeyboardEvent): void {
     if (!this.element.isConnected) return;
+    if (this.opts.isBlocked?.()) return;
     if (ownsActivation(ev)) return;
     const action = ledgerKeyAction(ev as KeyLike, {
       rebindCapturing: this.opts.rebindCapturing?.() ?? false,
@@ -421,6 +431,7 @@ export class ListLedgerView<A> {
       right.append(this.prompt(x.key, x.label, 'paper', () => this.runExtra(x.id)));
     }
     right.append(this.prompt('Esc', m.backLabel, '', () => this.cb.onBack?.()));
+    if (this.footerExtra) right.append(this.footerExtra);
     this.promptsEl.append(left, right);
   }
 

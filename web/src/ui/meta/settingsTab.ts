@@ -56,6 +56,13 @@ export class SettingsTabView {
     return this.listeningKey !== null;
   }
 
+  /** The shell shows or hides the tab. A rebind capture must not outlive the tab: it would eat keys in the next screen. */
+  setActive(on: boolean): void {
+    if (on || !this.isCapturing()) return;
+    this.stopListening();
+    this.lastSig = '';
+  }
+
   private startListening(key: keyof KeybindMap): void {
     this.stopListening();
     this.listeningKey = key;
@@ -151,7 +158,8 @@ export class SettingsTabView {
       }
       const li = el('li');
       const row = el('div', `rc-row rc-row--ok settings-row${r.dimmed ? ' is-dimmed' : ''}`);
-      row.setAttribute('aria-selected', String(r === picked));
+      // The row holds live controls, so it is not an ARIA option: the kit draws the selection from `.is-selected`.
+      row.classList.toggle('is-selected', r === picked);
       row.dataset.rowId = r.id;
       const main = el('span', 'rc-row__main');
       main.append(el('span', 'rc-row__title', r.title), el('span', 'rc-row__meta', r.value));
@@ -173,7 +181,7 @@ export class SettingsTabView {
     if (this.selectedId === id) return;
     this.selectedId = id;
     this.lastSig = `${JSON.stringify(this.backend.getSnapshot().settings)}|${this.listeningKey ?? ''}|${this.section}|${id}`;
-    this.element.querySelectorAll<HTMLElement>('.settings-row').forEach((r) => r.setAttribute('aria-selected', String(r.dataset.rowId === id)));
+    this.element.querySelectorAll<HTMLElement>('.settings-row').forEach((r) => r.classList.toggle('is-selected', r.dataset.rowId === id));
     const next = this.ledger(this.current.find((r) => r.id === id));
     this.ledgerEl?.replaceWith(next);
     this.ledgerEl = next;

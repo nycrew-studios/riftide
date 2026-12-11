@@ -28,6 +28,10 @@
   .settings-keycap { min-width: 84px; min-height: var(--rc-hit); }
 }
 
-/* Dive · Contracts sub-view sits inside the full-bleed Dive page: give it the hub gutters. */
-.meta-dive-hall-page > .meta-contracts-page { padding: 14px clamp(12px, 2vw, 40px) 18px; }
-@media (max-width: 960px), (max-height: 560px) { .meta-dive-hall-page > .meta-contracts-page { padding: 6px 10px 8px; } }
+/* Dive · Contracts sub-view: the Dive frame keeps its banner and step chips; the list + ledger fills the rest and owns the footer
+   (Esc, Enter, R, V and the amber Dive button). The view's own "Contracts" banner is hidden, its Daily / Weekly tabs stay. */
+.hub-frame[data-sub="contracts"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head" "body"; }
+.hub-body { grid-area: body; min-height: 0; }
+.hub-body > .meta-contracts-page { height: 100%; }
+.hub-body .rc-ll__head .rc-banner { display: none; }
+.hub-contracts-foot { display: contents; }

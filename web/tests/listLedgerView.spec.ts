@@ -2,7 +2,7 @@
 // SPEC-0016 §3.3: Enter on a focused picker tile, tab or prompt button belongs to that control.
 // Enter with a row selected and focus on the body (or on a row) confirms the row.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ListLedgerView, type ListLedgerCallbacks } from '../src/ui/riftcut/listLedgerView';
+import { ListLedgerView, type ListLedgerCallbacks, type ListLedgerOptions } from '../src/ui/riftcut/listLedgerView';
 import type { ListLedgerModel, ListRowSpec, SkinCellSpec } from '../src/ui/riftcut/listLedgerModel';
 
 const cell: SkinCellSpec<string> = {
@@ -40,14 +40,14 @@ const model: ListLedgerModel<string> = {
   backLabel: 'Back',
 };
 
-function mount() {
+function mount(options: ListLedgerOptions = {}) {
   const cb = {
     onVerb: vi.fn((_row: ListRowSpec<string>, _action: string | undefined) => ({ ok: true })),
     onAux: vi.fn((_cell: SkinCellSpec<string>) => ({ ok: true })),
     onTab: vi.fn(),
     onBack: vi.fn(),
   } satisfies ListLedgerCallbacks<string>;
-  const view = new ListLedgerView<string>(cb);
+  const view = new ListLedgerView<string>(cb, options);
   document.body.append(view.element);
   view.setModel(model);
   view.attachKeys(window);
@@ -128,5 +128,41 @@ describe('ListLedgerView Enter routing (SPEC-0016 §3.3)', () => {
     expect(asides[0].querySelector('.rc-label')?.classList.contains('rc-ll__tone-muted')).toBe(true);
     expect(asides[1].querySelector('.rc-ll__aside-num')?.classList.contains('rc-ll__tone-gold')).toBe(true);
     expect(asides[1].querySelector('.rc-label')?.className).toBe('rc-label');
+  });
+});
+
+describe('ListLedgerView keys behind a hub modal (SPEC-0016 AC-3)', () => {
+  it('ignores Q / E / Enter / Esc while isBlocked() is true, and works again when it is false', () => {
+    let blocked = true;
+    const { cb } = mount({ isBlocked: () => blocked });
+    for (const key of ['Enter', 'Escape', 'q', 'e']) {
+      const ev = press(document.body, key);
+      expect(ev.defaultPrevented, key).toBe(false);
+    }
+    expect(cb.onVerb).not.toHaveBeenCalled();
+    expect(cb.onBack).not.toHaveBeenCalled();
+    blocked = false;
+    expect(press(document.body, 'Enter').defaultPrevented).toBe(true);
+    expect(cb.onVerb).toHaveBeenCalledTimes(1);
+    press(document.body, 'Escape');
+    expect(cb.onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ListLedgerView footer extra (Dive · Contracts)', () => {
+  it('keeps the host prompts after Esc through every redraw, and removes them on null', () => {
+    const { view } = mount();
+    const extra = document.createElement('div');
+    extra.className = 'host-foot';
+    extra.innerHTML = '<button id="dive-quick-btn" class="rc-btn rc-btn--primary">Dive</button>';
+    view.setFooterExtra(extra);
+    view.setModel(model);
+    view.setModel({ ...model, rows: [{ ...row, id: 'r2' }] });
+    const actions = view.element.querySelector('.rc-ll__actions')!;
+    expect(actions.lastElementChild).toBe(extra);
+    expect(actions.querySelector('.rc-prompt[data-key="Esc"]')).not.toBeNull();
+    view.setFooterExtra(null);
+    view.setModel(model);
+    expect(view.element.querySelector('.host-foot')).toBeNull();
   });
 });

@@ -63,8 +63,8 @@ Values come from the mood board, pushed for saturation where they are a *plane* 
 | **Rupture Coral** (danger, short, enemy, refusal) | `--rc-coral` | `#ff745c`, deep `#b8372a` | "Can't afford", refusals, enemies, Fallen |
 | **Guild Brass** (hardware, numbers on dark) | `--rc-brass` | `#e6b45a`, deep `#8a6223` | Keycap rims, gold numbers, maxed titles, stamps |
 | **Ledger paper** (reading + tiles) | `--rc-paper` | `#efe2c4`, shade `#dccaa0`, edge `#b6965c` | Ledger panes, plate tiles, cost chits |
-| Ink on paper | `--rc-on-paper` | `#231b2a` | Body text on paper (13.9:1) |
-| Flavour on paper | `--rc-flavour` | `#4e4a78` | Italic flavour text on paper (7.0:1) |
+| Ink on paper | `--rc-on-paper` | `#231b2a` | Body text on paper (13.0:1) |
+| Flavour on paper | `--rc-flavour` | `#4e4a78` | Italic flavour text on paper (6.3:1) |
 | Emerald (ally, heal) | `--rc-emerald` | `#4ec28c` | Allies, heal ghosts, squad |
 | Amber torch (self, the one primary action) | `--rc-amber` | `#f3af65` | Dive, Take all, your marker |
 

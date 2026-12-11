@@ -16,7 +16,7 @@
 
   /* Guild Cobalt: banners, current, selection (from Arcane Indigo, saturated) */
   --rc-cobalt: #3350d8;
-  --rc-cobalt-hi: #8a9dff;        /* text-safe on obsidian: 6.6:1 */
+  --rc-cobalt-hi: #8a9dff;        /* text-safe on obsidian: 7.0:1 */
   --rc-cobalt-lite: #6d86ff;
   --rc-cobalt-deep: #1b2a86;
 
@@ -40,11 +40,11 @@
   --rc-paper-hi: #f8eed8;
   --rc-paper-shade: #dccaa0;
   --rc-paper-edge: #b6965c;
-  --rc-on-paper: #231b2a;         /* 13.9:1 on paper */
-  --rc-on-paper-dim: #5a4d52;     /* 6.4:1 */
-  --rc-flavour: #4e4a78;          /* 7.0:1 */
-  --rc-paper-coral: #a52f22;      /* coral that reads on paper: 6.1:1 */
-  --rc-paper-teal: #0b6560;       /* 6.3:1 */
+  --rc-on-paper: #231b2a;         /* 13.0:1 on paper, 10.3:1 on shade */
+  --rc-on-paper-dim: #5a4d52;     /* 6.2:1 (5.0 on shade) */
+  --rc-flavour: #4e4a78;          /* 6.3:1 (5.0 on shade) */
+  --rc-paper-coral: #8e2519;      /* coral that reads on paper: 6.7:1 (5.4 on shade) */
+  --rc-paper-teal: #07534f;       /* 6.9:1 (5.5 on shade) */
 
   /* accents */
   --rc-emerald: #4ec28c;
@@ -55,9 +55,9 @@
   --rc-on-amber: #1b1208;
 
   /* text on obsidian */
-  --rc-text: #f4ead6;             /* 15:1 */
-  --rc-text-dim: #b9b0c4;         /* 8.0:1 */
-  --rc-text-mute: #8f88a0;        /* 5.0:1: 14px+ only */
+  --rc-text: #f4ead6;             /* 14.8:1 */
+  --rc-text-dim: #b9b0c4;         /* 8.5:1 */
+  --rc-text-mute: #8f88a0;        /* 5.2:1 (4.5 on row-hi) */
 
   /* rarity (SPEC-0011 ladder) */
   --rc-t1: var(--rt-t1, #9a9a9f);

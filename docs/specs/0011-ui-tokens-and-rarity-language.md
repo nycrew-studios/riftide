@@ -7,7 +7,7 @@
 | Reviewers | Haran (HUD owner) |
 | Created | 2026-12-11 |
 | GDD sections | §4.2 Rarity tiers, §9 Visual direction |
-| Tracking | [UI exploration](../ui-open-design-exploration.md) · Open Design project `riftide-ui-exploration` (`shared/tokens.css`, `painted/shared/paint.css`) |
+| Tracking | [UI exploration](../ui-open-design-exploration.md) · Open Design project `riftide-ui-exploration` (`shared/tokens.css`, `painted/shared/paint.css`, `riftcut/shared/riftcut.css`) |
 
 ## 1. Problem
 
@@ -25,6 +25,7 @@ Every later UI port (SPEC-0012 to SPEC-0014) needs one shared set of tokens. Thi
 | **Diablo IV / Path of Exile** | Rarity carried by frame colour plus the name colour, using a consistent tier ladder. | Rarity beams on the ground. Those belong to world VFX (backlog #8), not the UI layer. |
 | **Escape from Tarkov** | Dense numeric readouts in a monospace face with tabular figures, so numbers don't jitter. | Tarkov's flat grey panels. We keep the painterly obsidian + brass. |
 | **Open Design round 2, painted kit ([`paint.css`](../ui-open-design/prototype/painted/shared/paint.css), [`KIT_NOTES.md`](../ui-open-design/prototype/painted/shared/KIT_NOTES.md), [kit sheet](../ui-open-design/prototype/painted/shared/kit.html))** | The `--pk-*` palette taken from the asset mood board (Obsidian Slate, Tarnished Bronze, Rupture Coral, Huntress Emerald, Arcane Indigo, plus amber and rift teal). The **facet** recipe: an ink outline plus a bronze frame on `::before`, clipped to a chamfered polygon, and the fill on `::after`. Chamfers are per-corner custom properties, so panels, buttons, slots and ability plates share one shape language that echoes the low-poly world. | The kit's feTurbulence "wash" and dry-brush streak textures on fills. Pablo rejected them as a cloudy midnight blotch, so fills are solid. Also its CDN fonts. |
+| **Open Design round 3, Riftcut Ledger kit ([`riftcut.css`](../ui-open-design/prototype/riftcut/shared/riftcut.css), [`KIT_NOTES.md`](../ui-open-design/prototype/riftcut/shared/KIT_NOTES.md), [art direction](../ui-open-design/prototype/riftcut/ART_DIRECTION.md))** | **Supersedes the round-2 paint layer.** The `--rc-*` palette (ink, obsidian, Guild Cobalt, Rift Teal, Rupture Coral, Guild Brass, ledger paper). The same facet recipe with thicker ink (3/2 px), a hard offset ink shadow and low-poly facet shading on cut corners. Six signature components: shard banner, rift seam, ledger pane (paper), plate tile, state-coloured ledger row, cost chit, plus the prompt footer. | Copying the reference game's look one-to-one (torn ribbons, scroll curls, its palette or fonts). Round 2's carved serif and bronze-hairline frames. |
 | **Open Design exploration (`shared/tokens.css`)** | The `--rt-*` token names, the T1–T5 colour ladder, and a carved display serif + humanist sans + tabular mono. All three OD flows built on them, and the result read as one product. | Google Fonts from a CDN at runtime; we self-host (see §4). Also the warning: left alone, the three flows invented **three different rarity shape languages** (HUD: dot count; lobby: diamond pips + frame silhouettes; inventory: ●▲◆⬢★). The lobby's diamond tier pips collide with the diamond durability-lives pips. This spec fixes one language. |
 
 ## 3. Player-facing behaviour
@@ -32,13 +33,13 @@ Every later UI port (SPEC-0012 to SPEC-0014) needs one shared set of tokens. Thi
 - **Rarity is readable without colour.** Every item tile, tooltip header and loot reveal carries the tier colour **and** a tier shape pip from the OD inventory flow (T1 ● circle, T2 ▲ triangle, T3 ◆ diamond, T4 ⬢ hexagon, T5 ★ star). Frame weight also grows with tier (1 px → 2 px → inset double → gold + crimson inner rim). Diamonds outside the pip are reserved for durability lives. A colour-blind player can still tell the tiers apart.
 - **One type scale.** Display serif only for "moments" (screen titles, deploy, extract, death, settlement). Humanist sans for labels and body. Tabular mono for every number that changes (HP, timers, weight, gold, cooldowns).
 - **Contrast.** All text on panels meets WCAG AA (4.5:1) at the smallest size we use (12 px at 1280×720). There is no 9 px text.
-- **Painted frames, solid fills.** Every panel, button, item slot, ability plate, toast, tab and tag is drawn as one facet:
-  - a chamfered silhouette;
-  - a 2 px ink outline;
-  - a tarnished-bronze frame with a warm top rim light;
-  - a **solid** slate fill (coral for danger, teal for Rift/Extracted).
+- **Riftcut frames (round 3, supersedes round 2's painted frames).** Every panel, row, tile, button, toast, tab and tag is one facet:
+  - a cut-corner silhouette with low-poly facet shading on the cuts;
+  - a 3 px ink outline (2 px on small shapes) and a hard offset ink shadow;
+  - a **solid** fill: obsidian for browsing, **ledger paper** for reading and for icon tiles.
 
-  No raster frame images and no noise textures. Colour stays quiet until something happens.
+  Each screen spends saturation on **one shard banner** (cobalt in the hub, teal in the raid, coral for Fallen). List titles are coloured by state (teal can, coral can't + ✕ glyph, brass complete). No raster frame images and no noise textures.
+- **Type (round 3).** Display: Big Shoulders Display caps for titles, row titles, verbs and big numbers. UI: Barlow / Barlow Semi Condensed. Flavour: Spectral italic, on paper only. Small changing numbers use Barlow with tabular figures.
 - **No change in behaviour.** This spec only changes tokens, type and frame paint. Layouts move in later specs.
 
 ## 4. Rules & tunables (sim)
@@ -49,10 +50,10 @@ No sim rules. This is client presentation only (AGENTS.md principle 1).
 |---|---|---|---|---|
 | Rarity T1–T5 colours | `web/src/ui/tokens.css` · `--rt-t1..t5` | `#9a9a9f #6fbf5a #4f8fe8 #a66be0 #e0a43c` | AA contrast on `--rt-panel` | T5 accent `#c8363f` |
 | Type scale | `web/src/ui/tokens.css` · `--rt-fs-{xs,sm,md,lg,xl,display}` | 12/13/15/18/24/36 px at 1080p | min 12 px | Scales with `clamp()` down to 844×390 |
-| Painted palette | `web/src/ui/tokens.css` · `--pk-slate-0..3`, `--pk-bronze`, `--pk-gold`, `--pk-amber`, `--pk-coral`, `--pk-emerald`, `--pk-indigo`, `--pk-teal`, `--pk-ink` | Values from `paint.css` | Mood-board colours only | `--pk-slate` (#4b5875) is never used for text (2.4:1) |
-| Fills | `web/src/ui/paint.css` · `--pk-fill-{slate,raised,coral,teal,amber}` | Near-flat 2-stop vertical gradients (`#171c2a → #131724` …) | No `feTurbulence` or noise layers | Pablo, 2026-12-11: "more solid" |
-| Facet chamfers | `web/src/ui/paint.css` · `--pk-cut-{a,b,c,d}`, `--pk-fw`, `--pk-ink-w` | Per component (4–16 px) | Should scale with slot size (the round-2 kit gap) | |
-| Fonts | `web/public/fonts/*` · `--rt-font-{display,ui,num}` | Cormorant SC / Alegreya Sans / JetBrains Mono | self-hosted `woff2`, total ≤ 250 KB | Fallbacks to today's stacks |
+| Riftcut palette | `web/src/ui/tokens.css` · `--rc-ink`, `--rc-row`, `--rc-cobalt*`, `--rc-teal*`, `--rc-coral*`, `--rc-brass*`, `--rc-paper*`, `--rc-on-paper`, `--rc-flavour`, `--rc-emerald`, `--rc-amber` | Values from `riftcut.css` | Mood-board colours (cobalt = Arcane Indigo saturated) | Text on paper uses `--rc-on-paper` (13.0:1), `--rc-paper-coral`, `--rc-paper-teal`; `--rc-slate` never for text |
+| Fills | `web/src/ui/riftcut.css` · `--rc-fill`, `--rc-fill-x` | Near-flat 2-stop gradients; paper adds a 24 px survey grid at 5.5 % ink | No `feTurbulence` or noise layers | Pablo, 2026-12-11: "more solid" |
+| Facet cuts | `web/src/ui/riftcut.css` · `--rc-c1..c4`, `--rc-lw`, `--rc-line` | Per component (5–30 px); tiles scale with `--rc-size` | Tile corner parts still don't scale (round-3 kit gap) | |
+| Fonts | `web/public/fonts/*` · `--rt-font-{display,ui,num,flavour}` | Big Shoulders Display / Barlow (+ Semi Condensed) / Spectral italic | self-hosted `woff2`, total ≤ 250 KB | Fallbacks to today's stacks |
 
 Events: none.
 
@@ -69,7 +70,7 @@ Events: none.
 2. **AC-2:** Given an item tile of tier N (1..5), when it renders, then it has class `tier-N`, a `--rt-tN` frame colour and a `.tier-pip` with the N-specific shape. → `web/tests/uiTokens.spec.ts`
 3. **AC-3:** Given the 1280×720 viewport, when the raid HUD, loot drawer and hub render, then no text node has a computed `font-size` under 12 px. → `web/tests/visual.spec.ts` (Gate 6 extension)
 4. **AC-4:** Given the token colour pairs, when contrast is computed, then every text/panel pair is ≥ 4.5:1. → `web/tests/uiTokens.spec.ts`
-5. **AC-5:** Given any UI stylesheet, when it is grepped, then there is no `feTurbulence` or raster frame image (`border-image: url(…png|webp)`) on UI chrome. Painted surfaces use the facet classes from `paint.css`. → `web/tests/uiTokens.spec.ts`
+5. **AC-5:** Given any UI stylesheet, when it is grepped, then there is no `feTurbulence` or raster frame image (`border-image: url(…png|webp)`) on UI chrome. Painted surfaces use the facet classes from `riftcut.css`. → `web/tests/uiTokens.spec.ts`
 
 ## 7. Test plan
 
@@ -80,7 +81,7 @@ Events: none.
 ## 8. Out of scope / open questions
 
 - [ ] T3's ◆ pip vs the ◇◆ lives pips: is the different position and size (pip top-left, lives along the bottom) enough, or should T3 change shape? **Pablo decides after a greyscale check.**
-- [ ] Final font choice. Cormorant SC vs keeping Palatino for the display face. **Pablo decides.**
+- [ ] Final font choice. Big Shoulders Display (round 3) vs Cormorant SC (round 2) for the display face. **Pablo decides.**
 - [ ] Whether `aaaTheme.css` and `meta/themeRevamp.css` merge into `tokens.css` in this spec or in a follow-up cleanup. **Haran decides.**
 - World-space rarity (loot beams, ground glow) is backlog #8, not this spec.
 
@@ -88,3 +89,4 @@ Events: none.
 
 - 2026-12-11: Draft, from the Open Design UI exploration.
 - 2026-12-11: Added the painted frame layer (`--pk-*` tokens, facet recipe, solid fills, AC-5) from round 2, after Pablo asked for the UI to match the low-poly painted art and then for solid fills instead of the cloudy texture.
+- 2026-12-11: Round 3 "Riftcut Ledger" replaces the painted frame layer: `--rc-*` tokens, thicker ink + hard shadow, paper reading surfaces and icon tiles, one shard banner per screen, state-coloured row titles, new type stack. Pablo asked for something more distinctive, after the principles of Supergiant-style menus.

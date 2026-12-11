@@ -34,6 +34,10 @@ export const PURE_TESTS = {
   noGuildCopy: 'tests/noGuildCopy.spec.ts',
 } as const;
 
+// SPEC-0015 pure suites. `noGuildCopy` reads web/src (all .ts) and poses/*.json; `hubNav` reads `MetaSnapshot`.
+// So they run for the visual UI, web-meta, wasm-bridge and combat-core (poses) areas.
+export const SPEC_0015_PURE = [PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TESTS.noGuildCopy] as const;
+
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */
 export const WASM_TESTS = {
   wasm: 'tests/wasm.spec.ts',

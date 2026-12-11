@@ -1,12 +1,12 @@
-// Client poses for downed, crawling and reviving actors (src/actors/presentationPose.ts), and the sound cues the
+// Client poses for downed, get-up and reviving actors (src/actors/presentationPose.ts), and the sound cues the
 // downed/revive presentation uses (SPEC-0001 AC-6). Pure: reads the rig GLBs' clip names, no browser, no WASM.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DOWNED_CLIP,
-  DOWNED_CRAWL_CLIP,
   DRINK_CLIP,
+  GET_UP_CLIP,
   presentationClip,
   REVIVE_CHANNEL_CLIP,
 } from '../src/actors/presentationPose';
@@ -25,47 +25,43 @@ function glbClipNames(file: string): string[] {
 
 describe('presentation poses', () => {
   it('a downed hero lies on Death_A and holds it (not looping)', () => {
-    expect(presentationClip({ downed: true, crawling: false, reviving: false }, all)).toEqual({
+    expect(presentationClip({ downed: true, reviving: false, getUp: false }, all)).toEqual({
       name: 'Death_A',
       tickLocked: false,
       loop: false,
     });
   });
 
-  it('a downed hero that moves crawls on the walk cycle', () => {
-    expect(presentationClip({ downed: true, crawling: true, reviving: false }, all)).toEqual({
-      name: 'Walking_A',
-      tickLocked: false,
-      loop: true,
-    });
-  });
-
   it('a reviver kneels into a looping channel', () => {
-    expect(presentationClip({ downed: false, crawling: false, reviving: true }, all)).toEqual({
+    expect(presentationClip({ downed: false, reviving: true, getUp: false }, all)).toEqual({
       name: 'Spellcast_Long',
       tickLocked: false,
       loop: true,
     });
   });
 
-  it('yields to the move-based choice when there is no pose', () => {
-    expect(presentationClip({ downed: false, crawling: false, reviving: false }, all)).toBeNull();
+  it('a revived hero stands up on the idle loop', () => {
+    expect(presentationClip({ downed: false, reviving: false, getUp: true }, all)).toEqual({
+      name: 'Idle',
+      tickLocked: false,
+      loop: true,
+    });
   });
 
-  it('falls back to the lying pose when the rig lacks the crawl clip, and yields when it lacks the channel clip', () => {
-    expect(presentationClip({ downed: true, crawling: true, reviving: false }, none)).toEqual({
-      name: 'Death_A',
-      tickLocked: false,
-      loop: false,
-    });
-    expect(presentationClip({ downed: false, crawling: false, reviving: true }, none)).toBeNull();
+  it('yields to the move-based choice when there is no pose', () => {
+    expect(presentationClip({ downed: false, reviving: false, getUp: false }, all)).toBeNull();
+  });
+
+  it('yields when the rig lacks the channel or get-up clip', () => {
+    expect(presentationClip({ downed: false, reviving: true, getUp: false }, none)).toBeNull();
+    expect(presentationClip({ downed: false, reviving: false, getUp: true }, none)).toBeNull();
   });
 
   it('uses only clips the character rigs really contain', () => {
     const rigs = ['char_knight_01', 'char_ranger_01', 'char_mage_01', 'char_swordmaster_ai'];
     for (const rig of rigs) {
       const clips = glbClipNames(path.resolve(__dirname, '../../asset_pipeline/assets', rig, 'runtime/lod0.glb'));
-      for (const name of [DOWNED_CLIP, DOWNED_CRAWL_CLIP, REVIVE_CHANNEL_CLIP, DRINK_CLIP]) {
+      for (const name of [DOWNED_CLIP, REVIVE_CHANNEL_CLIP, DRINK_CLIP, GET_UP_CLIP]) {
         expect(clips, `${rig} has no ${name}`).toContain(name);
       }
     }

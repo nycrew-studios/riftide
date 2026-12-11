@@ -88,11 +88,11 @@ test('client trace: down, revive and drink are presented with their causing even
   const panel = ofKind(trace, 'hud', 'downed_panel');
   const shown = panel.find((e) => e.data?.value === 'shown');
   expect(shown?.tick, why).toBe(run.downTick);
-  // The hero's clip from the down to the revive: it lies on Death_A, crawls on the walk cycle while it moves
-  // (no crawl clip exists), and lies again when it stops. Its hit reaction is replaced by the lying pose.
+  // The hero's clip from the down to the revive: it lies on Death_A and holds it, even while it moves (no crawl
+  // clip exists, so it does not walk upright). Its hit reaction is replaced by the lying pose.
   const heroClips = trace.filter((e) => e.kind === 'anim' && e.actor === run.a && e.tick >= run.downTick);
   const duringDown = heroClips.filter((e) => e.tick < run.reviveStart + 299).map((e) => e.id);
-  expect(duringDown, why).toEqual(['Death_A', 'Walking_A', 'Death_A']);
+  expect(duringDown, why).toEqual(['Death_A']);
 
   // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
   const start = causedBy(trace, 'REVIVE');

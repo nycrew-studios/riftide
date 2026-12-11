@@ -50,8 +50,8 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
   SEARCH_CLOSE: { silent: 'TODO(SPEC-0007): no close cue' },
-  // The banner is the hero's only (main.ts); the anim, ending the kneel, is for every reviver.
-  REVIVE_END: { channels: ['banner', 'anim'] },
+  // The banner is the hero's only (main.ts); the anim ends the kneel for every reviver; the vfx cuts the ring.
+  REVIVE_END: { channels: ['banner', 'anim', 'vfx'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
   GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },

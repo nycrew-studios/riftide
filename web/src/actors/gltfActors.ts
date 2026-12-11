@@ -17,7 +17,7 @@ import { ANIM_BLEND_ENABLED, ActorAnimBlender, isNockedArrowVisible, type AnimBl
 import { syncLegacyClipPlayback } from './animLegacyPlayback';
 import { ANIM_QA_ENABLED, recordAnimQaSample } from './animQa';
 import { feelTrace, traceAnim } from '../trace/feelTrace';
-import { DRINK_CLIP, presentationClip, REACT_PHASE_GETUP, type PresentationPose } from './presentationPose';
+import { DRINK_CLIP, presentationClip, type PresentationPose } from './presentationPose';
 
 export type KayKitArchetype =
   | 'knight'
@@ -607,8 +607,6 @@ function pickCombatClipName(
   }
 
   if (actor.reactPhase > 0) {
-    // The get-up after a revive: no stand-up clip exists (SPEC-0001 §5), so it stands in Idle rather than a flinch.
-    if (actor.reactPhase === REACT_PHASE_GETUP) return { name: pick('Idle'), tickLocked: false, loop: true };
     if (actor.reactPhase >= 2 && has('Stunned')) {
       return { name: 'Stunned', tickLocked: false, loop: true };
     }

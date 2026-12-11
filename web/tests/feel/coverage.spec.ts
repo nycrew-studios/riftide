@@ -30,7 +30,7 @@ const CHANNEL_CALLS: Record<string, RegExp> = {
   banner: /showBanner\(/,
   sound: /audio\.play(World|PortalBeacon)?\(/,
   float: /floatText\.spawn\(/,
-  vfx: /vfx\.|actorView\.trigger/,
+  vfx: /vfx\.|reviveRings\.|actorView\.trigger/,
   state: /cachedInventory|finalizeRaidOutcome\(/,
   anim: /actorView\.(startRevive|endRevive)\(/,
 };

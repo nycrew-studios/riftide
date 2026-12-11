@@ -38,7 +38,8 @@ import {
 import { getSkinById } from '../meta/skinsCatalog';
 import { resolveHeroWeaponLoadout } from './weaponGltf';
 import { feelTrace, traceAnim, traceEmit } from '../trace/feelTrace';
-import { CRAWL_MIN_SPEED, type PresentationPose } from './presentationPose';
+import { REACT_PHASE_GETUP, type PresentationPose } from './presentationPose';
+import { reviveLive } from '../feedback/downedText';
 
 interface GearBatch {
   mesh: THREE.InstancedMesh;
@@ -116,11 +117,12 @@ export class ActorViewManager {
   private readonly maxActors: number;
   private readonly theme: ArtThemeConfig;
   private readonly records = new Map<number, ActorViewRecord>();
-  /** Client-side poses (presentationPose.ts): downed from the player roster each tick, reviving from REVIVE. */
+  /** Client-side poses (presentationPose.ts). Downed comes from the player roster each tick; a revive is kept
+   *  per reviver with the tick it started, and expires on its own (the sim sends no event when a reviver leaves). */
   private readonly downedIds = new Set<number>();
-  private readonly revivingIds = new Set<number>();
-  /** Last render position of each downed actor, to tell a crawl from a lie (CRAWL_MIN_SPEED). */
-  private readonly downedPrev = new Map<number, { x: number; z: number }>();
+  private readonly revives = new Map<number, { targetId: number; startTick: number }>();
+  /** Revived players in the sim's get-up reaction (RP_GETUP): they stand in Idle, not a flinch. */
+  private readonly getUpIds = new Set<number>();
   private readonly gearBatches = new Map<string, GearBatch>();
   private readonly gearMat: THREE.MeshStandardMaterial;
   private readonly gltfWeaponMat: THREE.MeshStandardMaterial;
@@ -436,34 +438,47 @@ export class ActorViewManager {
     this.onGearSwap = cb;
   }
 
-  /** Replace the set of downed actors (from the player roster, every tick). */
-  public setDownedActors(ids: Iterable<number>): void {
+  /** Each client-side pose source refreshed every tick: who is downed, and the tick. Revives whose target is no
+   *  longer downed, or whose channel has run out, are dropped. */
+  public setRosterState(players: ReadonlyArray<{ actorId: number; downed: boolean; alive: boolean }>, tick: number): void {
     this.downedIds.clear();
-    for (const id of ids) this.downedIds.add(id);
-  }
-
-  /** The client-side pose of one actor this frame; a downed actor's speed is measured from its render position. */
-  private presentationPoseFor(actor: ActorSnapshot, rx: number, rz: number, dt: number): PresentationPose {
-    const downed = this.downedIds.has(actor.id);
-    let crawling = false;
-    if (downed) {
-      const prev = this.downedPrev.get(actor.id);
-      if (prev && dt > 0) crawling = Math.hypot(rx - prev.x, rz - prev.z) / dt > CRAWL_MIN_SPEED;
-      this.downedPrev.set(actor.id, { x: rx, z: rz });
-    } else {
-      this.downedPrev.delete(actor.id);
+    for (const p of players) if (p.downed && p.alive) this.downedIds.add(p.actorId);
+    for (const [reviver, r] of this.revives) {
+      if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick)) this.revives.delete(reviver);
     }
-    return { downed, crawling, reviving: this.revivingIds.has(actor.id) };
   }
 
-  /** The reviver starts kneeling into the channel (EV.REVIVE). */
-  public startRevive(actorId: number): void {
-    this.revivingIds.add(actorId);
+  /** The client-side pose of one actor this frame. */
+  private presentationPoseFor(actor: ActorSnapshot): PresentationPose {
+    const downed = this.downedIds.has(actor.id);
+    if (actor.reactPhase === 0 || downed) this.getUpIds.delete(actor.id);
+    return {
+      downed,
+      reviving: this.revives.has(actor.id),
+      getUp: this.getUpIds.has(actor.id) && actor.reactPhase === REACT_PHASE_GETUP,
+    };
+  }
+
+  /** The reviver starts kneeling into the channel on `targetId` (EV.REVIVE, at the sim tick it started). */
+  public startRevive(reviverId: number, targetId: number, startTick: number): void {
+    this.revives.set(reviverId, { targetId, startTick });
   }
 
   /** The channel ended, completed or interrupted (EV.REVIVE_END). */
-  public endRevive(actorId: number): void {
-    this.revivingIds.delete(actorId);
+  public endRevive(reviverId: number): void {
+    this.revives.delete(reviverId);
+  }
+
+  /** The target stood up (EV.REVIVED): the get-up reaction plays as Idle until the reaction ends. */
+  public markGetUp(actorId: number): void {
+    this.getUpIds.add(actorId);
+  }
+
+  /** A new raid: drop every pose, so nothing from the last raid (ids restart) reaches the next. */
+  public clearPresentation(): void {
+    this.downedIds.clear();
+    this.revives.clear();
+    this.getUpIds.clear();
   }
 
   public setActorVisibility(actorId: number, visible: boolean, alpha = 1.0): void {
@@ -884,7 +899,7 @@ export class ActorViewManager {
           pose.isWindup,
           squashScale,
           { x: rx, y: ry, z: rz, yaw },
-          this.presentationPoseFor(actor, rx, rz, dt)
+          this.presentationPoseFor(actor)
         );
       } else {
         if (feelTrace.on) {

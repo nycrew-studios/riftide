@@ -2,7 +2,7 @@
 // over the channel. Every client draws it for every revive in view. An interrupted channel shatters it red and
 // removes it. Driven by the sim tick, so the fill is deterministic (downedText.reviveFill).
 import * as THREE from 'three';
-import { REVIVE_CHANNEL_TICKS, reviveFill } from './downedText';
+import { REVIVE_CHANNEL_TICKS, reviveFill, reviveLive } from './downedText';
 import { feelTrace, traceEmit } from '../trace/feelTrace';
 
 const RING_RADIUS = 1.2;
@@ -59,17 +59,31 @@ export class ReviveRings {
     r.outlineMat.color.setHex(RED);
   }
 
-  /** Per frame: the fill follows the sim tick, and cut rings expire. */
+  /** Per frame: the fill follows the sim tick; rings past their channel (or a cut ring past its shatter) go. */
   public update(tick: number): void {
     for (const [id, r] of this.rings) {
       if (r.cutTick !== null) {
-        if (tick - r.cutTick >= CUT_TICKS) this.remove(id);
+        if (tick < r.cutTick || tick - r.cutTick >= CUT_TICKS) this.remove(id);
+        continue;
+      }
+      if (!reviveLive(r.startTick, tick)) {
+        this.remove(id);
         continue;
       }
       const fill = reviveFill(tick - r.startTick);
       r.fill.scale.setScalar(Math.max(0.001, fill));
       r.fillMat.opacity = 0.2 + 0.4 * fill;
     }
+  }
+
+  /** Drop every ring whose downed target is no longer downed (revived, bled out, or gone). */
+  public retain(downedIds: ReadonlySet<number>): void {
+    for (const id of [...this.rings.keys()]) if (!downedIds.has(id)) this.remove(id);
+  }
+
+  /** A new raid: no ring from the last one survives (its ticks and ids are gone). */
+  public clear(): void {
+    for (const id of [...this.rings.keys()]) this.remove(id);
   }
 
   public dispose(): void {

@@ -54,7 +54,7 @@
   /* text on obsidian */
   --rc-text: #f4ead6;             /* 14.8:1 */
   --rc-text-dim: #b9b0c4;         /* 8.5:1 */
-  --rc-text-mute: #8f88a0;        /* 5.2:1 (4.5 on row-hi) */
+  --rc-text-mute: #928ba3;        /* 5.4:1 (4.6 on row-hi). Prototype was #8f88a0 = 4.45 on row-hi, under AA; SPEC-0011 AC-4 */
 
   /* rarity (SPEC-0011 §4): colour ladder T1..T5, AA on --rt-panel. Shape + weight live in surfaces.css */
   --rt-t1: #9a9a9f;

@@ -26,6 +26,8 @@ export const PURE_TESTS = {
   // Downed / revive / tonic client presentation (SPEC-0001 AC-2/3/4/5): pure modules, no WASM.
   presentationPose: 'tests/presentationPose.spec.ts',
   downedPresentation: 'tests/downedPresentation.spec.ts',
+  // SPEC-0011: reads web/src/**/*.css, web/src/ui/riftcut/* and web/public/fonts/* as text.
+  uiTokens: 'tests/uiTokens.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

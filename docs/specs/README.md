@@ -13,6 +13,10 @@ Write one before implementing any of these:
 
 You don't need one for bug fixes that restore specified behaviour, for pure refactors, for asset swaps, or for tuning a number inside the bounds a spec already sets.
 
+## Spec first is the default (suggested)
+
+For other non-trivial work, a spec is the suggested default, not a rule. When you ask an agent to build something, it suggests to write the spec with you first. Then it checks the spec against the code (files, tunables, clips, sounds, testable ACs) before you finalize it. You can always say "skip the spec" and start implementing. Small changes and exploratory or research work skip it. The full workflow is in [AGENTS.md](../../AGENTS.md) § "Default workflow: spec first".
+
 ## Lifecycle
 
 ```

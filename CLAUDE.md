@@ -12,6 +12,7 @@ See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `c
 ## Spec-Driven Development
 
 - **Spec first:** Gameplay interactions, player-visible tunables, feedback loops (anim/SFX/VFX/HUD), and cross-stack features start as a spec in [docs/specs/](docs/specs/README.md) from [TEMPLATE.md](docs/specs/TEMPLATE.md), reviewed as a docs-only PR (0 builds, 0 tests) before code.
+- **Suggest a spec by default:** For any other non-trivial request, suggest to define the spec with the person first: define, check it against the code, finalize, then implement. The person can skip it, and small changes and exploratory or research work skip it. See [AGENTS.md](AGENTS.md) § "Default workflow: spec first".
 - **Feel backlog:** [docs/gameplay-feel-review.md](docs/gameplay-feel-review.md) is the prioritised list of feel gaps that specs are drawn from.
 
 ## Canonical Game Design Document (GDD) & Change History

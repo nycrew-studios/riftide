@@ -7,6 +7,11 @@ See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `c
 - **Only Test What Was Touched:** Consult [docs/test-impact-map.md](docs/test-impact-map.md) and run `make test-plan` / `make test-changed` (`cd web && npm run test:changed`, backed by [web/tools/test_impact.ts](web/tools/test_impact.ts) and shared with [.github/workflows/ci.yml](.github/workflows/ci.yml)).
 - **Zero Wasted Builds:** Pure documentation changes run `0` builds and `0` tests; GDD edits run only `check-gdd` + `tests/gdd.spec.ts`; C++ `netcode`, `combat_core` WASM, asset measurement validation, and 3-viewport Playwright visual tests run **only** when files in their dependency graph are modified.
 
+## Spec-Driven Development
+
+- **Spec first:** Gameplay interactions, player-visible tunables, feedback loops (anim/SFX/VFX/HUD), and cross-stack features start as a spec in [docs/specs/](docs/specs/README.md) from [TEMPLATE.md](docs/specs/TEMPLATE.md), reviewed as a docs-only PR (0 builds, 0 tests) before code.
+- **Feel backlog:** [docs/gameplay-feel-review.md](docs/gameplay-feel-review.md) is the prioritised list of feel gaps that specs are drawn from.
+
 ## Canonical Game Design Document (GDD) & Change History
 
 - **Authoritative GDD:** Always consult [docs/gdd.md](docs/gdd.md) (rendered to [docs/gdd.html](docs/gdd.html)) as the canonical design source of truth before implementing or modifying classes, combat kits, gear/perks, durability, insurance, market/economy, Hideout stations, quests, raid pacing, or progression.

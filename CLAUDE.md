@@ -2,6 +2,8 @@
 
 See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `combat_core` C++20 WASM sim, single-source `web/maps/*.map.json`, path-scoped verification via `make test-changed`, headless Vitest + Playwright across `1920x1080`, `1280x720`, and `844x390 ?touch=1` only when those areas are touched, and modular files `<600` lines).
 
+**Communication:** write to the user in ASD-STE100 Simplified Technical English. The rules are in [AGENTS.md](AGENTS.md) § Communication. **Split work:** test all the tasks together once at the end (AGENTS.md principle 10).
+
 ## Path-Scoped Testing & Impact Map
 
 - **Only Test What Was Touched:** Consult [docs/test-impact-map.md](docs/test-impact-map.md) and run `make test-plan` / `make test-changed` (`cd web && npm run test:changed`, backed by [web/tools/test_impact.ts](web/tools/test_impact.ts) and shared with [.github/workflows/ci.yml](.github/workflows/ci.yml)).

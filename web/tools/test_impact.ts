@@ -305,6 +305,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
   if (has('editor-and-los') || fullWeb) {
     plan.typecheckWeb = true;
     pureTests.add(PURE_TESTS.mapEditor);
+    pureTests.add(PURE_TESTS.playtestFixes); // imports world/mapSwitcher, which loads losOcclusion
     pureTests.add(PURE_TESTS.los);
     if (files.some((f) => f === 'web/map-editor.html' || f === 'web/tools/mapEditorPlugin.ts')) {
       plan.viteBuildWeb = true;
@@ -419,6 +420,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     wasmTests.add(WASM_TESTS.feelDowned);
     wasmTests.add(WASM_TESTS.feelHeal);
   }
+  if (feel || has('feel-harness')) pureTests.add(PURE_TESTS.playtestFixes); // AudioEngine lives in trace/feelTrace
   if (feel || has('web-visual-ui') || has('wasm-bridge') || fullCore) {
     plan.runFeelClient = true;
   }

@@ -1,5 +1,5 @@
 // `make test-changed` / `npm run test:changed`: runs the plan tools/test_impact.ts resolves.
-// Split from it so CI's `node --experimental-strip-types tools/test_impact.ts` stays import-free.
+// Split from it so CI's `node --experimental-strip-types tools/test_impact.ts` runs with only its one local import (test_impact_suites.ts).
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

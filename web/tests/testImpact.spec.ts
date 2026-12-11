@@ -34,6 +34,12 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(missing).toEqual([]);
   });
 
+  it('runs the no-orphans guard for any spec change, including new and nested ones', () => {
+    expect(resolveImpactPlan(['web/tests/brand_new.spec.ts']).pureVitestFiles).toContain('tests/testImpact.spec.ts');
+    expect(resolveImpactPlan(['web/tests/feel/new.spec.ts']).pureVitestFiles).toContain('tests/testImpact.spec.ts');
+    expect(resolveImpactPlan(['web/tests/parish.visual.ts']).pureVitestFiles).not.toContain('tests/testImpact.spec.ts');
+  });
+
   it('runs every registered spec when its own file changes', () => {
     const unreachable = REGISTERED.filter((spec) => {
       const plan = resolveImpactPlan([`web/${spec}`]);
@@ -100,7 +106,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
   it('scopes Map Studio editor and pure LOS changes to pure TS specs without C++/WASM', () => {
     const plan = resolveImpactPlan(['web/src/editor/editorState.ts', 'web/src/world/losOcclusion.ts']);
 
-    expect(plan.pureVitestFiles).toEqual(['tests/losOcclusion.spec.ts', 'tests/mapEditor.spec.ts']);
+    expect(plan.pureVitestFiles).toEqual(['tests/losOcclusion.spec.ts', 'tests/mapEditor.spec.ts', 'tests/playtest_fixes.spec.ts']);
     expect(plan.wasmVitestFiles).toEqual([]);
     expect(plan.needsWasmBinary).toBe(false);
     expect(plan.runNetcodeCtest).toBe(false);
@@ -177,7 +183,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
   it('scopes the feel harness: scenario specs, EV coverage, and the local-only client / multiplayer runs', () => {
     const scenario = resolveImpactPlan(['web/tests/feel/scenario.ts']);
     expect(scenario.areas).toEqual(['feel-harness']);
-    expect(scenario.pureVitestFiles).toEqual(['tests/feel/coverage.spec.ts']);
+    expect(scenario.pureVitestFiles).toEqual(['tests/feel/coverage.spec.ts', 'tests/playtest_fixes.spec.ts']);
     expect(scenario.wasmVitestFiles).toEqual(['tests/feel/downed.spec.ts', 'tests/feel/heal.spec.ts']);
     expect(scenario.runFeelClient).toBe(true);
     expect(scenario.runFeelMultiplayer).toBe(false);

@@ -18,7 +18,9 @@ interface RingEntry {
   fillMat: THREE.MeshBasicMaterial;
   outlineMat: THREE.MeshBasicMaterial;
   startTick: number;
-  /** Tick the channel ended (interrupted), or null while it runs. */
+  /** The channel was interrupted: the ring shatters red, then goes. */
+  cut: boolean;
+  /** The tick the shatter was first drawn (set in update, so server lag does not eat it), or null until then. */
   cutTick: number | null;
 }
 
@@ -42,19 +44,19 @@ export class ReviveRings {
     fill.scale.setScalar(0);
     root.add(outline, fill);
     this.group.add(root);
-    this.rings.set(targetId, { root, fill, fillMat, outlineMat, startTick: tick, cutTick: null });
+    this.rings.set(targetId, { root, fill, fillMat, outlineMat, startTick: tick, cut: false, cutTick: null });
     if (feelTrace.on) traceEmit('vfx', 'revive_ring', targetId, { x, z, channelTicks: REVIVE_CHANNEL_TICKS });
   }
 
   /** The channel ended: completed (the ring is removed) or cut (it shatters red, then goes). */
-  public end(targetId: number, interrupted: boolean, tick: number): void {
+  public end(targetId: number, interrupted: boolean): void {
     const r = this.rings.get(targetId);
     if (!r) return;
     if (!interrupted) {
       this.remove(targetId);
       return;
     }
-    r.cutTick = tick;
+    r.cut = true;
     r.fillMat.color.setHex(RED);
     r.outlineMat.color.setHex(RED);
   }
@@ -62,8 +64,9 @@ export class ReviveRings {
   /** Per frame: the fill follows the sim tick; rings past their channel (or a cut ring past its shatter) go. */
   public update(tick: number): void {
     for (const [id, r] of this.rings) {
-      if (r.cutTick !== null) {
-        if (tick < r.cutTick || tick - r.cutTick >= CUT_TICKS) this.remove(id);
+      if (r.cut) {
+        r.cutTick ??= tick;
+        if (tick - r.cutTick >= CUT_TICKS) this.remove(id);
         continue;
       }
       if (!reviveLive(r.startTick, tick)) {
@@ -76,9 +79,10 @@ export class ReviveRings {
     }
   }
 
-  /** Drop every ring whose downed target is no longer downed (revived, bled out, or gone). */
-  public retain(downedIds: ReadonlySet<number>): void {
-    for (const id of [...this.rings.keys()]) if (!downedIds.has(id)) this.remove(id);
+  /** Drop a live ring once no reviver is channelling on its target (the channel ended, the reviver left or the
+   *  target is gone). A shattering ring is kept: its reviver's channel has already ended. */
+  public retain(channelledTargets: ReadonlySet<number>): void {
+    for (const [id, r] of [...this.rings]) if (!r.cut && !channelledTargets.has(id)) this.remove(id);
   }
 
   /** A new raid: no ring from the last one survives (its ticks and ids are gone). */

@@ -32,7 +32,7 @@ const CHANNEL_CALLS: Record<string, RegExp> = {
   float: /floatText\.spawn\(/,
   vfx: /vfx\.|reviveRings\.|actorView\.trigger/,
   state: /cachedInventory|finalizeRaidOutcome\(/,
-  anim: /actorView\.(startRevive|endRevive)\(/,
+  anim: /actorView\.(startRevive|endRevive|markGetUp)\(/,
 };
 
 const evKeys = Object.keys(EV) as EvKey[];

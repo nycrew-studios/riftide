@@ -45,7 +45,7 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   DOWN: { channels: ['banner', 'sound'] },
   // The reviver kneels (anim), everyone sees the ring on the downed ally and hears the cast start (SPEC-0001).
   REVIVE: { channels: ['anim', 'sound', 'vfx'] },
-  REVIVED: { channels: ['float', 'sound', 'banner'] },
+  REVIVED: { channels: ['float', 'sound', 'banner', 'anim'] },
   DOWN_OUT: { channels: ['banner'], heroOnly: true },
   SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },

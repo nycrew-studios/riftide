@@ -459,6 +459,11 @@ export class ActorViewManager {
     };
   }
 
+  /** The targets some reviver is channelling on right now. */
+  public revivalTargets(): Set<number> {
+    return new Set([...this.revives.values()].map((r) => r.targetId));
+  }
+
   /** The reviver starts kneeling into the channel on `targetId` (EV.REVIVE, at the sim tick it started). */
   public startRevive(reviverId: number, targetId: number, startTick: number): void {
     this.revives.set(reviverId, { targetId, startTick });
@@ -752,6 +757,8 @@ export class ActorViewManager {
         this.cullSphere.set(this.tmpPos.set(rx, ry + 1.0, rz), 1.35 * rec.rig.scale);
         offscreen = !this.frustum.intersectsSphere(this.cullSphere);
       }
+      // A get-up mark must not outlive the reaction, even on an actor drawn off-screen (it would taint a later knockdown).
+      if (actor.reactPhase === 0) this.getUpIds.delete(actor.id);
       const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
       if (hidden) {
         if (rec.gltf) {

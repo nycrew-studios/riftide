@@ -189,14 +189,14 @@ test.describe('multiplayer feel harness', () => {
     // A roaming monster or a nudge can interrupt it (revive_end detail != 0): walk back and hold again.
     const interrupts: string[] = [];
     for (let attempt = 0; attempt < 4 && (await view(alpha)).downed; attempt++) {
-      await walkTo(bravo, a.id, 1.0);
+      await walkTo(bravo, a.id, 1.5); // inside the sim's 2.0 m revive reach
       await script(bravo, { moveX: 0, moveZ: 0 });
       await sleep(300); // let the server see bravo stopped inside reach before the channel starts
       await bravo.page.evaluate(([op, target]) => window.__riftide!.raidAction!(op, -1, target), [RAID_OP_REVIVE, a.id] as const);
       let diag = '';
       await until(
         'revive settles',
-        9_000,
+        20_000, // a 5 s channel on a slow headless client can run well past 9 s of wall time
         async () => {
           const evs: TraceCause[] = await bravo.page.evaluate(() => window.__riftideTrace!.events());
           const v = await view(bravo);

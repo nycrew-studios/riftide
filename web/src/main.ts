@@ -605,7 +605,7 @@ async function bootstrap(): Promise<void> {
   const refreshPlayerMeta = () => {
     cachedPlayers = sim.getPlayers();
     actorView.setRosterState(cachedPlayers, sim.getTick());
-    reviveRings.retain(new Set(cachedPlayers.filter((p) => p.downed && p.alive).map((p) => p.actorId)));
+    reviveRings.retain(actorView.revivalTargets());
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
     cachedPiles = sim.getPiles();
     cachedRaidStatus = heroId >= 0 ? sim.getRaidStatus(heroId) : null;
@@ -751,6 +751,8 @@ async function bootstrap(): Promise<void> {
     if (localMetaBackend.getSnapshot().activeMap !== targetMapId) {
       localMetaBackend.setActiveMap(targetMapId);
     }
+    actorView.clearPresentation();
+    reviveRings.clear();
     applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
 
@@ -1795,7 +1797,7 @@ async function bootstrap(): Promise<void> {
 
         case EV.REVIVE_END: {
           actorView.endRevive(ev.actor);
-          reviveRings.end(ev.other, ev.detail !== 0, ev.tick);
+          reviveRings.end(ev.other, ev.detail !== 0);
           const cut = reviveEndBanner(ev.detail);
           if (ev.actor === heroId && cut) {
             showBanner(cut, 1.8);

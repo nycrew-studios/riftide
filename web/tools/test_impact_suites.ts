@@ -30,6 +30,8 @@ export const PURE_TESTS = {
   uiTokens: 'tests/uiTokens.spec.ts',
   // SPEC-0012: ItemSlot, item ledger, loadout names (happy-dom); reads UI sources as text.
   itemSlot: 'tests/itemSlot.spec.ts',
+  // SPEC-0013: kit bar, 4-slot belt, raid-HUD split models (happy-dom); reads defs.h, input.ts and HUD CSS as text.
+  kitBar: 'tests/kitBar.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

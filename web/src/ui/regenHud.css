@@ -1,6 +1,5 @@
 /* SPEC-0002 heal-over-time HUD (ui/hpBar.ts): the HP bar's regen ghost and countdown pill. The drink slot's radial fill and
    its amber flash live in hud/hud.css (`.hud-cell.drinking`, `.hud-cell.interrupted`), on the belt cell. */
-.hud-bar__track { position: relative; }
 .hp-fill { position: relative; z-index: 1; }
 
 /* SPEC-0002 (AC-8): the regen still to come, a shimmering green segment behind the HP fill */

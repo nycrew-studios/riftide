@@ -157,6 +157,7 @@ Sim and bridge changes:
 ## 8. Out of scope / open questions
 
 - [ ] The heavy-attack charge gauge (`RaidStatusInfo.charging`, `chargeLevel`, `chargeProgress`, today `hud.ts`'s "CHARGING HEAVY") is a combat input, not an action. Does it move into the action bar or stay a small gauge by the kit? **Haran decides.** (Note: the port plan lists `chargeProgress` as the portal charge; it is the heavy charge. The portal charge is `SeamInfo.chargeTicksLeft`.)
+  - Default taken in Phase 4 (SPEC-0013 §9): the heavy charge is a small fill on the Heavy plate. It does not enter the action bar.
 - [ ] "Extracting · squad 3/3 in the circle" (prototype) needs a count of squadmates inside `extractRadiusM`. The client can derive it from roster positions; is that acceptable as display, or should the sim send it? **Haran decides.**
 - [ ] Hold G "call for help" is specified in SPEC-0001 but not built yet; the downed bar shows the button only once it exists. **SPEC-0001 owner.**
 - [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.**

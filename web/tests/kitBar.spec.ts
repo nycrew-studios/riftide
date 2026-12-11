@@ -1,0 +1,304 @@
+// @vitest-environment happy-dom
+// SPEC-0013 (kit bar + 4-slot tactical belt) and the raid-HUD split: AC-1, AC-2, AC-4 (dim part) and the pure HUD models.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { buildConsumableBelt, CONSUMABLE_BELT_SIZE } from '../src/sim/consumables';
+import type { UnifiedInput } from '../src/sim/input';
+import type { HeroInventoryInfo, ItemSlotInfo, PlayerRosterEntry, RaidStatusInfo } from '../src/sim/types';
+import { TacticalBelt } from '../src/ui/hud/belt';
+import { derivePrompt, showsBoss } from '../src/ui/hud/feed';
+import { statusChips } from '../src/ui/hud/frame';
+import { KitBar } from '../src/ui/hud/kitBar';
+import {
+  beltKeycaps,
+  CD_DECIMALS_UNDER,
+  cooldownFraction,
+  cooldownText,
+  dodgeKeyCode,
+  heavyCharge,
+  KIT_ROLES,
+  kitKeycaps,
+  nextCooldownTotal,
+  plateLabel,
+} from '../src/ui/hud/kitModel';
+import { pauseKeyRows } from '../src/ui/hud/pauseScreen';
+import { squadState } from '../src/ui/hud/squad';
+import { stickVector } from '../src/ui/hud/touch';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const read = (rel: string) => fs.readFileSync(path.resolve(here, rel), 'utf8');
+
+function stubInput(touch = false): UnifiedInput {
+  return { isTouchMode: touch, queueCmd() {}, triggerDodge() {}, setTouchHeavy() {} } as unknown as UnifiedInput;
+}
+
+function item(name: string, kind: string, count: number, tier = 1): ItemSlotInfo {
+  return { name, kind, count, tier } as unknown as ItemSlotInfo;
+}
+
+function inventory(bag: ItemSlotInfo[]): HeroInventoryInfo {
+  return { worn: {}, bag, potions: 0, damagePermille: 0, armourPermille: 0, haulValue: 0 } as HeroInventoryInfo;
+}
+
+describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
+  it('matches the sim constant kBeltSlots in combat_core', () => {
+    const defs = read('../../combat_core/include/combat/defs.h');
+    const m = /kBeltSlots\s*=\s*(\d+)/.exec(defs);
+    expect(m).not.toBeNull();
+    expect(CONSUMABLE_BELT_SIZE).toBe(Number(m![1]));
+    expect(CONSUMABLE_BELT_SIZE).toBe(4);
+  });
+
+  it('builds exactly 4 belt slots, even for 5 distinct consumables', () => {
+    expect(buildConsumableBelt(null)).toHaveLength(4);
+    const many = inventory([
+      item('Healing Potion', 'potion', 3),
+      item('Bandage', 'consumable', 2),
+      item('Ember Flask', 'consumable', 2),
+      item('Smoke Bomb', 'consumable', 1),
+      item('Whetstone', 'consumable', 1),
+    ]);
+    expect(buildConsumableBelt(many)).toHaveLength(4);
+  });
+
+  it('renders 4 keycaps 1-4 and no key 5', () => {
+    const belt = new TacticalBelt(() => {});
+    expect(belt.keycaps()).toEqual(['1', '2', '3', '4']);
+    expect(beltKeycaps()).toEqual(['1', '2', '3', '4']);
+    expect(belt.element.querySelectorAll('.hud-cell')).toHaveLength(4);
+    expect(belt.element.id).toBe('consumable-belt');
+  });
+
+  it('does not bind Digit5 in the input handler', () => {
+    const src = read('../src/sim/input.ts');
+    expect(src).not.toMatch(/Digit5/);
+  });
+
+  it('lists 1-4 on the pause key rows for both schemes', () => {
+    for (const moba of [true, false]) {
+      const rows = pauseKeyRows(moba);
+      expect(rows.some((r) => r[0] === '1–4')).toBe(true);
+      expect(rows.some((r) => /5/.test(r[0]))).toBe(false);
+    }
+  });
+});
+
+describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
+  it('orders the roles Light, Heavy, Mobility, Q, E, R', () => {
+    expect([...KIT_ROLES]).toEqual(['light', 'heavy', 'mobility', 'q', 'e', 'r']);
+  });
+
+  it('shows WASD keycaps LMB RMB Shift Q E R', () => {
+    const c = kitKeycaps('wasd');
+    expect(KIT_ROLES.map((r) => c[r])).toEqual(['LMB', 'RMB', 'Shift', 'Q', 'E', 'R']);
+  });
+
+  it('shows MOBA keycaps A/LMB W Space Q E R (default Shift binding dodges on Space in MOBA)', () => {
+    const c = kitKeycaps('moba');
+    expect(KIT_ROLES.map((r) => c[r])).toEqual(['A/LMB', 'W', 'Space', 'Q', 'E', 'R']);
+    expect(dodgeKeyCode('moba', 'ShiftLeft')).toBe('Space');
+    expect(dodgeKeyCode('moba', 'KeyX')).toBe('KeyX');
+    expect(dodgeKeyCode('wasd', 'ShiftLeft')).toBe('ShiftLeft');
+  });
+
+  it('follows rebinds', () => {
+    const c = kitKeycaps('moba', { skillQ: 'KeyZ', skillW: 'KeyX', skillE: 'KeyC', skillR: 'KeyV', attackMove: 'KeyG', dodge: 'KeyB' });
+    expect(KIT_ROLES.map((r) => c[r])).toEqual(['G/LMB', 'X', 'B', 'Z', 'C', 'V']);
+  });
+
+  it('renders 6 .rc-ability plates; the keycaps follow setControls', () => {
+    const kit = new KitBar(stubInput());
+    expect(kit.element.querySelectorAll('button.rc-ability')).toHaveLength(6);
+    expect(kit.element.querySelectorAll('.rc-ability--ult')).toHaveLength(1);
+    kit.setControls('wasd');
+    expect(kit.keycaps()).toEqual(['LMB', 'RMB', 'Shift', 'Q', 'E', 'R']);
+    kit.setControls('moba');
+    expect(kit.keycaps()).toEqual(['A/LMB', 'W', 'Space', 'Q', 'E', 'R']);
+    expect(kit.element.querySelector('[data-ability="r"]')!.classList.contains('rc-ability--ult')).toBe(true);
+  });
+
+  it('keeps the skill name out of the visible plate (tooltip and aria only)', () => {
+    const kit = new KitBar(stubInput());
+    kit.render({
+      classId: 'player',
+      names: { light: 'Sunder Strike' },
+      boundArt: ['', '', ''],
+      cooldowns: { q: 0, e: 0, r: 0 },
+      charge: heavyCharge(null),
+    });
+    const light = kit.plateEl('light');
+    expect(light.getAttribute('aria-label')).toContain('Sunder Strike');
+    const cell = kit.cellEl('light');
+    expect(cell.querySelector('.hud-tip')?.textContent).toContain('Sunder Strike');
+    expect(light.textContent).not.toContain('Sunder');
+  });
+
+  it('reads cooldowns with one decimal under 5 s and whole seconds from 5 s', () => {
+    expect(CD_DECIMALS_UNDER).toBe(5);
+    expect(cooldownText(0)).toBe('');
+    expect(cooldownText(84)).toBe('1.4');
+    expect(cooldownText(240)).toBe('4.0');
+    expect(cooldownText(300)).toBe('5');
+    expect(cooldownText(1561)).toBe('27');
+  });
+
+  it('tracks the cooldown total and the sweep fraction', () => {
+    let total = 0;
+    let prev = 0;
+    for (const ticks of [600, 599, 300, 1]) {
+      total = nextCooldownTotal(total, prev, ticks);
+      prev = ticks;
+    }
+    expect(total).toBe(600);
+    expect(cooldownFraction(300, total)).toBeCloseTo(0.5);
+    expect(nextCooldownTotal(600, 1, 0)).toBe(0);
+    expect(cooldownFraction(0, 600)).toBe(0);
+    expect(cooldownFraction(900, 600)).toBe(1);
+  });
+
+  it('marks a plate ready, cooling, then burst when the cooldown ends', () => {
+    const kit = new KitBar(stubInput());
+    const base = { classId: 'player' as const, names: {}, boundArt: ['', '', ''], charge: heavyCharge(null) };
+    kit.render({ ...base, cooldowns: { q: 120, e: 0, r: 0 } });
+    const q = kit.plateEl('q');
+    expect(q.classList.contains('is-ready')).toBe(false);
+    expect(q.querySelector('.rc-ability__sec')?.textContent).toBe('2.0');
+    kit.render({ ...base, cooldowns: { q: 0, e: 0, r: 0 } });
+    expect(q.classList.contains('is-ready')).toBe(true);
+    expect(q.classList.contains('is-burst')).toBe(true);
+    expect(q.querySelector('.rc-ability__sec')?.textContent).toBe('');
+  });
+
+  it('shows the heavy charge as a fill on the Heavy plate, not as centre text', () => {
+    const rs = { charging: true, chargeProgress: 0.5, chargeLevel: 1, heroDowned: false };
+    expect(heavyCharge(rs)).toEqual({ show: true, fraction: 0.5, level: 1, max: false });
+    expect(heavyCharge({ ...rs, chargeLevel: 2 }).max).toBe(true);
+    expect(heavyCharge({ ...rs, heroDowned: true }).show).toBe(false);
+    expect(heavyCharge(null).show).toBe(false);
+    const kit = new KitBar(stubInput());
+    expect(kit.plateEl('heavy').querySelector('.hud-ab__charge')).not.toBeNull();
+    expect(kit.plateEl('q').querySelector('.hud-ab__charge')).toBeNull();
+    for (const f of ['hud.ts', 'hud/feed.ts', 'hud/kitBar.ts']) {
+      expect(read(`../src/ui/${f}`)).not.toMatch(/CHARGING HEAVY/);
+    }
+  });
+
+  it('builds the plate aria label', () => {
+    expect(plateLabel('light', 'Sunder Strike', 'LMB', '')).toBe('Light: Sunder Strike, LMB, ready');
+    expect(plateLabel('q', '', 'Q', '4.2')).toBe('Skill Q: Skill Q, Q, 4.2 seconds');
+  });
+
+  it('exposes flashRefused for the Phase 5 refusal wiring', () => {
+    const kit = new KitBar(stubInput());
+    kit.flashRefused('q');
+    expect(kit.plateEl('q').classList.contains('is-refused')).toBe(true);
+    const belt = new TacticalBelt(() => {});
+    belt.render(inventory([item('Healing Potion', 'potion', 2)]), 0, null);
+    belt.flashRefused(0);
+    expect(belt.tileEl(0)!.classList.contains('is-refused')).toBe(true);
+  });
+});
+
+describe('SPEC-0013 AC-4: downed dims kit and belt, keeps them in the DOM', () => {
+  it('toggles is-downed and aria-disabled on both', () => {
+    const root = document.createElement('div');
+    const kit = new KitBar(stubInput());
+    const belt = new TacticalBelt(() => {});
+    root.append(kit.element, belt.element);
+    kit.setDowned(true);
+    belt.setDowned(true);
+    for (const node of [kit.element, belt.element]) {
+      expect(root.contains(node)).toBe(true);
+      expect(node.classList.contains('is-downed')).toBe(true);
+      expect(node.getAttribute('aria-disabled')).toBe('true');
+    }
+    kit.setDowned(false);
+    belt.setDowned(false);
+    expect(kit.element.classList.contains('is-downed')).toBe(false);
+    expect(belt.element.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('dims to .35 and blocks pointer events in CSS', () => {
+    const css = read('../src/ui/hud/kit.css');
+    const m = /\.hud-kit\.is-downed,\s*\.hud-belt\.is-downed\s*\{([^}]*)\}/.exec(css);
+    expect(m).not.toBeNull();
+    expect(m![1]).toMatch(/opacity:\s*\.35/);
+    expect(m![1]).toMatch(/pointer-events:\s*none/);
+  });
+});
+
+describe('SPEC-0018 §3.2 density and SPEC-0013 §4 sizes live in tokens, not in hex', () => {
+  const css = read('../src/ui/hud/hud.css') + read('../src/ui/hud/kit.css');
+  it('has no raw hex colours', () => {
+    expect(css).not.toMatch(/:[^;{}]*#[0-9a-fA-F]{3,8}\b(?![-\w])/);
+  });
+  it('declares the 1920 / 1280 / touch size tables', () => {
+    expect(css).toMatch(/--hud-ab:\s*58px/);
+    expect(css).toMatch(/--hud-ult:\s*70px/);
+    expect(css).toMatch(/--hud-belt:\s*48px/);
+    expect(css).toMatch(/max-height:\s*820px/);
+    expect(css).toMatch(/\.raid-hud\.touch-mode/);
+  });
+  it('turns the see-through alpha off for prefers-contrast: more', () => {
+    expect(css).toMatch(/prefers-contrast:\s*more/);
+  });
+});
+
+describe('HUD split: pure models', () => {
+  const rs = (over: Partial<RaidStatusInfo>) => over as RaidStatusInfo;
+
+  it('derives the prompt from a revive channel', () => {
+    const players = [{ playerSlot: 2, name: 'Mira' }] as PlayerRosterEntry[];
+    expect(derivePrompt(null, rs({ heroRevivingSlot: 2, heroRevivingProgress: 0.5 }), [], players)).toBe(
+      'REVIVING MIRA… 50% (HOLD F)'
+    );
+    expect(derivePrompt('Press F', rs({ heroRevivingSlot: -1 }), [], players)).toBe('Press F');
+  });
+
+  it('shows the boss bar by room name', () => {
+    expect(showsBoss(false, 'Throne')).toBe(false);
+  });
+
+  it('lists status chips', () => {
+    expect(statusChips(null)).toEqual([]);
+    const chips = statusChips({
+      precisionStacks: 2,
+      camoTicks: 90,
+      statuses: [{ type: 'slow', ticksLeft: 30 }],
+    } as unknown as RaidStatusInfo);
+    expect(chips).toEqual([
+      { tone: 'buff', text: 'PRECISION ×2' },
+      { tone: 'buff', text: 'CAMO 1.5s' },
+      { tone: 'debuff', text: 'SLOW 0.5s' },
+    ]);
+  });
+
+  it('states a squadmate', () => {
+    const mate = (o: Partial<PlayerRosterEntry>) => ({ extracted: false, alive: true, downed: false, hp: 41.2, ...o }) as PlayerRosterEntry;
+    expect(squadState(mate({})).text).toBe('42 HP');
+    expect(squadState(mate({ downed: true })).tone).toBe('down');
+    expect(squadState(mate({ alive: false })).text).toBe('FALLEN');
+    expect(squadState(mate({ extracted: true })).text).toBe('EXTRACTED');
+  });
+
+  it('clamps the touch stick', () => {
+    const v = stickVector(72, 0);
+    expect(v.x).toBe(36);
+    expect(v.nx).toBe(1);
+    expect(stickVector(10, 0).nx).toBeCloseTo(10 / 36);
+  });
+});
+
+describe('modularity: every HUD module stays under 600 lines', () => {
+  it('has no oversize file', () => {
+    const dir = path.resolve(here, '../src/ui/hud');
+    const files = fs.readdirSync(dir).map((f) => path.join(dir, f));
+    files.push(path.resolve(here, '../src/ui/hud.ts'));
+    for (const f of files) {
+      const n = fs.readFileSync(f, 'utf8').split('\n').length;
+      expect(n, `${path.basename(f)} has ${n} lines`).toBeLessThan(600);
+    }
+  });
+});

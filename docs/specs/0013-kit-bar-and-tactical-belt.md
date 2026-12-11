@@ -30,7 +30,7 @@ The bottom bar of the raid HUD ([03-raid-hud-early](../ui-open-design/current/03
 
 - **Who / when:** always visible in raid, bottom centre. Hidden only under the deploy veil (SPEC-0014) and full-screen moments (Extracted, Fallen).
 - **Kit bar:** six `.rc-ability` plates in role order: **Light · Heavy · Mobility · Q · E · R**.
-  - Each keycap shows the *current* binding for the active control scheme (WASD: `LMB · RMB · Shift · Q · E · R`; MOBA: `A/LMB · W · Shift · Q · E · R`).
+  - Each keycap shows the *current* binding for the active control scheme (WASD: `LMB · RMB · Shift · Q · E · R`; MOBA: `A/LMB · W · Space · Q · E · R`; the default Shift bind dodges on Space in MOBA, see §9).
   - R (`--ult`) is about 1.2× the size of the others. Small gaps split Light/Heavy, Mobility and Q/E/R.
   - On cooldown: conic sweep plus seconds (one decimal under 5 s). When it comes back: brass rim and a short burst (`.is-ready`, `.is-burst`).
   - The skill name is in the tooltip / accessible label only.
@@ -38,7 +38,7 @@ The bottom bar of the raid HUD ([03-raid-hud-early](../ui-open-design/current/03
 - **Drink (SPEC-0002):** while `drinkProgress()` is non-null, the slot shows a radial fill over the 0.75 s commit, and the action bar shows "Drinking · Healing Potion" (SPEC-0017). A cancel drains the fill and the slot flashes amber; the action bar names it "Drink cancelled · potion kept".
 - **Refusal:** a refused press on a plate or belt tile gets `.is-refused` (coral outline, shake) and the "nope" sound. The reason toast is pinned above that control, and lifts above the action bar when one is showing. Reasons and timings are SPEC-0017's. No centre banner.
 - **Downed:** the kit and belt **stay in place, dimmed to .35** and not interactive. The downed bar (and "being revived" above it) sit in the action bar over them, at full strength. A press shows "Can't act while downed" on that control. The `G Ping` hint and touch Ping button dim, because G is "call for help" while downed (SPEC-0001).
-- **Touch (844×390):** the kit becomes a thumb arc on the right, with Light (76 px) as the primary and the others (48 px) around it. The belt is 4 chips (46 px) above the arc. The action bar sits above the belt, between the stick and the arc.
+- **Touch (844×390):** the kit becomes a thumb arc on the right, with Light (76 px) as the primary and the others (48 px) around it. The belt is 4 chips (46 px) at the bottom centre, left of the arc, as in the prototype. The action bar sits above the belt, between the stick and the arc.
 - **Raid density (SPEC-0018):** dark tiles and plates at alpha .58, solid (.94) on hover/focus; outlines stay solid.
 - **Others see:** nothing; this is local HUD. Others see the drink animation (SPEC-0002).
 
@@ -74,7 +74,7 @@ Events and state consumed:
 ## 6. Acceptance criteria
 
 1. **AC-1:** Given the client build, when `CONSUMABLE_BELT_SIZE` is compared with `kBeltSlots` from the WASM bridge, then they are equal (4), and the belt renders exactly 4 keycaps `1–4`. → `web/tests/kitBar.spec.ts` (new) + `web/tests/visual.spec.ts` (Gate 12, updated from `1–5` in the same PR)
-2. **AC-2:** Given the MOBA scheme, when the kit bar renders, then its keycaps read `A/LMB, W, Shift, Q, E, R`. Given the WASD scheme, they read `LMB, RMB, Shift, Q, E, R`. → `web/tests/kitBar.spec.ts`
+2. **AC-2:** Given the MOBA scheme, when the kit bar renders, then its keycaps read `A/LMB, W, Space, Q, E, R` (Space is the key that dodges there; a rebound dodge key shows as bound). Given the WASD scheme, they read `LMB, RMB, Shift, Q, E, R`. → `web/tests/kitBar.spec.ts`
 3. **AC-3:** Given full HP, when belt key `1` (healing potion) is pressed, then belt slot 0 gets `.is-refused` within 1 frame of the refusal event and no centre banner is shown. (The reason text is SPEC-0017 AC-3.) → `web/tests/kitBar.spec.ts` + `web/tests/playtest_fixes.spec.ts`
 4. **AC-4:** Given the hero goes down, when the HUD renders, then the kit bar and belt are still in the DOM and visible with opacity ≤ .5, and the downed action bar's rect sits directly above the kit bar. → `web/tests/kitBar.spec.ts` + `web/tests/visual.spec.ts` (Gate 6)
 5. **AC-5:** Given 1920×1080, 1280×720 and 844×390 `?touch=1`, when the raid HUD renders, then the kit bar, belt, action bar, minimap and player frame do not overlap, sizes match §4 within 1 px, and touch targets are ≥ 44 px. → `web/tests/visual.spec.ts` (Gate 6)
@@ -93,10 +93,14 @@ Events and state consumed:
 ## 8. Out of scope / open questions
 
 - [ ] What was key `5` used for? If players rely on it, which item moves where when the belt shrinks to 4? **Pablo decides.**
+  - Default taken: key `5` is unbound in raid. The 5th slot held the 5th distinct consumable (tonic first, then by count). Pressing it queued `CMD.TONIC` for any consumable. After the belt shrinks to 4, nothing is deleted: the 5th item stays in the satchel and the stash. The player drinks it from the pack.
 - [ ] Should the kit bar show the innate passive (GDD §3.2) as a small seventh chip? The prototype shows it as a buff by the HP bar instead. **Haran decides.**
+  - Default taken: the innate passive is not a 7th chip. It stays a buff by the HP bar.
+- Heavy-attack charge gauge (asked in SPEC-0017 §8): default taken, a small fill on the Heavy plate. The text "CHARGING HEAVY" is removed from the screen centre.
 - HP ghost segment and regen tag: owned by SPEC-0002. World-space revive ring: SPEC-0001 (`web/src/feedback/reviveRing.ts`). Action bar, reason table and toast: SPEC-0017.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the Open Design UI exploration.
 - 2026-12-11: Aligned with the decided Riftcut design 2. The kit and belt no longer hide while downed: they stay, dimmed to .35, under the downed bar in the action bar. Drink progress also shows in the action bar (the tile fill stays). Refusal look and reasons move to SPEC-0017 (pinned toast that lifts above the action bar). Raid density sizes added (58/70 abilities, 48 belt at 1920). The refusal events are named correctly (`EV_COMMAND_DROPPED` with `DROP_FULL_HEALTH`, not a separate event). References to the non-existent SPEC-0003 and SPEC-0004 are removed.
+- 2026-12-11: Phase 4 implementation. Open questions answered with defaults, for Pablo to check: (1) key `5` is unbound in raid; nothing is deleted; (2) the innate passive is not a 7th chip; (3) the heavy charge is a small fill on the Heavy plate (also recorded in SPEC-0017 §8). Two differences from the text above, both follow the real input code and the prototype: in MOBA the Mobility keycap reads `Space`, because `UnifiedInput` dodges on Space there (Shift is the attack-move modifier); on touch the belt sits at the bottom centre, not above the arc. The Mobility plate has no cooldown sweep, because the bridge sends no dodge cooldown.

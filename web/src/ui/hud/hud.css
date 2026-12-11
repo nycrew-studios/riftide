@@ -41,7 +41,8 @@
 .hud-pframe__body { display: grid; gap: 5px; min-width: 0; padding-bottom: 4px; }
 .hud-pframe__top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; }
 .hud-pframe__name { margin: 0; font: 900 24px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-paper-hi); text-shadow: var(--rc-halo); }
-.hud-pframe__room { font: 600 var(--rc-fs-label)/1 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 11em; }
+.hud-pframe__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.hud-pframe__room { font: 600 var(--rc-fs-label)/1 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hud-hpnum { margin-left: auto; font: 700 13px/1 var(--rc-font-ui); font-variant-numeric: tabular-nums; color: var(--rc-text); text-shadow: var(--rc-halo); }
 
 /* Bars: kit `.rc-bar` frame, a static track holding the per-frame fill (inline width %). No drop shadow: the fill repaints. */
@@ -64,7 +65,7 @@
 }
 .touch-mode .hud-bl { top: var(--hud-gut-y); bottom: auto; }
 .touch-mode .hud-pframe { align-items: center; gap: 8px; }
-.touch-mode .hud-pframe__name, .touch-mode .hud-pframe__room, .touch-mode .gear-strip { display: none; }
+.touch-mode .hud-pframe__name, .touch-mode .hud-pframe__foot { display: none; }
 .touch-mode .hud-pframe__top { min-height: 0; }
 .touch-mode .hud-hpnum { margin-left: 0; }
 .touch-mode .hud-bar--hp { --rc-bar-h: 14px; }

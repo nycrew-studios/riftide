@@ -69,7 +69,7 @@
 .touch-arc .hud-cell:nth-child(6) { --ax: 0px; --ay: -145px; }
 .touch-arc .rc-ability .rc-ability__sec { font-size: 18px; }
 .touch-arc .rc-ability.pressed { transform: scale(.94); }
-.stick-right .stick-knob { position: absolute; z-index: 4; left: 50%; top: 50%; margin: -11px 0 0 -11px; width: 22px; height: 22px; background: var(--rc-ink); border: 3px solid var(--rc-brass-hi); border-radius: 50%; pointer-events: none; transition: transform 160ms var(--rc-ease-out); }
+.stick-right .stick-knob { position: absolute; z-index: 4; left: 50%; top: 50%; margin: -15px 0 0 -15px; width: 30px; height: 30px; background: transparent; border: 2px solid var(--rc-brass-hi); box-shadow: 0 0 0 1px var(--rc-ink); border-radius: 50%; pointer-events: none; transition: transform 160ms var(--rc-ease-out); }
 .stick-right.is-drag .stick-knob, .stick-left.is-drag .stick-knob { transition: none; }
 
 .stick-pad { pointer-events: auto; }

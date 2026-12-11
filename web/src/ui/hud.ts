@@ -297,6 +297,7 @@ export class RaidHud {
     this.touchLayer = buildTouchControls(this.input, this.kit);
 
     this.raidLayer.prepend(this.killFeed.vignette);
+    this.adoptMinimap(this.root.querySelector<HTMLElement>('#tactical-minimap'));
     this.raidLayer.append(
       this.frame.element,
       topLeft,
@@ -343,6 +344,11 @@ export class RaidHud {
   /** SPEC-0002: the hero's drink ended before its commit; the potion was kept. */
   flashDrinkInterrupted(): void {
     this.belt.flashInterrupted();
+  }
+
+  /** The tactical minimap lives inside the raid HUD so it shares its size table (`--hud-*`) and `.rc-raid` density. */
+  adoptMinimap(minimap: HTMLElement | null): void {
+    if (minimap && minimap.parentElement !== this.raidLayer) this.raidLayer.append(minimap);
   }
 
   /** The kit bar, for Phase 5 (pinned refusal toasts read `cellEl(role)`). */

@@ -237,7 +237,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
     const desktopOverlap = await page.evaluate(() => {
-      const rects = ['.hud-tl', '.hud-tr', '.skill-bar', '#tactical-minimap']
+      const rects = ['.hud-tl', '.hud-tr', '.hud-bl', '.hud-kit', '#consumable-belt', '#raid-actions', '#tactical-minimap']
         .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
         .filter((r): r is DOMRect => Boolean(r && r.width > 0 && r.height > 0));
       for (let i = 0; i < rects.length; i++) {
@@ -277,7 +277,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Verify touch controls + minimap visible & zero overlapping rects at 844x390
     const mobileCheck = await page.evaluate(() => {
-      const selectors = ['.hud-tl', '.hud-tr', '#tactical-minimap', '.stick-left', '.stick-right', '.touch-arc'];
+      const selectors = ['.hud-tl', '.hud-tr', '.hud-bl', '#tactical-minimap', '.stick-left', '.touch-arc', '#consumable-belt'];
       const rects = selectors.map((sel) => {
         const r = document.querySelector(sel)?.getBoundingClientRect();
         return { sel, r };
@@ -729,7 +729,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
         '.map-dropdown',
         '#onboarding-strip',
         '#tactical-minimap',
-        '.skill-bar',
+        '.hud-bl',
+        '.hud-kit',
+        '#consumable-belt',
         '.compass-pip:not(.hidden)',
       ])
     ).toEqual([]);
@@ -756,7 +758,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
         '.map-dropdown',
         '#onboarding-strip',
         '#tactical-minimap',
-        '.skill-bar',
+        '.hud-bl',
+        '.hud-kit',
+        '#consumable-belt',
         '.compass-pip:not(.hidden)',
       ])
     ).toEqual([]);
@@ -802,9 +806,10 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
         '.map-dropdown',
         '#tactical-minimap',
         '#onboarding-strip',
+        '.hud-bl',
         '.stick-left',
-        '.stick-right',
         '.touch-arc',
+        '#consumable-belt',
       ])
     ).toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-mobile-844x390.png') });
@@ -1188,7 +1193,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(tracker.errors).toEqual([]);
   });
 
-  test('Gate 12: MOBA Point-and-Click (RMB + QWER + 1-5 Consumables) & Live WASD Toggle', async ({
+  test('Gate 12: MOBA Point-and-Click (RMB + QWER + 1-4 Consumables) & Live WASD Toggle', async ({
     page,
   }) => {
     const tracker = attachErrorTracker(page);
@@ -1205,13 +1210,13 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       api.renderNow();
     });
 
-    // 1. Default mode is MOBA with Q/W/E/R skill slots and 5-slot 1-5 consumable belt
+    // 1. Default mode is MOBA with Q/W/E/R skill slots and 4-slot 1-4 consumable belt
     expect(await page.evaluate(() => window.__riftide!.getControlScheme())).toBe('moba');
     await expect(page.locator('#ctrl-scheme-btn')).toHaveText('MOBA');
-    const skillKeysMoba = await page.locator('.skill-slot .sk-key').allTextContents();
-    expect(skillKeysMoba).toEqual(['Q', 'W', 'E', 'R']);
-    const beltKeys = await page.locator('#consumable-belt .cb-key').allTextContents();
-    expect(beltKeys).toEqual(['1', '2', '3', '4', '5']);
+    const skillKeysMoba = await page.locator('.hud-kit .rc-key').allTextContents();
+    expect(skillKeysMoba).toEqual(['A/LMB', 'W', 'Space', 'Q', 'E', 'R']);
+    const beltKeys = await page.locator('#consumable-belt .rc-key').allTextContents();
+    expect(beltKeys).toEqual(['1', '2', '3', '4']);
 
     // 2. Right-click ground destination moves hero toward clicked spot & renders green pulse
     const moveRes = await page.evaluate(() => {
@@ -1240,8 +1245,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       () => window.__riftide!.getTelemetry().inventory?.potions ?? 0
     );
     expect(potsBefore).toBeGreaterThan(0);
-    await expect(page.locator('#consumable-belt .consumable-slot').first()).not.toHaveClass(/empty/);
-    await expect(page.locator('#consumable-belt .consumable-slot .cb-count').first()).toHaveText(
+    await expect(page.locator('#consumable-belt .hud-cell').first()).not.toHaveClass(/is-empty/);
+    await expect(page.locator('#consumable-belt .hud-cell .rc-tile__count').first()).toHaveText(
       `×${potsBefore}`
     );
     expect(await page.evaluate(() => window.__riftide!.useConsumable(0))).toBe(true);
@@ -1333,8 +1338,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.evaluate(() => window.__riftide!.renderNow());
     expect(await page.evaluate(() => window.__riftide!.getControlScheme())).toBe('wasd');
     await expect(page.locator('#ctrl-scheme-btn')).toHaveText('WASD');
-    const skillKeysWasd = await page.locator('.skill-slot .sk-key').allTextContents();
-    expect(skillKeysWasd).toEqual(['Q', 'RMB', 'E', 'R']);
+    const skillKeysWasd = await page.locator('.hud-kit .rc-key').allTextContents();
+    expect(skillKeysWasd).toEqual(['LMB', 'RMB', 'Shift', 'Q', 'E', 'R']);
 
     // Verify WASD movement works in WASD mode (teleport to open center Mid Lane first)
     const beforeWasdX = await page.evaluate(() => {
@@ -1351,9 +1356,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const afterWasdX = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.x);
     expect(afterWasdX).toBeGreaterThan(beforeWasdX + 0.5);
 
-    // Verify zero overlap between .skill-bar and #tactical-minimap at 1280x720
+    // Verify zero overlap between the bottom-centre kit/belt group and #tactical-minimap at 1280x720
     const boxes = await page.evaluate(() => {
-      const sb = document.querySelector('.skill-bar')!.getBoundingClientRect();
+      const sb = document.querySelector('.hud-bc')!.getBoundingClientRect();
       const mm = document.querySelector('#tactical-minimap')!.getBoundingClientRect();
       return { sbRight: sb.right, mmLeft: mm.left, sbLeft: sb.left };
     });

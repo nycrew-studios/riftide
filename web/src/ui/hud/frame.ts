@@ -72,7 +72,7 @@ export class HudFrame {
     this.nameEl = el('h2', 'hud-pframe__name', 'Swordmaster');
     this.roomEl = el('span', 'hud-pframe__room', '');
     this.hpNum = el('span', 'hud-hpnum bar-val', '');
-    top.append(this.nameEl, this.roomEl, this.hpNum);
+    top.append(this.nameEl, this.hpNum);
     const hp = makeBar('hp');
     this.hp = new HeroHpBar(hp.fill, this.hpNum, top);
     this.stam = makeBar('stam');
@@ -80,7 +80,9 @@ export class HudFrame {
     this.mana.bar.classList.add('hidden');
     this.statusPills = el('div', 'status-pills hidden');
     this.gearStrip = el('div', 'gear-strip');
-    body.append(top, hp.bar, this.stam.bar, this.mana.bar, this.statusPills, this.gearStrip);
+    const foot = el('div', 'hud-pframe__foot');
+    foot.append(this.gearStrip, this.roomEl);
+    body.append(top, hp.bar, this.stam.bar, this.mana.bar, this.statusPills, foot);
     frame.append(this.crest, body);
     this.element.append(frame);
   }

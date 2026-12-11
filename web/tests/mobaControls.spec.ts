@@ -299,8 +299,8 @@ describe('MOBA Point-and-Click Controls (League-style)', () => {
   });
 });
 
-describe('Consumables Belt (1–5 Hotkeys) & Settings Persistence', () => {
-  it('builds a 5-slot belt with Healing Potion in slot 1 and additional consumables in 2–5', () => {
+describe('Consumables Belt (1–4 Hotkeys) & Settings Persistence', () => {
+  it('builds a 4-slot belt with Healing Potion in slot 1 and additional consumables in 2–4', () => {
     const inv: HeroInventoryInfo = {
       worn: {},
       bag: [
@@ -358,7 +358,7 @@ describe('Consumables Belt (1–5 Hotkeys) & Settings Persistence', () => {
     expect(belt[1].itemName).toBe('mana_elixir');
     expect(belt[1].count).toBe(2);
     expect(belt[2].kind).toBe('empty');
-    expect(belt[4].hotkey).toBe('5');
+    expect(belt[3].hotkey).toBe('4');
   });
 
   it('defaults to MOBA control scheme and persists WASD toggle cleanly', () => {

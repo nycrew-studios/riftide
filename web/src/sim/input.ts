@@ -513,14 +513,13 @@ export class UnifiedInput {
       ) {
         this.triggerDodge();
       } else if (e.code === kb.tonic) {
-        // The quick-tonic key (H); digits 1-5 are the consumable belt below, slot 1 being the tonic
+        // The quick-tonic key (H); digits 1-4 are the consumable belt below (SPEC-0013: key 5 is unbound), slot 1 being the tonic
         this.queueCmd(CMD.TONIC);
       } else if (
         e.code === 'Digit1' ||
         e.code === 'Digit2' ||
         e.code === 'Digit3' ||
-        e.code === 'Digit4' ||
-        e.code === 'Digit5'
+        e.code === 'Digit4'
       ) {
         const slotIndex = Number(e.code.charAt(5)) - 1;
         if (this.callbacks.onUseConsumable) {

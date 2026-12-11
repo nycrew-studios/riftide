@@ -61,7 +61,7 @@ export const KEYBIND_LABELS: Array<{ key: keyof KeybindMap; label: string }> = [
   { key: 'moveDown', label: 'Move South (WASD Mode)' },
   { key: 'moveLeft', label: 'Move West (WASD Mode)' },
   { key: 'moveRight', label: 'Move East (WASD Mode)' },
-  { key: 'tonic', label: 'Quick Tonic (also 1–5 Belt)' },
+  { key: 'tonic', label: 'Quick Tonic (also 1–4 Belt)' },
   { key: 'dodge', label: 'Dodge / Dash' },
   { key: 'interact', label: 'Interact / Loot / Rift' },
   { key: 'bag', label: 'Toggle Gear & Pack' },

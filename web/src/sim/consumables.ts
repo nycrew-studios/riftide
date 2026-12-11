@@ -1,9 +1,10 @@
 import type { HeroInventoryInfo } from './types';
 
-export const CONSUMABLE_BELT_SIZE = 5;
+/** The Tactical Belt has 4 slots, as `combat_core` `kBeltSlots` (defs.h) and GDD §4.1; SPEC-0013 AC-1 pins them equal. */
+export const CONSUMABLE_BELT_SIZE = 4;
 
 export interface ConsumableSlot {
-  /** 0-based index (hotkey 1..5). */
+  /** 0-based index (hotkey 1..4). */
   slotIndex: number;
   hotkey: string;
   itemName: string;
@@ -41,9 +42,10 @@ function toShortLabel(displayName: string): string {
 }
 
 /**
- * Builds the 5-slot consumable belt (hotkeys 1–5) from combat_core HeroInventoryInfo.
+ * Builds the 4-slot consumable belt (hotkeys 1–4) from combat_core HeroInventoryInfo.
  * Slot 1 always prioritizes Healing Potions / Tonics so pressing `1` heals immediately,
- * while Slots 2–5 populate with any additional unique consumables carried in the pack.
+ * while Slots 2–4 populate with any additional unique consumables carried in the pack.
+ * A fifth distinct consumable stays in the satchel (SPEC-0013 §8: nothing is deleted).
  */
 export function buildConsumableBelt(inv: HeroInventoryInfo | null): ConsumableSlot[] {
   const grouped = new Map<

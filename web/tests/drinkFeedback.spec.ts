@@ -41,9 +41,13 @@ describe('SPEC-0002 drink feedback helpers', () => {
 
   it('smoothHpDisplay rises at a capped rate and falls at once (AC-8: it fills, it does not jump)', () => {
     expect(smoothHpDisplay(Number.NaN, 400, 0.016)).toBe(400);
-    expect(smoothHpDisplay(400, 700, 0.5, 240)).toBe(520);
-    expect(smoothHpDisplay(690, 700, 0.5, 240)).toBe(700);
+    expect(smoothHpDisplay(400, 700, 0.5, true, 240)).toBe(520);
+    expect(smoothHpDisplay(690, 700, 0.5, true, 240)).toBe(700);
     expect(smoothHpDisplay(700, 300, 0.016)).toBe(300);
+  });
+
+  it('smoothHpDisplay snaps a rise with no regen running (a respawn or revive does not crawl)', () => {
+    expect(smoothHpDisplay(0, 850, 0.016, false)).toBe(850);
   });
 
   it('the countdown reads seconds left, empty with no regen', () => {
@@ -70,5 +74,14 @@ describe('SPEC-0002 drink feedback helpers', () => {
 
     expect(w.update(hero('drink_tonic', 2))).toBeNull(); // a new drink forgets the last commit
     expect(w.update(hero('light_1', 1))).toBe('interrupted'); // cancelled into an attack
+  });
+
+  it("DrinkWatcher stays quiet when a KO or going down ends the drink (that reads as the KO, not a kept potion)", () => {
+    const w = new DrinkWatcher();
+    expect(w.update(hero('drink_tonic', 10))).toBeNull();
+    expect(w.update(hero('', 0, { ko: true }))).toBeNull();
+    expect(w.update(hero('drink_tonic', 10))).toBeNull();
+    expect(w.update(hero('', 0, { hp: 0 }))).toBeNull();
+    expect(w.update(hero('', 0))).toBeNull();
   });
 });

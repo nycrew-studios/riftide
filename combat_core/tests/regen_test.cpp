@@ -354,6 +354,22 @@ TEST(Regen, AC6_UseUtilityAtFullHealthIsRefused) {
 }
 
 // AC-7: the regen is State (ActorState::regen), so a snapshot taken mid-regen replays to the same health and checksum.
+// A bot (bots_raid.cpp bot_drink) drinks once and lets the regen run: under half health and unhit it would be free
+// again on frame 45 with ~15 HP in, so without its regen check it chain-drank and each drink threw the last away.
+TEST(Regen, ABotDrinksOnceAndLetsTheRegenRun) {
+	World w = regen_world();
+	ASSERT_TRUE(w.set_bot(P, BOT_NORMAL));
+	set_hp(w, P, 340);
+	const std::vector<Event> ev = steps(w, 400);
+	EXPECT_EQ(count(ev, EV_HEAL, P), 1) << "one drink while its regen runs";
+	int replaced = 0;
+	for (const Event &e : ev) {
+		replaced += e.type == EV_REGEN_END && e.actor == P && e.detail == REGEN_REPLACED;
+	}
+	EXPECT_EQ(replaced, 0);
+	EXPECT_EQ(actor(w, P).hp, 340 + tonic_heal(w).amount);
+}
+
 TEST(Regen, AC7_ASnapshotMidRegenReplaysTheSame) {
 	World w = regen_world();
 	set_hp(w, P, 400);

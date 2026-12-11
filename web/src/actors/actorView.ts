@@ -261,7 +261,8 @@ export class ActorViewManager {
       depthTest: false,
     });
     this.hpBackMesh = new THREE.InstancedMesh(barGeo, barBackMat, maxActors);
-    this.hpGhostMesh = new THREE.InstancedMesh(barGeo, barGhostMat, maxActors);
+    // Two per actor (SPEC-0002): the white drain ghost and the green regen segment, so neither crowds the other out
+    this.hpGhostMesh = new THREE.InstancedMesh(barGeo, barGhostMat, maxActors * 2);
     this.hpFillMesh = new THREE.InstancedMesh(barGeo, barFillMat, maxActors);
     this.hpBackMesh.renderOrder = 10;
     this.hpGhostMesh.renderOrder = 11;
@@ -277,10 +278,8 @@ export class ActorViewManager {
     this.hpFillMesh.visible = false;
     const initFill = new THREE.Color(0xd93b3b);
     const initGhost = new THREE.Color(0xffffff);
-    for (let i = 0; i < maxActors; i++) {
-      this.hpFillMesh.setColorAt(i, initFill);
-      this.hpGhostMesh.setColorAt(i, initGhost);
-    }
+    for (let i = 0; i < maxActors; i++) this.hpFillMesh.setColorAt(i, initFill);
+    for (let i = 0; i < maxActors * 2; i++) this.hpGhostMesh.setColorAt(i, initGhost);
     this.group.add(this.hpBackMesh, this.hpGhostMesh, this.hpFillMesh);
 
     this.gearTierCue = new GearTierCuePool(maxActors);
@@ -967,7 +966,7 @@ export class ActorViewManager {
 
         // SPEC-0002: a drinker's regen still to come, a pulsing green segment past the fill (allies and enemies read it)
         const regen = regenGhost(actor.hp, actor.maxHp, actor.regenHp ?? 0).ghost;
-        if (regen > ratio + 0.003 && hpGhostCount < this.maxActors) {
+        if (regen > ratio + 0.003 && hpGhostCount < this.maxActors * 2) {
           const regenW = Math.max(0.02, barW * regen);
           this.tmpPos.set(-(barW - regenW) * 0.5, 0, 0.002).applyQuaternion(camQuat);
           this.tmpPos.x += rx;
@@ -982,7 +981,7 @@ export class ActorViewManager {
         }
 
         // White-drain ghost bar (only pushed while draining -> 0 DC at rest, +1 DC during drain!)
-        if (ghostRatio > ratio + 0.003 && hpGhostCount < this.maxActors) {
+        if (ghostRatio > ratio + 0.003 && hpGhostCount < this.maxActors * 2) {
           const ghostW = Math.max(0.02, barW * ghostRatio);
           const ghostShift = -(barW - ghostW) * 0.5;
           this.tmpPos.set(ghostShift, 0, 0.003).applyQuaternion(camQuat);

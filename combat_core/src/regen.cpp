@@ -51,18 +51,20 @@ void World::end_regen(int i, int detail, uint64_t t) {
 	s.regen = 0;
 }
 
-// The heal frame of a drink with heal.ticks > 1 (World::heal): the dose starts on the next tick. raid.json's
-// regen.stack "refresh_max": a running regen is replaced by the fresh dose (the timer restarts) unless what it has
-// left is larger. With every potion one dose (#603) what is left is never larger, so a second drink always restarts:
-// 120 left and a 300 drink make 300 over heal.ticks, not 420.
-void World::start_regen(int i, int move, uint64_t t) {
-	ActorState &s = state_.actors[i];
+// raid.json's regen.stack "refresh_max": true when the running regen has more HP left than a fresh `dose` would give.
+// World::heal then refuses the drink before the potion is taken, so the larger dose runs on and nothing is wasted.
+// With every potion one dose (#603) this is never true today; it guards a second potion tier.
+bool World::regen_outlasts(int i, int32_t dose) const {
 	int32_t hp_left = 0;
 	int32_t ticks_left = 0;
-	if (regen_left(i, hp_left, ticks_left)) {
-		if (hp_left > data_.moves[move].heal.amount) {
-			return; // the larger dose keeps running
-		}
+	return regen_left(i, hp_left, ticks_left) && hp_left > dose;
+}
+
+// The heal frame of a drink with heal.ticks > 1 (World::heal): the dose starts on the next tick and replaces any
+// running regen (the timer restarts): 120 left and a 300 drink make 300 over heal.ticks, not 420.
+void World::start_regen(int i, int move, uint64_t t) {
+	ActorState &s = state_.actors[i];
+	if (s.regen != 0) {
 		end_regen(i, REGEN_REPLACED, t);
 	}
 	s.regen = regen_pack(move, 0);

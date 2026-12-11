@@ -36,8 +36,8 @@ export function regenGhost(hp: number, maxHp: number, regenHp: number): { fill: 
  * The HUD's shown health: a rise eases toward the sim's value at no more than `riseHpPerSec` (the regen arrives in
  * per-tick integer steps and online snapshots land in bursts, so the bar fills instead of stepping); a fall snaps.
  */
-export function smoothHpDisplay(shown: number, target: number, dt: number, riseHpPerSec = 240): number {
-  if (!Number.isFinite(shown) || target <= shown) return target;
+export function smoothHpDisplay(shown: number, target: number, dt: number, easing = true, riseHpPerSec = 240): number {
+  if (!easing || !Number.isFinite(shown) || target <= shown) return target;
   return Math.min(target, shown + Math.max(0, riseHpPerSec) * Math.max(0, dt));
 }
 
@@ -69,8 +69,12 @@ export class DrinkWatcher {
 
   /** Feed it the hero once a frame; returns 'interrupted' on the frame a drink was lost. */
   update(hero: ActorSnapshot | null | undefined): 'interrupted' | null {
-    const inDrink = !!hero && !hero.ko && hero.moveName === DRINK_MOVE;
-    const before = inDrink && hero!.moveFrame < drinkCommitFrame(hero!);
+    if (!hero || hero.ko || hero.hp <= 0) {
+      this.preCommit = false; // KO'd or down mid-drink: that reads as the KO, not as a kept potion
+      return null;
+    }
+    const inDrink = hero.moveName === DRINK_MOVE;
+    const before = inDrink && hero.moveFrame < drinkCommitFrame(hero);
     let out: 'interrupted' | null = null;
     if (before && !this.preCommit) this.committed = false; // a new drink
     if (this.preCommit && !inDrink && !this.committed) out = 'interrupted';

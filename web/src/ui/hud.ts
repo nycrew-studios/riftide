@@ -49,13 +49,7 @@ import { getSkinById, resolveEquippedSkinId } from '../meta/skinsCatalog';
 import type { HeroModelPack } from '../actors/gltfActors';
 import { getMapTitle, type MapId } from '../world/mapSwitcher';
 import { feelTrace, traceHud } from '../trace/feelTrace';
-import {
-  DRINK_INTERRUPT_FLASH_S,
-  drinkProgress,
-  regenCountdownText,
-  regenGhost,
-  smoothHpDisplay,
-} from '../feedback/drinkFeedback';
+import { DrinkSlotView, HeroHpBar } from './hpBar';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -186,12 +180,8 @@ export class RaidHud {
   private lastCrestSig = '';
   private readonly hpFill: HTMLElement;
   private readonly hpVal: HTMLElement;
-  // SPEC-0002 (AC-8): the regen's ghost segment behind the fill, its countdown pill, the smoothed shown health
-  private readonly hpGhost: HTMLElement;
-  private readonly regenPill: HTMLElement;
-  private shownHp = Number.NaN;
-  private lastHpFrameMs = 0;
-  private drinkFlashUntilMs = 0;
+  private readonly heroHp: HeroHpBar; // SPEC-0002 (AC-8): the smoothed fill, the regen's ghost and countdown
+  private readonly drinkSlot = new DrinkSlotView(); // SPEC-0002: the drink slot's fill and interrupted flash
   private readonly stamFill: HTMLElement;
   private readonly stamVal: HTMLElement;
   private readonly manaRow: HTMLElement;
@@ -575,11 +565,7 @@ export class RaidHud {
     const hpRow = this.makeBar('HP', 'hp-fill');
     this.hpFill = hpRow.fill;
     this.hpVal = hpRow.val;
-    this.hpGhost = el('div', 'hp-regen-ghost');
-    this.hpFill.before(this.hpGhost);
-    this.regenPill = el('span', 'regen-pill hidden');
-    this.regenPill.title = 'Healing over time';
-    hpRow.row.append(this.regenPill);
+    this.heroHp = new HeroHpBar(this.hpFill, this.hpVal, hpRow.row);
 
     const stamRow = this.makeBar('STM', 'stam-fill');
     this.stamFill = stamRow.fill;
@@ -697,8 +683,7 @@ export class RaidHud {
       const name = el('span', 'cb-name', '—');
       const count = el('span', 'cb-count', '');
       const cd = el('span', 'cb-cd', '');
-      const flash = el('span', 'cb-flash', 'Interrupted (potion kept)'); // SPEC-0002
-      btn.append(key, ico, name, count, cd, flash);
+      btn.append(key, ico, name, count, cd, DrinkSlotView.flashLabel());
       btn.addEventListener('click', () => {
         if (this.actions.onUseConsumable) {
           this.actions.onUseConsumable(i);
@@ -837,44 +822,9 @@ export class RaidHud {
     return this.metaShell?.handleEscape() ?? false;
   }
 
-  /** SPEC-0002 AC-8: the hero's HP bar fills smoothly toward the sim's health; a ghost segment shows the regen to come. */
-  private renderHeroHp(hero: NonNullable<HudState['hero']>): void {
-    const now = performance.now();
-    const dt = this.lastHpFrameMs > 0 ? Math.min(0.25, (now - this.lastHpFrameMs) / 1000) : 0;
-    this.lastHpFrameMs = now;
-    this.shownHp = smoothHpDisplay(this.shownHp, hero.hp, dt);
-    const regenHp = hero.regenHp ?? 0;
-    const shown = regenGhost(this.shownHp, hero.maxHp, 0).fill;
-    const ghost = Math.max(shown, regenGhost(hero.hp, hero.maxHp, regenHp).ghost);
-    const hpW = `${(shown * 100).toFixed(1)}%`;
-    if (this.hpFill.style.width !== hpW) this.hpFill.style.width = hpW;
-    const ghostW = `${(ghost * 100).toFixed(1)}%`;
-    if (this.hpGhost.style.width !== ghostW) this.hpGhost.style.width = ghostW;
-    this.hpGhost.classList.toggle('active', regenHp > 0);
-    setText(this.hpVal, `${Math.ceil(hero.hp)}/${Math.ceil(hero.maxHp)}`);
-    const countdown = regenCountdownText(hero.regenTicks ?? 0);
-    this.regenPill.classList.toggle('hidden', countdown === '');
-    setText(this.regenPill, countdown ? `✚ ${countdown}` : '');
-    if (feelTrace.on) traceHud('regen_icon', countdown ? 'shown' : null);
-  }
-
-  /** SPEC-0002 feel matrix: the drink slot's radial fill to the commit, and its red flash when a drink is interrupted. */
-  private renderDrinkSlot(slotIdx: number, hero: HudState['hero']): void {
-    const now = performance.now();
-    for (let i = 0; i < this.consumableSlots.length; i++) {
-      const btn = this.consumableSlots[i].btn;
-      const p = i === slotIdx ? drinkProgress(hero) : null;
-      btn.classList.toggle('drinking', p !== null);
-      btn.style.setProperty('--drink', p === null ? '0' : p.toFixed(3));
-      btn.classList.toggle('interrupted', i === slotIdx && now < this.drinkFlashUntilMs);
-    }
-    if (feelTrace.on && now >= this.drinkFlashUntilMs) traceHud('drink_slot', null);
-  }
-
   /** SPEC-0002: the hero's drink ended before its commit; the potion was kept. */
   flashDrinkInterrupted(): void {
-    this.drinkFlashUntilMs = performance.now() + DRINK_INTERRUPT_FLASH_S * 1000;
-    if (feelTrace.on) traceHud('drink_slot', 'interrupted');
+    this.drinkSlot.flashInterrupted();
   }
 
   private makeBar(label: string, fillClass: string) {
@@ -1237,7 +1187,7 @@ export class RaidHud {
     }
 
     if (s.hero) {
-      this.renderHeroHp(s.hero);
+      this.heroHp.render(s.hero);
 
       const stamPct = Math.max(0, Math.min(100, s.hero.stamina));
       const stW = `${stamPct.toFixed(1)}%`;
@@ -1500,7 +1450,11 @@ export class RaidHud {
       setText(uiSlot.count, item && item.count > 0 ? `×${item.count}` : '');
       setText(uiSlot.cd, !isEmpty && item.kind === 'tonic' ? tonicCdTxt : '');
     }
-    this.renderDrinkSlot(belt.findIndex((b) => b && (b.kind === 'tonic' || b.kind === 'consumable')), s.hero);
+    this.drinkSlot.render(
+      this.consumableSlots.map((c) => c.btn),
+      belt.findIndex((b) => b && (b.kind === 'tonic' || b.kind === 'consumable')),
+      s.hero,
+    );
 
     // Banner
     if (s.bannerText) {

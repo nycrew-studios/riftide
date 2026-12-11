@@ -647,6 +647,7 @@ private:
 	void advance_move(int i, uint64_t t);
 	void release_charge(int i, uint64_t t, bool automatic);
 	void heal(int i, uint64_t t);
+	bool regen_outlasts(int i, int32_t dose) const; // SPEC-0002 refresh_max (regen.cpp)
 	void start_regen(int i, int move, uint64_t t); // SPEC-0002 (regen.cpp)
 	void step_regen(int i, uint64_t t);
 	void end_regen(int i, int detail, uint64_t t);

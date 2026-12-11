@@ -129,6 +129,9 @@ bool World::bot_drink(int i, BotRaid &r, PendingInput &in, uint64_t t) {
 		r.goal = BOT_GOAL_DRINK;
 		return true;
 	}
+	if (s.regen != 0) {
+		return false; // SPEC-0002: its last drink is still coming in; another would throw the rest away
+	}
 	const int belt = data_.moves[tonic].belt_slot;
 	if (belt >= 0 && belt < kBeltSlots && s.belt[belt] <= 0) {
 		return false;

@@ -112,3 +112,9 @@ Health gained per tick uses integer math: `floor(total * (k+1) / ticks) - floor(
   - **Timing.** The regen runs on wall-clock ticks: hit-stop does not pause it, as with the statuses.
   - **AC-5's test** is in `regen_test.cpp`, because `downed_test.cpp` is past the 600-line cap.
   - **Feel matrix, client.** The drink's start (clip, cork pop) stays with SPEC-0001's presentation PR #44. A separate gulp cue and a shader rim light are follow-ups. Until then the regen shows as a faint green ring at the feet once a second.
+- 2026-12-11: Review follow-ups, still within the design intent:
+  - **A larger regen still running.** When the running regen has more HP left than a fresh dose would give, the drink is refused at its commit and the potion stays. Spending a potion for nothing is never right, and the remainder can't be re-timed without storing the dose in state. This case can't happen while every potion is one dose (#603). A second tier would make it reachable.
+  - **Bots** drink once and wait for the regen to finish (`bots_raid.cpp` `bot_drink`). Before this they chain-drank and every drink threw away the last.
+  - **Which potion a utility press uses.** It drinks from the one potion pool (`drink_potions`: the bag first, then the utility slots), not necessarily the stack in the slot pressed.
+  - **The drink's cancel list** in `drink_tonic.json` names every class's attack, skill and dodge. A new player move has to be added to it so that it cancels the drink.
+  - **The HUD.** The HP fill eases only while a regen runs; a respawn, a revive or a new hero snaps. A KO or going down mid-drink shows no "potion kept" flash.

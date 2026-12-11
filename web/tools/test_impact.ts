@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FEEL_MP_FILES, PURE_TESTS, WASM_TESTS } from './test_impact_suites.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const WEB_ROOT = path.resolve(__dirname, '..');
@@ -52,45 +53,6 @@ export interface ImpactPlan {
   runFeelMultiplayer: boolean;
 }
 
-const PURE_TESTS = {
-  gdd: 'tests/gdd.spec.ts',
-  impact: 'tests/testImpact.spec.ts',
-  weaponGltf: 'tests/weaponGltf.spec.ts',
-  audio: 'tests/audio.spec.ts',
-  los: 'tests/losOcclusion.spec.ts',
-  mapEditor: 'tests/mapEditor.spec.ts',
-  phase1Contract: 'tests/phase1Contract.spec.ts',
-  // Text-only: every client EV has a declared presentation (main.ts, src/trace, events.h, combat_wasm.cpp).
-  feelCoverage: 'tests/feel/coverage.spec.ts',
-} as const;
-
-const WASM_TESTS = {
-  wasm: 'tests/wasm.spec.ts',
-  gameplay: 'tests/gameplay.spec.ts',
-  epics1_2: 'tests/epics1_2.spec.ts',
-  epics3_4: 'tests/epics3_4.spec.ts',
-  epic5_meta: 'tests/epic5_meta.spec.ts',
-  epic7_skins: 'tests/epic7_skins_ui.spec.ts',
-  epic9_roster: 'tests/epic9_economy_roster.spec.ts',
-  epic11_hud: 'tests/epic11_hud_queues.spec.ts',
-  map: 'tests/map.spec.ts',
-  raidPacing: 'tests/raidPacing.spec.ts',
-  supabaseAuth: 'tests/supabase_auth.spec.ts',
-  // Not pure: its drain case spawns build/net/combat_server, which only this job builds (needs_combat_server).
-  epic10Gateway: 'tests/epic10_gateway_telemetry.spec.ts',
-  // Headless sim scenarios (the cc_scn_* exports in wasm/scenario_wasm.cpp).
-  feelDowned: 'tests/feel/downed.spec.ts',
-  feelHeal: 'tests/feel/heal.spec.ts',
-} as const;
-
-// Feel-harness files whose change re-runs the multiplayer harness, beside the online/netcode/core graph.
-const FEEL_MP_FILES = [
-  'web/tests/feel/multiplayer.feel.ts',
-  'web/tests/feel/onlineServer.ts',
-  'web/tests/feel/trace.ts',
-  'web/playwright.feel.config.ts',
-];
-
 export function classifyFile(rawPath: string): AreaId {
   const f = rawPath.replace(/\\/g, '/').replace(/^\.\//, '');
 
@@ -112,6 +74,7 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'docs/test-impact-map.md' ||
     f === 'web/tools/test_impact.ts' ||
     f === 'web/tools/test_impact_run.ts' ||
+    f === 'web/tools/test_impact_suites.ts' ||
     f === 'web/tests/testImpact.spec.ts'
   ) {
     return 'test-impact';
@@ -165,7 +128,8 @@ export function classifyFile(rawPath: string): AreaId {
     f.startsWith('web/src/feedback/') ||
     f === 'web/tools/generate_sfx.py' ||
     f.startsWith('web/public/sfx/') ||
-    f === 'web/tests/audio.spec.ts'
+    f === 'web/tests/audio.spec.ts' ||
+    f === 'web/tests/combatSfx.spec.ts'
   ) {
     return 'audio-sfx';
   }
@@ -211,6 +175,8 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'web/src/sim/supabaseAuth.ts' ||
     f === 'web/src/sim/onlineAuthBar.ts' ||
     f === 'web/tests/epics3_4.spec.ts' ||
+    f === 'web/tests/epic10_gateway_telemetry.spec.ts' ||
+    f === 'web/tests/online_client_session.spec.ts' ||
     f === 'web/tests/supabase_auth.spec.ts'
   ) {
     return 'online-gateway-auth';
@@ -230,13 +196,22 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'web/public/poses-bundle.json' ||
     f === 'web/tests/wasm.spec.ts' ||
     f === 'web/tests/gameplay.spec.ts' ||
-    f === 'web/tests/epics1_2.spec.ts'
+    f === 'web/tests/epics1_2.spec.ts' ||
+    f === 'web/tests/actor_interpolator.spec.ts' ||
+    f === 'web/tests/mobaControls.spec.ts' ||
+    f === 'web/tests/spectate.spec.ts'
   ) {
     return 'wasm-bridge';
   }
 
   // 13. Meta-Game Domain Logic (`web/src/meta/`)
-  if (f.startsWith('web/src/meta/') || f === 'web/tests/epic5_meta.spec.ts') {
+  if (
+    f.startsWith('web/src/meta/') ||
+    f === 'web/tests/epic5_meta.spec.ts' ||
+    f === 'web/tests/epic9_economy_roster.spec.ts' ||
+    f === 'web/tests/phase1Contract.spec.ts' ||
+    f === 'web/tests/playtest_fixes.spec.ts'
+  ) {
     return 'web-meta';
   }
 
@@ -320,6 +295,8 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
   if (has('audio-sfx') || fullWeb) {
     plan.typecheckWeb = true;
     pureTests.add(PURE_TESTS.audio);
+    pureTests.add(PURE_TESTS.combatSfx);
+    pureTests.add(PURE_TESTS.playtestFixes);
     if (fullInfra || files.includes('web/tools/generate_sfx.py')) {
       plan.generateSfx = true;
     }
@@ -340,6 +317,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.compileAndCheckMaps = true;
     plan.needsWasmBinary = true;
     pureTests.add(PURE_TESTS.mapEditor);
+    pureTests.add(PURE_TESTS.hollow);
     wasmTests.add(WASM_TESTS.map);
     wasmTests.add(WASM_TESTS.raidPacing);
     wasmTests.add(WASM_TESTS.epic11_hud);
@@ -350,6 +328,9 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.packPoses = true;
     plan.needsWasmBinary = true;
     pureTests.add(PURE_TESTS.phase1Contract);
+    pureTests.add(PURE_TESTS.fullMap);
+    pureTests.add(PURE_TESTS.mobaControls);
+    pureTests.add(PURE_TESTS.playtestFixes);
     wasmTests.add(WASM_TESTS.epic5_meta);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic9_roster);
@@ -363,6 +344,10 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.needsWasmBinary = true;
     pureTests.add(PURE_TESTS.weaponGltf);
     pureTests.add(PURE_TESTS.los);
+    pureTests.add(PURE_TESTS.animBlend);
+    pureTests.add(PURE_TESTS.fullMap);
+    pureTests.add(PURE_TESTS.hollow);
+    pureTests.add(PURE_TESTS.playtestFixes);
     wasmTests.add(WASM_TESTS.epics1_2);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic11_hud);
@@ -378,6 +363,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.needsWasmBinary = true;
     plan.needsCombatServerBinary = true;
     pureTests.add(PURE_TESTS.phase1Contract);
+    pureTests.add(PURE_TESTS.onlineClientSession);
     wasmTests.add(WASM_TESTS.epic10Gateway);
     wasmTests.add(WASM_TESTS.epics3_4);
     wasmTests.add(WASM_TESTS.supabaseAuth);
@@ -406,6 +392,10 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     }
     if (fullCore) {
       plan.forceRebuildNativeReplay = true;
+    }
+    // Sim-side and poses-data pure suites, like the WASM suites below.
+    for (const t of [PURE_TESTS.actorInterpolator, PURE_TESTS.mobaControls, PURE_TESTS.spectate, PURE_TESTS.combatSfx]) {
+      pureTests.add(t);
     }
     for (const t of Object.values(WASM_TESTS)) {
       wasmTests.add(t);

@@ -1,7 +1,43 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { classifyFile, resolveImpactPlan } from '../tools/test_impact';
+import { classifyFile, resolveImpactPlan, WEB_ROOT } from '../tools/test_impact';
+import { PURE_TESTS, WASM_TESTS } from '../tools/test_impact_suites';
+
+// Vitest specs deliberately outside the impact map. Keys are paths relative to web/, values say why.
+const NOT_IMPACT_MAPPED: Record<string, string> = {
+  'tests/visual.spec.ts': 'Playwright, not Vitest: run by npm run test:visual (headless 3-viewport QA).',
+};
+
+const REGISTERED: string[] = [...Object.values(PURE_TESTS), ...Object.values(WASM_TESTS)];
 
 describe('Path-scoped test impact map (what touches what)', () => {
+  it('registers every tests/**/*.spec.ts in PURE_TESTS or WASM_TESTS (no orphans)', () => {
+    const specs = (fs.readdirSync(path.join(WEB_ROOT, 'tests'), { recursive: true }) as string[])
+      .map((p) => p.split(path.sep).join('/'))
+      .filter((p) => p.endsWith('.spec.ts'))
+      .map((p) => `tests/${p}`)
+      .sort();
+
+    const orphans = specs.filter((s) => !REGISTERED.includes(s) && !(s in NOT_IMPACT_MAPPED));
+    expect(orphans).toEqual([]);
+  });
+
+  it('keeps the registry free of stale entries (every registered or allowlisted file exists)', () => {
+    const missing = [...REGISTERED, ...Object.keys(NOT_IMPACT_MAPPED)].filter(
+      (p) => !fs.existsSync(path.join(WEB_ROOT, p))
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('runs every registered spec when its own file changes', () => {
+    const unreachable = REGISTERED.filter((spec) => {
+      const plan = resolveImpactPlan([`web/${spec}`]);
+      return !plan.pureVitestFiles.includes(spec) && !plan.wasmVitestFiles.includes(spec);
+    });
+    expect(unreachable).toEqual([]);
+  });
+
   it('runs zero builds and zero tests for pure non-GDD documentation changes', () => {
     const plan = resolveImpactPlan([
       'README.md',
@@ -50,7 +86,8 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(classifyFile('poses/feedback.json')).toBe('audio-sfx');
     const plan = resolveImpactPlan(['poses/feedback.json']);
 
-    expect(plan.pureVitestFiles).toEqual(['tests/audio.spec.ts']);
+    // combatSfx and playtest_fixes read the same feedback data (sfx manifest, audio engine).
+    expect(plan.pureVitestFiles).toEqual(['tests/audio.spec.ts', 'tests/combatSfx.spec.ts', 'tests/playtest_fixes.spec.ts']);
     expect(plan.wasmVitestFiles).toEqual([]);
     expect(plan.runNetcodeCtest).toBe(false);
     expect(plan.needsWasmBinary).toBe(false);
@@ -70,7 +107,8 @@ describe('Path-scoped test impact map (what touches what)', () => {
 
     expect(plan.compileAndCheckMaps).toBe(true);
     expect(plan.needsWasmBinary).toBe(true);
-    expect(plan.pureVitestFiles).toEqual(['tests/mapEditor.spec.ts']);
+    // hollow.spec.ts loads web/public/maps/*.visual.json, so map edits run it too.
+    expect(plan.pureVitestFiles).toEqual(['tests/hollow.spec.ts', 'tests/mapEditor.spec.ts']);
     expect(plan.wasmVitestFiles).toEqual(['tests/epic11_hud_queues.spec.ts', 'tests/map.spec.ts', 'tests/raidPacing.spec.ts']);
     expect(plan.runNetcodeCtest).toBe(false);
     expect(plan.needsCombatServerBinary).toBe(false);
@@ -119,7 +157,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(corePlan.forceRebuildWasm).toBe(true);
     expect(corePlan.runNetcodeCtest).toBe(true);
     expect(corePlan.verifyWasmDeterminism).toBe(true);
-    expect(corePlan.wasmVitestFiles.length).toBe(14);
+    expect(corePlan.wasmVitestFiles).toEqual([...Object.values(WASM_TESTS)].sort());
     expect(corePlan.runFeelClient).toBe(true);
     expect(corePlan.runFeelMultiplayer).toBe(true);
   });

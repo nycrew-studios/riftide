@@ -1,7 +1,6 @@
 // The player frame (bottom-left; top-left on touch): hex medallion, class name, HP with the SPEC-0002 regen ghost, stamina,
 // mana for casters, buff chips and the carry line. Elements keep their old class names where a gate reads them
 // (`.hp-fill`, `.hp-regen-ghost`, `.regen-pill`). Per-frame writes touch only `width` and `textContent`.
-import './hud.css';
 import { CLASS_META, type ActorSnapshot, type HeroInventoryInfo, type PlayerClassId, type RaidStatusInfo } from '../../sim/types';
 import { UI_ICONS } from '../icons';
 import { heroPortraitUrl } from '../art';

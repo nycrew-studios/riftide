@@ -1,6 +1,5 @@
 // SPEC-0013 Tactical Belt: exactly CONSUMABLE_BELT_SIZE (4) dark `ItemSlot` tiles with a keycap each (keys 1-4), a count, a
 // radial fill while the hero drinks (SPEC-0002 `drinkProgress()`), and `flashRefused(i)` for the refusal look (SPEC-0017).
-import './hud.css';
 import { buildConsumableBelt, CONSUMABLE_BELT_SIZE, type ConsumableSlot } from '../../sim/consumables';
 import type { ActorSnapshot, HeroInventoryInfo } from '../../sim/types';
 import { beltSlotLabel, createItemSlot, type GridTileData } from '../itemSlot';

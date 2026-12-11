@@ -1,7 +1,6 @@
 // SPEC-0013 kit bar: six `.rc-ability` plates in role order Light · Heavy · Mobility · Q · E · R (R wider). Keycaps follow
 // the control scheme, a conic sweep plus seconds shows a cooldown, brass rim + burst mark "ready", the heavy-attack charge
 // fills the Heavy plate. The skill name lives in the tooltip and the accessible label only.
-import './hud.css';
 import { CMD, type PlayerClassId } from '../../sim/types';
 import type { UnifiedInput } from '../../sim/input';
 import type { ControlScheme } from '../../meta/types';

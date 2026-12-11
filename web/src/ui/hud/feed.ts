@@ -1,7 +1,6 @@
 // The centre-edge messages of the raid HUD: boss bar (top), banner, the channel / interact prompt, the spectator bar and the
 // downed panel. Phase 5 (SPEC-0017) moves the channel prompt and the downed panel into the action bar (`#raid-actions`);
 // until then they sit just above it. Nothing here goes in the middle of the screen.
-import './hud.css';
 import type { PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../../sim/types';
 import { SEAM_STATE } from '../../sim/types';
 import { feelTrace, traceHud } from '../../trace/feelTrace';

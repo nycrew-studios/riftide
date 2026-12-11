@@ -1,6 +1,5 @@
 // Top-right raid clock + haul plate (with kills and the rivals counter) and the small button row (control scheme, torch,
 // camera, gear, menu). Ids the gates click are kept: `#ctrl-scheme-btn`, `#fog-toggle-btn`, `#cam-tuner-btn`, `#bag-toggle-btn`, `#hud-menu-btn`.
-import './hud.css';
 import { el, setText } from './dom';
 
 /** `m:ss` for a countdown in seconds. */

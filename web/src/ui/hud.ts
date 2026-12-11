@@ -23,6 +23,8 @@ import { KillFeedController } from './killFeed';
 import { OnboardingStrip } from './onboardingStrip';
 import type { HeroModelPack } from '../actors/gltfActors';
 import type { MapId } from '../world/mapSwitcher';
+import './hud/hud.css';
+import './hud/kit.css';
 import { el } from './hud/dom';
 import { LegacyPicker } from './hud/legacyPicker';
 import { PauseScreen } from './hud/pauseScreen';

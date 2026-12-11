@@ -47,18 +47,16 @@ export class TacticalMinimap {
     this.size = touchMode ? 88 : 156;
 
     this.element = document.createElement('div');
-    this.element.className = `hud-panel minimap-panel hidden${touchMode ? ' touch' : ''}`;
+    this.element.className = `rc-panel hud-map minimap-panel hidden${touchMode ? ' touch' : ''}`;
     this.element.id = 'tactical-minimap';
 
     const label = document.createElement('div');
-    label.className = 'minimap-label';
+    label.className = 'hud-map__head minimap-label';
     label.innerHTML = '<span>MAP</span><span class="minimap-north">N</span>';
 
     this.svg = document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('viewBox', `0 0 ${this.size} ${this.size}`);
-    this.svg.setAttribute('width', String(this.size));
-    this.svg.setAttribute('height', String(this.size));
-    this.svg.setAttribute('class', 'minimap-canvas');
+    this.svg.setAttribute('class', 'hud-map__svg minimap-canvas');
 
     this.computeLayout(manifest);
 

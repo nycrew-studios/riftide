@@ -1,6 +1,5 @@
 // Touch controls (844×390 landscape): the left move stick, the USE button, and the right thumb arc. The arc is the kit bar
 // itself (`.touch-arc`): Light is a 76 px aim-and-attack stick (`.stick-right`), the other five plates are 48 px chips.
-import './hud.css';
 import type { UnifiedInput } from '../../sim/input';
 import type { KitBar } from './kitBar';
 import { el } from './dom';

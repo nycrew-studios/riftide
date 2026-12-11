@@ -1,5 +1,4 @@
 // Top-left squad rows (one hex medallion, name, ally bar and state per squadmate) and the online telemetry pill.
-import './hud.css';
 import { RAID_PLACE, type NetRaidStatus, type PlayerRosterEntry } from '../../sim/types';
 import { el } from './dom';
 

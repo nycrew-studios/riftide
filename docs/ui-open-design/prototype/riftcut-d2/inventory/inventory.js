@@ -24,7 +24,7 @@ function render() {
   const focusKey = fa === 'tab' ? `[data-tab="${ae.dataset.tab}"]` : fa === 'filter' ? `[data-filter="${ae.dataset.filter}"]` : fa ? `[data-act="${fa}"]` : null;
   hideDetail(true);
   I.ctx.journey = U.journey;
-  stage.dataset.journey = U.journey;
+  stage.dataset.journey = U.journey; stage.classList.toggle('rc-raid', U.journey !== 'C'); /* raid density: see-through chrome in the raid only */
   if (U.journey === 'C' && (!U.dock || !I.get(U.dock))) U.dock = H.vault.length ? 'vault:0' : null;
   app.innerHTML = U.journey === 'C' ? V.hubHTML() : V.raidHTML();
   if (U.journey !== 'C') kitbar.innerHTML = V.kitbarHTML();

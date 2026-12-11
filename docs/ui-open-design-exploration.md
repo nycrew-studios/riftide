@@ -289,3 +289,17 @@ Other changes: a **Class** tab (Mastery 1 → 20 and the GDD §6.1 unlock track;
 Snapshot: [prototype/riftcut-d2/](ui-open-design/prototype/riftcut-d2/index.html) (opens offline). Notes and kit gaps are in each flow's `DESIGN_NOTES.md`. Screenshots: `proposed/riftcut-d2-*.jpg`.
 
 **Still open:** the `.rc-topnav` needs a compact mode for 1280 and touch, which the pages currently handle themselves. The kit bar is copied into the inventory page, so it can drift from the HUD's. The ping wheel still opens around the player while G is held; it's a menu, not a progress circle, but it is centre screen.
+
+## 9. Decision: design 2, with lighter raid chrome
+
+Pablo, 2026-12-11: design 2 is "exactly what we needed" and is the **decided design**. One last change, for raids only: the chrome should take up less of the screen, and what's shown should be see-through, so you can tell when something moves or a team comes by behind it. The hub, menus and moments stay as they are ("everything looks perfect").
+
+What changed, in raid screens only (HUD and the in-raid coffer and satchel):
+
+- **Smaller.** Raid chrome is about 20 % smaller at 1920 and about 15 % at 1280, through size variables rather than a blanket scale. Text stays at 12 px or more and touch targets at 44 px or more.
+- **See-through.** A new kit scope, `.rc-raid`, lowers the fill alpha of panels, plates, rows, toasts and rails (≈ .58; the minimap ≈ .45). Text keeps a hard ink outline so it still reads over bright scenes. Reading surfaces (ledger, action bar, downed) stay more opaque (≈ .78–.9).
+- **Solid when you need it.** A panel turns near-solid while you point at it or it has focus. `prefers-contrast: more` makes all raid chrome near-opaque.
+
+Snapshot: [prototype/riftcut-d2/](ui-open-design/prototype/riftcut-d2/index.html). The raid screenshots `proposed/riftcut-d2-hud-*` and `riftcut-d2-inv-chest*` / `pack*` show the lighter version.
+
+**Plan to build it in the game:** [ui-riftcut-port-plan.md](ui-riftcut-port-plan.md) (foundations → hub shell and Dive flow → ItemSlot → list and ledger screens; raid HUD → action bar → loot side panels → moments; then cleanup).

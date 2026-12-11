@@ -8,6 +8,8 @@ Round 2's problem was not the palette, it was the **timidity**: every surface wa
 > 1. **The flow follows the current game; the placement does not.** The hub keeps the game's top tab bar (Dive · Vault & Kit · Class · Sanctuary · Merchants · Market · Settings) and the Dive sequence *party up → select the map → dive*. Where things sit on screen stays design 1's (Pablo: the current game is not well laid out). In a raid the middle of the screen stays clear; the inventory sits on the left and right.
 > 2. **No centre-screen action circles.** Downed, being revived, reviving, drinking, searching and extracting all show in the **action bar** just above the kit bar (`.rc-action`), so the player's view stays clear.
 > 3. **No guild.** The fiction is the end of the world: ruptures spew monsters, raiders go in, clear them, close or stabilise the ruptures, and get out. The hub is the **Sanctuary**.
+>
+> **Status: decided (Pablo, 2026-12-11).** One last change, for raids only: raid chrome is smaller and see-through (`.rc-raid`), and turns solid while you point at it. Hub screens are unchanged. Build plan: [`docs/ui-riftcut-port-plan.md`](../../../ui-riftcut-port-plan.md).
 
 ## 1. Why the reference works (transferable principles)
 

@@ -669,6 +669,32 @@ button.rc-tile { transition: transform var(--rc-dur-fast) var(--rc-ease-out); }
 .rc-action--sm .rc-action__track { height: 10px; }
 .rc-actions { display: grid; gap: 6px; justify-items: center; }   /* stack when two run at once (e.g. downed + being revived) */
 
+
+/* ---------- 22d. Raid density (design 2, decided) ----------
+   Put .rc-raid on the raid HUD root and on in-raid windows (loot, satchel).
+   Chrome is see-through so movement behind it stays visible; ink outlines stay solid so shapes still read;
+   a panel goes solid while you point at it or it holds focus. Text gets an ink halo on the thinner fills.
+   Knobs: --rc-raid-a (chrome alpha), --rc-raid-a-read (paper / panes you read), --rc-raid-a-hot (hover/focus). */
+.rc-raid { --rc-raid-a: .58; --rc-raid-a-read: .86; --rc-raid-a-hot: .94; --rc-drop: 3px 4px 0 rgba(12, 10, 18, .7); --rc-drop-s: 2px 2px 0 rgba(12, 10, 18, .7); }
+.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-toast, .rc-rail__item):not(.rc-panel--paper) {
+  --rc-fill: linear-gradient(180deg, rgba(31, 38, 56, var(--rc-raid-a)), rgba(14, 17, 26, var(--rc-raid-a)));
+  text-shadow: 0 1px 0 var(--rc-ink), 0 0 6px rgba(0, 0, 0, .6);
+}
+.rc-raid .rc-panel--danger { --rc-fill: linear-gradient(180deg, rgba(74, 26, 24, var(--rc-raid-a)), rgba(34, 14, 16, var(--rc-raid-a))); }
+.rc-raid .rc-panel--rift, .rc-raid .rc-plate--teal { --rc-fill: linear-gradient(180deg, rgba(12, 58, 60, var(--rc-raid-a)), rgba(10, 26, 32, var(--rc-raid-a))); }
+.rc-raid .rc-action { --rc-fill: linear-gradient(180deg, rgba(35, 43, 64, .78), rgba(16, 19, 29, .78)); text-shadow: 0 1px 0 var(--rc-ink); }
+.rc-raid .rc-action--downed { --rc-fill: linear-gradient(180deg, rgba(74, 26, 24, .8), rgba(34, 14, 16, .8)); }
+.rc-raid .rc-tile--dark { --rc-fill: linear-gradient(180deg, rgba(35, 43, 64, var(--rc-raid-a)), rgba(20, 24, 36, var(--rc-raid-a))); }
+.rc-raid .rc-tile--dark.is-empty { --rc-fill: repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 6px, transparent 6px 12px), rgba(14, 17, 26, calc(var(--rc-raid-a) - .1)); }
+.rc-raid :is(.rc-ledger, .rc-panel--paper) { --rc-fill: var(--rc-grid), linear-gradient(180deg, rgba(248, 238, 216, var(--rc-raid-a-read)), rgba(220, 202, 160, var(--rc-raid-a-read))); }
+.rc-raid .rc-tile:not(.rc-tile--dark):not(.is-empty):not(.is-locked) { --rc-fill: radial-gradient(90% 80% at 40% 30%, rgba(248, 238, 216, .9), rgba(239, 226, 196, .86) 60%, rgba(220, 202, 160, .84)); }
+.rc-raid .rc-tile.is-empty:not(.rc-tile--dark) { --rc-fill: repeating-linear-gradient(135deg, rgba(35, 27, 42, .07) 0 6px, transparent 6px 12px), rgba(220, 202, 160, .5); }
+.rc-raid .rc-bar::after { background: rgba(16, 19, 29, .6); }
+/* solid while in use */
+.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-ledger):is(:hover, :focus-within) { --rc-raid-a: var(--rc-raid-a-hot); --rc-raid-a-read: .97; }
+.rc-raid .rc-panel:is(:hover, :focus-within) .rc-row { --rc-raid-a: .8; }
+@media (prefers-contrast: more) { .rc-raid { --rc-raid-a: .9; --rc-raid-a-read: .97; } }
+
 /* ---------- 23. Motion safety ---------- */
 @media (prefers-reduced-motion: reduce) {
   .rc-banner.is-slam, .rc-banner.is-slam .rc-banner__shards > i, .rc-toast.is-in, .rc-ability.is-burst, .rc-tile.is-refused, .rc-cost.is-refused, .rc-bar.is-low .rc-bar__fill, .rc-action.is-in, .rc-action.is-interrupted, .rc-action--downed .rc-action__fill { animation: none; }

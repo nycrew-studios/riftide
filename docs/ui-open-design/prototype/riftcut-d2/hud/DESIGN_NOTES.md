@@ -29,9 +29,49 @@ Only three things changed:
 
 Steps (11): deploy, play, refusal, attack, drink, **search** (new), ping, downed, extract, **extracted** (new: the success card on its own, the same as the end of extract), fallen. `?vp=small|touch` (and `?touch`), `?map=citadel`, `&bare=1`, the map toggle, keys 1–9 and ← →, and every cross-link (`../inventory/…?from=hud[&view=pack]`, `../lobby/…?step=settlement&result=extracted|fallen`, `../index.html`) are unchanged. The F prompt is now a button that starts the search; it is no longer a direct link.
 
+## Raid density (decided)
+
+Pablo: the raid chrome should be smaller and see-through, so a squad walking past or something moving behind a panel still shows. Placements, steps, params, interactions and the clear centre are unchanged. The deploy veil, Extracted card and Fallen recap are full-screen moments and are left exactly as they were (same pixels at 1920).
+
+**Translucency.** `.stage` carries the kit's `.rc-raid` scope (`riftcut.css` §22d). Panels, plates, rows, toasts and dark belt tiles use `--rc-raid-a` .58; the brief's paper uses `--rc-raid-a-read` .86; anything you point at or focus goes to .94. Outlines stay solid and text gets an ink halo.
+
+| Piece | Before | After |
+|---|---|---|
+| Clock + haul plate, F prompt, refusal toast, belt tiles | .94 | .58 |
+| Minimap panel / its map backdrop / rooms | solid / opaque / opaque | .45 / .4 / .8 |
+| Kill-feed slips | .92 | .58 |
+| First raid brief (paper) | opaque | .86 |
+| Action bar (`.rc-action`) | .96 | .78 (.8 downed) |
+| Touch stick pad | .7 | .42 |
+
+The modals opt back out in `hud.css` (solid kit fills, old gutters), so `.rc-raid` on the stage root never reaches them.
+
+**Size.** No `transform: scale`; every text node stays ≥ 12 px.
+
+| Var / size | 1920 before → after | 1280 before → after | Touch before → after |
+|---|---|---|---|
+| `--hud-gut` / `--hud-gut-y` | 32 / 30 → 24 / 22 | 20 / 20 → 16 / 16 | 12 / 10 → 10 / 9 |
+| `--hud-ab` / `--hud-ult` (abilities) | 72 / 88 → 58 / 70 | 56 / 68 → 48 / 58 | 48 / 48 (tap targets, kept) |
+| `--hud-belt` | 60 → 48 | 50 → 42 | 46 (tap target, kept) |
+| `--hud-medal` (player portrait) | 104 → 80 | 72 → 60 | 46 → 42 |
+| `--hud-frame-w` (player frame) | 440 → 350 | 282 → 240 | 250 → 226 |
+| `--hud-mate-w` (squad + brief width) | 300 → 240 | 250 → 212 | 206 → 186 |
+| `--hud-mate-pt` (squad portrait) | 52 → 42 | 42 → 36 | 34 → 30 |
+| `--hud-map` (minimap) | 232 → 184 | 168 → 142 | 84 → 80 |
+| `--hud-act-w` (action bar) | 480 → 390 | 430 → 360 | 320 → 296 |
+| HP bar height | 24 → 20 | 20 → 17 | 16 → 14 |
+| Player name / clock digits | 30 / 28 → 24 / 22 | 22 / 22 → 19 / 19 | – / 18 → 16 |
+| Brief title / row / row head | 21 / 13 / 15 → 18 / 12 / 13 | 18 / 12 / 14 → 16 / 12 / 13 | 15 → 14 |
+| Action label / time / icon | 20 / 22 / 36 → 17 / 18 / 29 | → 15 / 16 / 25 | 16 / 17 / 26 → 14 / 15 / 22 |
+| Feed row / prompts (G Ping, Tab Satchel) | 14 / 21 → 13 / 17 | 14 / 18 → 12 / 15 | hidden |
+
+Touch keeps every control at ≥ 44 px (abilities 48, attack 76, belt 46, stick 116, the satchel and ping buttons, the brief toggle, Call for help and Give up). Only portraits, bars, the map, the clock and padding shrank there.
+
+**Checked** (`check.cjs` in the session scratchpad: 24 HUD views, 8 steps × 3 viewports): 0 text nodes under 12 px. One touch target is under 44 px: the world "F Search vault chest" plate (138 × 23). It was the same before this pass. On touch the 46 px Search button does the same job.
+
 ## Files
 
-`index.html` 270 lines · `hud.css` 490 · `hud.js` 601 · `hud.data.js` 97. To keep `hud.js` near 600, the outcome-list builders and the virtual-stick binding moved to `hud.data.js`.
+`index.html` 270 lines · `hud.css` 531 · `hud.js` 601 · `hud.data.js` 97. To keep `hud.js` near 600, the outcome-list builders and the virtual-stick binding moved to `hud.data.js`.
 
 ## Kit gaps (riftcut.css v1.1, not edited)
 

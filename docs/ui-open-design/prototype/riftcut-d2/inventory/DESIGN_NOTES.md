@@ -2,7 +2,7 @@
 
 This is design 1 (`../../riftcut-d1/inventory/`, notes in its `DESIGN_NOTES.md`) with the same kit, components, colours, type, motion, rules model, URL params and keyboard handling. **Placement is unchanged on purpose.** Pablo's correction: follow the current game's *flow*, not its placement. The raid centre stays clear, with the coffer on the left and the satchel on the right.
 
-Files: `index.html` 57 lines, `inventory.css` 474, `inventory.data.js` 236, `inventory.view.js` 335, `inventory.js` 442.
+Files: `index.html` 57 lines, `inventory.css` 570, `inventory.data.js` 236, `inventory.view.js` 335, `inventory.js` 442.
 
 ## What changed vs design 1
 
@@ -29,6 +29,47 @@ Files: `index.html` 57 lines, `inventory.css` 474, `inventory.data.js` 236, `inv
   - The Scale Hauberk's flavour line was rewritten to drop "the guild".
   - Comments now say "Sanctuary painting".
   - `assets/bg/guildhall.webp` is still the hub backdrop, but only as a file path.
+
+## Raid density (decided)
+
+This applies to the raid journeys only (`?from=hud`, `?from=hud&view=pack`). `render()` sets the kit's `.rc-raid` on `#stage` whenever the journey is not C, so the Vault & Kit hub (`?from=lobby`) looks the same as before. The sizes sit in container bands (≥ 821 px, 561–820 px, ≤ 560 px tall), so desktop, 1280×720 and touch never leak into each other.
+
+**Translucency.**
+
+| Piece | Before | After |
+|---|---|---|
+| Coffer rows, threat plate, toasts, refusal pin, dark kit-bar tiles | .92–.94 | .58 |
+| Satchel / kit window (`.inv-sat`) | .94 | .64 (most small text, so a little more body than other chrome) |
+| Ledger pane (detail + compare) | opaque paper | .86 |
+| Pale item tiles | opaque | .84–.9 (empty slots .5) |
+| Side veils, journey A | .86 / .62 | .55 / .36 |
+| Side veils, journey B | .5 / .66 / .88 | .3 / .38 / .55 |
+| Bottom veil | .85 | .6 |
+| Kit-bar replica backing | .55 | .32 |
+
+Anything you point at or focus goes to .94. Outlines stay solid.
+
+**Size.**
+
+| Size | 1920 before → after | 1280 before → after | Touch before → after |
+|---|---|---|---|
+| Coffer column | clamp(380, 26vw, 500) → clamp(320, 21vw, 410) | 380 → 336 | unchanged split |
+| Satchel column (A) | clamp(440, 31vw, 600) → clamp(380, 25vw, 490) | 440 → 386 | unchanged split |
+| Satchel column (B, pack) | clamp(460, 36vw, 660) → clamp(400, 28vw, 540) | 460 → 400 | unchanged split |
+| Coffer row height / tile / title | 74 / 60 / 23 → 60 / 48 / 19 | 62 / 50 / 20 → 54 / 42 / 17 | 50 / 42 (tap, kept) |
+| Take all | 64 (28 px label) → 52 (23) | 54 (24) → 46 (20) | 44 (kept) |
+| Worn tiles / belt + pocket tiles / pack tiles | 72 / 72 / 50 → 58 / 56 / 41 | 64 / 58 / 50 → 54 / 50 / 42 | 48 / 48 / 46 (tap, kept) |
+| Satchel padding / title / portrait | 16·20 / 24 / 48 → 12·16 / 20 / 40 | 14·18 / 24 → 12·15 / 20 | 8·10 / 18 / 34 → 7·9 / 16 / 30 |
+| Banner height / title | 64 / 40 → 52 / 32 | 56 / 28 → 48 / 24 | 38 / 22 → 34 / 20 |
+| Prompt footer | 21 → 18 | 19 → 16 | 17 (tap, kept) |
+| Kit-bar replica (ability / ult / belt) | 60 / 70 / 54 → 48 / 56 / 43 | 40 / 46 / 38 → 34 / 40 / 32 | hidden |
+| Search action bar | 440 → 360 | 330 → 290 | 250 → 226 |
+| Ledger pane | 350 → 300 | 350 → 300 | sheet unchanged |
+| Bottom band (1280) | – | 62 → 54 | – |
+
+At 1280 the coffer stays at 336 px, not 320. At 320 the mythic-find sting wrapped and the row meta clipped. The sting (15 px) and the row meta (13 px) shrank a little instead.
+
+**Checked** (`check.cjs`: 24 raid inventory views, 8 states × 3 viewports): 0 text nodes under 12 px and 0 touch controls under 44 px.
 
 ## Kit gaps (still page CSS)
 

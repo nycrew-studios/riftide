@@ -59,6 +59,7 @@ Text rules: `--rc-text-mute` only ≥ 14 px. On paper use `--rc-on-paper`, `--rc
 | `.rc-rail` / `.rc-rail__item` | Hub nav | `.is-current`/`aria-current="page"` (cobalt) · `aria-expanded="true"` (teal) · `__badge` |
 | `.rc-topnav` | **Design 2.** Hub shell bar: brand left, tabs centred, account/gold right; teal crack along its bottom | `__brand __name __where __tabs __end` · tabs are `.rc-tab.rc-tab--nav` (`.is-current` / `aria-current="page"` = paper) with optional `.rc-tab__icon` and `.rc-rail__badge` |
 | `.rc-action` / `.rc-actions` | **Design 2.** HUD action bar directly above the kit bar for every in-progress action (never centre screen) | `__icon __label __what __time __track > __fill __hint` · `--p` 0..1 · `--drink --revive --search --extract --downed` · `.is-in .is-interrupted .is-done` · `--sm` · `.rc-actions` stacks two |
+| `.rc-raid` | **Design 2, decided.** Raid density scope: see-through chrome (`--rc-raid-a` .58), readable panes (`--rc-raid-a-read` .86), solid on hover/focus (`--rc-raid-a-hot` .94); outlines stay solid; lighter shadows; ink halo on text; `prefers-contrast: more` turns it off | put on the HUD root and in-raid windows |
 | `.rc-plate` | Generic HUD obsidian plate (timer, purse) | `--teal --coral` |
 | Type | `.rc-title(--sm/--hero) .rc-eyebrow .rc-label .rc-num(--ui) .rc-flavour .rc-halo .rc-gold .rc-ok .rc-short .rc-display` | |
 

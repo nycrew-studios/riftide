@@ -18,8 +18,10 @@ body.inv-touch .inv { inset: auto; left: 50%; top: 50%; width: min(100vw, 844px)
 [data-journey="C"] .inv-scene--raid, [data-journey="A"] .inv-scene--hub, [data-journey="B"] .inv-scene--hub { display: none; }
 .inv-veil { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 /* raid: veil only where panels sit, the coffer in the middle stays clear */
-[data-journey="A"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .86) 0, rgba(8, 9, 14, .62) 22%, rgba(8, 9, 14, 0) 32%, rgba(8, 9, 14, 0) 62%, rgba(8, 9, 14, .62) 68%, rgba(8, 9, 14, .88) 100%), var(--rc-veil-bottom); }
-[data-journey="B"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .5) 0, rgba(8, 9, 14, 0) 22%, rgba(8, 9, 14, 0) 52%, rgba(8, 9, 14, .66) 60%, rgba(8, 9, 14, .88) 100%), var(--rc-veil-bottom); }
+/* raid density: lighter side veils so movement behind the windows still reads (was .86/.62 · .5/.66/.88, bottom .85) */
+.rc-raid { --inv-veil-bottom: linear-gradient(0deg, rgba(8, 9, 14, .6) 0%, rgba(8, 9, 14, 0) 18%); }
+[data-journey="A"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .55) 0, rgba(8, 9, 14, .36) 20%, rgba(8, 9, 14, 0) 28%, rgba(8, 9, 14, 0) 68%, rgba(8, 9, 14, .36) 74%, rgba(8, 9, 14, .55) 100%), var(--inv-veil-bottom); }
+[data-journey="B"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .3) 0, rgba(8, 9, 14, 0) 20%, rgba(8, 9, 14, 0) 62%, rgba(8, 9, 14, .38) 70%, rgba(8, 9, 14, .55) 100%), var(--inv-veil-bottom); }
 /* hub: the Sanctuary stays vivid; veil behind the UI side only */
 [data-journey="C"] .inv-veil { background: linear-gradient(90deg, rgba(8, 9, 14, .86) 0%, rgba(8, 9, 14, .66) 40%, rgba(8, 9, 14, .2) 62%, rgba(8, 9, 14, 0) 74%), var(--rc-veil-bottom); }
 .inv-app { position: absolute; inset: 0; z-index: 2; outline: 0; }
@@ -465,6 +467,100 @@ body:has([data-journey="C"]) .inv-proto { top: auto; bottom: 2px; }   /* keep th
   .inv-detail--sheet .rc-ledger__flavour { display: none; }
   .inv-detail--sheet .inv-stats { font-size: 13px; }
   .inv-detail--sheet .inv-perks, .inv-detail--sheet .inv-use { font-size: 13px; }
+}
+
+/* ============================================================
+   Raid density (decided): journeys A/B only (.rc-raid is set on #stage when not in the Vault & Kit hub).
+   Sizes per container band so desktop, 1280×720 and touch never leak into each other.
+   ============================================================ */
+.rc-raid .inv-kitbar { background: linear-gradient(180deg, rgba(8, 9, 14, 0), rgba(8, 9, 14, .32)); }
+.rc-raid .inv-sat { --rc-raid-a: .64; }        /* the satchel holds the most small text: a touch more body than other chrome */
+.rc-raid .inv-sat__head .rc-medallion { --rc-size: 40px; }
+@container inv (min-height: 821px) {
+  .rc-raid .inv-raid { grid-template-columns: minmax(0, clamp(320px, 21vw, 410px)) minmax(0, 1fr) minmax(0, clamp(380px, 25vw, 490px)); gap: 10px 26px; padding: 18px 30px 10px; }
+  .rc-raid .inv-raid--pack { grid-template-columns: minmax(0, 1fr) minmax(0, clamp(400px, 28vw, 540px)); }
+  .rc-raid .inv-banner { --rc-banner-h: 52px; --rc-banner-break: 36px; }
+  .rc-raid .inv-banner .rc-banner__title { font-size: 32px; }
+  .rc-raid .inv-status { font-size: 15px; }
+  .rc-raid .inv-status__aside .rc-num { font-size: 17px; }
+  .rc-raid .inv-sting { padding: 5px 15px 6px 10px; }
+  .rc-raid .inv-sting b { font-size: 17px; }
+  .rc-raid .inv-list { padding: 3px 12px 6px 20px; }
+  .rc-raid .inv-list.rc-list { gap: 6px; }
+  .rc-raid .inv-row { min-height: 60px; gap: 11px; padding: 4px 20px 4px 5px; }
+  .rc-raid .inv-rowtile { --rc-size: 48px; }
+  .rc-raid .inv-row .rc-row__title { font-size: 19px; }
+  .rc-raid .inv-row__v { font-size: 17px; }
+  .rc-raid .inv-takeall { min-height: 52px; margin-right: 14px; }
+  .rc-raid .inv-takeall .rc-btn__stack { font-size: 23px; }
+  .rc-raid .inv-threat { padding: 5px 12px; }
+  .rc-raid .inv-satcol { gap: 10px; }
+  .rc-raid .inv-sat { --rc-pad: 12px 16px; gap: 9px; }
+  .rc-raid .inv-sat__who .rc-title { font-size: 20px; }
+  .rc-raid .inv-carry__num .rc-num { font-size: 19px; }
+  .rc-raid .inv-sat__body { gap: 12px; }
+  .rc-raid .inv-worn { gap: 8px 10px; --inv-cell: 58px; }
+  .rc-raid .inv-worn .rc-tile { --rc-size: 58px; }
+  .rc-raid .inv-slotrow { gap: 8px; }
+  .rc-raid .inv-slotrow .rc-tile { --rc-size: 56px; }
+  .rc-raid .inv-beltsafe { gap: 10px 24px; }
+  .rc-raid .inv-pack { grid-template-columns: repeat(auto-fill, 41px); gap: 8px 4px; }
+  .rc-raid .inv-pack .rc-tile { --rc-size: 41px; }
+  .rc-raid .inv-dropzone { min-height: 36px; padding: 4px 10px; }
+  .rc-raid .inv-prompts .rc-prompt { font-size: 18px; min-height: 34px; gap: 7px; }
+  .rc-raid .inv-prompts .rc-key { min-width: 26px; height: 26px; padding: 0 6px; font-size: 12px; }
+  .rc-raid .inv-hudbar { --kb-ab: 48px; --kb-ult: 56px; --kb-belt: 43px; --kb-gap: 8px; bottom: 16px; gap: 10px; }
+  .rc-raid .inv-kitbar { padding: 8px 14px 13px; }
+  .rc-raid .inv-action { width: 360px; padding: 6px 13px 8px 16px; gap: 3px 10px; }
+  .rc-raid .inv-action .rc-action__icon { width: 29px; height: 29px; }
+  .rc-raid .inv-action .rc-action__label { font-size: 17px; }
+  .rc-raid .inv-action .rc-action__time { font-size: 18px; }
+  .rc-raid .inv-action .rc-action__track { height: 10px; }
+  .rc-raid .inv-detail { width: min(300px, calc(100% - 24px)); --rc-pad: 16px 18px; }
+  .rc-raid .inv-detail .rc-ledger__title { font-size: 24px; }
+  .rc-raid .inv-toast { bottom: 60px; }
+}
+@container inv (min-height: 561px) and (max-height: 820px) {
+  .rc-raid .inv-raid { grid-template-columns: minmax(0, clamp(336px, 21vw, 410px)) minmax(0, 1fr) minmax(0, clamp(386px, 25vw, 490px)); grid-template-rows: minmax(0, 1fr) 54px; }
+  .rc-raid .inv-raid--pack { grid-template-columns: minmax(0, 1fr) minmax(0, clamp(400px, 28vw, 540px)); grid-template-rows: auto minmax(0, 1fr) 54px; }
+  .rc-raid .inv-sting { padding: 4px 13px 5px 9px; gap: 8px; }
+  .rc-raid .inv-sting b { font-size: 15px; }
+  .rc-raid .inv-row .rc-row__meta { font-size: 13px; }
+  .rc-raid .inv-list { padding: 3px 10px 6px 20px; }
+  .rc-raid .inv-banner { --rc-banner-h: 48px; --rc-banner-break: 30px; padding: 4px 46px 11px 24px; }
+  .rc-raid .inv-banner .rc-banner__title { font-size: 24px; }
+  .rc-raid .inv-row { min-height: 54px; gap: 11px; padding: 4px 20px 4px 5px; }
+  .rc-raid .inv-rowtile { --rc-size: 42px; }
+  .rc-raid .inv-row .rc-row__title { font-size: 17px; }
+  .rc-raid .inv-row__v { font-size: 17px; }
+  .rc-raid .inv-takeall { min-height: 46px; }
+  .rc-raid .inv-takeall .rc-btn__stack { font-size: 20px; }
+  .rc-raid .inv-sat { --rc-pad: 12px 15px; gap: 8px; }
+  .rc-raid .inv-sat__who .rc-title { font-size: 20px; }
+  .rc-raid .inv-worn { --inv-cell: 54px; }
+  .rc-raid .inv-worn .rc-tile { --rc-size: 54px; }
+  .rc-raid .inv-slotrow .rc-tile { --rc-size: 50px; }
+  .rc-raid .inv-pack { grid-template-columns: repeat(auto-fill, 41px); gap: 8px 4px; }
+  .rc-raid .inv-pack .rc-tile { --rc-size: 41px; }
+  .rc-raid .inv-prompts .rc-prompt { font-size: 16px; min-height: 32px; }
+  .rc-raid .inv-prompts .rc-key { min-width: 24px; height: 24px; padding: 0 5px; font-size: 12px; }
+  .rc-raid .inv-hudbar { --kb-ab: 34px; --kb-ult: 40px; --kb-belt: 32px; --kb-gap: 4px; }
+  .rc-raid .inv-action { width: 290px; }
+  .rc-raid .inv-detail { width: min(300px, calc(100% - 24px)); --rc-pad: 14px 17px; }
+  .rc-raid .inv-detail .rc-ledger__title { font-size: 21px; }
+}
+@container inv (max-height: 560px) {
+  /* touch: rows, tiles, tabs and buttons keep their >= 44 px; only padding and non-interactive chrome shrink (~10 %) */
+  .rc-raid .inv-raid { gap: 5px 10px; padding: 7px 9px 4px; }
+  .rc-raid .inv-banner { --rc-banner-h: 34px; --rc-banner-break: 22px; }
+  .rc-raid .inv-banner .rc-banner__title { font-size: 20px; }
+  .rc-raid .inv-status { font-size: 13px; }
+  .rc-raid .inv-sat { --rc-pad: 7px 9px; gap: 5px; }
+  .rc-raid .inv-sat__head .rc-medallion { --rc-size: 30px; }
+  .rc-raid .inv-sat__who .rc-title { font-size: 16px; }
+  .rc-raid .inv-list { padding: 2px 9px 4px 16px; }
+  .rc-raid .inv-action { width: 226px; }
+  .rc-raid .inv-threat { padding: 3px 9px; }
 }
 
 @media (max-width: 900px), (max-height: 560px) { .inv-proto:not(.is-open) { display: none; } }

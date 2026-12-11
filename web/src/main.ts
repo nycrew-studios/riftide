@@ -58,7 +58,8 @@ import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
 import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
-import { downOutBanner, REVIVE_REACH_M, reviveEndBanner } from './feedback/downedText';
+import { downOutBanner, reviveEndBanner } from './feedback/downedText';
+import { parseDownedTuning, strangerReviveAllowed } from './feedback/downedTuning';
 import { ReviveRings } from './feedback/reviveRing';
 import { RaidHud } from './ui/hud';
 import { preloadUiArt } from './ui/art';
@@ -257,6 +258,7 @@ async function bootstrap(): Promise<void> {
   ]);
 
   sim.init(posesBundleText);
+  const downedTuning = parseDownedTuning(posesBundleText);
   sim.loadLevel(arenaJsonText);
   const metaCatalog = parseMetaCatalog(posesBundleText);
   const localMetaBackend = new LocalMetaBackend(metaCatalog);
@@ -470,12 +472,18 @@ async function bootstrap(): Promise<void> {
     return best;
   };
 
-  /** Any downed, living player within revive reach: a squadmate or a stranger (the sim allows both). */
+  /** Item names the hero carries (worn and in the bag), for the stranger-revive item check. */
+  const carriedItemNames = (): string[] =>
+    cachedInventory ? [...Object.values(cachedInventory.worn), ...cachedInventory.bag.map((i) => i.name)] : [];
+
+  /** A downed, living squadmate within revive reach; a stranger only while the hero carries the stranger-revive item. */
   const findNearestDownedAlly = (hero: ActorSnapshot): PlayerRosterEntry | null => {
     let best: PlayerRosterEntry | null = null;
-    let bestDist = REVIVE_REACH_M;
+    let bestDist = downedTuning.reviveReachM;
+    const strangersOk = strangerReviveAllowed(carriedItemNames());
     for (const p of cachedPlayers) {
       if (p.actorId === heroId || !p.downed || !p.alive) continue;
+      if (p.team !== heroTeam && !strangersOk) continue;
       const d = Math.hypot(hero.x - p.x, hero.z - p.z);
       if (d <= bestDist) {
         bestDist = d;
@@ -604,7 +612,7 @@ async function bootstrap(): Promise<void> {
 
   const refreshPlayerMeta = () => {
     cachedPlayers = sim.getPlayers();
-    actorView.setRosterState(cachedPlayers, sim.getTick());
+    actorView.setRosterState(cachedPlayers, sim.getTick(), downedTuning.reviveChannelTicks);
     reviveRings.retain(actorView.revivalTargets());
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
     cachedPiles = sim.getPiles();
@@ -1517,7 +1525,7 @@ async function bootstrap(): Promise<void> {
   });
 
   // Process discrete combat_core events
-  const reviveRings = new ReviveRings();
+  const reviveRings = new ReviveRings(downedTuning.reviveChannelTicks);
   scene.add(reviveRings.group);
 
   const processEvents = (events: SimEvent[], actors: ActorSnapshot[]) => {

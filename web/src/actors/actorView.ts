@@ -440,11 +440,15 @@ export class ActorViewManager {
 
   /** Each client-side pose source refreshed every tick: who is downed, and the tick. Revives whose target is no
    *  longer downed, or whose channel has run out, are dropped. */
-  public setRosterState(players: ReadonlyArray<{ actorId: number; downed: boolean; alive: boolean }>, tick: number): void {
+  public setRosterState(
+    players: ReadonlyArray<{ actorId: number; downed: boolean; alive: boolean }>,
+    tick: number,
+    reviveChannelTicks: number
+  ): void {
     this.downedIds.clear();
     for (const p of players) if (p.downed && p.alive) this.downedIds.add(p.actorId);
     for (const [reviver, r] of this.revives) {
-      if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick)) this.revives.delete(reviver);
+      if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick, reviveChannelTicks)) this.revives.delete(reviver);
     }
   }
 

@@ -1,0 +1,96 @@
+// Gate 11 (SPEC-0001 AC-4): a squadmate is downed and the hero kneels into the revive. The screenshot shows the
+// downed ally, the gold revive ring filling under them, and the HUD's "REVIVING <name>" prompt. Driven like the feel
+// trace (manual step, the scenario ABI, the real raid action), so the picture is the real state, not a mock.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+const SHOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../qa-screenshots');
+fs.mkdirSync(SHOT_DIR, { recursive: true });
+
+const CMD_LIGHT = 0;
+const RAID_OP_REVIVE = 5;
+/** Ticks the revive channel has run when the screenshot is taken: about half the 300-tick channel. */
+const CHANNEL_TICKS_SHOWN = 150;
+
+test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0001 AC-4)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console.error: ${m.text()}`);
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?map=citadel_grounds&trace=1');
+  await page.waitForFunction(() => Boolean((window as unknown as { __riftide?: { ready?: boolean } }).__riftide?.ready), undefined, {
+    timeout: 20_000,
+  });
+
+  const run = await page.evaluate(
+    ({ CMD_LIGHT, RAID_OP_REVIVE, CHANNEL_TICKS_SHOWN }) => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.stepTicks(1);
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      const step = (n = 1) => {
+        for (let i = 0; i < n; i++) api.stepTicks(1);
+      };
+
+      const hero = api.getTelemetry().hero!;
+      // The squadmate stands 1.2 m from the hero. The rival stands 1.5 m past the squadmate, facing it, so the hero
+      // is out of the rival's reach while the squadmate is knocked down.
+      const ally = abi.spawnPlayer('player', 1, hero.x + 1.2, hero.z, 180, true);
+      const rival = abi.spawnPlayer('player', 2, hero.x + 2.7, hero.z, 90, true);
+      step(1);
+      abi.setHp(ally, 1);
+      let downed = false;
+      for (let i = 0; i < 180 && !downed; i++) {
+        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 << CMD_LIGHT : 0 });
+        step(1);
+        downed = Boolean(abi.down(ally).down);
+      }
+      step(60); // the knockdown plays out; the squadmate lies
+      abi.place(rival, hero.x + 20, hero.z); // the rival leaves; only the revive is on screen
+
+      // The hero kneels into the revive, standing still, within reach of the squadmate.
+      api.raidAction!(RAID_OP_REVIVE, -1, ally);
+      step(CHANNEL_TICKS_SHOWN);
+      const t = api.getTelemetry();
+      const allySlot = t.players.find((p) => p.actorId === ally)?.playerSlot ?? -2;
+      return {
+        ally,
+        downed,
+        allySlot,
+        revivingSlot: t.raidStatus?.heroRevivingSlot ?? -2,
+        revivingProgress: t.raidStatus?.heroRevivingProgress ?? -1,
+      };
+    },
+    { CMD_LIGHT, RAID_OP_REVIVE, CHANNEL_TICKS_SHOWN }
+  );
+
+  // Let the HUD and the renderer catch up with the state the sim just reached, then take the picture.
+  await page.waitForTimeout(600);
+  const promptEl = page.locator('.interact-prompt:not(.hidden)');
+  const prompt = await promptEl.textContent();
+  const promptVisible = await promptEl.isVisible();
+  const promptBox = await promptEl.boundingBox();
+  const barBox = await page.locator('.skill-bar').boundingBox();
+  await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-downed-revive-1280x720.png') });
+
+  expect(errors).toEqual([]);
+  expect(run.downed, 'the squadmate was knocked down').toBe(true);
+  expect(run.revivingSlot, 'the hero is channelling on the downed squadmate').toBe(run.allySlot);
+  // About half the 300-tick channel has run: the ring and the HUD fill are at 50%.
+  expect(run.revivingProgress).toBeGreaterThan(0.3);
+  expect(run.revivingProgress).toBeLessThan(0.7);
+  // The HUD names the player being revived, rather than a generic "squadmate".
+  expect(prompt, 'the HUD prompt shows the revive').toMatch(/^REVIVING P1…/);
+  expect(promptVisible, 'the HUD prompt is on screen').toBe(true);
+  // Actions sit above the skill bar (UI direction): the prompt must not overlap it.
+  expect(promptBox && barBox, 'prompt and skill bar are laid out').toBeTruthy();
+  expect(promptBox!.y + promptBox!.height, `prompt ${JSON.stringify(promptBox)} vs skill bar ${JSON.stringify(barBox)}`).toBeLessThanOrEqual(barBox!.y);
+});

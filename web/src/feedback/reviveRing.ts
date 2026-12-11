@@ -2,7 +2,7 @@
 // over the channel. Every client draws it for every revive in view. An interrupted channel shatters it red and
 // removes it. Driven by the sim tick, so the fill is deterministic (downedText.reviveFill).
 import * as THREE from 'three';
-import { REVIVE_CHANNEL_TICKS, reviveFill, reviveLive } from './downedText';
+import { reviveFill, reviveLive } from './downedText';
 import { feelTrace, traceEmit } from '../trace/feelTrace';
 
 const RING_RADIUS = 1.2;
@@ -30,6 +30,9 @@ export class ReviveRings {
   private readonly outlineGeo = new THREE.RingGeometry(RING_RADIUS * 0.92, RING_RADIUS, 56);
   private readonly fillGeo = new THREE.CircleGeometry(RING_RADIUS * 0.92, 56);
 
+  /** @param channelTicks the revive channel from the poses bundle (downedTuning.parseDownedTuning). */
+  constructor(private readonly channelTicks: number) {}
+
   /** The channel starts on `targetId` (EV.REVIVE). A ring already up for it is replaced. */
   public start(targetId: number, x: number, z: number, tick: number): void {
     this.remove(targetId);
@@ -45,7 +48,7 @@ export class ReviveRings {
     root.add(outline, fill);
     this.group.add(root);
     this.rings.set(targetId, { root, fill, fillMat, outlineMat, startTick: tick, cut: false, cutTick: null });
-    if (feelTrace.on) traceEmit('vfx', 'revive_ring', targetId, { x, z, channelTicks: REVIVE_CHANNEL_TICKS });
+    if (feelTrace.on) traceEmit('vfx', 'revive_ring', targetId, { x, z, channelTicks: this.channelTicks });
   }
 
   /** The channel ended: completed (the ring is removed) or cut (it shatters red, then goes). */
@@ -69,11 +72,11 @@ export class ReviveRings {
         if (tick - r.cutTick >= CUT_TICKS) this.remove(id);
         continue;
       }
-      if (!reviveLive(r.startTick, tick)) {
+      if (!reviveLive(r.startTick, tick, this.channelTicks)) {
         this.remove(id);
         continue;
       }
-      const fill = reviveFill(tick - r.startTick);
+      const fill = reviveFill(tick - r.startTick, this.channelTicks);
       r.fill.scale.setScalar(Math.max(0.001, fill));
       r.fillMat.opacity = 0.2 + 0.4 * fill;
     }

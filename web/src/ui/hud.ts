@@ -697,6 +697,12 @@ export class RaidHud {
     deckRow.append(beltWrap);
     this.skillBarHint = el('div', 'skill-bar-hint');
     this.skillBar.append(deckRow, this.skillBarHint);
+    // The revive / interact prompt sits 10 px above the skill bar, whatever its height at this breakpoint.
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() =>
+        this.promptEl.style.setProperty('--prompt-bottom', `${this.skillBar.offsetHeight + 24}px`)
+      ).observe(this.skillBar);
+    }
 
     // Heavy charge gauge (above skill bar while holding RMB)
     this.chargeBar = el('div', 'charge-bar hidden');
@@ -1470,7 +1476,9 @@ export class RaidHud {
     const openSeam = s.seams.find((sm) => sm.state === SEAM_STATE.OPEN);
     let prompt = s.interactPrompt;
     if (rs && rs.heroRevivingSlot >= 0) {
-      prompt = `REVIVING SQUADMATE… ${Math.round(rs.heroRevivingProgress * 100)}% (HOLD F)`;
+      // Named from the roster: a squadmate or a stranger, whoever the channel is on.
+      const revivingName = s.players?.find((p) => p.playerSlot === rs.heroRevivingSlot)?.name ?? 'DOWNED PLAYER';
+      prompt = `REVIVING ${revivingName.toUpperCase()}… ${Math.round(rs.heroRevivingProgress * 100)}% (HOLD F)`;
     } else if (channelingSeam) {
       prompt = channelingSeam.twoStage
         ? `PORTING OUT… ${Math.round(channelingSeam.channelProgress * 100)}% (STAY INSIDE CIRCLE)`

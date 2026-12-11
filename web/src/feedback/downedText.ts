@@ -1,23 +1,17 @@
 // Downed & revive presentation numbers and banner text (docs/specs/0001-downed-and-revive-feel.md §3.2, AC-4, AC-5).
 // Pure: no three.js, no DOM, so the unit spec can pin it. The enums mirror combat_core/include/combat/downed.h.
 
-/** The revive channel: 5 s at 60 Hz (down.revive_ticks in combat_core/src/downed.cpp). */
-export const REVIVE_CHANNEL_TICKS = 300;
-
-/** How close a standing player must be to revive a downed one (down.revive_reach_m; any player, a stranger too). */
-export const REVIVE_REACH_M = 2.0;
-
 /** A revive that has run past its channel by this much is over even with no REVIVE_END (the sim sends none when
  *  the reviver leaves mid-channel, or a predicted REVIVE is refused online). */
 export const REVIVE_STALE_MARGIN_TICKS = 60;
 
-/** Whether a revive started at `startTick` is still on screen at `tick`. */
-export function reviveLive(startTick: number, tick: number): boolean {
-  return tick >= startTick && tick - startTick <= REVIVE_CHANNEL_TICKS + REVIVE_STALE_MARGIN_TICKS;
+/** Whether a revive started at `startTick` is still on screen at `tick`, for a channel of `channelTicks`. */
+export function reviveLive(startTick: number, tick: number, channelTicks: number): boolean {
+  return tick >= startTick && tick - startTick <= channelTicks + REVIVE_STALE_MARGIN_TICKS;
 }
 
 /** Fill of the revive ring in [0, 1]: elapsed ticks over the channel (AC-4). */
-export function reviveFill(elapsedTicks: number, channelTicks = REVIVE_CHANNEL_TICKS): number {
+export function reviveFill(elapsedTicks: number, channelTicks: number): number {
   if (!(channelTicks > 0)) return 0;
   return Math.min(1, Math.max(0, elapsedTicks / channelTicks));
 }

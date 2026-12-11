@@ -311,7 +311,8 @@ canvas {
 .interact-prompt {
   pointer-events: auto;
   position: fixed;
-  bottom: 84px;
+  /* Set by the HUD from the skill bar's measured height (--prompt-bottom); the fallback clears a desktop bar. */
+  bottom: var(--prompt-bottom, 128px);
   left: 50%;
   transform: translateX(-50%);
   padding: 7px 16px;
@@ -881,7 +882,6 @@ canvas {
 }
 
 .touch-mode .interact-prompt {
-  bottom: 14px;
   font-size: 11px;
   padding: 6px 12px;
 }

@@ -25,6 +25,8 @@ When a person asks an agent to build or change something, the agent suggests to 
 4. **Finalize it.** Open a docs-only PR (0 builds, 0 tests). The spec is ready when §6 has testable ACs and §8 has no blocking questions. Update the GDD in the same PR if the design changes.
 5. **Implement it.** Build from the accepted spec, cite `SPEC-NNNN AC-n` in each PR, and edit the spec first if the behaviour must change.
 
+**Deliver an accepted spec** with the `spec-delivery` skill in [.claude/skills/spec-delivery/](.claude/skills/spec-delivery/SKILL.md). It finds the real state of each AC, splits the work into slices with a model per slice, runs one combined test pass, and opens PRs with AC tables. Claude Code loads it automatically. Other agents can read its `SKILL.md` and follow it.
+
 **Skip the spec when the person wants to.** The person decides. Skip it without discussion for:
 - small or local changes: bug fixes that restore specified behaviour, refactors, copy or asset swaps, tuning inside a spec's bounds, tooling and test-only work;
 - exploratory, research or prototype work, where the goal is to learn what the spec should say;

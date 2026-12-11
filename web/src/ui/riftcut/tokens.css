@@ -1,0 +1,161 @@
+/* Riftide Riftcut kit (SPEC-0011): design tokens.
+   The only kit file allowed to hold raw hex colours (AC-1), including the SVG data URIs.
+   Ported from docs/ui-open-design/prototype/riftcut-d2/shared/riftcut.css (section 1).
+   Kit tokens use --rc-*; the cross-UI rarity ladder, type scale and font stacks use --rt-*. */
+:root {
+  /* ink + obsidian */
+  --rc-ink: #0c0a12;
+  --rc-row: rgba(20, 24, 36, 0.92);
+  --rc-row-solid: #141824;
+  --rc-row-hi: #1f2638;
+  --rc-row-lo: #0e111a;
+  --rc-slate: #4b5875;            /* mood-board slate: never for text */
+
+  /* Ward Cobalt: banners, current, selection (from Arcane Indigo, saturated) */
+  --rc-cobalt: #3350d8;
+  --rc-cobalt-hi: #8a9dff;        /* text-safe on obsidian: 7.0:1 */
+  --rc-cobalt-lite: #6d86ff;
+  --rc-cobalt-deep: #1b2a86;
+
+  /* Rift Teal: raid banner, available, Extracted */
+  --rc-teal: #2ad1c6;
+  --rc-teal-hi: #8ff4ea;
+  --rc-teal-deep: #0d6f6b;
+
+  /* Rupture Coral: danger, short, enemy, refusal */
+  --rc-coral: #ff745c;
+  --rc-coral-hi: #ffa08e;
+  --rc-coral-deep: #b8372a;
+
+  /* Relic Brass: hardware, gold numbers, maxed */
+  --rc-brass: #e6b45a;
+  --rc-brass-hi: #ffd98f;
+  --rc-brass-deep: #8a6223;
+
+  /* Ledger paper */
+  --rc-paper: #efe2c4;
+  --rc-paper-hi: #f8eed8;
+  --rc-paper-shade: #dccaa0;
+  --rc-paper-edge: #b6965c;
+  --rc-on-paper: #231b2a;         /* 13.0:1 on paper, 10.3:1 on shade */
+  --rc-on-paper-dim: #5a4d52;     /* 6.2:1 (5.0 on shade) */
+  --rc-flavour: #4e4a78;          /* 6.3:1 (5.0 on shade) */
+  --rc-paper-coral: #8e2519;      /* coral that reads on paper: 6.7:1 (5.4 on shade) */
+  --rc-paper-teal: #07534f;       /* 6.9:1 (5.5 on shade) */
+
+  /* accents */
+  --rc-emerald: #4ec28c;
+  --rc-emerald-deep: #1f6e4b;
+  --rc-amber: #f3af65;
+  --rc-amber-hi: #ffd29a;
+  --rc-amber-deep: #b86a22;
+  --rc-on-amber: #1b1208;
+
+  /* text on obsidian */
+  --rc-text: #f4ead6;             /* 14.8:1 */
+  --rc-text-dim: #b9b0c4;         /* 8.5:1 */
+  --rc-text-mute: #8f88a0;        /* 5.2:1 (4.5 on row-hi) */
+
+  /* rarity (SPEC-0011 §4): colour ladder T1..T5, AA on --rt-panel. Shape + weight live in surfaces.css */
+  --rt-t1: #9a9a9f;
+  --rt-t2: #6fbf5a;
+  --rt-t3: #4f8fe8;
+  --rt-t4: #a66be0;
+  --rt-t5: #e0a43c;
+  --rt-t5-accent: #c8363f;
+  --rt-panel: var(--rc-row-solid);   /* the panel colour the tier colours must read on */
+  --rc-t1: var(--rt-t1);
+  --rc-t2: var(--rt-t2);
+  --rc-t3: var(--rt-t3);
+  --rc-t4: var(--rt-t4);
+  --rc-t5: var(--rt-t5);
+  --rc-t5-accent: var(--rt-t5-accent);
+
+  /* type */
+  --rt-font-display: "Big Shoulders Display", "Barlow Condensed", "Arial Narrow", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --rt-font-ui: "Barlow", Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --rt-font-cond: "Barlow Semi Condensed", "Barlow", Inter, "Segoe UI", system-ui, sans-serif;
+  --rt-font-num: "Barlow", Inter, "Segoe UI", system-ui, sans-serif;   /* use with font-variant-numeric: tabular-nums */
+  --rt-font-flavour: "Spectral", Georgia, "Palatino Linotype", serif;
+  --rc-font-display: var(--rt-font-display);
+  --rc-font-ui: var(--rt-font-ui);
+  --rc-font-cond: var(--rt-font-cond);
+  --rc-font-flavour: var(--rt-font-flavour);
+  /* type scale (SPEC-0011 §4): 12/13/15/18/24/36 px at 1920 wide, eased linearly down to 844 wide; floor 12 px */
+  --rt-fs-xs: 12px;
+  --rt-fs-sm: clamp(12px, calc(12px + (100vw - 844px) * .00093), 13px);
+  --rt-fs-md: clamp(13px, calc(13px + (100vw - 844px) * .00186), 15px);
+  --rt-fs-lg: clamp(15px, calc(15px + (100vw - 844px) * .00279), 18px);
+  --rt-fs-xl: clamp(18px, calc(18px + (100vw - 844px) * .00558), 24px);
+  --rt-fs-display: clamp(24px, calc(24px + (100vw - 844px) * .01115), 36px);
+  --rc-fs-label: 12px;
+  --rc-fs-s: 14px;
+  --rc-fs-m: 16px;
+  --rc-fs-l: 20px;
+  --rc-fs-xl: 26px;
+  --rc-fs-title: clamp(26px, 2.2vw + 8px, 40px);
+  --rc-fs-hero: clamp(40px, 4vw + 10px, 76px);
+  --rc-track: 0.04em;
+
+  /* geometry */
+  --rc-hit: 44px;
+  --rc-lw: 3px;                   /* ink line on big shapes */
+  --rc-lw-s: 2px;                 /* ink line on small shapes */
+  --rc-drop: 4px 5px 0 var(--rc-ink);
+  --rc-drop-s: 2px 3px 0 var(--rc-ink);
+  --rc-space-1: 4px; --rc-space-2: 8px; --rc-space-3: 12px; --rc-space-4: 16px;
+  --rc-space-5: 24px; --rc-space-6: 32px; --rc-space-7: 48px;
+  --rc-tile: 72px;
+
+  /* surfaces + chrome fills (were inline hex in the prototype kit) */
+  --rc-chip-hi: #232b40;          /* tab / tag / toast / dark tile, top of fill */
+  --rc-panel-lo: #131724;         /* solid panel, bottom of fill */
+  --rc-well: #161a28;             /* key bottom, ability plate, open medallion */
+  --rc-well-hi: #263049;          /* ring centre */
+  --rc-well-lo: #10131d;          /* bar track, ring centre shade */
+  --rc-muted: #2a3044;            /* muted tag, empty medallion */
+  --rc-key-mid: #2b3148;          /* keycap body */
+  --rc-btn-hi: #2a3350;           /* default button fill */
+  --rc-btn-lo: #181e30;
+  --rc-teal-white: #fbfff9;       /* text on teal planes */
+  --rc-teal-mid: #19b3a9;
+  --rc-teal-banner: #13a69d;
+  --rc-teal-banner-hi: #4fe3d8;
+  --rc-teal-rail: #1aa69d;
+  --rc-teal-rail-deep: #0d5f5b;
+  --rc-coral-banner: #d64a36;
+  --rc-coral-banner-deep: #7e2219;
+  --rc-coral-bar: #c23d2b;
+  --rc-danger-hi: #e2604b;
+  --rc-danger-mid: #a83226;
+  --rc-danger-lo: #6a1b14;
+  --rc-hp: #f0604a;
+  --rc-brass-banner: #b8842e;
+  --rc-brass-banner-deep: #5f4113;
+  --rc-amber-low: #d98a3a;
+
+  /* facet light (low-poly bevel on cut corners) */
+  --rc-facet-hi: rgba(255, 255, 255, 0.10);
+  --rc-facet-lo: rgba(0, 0, 0, 0.28);
+
+  /* motion */
+  --rt-dur-fast: 120ms;           /* SPEC-0011 feel matrix: rim brighten on hover / focus */
+  --rc-dur-fast: 150ms;
+  --rc-dur-med: 220ms;
+  --rc-dur-slam: 320ms;
+  --rc-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --rc-ease-over: cubic-bezier(.3, 1.5, .5, 1);
+
+  /* halo for text sitting directly on art */
+  --rc-halo: 0 2px 0 var(--rc-ink), 0 -1px 0 var(--rc-ink), 1px 0 0 var(--rc-ink), -1px 0 0 var(--rc-ink), 0 0 10px rgba(0, 0, 0, .75);
+
+  /* scene veils */
+  --rc-veil-left: linear-gradient(90deg, rgba(8, 9, 14, .86) 0%, rgba(8, 9, 14, .62) 42%, rgba(8, 9, 14, 0) 70%);
+  --rc-veil-bottom: linear-gradient(0deg, rgba(8, 9, 14, .85) 0%, rgba(8, 9, 14, 0) 22%);
+
+  /* rift crack art (data URIs) */
+  --rc-crack-h-teal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M0 7 L16 5 L24 9 L38 4 L50 7 L66 2 L80 8 L96 5 L112 9 L126 3 L146 7 L160 2 L176 8 L200 5' fill='none' stroke='%232ad1c6' stroke-opacity='.35' stroke-width='5' stroke-linejoin='bevel'/%3E%3Cpath d='M0 7 L16 5 L24 9 L38 4 L50 7 L66 2 L80 8 L96 5 L112 9 L126 3 L146 7 L160 2 L176 8 L200 5' fill='none' stroke='%238ff4ea' stroke-width='1.6' stroke-linejoin='bevel'/%3E%3C/svg%3E");
+  --rc-crack-h-coral: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M0 7 L16 5 L24 9 L38 4 L50 7 L66 2 L80 8 L96 5 L112 9 L126 3 L146 7 L160 2 L176 8 L200 5' fill='none' stroke='%23ff745c' stroke-opacity='.4' stroke-width='5' stroke-linejoin='bevel'/%3E%3Cpath d='M0 7 L16 5 L24 9 L38 4 L50 7 L66 2 L80 8 L96 5 L112 9 L126 3 L146 7 L160 2 L176 8 L200 5' fill='none' stroke='%23ffc2b5' stroke-width='1.6' stroke-linejoin='bevel'/%3E%3C/svg%3E");
+  --rc-crack-v-teal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 100' preserveAspectRatio='none'%3E%3Cpath d='M6 0 L3 14 L8 26 L4 40 L9 54 L5 68 L8 82 L4 100' fill='none' stroke='%232ad1c6' stroke-opacity='.45' stroke-width='6' stroke-linejoin='bevel'/%3E%3Cpath d='M6 0 L3 14 L8 26 L4 40 L9 54 L5 68 L8 82 L4 100' fill='none' stroke='%23c6fff8' stroke-width='2' stroke-linejoin='bevel'/%3E%3C/svg%3E");
+  --rc-grid: repeating-linear-gradient(0deg, rgba(35, 27, 42, .055) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, rgba(35, 27, 42, .055) 0 1px, transparent 1px 24px);
+}

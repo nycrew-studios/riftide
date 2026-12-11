@@ -476,6 +476,52 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#loot-drawer')).toHaveClass(/hidden/);
     await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
+
+    // SPEC-0012 AC-7: 844x390 ?touch=1 with the loot panels open. No tile tap target is under 44 px, and a 350 ms
+    // long-press on a filled tile opens the ledger sheet (the tap that follows is swallowed).
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?map=sunken_vault&touch=1');
+    await waitForRiftide(page);
+    const openedTouchChest = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+      api.setManualStep(true);
+      api.teleportHero(1.0, 1.4);
+      return api.openNearestChestDrawer!();
+    });
+    expect(openedTouchChest).toBe(true);
+    await expect(page.locator('#loot-drawer')).not.toHaveClass(/hidden/);
+    const smallTiles = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#loot-drawer .rc-tile')]
+        .map((n) => ({ loc: n.dataset.loc, r: n.getBoundingClientRect() }))
+        .filter((t) => t.r.width > 0 && t.r.height > 0 && (t.r.width < 44 || t.r.height < 44))
+        .map((t) => `${t.loc} ${Math.round(t.r.width)}x${Math.round(t.r.height)}`)
+    );
+    expect(smallTiles, 'touch tile tap targets under 44 px').toEqual([]);
+    // The worn weapon is always filled (the hero spawns armed), so the long-press target is guaranteed.
+    const wornWeapon = page.locator('#loot-drawer [data-loc="worn:weapon"]');
+    await expect(wornWeapon).toHaveCount(1);
+    await expect(wornWeapon).not.toHaveClass(/is-empty/);
+    await wornWeapon.evaluate((tile) => {
+      const r = tile.getBoundingClientRect();
+      const opts = { pointerType: 'touch', isPrimary: true, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      tile.dispatchEvent(new PointerEvent('pointerdown', opts));
+    });
+    await page.waitForTimeout(400);
+    await expect(page.locator('.rc-ledger.is-sheet')).toBeVisible();
+    // Lift the finger: the click that follows the long press is swallowed, so no unequip / move / take happens.
+    const before = await page.locator('#loot-drawer [data-loc="worn:weapon"]').getAttribute('aria-label');
+    await wornWeapon.evaluate((tile) => {
+      const r = tile.getBoundingClientRect();
+      const opts = { pointerType: 'touch', isPrimary: true, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      tile.dispatchEvent(new PointerEvent('pointerup', opts));
+      tile.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: opts.clientX, clientY: opts.clientY }));
+    });
+    await page.waitForTimeout(100);
+    await expect(page.locator('#loot-drawer [data-loc="worn:weapon"]')).not.toHaveClass(/is-selected/);
+    expect(await page.locator('#loot-drawer [data-loc="worn:weapon"]').getAttribute('aria-label')).toBe(before);
+    await expect(page.locator('#loot-drawer [data-loc="worn:weapon"]')).not.toHaveClass(/is-empty/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate10-touch-ledger-sheet-844x390.png') });
     expect(tracker.errors).toEqual([]);
   });
 

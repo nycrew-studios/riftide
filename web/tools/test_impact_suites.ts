@@ -32,6 +32,8 @@ export const PURE_TESTS = {
   hubNav: 'tests/hubNav.spec.ts',
   diveFlow: 'tests/diveFlow.spec.ts',
   noGuildCopy: 'tests/noGuildCopy.spec.ts',
+  // SPEC-0012: ItemSlot, item ledger, loadout names (happy-dom); reads UI sources as text.
+  itemSlot: 'tests/itemSlot.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

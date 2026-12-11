@@ -17,7 +17,7 @@ import { ANIM_BLEND_ENABLED, ActorAnimBlender, isNockedArrowVisible, type AnimBl
 import { syncLegacyClipPlayback } from './animLegacyPlayback';
 import { ANIM_QA_ENABLED, recordAnimQaSample } from './animQa';
 import { feelTrace, traceAnim } from '../trace/feelTrace';
-import { DRINK_CLIP, presentationClip, type PresentationPose } from './presentationPose';
+import { DRINK_CLIP, presentationClip, type PresentationPose, SIM_TICKS_PER_SECOND } from './presentationPose';
 
 export type KayKitArchetype =
   | 'knight'
@@ -919,7 +919,16 @@ export function syncGltfActor(
   inst.root.rotation.set(0, yaw, 0);
   inst.root.scale.set(squashScale.xz, squashScale.y, squashScale.xz);
 
-  const posed = !actor.ko && presentation ? presentationClip(presentation, (n) => inst.actions.has(n)) : null;
+  // A move the sim has started shows over a get-up or a kneel (the sim allows a press buffered during a get-up);
+  // a lying player has no move, so the downed pose always holds.
+  const moveRunning = Boolean(actor.moveName) && !presentation?.downed;
+  const posed =
+    !actor.ko && presentation && !moveRunning
+      ? presentationClip(presentation, (n) => {
+          const act = inst.actions.get(n);
+          return act ? Math.round(act.getClip().duration * SIM_TICKS_PER_SECOND) : null;
+        })
+      : null;
   const chosen = posed ?? pickCombatClipName(inst.archetype, actor, inst.actions);
   const nextAct = inst.actions.get(chosen.name);
 

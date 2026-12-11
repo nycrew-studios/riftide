@@ -38,7 +38,7 @@ import {
 import { getSkinById } from '../meta/skinsCatalog';
 import { resolveHeroWeaponLoadout } from './weaponGltf';
 import { feelTrace, traceAnim, traceEmit } from '../trace/feelTrace';
-import { REACT_PHASE_GETUP, type PresentationPose } from './presentationPose';
+import { type PresentationPose } from './presentationPose';
 import { reviveLive } from '../feedback/downedText';
 
 interface GearBatch {
@@ -83,6 +83,12 @@ interface ActorViewRecord {
 
 const CORRECTION_BLEND_DURATION = 6 / 60; // 0.10s (poses/net.json view.blend_ticks = 6)
 const CORRECTION_SNAP_DIST_SQ = 4.0; // 2.0m^2 (poses/net.json view.snap_m = 2.0)
+/** A downed player counts as moving if it moved more than this over MOVE_SAMPLE_TICKS (metres). A crawl at 0.45 m/s
+ *  moves about 0.045 m in that window; a player that is still moves nothing. */
+const MOVED_EPS_M = 0.01;
+const MOVE_SAMPLE_TICKS = 6;
+/** A downed player keeps crawling this many ticks after it last moved (the roster refreshes every few ticks). */
+const CRAWL_HOLD_TICKS = 12;
 
 export type HitstopTier = 'light' | 'heavy' | 'break';
 
@@ -117,12 +123,19 @@ export class ActorViewManager {
   private readonly maxActors: number;
   private readonly theme: ArtThemeConfig;
   private readonly records = new Map<number, ActorViewRecord>();
-  /** Client-side poses (presentationPose.ts). Downed comes from the player roster each tick; a revive is kept
-   *  per reviver with the tick it started, and expires on its own (the sim sends no event when a reviver leaves). */
+  /** Client-side poses (presentationPose.ts). Downed and moving come from the player roster at each refresh, on the
+   *  sim tick. Each state keeps the tick it began, so its one-shot clips play for their length. A revive is kept per
+   *  reviver and expires on its own (the sim sends no event when a reviver leaves). */
   private readonly downedIds = new Set<number>();
+  private readonly downedSince = new Map<number, number>();
+  /** A downed player's anchor position and the tick it was taken: movement is measured over a window of ticks. */
+  private readonly lastPos = new Map<number, { x: number; z: number; tick: number }>();
+  private readonly movedTick = new Map<number, number>();
   private readonly revives = new Map<number, { targetId: number; startTick: number }>();
-  /** Revived players in the sim's get-up reaction (RP_GETUP): they stand in Idle, not a flinch. */
-  private readonly getUpIds = new Set<number>();
+  private readonly kneelOutSince = new Map<number, number>();
+  private readonly getUpSince = new Map<number, number>();
+  /** The sim tick, set by the frame loop (setSimTick): every state's age is counted in these. */
+  private simTick = 0;
   private readonly gearBatches = new Map<string, GearBatch>();
   private readonly gearMat: THREE.MeshStandardMaterial;
   private readonly gltfWeaponMat: THREE.MeshStandardMaterial;
@@ -438,8 +451,20 @@ export class ActorViewManager {
     this.onGearSwap = cb;
   }
 
-  /** Each client-side pose source refreshed every tick: who is downed, and the tick. Revives whose target is no
-   *  longer downed, or whose channel has run out, are dropped. */
+  /** The sim tick, from the frame loop, before sync: the clock every pose state's age is counted on. */
+  public setSimTick(tick: number): void {
+    this.simTick = tick;
+  }
+
+  /** The player went down (EV.DOWN at this tick): Down_Fall plays from here. */
+  public markDown(actorId: number, tick: number): void {
+    this.downedSince.set(actorId, tick);
+    this.movedTick.delete(actorId);
+    this.lastPos.delete(actorId);
+  }
+
+  /** Each client-side pose source refreshed from the roster: who is downed, and revives whose target is no longer
+   *  downed or whose channel has run out. */
   public setRosterState(
     players: ReadonlyArray<{ actorId: number; downed: boolean; alive: boolean }>,
     tick: number,
@@ -447,20 +472,51 @@ export class ActorViewManager {
   ): void {
     this.downedIds.clear();
     for (const p of players) if (p.downed && p.alive) this.downedIds.add(p.actorId);
+    for (const id of [...this.downedSince.keys()]) {
+      if (this.downedIds.has(id)) continue;
+      this.downedSince.delete(id);
+      this.movedTick.delete(id);
+      this.lastPos.delete(id);
+    }
     for (const [reviver, r] of this.revives) {
       if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick, reviveChannelTicks)) this.revives.delete(reviver);
     }
   }
 
-  /** The client-side pose of one actor this frame. */
+  /** The client-side pose of one actor this frame: each state's age in ticks, from the roster tick. */
   private presentationPoseFor(actor: ActorSnapshot): PresentationPose {
     const downed = this.downedIds.has(actor.id);
-    if (actor.reactPhase === 0 || downed) this.getUpIds.delete(actor.id);
+    if (downed) {
+      // Movement is read from the snapshot each frame: a downed player that moved since last seen is crawling.
+      const anchor = this.lastPos.get(actor.id);
+      if (!anchor) {
+        this.lastPos.set(actor.id, { x: actor.x, z: actor.z, tick: this.simTick });
+      } else if (this.simTick - anchor.tick >= MOVE_SAMPLE_TICKS) {
+        if (Math.hypot(actor.x - anchor.x, actor.z - anchor.z) > MOVED_EPS_M) this.movedTick.set(actor.id, this.simTick);
+        this.lastPos.set(actor.id, { x: actor.x, z: actor.z, tick: this.simTick });
+      }
+    }
+    const age = (m: Map<number, number>): number | null => {
+      const t = m.get(actor.id);
+      return t === undefined ? null : Math.max(0, this.simTick - t);
+    };
+    const reviveStart = this.revives.get(actor.id)?.startTick;
+    const moved = this.movedTick.get(actor.id);
     return {
       downed,
-      reviving: this.revives.has(actor.id),
-      getUp: this.getUpIds.has(actor.id) && actor.reactPhase === REACT_PHASE_GETUP,
+      ticksDowned: age(this.downedSince) ?? 0,
+      crawling: downed && moved !== undefined && this.simTick - moved <= CRAWL_HOLD_TICKS,
+      beingRevived: downed && this.isBeingRevived(actor.id),
+      reviving: reviveStart !== undefined,
+      ticksReviving: reviveStart === undefined ? 0 : Math.max(0, this.simTick - reviveStart),
+      ticksKneelingOut: age(this.kneelOutSince),
+      ticksGetUp: age(this.getUpSince),
     };
+  }
+
+  private isBeingRevived(targetId: number): boolean {
+    for (const r of this.revives.values()) if (r.targetId === targetId) return true;
+    return false;
   }
 
   /** The targets some reviver is channelling on right now. */
@@ -471,23 +527,30 @@ export class ActorViewManager {
   /** The reviver starts kneeling into the channel on `targetId` (EV.REVIVE, at the sim tick it started). */
   public startRevive(reviverId: number, targetId: number, startTick: number): void {
     this.revives.set(reviverId, { targetId, startTick });
+    this.kneelOutSince.delete(reviverId);
   }
 
-  /** The channel ended, completed or interrupted (EV.REVIVE_END). */
-  public endRevive(reviverId: number): void {
+  /** The channel ended, completed or interrupted (EV.REVIVE_END): the reviver kneels out from this tick. */
+  public endRevive(reviverId: number, tick: number): void {
     this.revives.delete(reviverId);
+    this.kneelOutSince.set(reviverId, tick);
   }
 
-  /** The target stood up (EV.REVIVED): the get-up reaction plays as Idle until the reaction ends. */
-  public markGetUp(actorId: number): void {
-    this.getUpIds.add(actorId);
+  /** The target stood up (EV.REVIVED) at this tick: Get_Up plays for its length. */
+  public markGetUp(actorId: number, tick: number): void {
+    this.getUpSince.set(actorId, tick);
   }
 
   /** A new raid: drop every pose, so nothing from the last raid (ids restart) reaches the next. */
   public clearPresentation(): void {
     this.downedIds.clear();
+    this.downedSince.clear();
+    this.lastPos.clear();
+    this.movedTick.clear();
     this.revives.clear();
-    this.getUpIds.clear();
+    this.kneelOutSince.clear();
+    this.getUpSince.clear();
+    this.simTick = 0;
   }
 
   public setActorVisibility(actorId: number, visible: boolean, alpha = 1.0): void {
@@ -762,7 +825,6 @@ export class ActorViewManager {
         offscreen = !this.frustum.intersectsSphere(this.cullSphere);
       }
       // A get-up mark must not outlive the reaction, even on an actor drawn off-screen (it would taint a later knockdown).
-      if (actor.reactPhase === 0) this.getUpIds.delete(actor.id);
       const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
       if (hidden) {
         if (rec.gltf) {

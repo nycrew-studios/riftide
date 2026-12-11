@@ -1763,6 +1763,7 @@ async function bootstrap(): Promise<void> {
 
         case EV.DOWN: {
           const victim = actor;
+          if (victim) actorView.markDown(victim.id, ev.tick);
           if (victim) {
             if (victim.id === heroId) {
               showBanner('DOWNED · CRAWL TO COVER OR CALL SQUAD FOR REVIVE', 3.0);
@@ -1792,7 +1793,7 @@ async function bootstrap(): Promise<void> {
         }
 
         case EV.REVIVED: {
-          actorView.markGetUp(ev.actor);
+          actorView.markGetUp(ev.actor, ev.tick);
           if (actor) {
             floatText.spawn('REVIVED!', actor.x, 1.9, actor.z, 'heal');
             audio.playWorld('potion_drink', actor.x, actor.z, { volume: 0.9 });
@@ -1804,7 +1805,7 @@ async function bootstrap(): Promise<void> {
         }
 
         case EV.REVIVE_END: {
-          actorView.endRevive(ev.actor);
+          actorView.endRevive(ev.actor, ev.tick);
           reviveRings.end(ev.other, ev.detail !== 0);
           const cut = reviveEndBanner(ev.detail);
           if (ev.actor === heroId && cut) {
@@ -2317,6 +2318,7 @@ async function bootstrap(): Promise<void> {
     lootMarkers.sync(cachedPiles, cachedBodies, elapsed, bodyLootWho, activeChestHalos);
 
     // Sync interpolated actors & debug overlay
+    actorView.setSimTick(sim.getTick());
     actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
     reviveRings.update(sim.getTick());
     if (heroId >= 0) {

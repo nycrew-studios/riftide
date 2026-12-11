@@ -16,7 +16,7 @@ test('client trace: down, revive and drink are presented with their causing even
   await waitForRiftide(page);
 
   const run = await page.evaluate(
-    ({ CMD_LIGHT, CMD_TONIC, RAID_OP_REVIVE }) => {
+    async ({ CMD_LIGHT, CMD_TONIC, RAID_OP_REVIVE }) => {
       const api = window.__riftide!;
       const tr = window.__riftideTrace!;
       api.selectClass('player');
@@ -46,9 +46,19 @@ test('client trace: down, revive and drink are presented with their causing even
         if (abi.down(a).down) downTick = abi.down(a).downTick ?? tick();
       }
       step(60); // the knockdown plays out; the hero lies
-      api.scriptInput!({ moveX: 1, moveZ: 0 }); // the hero (client-driven) crawls east while downed
-      step(40);
+      // The hero (client-driven) crawls east while downed. Scripted movement only applies in the real-time frame loop
+      // (stepTicks ignores it), so the crawl runs in real time and frames are drawn as in play; the view reads
+      // movement from them.
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const crawlFrom = api.getTelemetry().hero!;
+      api.setManualStep(false);
+      api.scriptInput!({ moveX: 1, moveZ: 0 });
+      const crawlStart = tick();
+      while (tick() - crawlStart < 40) await frame();
       api.scriptInput!(null);
+      api.setManualStep(true);
+      const crawlTo = api.getTelemetry().hero!;
+      const crawlDist = Math.hypot(crawlTo.x - crawlFrom.x, crawlTo.z - crawlFrom.z);
       step(30); // stops: lies still until the revive
       const v = api.getTelemetry().hero!;
       abi.place(r, v.x - 20, v.z);
@@ -67,7 +77,11 @@ test('client trace: down, revive and drink are presented with their causing even
       step(40);
       const hpCommitted = api.getTelemetry().hero!.hp; // SPEC-0002: the drink committed, the regen just began
       step(300);
-      return { a, b, r, downTick, reviveStart, revived, hpBefore, drinkTick, hpCommitted, hpAfter: api.getTelemetry().hero!.hp };
+      return {
+        a, b, r, downTick, reviveStart, revived, hpBefore, drinkTick, hpCommitted,
+        hpAfter: api.getTelemetry().hero!.hp,
+        crawlDist,
+      };
     },
     { CMD_LIGHT, CMD_TONIC, RAID_OP_REVIVE }
   );
@@ -78,6 +92,8 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(errors).toEqual([]);
   expect(run.downTick, why).toBeGreaterThan(0);
   expect(run.revived, why).toBe(true);
+  // The premise of the crawl assertion: the downed hero really moved while crawling (the sim's crawl speed, 0.45 m/s).
+  expect(run.crawlDist, why).toBeGreaterThan(0.2);
 
   // EV DOWN on the hero: banner + hurt sound, the downed panel, and the hero's clip changes.
   const down = causedBy(trace, 'DOWN');
@@ -88,18 +104,20 @@ test('client trace: down, revive and drink are presented with their causing even
   const panel = ofKind(trace, 'hud', 'downed_panel');
   const shown = panel.find((e) => e.data?.value === 'shown');
   expect(shown?.tick, why).toBe(run.downTick);
-  // The hero's clip from the down to the revive: it lies on Death_A and holds it, even while it moves (no crawl
-  // clip exists, so it does not walk upright). Its hit reaction is replaced by the lying pose.
+  // The hero's clip from the down to the revive: it falls once (Down_Fall, 48 ticks), lies on the idle loop, crawls
+  // while it moves (Down_Crawl), lies still again when it stops, and is being revived. Its hit reaction is replaced
+  // by the fall.
   const heroClips = trace.filter((e) => e.kind === 'anim' && e.actor === run.a && e.tick >= run.downTick);
   const duringDown = heroClips.filter((e) => e.tick < run.reviveStart + 299).map((e) => e.id);
-  expect(duringDown, why).toEqual(['Death_A']);
+  expect(duringDown, why).toEqual(['Down_Fall', 'Down_Idle', 'Down_Crawl', 'Down_Idle', 'Down_Being_Revived']);
 
   // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
   const start = causedBy(trace, 'REVIVE');
   expect(ofKind(start, 'vfx').map((e) => e.id).sort()).toEqual(['revive_ring', 'shockwave_ring']);
   // cast_gather resolves to the tear_channel file (sfxManifest alias): the trace records the file.
   expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['tear_channel']);
-  expect(ofKind(start, 'anim').map((e) => e.id)).toEqual(['Spellcast_Long']);
+  // The reviver kneels in; the target is held on Down_Being_Revived.
+  expect(ofKind(start, 'anim').map((e) => e.id).sort()).toEqual(['Down_Being_Revived', 'Revive_Kneel_In']);
 
   // EV REVIVED, 299 ticks after the start: float + sound + banner, the panel hides.
   const revived = causedBy(trace, 'REVIVED');
@@ -108,8 +126,8 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(ofKind(revived, 'banner').map((e) => e.id)).toEqual(['BACK IN THE FIGHT!']);
   expect(revived[0].cause!.tick).toBe(run.reviveStart + 299);
   expect(panel.at(-1)).toMatchObject({ tick: run.reviveStart + 299, data: { value: null } });
-  // Get-up: no stand-up clip exists, so the hero returns to Idle once it is no longer downed.
-  expect(heroClips.filter((e) => e.tick >= run.reviveStart + 299 && e.tick < run.drinkTick).map((e) => e.id)).toEqual(['Idle']);
+  // Get-up: the hero stands once, on Get_Up (36 ticks at 1.2 s, 72 ticks), before the drink.
+  expect(heroClips.filter((e) => e.tick >= run.reviveStart + 299 && e.tick < run.drinkTick).map((e) => e.id)).toEqual(['Get_Up']);
 
   // drink_tonic (SPEC-0002): EV HEAL on frame 30 commits 300 over 5 s → the '+300' float, the glow chime and the
   // green motes; the health then comes over the regen, not at once.
@@ -138,5 +156,5 @@ test('client trace: down, revive and drink are presented with their causing even
   const startTick = drinkStart[0].cause!.tick;
   expect(heal[0].cause!.tick - startTick).toBe(29); // frame 30
   // Its start: a sound and a clip. The drink clip is a short cast (no drink clip exists), not an attack swing.
-  expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:Spellcast_Shoot', 'sound:potion_drink']);
+  expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:Drink', 'sound:potion_drink']);
 });

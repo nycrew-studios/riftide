@@ -61,8 +61,12 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
       step(CHANNEL_TICKS_SHOWN);
       const t = api.getTelemetry();
       const allySlot = t.players.find((p) => p.actorId === ally)?.playerSlot ?? -2;
+      const allyAnims = (window.__riftideTrace!.entries() as Array<{ kind: string; id: string; actor?: number }>)
+        .filter((e) => e.kind === 'anim' && e.actor === ally)
+        .map((e) => e.id);
       return {
         ally,
+        allyAnims,
         downed,
         allySlot,
         revivingSlot: t.raidStatus?.heroRevivingSlot ?? -2,
@@ -83,6 +87,8 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
 
   expect(errors).toEqual([]);
   expect(run.downed, 'the squadmate was knocked down').toBe(true);
+  // The downed squadmate lies on the downed clips (fall, then the idle or being-revived loop), not a standing one.
+  expect(run.allyAnims.at(-1), `squadmate clips ${run.allyAnims.join(' > ')}`).toMatch(/^Down_/);
   expect(run.revivingSlot, 'the hero is channelling on the downed squadmate').toBe(run.allySlot);
   // About half the 300-tick channel has run: the ring and the HUD fill are at 50%.
   expect(run.revivingProgress).toBeGreaterThan(0.3);

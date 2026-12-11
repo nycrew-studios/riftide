@@ -106,7 +106,7 @@ export class PauseScreen {
 
   render(show: boolean, muted: boolean, isMoba: boolean): void {
     this.element.classList.toggle('show', show);
-    this.muteBtn.textContent = muted ? `Audio: MUTED (${this.muteKeyLabel})` : `Audio: ON (${this.muteKeyLabel})`;
+    setText(this.muteBtn, muted ? `Audio: MUTED (${this.muteKeyLabel})` : `Audio: ON (${this.muteKeyLabel})`);
     this.muteBtn.classList.toggle('active', !muted);
     setText(this.ctrlBtn, isMoba ? 'Controls: MOBA' : 'Controls: WASD');
     this.ctrlBtn.classList.toggle('active', isMoba);

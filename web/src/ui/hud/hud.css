@@ -30,7 +30,9 @@
 .hud-tr { position: fixed; top: var(--hud-gut-y); right: var(--hud-gut); display: grid; gap: 6px; justify-items: end; }
 .hud-bc { position: fixed; bottom: calc(var(--hud-gut-y) + 10px); left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: calc(var(--hud-kit-gap) * 2.6); pointer-events: none; }
 .hud-bc > :not(.hud-actions) { pointer-events: auto; }
-.hud-br { position: fixed; bottom: var(--hud-gut-y); right: var(--hud-gut); max-width: 34vw; text-align: right; font: 600 var(--rc-fs-label)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+/* The hint wraps inside the space right of the bottom cluster (kit + belt, centred): at 1280×720 it never reaches the belt. */
+.raid-hud { --hud-bc-w: calc(var(--hud-ab) * 5 + var(--hud-ult) + var(--hud-kit-gap) * 10.4 + var(--hud-belt) * 4 + 24px); }
+.hud-br { position: fixed; bottom: var(--hud-gut-y); right: var(--hud-gut); max-width: min(34vw, calc(50vw - var(--hud-bc-w) / 2 - var(--hud-gut) - 16px)); text-align: right; font: 600 var(--rc-fs-label)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
 .hud-br strong { color: var(--rc-brass-hi); font-weight: 700; }
 
 /* ---------- Player frame ---------- */

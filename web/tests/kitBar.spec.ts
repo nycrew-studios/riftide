@@ -80,7 +80,8 @@ describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
 
   it('sends USE_UTILITY on worn utility_{i+1} for a filled slot, nothing for an empty one, and remembers the index', () => {
     const sent: number[][] = [];
-    const send = (...a: number[]) => void sent.push(a);
+    const send = (op: number, place: number, index: number, slot: number, seam: number, count = 0) =>
+      void sent.push([op, place, index, slot, seam, count]);
     const inv = inventory([item('Healing Potion', 'potion', 5)], { utility_3: item('vision_flare', 'consumable', 2) });
     resetBeltUse();
     expect(lastBeltUseIndex()).toBe(-1);

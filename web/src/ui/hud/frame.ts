@@ -140,12 +140,16 @@ export class HudFrame {
   /** Active class passives and statuses by the HP bar (the innate passive stays here, not in the kit bar: SPEC-0013 §8). */
   private renderStatus(rs: RaidStatusInfo | null | undefined): void {
     const chips = statusChips(rs);
-    const sig = chips.map((c) => `${c.tone}${c.text}`).join('|');
-    if (sig === this.lastStatusSig) return;
-    this.lastStatusSig = sig;
-    this.statusPills.replaceChildren(
-      ...chips.map((c) => el('span', `status-pill rc-tag ${c.tone === 'buff' ? 'rc-tag--emerald' : 'rc-tag--coral'}`, c.text)),
-    );
+    // Rebuild only when the SET of statuses changes; a ticking countdown rewrites its text in place (10 times a second).
+    const sig = chips.map((c) => `${c.tone}${c.text.replace(/ [\d.]+s$/, '')}`).join('|');
+    if (sig !== this.lastStatusSig) {
+      this.lastStatusSig = sig;
+      this.statusPills.replaceChildren(
+        ...chips.map((c) => el('span', `status-pill rc-tag ${c.tone === 'buff' ? 'rc-tag--emerald' : 'rc-tag--coral'}`, c.text)),
+      );
+    } else {
+      chips.forEach((c, i) => setText(this.statusPills.children[i] as HTMLElement, c.text));
+    }
     this.statusPills.classList.toggle('hidden', chips.length === 0);
   }
 }

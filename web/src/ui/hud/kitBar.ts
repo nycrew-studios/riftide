@@ -37,6 +37,8 @@ interface Plate {
   btn: HTMLButtonElement;
   art: HTMLElement;
   sec: HTMLElement;
+  /** The conic cooldown sweep: the only element `--cd` is written on. */
+  cd: HTMLElement;
   key: HTMLElement;
   tipName: HTMLElement;
   tipMeta: HTMLElement;
@@ -106,7 +108,7 @@ export class KitBar {
 
   private buildPlate(role: KitRole): Plate {
     const cell = document.createElement('span');
-    cell.className = `hud-cell${role === 'mobility' || role === 'q' ? ' hud-cell--gap' : ''}`;
+    cell.className = `hud-cell${role === 'mobility' || role === 'q' ? ' hud-cell--gap' : ''}${role === 'r' ? ' hud-cell--ult' : ''}`;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `rc-ability is-ready${role === 'r' ? ' rc-ability--ult' : ''}`;
@@ -170,6 +172,7 @@ export class KitBar {
       btn,
       art,
       sec,
+      cd,
       key,
       tipName,
       tipMeta,
@@ -271,7 +274,7 @@ export class KitBar {
     const step = Math.round(frac / SWEEP_STEP) * SWEEP_STEP;
     if (step !== p.lastCd) {
       p.lastCd = step;
-      p.btn.style.setProperty('--cd', step.toFixed(3));
+      p.cd.style.setProperty('--cd', step.toFixed(3)); // on the childless sweep element only
     }
     const txt = cooldownText(ticks);
     if (txt !== p.lastSec) {

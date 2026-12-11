@@ -109,7 +109,12 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(run.hpCommitted - run.hpBefore, why).toBeLessThan(60);
   expect(run.hpAfter - run.hpBefore).toBe(300);
   const heal = causedBy(trace, 'HEAL').filter((e) => e.cause!.actor === run.a);
-  expect(heal.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['float:+300', 'sound:potion_glow', 'vfx:gear_swap_burst']);
+  expect(heal.map((e) => `${e.kind}:${e.id}`).sort()).toEqual([
+    'float:+300',
+    'sound:potion_glow',
+    'vfx:gear_swap_burst',
+    'vfx:shockwave_ring', // the burst's own ring at the drinker's feet
+  ]);
   // EV REGEN_TICK once a second of the regen (4 of them: the 5th second is its end): the ring and the hero's shimmer.
   const regenTicks = causedBy(trace, 'REGEN_TICK').filter((e) => e.cause!.actor === run.a);
   expect(ofKind(regenTicks, 'sound').map((e) => e.id)).toEqual(Array(4).fill('regen_shimmer'));

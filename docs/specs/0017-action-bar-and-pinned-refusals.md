@@ -102,7 +102,7 @@ The sim decides every refusal and every progress value; the client maps codes to
 Sim and bridge changes:
 
 1. Add `REFUSE_FULL_HEALTH` to `ItemRefusal` (`combat_core/include/combat/events.h`) and use it in `gadgets.cpp` for the full-HP utility potion. Add it to `item_refusal_name` (`raid.cpp`).
-2. Add `DROP_BUSY` to `DropDetail`: a belt-heal press while the hero's drink move runs is dropped at once with this detail. The potion is not used (as today).
+2. Add `DROP_BUSY` to `DropDetail`: a belt-heal press while the actor's drink move runs is dropped at once with this detail, for every actor (players and bots), from the frame the press arrives to the end of the drink, recovery frames included. The potion is not used. Before this change such a press was buffered and could start a second drink when the first ended; this is a feel change. The protocol version goes to 36.
 3. Forward `EV_COMMAND_DROPPED` in `wasm/combat_wasm.cpp` `map_event_type`, add it to `EV` in `web/src/sim/types.ts`, and move it from `UNFORWARDED_EVENTS` to `EVENT_PRESENTATION` with channel `hud`. The client presents it for the hero only and only for `DROP_EMPTY`, `DROP_FULL_HEALTH`, `DROP_DOWNED`, `DROP_BUSY`.
 4. New enum values are appended, so existing replays and checksums keep their values.
 
@@ -160,10 +160,11 @@ Sim and bridge changes:
   - Default taken in Phase 4 (SPEC-0013 §9): the heavy charge is a small fill on the Heavy plate. It does not enter the action bar.
 - [ ] "Extracting · squad 3/3 in the circle" (prototype) needs a count of squadmates inside `extractRadiusM`. The client can derive it from roster positions; is that acceptable as display, or should the sim send it? **Haran decides.**
 - [ ] Hold G "call for help" is specified in SPEC-0001 but not built yet; the downed bar shows the button only once it exists. **SPEC-0001 owner.**
-- [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.**
+- [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.** Default taken: fixed in the sim/bridge PR.
 - [ ] On touch (844×390) the downed + being-revived stack with its 44 px hold buttons reaches about y = 180 of 390 (prototype measurement), inside the middle 40 % × 40 % box (y 117–273). Accept it on touch, shorten the hint row there, or put the hold buttons beside the stick? **Pablo decides.**
 - The ping wheel still opens around the player while G is held (a momentary menu, not a progress circle). Moving it is out of scope.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the decided Riftcut design 2 and port plan phase 5. Amends SPEC-0001 §3.1 (the self-HUD bleed ring becomes the downed bar in the action bar; Hold G / Hold F unchanged).
+- 2026-12-11: sim/bridge slice. Default taken for §8 giveUpHoldTicks: fixed in this bridge change (reads `down.give_up_hold_ticks`).

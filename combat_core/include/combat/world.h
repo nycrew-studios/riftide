@@ -666,6 +666,7 @@ private:
 	bool pay_stamina(ActorState &s, int move, int replaced);
 	bool can_pay_mana(const ActorState &s, int move) const;
 	bool belt_heal_full(const ActorState &s, int move) const; // #1499 (items.cpp)
+	bool belt_heal(int move) const;                            // SPEC-0017 (items.cpp)
 	void pay_mana(ActorState &s, int move);
 	void start_move(int i, int move, const CommandBinding &binding, MoveMask allowed, uint64_t t);
 	void upgrade_move(int i, int move, const CommandBinding &binding, uint64_t t);

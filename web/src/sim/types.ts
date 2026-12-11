@@ -206,6 +206,9 @@ export const EV = {
   ITEM_SHATTER: 37,
   SEAM_CHARGE: 38,
   REGEN_TICK: 39, // SPEC-0002: once a second of a drink's heal over time
+  /** SPEC-0017: a refused press. actor; other: the newer command (DROP_SUPERSEDED) or -1; move: the running move or -1;
+   * value: the command (CMD); value2: the move frame; reaction; detail: DROP_DETAIL (sim/refusalCodes.ts). */
+  COMMAND_DROPPED: 40,
 } as const;
 
 export const GADGET_KIND = {

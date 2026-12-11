@@ -57,6 +57,8 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
   SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
   REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero
+  // Forwarded since SPEC-0017's sim/bridge slice; its UI slice presents it as { channels: ['hud'], heroOnly: true }.
+  COMMAND_DROPPED: { silent: 'TODO(SPEC-0017): the pinned refusal toast (DROP_EMPTY/FULL_HEALTH/DOWNED/BUSY) is not built yet' },
 };
 
 /**
@@ -72,7 +74,6 @@ export const UNFORWARDED_EVENTS: Record<string, string> = {
   BOUNCE: 'TODO(SPEC-0001): knockdown bounce',
   FORCED_REACTION: 'debug input only',
   MOVE_CANCEL: 'move cancels show through the actor state',
-  COMMAND_DROPPED: 'TODO(SPEC-0002/SPEC-0004): refused inputs (full-HP drink, downed) are silent',
   JUMP: 'TODO(SPEC-0003): no jump cue',
   JUMP_LAND: 'TODO(SPEC-0003): no jump landing cue',
   RESPAWN: 'not used in raids',

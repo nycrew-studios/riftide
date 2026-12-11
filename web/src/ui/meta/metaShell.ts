@@ -183,9 +183,9 @@ export class MetaHubShell {
     this.sanctuaryView = new SanctuaryTabView(backend, ledgerHost);
     this.classView = new ClassTabView(backend, ledgerHost, { onSkinEquipped: () => cb.onTestAudio?.() });
     this.storeView = new StoreTabView(backend, ledgerHost);
-    this.merchantsView = new MerchantsTabView(backend, this.tooltip);
-    this.marketView = new MarketTabView(backend, () => this.openAccountModal(), this.tooltip);
-    this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio });
+    this.merchantsView = new MerchantsTabView(backend, ledgerHost);
+    this.marketView = new MarketTabView(backend, ledgerHost, () => this.openAccountModal());
+    this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio }, ledgerHost);
 
     this.stage.append(
       this.diveView.element,
@@ -477,7 +477,7 @@ export class MetaHubShell {
   }
 
   private onDiveKey(e: KeyboardEvent): void {
-    if (!this.visible || this.showingClassPicker || this.activeTab !== 'dive') return;
+    if (!this.visible || this.showingClassPicker || this.activeTab !== 'dive' || this.flow.sub === 'contracts') return;
     if (this.accountModal.isOpen() || this.friendsModal.isOpen() || this.debugModal.isOpen()) return;
     const action = diveKeyAction(keyLikeFromEvent(e), this.flow);
     if (!action) return;
@@ -510,9 +510,12 @@ export class MetaHubShell {
   /** List + ledger tabs listen for Q / E / Enter only while they are the shown tab. */
   private syncLedgerKeys(): void {
     const shown = this.visible && !this.showingClassPicker;
+    this.diveView.setActive(shown && this.activeTab === 'dive');
     this.sanctuaryView.setActive(shown && this.activeTab === 'sanctuary');
     this.classView.setActive(shown && this.activeTab === 'class');
     this.storeView.setActive(shown && this.activeTab === 'store');
+    this.merchantsView.setActive(shown && this.activeTab === 'merchants');
+    this.marketView.setActive(shown && this.activeTab === 'market');
   }
 
   render(snap: MetaSnapshot): void {

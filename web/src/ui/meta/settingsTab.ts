@@ -1,33 +1,59 @@
 import { formatKeyCode, KEYBIND_LABELS } from '../../meta/settingsStore';
-import type { KeybindMap, MetaBackend, MetaSnapshot } from '../../meta/types';
+import type { KeybindMap, MetaBackend, MetaSnapshot, UserSettings } from '../../meta/types';
+import { el } from './diveParts';
+import type { LedgerTabHost } from './ledgerTab';
 
 export interface SettingsTabCallbacks {
   onTestAudio?: () => void;
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
+type SettingsSection = 'keybinds' | 'audio' | 'graphics' | 'access';
+const SECTIONS: ReadonlyArray<{ id: SettingsSection; label: string }> = [
+  { id: 'keybinds', label: 'Keybinds' },
+  { id: 'audio', label: 'Audio' },
+  { id: 'graphics', label: 'Graphics & camera' },
+  { id: 'access', label: 'Accessibility' },
+];
+
+/** One setting: a title, what it does (the ledger text), its current value, and the control. */
+interface SettingRow {
+  id: string;
+  group?: string;
+  title: string;
+  help: string;
+  value: string;
+  dimmed?: boolean;
+  control: () => HTMLElement;
 }
 
+/**
+ * Settings (SPEC-0016 §3.2): Keybinds · Audio · Graphics & camera · Accessibility as sub-tabs, one row per setting, and a
+ * ledger that says what the selected row does. Same controls and the same `updateSettings` / `resetSettings` calls as before.
+ * While a key rebind is listening, the capture handler eats every key (so no hub key can fire) and `isCapturing()` is true.
+ */
 export class SettingsTabView {
   readonly element: HTMLElement;
   private readonly backend: MetaBackend;
   private readonly cb: SettingsTabCallbacks;
+  private readonly host: LedgerTabHost | null;
+  private section: SettingsSection = 'keybinds';
+  private selectedId = '';
   private listeningKey: keyof KeybindMap | null = null;
   private lastSig = '';
   private keyListener: ((ev: KeyboardEvent) => void) | null = null;
+  private current: SettingRow[] = [];
+  private ledgerEl: HTMLElement | null = null;
 
-  constructor(backend: MetaBackend, cb: SettingsTabCallbacks = {}) {
+  constructor(backend: MetaBackend, cb: SettingsTabCallbacks = {}, host: LedgerTabHost | null = null) {
     this.backend = backend;
     this.cb = cb;
-    this.element = el('div', 'meta-page meta-settings-page');
+    this.host = host;
+    this.element = el('div', 'meta-page meta-ledger-page meta-settings-page');
+  }
+
+  /** True while the next key press becomes a keybind. Hub keys must stay quiet. */
+  isCapturing(): boolean {
+    return this.listeningKey !== null;
   }
 
   private startListening(key: keyof KeybindMap): void {
@@ -45,9 +71,7 @@ export class SettingsTabView {
         return;
       }
       const snap = this.backend.getSnapshot();
-      this.backend.updateSettings({
-        keybinds: { ...snap.settings.keybinds, [key]: ev.code },
-      });
+      this.backend.updateSettings({ keybinds: { ...snap.settings.keybinds, [key]: ev.code } });
       this.stopListening();
     };
     window.addEventListener('keydown', this.keyListener, { capture: true });
@@ -62,235 +86,250 @@ export class SettingsTabView {
   }
 
   render(snap: MetaSnapshot): void {
-    const sig = `${JSON.stringify(snap.settings)}|${this.listeningKey ?? ''}`;
+    const sig = `${JSON.stringify(snap.settings)}|${this.listeningKey ?? ''}|${this.section}|${this.selectedId}`;
     if (sig === this.lastSig) return;
+    // Dragging a slider fires many updates: keep the element under the finger and refresh on the next change.
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && active.type === 'range' && this.element.contains(active)) {
+      this.lastSig = sig;
+      return;
+    }
     this.lastSig = sig;
-    this.element.innerHTML = '';
+    const rows = this.rows(snap.settings);
+    const picked = rows.find((r) => r.id === this.selectedId) ?? rows[0];
+    this.selectedId = picked?.id ?? '';
+    this.current = rows;
 
-    const s = snap.settings;
-    const grid = el('div', 'settings-grid');
+    const frame = el('div', 'rc-ll rc-ll--settings');
+    this.ledgerEl = this.ledger(picked);
+    frame.append(this.head(), this.list(rows, picked), this.ledgerEl, this.prompts());
+    this.element.replaceChildren(frame);
+  }
 
-    // 1. Keybinds Card
-    const kbCard = el('div', 'meta-card');
-    const kbHead = el('div', 'meta-card-head-row');
-    kbHead.append(el('span', 'meta-card-head', 'KEYBINDS'));
-    const resetBtn = el('button', 'pill-btn danger-btn', 'Reset All Defaults');
-    resetBtn.type = 'button';
-    resetBtn.id = 'settings-reset-btn';
-    resetBtn.addEventListener('click', () => {
+  /* ───────── view ───────── */
+
+  private head(): HTMLElement {
+    const head = el('header', 'rc-ll__head');
+    const banner = el('div', 'rc-banner is-slam');
+    banner.append(el('h1', 'rc-banner__title', 'Settings'), el('span', 'rc-banner__sub', 'Keys · sound · picture · access'));
+    const shards = el('span', 'rc-banner__shards');
+    shards.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) shards.append(el('i', 'rc-shard'));
+    banner.append(shards);
+    const tabs = el('div', 'rc-tabs');
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Settings sections');
+    for (const s of SECTIONS) {
+      const on = s.id === this.section;
+      const b = el('button', `rc-tab${on ? ' is-current' : ''}`, s.label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(on));
+      b.dataset.tab = s.id;
+      b.addEventListener('click', () => {
+        this.stopListening();
+        this.section = s.id;
+        this.selectedId = '';
+        this.lastSig = '';
+        this.render(this.backend.getSnapshot());
+      });
+      tabs.append(b);
+    }
+    head.append(banner, tabs);
+    return head;
+  }
+
+  private list(rows: SettingRow[], picked: SettingRow | undefined): HTMLElement {
+    const nav = el('nav', 'rc-ll__list');
+    nav.setAttribute('aria-label', 'Settings');
+    const ul = el('ul', 'rc-list rc-list--rail rc-ll__rows');
+    let group: string | undefined;
+    for (const r of rows) {
+      if (r.group && r.group !== group) {
+        group = r.group;
+        ul.append(el('li', 'rc-ll__group-name settings-group', r.group));
+      }
+      const li = el('li');
+      const row = el('div', `rc-row rc-row--ok settings-row${r.dimmed ? ' is-dimmed' : ''}`);
+      row.setAttribute('aria-selected', String(r === picked));
+      row.dataset.rowId = r.id;
+      const main = el('span', 'rc-row__main');
+      main.append(el('span', 'rc-row__title', r.title), el('span', 'rc-row__meta', r.value));
+      const aside = el('span', 'rc-row__aside');
+      aside.append(r.control());
+      row.append(main, aside);
+      const select = (): void => this.select(r.id);
+      row.addEventListener('focusin', select);
+      row.addEventListener('pointerdown', select);
+      li.append(row);
+      ul.append(li);
+    }
+    nav.append(ul);
+    return nav;
+  }
+
+  /** Select a row without rebuilding the list: a rebuild between pointerdown and click would swallow the click. */
+  private select(id: string): void {
+    if (this.selectedId === id) return;
+    this.selectedId = id;
+    this.lastSig = `${JSON.stringify(this.backend.getSnapshot().settings)}|${this.listeningKey ?? ''}|${this.section}|${id}`;
+    this.element.querySelectorAll<HTMLElement>('.settings-row').forEach((r) => r.setAttribute('aria-selected', String(r.dataset.rowId === id)));
+    const next = this.ledger(this.current.find((r) => r.id === id));
+    this.ledgerEl?.replaceWith(next);
+    this.ledgerEl = next;
+  }
+
+  private ledger(row: SettingRow | undefined): HTMLElement {
+    const art = el('article', 'rc-ledger rc-ll__ledger');
+    art.setAttribute('aria-live', 'polite');
+    const label = SECTIONS.find((s) => s.id === this.section)?.label ?? '';
+    const head = el('div', 'rc-ledger__head');
+    const titles = el('div');
+    titles.append(el('div', 'rc-ledger__kicker', `Settings · ${label}`), el('h2', 'rc-ledger__title', row?.title ?? label));
+    head.append(titles);
+    art.append(head);
+    if (row) {
+      art.append(el('p', 'rc-ledger__body', row.help), el('hr', 'rc-ledger__rule'));
+      const dl = el('dl', 'rc-ledger__facts');
+      dl.append(el('dt', undefined, 'Now'), el('dd', undefined, row.value));
+      art.append(dl);
+    }
+    return art;
+  }
+
+  private prompts(): HTMLElement {
+    const bar = el('footer', 'rc-prompts rc-ll__prompts');
+    const right = el('div', 'rc-prompts__group rc-ll__actions');
+    const reset = el('button', 'rc-prompt rc-prompt--coral');
+    reset.type = 'button';
+    reset.id = 'settings-reset-btn';
+    reset.append(el('span', 'rc-key rc-key--wide', 'Reset'), document.createTextNode('All defaults'));
+    reset.addEventListener('click', () => {
       this.stopListening();
       this.backend.resetSettings();
     });
-    kbHead.append(resetBtn);
-    kbCard.append(
-      kbHead,
-      el('div', 'meta-card-sub', 'Choose League-style Point & Click (RMB + QWER) or Classic WASD. Keys 1–5 always trigger consumables.')
-    );
+    const back = el('button', 'rc-prompt');
+    back.type = 'button';
+    back.append(el('span', 'rc-key', 'Esc'), document.createTextNode('Back to Dive'));
+    back.addEventListener('click', () => this.host?.back());
+    right.append(reset, back);
+    bar.append(el('div', 'rc-prompts__group'), right);
+    return bar;
+  }
 
-    // Control scheme selector (MOBA Point & Click vs Classic WASD)
-    const schemeRow = el('div', 'settings-row');
-    schemeRow.append(el('span', '', 'Control Scheme'));
-    const schemeSel = document.createElement('select');
-    schemeSel.className = 'meta-select';
-    schemeSel.id = 'settings-control-scheme';
-    for (const o of [
-      { val: 'moba', text: 'MOBA Point & Click (RMB Move · LMB Attack · QWER)' },
-      { val: 'wasd', text: 'Classic WASD (WASD Move · LMB/RMB · QER)' },
-    ]) {
-      const opt = document.createElement('option');
+  /* ───────── controls ───────── */
+
+  private slider(value: number, onChange: (v: number) => void): HTMLInputElement {
+    const input = el('input', 'settings-ctl settings-ctl--range');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '100';
+    input.value = String(value);
+    input.addEventListener('input', () => onChange(Number(input.value)));
+    return input;
+  }
+
+  private toggle(label: string, checked: boolean, onChange: (v: boolean) => void): HTMLElement {
+    const wrap = el('label', 'settings-toggle');
+    const cb = el('input', 'settings-ctl settings-ctl--check');
+    cb.type = 'checkbox';
+    cb.checked = checked;
+    cb.setAttribute('aria-label', label);
+    cb.addEventListener('change', () => onChange(cb.checked));
+    wrap.append(cb);
+    return wrap;
+  }
+
+  private selectControl<T extends string>(label: string, value: T, options: Array<{ val: T; text: string }>, onChange: (v: T) => void, id?: string): HTMLSelectElement {
+    const sel = el('select', 'settings-ctl settings-ctl--select');
+    if (id) sel.id = id;
+    sel.setAttribute('aria-label', label);
+    for (const o of options) {
+      const opt = el('option', undefined, o.text);
       opt.value = o.val;
-      opt.textContent = o.text;
-      if (o.val === s.controlScheme) opt.selected = true;
-      schemeSel.append(opt);
+      opt.selected = o.val === value;
+      sel.append(opt);
     }
-    schemeSel.addEventListener('change', () => {
-      const next = schemeSel.value === 'wasd' ? 'wasd' : 'moba';
-      this.backend.updateSettings({ controlScheme: next });
-    });
-    schemeRow.append(schemeSel);
-    kbCard.append(schemeRow);
+    sel.addEventListener('change', () => onChange(sel.value as T));
+    return sel;
+  }
 
-    const kbList = el('div', 'settings-kb-list');
+  private rows(s: UserSettings): SettingRow[] {
+    const up = (patch: Partial<UserSettings>): void => this.backend.updateSettings(patch);
+    switch (this.section) {
+      case 'keybinds':
+        return this.keybindRows(s, up);
+      case 'audio':
+        return [
+          { id: 'master', title: 'Master volume', help: 'Overall loudness. Footstep and Rift-portal cues stay audible: portals are found by sound.', value: `${s.audio.masterVolume}%`, control: () => this.slider(s.audio.masterVolume, (v) => up({ audio: { ...s.audio, masterVolume: v } })) },
+          { id: 'sfx', title: 'Combat & UI SFX', help: 'Loudness of combat and menu sounds.', value: `${s.audio.sfxVolume}%`, control: () => this.slider(s.audio.sfxVolume, (v) => up({ audio: { ...s.audio, sfxVolume: v } })) },
+          { id: 'mute', title: 'Mute all audio', help: 'Silence everything. Your volume levels are kept.', value: s.audio.muted ? 'Muted' : 'On', control: () => this.toggle('Mute all audio', s.audio.muted, (v) => up({ audio: { ...s.audio, muted: v } })) },
+          { id: 'test', title: 'Test sound', help: 'Plays one confirm sound at the current levels.', value: 'Press to play', control: () => this.button('Test sound', () => this.cb.onTestAudio?.()) },
+        ];
+      case 'graphics':
+        return [
+          { id: 'theme', title: 'Art theme', help: 'The colour mood of the 3D world. Does not change gameplay.', value: s.graphics.theme === 'vaultbreakers' ? 'Vaultbreakers (warm torch)' : 'Chiaroscuro (cool slate)', control: () => this.selectControl('Art theme', s.graphics.theme, [{ val: 'chiaroscuro', text: 'Chiaroscuro' }, { val: 'vaultbreakers', text: 'Vaultbreakers' }], (v) => up({ graphics: { ...s.graphics, theme: v } })) },
+          { id: 'camera', title: 'Camera preset', help: 'How steep the top-down camera is. A wider view shows more of the room.', value: s.graphics.cameraPreset, control: () => this.selectControl('Camera preset', s.graphics.cameraPreset, [{ val: 'tactical', text: 'Tactical 42°' }, { val: 'close', text: 'Close 38°' }, { val: 'wide', text: 'Wide 48°' }], (v) => up({ graphics: { ...s.graphics, cameraPreset: v } })) },
+          { id: 'shadows', title: 'Shadow resolution', help: 'Sharper shadows cost more frame time on weak GPUs.', value: s.graphics.shadows, control: () => this.selectControl('Shadow resolution', s.graphics.shadows, [{ val: 'low', text: 'Low 512' }, { val: 'medium', text: 'Medium 1024' }, { val: 'high', text: 'High 2048' }], (v) => up({ graphics: { ...s.graphics, shadows: v } })) },
+          { id: 'fog', title: 'Fog of war / line-of-sight shroud', help: 'Hides what your hero cannot see. Turning it off does not reveal anything to the sim.', value: s.graphics.fogOfWar ? 'On' : 'Off', control: () => this.toggle('Fog of war', s.graphics.fogOfWar, (v) => up({ graphics: { ...s.graphics, fogOfWar: v } })) },
+          { id: 'bloom', title: 'Selective bloom', help: 'A soft glow on bright effects.', value: s.graphics.bloom ? 'On' : 'Off', control: () => this.toggle('Bloom', s.graphics.bloom, (v) => up({ graphics: { ...s.graphics, bloom: v } })) },
+        ];
+      case 'access':
+        return [
+          { id: 'motion', title: 'Reduced UI motion', help: 'Cross-fades replace slides and shakes in menus.', value: s.accessibility.reducedMotion ? 'On' : 'Off', control: () => this.toggle('Reduced UI motion', s.accessibility.reducedMotion, (v) => up({ accessibility: { ...s.accessibility, reducedMotion: v } })) },
+          { id: 'contrast', title: 'High-contrast HUD borders', help: 'Thicker, brighter borders on HUD panels.', value: s.accessibility.highContrastHud ? 'On' : 'Off', control: () => this.toggle('High-contrast HUD borders', s.accessibility.highContrastHud, (v) => up({ accessibility: { ...s.accessibility, highContrastHud: v } })) },
+          { id: 'damage', title: 'Floating damage numbers', help: 'Numbers that rise from a hit.', value: s.accessibility.showDamageNumbers ? 'On' : 'Off', control: () => this.toggle('Floating damage numbers', s.accessibility.showDamageNumbers, (v) => up({ accessibility: { ...s.accessibility, showDamageNumbers: v } })) },
+        ];
+    }
+  }
+
+  private button(label: string, run: () => void): HTMLButtonElement {
+    const b = el('button', 'rc-btn', label);
+    b.type = 'button';
+    b.addEventListener('click', run);
+    return b;
+  }
+
+  private keybindRows(s: UserSettings, up: (patch: Partial<UserSettings>) => void): SettingRow[] {
     const isMoba = s.controlScheme === 'moba';
-    const groups: Array<{ title: string; keys: Array<keyof KeybindMap>; dimmed?: boolean }> = [
-      { title: 'Combat Abilities & Consumables (1–5)', keys: ['skillQ', 'skillW', 'skillE', 'skillR', 'tonic', 'dodge'] },
-      { title: 'MOBA Point & Click Keys', keys: ['attackMove', 'stopMove'], dimmed: !isMoba },
-      { title: 'Classic WASD Movement Keys', keys: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'], dimmed: isMoba },
-      { title: 'Interaction & Tactical HUD', keys: ['interact', 'bag', 'fog', 'camera', 'mute'] },
+    const rows: SettingRow[] = [
+      {
+        id: 'scheme',
+        title: 'Control scheme',
+        help: 'MOBA Point & Click moves with the right mouse button and uses Q W E R. Classic WASD moves with the keyboard. Keys 1–5 always use belt items.',
+        value: isMoba ? 'MOBA Point & Click' : 'Classic WASD',
+        control: () => this.selectControl('Control scheme', s.controlScheme, [{ val: 'moba', text: 'MOBA Point & Click' }, { val: 'wasd', text: 'Classic WASD' }], (v) => up({ controlScheme: v === 'wasd' ? 'wasd' : 'moba' }), 'settings-control-scheme'),
+      },
     ];
-    const labelMap = new Map(KEYBIND_LABELS.map((x) => [x.key, x.label]));
-
+    const groups: Array<{ title: string; keys: Array<keyof KeybindMap>; dimmed?: boolean }> = [
+      { title: 'Combat abilities and belt', keys: ['skillQ', 'skillW', 'skillE', 'skillR', 'tonic', 'dodge'] },
+      { title: 'MOBA point & click keys', keys: ['attackMove', 'stopMove'], dimmed: !isMoba },
+      { title: 'Classic WASD movement', keys: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'], dimmed: isMoba },
+      { title: 'Interaction and tactical HUD', keys: ['interact', 'bag', 'fog', 'camera', 'mute'] },
+    ];
+    const labels = new Map(KEYBIND_LABELS.map((x) => [x.key, x.label]));
     for (const grp of groups) {
-      kbList.append(el('div', 'settings-group-lbl', grp.title));
       for (const k of grp.keys) {
-        const label = labelMap.get(k);
+        const label = labels.get(k);
         if (!label) continue;
-        const row = el('div', `settings-row${grp.dimmed ? ' dimmed' : ''}`);
-        row.append(el('span', '', label));
-        const isWaiting = this.listeningKey === k;
-        const btn = el(
-          'button',
-          `pill-btn kb-cap${isWaiting ? ' active' : ''}`,
-          isWaiting ? 'Press Key…' : formatKeyCode(s.keybinds[k])
-        );
-        btn.type = 'button';
-        btn.dataset.kbKey = k;
-        btn.addEventListener('click', () => this.startListening(k));
-        row.append(btn);
-        kbList.append(row);
+        const waiting = this.listeningKey === k;
+        rows.push({
+          id: `key-${k}`,
+          group: grp.title,
+          title: label,
+          help: waiting ? 'Press the key you want. Esc cancels.' : 'Select the key, then press the new one. Esc cancels the change.',
+          value: waiting ? 'Press a key…' : formatKeyCode(s.keybinds[k]),
+          dimmed: grp.dimmed,
+          control: () => {
+            const b = el('button', `rc-btn settings-keycap${waiting ? ' is-listening' : ''}`, waiting ? 'Press key…' : formatKeyCode(s.keybinds[k]));
+            b.type = 'button';
+            b.dataset.kbKey = k;
+            b.addEventListener('click', () => this.startListening(k));
+            return b;
+          },
+        });
       }
     }
-    kbCard.append(kbList);
-
-    // 2. Audio + Graphics + Accessibility Column
-    const rightCol = el('div', 'settings-right-col');
-
-    // Audio Card
-    const audCard = el('div', 'meta-card');
-    audCard.append(el('div', 'meta-card-head', 'AUDIO'));
-
-    const addSlider = (
-      parent: HTMLElement,
-      label: string,
-      value: number,
-      onChange: (v: number) => void
-    ) => {
-      const row = el('div', 'settings-slider-row');
-      const valLbl = el('strong', '', `${value}%`);
-      const top = el('div', 'settings-row');
-      top.append(el('span', '', label), valLbl);
-      const input = document.createElement('input');
-      input.type = 'range';
-      input.min = '0';
-      input.max = '100';
-      input.value = String(value);
-      input.addEventListener('input', () => {
-        const v = Number(input.value);
-        valLbl.textContent = `${v}%`;
-        onChange(v);
-      });
-      row.append(top, input);
-      parent.append(row);
-    };
-
-    addSlider(audCard, 'Master Volume', s.audio.masterVolume, (v) =>
-      this.backend.updateSettings({ audio: { ...s.audio, masterVolume: v } })
-    );
-    addSlider(audCard, 'Combat & UI SFX', s.audio.sfxVolume, (v) =>
-      this.backend.updateSettings({ audio: { ...s.audio, sfxVolume: v } })
-    );
-
-    const audBtns = el('div', 'settings-row');
-    const muteLbl = el('label', 'dive-toggle-row');
-    const muteCb = document.createElement('input');
-    muteCb.type = 'checkbox';
-    muteCb.checked = s.audio.muted;
-    muteCb.addEventListener('change', () =>
-      this.backend.updateSettings({ audio: { ...s.audio, muted: muteCb.checked } })
-    );
-    muteLbl.append(muteCb, el('span', '', 'Mute All Audio'));
-    const testBtn = el('button', 'pill-btn', 'Test Sound');
-    testBtn.type = 'button';
-    testBtn.addEventListener('click', () => this.cb.onTestAudio?.());
-    audBtns.append(muteLbl, testBtn);
-    audCard.append(audBtns);
-
-    // Graphics & Camera Card
-    const gfxCard = el('div', 'meta-card');
-    gfxCard.append(el('div', 'meta-card-head', 'GRAPHICS & CAMERA'));
-
-    const addSelectRow = <T extends string>(
-      parent: HTMLElement,
-      label: string,
-      value: T,
-      options: Array<{ val: T; text: string }>,
-      onChange: (v: T) => void
-    ) => {
-      const row = el('div', 'settings-row');
-      row.append(el('span', '', label));
-      const sel = el('select', 'online-select');
-      for (const o of options) {
-        const opt = document.createElement('option');
-        opt.value = o.val;
-        opt.textContent = o.text;
-        if (o.val === value) opt.selected = true;
-        sel.append(opt);
-      }
-      sel.addEventListener('change', () => onChange(sel.value as T));
-      row.append(sel);
-      parent.append(row);
-    };
-
-    addSelectRow(
-      gfxCard,
-      'Art Theme',
-      s.graphics.theme,
-      [
-        { val: 'chiaroscuro', text: 'Chiaroscuro (Cool Slate)' },
-        { val: 'vaultbreakers', text: 'Vaultbreakers (Warm Torch)' },
-      ],
-      (v) => this.backend.updateSettings({ graphics: { ...s.graphics, theme: v } })
-    );
-    addSelectRow(
-      gfxCard,
-      'Camera Preset',
-      s.graphics.cameraPreset,
-      [
-        { val: 'tactical', text: 'Tactical 42° (Default)' },
-        { val: 'close', text: 'Close Action 38°' },
-        { val: 'wide', text: 'Wide Scout 48°' },
-      ],
-      (v) => this.backend.updateSettings({ graphics: { ...s.graphics, cameraPreset: v } })
-    );
-    addSelectRow(
-      gfxCard,
-      'Shadow Resolution',
-      s.graphics.shadows,
-      [
-        { val: 'low', text: 'Low (512)' },
-        { val: 'medium', text: 'Medium (1024)' },
-        { val: 'high', text: 'High (2048)' },
-      ],
-      (v) => this.backend.updateSettings({ graphics: { ...s.graphics, shadows: v } })
-    );
-
-    const addToggle = (
-      parent: HTMLElement,
-      label: string,
-      checked: boolean,
-      onChange: (v: boolean) => void
-    ) => {
-      const lbl = el('label', 'dive-toggle-row');
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = checked;
-      cb.addEventListener('change', () => onChange(cb.checked));
-      lbl.append(cb, el('span', '', label));
-      parent.append(lbl);
-    };
-
-    addToggle(gfxCard, 'Dynamic Fog of War / LOS Shroud', s.graphics.fogOfWar, (v) =>
-      this.backend.updateSettings({ graphics: { ...s.graphics, fogOfWar: v } })
-    );
-    addToggle(gfxCard, 'HDR Selective Bloom Post-FX', s.graphics.bloom, (v) =>
-      this.backend.updateSettings({ graphics: { ...s.graphics, bloom: v } })
-    );
-
-    // Accessibility Card
-    const accCard = el('div', 'meta-card');
-    accCard.append(el('div', 'meta-card-head', 'ACCESSIBILITY'));
-    addToggle(accCard, 'Reduced UI Motion', s.accessibility.reducedMotion, (v) =>
-      this.backend.updateSettings({ accessibility: { ...s.accessibility, reducedMotion: v } })
-    );
-    addToggle(accCard, 'High-Contrast HUD Borders', s.accessibility.highContrastHud, (v) =>
-      this.backend.updateSettings({ accessibility: { ...s.accessibility, highContrastHud: v } })
-    );
-    addToggle(accCard, 'Show Floating Damage Numbers', s.accessibility.showDamageNumbers, (v) =>
-      this.backend.updateSettings({ accessibility: { ...s.accessibility, showDamageNumbers: v } })
-    );
-
-    rightCol.append(audCard, gfxCard, accCard);
-    grid.append(kbCard, rightCol);
-    this.element.append(grid);
+    return rows;
   }
 }

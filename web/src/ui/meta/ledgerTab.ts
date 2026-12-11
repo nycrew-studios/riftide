@@ -43,10 +43,7 @@ export abstract class LedgerTab<A> {
         onAux: (cell) => this.finish(this.runAux(cell)),
         onTab: (id, level) => {
           if (level === 'sub') this.subTab = id;
-          else {
-            this.tab = id;
-            this.subTab = '';
-          }
+          else this.tab = id;
           this.render(this.backend.getSnapshot());
         },
         onInput: (rowId, inputId, value) => this.onInput(rowId, inputId, value),

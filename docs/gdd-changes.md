@@ -15,6 +15,11 @@
 
 ## Change Log
 
+### 2026-12-11 — Downed Crawl Cost, Audible Revives, Execute Finisher & Heal-Over-Time Potions (Sections 3.3 & 4.1)
+- **Before:** The GDD only said that fatal damage in Trios puts a player into a revivable Downed state. Crawl cost, who can revive, revive audibility and finishing a downed player were not specified, and in practice a downed rival was finished with ordinary hits. Healing Potions were listed without a heal model, and in the build they restored `300 HP` in a single tick (two code paths, one with no animation).
+- **After:** §3.3 says that crawling drains the bleed-out faster, any standing raider may revive with a 5s stationary channel whose sound carries to enemies, and a downed rival can be executed with a short, committed finisher that can be interrupted. §4.1 makes Healing Potions heal over time: a short drink while walk-slowed (an interrupted drink keeps the potion), then `300 HP` over `5s`. Details, tunables and acceptance criteria are in SPEC-0001 and SPEC-0002.
+- **Why:** Playtest feedback (2026-12-10): instant potions erased trades with no counter-play, and downing, reviving and finishing felt like "hold a button and it happens". Arc Raiders, Apex and Hunt: Showdown show that committed, audible, readable recovery creates tension and decisions. Pablo approved each point on 2026-12-11 (finisher yes, crawl cost yes, enemies hear revives yes, `300 HP / 5s` yes, slow rather than root while drinking).
+
 ### 2026-12-10 — Portal Alerts Are Audio-Only; Layout-Only Maps with Squad Pings (Section 2, Extraction Portals)
 - **Before:** A triggered portal emitted a loud positional audio/minimap alert (`sound_m = 180m`); the minimap also marked portals, chests, loot piles, bodies, fights and sounds, and the audio alert never dropped below ~20% volume at any range.
 - **After:** The portal's charge alert is audio-only, falling off linearly to silence at `sound_m = 180m`; portals are never drawn on any map. The minimap and the new full map (`M`, mute moved to `N`) show map layout, your squad and squad pings only; clicking the full map pings that spot for your squad (relayed by the raid host to teammates only).

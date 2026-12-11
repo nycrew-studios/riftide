@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft |
+| Status | Accepted |
 | Owner | Pablo |
 | Reviewers | Haran (animation/combat), art (clips), audio |
 | Created | 2026-12-10 |
@@ -57,7 +57,7 @@ The sim is already complete and Arc Raiders-shaped ([downed.cpp](../../combat_co
 ### 3.3 Finishing a downed enemy
 - Normal hits keep draining the pool, as today.
 - Each drain hit on a downed target plays a heavier thud and its own impact SFX, and shows the pool as a shrinking bar on the nameplate.
-- **Optional execute (stretch):** holding F on a downed *rival* runs a 1.5 s committed finisher. The executor is rooted, and it can be interrupted the same way as a revive. It empties the pool and plays a class-specific animation and sound. This is the Apex model: stylish but costly. It needs a sim action, so it's gated on §8.
+- **Execute finisher:** holding F on a downed *rival* runs a 1.5 s committed finisher. The executor is rooted, and it can be interrupted the same way as a revive. It empties the pool and plays a class-specific animation and sound. This is the Apex model: stylish but costly. It needs a new sim action (§4).
 - **Down-out banner tells the truth:** "Finished by {killer}", "Bled out", "Gave up", or "Extracted".
 
 ## 4. Rules & tunables (sim)
@@ -69,8 +69,8 @@ The sim rules don't change for 3.1 and 3.2. The work is presentation plus two da
 | Revive target search matches the sim: any downed player within `down.revive_reach_m` | `web/src/main.ts:522` | Read the reach from the bundle, not a hard-coded 2.25 m. |
 | Forward `drink_start`/`drink_heal`-style move events and `EV_REVIVE` detail to the client | `wasm/combat_wasm.cpp:108` | Needed to start the kneel exactly on the channel's start tick. |
 | `EV_DOWN_OUT` detail drives the banner text | `web/src/main.ts:1729` | `finished / bled_out / gave_up / raid`. |
-| (Stretch) `execute` raid action: a channel of `down.execute_ticks` (default 90) | `combat_core/src/downed.cpp`, `poses/raid.json` | Same interrupt rules as revive. On completion it calls `end_down(..., DOWN_OUT_FINISHED)`. |
-| (Stretch) Crawling costs bleed time: pool drain ×`down.crawl_bleed_permille` (default 1500) | `downed.cpp`, `raid.json` | The Arc Raiders "don't scoot" rule. Only worth it if crawling turns out to be too strong in playtest. |
+| `execute` raid action: a channel of `down.execute_ticks` (default 90) | `combat_core/src/downed.cpp`, `poses/raid.json` | Same interrupt rules as revive. On completion it calls `end_down(..., DOWN_OUT_FINISHED)`. |
+| Crawling costs bleed time: pool drain ×`down.crawl_bleed_permille` (default 1500, bounds 1000–5000) while the crawl input is held | `downed.cpp`, `raid.json` | The Arc Raiders "don't scoot" rule. The bleed ring shows the faster drain while crawling. |
 
 ## 5. Feel matrix
 
@@ -93,11 +93,13 @@ The sim rules don't change for 3.1 and 3.2. The work is presentation plus two da
 4. **AC-4:** Given `EV_REVIVE`, every client with the pair in view renders the ring, and its fill equals (ticks elapsed / `revive_ticks`). Test: unit test for the ring model.
 5. **AC-5:** Given `EV_DOWN_OUT` with detail `finished`, the banner reads "Finished by {killer}". Test: unit test.
 6. **AC-6:** Every row of §5 has an asset id in `sfxManifest.ts` and a clip in the clip catalog. Test: a lint test in `web/tests/combatSfx.spec.ts`.
-7. **AC-7 (playtest):** In a 2-player session, a tester can tell with their eyes closed that a teammate went down and that a revive is in progress.
+7. **AC-7:** Given a downed rival within reach, when a player holds F for `down.execute_ticks`, then `EV_DOWN_OUT finished` fires credited to the downer, and any interrupt (move, hit, command, reach) ends it with the target still down. Test: `combat_core/tests/downed_test.cpp`.
+8. **AC-8:** Given two downed players with equal pools, one crawling and one still, after 600 ticks the crawler's pool is lower by the `crawl_bleed_permille` ratio. Test: `downed_test.cpp`.
+9. **AC-9 (playtest):** In a 2-player session, a tester can tell with their eyes closed that a teammate went down and that a revive is in progress.
 
 ## 7. Test plan
 
-- **Impact areas:** client actors and feedback (Vitest + 3-viewport Playwright), `wasm` bridge (event forwarding), and the asset pipeline (new clips). The sim is only affected by the stretch items.
+- **Impact areas:** client actors and feedback (Vitest + 3-viewport Playwright), `wasm` bridge (event forwarding), and the asset pipeline (new clips). The sim is touched by the execute action and the crawl bleed cost (`combat_core` tests plus the WASM determinism gate).
 - **Clips:** add `Down_Fall`, `Down_Idle`, `Down_Crawl`, `Down_Being_Revived`, `Revive_Kneel_In/Loop/Out` and `Get_Up` to the shared rig via `asset_pipeline/manifest.json` (Cascadeur MCP pipeline) so every class inherits them.
 - **Playtest script:**
   1. Get downed by a rival bot and crawl 5 m.
@@ -108,12 +110,16 @@ The sim rules don't change for 3.1 and 3.2. The work is presentation plus two da
 
 ## 8. Out of scope / open questions
 
-- [ ] **Pablo:** Should the optional execute finisher exist at all, or is "keep hitting" correct for a top-down game with readable fights?
-- [ ] **Pablo:** Should crawling drain the bleed pool faster (Arc Raiders)? Default off until playtest.
-- [ ] **Pablo / audio:** Should enemies hear the revive loop (Hunt), or only allies?
+**Decided (Pablo, 2026-12-11):**
+- [x] The execute finisher is in scope (§3.3, §4).
+- [x] Crawling drains the bleed pool faster (`crawl_bleed_permille`).
+- [x] Enemies hear the revive loop (18 m).
+
+**Open:**
 - [ ] **Art:** Can the KayKit-based heroes share one downed/revive clip set, or does each base need its own?
 - [ ] A self-revive item (Arc Raiders-style) is out of scope and would be its own spec.
 
 ## 9. Changelog
 
 - 2026-12-10: Draft, from the gameplay feel review.
+- 2026-12-11: Accepted. Execute finisher, crawl bleed cost and audible revives decided in scope (GDD §3.3, gdd-changes 2026-12-11).

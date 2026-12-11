@@ -39,7 +39,7 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 
 | Spec | Title | Status |
 |---|---|---|
-| [0001](0001-downed-and-revive-feel.md) | Downed, revive & finisher feel | Draft |
-| [0002](0002-heal-over-time-consumables.md) | Heal-over-time consumables | Draft |
+| [0001](0001-downed-and-revive-feel.md) | Downed, revive & finisher feel | Accepted |
+| [0002](0002-heal-over-time-consumables.md) | Heal-over-time consumables | Accepted |
 
 The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

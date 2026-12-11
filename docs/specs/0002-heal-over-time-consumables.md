@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft |
+| Status | Accepted |
 | Owner | Pablo |
 | Reviewers | Haran (combat pacing overlap) |
 | Created | 2026-12-10 |
@@ -91,11 +91,16 @@ Health gained per tick uses integer math: `floor(total * (k+1) / ticks) - floor(
 
 ## 8. Out of scope / open questions
 
-- [ ] **Pablo / Haran:** confirm the 300 HP / 5 s default against the TTK targets in GDD §3.3 (does 60 HP/s outheal the Mage's sustained DPS?).
-- [ ] **Pablo:** should an instant "Vita" tier exist at launch, or later?
-- [ ] **Haran:** is walking at 50% while drinking fine with the combat rework, or should drinking root the hero?
+**Decided (Pablo, 2026-12-11):**
+- [x] 300 HP over 5 s is the default.
+- [x] Drinking slows the hero to a walk (`move_speed_permille` 500). It does not root.
+
+**Open:**
+- [ ] **Pablo:** should an instant "Vita" tier exist at launch, or later? (Non-blocking: `heal_ticks = 1` already supports it.)
+- [ ] **Haran:** sanity-check 60 HP/s against the combat rework's DPS once it lands. Retune within the bounds in §4.
 - [ ] Healing a teammate with a potion (Arc Raiders alt-fire) is out of scope here. It would be a candidate SPEC-00xx.
 
 ## 9. Changelog
 
 - 2026-12-10: Draft, from the gameplay feel review.
+- 2026-12-11: Accepted with the 300 HP / 5 s default and a walk-slow while drinking (GDD §4.1, gdd-changes 2026-12-11).

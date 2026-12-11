@@ -84,6 +84,9 @@ int g_hero_player_slot = -1;
 using RosterMeta = cc_wasm::RosterEntry;
 std::vector<RosterMeta> g_roster;
 
+// Every event of the last offline step, kept for the scenario ABI (scenario_wasm.cpp); moved in, never copied.
+std::vector<combat::Event> g_last_events;
+
 const combat::World *active_world() {
 	return g_online_world != nullptr ? g_online_world : g_world.get();
 }
@@ -459,11 +462,12 @@ void write_events_from(const combat::World &w, const std::vector<combat::Event> 
 
 void drain_events_to_buffer() {
 	g_event_count = 0;
+	g_last_events.clear();
 	if (!g_world) {
 		return;
 	}
-	const std::vector<combat::Event> events = g_world->drain_events();
-	write_events_from(*g_world, events);
+	g_last_events = g_world->drain_events();
+	write_events_from(*g_world, g_last_events);
 }
 
 int resolve_player_slot(int actor_id) {
@@ -578,6 +582,22 @@ void write_events_buffer(const combat::World &w, const std::vector<combat::Event
 
 void set_last_error(const std::string &err) {
 	g_last_error = err;
+}
+
+combat::World *offline_world() {
+	return g_online_world == nullptr ? g_world.get() : nullptr;
+}
+
+void offline_roster_add(const RosterEntry &entry) {
+	g_roster.push_back(entry);
+}
+
+const std::vector<combat::Event> &last_offline_events() {
+	return g_last_events;
+}
+
+void offline_refresh() {
+	snapshot_buffers();
 }
 
 } // namespace cc_wasm

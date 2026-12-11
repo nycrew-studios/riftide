@@ -30,6 +30,7 @@ import {
   type SimBridge,
   type SimEvent,
 } from './types';
+import { createScenarioAbi, type ScenarioAbi } from './scenarioAbi';
 
 interface CombatCoreModule {
   HEAPF32: Float32Array;
@@ -856,6 +857,10 @@ class WasmSimBridge implements SimBridge {
   netRaidTakeTeamPings(): NetTeamPing[] {
     const text = this.mod.UTF8ToString(this.mod._cc_net_raid_team_pings_json());
     return JSON.parse(text) as NetTeamPing[];
+  }
+
+  scenarioAbi(): ScenarioAbi | null {
+    return createScenarioAbi(this.mod);
   }
 }
 

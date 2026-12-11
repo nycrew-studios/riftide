@@ -1,0 +1,105 @@
+// Test-only scenario ABI (wasm/scenario_wasm.cpp, docs/testing/feel-harness.md). The game never calls it: the
+// Node scenario runner (web/tests/feel/scenario.ts) and the client's ?trace=1 hook do. It adds no rule: spawned
+// players run the sim's own code, inputs go through the same pending-input queue as setInputAndStep.
+import type { FrameInput } from './types';
+
+/** One sim event as combat_core emits it (combat/events.h), forwarded to the client or not. */
+export interface RawSimEvent {
+  tick: number;
+  /** combat_core's EventType (not the client's EV numbering). */
+  type: number;
+  /** combat_core's event_name(): 'down', 'revive_end', 'command_dropped', ... */
+  name: string;
+  actor: number;
+  other: number;
+  move: number;
+  value: number;
+  value2: number;
+  reaction: number;
+  detail: number;
+  x: number;
+  z: number;
+}
+
+export interface DownRules {
+  bleedTicks: number;
+  hp: number;
+  crawlSpeedMps: number;
+  reviveTicks: number;
+  reviveReachM: number;
+  reviveHpPermille: number;
+}
+
+/** An actor's DownState entry (combat/downed.h). */
+export interface DownInfo {
+  player: boolean;
+  slot?: number;
+  down?: boolean;
+  pool?: number;
+  reviverSlot?: number;
+  revivingSlot?: number;
+  channelTicks?: number;
+  downer?: number;
+  downTick?: number;
+  rules?: DownRules;
+}
+
+export interface ScenarioAbi {
+  /** A player driven only by queueInput (no bot brain); -1 when refused. */
+  spawnPlayer(kind: string, team: number, x: number, z: number, yawDeg?: number, withKit?: boolean): number;
+  /** Input for `actor` on the next tick; step with setInputAndStep(-1, ...). */
+  queueInput(actor: number, input: FrameInput): boolean;
+  setHp(actor: number, hp: number): boolean;
+  /** Every event of the last offline step, with combat_core's names. */
+  rawEvents(): RawSimEvent[];
+  down(actor: number): DownInfo;
+}
+
+export interface ScenarioModule {
+  UTF8ToString(ptr: number): string;
+  stringToUTF8(str: string, outPtr: number, maxBytesToWrite: number): void;
+  lengthBytesUTF8(str: string): number;
+  _malloc(size: number): number;
+  _free(ptr: number): void;
+  _cc_scn_spawn_player?(kindPtr: number, team: number, x: number, z: number, yawDeg: number, withKit: number): number;
+  _cc_scn_queue_input?(actor: number, moveX: number, moveZ: number, aimYaw: number, cmdMask: number): number;
+  _cc_scn_set_hp?(actor: number, hp: number): number;
+  _cc_scn_events_json?(): number;
+  _cc_scn_down_json?(actor: number): number;
+}
+
+/** The ABI over a loaded combat_core module, or null when the binary predates it. */
+export function createScenarioAbi(mod: ScenarioModule): ScenarioAbi | null {
+  const spawn = mod._cc_scn_spawn_player;
+  const queue = mod._cc_scn_queue_input;
+  const setHp = mod._cc_scn_set_hp;
+  const events = mod._cc_scn_events_json;
+  const down = mod._cc_scn_down_json;
+  if (!spawn || !queue || !setHp || !events || !down) {
+    return null;
+  }
+  return {
+    spawnPlayer(kind, team, x, z, yawDeg = 0, withKit = true) {
+      const len = mod.lengthBytesUTF8(kind) + 1;
+      const ptr = mod._malloc(len);
+      try {
+        mod.stringToUTF8(kind, ptr, len);
+        return spawn.call(mod, ptr, team | 0, x, z, yawDeg, withKit ? 1 : 0);
+      } finally {
+        mod._free(ptr);
+      }
+    },
+    queueInput(actor, input) {
+      return queue.call(mod, actor | 0, input.moveX, input.moveZ, input.aimYaw, input.cmdMask >>> 0) !== 0;
+    },
+    setHp(actor, hp) {
+      return setHp.call(mod, actor | 0, hp | 0) !== 0;
+    },
+    rawEvents() {
+      return JSON.parse(mod.UTF8ToString(events.call(mod))) as RawSimEvent[];
+    },
+    down(actor) {
+      return JSON.parse(mod.UTF8ToString(down.call(mod, actor | 0))) as DownInfo;
+    },
+  };
+}

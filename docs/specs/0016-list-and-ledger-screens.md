@@ -132,13 +132,19 @@ Events: none.
 ## 8. Out of scope / open questions
 
 - [ ] **Pablo:** Store pricing and payment (currency, platform store, Season Pack overlap with GDD §8.2 pillar 1). Until decided, the chit reads "— · price TBD" and online purchases are refused.
+  - Default taken (2026-12-11): the chit reads "— · price TBD" with a tag glyph, never gold; online purchases are refused with "The Store opens later."
 - [ ] **Pablo:** the catalog has no Lv 20 Mastery skins, prestige skins, weapon skins or VFX packs. Who authors them, and should the Class unlock track show the Lv 20 skin by name before it exists? Default: "Mastery skin (coming)".
+  - Default taken (2026-12-11): the Lv 20 track step reads "Mastery skin (coming)". No new catalog items. If a `mastery` skin exists for the class, the step shows its name.
 - [ ] **Pablo:** the two `store` skins per class (220 g / 350 g today): stay in the Store, or become starter / earned so the Store opens with only new items?
+  - Default taken (2026-12-11): the 220 g / 350 g skins stay in the Store (`source: 'store'`), now with no gold price. Starter skins (`unlockGold` 0 before) are `source: 'starter'`.
 - [ ] **Haran:** GDD §6.2 says stations cost gold plus valuables / trophies; `hideoutStationUpgradeCost()` returns gold only. The chits show what the rules return; adding the valuables cost is a meta-rules change for its own spec.
+  - Default taken (2026-12-11): station chits show gold only, what `hideoutStationUpgradeCost()` returns.
 - [ ] **Haran:** even-level caches and class emblems (GDD §6.1) have no data. Leave them out of the track until they do?
+  - Default taken (2026-12-11): even-level caches and emblems stay out of the unlock track until they have data.
 - Not verified: whether the online server persists `unlocked_skins` / equipped skins (the DB column exists per `epic9_economy_roster.spec.ts`, but `OnlineMetaBackend` skin calls only delegate to the local mirror).
 - Contract tracking (prototype **T · Track**), vendor dialogue beats and Market search UX are out of scope.
 
 ## 9. Changelog
 
 - 2026-12-11 — Draft, from the port plan phase 3 and Pablo's decisions of 2026-12-11.
+- 2026-12-11 — Models + backend slice. Open questions answered with defaults, for Pablo to check: (1) price chit "— · price TBD", online purchases refused; (2) Lv 20 step "Mastery skin (coming)", no new catalog items; (3) the 220 g / 350 g skins stay in the Store (`source: 'store'`, no gold price); (4) station chits show gold only; (5) even-level caches and emblems left out of the unlock track. Built: `listLedgerModel.ts`, `listLedgerView.ts`, `listLedger.css`, the Sanctuary / Class / Store models, `CosmeticSkinDef.source` and `price: null`, `purchaseCosmetic`; `unlockSkin` removed. Note: a Class row is `maxed` (brass, verb disabled) for the active hero and `ok` for the others; the prototype used the reverse.

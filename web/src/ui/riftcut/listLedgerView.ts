@@ -5,26 +5,23 @@
  *
  * Mount `view.element`, call `view.setModel(model)` on every snapshot, and `view.destroy()` to unmount.
  */
-import { artUrl, heroPortraitUrl, heroSplashUrl } from '../art';
 import {
   chitModel,
   ledgerKeyAction,
   resolveSelection,
   stepIndex,
-  tileBadge,
   verbPrompt,
   type ActionOutcome,
-  type ChitModel,
   type KeyLike,
-  type LedgerSpec,
   type ListLedgerModel,
   type ListRowSpec,
-  type RowState,
   type SkinCellSpec,
   type TileSpec,
 } from './listLedgerModel';
+import { asideEl, auxEl, chitEl, Dom, fillLedger, groupHeaderEl, tileEl, type TileFn, type TileSize } from './listLedgerParts';
 
-export type TileSize = 'row' | 'stamp' | 'cell';
+export type { TileSize };
+
 
 export interface ListLedgerCallbacks<A> {
   /** Enter, or a tap on the verb. The backend decides; return its outcome. */
@@ -50,20 +47,13 @@ export interface ListLedgerOptions {
   doc?: Document;
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const NOTICE_MS = 4200;
-
-const GLYPHS: Record<'tag' | 'time' | 'lock' | 'check', string> = {
-  tag: 'M3 12V4h8l9 9-8 8-9-9zM7.5 7.5h.01',
-  time: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2',
-  lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z',
-  check: 'M4 13l5 5L20 6',
-};
 
 export class ListLedgerView<A> {
   readonly element: HTMLElement;
 
   private readonly doc: Document;
+  private readonly d: Dom;
   private readonly cb: ListLedgerCallbacks<A>;
   private readonly opts: ListLedgerOptions;
   private model: ListLedgerModel<A> | null = null;
@@ -85,15 +75,16 @@ export class ListLedgerView<A> {
     this.cb = callbacks;
     this.opts = options;
     this.doc = options.doc ?? document;
-    this.element = this.make('div', `rc-ll${options.touch ? ' rc-touch' : ''}`);
-    this.head = this.make('header', 'rc-ll__head');
-    this.purse = this.make('div', 'rc-ll__purse');
-    this.listEl = this.make('nav', 'rc-ll__list');
-    this.costs = this.make('section', 'rc-ll__costs');
-    this.ledgerEl = this.make('article', 'rc-ledger rc-ll__ledger');
+    this.d = new Dom(this.doc);
+    this.element = this.d.make('div', `rc-ll${options.touch ? ' rc-touch' : ''}`);
+    this.head = this.d.make('header', 'rc-ll__head');
+    this.purse = this.d.make('div', 'rc-ll__purse');
+    this.listEl = this.d.make('nav', 'rc-ll__list');
+    this.costs = this.d.make('section', 'rc-ll__costs');
+    this.ledgerEl = this.d.make('article', 'rc-ledger rc-ll__ledger');
     this.ledgerEl.setAttribute('aria-live', 'polite');
-    this.promptsEl = this.make('footer', 'rc-prompts rc-ll__prompts');
-    this.notice = this.make('div', 'rc-ll__notice');
+    this.promptsEl = this.d.make('footer', 'rc-prompts rc-ll__prompts');
+    this.notice = this.d.make('div', 'rc-ll__notice');
     this.notice.hidden = true;
     this.element.append(this.head, this.purse, this.listEl, this.costs, this.ledgerEl, this.promptsEl);
   }
@@ -192,24 +183,24 @@ export class ListLedgerView<A> {
   private renderHead(): void {
     const m = this.model!;
     this.head.replaceChildren();
-    const banner = this.make('div', 'rc-banner is-slam');
-    banner.append(this.make('h1', 'rc-banner__title', m.banner.title));
-    if (m.banner.sub) banner.append(this.make('span', 'rc-banner__sub', m.banner.sub));
+    const banner = this.d.make('div', 'rc-banner is-slam');
+    banner.append(this.d.make('h1', 'rc-banner__title', m.banner.title));
+    if (m.banner.sub) banner.append(this.d.make('span', 'rc-banner__sub', m.banner.sub));
     banner.append(this.shards());
     this.head.append(banner);
     if (m.tabs && m.tabs.length > 0) {
-      const tabs = this.make('div', 'rc-tabs');
+      const tabs = this.d.make('div', 'rc-tabs');
       tabs.setAttribute('role', 'tablist');
       tabs.setAttribute('aria-label', `${m.banner.title} views`);
       for (const t of m.tabs) {
         const on = t.id === (m.activeTab ?? m.tabs[0].id);
-        const b = this.make('button', `rc-tab${on ? ' is-current' : ''}`);
+        const b = this.d.make('button', `rc-tab${on ? ' is-current' : ''}`);
         b.type = 'button';
         b.setAttribute('role', 'tab');
         b.setAttribute('aria-selected', String(on));
         b.dataset.tab = t.id;
         b.append(this.doc.createTextNode(t.label));
-        if (t.count !== undefined) b.append(' ', this.make('span', 'rc-tab__count', String(t.count)));
+        if (t.count !== undefined) b.append(' ', this.d.make('span', 'rc-tab__count', String(t.count)));
         b.addEventListener('click', () => this.cb.onTab?.(t.id));
         tabs.append(b);
       }
@@ -218,11 +209,11 @@ export class ListLedgerView<A> {
     this.purse.replaceChildren();
     this.purse.hidden = !m.purse;
     if (m.purse) {
-      const plate = this.make('div', 'rc-plate');
+      const plate = this.d.make('div', 'rc-plate');
       plate.append(
-        this.make('span', 'rc-coin'),
-        this.make('span', 'rc-label', m.purse.label),
-        this.make('span', 'rc-num rc-ll__purse-num', m.purse.value.toLocaleString('en-US'))
+        this.d.make('span', 'rc-coin'),
+        this.d.make('span', 'rc-label', m.purse.label),
+        this.d.make('span', 'rc-num rc-ll__purse-num', m.purse.value.toLocaleString('en-US'))
       );
       plate.firstElementChild?.setAttribute('aria-hidden', 'true');
       this.purse.append(plate);
@@ -230,9 +221,9 @@ export class ListLedgerView<A> {
   }
 
   private shards(): HTMLElement {
-    const s = this.make('span', 'rc-banner__shards');
+    const s = this.d.make('span', 'rc-banner__shards');
     s.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 3; i++) s.append(this.make('i', 'rc-shard'));
+    for (let i = 0; i < 3; i++) s.append(this.d.make('i', 'rc-shard'));
     return s;
   }
 
@@ -240,52 +231,43 @@ export class ListLedgerView<A> {
     const m = this.model!;
     this.listEl.replaceChildren();
     this.listEl.setAttribute('aria-label', m.listLabel);
-    const ul = this.make('ul', 'rc-list rc-list--rail rc-ll__rows');
+    const ul = this.d.make('ul', 'rc-list rc-list--rail rc-ll__rows');
     ul.setAttribute('role', 'listbox');
     ul.setAttribute('aria-label', m.listLabel);
     let lastGroup: string | undefined;
     m.rows.forEach((row, i) => {
       if (row.group && row.group.id !== lastGroup) {
         lastGroup = row.group.id;
-        ul.append(this.groupHeader(row.group));
+        ul.append(groupHeaderEl(this.d, row.group, this.tile));
       }
       ul.append(this.rowItem(row, i));
     });
     if (m.rows.length === 0 && m.empty) {
-      const li = this.make('li', 'rc-ll__empty');
+      const li = this.d.make('li', 'rc-ll__empty');
       li.setAttribute('role', 'presentation');
       li.textContent = m.empty.text;
       ul.append(li);
     }
-    const knob = this.make('span', 'rc-list__knob');
+    const knob = this.d.make('span', 'rc-list__knob');
     knob.setAttribute('aria-hidden', 'true');
     ul.append(knob);
     this.listEl.append(ul);
   }
 
-  private groupHeader(g: NonNullable<ListRowSpec<A>['group']>): HTMLElement {
-    const li = this.make('li', 'rc-ll__group');
-    li.setAttribute('role', 'presentation');
-    if (g.tile) li.append(this.tile(g.tile, 'cell'));
-    li.append(this.make('span', 'rc-ll__group-name', g.name));
-    if (g.remit) li.append(this.make('span', 'rc-ll__group-remit', g.remit));
-    return li;
-  }
-
   private rowItem(row: ListRowSpec<A>, i: number): HTMLElement {
-    const li = this.make('li');
+    const li = this.d.make('li');
     li.setAttribute('role', 'presentation');
-    const b = this.make('button', `rc-row rc-row--${row.state}`);
+    const b = this.d.make('button', `rc-row rc-row--${row.state}`);
     b.type = 'button';
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', String(i === this.index));
     b.dataset.rowId = row.id;
     b.dataset.state = row.state;
     b.append(this.tile(row.tile, 'row', row.state));
-    const main = this.make('span', 'rc-row__main');
-    main.append(this.make('span', 'rc-row__title', row.title), this.make('span', 'rc-row__meta', row.meta));
+    const main = this.d.make('span', 'rc-row__main');
+    main.append(this.d.make('span', 'rc-row__title', row.title), this.d.make('span', 'rc-row__meta', row.meta));
     b.append(main);
-    if (row.aside) b.append(this.aside(row.aside));
+    if (row.aside) b.append(asideEl(this.d, row.aside));
     b.addEventListener('click', () => {
       const idx = this.model!.rows.findIndex((r) => r.id === row.id);
       if (idx === this.index && this.opts.touch) this.confirm();
@@ -293,21 +275,6 @@ export class ListLedgerView<A> {
     });
     li.append(b);
     return li;
-  }
-
-  private aside(a: NonNullable<ListRowSpec<A>['aside']>): HTMLElement {
-    const el = this.make('span', 'rc-row__aside');
-    if (a.pips) {
-      const pips = this.make('span', 'rc-ll__pips');
-      pips.setAttribute('aria-hidden', 'true');
-      for (let n = 0; n < a.pips.total; n++) {
-        pips.append(this.make('i', n < a.pips.filled ? 'on' : n === a.pips.filled ? 'next' : ''));
-      }
-      el.append(pips);
-    }
-    if (a.text) el.append(this.make('span', `rc-num rc-ll__aside-num rc-ll__tone-${a.tone ?? 'gold'}`, a.text));
-    if (a.label) el.append(this.make('span', 'rc-label', a.label));
-    return el;
   }
 
   /** Redraw everything that follows the selected row. `swap` cross-fades the ledger (120 ms). */
@@ -343,75 +310,16 @@ export class ListLedgerView<A> {
     this.costs.hidden = chits.length === 0 && !aux && !m.note;
     if (chits.length > 0) {
       if (m.costsLabel) {
-        const head = this.make('div', 'rc-ll__costs-head');
-        head.append(this.make('span', 'rc-eyebrow', m.costsLabel));
+        const head = this.d.make('div', 'rc-ll__costs-head');
+        head.append(this.d.make('span', 'rc-eyebrow', m.costsLabel));
         this.costs.append(head);
       }
-      const wrap = this.make('div', 'rc-costs');
-      for (const c of chits) wrap.append(this.chit(c));
+      const wrap = this.d.make('div', 'rc-costs');
+      for (const c of chits) wrap.append(chitEl(this.d, c));
       this.costs.append(wrap);
     }
-    if (m.note) this.costs.append(this.make('p', 'rc-ll__note', m.note));
-    if (aux) this.costs.append(this.auxBlock(aux));
-  }
-
-  private chit(c: ChitModel): HTMLElement {
-    const el = this.make('div', `rc-cost${c.short ? ' is-short' : ''}`);
-    el.dataset.chit = c.id;
-    el.append(this.make('span', 'rc-cost__name', c.name), this.chitArt(c));
-    el.append(this.make('span', 'rc-cost__need', c.need), this.make('span', 'rc-cost__have', c.have));
-    return el;
-  }
-
-  private chitArt(c: ChitModel): HTMLElement {
-    if (c.icon === 'coin') {
-      const coin = this.make('span', 'rc-cost__art rc-coin');
-      coin.setAttribute('aria-hidden', 'true');
-      return coin;
-    }
-    if (c.icon === 'item' && c.art) {
-      const img = this.make('img', 'rc-cost__art');
-      img.src = artUrl(`items/${c.art}.webp`);
-      img.alt = '';
-      return img;
-    }
-    const wrap = this.make('span', 'rc-cost__art rc-ll__glyph');
-    wrap.setAttribute('aria-hidden', 'true');
-    wrap.append(this.svg(c.icon === 'time' ? 'time' : 'tag'));
-    return wrap;
-  }
-
-  private auxBlock(aux: NonNullable<ListRowSpec<A>['aux']>): HTMLElement {
-    const el = this.make('div', 'rc-ll__aux');
-    const head = this.make('div', 'rc-ll__costs-head');
-    head.append(this.make('span', 'rc-eyebrow', aux.eyebrow));
-    if (aux.rule) head.append(this.make('span', 'rc-label', aux.rule));
-    el.append(head);
-    if (aux.summary) el.append(this.make('span', 'rc-ll__worn', aux.summary));
-    const group = this.make('div', 'rc-ll__skins');
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', aux.eyebrow);
-    for (const cell of aux.cells) group.append(this.skinCell(cell));
-    el.append(group);
-    return el;
-  }
-
-  private skinCell(cell: SkinCellSpec<A>): HTMLElement {
-    const wrap = this.make('span', `rc-tilecell rc-ll__skin${cell.equipped ? ' is-on' : ''}`);
-    const btn = this.tile(cell.tile, 'cell', undefined, 'button');
-    btn.classList.add('rc-ll__skintile');
-    if (!cell.owned) btn.classList.add('is-locked');
-    btn.setAttribute('aria-label', cell.label);
-    btn.dataset.skin = cell.id;
-    if (cell.owned) btn.setAttribute('aria-pressed', String(cell.equipped));
-    btn.addEventListener('click', () => this.showOutcome(this.cb.onAux?.(cell), this.selectedRow));
-    const cap = this.make('span', 'rc-tilecell__cap rc-ll__skincap');
-    cap.append(
-      this.make('b', undefined, cell.name),
-      this.make('span', `rc-ll__how rc-ll__how--${cell.howKind}`, cell.how)
-    );
-    wrap.append(btn, cap);
-    return wrap;
+    if (m.note) this.costs.append(this.d.make('p', 'rc-ll__note', m.note));
+    if (aux) this.costs.append(auxEl(this.d, aux, this.tile, (cell) => this.showOutcome(this.cb.onAux?.(cell), this.selectedRow)));
   }
 
   private renderLedger(row: ListRowSpec<A> | undefined, swap: boolean): void {
@@ -421,95 +329,25 @@ export class ListLedgerView<A> {
     if (!row) {
       const m = this.model!;
       el.classList.add('is-empty');
-      el.append(this.make('h2', 'rc-ledger__title', m.empty?.title ?? m.banner.title));
-      el.append(this.make('p', 'rc-ledger__body', m.empty?.text ?? ''));
+      el.append(this.d.make('h2', 'rc-ledger__title', m.empty?.title ?? m.banner.title));
+      el.append(this.d.make('p', 'rc-ledger__body', m.empty?.text ?? ''));
       return;
     }
-    const l: LedgerSpec = row.ledger;
-    const head = this.make('div', 'rc-ledger__head');
-    const stamp = this.make('span', 'rc-ledger__stamp');
-    stamp.append(this.stampArt(l.stamp));
-    const titles = this.make('div');
-    titles.append(this.make('div', 'rc-ledger__kicker', l.kicker), this.make('h2', 'rc-ledger__title', l.title));
-    head.append(stamp, titles);
-    el.append(head);
-    if (l.body) el.append(this.make('p', 'rc-ledger__body', l.body));
-    if (l.preview) el.append(this.previewFigure(l.preview));
-    if (l.bar) {
-      const bar = this.make('div', 'rc-ll__xp');
-      const line = this.make('div', 'rc-ll__xp-line');
-      line.append(this.make('span', 'rc-label', l.bar.label), this.make('span', 'rc-num rc-num--ui', l.bar.caption));
-      const meter = this.make('div', 'rc-bar rc-bar--sm rc-bar--teal');
-      meter.style.setProperty('--v', String(l.bar.max > 0 ? Math.min(1, l.bar.now / l.bar.max) : 0));
-      meter.setAttribute('role', 'meter');
-      meter.setAttribute('aria-label', l.bar.label);
-      meter.setAttribute('aria-valuemin', '0');
-      meter.setAttribute('aria-valuemax', String(l.bar.max));
-      meter.setAttribute('aria-valuenow', String(l.bar.now));
-      meter.append(this.make('i', 'rc-bar__fill'));
-      bar.append(line, meter);
-      el.append(bar);
-    }
-    if (l.facts.length > 0) {
-      el.append(this.make('hr', 'rc-ledger__rule'));
-      const dl = this.make('dl', 'rc-ledger__facts');
-      for (const [k, v] of l.facts) dl.append(this.make('dt', undefined, k), this.make('dd', undefined, v));
-      el.append(dl);
-    }
-    if (l.track && l.track.length > 0) {
-      el.append(this.make('hr', 'rc-ledger__rule'), this.make('span', 'rc-ledger__kicker', 'Unlock track'));
-      const ul = this.make('ul', 'rc-ll__track');
-      for (const step of l.track) {
-        const li = this.make('li', step.done ? 'is-done' : '');
-        const icon = this.svg(step.done ? 'check' : 'lock');
-        icon.setAttribute('aria-label', step.done ? 'reached' : 'locked');
-        li.append(icon, this.make('b', undefined, step.level), this.make('span', undefined, step.text));
-        ul.append(li);
-      }
-      el.append(ul);
-    }
-    if (l.flavour) el.append(this.make('p', 'rc-ledger__flavour', l.flavour));
+    fillLedger(this.d, el, row.ledger);
     if (swap) this.restartAnimation(el, 'is-swap');
   }
 
-  private previewFigure(p: NonNullable<LedgerSpec['preview']>): HTMLElement {
-    const wrap = this.make('div', 'rc-ll__preview');
-    const fig = this.make('figure', 'rc-ll__preview-fig');
-    const img = this.make('img');
-    img.src = heroSplashUrl(p.splash);
-    img.alt = '';
-    fig.append(img);
-    if (p.tint) {
-      const tint = this.make('span', 'rc-ll__tint rc-ll__tint--full');
-      tint.style.setProperty('--tint', p.tint);
-      tint.setAttribute('aria-hidden', 'true');
-      fig.append(tint);
-    }
-    wrap.append(fig);
-    if (p.tint && p.accent) {
-      const sw = this.make('span', 'rc-ll__swatch rc-ll__swatch--lg');
-      sw.setAttribute('aria-hidden', 'true');
-      const a = this.make('i');
-      a.style.background = p.tint;
-      const b = this.make('i');
-      b.style.background = p.accent;
-      sw.append(a, b);
-      wrap.append(sw);
-    }
-    if (p.caption) wrap.append(this.make('span', 'rc-label', p.caption));
-    return wrap;
-  }
 
   private renderPrompts(row: ListRowSpec<A> | undefined): void {
     const m = this.model!;
     const p = verbPrompt(row);
     this.promptsEl.replaceChildren();
-    const left = this.make('div', 'rc-prompts__group rc-ll__paging');
+    const left = this.d.make('div', 'rc-prompts__group rc-ll__paging');
     left.append(
       this.prompt('Q', 'Previous', 'paper', () => this.step(-1)),
       this.prompt('E', 'Next', 'paper', () => this.step(1))
     );
-    const right = this.make('div', 'rc-prompts__group rc-ll__actions');
+    const right = this.d.make('div', 'rc-prompts__group rc-ll__actions');
     right.append(this.notice);
     if (p.label) {
       const verb = this.prompt('Enter', p.label, p.tone === 'none' ? '' : p.tone, () => this.confirm(), true);
@@ -530,67 +368,14 @@ export class ListLedgerView<A> {
   }
 
   private prompt(key: string, label: string, tone: string, run: () => void, wide = false): HTMLButtonElement {
-    const b = this.make('button', `rc-prompt${tone ? ` rc-prompt--${tone}` : ''}`);
+    const b = this.d.make('button', `rc-prompt${tone ? ` rc-prompt--${tone}` : ''}`);
     b.type = 'button';
     b.dataset.key = key;
-    b.append(this.make('span', `rc-key${wide ? ' rc-key--wide' : ''}`, key), this.doc.createTextNode(label));
+    b.append(this.d.make('span', `rc-key${wide ? ' rc-key--wide' : ''}`, key), this.doc.createTextNode(label));
     b.addEventListener('click', () => {
       if (b.getAttribute('aria-disabled') !== 'true') run();
     });
     return b;
-  }
-
-  /* ───────── tiles ───────── */
-
-  private tile(spec: TileSpec, size: TileSize, state?: string, tag: 'span' | 'button' = 'span'): HTMLElement {
-    if (this.opts.renderTile && tag === 'span') return this.opts.renderTile(spec, { size, state });
-    const el = this.make(tag, `rc-tile rc-ll__tile rc-ll__tile--${size}`);
-    if (tag === 'button') (el as HTMLButtonElement).type = 'button';
-    if (spec.tier) el.dataset.tier = String(spec.tier);
-    const img = this.tileImage(spec);
-    if (img) el.append(img);
-    if (spec.tint) {
-      const tint = this.make('span', 'rc-ll__tint');
-      tint.style.setProperty('--tint', spec.tint);
-      tint.setAttribute('aria-hidden', 'true');
-      el.append(tint);
-    }
-    if (spec.tint && spec.accent) {
-      const sw = this.make('span', 'rc-ll__swatch');
-      sw.setAttribute('aria-hidden', 'true');
-      const a = this.make('i');
-      a.style.background = spec.tint;
-      const b = this.make('i');
-      b.style.background = spec.accent;
-      sw.append(a, b);
-      el.append(sw);
-    }
-    if (spec.tier) el.append(this.make('span', 'rc-pip'));
-    const badge = state ? tileBadge(state as RowState, spec) : (spec.badge ?? null);
-    if (badge) {
-      const bd = this.make('span', `rc-tile__badge rc-tile__badge--${badge.kind}`, badge.glyph);
-      bd.setAttribute('aria-hidden', 'true');
-      el.append(bd);
-    }
-    return el;
-  }
-
-  private tileImage(spec: TileSpec): HTMLImageElement | null {
-    const url = spec.portrait ? heroPortraitUrl(spec.portrait) : spec.art ? artUrl(`items/${spec.art}.webp`) : '';
-    if (!url) return null;
-    const img = this.make('img', 'rc-tile__art');
-    img.src = url;
-    img.alt = '';
-    img.draggable = false;
-    return img;
-  }
-
-  private stampArt(spec: TileSpec): HTMLElement {
-    const img = this.tileImage(spec);
-    if (img) return img;
-    const g = this.make('span', 'rc-ll__glyph');
-    g.append(this.svg('tag'));
-    return g;
   }
 
   /* ───────── notice and shake ───────── */
@@ -602,9 +387,12 @@ export class ListLedgerView<A> {
     if (!text) return;
     this.notice.replaceChildren();
     this.notice.className = `rc-toast rc-ll__toast rc-toast--${outcome.ok ? 'success' : 'refusal'} is-in`;
+    const icon = this.d.svg(outcome.ok ? 'check' : 'cross');
+    icon.setAttribute('class', 'rc-toast__icon');
     this.notice.append(
-      this.make('span', 'rc-toast__title', outcome.title ?? (outcome.ok ? (row?.verb?.label ?? 'Done') : 'Not now')),
-      this.make('span', 'rc-toast__text', text)
+      icon,
+      this.d.make('span', 'rc-toast__title', outcome.title ?? (outcome.ok ? (row?.verb?.label ?? 'Done') : 'Not now')),
+      this.d.make('span', 'rc-toast__text', text)
     );
     this.notice.hidden = false;
     window.clearTimeout(this.noticeTimer);
@@ -629,27 +417,8 @@ export class ListLedgerView<A> {
     el.classList.add(cls);
   }
 
-  /* ───────── dom helpers ───────── */
-
-  private make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
-    const el = this.doc.createElement(tag);
-    if (className) el.className = className;
-    if (text !== undefined) el.textContent = text;
-    return el;
-  }
-
-  private svg(name: keyof typeof GLYPHS): SVGSVGElement {
-    const svg = this.doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '2.4');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('class', 'rc-ll__svg');
-    const path = this.doc.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', GLYPHS[name]);
-    svg.append(path);
-    return svg;
-  }
+  private tile: TileFn = (spec, size, state, tag = 'span') => {
+    if (this.opts.renderTile && tag === 'span') return this.opts.renderTile(spec, { size, state });
+    return tileEl(this.d, spec, size, state, tag);
+  };
 }

@@ -77,6 +77,15 @@ export function stationRowState(tier: number, gold: number, cost: number): RowSt
   return gold < cost ? 'short' : 'ok';
 }
 
+/** The next-tier line. Vault: say so when the tier floor does not change the size (the stash starts above it today). */
+function nextTierText(id: HideoutStationId, tier: number, catalog: MetaCatalog, stashUpgrades: number): string {
+  const next = Math.min(HIDEOUT_MAX_TIER, tier + 1);
+  const text = stationBenefit(id, next, catalog, stashUpgrades);
+  if (id !== 'vault' || stashCapacityFor(catalog, stashUpgrades, next) !== stashCapacityFor(catalog, stashUpgrades, tier)) return text;
+  const floor = catalog.stash.vaultTiers?.find((v) => v.tier === next)?.slots;
+  return floor === undefined ? text : `Tier ${roman(next)} sets a floor of ${floor} slots. The Vault already holds more, so its size stays the same.`;
+}
+
 function stationRow(id: HideoutStationId, i: number, snap: MetaSnapshot, catalog: MetaCatalog): ListRowSpec<SanctuaryAction> {
   const m = STATION_META[id];
   const tier = stationTier(snap, id);
@@ -85,7 +94,7 @@ function stationRow(id: HideoutStationId, i: number, snap: MetaSnapshot, catalog
   const cost = maxed ? 0 : hideoutStationUpgradeCost(id, tier + 1);
   const state = stationRowState(tier, gold, cost);
   const chits: ChitSpec[] = maxed ? [] : [goldChit(cost, gold)];
-  const upgraded = stationBenefit(id, Math.min(HIDEOUT_MAX_TIER, tier + 1), catalog, snap.save.stashUpgrades);
+  const upgraded = nextTierText(id, tier, catalog, snap.save.stashUpgrades);
   const word = state === 'ok' ? 'ready to upgrade' : state === 'short' ? 'missing gold' : 'complete';
   return {
     id,

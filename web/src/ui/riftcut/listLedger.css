@@ -80,6 +80,7 @@
 
 /* Ledger extras: mastery bar and the unlock track */
 .rc-ll__xp { display: grid; gap: 6px; margin: var(--rc-space-3) 0 0; }
+.rc-ll__xp .rc-label { color: var(--rc-on-paper-dim); }
 .rc-ll__xp-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rc-ll__track { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; font: 500 var(--rc-fs-s)/1.35 var(--rc-font-ui); }
 .rc-ll__track li { display: grid; grid-template-columns: 18px 44px minmax(0, 1fr); gap: 8px; align-items: start; color: var(--rc-on-paper-dim); }
@@ -142,7 +143,7 @@
   .rc-ll .rc-cost__name { grid-area: name; font-size: 12px; }
   .rc-ll .rc-cost__have { grid-area: have; }
   .rc-ll .rc-prompt { font-size: 17px; min-height: var(--rc-hit); }
-  .rc-ll__skins { gap: 6px; }
+  .rc-ll__skins { grid-template-columns: repeat(auto-fit, minmax(var(--rc-hit), 1fr)); gap: 6px; }
   .rc-ll__skincap { display: none; }
   .rc-ll__tile--cell { --rc-size: 46px; }
   .rc-ll__worn { display: block; }

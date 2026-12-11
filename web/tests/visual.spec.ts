@@ -1244,16 +1244,24 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const afterW = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.moveName);
     expect(afterW).not.toBe('idle');
 
-    // Verify consumable belt slot 1 has starter Healing Potions and triggers cleanly via hotkey 1
+    // The belt is 1:1 with the sim's worn utility_1..4: tile 1 shows utility_1 (the starter potions) and nothing else
     await page.evaluate(() => window.__riftide!.stepLiveInputTicks(50));
     const potsBefore = await page.evaluate(
-      () => window.__riftide!.getTelemetry().inventory?.potions ?? 0
+      () => window.__riftide!.getTelemetry().inventory?.wornItems?.utility_1?.count ?? 0
     );
     expect(potsBefore).toBeGreaterThan(0);
     await expect(page.locator('#consumable-belt .hud-cell').first()).not.toHaveClass(/is-empty/);
     await expect(page.locator('#consumable-belt .hud-cell .rc-tile__count').first()).toHaveText(
       `×${potsBefore}`
     );
+    const emptyTiles = await page
+      .locator('#consumable-belt .hud-cell')
+      .evaluateAll((cells) => cells.map((c) => c.classList.contains('is-empty')));
+    const wornFilled = await page.evaluate(() => {
+      const w = window.__riftide!.getTelemetry().inventory?.wornItems ?? {};
+      return [1, 2, 3, 4].map((n) => !!w[`utility_${n}`] && (w[`utility_${n}`].count ?? 0) > 0);
+    });
+    expect(emptyTiles).toEqual(wornFilled.map((f) => !f));
     expect(await page.evaluate(() => window.__riftide!.useConsumable(0))).toBe(true);
     expect(await page.evaluate(() => window.__riftide!.useConsumable(4))).toBe(false);
     await page.keyboard.press('Digit1');

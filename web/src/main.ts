@@ -1289,11 +1289,11 @@ async function bootstrap(): Promise<void> {
       dispatchRaidAction(RAID_OP.TAKE, RAID_PLACE.PILE, pileIdx, slot, -1, 0);
       audio.play('loot_equip', { volume: 0.8 });
     },
-    onEquipBagSlot: (bagSlot) => {
-      dispatchRaidAction(RAID_OP.EQUIP, RAID_PLACE.BAG, bagSlot, -1, -1, 0);
+    onEquipBagSlot: (bagSlot, toWorn) => {
+      dispatchRaidAction(RAID_OP.EQUIP, RAID_PLACE.BAG, bagSlot, toWorn ?? -1, -1, 0); // the dropped-on slot (SPEC-0018)
     },
-    onUnequipWornSlot: (wornSlotIdx) => {
-      dispatchRaidAction(RAID_OP.UNEQUIP, RAID_PLACE.WORN, wornSlotIdx, -1, -1, 0);
+    onUnequipWornSlot: (wornSlotIdx, toBag) => {
+      dispatchRaidAction(RAID_OP.UNEQUIP, RAID_PLACE.WORN, wornSlotIdx, toBag ?? -1, -1, 0);
       audio.play('ui_click', { volume: 0.65 });
     },
     onDropBagSlot: (bagSlot) => {

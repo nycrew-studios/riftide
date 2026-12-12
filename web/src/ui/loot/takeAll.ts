@@ -1,5 +1,5 @@
 /**
- * Take all (SPEC-0018 §3.1): the pure planner, the `F` key rule, the over-limit guard and the "left in the coffer" text.
+ * Take all (SPEC-0018 §3.1): the pure planner, the interact-key rule, the over-limit guard and the "left in the coffer" text.
  * The sim accepts or refuses every take. This only chooses which slots to send and when to ask first: over the carry
  * limit the sim slows the hero, it does not refuse, so the guard is a courtesy and never a rule.
  */
@@ -59,11 +59,17 @@ export function isTextTarget(t: EventTarget | null): boolean {
   return t.isContentEditable || t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type !== 'button' && t.type !== 'checkbox' && t.type !== 'range');
 }
 
-/** `F` with no modifier and focus outside a text field. `E` is an ability, never Take all. */
-export function isTakeAllKey(ev: Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'repeat' | 'target'>): boolean {
+/**
+ * The interact binding (`settings.keybinds.interact`, `KeyF` by default) with no modifier and focus outside a text field,
+ * matched by `ev.code` only: with interact rebound, F is free for its other action. `E` is an ability, never Take all.
+ */
+export function isTakeAllKey(
+  ev: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'repeat' | 'target'>,
+  interactCode = 'KeyF',
+): boolean {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return false;
   if (isTextTarget(ev.target)) return false;
-  return ev.code === 'KeyF' || ev.key === 'f' || ev.key === 'F';
+  return ev.code === interactCode;
 }
 
 /** The toast on Take all when only part of the coffer fit ("Satchel full · 3 left in the coffer"). */

@@ -64,8 +64,8 @@ export interface HudActions {
   onTakeChestItem: (chestIdx: number, slot: number) => void;
   onTakeBodyItem?: (bodyIdx: number, slot: number) => void;
   onTakePileItem?: (pileIdx: number, slot: number) => void;
-  onEquipBagSlot: (bagSlot: number) => void;
-  onUnequipWornSlot?: (wornSlotIdx: number) => void;
+  onEquipBagSlot: (bagSlot: number, targetWornSlot?: number) => void;
+  onUnequipWornSlot?: (wornSlotIdx: number, targetBagSlot?: number) => void;
   onDropBagSlot?: (bagSlot: number) => void;
   onDropWornSlot?: (wornSlotIdx: number) => void;
   onSplitBagSlot?: (bagSlot: number, targetSlot: number, count: number) => void;
@@ -288,8 +288,8 @@ export class RaidHud {
       onTakeChestItem: (c, slot) => this.actions.onTakeChestItem(c, slot),
       onTakeBodyItem: (b, slot) => this.actions.onTakeBodyItem?.(b, slot),
       onTakePileItem: (p, slot) => this.actions.onTakePileItem?.(p, slot),
-      onEquipBagSlot: (slot) => this.actions.onEquipBagSlot(slot),
-      onUnequipWornSlot: (w) => this.actions.onUnequipWornSlot?.(w),
+      onEquipBagSlot: (slot, to) => this.actions.onEquipBagSlot(slot, to),
+      onUnequipWornSlot: (w, to) => this.actions.onUnequipWornSlot?.(w, to),
       onDropBagSlot: (slot) => this.actions.onDropBagSlot?.(slot),
       onDropWornSlot: (w) => this.actions.onDropWornSlot?.(w),
       onSplitBagSlot: (s, t, c) => this.actions.onSplitBagSlot?.(s, t, c),
@@ -297,6 +297,8 @@ export class RaidHud {
       onSortBag: () => this.actions.onSortBag?.(),
       onClose: () => this.actions.onCloseChest(),
       onNotice: (anchor, text) => this.refusals.pin(anchor, text), // "Satchel full · N left in the coffer" beside Take all (SPEC-0018)
+      interactCode: () => this.metaBackend?.getSnapshot().settings.keybinds.interact ?? 'KeyF',
+      onRelayout: () => this.refusals.relayout(),
     });
     if (this.metaBackend) {
       this.lootDrawer.setCatalog(this.metaBackend.catalog);
@@ -354,6 +356,11 @@ export class RaidHud {
 
   public toggleDebugQuickDive(): void {
     this.metaShell?.toggleDebugModal();
+  }
+
+  /** A refused take of a Take all batch: the loot panel's one "Satchel full · N left" summary collects it (SPEC-0018). */
+  absorbTakeRefusal(detail: number, slot: number): boolean {
+    return this.lootDrawer.absorbTakeRefusal(detail, slot);
   }
 
   public handleMetaEscape(): boolean {

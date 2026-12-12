@@ -3,10 +3,16 @@
 //   AC-3 Take all on F (not E), in slot order · guard over the carry limit · "Satchel full · N left in the coffer"
 //   AC-4 the Safe Pocket drag preview comes from the shared contract; the client never blocks the drop
 //   AC-8 every file under web/src/ui/loot and inventoryGrid.ts is under 600 lines
+//   Phase 6 review: drops send their target slot, the event-driven "Satchel full" summary, toast re-anchoring, focus and Esc,
+//   double-click never drops, Take all on the interact binding.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChestContainerInfo, HeroInventoryInfo, ItemSlotInfo } from '../src/sim/types';
+import { EV, RAID_OP, RAID_PLACE, WORN_SLOT, type BodyContainerInfo, type ChestContainerInfo, type HeroInventoryInfo, type ItemSlotInfo, type SimEvent } from '../src/sim/types';
+import { ITEM_REFUSAL } from '../src/sim/refusalCodes';
+import { RefusalToasts } from '../src/ui/hud/refusalToast';
+import { RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
+import { BELT_WRONG_SLOT_TEXT, ITEM_REFUSAL_TEXT } from '../src/ui/hud/refusalReasons';
 import { LootDrawer, checkSafePocketItem, type LootDrawerActions } from '../src/ui/loot/lootPanels';
 import { isTakeAllKey, isTextTarget, itemMassG, leftInCofferText, planTakeAll } from '../src/ui/loot/takeAll';
 import { resetRevealPulses } from '../src/ui/itemSlot';
@@ -89,15 +95,31 @@ describe('SPEC-0018 AC-3: the take-all planner', () => {
 describe('SPEC-0018 AC-3: the F key rule', () => {
   it('accepts F and rejects E, modifiers, repeats and text fields', () => {
     const base = { ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: null };
-    expect(isTakeAllKey({ ...base, code: 'KeyF', key: 'f' })).toBe(true);
-    expect(isTakeAllKey({ ...base, code: 'KeyE', key: 'e' })).toBe(false);
-    expect(isTakeAllKey({ ...base, code: 'KeyF', key: 'f', ctrlKey: true })).toBe(false);
-    expect(isTakeAllKey({ ...base, code: 'KeyF', key: 'f', repeat: true })).toBe(false);
+    expect(isTakeAllKey({ ...base, code: 'KeyF' })).toBe(true);
+    expect(isTakeAllKey({ ...base, code: 'KeyE' })).toBe(false);
+    expect(isTakeAllKey({ ...base, code: 'KeyF', ctrlKey: true })).toBe(false);
+    expect(isTakeAllKey({ ...base, code: 'KeyF', repeat: true })).toBe(false);
     const input = document.createElement('input');
     input.type = 'text';
     expect(isTextTarget(input)).toBe(true);
-    expect(isTakeAllKey({ ...base, code: 'KeyF', key: 'f', target: input })).toBe(false);
+    expect(isTakeAllKey({ ...base, code: 'KeyF', target: input })).toBe(false);
     expect(isTextTarget(document.createElement('button'))).toBe(false);
+  });
+
+  it('follows the interact binding by ev.code: rebound to G, F is free and G is Take all (review finding 7)', () => {
+    const base = { ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: null };
+    expect(isTakeAllKey({ ...base, code: 'KeyG' }, 'KeyG')).toBe(true);
+    expect(isTakeAllKey({ ...base, code: 'KeyF' }, 'KeyG')).toBe(false);
+    const a = actions();
+    const d = new LootDrawer(document.body, { ...a, interactCode: () => 'KeyG' } as LootDrawerActions);
+    d.render(true, chest([slot(0)]), null, null, inv());
+    const f = key(window, 'KeyF');
+    expect(f.defaultPrevented, 'F is not blocked when interact is rebound').toBe(false);
+    expect(a.onTakeChestItem).not.toHaveBeenCalled();
+    key(window, 'KeyG');
+    expect(a.onTakeChestItem).toHaveBeenCalledTimes(1);
+    d.destroy();
+    document.body.replaceChildren();
   });
 });
 
@@ -193,31 +215,197 @@ describe('SPEC-0018 AC-3: Take all on the open coffer', () => {
     expect(takenSlots(a)).toEqual([0, 1, 2]);
   });
 
-  it('after a Take all that only partly fit, the Take all button gets "Satchel full · N left in the coffer"', () => {
+  it('after a REFUSE_FULL of the batch, Take all gets "Satchel full · N left in the coffer", N = the batch slots still there', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-11T12:00:00Z'));
-    const slots = [slot(0), slot(1), slot(2)];
-    drawer.render(true, chest(slots), null, null, inv());
+    drawer.render(true, chest([slot(0), slot(1), slot(2)]), null, null, inv());
     key(window, 'KeyF');
     expect(takenSlots(a)).toEqual([0, 1, 2]);
-    vi.advanceTimersByTime(600);
-    // The sim took slot 0 only; two revealed slots are still in the coffer.
-    drawer.render(true, chest([slot(1), slot(2)]), null, null, inv());
+    // Online the answers come a round trip later (well past the old 500 ms): the batch still collects them.
+    vi.advanceTimersByTime(1200);
+    expect(drawer.absorbTakeRefusal(ITEM_REFUSAL.FULL, 1), 'a FULL of the batch has no row toast').toBe(true);
+    expect(drawer.absorbTakeRefusal(ITEM_REFUSAL.FULL, 2)).toBe(true);
+    expect(drawer.absorbTakeRefusal(ITEM_REFUSAL.REACH, 2), 'another reason keeps its own toast').toBe(false);
+    expect(drawer.absorbTakeRefusal(ITEM_REFUSAL.FULL, 9), 'a slot outside the batch').toBe(false);
+    drawer.render(true, chest([slot(1), slot(2)]), null, null, inv()); // the sim took slot 0 only
     expect(a.onNotice).toHaveBeenCalledTimes(1);
     const [anchor, text] = a.onNotice.mock.calls[0];
     expect((anchor as HTMLElement).id).toBe('loot-take-all-btn');
     expect(text).toBe('Satchel full · 2 left in the coffer');
     expect(leftInCofferText(1)).toBe('Satchel full · 1 left in the coffer');
+    vi.advanceTimersByTime(2100); // past the SPEC-0017 op memo window: the batch is over
+    drawer.render(true, chest([slot(1), slot(2)]), null, null, inv());
+    expect(drawer.absorbTakeRefusal(ITEM_REFUSAL.FULL, 1)).toBe(false);
   });
 
-  it('raises no notice when the coffer is empty after Take all', () => {
+  it('raises no "Satchel full" when no REFUSE_FULL arrived, even with slots left in the coffer', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-11T12:00:00Z'));
-    drawer.render(true, chest([slot(0)]), null, null, inv());
+    drawer.render(true, chest([slot(0), slot(1)]), null, null, inv());
     key(window, 'KeyF');
     vi.advanceTimersByTime(600);
+    drawer.render(true, chest([slot(1)]), null, null, inv()); // e.g. refused out of reach: that has its own toast
     drawer.render(true, chest([]), null, null, inv());
     expect(a.onNotice).not.toHaveBeenCalled();
+  });
+
+  it('sends a body of more than 16 slots in chunks of 16, 400 ms apart (the online queue holds 32)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-11T12:00:00Z'));
+    const slots = Array.from({ length: 40 }, (_, i) => slot(i, { massG: 10 }));
+    const body: BodyContainerInfo = { index: 2, x: 0, z: 0, ownerName: 'Vex', isMonster: false, scanning: false, slots } as BodyContainerInfo;
+    drawer.render(true, null, body, null, inv());
+    key(window, 'KeyF');
+    expect(a.onTakeBodyItem).toHaveBeenCalledTimes(16);
+    drawer.render(true, null, body, null, inv());
+    expect(a.onTakeBodyItem).toHaveBeenCalledTimes(16);
+    vi.advanceTimersByTime(400);
+    drawer.render(true, null, body, null, inv());
+    expect(a.onTakeBodyItem).toHaveBeenCalledTimes(32);
+    vi.advanceTimersByTime(400);
+    drawer.render(true, null, body, null, inv());
+    expect(a.onTakeBodyItem.mock.calls.map((c) => c[1])).toEqual(slots.map((s) => s.slot));
+  });
+
+  it('the guard takes focus; Esc closes the guard and focus goes back to Take all; the next Esc is left to the screen', () => {
+    const heavy = [slot(0, { massG: 6000 }), slot(1, { massG: 6000 })];
+    drawer.render(true, chest(heavy), null, null, inv({ carriedGrams: 20000 }));
+    drawer.element.querySelector<HTMLElement>('#loot-take-all-btn')!.focus();
+    key(window, 'KeyF');
+    expect(document.activeElement?.closest('.loot-guard')).not.toBeNull();
+    const first = key(window, 'Escape');
+    expect(first.defaultPrevented).toBe(true);
+    expect(drawer.element.querySelector('.loot-guard')).toBeNull();
+    expect(document.activeElement?.id).toBe('loot-take-all-btn');
+    expect(key(window, 'Escape').defaultPrevented, 'the second Esc closes the loot screen (main.ts)').toBe(false);
+  });
+
+  it('a rebuild keeps keyboard focus on the same control', () => {
+    drawer.render(true, chest([slot(0), slot(1)]), null, null, inv());
+    drawer.element.querySelector<HTMLElement>('#loot-take-all-btn')!.focus();
+    drawer.render(true, chest([slot(1)]), null, null, inv());
+    expect(document.activeElement?.id).toBe('loot-take-all-btn');
+  });
+});
+
+describe('Phase 6 review: drops send the slot they were dropped on; the sim refuses (findings 1, 2, 6, 9)', () => {
+  let drawer: LootDrawer;
+  let a: ReturnType<typeof actions>;
+  const tile = (loc: string) => drawer.element.querySelector<HTMLElement>(`#loot-satchel .rc-tile[data-loc="${loc}"]`)!;
+  const move = (from: string, to: string) => {
+    tile(from).click();
+    tile(to).click();
+  };
+  beforeEach(() => {
+    a = actions();
+    drawer = new LootDrawer(document.body, a as LootDrawerActions);
+  });
+  afterEach(() => {
+    drawer.destroy();
+    document.body.replaceChildren();
+  });
+
+  it('a pack weapon dropped on the Safe Pocket (bag:0) is sent as a split to slot 0', () => {
+    drawer.render(true, null, null, null, inv({ bag: [slot(3, { count: 1 })] }));
+    move('bag:3', 'bag:0');
+    expect(a.onSplitBagSlot).toHaveBeenCalledWith(3, 0, 1);
+  });
+
+  it('the worn weapon dropped on the Safe Pocket is an unequip aimed at bag 0 (the sim answers REFUSE_SAFE_SLOT)', () => {
+    drawer.render(true, null, null, null, inv());
+    move('worn:weapon', 'bag:0');
+    expect(a.onUnequipWornSlot).toHaveBeenCalledWith(WORN_SLOT.WEAPON, 0);
+  });
+
+  it('a pack item dropped on a belt slot is an equip aimed at that slot', () => {
+    const potion = slot(4, { name: 'healing_potion', kind: 'consumable', wornSlot: 'utility_1' });
+    drawer.render(true, null, null, null, inv({ bag: [potion] }));
+    move('bag:4', 'worn:utility_2');
+    expect(a.onEquipBagSlot).toHaveBeenCalledWith(4, WORN_SLOT.UTILITY_2);
+  });
+
+  it('double-click never drops on the floor; right-click keeps its drop', () => {
+    const gem = slot(5, { name: 'odd_rock', kind: 'material', wornSlot: undefined });
+    drawer.render(true, null, null, null, inv({ bag: [gem] }));
+    tile('bag:5').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    expect(a.onDropBagSlot).not.toHaveBeenCalled();
+    tile('bag:5').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(a.onDropBagSlot).toHaveBeenCalledWith(5);
+  });
+});
+
+describe('Phase 6 review: refusals pin on the slot used, and keep it across a rebuild (findings 1, 2, 3, 4)', () => {
+  let root: HTMLElement;
+  let toasts: RefusalToasts;
+  let absorb: ReturnType<typeof vi.fn>;
+  let fb: RaidFeedback;
+  const tileAt = (loc: string) => {
+    const t = document.createElement('div');
+    t.className = 'rc-tile';
+    t.dataset.loc = loc;
+    root.append(t);
+    return t;
+  };
+  const refused = (op: number, detail: number): SimEvent => ({ tick: 1, type: EV.ITEM_REFUSED, actor: 1, other: -1, move: -1, value: op, detail } as SimEvent);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    root = document.createElement('div');
+    document.body.append(root);
+    toasts = new RefusalToasts(root, document.createElement('div'));
+    absorb = vi.fn(() => false);
+    const kit = document.createElement('div');
+    const hud = {
+      kitBar: { element: kit, plateEl: () => kit, cellEl: () => kit, skillName: () => 'Skill' },
+      tacticalBelt: { element: kit, cellEl: () => kit, tileEl: () => kit },
+      promptEl: kit,
+      refusals: toasts,
+      actionStack: { noteEnd() {}, reviverName: null },
+      absorbTakeRefusal: absorb,
+    } as unknown as FeedbackHud;
+    fb = new RaidFeedback({ hud, root, heroId: () => 1, moveRoles: () => new Map(), moveName: () => '', roster: () => [], className: () => 'Swordmaster', touch: false });
+  });
+  afterEach(() => {
+    toasts.clear();
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
+
+  it('an unequip aimed at the Safe Pocket refused SAFE_SLOT pins the table text on the pocket slot', () => {
+    const pocket = tileAt('bag:0');
+    fb.noteRaidOp(RAID_OP.UNEQUIP, RAID_PLACE.WORN, WORN_SLOT.WEAPON, 0);
+    fb.itemRefused(refused(RAID_OP.UNEQUIP, ITEM_REFUSAL.SAFE_SLOT));
+    expect(toasts.toastFor(pocket)?.textContent).toBe(ITEM_REFUSAL_TEXT.SAFE_SLOT);
+  });
+
+  it('a sword dropped on a belt slot refused WRONG_SLOT reads "Only consumables go on the belt" on that slot', () => {
+    const belt = tileAt('worn:utility_2');
+    fb.noteRaidOp(RAID_OP.EQUIP, RAID_PLACE.BAG, 3, WORN_SLOT.UTILITY_2);
+    fb.itemRefused(refused(RAID_OP.EQUIP, ITEM_REFUSAL.WRONG_SLOT));
+    expect(toasts.toastFor(belt)?.textContent).toBe(BELT_WRONG_SLOT_TEXT);
+  });
+
+  it('a take refusal goes to the loot batch first; absorbed, no row toast', () => {
+    const row = tileAt('container:2');
+    absorb.mockReturnValueOnce(true);
+    fb.noteRaidOp(RAID_OP.TAKE, RAID_PLACE.CHEST, 1, 2);
+    fb.itemRefused(refused(RAID_OP.TAKE, ITEM_REFUSAL.FULL));
+    expect(absorb).toHaveBeenCalledWith(ITEM_REFUSAL.FULL, 2);
+    expect(toasts.toastFor(row)).toBeNull();
+    fb.noteRaidOp(RAID_OP.TAKE, RAID_PLACE.CHEST, 1, 2);
+    fb.itemRefused(refused(RAID_OP.TAKE, ITEM_REFUSAL.REACH));
+    expect(toasts.toastFor(row)?.textContent).toBe(ITEM_REFUSAL_TEXT.REACH);
+  });
+
+  it('a rebuilt row keeps its toast by data-loc; a row that is gone drops it (never at 0,0)', () => {
+    const old = tileAt('container:4');
+    toasts.pin(old, 'Out of reach');
+    old.remove();
+    const again = tileAt('container:4');
+    toasts.relayout();
+    expect(toasts.toastFor(again)).not.toBeNull();
+    again.remove();
+    toasts.relayout();
+    expect(root.querySelectorAll('.hud-refusal')).toHaveLength(0);
   });
 });
 

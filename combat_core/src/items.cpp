@@ -634,7 +634,8 @@ void World::raid_equip(int actor, const RaidAction &a, uint64_t t) {
 	raid_stats(actor);
 }
 
-// From worn:slot into the first free bag slot.
+// From worn:slot into bag a.slot when it names a free bag slot (the slot the item was dragged onto), else the first free
+// bag slot past the safe slot. A weapon or armour aimed at the safe slot is refused REFUSE_SAFE_SLOT (SPEC-0018 §9).
 void World::raid_unequip(int actor, const RaidAction &a, uint64_t t) {
 	const auto refuse = [&](int why, int def) {
 		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_UNEQUIP, def, -1, why));
@@ -648,9 +649,16 @@ void World::raid_unequip(int actor, const RaidAction &a, uint64_t t) {
 		refuse(REFUSE_EMPTY, -1);
 		return;
 	}
-	const int to = first_free_bag(p.bag, raid_data_.rules.bag_slots); // #1999: never the safe slot
+	const int def = p.worn[a.index].def;
+	const int slots = raid_data_.rules.bag_slots;
+	if (a.slot == kSafeBagSlot && (def >= static_cast<int>(raid_data_.items.items.size()) || !safe_kind(raid_data_.items.items[def].kind))) {
+		refuse(REFUSE_SAFE_SLOT, def);
+		return;
+	}
+	const bool aimed = a.slot >= 0 && a.slot < slots && a.slot < kMaxBagSlots && p.bag[a.slot].def < 0;
+	const int to = aimed ? a.slot : first_free_bag(p.bag, slots); // #1999: never the safe slot unless aimed there
 	if (to < 0) {
-		refuse(REFUSE_FULL, p.worn[a.index].def);
+		refuse(REFUSE_FULL, def);
 		return;
 	}
 	p.bag[to] = p.worn[a.index];

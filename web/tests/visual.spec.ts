@@ -978,6 +978,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // SPEC-0018 AC-5: the loot panels use the raid knobs (.58 chrome, .64 satchel, hot >= .9), and never a backdrop-filter.
     const chestAlpha = await raidAlpha(page, '.loot-coffer .rc-banner');
     expect(chestAlpha.backdrop).toEqual([]);
+    expect(chestAlpha.rest, 'coffer chrome alpha').toBeCloseTo(0.58, 2);
+    expect(chestAlpha.hot, 'hovered coffer chrome alpha').toBeGreaterThanOrEqual(0.9);
     expect((await raidAlpha(page, '.loot-satchel')).rest).toBeCloseTo(0.64, 2);
     await page.emulateMedia({ contrast: 'more' });
     expect((await raidAlpha(page, '.loot-satchel')).rest, 'satchel under prefers-contrast: more').toBeGreaterThanOrEqual(0.94);
@@ -1227,11 +1229,24 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Open Pack ([Tab]): the satchel shows Weapon + 4 armour, the 4-slot belt and the Safe Pocket. SPEC-0018 AC-4: the client no longer blocks
     // a weapon dropped on the Safe Pocket; the sim refuses it (REFUSE_SAFE_SLOT) and the toast is pinned beside the pocket slot.
+    // Two cases (SPEC-0018 §9): the worn weapon (an unequip aimed at bag 0), then the same sword from the pack (a split to bag 0).
     await page.keyboard.press('Tab');
     await expect(page.locator('#loot-drawer')).toBeVisible();
     await expect(page.locator('#loot-satchel .loot-worn')).toBeVisible();
     await expect(page.locator('#loot-satchel .loot-belt .rc-tile')).toHaveCount(4);
     await page.click('#loot-satchel [data-loc="worn:weapon"]'); // select the worn weapon
+    await page.click('#loot-satchel [data-loc="bag:0"]'); // drop it on the Safe Pocket: refused, it stays worn
+    const wornAfterPocket = await page.evaluate(() => {
+      window.__riftide!.stepTicks(2);
+      window.__riftide!.renderNow();
+      const inv = window.__riftide!.getTelemetry().inventory;
+      return { worn: Boolean(inv?.worn.weapon), pocket: inv?.bag.some((b) => b.slot === 0) ?? false };
+    });
+    expect(wornAfterPocket, 'the worn weapon is refused by the Safe Pocket and stays worn').toEqual({ worn: true, pocket: false });
+    const wornToast = page.locator('.rc-toast', { hasText: /Weapons and armour can't go in the Safe Pocket/i });
+    await expect(wornToast).toBeVisible();
+    await expect(wornToast, 'the first toast goes before the pack case (2 s)').toHaveCount(0, { timeout: 5000 });
+    await page.click('#loot-satchel [data-loc="worn:weapon"]'); // select the worn weapon again
     await page.click('#loot-satchel .loot-tabs [data-tab="pack"]');
     await page.locator('#loot-satchel .loot-pack .rc-tile.is-empty').first().click(); // equip's reverse: it goes to the pack
     const weaponBagSlot = await page.evaluate(() => {

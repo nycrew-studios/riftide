@@ -115,7 +115,7 @@ struct Args {
 
 int usage() {
 	std::fprintf(stderr, "usage: combat_server lobby --port N --saves dir [--bind host] [--poses dir] [--join-code C] "
-						 "[--netsim profile] [--transport enet|ws] [--queue-wait S] [--mode developer] [--los-culling]\n"
+						 "[--netsim profile] [--transport enet|ws] [--queue-wait S] [--raid-ports first:last] [--mode developer] [--los-culling]\n"
 						 "       combat_server raid --roster file.json --port N [--bind host] [--poses dir] [--director file.json] "
 						 "[--netsim profile] [--transport enet|ws] [--los-culling]\n");
 	return 2;
@@ -301,6 +301,8 @@ struct LobbyArgs {
 	std::string netsim;
 	std::string transport = "enet"; // "enet" or "ws" (Epic 4B)
 	int64_t queue_wait_s = 0; // optional override of net.json's lobby.queue_wait_s (1..3600)
+	int64_t raid_port_first = 0; // optional override of net.json's raid_ports, so parallel test lobbies never share a port
+	int64_t raid_port_last = 0;
 	bool developer = false; // --mode developer (#1363)
 	bool los_culling = false;
 };
@@ -336,6 +338,16 @@ bool parse_lobby_args(int argc, char **argv, LobbyArgs &out) {
 				return false;
 			}
 			out.queue_wait_s = parsed;
+		} else if (key == "--raid-ports") {
+			const size_t colon = value.find(':');
+			if (colon == std::string::npos) {
+				return false;
+			}
+			out.raid_port_first = parse_port(value.substr(0, colon));
+			out.raid_port_last = parse_port(value.substr(colon + 1));
+			if (out.raid_port_first < 1 || out.raid_port_last < out.raid_port_first) {
+				return false;
+			}
 		} else if (key == "--mode" && value == "developer") {
 			out.developer = true;
 		} else {
@@ -487,6 +499,10 @@ int run_lobby(const LobbyArgs &args, const char *argv0) {
 	if (!load_lobby_config(net_json, config, err) || !combat::read_pose_dir(args.poses, texts, err) ||
 			!load_save_rules(args.poses, rules, err) || !load_starter_config(net_json, starter_config, err)) {
 		return fail(err);
+	}
+	if (args.raid_port_first > 0) {
+		starter_config.first_port = static_cast<uint16_t>(args.raid_port_first);
+		starter_config.last_port = static_cast<uint16_t>(args.raid_port_last);
 	}
 	config.join_code = args.join_code;
 	config.developer = args.developer; // #1468: a ready's preset is the raid's map

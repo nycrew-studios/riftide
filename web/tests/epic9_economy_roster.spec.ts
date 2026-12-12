@@ -344,6 +344,7 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
 
       const lobbyPort = await getFreePort();
       let lobbyProc: ChildProcess | null = null;
+      let lobbyLog = ''; // the lobby's (and its raid children's) output, shown when a wait times out
       let gwServer: http.Server | null = null;
       let clientA: OnlineClient | null = null;
       let clientB: OnlineClient | null = null;
@@ -352,11 +353,12 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
       const startLobby = async () => {
         const proc = spawn(
           SERVER_BIN,
-          ['lobby', '--transport', 'ws', '--bind', '127.0.0.1', '--port', String(lobbyPort), '--saves', path.join(tmpDir, 'saves'), '--poses', path.join(REPO_ROOT, 'poses'), '--queue-wait', '1'],
+          ['lobby', '--transport', 'ws', '--bind', '127.0.0.1', '--port', String(lobbyPort), '--saves', path.join(tmpDir, 'saves'), '--poses', path.join(REPO_ROOT, 'poses'), '--queue-wait', '1', '--raid-ports', '27140:27155'], // own raid ports: the online specs run in parallel
           { cwd: tmpDir, stdio: ['ignore', 'pipe', 'pipe'] }
         );
         let ready = false;
-        proc.stdout?.on('data', (c: Buffer) => { if (c.toString().includes('lobby (ws) on ')) ready = true; });
+        proc.stdout?.on('data', (c: Buffer) => { lobbyLog += c.toString(); if (c.toString().includes('lobby (ws) on ')) ready = true; });
+        proc.stderr?.on('data', (c: Buffer) => { lobbyLog += c.toString(); });
         await waitFor(() => ready, 5000);
         return proc;
       };
@@ -377,7 +379,7 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
 
         lobbyProc = await startLobby();
         const gw = createGatewayServer({
-          lobbyHost: '127.0.0.1', lobbyPort, raidPortMin: 27016, raidPortMax: 27055,
+          lobbyHost: '127.0.0.1', lobbyPort, raidPortMin: 27140, raidPortMax: 27155,
           distDir: path.join(WEB_ROOT, 'dist'), supabaseUrl: sbOrigin, supabaseAnonKey: 'anon',
           supabaseJwksUrl: jwksUrl, supabaseServiceRoleKey: 'srv', gameTokenSecret: 'e9-secret',
           dataDir: tmpDir, enableSyncWorker: true,
@@ -520,7 +522,7 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
             if (clientA!.isInRaid()) clientA!.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
             if (clientB!.isInRaid()) clientB!.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
           },
-          () => `raidA=${Boolean(raidInfoA)} raidB=${Boolean(raidInfoB)} portA=${stA?.raidPort} errA=${stA?.lastError} errB=${stB?.lastError}`
+          () => `raidA=${Boolean(raidInfoA)} raidB=${Boolean(raidInfoB)} portA=${stA?.raidPort} errA=${stA?.lastError} errB=${stB?.lastError}\nlobby log (last 4000 chars):\n${lobbyLog.slice(-4000)}`
         );
         let netA = clientA!.stepRaidTick({ moveX: 0.5, moveZ: 0, aimYaw: 0, cmdMask: 1 << CMD.LIGHT });
         await waitFor(() => (netA?.confirmedTick ?? 0) >= 15, 6000, () => {

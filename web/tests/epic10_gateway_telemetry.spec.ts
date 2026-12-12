@@ -211,6 +211,8 @@ describe('Epic 10: Gateway Healthz, Webhook Alerts, Graceful Drain & Telemetry',
           path.join(REPO_ROOT, 'poses'),
           '--queue-wait',
           '1',
+          '--raid-ports', // own raid ports: the online specs run in parallel
+          '27160:27175',
           '--los-culling',
         ],
         { cwd: tmpDir, stdio: ['ignore', 'pipe', 'pipe'] }

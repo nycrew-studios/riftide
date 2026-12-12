@@ -373,7 +373,7 @@ describe('Cross-Stack Supabase Auth + Gateway + C++ combat_server E2E', () => {
         // 2. Start C++ combat_server lobby + gateway wired to mock Supabase
         lobbyProc = spawn(
           SERVER_BIN,
-          ['lobby', '--transport', 'ws', '--bind', '127.0.0.1', '--port', String(lobbyPort), '--saves', path.join(tmpDir, 'saves'), '--poses', path.join(REPO_ROOT, 'poses'), '--queue-wait', '1'],
+          ['lobby', '--transport', 'ws', '--bind', '127.0.0.1', '--port', String(lobbyPort), '--saves', path.join(tmpDir, 'saves'), '--poses', path.join(REPO_ROOT, 'poses'), '--queue-wait', '1', '--raid-ports', '27120:27135'], // own raid ports: the online specs run in parallel
           { cwd: tmpDir, stdio: ['ignore', 'pipe', 'pipe'] }
         );
         let lobbyReady = false;
@@ -386,8 +386,8 @@ describe('Cross-Stack Supabase Auth + Gateway + C++ combat_server E2E', () => {
         gwServer = createGatewayServer({
           lobbyHost: '127.0.0.1',
           lobbyPort,
-          raidPortMin: 27016,
-          raidPortMax: 27031,
+          raidPortMin: 27120,
+          raidPortMax: 27135,
           distDir: path.join(WEB_ROOT, 'dist'),
           supabaseUrl: mockSupabaseOrigin,
           supabaseAnonKey: 'test-anon-key',

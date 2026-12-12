@@ -330,7 +330,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
   if (has('web-meta') || fullCore) {
     plan.typecheckWeb = true;
     plan.packPoses = true;
-    plan.needsWasmBinary = true;
+    plan.needsWasmBinary = plan.needsCombatServerBinary = true; // epic9's 2-account E2E starts a real lobby
     pureTests.add(PURE_TESTS.phase1Contract);
     pureTests.add(PURE_TESTS.fullMap);
     pureTests.add(PURE_TESTS.mobaControls);

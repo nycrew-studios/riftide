@@ -100,3 +100,72 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
   expect(promptBox && barBox, 'prompt and kit bar are laid out').toBeTruthy();
   expect(promptBox!.y + promptBox!.height, `prompt ${JSON.stringify(promptBox)} vs kit bar ${JSON.stringify(barBox)}`).toBeLessThanOrEqual(barBox!.y);
 });
+
+// #65: a downed squadmate is eliminated while the rival keeps hitting. The revive prompt and the revive banner must end with
+// the target, and the screen must not ask the hero to revive a player who is out.
+test('Gate 11b: the revive prompt and banner end when the downed squadmate is eliminated (#65)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console.error: ${m.text()}`);
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?map=citadel_grounds&trace=1');
+  await page.waitForFunction(() => Boolean((window as unknown as { __riftide?: { ready?: boolean } }).__riftide?.ready), undefined, {
+    timeout: 20_000,
+  });
+
+  const run = await page.evaluate(
+    ({ CMD_LIGHT }) => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.stepTicks(1);
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      const step = (n = 1) => {
+        for (let i = 0; i < n; i++) api.stepTicks(1);
+      };
+      const hero = api.getTelemetry().hero!;
+      const ally = abi.spawnPlayer('player', 1, hero.x + 1.2, hero.z, 180, true);
+      const rival = abi.spawnPlayer('player', 2, hero.x + 2.7, hero.z, 90, true);
+      step(1);
+      abi.setHp(ally, 1);
+      const alive = () => api.getTelemetry().players.find((p) => p.actorId === ally)?.alive ?? null;
+
+      // Knock the squadmate down with the rival's light attacks, as in Gate 11.
+      let downed = false;
+      for (let i = 0; i < 180 && !downed; i++) {
+        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 << CMD_LIGHT : 0 });
+        step(1);
+        downed = Boolean(abi.down(ally).down);
+      }
+
+      // Keep the rival on the downed squadmate until the squadmate is eliminated (bounded: 600 ticks).
+      let eliminatedAfter = -1;
+      for (let i = 0; i < 600 && eliminatedAfter < 0; i++) {
+        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 << CMD_LIGHT : 0 });
+        step(1);
+        if (alive() === false) eliminatedAfter = i + 1;
+      }
+      return { downed, eliminated: eliminatedAfter >= 0, eliminatedAfter, allyAlive: alive() };
+    },
+    { CMD_LIGHT }
+  );
+
+  // Let the HUD and the banner catch up with the state the sim reached.
+  await page.waitForTimeout(600);
+  // Both elements can be hidden after elimination. Read the current frame without waiting for them to appear.
+  const { prompt, banner } = await page.evaluate(() => ({
+    prompt: document.querySelector('.interact-prompt:not(.hidden)')?.textContent,
+    banner: document.querySelector('.raid-banner.show')?.textContent,
+  }));
+
+  expect(errors).toEqual([]);
+  expect(run.downed, 'the squadmate was knocked down').toBe(true);
+  expect(run.eliminated, `the squadmate was eliminated (alive: ${String(run.allyAlive)})`).toBe(true);
+  expect(prompt ?? '', 'no revive prompt for an eliminated squadmate').not.toMatch(/REVIVE/i);
+  expect(banner ?? '', 'no revive banner for an eliminated squadmate').not.toMatch(/REVIVE/i);
+});

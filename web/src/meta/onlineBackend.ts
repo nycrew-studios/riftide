@@ -272,12 +272,6 @@ export class HybridMetaBackend implements MetaBackend {
       if (typeof raw[rk] === 'number') rep[m.id] = raw[rk] as number;
     }
 
-    const rawBar = Array.isArray(raw.skill_bar) ? (raw.skill_bar as string[]) : base.skillBar;
-    const skillBar: [string, string, string] = [
-      String(rawBar[0] ?? ''),
-      String(rawBar[1] ?? ''),
-      String(rawBar[2] ?? ''),
-    ];
     const verifiedRaider =
       this.authVerifiedOverride ??
       (raw.verified_raider === 0 || raw.verified_raider === false ? false : Boolean(raw.verified_raider ?? base.verifiedRaider));
@@ -290,9 +284,6 @@ export class HybridMetaBackend implements MetaBackend {
       gold: typeof raw.gold === 'number' ? raw.gold : base.gold,
       xp,
       level,
-      skillPoints: typeof raw.skill_points === 'number' ? raw.skill_points : base.skillPoints,
-      skills: Array.isArray(raw.skills) ? (raw.skills as string[]) : base.skills,
-      skillBar,
       worn: activeWorn,
       bag,
       stash,
@@ -588,40 +579,6 @@ export class HybridMetaBackend implements MetaBackend {
   dispatchScoutMission(durationHours: 2 | 8): MetaActionResult { return this.local.dispatchScoutMission(durationHours); }
   claimScoutMission(): MetaActionResult { return this.local.claimScoutMission(); }
   setVerifiedRaider(verified: boolean): void { this.authVerifiedOverride = verified; this.local.setVerifiedRaider(verified); }
-
-  learnSkill(nodeId: string): MetaActionResult {
-    if (this.isOnlineConnected()) {
-      return { ok: this.online!.sendSkill(nodeId, true) };
-    }
-    return this.local.learnSkill(nodeId);
-  }
-
-  unlearnSkill(nodeId: string): MetaActionResult {
-    if (this.isOnlineConnected()) {
-      return { ok: this.online!.sendSkill(nodeId, false) };
-    }
-    return this.local.unlearnSkill(nodeId);
-  }
-
-  resetSkills(): MetaActionResult {
-    if (this.isOnlineConnected()) {
-      const snap = this.getSnapshot();
-      for (let i = snap.save.skills.length - 1; i >= 0; i--) {
-        this.online!.sendSkill(snap.save.skills[i], false);
-      }
-      return { ok: true, message: 'Requested skill reset.' };
-    }
-    return this.local.resetSkills();
-  }
-
-  bindSkillBar(slotIndex: 0 | 1 | 2, nodeId: string): MetaActionResult {
-    if (this.isOnlineConnected()) {
-      const cur = [...this.getSnapshot().save.skillBar];
-      cur[slotIndex] = nodeId;
-      return { ok: this.online!.sendSkillBar([cur[0], cur[1], cur[2], '', '']) };
-    }
-    return this.local.bindSkillBar(slotIndex, nodeId);
-  }
 
   buyFromMerchant(vendorId: string, itemId: string): MetaActionResult {
     if (this.isOnlineConnected()) {

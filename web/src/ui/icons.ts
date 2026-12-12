@@ -157,14 +157,6 @@ export const UI_ICONS = {
       'rf-ico rf-ico-weight',
       size
     ),
-  skillActive: (size = 13) =>
-    svg(`<polygon points="12,2.5 14.8,8.7 21.5,9.4 16.4,13.9 17.9,20.5 12,17 6.1,20.5 7.6,13.9 2.5,9.4 9.2,8.7" fill="currentColor" fill-opacity="0.3"/>`, 'rf-ico', size),
-  skillUpgrade: (size = 13) =>
-    svg(`<polygon points="12,3 21,12 12,21 3,12" fill="currentColor" fill-opacity="0.25"/>`, 'rf-ico', size),
-  skillPassive: (size = 13) =>
-    svg(`<circle cx="12" cy="12" r="6.5" fill="currentColor" fill-opacity="0.22"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>`, 'rf-ico', size),
-  skillUltimate: (size = 13) =>
-    svg(`<path d="M4 17l2-9 6 4 6-4 2 9H4z" fill="currentColor" fill-opacity="0.28"/><path d="M4 20h16"/>`, 'rf-ico', size),
 };
 
 export function classEmblemSvg(classId: ServerClassId, size = 28): string {

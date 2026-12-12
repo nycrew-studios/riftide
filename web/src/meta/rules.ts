@@ -7,7 +7,6 @@ import {
 } from '../shared/phase1Contract';
 import {
   WORN_SLOT_ORDER,
-  type ClassSkillTreeDef,
   type ContractDef,
   type GearStatsSummary,
   type HideoutStationId,
@@ -18,9 +17,6 @@ import {
   type MetaSaveState,
   type ProgressionRulesDef,
   type ServerClassId,
-  type SkillCounterDef,
-  type SkillModDef,
-  type SkillRulesDef,
   type TradePostTierDef,
   type WornSlotName,
 } from './types';
@@ -390,135 +386,6 @@ export function computeMarketFee(
   const excess = refTotal > 0 ? Math.max(0, total - refTotal) : 0;
   const overFee = Math.floor((excess * catalog.market.overpriceFeePermille) / 1000);
   return baseFee + overFee;
-}
-
-export function spentPointsInTree(tree: ClassSkillTreeDef, learned: Set<string>, subTreeId: string, nodePoints: number): number {
-  let pts = 0;
-  for (const n of tree.nodes) {
-    if (n.tree === subTreeId && n.type !== 'ultimate' && learned.has(n.id)) pts += nodePoints;
-  }
-  return pts;
-}
-
-export function canLearnNode(
-  catalog: MetaCatalog,
-  save: MetaSaveState,
-  nodeId: string
-): { ok: boolean; reason?: string } {
-  const tree = catalog.skillTrees[save.classId];
-  const node = tree?.nodes.find((n) => n.id === nodeId);
-  if (!tree || !node) return { ok: false, reason: 'Skill node not found for your class.' };
-  const learned = new Set(save.skills);
-  if (learned.has(nodeId)) return { ok: false, reason: 'Already learned.' };
-  if (save.skillPoints < catalog.skillRules.nodePoints) {
-    return { ok: false, reason: `Need ${catalog.skillRules.nodePoints} skill point.` };
-  }
-  if (node.row > 0) {
-    const hasPrevRow = tree.nodes.some(
-      (n) => n.tree === node.tree && n.row === node.row - 1 && learned.has(n.id)
-    );
-    if (!hasPrevRow) return { ok: false, reason: `Learn a Row ${node.row} node in this tree first.` };
-  }
-  if (node.type === 'upgrade' && node.parent && !learned.has(node.parent)) {
-    const parentName = tree.nodes.find((n) => n.id === node.parent)?.name ?? node.parent;
-    return { ok: false, reason: `Requires ${parentName}.` };
-  }
-  if (node.type === 'ultimate') {
-    const spent = spentPointsInTree(tree, learned, node.tree, catalog.skillRules.nodePoints);
-    if (spent < catalog.skillRules.ultimateGatePoints) {
-      return {
-        ok: false,
-        reason: `Requires ${catalog.skillRules.ultimateGatePoints} pts in this tree (${spent}/${catalog.skillRules.ultimateGatePoints}).`,
-      };
-    }
-  }
-  return { ok: true };
-}
-
-export function canUnlearnNode(
-  catalog: MetaCatalog,
-  save: MetaSaveState,
-  nodeId: string
-): { ok: boolean; reason?: string } {
-  const tree = catalog.skillTrees[save.classId];
-  const node = tree?.nodes.find((n) => n.id === nodeId);
-  if (!tree || !node) return { ok: false, reason: 'Node not found.' };
-  const learned = new Set(save.skills);
-  if (!learned.has(nodeId)) return { ok: false, reason: 'Not learned.' };
-
-  const after = new Set(learned);
-  after.delete(nodeId);
-
-  for (const other of tree.nodes) {
-    if (!after.has(other.id)) continue;
-    if (other.type === 'upgrade' && other.parent === nodeId) {
-      return { ok: false, reason: `Unlearn ${other.name} first.` };
-    }
-    if (other.tree === node.tree && other.row > 0) {
-      const hasPrev = tree.nodes.some(
-        (n) => n.tree === other.tree && n.row === other.row - 1 && after.has(n.id)
-      );
-      if (!hasPrev) return { ok: false, reason: `Required for Row ${other.row + 1} (${other.name}).` };
-    }
-    if (other.tree === node.tree && other.type === 'ultimate') {
-      const spent = spentPointsInTree(tree, after, other.tree, catalog.skillRules.nodePoints);
-      if (spent < catalog.skillRules.ultimateGatePoints) {
-        return { ok: false, reason: `Unlearn ultimate ${other.name} first.` };
-      }
-    }
-  }
-  return { ok: true };
-}
-
-export function formatSkillMod(
-  mod: SkillModDef,
-  rules: SkillRulesDef,
-  counters: SkillCounterDef[],
-  parentName?: string
-): string {
-  const phrases = rules.phrases;
-  const tpl = phrases[`effect.${mod.effect}`] ?? mod.effect.replace(/_/g, ' ');
-  const val = mod.value ?? 0;
-  const sign = val >= 0 ? '+' : '';
-  const pct = Math.round(Math.abs(val) / 10);
-  const counterDef = counters.find((c) => c.id === mod.counter);
-  const counterLabel = (mod.counter ?? '').replace(/_/g, ' ');
-  const durS = ((mod.duration_ticks ?? counterDef?.duration_ticks ?? 0) / 60).toFixed(1).replace(/\.0$/, '');
-
-  let statusText = '';
-  if (mod.status) {
-    const stTpl = phrases[`status.${mod.status}`] ?? mod.status;
-    statusText = stTpl.replace('{pct}', String(pct)).replace('{duration}', durS);
-  }
-
-  let line = tpl
-    .replace('{sign}', sign)
-    .replace('{pct}', String(val < 0 && !tpl.includes('{sign}') ? pct : val >= 0 ? pct : -pct))
-    .replace('{value}', String(mod.reaction ? phrases[`reaction.${mod.reaction}`] ?? mod.reaction : val))
-    .replace('{s}', (val / 60).toFixed(1).replace(/\.0$/, ''))
-    .replace('{m}', (val / 1000).toFixed(1))
-    .replace('{counter}', counterLabel)
-    .replace('{cap}', String(counterDef?.cap ?? 1))
-    .replace('{duration}', durS)
-    .replace('{status}', statusText);
-
-  if (mod.on && phrases[`on.${mod.on}`]) line += ` ${phrases[`on.${mod.on}`]}`;
-  if (mod.moves === 'parent' && parentName) line += ` with ${parentName}`;
-  if (mod.when && mod.when.length > 0) {
-    for (const w of mod.when) {
-      const wt = phrases[`if.${w.if}`];
-      if (!wt) continue;
-      const wVal = typeof w.value === 'number' ? w.value : 0;
-      const cond = wt
-        .replace('{pct}', String(Math.round(wVal / 10)))
-        .replace('{value}', String(w.value ?? ''))
-        .replace('{m}', (wVal / 1000).toFixed(1))
-        .replace('{s}', (wVal / 60).toFixed(1))
-        .replace('{counter}', (w.counter ?? '').replace(/_/g, ' '));
-      line += ` ${cond}`;
-    }
-  }
-  return line.replace(/\s+/g, ' ').trim();
 }
 
 function hashStr(s: string): number {

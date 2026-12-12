@@ -39,7 +39,7 @@ export const CLASS_META: Record<
     starterShield: '',
     starterHead: 'iron_barbute',
     starterBody: 'wardens_brigandine',
-    skills: { q: 'Leaping Strike', e: 'Sovereign Slam', r: 'Whirling Blade' },
+    skills: { q: 'Leaping Strike', e: 'Sovereign Judgement', r: 'Whirling Blade' },
   },
   z_archer: {
     id: 'z_archer',
@@ -67,7 +67,7 @@ export const CLASS_META: Record<
     starterShield: '',
     starterHead: 'wizard_headpiece',
     starterBody: 'wizard_robes',
-    skills: { q: 'Starfall', e: 'Astral Step', r: 'Sanctuary Nova' },
+    skills: { q: 'Starfall Cataclysm', e: 'Astral Step', r: 'Sanctuary Nova' },
   },
 };
 

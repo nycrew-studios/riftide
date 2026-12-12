@@ -19,7 +19,7 @@ import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
 import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
-import { DeployVeil } from './deployVeil';
+import { DeployVeil, allyEntries } from './deployVeil';
 import { mapArtUrl } from './art';
 import type { HeroModelPack } from '../actors/gltfActors';
 import type { MapId } from '../world/mapSwitcher';
@@ -34,6 +34,7 @@ import { HudSquad } from './hud/squad';
 import { HudStats } from './hud/stats';
 import { HudFeed, derivePrompt, showsBoss } from './hud/feed';
 import { KitBar } from './hud/kitBar';
+import { kitSkillNames } from './hud/kitModel';
 import { RaidActions } from './hud/raidActions';
 import { renderLegacyOutcome } from './hud/legacyOutcome';
 import type { ActionTuning } from './hud/actionModel';
@@ -96,6 +97,8 @@ export interface HudState {
   botConfig?: BotRaidConfig;
   players?: PlayerRosterEntry[];
   hero: ActorSnapshot | null;
+  /** The local player's actor id, kept while the hero is downed, eliminated or spectating (#65). */
+  localActorId?: number;
   heroTeam?: number;
   roomName: string;
   kills: number;
@@ -404,7 +407,7 @@ export class RaidHud {
     this.lastClassId = s.classId;
     const mapName = MAP_DEFS.find((m) => m.id === s.mapId)?.name ?? s.roomName;
     const heroTeam = s.heroTeam ?? 1;
-    const heroId = s.hero?.id ?? -1;
+    const heroId = s.localActorId !== undefined && s.localActorId >= 0 ? s.localActorId : (s.hero?.id ?? -1);
     const players = s.players ?? [];
     const lobby = s.onlineLobby ?? null;
     this.deploy.update({
@@ -479,7 +482,7 @@ export class RaidHud {
     });
 
     // Allied squadmates + the rival raiders alive counter (offline bots and online human squadmates alike)
-    const allies = players.filter((p) => p.team === heroTeam && p.actorId !== heroId);
+    const allies = allyEntries(players, heroId, heroTeam);
     const rivals = players.filter((p) => p.team !== heroTeam);
     this.squad.render(allies);
     this.squad.renderNet(s.netStatus);
@@ -505,28 +508,11 @@ export class RaidHud {
     this.feed.renderSpectator(spectating, s.spectateTarget);
     this.feed.renderBoss(showsBoss(s.bossAlive, s.roomName), s.roomName, s.bossHp, s.bossMaxHp);
 
-    // Kit bar: skill names follow the bound Skill Tree actives when set in the Meta Hub
-    let nameQ = meta.skills.q;
-    let nameE = meta.skills.e;
-    let nameR = meta.skills.r;
-    let boundBar: readonly string[] = ['', '', ''];
-    if (this.metaBackend) {
-      const snap = this.metaBackend.getSnapshot();
-      const srvCls = playerClassToServer(s.classId);
-      if (snap.save.classId === srvCls) {
-        const tree = this.metaBackend.catalog.skillTrees[srvCls];
-        const nameOf = (id: string, fallback: string) => (id && tree.nodes.find((n) => n.id === id)?.name) || fallback;
-        boundBar = snap.save.skillBar;
-        nameQ = nameOf(boundBar[0], nameQ);
-        nameE = nameOf(boundBar[1], nameE);
-        nameR = nameOf(boundBar[2], nameR);
-      }
-    }
+    // Kit bar: the Q, E and R names and icons are the class's fixed moves (GDD §3.2). A saved skill bar does not change them (#64).
     this.kit.setControls(scheme);
     this.kit.render({
       classId: s.classId,
-      names: { light: meta.weaponLabel, heavy: meta.heavyLabel, mobility: 'Dodge', q: nameQ, e: nameE, r: nameR },
-      boundArt: boundBar,
+      names: { light: meta.weaponLabel, heavy: meta.heavyLabel, mobility: 'Dodge', ...kitSkillNames(s.classId) },
       cooldowns: s.cooldowns,
       charge: heavyCharge(rs),
     });
@@ -550,8 +536,11 @@ export class RaidHud {
 
     // Banner, and the interact / channel prompt (an active revive or seam channel overrides the plain prompt)
     this.feed.renderBanner(s.bannerText);
-    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, s.hero?.id ?? -1);
+    // #65: a downed, eliminated or spectating player gets no action instruction (prompt or hint).
+    const canAct = Boolean(s.hero) && !rs?.heroDowned && !spectating;
+    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, heroId, canAct);
     this.feed.renderPrompt(prompt, isDowned || spectating);
+    this.hintEl.classList.toggle('is-off', s.phase === 'playing' && !canAct);
 
     // Loot / Bag / Pile / Body drawer
     this.lootDrawer.setClassId(s.classId);

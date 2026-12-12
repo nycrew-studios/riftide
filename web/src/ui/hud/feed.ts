@@ -31,8 +31,23 @@ export function promptSeam(hero: Pick<ActorSnapshot, 'x' | 'z'> | null, seams: r
 }
 
 /**
+ * The name of the player the hero is reviving, or null. Only a player who is still down and alive counts: a target that
+ * died, recovered or left the roster ends the revive instruction at once (#65).
+ */
+export function reviveTargetName(
+  rs: Pick<RaidStatusInfo, 'heroRevivingSlot'> | null | undefined,
+  players: PlayerRosterEntry[] | undefined,
+): string | null {
+  if (!rs || rs.heroRevivingSlot < 0) return null;
+  const target = players?.find((p) => p.playerSlot === rs.heroRevivingSlot);
+  if (!target || !target.alive || !target.downed) return null;
+  return target.name;
+}
+
+/**
  * The text of the interact prompt, or null. The prompt keeps only the verb (SPEC-0017 §3.1): no percentage and no seconds.
  * Progress and time of a revive, a tear charge or a channel live in the action bar, so those return the plain verb or nothing.
+ * `canAct` is false while the hero is downed, eliminated or spectating: then no action is named at all (#65).
  */
 export function derivePrompt(
   base: string | null,
@@ -40,14 +55,14 @@ export function derivePrompt(
   seams: SeamInfo[],
   players: PlayerRosterEntry[] | undefined,
   heroId = -1,
+  canAct = true,
 ): string | null {
+  if (!canAct) return null;
   // Only the hero's own channel takes the prompt's place; another player's channel leaves the hero's prompt up.
   const channeling = seams.find((sm) => sm.state === SEAM_STATE.CHANNELING && sm.channeler === heroId);
   const open = seams.find((sm) => sm.state === SEAM_STATE.OPEN);
-  if (rs && rs.heroRevivingSlot >= 0) {
-    const name = players?.find((p) => p.playerSlot === rs.heroRevivingSlot)?.name ?? 'DOWNED PLAYER';
-    return `HOLD F · REVIVE ${name.toUpperCase()}`;
-  }
+  const revivingName = reviveTargetName(rs, players);
+  if (revivingName !== null) return `HOLD F · REVIVE ${revivingName.toUpperCase()}`;
   if (rs && (rs.heroExecutingSlot ?? -1) >= 0) {
     // SPEC-0001 AC-7: the hero's finisher on a downed rival.
     const rival = players?.find((p) => p.playerSlot === rs.heroExecutingSlot)?.name ?? 'DOWNED RIVAL';

@@ -514,7 +514,7 @@ describe('Extracted / Fallen settlement (phase 7)', () => {
   const catalog = parseMetaCatalog(fs.readFileSync(path.resolve(here, '../public/poses-bundle.json'), 'utf8'));
   const report: RaidSettlementReport = {
     outcome: 'extracted', mapId: 'sunken_vault', classId: 'sword', elapsedSec: 822, kills: 3, playerKills: 0, damageDealt: 100,
-    xpEarned: 620, xpBefore: 0, xpAfter: 620, levelBefore: 1, levelAfter: 2, skillPointsGained: 1,
+    xpEarned: 620, xpBefore: 0, xpAfter: 620, levelBefore: 1, levelAfter: 2,
     keptItems: [{ id: 'arming_sword', count: 1, fir: true }], safePocketItems: [{ id: 'healing_potion', count: 2 }],
     lostItems: [{ id: 'marrow_shard', count: 1 }], goldValueKept: 1350, durabilityWorn: false,
     contractUpdates: [{ title: 'Clear the vault', before: 1, after: 2, target: 3, completedNow: false }],

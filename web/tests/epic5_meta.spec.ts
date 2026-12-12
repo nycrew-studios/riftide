@@ -5,7 +5,6 @@ import {
   computeMarketFee,
   computeRepairCost,
   computeScrapGold,
-  formatSkillMod,
   parseMetaCatalog,
 } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
@@ -30,7 +29,7 @@ function loadCatalog() {
 }
 
 describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settlement', () => {
-  it('parses canonical poses-bundle.json into MetaCatalog with items, merchants, contracts, stash, market, and 3 skill trees', () => {
+  it('parses canonical poses-bundle.json into MetaCatalog with items, merchants, contracts, stash, market, and the class roster', () => {
     const cat = loadCatalog();
     expect(cat.items.size).toBeGreaterThan(80);
     expect(cat.merchants.length).toBe(4);
@@ -43,9 +42,6 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(cat.market.requireVerifiedRaider).toBe(true);
     expect(cat.market.tradePostTiers?.map((t) => t.listingSlots)).toEqual([2, 5, 10]);
     expect(cat.market.tradePostTiers?.map((t) => t.taxBps)).toEqual([1500, 1000, 600]);
-    expect(cat.skillTrees.sword.nodes.length).toBeGreaterThan(10);
-    expect(cat.skillTrees.archer.nodes.length).toBeGreaterThan(10);
-    expect(cat.skillTrees.wizard.nodes.length).toBeGreaterThan(10);
     // Shields must be excluded from merchant stock per Riftide no-block decision
     const garran = cat.merchantById.get('garran_flint')!;
     expect(garran.stock.includes('foundry_shield')).toBe(false);
@@ -147,46 +143,6 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(reloaded.getSnapshot().stashCapacity).toBe(300);
   });
 
-  it('5C: enforces skill tree row/parent gates, learns/unlearns nodes, formats mod phrases, and binds Q/E/R bar', () => {
-    const cat = loadCatalog();
-    const backend = new LocalMetaBackend(cat, createMemoryStorage());
-
-    const swTree = cat.skillTrees.sword;
-    const row0 = swTree.nodes.find((n) => n.row === 0 && n.type === 'active')!;
-    const upgradeOfRow0 = swTree.nodes.find((n) => n.type === 'upgrade' && n.parent === row0.id)!;
-    const ultimate = swTree.nodes.find((n) => n.type === 'ultimate')!;
-
-    // Ultimate is locked until 10 points spent in tree
-    expect(backend.learnSkill(ultimate.id).ok).toBe(false);
-
-    // Learn upgrade of row0 (row0 is already learned at start)
-    const learnUp = backend.learnSkill(upgradeOfRow0.id);
-    expect(learnUp.ok).toBe(true);
-    expect(backend.getSnapshot().save.skills).toContain(upgradeOfRow0.id);
-
-    // Cannot unlearn parent while child upgrade is learned
-    expect(backend.unlearnSkill(row0.id).ok).toBe(false);
-    expect(backend.unlearnSkill(upgradeOfRow0.id).ok).toBe(true);
-
-    // Bind active skill to E slot
-    const bindRes = backend.bindSkillBar(1, row0.id);
-    expect(bindRes.ok).toBe(true);
-    expect(backend.getSnapshot().save.skillBar[1]).toBe(row0.id);
-
-    // Format mod phrase cleanly
-    if (upgradeOfRow0.mods.length > 0) {
-      const txt = formatSkillMod(upgradeOfRow0.mods[0], cat.skillRules, swTree.counters, row0.name);
-      expect(txt.length).toBeGreaterThan(4);
-    }
-
-    // Switching hero to Ranger keeps Swordmaster mannequin intact & equips Ranger Charter bow
-    const swClass = backend.setClass('archer');
-    expect(swClass.ok).toBe(true);
-    expect(backend.getSnapshot().save.classId).toBe('archer');
-    expect(backend.getSnapshot().save.worn.weapon?.id).toBe('delvers_shortbow');
-    expect((backend.getSnapshot().save.worn as Record<string, unknown>).shield).toBeUndefined();
-  });
-
   it('5D: supports Merchant Buy, Sell, Repair, Barter & Contracts Reroll/Progress/Claim', () => {
     const cat = loadCatalog();
     const backend = new LocalMetaBackend(cat, createMemoryStorage());
@@ -281,7 +237,6 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     });
     expect(repOk.xpEarned).toBeGreaterThan(100);
     expect(repOk.levelAfter).toBeGreaterThanOrEqual(2);
-    expect(repOk.skillPointsGained).toBeGreaterThanOrEqual(1);
     expect(repOk.durabilityWorn).toBe(false);
     expect(backend.getSnapshot().save.worn.body?.dur).toEqual([4, 4]);
 
@@ -343,7 +298,6 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
         lastResultSummary: '',
         saveRev: 0,
         saveJson: null,
-        skillsJson: null,
         marketJson: null,
         raidPort: 0,
         raidTicket: '',
@@ -370,7 +324,6 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
         gold: 4250,
         level: 12,
         xp: 2000,
-        skill_points: 5,
         class: 'wizard',
         stash_upgrades: 1,
         kit: { worn: { weapon: { id: 'wizard_staff', count: 1 } }, bag: [] },
@@ -391,5 +344,29 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     // Account op routes to OnlineClient instead of mutating local save
     hybrid.buyFromMerchant('seren_vey', 'amethyst_rod');
     expect(sentOps).toEqual([{ op: 'buy', args: { vendor: 'seren_vey', id: 'amethyst_rod' } }]);
+  });
+});
+
+describe('no skill points and no skill tree in the client', () => {
+  it('the catalog has no skill rules, skill trees or points per level', () => {
+    const cat = loadCatalog() as unknown as Record<string, unknown>;
+    expect(cat.skillTrees).toBeUndefined();
+    expect(cat.skillRules).toBeUndefined();
+    expect((cat.progression as Record<string, unknown>).pointsPerLevel).toBeUndefined();
+  });
+
+  it('the save has no skill points, learned nodes or skill bar', () => {
+    const backend = new LocalMetaBackend(loadCatalog(), createMemoryStorage());
+    const save = backend.getSnapshot().save as unknown as Record<string, unknown>;
+    expect(save.skillPoints).toBeUndefined();
+    expect(save.skills).toBeUndefined();
+    expect(save.skillBar).toBeUndefined();
+  });
+
+  it('the backend has no learn, unlearn, reset or bind skill methods', () => {
+    const backend = new LocalMetaBackend(loadCatalog(), createMemoryStorage()) as unknown as Record<string, unknown>;
+    for (const name of ['learnSkill', 'unlearnSkill', 'resetSkills', 'bindSkillBar']) {
+      expect(backend[name], name).toBeUndefined();
+    }
   });
 });

@@ -37,7 +37,6 @@ export interface OnlineLobbyState {
   lastResultSummary: string;
   saveRev: number;
   saveJson: Record<string, unknown> | null;
-  skillsJson: Record<string, unknown> | null;
   marketJson: Record<string, unknown> | null;
   raidPort: number;
   raidTicket: string;
@@ -225,7 +224,6 @@ export class OnlineClient {
     lastResultSummary: '',
     saveRev: 0,
     saveJson: null,
-    skillsJson: null,
     marketJson: null,
     raidPort: 0,
     raidTicket: '',
@@ -477,15 +475,6 @@ export class OnlineClient {
         this.emit();
         break;
       }
-      case 'skills': {
-        try {
-          this.state.skillsJson = JSON.parse(String(msg.text ?? '{}')) as Record<string, unknown>;
-        } catch {
-          // ignore malformed skills preview
-        }
-        this.emit();
-        break;
-      }
       case 'market': {
         try {
           this.state.marketJson = JSON.parse(String(msg.text ?? '{}')) as Record<string, unknown>;
@@ -550,14 +539,6 @@ export class OnlineClient {
       op,
       args,
     });
-  }
-
-  sendSkill(nodeId: string, learn: boolean): boolean {
-    return this.sendLobbyRequest({ type: 'skill', name: nodeId, text: learn ? 'learn' : 'unlearn' });
-  }
-
-  sendSkillBar(slots: string[]): boolean {
-    return this.sendLobbyRequest({ type: 'skill_bar', text: slots.join(',') });
   }
 
   sendFriendRequest(name: string): boolean {

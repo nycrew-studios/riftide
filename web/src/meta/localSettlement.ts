@@ -101,11 +101,9 @@ export function applyLocalSettlement(
 
   const xpAfter = xpBefore + xpEarned;
   const levelAfter = levelFromXp(xpAfter, prog);
-  const skillPointsGained = Math.max(0, (levelAfter - levelBefore) * prog.pointsPerLevel);
   if (state.save.classId === serverClass) {
     state.save.xp = xpAfter;
     state.save.level = levelAfter;
-    state.save.skillPoints += skillPointsGained;
   }
   if (state.save.classes?.[serverClass]) {
     const prevMastery = state.save.classes[serverClass].masteryXp ?? 0;
@@ -257,7 +255,6 @@ export function applyLocalSettlement(
     xpAfter,
     levelBefore,
     levelAfter,
-    skillPointsGained,
     keptItems,
     safePocketItems,
     lostItems,

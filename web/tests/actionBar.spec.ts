@@ -272,7 +272,7 @@ describe('SPEC-0017 AC-7: an interrupted revive holds, names the cause and leave
 });
 
 describe('SPEC-0017 AC-9: the interact prompt keeps only the verb', () => {
-  const players = [{ playerSlot: 1, name: 'Sera' }] as PlayerRosterEntry[];
+  const players = [{ playerSlot: 1, name: 'Sera', alive: true, downed: true }] as PlayerRosterEntry[];
   const channel = { index: 0, state: SEAM_STATE.CHANNELING, channelProgress: 0.6, twoStage: true, channeler: 1 } as SeamInfo;
 
   // "No progress digits": no `%` and no seconds ("3 s", "2.5 s"); a name with a digit is not progress.
@@ -425,5 +425,39 @@ describe('SPEC-0017 pinned refusal toasts', () => {
   it('REFUSAL_MS is 1800 ms with a 200 ms fade (SPEC-0017 §4)', () => {
     expect(REFUSAL_MS).toBe(1800);
     expect(REFUSAL_FADE_MS).toBe(200);
+  });
+});
+
+describe('#65: no stale or invalid instruction (revive target, downed, eliminated, spectating)', () => {
+  const sera = (over: Partial<PlayerRosterEntry> = {}) =>
+    ({ playerSlot: 1, actorId: 2, name: 'Sera', team: 1, alive: true, downed: true, ...over }) as PlayerRosterEntry;
+
+  it('a revive instruction ends when its target dies (the roster says Fallen)', () => {
+    const dead = sera({ alive: false, downed: false });
+    expect(derivePrompt(null, raid({ heroRevivingSlot: 1, heroRevivingProgress: 0.43 }), [], [dead])).toBeNull();
+  });
+
+  it('a revive instruction ends when its target recovers', () => {
+    expect(derivePrompt(null, raid({ heroRevivingSlot: 1 }), [], [sera({ alive: true, downed: false })])).toBeNull();
+  });
+
+  it('a revive instruction ends when its target has left the roster', () => {
+    expect(derivePrompt(null, raid({ heroRevivingSlot: 1 }), [], [])).toBeNull();
+  });
+
+  it('a living, still downed target keeps the revive instruction', () => {
+    expect(derivePrompt(null, raid({ heroRevivingSlot: 1 }), [], [sera()])).toBe('HOLD F · REVIVE SERA');
+  });
+
+  it('names no action while the hero is downed, eliminated or spectating', () => {
+    const roster = [sera()];
+    expect(derivePrompt('[F] Search Orin', raid(), [], roster, 9, false), 'loot while out').toBeNull();
+    expect(derivePrompt('[F] Loot Floor Pile', raid(), [], roster, 9, false), 'pile while out').toBeNull();
+    expect(derivePrompt(null, raid({ heroRevivingSlot: 1 }), [], roster, 9, false), 'revive while out').toBeNull();
+    expect(derivePrompt('[F] Extract', raid(), [], roster, 9, false), 'extract while out').toBeNull();
+  });
+
+  it('keeps the action instruction for a living hero that can act', () => {
+    expect(derivePrompt('[F] Search Orin', raid(), [], [])).toBe('[F] Search Orin');
   });
 });

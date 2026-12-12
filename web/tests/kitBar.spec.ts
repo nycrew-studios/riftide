@@ -33,6 +33,9 @@ import {
 import { pauseKeyRows } from '../src/ui/hud/pauseScreen';
 import { squadState } from '../src/ui/hud/squad';
 import { stickVector } from '../src/ui/hud/touch';
+import { slotSkillArtId } from '../src/ui/art';
+import { kitSkillNames } from '../src/ui/hud/kitModel';
+import type { PlayerClassId } from '../src/sim/types';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => fs.readFileSync(path.resolve(here, rel), 'utf8');
@@ -204,7 +207,6 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     kit.render({
       classId: 'player',
       names: { light: 'Sunder Strike', q: 'Rift Slam' },
-      boundArt: ['', '', ''],
       cooldowns: { q: 120, e: 0, r: 0 },
       charge: heavyCharge(null),
     });
@@ -222,7 +224,6 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     kit.render({
       classId: 'player',
       names: { light: 'Sunder Strike' },
-      boundArt: ['', '', ''],
       cooldowns: { q: 0, e: 0, r: 0 },
       charge: heavyCharge(null),
     });
@@ -367,7 +368,7 @@ describe('HUD split: pure models', () => {
   const rs = (over: Partial<RaidStatusInfo>) => over as RaidStatusInfo;
 
   it('derives the prompt from a revive channel', () => {
-    const players = [{ playerSlot: 2, name: 'Mira' }] as PlayerRosterEntry[];
+    const players = [{ playerSlot: 2, name: 'Mira', alive: true, downed: true }] as PlayerRosterEntry[];
     expect(derivePrompt(null, rs({ heroRevivingSlot: 2, heroRevivingProgress: 0.5 }), [], players)).toBe(
       'HOLD F · REVIVE MIRA'
     );
@@ -446,5 +447,60 @@ describe('SPEC-0013 AC-3: a refused belt press shakes slot 0 and pins its toast,
     expect(belt.tileEl(1)?.classList.contains('is-refused') ?? false).toBe(false);
     expect(showBanner).not.toHaveBeenCalled();
     resetBeltUse();
+  });
+});
+
+describe('#64: the Q, E and R names and icons are the fixed moves of each class', () => {
+  // The fixed move of each slot comes from poses/actors.json (SKILL_Q / SKILL_E / SKILL_R). The skill node that owns that move
+  // in poses/skills/*.json gives the name and the icon id. The HUD must show exactly that node.
+  const POSES = path.resolve(here, '../../poses');
+  const actors = JSON.parse(fs.readFileSync(path.join(POSES, 'actors.json'), 'utf8')) as {
+    kinds: Record<string, { commands: Record<string, { moves?: string[] }> }>;
+  };
+  const SKILL_FILE: Record<PlayerClassId, string> = { player: 'swordmaster.json', z_archer: 'archer.json', wizard: 'wizard.json' };
+  const SLOT_COMMAND = { q: 'SKILL_Q', e: 'SKILL_E', r: 'SKILL_R' } as const;
+  const skillNodes = (classId: PlayerClassId) =>
+    (JSON.parse(fs.readFileSync(path.join(POSES, 'skills', SKILL_FILE[classId]), 'utf8')) as {
+      nodes: { id: string; name: string; type: string; move?: string }[];
+    }).nodes;
+
+  for (const classId of ['player', 'z_archer', 'wizard'] as const) {
+    for (const slot of ['q', 'e', 'r'] as const) {
+      it(`${classId} ${slot}: name and icon match the fixed move ${SLOT_COMMAND[slot]}`, () => {
+        const move = actors.kinds[classId].commands[SLOT_COMMAND[slot]].moves?.[0];
+        expect(move, `${classId} ${SLOT_COMMAND[slot]} has a move`).toBeTruthy();
+        const owners = skillNodes(classId).filter((n) => n.type === 'active' && n.move === move);
+        expect(owners, `one active node owns ${move}`).toHaveLength(1);
+        expect(kitSkillNames(classId)[slot]).toBe(owners[0].name);
+        expect(slotSkillArtId(classId, slot)).toBe(owners[0].id);
+      });
+    }
+  }
+
+  it('shows the Swordmaster E as Sovereign Judgement and the Mage Q as Starfall Cataclysm', () => {
+    expect(kitSkillNames('player').e).toBe('Sovereign Judgement');
+    expect(kitSkillNames('wizard').q).toBe('Starfall Cataclysm');
+  });
+
+  it('names the Q, E and R of every class differently, so no class keeps another class name', () => {
+    const all = (['player', 'z_archer', 'wizard'] as const).flatMap((c) => Object.values(kitSkillNames(c)));
+    expect(new Set(all).size).toBe(9);
+  });
+
+  it('reads no saved skill bar: an old bar with retired actives changes nothing (the HUD source has no skillBar)', () => {
+    expect(read('../src/ui/hud.ts')).not.toMatch(/skillBar|boundArt|boundSkill/);
+    expect(read('../src/ui/hud/kitBar.ts')).not.toMatch(/boundArt/);
+  });
+
+  it('the plate tooltip and the screen-reader label show the fixed name after a class change', () => {
+    const kit = new KitBar(stubInput());
+    const cool = { q: 0, e: 0, r: 0 };
+    const charge = { show: false, fraction: 0, level: 0, max: false };
+    kit.render({ classId: 'wizard', names: kitSkillNames('wizard'), cooldowns: cool, charge });
+    expect(kit.skillName('r')).toBe('Sanctuary Nova');
+    expect(kit.element.querySelector('[data-ability="r"]')!.getAttribute('aria-label')).toMatch(/^Ultimate: Sanctuary Nova, (R, )?ready$/);
+    kit.render({ classId: 'player', names: kitSkillNames('player'), cooldowns: cool, charge });
+    expect(kit.skillName('e')).toBe('Sovereign Judgement');
+    expect(kit.skillName('r')).toBe('Whirling Blade');
   });
 });

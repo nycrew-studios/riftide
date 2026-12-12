@@ -1,8 +1,10 @@
 import {
   ACTOR_STRIDE,
   EVENT_STRIDE,
+  HIT_SOURCES,
   GADGET_STRIDE,
   HAZARD_STRIDE,
+  NOVA_STRIDE,
   PROJ_STRIDE,
   RAID_OP,
   RAID_PLACE,
@@ -21,10 +23,12 @@ import {
   type NetOutboundFrame,
   type NetRaidStatus,
   type NetTeamPing,
+  type NovaCircle,
   type PlayerClassId,
   type PlayerRosterEntry,
   type ProjectileSnapshot,
   type RaidStatusInfo,
+  type ReliquaryInfo,
   type SeamInfo,
   type ShapeKind,
   type SimBridge,
@@ -98,6 +102,8 @@ interface CombatCoreModule {
     r: number
   ): number;
   _cc_actor_revealed_by_flare(observerTeam: number, actorId: number): number;
+  _cc_signal_sight(viewer: number, target: number): number;
+  _cc_can_start_down_action(actor: number, target: number, op: number): number;
   _cc_tick(): number;
   _cc_checksum_hex(): number;
 
@@ -107,6 +113,8 @@ interface CombatCoreModule {
   _cc_proj_count(): number;
   _cc_hazards_ptr(): number;
   _cc_hazard_count(): number;
+  _cc_novas_ptr(): number;
+  _cc_nova_count(): number;
   _cc_gadgets_ptr(): number;
   _cc_gadget_count(): number;
   _cc_events_ptr(): number;
@@ -117,6 +125,7 @@ interface CombatCoreModule {
   _cc_move_name(moveId: number): number;
   _cc_kind_name(kindId: number): number;
   _cc_seams_json(): number;
+  _cc_reliquary_json(heroId: number): number;
   _cc_chest_json(heroId: number, chestIdx: number): number;
   _cc_inventory_json(heroId: number): number;
   _cc_cooldowns_json(actorId: number): number;
@@ -468,6 +477,7 @@ class WasmSimBridge implements SimBridge {
         basicRecovery: f32[o + 31],
         basicInterval: f32[o + 32],
         basicWindupLeft: f32[o + 33],
+        reactionTicksLeft: f32[o + 34] | 0,
       };
     }
     return out;
@@ -520,9 +530,29 @@ class WasmSimBridge implements SimBridge {
         radius: f32[o + 5],
         active: f32[o + 6] !== 0,
         progress: f32[o + 7],
+        nova: f32[o + 8] !== 0,
       };
     }
     return out;
+  }
+
+  getNovaCircles(): NovaCircle[] {
+    const count = this.mod._cc_nova_count();
+    if (count <= 0) return [];
+    const base = this.mod._cc_novas_ptr() >> 2;
+    const f32 = this.mod.HEAPF32;
+    const circles: NovaCircle[] = new Array(count);
+    for (let i = 0; i < count; i++) {
+      const o = base + i * NOVA_STRIDE;
+      circles[i] = {
+        owner: f32[o] | 0,
+        x: f32[o + 1],
+        z: f32[o + 2],
+        radius: f32[o + 3],
+        phase: f32[o + 4] === 0 ? 'cast' : 'fuse',
+      };
+    }
+    return circles;
   }
 
   getGadgets(): GadgetSnapshot[] {
@@ -575,6 +605,7 @@ class WasmSimBridge implements SimBridge {
         x: f32[o + 9],
         z: f32[o + 10],
         damage: f32[o + 11],
+        hitSource: HIT_SOURCES[f32[o + 12] | 0],
       };
     }
     return out;
@@ -669,6 +700,14 @@ class WasmSimBridge implements SimBridge {
     return this.mod._cc_sight_clear_with_gadgets(x0, y0, z0, x1, y1, z1, r) !== 0;
   }
 
+  canStartDownAction(actor: number, target: number, op: number): boolean {
+    return this.mod._cc_can_start_down_action(actor, target, op) !== 0;
+  }
+
+  signalSight(viewer: number, target: number): boolean {
+    return this.mod._cc_signal_sight(viewer, target) !== 0;
+  }
+
   isActorRevealedByFlare(actorId: number, observerTeam = 1): boolean {
     return this.mod._cc_actor_revealed_by_flare(observerTeam | 0, actorId | 0) !== 0;
   }
@@ -684,6 +723,10 @@ class WasmSimBridge implements SimBridge {
       -1,
       Math.max(0, Math.min(1000, throwDistCm | 0))
     );
+  }
+
+  reliquary(heroId: number): ReliquaryInfo | null {
+    return JSON.parse(this.mod.UTF8ToString(this.mod._cc_reliquary_json(heroId)));
   }
 
   getSeams(): SeamInfo[] {
@@ -737,21 +780,11 @@ class WasmSimBridge implements SimBridge {
     return 'playing';
   }
 
-  runReplayScript(scriptJson: string): {
-    tick: number;
-    checksum: string;
-    ok: boolean;
-    error: string;
-  } {
+  runReplayScript(scriptJson: string): ReturnType<SimBridge['runReplayScript']> {
     const text = this.withCString(scriptJson, (ptr) =>
       this.mod.UTF8ToString(this.mod._cc_run_replay(ptr))
     );
-    return JSON.parse(text) as {
-      tick: number;
-      checksum: string;
-      ok: boolean;
-      error: string;
-    };
+    return JSON.parse(text);
   }
 
   // ---- Epic 4C: Netcode WASM Bridge ----

@@ -64,6 +64,32 @@ describe('SPEC-0033 AC-4: merchant catalog', () => {
 });
 
 describe('Merchants model: tabs', () => {
+  it('keeps online tasks read-only when the server owes a payment (SPEC-0021 AC-28)', () => {
+    const snap = newBackend().getSnapshot();
+    const [paid, pending, locked] = snap.tasks[vendor.id];
+    const online: MetaSnapshot = {
+      ...snap, mode: 'online', connectionStatus: 'connected',
+      tasks: { [vendor.id]: [
+        { ...paid, completed: true, claimed: true, progress: paid.def.n },
+        { ...pending, unlocked: true, accepted: true, completed: true, claimed: false, progress: pending.def.n },
+        { ...locked, unlocked: false, completed: false, claimed: false },
+      ] },
+    };
+    const model = buildMerchantsModel(online, catalog, vendor.id, 'tasks');
+    expect(model.rows.map(r => r.verb?.label)).toEqual(['Paid', 'Pending', 'Locked']);
+    expect(model.tabs?.some(t => t.count)).toBe(false);
+    expect(model.subTabs?.find(t => t.id === 'tasks')?.count).toBeUndefined();
+    expect(model.rows[1].tile.badge).toBeNull();
+    expect(model.rows[1].ledger.facts.flat().join(' ')).toMatch(/server pays/i);
+    for (const row of model.rows) {
+      expect(row.verb?.action).toBeUndefined();
+      expect(verbPrompt(row).enabled).toBe(false);
+    }
+    const active = buildMerchantsModel({ ...online, tasks: snap.tasks }, catalog, vendor.id, 'tasks').rows[0];
+    expect(active.verb).toEqual({ label: 'Active' });
+    expect(buildMerchantsModel({ ...online, tasks: {} }, catalog, vendor.id, 'tasks').rows).toEqual([]);
+  });
+
   it('has a tab per vendor and Buy · Sell · Barter · Repair · Tasks under it', () => {
     const model = buildMerchantsModel(newBackend().getSnapshot(), catalog, vendor.id, 'buy');
     expect(model.tabs?.map((t) => t.id)).toEqual(catalog.merchants.map((m) => m.id));
@@ -74,6 +100,27 @@ describe('Merchants model: tabs', () => {
 
   it('falls back to the first vendor for an unknown id', () => {
     expect(buildMerchantsModel(newBackend().getSnapshot(), catalog, 'nobody', 'buy').activeTab).toBe(vendor.id);
+  });
+
+  it('counts only completed, unclaimed tasks for each merchant and the selected Tasks tab (SPEC-0021 AC-23)', () => {
+    const snap = newBackend().getSnapshot();
+    const [done, ready, active] = snap.tasks[vendor.id];
+    const chain = [
+      { ...done, completed: true, claimed: true },
+      { ...ready, unlocked: true, accepted: true, completed: true, claimed: false },
+      { ...active, completed: false, claimed: false },
+    ];
+    const updated = { ...snap, tasks: { ...snap.tasks, [vendor.id]: chain } };
+    const other = buildMerchantsModel(updated, catalog, catalog.merchants[1].id);
+    expect(other.tabs?.filter(t => t.count).map(t => [t.id, t.count])).toEqual([[vendor.id, 1]]);
+    expect(other.subTabs?.find(t => t.id === 'tasks')?.count).toBeUndefined();
+    const selected = buildMerchantsModel(updated, catalog, vendor.id, 'tasks');
+    expect(selected.subTabs?.find(t => t.id === 'tasks')?.count).toBe(1);
+    expect(selected.rows[0].tile.badge?.glyph).toBe('✓');
+    expect(selected.rows[1].tile.art).toBe('chalice');
+    expect(selected.rows[1].ledger.stamp.art).toBe('chalice');
+    expect(selected.rows[1].ledger.body).toContain(catalog.items.get(ready.def.item)!.name);
+    expect(selected.rows[1].ledger.body).toContain('Shared Vault');
   });
 });
 

@@ -27,7 +27,7 @@ export interface StatsActions {
 
 export interface StatsRender {
   kills: number;
-  haulValue: number;
+  itemValues: { pack: number; equipped: number; found: number };
   remainingSec: number;
   rivals: { alive: number; total: number } | null;
   isMoba: boolean;
@@ -68,7 +68,7 @@ export class HudStats {
     const rivals = stat('hud-stat--rivals hidden', 'Rivals', '0');
     this.raidersBox = rivals.box;
     this.raidersVal = rivals.num;
-    this.haulVal = stat('hud-stat--haul', 'Haul', '0g').num;
+    this.haulVal = stat('hud-stat--haul', 'Pack', '0g').num;
     this.timerVal = stat('hud-stat--time', 'Time', '0:00').num;
 
     const btn = (id: string, text: string, onClick: () => void, title?: string) => {
@@ -98,7 +98,10 @@ export class HudStats {
       setText(this.modeVal, s.mode.value);
     }
     setText(this.killsVal, String(s.kills));
-    setText(this.haulVal, `${s.haulValue}g`);
+    const { pack, equipped, found } = s.itemValues;
+    setText(this.haulVal, `${pack}g`);
+    const detail = `Pack ${pack} g · Equipped ${equipped} g · Found this raid across both ${found} g`;
+    if (this.haulVal.title !== detail) this.haulVal.title = detail;
     setText(this.timerVal, formatClock(s.remainingSec));
     const tone = clockTone(s.remainingSec);
     this.timerVal.classList.toggle('timer-warn', tone === 'warn');

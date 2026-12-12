@@ -1,4 +1,5 @@
 import type { ActorRig } from './rig';
+import { enemyArmorHighlight, rakeCut, roarLift } from './enemyMotion';
 import { HELD } from '../sim/types';
 
 export interface Vec3Tuple {
@@ -254,7 +255,17 @@ export function sampleMovePose(
     }, 1);
   }
 
-  const ph = resolvePhase(moveFrame, moveDuration, activeStart, activeEnd);
+  const cut = rakeCut(m, moveFrame);
+  const ph = cut
+    ? resolvePhase(moveFrame - cut.start, cut.end - cut.start, cut.strike - cut.start, cut.follow - cut.start)
+    : resolvePhase(moveFrame, moveDuration, activeStart, activeEnd);
+  const armored = enemyArmorHighlight(m, moveFrame);
+  if (m === 'bell_roar') {
+    const lift = roarLift(moveFrame);
+    const pose = blendPose(idle, { tp: -0.26, rx: -2.72, rz: -0.22, lx: -1.35, lz: 0.25, head: -0.3 }, lift);
+    pose.isPoiseWindow = armored;
+    return pose;
+  }
 
   // -------------------------------------------------------------------------
   // Dodge / Roll / Blink / Step
@@ -329,7 +340,7 @@ export function sampleMovePose(
   // -------------------------------------------------------------------------
   // Bow / Archer Shots (zz_bow_*)
   // -------------------------------------------------------------------------
-  if (m.includes('bow') || m.includes('arrow') || m.includes('scatter') || m.includes('barrage') || m.includes('pierce') || m.includes('hawk')) {
+  if (m.includes('bow') || /(^|_)arrow(_|$)/.test(m) || m.includes('scatter') || m.includes('barrage') || m.includes('pierce') || m.includes('hawk')) {
     // Bow is in rightArm's weaponSocket aimed forward; leftArm draws the string back!
     if (ph.phase === 'startup') {
       const k = easeOutQuad(ph.u);
@@ -381,7 +392,7 @@ export function sampleMovePose(
     m.includes('meteor') ||
     m.includes('nova') ||
     m.includes('beam') ||
-    m.includes('lamp_')
+    (m.includes('lamp_') && m !== 'lamp_swipe')
   ) {
     const isHeavySpell = m.includes('meteor') || m.includes('nova') || m.includes('pillar') || m.includes('heavy') || m.includes('supernova');
     if (ph.phase === 'startup') {
@@ -398,6 +409,7 @@ export function sampleMovePose(
         cape: 0.5 * k,
       }, 1);
       pose.isWindup = m.includes('flare') || m.includes('lamp');
+      pose.isPoiseWindow = armored && ph.u > 0.35;
       return pose;
     }
     if (ph.phase === 'active') {
@@ -432,22 +444,20 @@ export function sampleMovePose(
     m.includes('finisher') ||
     m.includes('overhead') ||
     m.includes('slam') ||
+    m === 'marrow_fall' ||
     m.includes('heavy') ||
     m.includes('plunge') ||
     m.includes('toll') ||
     m.includes('roar');
 
-  const isEnemyHeavyPoise =
-    m.includes('bell_') ||
-    m.includes('bulwark_') ||
-    m.includes('overhead') ||
-    m.includes('guard_break');
+  const isEnemyHeavyPoise = armored || m.includes('guard_break');
 
   const isEnemyMove =
     m.includes('grunt_') ||
     m.includes('bulwark_') ||
     m.includes('bell_') ||
     m.includes('wretch_') ||
+    m === 'marrow_fall' ||
     m.includes('lamp_') ||
     m.includes('flare_');
 
@@ -499,7 +509,7 @@ export function sampleMovePose(
   // -------------------------------------------------------------------------
   // Light 2 / Backhand Sweep (Left-to-Right horizontal cleave)
   // -------------------------------------------------------------------------
-  const isLeftToRight = m.includes('light_2') || m.includes('light_4') || m.includes('backstep') || m.includes('rake');
+  const isLeftToRight = m.includes('light_2') || m.includes('light_4') || m.includes('backstep') || m.includes('rake') || m === 'lamp_swipe';
   if (isLeftToRight) {
     if (ph.phase === 'startup') {
       const k = easeOutQuad(ph.u);
@@ -514,6 +524,7 @@ export function sampleMovePose(
         cape: 0.35 * k + 0.16,
       }, 1);
       pose.isWindup = isEnemyMove;
+      pose.isPoiseWindow = armored && ph.u > 0.4;
       return pose;
     }
     if (ph.phase === 'active') {

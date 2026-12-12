@@ -1,0 +1,22 @@
+{
+  "notes": "SPEC-0023 AC-4 and AC-9. The second rival waits outside the safe radius and approaches during the revive. The bot must stop and retry.",
+  "level": "netcode/tests/fixtures/levels/raid_down.json",
+  "seed": 72,
+  "xp_floor": "raid",
+  "ticks": 1050,
+  "expect_checksum": "fd8552fb88cff74e",
+  "expect_raid_checksum": "eddabcbf1ce5c807",
+  "spawn": [
+    {"kind":"z_archer","team":1,"at":[0,-1.5,180],"loadout":{"max_hp":40}},
+    {"kind":"player","team":1,"at":[15,-3.15,90],"bot":"normal"},
+    {"kind":"player","team":2,"at":[0,0,0],"loadout":{"max_hp":40}},
+    {"kind":"player","team":1,"at":[0,1.5,0]},
+    {"kind":"player","team":3,"at":[-12,-3.15,-90],"loadout":{"max_hp":40}}
+  ],
+  "inputs": [
+    {"tick":1,"actor":2,"commands":["LIGHT"]},
+    {"tick":14,"actor":3,"commands":["LIGHT"]},
+    {"tick":240,"actor":4,"move":[0,-1]},
+    {"tick":330,"actor":4,"move":[0,0]}
+  ]
+}

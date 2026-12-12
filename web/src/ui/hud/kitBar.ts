@@ -29,6 +29,7 @@ const SWEEP_STEP = 1 / 120;
 const DASH_GLYPH =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l8 7-8 7V5zm10 0l8 7-8 7V5z" fill="currentColor"/></svg>';
 
+const SKILL_CMD = { q: CMD.SKILL_Q, e: CMD.SKILL_E, r: CMD.SKILL_R };
 const SKILL_SLOT: Partial<Record<KitRole, SkillSlot>> = { heavy: 'w', q: 'q', e: 'e', r: 'r' };
 
 interface Plate {
@@ -103,10 +104,9 @@ export class KitBar {
         if (!this.touch) this.input.queueCmd(CMD.SKILL_RELEASE);
         break;
       case 'e':
-        this.input.queueCmd(CMD.SKILL_E);
-        break;
       case 'r':
-        this.input.queueCmd(CMD.SKILL_R);
+        this.input.queueCmd(SKILL_CMD[role]);
+        this.input.queueCmd(CMD.SKILL_RELEASE);
         break;
     }
   }

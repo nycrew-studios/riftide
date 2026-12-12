@@ -99,7 +99,7 @@ int32_t ProgressionDef::floor_xp_permille(std::string_view floor) const {
 
 bool load_progression_json(std::string_view text, ProgressionDef &out, std::string &err) {
 	const json root = json::parse(text.begin(), text.end(), nullptr, false, false);
-	if (!only_keys(root, {"schema", "notes", "max_level", "level_xp", "points_per_level", "xp", "floor_xp_permille", "floor_xp_default_permille"},
+	if (!only_keys(root, {"schema", "notes", "max_level", "level_xp", "points_per_level", "xp", "floor_xp_permille", "floor_xp_default_permille", "ward_death_permille"},
 				"", err)) {
 		return false;
 	}
@@ -134,6 +134,21 @@ bool load_progression_json(std::string_view text, ProgressionDef &out, std::stri
 			!integer(*xp, "extract_bonus_permille", 0, kMaxPermille, "xp", next.extract_bonus_permille, err) ||
 			!integer(*xp, "kept_on_death_permille", 0, 1000, "xp", next.kept_on_death_permille, err)) {
 		return false;
+	}
+	const auto ward = root.find("ward_death_permille");
+	if (ward != root.end() && (!ward->is_array() || ward->size() != phase1::kMaxSafePocketSlots)) {
+		return fail(err, "ward_death_permille", "expected one rate per Ward tier");
+	}
+	for (int i = 0; i < phase1::kMaxSafePocketSlots; ++i) {
+		if (ward == root.end()) { // Legacy progression bundles.
+			next.ward_death_permille[i] = next.kept_on_death_permille;
+			continue;
+		}
+		const auto &rate = (*ward)[i];
+		if (!rate.is_number_integer() || rate < 0 || rate > 1000) {
+			return fail(err, "ward_death_permille", "expected integers in [0, 1000]");
+		}
+		next.ward_death_permille[i] = rate.get<int32_t>();
 	}
 	const auto loot = xp->find("loot");
 	static const char *const kRarities[RARITY_COUNT] = {"common", "uncommon", "magic", "rare", "mythic"};
@@ -320,7 +335,10 @@ XpResult World::xp_result(int slot) const {
 		r.bonus = permille_down(base, progression_def_.extract_bonus_permille);
 		r.kept = add_capped(base, r.bonus);
 	} else if (end == 2) {
-		r.kept = permille_down(r.earned, progression_def_.kept_on_death_permille);
+		const int tier = raid_.players[slot].ward_tier;
+		const int rate = valid_ward_tier(tier) ? progression_def_.ward_death_permille[tier - 1]
+											   : progression_def_.kept_on_death_permille;
+		r.kept = permille_down(r.earned, rate);
 	}
 	return r;
 }

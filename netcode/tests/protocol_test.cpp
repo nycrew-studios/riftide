@@ -402,8 +402,16 @@ TEST(Protocol, ScoreFightSnapshotAtTick600RoundTrips) {
 	objectives.places[0].progress_ticks = 720;
 	objectives.sigils[1].holder_slot = 1;
 	objectives.sigils[1].where = combat::SIGIL_CARRIED;
+	// SPEC-0003: a reconnect must retain the chosen channel duration, even for a stranger's full-length revive.
+	auto rescue = w->down_snapshot();
+	rescue.ever = 1;
+	rescue.players[0].down = 1;
+	rescue.players[0].reviver = 1;
+	rescue.players[1].reviving = 0;
+	rescue.players[1].channel_ticks = 83;
+	rescue.stone_ticks[1] = 300;
 	ByteWriter bytes;
-	encode_snapshot(w->state(), w->raid_state(), w->down_state(), *looted, *searching, bytes, nullptr, &objectives);
+	encode_snapshot(w->state(), w->raid_state(), rescue, *looted, *searching, bytes, nullptr, &objectives);
 	auto state = std::make_unique<combat::State>();
 	auto raid = std::make_unique<combat::RaidState>();
 	combat::DownState down;
@@ -421,7 +429,7 @@ TEST(Protocol, ScoreFightSnapshotAtTick600RoundTrips) {
 	EXPECT_TRUE(rd.done());
 	EXPECT_EQ(std::memcmp(state.get(), &w->state(), sizeof(combat::State)), 0);
 	EXPECT_EQ(std::memcmp(raid.get(), &w->raid_state(), sizeof(combat::RaidState)), 0);
-	EXPECT_EQ(std::memcmp(&down, &w->down_state(), sizeof(combat::DownState)), 0);
+	EXPECT_EQ(std::memcmp(&down, &rescue, sizeof(combat::DownState)), 0);
 	EXPECT_EQ(std::memcmp(drops.get(), looted.get(), sizeof(combat::DropsState)), 0);
 	EXPECT_EQ(std::memcmp(search.get(), searching.get(), sizeof(combat::SearchState)), 0);
 

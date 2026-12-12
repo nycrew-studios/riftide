@@ -13,13 +13,6 @@ export interface DownedTuning {
   executeChannelTicks: number;
 }
 
-/**
- * The item a stranger must carry before they can revive a downed player (SPEC-0001 §3.2). None is named yet, so
- * strangers cannot be revived from the client. The sim still accepts a stranger's revive action; gating that is a
- * sim rule change, not presentation.
- */
-export const STRANGER_REVIVE_ITEM: string | null = null;
-
 function parseBundleDoc(raw: unknown, name: string): Record<string, unknown> {
   const doc = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown> | undefined;
   if (!doc || typeof doc !== 'object') throw new Error(`poses bundle: ${name} is missing`);
@@ -47,9 +40,4 @@ export function parseDownedTuning(bundleJson: string): DownedTuning {
     crawlSpeedMps: positive(raidDown, 'raid.down', 'crawl_speed_mps'),
     executeChannelTicks: positive(balanceRaid, 'balance.raid', 'down.execute_ticks'),
   };
-}
-
-/** Whether a stranger can be revived by a player carrying these items. */
-export function strangerReviveAllowed(carriedItemNames: ReadonlyArray<string>): boolean {
-  return STRANGER_REVIVE_ITEM !== null && carriedItemNames.includes(STRANGER_REVIVE_ITEM);
 }

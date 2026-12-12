@@ -244,6 +244,7 @@ export interface ProgressionRulesDef {
   xpExtract: number;
   xpExtractBonusPermille: number;
   xpKeptOnDeathPermille: number;
+  wardDeathPermille: number[];
 }
 
 export interface ClassMetaDef {
@@ -346,6 +347,7 @@ export interface KeybindMap {
   tonic: string;
   dodge: string;
   interact: string;
+  reviveStranger: string;
   bag: string;
   camera: string;
   /** Opens the full tactical map (playtest item 9). */
@@ -427,10 +429,21 @@ export interface RaidSettlementInput {
   seamsTorn: number;
   wornAfter: Partial<Record<WornSlotName, MetaItemInstance | null>>;
   bagAfter: Array<MetaItemInstance | null>;
+  /** Local simulation record after death wear. Shattered entries are item IDs. */
+  localLoss?: { dropped: MetaItemInstance[]; shattered: string[]; scrapGold: number };
   haulValue: number;
 }
 
+/** A link to a claim screen. The title is display text and need not be unique. */
+export type RewardTarget =
+  | { kind: 'task'; id: string; vendor: string }
+  | { kind: 'contract'; id: string; cadence: 'daily' | 'weekly' };
+
 export interface RaidSettlementReport {
+  /** The online lobby confirms XP separately from the last raid frame. */
+  serverResult?: 'pending' | 'confirmed' | 'unconfirmed';
+  /** Presentation estimates from the last inventory. Found items can also be equipped. */
+  itemValues?: { pack: number; equipped: number; found: number };
   outcome: 'extracted' | 'fallen';
   mapId: MapId;
   classId: ServerClassId;
@@ -446,11 +459,16 @@ export interface RaidSettlementReport {
   keptItems: MetaItemInstance[];
   safePocketItems: MetaItemInstance[];
   lostItems: MetaItemInstance[];
+  /** True even when the local simulation recorded no dropped or shattered items. */
+  lossRecorded?: boolean;
   shatterGold?: number;
   shatteredItems?: string[];
   goldValueKept: number;
   durabilityWorn: boolean;
-  contractUpdates: Array<{ title: string; before: number; after: number; target: number; completedNow: boolean }>;
+  contractUpdates: Array<{
+    title: string; before: number; after: number; target: number; completedNow: boolean;
+    destination?: RewardTarget;
+  }>;
 }
 
 export interface MapDef {
@@ -469,6 +487,7 @@ export interface MapDef {
 export { MAP_DEFS } from './catalog';
 
 export interface MetaSnapshot {
+  localSaveStatus?: import('./localSave').LocalSaveStatus;
   mode: 'offline' | 'online';
   connectionStatus: 'disconnected' | 'connecting' | 'connected' | 'in_raid' | 'reconnecting_raid';
   serverUrl: string;

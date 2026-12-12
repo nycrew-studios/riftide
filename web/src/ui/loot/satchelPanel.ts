@@ -77,6 +77,8 @@ function header(ctx: TileCtx, h: PanelHandlers): HTMLElement {
   const title = el('h2', 'loot-sat__title', 'Satchel');
   title.id = 'loot-satchel-title';
   who.append(title, el('span', 'rc-label', `${CLASS_NAME[ctx.classId]} · raid in progress`));
+  // Touch hides the pocket note and captions. Keep the warning above both tabs.
+  who.append(el('span', 'loot-key-warning', 'Keys drop on death, even in the Safe Pocket.'));
   const close = el('button', 'rc-btn rc-btn--sm loot-close');
   close.type = 'button';
   close.setAttribute('aria-label', 'Close the satchel and return to the raid');
@@ -193,15 +195,17 @@ function pocketSection(ctx: TileCtx, inv: HeroInventoryInfo, h: PanelHandlers): 
   const item = inv.bag.find((b) => b.slot === safeIdx);
   const loc = `bag:${safeIdx}`;
   const tile: GridTileData = item
-    ? itemSlotToTile(ctx, loc, item, { safePocket: true, hint: 'Valuables and keys only' })
+    ? itemSlotToTile(ctx, loc, item, { safePocket: true })
     : { loc, empty: true, safePocket: true, slotLabel: SAFE_POCKET_LABEL };
   const node = createItemSlot(tile, {
     ...slotCallbacks(h),
     onClick: (t, ev) => bagClick(h, safeIdx, t, ev),
-    onQuickAction: () => item && h.dropBag(safeIdx),
+    onQuickAction: (_, ev) => {
+      if (item && ev.type === 'contextmenu') h.dropBag(safeIdx);
+    },
   });
   const cell = el('div', 'rc-tilecell loot-cell');
-  cell.append(node, el('span', 'rc-tilecell__cap', 'Kept'));
+  cell.append(node, el('span', 'rc-tilecell__cap', tile.kind === 'key' ? 'At risk' : 'Kept'));
   row.append(cell);
   for (let i = 0; i < LOCKED_POCKETS; i++) {
     const locked: GridTileData = { loc: `pocket:${i + 2}`, empty: true, locked: true, safePocket: true, slotLabel: `Safe Pocket slot ${i + 2}` };
@@ -271,7 +275,7 @@ function packSection(ctx: TileCtx, inv: HeroInventoryInfo, h: PanelHandlers): HT
                 : 'Drag to the Safe Pocket or drop it',
         })
       : { loc, empty: true, slotLabel: `Pack slot ${s + 1}` };
-    // Double-click equips or quick-moves to the pocket and never drops; right-click and Shift-click also drop the rest.
+    // Only right-click can drop an item when it cannot move (SPEC-0021 AC-39).
     const move = (): boolean => {
       if (!item) return false;
       if (eq?.equippable) h.equipBag(s);
@@ -282,8 +286,8 @@ function packSection(ctx: TileCtx, inv: HeroInventoryInfo, h: PanelHandlers): HT
     const node = createItemSlot(tile, {
       ...slotCallbacks(h),
       onClick: (t, ev) => bagClick(h, s, t, ev),
-      onQuickAction: () => {
-        if (item && !move()) h.dropBag(s);
+      onQuickAction: (_, ev) => {
+        if (item && !move() && ev.type === 'contextmenu') h.dropBag(s);
       },
     });
     bindDouble(node, loc, () => void move());
@@ -304,7 +308,8 @@ function packSection(ctx: TileCtx, inv: HeroInventoryInfo, h: PanelHandlers): HT
     const from = ev.dataTransfer?.getData(DRAG_MIME) || ev.dataTransfer?.getData('text/plain');
     if (from) h.drop(from, 'drop:0');
   });
-  zone.addEventListener('click', () => {
+  zone.addEventListener('click', (ev) => {
+    if (ev.shiftKey) return;
     const sel = h.selected();
     if (sel) {
       h.drop(sel, 'drop:0');
@@ -338,7 +343,7 @@ export function buildSatchelPanel(ctx: TileCtx, h: PanelHandlers, view: SatchelV
   beltPocket.append(beltSection(ctx, inv, h), pocketSection(ctx, inv, h));
   gear.append(wornSection(ctx, inv, h), beltPocket);
   const note = el('p', 'loot-note');
-  note.textContent = 'Valuables and keys survive a fall in the pocket, but lose the Extracted tag. Never weapons or armour.';
+  note.textContent = 'Slot 1 protects valuables and consumables. If you fall, they lose the Extracted tag and you drop keys.';
   gear.append(note);
   const pack = el('div', 'loot-pane loot-pane--pack');
   pack.append(packSection(ctx, inv, h));

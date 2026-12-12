@@ -1,0 +1,20 @@
+{
+  "notes": "SPEC-0022 AC-8. The rival dodges forward during Judgement startup and continues to chase the ally through all five bursts. See teamCombatSword.spec.ts.",
+  "level": "netcode/tests/fixtures/levels/raid_loot.json",
+  "seed": 1337,
+  "xp_floor": "raid",
+  "ticks": 73,
+  "expect_checksum": "0c6ed744fdc78bd9",
+  "expect_raid_checksum": "f1ea7f3bb133d8f7",
+  "spawn": [
+    {"kind": "player", "team": 1, "at": [0, 0, -90]},
+    {"kind": "player", "team": 1, "at": [3.3, -3, 0]},
+    {"kind": "player", "team": 2, "at": [3.3, 2, 0]}
+  ],
+  "inputs": [
+    {"tick": 1, "actor": 0, "aim_yaw": -1.5707963267948966, "commands": ["SKILL_E"]},
+    {"tick": 1, "actor": 1, "move": [0, -1]},
+    {"tick": 1, "actor": 2, "move": [0, -1]},
+    {"tick": 14, "actor": 2, "commands": ["DODGE_FORWARD"]}
+  ]
+}

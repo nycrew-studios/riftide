@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { applyGltfActorSkin, type GltfActorInstance } from '../src/actors/gltfActors';
+import { applyGltfActorSkin, disposeGltfActorInstance, GltfActorLibrary, type GltfActorInstance } from '../src/actors/gltfActors';
+import { getArtTheme } from '../src/world/artTheme';
 import { createWasmSimBridge } from '../src/sim/wasmBridge';
 import { RAID_OP, RAID_PLACE } from '../src/sim/types';
 import { parseMetaCatalog } from '../src/meta/catalog';
@@ -210,6 +211,88 @@ describe('Epic 7: Zero-Stat Cosmetic Skins Locker & Bespoke SVG Iconography', ()
       applyGltfActorSkin(fakeInst, skinId);
       expect(bodyMat.emissive.getHex(), `non-emissive body stayed black for ${skinId}`).toBe(0x000000);
       expect(bodyMat.emissiveIntensity, `non-emissive intensity stayed 0 for ${skinId}`).toBe(0);
+    }
+  });
+
+  it.each([
+    ['knight', 'sword'], ['ranger', 'archer'], ['mage', 'wizard'],
+  ] as const)('SPEC-0021 AC-74 keeps the %s body painting separate from late equipment across four looks', (rig, hero) => {
+    // Read the shipped node names and atlas metadata. In particular the name
+    // hero_swordmaster_body contains "sword", but it is the painted body.
+    const bytes = fs.readFileSync(path.join(WEB_ROOT, 'public/models/actors', rig + '_heroic.glb'));
+    const glb = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as {
+      nodes: { mesh?: number; name: string }[];
+      meshes: { primitives: { material: number }[] }[];
+      materials: { extras: Record<string, unknown> }[];
+    };
+    const source = glb.nodes.find(n => n.mesh !== undefined && n.name.endsWith('_body'))!;
+    const atlas = new THREE.Texture();
+    const original = new THREE.MeshStandardMaterial({ map: atlas });
+    original.userData = glb.materials[glb.meshes[source.mesh!].primitives[0].material].extras;
+    const geometry = new THREE.BufferGeometry();
+    const scene = new THREE.Group();
+    const model = new THREE.Mesh(geometry, original);
+    model.name = source.name;
+    scene.add(model);
+    for (const node of glb.nodes) {
+      if (node.mesh !== undefined || !node.name) continue;
+      const bone = new THREE.Bone();
+      bone.name = THREE.PropertyBinding.sanitizeNodeName(node.name);
+      scene.add(bone);
+    }
+    const gear = new THREE.MeshStandardMaterial({ emissive: 0x83eac9, emissiveIntensity: 1.7 });
+    gear.color.setRGB(0.10541, 0.23715, 0.71331);
+    const item = new THREE.Group().add(new THREE.Mesh(geometry, gear));
+    const lib = new GltfActorLibrary(getArtTheme('chiaroscuro'), 'base');
+    Object.assign(lib, { templates: new Map([[rig + ':base', { scene, clips: new Map(), standardRig: true }]]) });
+    const actor = lib.instantiate(rig, true, 1)!;
+    const body = actor.materials[0];
+    const shader = {
+      uniforms: {}, vertexShader: '', fragmentShader: '#include <map_fragment>',
+    } as Parameters<typeof body.onBeforeCompile>[0];
+    body.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    const skins = getSkinsForClass(hero);
+    const custom = skins.filter(s => s.source !== 'starter');
+    const starter = skins.find(s => s.source === 'starter')!;
+    try {
+      expect(body.userData.isWeaponMat).toBe(false);
+      expect(shader.uniforms.uDyeAmount.value).toBe(0);
+      applyGltfActorSkin(actor, custom[0].id);
+      const rightHand = rig === 'mage' ? 'weapon_arcane_staff' : rig === 'ranger' ? 'weapon_huntress_arrow' : 'weapon_charter_sword';
+      const loadout = { rightHand, leftHand: null, isRangedArrow: rig === 'ranger' } as const;
+      lib.syncActorWeapons(actor, loadout);
+      expect(actor.mountedRight).toBeNull();
+      Object.assign(lib.weapons, { templates: new Map([[loadout.rightHand, item]]) });
+      lib.syncActorWeapons(actor, loadout);
+      const mounted = actor.mountedRight!.materials[0];
+      expect(mounted.userData.isWeaponMat).toBe(true);
+      expect(mounted.color).toEqual(gear.color.clone().multiply(new THREE.Color(custom[0].weaponTintHex)));
+      for (const skin of [...custom, custom[0], starter]) {
+        applyGltfActorSkin(actor, skin.id);
+        expect(body.map).toBe(atlas);
+        expect(body.color).toEqual(original.color);
+        expect(body.emissiveIntensity).toBe(0);
+        expect(mounted.color).toEqual(gear.color.clone().multiply(new THREE.Color(skin.weaponTintHex)));
+        expect(mounted.emissiveIntensity).toBe(1.7);
+        if (skin === starter) {
+          expect(shader.uniforms.uDyeAmount.value).toBe(0);
+          expect(mounted.emissive.getHex()).toBe(gear.emissive.getHex());
+        } else {
+          expect(shader.uniforms.uDyeAmount.value).toBeGreaterThan(0);
+          const dye = shader.uniforms.uDyePrimary.value as THREE.Color;
+          const primary = new THREE.Color(skin.palette.primary);
+          expect(dye.r / dye.g).toBeCloseTo(primary.r / primary.g);
+          expect(dye.b / dye.g).toBeCloseTo(primary.b / primary.g);
+          expect(mounted.emissive.getHex()).toBe(new THREE.Color(skin.emissiveHex).getHex());
+        }
+      }
+    } finally {
+      disposeGltfActorInstance(actor);
+      lib.dispose();
+      geometry.dispose();
+      original.dispose();
+      gear.dispose();
+      atlas.dispose();
     }
   });
 

@@ -34,17 +34,12 @@ export function chipsHtml(flow: DiveFlow, ctx: DiveCtx): string {
 /** The single amber button. Label and state follow the online or offline mode. */
 export function diveButtonHtml(flow: DiveFlow, ctx: DiveCtx): string {
   const { snap, mapDef, me, needsVerified } = ctx;
-  const trios = ctx.queueMode === 'trios';
-  let label = 'Dive';
-  let sub = `${esc(mapDef.name)} · ${trios ? `Trios${snap.fillSquad ? ' · fill on' : ''}` : 'Solos'}`;
-  if (snap.mode === 'online') {
-    label = me?.ready ? 'Cancel Ready' : 'Ready &amp; Queue';
-    sub = `${esc(mapDef.name)} · ${trios ? 'Trios' : 'Solos'}`;
-  }
-  if (needsVerified) sub = 'Verified Raider required';
+  const label = snap.mode === 'offline' ? 'Dive' : me?.ready ? 'Cancel Ready' : 'Ready &amp; Queue';
+  // Offline allies come from the bot settings. The online fill preference does not describe that party.
+  const sub = `${esc(mapDef.name)} · ${ctx.queueMode === 'trios' ? 'Trios' : 'Solos'}`;
   const spot = flow.step === 'dive' && flow.sub === null && !needsVerified;
   return `<span class="hub-divewrap"><button class="rc-btn rc-btn--primary rc-btn--lg hub-dive${spot ? ' is-spot' : ''}" type="button" id="dive-quick-btn"${needsVerified ? ' disabled aria-describedby="dive-why"' : ''}>
-    <span class="rc-btn__stack"><span class="hub-dive__verb">${label}</span><span class="rc-btn__sub">${sub}</span></span></button>${needsVerified ? '<span class="hub-dive__why" id="dive-why">Sign in or link your account to queue here.</span>' : ''}</span>`;
+    <span class="rc-btn__stack"><span class="hub-dive__verb">${label}</span><span class="rc-btn__sub">${sub}</span></span></button>${needsVerified ? '<span class="hub-dive__why" id="dive-why">Verified Raider required. Sign in or link your account.</span>' : ''}</span>`;
 }
 
 export function promptsHtml(flow: DiveFlow, ctx: DiveCtx, canGoBack: boolean, backVerb: string): string {

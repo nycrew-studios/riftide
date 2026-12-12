@@ -11,6 +11,7 @@
 
 #include "combat/stacks.h"
 
+#include <algorithm>
 #include <functional>
 #include <nlohmann/json.hpp>
 
@@ -283,9 +284,9 @@ bool read_result_line(std::string_view json_text, ResultLine &out) {
 				item.rarity = static_cast<uint8_t>(rar.get<int>());
 			}
 			if (const json ml = field(h, "max_lives"); ml.is_number_integer() && ml >= 3 && ml <= 4) {
-				item.max_lives = static_cast<uint8_t>(ml.get<int>());
 				const json lr = field(h, "lives_remaining");
-				if (lr.is_number_integer() && lr >= 0 && lr <= 4) {
+				if (lr.is_number_integer() && lr >= 0 && lr <= ml) {
+					item.max_lives = static_cast<uint8_t>(ml.get<int>());
 					item.lives_remaining = static_cast<uint8_t>(lr.get<int>());
 				}
 			}
@@ -311,6 +312,11 @@ bool read_result_line(std::string_view json_text, ResultLine &out) {
 	const json why = field(result, "run_through"); // #1796
 	r.run_through = why == "time" || why == "xp" ? why.get<std::string>() : "";
 	r.counts = field(result, "counts"); // #1998
+	if (result.contains("scrap_gold")) {
+		const auto &scrap = result["scrap_gold"];
+		if (!scrap.is_number_unsigned() || scrap > INT32_MAX) return false;
+		r.scrap_gold = scrap.get<int32_t>();
+	}
 	out = std::move(r);
 	return true;
 }
@@ -373,18 +379,20 @@ bool FileSaveStore::settle(uint32_t raid_id, const ResultLine &r, SettledXp &xp,
 	json items = json::array();
 	json lost = json::array();
 	const DurabilityRules &wear = rules_.account.durability;
-	json lost_dur = json::object(); // Death-only worn gear lives (-1 on death) for squadmate carry-out
+	json lost_dur = json::object(); // Recovery ceiling. The extracted item carries its actual remaining lives.
 	int64_t shatter_gold_total = 0;
 	if (r.outcome == "extracted") {
 		const auto age = [&](json &item, bool) {
 			const uint32_t uid = item.value("uid", 0u);
 			const json before = uid != 0 ? raid_durability(raid_id, uid, save) : json();
-			if (before.is_array()) {
-				item["dur"] = before;
-				if (before.size() == 2 && before[1].get<int32_t>() <= combat::phase1::kMaxDurabilityLives) {
-					item["lives_remaining"] = before[0];
-					item["max_lives"] = before[1];
-				}
+			if (durability_ok(before) && before[1] >= combat::phase1::kMinDurabilityLives &&
+					before[1] <= combat::phase1::kMaxDurabilityLives) {
+				// #80: the first owner's escrow or death record can predate a later wearer's death.
+				// Both counts already include any losses they observed. Never subtract a loss again.
+				const auto recorded = before[0].get<int32_t>();
+				set_lives(item, std::min(recorded, item.value("lives_remaining", recorded)), before[1].get<int32_t>());
+			} else if (before.is_array()) {
+				item["dur"] = before; // Legacy durability points are not lives.
 			}
 			// GDD v1.1 §4.2: zero durability wear on survival/extraction; preserve Extracted/FIR tag (false on run_through).
 			if (!r.run_through.empty()) {
@@ -406,12 +414,15 @@ bool FileSaveStore::settle(uint32_t raid_id, const ResultLine &r, SettledXp &xp,
 			return false;
 		}
 		const json &kit = save["escrow"]["kit"];
+		// #80: only legacy logs need an estimate from the starting kit. A player can
+		// remove, equip or transfer gear before death. The sim already charged the wearer.
+		shatter_gold_total = r.scrap_gold.value_or(0);
 		const auto death_wear = [&](json item, bool worn_slot) {
 			if (!item.is_object()) return;
 			const uint32_t uid = item.value("uid", 0u);
 			const std::string id = item.value("id", std::string());
 			const auto facts = rules_.account.items.find(id);
-			if (worn_slot && facts != rules_.account.items.end() &&
+			if (!r.scrap_gold && worn_slot && facts != rules_.account.items.end() &&
 					wears(wear, facts->second.kind, facts->second.value)) {
 				int64_t shatter_gold = 0;
 				const int32_t rarity = item.value("rarity", std::max<int32_t>(1, facts->second.tier));

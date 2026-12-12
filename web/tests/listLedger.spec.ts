@@ -279,6 +279,43 @@ describe('SPEC-0016 AC-8: the Class model has the unlock track and no passive or
     expect(b.getSnapshot().save.classId).toBe('archer');
   });
 
+  it('SPEC-0021 AC-75 keeps an inactive hero’s purchase and equipped skin through switches and reloads', () => {
+    const storage = memoryStorage();
+    const backend = new LocalMetaBackend(catalog, storage);
+    const { gold } = backend.getSnapshot().save;
+    const skinId = 'archer:frostpine';
+    expect(backend.purchaseCosmetic(skinId).ok).toBe(true);
+    expect(backend.getSnapshot().save.equippedSkins.archer).toBe('archer:default');
+    expect(runClassAction(backend, { kind: 'equipSkin', skinId }).ok).toBe(true);
+    expect(backend.getSnapshot().save.classId).toBe('sword');
+    expect(backend.getSnapshot().save.classes.archer.skinId).toBe(skinId);
+    for (const classId of ['archer', 'sword', 'archer'] as const) {
+      expect(runClassAction(backend, { kind: 'switchHero', classId }).ok).toBe(true);
+    }
+    const snap = new LocalMetaBackend(catalog, storage).getSnapshot();
+    expect(snap.save).toMatchObject({ gold, classId: 'archer', activeClassId: 'archer' });
+    expect(snap.save.equippedSkins.archer).toBe(skinId);
+    expect(snap.save.classes.archer.skinId).toBe(skinId);
+    expect(buildClassModel(snap, catalog).rows.find(r => r.id === 'archer')!.aux!.cells)
+      .toContainEqual(expect.objectContaining({ id: skinId, owned: true, equipped: true }));
+  });
+
+  it('SPEC-0021 AC-75 restores owned legacy choices and rejects unowned or cross-class selections', () => {
+    const storage = memoryStorage();
+    const save = newBackend().getSnapshot().save;
+    save.equippedSkins.sword = 'sword:gilded_warden';
+    save.equippedSkins.wizard = 'sword:crimson_oath';
+    save.classes.archer.skinId = 'archer:autumn_stalker';
+    const { sword, wizard } = save.equippedSkins;
+    storage.setItem('riftide_meta_save_v1', JSON.stringify({ save: { ...save, equippedSkins: { sword, wizard } } }));
+    const restored = new LocalMetaBackend(catalog, storage).getSnapshot().save;
+    expect(restored.equippedSkins).toEqual({ sword: 'sword:default', archer: 'archer:autumn_stalker', wizard: 'wizard:default' });
+    expect(restored.unlockedSkins).not.toContain('sword:gilded_warden');
+    for (const id of ['sword', 'archer', 'wizard'] as const) {
+      expect(restored.classes[id].skinId).toBe(restored.equippedSkins[id]);
+    }
+  });
+
   it('opens the Store for a Store skin and toasts (never links) for earn-only skins', () => {
     const b = newBackend();
     expect(runClassAction(b, { kind: 'openStore', skinId: 'archer:nightshade' })).toEqual({

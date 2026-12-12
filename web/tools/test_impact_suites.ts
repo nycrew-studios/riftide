@@ -10,6 +10,8 @@ export const PURE_TESTS = {
   los: 'tests/losOcclusion.spec.ts',
   mapEditor: 'tests/mapEditor.spec.ts',
   phase1Contract: 'tests/phase1Contract.spec.ts',
+  vaultParity: 'tests/vaultParity.spec.ts',
+  wardParity: 'tests/wardParity.spec.ts',
   // Text-only: every client EV has a declared presentation (main.ts, src/trace, events.h, combat_wasm.cpp).
   feelCoverage: 'tests/feel/coverage.spec.ts',
   // Pure TS over sim / actor / UI / meta modules (none imports src/sim/wasmBridge).
@@ -17,9 +19,12 @@ export const PURE_TESTS = {
   animBlend: 'tests/animBlend.spec.ts',
   heroAnimation: 'tests/heroAnimation.spec.ts',
   skillFeedback: 'tests/skillFeedback.spec.ts',
+  revenants: 'tests/revenants.spec.ts',
   combatSfx: 'tests/combatSfx.spec.ts',
   drinkFeedback: 'tests/drinkFeedback.spec.ts', // SPEC-0002: the drink's HUD and presentation helpers
   fullMap: 'tests/full_map.spec.ts',
+  mapSelection: 'tests/mapSelection.spec.ts',
+  localSaveRecovery: 'tests/localSaveRecovery.spec.ts',
   hollow: 'tests/hollow.spec.ts',
   dungeonFloor: 'tests/dungeonFloor.spec.ts',
   mobaControls: 'tests/mobaControls.spec.ts',
@@ -62,6 +67,7 @@ export const SPEC_0015_PURE = [PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TEST
 
 /** Pure suites that every `web-visual-ui` change runs (the Riftcut UI port adds its suites here, SPEC-0011..0018). */
 export const WEB_UI_PURE_TESTS: readonly string[] = [
+  PURE_TESTS.revenants, PURE_TESTS.mapSelection,
   PURE_TESTS.heroAnimation, PURE_TESTS.skillFeedback,
   PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot, PURE_TESTS.kitBar, PURE_TESTS.deployVeil,
   PURE_TESTS.dungeonFloor, PURE_TESTS.actionBar, PURE_TESTS.refusalReasons, PURE_TESTS.lootPanels,
@@ -89,12 +95,19 @@ export const WASM_TESTS = {
   epic10Gateway: 'tests/epic10_gateway_telemetry.spec.ts',
   // Headless sim scenarios (the cc_scn_* exports in wasm/scenario_wasm.cpp).
   feelDowned: 'tests/feel/downed.spec.ts',
+  allyBots: 'tests/feel/allyBots.spec.ts',
+  allyConfig: 'tests/feel/allyConfig.spec.ts',
   feelHeal: 'tests/feel/heal.spec.ts',
+  feelReliquary: 'tests/feel/reliquary.spec.ts',
+  teamCombat: 'tests/feel/teamCombat.spec.ts',
+  teamCombatMage: 'tests/feel/teamCombatMage.spec.ts',
+  teamCombatSword: 'tests/feel/teamCombatSword.spec.ts',
 } as const;
 
 // Feel-harness files whose change re-runs the multiplayer harness, beside the online/netcode/core graph.
 export const FEEL_MP_FILES = [
   'web/tests/feel/multiplayer.feel.ts',
+  'web/tests/feel/multiplayer_market.feel.ts',
   'web/tests/feel/onlineServer.ts',
   'web/tests/feel/trace.ts',
   'web/playwright.feel.config.ts',

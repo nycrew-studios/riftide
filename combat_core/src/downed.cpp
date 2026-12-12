@@ -12,7 +12,8 @@
 // already on its way, or a swing landing on the tick it went down drains it. Inside
 // an open seam's extract_radius_m it extracts as a standing player does (seams.cpp), and is down no more.
 //
-// Any standing player of the raid, a stranger too (#1501; Pablo, 2026-11-17: "someone random can technically revive them"), within down.revive_reach_m sends `revive` (F pressed) and channels down.revive_ticks standing
+// A standing ally in reach sends revive with F. A stranger uses V and needs a stone (SPEC-0003).
+// A carried stone shortens only the ally channel. It is spent on success. The reviver stands
 // still, as a tear does (seams.cpp): a channel of N ticks finishes on its start tick + N - 1, and ends early on
 // revive_stop, a hit on the reviver, a movement input, a command on raid.json's channel_interrupts (#660), leaving the reach, the reviver down or KO'd, or
 // the target gone. While a channel runs the target's bleed pauses and its crawl is ignored. The revived player
@@ -27,7 +28,7 @@
 // of the pool's hp a tick instead of hp (SPEC-0001 AC-8).
 //
 // Each tick, after items and seams and before step_raid: (1) this tick's revive, execute, revive_stop and give_up in
-// push order; (2) the channels, reviving players by slot, then executing ones; (3) the bleed, down players in actor order. Only DownState changes, plus the KOs and the revived player's health and get-up.
+// push order; (2) the channels, reviving players by slot, then executing ones; (3) the bleed, down players in actor order.
 // Distances are squared, in Real, on the ground plane; the pool is integer points; no rng.
 #include "combat/world.h"
 
@@ -50,7 +51,7 @@ namespace {
 
 const char *const kReviveEndNames[] = {"done", "released", "hit", "moved", "command", "reach", "down", "gone"};
 const char *const kDownOutNames[] = {"finished", "bled_out", "squad_out", "raid", "gave_up"};
-// The down block's numbers and their bounds; `notes` is the one other key it may hold.
+// The down block's numbers and their bounds.
 struct DownKey {
 	const char *key;
 	double lo;
@@ -77,7 +78,7 @@ bool within(const ActorState &a, const ActorState &b, Real r) {
 	return dx * dx + dz * dz <= r * r;
 }
 
-// A `down` block: only kDownKeys and notes, each number within its bounds, and the pool's points in 32 bits.
+// A `down` block: each number within its bounds, and the pool's points in 32 bits.
 // `partial` (a preset's own block): keys may be missing.
 bool parse_down(const nlohmann::json &o, const std::string &where, bool partial, DownDef &out, std::string &err) {
 	if (!o.is_object()) {
@@ -85,7 +86,7 @@ bool parse_down(const nlohmann::json &o, const std::string &where, bool partial,
 		return false;
 	}
 	for (auto it = o.begin(); it != o.end(); ++it) {
-		const bool known = it.key() == "notes" ||
+		const bool known = it.key() == "notes" || it.key() == "stranger_revive_item" ||
 				std::any_of(std::begin(kDownKeys), std::end(kDownKeys), [&](const DownKey &k) { return it.key() == k.key; });
 		if (!known) {
 			err = where + ": unknown key \"" + it.key() + "\"";
@@ -128,6 +129,30 @@ bool parse_down(const nlohmann::json &o, const std::string &where, bool partial,
 	return true;
 }
 
+// The gate is an item ID, so the numeric raid tunables do not carry it. Resolve it after applying the preset.
+bool resolve_revive_item(const nlohmann::json &block, const std::string &where, const RaidData &data,
+		DownDef &out, std::string &err) {
+	out.stranger_revive_item = -1;
+	const auto item = block.find("stranger_revive_item");
+	if (item == block.end() || item->is_null()) {
+		return true;
+	}
+	if (!item->is_string() || item->get_ref<const std::string &>().empty()) {
+		err = where + ".stranger_revive_item: expected an item id or null";
+		return false;
+	}
+	if (!data.ready) {
+		return true; // Items may load after raid.json.
+	}
+	const int def = data.items.find(item->get_ref<const std::string &>());
+	if (def < 0 || data.items.items[def].revive_ticks_squadmate <= 0) {
+		err = where + ".stranger_revive_item: expected a revive item from items.json";
+		return false;
+	}
+	out.stranger_revive_item = def;
+	return true;
+}
+
 } // namespace
 
 const char *revive_end_name(int end) {
@@ -151,9 +176,11 @@ bool load_down_rules(RaidData &data, std::string &err) {
 		return false;
 	}
 	DownDef check;
-	if (!parse_down(*down, "raid.down", false, check, err)) {
+	if (!parse_down(*down, "raid.down", false, check, err) ||
+			!resolve_revive_item(*down, "raid.down", data, check, err)) {
 		return false;
 	}
+	data.rules.down.stranger_revive_item = check.stranger_revive_item;
 	if (const auto presets = root.find("presets"); presets != root.end() && presets->is_object()) {
 		for (auto it = presets->begin(); it != presets->end(); ++it) {
 			const auto pd = it->find("down");
@@ -166,8 +193,11 @@ bool load_down_rules(RaidData &data, std::string &err) {
 				return false;
 			}
 			merged.update(*pd);
-			if (!parse_down(merged, where, false, check, err)) {
+			if (!parse_down(merged, where, false, check, err) || !resolve_revive_item(merged, where, data, check, err)) {
 				return false;
+			}
+			if (data.level.has_raid && data.level.preset == it.key()) {
+				data.rules.down.stranger_revive_item = check.stranger_revive_item;
 			}
 		}
 	}
@@ -189,6 +219,13 @@ bool World::is_down(int actor) const {
 	}
 	const ActorState &s = state_.actors[actor];
 	return s.active && s.player_slot >= 0 && s.player_slot < kMaxPlayers && down_.players[s.player_slot].down != 0;
+}
+
+int World::revive_duration_ticks(int slot) const {
+	if (slot < 0 || slot >= kMaxPlayers || down_.players[slot].reviving < 0) {
+		return 0;
+	}
+	return down_.stone_ticks[slot] > 0 ? down_.stone_ticks[slot] : raid_data_.rules.down.revive_ticks;
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +266,7 @@ void World::go_down(int target, int attacker, uint64_t t) {
 	s.stagger_reset = 0;
 	clear_hazards_of(target);
 	emit(make_event(t, EV_DOWN, target, attacker, -1, dd.bleed_ticks));
+	update_target_marks(target, EV_DOWN, t);
 }
 
 // The actor a down player's death is credited to (#981): its downer, else (never in play: every down has one) the
@@ -253,6 +291,7 @@ bool World::drain_down(int attacker, int target, int damage, uint64_t t) {
 
 // Event down_out and the down cleared; the KO is the caller's. A revive on it ends in step_down (REVIVE_GONE).
 void World::end_down(int i, int out, int other, uint64_t t) {
+	update_target_marks(i, EV_DOWN_OUT, t);
 	DownPlayer &d = down_.players[state_.actors[i].player_slot];
 	d.down = 0;
 	d.pool = 0;
@@ -340,6 +379,15 @@ void World::end_revive(int slot, int actor, int end, uint64_t t) {
 			target = j;
 		}
 	}
+	if (end == REVIVE_DONE && down_.stone_ticks[slot] > 0) {
+		// The last stone is reserved while channeling. Fail closed if a restored inventory lacks it.
+		if (consume_revive_item(raid_.players[slot], raid_data_.rules.down.stranger_revive_item)) {
+			raid_stats(actor);
+		} else {
+			end = REVIVE_GONE;
+		}
+	}
+	down_.stone_ticks[slot] = 0;
 	r.reviving = -1;
 	r.channel_ticks = 0;
 	if (down_.players[tslot].reviver == slot) {
@@ -371,6 +419,44 @@ void World::end_revive(int slot, int actor, int end, uint64_t t) {
 		s.react_len = s.getup_len;
 	}
 	emit(make_event(t, EV_REVIVED, target, actor, -1, s.hp));
+	update_target_marks(target, EV_REVIVED, t);
+}
+
+// The prompt and the action use the same checks. Keep the refusal order stable for replays.
+int World::down_action_refusal(int i, int ti, int op) const {
+	if (!raid_data_.ready || !raid_data_.level.has_raid || i < 0 || i >= state_.actor_count ||
+			(op != RAID_REVIVE && op != RAID_EXECUTE)) {
+		return REFUSE_OVER;
+	}
+	const ActorState &s = state_.actors[i];
+	const int slot = s.player_slot;
+	if (!s.active || slot < 0 || slot >= kMaxPlayers || raid_.raid_over || raid_.players[slot].outcome != RAID_RUNNING) {
+		return REFUSE_OVER;
+	}
+	if (s.ko) return REFUSE_DEAD;
+	if (is_down(i)) return REFUSE_DOWNED;
+	if (ti == i || !is_down(ti)) return REFUSE_NOT_DOWN;
+	const ActorState &target = state_.actors[ti];
+	const bool ally = target.team == s.team;
+	if (op == RAID_EXECUTE && ally) return REFUSE_SQUADMATE;
+	const DownDef &dd = raid_data_.rules.down;
+	if (!within(s, target, dd.revive_reach_m)) return REFUSE_REACH;
+	const int item = dd.stranger_revive_item;
+	if (op == RAID_REVIVE && !ally && item >= 0 && !carries_revive_item(raid_.players[slot], item)) {
+		return REFUSE_NO_REVIVE_ITEM;
+	}
+	if (down_.players[slot].reviving >= 0 || down_.players[slot].executing >= 0 ||
+			raid_.players[slot].channel_seam >= 0 || s.move >= 0 ||
+			s.react_phase != RP_NONE || down_.players[target.player_slot].reviver >= 0) {
+		return REFUSE_BUSY;
+	}
+	// Only a second finisher conflicts. A rescuer can still race an existing finisher.
+	if (op == RAID_EXECUTE) {
+		for (int k = 0; k < kMaxPlayers; ++k) {
+			if (down_.players[k].executing == target.player_slot) return REFUSE_BUSY;
+		}
+	}
+	return -1;
 }
 
 // This tick's revive actions in push order (1): the first refusal that holds, in this order: over (not a player in
@@ -421,31 +507,21 @@ void World::revive_actions(uint64_t t) {
 			continue;
 		}
 		const int ti = acts[k]->action.index;
-		int refusal = -1;
-		if (!player || raid_.raid_over || raid_.players[slot].outcome != RAID_RUNNING) {
-			refusal = REFUSE_OVER;
-		} else if (s.ko) {
-			refusal = REFUSE_DEAD;
-		} else if (is_down(i)) {
-			refusal = REFUSE_DOWNED;
-		} else if (ti == i || !is_down(ti)) {
-			refusal = REFUSE_NOT_DOWN;
-		} else if (!within(s, state_.actors[ti], dd.revive_reach_m)) {
-			refusal = REFUSE_REACH;
-		} else if (down_.players[slot].reviving >= 0 || down_.players[slot].executing >= 0 ||
-				raid_.players[slot].channel_seam >= 0 || s.move >= 0 ||
-				s.react_phase != RP_NONE || down_.players[state_.actors[ti].player_slot].reviver >= 0) {
-			refusal = REFUSE_BUSY;
-		}
+		const int refusal = down_action_refusal(i, ti, RAID_REVIVE);
 		if (refusal >= 0) {
 			emit(make_event(t, EV_ITEM_REFUSED, i, -1, -1, RAID_REVIVE, -1, -1, refusal));
 			continue;
 		}
 		const int tslot = state_.actors[ti].player_slot;
+		const int item = dd.stranger_revive_item;
+		const bool stone = item >= 0 && carries_revive_item(raid_.players[slot], item);
+		const int duration = stone && state_.actors[ti].team == s.team
+				? raid_data_.items.items[item].revive_ticks_squadmate : dd.revive_ticks;
+		down_.stone_ticks[slot] = stone ? duration : 0;
 		down_.players[slot].reviving = tslot;
 		down_.players[slot].channel_ticks = 0;
 		down_.players[tslot].reviver = slot;
-		emit(make_event(t, EV_REVIVE, i, ti));
+		emit(make_event(t, EV_REVIVE, i, ti, -1, duration, stone ? 1 : 0));
 	}
 }
 
@@ -493,7 +569,7 @@ void World::step_down(uint64_t t) {
 		} else if (!within(s, state_.actors[ti], dd.revive_reach_m)) {
 			end = REVIVE_REACH;
 		}
-		if (end < 0 && ++r.channel_ticks < dd.revive_ticks) {
+		if (end < 0 && ++r.channel_ticks < revive_duration_ticks(slot)) {
 			continue;
 		}
 		end_revive(slot, i, end < 0 ? REVIVE_DONE : end, t);

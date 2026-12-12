@@ -23,7 +23,7 @@ constexpr int kRaidPlaceSize[PLACE_COUNT] = {kMaxChests, kMaxPiles, kMaxBagSlots
 const char *const kWornSlotNames[kWornSlots] = {"weapon", "head", "body", "hands", "feet", "utility_1", "utility_2", "utility_3", "utility_4"};
 const char *const kRaidOutcomeNames[] = {"running", "extracted", "died", "timed_out"};
 const char *const kSeamPhaseNames[] = {"dormant", "open", "shut", "charging"};
-const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot", "squadmate", "full_health"};
+const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot", "squadmate", "full_health", "no_revive_item"};
 const char *const kChannelEndNames[] = {"done", "hit", "moved", "command", "reach", "ko"};
 
 } // namespace
@@ -109,7 +109,7 @@ const char *seam_phase_name(int phase) {
 }
 
 const char *item_refusal_name(int refusal) {
-	return (refusal >= REFUSE_REACH && refusal <= REFUSE_FULL_HEALTH) ? kItemRefusalNames[refusal] : "";
+	return (refusal >= REFUSE_REACH && refusal <= REFUSE_NO_REVIVE_ITEM) ? kItemRefusalNames[refusal] : "";
 }
 
 const char *channel_end_name(int end) {
@@ -312,6 +312,7 @@ void World::raid_ko(int i, uint64_t t, int killer) {
 		b = BufferedCommand{};
 	}
 	clear_hazards_of(i);
+	update_target_marks(i, EV_KO, t);
 	emit(make_event(t, EV_KO, i, killer));
 	const int reaction = data_.kinds[s.kind].death_reaction;
 	if (reaction >= 0 && s.react_phase != RP_AIR && s.react_phase != RP_KD_AIR && s.react_phase != RP_DOWN) {
@@ -464,7 +465,13 @@ uint64_t World::raid_checksum() const {
 	if (raid_.gadgets_ever != 0) {
 		h = fnv1a(raid_.gadgets, sizeof(raid_.gadgets) + sizeof(raid_.gadgets_ever) + sizeof(raid_.gadgets_reserved), h);
 	}
-	h = down_.ever != 0 ? fnv1a(&down_, sizeof(DownState), h) : h;
+	if (down_.ever != 0) {
+		// SPEC-0003: keep the original checksum for raids with no active stone channel.
+		h = fnv1a(&down_, offsetof(DownState, stone_ticks), h);
+		if (std::any_of(std::begin(down_.stone_ticks), std::end(down_.stone_ticks), [](int32_t n) { return n != 0; })) {
+			h = fnv1a(down_.stone_ticks, sizeof(down_.stone_ticks), h);
+		}
+	}
 	h = drops_.ever != 0 ? fnv1a(&drops_, sizeof(DropsState), h) : h;
 	h = bots_.ever != 0 ? fnv1a(&bots_, kBotsRaidOffset, h) : h; // #1014: once a bot has been set
 	if (bots_.raid_ever != 0) { // #1015: the raid loop's tail, once a bot has run it

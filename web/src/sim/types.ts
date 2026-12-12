@@ -243,6 +243,10 @@ export const EV = {
   /** SPEC-0017: a refused press. actor; other: the newer command (DROP_SUPERSEDED) or -1; move: the running move or -1;
    * value: the command (CMD); value2: the move frame; reaction; detail: DROP_DETAIL (sim/refusalCodes.ts). */
   COMMAND_DROPPED: 42,
+  INTERACT_END: 43,
+  // SPEC-0022 AC-2. Offline only. actor owns the mark on other. value gives the remaining ticks.
+  MARK: 44,
+  MARK_END: 45, // detail gives the end reason.
 } as const;
 
 export const GADGET_KIND = {
@@ -258,11 +262,13 @@ export const SEAM_STATE = {
   CHARGING: 4,
 } as const;
 
-export const ACTOR_STRIDE = 34;
+export const ACTOR_STRIDE = 35;
 export const PROJ_STRIDE = 10;
-export const HAZARD_STRIDE = 8;
+export const HAZARD_STRIDE = 9;
+export const NOVA_STRIDE = 5;
 export const GADGET_STRIDE = 9;
-export const EVENT_STRIDE = 12;
+export const EVENT_STRIDE = 13;
+export const HIT_SOURCES = [undefined, 'hitbox', 'projectile', 'hazard'] as const;
 export const SHAPE_STRIDE = 14;
 
 export interface ActorSnapshot {
@@ -290,6 +296,8 @@ export interface ActorSnapshot {
   mana: number;
   reactPhase: number;
   reactFrame: number;
+  /** SPEC-0022 AC-11. Ticks until EV_REACTION_END, including hit-stop and get-up. Zero outside a reaction. */
+  reactionTicksLeft?: number;
   wakeState: number;
   walkSpeed: number;
   weaponRarity?: number;
@@ -340,9 +348,20 @@ export interface HazardSnapshot {
   radius: number;
   active: boolean;
   progress: number;
+  nova: boolean;
+}
+
+/** SPEC-0022 AC-11. The simulation supplies the effective boundary before and after hazard creation. */
+export interface NovaCircle {
+  owner: number;
+  x: number;
+  z: number;
+  radius: number;
+  phase: 'cast' | 'fuse';
 }
 
 export interface SimEvent {
+  hitSource?: (typeof HIT_SOURCES)[number];
   tick: number;
   type: number;
   actor: number;
@@ -464,6 +483,11 @@ export interface RaidStatusInfo {
   heroBleedSeconds: number;
   heroBeingRevivedProgress: number;
   heroRevivingSlot: number;
+  heroReviveTicksTotal?: number;
+  heroBeingRevivedTicksTotal?: number;
+  heroHasHealingStone?: boolean;
+  heroRevivingWithStone?: boolean;
+  heroBeingRevivedWithStone?: boolean;
   heroRevivingProgress: number;
   /** SPEC-0001 AC-7: the player slot the hero is executing, -1 = none. */
   heroExecutingSlot?: number;
@@ -476,6 +500,11 @@ export interface RaidStatusInfo {
   camoTicks: number;
   innateStacks?: number;
   markTarget?: number;
+  markTicks?: number;
+  /** SPEC-0022. Per-viewer marks, with no owner identity or coordinates. */
+  marks?: { marked: boolean; targets: Array<{ slot: number; expires: number }> };
+  /** SPEC-0022 AC-11. Only visible targets of the viewer's squad. Ticks include get-up. */
+  openings?: Array<{ slot: number; start: number; expires: number }>;
   bleedTicks?: number;
   spellbladeTicks?: number;
   phantomStepTicks?: number;
@@ -496,6 +525,8 @@ export interface BotSpawnSpec {
 }
 
 export interface BotRaidConfig {
+  /** Offline Dive mode. Custom practice and URL launches infer size from the ally count. */
+  squadSize?: 1 | 3;
   allyCount: number;
   rivalCount: number;
   difficulty: BotDifficulty;
@@ -518,6 +549,7 @@ export interface PlayerRosterEntry {
   downed: boolean;
   bleedRatio?: number;
   reviveProgress?: number;
+  reviveWithStone?: boolean;
   /** SPEC-0001 AC-7: a rival's execute channel on this down player, 0..1 (0 = none). */
   executeProgress?: number;
   extracted: boolean;
@@ -531,6 +563,8 @@ export interface PlayerRosterEntry {
 }
 
 export interface HeroInventoryInfo {
+  /** Owner-only receipt at local death. Held slots use worn indices followed by bag indices. */
+  localLoss?: { dropped: ItemSlotInfo[]; shattered: string[] };
   worn: Record<string, string>; // slotName -> itemName
   wornItems?: Record<string, ItemSlotInfo>;
   bag: ItemSlotInfo[];
@@ -630,6 +664,7 @@ export interface SimBridge {
   getActors(): ActorSnapshot[];
   getProjectiles(): ProjectileSnapshot[];
   getHazards(): HazardSnapshot[];
+  getNovaCircles(): NovaCircle[];
   getGadgets?(): GadgetSnapshot[];
   getEvents(): SimEvent[];
   getDebugShapes(): DebugShape[];
@@ -637,7 +672,11 @@ export interface SimBridge {
   lineClear(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r?: number): boolean;
   sightClearWithGadgets?(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r?: number): boolean;
   isActorRevealedByFlare?(actorId: number, observerTeam?: number): boolean;
+  signalSight?(viewer: number, target: number): boolean;
+  /** SPEC-0003 AC-11. Query the same refusal checks as the next raid action. */
+  canStartDownAction?(actor: number, target: number, op: number): boolean;
   useUtilitySlot?(heroId: number, beltSlotIndex: number, throwDistCm?: number): void;
+  reliquary(heroId: number): ReliquaryInfo | null;
   getSeams(): SeamInfo[];
   getChestInfo(heroId: number, chestIdx: number): ChestContainerInfo;
   getBodies(heroId: number): BodyContainerInfo[];
@@ -649,7 +688,11 @@ export interface SimBridge {
   getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen';
   getMoveName(moveId: number): string;
   getKindName(kindId: number): string;
-  runReplayScript(scriptJson: string): { tick: number; checksum: string; ok: boolean; error: string };
+  runReplayScript(scriptJson: string): {
+    tick: number; checksum: string; ok: boolean; error: string;
+    actors?: Array<{ hp: number; maxHp: number; damageDealt: number }>;
+    rewards?: Array<{ slot: number; earnedXp: number; keptXp: number }>;
+  };
   // Epic 4C: Netcode WASM hooks (ClientSession, EventLedger, Lobby/Account codecs)
   netSetTimeUs?(nowUs: number): void;
   netOnConnected?(peerId: number): void;
@@ -675,4 +718,22 @@ export interface SimBridge {
   netRaidTakeTeamPings?(): NetTeamPing[];
   /** Test-only scenario ABI (scenarioAbi.ts, docs/testing/feel-harness.md); null on a binary without it. */
   scenarioAbi?(): import('./scenarioAbi').ScenarioAbi | null;
+}
+
+/** SPEC-0034. Public cache state and the requesting player's key flag. */
+export interface ReliquaryInfo {
+  chest: number;
+  place: number;
+  x: number;
+  z: number;
+  bossDefeated: number;
+  hasKey: number;
+  done: number;
+  channeller: number;
+  progressTicks: number;
+  durationTicks: number;
+  pauseTicks: number;
+  markerTicks: number;
+  tollTick: number;
+  reach: number;
 }

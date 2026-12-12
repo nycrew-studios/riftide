@@ -4,6 +4,14 @@
 namespace combat {
 
 bool World::allow_objective_spawn(bool player) {
+	// A standalone boss cache does not use the Sanctuary bell's late admission rules.
+	if (!objectives_level_.has_hold && objectives_level_.ward_spawn < 0) {
+		for (const ObjectivePlaceDef &p : objectives_level_.places) {
+			if (p.boss_spawn >= 0) {
+				return true;
+			}
+		}
+	}
 	if (player && objectives_.on && objectives_def_.loaded &&
 			(objectives_.hold.rung || tick() >= static_cast<uint64_t>(objectives_def_.spawn_cutoff_tick))) {
 		last_error_ = "spawn: objectives_cutoff";
@@ -25,7 +33,7 @@ bool World::locked_chest(int place, int index) const {
 	return false;
 }
 
-void World::reliquary_unsealed(int place, int actor, uint64_t /*t*/) {
+void World::reliquary_unsealed(int place, int actor, uint64_t t) {
 	const int slot = state_.actors[actor].player_slot;
 	const int key = carried_sigil(slot);
 	for (ItemRef &r : raid_.players[slot].bag) {
@@ -42,6 +50,8 @@ void World::reliquary_unsealed(int place, int actor, uint64_t /*t*/) {
 		}
 	}
 	objectives_.places[place].done = 1; // step_sigils crumbles the spares at the end of this tick
+	objectives_.places[place].completion_tick = static_cast<int32_t>(t);
+	raid_stats(actor);
 }
 
 } // namespace combat

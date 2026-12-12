@@ -179,3 +179,23 @@
   .hub-prompts .rc-prompt { font-size: 14px; min-height: var(--rc-hit); }
   .hub-prompts .rc-key { min-width: 26px; height: 26px; font-size: 12px; }
 }
+
+/* SPEC-0021 AC-50/52. Keep the right ledger tall enough for a complete map heading.
+   The Dive step controls take the first 400 px. The notice shares their row. */
+@media (min-width: 780px) and (max-height: 560px) {
+  .meta-shell-screen[data-hub-tab='dive'] .meta-notice-bar[data-launch-notice]:not(.hidden) {
+    position: relative;
+    z-index: 1;
+    align-self: flex-end;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    margin: 6px 10px -50px 0;
+    height: 44px;
+    width: min(48%, 540px);
+    padding: 4px 14px;
+    font: 700 14px/1.15 var(--rc-font-cond);
+    background-color: var(--rc-row-solid);
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+}

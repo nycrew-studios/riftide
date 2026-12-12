@@ -114,7 +114,7 @@ function gatherAround(
   manifest: CompiledVisualManifest,
   taken: Array<{ x: number; z: number }>,
   ringStepM = 1.75
-): { x: number; z: number; yawDeg: number } {
+): { x: number; z: number; yawDeg: number } | undefined {
   const ringSteps = 8;
   for (const monsterSep of [2.0, 0.0]) {
     for (let lap = 1; lap <= 4; lap++) {
@@ -130,9 +130,8 @@ function gatherAround(
       }
     }
   }
-  const fallback = { x: anchorX + 1.5, z: anchorZ };
-  taken.push(fallback);
-  return { ...fallback, yawDeg: facingYawDeg(fallback.x, fallback.z, towardX, towardZ) };
+  // A blocked practice seat stays empty. Never put a bot on an unchecked point.
+  return undefined;
 }
 
 /**
@@ -142,6 +141,7 @@ function gatherAround(
  */
 function buildLandingSpawns(
   landings: NonNullable<CompiledVisualManifest['squadLandings']>,
+  squadSize: number,
   allyCount: number,
   rivalCount: number,
   difficulty: BotDifficulty,
@@ -160,7 +160,6 @@ function buildLandingSpawns(
     specs.push({ kind: pickClass(i), team: 1, level: difficulty, name: nextName(), x: seat.x, z: seat.z, yawDeg: home.yawDeg });
   }
 
-  const squadSize = allies + 1;
   const squads = Math.min(landings.length - 1, Math.ceil(rivalCount / squadSize));
   let placed = 0;
   for (let s = 0; s < squads; s++) {
@@ -194,7 +193,9 @@ export function buildBotSpawns(
   config: BotRaidConfig,
   seed: number
 ): BotSpawnSpec[] {
-  const allyCount = Math.max(0, Math.min(3, Math.floor(config.allyCount)));
+  const requestedAllies = Math.max(0, Math.min(3, Math.floor(config.allyCount)));
+  const squadSize = config.squadSize ?? requestedAllies + 1;
+  const allyCount = Math.min(requestedAllies, squadSize - 1);
   const rivalCount = Math.max(0, Math.min(MAX_RIVAL_BOTS, Math.floor(config.rivalCount)));
   if (allyCount === 0 && rivalCount === 0) {
     return [];
@@ -202,8 +203,8 @@ export function buildBotSpawns(
 
   const rng = mulberry32((seed ^ 0x5f3759df) >>> 0);
   const difficulty: BotDifficulty = config.difficulty;
-  if (manifest.squadLandings && manifest.squadLandings.length > 1) {
-    return buildLandingSpawns(manifest.squadLandings, allyCount, rivalCount, difficulty, rng);
+  if (manifest.squadLandings?.length) {
+    return buildLandingSpawns(manifest.squadLandings, squadSize, allyCount, rivalCount, difficulty, rng);
   }
   const start = manifest.playerStart;
   const taken: Array<{ x: number; z: number }> = [{ x: start.x, z: start.z }];
@@ -227,6 +228,7 @@ export function buildBotSpawns(
             return authored;
           })()
         : gatherAround(start.x, start.z, start.x, start.z - 6, manifest, taken, 1.8);
+    if (!spot) break;
     specs.push({
       kind: pickClass(i),
       team: 1,
@@ -238,19 +240,24 @@ export function buildBotSpawns(
     });
   }
 
-  // 2. Rival bot squads (teams 2..5, prefer authored perimeter squadStarts[1..4])
+  // 2. Match the selected squad size even for a partial last team.
   if (rivalCount > 0) {
-    const rivalSquadSize = rivalCount >= 4 ? 2 : 1;
-    const rivalSquadCount = Math.ceil(rivalCount / rivalSquadSize);
+    const rivalSquadCount = Math.ceil(rivalCount / squadSize);
+    // The local hero stays at playerStart. Reserve nearby solo starts for the hero.
+    const soloSeats = squadSize === 1
+      ? manifest.soloStarts?.filter(p => Math.hypot(p.x - start.x, p.z - start.z) >= 14)
+      : undefined;
+    const pools = soloSeats?.length ? soloSeats.map(p => [p]) : authoredSquads.slice(1);
 
-    if (authoredSquads.length >= 5) {
-      const rivalSquadPools = authoredSquads.slice(1); // 4 perimeter rival squads
-      for (let i = 0; i < rivalCount; i++) {
-        const squadIdx = Math.floor(i / rivalSquadSize);
-        const seatIdx = i % rivalSquadSize;
-        const pool = rivalSquadPools[squadIdx % rivalSquadPools.length];
+    const seatedSquads = Math.min(pools.length, rivalSquadCount);
+    if (seatedSquads > 0) {
+      for (let i = 0; i < Math.min(rivalCount, seatedSquads * squadSize); i++) {
+        const squadIdx = Math.floor(i / squadSize);
+        const seatIdx = i % squadSize;
+        const pool = pools[squadIdx];
+        if (!pool.length) continue;
         const team = 2 + squadIdx;
-        const authored = pool[seatIdx % pool.length];
+        const authored = pool[seatIdx];
         const spot =
           authored && isSpotClear(authored.x, authored.z, manifest, taken, 0.9, 1.0, 0)
             ? (() => {
@@ -258,6 +265,7 @@ export function buildBotSpawns(
                 return authored;
               })()
             : gatherAround(pool[0].x, pool[0].z, 0, 0, manifest, taken, 1.6);
+        if (!spot) continue;
 
         specs.push({
           kind: pickClass(allyCount + i),
@@ -269,7 +277,7 @@ export function buildBotSpawns(
           yawDeg: spot.yawDeg,
         });
       }
-      return specs;
+      if (seatedSquads === rivalSquadCount) return specs;
     }
 
     // Fallback: sort candidate room anchors farthest from playerStart first
@@ -281,7 +289,7 @@ export function buildBotSpawns(
       .sort((a, b) => Math.hypot(b.x - start.x, b.z - start.z) - Math.hypot(a.x - start.x, a.z - start.z));
 
     const squadAnchors: Array<{ x: number; z: number }> = [];
-    for (let s = 0; s < rivalSquadCount; s++) {
+    for (let s = seatedSquads; s < rivalSquadCount; s++) {
       let chosen: { x: number; z: number } | null = null;
       for (const ra of roomAnchors) {
         if (Math.hypot(ra.x - start.x, ra.z - start.z) < 8.0) continue;
@@ -293,6 +301,7 @@ export function buildBotSpawns(
       if (!chosen) {
         const base = roomAnchors[s % Math.max(1, roomAnchors.length)] ?? { x: start.x, z: start.z - 12 };
         const gathered = gatherAround(base.x, base.z, start.x, start.z, manifest, taken, 2.0);
+        if (!gathered) break;
         chosen = { x: gathered.x, z: gathered.z };
       } else {
         taken.push(chosen);
@@ -300,11 +309,12 @@ export function buildBotSpawns(
       squadAnchors.push(chosen);
     }
 
-    for (let i = 0; i < rivalCount; i++) {
-      const squadIdx = Math.floor(i / rivalSquadSize);
-      const isLeader = i % rivalSquadSize === 0;
+    for (let i = seatedSquads * squadSize; i < rivalCount; i++) {
+      const squadIdx = Math.floor(i / squadSize);
+      const isLeader = i % squadSize === 0;
       const team = 2 + squadIdx;
-      const anchor = squadAnchors[squadIdx];
+      const anchor = squadAnchors[squadIdx - seatedSquads];
+      if (!anchor) break;
       const spot = isLeader
         ? {
             x: anchor.x,
@@ -312,6 +322,7 @@ export function buildBotSpawns(
             yawDeg: facingYawDeg(anchor.x, anchor.z, start.x, start.z),
           }
         : gatherAround(anchor.x, anchor.z, start.x, start.z, manifest, taken, 1.75);
+      if (!spot) continue;
 
       specs.push({
         kind: pickClass(allyCount + i),

@@ -78,7 +78,7 @@ enum EventType : int32_t {
 	EV_CHECKPOINT,      // actor, value index into the opt-in traversal checkpoint definitions; no healing
 	// Downed and revive (#836, downed.h).
 	EV_DOWN,            // actor: a player goes down, other: the attacker, value: the pool in ticks (down.bleed_ticks)
-	EV_REVIVE,          // actor: the reviver starts, other: the down player
+	EV_REVIVE,          // actor: reviver, other: down player, value: channel ticks, value2: uses a stone (0/1)
 	EV_REVIVE_END,      // actor: the reviver, other: the down player, detail ReviveEnd
 	EV_REVIVED,         // actor: the revived player stands, other: the reviver, value: its health
 	EV_DOWN_OUT,        // actor: a down player dies, other: its downer (#981; -1 for raid), detail DownOut; ko follows
@@ -114,7 +114,16 @@ enum EventType : int32_t {
 	// The execute finisher (SPEC-0001 AC-7, execute.cpp).
 	EV_EXECUTE,         // actor: the executor starts, other: the down rival, value: the channel (down.execute_ticks)
 	EV_EXECUTE_END,     // actor: the executor, other: the down rival, detail ReviveEnd (done: down_out finished follows)
+	EV_MARK,            // SPEC-0022: actor Ranger, other target, value ticks left
+	EV_MARK_END,        // actor Ranger, other target, detail MarkEnd
 	EV_COUNT
+};
+
+enum MarkEnd : int32_t {
+	MARK_EXPIRED = 0,
+	MARK_REPLACED,
+	MARK_TARGET_DOWN,
+	MARK_TARGET_OUT
 };
 
 // How a projectile ended (#593): EV_PROJECTILE_END's detail.
@@ -152,6 +161,7 @@ enum ItemRefusal : int32_t {
 	REFUSE_SAFE_SLOT, // split (#1999): only a valuable or a key goes into the safe slot, bag 0
 	REFUSE_SQUADMATE, // execute (SPEC-0001 AC-7): the down player is on the actor's own team
 	REFUSE_FULL_HEALTH, // SPEC-0017: a healing potion used from a utility slot at full health; nothing is used
+	REFUSE_NO_REVIVE_ITEM, // SPEC-0003: a stranger revive requires a carried stone
 };
 
 // How a tear's channel ended (#601): EV_SEAM_CHANNEL_END's detail.
@@ -258,6 +268,7 @@ struct Event {
 };
 
 const char *event_name(int type);
+const char *mark_end_name(int detail);
 const char *hit_detail_name(int detail);
 const char *drop_detail_name(int detail);
 const char *leash_detail_name(int detail);

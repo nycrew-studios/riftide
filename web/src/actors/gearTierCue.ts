@@ -201,7 +201,10 @@ export class GearTierCuePool {
               this.activePipIds.add(actor.actorId);
               const node = this.getOrCreatePip(layer, actor.actorId);
               const txt = `T${actor.tier}`;
-              if (node.textContent !== txt) node.textContent = txt;
+              if (node.textContent !== txt) {
+                node.textContent = txt;
+                node.setAttribute('aria-label', `Gear tier ${actor.tier} · ${style.name}`);
+              }
               const cls = `gear-tier-pip rarity-${actor.tier}`;
               if (node.className !== cls) node.className = cls;
               node.style.borderColor = style.colorHex;

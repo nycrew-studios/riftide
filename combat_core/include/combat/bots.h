@@ -81,6 +81,25 @@ struct BotLevelDef {
 	Real aim_error_deg = 0;          // a cast's yaw and pitch are each off by up to this, drawn per cast
 };
 
+// SPEC-0023. Ally decisions share these settings across difficulty levels.
+struct BotAllyDef {
+	bool enabled = false;
+	int32_t retreat_below_permille = 0;
+	Real revive_seek_m = 0;
+	Real revive_safe_m = 0;
+	int32_t revive_clear_ticks = 0;
+	Real revive_abort_m = 0;
+	Real protect_m = 0;
+	Real protect_radius_m = 0;
+	int32_t protect_recent_ticks = 0;
+	int32_t protect_below_permille = 0;
+	Real follow_max_m = 0;
+	Real rally_stand_m = 0;
+	int32_t rally_ticks = 0;
+	int32_t resume_after_ticks = 0;
+	bool rival_squads = false;
+};
+
 struct BotsDef {
 	bool loaded = false;         // the block came in with raid.json: World::set_bot needs it
 	Real sight_m = 0;            // how far it sees
@@ -112,6 +131,7 @@ struct BotsDef {
 	int32_t cast_weight[CMD_COUNT] = {}; // a caster's casts by weight (the light and spells: "casts")
 	Real cast_range_m[CMD_COUNT] = {};   // the farthest a caster uses each cast and skill ("cast_range_m")
 	BotLevelDef levels[BOT_LEVEL_COUNT];
+	BotAllyDef ally;
 };
 
 // raid.json's `bots` block from data's raid text into out, with the numbers in effect (the level's preset and the
@@ -154,7 +174,7 @@ struct BotPlayer {
 	int32_t own_move = -1;      // its own move last tick and whether that light was rolled for the chain's drop
 	int32_t chain_rolled = 0;
 	int32_t whiff_rolled = 0;   // 1 once this attack's whiff was rolled
-	int32_t reserved = 0;       // keeps the entry a whole number of 8-byte words; always 0
+	int32_t saved_goal = 0;     // SPEC-0023: the interrupted task. Its target remains in BotRaid.
 };
 
 // What the bot is about with no opponent known (#1015), for the tests and the view; recomputed every tick.
@@ -165,6 +185,11 @@ enum BotGoal : int32_t {
 	BOT_GOAL_LEAVE,    // to a seam: tearing it, waiting for it, or stepping in
 	BOT_GOAL_CRAWL,    // down: to the nearest seam
 	BOT_GOAL_DRINK,    // a tonic
+	BOT_GOAL_RETREAT,
+	BOT_GOAL_REVIVE,
+	BOT_GOAL_PROTECT,
+	BOT_GOAL_REGROUP,
+	BOT_GOAL_FOLLOW,
 };
 
 // The raid loop's part of a bot (#1015), per player slot. Ticks are sim ticks; -1 = none.
@@ -178,7 +203,7 @@ struct BotRaid {
 	int32_t seam = -1;      // the seam it leaves by
 	int32_t place = -1;     // the chest or body it loots: a RaidPlace (raid.h; -1 none) and its index
 	int32_t index = -1;
-	int32_t reserved = 0;   // keeps the entry a whole number of 8-byte words; always 0
+	int32_t resume_ticks = 0; // SPEC-0023: calm ticks remaining before resuming the previous task
 };
 
 // The bot's draw (xorshift32 on BotPlayer::rng; bots.cpp and bots_raid.cpp).

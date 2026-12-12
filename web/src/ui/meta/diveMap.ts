@@ -1,6 +1,6 @@
 /**
  * Dive · step 2 Map (SPEC-0015 §3.3): map cards and the map ledger, replacing the old map picker modal.
- * Offline, sandbox bot allies (0–3), rivals (0/2/4/6) and skill sit under the cards. A non-leader sees the leader's pick.
+ * Offline, sandbox Trio allies (0–2), rivals (0/2/4/6) and skill sit under the cards. A non-leader sees the leader's pick.
  */
 import { MAP_DEFS } from '../../meta/types';
 import type { BotDifficulty } from '../../sim/types';
@@ -8,7 +8,7 @@ import { mapArtUrl } from '../art';
 import { esc, ledgerHtml, type DiveCtx, type StepView } from './diveParts';
 import { hubIcon } from './hubIcons';
 
-const ALLIES = [0, 1, 2, 3];
+const ALLIES = [0, 1, 2];
 const RIVALS = [0, 2, 4, 6];
 const SKILLS: BotDifficulty[] = ['easy', 'normal', 'hard'];
 
@@ -35,7 +35,7 @@ export function buildMapStep(ctx: DiveCtx): StepView {
 
   const bots =
     snap.mode === 'offline'
-      ? `<div class="hub-bots">${seg('Bot allies', 'allies', ALLIES, snap.botConfig.allyCount)}${seg('Rival bots', 'rivals', RIVALS, snap.botConfig.rivalCount)}${seg('Skill', 'skill', SKILLS, snap.botConfig.difficulty)}<p class="hub-note">Offline sandbox only. Online raids fill with real raiders.</p></div>`
+      ? `<div class="hub-bots">${seg('Trio allies', 'allies', ALLIES, Math.min(2, snap.botConfig.allyCount))}${seg('Rival bots', 'rivals', RIVALS, snap.botConfig.rivalCount)}${seg('Skill', 'skill', SKILLS, snap.botConfig.difficulty)}<p class="hub-note">Solo raids exclude allies. Rival bots use the selected difficulty.</p></div>`
       : lockedByLeader
         ? '<p class="hub-note">The party leader picks the map. You see their choice here.</p>'
         : '';

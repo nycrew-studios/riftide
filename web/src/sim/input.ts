@@ -12,6 +12,7 @@ import { CMD, type FrameInput } from './types';
 
 export interface InputCallbacks {
   groundHeight?: (x: number, z: number) => number;
+  onReviveStranger?: (held: boolean) => void;
   onInteract?: () => void;
   onInteractRelease?: () => void;
   onSpectateCycle?: (delta: number) => void;
@@ -109,6 +110,18 @@ export class UnifiedInput {
     if (!on) this.clearInput();
   }
 
+  private strangerHeld = false;
+  setStrangerHeld(held: boolean): void {
+    if ((held && !this.enabled) || this.strangerHeld === held) return;
+    this.strangerHeld = held;
+    this.callbacks.onReviveStranger?.(held);
+  }
+  neutralFrame(): FrameInput {
+    this.actions.clear();
+    const cmdMask = this.actions.take()?.mask ?? 0;
+    this.queuedMask = 0;
+    return {moveX: 0, moveZ: 0, aimYaw: this.aimYaw, cmdMask, targetId: -1};
+  }
   private clearInput(): void {
     this.keys.clear();
     this.mouseHeld.clear();
@@ -118,6 +131,7 @@ export class UnifiedInput {
     this.touchAimActive = false;
     this.touchAttackHeld = false;
     this.touchHeavyHeld = false;
+    this.setStrangerHeld(false);
     this.interactHeld = false;
     this.mobaHeavyKeyHeld = false;
     this.heldSkill = null;
@@ -468,6 +482,8 @@ export class UnifiedInput {
         } else if (slotIndex === 0 || slotIndex === 3) {
           this.queueCmd(CMD.TONIC);
         }
+      } else if (e.code === kb.reviveStranger) {
+        this.setStrangerHeld(true);
       } else if (e.code === kb.interact) {
         this.interactHeld = true;
         this.callbacks.onInteract?.();
@@ -485,6 +501,7 @@ export class UnifiedInput {
     });
 
     window.addEventListener('keyup', (e) => {
+      if (e.code === this.keybinds.reviveStranger) this.setStrangerHeld(false);
       this.keys.delete(e.code);
       if (this.heldSkill?.code === e.code) {
         this.queueCmd(CMD.SKILL_RELEASE, this.heldSkill.cmd);

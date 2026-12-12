@@ -225,7 +225,13 @@ TEST(LosCulling, HidesEnemiesAcrossWallsRevealsOnLosHearingAndFlare) {
 	combat::DownState ds = world.down_state();
 	combat::DropsState dr = world.drops_state();
 	combat::SearchState se = world.search_state();
+	st.actors[mate].mark_target = enemy;
+	st.actors[mate].innate_window_ticks = 120;
+	st.actors[mate].innate_stacks = 2;
 	redact_snapshot_for_peer(world, vis, cfg, st, rs, ds, dr, se);
+	EXPECT_EQ(st.actors[mate].mark_target, -1);
+	EXPECT_EQ(st.actors[mate].innate_window_ticks, 120);
+	EXPECT_EQ(st.actors[mate].innate_stacks, 2);
 	EXPECT_EQ(st.actors[enemy].active, 0);
 	EXPECT_FLOAT_EQ(st.actors[enemy].pos.x, 0.0f);
 	EXPECT_FLOAT_EQ(st.actors[enemy].pos.z, 0.0f);
@@ -257,6 +263,10 @@ TEST(LosCulling, HidesEnemiesAcrossWallsRevealsOnLosHearingAndFlare) {
 	compute_peer_visibility(world, viewer, cfg, flare_vis);
 	EXPECT_TRUE(flare_vis.actors.test(enemy));
 	EXPECT_NE(flare_vis.actor_reason[enemy] & VIS_FLARE, 0);
+	st = world.state();
+	st.actors[mate].mark_target = enemy;
+	redact_snapshot_for_peer(world, flare_vis, cfg, st, rs, ds, dr, se);
+	EXPECT_EQ(st.actors[mate].mark_target, enemy);
 
 	// Team-restricted flare for team 2 must NOT reveal enemy to team 1.
 	cfg.flares[0].team = 2;

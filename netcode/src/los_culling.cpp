@@ -128,6 +128,17 @@ bool segment_hits_smoke_cylinder(const combat::Vec3 &a, const combat::Vec3 &b, c
 	return seg_y_max >= cyl_y_min && seg_y_min <= cyl_y_max;
 }
 
+bool mark_visible(const combat::World &world, int viewer, int target, const LosCullingConfig &cfg) {
+	if (!world.valid_actor(viewer) || !world.valid_actor(target)) {
+		return false;
+	}
+	const auto &from = world.state().actors[viewer];
+	const auto &to = world.state().actors[target];
+	const auto eye = actor_eye_pos(world, to, cfg.eye_height_m);
+	return point_in_flare(eye, from.team, cfg) || point_in_flare(actor_eye_pos(world, to, 0), from.team, cfg) ||
+			visual_los_clear(world, actor_eye_pos(world, from, cfg.eye_height_m), eye, cfg);
+}
+
 bool actor_is_audible(const combat::World &world, int actor) {
 	if (!world.valid_actor(actor)) {
 		return false;
@@ -463,6 +474,12 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 
 	for (int i = 0; i < actor_limit; ++i) {
 		if (vis.actors.test(i)) {
+			// SPEC-0022 AC-12. A visible Ranger must not identify a culled target.
+			// Keep the independent passive timer and stacks on the snapshot copy.
+			int32_t &target = state.actors[i].mark_target;
+			if (target >= actor_limit || (target >= 0 && !vis.actors.test(target))) {
+				target = -1;
+			}
 			continue;
 		}
 		state.actors[i] = combat::ActorState{};
@@ -530,6 +547,7 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 				raid.players[p].channel_seam = -1;
 				raid.players[p].channel_ticks = 0;
 				down.players[p] = combat::DownPlayer{};
+				down.stone_ticks[p] = 0;
 			}
 			// A visible rival keeps its bag: its carry weight sets its speed and its potions its heals, both of which
 			// the client re-simulates (desync review C4).

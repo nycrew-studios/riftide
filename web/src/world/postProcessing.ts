@@ -1,9 +1,18 @@
 import * as THREE from 'three';
+import type { UserSettings } from '../meta/types';
+
+/** Keep the allocated PCF target and the sampling resolution in sync when the user changes quality. */
+export function setSunShadowResolution(sun: THREE.DirectionalLight, quality: UserSettings['graphics']['shadows']) {
+  const size = quality === 'low' ? 512 : quality === 'high' ? 2048 : 1024;
+  sun.shadow.mapSize.set(size, size);
+  sun.shadow.map?.setSize(size, size);
+}
 
 export interface PostProcessingPipeline {
   render(): void;
   setSize(width: number, height: number, pixelRatio: number): void;
   setEnabled(enabled: boolean): void;
+  setBloomEnabled(enabled: boolean): void;
   isEnabled(): boolean;
   /** Retunes the grade for the current map: where bloom starts, how strong it is, how heavy the vignette. */
   setLook(look: { bloomThreshold: number; bloomStrength: number; vignette: number; tiltShift?: number }): void;
@@ -59,6 +68,7 @@ uniform vec3 uWarmLift;
 uniform vec3 uCoolShadow;
 uniform float uTiltShift;
 uniform vec2 uTiltStep;
+uniform vec2 uPixel;
 varying vec2 vUv;
 
 vec3 acesFilmic( vec3 x ) {
@@ -70,8 +80,23 @@ vec3 acesFilmic( vec3 x ) {
   return clamp( ( x * ( a * x + b ) ) / ( x * ( c * x + d ) + e ), 0.0, 1.0 );
 }
 
+// Limit isolated subpixel glints on ink silhouettes in the existing composite pass.
+// Preserve continuous strokes and surface detail. The DOM HUD never enters this pass.
+vec3 resolveInk(vec3 center) {
+  vec2 d = uPixel * 0.66;
+  vec3 a = texture2D(tScene, vUv + d).rgb;
+  vec3 b = texture2D(tScene, vUv - d).rgb;
+  vec3 c = texture2D(tScene, vUv + vec2(d.x, -d.y)).rgb;
+  vec3 e = texture2D(tScene, vUv + vec2(-d.x, d.y)).rgb;
+  vec3 mean = (a + b + c + e) * 0.25;
+  const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+  float contrast = abs(dot(center - mean, luma));
+  float weight = smoothstep(0.035, 0.20, contrast);
+  return mix(center, mean, weight * 0.44);
+}
+
 void main() {
-  vec3 sceneCol = texture2D( tScene, vUv ).rgb;
+  vec3 sceneCol = resolveInk(texture2D( tScene, vUv ).rgb);
   // Miniature-lens blur: sharp across the middle band where the fight is, soft toward the top and bottom edges
   float lens = uTiltShift * smoothstep( 0.24, 0.5, abs( vUv.y - 0.5 ) );
   if ( lens > 0.05 ) {
@@ -86,7 +111,7 @@ void main() {
     sceneCol += texture2D( tScene, vUv + r * vec2( -0.7, -0.7 ) ).rgb;
     sceneCol /= 9.0;
   }
-  vec3 bloomCol = texture2D( tBloom, vUv ).rgb;
+  vec3 bloomCol = uBloomStrength > 0.0 ? texture2D( tBloom, vUv ).rgb : vec3( 0.0 );
   sceneCol = vec3(
     ( sceneCol.r >= 0.0 && sceneCol.r <= 64.0 ) ? sceneCol.r : 0.0,
     ( sceneCol.g >= 0.0 && sceneCol.g <= 64.0 ) ? sceneCol.g : 0.0,
@@ -182,6 +207,7 @@ export function createPostProcessing(
       uWarmLift: { value: new THREE.Vector3(1.03, 1.01, 0.97) },
       uCoolShadow: { value: new THREE.Vector3(0.95, 0.98, 1.05) },
       uTiltShift: { value: 0 },
+      uPixel: { value: new THREE.Vector2(1 / curW, 1 / curH) },
       // One "1080p pixel" in UV, so the blur is the same share of the frame at any resolution
       uTiltStep: { value: new THREE.Vector2(curH / curW / 1080, 1 / 1080) },
     },
@@ -195,6 +221,8 @@ export function createPostProcessing(
   postScene.add(quadMesh);
 
   let isOn = enabled;
+  let bloomEnabled = true;
+  let bloomStrength = compMat.uniforms.uBloomStrength.value;
 
   return {
     render() {
@@ -208,27 +236,30 @@ export function createPostProcessing(
       renderer.setRenderTarget(sceneRT);
       renderer.render(scene, camera);
 
-      // 2. Selective bright extract into quarter-res bloomA
-      brightMat.uniforms.tScene.value = sceneRT.texture;
-      quadMesh.material = brightMat;
-      renderer.setRenderTarget(bloomA);
-      renderer.render(postScene, quadCam);
+      // 2–3. Skip all three bloom passes when disabled. Keep the map's grade and vignette.
+      const glow = bloomEnabled && bloomStrength > 0;
+      if (glow) {
+        brightMat.uniforms.tScene.value = sceneRT.texture;
+        quadMesh.material = brightMat;
+        renderer.setRenderTarget(bloomA);
+        renderer.render(postScene, quadCam);
 
-      // 3. Separable 9-tap Gaussian blur H -> bloomB, then V -> bloomA
-      blurMat.uniforms.tInput.value = bloomA.texture;
-      blurMat.uniforms.uStep.value.set(1.35 / bloomW, 0);
-      quadMesh.material = blurMat;
-      renderer.setRenderTarget(bloomB);
-      renderer.render(postScene, quadCam);
+        blurMat.uniforms.tInput.value = bloomA.texture;
+        blurMat.uniforms.uStep.value.set(1.35 / bloomW, 0);
+        quadMesh.material = blurMat;
+        renderer.setRenderTarget(bloomB);
+        renderer.render(postScene, quadCam);
 
-      blurMat.uniforms.tInput.value = bloomB.texture;
-      blurMat.uniforms.uStep.value.set(0, 1.35 / bloomH);
-      renderer.setRenderTarget(bloomA);
-      renderer.render(postScene, quadCam);
+        blurMat.uniforms.tInput.value = bloomB.texture;
+        blurMat.uniforms.uStep.value.set(0, 1.35 / bloomH);
+        renderer.setRenderTarget(bloomA);
+        renderer.render(postScene, quadCam);
+      }
 
       // 4. Composite bloom + warm/cool color balance + vignette + ACES tone map to screen
       compMat.uniforms.tScene.value = sceneRT.texture;
-      compMat.uniforms.tBloom.value = bloomA.texture;
+      compMat.uniforms.tBloom.value = glow ? bloomA.texture : null;
+      compMat.uniforms.uBloomStrength.value = glow ? bloomStrength : 0;
       compMat.uniforms.uExposure.value = renderer.toneMappingExposure;
       quadMesh.material = compMat;
       renderer.setRenderTarget(null);
@@ -243,6 +274,7 @@ export function createPostProcessing(
       bloomW = Math.max(1, Math.floor(curW / 4));
       bloomH = Math.max(1, Math.floor(curH / 4));
       compMat.uniforms.uTiltStep.value.set(curH / curW / 1080, 1 / 1080);
+      compMat.uniforms.uPixel.value.set(1 / curW, 1 / curH);
       sceneRT.setSize(curW, curH);
       bloomA.setSize(bloomW, bloomH);
       bloomB.setSize(bloomW, bloomH);
@@ -250,12 +282,15 @@ export function createPostProcessing(
     setEnabled(on: boolean) {
       isOn = on;
     },
+    setBloomEnabled(on: boolean) {
+      bloomEnabled = on;
+    },
     isEnabled() {
       return isOn;
     },
     setLook(look) {
       brightMat.uniforms.uThreshold.value = look.bloomThreshold;
-      compMat.uniforms.uBloomStrength.value = look.bloomStrength;
+      bloomStrength = look.bloomStrength;
       compMat.uniforms.uVignetteStrength.value = look.vignette;
       compMat.uniforms.uTiltShift.value = look.tiltShift ?? 0;
     },

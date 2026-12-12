@@ -1,0 +1,29 @@
+{
+  "notes": "Issue #71, SPEC-0001 AC-4 and AC-7. A Ranger has 40 max HP to isolate two downs. A Mage rescues the Ranger after a rival Swordmaster releases the finisher. The second finisher runs without a rescue.",
+  "level": "netcode/tests/fixtures/levels/raid_loot.json",
+  "seed": 71,
+  "xp_floor": "raid",
+  "ticks": 780,
+  "expect_checksum": "f0059f94c5fab2dd",
+  "expect_raid_checksum": "0339bec2c1ce0f3b",
+  "spawn": [
+    {"kind": "z_archer", "team": 1, "at": [0, -1.5, 180], "loadout": {"max_hp": 40}},
+    {"kind": "wizard", "team": 1, "at": [1.5, -3.15, 90]},
+    {"kind": "player", "team": 2, "at": [0, 0, 0]}
+  ],
+  "inputs": [
+    {"tick": 60, "actor": 2, "commands": ["LIGHT"]},
+    {"tick": 90, "actor": 2, "move": [0, -1]},
+    {"tick": 116, "actor": 2, "move": [0, 0]},
+    {"tick": 600, "actor": 2, "commands": ["LIGHT"]},
+    {"tick": 630, "actor": 2, "move": [0, -1]},
+    {"tick": 656, "actor": 2, "move": [0, 0]}
+  ],
+  "raid": [
+    {"tick": 120, "actor": 2, "op": "execute", "target": 0},
+    {"tick": 145, "actor": 2, "op": "revive_stop", "notes": "The rival releases F before the finisher completes."},
+    {"tick": 150, "actor": 1, "op": "revive", "target": 0},
+    {"tick": 180, "actor": 2, "op": "execute", "target": 0, "notes": "The active revive prevents a second finisher."},
+    {"tick": 660, "actor": 2, "op": "execute", "target": 0}
+  ]
+}

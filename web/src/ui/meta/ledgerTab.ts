@@ -4,6 +4,7 @@
  * The base owns the view, the sub-tab state, deep-link selection and the key routing (keys run only while the tab is shown).
  * Esc is routed by the hub shell (`handleEscape`), so the view does not act on it (`hostHandlesEscape`).
  */
+import type { WardrobeStage } from './wardrobeStage';
 import type { MetaBackend, MetaSnapshot, MetaTabTarget } from '../../meta/types';
 import { createItemSlot, isTouchLayout, type GridTileData } from '../itemSlot';
 import type { ActionOutcome, ListLedgerModel, ListRowSpec, SkinCellSpec, TileSpec } from '../riftcut/listLedgerModel';
@@ -11,6 +12,7 @@ import { ListLedgerView, type TileSize } from '../riftcut/listLedgerView';
 import { Dom, tileEl } from '../riftcut/listLedgerParts';
 
 export interface LedgerTabHost {
+  wardrobe?: WardrobeStage;
   /** Open another hub tab (Store → Class with a hero, Class → Store with a skin). */
   open(target: MetaTabTarget): void;
   /** Esc prompt: back to Dive. */
@@ -26,6 +28,7 @@ export abstract class LedgerTab<A> {
   protected subTab = '';
   /** Redraw every N ms while shown (timers such as the Scout Roost countdown). 0 = off. */
   protected tickMs = 0;
+  private active = false;
   private tick: number | undefined;
   private model: ListLedgerModel<A> | null = null;
   private readonly dom = new Dom(document);
@@ -52,7 +55,7 @@ export abstract class LedgerTab<A> {
         onSearch: (text) => this.onSearch(text),
         onExtra: (id, row) => this.onExtra(id, row),
         onBack: () => this.host.back(),
-        onSelect: (row) => this.onSelectRow(row),
+        onSelect: (row) => { this.onSelectRow(row); this.updatePreview(); },
       },
       {
         touch: isTouchLayout(),
@@ -62,6 +65,25 @@ export abstract class LedgerTab<A> {
       }
     );
     this.element.append(this.view.element);
+    if (pageClass === 'meta-class-page') {
+      const update = () => queueMicrotask(() => this.updatePreview());
+      this.view.element.addEventListener('focusin', update);
+      this.view.element.addEventListener('focusout', update);
+    }
+  }
+
+  private updatePreview(): void {
+    const stage = this.host.wardrobe;
+    if (!stage || !this.active || !this.model) return;
+    const row = this.view.selectedRow;
+    if (this.model.screen === 'store') {
+      stage.show(this.view.element, row?.id);
+    } else if (this.model.screen === 'class') {
+      const focused = (document.activeElement as HTMLElement | null)?.dataset.skin;
+      const cells = row?.aux?.cells ?? [];
+      const skin = cells.find(c => c.id === focused) ?? cells.find(c => c.equipped);
+      stage.show(this.view.element, skin?.id);
+    }
   }
 
   protected abstract build(snap: MetaSnapshot): ListLedgerModel<A>;
@@ -79,10 +101,13 @@ export abstract class LedgerTab<A> {
   render(snap: MetaSnapshot): void {
     this.model = this.build(snap);
     this.view.setModel(this.model);
+    this.updatePreview();
   }
 
   /** The tab is shown (keys on) or hidden (keys off). */
   setActive(on: boolean): void {
+    this.active = on;
+    if (!on) this.host.wardrobe?.hide(this.view.element);
     window.clearInterval(this.tick);
     this.tick = undefined;
     if (on) {

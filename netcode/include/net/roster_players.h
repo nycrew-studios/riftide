@@ -8,8 +8,14 @@
 
 #include <nlohmann/json.hpp>
 #include <string>
+#include <vector>
 
 namespace net {
+
+struct SavedKit;
+
+// SPEC-0030 AC-1. The lobby writes the same loadout format that the roster reader and replay parser consume.
+nlohmann::json roster_loadout(const SavedKit &kit, const std::vector<std::string> &worn_slots);
 
 // The roster's "players" list as a replay script's spawn list, parsed and resolved as spawn_script does
 // (combat::resolve_script_loadout: locks, items and the skill bar): one loader for loadouts, whether a script or a

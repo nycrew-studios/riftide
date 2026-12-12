@@ -52,7 +52,7 @@ export interface DownInfo {
 
 export interface ScenarioAbi {
   /** A player driven only by queueInput (no bot brain); -1 when refused. */
-  spawnPlayer(kind: string, team: number, x: number, z: number, yawDeg?: number, withKit?: boolean): number;
+  spawnPlayer(kind: string, team: number, x: number, z: number, yawDeg?: number, withKit?: boolean, stones?: 'bag' | 'belt' | 'both'): number;
   /** Input for `actor` on the next tick; step with setInputAndStep(-1, ...). */
   queueInput(actor: number, input: FrameInput): boolean;
   setHp(actor: number, hp: number): boolean;
@@ -71,7 +71,7 @@ export interface ScenarioModule {
   lengthBytesUTF8(str: string): number;
   _malloc(size: number): number;
   _free(ptr: number): void;
-  _cc_scn_spawn_player?(kindPtr: number, team: number, x: number, z: number, yawDeg: number, withKit: number): number;
+  _cc_scn_spawn_player?(kindPtr: number, team: number, x: number, z: number, yawDeg: number, withKit: number, stoneSlots: number): number;
   _cc_scn_queue_input?(actor: number, moveX: number, moveZ: number, aimYaw: number, cmdMask: number): number;
   _cc_scn_set_hp?(actor: number, hp: number): number;
   _cc_teleport_actor(actorId: number, x: number, z: number): number;
@@ -99,12 +99,12 @@ export function createScenarioAbi(mod: ScenarioModule): ScenarioAbi | null {
     return null;
   }
   return {
-    spawnPlayer(kind, team, x, z, yawDeg = 0, withKit = true) {
+    spawnPlayer(kind, team, x, z, yawDeg = 0, withKit = true, stones) {
       const len = mod.lengthBytesUTF8(kind) + 1;
       const ptr = mod._malloc(len);
       try {
         mod.stringToUTF8(kind, ptr, len);
-        return spawn.call(mod, ptr, team | 0, x, z, yawDeg, withKit ? 1 : 0);
+        return spawn.call(mod, ptr, team | 0, x, z, yawDeg, withKit ? 1 : 0, stones === 'both' ? 3 : stones === 'belt' ? 2 : stones ? 1 : 0);
       } finally {
         mod._free(ptr);
       }

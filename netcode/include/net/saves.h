@@ -147,6 +147,7 @@ struct SavedKit {
 	std::vector<std::optional<SavedItem>> worn;
 	std::vector<std::optional<SavedItem>> bag;
 	std::vector<int64_t> belt;
+	int32_t ward_tier = 0; // SPEC-0031: 0 only for a roster without an account.
 };
 
 // What came home with a player: slot as combat_server prints it (0 to worn - 1 worn, then the bag).
@@ -158,7 +159,7 @@ struct HomeItem {
 // A player's result as combat_server prints it under "result" (or a raid log's result line, printed_result: net/
 // raid_log_file.h), as settle takes it (#1886): read_result_line reads name, outcome, tick, home (an entry without
 // an unsigned slot and an item is skipped; a count outside 1 to kMaxStack reads 0, which settle refuses) and xp.kept
-// (an integer 0 to kMaxRaidXp, else 0: #1864). False for text that is not an object with a string name.
+// (an integer 0 to kMaxRaidXp, else 0: #1864). Require a string name and, when present, nonnegative int32 scrap_gold.
 constexpr int64_t kMaxRaidXp = 100000;
 struct ResultLine {
 	std::string name;
@@ -168,6 +169,7 @@ struct ResultLine {
 	int64_t xp_kept = 0;
 	std::string run_through; // #1796: "time" or "xp" when the extraction was a Run Through; "" none
 	nlohmann::json counts;   // #1998: the line's "counts" (net/raid_counts.h), for the contracts; null when absent
+	std::optional<int32_t> scrap_gold = std::nullopt; // Absent on legacy death records.
 };
 bool read_result_line(std::string_view json_text, ResultLine &out);
 

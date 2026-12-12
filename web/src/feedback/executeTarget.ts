@@ -2,6 +2,8 @@
 // reach sends the `execute` raid action, and the sim channels down.execute_ticks under the revive's interrupts. Pure,
 // so main.ts only wires it (main.ts is over its line budget) and the unit spec can pin it.
 
+import { RAID_OP } from '../sim/types';
+
 export interface DownedPlayerLike {
   actorId: number;
   name: string;
@@ -22,14 +24,16 @@ export function findNearestDownedRival<T extends DownedPlayerLike>(
   hero: { x: number; z: number },
   heroId: number,
   heroTeam: number,
-  reachM: number
+  reachM: number,
+  ally = false,
+  allowed?: (target: number) => boolean,
 ): T | null {
   let best: T | null = null;
   let bestDist = reachM;
   for (const p of players) {
-    if (p.actorId === heroId || !p.downed || !p.alive || p.team === heroTeam || (p.reviveProgress ?? 0) > 0) continue;
+    if (p.actorId === heroId || !p.downed || !p.alive || (p.team === heroTeam) !== ally || (p.reviveProgress ?? 0) > 0) continue;
     const d = Math.hypot(hero.x - p.x, hero.z - p.z);
-    if (d <= bestDist) {
+    if (d <= bestDist && (!allowed || allowed(p.actorId))) {
       bestDist = d;
       best = p;
     }
@@ -37,14 +41,31 @@ export function findNearestDownedRival<T extends DownedPlayerLike>(
   return best;
 }
 
+/** SPEC-0003 AC-11, AC-17. The prompts and the input handlers use the same choices.
+ * Ask the sim separately for each action. An existing finisher still allows a competing revive. */
+export function rescueChoices<T extends DownedPlayerLike>(
+  players: readonly T[], hero: { x: number; z: number }, heroId: number, heroTeam: number, reachM: number,
+  allowed: (target: number, op: number) => boolean,
+) {
+  const nearest = (ally: boolean, op: number) =>
+    findNearestDownedRival(players, hero, heroId, heroTeam, reachM, ally, id => allowed(id, op));
+  const ally = nearest(true, RAID_OP.REVIVE);
+  const rival = ally ? null : nearest(false, RAID_OP.EXECUTE);
+  const stranger = nearest(false, RAID_OP.REVIVE);
+  return {
+    interact: ally ? { op: RAID_OP.REVIVE, target: ally } : rival ? { op: RAID_OP.EXECUTE, target: rival } : null,
+    stranger: stranger ? { op: RAID_OP.REVIVE, target: stranger } : null,
+  };
+}
+
 /** The interact prompt offering the finisher. */
-export function executePrompt(name: string): string {
-  return `[HOLD F] Finish ${name}`;
+export function executePrompt(name: string, key = 'F'): string {
+  return `[HOLD ${key}] Finish ${name}`;
 }
 
 /** The HUD prompt while the hero's finisher channels, from its 0..1 progress. */
-export function executingPrompt(name: string, progress: number): string {
-  return `FINISHING ${name.toUpperCase()}… ${Math.round(Math.min(1, Math.max(0, progress)) * 100)}% (HOLD F)`;
+export function executingPrompt(name: string, progress: number, key = 'F'): string {
+  return `FINISHING ${name.toUpperCase()}… ${Math.round(Math.min(1, Math.max(0, progress)) * 100)}% (HOLD ${key})`;
 }
 
 /**
@@ -66,6 +87,14 @@ export class ExecuteChannels {
 
   public end(executorId: number): void {
     this.byExecutor.delete(executorId);
+  }
+
+  /** SPEC-0026 AC-5. The ring can tolerate network lag. A bearing must never use stale sight. */
+  public visibleExecutor(targetId: number, tick: number, visible: ReadonlyMap<number, boolean>): number | undefined {
+    for (const [id, channel] of this.byExecutor) {
+      const age = tick - channel.startTick;
+      if (channel.targetId === targetId && age >= 0 && age < this.channelTicks && visible.get(id)) return id;
+    }
   }
 
   /** Drops channels whose target is no longer downed or that have run past their length; returns the targets left. */

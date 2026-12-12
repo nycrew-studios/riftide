@@ -78,11 +78,15 @@ namespace net {
 // full-HP utility potion is refused with REFUSE_FULL_HEALTH: the same inputs give a different sim result.
 // 38: input records include the target and cast point. Snapshots include buffered aim,
 // basic attack timing, the next move, and projectile target generations.
-constexpr uint32_t kProtocolVersion = 38;
-static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
+// 39: SPEC-0034: per-place boss defeat and completion tick.
+// 40: SPEC-0003: fixed stone channel durations in DownState, carried item check and consumption.
+// 41: SPEC-0022 AC-12: reliable viewer-specific mark signals.
+// 42: SPEC-0022 AC-11: append visible Swordmaster openings to each mark view.
+constexpr uint32_t kProtocolVersion = 42;
+static_assert(combat::kObjectivesStateSize == 616, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.
-constexpr size_t kProtocolDownStateBytes = 1028; // 676 to version 32 (24 player slots), 900 to version 35
+constexpr size_t kProtocolDownStateBytes = 1156; // 1028 through version 38
 static_assert(sizeof(combat::DownState) == kProtocolDownStateBytes, "DownState changed: bump kProtocolVersion");
 // The DropsState layout version 6 carries, likewise.
 constexpr size_t kProtocolDropsStateBytes = 17416; // 9224 to version 32 (8-byte ItemRef)
@@ -140,6 +144,7 @@ enum class MessageId : uint8_t {
 	kResult = 47,          // server: what came home
 	kQuit = 48,            // client, empty: it leaves on purpose; the host records its quit (#1536)
 	kTeamPing = 49,        // either way: a map location marked for the squad (net/team_ping.h)
+	kMarkView = 50,        // server: replace visible marks, openings and anonymous target flag
 };
 
 void write_id(ByteWriter &w, MessageId id);

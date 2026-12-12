@@ -1,5 +1,7 @@
 // Top-left squad rows (one hex medallion, name, ally bar and state per squadmate) and the online telemetry pill.
-import { RAID_PLACE, type NetRaidStatus, type PlayerRosterEntry } from '../../sim/types';
+import { CLASS_META, RAID_PLACE, type NetRaidStatus, type PlayerRosterEntry } from '../../sim/types';
+import { playerClassToServer } from '../../meta/catalog';
+import { heroPortraitUrl, UI_ART } from '../art';
 import { el, setText } from './dom';
 
 /** What a squadmate row says in its state tag (pure, for tests). */
@@ -16,7 +18,6 @@ interface MateRow {
   name: HTMLElement;
   stat: HTMLElement;
   fill: HTMLElement;
-  lastStat: string;
   lastPct: string;
   lastClass: string;
 }
@@ -40,31 +41,37 @@ export class HudSquad {
   render(allies: PlayerRosterEntry[]): void {
     this.element.classList.toggle('hidden', allies.length === 0);
     if (allies.length === 0) return;
-    const ids = allies.map((a) => `${a.actorId}:${a.name}`).join('|');
+    const ids = allies.map((a) => `${a.actorId}:${a.name}:${a.kind}`).join('|');
     if (ids !== this.lastIds) {
       this.lastIds = ids;
-      this.rows = allies.map(() => this.buildRow());
+      this.rows = allies.map((a) => this.buildRow(a.kind));
       this.element.replaceChildren(...this.rows.map((r) => r.row));
     }
     allies.forEach((a, i) => this.updateRow(this.rows[i], a));
   }
 
-  private buildRow(): MateRow {
+  private buildRow(kind: string): MateRow {
     const row = el('div', 'hud-mate squad-row');
     const pt = el('span', 'rc-medallion rc-medallion--ally hud-mate__pt');
+    const portrait = el('img');
+    const cls = kind === 'player' || kind === 'z_archer' || kind === 'wizard' ? kind : null;
+    portrait.src = cls ? heroPortraitUrl(playerClassToServer(cls)) : UI_ART.emblem;
+    portrait.alt = cls ? CLASS_META[cls].title : '';
+    portrait.draggable = false;
+    pt.append(portrait);
     const body = el('div', 'hud-mate__body');
     const head = el('div', 'hud-mate__head');
     const stat = el('span', 'hud-mate__state squad-stat');
     const name = el('span', 'hud-mate__name squad-name');
     head.append(name, stat);
-    const bar = el('div', 'rc-bar rc-bar--ally');
+    const bar = el('div', 'rc-bar rc-bar--ally hud-bar');
     const track = el('div', 'hud-bar__track');
     const fill = el('div', 'bar-fill squad-fill');
     track.append(fill);
     bar.append(track);
     body.append(head, bar);
     row.append(pt, body);
-    return { row, name, stat, fill, lastStat: '', lastPct: '', lastClass: '' };
+    return { row, name, stat, fill, lastPct: '', lastClass: '' };
   }
 
   private updateRow(r: MateRow, a: PlayerRosterEntry): void {
@@ -86,15 +93,24 @@ export class HudSquad {
   }
 
   /** Online telemetry pill (Epic 4C). */
-  renderNet(net: NetRaidStatus | null | undefined): void {
-    if (!net?.active) {
+  renderNet(net: NetRaidStatus | null | undefined, reconnecting = false): void {
+    // Announce changes in connection state without reading every RTT and tick update.
+    if (reconnecting !== this.netBadge.hasAttribute('role')) {
+      if (reconnecting) this.netBadge.setAttribute('role', 'status');
+      else this.netBadge.removeAttribute('role');
+    }
+    if (!reconnecting && !net?.active) {
       this.netBadge.classList.add('hidden');
       return;
     }
     this.netBadge.classList.remove('hidden');
-    const warn = net.stalled || net.mismatches > 0;
+    const warn = reconnecting || Boolean(net && (net.stalled || net.mismatches > 0));
     this.netBadge.classList.toggle('rc-tag--coral', warn);
     this.netBadge.classList.toggle('rc-tag--muted', !warn);
+    if (reconnecting || !net) {
+      setText(this.netBadge, 'Reconnecting…');
+      return;
+    }
     setText(
       this.netBadge,
       net.ready ? `ONLINE · ${net.rttMs}ms · T${net.confirmedTick}${net.stalled ? ' (SYNC)' : ''}` : 'ONLINE · CONNECTING TO RAID…',

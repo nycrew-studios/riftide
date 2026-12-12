@@ -3,6 +3,7 @@
 #pragma once
 
 #include "combat/events.h"
+#include "combat/mark_view.h"
 #include "combat/replay.h"
 #include "combat/world.h"
 
@@ -18,6 +19,8 @@
 #endif
 
 namespace cc_wasm {
+
+combat::MarkView online_marks();
 
 struct RosterEntry {
 	int actor_id = -1;

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { replayGroups } from './replay_groups.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -12,8 +13,8 @@ const wasmModulePath = path.join(repoRoot, 'web/public/wasm/combat_core.js');
 const posesBundlePath = path.join(repoRoot, 'web/public/poses-bundle.json');
 const replaysDir = path.join(repoRoot, 'replays');
 
-function runNativeReplay(scriptPath) {
-  const stdout = execFileSync(nativeReplayBin, [scriptPath], {
+function runNativeReplay(scriptPath, nativeArgs) {
+  const stdout = execFileSync(nativeReplayBin, [scriptPath, ...nativeArgs], {
     cwd: repoRoot,
     encoding: 'utf8',
   });
@@ -24,6 +25,7 @@ function runNativeReplay(scriptPath) {
   return {
     tick: Number(match[1]),
     checksum: match[2].toLowerCase(),
+    raid: stdout.match(/^raid checksum ([0-9a-f]+)/m)?.[1],
   };
 }
 
@@ -45,10 +47,17 @@ async function main() {
     throw new Error(`Poses bundle not found: ${posesBundlePath}`);
   }
 
+  const bundleText = fs.readFileSync(posesBundlePath, 'utf8');
+  const files = fs.readdirSync(replaysDir).filter(f => f.endsWith('.json')).sort();
+  if (!files.length) throw new Error(`No replay scripts found in ${replaysDir}`);
+  for (const group of replayGroups(repoRoot, files, bundleText)) {
+    await verify(group.files, group.bundle, group.nativeArgs);
+  }
+}
+
+async function verify(replayFiles, bundleText, nativeArgs) {
   const { default: createCombatCore } = await import(pathToFileURL(wasmModulePath).href);
   const mod = await createCombatCore();
-
-  const bundleText = fs.readFileSync(posesBundlePath, 'utf8');
   const bundlePtr = allocCString(mod, bundleText);
   let initOk = 0;
   try {
@@ -61,15 +70,6 @@ async function main() {
     throw new Error(`cc_init_poses failed: ${err}`);
   }
 
-  const replayFiles = fs
-    .readdirSync(replaysDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort();
-
-  if (replayFiles.length === 0) {
-    throw new Error(`No replay scripts found in ${replaysDir}`);
-  }
-
   let allMatched = true;
   console.log(`Verifying native vs WASM determinism across ${replayFiles.length} replays...\n`);
 
@@ -77,7 +77,24 @@ async function main() {
     const scriptPath = path.join(replaysDir, file);
     const scriptText = fs.readFileSync(scriptPath, 'utf8');
 
-    const nativeRes = runNativeReplay(scriptPath);
+    const nativeRes = runNativeReplay(scriptPath, nativeArgs);
+    if (nativeArgs.length) {
+      const expected = JSON.parse(scriptText).expect_raid_checksum;
+      const second = runNativeReplay(scriptPath, nativeArgs);
+      if (!expected || nativeRes.raid !== expected || second.raid !== expected || second.checksum !== nativeRes.checksum) {
+        throw new Error(`${file}: unstable or missing practice raid checksum`);
+      }
+    }
+
+    const { level } = JSON.parse(scriptText);
+    if (level) {
+      const arena = allocCString(mod, fs.readFileSync(path.join(repoRoot, level), 'utf8'));
+      try {
+        if (!mod._cc_load_level(arena)) throw new Error(mod.UTF8ToString(mod._cc_last_error()));
+      } finally {
+        mod._free(arena);
+      }
+    }
 
     const scriptPtr = allocCString(mod, scriptText);
     let wasmJsonStr = '';
@@ -120,7 +137,7 @@ async function main() {
   console.log('');
   if (!allMatched) {
     console.error('Determinism check FAILED.');
-    process.exit(1);
+    throw new Error('Replay mismatch');
   }
   console.log(`All ${replayFiles.length} replays matched bit-for-bit (native C++20 == Emscripten WASM == expect_checksum).`);
 }

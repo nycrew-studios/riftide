@@ -5,8 +5,28 @@ import { checkMapInvariants, runWasmDashContainmentFuzz } from '../tools/check_m
 import { getMapPolicy, normalizeMapId } from '../src/world/mapSwitcher';
 import { createWasmSimBridge } from '../src/sim/wasmBridge';
 import type { CompiledVisualManifest, MapSource } from '../src/world/mapTypes';
+import { compileMap } from '../src/world/mapCompiler';
 
 const WEB_ROOT = path.resolve(__dirname, '..');
+
+it('SPEC-0034 AC-1 · Citadel binds a separate vault cache, West Shrine key and ordinary Bellwarden', () => {
+  const source: MapSource = JSON.parse(fs.readFileSync(path.join(WEB_ROOT, 'maps/citadel_grounds.map.json'), 'utf8'));
+  const { arena, visual } = compileMap(source);
+  const saved = JSON.parse(fs.readFileSync(path.join(WEB_ROOT, 'public/maps/citadel_grounds.arena.json'), 'utf8'));
+  expect(saved.raid).toEqual(arena.raid);
+  expect(arena.raid.chests).toHaveLength(10);
+  expect(arena.raid.seams).toHaveLength(3);
+  const { places: [cache], sigils: [key] } = arena.raid.objectives!;
+  expect(visual.chests[key.chest].label).toBe('West Shrine Coffer');
+  expect(visual.chests[cache.chest]).toMatchObject({
+    label: 'Bell Cache', table: 'chest_vault', roomId: 1, x: cache.x, z: cache.z,
+  });
+  expect(arena.spawns[cache.boss_spawn].kind).toBe('bellwarden');
+  expect(cache.channel_ticks).toBe(900);
+  const original = visual.chests.find(c => c.label === 'Grand Hall Reliquary')!;
+  expect(original.table).toBe('chest_rich');
+  expect(Math.hypot(original.x - cache.x, original.z - cache.z)).toBeGreaterThan(5);
+});
 
 describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
   it('Frostveil cave caches break sight in combat_core while the nave remains open', async () => {

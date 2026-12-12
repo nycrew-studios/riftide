@@ -12,6 +12,7 @@ const LIFT = 0.06;
 /** How long an interrupted ring stays on screen, in ticks (0.4 s). */
 const CUT_TICKS = 24;
 const GOLD = 0xffd166;
+const STONE_BLUE = 0x6adfff;
 const RED = 0xe63946;
 const VIOLET = 0xb56cff;
 
@@ -19,6 +20,7 @@ const VIOLET = 0xb56cff;
 export type RingKind = 'revive' | 'execute';
 
 interface RingEntry {
+  targetId: number;
   root: THREE.Group;
   fill: THREE.Mesh;
   fillMat: THREE.MeshBasicMaterial;
@@ -48,13 +50,16 @@ export class ReviveRings {
 
   /** The channel starts on `targetId` (EV.REVIVE, or EV.EXECUTE with kind 'execute'). A ring of that kind already up
    *  for it is replaced. */
-  public start(targetId: number, x: number, z: number, tick: number, kind: RingKind = 'revive'): void {
+  public start(
+    targetId: number, x: number, z: number, tick: number, kind: RingKind = 'revive',
+    duration?: number, stone = false, stranger = false,
+  ): void {
     const key = ringKey(targetId, kind);
     this.remove(key);
     const color = kind === 'execute' ? VIOLET : GOLD;
-    const channelTicks = kind === 'execute' ? this.executeTicks : this.channelTicks;
-    const fillMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false });
-    const outlineMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
+    const channelTicks = kind === 'execute' ? this.executeTicks : duration || this.channelTicks;
+    const fillMat = new THREE.MeshBasicMaterial({ color: stone ? STONE_BLUE : color, transparent: true, opacity: 0.5, depthWrite: false });
+    const outlineMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: stranger ? 0.55 : 0.85, depthWrite: false });
     const root = new THREE.Group();
     root.position.set(x, LIFT, z);
     const outline = new THREE.Mesh(this.outlineGeo, outlineMat);
@@ -64,8 +69,10 @@ export class ReviveRings {
     fill.scale.setScalar(0);
     root.add(outline, fill);
     this.group.add(root);
-    this.rings.set(key, { root, fill, fillMat, outlineMat, startTick: tick, channelTicks, cut: false, cutTick: null });
-    if (feelTrace.on) traceEmit('vfx', kind === 'execute' ? 'execute_ring' : 'revive_ring', targetId, { x, z, channelTicks });
+    this.rings.set(key, { targetId, root, fill, fillMat, outlineMat, startTick: tick, channelTicks, cut: false, cutTick: null });
+    if (feelTrace.on) traceEmit('vfx', kind === 'execute' ? 'execute_ring' : 'revive_ring', targetId, {
+      x, z, channelTicks, stone, stranger, fillColor: fillMat.color.getHexString(),
+    });
   }
 
   /** The channel ended: completed (the ring is removed) or cut (it shatters red, then goes). */
@@ -83,8 +90,9 @@ export class ReviveRings {
   }
 
   /** Per frame: the fill follows the sim tick; rings past their channel (or a cut ring past its shatter) go. */
-  public update(tick: number): void {
+  public update(tick: number, visible?: ReadonlyMap<number, boolean>): void {
     for (const [id, r] of this.rings) {
+      r.root.visible = !visible || visible.get(r.targetId) === true;
       if (r.cut) {
         r.cutTick ??= tick;
         if (tick - r.cutTick >= CUT_TICKS) this.remove(id);

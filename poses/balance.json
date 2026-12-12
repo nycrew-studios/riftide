@@ -1,6 +1,12 @@
 {
   "schema": 1,
   "_why": "The balance numbers a designer tunes, and their only home (2026-11-30). Each section names where its numbers go (_into); the loaders put them there when they read that file.",
+  "passives": {
+    "_into": "dungeon/rules.json#passives.{row}",
+    "_why": "SPEC-0022. The three classes share the stack limit and window. Only the Ranger who marked the target gains the damage bonus.",
+    "innate": { "window_ticks": 240, "max_stacks": 3 },
+    "ranger_mark": { "bonus_permille": 100 }
+  },
   "fighters": {
     "_into": "actors.json#kinds.{row}",
     "_why": "Health, stamina and mana of the kinds in play. The Swordmaster takes 75% slide time and push; derived kinds override this to retain normal stagger. The shrug lists in actors.json still ignore light flinches. damage_mult scales outgoing damage; stagger_limit caps consecutive reactions; hit_sprint_lock_frames counts wall-clock ticks after damage.",

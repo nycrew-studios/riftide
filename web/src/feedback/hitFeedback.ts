@@ -96,7 +96,7 @@ export class HitFeedbackSystem {
   readonly group = new THREE.Group();
   private readonly blades = batch('Slash ribbons', stripGeometry(32, 3, 24), 6, 0.85, true);
   private readonly warnings = batch('Enemy windups', stripGeometry(28, 2, 48), 4, 0.55);
-  private readonly circles = batch('Ground rings', stripGeometry(48, 2, 64), 5, 0.83, true);
+  private readonly circles = batch('Ground rings', stripGeometry(48, 2, 68), 5, 0.83, true);
   private readonly sparks = instances('Sparks', new THREE.OctahedronGeometry(0.1), 160, 7);
   private readonly stars = instances('Contact flashes', impactStarGeometry(), 24, 9);
   private readonly bolts = instances('Projectiles', projectileGeometry(), 64, 8);
@@ -111,7 +111,7 @@ export class HitFeedbackSystem {
   private readonly seen = new Set<number>();
   private readonly sparkPool = Array.from({ length: this.sparks.instanceMatrix.count }, particle);
   private readonly starPool = Array.from({ length: this.stars.instanceMatrix.count }, particle);
-  private readonly rings = Array.from({ length: 32 }, () => ({
+  private readonly rings = Array.from({ length: 36 }, () => ({
     arc: { ...circle }, start: 0, end: 0, age: 0, life: 0, color: new THREE.Color(),
   }));
   private sparkCursor = 0;
@@ -252,11 +252,12 @@ export class HitFeedbackSystem {
     }
   }
 
-  syncCombatShapes(shapes: readonly DebugShape[], actors: readonly ActorSnapshot[]): void {
+  syncCombatShapes(shapes: readonly DebugShape[], actors: readonly ActorSnapshot[], team = this.team, visible?: ReadonlyMap<number, boolean>): void {
+    this.team = team;
     this.actors.clear();
     this.seen.clear();
     for (const a of actors) {
-      if (a.active && !a.ko && !a.reactPhase && a.moveId >= 0) this.actors.set(a.id, a);
+      if (visible?.get(a.id) !== false && a.active && !a.ko && !a.reactPhase && a.moveId >= 0) this.actors.set(a.id, a);
     }
     let count = 0;
     const { strip } = this.warnings;

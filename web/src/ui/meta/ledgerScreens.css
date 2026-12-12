@@ -35,3 +35,24 @@
 .hub-body > .meta-contracts-page { height: 100%; }
 .hub-body .rc-ll__head .rc-banner { display: none; }
 .hub-contracts-foot { display: contents; }
+
+/* Keep task counts and a single reward legible beside the touch list. */
+@media (max-width: 960px), (max-height: 560px) {
+  .meta-merchants-page .rc-ll__head .rc-tab:is(:not([data-level]), [data-tab="tasks"]) .rc-tab__count {
+    display: inline; color: var(--rc-teal-hi); opacity: 1;
+  }
+  .meta-merchants-page .rc-ll__head .rc-tab.is-current .rc-tab__count { color: var(--rc-paper-teal); }
+  :is(.meta-sanctuary-page, .meta-merchants-page, .meta-contracts-page) .rc-ll .rc-ledger__head { margin-bottom: 4px; }
+  .meta-sanctuary-page .rc-ll .rc-ledger__rule { margin: 4px 0; }
+  .meta-sanctuary-page .rc-ll .rc-ledger__facts { gap: 3px 8px; line-height: 1.25; }
+  .meta-sanctuary-page .rc-ll .rc-ledger__body { line-height: 1.25; }
+  .meta-sanctuary-page .rc-ll .rc-ledger__stamp { width: 34px; height: 38px; }
+  .meta-contracts-page .rc-ll .rc-cost { grid-template-areas: "art need" "name name"; }
+  .meta-contracts-page .rc-ll .rc-cost__have { display: none; }
+  .meta-contracts-page .rc-ll .rc-cost__name { white-space: nowrap; }
+  :is(.meta-sanctuary-page, .meta-merchants-page) .rc-ll .rc-cost:only-child {
+    grid-template-columns: repeat(4, auto); grid-template-areas: "art name need have";
+    align-items: center; gap: 8px; padding: 6px 14px 8px 8px;
+  }
+  :is(.meta-sanctuary-page, .meta-merchants-page) .rc-ll .rc-cost:only-child > * { align-self: center; }
+}

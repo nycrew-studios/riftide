@@ -3179,6 +3179,21 @@
       "value": 750,
       "mass_g": 1800,
       "text": "Mythic staff. Deals +25% execution damage below 40% HP and refunds stamina/cooldowns on kill."
+    },
+    {
+      "id": "healing_stone",
+      "name": "Healing Stone",
+      "kind": "gadget",
+      "slot": "utility",
+      "rarity": "uncommon",
+      "stats": {
+        "revive_ticks_squadmate": 180
+      },
+      "consume_on_revive": true,
+      "value": 200,
+      "mass_g": 200,
+      "class": "any",
+      "text": "Carry in your bag or belt to revive an ally faster or rescue a stranger. A completed revive uses one stone."
     }
   ],
   "tables": {
@@ -3386,7 +3401,8 @@
         "haste_stim",
         "mythic_spellblade_greatsword",
         "mythic_phantom_bow",
-        "mythic_executioner_staff"
+        "mythic_executioner_staff",
+        "healing_stone"
       ],
       "notes": "The Bellwarden's prize: a blade, helm, brigandine and bell relic to share."
     },
@@ -3583,12 +3599,13 @@
         "belfry_quiver",
         "mythic_spellblade_greatsword",
         "mythic_phantom_bow",
-        "mythic_executioner_staff"
+        "mythic_executioner_staff",
+        "healing_stone"
       ],
       "notes": "A normal chest: 2 items, a rare about one roll in eight (#600)."
     },
     "chest_rich": {
-      "notes": "#1854, the Beehive's middle-storey cache (docs/design/loop-spec.md, Content): one rare guaranteed (a T3 Swordmaster limb, the barbute or the shield, T3 jewellery or the gilded seal; 312.5 gold on average), then a T2 Swordmaster piece or the silver chalice (200): 512 gold, 256 at the merchants' half price.",
+      "notes": "The first draw guarantees a rare item. The second draw includes one Healing Stone entry among 6 equal choices worth 200 gold each (SPEC-0003).",
       "draws": [
         [
           "wardens_greaves",
@@ -3605,7 +3622,8 @@
           "charter_helm",
           "charter_jack",
           "charter_heater",
-          "silver_chalice"
+          "silver_chalice",
+          "healing_stone"
         ]
       ]
     },
@@ -3825,7 +3843,8 @@
         "haste_stim",
         "mythic_spellblade_greatsword",
         "mythic_phantom_bow",
-        "mythic_executioner_staff"
+        "mythic_executioner_staff",
+        "healing_stone"
       ]
     }
   },

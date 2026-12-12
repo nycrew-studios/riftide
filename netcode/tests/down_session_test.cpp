@@ -77,6 +77,93 @@ LocalInput ana_gives_up(uint64_t tick) {
 	return in;
 }
 
+// SPEC-0021 AC-30: the snapshot and the older tick packets can arrive in a single poll.
+TEST(DownOnline, AStalledClientReceivesTheConfirmedDownOnce) {
+	Rig rig("80", down_roster);
+	Player &ana = rig.add(101, stand, 0);
+	Player &bo = rig.add(303, bo_downs_ana, 7000);
+	rig.run_until_host_at(kSwingAt - 10, 40000);
+	const uint64_t snapshots = ana.session->counters().snapshots;
+	ana.phase_us += 1500000; // 90 ticks. The host sends a snapshot after 64 unacknowledged ticks.
+	rig.run_until_host_at(kGiveUpRunTo);
+	rig.run_until_confirmed(kGiveUpRunTo);
+	const auto &down = rig.host.world().down_state().players[0];
+	ASSERT_EQ(down.down, 1);
+	ASSERT_GT(ana.session->counters().snapshots, snapshots);
+	for (const Player *p : {&ana, &bo}) {
+		SCOPED_TRACE(p->session->local_actor());
+		int seen = 0;
+		for (const combat::Event &e : p->sink.final_events) {
+			if (e.type != combat::EV_DOWN) {
+				continue;
+			}
+			++seen;
+			EXPECT_EQ(e.tick, static_cast<uint64_t>(down.down_tick));
+			EXPECT_EQ(e.actor, 0);
+			EXPECT_EQ(e.other, down.downer);
+			EXPECT_EQ(e.value, rig.host.world().raid_data().rules.down.bleed_ticks);
+		}
+		EXPECT_EQ(seen, 1);
+		EXPECT_EQ(p->session->counters().mismatches, 0u);
+	}
+	EXPECT_EQ(rig.differ, 0u);
+}
+
+// SPEC-0021 AC-53: a snapshot can replace the tick that started a still-active revive.
+TEST(DownOnline, AStalledClientReceivesTheConfirmedReviveOnce) {
+	Rig rig("80", down_roster);
+	Player &ana = rig.add(101, stand, 0);
+	Player &bo = rig.add(303, bo_downs_ana, 7000);
+	rig.run_until_host_at(kJoinAfter, 40000);
+	ASSERT_EQ(rig.host.world().down_state().players[0].down, 1);
+	Player &cy = rig.add(202, cy_revives_ana, rig.clock.now_us());
+	uint64_t start_tick = 0;
+	rig.on_host_tick = [&](uint64_t tick) {
+		const auto &channel = rig.host.world().down_state().players[1];
+		if (channel.reviving == 0 && channel.channel_ticks == 1) {
+			EXPECT_EQ(start_tick, 0u);
+			start_tick = tick;
+		}
+	};
+	rig.run_until_host_at(kReviveAt - 10);
+	const auto check_starts = [&]() {
+		for (const Player *p : {&ana, &bo, &cy}) {
+			SCOPED_TRACE(p->session->local_actor());
+			int seen = 0;
+			for (const combat::Event &e : p->sink.final_events) {
+				if (e.type != combat::EV_REVIVE) {
+					continue;
+				}
+				++seen;
+				EXPECT_EQ(e.tick, start_tick);
+				EXPECT_EQ(e.actor, 1); // Cy
+				EXPECT_EQ(e.other, 0); // Ana
+				EXPECT_EQ(e.value, rig.host.world().raid_data().rules.down.revive_ticks);
+				EXPECT_EQ(e.value2, 0); // ordinary squad revive, no stone
+			}
+			EXPECT_EQ(seen, 1);
+			EXPECT_EQ(p->session->counters().mismatches, 0u);
+		}
+	};
+	// First miss the start, then miss another 90 ticks of the same channel.
+	for (const uint64_t target : {kReviveAt + 105, kReviveAt + 220}) {
+		const auto snapshots = ana.session->counters().snapshots;
+		ana.phase_us += 1500000;
+		rig.run_until_host_at(target);
+		rig.run_until_confirmed(target);
+		ASSERT_GT(start_tick, 0u);
+		ASSERT_GT(ana.session->counters().snapshots, snapshots);
+		ASSERT_EQ(ana.session->confirmed_world().down_state().players[1].reviving, 0);
+		check_starts();
+	}
+	rig.run_until_host_at(kRunTo);
+	rig.run_until_confirmed(kRunTo);
+	ASSERT_EQ(rig.host.world().down_state().players[0].down, 0);
+	EXPECT_GT(rig.host.world().state().actors[0].hp, 0);
+	check_starts();
+	EXPECT_EQ(rig.differ, 0u);
+}
+
 TEST(DownOnline, GiveUpReachesTheHostAndEveryClientAgrees) {
 	Rig rig("80", down_roster);
 	Player &ana = rig.add(101, ana_gives_up, 0);
@@ -148,6 +235,9 @@ TEST(DownOnline, AClientJoiningAfterADownMatchesTheHostThroughTheRevive) {
 	rig.run_until_confirmed(kRunTo);
 
 	EXPECT_GT(cy_first_confirmed, down_tick);
+	for (const combat::Event &e : cy.sink.final_events) {
+		EXPECT_NE(e.type, combat::EV_DOWN) << "joining an existing down must not replay it";
+	}
 	ASSERT_GT(revived_tick, kReviveAt) << "Cy's revive never finished";
 	EXPECT_GT(channel_checks, 100u);
 	const combat::World &host = rig.host.world();

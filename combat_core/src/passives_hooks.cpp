@@ -191,7 +191,7 @@ int World::move_speed_permille(int actor) const {
 		p1_bonus += kPhantomStepSpeedPermille;
 	}
 	if (kd.equipment_class == "archer" && s.innate_stacks > 0 && s.innate_window_ticks > 0) {
-		p1_bonus += std::min(s.innate_stacks, kInnateMaxStacks) * 20;
+		p1_bonus += std::min(s.innate_stacks, data_.rules.innate.max_stacks) * 20;
 	}
 	if (p1_bonus != 0) {
 		speed = scale_permille(speed, 1000 + p1_bonus);

@@ -1,0 +1,1308 @@
+{
+  "version": "1.0",
+  "biome": "torch_ink",
+  "assets": [
+    {
+      "id": "moss_path",
+      "title": "Moss path",
+      "category": "Natural terrain",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/moss_path.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1630,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "riverbed",
+      "title": "River pebbles",
+      "category": "Natural terrain",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/riverbed.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1828,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "forest_loam",
+      "title": "Forest loam",
+      "category": "Natural terrain",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/forest_loam.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1696,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "sunbaked",
+      "title": "Dry clay",
+      "category": "Natural terrain",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/sunbaked.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 592,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "lichen",
+      "title": "Lichen shelf",
+      "category": "Natural terrain",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/lichen.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 874,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "basalt",
+      "title": "Basalt shelf",
+      "category": "Natural terrain",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/basalt.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 964,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "obsidian_course",
+      "title": "Obsidian course",
+      "category": "Stone tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/obsidian_course.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 700,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "parish_brick",
+      "title": "Parish brick",
+      "category": "Stone tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/parish_brick.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 880,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "vault_flagstone",
+      "title": "Vault flagstone",
+      "category": "Stone tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/vault_flagstone.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 208,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "gilded_cross",
+      "title": "Gilded crossing",
+      "category": "Stone tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/gilded_cross.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 640,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "well_cover",
+      "title": "Well cover",
+      "category": "Stone tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/well_cover.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1360,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "cloister",
+      "title": "Cloister border",
+      "category": "Stone tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/cloister.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 664,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "forge_grating",
+      "title": "Forge grating",
+      "category": "Metal tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/forge_grating.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1120,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "riveted",
+      "title": "Riveted plate",
+      "category": "Metal tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/riveted.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1120,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "hatch",
+      "title": "Service hatch",
+      "category": "Metal tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/hatch.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1384,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "duct",
+      "title": "Copper duct",
+      "category": "Metal tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/duct.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 928,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "hazard",
+      "title": "Furnace vent",
+      "category": "Metal tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/hazard.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 960,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "verdigris",
+      "title": "Verdigris plate",
+      "category": "Metal tiles",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/verdigris.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 544,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.16
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.16,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "curtain",
+      "title": "Curtain wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/curtain.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 816,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "keep",
+      "title": "Keep wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/keep.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1632,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "overgrowth",
+      "title": "Moss wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/overgrowth.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1912,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "rift_seam",
+      "title": "Crystal vein wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/rift_seam.glb",
+      "material_families": [
+        "crystal_teal"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 960,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "foundry",
+      "title": "Foundry wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/foundry.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1440,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "furnace",
+      "title": "Furnace wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/furnace.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1584,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "retaining",
+      "title": "Timber retaining wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/retaining.glb",
+      "material_families": [
+        "wood_planks"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1440,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "basalt_cut",
+      "title": "Basalt wall",
+      "category": "Walls",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/basalt_cut.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 276,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "belfry_column",
+      "title": "Belfry column",
+      "category": "Architecture",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/belfry_column.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 768,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.34886,
+        1.34886,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.34886,
+          3.2,
+          1.34886
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "iron_pier",
+      "title": "Iron pier",
+      "category": "Architecture",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/iron_pier.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 384,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.03238,
+        1.03238,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.03238,
+          3.2,
+          1.03238
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "tide_column",
+      "title": "Tide column",
+      "category": "Architecture",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/tide_column.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 960,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.38854,
+        1.46,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.38854,
+          3.2,
+          1.46
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "vault_arch",
+      "title": "Vault arch",
+      "category": "Architecture",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/vault_arch.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1152,
+      "max_primitives": 1,
+      "dimensions_m": [
+        4,
+        0.8,
+        3.2
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          4,
+          3.2,
+          0.8
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "broken_pier",
+      "title": "Broken pier",
+      "category": "Architecture",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/broken_pier.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 402,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.42277,
+        1.42277,
+        1.50963
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.42277,
+          1.50963,
+          1.42277
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "stairs",
+      "title": "Stone stair",
+      "category": "Architecture",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/stairs.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 720,
+      "max_primitives": 1,
+      "dimensions_m": [
+        2,
+        2,
+        0.89
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          2,
+          0.89,
+          2
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "teal_cluster",
+      "title": "Rift quartz",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/teal_cluster.glb",
+      "material_families": [
+        "crystal_teal"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 352,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.23702,
+        1.1222,
+        1.62
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.23702,
+          1.62,
+          1.1222
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "cinder_cluster",
+      "title": "Cinder quartz",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/cinder_cluster.glb",
+      "material_families": [
+        "lantern_amber"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 352,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.2098,
+        1.1222,
+        1.62
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.2098,
+          1.62,
+          1.1222
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "crag",
+      "title": "Mossy crag",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/crag.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 336,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.69365,
+        1.34729,
+        1.16287
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.69365,
+          1.16287,
+          1.34729
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "stone_fan",
+      "title": "Basalt outcrop",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/stone_fan.glb",
+      "material_families": [
+        "stone_ruin"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 288,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.56473,
+        1.99312,
+        1.8
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.56473,
+          1.8,
+          1.99312
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "bracken",
+      "title": "Cave fern",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/bracken.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 314,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.10847,
+        1.34825,
+        0.67962
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.10847,
+          0.67962,
+          1.34825
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "fungus",
+      "title": "Bell mushrooms",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/fungus.glb",
+      "material_families": [
+        "stone_moss"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 442,
+      "max_primitives": 1,
+      "dimensions_m": [
+        0.94359,
+        0.75569,
+        1.0468
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          0.94359,
+          1.0468,
+          0.75569
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "lantern",
+      "title": "Amber lantern",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/lantern.glb",
+      "material_families": [
+        "lantern_amber"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 560,
+      "max_primitives": 1,
+      "dimensions_m": [
+        0.7391,
+        0.7391,
+        1.21
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          0.7391,
+          1.21,
+          0.7391
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "urn",
+      "title": "Bronze urn",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/urn.glb",
+      "material_families": [
+        "iron_dark"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 528,
+      "max_primitives": 1,
+      "dimensions_m": [
+        0.96013,
+        0.96013,
+        1.155
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          0.96013,
+          1.155,
+          0.96013
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "stores",
+      "title": "Supply crate",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/stores.glb",
+      "material_families": [
+        "wood_planks"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 1920,
+      "max_primitives": 1,
+      "dimensions_m": [
+        1.175,
+        1.189,
+        1.07
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          1.175,
+          1.07,
+          1.189
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    },
+    {
+      "id": "keg",
+      "title": "Ironbound keg",
+      "category": "Props",
+      "route": "hades_prop",
+      "web_out": "web/public/assets/torch_ink/keg.glb",
+      "material_families": [
+        "wood_planks"
+      ],
+      "license_status": "original_procedural_internal",
+      "lod0_ceiling": 3200,
+      "triangles": 600,
+      "max_primitives": 1,
+      "dimensions_m": [
+        0.96593,
+        0.96593,
+        1.225
+      ],
+      "measurements": {
+        "space": "world_meters",
+        "pivot": "ground_center_y0",
+        "pivot_min_y_m": 0,
+        "pivot_tolerance_m": 0.001,
+        "bounds_gltf_xyz_m": [
+          0.96593,
+          1.225,
+          0.96593
+        ],
+        "bounds_tolerance_pct": 0.1
+      }
+    }
+  ]
+}

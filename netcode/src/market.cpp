@@ -3,6 +3,7 @@
 
 #include "combat/balance.h"
 #include "combat/replay.h"
+#include "saves_detail.h"
 
 #include <algorithm>
 
@@ -14,6 +15,21 @@ namespace {
 
 constexpr int64_t kHourS = 3600;
 constexpr int64_t kDayS = 24 * kHourS;
+
+// Before #81 the market stored only the uid and a separate durability record.
+bool read_snapshot(const json &entry, const std::string &item, uint32_t uid, json &out) {
+	const auto snapshot = entry.find("snapshot");
+	if (snapshot == entry.end()) {
+		return true;
+	}
+	if (item.empty() || !snapshot->is_object() || !snapshot->contains("id") || (*snapshot)["id"] != item ||
+			!snapshot->contains("fir") || !(*snapshot)["fir"].is_boolean() || !save_detail::item_extras_ok(*snapshot) ||
+			snapshot->value("uid", 0u) != uid) {
+		return false;
+	}
+	out = *snapshot;
+	return true;
+}
 
 // poses_dir/rel with poses/balance.json's numbers in it (#2078).
 bool read_doc(const std::string &poses_dir, const std::string &rel, json &out, std::string &err) {
@@ -111,12 +127,13 @@ bool is_item_extracted(const json &item) {
 
 bool operator==(const Listing &a, const Listing &b) {
 	return a.id == b.id && a.seller == b.seller && a.item == b.item && a.count == b.count && a.price == b.price &&
-			a.listed_s == b.listed_s && a.uid == b.uid && a.extracted == b.extracted && a.tax_bps == b.tax_bps;
+			a.listed_s == b.listed_s && a.uid == b.uid && a.extracted == b.extracted && a.tax_bps == b.tax_bps &&
+			a.snapshot == b.snapshot;
 }
 
 bool operator==(const MailEntry &a, const MailEntry &b) {
 	return a.id == b.id && a.item == b.item && a.fir == b.fir && a.count == b.count && a.gold == b.gold &&
-			a.at_s == b.at_s && a.why == b.why && a.uid == b.uid;
+			a.at_s == b.at_s && a.why == b.why && a.uid == b.uid && a.snapshot == b.snapshot;
 }
 
 bool operator==(const MarketState &a, const MarketState &b) {
@@ -129,6 +146,9 @@ json market_json(const MarketState &state) {
 	for (const Listing &l : state.listings) {
 		listings.push_back({{"id", l.id}, {"seller", l.seller}, {"item", l.item}, {"count", l.count}, {"price", l.price},
 				{"listed_s", l.listed_s}, {"uid", l.uid}, {"extracted", l.extracted}, {"tax_bps", l.tax_bps}});
+		if (!l.snapshot.is_null()) {
+			listings.back()["snapshot"] = l.snapshot;
+		}
 	}
 	json mail = json::object();
 	for (const auto &[name, entries] : state.mail) {
@@ -136,6 +156,9 @@ json market_json(const MarketState &state) {
 		for (const MailEntry &e : entries) {
 			box.push_back({{"id", e.id}, {"item", e.item}, {"fir", e.fir}, {"count", e.count}, {"gold", e.gold},
 					{"at_s", e.at_s}, {"why", e.why}, {"uid", e.uid}});
+			if (!e.snapshot.is_null()) {
+				box.back()["snapshot"] = e.snapshot;
+			}
 		}
 		mail[name] = std::move(box);
 	}
@@ -166,6 +189,10 @@ bool read_market(const json &doc, MarketState &out) {
 		s.listings.push_back({l["id"].get<uint64_t>(), l["seller"].get<std::string>(), l["item"].get<std::string>(),
 				l["count"].get<int32_t>(), l["price"].get<int64_t>(), l["listed_s"].get<int64_t>(), l.value("uid", 0u),
 				l.value("extracted", true), l.value("tax_bps", int64_t{1500})});
+		Listing &listing = s.listings.back();
+		if (!read_snapshot(l, listing.item, listing.uid, listing.snapshot)) {
+			return false;
+		}
 	}
 	for (const auto &[name, box] : doc["mail"].items()) {
 		if (!box.is_array()) {
@@ -179,6 +206,10 @@ bool read_market(const json &doc, MarketState &out) {
 			s.mail[name].push_back({e["id"].get<uint64_t>(), e["item"].get<std::string>(), e.value("fir", false),
 					e["count"].get<int32_t>(), e["gold"].get<int64_t>(), e["at_s"].get<int64_t>(), e.value("why", std::string()),
 					e.value("uid", 0u)});
+			MailEntry &entry = s.mail[name].back();
+			if (!read_snapshot(e, entry.item, entry.uid, entry.snapshot)) {
+				return false;
+			}
 		}
 	}
 	const json restock = doc.value("restock", json::object()); // #1996: a market file before it has none
@@ -214,7 +245,7 @@ bool expire(const MarketRules &rules, MarketState &state, int64_t now_s) {
 	bool changed = false;
 	for (auto it = state.listings.begin(); it != state.listings.end();) {
 		if (now_s - it->listed_s >= rules.listing_hours * kHourS) {
-			state.mail[it->seller].push_back({state.next_id++, it->item, true, it->count, 0, now_s, "expired", it->uid});
+			state.mail[it->seller].push_back({state.next_id++, it->item, true, it->count, 0, now_s, "expired", it->uid, it->snapshot});
 			it = state.listings.erase(it);
 			changed = true;
 		} else {
@@ -223,9 +254,13 @@ bool expire(const MarketRules &rules, MarketState &state, int64_t now_s) {
 	}
 	for (auto &[name, box] : state.mail) {
 		const size_t before = box.size();
-		box.erase(std::remove_if(box.begin(), box.end(),
-						  [&](const MailEntry &e) { return now_s - e.at_s >= rules.mailbox_days * kDayS; }),
-				box.end());
+		box.erase(std::remove_if(box.begin(), box.end(), [&](const MailEntry &e) {
+			if (now_s - e.at_s < rules.mailbox_days * kDayS) {
+				return false;
+			}
+			state.durability.erase(e.uid);
+			return true;
+		}), box.end());
 		changed = changed || box.size() != before;
 	}
 	for (auto it = state.mail.begin(); it != state.mail.end();) {

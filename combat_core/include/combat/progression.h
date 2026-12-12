@@ -16,7 +16,7 @@
 //   an item taken       its rarity's xp.loot the first time a chest's or a monster body's slot gives it up (a paid
 //                       bit per slot); a pile or a player's body pays nothing, so a drop and a retake earn nothing.
 // The end (World::xp_result): extracted, or the descent cleared, adds the flat xp.extract to earned (#1498), then that
-// sum x extract_bonus_permille / 1000; died, timed out, fell or left keeps earned x kept_on_death_permille / 1000 and
+// sum x extract_bonus_permille / 1000; died, timed out, fell or left keeps earned x Ward rate (legacy: kept_on_death_permille) / 1000 and
 // no grant; rounded down. Still running: nothing kept yet.
 //
 // ProgressionState is its own module state beside RaidState, DownState and DropsState: snapshot and restored apart,
@@ -51,6 +51,7 @@ struct ProgressionDef {
 	int32_t extract = 0; // the flat XP an extract or a cleared descent adds, before extract_bonus_permille (#1498)
 	int32_t extract_bonus_permille = 0;
 	int32_t kept_on_death_permille = 0;
+	int32_t ward_death_permille[phase1::kMaxSafePocketSlots] = {};
 	std::vector<std::pair<std::string, int32_t>> floor_permille; // floor id -> kill XP permille, sorted by id
 	int32_t floor_default_permille = 0;
 

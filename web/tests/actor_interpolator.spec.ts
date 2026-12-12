@@ -13,6 +13,17 @@ function actor(id: number, x: number, z: number, extra: Partial<ActorSnapshot> =
 }
 
 describe('ActorInterpolator', () => {
+  it('SPEC-0022 AC-11 keeps the current reaction timer while interpolating position and clears it on reuse', () => {
+    const interp = new ActorInterpolator();
+    const previous = actor(3, 0, 0, { reactPhase: 1, reactionTicksLeft: 2 });
+    interp.capture([previous]);
+    interp.interpolate([previous], 1);
+    const [current] = interp.interpolate([actor(3, 1, 0, { reactPhase: 1, reactionTicksLeft: 1 })], 0.5);
+    expect(current).toMatchObject({ x: 0.5, reactionTicksLeft: 1 });
+    const [next] = interp.interpolate([actor(4, 0, 0, { reactionTicksLeft: 0 })], 1);
+    expect(next.reactionTicksLeft).toBe(0);
+  });
+
   it('C7: after a rollback correction, frame 0 draws where the actor was, not twice the error away', () => {
     const interp = new ActorInterpolator();
     // Drawn tick T: the old prediction had the actor at x=1.0.

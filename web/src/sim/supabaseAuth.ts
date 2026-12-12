@@ -1,3 +1,4 @@
+import { browserStorage } from '../meta/localSave';
 export type ServerAuthMode = 'supabase' | 'local_token';
 export type OAuthProvider = 'discord' | 'google';
 
@@ -245,9 +246,8 @@ export class SupabaseAuthController {
   }
 
   private loadStoredSession(): SupabaseSession | null {
-    if (typeof localStorage === 'undefined') return null;
     try {
-      const raw = localStorage.getItem(this.storageKey);
+      const raw = browserStorage()?.getItem(this.storageKey);
       if (!raw) return null;
       const p = JSON.parse(raw) as Partial<SupabaseSession> | null;
       if (!p || typeof p.accessToken !== 'string' || !p.accessToken || !p.user || typeof p.user.id !== 'string') {
@@ -271,23 +271,19 @@ export class SupabaseAuthController {
 
   private saveSession(session: SupabaseSession): void {
     this.session = session;
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem(this.storageKey, JSON.stringify(session));
-      } catch {
-        // Ignore private browsing / quota errors
-      }
+    try {
+      browserStorage()?.setItem(this.storageKey, JSON.stringify(session));
+    } catch {
+      // Ignore private browsing / quota errors
     }
   }
 
   clearSession(): void {
     this.session = null;
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.removeItem(this.storageKey);
-      } catch {
-        // Ignore storage errors
-      }
+    try {
+      browserStorage()?.removeItem(this.storageKey);
+    } catch {
+      // Ignore storage errors
     }
   }
 

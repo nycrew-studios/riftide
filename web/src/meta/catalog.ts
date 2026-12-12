@@ -457,6 +457,11 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       xpKill[k.slice('xp.kill.'.length)] = v;
     }
   }
+  const wardRates = progressionDoc.ward_death_permille;
+  if (wardRates !== undefined && (!Array.isArray(wardRates) || wardRates.length !== 3 ||
+    !wardRates.every(rate => Number.isInteger(rate) && rate >= 0 && rate <= 1000))) {
+    throw new Error('Invalid Ward Shrine death XP rates');
+  }
   const progression: ProgressionRulesDef = {
     maxLevel: Number(progressionDoc.max_level ?? levelXp.length),
     levelXp,
@@ -468,6 +473,7 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     xpExtract: Number(balProg['xp.extract'] ?? 20),
     xpExtractBonusPermille: Number(balProg['xp.extract_bonus_permille'] ?? 500),
     xpKeptOnDeathPermille: Number(balProg['xp.kept_on_death_permille'] ?? 500),
+    wardDeathPermille: wardRates ?? [],
   };
 
   // Launch Classes (3 only: Swordmaster 2H, Ranger, Mage; no shields)

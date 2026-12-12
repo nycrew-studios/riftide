@@ -11,6 +11,53 @@ import {
 import { validateMapLive } from '../src/editor/mapValidator';
 import { createFrostveil } from '../src/editor/frostveil';
 
+describe('SPEC-0034 AC-1 · Map Studio reliquary roles', () => {
+  function assignedMap() {
+    const map = createStarterMap('reliquary');
+    map.chests[0].reliquaryRole = 'sigil';
+    map.chests[2].reliquaryRole = 'cache';
+    map.chests[2].channelTicks = 900;
+    map.spawns.find(s => s.kind === 'bellwarden')!.reliquaryBoss = true;
+    return map;
+  }
+
+  it('resolves bindings after both lists change order and labels change', () => {
+    const map = assignedMap();
+    map.chests.reverse();
+    map.spawns.reverse();
+    map.chests.forEach(c => { c.label = 'Same label'; });
+    const { arena } = compileMap(map);
+    const cache = map.chests.find(c => c.reliquaryRole === 'cache')!;
+    expect(arena.raid.objectives).toEqual({
+      sigils: [{ chest: map.chests.findIndex(c => c.reliquaryRole === 'sigil'), item: 'bell_sigil_castle' }],
+      places: [{
+        kind: 'reliquary', chest: map.chests.indexOf(cache), x: cache.x, z: cache.z,
+        boss_spawn: map.spawns.findIndex(s => s.kind === 'bellwarden'), channel_ticks: 900,
+      }],
+    });
+  });
+
+  it('rejects duplicate roles, a missing source, a wrong boss and an invalid duration', () => {
+    const map = assignedMap();
+    map.chests[1].reliquaryRole = 'sigil';
+    expect(validateMapLive(map).ok).toBe(false);
+    delete map.chests[1].reliquaryRole;
+    delete map.chests[0].reliquaryRole;
+    expect(() => compileMap(map)).toThrow(/exactly one sigil/);
+    map.chests[0].reliquaryRole = 'sigil';
+    const boss = map.spawns.find(s => s.reliquaryBoss)!;
+    boss.kind = 'grunt';
+    expect(() => compileMap(map)).toThrow(/Bellwarden/);
+    boss.kind = 'bellwarden';
+    map.chests[2].channelTicks = 0;
+    expect(() => compileMap(map)).toThrow(/duration/);
+  });
+
+  it('leaves maps without assigned roles free of objective data', () => {
+    expect(compileMap(createStarterMap('ordinary')).arena.raid.objectives).toBeUndefined();
+  });
+});
+
 describe('2D/3D Map Generator & Semantic Zone Pipeline', () => {
   it('generates a macro forest with connected, concealed passages and no arbitrary dividers', () => {
     const source = createFrostveil('forest_test');

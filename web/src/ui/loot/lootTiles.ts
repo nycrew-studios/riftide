@@ -62,7 +62,7 @@ export function itemSlotToTile(ctx: TileCtx, loc: string, item: ItemSlotInfo, op
     loc,
     empty: false,
     itemId: item.name,
-    name: item.displayName,
+    name: item.name === 'bell_sigil_castle' ? 'Castle sigil · Grand Hall' : item.displayName,
     kind: def?.kind ?? item.kind,
     slot: def?.slot ?? item.wornSlot,
     rarity: def?.rarity ?? (item.tier >= 3 ? 'rare' : 'common'),

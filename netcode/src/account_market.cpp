@@ -97,12 +97,9 @@ std::string list_item(const SaveRules &rules, const AccountShared &shared, json 
 		left["count"] = held - count;
 	}
 	account_detail::put_at(rules, save, *at, held == count ? json() : left);
-	if (item.contains("dur") && item.value("uid", 0u) != 0) {
-		shared.market->durability[item["uid"].get<uint32_t>()] = item["dur"];
-	}
 	shared.market->listings.push_back(
 			{shared.market->next_id++, name, id, static_cast<int32_t>(count), price, shared.now_s,
-					held == count ? item.value("uid", 0u) : 0u, true, tp.tax_bps});
+					held == count ? item.value("uid", 0u) : 0u, true, tp.tax_bps, held == count ? item : json()});
 	json listed = account_detail::listed(item);
 	listed["count"] = count;
 	row.items.push_back(save_detail::journal_item(listed, -1, "market_list"));
@@ -141,7 +138,7 @@ std::string buy_listing(const AccountShared &shared, json &save, const json &arg
 	save[save_rows::kGold] = save[save_rows::kGold].get<int64_t>() - cost;
 	// Buyer receives item as non-Extracted (`fir = false`) in mailbox so items cannot be flipped on Market.
 	m.mail[name].push_back({m.next_id++, it->item, false, static_cast<int32_t>(count), 0, shared.now_s, "bought",
-			count == it->count ? it->uid : 0u});
+			count == it->count ? it->uid : 0u, count == it->count ? it->snapshot : json()});
 	m.mail[it->seller].push_back({m.next_id++, "", false, 0, seller_net, shared.now_s, "sold", 0u});
 	row.gold.push_back({-cost, "sink:market_purchase"});
 	it->count -= static_cast<int32_t>(count);
@@ -163,7 +160,7 @@ std::string cancel_listing(const AccountShared &shared, const json &save, const 
 	if (it->seller != save.value("name", std::string())) {
 		return "That is not your listing.";
 	}
-	m.mail[it->seller].push_back({m.next_id++, it->item, true, it->count, 0, shared.now_s, "cancelled", it->uid});
+	m.mail[it->seller].push_back({m.next_id++, it->item, true, it->count, 0, shared.now_s, "cancelled", it->uid, it->snapshot});
 	m.listings.erase(it);
 	return {};
 }
@@ -193,7 +190,12 @@ std::string claim_mail(const SaveRules &rules, const AccountShared &shared, json
 			kept.push_back(e);
 			continue;
 		}
-		json item{{"id", e.item}, {"fir", e.fir}, {"extracted", e.fir}};
+		// A partial sale may have reduced the stack. A purchase always clears both market marks.
+		json item = e.snapshot.is_null() ? json::object() : e.snapshot;
+		item["id"] = e.item;
+		item["fir"] = e.fir;
+		item["extracted"] = e.fir;
+		item.erase("count");
 		if (e.count > 1) {
 			item["count"] = e.count;
 		}
@@ -201,7 +203,9 @@ std::string claim_mail(const SaveRules &rules, const AccountShared &shared, json
 			item["uid"] = e.uid;
 			const auto dur = shared.market->durability.find(e.uid);
 			if (dur != shared.market->durability.end()) {
-				item["dur"] = dur->second;
+				if (e.snapshot.is_null()) {
+					item["dur"] = dur->second;
+				}
 				shared.market->durability.erase(dur);
 			}
 		}

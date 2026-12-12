@@ -3,6 +3,7 @@
 // _on_message has an arm for every message the game is handed and none other, and every request the game sends is
 // sent somewhere in game/net or game/menu.
 #include "net/messages.h"
+#include "net/mark_view.h"
 #include "net/team_ping.h"
 
 #include "combat/world.h"
@@ -119,6 +120,11 @@ bool round_trips(MessageId id) {
 				return false;
 			}
 			break;
+		case MessageId::kMarkView:
+			if (!encode_mark_view(17, {}, w)) {
+				return false;
+			}
+			break;
 	}
 	// The raid's bodies: read_id takes the id, the body's decoder the rest.
 	if (info->codec != Codec::kRaid) {
@@ -161,6 +167,11 @@ bool round_trips(MessageId id) {
 		case MessageId::kTeamPing: {
 			TeamPing p;
 			return decode_team_ping_relay(r, p) && p.actor == 2 && p.x_dm == -7 && p.z_dm == 9;
+		}
+		case MessageId::kMarkView: {
+			uint64_t tick = 0;
+			combat::MarkView view;
+			return decode_mark_view(r, tick, view) && tick == 17 && view == combat::MarkView{};
 		}
 		default:
 			return r.done();

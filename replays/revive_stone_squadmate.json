@@ -1,0 +1,20 @@
+{
+  "notes": "SPEC-0003 AC-14. The Mage uses the only stone in the bag to rescue a Ranger with 40 maximum HP.",
+  "level": "netcode/tests/fixtures/levels/raid_loot.json",
+  "seed": 71,
+  "xp_floor": "raid",
+  "ticks": 360,
+  "expect_checksum": "5c06f353a447f4bf",
+  "expect_raid_checksum": "517e43a9dbbb9191",
+  "spawn": [
+    {"kind": "z_archer", "team": 1, "at": [0, -1.5, 180], "loadout": {"max_hp": 40}},
+    {"kind": "wizard", "team": 1, "at": [1.5, -3.15, 90], "loadout": {"items": {"bag": ["healing_stone"]}}},
+    {"kind": "player", "team": 2, "at": [0, 0, 0]}
+  ],
+  "inputs": [
+    {"tick": 60, "actor": 2, "commands": ["LIGHT"]}
+  ],
+  "raid": [
+    {"tick": 150, "actor": 1, "op": "revive", "target": 0}
+  ]
+}

@@ -39,6 +39,7 @@
 #include "net/transport.h"
 
 #include "combat/replay.h"
+#include "combat/mark_view.h"
 #include "combat/world.h"
 
 #include <array>
@@ -168,6 +169,7 @@ struct RaidFact {
 	RaidResultBody result;
 	RaidCounts counts;
 	combat::XpResult xp;
+	std::optional<int32_t> scrap_gold = std::nullopt; // Death payout for settlement, including zero.
 	int32_t run_through = 0; // #1796: World::run_through (combat::RunThrough); its home already came unmarked
 	// kEnd: the ticks stepped, and the recording's path ("" when none was written: no directory set, or err).
 	uint64_t ticks = 0;
@@ -251,6 +253,7 @@ private:
 		std::array<uint8_t, combat::kSeams> last_seam_phase{};
 		bool has_seam_phase = false;
 		int64_t team_ping_us = -1; // its last team ping relayed
+		combat::MarkView marks;
 	};
 	struct CulledSnapshotScratch;
 	// A roster player's raid, beside its actor (the same index).
@@ -312,6 +315,7 @@ private:
 	std::string recording_dir_;
 	std::vector<RaidFact> facts_;
 	RaidCounter counter_; // #1902: fed each step's events; reads the world, writes nothing
+	combat::OpeningTracker openings_;
 	bool timing_ = false;
 	std::vector<StepCost> step_costs_;
 	LosCullingConfig los_config_;

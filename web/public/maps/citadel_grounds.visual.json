@@ -12860,6 +12860,7 @@
       "roomId": 4,
       "label": "West Shrine Coffer",
       "rarity": "rare",
+      "reliquaryRole": "sigil",
       "index": 1
     },
     {
@@ -12931,6 +12932,18 @@
       "label": "Armory Rack Chest",
       "rarity": "common",
       "index": 8
+    },
+    {
+      "x": 0,
+      "z": 6,
+      "yawDeg": 180,
+      "table": "chest_vault",
+      "roomId": 1,
+      "label": "Bell Cache",
+      "rarity": "vault",
+      "reliquaryRole": "cache",
+      "channelTicks": 900,
+      "index": 9
     }
   ],
   "seams": [
@@ -13039,7 +13052,8 @@
       "yawDeg": 180,
       "roomId": 2,
       "group": "sanctum_boss",
-      "isKeeper": true
+      "isKeeper": true,
+      "reliquaryBoss": true
     }
   ]
 }

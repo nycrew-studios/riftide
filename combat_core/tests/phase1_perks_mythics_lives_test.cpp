@@ -124,6 +124,68 @@ TEST(Phase1PerksMythicsLives, ThreeMythicPassivesAndCharterStarterFallback) {
 	EXPECT_GT(actor(w, a_ps).phantom_step_ticks, 0);
 }
 
+TEST(Phase1PerksMythicsLives, RiftExecutionerIncludesFortyPercentAndRewardsOnlyTheKill) {
+	// A finite dummy takes the same projectile in every case and goes directly to KO.
+	// Compare with a normal staff to separate the reward from ordinary cooldown ticks.
+	struct Shot {
+		const char *staff;
+		int hp;
+		int damage;
+		bool reward;
+	};
+	const char *mythic = "mythic_executioner_staff";
+	const Shot shots[] = {
+			{"wizard_staff", 1, 28, false},
+			{mythic, 401, 36, false}, // 28 at 1.28 power rounds to 36
+			{mythic, 400, 45, false}, // 36 with the 25% bonus
+			{mythic, 399, 45, false},
+			{mythic, 1, 45, true},
+	};
+	int normal_cooldown = 0;
+	for (const Shot &shot : shots) {
+		SCOPED_TRACE(std::string(shot.staff) + " hp=" + std::to_string(shot.hp));
+		World w = make_custom_world({}, [](json &actors) {
+			actors["kinds"]["dummy"]["infinite_hp"] = false;
+			actors["kinds"]["dummy"]["max_hp"] = 1000;
+		}, {});
+		std::string err;
+		ASSERT_TRUE(w.load_arena(phase1_level().dump(), err)) << err;
+		Loadout kit;
+		kit.worn[WORN_WEAPON] = w.raid_data().items.find(shot.staff);
+		ASSERT_GE(kit.worn[WORN_WEAPON], 0);
+		ASSERT_EQ(w.spawn("wizard", 1, kit), P) << w.last_error();
+		ASSERT_EQ(w.spawn("dummy"), D) << w.last_error();
+		steps(w, 1);
+		face_off(w, 3);
+		const int meteor = move_id(w, "wz_meteor");
+		const int nova = move_id(w, "wz_nova");
+		ASSERT_GE(meteor, 0);
+		ASSERT_GE(nova, 0);
+		State state = w.snapshot();
+		state.actors[D].hp = shot.hp;
+		state.actors[P].stamina = 30;
+		state.actors[P].stamina_delay = 60;
+		state.actors[P].cooldown[meteor] = 180;
+		state.actors[P].cooldown[nova] = 60;
+		w.restore(state);
+		press(w, P, CMD_LIGHT);
+		const auto events = steps(w, 16);
+		const Event *hit = first(events, EV_HIT, P);
+		ASSERT_NE(hit, nullptr);
+		EXPECT_EQ(hit->other, D);
+		EXPECT_EQ(hit->value, shot.damage);
+		EXPECT_EQ(count(events, EV_KO, D), shot.hp == 1 ? 1 : 0);
+		const ActorState &caster = actor(w, P);
+		if (&shot == &shots[0]) {
+			normal_cooldown = caster.cooldown[meteor];
+			ASSERT_GT(normal_cooldown, 90);
+		}
+		EXPECT_EQ(caster.stamina, shot.reward ? 45 : 30);
+		EXPECT_EQ(caster.cooldown[meteor], normal_cooldown - (shot.reward ? 90 : 0));
+		EXPECT_EQ(caster.cooldown[nova], shot.reward ? 0 : normal_cooldown - 120);
+	}
+}
+
 TEST(Phase1PerksMythicsLives, DeathOnlyLivesShatterAndFriendSharingExtractedRules) {
 	World w;
 	std::string err;

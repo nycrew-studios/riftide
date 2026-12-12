@@ -1,7 +1,6 @@
 // The First Raid Brief as DOM: key chips for both layouts, and the top-left card under the squad frames (SPEC-0014 §3).
 // The card is raid chrome (`.rc-raid` paper at alpha .86), `--hud-mate-w` wide, folded to its title bar on touch.
 import { el } from '../hud/dom';
-import type { ControlScheme } from '../../meta/types';
 import { BRIEF_COLUMNS, type BriefColumn } from './briefData';
 import type { BriefState } from './deployModel';
 
@@ -16,19 +15,16 @@ export function briefKeys(col: BriefColumn, small: boolean): HTMLElement {
   return wrap;
 }
 
-/** The "Your kit" keycaps follow the control scheme (the kit bar's caps, SPEC-0013 AC-2), in the veil and the corner card. */
-export function setBriefKitKeys(roots: readonly HTMLElement[], keys: readonly string[], scheme?: ControlScheme | 'touch'): void {
-  const tips = {
-    moba: 'Right-click to move or attack. Aim your skills at the cursor and dodge to evade.',
-    wasd: 'Move with WASD. Click a foe to attack. Right-click for your heavy skill.',
-    touch: 'Move with the left stick. Aim with the right stick. Tap a skill or dash to evade.',
-  };
-  for (const root of roots) {
-    for (const wrap of root.querySelectorAll<HTMLElement>('[data-brief="kit"] .hud-keys')) {
-      const small = wrap.querySelector('.rc-key--sm') !== null;
-      wrap.replaceChildren(...keys.map((k) => el('span', `rc-key${small ? ' rc-key--sm' : ''}`, k)));
-      const detail = wrap.parentElement?.lastElementChild;
-      if (detail && scheme) detail.textContent = tips[scheme];
+/** Refresh both views on a binding, hero or scheme change. Avoid rebuilding the card on each tick. */
+export function syncBrief(orders: HTMLElement, card: HTMLElement, columns: readonly BriefColumn[]): void {
+  for (const root of [orders, card]) {
+    const small = root === card;
+    for (const col of columns) {
+      const row = root.querySelector<HTMLElement>('[data-brief="' + col.id + '"]')!;
+      row.querySelector('.hud-keys')!.replaceWith(briefKeys(col, small));
+      row.querySelector('b')!.textContent = col.title;
+      row.lastElementChild!.textContent = col.text;
+      if (!small) row.querySelector('img')!.src = col.art;
     }
   }
 }

@@ -158,6 +158,9 @@ void progression_the_data_loads() {
 	EXPECT_EQ(d.extract, 20);
 	EXPECT_EQ(d.extract_bonus_permille, 500);
 	EXPECT_EQ(d.kept_on_death_permille, 500);
+	EXPECT_EQ(d.ward_death_permille[0], 400);
+	EXPECT_EQ(d.ward_death_permille[1], 480);
+	EXPECT_EQ(d.ward_death_permille[2], 550);
 	EXPECT_EQ(d.floor_xp_permille("throat"), 200);
 	EXPECT_EQ(d.floor_xp_permille("rootvault"), 200);
 	EXPECT_EQ(d.floor_xp_permille("weeping_falls"), 1000);
@@ -178,6 +181,10 @@ void progression_bad_data_is_refused() {
 			{with("xp.player", -1), "xp.player"},
 			{with("xp.extract", -1), "xp.extract"},
 			{with("xp.kept_on_death_permille", 1001), "kept_on_death_permille"},
+			{with("ward_death_permille", json::array({400, 480})), "ward_death_permille"},
+			{with("ward_death_permille", json::array({-1, 480, 550})), "ward_death_permille"},
+			{with("ward_death_permille", json::array({400, 480.5, 550})), "ward_death_permille"},
+			{with("ward_death_permille", json::array({400, 480, 1001})), "ward_death_permille"},
 			{with("xp.loot", json{{"common", 2}}), "xp.loot.rare"},
 			{with("xp.kill", json{{"gruntt", 10}}), "no such actor kind"},
 			{with("floor_xp_permille", json{{"throat", 0.5}}), "floor_xp_permille.throat"},
@@ -246,37 +253,63 @@ TEST(Progression, AMonsterBodysSlotPaysOnceAndTheFloorScalesKills) {
 	expect_xp(throat.xp_result(0), 7, 0, 2, 0, 0, "35 x 200 / 1000");
 }
 
-// A death keeps half, rounded down, and gets no grant: raid_die.json's three rare chest items (15) and its death to
-// the pack -> 7; and raid_extract.json's same three items with the extract -> (15 + the flat 20) x 1.5, rounded down.
-TEST(Progression, ADeathKeepsHalfAnExtractAddsHalf) {
-	const World died = run_with_floor("raid_die.json", "raid");
-	ASSERT_EQ(died.raid_state().players[0].outcome, RAID_DIED);
-	expect_xp(died.xp_result(0), 0, 0, 15, 0, 7, "raid_die.json");
-	const World out = run_with_floor("raid_extract.json", "raid");
-	ASSERT_EQ(out.raid_state().players[0].outcome, RAID_EXTRACTED);
-	expect_xp(out.xp_result(0), 0, 0, 15, 17, 52, "raid_extract.json");
-	EXPECT_EQ(out.xp_result(0).extract, 20);
-	EXPECT_EQ(died.xp_result(0).extract, 0) << "a death gets no grant";
+// SPEC-0031. Use the existing open raid setup. The original game/tests/scripts fixtures are absent.
+static void settle_ward_raid(World &w, int tier, bool extract, bool counted, bool loot) {
+	std::string err;
+	ASSERT_TRUE(load_real_poses(w, err)) << err;
+	auto level = open_raid_level();
+	level["raid"]["chests"] = json::array({json{{"x", 1}, {"z", 0}, {"table", "all_items"}}});
+	ASSERT_TRUE(w.load_arena(level.dump(), err)) << err;
+	if (counted) {
+		ASSERT_TRUE(w.set_xp_floor("raid", err)) << err;
+	}
+	Loadout kit;
+	kit.ward_tier = tier;
+	ASSERT_EQ(w.spawn("player", 1, kit, SpawnSpot{0, 0, 0}), 0) << w.last_error();
+	steps(w, 1);
+	if (loot) {
+		search_all(w, 0, PLACE_CHEST, 0);
+		int taken = 0;
+		for (int i = 0; i < kMaxContainerSlots && taken < 3; ++i) {
+			const int def = w.raid_state().chests[0].items[i].def;
+			if (def >= 0 && w.raid_data().items.items[def].rarity == RARITY_RARE) {
+				ASSERT_TRUE(w.push_raid_action(w.tick() + 1, 0, {RAID_TAKE, PLACE_CHEST, 0, i}));
+				steps(w, 1);
+				ASSERT_EQ(w.xp_result(0).loot, ++taken * 5);
+			}
+		}
+		ASSERT_EQ(taken, 3);
+	}
+	if (extract) {
+		ASSERT_TRUE(w.push_raid_action(w.tick() + 1, 0, {RAID_TEAR, PLACE_NONE, 0, -1, 0}));
+		steps(w, 600);
+		ASSERT_EQ(w.raid_state().players[0].outcome, RAID_EXTRACTED);
+	} else {
+		quit(w, 0);
+		ASSERT_EQ(w.raid_state().players[0].outcome, RAID_DIED);
+	}
 }
 
-// #1498: raid_extract.json's walk with nothing taken: no kill, no item, and surviving still pays the flat grant and
+TEST(Progression, ADeathKeepsHalfAnExtractAddsHalf) {
+	// Tier zero is the legacy case. 15 XP retains 7, 6, 7 or 8 XP. All extractions pay 52.
+	const int retained[] = {7, 6, 7, 8};
+	for (int tier = 0; tier <= 3; ++tier) {
+		SCOPED_TRACE(tier);
+		for (bool extract : {false, true}) {
+			World w;
+			ASSERT_NO_FATAL_FAILURE(settle_ward_raid(w, tier, extract, true, true));
+			expect_xp(w.xp_result(0), 0, 0, 15, extract ? 17 : 0, extract ? 52 : retained[tier], "Ward XP");
+			EXPECT_EQ(w.xp_result(0).extract, extract ? 20 : 0);
+		}
+	}
+}
+
+// #1498: with nothing taken, no kill, no item, surviving still pays the flat grant and
 // the extract's half of it. Without a floor nothing is counted, so the grant is not paid either.
 TEST(Progression, AnExtractWithNothingEarnedPaysTheFlatGrant) {
-	Script s = load_script("raid_extract.json");
-	s.raid.erase(std::remove_if(s.raid.begin(), s.raid.end(), [](const ScriptRaidEntry &a) { return a.action.op != RAID_TEAR; }),
-			s.raid.end());
 	for (const bool counted : {true, false}) {
-		s.xp_floor = counted ? "raid" : "";
 		World w;
-		std::string err;
-		ASSERT_TRUE(load_real_poses(w, err)) << err;
-		ASSERT_TRUE(load_script_level(w, s, repo_dir::repo(), err)) << err;
-		ASSERT_TRUE(spawn_script(w, s, err)) << err;
-		while (w.tick() < s.ticks) {
-			apply_script_tick(w, s, w.tick() + 1);
-			ASSERT_TRUE(w.step()) << w.last_error();
-		}
-		ASSERT_EQ(w.raid_state().players[0].outcome, RAID_EXTRACTED);
+		ASSERT_NO_FATAL_FAILURE(settle_ward_raid(w, 0, true, counted, false));
 		const XpResult x = w.xp_result(0);
 		EXPECT_EQ(x.earned, 0);
 		EXPECT_EQ(x.extract, counted ? 20 : 0);

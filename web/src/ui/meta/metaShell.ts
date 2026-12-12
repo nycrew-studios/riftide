@@ -1,5 +1,7 @@
+import type { GltfActorLibrary } from '../../actors/gltfActors';
+import { WardrobeStage } from './wardrobeStage';
 import { xpProgressInLevel } from '../../meta/catalog';
-import type { MapId, MetaBackend, MetaSnapshot, MetaTabId, MetaTabTarget } from '../../meta/types';
+import type { MapId, MetaBackend, MetaSnapshot, MetaTabId, MetaTabTarget, RewardTarget } from '../../meta/types';
 import {
   deriveHttpOrigin,
   readInjectedServerAuth,
@@ -33,9 +35,10 @@ import './ledgerScreens.css';
 import './diveFlow.css';
 
 export interface MetaShellCallbacks {
+  heroLibrary?: GltfActorLibrary;
   defaultServerUrl: string;
   autoOpenOnline: boolean;
-  onLaunchClass: (cid: PlayerClassId) => void;
+  onLaunchClass: (cid: PlayerClassId, bots: BotRaidConfig) => void;
   onQuickDive: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
   onMapChange: (mapId: MapId) => void;
   onToggleColliders?: () => void;
@@ -49,6 +52,7 @@ export class MetaHubShell {
   private readonly hubFrame: HTMLElement;
   private readonly topNav: HubTopNav;
   private readonly noticeBar: HTMLElement;
+  private mapNotice: ReturnType<typeof noticeOf> = null;
   private readonly stage: HTMLElement;
 
   private readonly classPickerView: ClassPickerView;
@@ -74,6 +78,7 @@ export class MetaHubShell {
   private flow: DiveFlow = firstEntryFlow();
   /** A deep link set the flow while the shell was hidden: keep it when the shell shows. */
   private keepFlowOnShow = false;
+  private pendingReward: RewardTarget | null = null;
   private showingClassPicker = false;
   private visible = true;
 
@@ -148,6 +153,7 @@ export class MetaHubShell {
     window.addEventListener('resize', () => this.topNav.setCompact(wantsCompactNav()));
 
     this.noticeBar = el('div', 'meta-notice-bar hidden');
+    this.noticeBar.setAttribute('role', 'status');
     this.stage = el('main', 'meta-stage');
 
     // Instantiate modular tab views
@@ -176,7 +182,12 @@ export class MetaHubShell {
     });
     this.inventoryView = new InventoryTabView(backend, this.tooltip);
     // List + ledger tabs (SPEC-0016). Esc is routed by `handleEscape`, so their views do not act on it.
-    const ledgerHost: LedgerTabHost = { open: (target) => this.setActiveTab(target), back: () => void this.handleEscape(), isBlocked: () => this.modalOpen() };
+    const ledgerHost: LedgerTabHost = {
+      wardrobe: cb.heroLibrary ? new WardrobeStage(cb.heroLibrary) : undefined,
+      open: (target) => this.setActiveTab(target),
+      back: () => void this.handleEscape(),
+      isBlocked: () => this.modalOpen(),
+    };
     this.sanctuaryView = new SanctuaryTabView(backend, ledgerHost);
     this.classView = new ClassTabView(backend, ledgerHost, { onSkinEquipped: () => cb.onTestAudio?.() });
     this.storeView = new StoreTabView(backend, ledgerHost);
@@ -390,6 +401,7 @@ export class MetaHubShell {
    * Called while the shell is hidden (back from a raid), the Dive tab lands on Party · Kit check unless the link says otherwise.
    */
   enterHub(target: MetaTabTarget = 'dive'): void {
+    this.pendingReward = null;
     const tab = tabOfTarget(target);
     this.showingClassPicker = false;
     const link = typeof target === 'string' ? null : target;
@@ -401,7 +413,22 @@ export class MetaHubShell {
       this.flow = link.sub === 'kit' ? { step: 'party', sub: 'kit' } : { step: link.step ?? 'party', sub: link.sub ?? null };
       this.keepFlowOnShow = true;
     }
-    this.setActiveTab(tab);
+    this.setActiveTab(target);
+  }
+
+  /** SPEC-0021 AC-22. Settlement closes before the hub can give keyboard focus to a row. */
+  openReward(target: RewardTarget): void {
+    this.enterHub(target.kind === 'task' ? 'merchants' : { tab: 'dive', sub: 'contracts' });
+    if (this.visible) this.focusReward(target);
+    else this.pendingReward = target;
+  }
+
+  private focusReward(target: RewardTarget): void {
+    if (target.kind === 'task') this.merchantsView.selectTask(target.vendor, target.id);
+    else this.diveView.selectContract(target.cadence, target.id);
+    // A daily contract may have expired. Never transfer focus to a different reward or simulate a tap.
+    const row = this.pages[this.activeTab].element.querySelector<HTMLElement>('.rc-row[aria-selected="true"]');
+    if (row?.dataset.rowId === target.id) row.focus();
   }
 
   toggleFriendsModal(): void {
@@ -467,6 +494,11 @@ export class MetaHubShell {
       this.diveView.invalidate();
       this.syncTabVisibility();
       this.render(this.backend.getSnapshot());
+      if (this.pendingReward) {
+        const reward = this.pendingReward;
+        this.pendingReward = null;
+        this.focusReward(reward);
+      }
     }
   }
 
@@ -529,6 +561,19 @@ export class MetaHubShell {
     applyTabKeys(this.pages, this.activeTab, this.visible && !this.showingClassPicker);
   }
 
+  setMapNotice(text: string, failed: boolean): void {
+    this.mapNotice = text ? { text, tone: failed ? 'err' : 'ok' } : null;
+    this.renderNotice(this.backend.getSnapshot());
+  }
+
+  private renderNotice(snap: MetaSnapshot): void {
+    const notice = (this.activeTab === 'dive' && this.mapNotice) || noticeOf(snap);
+    const localWarning = snap.mode === 'offline' && !snap.lastError && snap.localSaveStatus && snap.localSaveStatus !== 'available';
+    this.noticeBar.toggleAttribute('data-launch-notice', Boolean(this.mapNotice || localWarning));
+    this.noticeBar.textContent = notice?.text ?? '';
+    this.noticeBar.className = `meta-notice-bar ${notice?.tone ?? 'hidden'}`;
+  }
+
   render(snap: MetaSnapshot): void {
     if (this.friendsModal?.isOpen()) {
       this.friendsModal.render(snap);
@@ -549,9 +594,7 @@ export class MetaHubShell {
       topNavStateOf({ snap, activeTab: this.activeTab, level: xp.level, now: Date.now(), session: user, supabaseServer: this.serverAuth.mode === 'supabase' })
     );
 
-    const notice = noticeOf(snap);
-    this.noticeBar.textContent = notice?.text ?? '';
-    this.noticeBar.className = `meta-notice-bar ${notice?.tone ?? 'hidden'}`;
+    this.renderNotice(snap);
 
     this.pages[this.activeTab].render(snap);
   }

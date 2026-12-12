@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ArtThemeConfig } from '../world/artTheme';
 import { applyChiaroscuroShader } from '../world/stylizedShader';
 import { applyDeathsDoorShader } from '../world/deathsDoorShader';
+import { rememberSkinMaterial } from './skinMaterials';
 
 export type WeaponGlbId =
   | 'weapon_charter_sword'
@@ -224,6 +225,7 @@ export class WeaponGltfLibrary {
       }
 
       obj.material = mat;
+      rememberSkinMaterial(mat, true);
       materials.push(mat);
     });
 

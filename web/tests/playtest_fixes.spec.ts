@@ -5,7 +5,9 @@ import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
 import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
+import { rescueChoices } from '../src/feedback/executeTarget';
 import { AudioEngine } from '../src/feedback/audio';
+import { SFX_CUE_IDS, SFX_MANIFEST } from '../src/feedback/sfxManifest';
 import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
 import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, WORN_SLOT, type PlayerRosterEntry, type SeamInfo, type SimEvent } from '../src/sim/types';
 import { DROP_DETAIL, ITEM_REFUSAL } from '../src/sim/refusalCodes';
@@ -32,6 +34,21 @@ function loadCatalog() {
 }
 
 describe('Playtest fixes regression suite', () => {
+  it('SPEC-0003 AC-17 keeps F on finish and reserves V for a stone revive of a stranger', () => {
+    const hero = { x: 0, z: 0 };
+    const target = { actorId: 1, name: 'Sera', team: 2, x: 1, z: 0, downed: true, alive: true };
+    expect(DEFAULT_KEYBINDS.interact).toBe('KeyF');
+    expect(DEFAULT_KEYBINDS.reviveStranger).toBe('KeyV');
+    for (const stone of [false, true]) {
+      const rival = rescueChoices([target], hero, 0, 1, 2, (_, op) => op === RAID_OP.EXECUTE || stone);
+      expect(rival.interact).toEqual({ op: RAID_OP.EXECUTE, target });
+      expect(rival.stranger).toEqual(stone ? { op: RAID_OP.REVIVE, target } : null);
+      const ally = rescueChoices([target], hero, 0, 2, 2, () => true);
+      expect(ally.interact).toEqual({ op: RAID_OP.REVIVE, target });
+      expect(ally.stranger).toBeNull();
+    }
+  });
+
   it('keeps the quick tonic on H, moves a saved mute off M (the full map) and keeps explicit rebinds', () => {
     // MOBA controls: H is the quick tonic and the belt's slot 1 drinks it too, so 1 needs no tonic bind of its own.
     expect(DEFAULT_KEYBINDS.tonic).toBe('KeyH');
@@ -205,7 +222,7 @@ describe('Playtest fixes regression suite', () => {
     expect(computeDangerIntensity({ hp: 1, maxHp: 1, downed: false, bleedRatio: 1 })).toBe(0);
   });
 
-  it('synthesizes spatial portal beacon audio cues across the map and respects mute and range', () => {
+  function mockAudio() {
     interface RecordedOsc {
       type: OscillatorType;
       freqStart: number;
@@ -219,17 +236,29 @@ describe('Playtest fixes regression suite', () => {
       },
       linearRampToValueAtTime() {},
       exponentialRampToValueAtTime() {},
+      cancelScheduledValues() {},
       setTargetAtTime(v: number) {
         this.value = v;
       },
     });
+    const gains: ReturnType<typeof makeParam>[] = [];
+    const startBuffer = vi.fn();
     class MockAudioContext {
       currentTime = 1.0;
       state: AudioContextState = 'running';
       destination = {};
       resume = async () => {};
       createGain() {
-        return { gain: makeParam(1), connect() {}, disconnect() {} };
+        const gain = makeParam(1);
+        gains.push(gain);
+        return { gain, connect() {}, disconnect() {} };
+      }
+      async decodeAudioData(bytes: ArrayBuffer) {
+        if (!bytes.byteLength) throw new Error('Bad audio data');
+        return {};
+      }
+      createBufferSource() {
+        return { playbackRate: makeParam(1), start: startBuffer, connect() {} };
       }
       createBiquadFilter() {
         return { type: 'lowpass', frequency: makeParam(1000), Q: makeParam(1), gain: makeParam(0), connect() {}, disconnect() {} };
@@ -268,6 +297,56 @@ describe('Playtest fixes regression suite', () => {
       }
     }
 
+    return { MockAudioContext, oscs, gains, startBuffer };
+  }
+
+  it.each(['HTTP', 'network', 'decode'])('SPEC-0021 AC-34: retries a %s failure only at unlock without replaying old hits', async failure => {
+    const { MockAudioContext, gains, startBuffer } = mockAudio();
+    const hurt = '/' + SFX_MANIFEST.player_hurt;
+    const requests = new Map<string, number>();
+    vi.stubGlobal('window', { AudioContext: MockAudioContext });
+    vi.stubGlobal('fetch', async (url: string) => {
+      const count = (requests.get(url) ?? 0) + 1;
+      requests.set(url, count);
+      if (url === hurt && count === 1) {
+        if (failure === 'network') throw new TypeError('Connection lost');
+        if (failure === 'HTTP') return { ok: false, status: 503 };
+        return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
+      }
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) };
+    });
+    try {
+      const audio = new AudioEngine('/');
+      audio.setMasterVolume(0.36);
+      await Promise.all([audio.preloadAll(), audio.unlock()]);
+      expect(audio.getLoadedCount()).toBe(SFX_CUE_IDS.length - 1);
+      for (let i = 0; i < 5; i++) expect(audio.play('player_hurt')).toBe(false);
+      expect(requests.get(hurt)).toBe(1);
+      const muted = failure === 'network';
+      audio.setMuted(muted);
+      await Promise.all([audio.unlock(), audio.unlock()]);
+      expect(audio.getLoadedCount()).toBe(SFX_CUE_IDS.length);
+      expect(audio.isMuted()).toBe(muted);
+      if (muted) {
+        expect(audio.play('player_hurt')).toBe(false);
+        expect(gains[0].value).toBe(0);
+        audio.setMuted(false);
+      }
+      expect(gains[0].value).toBe(0.36);
+      expect(startBuffer).not.toHaveBeenCalled();
+      expect(audio.play('player_hurt')).toBe(true);
+      expect(startBuffer).toHaveBeenCalledTimes(1);
+      await audio.unlock();
+      for (const id of SFX_CUE_IDS) {
+        expect(requests.get('/' + SFX_MANIFEST[id])).toBe(id === 'player_hurt' ? 2 : 1);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('synthesizes spatial portal beacon audio cues across the map and respects mute and range', () => {
+    const { MockAudioContext, oscs } = mockAudio();
     const g = globalThis as unknown as { window?: { AudioContext?: unknown } };
     const hadWindow = Object.prototype.hasOwnProperty.call(g, 'window');
     const prevWindow = g.window;

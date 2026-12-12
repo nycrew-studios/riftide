@@ -2,6 +2,16 @@
   "version": "2.0",
   "biome": "cave_camp_v2",
   "style_version": "2.0",
+  "environment_libraries": [
+    {
+      "id": "torch_ink",
+      "manifest": "asset_pipeline/library/manifest.json",
+      "generator": "asset_pipeline/library/build.mjs",
+      "wall_albedo": "web/public/textures/torch_ink_wall_albedo.png",
+      "wall_bump": "web/public/textures/torch_ink_wall_bump.png",
+      "viewer": "asset_pipeline/library/preview.mjs"
+    }
+  ],
   "assets": [
     {
       "id": "rock_moss_01",

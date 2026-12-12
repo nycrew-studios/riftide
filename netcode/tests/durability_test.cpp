@@ -7,9 +7,12 @@
 #include "net/account.h"
 #include "net/durability.h"
 #include "net/market.h"
+#include "net/raid_log_file.h"
+#include "net/roster_players.h"
 #include "net/saves.h"
 
 #include "combat/raid.h"
+#include "combat/replay.h"
 #include "repo_dir.h"
 
 #include <gtest/gtest.h>
@@ -84,6 +87,46 @@ struct Durability : ::testing::Test {
 		ASSERT_TRUE(store->settle(raid_id, ResultLine{name, outcome, 600, items, 0, "", {}}, xp, err)) << err;
 	}
 
+	void recover_sword(bool extractor_first, json home, int expected) {
+		make("ana", json::array({3, 3}));
+		make("bea", json());
+		make("cy", json());
+		const auto uid = read("ana")["kit"]["worn"]["weapon"]["uid"].get<uint32_t>();
+		SavedKit kit;
+		std::string err;
+		for (const char *name : {"ana", "bea", "cy"}) {
+			ASSERT_TRUE(store->escrow(name, 7, kit, err)) << err;
+		}
+		// Only Ana brought this UID into the raid. Cy carries it out in the bag.
+		home["uid"] = uid;
+		home["item"] = "arming_sword";
+		home["slot"] = combat::kWornSlots;
+		const json result{{"name", "cy"}, {"outcome", "extracted"}, {"tick", 600}, {"home", json::array({home})}};
+		ResultLine extracted;
+		ASSERT_TRUE(read_result_line(result.dump(), extracted));
+		SettledXp xp;
+		if (extractor_first) {
+			ASSERT_TRUE(store->settle(7, extracted, xp, err)) << err;
+		}
+		for (const char *name : {"ana", "bea"}) {
+			ASSERT_TRUE(store->settle(7, ResultLine{name, "died", 500, {}, 0, "", {}}, xp, err)) << err;
+		}
+		if (!extractor_first) {
+			ASSERT_TRUE(store->settle(7, extracted, xp, err)) << err;
+		}
+		EXPECT_EQ(read("ana")["last_raid"]["lost_dur"][std::to_string(uid)], json::array({2, 3}));
+		const json sword = read("cy")["stash"][0];
+		ASSERT_EQ(sword["uid"], uid);
+		EXPECT_EQ(sword["dur"], json::array({expected, 3}));
+		EXPECT_EQ(sword["lives_remaining"], expected);
+		EXPECT_EQ(sword["max_lives"], 3);
+	}
+
+	void start_world(int count, int lives, const json &bag = json::array());
+	void act(int player, combat::RaidAction action, int ticks);
+	void extract_and_settle(int survivor);
+	std::unique_ptr<combat::World> world;
+	Roster roster;
 	fs::path dir;
 	SaveRules rules;
 	uint32_t rid = 0;
@@ -156,6 +199,185 @@ TEST_F(Durability, AnItemTakenFromFallenPlayerReflectsDeathLifeLoss) {
 	EXPECT_EQ(read("ana")["last_raid"]["lost_dur"][std::to_string(sword["uid"].get<uint32_t>())], json::array({2, 3}));
 	raid("bea", 7, "extracted", {{"weapon", sword}});
 	EXPECT_EQ(read("bea")["kit"]["worn"]["weapon"]["dur"], json::array({2, 3})) << "keeps ana's post-death lives";
+}
+
+TEST_F(Durability, SecondWearerDeathCountsOnce) {
+	recover_sword(false, {{"lives_remaining", 1}, {"max_lives", 3}}, 1);
+}
+
+TEST_F(Durability, SecondWearerDeathCountsOnceWhenExtractorSettlesFirst) {
+	recover_sword(true, {{"lives_remaining", 1}, {"max_lives", 3}}, 1);
+}
+
+TEST_F(Durability, ASecondCarrierWhoNeverEquippedTheItemCostsNoLife) {
+	recover_sword(false, {{"lives_remaining", 2}, {"max_lives", 3}}, 2);
+}
+
+TEST_F(Durability, HigherRaidCountCannotRestoreALostLife) {
+	recover_sword(false, {{"lives_remaining", 3}, {"max_lives", 3}}, 2);
+}
+
+TEST_F(Durability, MissingRemainingLivesDoesNotShatterTheItem) {
+	recover_sword(false, {{"max_lives", 3}}, 2);
+}
+
+void Durability::start_world(int count, int lives, const json &bag) {
+	using namespace combat;
+	world = std::make_unique<World>();
+	std::string err, level;
+	ASSERT_TRUE(load_pose_dir(*world, repo_dir::poses(), err)) << err;
+	ASSERT_TRUE(read_text_file(repo_dir::repo() + "/netcode/tests/fixtures/levels/raid_test.json", level, err)) << err;
+	ASSERT_TRUE(world->load_arena(level, err)) << err;
+	const auto &slots = rules.fields[rules.kit].worn;
+	json players = json::array();
+	const char *names[] = {"ana", "bea", "cy"};
+	for (int i = 0; i < count; ++i) {
+		const char *name = names[i];
+		make(name, json::array({i == 0 ? lives : 3, 3}));
+		// The save-only fixture puts a cap in the safe slot. A real raid rejects armour there.
+		json save = read(name);
+		save["kit"]["bag"] = i == 0 ? bag : json::array();
+		write(name, save);
+		SavedKit kit;
+		ASSERT_TRUE(store->escrow(name, 7, kit, err)) << err;
+		// Stand beside seam 0, within loot reach of the previous wearer.
+		players.push_back({{"name", name}, {"ticket", players.size() + 1u}, {"team", 1},
+				{"at", {static_cast<int>(players.size()) - 1, -16, 0}}, {"loadout", roster_loadout(kit, slots)}});
+	}
+	ASSERT_TRUE(read_roster_players(players, *world, roster, err)) << err;
+	for (int i = 0; i < count; ++i) {
+		const auto &p = roster.players[i];
+		ASSERT_EQ(world->spawn(p.kind, p.team, p.loadout, p.spot), i) << world->last_error();
+	}
+	ASSERT_TRUE(world->step());
+}
+
+void Durability::act(int player, combat::RaidAction action, int ticks) {
+	ASSERT_TRUE(world->push_raid_action(world->tick() + 1, player, action));
+	for (int t = 0; t < ticks; ++t) {
+		ASSERT_TRUE(world->step()) << world->last_error();
+	}
+}
+
+void Durability::extract_and_settle(int survivor) {
+	using namespace combat;
+	std::string err;
+	const auto &raid = world->raid_state();
+	const auto &seam = world->raid_data().rules.seam;
+	ASSERT_EQ(seam.charge_ticks, 0);
+	ASSERT_NO_FATAL_FAILURE(act(survivor, {RAID_TEAR, PLACE_NONE, 0, -1, 0}, seam.channel_ticks));
+	ASSERT_EQ(raid.players[survivor].outcome, RAID_EXTRACTED);
+	for (int i = 0; i <= survivor; ++i) {
+		RaidFact fact;
+		fact.player = i;
+		fact.name = roster.players[i].name;
+		fact.result.outcome = raid.players[i].outcome;
+		if (i != survivor) fact.scrap_gold = raid.players[i].scrap_gold;
+		fact.result.tick = raid.players[i].outcome_tick;
+		ASSERT_TRUE(world->raid_result(i, fact.result.home));
+		fact.xp = world->xp_result(i);
+		fact.run_through = world->run_through(i);
+		const auto line = raid_result_line(raid_result_json(*world, fact));
+		ResultLine result;
+		ASSERT_TRUE(read_result_line(printed_result(line).dump(), result));
+		ASSERT_EQ(result.scrap_gold, fact.scrap_gold);
+		SettledXp xp;
+		ASSERT_TRUE(store->settle(7, result, xp, err)) << err;
+	}
+}
+
+TEST(DurabilityLog, RefusesMalformedScrapInsteadOfEstimatingFromEscrow) {
+	ResultLine result;
+	for (const json &value : json::array({-1, 1.5, 2147483648LL, "10", nullptr})) {
+		EXPECT_FALSE(read_result_line(json{{"name", "ana"}, {"outcome", "died"}, {"scrap_gold", value}}.dump(), result));
+	}
+}
+
+TEST_F(Durability, PackedLastLifeSurvivesDeathAndRecovery) {
+	using namespace combat;
+	ASSERT_NO_FATAL_FAILURE(start_world(2, 1));
+	const auto &owner = world->raid_state().players[0];
+	const auto uid = owner.worn[WORN_WEAPON].uid;
+	ASSERT_NE(uid, 0u);
+	ASSERT_EQ(owner.worn[WORN_WEAPON].lives_remaining, 1);
+	ASSERT_NO_FATAL_FAILURE(act(0, {RAID_UNEQUIP, PLACE_WORN, WORN_WEAPON}, 1));
+	ASSERT_EQ(owner.bag[1].uid, uid);
+	ASSERT_TRUE(world->despawn(0));
+	ASSERT_EQ(owner.outcome, RAID_DIED);
+	ASSERT_EQ(owner.scrap_gold, 0);
+	ASSERT_NO_FATAL_FAILURE(act(1, {RAID_OPEN, PLACE_BODY, 0}, 400));
+	ASSERT_NO_FATAL_FAILURE(act(1, {RAID_TAKE, PLACE_BODY, 0, kWornSlots + 1}, 1));
+	ASSERT_EQ(world->raid_state().players[1].bag[1].uid, uid);
+	ASSERT_NO_FATAL_FAILURE(extract_and_settle(1));
+	const json recovered = read("bea")["stash"][0];
+	ASSERT_EQ(recovered["uid"], uid);
+	EXPECT_EQ(recovered["dur"], json::array({1, 3}));
+	const json save = read("ana");
+	EXPECT_EQ(save["last_raid"].value("shatter_gold", 0), 0);
+	EXPECT_EQ(save["gold"], 10000);
+}
+
+TEST_F(Durability, EquippedLastLifeFromBagPaysSimulationScrapOnce) {
+	using namespace combat;
+	const json spare{{"id", "arming_sword"}, {"fir", false}, {"dur", {1, 3}}};
+	ASSERT_NO_FATAL_FAILURE(start_world(2, 3, json::array({nullptr, spare})));
+	const auto &owner = world->raid_state().players[0];
+	const auto uid = owner.bag[1].uid;
+	ASSERT_NE(uid, 0u);
+	ASSERT_EQ(owner.bag[1].lives_remaining, 1);
+	ASSERT_NO_FATAL_FAILURE(act(0, {RAID_EQUIP, PLACE_BAG, 1}, 1));
+	ASSERT_EQ(owner.worn[WORN_WEAPON].uid, uid);
+	ASSERT_TRUE(world->despawn(0));
+	ASSERT_EQ(owner.outcome, RAID_DIED);
+	ASSERT_EQ(owner.held[WORN_WEAPON].def, -1);
+	const int scrap = owner.scrap_gold;
+	ASSERT_GT(scrap, 0);
+	ASSERT_NO_FATAL_FAILURE(extract_and_settle(1));
+	const json save = read("ana");
+	EXPECT_EQ(save["last_raid"]["shatter_gold"], scrap);
+	EXPECT_EQ(save["gold"], 10000 + scrap);
+	const json survivor = read("bea");
+	EXPECT_FALSE(survivor["last_raid"].contains("shatter_gold"));
+	int64_t expected_gold = 10000;
+	for (const auto &reward : survivor["last_raid"].value("contracts", json::array())) {
+		expected_gold += reward.at("gold").get<int64_t>();
+	}
+	EXPECT_EQ(survivor["gold"], expected_gold);
+}
+
+// #80. Follow one UID from the lobby through both bodies, the portal and the next raid's kit.
+TEST_F(Durability, TwoDeathsThroughRaidLogAndNextEscrow) {
+	using namespace combat;
+	ASSERT_NO_FATAL_FAILURE(start_world(3, 3));
+	std::string err;
+	const auto &raid = world->raid_state();
+	const auto uid = raid.players[0].worn[WORN_WEAPON].uid;
+	ASSERT_NE(uid, 0u);
+	ASSERT_EQ(raid.players[0].worn[WORN_WEAPON].lives_remaining, 3);
+	for (int owner = 0; owner < 2; ++owner) {
+		// A raid departure applies death wear and leaves a lootable body immediately.
+		ASSERT_TRUE(world->despawn(owner));
+		ASSERT_EQ(raid.players[owner].outcome, RAID_DIED);
+		const int next = owner + 1;
+		ASSERT_NO_FATAL_FAILURE(act(next, {RAID_OPEN, PLACE_BODY, owner}, 400));
+		ASSERT_NO_FATAL_FAILURE(act(next, {RAID_TAKE, PLACE_BODY, owner, WORN_WEAPON}, 1));
+		const auto &receiver = raid.players[next];
+		ASSERT_EQ(receiver.bag[1].uid, uid);
+		ASSERT_NO_FATAL_FAILURE(act(next, {RAID_EQUIP, PLACE_BAG, 1}, 1));
+		ASSERT_EQ(receiver.worn[WORN_WEAPON].uid, uid);
+		ASSERT_EQ(receiver.worn[WORN_WEAPON].lives_remaining, 2 - owner);
+	}
+	ASSERT_NO_FATAL_FAILURE(extract_and_settle(2));
+	const json recovered = read("cy")["kit"]["worn"]["weapon"];
+	ASSERT_EQ(recovered["uid"], uid);
+	EXPECT_EQ(recovered["dur"], json::array({1, 3}));
+	SavedKit next;
+	ASSERT_TRUE(store->escrow("cy", 8, next, err)) << err;
+	const auto &weapon = next.worn.at(slot("weapon"));
+	ASSERT_TRUE(weapon);
+	EXPECT_EQ(weapon->uid, uid);
+	EXPECT_EQ(weapon->lives_remaining, 1);
+	EXPECT_EQ(weapon->max_lives, 3);
 }
 
 } // namespace

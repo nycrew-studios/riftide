@@ -1,0 +1,9 @@
+session_date,lobby,squad,squad_type,raid,build,commit,voice,map,bot_squads,bot_level,player_a,player_b,player_c,class_a,class_b,class_c,intact,m1_focus_after_ping,m2_interrupts_human_rival,m2_interrupts_bot_rival,m3_safe_revives,m4_rescue_chances,m5_escaped_after_down,m6_recovered_items,m7_solo_survival,m8_first_contact_s,m8_first_down_s,m8_last_input_s,m9_spectate_s,m10_empty_portal_wait_s,m11_last_result_to_queue_s,extracted_count,died_count,facilitator_notes
+,1,S1,friend,1,C,,V,,,,P01,P02,P03,,,,,,,,,,,,,,,,,,,,,
+,1,S1,friend,2,C,,N,,,,P01,P02,P03,,,,,,,,,,,,,,,,,,,,,
+,1,S1,friend,3,R,,V,,,,P01,P02,P03,,,,,,,,,,,,,,,,,,,,,
+,1,S1,friend,4,R,,N,,,,P01,P02,P03,,,,,,,,,,,,,,,,,,,,,
+,2,S5,friend,1,R,,V,,,,P13,P14,P15,,,,,,,,,,,,,,,,,,,,,
+,2,S5,friend,2,R,,N,,,,P13,P14,P15,,,,,,,,,,,,,,,,,,,,,
+,2,S5,friend,3,C,,V,,,,P13,P14,P15,,,,,,,,,,,,,,,,,,,,,
+,2,S5,friend,4,C,,N,,,,P13,P14,P15,,,,,,,,,,,,,,,,,,,,,

@@ -169,6 +169,8 @@ describe('SPEC-0003 · healing stone', () => {
     s.revive(x, a).step(5);
     s.act(x, RAID_OP.DROP, { place: RAID_PLACE.BAG, index: 0 }).step();
     expect(s.first('item_refused', { actor: x })).toMatchObject({ detail: REFUSE_BUSY, value: RAID_OP.DROP });
+    s.act(x, RAID_OP.SORT, { place: RAID_PLACE.BAG, index: 0 }).step();
+    expect(s.events('item_refused', { actor: x }).some(e => e.detail === REFUSE_BUSY && e.value === RAID_OP.SORT)).toBe(true);
     s.knockDown(x, r, 0);
     expect(s.first('revive_end', { actor: x })?.detail).toBe(REVIVE_END.down);
     expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(true);

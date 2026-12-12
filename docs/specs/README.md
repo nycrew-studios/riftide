@@ -67,5 +67,14 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 | [0030](0030-raid-loadout-metadata.md) | Preserve equipment attributes at raid entry | Local implementation under review |
 | [0031](0031-ward-shrine.md) | Apply Ward Shrine upgrades in raids | Local XP repair. Inventory decisions pending. |
 | [0032](0032-raid-xp-ledger.md) | Use the simulation XP result in local raids | Draft |
+| [0021](0021-squad-pings-and-ultimate-readiness.md) | Squad pings and ally ultimate readiness | Draft |
+| [0022](0022-class-cooperation-openings.md) | Class cooperation openings (Ranger mark, Swordmaster interrupt, Mage Nova cover) | Draft |
+| [0025](0025-squad-equipment-return.md) | Automatic equipment return | Rejected |
+| [0026](0026-squad-recap-and-party-retry.md) | Squad recap and party retry | Draft |
+| [0027](0027-rescue-extraction-and-danger-audio.md) | Rescue, extraction and danger sounds | Implementing |
+| [0028](0028-extraction-discovery-and-timing-plan.md) | Extraction discovery and contested timing | Draft |
+| [0029](0029-settlement-value-components.md) | Settlement value components | Draft |
+| [0033](0033-merchant-requisitions.md) | Class mastery at the Armory (merchant requisitions) | Implementing |
+| [0034](0034-crowded-fight-visibility.md) | Visibility in crowded fights | Draft |
 
 The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

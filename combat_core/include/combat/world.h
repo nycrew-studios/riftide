@@ -764,6 +764,7 @@ private:
 	void raid_take(int actor, const RaidAction &a, uint64_t t);
 	void raid_drop(int actor, const RaidAction &a, uint64_t t);
 	int raid_refusal(int actor) const;
+	int raid_transfer_refusal(int actor) const; // SPEC-0003: raid_refusal, then busy while the actor revives
 	void raid_sort(int actor, uint64_t tick);
 	// #603 (items.cpp): equip and unequip, the stats and the belt a raid player's items give, and the potion a
 	// belt heal drinks.

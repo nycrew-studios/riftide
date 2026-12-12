@@ -7,7 +7,7 @@
 | Reviewers | Hiran (combat, HUD), Adil (objectives, level layout) |
 | Created | 2026-12-11 |
 | GDD sections | [§6.3](../gdd.md) "In-Raid Story Quests" (the Sunken Bell), [§7.2](../gdd.md) (extraction), [§5.1–5.2](../gdd.md) (death floor, `Extracted` tag, crafting-free economy) |
-| Tracking | [#73](https://github.com/nycrew-studios/riftide/issues/73) · P1. Related: [#32](https://github.com/nycrew-studios/riftide/issues/32), [#74](https://github.com/nycrew-studios/riftide/issues/74), cues from [#67](https://github.com/nycrew-studios/riftide/issues/67) (SPEC-0019), [#68](https://github.com/nycrew-studios/riftide/issues/68) (SPEC-0020) and [#69](https://github.com/nycrew-studios/riftide/issues/69) (SPEC-0021) |
+| Tracking | [#73](https://github.com/nycrew-studios/riftide/issues/73) · P1. Related: [#32](https://github.com/nycrew-studios/riftide/issues/32), [#74](https://github.com/nycrew-studios/riftide/issues/74), cues from [#67](https://github.com/nycrew-studios/riftide/issues/67) (SPEC-0027), [#68](https://github.com/nycrew-studios/riftide/issues/68) (SPEC-0034) and [#69](https://github.com/nycrew-studios/riftide/issues/69) (SPEC-0021) |
 
 This spec is a draft. It does not change player behaviour. The code check used revision `8d15f1b`. Where the local review and the code differ, this spec follows the code.
 
@@ -282,16 +282,16 @@ The snapshot carries the meter, the phase and the end tick of the track. A clien
 
 ## 5. Feel matrix
 
-Cue names in *italics* are new assets. Sound and visual pairs follow SPEC-0019 (#67) and SPEC-0020 (#68). "Bell radius" is `objectives.bell_sound_m` (120 m).
+Cue names in *italics* are new assets. Sound and visual pairs follow SPEC-0027 (#67) and SPEC-0034 (#68). "Bell radius" is `objectives.bell_sound_m` (120 m).
 
 | Phase | Animation (self / others see) | SFX (self / others hear, range) | VFX | HUD / prompt | Camera / haptics |
 |---|---|---|---|---|---|
 | Dormant / quiet loot | Normal search pose at the chest. Others see a normal search. | Normal search sounds only. No toll. | The Bell is dark, with a faint rim light so players can find it. | Prompt at the Bell: "Ring the Bell · loud · 20 s". Chest prompt unchanged. | None: a quiet choice must stay quiet. |
-| Activation channel (3 s) | Self: the existing interact channel pose (hands on the rope). Others in sight see the same pose. | *`bell_strain`* rising rope creak: self, and others within 28 m (the SPEC-0019 near range). | Rope and bell lip glow with the progress. | Channel ring with the 3 s progress. | None |
+| Activation channel (3 s) | Self: the existing interact channel pose (hands on the rope). Others in sight see the same pose. | *`bell_strain`* rising rope creak: self, and others within 28 m (the SPEC-0027 near range). | Rope and bell lip glow with the progress. | Channel ring with the 3 s progress. | None |
 | Activation cancelled | The pose ends at once. | *`bell_slip`* short cut sound, self only. | The glow drops to dark. | The ring empties. Reason text from the existing refusal and channel-end names. | None |
 | Resonance start | The Bell swings. Woken monsters play their wake reaction. | *`bell_toll`* deep toll within the Bell radius, from its direction, linear falloff. | A ground wave goes out to the 6 m circle. The circle edge stays drawn. | Within the Bell radius: banner "The Sunken Bell is ringing" and a compass direction mark, no distance, 10 s. | Light camera shake for players inside the circle only. |
-| Resonance loop (20 s) | Players fight. The Bell keeps a slow swing. | *`bell_hum`* loop at the chapel (28 m). Toll strikes at 15 s, 10 s and 5 s left, within the Bell radius (SPEC-0019 accelerating pattern). | The circle fills clockwise with the meter. Its colour shows if the meter rises (gold) or falls (grey). The circle has a dark edge on pale stone (SPEC-0020). | Meter ring for players near the chapel. Text "Hold the circle" while inside, "Return to the circle" while outside and the meter falls. | None |
-| Contested (rival inside) | Normal combat. | Normal combat. The hum does not duck below the toll strikes. | Rival outlines follow SPEC-0020. | No change: the meter continues (D-2). | None |
+| Resonance loop (20 s) | Players fight. The Bell keeps a slow swing. | *`bell_hum`* loop at the chapel (28 m). Toll strikes at 15 s, 10 s and 5 s left, within the Bell radius (SPEC-0027 accelerating pattern). | The circle fills clockwise with the meter. Its colour shows if the meter rises (gold) or falls (grey). The circle has a dark edge on pale stone (SPEC-0034). | Meter ring for players near the chapel. Text "Hold the circle" while inside, "Return to the circle" while outside and the meter falls. | None |
+| Contested (rival inside) | Normal combat. | Normal combat. The hum does not duck below the toll strikes. | Rival outlines follow SPEC-0034. | No change: the meter continues (D-2). | None |
 | Interrupted (meter at 0) | The Bell stops its swing. | *`bell_crack`* broken toll within the Bell radius, from its direction. | The circle breaks into fragments and fades. | Banner "The Bell falls silent", the re-arm time and "1 attempt left" for players near the chapel. | None |
 | Formed (hoard unlocks) | The Bell cracks open. Its glowing hollow is the container. | *`bell_toll_final`* double toll within the Bell radius. *`core_form`* chime, 28 m. | A bright vertical flash at the Bell. The hollow glows. | Within the Bell radius: banner "The Bell breaks open" and a compass direction mark, 10 s. Prompt at the Bell: "Search the Bell". | Short haptic pulse on touch devices for players inside the circle. |
 | Search and take | The existing search and take poses. | Existing search sounds, plus *`core_take`* or *`shard_take`*, 28 m. | The piece glow moves to the taker. | The existing loot side panel (SPEC-0018) shows the pieces. A refused second piece shows "You already carry a Bell piece". | None |
@@ -299,8 +299,8 @@ Cue names in *italics* are new assets. Sound and visual pairs follow SPEC-0019 (
 | Track ends (after 60 s) | No change. | *`core_quiet`* low fade, Core carriers only. | The pulse column stops. The Core keeps a dim glow in sight. | Core carrier: "The Core is quiet". Other players: the compass marks stop. | None |
 | Shard carried | Normal. Others in sight see a dim glow. | None: Shards are silent. | Dim glow in sight only. | Carrier: the Shard icon in the bag and on the squad roster. | None |
 | Drop and take | Normal drop and take poses. | Normal item drop and take sounds. | The piece lies with its glow on the ground. | The normal drop text. The squad roster icon moves. | None |
-| Carrier down or KO | Normal down or KO animation. The piece stays on the downed player or falls into the body. | Normal down cues (SPEC-0001, SPEC-0019). | The piece glow stays on the downed player or on the body. | Squad: "Bell piece carrier down". Rivals see the body glow only in sight. | None |
-| Extraction with a piece | Normal extraction. | SPEC-0019 extraction result cue, then *`core_secured`* for the carrier's squad only. | The normal portal effects. | Result screen: the pieces extracted and the names of the participants who get credit. | None |
+| Carrier down or KO | Normal down or KO animation. The piece stays on the downed player or falls into the body. | Normal down cues (SPEC-0001, SPEC-0027). | The piece glow stays on the downed player or on the body. | Squad: "Bell piece carrier down". Rivals see the body glow only in sight. | None |
+| Extraction with a piece | Normal extraction. | SPEC-0027 extraction result cue, then *`core_secured`* for the carrier's squad only. | The normal portal effects. | Result screen: the pieces extracted and the names of the participants who get credit. | None |
 | Pieces lost at raid end | None: the raid ended. | None: the result screen replaces the raid scene. | None | The normal result screen for lost items. | None |
 
 ## 6. Acceptance criteria
@@ -339,7 +339,7 @@ This draft is documentation only: 0 builds, 0 tests. The implementation touches 
 - `map` (Rupture Valley source, compiler, Map Studio).
 - Client presentation and HUD: the 3 Playwright viewports `1920x1080`, `1280x720` and `844x390 ?touch=1`.
 
-Run 1 combined verification pass with SPEC-0019, SPEC-0020, SPEC-0021 and the #74 plan when they change the same areas (AGENTS.md principle 10). Run the heavy suites on the linked "mini" machine.
+Run 1 combined verification pass with SPEC-0027, SPEC-0034, SPEC-0021 and the #74 plan when they change the same areas (AGENTS.md principle 10). Run the heavy suites on the linked "mini" machine.
 
 ### 7.2 New tests
 
@@ -386,7 +386,7 @@ Out of scope: a new biome, other maps, story dialogue, Faction quest rewards, a 
 
 | ID | Decision | Options | Proposed default | Owner | Blocks |
 |---|---|---|---|---|---|
-| D-10 | Audio and art | The broken Bell as a container; piece models; sound assets | Art and sounds from the asset pipeline | Hiran, with SPEC-0019 owner | Assets |
+| D-10 | Audio and art | The broken Bell as a container; piece models; sound assets | Art and sounds from the asset pipeline | Hiran, with SPEC-0027 owner | Assets |
 
 ## 9. Changelog
 

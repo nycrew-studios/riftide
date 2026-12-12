@@ -7,7 +7,7 @@
   ],
   "ticks": 120,
   "expect_checksum": "5f9f7c89591cba83",
-  "expect_raid_checksum": "90b27fe7be95251f",
+  "expect_raid_checksum": "7dd84bf4ba8c30df",
   "inputs": [],
   "raid": [
     {"tick":1,"actor":0,"op":"interact","place":0},

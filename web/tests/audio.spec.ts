@@ -3,7 +3,8 @@ import './stepSurfaceChecks';
 import './localStepsChecks';
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { AudioEngine } from '../src/feedback/audio';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fillRescueSound } from '../src/feedback/rescueSound';
 import { ChannelAudio } from '../src/feedback/channelAudio';
 import { CHANNEL_CUES } from '../src/feedback/sfxMix';
@@ -194,5 +195,53 @@ describe('Playtest: portal audio fades linearly with distance', () => {
     for (let i = 1; i < steps.length; i++) {
       expect(steps[i - 1] - steps[i]).toBeCloseTo(30 / 180, 6);
     }
+  });
+});
+
+function audioGraph() {
+  const param = () => ({
+    value: 0, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {},
+  });
+  const clock = { now: 0 };
+  const sources: Array<{ buffer: AudioBuffer; playbackRate: { value: number }; stop: ReturnType<typeof vi.fn> }> = [];
+  class Context {
+    readonly sampleRate = 48000;
+    readonly state = 'running';
+    get currentTime() { return clock.now; }
+    createGain() { return { gain: param(), connect() {} }; }
+    createBiquadFilter() { return { gain: param(), Q: param(), frequency: param(), connect() {} }; }
+    createDynamicsCompressor() {
+      return { threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect() {} };
+    }
+    createBuffer(_channels: number, length: number) {
+      const samples = new Float32Array(length);
+      return { getChannelData: () => samples };
+    }
+    async decodeAudioData() { return this.createBuffer(1, 8); }
+    createBufferSource() {
+      const source = { buffer: {} as AudioBuffer, playbackRate: param(), stop: vi.fn(), connect() {}, start() {} };
+      sources.push(source);
+      return source;
+    }
+  }
+  vi.stubGlobal('window', { AudioContext: Context });
+  vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+  const audio = new AudioEngine();
+  return { audio, clock };
+}
+
+describe('Distant combat audio', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('limits repeated distant combat under a warning and keeps local cues', async () => {
+    const { audio, clock } = audioGraph();
+    await audio.preloadAll();
+    expect(audio.play('boss_roar')).toBe(true);
+    const cast = (x: number) => audio.playWorld('cast_1', x, 0, { local: false });
+    expect(cast(18)).toBe(true);
+    clock.now = 0.1;
+    expect(cast(18)).toBe(false);
+    expect(cast(4)).toBe(true);
+    clock.now = 0.21;
+    expect(cast(18)).toBe(true);
   });
 });

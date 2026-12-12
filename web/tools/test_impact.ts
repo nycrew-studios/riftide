@@ -203,7 +203,8 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'web/tests/epics1_2.spec.ts' ||
     f === 'web/tests/actor_interpolator.spec.ts' ||
     f === 'web/tests/mobaControls.spec.ts' ||
-    f === 'web/tests/spectate.spec.ts'
+    f === 'web/tests/spectate.spec.ts' ||
+    f === 'web/tests/botRoster.spec.ts'
   ) {
     return 'wasm-bridge';
   }
@@ -414,7 +415,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     const SIM_AND_CONFIG_PURE = [
       PURE_TESTS.heroAnimation, PURE_TESTS.skillFeedback,
       PURE_TESTS.actorInterpolator, PURE_TESTS.animBlend, PURE_TESTS.combatSfx, PURE_TESTS.drinkFeedback, PURE_TESTS.fullMap,
-      PURE_TESTS.hollow, ...SPEC_0015_PURE, PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel, PURE_TESTS.merchantsModel, PURE_TESTS.marketModel, PURE_TESTS.contractsModel,
+      PURE_TESTS.hollow, PURE_TESTS.botRoster, ...SPEC_0015_PURE, PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel, PURE_TESTS.merchantsModel, PURE_TESTS.marketModel, PURE_TESTS.contractsModel,
       PURE_TESTS.mobaControls, PURE_TESTS.onlineClientSession, PURE_TESTS.playtestFixes, PURE_TESTS.spectate,
     ];
     for (const t of SIM_AND_CONFIG_PURE) pureTests.add(t);

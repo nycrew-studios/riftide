@@ -101,8 +101,8 @@ These rules are in the sim today. The stone does not change them. The ACs in §6
 
 Local implementation notes for review on 2026-12-12
 
-- The second `chest_rich` draw includes one stone among 6 equal choices. Each choice has a value of 200 gold.
-- The simulation reserves the last stone during a stone revive. A drop request returns `busy` until completion or interruption.
+- The second `chest_rich` draw includes one stone among 6 equal choices. The stone has a value of 120 gold.
+- The simulation refuses all item moves during a revive. It returns `busy` until completion or interruption.
 - The start event sets `value2` to 1 for a stone and 0 otherwise. The snapshot keeps the selected duration.
 - AC-4 uses V as specified by Q9. The earlier AC-4 text in PR #82 still named F.
 
@@ -200,6 +200,9 @@ Decided. Every answer below is Pablo's:
 - **Q9 — Second key:** V (§3.3). Pablo, 2026-12-12.
 
 - **Q10 — Fog toggle:** removed. Players cannot turn fog of war off. Turning it off was a wallhack in local raids, because the client then drew rivals behind walls. Online, the host hides them only when its sight culling is on. Pablo, 2026-12-12. Done in `web/src` on 2026-12-12, with regression tests in `web/tests/full_map.spec.ts` and `web/tests/kitBar.spec.ts`. The test-only hooks (`setTorchFog`, `setLosOcclusion`, `setCameraOverview` in the QA API) stay for screenshots.
+
+- **Q11 — Items during a revive:** the sim refuses every item move of a reviver with `busy` while its channel runs (§4 rule 6). Without this rule, a reviver could drop the stone during the channel, pick it up after, and use 1 stone many times. Pablo, 2026-12-12 (also the coordinator's provisional decision).
+- **Q12 — Drop:** a trial value: the stone is listed 1 time in `chest_rich` draw 1 (1 in 6 rich chests; about 0.5 stones a raid on `citadel_grounds`). Rarity rare, value 120 gold, existing market rules. Pablo, 2026-12-12 (also the coordinator's provisional decision).
 
 Out of scope: a self-revive item, the crawl time scale (SPEC-0001 AC-3), any change to damage on downed players, and the rescue-window experiments ([rescue-experiments.md](https://github.com/nycrew-studios/riftide/blob/3c23530e70b552bd9b004373e8ed1a264def5d36/docs/testing/rescue-experiments.md)). A value not yet set: the drop weight and the loot table (see §4).
 

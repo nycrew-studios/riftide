@@ -67,6 +67,7 @@ export const MASTER_TRIM_DB = 0;
 export const DEFAULT_PLAY_VOLUME = 0.8;
 
 /** The same cue cannot start twice within this window (seconds). */
+export const DISTANT_REPEAT_S = 0.2;
 export const RETRIGGER_WINDOW_S = 0.045;
 /** A retrigger inside the window still wins if it is this much louder than the playing one. */
 export const RETRIGGER_OVERRIDE_RATIO = 1.3;

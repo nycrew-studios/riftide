@@ -23,6 +23,7 @@ import {
   type MixedCue,
   canReplaceVoice,
   RETRIGGER_WINDOW_S,
+  DISTANT_REPEAT_S,
 } from './sfxMix';
 
 export type LineClearFn = (
@@ -36,6 +37,7 @@ export type LineClearFn = (
 ) => boolean;
 
 export interface PlayOptions extends SampleRange {
+  distant?: boolean;
   /** Ground under the local hero, only for an explicit stride contact. */
   surface?: StepSurface;
   /** Base linear volume 0..1.5 (default 0.8). The cue's own trim from sfxMix.ts is applied on top. */
@@ -96,6 +98,7 @@ export class AudioEngine {
 
   private readonly buffers = new Map<MixedCue, AudioBuffer>();
   private readonly stepBuffers = new Map<StepSurface, AudioBuffer>();
+  private readonly distantStarts = new Map<MixedCue, number>();
   private readonly activeVoices = new Set<ActiveVoice>();
   private readonly lastVoiceByCue = new Map<string, ActiveVoice>();
   private readonly pendingLoads = new Map<SfxCueId, Promise<void>>();
@@ -360,6 +363,10 @@ export class AudioEngine {
     const mix = cueMix(cueId);
     const isImpact = mix.category === 'impact';
     const isPriority = opts?.priority ?? priorityCue(keyOrCue);
+    const distant = !isPriority && opts?.distant && mix.category !== "world" && mix.category !== "ui";
+    if (distant && now - (this.distantStarts.get(cueId) ?? -Infinity) < DISTANT_REPEAT_S) {
+      for (const voice of this.activeVoices) if (voice.isPriority) return false;
+    }
     const occluded = opts?.occluded ?? false;
 
     const baseVol = opts?.volume ?? DEFAULT_PLAY_VOLUME;
@@ -475,6 +482,7 @@ export class AudioEngine {
       startedAt: now,
     };
     this.activeVoices.add(voice);
+    if (distant) this.distantStarts.set(cueId, now);
     this.lastVoiceByCue.set(retriggerKey, voice);
     source.onended = () => {
       this.activeVoices.delete(voice);
@@ -524,6 +532,7 @@ export class AudioEngine {
 
     return this.play(keyOrCue, {
       ...opts,
+      distant: opts?.local === false && dist > MAX_HEAR_DIST_M / 2,
       volume: (opts?.volume ?? DEFAULT_PLAY_VOLUME) * atten,
       pan,
       occluded: occluded ?? false,
@@ -636,6 +645,7 @@ export class AudioEngine {
     }
     this.activeVoices.clear();
     this.lastVoiceByCue.clear();
+    this.distantStarts.clear();
     this.buffers.clear();
     this.stepBuffers.clear();
     this.pendingLoads.clear();

@@ -148,6 +148,23 @@ json raid_end_line(const RaidFact &f) {
 	return json{{"t", f.ticks}, {"ev", "end"}, {"recording", f.recording}};
 }
 
+json raid_note_line(const RaidNote &n) {
+	const char *ev = "ping";
+	switch (n.kind) {
+		case RaidNote::Kind::kPing: ev = "ping"; break;
+		case RaidNote::Kind::kWatchStart: ev = "watch_start"; break;
+		case RaidNote::Kind::kWatchEnd: ev = "watch_end"; break;
+		case RaidNote::Kind::kDrop: ev = "drop"; break;
+		case RaidNote::Kind::kRejoin: ev = "rejoin"; break;
+	}
+	json out{{"t", n.tick}, {"ev", ev}, {"actor", n.player}, {"name", n.name}, {"team", n.team}};
+	if (n.kind == RaidNote::Kind::kPing) {
+		out["x_dm"] = n.x_dm;
+		out["z_dm"] = n.z_dm;
+	}
+	return out;
+}
+
 bool report_fact(RaidLogFile &log, const combat::World &world, const RaidFact &f,
 		const std::function<void(const json &)> &print, std::string &err) {
 	if (f.kind == RaidFact::Kind::kResult) {

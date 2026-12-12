@@ -111,6 +111,7 @@ export class RaidFeedback {
       return;
     }
     const text = itemRefusalText(ev.detail, {
+      op: ev.value,
       className: this.d.className(),
       belt: target.belt,
       item: target.belt ? this.beltItem() : null,

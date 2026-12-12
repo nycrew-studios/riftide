@@ -95,7 +95,7 @@ TEST(RaidData, TheItemCatalog) {
 			{"vision_flare", ITEM_GADGET, WORN_UTILITY, RARITY_COMMON, 1000, 0, 0, 30},
 			{"smoke_vial", ITEM_GADGET, WORN_UTILITY, RARITY_COMMON, 1000, 0, 0, 35},
 			{"haste_stim", ITEM_GADGET, WORN_UTILITY, RARITY_UNCOMMON, 1000, 0, 0, 45},
-			{"healing_stone", ITEM_GADGET, WORN_UTILITY, RARITY_UNCOMMON, 1000, 0, 0, 200},
+			{"healing_stone", ITEM_GADGET, WORN_UTILITY, RARITY_RARE, 1000, 0, 0, 120},
 			{"mythic_spellblade_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
 			{"mythic_phantom_bow", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
 			{"mythic_executioner_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},

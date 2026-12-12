@@ -491,6 +491,7 @@ void RaidHost::on_event(const NetEvent &event, int64_t now_us) {
 			if (it->second.player >= 0) {
 				drop(it->second.player);
 			}
+			note_watch_end(it->second);
 			peers_.erase(it);
 		}
 		return;
@@ -574,6 +575,7 @@ void RaidHost::on_team_ping(Peer &peer, ByteReader &r, int64_t now_us) {
 		}
 	}
 	++counters_.team_pings;
+	note(RaidNote::Kind::kPing, peer.player, ping.x_dm, ping.z_dm);
 }
 
 void RaidHost::on_join(PeerId id, Peer &peer, ByteReader &r) {
@@ -617,7 +619,8 @@ void RaidHost::on_join(PeerId id, Peer &peer, ByteReader &r) {
 	ticket_used_[player] = true;
 	transport_.set_timeout_ms(id, kLoadingTimeoutMs); // the client builds the floor now (#890)
 	if (runs_[player].joined) {
-		replace_peer(id, player);
+		replace_peer(id, player); // may drop the peer that still holds it: the drop line comes first
+		note(RaidNote::Kind::kRejoin, static_cast<int>(player));
 	}
 	runs_[player].joined = true; // a quit already asked for stands (#1536): leaving is never undone
 	peer.player = static_cast<int>(player);
@@ -667,6 +670,7 @@ void RaidHost::replace_peer(PeerId id, size_t player) {
 	for (auto it = peers_.begin(); it != peers_.end();) {
 		if (it->first != id && it->second.player == static_cast<int>(player)) {
 			transport_.disconnect(it->first);
+			note_watch_end(it->second);
 			it = peers_.erase(it);
 			held = true;
 		} else {
@@ -1131,12 +1135,33 @@ std::vector<RaidFact> RaidHost::take_facts() {
 	return out;
 }
 
+std::vector<RaidNote> RaidHost::take_notes() {
+	std::vector<RaidNote> out;
+	out.swap(notes_);
+	return out;
+}
+
+void RaidHost::note(RaidNote::Kind kind, int player, int32_t x_dm, int32_t z_dm) {
+	if (player < 0 || static_cast<size_t>(player) >= roster_.players.size()) {
+		return;
+	}
+	const RosterPlayer &p = roster_.players[static_cast<size_t>(player)];
+	notes_.push_back(RaidNote{kind, world_ ? world_->tick() : 0, player, p.name, p.team, x_dm, z_dm});
+}
+
+void RaidHost::note_watch_end(const Peer &peer) {
+	if (peer.watching) {
+		note(RaidNote::Kind::kWatchEnd, peer.player);
+	}
+}
+
 // #1536: a dropped player stands until it rejoins or the raid ends; no quit is recorded for it.
 void RaidHost::drop(int player) {
 	const Run &run = runs_[static_cast<size_t>(player)];
 	if (run.done || run.quit_tick != 0) { // a quitting player's despawn is its last word
 		return;
 	}
+	note(RaidNote::Kind::kDrop, player);
 	const uint64_t t = world_->tick() + 1;
 	forget_early(player); // the release is its last record
 	if (!run.moved) {
@@ -1182,6 +1207,7 @@ void RaidHost::drop_silent(int64_t now_us) {
 			continue;
 		}
 		drop(peer.player);
+		note_watch_end(peer);
 		transport_.disconnect(it->first);
 		it = peers_.erase(it);
 	}
@@ -1193,6 +1219,7 @@ void RaidHost::let_go(int64_t now_us) {
 			it->second.close_us = now_us;
 		}
 		if (it->second.close_us >= 0 && now_us >= it->second.close_us) {
+			note_watch_end(it->second);
 			transport_.disconnect(it->first);
 			it = peers_.erase(it);
 		} else {
@@ -1281,6 +1308,9 @@ void RaidHost::send_results() {
 				}
 				if (rp.outcome != combat::RAID_DIED) { // a dead player watches until it leaves or the end (#927)
 					peer.close_us = close_us;
+				} else if (!peer.watching) {
+					peer.watching = true;
+					note(RaidNote::Kind::kWatchStart, static_cast<int>(p));
 				}
 			}
 		}

@@ -7,7 +7,7 @@
   --loot-sat-w: calc(var(--loot-avail) * 1.1 / 2.1);
   --loot-sat-w-pack: calc(var(--loot-avail) * 1.2 / 2);
   --loot-row-tile: 42px; --loot-row-h: 50px;
-  --loot-foot: 50px;
+  --loot-foot: 62px;
 }
 .touch-mode .loot-mount--coffer { top: var(--hud-gut-y); bottom: var(--loot-foot); }
 .touch-mode .loot-mount--satchel { top: var(--hud-gut-y); bottom: var(--loot-foot); }

@@ -1,7 +1,7 @@
 // SPEC-0018 AC-6 (run by hand, not part of CI): frame time at 1280x720 with both loot panels open and the action bar running.
 //   cd web && npx vite build && RAID_DENSITY_LABEL=before npx playwright test tests/raidDensity.visual.ts   (on the base commit)
 //   cd web && npx vite build && RAID_DENSITY_LABEL=after  npx playwright test tests/raidDensity.visual.ts   (on this branch)
-// Same machine, same GPU, headed for real numbers (add --headed). Headless uses SwiftShader (software GL): the report says which.
+// RAID_DENSITY_FRAMES (default 600) shortens the run on a slow software renderer. Same machine, same GPU, headed for real numbers (add --headed). Headless uses SwiftShader (software GL): the report says which.
 // Samples 600 requestAnimationFrame intervals with the sim free-running, prints p50 / p95 / max, and writes
 // qa-screenshots/raid-density-<label>.json. The pass rule is p95(after) - p95(before) <= 1.0 ms.
 import fs from 'node:fs';
@@ -11,11 +11,11 @@ import { expect, test } from '@playwright/test';
 
 const SHOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../qa-screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
-const FRAMES = 600;
+const FRAMES = Number(process.env.RAID_DENSITY_FRAMES || 600);
 const WARMUP_FRAMES = 60;
 
 test('raid density: 600 frames at 1280x720 with both loot panels open (SPEC-0018 AC-6)', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(900_000); // software GL (SwiftShader) can take ~1 s per frame; a real GPU takes about 10 s
   const label = process.env.RAID_DENSITY_LABEL || 'run';
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?map=citadel_grounds');

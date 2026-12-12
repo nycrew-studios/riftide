@@ -12,6 +12,8 @@ import { buildCofferPanel, type CofferModel, type CofferSting } from './cofferPa
 import { LootLedgerHost } from './lootLedger';
 import { buildSatchelPanel, type SatchelTab } from './satchelPanel';
 import { isTakeAllKey, leftInCofferText, planTakeAll } from './takeAll';
+import { ITEM_REFUSAL } from '../../sim/refusalCodes';
+import { OP_MEMO_MS } from '../hud/raidFeedback';
 import { applySelection, checkSafePocketItem, el, WORN_SLOT_BY_NAME, type PanelHandlers, type TileCtx } from './lootTiles';
 import './loot.css';
 import './lootCoffer.css';
@@ -26,8 +28,10 @@ export interface LootDrawerActions {
   onTakeChestItem: (chestIdx: number, slot: number) => void;
   onTakeBodyItem: (bodyIdx: number, slot: number) => void;
   onTakePileItem: (pileIdx: number, slot: number) => void;
-  onEquipBagSlot: (bagSlot: number) => void;
-  onUnequipWornSlot: (wornSlotIdx: number) => void;
+  /** `targetWornSlot`: the worn slot it was dropped on (the sim refuses a wrong one); absent = the item's own slot. */
+  onEquipBagSlot: (bagSlot: number, targetWornSlot?: number) => void;
+  /** `targetBagSlot`: the bag slot it was dropped on (bag 0 = the Safe Pocket, refused for a weapon or armour). */
+  onUnequipWornSlot: (wornSlotIdx: number, targetBagSlot?: number) => void;
   onDropBagSlot: (bagSlot: number) => void;
   onDropWornSlot: (wornSlotIdx: number) => void;
   onSplitBagSlot: (bagSlot: number, targetSlot: number, count: number) => void;
@@ -36,12 +40,29 @@ export interface LootDrawerActions {
   onClose: () => void;
   /** A pinned notice beside a control ("Satchel full · 3 left in the coffer" on Take all): the HUD's refusal toasts. */
   onNotice?: (anchor: HTMLElement, text: string) => void;
+  /** The interact binding (`settings.keybinds.interact`, a `KeyboardEvent.code`): Take all's key. Default `KeyF`. */
+  interactCode?: () => string;
+  /** The panels were rebuilt: the pinned toasts find their control again by `data-loc` (or drop). */
+  onRelayout?: () => void;
 }
 
 /** How long a "Rare find" sting stays at the top of the coffer. */
 const STING_MS = 3500;
-/** Take all waits this long for the sim to answer before it counts what is left in the coffer. */
-const TAKE_SETTLE_MS = 500;
+/** Online the raid action queue holds 32 (`onlineClient.ts`): a body (59 slots) is taken in chunks of this many... */
+const TAKE_CHUNK = 16;
+/** ...this far apart (16 actions at 1 per 60 Hz tick is 267 ms, plus margin). */
+const TAKE_CHUNK_GAP_MS = 400;
+
+/** One Take all: its slots, what is still to send, and the `REFUSE_FULL` answers it collected (SPEC-0018 §3.1). */
+interface TakeBatch {
+  scope: string;
+  slots: Set<number>;
+  pending: number[];
+  /** When the last chunk was sent: the batch lives for the SPEC-0017 op memo window after it. */
+  at: number;
+  /** A `REFUSE_FULL` arrived since the last summary: the next render pins "Satchel full · N left in the coffer". */
+  dirty: boolean;
+}
 
 interface Container {
   kind: 'chest' | 'body' | 'pile';
@@ -81,7 +102,7 @@ export class LootDrawer {
   private satchelSig = '';
   private sting: (CofferSting & { until: number }) | null = null;
   private seen: { scope: string; revealed: Set<number> } | null = null;
-  private awaiting: { at: number; scope: string } | null = null;
+  private batch: TakeBatch | null = null;
 
   constructor(parent: HTMLElement, actions: LootDrawerActions) {
     this.parent = parent;
@@ -101,7 +122,8 @@ export class LootDrawer {
     });
     this.handlers = this.makeHandlers();
     parent.append(this.element);
-    // F is Take all while a container is open (E is an ability). Capture + stop: the interact key must not re-open the chest.
+    // The interact key (F by default) is Take all while a container is open; Esc closes the ledger or guard first. Capture + stop:
+    // the interact key must not re-open the chest.
     window.addEventListener('keydown', this.onKey, true);
   }
 
@@ -146,7 +168,7 @@ export class LootDrawer {
       this.ledger.reset();
       this.selectedLoc = null;
       this.guardOpen = false;
-      this.awaiting = null;
+      this.batch = null;
       this.container = null;
       this.seen = null;
       return;
@@ -155,7 +177,7 @@ export class LootDrawer {
     this.container = this.toContainer(chest, body, pile, place);
     this.parent.classList.toggle('is-looting-coffer', Boolean(this.container));
     this.trackReveals();
-    this.settleTakeAll();
+    this.pumpBatch();
     if (this.sting && Date.now() > this.sting.until) this.sting = null;
 
     const c = this.container;
@@ -171,6 +193,7 @@ export class LootDrawer {
       this.satchelSig = sSig;
       this.rebuildSatchel();
     }
+    this.summarizeBatch();
   }
 
   private toContainer(chest: ChestContainerInfo | null, body: BodyContainerInfo | null, pile: FloorPileInfo | null, place?: string | null): Container | null {
@@ -220,8 +243,12 @@ export class LootDrawer {
   private rebuildCoffer(): void {
     const c = this.container;
     const keep = this.cofferMount.querySelector<HTMLElement>('.loot-list')?.scrollTop ?? 0;
+    const focus = focusKey(this.cofferMount);
     this.cofferMount.replaceChildren();
-    if (!c) return;
+    if (!c) {
+      this.actions.onRelayout?.();
+      return;
+    }
     const m: CofferModel = { kind: c.kind, index: c.index, place: c.place, sub: c.sub, slots: c.slots, scanning: c.scanning, scanningSlot: c.scanningSlot, emptyText: c.emptyText };
     this.cofferMount.append(
       buildCofferPanel(m, {
@@ -229,8 +256,8 @@ export class LootDrawer {
         tooltip: this.ledger,
         onTake: (slot) => this.takeSlot(slot),
         onTakeAll: () => this.requestTakeAll(),
-        onTakeFit: () => this.sendTakes(this.plan()?.fit ?? [], false),
-        onTakeAnyway: () => this.sendTakes(this.plan()?.all ?? [], true),
+        onTakeFit: () => this.sendTakes(this.plan()?.fit ?? []),
+        onTakeAnyway: () => this.sendTakes(this.plan()?.all ?? []),
         onGuardCancel: () => this.setGuard(false),
         guardOpen: this.guardOpen,
         sting: this.sting,
@@ -238,10 +265,13 @@ export class LootDrawer {
     );
     const list = this.cofferMount.querySelector<HTMLElement>('.loot-list');
     if (list) list.scrollTop = keep;
+    restoreFocus(this.cofferMount, focus);
+    this.actions.onRelayout?.();
   }
 
   private rebuildSatchel(): void {
     const keep = this.satchelMount.querySelector<HTMLElement>('.loot-sat__body')?.scrollTop ?? 0;
+    const focus = focusKey(this.satchelMount);
     this.ledger.hide();
     this.satchelMount.replaceChildren(
       buildSatchelPanel(this.ctx(), this.handlers, { withCoffer: Boolean(this.container), tab: this.tab }, (t) => this.setTab(t)),
@@ -249,6 +279,8 @@ export class LootDrawer {
     const body = this.satchelMount.querySelector<HTMLElement>('.loot-sat__body');
     if (body) body.scrollTop = keep;
     applySelection(this.satchelMount, this.selectedLoc);
+    restoreFocus(this.satchelMount, focus);
+    this.actions.onRelayout?.();
   }
 
   private setTab(t: SatchelTab): void {
@@ -277,9 +309,28 @@ export class LootDrawer {
 
   private setGuard(on: boolean): void {
     if (this.guardOpen === on) return;
+    const hadFocus = this.cofferMount.contains(document.activeElement);
     this.guardOpen = on;
     this.cofferSig = '';
     this.rebuildCoffer(); // at once: the guard must not wait for the next HUD frame
+    // The alertdialog takes focus when it opens; closed, focus goes back to Take all (if it was in the guard).
+    if (on) this.cofferMount.querySelector<HTMLElement>('.loot-guard button')?.focus();
+    else if (hadFocus) this.cofferMount.querySelector<HTMLElement>('#loot-take-all-btn')?.focus();
+  }
+
+  /** Esc closes the pinned ledger (and its pick) or the guard first; false when neither is open (the screen closes). */
+  handleEscape(): boolean {
+    if (!this.visible) return false;
+    if (this.ledger.isPinned) {
+      this.ledger.unpin();
+      this.handlers.select(null);
+      return true;
+    }
+    if (this.guardOpen) {
+      this.setGuard(false);
+      return true;
+    }
+    return false;
   }
 
   /** Take all: nothing while searching; over the carry limit it asks first; otherwise one take per revealed slot, in order. */
@@ -291,31 +342,68 @@ export class LootDrawer {
       this.setGuard(true);
       return;
     }
-    this.sendTakes(plan.all, true);
+    this.sendTakes(plan.all);
   }
 
-  private sendTakes(slots: readonly number[], checkLeft: boolean): void {
+  /** One batch: the takes go out in chunks (`TAKE_CHUNK`), and the sim's `REFUSE_FULL` answers become one summary. */
+  private sendTakes(slots: readonly number[]): void {
     const c = this.container;
     this.setGuard(false);
-    if (!c) return;
-    for (const s of slots) this.takeSlot(s);
-    if (checkLeft && slots.length > 0) this.awaiting = { at: Date.now(), scope: `${c.kind}:${c.index}` };
+    if (!c || slots.length === 0) return;
+    this.batch = { scope: `${c.kind}:${c.index}`, slots: new Set(slots), pending: [...slots], at: 0, dirty: false };
+    this.pumpBatch();
   }
 
-  /** After a Take all the sim has answered: revealed slots still in the coffer mean the satchel was full. */
-  private settleTakeAll(): void {
-    const a = this.awaiting;
+  /** Sends the next chunk of the batch when the last one had time to leave the online queue; drops a stale batch. */
+  private pumpBatch(): void {
+    const b = this.batch;
     const c = this.container;
-    if (!a || Date.now() - a.at < TAKE_SETTLE_MS) return;
-    this.awaiting = null;
-    if (!c || a.scope !== `${c.kind}:${c.index}`) return;
-    const left = c.slots.filter((s) => s.revealed).length;
+    if (!b) return;
+    if (!c || b.scope !== `${c.kind}:${c.index}`) {
+      this.batch = null;
+      return;
+    }
+    const now = Date.now();
+    if (b.pending.length > 0 && (b.at === 0 || now - b.at >= TAKE_CHUNK_GAP_MS)) {
+      b.at = now;
+      for (const s of b.pending.splice(0, TAKE_CHUNK)) this.takeSlot(s);
+    } else if (b.pending.length === 0 && !b.dirty && now - b.at > OP_MEMO_MS) {
+      this.batch = null;
+    }
+  }
+
+  /**
+   * A refused take (`RaidFeedback`): during a batch a `REFUSE_FULL` is collected into the one summary and has no row toast
+   * (true). Any other reason, or a take outside a batch, keeps its own pinned toast (false).
+   */
+  absorbTakeRefusal(detail: number, slot: number): boolean {
+    const b = this.batch;
+    if (!b || detail !== ITEM_REFUSAL.FULL || !b.slots.has(slot) || Date.now() - b.at > OP_MEMO_MS) return false;
+    b.dirty = true;
+    return true;
+  }
+
+  /** After a `REFUSE_FULL` of the batch: "Satchel full · N left in the coffer" on Take all, N = the batch's slots still there. */
+  private summarizeBatch(): void {
+    const b = this.batch;
+    const c = this.container;
+    if (!b || !b.dirty || !c) return;
+    b.dirty = false;
+    const left = c.slots.filter((s) => s.revealed && b.slots.has(s.slot)).length;
     const btn = this.cofferMount.querySelector<HTMLElement>('#loot-take-all-btn');
     if (left > 0 && btn) this.actions.onNotice?.(btn, leftInCofferText(left));
   }
 
   private readonly onKey = (ev: KeyboardEvent): void => {
-    if (!this.visible || !this.container || !isTakeAllKey(ev)) return;
+    if (!this.visible) return;
+    if (ev.code === 'Escape') {
+      if (!ev.repeat && this.handleEscape()) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation(); // main.ts's Esc would close the loot screen
+      }
+      return;
+    }
+    if (!this.container || !isTakeAllKey(ev, this.actions.interactCode?.() ?? 'KeyF')) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
     this.requestTakeAll();
@@ -368,12 +456,14 @@ export class LootDrawer {
       return;
     }
     if (fromKind === 'bag' && toKind === 'worn') {
-      this.actions.onEquipBagSlot(Number(fromRest));
+      // The slot it was dropped on: the sim refuses a wrong one (a sword on the belt is REFUSE_WRONG_SLOT).
+      this.actions.onEquipBagSlot(Number(fromRest), WORN_SLOT_BY_NAME[toRest]);
       return;
     }
     if (fromKind === 'worn' && toKind === 'bag') {
+      // The bag slot it was dropped on: on the Safe Pocket the sim refuses a weapon or armour (REFUSE_SAFE_SLOT).
       const idx = WORN_SLOT_BY_NAME[fromRest];
-      if (idx !== undefined) this.actions.onUnequipWornSlot(idx);
+      if (idx !== undefined) this.actions.onUnequipWornSlot(idx, Number(toRest));
       return;
     }
     if (fromKind === 'bag' && toKind === 'bag') {
@@ -414,5 +504,23 @@ export class LootDrawer {
       },
       modalHost: this.element,
     };
+  }
+}
+
+/** A selector for the focused control inside `mount` (its `data-loc`, id or `data-act`), so a rebuild can focus it again. */
+function focusKey(mount: HTMLElement): string | null {
+  const a = document.activeElement as HTMLElement | null;
+  if (!a || !mount.contains(a)) return null;
+  const loc = a.closest<HTMLElement>('[data-loc]')?.dataset.loc;
+  if (loc) return `[data-loc="${loc}"]`;
+  if (a.id) return `#${a.id}`;
+  return a.dataset.act ? `[data-act="${a.dataset.act}"]` : null;
+}
+
+function restoreFocus(mount: HTMLElement, key: string | null): void {
+  if (!key) return;
+  for (const n of mount.querySelectorAll<HTMLElement>(key)) {
+    n.focus();
+    if (document.activeElement === n) return; // a cell shares its tile's data-loc: the first one that takes focus
   }
 }

@@ -3,13 +3,14 @@
 // and nothing here shows a centre banner. The client remembers which control sent a press (a belt index, a raid action) because
 // the sim's event names only the op (`EV_ITEM_REFUSED.value`): a short per-op memo keeps the place of each send.
 import { buildConsumableBelt, lastBeltUseIndex } from '../../sim/consumables';
-import { CMD, RAID_OP, type HeroInventoryInfo, type PlayerRosterEntry, type SimEvent } from '../../sim/types';
+import { ITEM_REFUSAL } from '../../sim/refusalCodes';
+import { CMD, RAID_OP, WORN_SLOT, type HeroInventoryInfo, type PlayerRosterEntry, type SimEvent } from '../../sim/types';
 import type { ActionTracker } from './actionModel';
 import { channelCause, reviveCause, reviveCauseDowned, searchCause } from './actionModel';
 import type { KitRole } from './kitModel';
 import { commandRole, isEdgeCommand } from './moveRoles';
 import type { RefusalToasts } from './refusalToast';
-import { cooldownReasonText, dropText, itemRefusalText, MANA_TEXT, STAMINA_TEXT } from './refusalReasons';
+import { BELT_WRONG_SLOT_TEXT, cooldownReasonText, dropText, itemRefusalText, MANA_TEXT, STAMINA_TEXT } from './refusalReasons';
 
 /** The HUD pieces the router needs: a narrow slice of `RaidHud`, so a test can stand in for it. */
 export interface FeedbackHud {
@@ -18,6 +19,8 @@ export interface FeedbackHud {
   readonly promptEl: HTMLElement;
   readonly refusals: Pick<RefusalToasts, 'pin'>;
   readonly actionStack: Pick<ActionTracker, 'noteEnd'> & { reviverName: string | null };
+  /** A refused take of a loot Take all batch: true when the loot panel collects it into its one summary (SPEC-0018). */
+  absorbTakeRefusal?(detail: number, slot: number): boolean;
 }
 
 export interface RaidFeedbackDeps {
@@ -50,7 +53,11 @@ interface RaidOpMemo {
 /** A sent op is matched to its refusal for this long (online a refusal arrives a round trip later). */
 export const OP_MEMO_MS = 2000;
 /** Ops the client sends that never take a pinned refusal: they are not remembered. */
-const UNPINNED_OPS: ReadonlySet<number> = new Set([RAID_OP.CLOSE, RAID_OP.UNEQUIP, RAID_OP.SORT, RAID_OP.REVIVE_STOP, RAID_OP.GIVE_UP]);
+const UNPINNED_OPS: ReadonlySet<number> = new Set([RAID_OP.CLOSE, RAID_OP.SORT, RAID_OP.REVIVE_STOP, RAID_OP.GIVE_UP]);
+/** The ops a refusal pins above the interact prompt. */
+const PROMPT_OPS: ReadonlySet<number> = new Set([RAID_OP.TEAR, RAID_OP.OPEN, RAID_OP.REVIVE, RAID_OP.INTERACT]);
+/** `CANONICAL_WORN_SLOT` index → the satchel's `worn:<name>` loc. */
+const WORN_LOC = ['weapon', 'head', 'body', 'hands', 'feet', 'utility_1', 'utility_2', 'utility_3', 'utility_4'];
 /** The belt's ops: the belt press memo (`lastBeltUseIndex`) says which tile, so the op memo does not keep them. */
 const BELT_OPS: ReadonlySet<number> = new Set([RAID_OP.USE_UTILITY]);
 
@@ -59,6 +66,8 @@ interface Target {
   flash?: HTMLElement | null;
   belt: boolean;
   side: boolean;
+  /** A bag item dropped on a belt slot: a wrong slot reads "Only consumables go on the belt". */
+  beltDrop?: boolean;
 }
 
 export class RaidFeedback {
@@ -93,7 +102,13 @@ export class RaidFeedback {
 
   /** `EV_ITEM_REFUSED` (the hero's): the reason pinned above the control the raid action came from. */
   itemRefused(ev: SimEvent): void {
-    const target = this.opTarget(ev.value);
+    const memo = BELT_OPS.has(ev.value) || PROMPT_OPS.has(ev.value) ? null : this.takeOp(ev.value);
+    if (memo && memo.op === RAID_OP.TAKE && this.d.hud.absorbTakeRefusal?.(ev.detail, memo.slot)) return;
+    const target = this.opTarget(ev.value, memo);
+    if (target.beltDrop && ev.detail === ITEM_REFUSAL.WRONG_SLOT) {
+      this.pin(target, BELT_WRONG_SLOT_TEXT);
+      return;
+    }
     const text = itemRefusalText(ev.detail, {
       className: this.d.className(),
       belt: target.belt,
@@ -167,28 +182,30 @@ export class RaidFeedback {
   }
 
   /** A refused raid action `op`: the control it was sent from (belt tile, loot or satchel slot, the interact prompt). */
-  private opTarget(op: number): Target {
+  private opTarget(op: number, m: RaidOpMemo | null): Target {
     if (BELT_OPS.has(op)) {
       const i = lastBeltUseIndex();
       return i >= 0 ? this.beltTarget(i) : this.fallbackTarget();
     }
-    if (op === RAID_OP.TEAR || op === RAID_OP.OPEN || op === RAID_OP.REVIVE || op === RAID_OP.INTERACT) {
-      return { anchor: this.d.hud.promptEl, belt: false, side: false };
-    }
-    const m = this.takeOp(op);
+    if (PROMPT_OPS.has(op)) return { anchor: this.d.hud.promptEl, belt: false, side: false };
     if (!m) return this.fallbackTarget();
     const loc = this.opLoc(m);
     const el = loc ? this.d.root.querySelector<HTMLElement>(`[data-loc="${loc}"]`) : null;
-    return el ? { anchor: el, belt: false, side: false } : this.fallbackTarget();
+    const beltDrop = m.op === RAID_OP.EQUIP && m.slot >= WORN_SLOT.UTILITY_1;
+    return el ? { anchor: el, belt: false, side: false, beltDrop } : this.fallbackTarget();
   }
 
   private opLoc(m: RaidOpMemo): string | null {
     switch (m.op) {
       case RAID_OP.TAKE:
         return `container:${m.slot}`;
-      case RAID_OP.EQUIP:
+      case RAID_OP.EQUIP: // dropped on a worn slot (slot >= 0): pinned on that slot
+        if (m.place === 2 && m.slot >= 0) return WORN_LOC[m.slot] ? `worn:${WORN_LOC[m.slot]}` : null;
+        return m.place === 2 ? `bag:${m.index}` : null;
       case RAID_OP.DROP:
         return m.place === 2 ? `bag:${m.index}` : null;
+      case RAID_OP.UNEQUIP: // dropped on a bag slot (the Safe Pocket's REFUSE_SAFE_SLOT): pinned on that slot
+        return m.slot >= 0 ? `bag:${m.slot}` : null;
       case RAID_OP.SPLIT:
       case RAID_OP.MERGE:
         return `bag:${m.slot}`;

@@ -271,18 +271,22 @@ function packSection(ctx: TileCtx, inv: HeroInventoryInfo, h: PanelHandlers): HT
                 : 'Drag to the Safe Pocket or drop it',
         })
       : { loc, empty: true, slotLabel: `Pack slot ${s + 1}` };
-    const quick = () => {
-      if (!item) return;
+    // Double-click equips or quick-moves to the pocket and never drops; right-click and Shift-click also drop the rest.
+    const move = (): boolean => {
+      if (!item) return false;
       if (eq?.equippable) h.equipBag(s);
       else if ((item.kind === 'valuable' || item.kind === 'key') && !bySlot.has(safeIdx)) h.split(s, safeIdx, item.count);
-      else h.dropBag(s);
+      else return false;
+      return true;
     };
     const node = createItemSlot(tile, {
       ...slotCallbacks(h),
       onClick: (t, ev) => bagClick(h, s, t, ev),
-      onQuickAction: quick,
+      onQuickAction: () => {
+        if (item && !move()) h.dropBag(s);
+      },
     });
-    bindDouble(node, loc, quick);
+    bindDouble(node, loc, () => void move());
     grid.append(node);
   }
   sec.append(grid);

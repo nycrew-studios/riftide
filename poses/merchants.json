@@ -129,9 +129,9 @@
       ],
       "specialty": "sword",
       "requisitions": [
-        {"class_id": "sword", "min_class_level": 5, "item_id": "charter_longsword", "max_rarity": 4},
+        {"class_id": "sword", "min_class_level": 5, "item_id": "charter_forged_sword", "max_rarity": 4},
         {"class_id": "sword", "min_class_level": 10, "item_id": "foundry_arming_sword", "max_rarity": 4},
-        {"class_id": "sword", "min_class_level": 15, "item_id": "foundry_greatsword", "max_rarity": 4}
+        {"class_id": "sword", "min_class_level": 15, "item_id": "deepwarden_longsword", "max_rarity": 4}
       ]
     },
     {
@@ -194,7 +194,7 @@
       "requisitions": [
         {"class_id": "wizard", "min_class_level": 5, "item_id": "charter_staff", "max_rarity": 4},
         {"class_id": "wizard", "min_class_level": 10, "item_id": "amethyst_rod", "max_rarity": 4},
-        {"class_id": "wizard", "min_class_level": 15, "item_id": "wizard_staff", "max_rarity": 4}
+        {"class_id": "wizard", "min_class_level": 15, "item_id": "deepwarden_staff", "max_rarity": 4}
       ]
     },
     {
@@ -266,7 +266,7 @@
       "requisitions": [
         {"class_id": "archer", "min_class_level": 5, "item_id": "charter_longbow", "max_rarity": 4},
         {"class_id": "archer", "min_class_level": 10, "item_id": "verdant_warbow", "max_rarity": 4},
-        {"class_id": "archer", "min_class_level": 15, "item_id": "archer_bow", "max_rarity": 4}
+        {"class_id": "archer", "min_class_level": 15, "item_id": "deepwarden_warbow", "max_rarity": 4}
       ]
     },
     {

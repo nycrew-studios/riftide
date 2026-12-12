@@ -9,6 +9,7 @@ import {
 } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
+import { quoteVendorItem } from '../src/meta/rules';
 import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
 
 const POSES_BUNDLE_PATH = path.resolve(__dirname, '../public/poses-bundle.json');
@@ -275,10 +276,7 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(backend.getSnapshot().settings.audio.muted).toBe(false);
   });
 
-  it('HybridMetaBackend hydrates live server SaveStore JSON and forwards account ops when online', () => {
-    const cat = loadCatalog();
-    const local = new LocalMetaBackend(cat, createMemoryStorage());
-
+  function onlineFixture() {
     const sentOps: Array<{ op: string; args: Record<string, unknown> }> = [];
     const mockOnline = {
       getState: (): OnlineLobbyState => ({
@@ -310,7 +308,42 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
       },
     } as unknown as OnlineClient;
 
-    const hybrid = new HybridMetaBackend(local, mockOnline);
+    const cat = loadCatalog();
+    const local = new LocalMetaBackend(cat, createMemoryStorage());
+    return { cat, mockOnline, sentOps, hybrid: new HybridMetaBackend(local, mockOnline) };
+  }
+
+  it('SPEC-0033 AC-5: online requisitions follow hero mastery across save revisions and hero switches', () => {
+    const { cat, mockOnline, hybrid } = onlineFixture();
+    const profile = (level: number) => ({ level, xp: cat.progression.levelXp[level - 1] });
+    const update = (saveRev: number, level: number, classes: Record<string, unknown>) => {
+      hybrid.onOnlineLobbyUpdate({
+        ...mockOnline.getState(), status: 'connected', you: 'pablo', saveRev,
+        saveJson: { active_class_id: 'sword', ...profile(level), classes },
+      });
+    };
+    const check = (level: number) => {
+      const { save } = hybrid.getSnapshot();
+      expect(save).toMatchObject(profile(level));
+      expect(save.classes.sword).toMatchObject(profile(level));
+      expect(quoteVendorItem(cat, save, 'garran_flint', 'deepwarden_longsword').canBuy).toBe(level >= 15);
+    };
+    update(1, 15, {}); // Legacy account.
+    check(15);
+    update(2, 20, { wizard: profile(20) });
+    check(1);
+    update(3, 20, { sword: profile(14) });
+    check(14);
+    hybrid.applyServerRaidResult({ xp: { total: profile(16).xp, level: 16 } });
+    check(16);
+    update(4, 1, { sword: profile(15), wizard: profile(10) });
+    check(15);
+    expect(hybrid.switchHeroClass('wizard').ok).toBe(true);
+    expect(hybrid.getSnapshot().save).toMatchObject({ classId: 'wizard', ...profile(10) });
+  });
+
+  it('HybridMetaBackend hydrates live server SaveStore JSON and forwards account ops when online', () => {
+    const { hybrid, mockOnline, sentOps } = onlineFixture();
     expect(hybrid.getSnapshot().mode).toBe('offline');
 
     // Simulate live online welcome/save update

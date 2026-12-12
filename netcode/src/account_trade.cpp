@@ -72,8 +72,32 @@ std::vector<std::string> known_ids(const AccountRules &rules, const json &list) 
 }
 
 bool tier_sold(const Vendor &v, const std::string &id, const AccountRules &rules) {
-	return v.sells_tiers.empty() ||
+	return v.requisition_levels.count(id) != 0 || v.sells_tiers.empty() ||
 			std::find(v.sells_tiers.begin(), v.sells_tiers.end(), rules.items.at(id).tier) != v.sells_tiers.end();
+}
+
+// SPEC-0033: only a validated requisition can add a weapon outside ordinary vendor tiers.
+bool read_requisitions(const AccountRules &rules, const json &list, const std::string &specialty, Vendor &out) {
+	if (!list.is_array()) {
+		return false;
+	}
+	for (const auto &req : list) {
+		int64_t level = 0, cap = 0;
+		if (!req.is_object() || !req.contains("item_id") || !req["item_id"].is_string() ||
+				!req.contains("class_id") || req["class_id"] != specialty ||
+				!whole(req, "min_class_level", 0, 20, level) || level == 0 ||
+				!whole(req, "max_rarity", 4, 4, cap) || cap == 0) {
+			return false;
+		}
+		const auto item = rules.items.find(req["item_id"].get<std::string>());
+		if (item == rules.items.end() || item->second.kind != "weapon" || item->second.slot != "weapon" ||
+				item->second.owner != specialty ||
+				item->second.value <= 0 || item->second.tier < 1 || item->second.tier > cap ||
+				!out.requisition_levels.emplace(item->first, static_cast<int32_t>(level)).second) {
+			return false;
+		}
+	}
+	return true;
 }
 
 // One vendor as Trader._row builds it, from its merchants.json entry; `sold` is items.json's trader_stock.
@@ -86,6 +110,9 @@ bool read_vendor(const AccountRules &rules, const json &entry, const std::set<st
 	}
 	const json specialty_json = entry.value("specialty", json(""));
 	const std::string specialty = specialty_json.is_string() ? specialty_json.get<std::string>() : "";
+	if (entry.contains("requisitions") && !read_requisitions(rules, entry["requisitions"], specialty, out)) {
+		return false;
+	}
 	const auto accepts = [&rules, &specialty](const std::string &id) {
 		const TradeItem &item = rules.items.at(id);
 		if (specialty == "provisions") {
@@ -99,8 +126,14 @@ bool read_vendor(const AccountRules &rules, const json &entry, const std::set<st
 			out.deals.insert(id);
 		}
 	}
+	for (const auto &[id, level] : out.requisition_levels) {
+		if (out.deals.insert(id).second) {
+			out.listed.push_back(id);
+		}
+	}
 	for (const std::string &id : out.listed) {
-		if (sold.count(id) != 0 && rules.items.at(id).value > 0 && tier_sold(out, id, rules)) {
+		if (out.requisition_levels.count(id) != 0 ||
+				(sold.count(id) != 0 && rules.items.at(id).value > 0 && tier_sold(out, id, rules))) {
 			out.stock.push_back(id);
 		}
 	}
@@ -140,6 +173,19 @@ std::optional<size_t> first_free(const SaveRules &rules, const json &save) {
 		}
 	}
 	return std::nullopt;
+}
+
+int64_t mastery_level(const json &save, const std::string &hero) {
+	const auto profiles = save.find(save_rows::kClasses);
+	if (profiles == save.end() || profiles->empty()) {
+		return save.value(save_rows::kLevel, int64_t{1}); // Legacy saves only contain the active level.
+	}
+	const auto profile = profiles->find(hero);
+	if (profile == profiles->end() || !profile->is_object()) {
+		return 1;
+	}
+	const auto level = profile->find("level");
+	return level != profile->end() && level->is_number_integer() ? level->get<int64_t>() : 1;
 }
 
 bool wields(const SaveRules &rules, const json &save, const TradeItem &item) {
@@ -189,7 +235,7 @@ bool account_detail::load_trade_rules(const std::string &poses_dir, AccountRules
 		Vendor vendor;
 		if (!entry.is_object() || !entry.contains("id") || !entry["id"].is_string() ||
 				out.vendors.count(entry["id"].get<std::string>()) != 0 || !read_vendor(out, entry, sold, vendor)) {
-			err = "merchants.json: a merchant without a string id, listed twice, or with sells_tiers not 1 to 5";
+			err = "merchants.json: invalid merchant id, tiers, requisitions or barter";
 			return false;
 		}
 		out.vendors[entry["id"].get<std::string>()] = std::move(vendor);
@@ -239,15 +285,25 @@ std::string account_detail::buy(const SaveRules &rules, const AccountShared &sha
 		return kNotSold;
 	}
 	const TradeItem &item = trade.items.at(id);
-	const int32_t needs = unlock_level(trade.loyalty, item.tier); // #1996
-	if (loyalty_level(trade.loyalty, save, vendor->first) < needs) {
-		return "Loyalty " + std::to_string(needs) + " needed.";
+	const auto req = v.requisition_levels.find(id);
+	if (req != v.requisition_levels.end()) {
+		if (!wields(rules, save, item)) {
+			return kCannotEquip;
+		}
+		if (mastery_level(save, item.owner) < req->second) {
+			return "Requires " + item.owner + " Mastery Lv " + std::to_string(req->second) + ".";
+		}
+	} else {
+		const int32_t needs = unlock_level(trade.loyalty, item.tier); // #1996
+		if (loyalty_level(trade.loyalty, save, vendor->first) < needs) {
+			return "Loyalty " + std::to_string(needs) + " needed.";
+		}
 	}
 	if (shared.market != nullptr && stock_left(trade.loyalty, shared.market->restock, id, item.tier, shared.now_s) == 0) {
 		const int64_t left_s = std::max<int64_t>(shared.market->restock.at(id).refill_s - shared.now_s, 0);
 		return "Sold out: back in " + std::to_string(left_s / 3600) + " h " + std::to_string(left_s % 3600 / 60) + " m.";
 	}
-	if (!wields(rules, save, item) && item.slot != "none") {
+	if (req == v.requisition_levels.end() && item.slot != "none" && !wields(rules, save, item)) {
 		return kCannotEquip;
 	}
 	if (save[save_rows::kGold].get<int64_t>() < price) {

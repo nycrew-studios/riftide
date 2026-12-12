@@ -14,6 +14,7 @@ import {
   type ServerClassId,
   type StashRulesDef,
   type VendorTaskDef,
+  type WeaponRequisitionDef,
 } from './types';
 
 export * from './rules';
@@ -125,6 +126,31 @@ function parseJsonString<T>(raw: unknown, fallback: T): T {
 
 const isRetiredShield = (id: string, def?: ItemDef): boolean =>
   Boolean(def && !def.quiver && (def.slot === 'shield' || /(?:^|_)(?:shield|buckler|heater)$/.test(id)));
+
+// SPEC-0033 AC-4. Keep the catalog checks in sync with account_trade.cpp read_requisitions.
+function parseRequisitions(merchant: Record<string, unknown>, items: ReadonlyMap<string, ItemDef>): WeaponRequisitionDef[] {
+  const list = merchant.requisitions;
+  if (list === undefined) return [];
+  const error = `Invalid requisitions for merchant ${merchant.id}`;
+  if (!Array.isArray(list)) throw new Error(error);
+  const seen = new Set<string>();
+  return list.map((entry: unknown, index): WeaponRequisitionDef => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`${error} at index ${index}`);
+    const { item_id: itemId, class_id: classId, min_class_level: minClassLevel, max_rarity: maxRarity = 4 } =
+      entry as Record<string, unknown>;
+    const item = typeof itemId === 'string' ? items.get(itemId) : undefined;
+    if ((classId !== 'sword' && classId !== 'archer' && classId !== 'wizard') || classId !== merchant.specialty ||
+        typeof minClassLevel !== 'number' || !Number.isInteger(minClassLevel) || minClassLevel < 1 || minClassLevel > 20 ||
+        typeof maxRarity !== 'number' || !Number.isInteger(maxRarity) || maxRarity < 1 || maxRarity > 4 ||
+        !item || item.kind !== 'weapon' || item.slot !== 'weapon' || item.ownerClass !== classId ||
+        !Number.isFinite(item.value) || item.value <= 0 || !Number.isInteger(item.tier) ||
+        item.tier < 1 || item.tier > maxRarity || seen.has(item.id)) {
+      throw new Error(`${error} at index ${index}`);
+    }
+    seen.add(item.id);
+    return { classId, minClassLevel, itemId: item.id, maxRarity };
+  });
+}
 
 export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
   const bundle = JSON.parse(posesBundleJson) as Record<string, unknown>;
@@ -263,7 +289,6 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       return true;
     });
     const rawBarter = Array.isArray(m.barter) ? (m.barter as BarterDef[]) : [];
-    const rawReqs = Array.isArray(m.requisitions) ? (m.requisitions as Array<Record<string, unknown>>) : [];
     return {
       id: String(m.id ?? ''),
       name: String(m.name ?? ''),
@@ -275,12 +300,7 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       stock: filteredStock,
       deals: Array.isArray(m.deals) ? (m.deals as string[]) : [],
       barter: rawBarter,
-      requisitions: rawReqs.map((r) => ({
-        classId: (String(r.class_id ?? 'sword') as ServerClassId),
-        minClassLevel: Number(r.min_class_level ?? 5),
-        itemId: String(r.item_id ?? ''),
-        maxRarity: Number(r.max_rarity ?? 4),
-      })),
+      requisitions: parseRequisitions(m, items),
     };
   });
   const merchantById = new Map<string, MerchantDef>();

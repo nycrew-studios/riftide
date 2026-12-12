@@ -321,7 +321,11 @@ export function quoteVendorItem(
     return { buy: 0, sell: 0, canBuy: false, canSell: false, reason: 'Unknown vendor or item.' };
   }
   const loyalty = computeVendorLoyalty(catalog, save, vendorId);
-  const deals = vendor.deals.includes(itemId) || vendor.stock.includes(itemId);
+  const req = vendor.requisitions?.find((r) => r.itemId === itemId);
+  const tier = Math.max(1, Math.min(5, def.tier || 1));
+  const requisition = !!req && vendor.specialty === req.classId && def.ownerClass === req.classId &&
+    def.kind === 'weapon' && def.slot === 'weapon' && tier <= req.maxRarity && req.maxRarity <= 4;
+  const deals = requisition || vendor.deals.includes(itemId) || vendor.stock.includes(itemId);
   const scrapInfo = computeScrapGold(catalog, save, { id: itemId, count: 1 });
   const sell = deals && def.value > 0
     ? Math.max(scrapInfo.gold, Math.floor((def.value * loyalty.currentDef.sellRatePermille) / 1000))
@@ -333,29 +337,32 @@ export function quoteVendorItem(
     itemId === 'haste_stim' ||
     def.kind === 'potion' ||
     def.kind === 'gadget';
-  const req = vendor.requisitions?.find((r) => r.itemId === itemId);
-  const inStock =
-    (vendor.stock.includes(itemId) || Boolean(req)) &&
-    (isGadget || catalog.traderStock.size === 0 || catalog.traderStock.has(itemId) || Boolean(req));
-  const tier = Math.max(1, Math.min(5, def.tier || 1));
   const neededLoyalty = catalog.loyaltyUnlockTier[tier - 1] ?? 1;
-  const tierAllowed = (vendor.sellsTiers.length === 0 || vendor.sellsTiers.includes(tier)) && tier < 5;
+  // SPEC-0033 AC-5. Only the listed class weapon can bypass ordinary stock and tier filters.
+  const offered = req
+    ? requisition
+    : vendor.stock.includes(itemId) &&
+      (isGadget || catalog.traderStock.size === 0 || catalog.traderStock.has(itemId)) &&
+      (vendor.sellsTiers.length === 0 || vendor.sellsTiers.includes(tier));
 
   const discountBps = isGadget
     ? apothecaryDiscountBps(save.hideoutStations?.apothecary ?? 1)
     : armoryBenchDiscountBps(save.hideoutStations?.armory_bench ?? 1);
   const buy = Math.max(1, Math.floor((def.value * (10000 - discountBps)) / 10000));
 
-  let canBuy = inStock && tierAllowed && def.value > 0;
+  let canBuy = offered && tier < 5 && def.value > 0;
   let reason: string | undefined;
-  if (!inStock || !tierAllowed || def.value <= 0) {
-    canBuy = false;
+  if (!canBuy) {
     reason = 'Not sold by this merchant (Mythics are raid/Market only).';
   } else if (req) {
-    const classLvl = save.classes?.[req.classId]?.level ?? save.level;
-    if (classLvl < req.minClassLevel) {
+    // Hero switches restore the active hero's level on the save. Inactive profiles cannot unlock a purchase.
+    const hero = catalog.classes[req.classId].label;
+    if (save.classId !== req.classId || save.activeClassId !== req.classId) {
       canBuy = false;
-      reason = `Requires ${req.classId} Mastery Lv ${req.minClassLevel}.`;
+      reason = `Select ${hero} to buy this item.`;
+    } else if (save.level < req.minClassLevel) {
+      canBuy = false;
+      reason = `Requires ${hero} Mastery Lv ${req.minClassLevel}.`;
     }
   } else if (!isGadget && loyalty.level < neededLoyalty) {
     canBuy = false;

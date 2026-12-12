@@ -60,6 +60,7 @@ import { MobaGroundMarkers } from './feedback/mobaMarkers';
 import { isStructureActor } from './world/mapStructures';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
+import { TacticalAudio } from './feedback/tacticalAudio';
 import { DRINK_MOVE, DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { heroClassOf, pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
 import { downOutBanner, executeEndBanner, REVIVE_STALE_MARGIN_TICKS } from './feedback/downedText';
@@ -399,6 +400,26 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
   const actorVisMap = new Map<number, boolean>();
+  // SPEC-0027: use the same allies and visible rivals as the current view. Never use a
+  // roster position or an event's fallback coordinates for an actor lost to fog.
+  const audibleRivals = new Set<number>();
+  const actionTuning = parseActionTuning(posesBundleText);
+  const tactical = new TacticalAudio(audio, (id) => {
+    const actor = cachedActors.find((a) => a.id === id && a.active);
+    if (!actor || actor.id === heroId || actor.team === heroTeam) return actor;
+    // A wall or smoke can cut sight between two rendered frames.
+    if (!audibleRivals.has(id)) return undefined;
+    const viewer = cachedActors.find((a) => a.id === (spectateActorId ?? heroId) && a.active);
+    if (!viewer) return undefined;
+    if (sim.isActorRevealedByFlare?.(id, viewer.team)) return actor;
+    return sim.sightClearWithGadgets?.(
+      viewer.x, viewer.y + 1.25, viewer.z, actor.x, actor.y + 1.25, actor.z, 0.15
+    ) ? actor : undefined;
+  }, actionTuning);
+  const resetTacticalAudio = () => {
+    audibleRivals.clear();
+    tactical.reset();
+  };
   const prevSeamStates = new Map<number, number>();
   const seamPulseTimers = new Map<number, number>();
   const seamRingTimers = new Map<number, number>();
@@ -573,7 +594,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       if (seam.state === SEAM_STATE.OPEN && seam.twoStage) {
         dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
         showBanner('PORTING OUT · HOLD POSITION FOR 5s!', 2.8);
-        audio.play('tear_channel', { volume: 0.95 });
+        // SEAM_CHANNEL starts the countdown only after the sim accepts this request.
         return true;
       }
       return false;
@@ -685,6 +706,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     cachedCooldowns = sim.getCooldowns(heroId);
     cachedInventory = sim.getHeroInventory(heroId);
     refreshPlayerMeta();
+    if (phase === 'playing' && !cachedRaidStatus?.raidOver) tactical.sync(cachedPlayers, cachedSeams);
+    else resetTacticalAudio();
     vfx.syncProjectiles(sim.getProjectiles(), heroTeam);
     vfx.syncHazards(sim.getHazards(), groundHeight, heroTeam);
     vfx.syncCombatShapes(cachedShapes, cachedActors);
@@ -696,6 +719,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     vfx.clear();
     actorView.clearPresentation();
     reviveRings.clear();
+    resetTacticalAudio();
     executeChannels.clear();
     void audio.unlock();
     onlineMode = false;
@@ -809,6 +833,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     }
     actorView.clearPresentation();
     reviveRings.clear();
+    resetTacticalAudio();
     executeChannels.clear();
     applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
@@ -867,6 +892,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let metaBackend!: HybridMetaBackend;
 
   const finalizeRaidOutcome = (outcome: 'extracted' | 'fallen'): RaidSettlementReport => {
+    resetTacticalAudio();
+    if (outcome === 'extracted' && !settledThisRaid) audio.play('extract_success', { volume: 1, priority: true });
     phase = outcome;
     input.setEnabled(false);
     openChestIdx = null;
@@ -950,6 +977,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     },
     onRaidReady: (info) => enterOnlineRaid(info),
     onRaidDropped: (reason) => {
+      resetTacticalAudio();
       if (onlineMode && phase === 'playing') {
         if (pendingOnlineDeathResult !== null) {
           // Spectating after death: the lobby cleared this raid when it settled ours, so no rejoin can
@@ -1011,6 +1039,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   }
 
   const returnToMainMenu = () => {
+    resetTacticalAudio();
     if (onlineMode && (onlineClient.isInRaid() || onlineClient.isReconnectingRaid())) {
       if (
         onlineOutcomeConfirmed ||
@@ -1174,6 +1203,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   const switchActiveMap = async (nextMap: MapId): Promise<void> => {
     if (nextMap === mapWorld.activeMapId || switchingMap) return;
     switchingMap = true;
+    resetTacticalAudio();
     try {
       await mapWorld.switchToMap(nextMap, { reloadSimLevel: true });
       mapWorld.defaultMapId = mapWorld.activeMapId; // local raids now start on the picked map
@@ -1417,7 +1447,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     },
   });
   hud.setBotConfig(botConfig);
-  hud.setActionTuning(parseActionTuning(posesBundleText));
+  hud.setActionTuning(actionTuning);
   // SPEC-0017: refusals pin above their control, ends feed the action bar. `processEvents` only calls in.
   const moveRolesByKind = new Map<string, ReadonlyMap<string, KitRole>>();
   const raidFeedback = new RaidFeedback({
@@ -1586,6 +1616,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       if (cue) audio.playWorld(cue.cue, a.x, a.z, { ...cue, local: a.id === heroId });
     }
     let kicked = false;
+    const listener = byId.get(spectateActorId ?? heroId);
+    if (listener) audio.setListenerPos(listener.x, 1.1, listener.z);
 
     for (const ev of events) {
       if (feelTrace.on) setTraceCause(ev);
@@ -1607,7 +1639,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
           // Per-class / per-move cue selection lives in feedback/combatSfx.ts (unit tested).
           const startCue = pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHero(actor));
-          if (startCue && !actor?.basicWindupLeft) {
+          if (startCue && !actor?.basicWindupLeft && !tactical.warn(ev.actor, moveName, heroTeam)) {
             audio.playWorld(startCue.cue, ex, ez, { ...startCue, local: !actor || actor.id === heroId });
           }
           if (mLow.includes('roar')) {
@@ -1771,6 +1803,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           break;
         }
 
+        case EV.GADGET: {
+          tactical.gadget(ev, sim.getGadgets?.() ?? []);
+          break;
+        }
+
         case EV.HAZARD_BURST: {
           const y = groundHeight(ev.x, ev.z);
           vfx.spawnHazardBurst(ev, sim.getMoveName(ev.move), y, actor?.team === heroTeam);
@@ -1811,7 +1848,13 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           break;
         }
 
+        case EV.SEAM_CHANNEL: {
+          tactical.seamStart(ev, cachedSeams);
+          break;
+        }
+
         case EV.SEAM_CHANNEL_END: {
+          tactical.seamEnd(ev, cachedSeams);
           raidFeedback.seamChannelEnd(ev, heroId); // the action bar names the cause (SPEC-0017)
           break;
         }
@@ -1840,7 +1883,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
             }
             if (victim.id !== heroId) {
               // Allies and rivals hear the vocal and the floor thud where the body is (heard within range).
-              audio.playWorld('player_hurt', victim.x, victim.z, { volume: 0.9, priority: false });
+              audio.playWorld('player_hurt', victim.x, victim.z, { volume: 0.9, priority: victim.team === heroTeam });
               audio.playWorld('knockdown', victim.x, victim.z, { volume: 0.7 });
             }
           }
@@ -1853,7 +1896,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           raidFeedback.reviveStart(ev);
           if (other) {
             vfx.spawnShockwaveRing(other.x, other.z, 1.2, '#ffd166', 0.45, 0.2);
-            audio.playWorld('cast_gather', other.x, other.z, { volume: 0.8, local: ev.actor === heroId });
+            tactical.reviveStart(ev);
             reviveRings.start(other.id, other.x, other.z, ev.tick);
           }
           break;
@@ -1863,7 +1906,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           actorView.markGetUp(ev.actor, ev.tick);
           if (actor) {
             floatText.spawn('REVIVED!', actor.x, actor.y + 1.9, actor.z, 'heal');
-            audio.playWorld('potion_drink', actor.x, actor.z, { volume: 0.9 });
+            tactical.revived(ev);
             if (actor.id === heroId) {
               showBanner('BACK IN THE FIGHT!', 2.0);
             }
@@ -1872,6 +1915,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.REVIVE_END: {
+          tactical.reviveEnd(ev);
           actorView.endRevive(ev.actor, ev.tick);
           reviveRings.end(ev.other, ev.detail !== 0);
           raidFeedback.reviveEnd(ev); // the action bar's interrupted bar names the cause (SPEC-0017)
@@ -1940,10 +1984,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.EXTRACT: {
-          if (ev.actor === heroId) {
-            audio.play('extract_success', { volume: 1.0 });
-            finalizeRaidOutcome('extracted');
-          }
+          const includesSelf = events.some((e) =>
+            e.type === EV.EXTRACT && e.actor === heroId && e.value === ev.value && e.tick === ev.tick
+          );
+          tactical.extracted(ev, cachedSeams, includesSelf);
+          if (ev.actor === heroId) finalizeRaidOutcome('extracted');
           break;
         }
 
@@ -1967,6 +2012,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     if (phase !== 'playing' || heroId < 0) return;
     if (onlineMode) {
       if (onlineClient.isReconnectingRaid()) {
+        resetTacticalAudio();
         if (pendingOnlineDeathResult !== null) {
           // Our result is already settled and the lobby closed this raid for us: a rejoin cannot succeed.
           pendingOnlineDeathResult = null;
@@ -1979,6 +2025,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         return;
       }
       if (!onlineClient.isInRaid()) {
+        resetTacticalAudio();
         return;
       }
     }
@@ -2183,6 +2230,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           : sampleGroundHeight(activeManifest, activeManifest.playerStart.x, activeManifest.playerStart.z);
       const targetZ = camActor ? camActor.z : holdView ? camLook.z : activeManifest.playerStart.z;
       if (spectateActorId !== lastSpectateActorId) {
+        resetTacticalAudio();
         if (camActor) {
           camLook.set(targetX, targetY, targetZ);
           lastSpectateActorId = spectateActorId;
@@ -2262,6 +2310,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     }
 
     // Update fog of war + LOS cloaking
+    audibleRivals.clear();
     if (camActor && phase === 'playing') {
       const fogRes = fog.updateVisibility(
         dt,
@@ -2285,6 +2334,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           const vis = alpha > 0.08;
           actorView.setActorVisibility(a.id, vis, alpha);
           actorVisMap.set(a.id, vis);
+          if (vis && fogRes.actorLos.get(a.id)) audibleRivals.add(a.id);
         }
       }
     }

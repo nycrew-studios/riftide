@@ -117,15 +117,19 @@ test('client trace: down, revive and drink are presented with their causing even
   // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
   const start = causedBy(trace, 'REVIVE');
   expect(ofKind(start, 'vfx').map((e) => e.id).sort()).toEqual(['revive_ring', 'shockwave_ring']);
-  // cast_gather resolves to the tear_channel file (sfxManifest alias): the trace records the file.
-  expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['tear_channel']);
+  // SPEC-0027 AC-1. The nine breaths belong to the active channel, not to the source event.
+  expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['rescue_start']);
+  const breaths = ofKind(trace, 'sound', 'rescue_breath');
+  expect(breaths, why).toHaveLength(9);
+  expect(breaths.every((e) => !e.cause && e.tick > run.reviveStart && e.tick < run.reviveStart + 299), why).toBe(true);
+  expect(ofKind(trace, 'sound', 'rescue_cut')).toHaveLength(0);
   // The reviver kneels in; the target is held on Down_Being_Revived.
   expect(ofKind(start, 'anim').map((e) => e.id).sort()).toEqual(['Down_Being_Revived', 'Revive_Kneel_In']);
 
   // EV REVIVED, 299 ticks after the start: float + sound + banner, the panel hides.
   const revived = causedBy(trace, 'REVIVED');
   expect(ofKind(revived, 'float').map((e) => e.id)).toEqual(['REVIVED!']);
-  expect(ofKind(revived, 'sound').map((e) => e.id)).toEqual(['potion_drink']);
+  expect(ofKind(revived, 'sound').map((e) => e.id)).toEqual(['rescue_gasp']);
   expect(ofKind(revived, 'banner').map((e) => e.id)).toEqual(['BACK IN THE FIGHT!']);
   expect(revived[0].cause!.tick).toBe(run.reviveStart + 299);
   // The downed bar leaves with the revive: the first stack without it is the revive's last tick.
@@ -164,7 +168,7 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(drinkBars[0]?.tick, why).toBe(startTick);
   expect(barValue(drinkBars[0])).toContain('Drinking · ');
   // A completed revive can share this stack. Match only the drink bar.
-  const fullFill = drinkBars.find((e) => /(?:^| \| )drink:[^:]+:1\.00:/.test(barValue(e)));
+  const fullFill = drinkBars.find((e) => barValue(e).split(' | ').some((bar) => /^drink:[^:]+:1\.00:/.test(bar)));
   expect(Math.abs((fullFill?.tick ?? -99) - heal[0].cause!.tick), why).toBeLessThanOrEqual(1);
   // Its start: a sound and a clip. The drink clip is a short cast (no drink clip exists), not an attack swing.
   expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:Drink', 'sound:potion_drink']);

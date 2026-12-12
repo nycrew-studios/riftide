@@ -57,5 +57,6 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 | [0019](0019-remove-skill-points-and-trees.md) | Remove skill points and skill trees | Accepted |
 | [0020](0020-frontier-raids.md) | Three Frontier raids | Implementing |
 | [0024](0024-sunken-bell-shared-objective.md) | Sunken Bell: a shared squad objective | Draft |
+| [0027](0027-rescue-extraction-and-danger-audio.md) | Rescue, extraction and danger sounds | Implementing |
 
 The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

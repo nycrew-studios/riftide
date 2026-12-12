@@ -1,15 +1,12 @@
-import {
-  resolveFeedbackCueId,
-  SFX_CUE_IDS,
-  SFX_MANIFEST,
-  type SfxCueId,
-} from './sfxManifest';
+import { resolveFeedbackCueId, SFX_CUE_IDS, SFX_MANIFEST, type SfxCueId } from './sfxManifest';
+import { isTacticalCue, synthesizeCue, type TacticalCue } from './tacticalSounds';
 import { feelTrace, traceEmit } from '../trace/feelTrace';
 import {
   compressorMakeupGain,
   cueMix,
   DEFAULT_PLAY_VOLUME,
   distanceGain,
+  DISTANT_REPEAT_S,
   linearFalloff,
   DUCK_GAIN,
   LIMITER,
@@ -50,11 +47,19 @@ export interface PlayOptions {
    * lower. Omitted or true = full level.
    */
   local?: boolean;
-  /** Optional expanded hearing range in meters (used for global portal alerts). */
+  /** Only sustained actions get a key. Stop their last beat on cancellation. */
+  channelKey?: string;
+  /** Alternate the two breath samples without changing the trace ID. */
+  exhale?: boolean;
+  /** A remote combat sound beyond half the normal range. */
+  distant?: boolean;
   maxDistM?: number;
 }
 
-const PRIORITY_CUES = new Set<SfxCueId>(['boss_roar', 'player_hurt', 'guard_break']);
+type BeaconOptions = { mode: 'activate' | 'pulse' | 'stabilized'; progress?: number; maxDistM?: number };
+type Cue = SfxCueId | TacticalCue;
+const resolveCue = (key: string): Cue => isTacticalCue(key) ? key : resolveFeedbackCueId(key);
+const PRIORITY_CUES = new Set<Cue>(['boss_roar', 'player_hurt', 'guard_break']);
 
 const OCCLUDED_LPF_HZ = 700;
 const OCCLUDED_GAIN_SCALE = 0.45;
@@ -66,7 +71,8 @@ const VOICE_DECAY_TC_S = 0.2;
 interface ActiveVoice {
   source: AudioBufferSourceNode;
   gain: GainNode;
-  cueId: SfxCueId;
+  cueId: Cue;
+  channelKey?: string;
   isImpact: boolean;
   isPriority: boolean;
   /** Linear gain the voice started at. */
@@ -74,25 +80,17 @@ interface ActiveVoice {
   startedAt: number;
 }
 
-/**
- * Web Audio API sound engine for Riftide:
- * - Preloads compact Ogg Vorbis assets from SFX_MANIFEST
- * - Per-cue trims / pitch jitter from sfxMix.ts (call sites pass relative volumes only)
- * - Retrigger guard: one cue cannot stack on itself within 45 ms
- * - Voice caps: 12 voices total, 3 impact voices (oldest / quietest is faded out)
- * - Other actors' attack sounds are mixed below the local hero's (`local: false`)
- * - Smooth distance falloff to silence at 28 m, stereo pan, wall-occlusion low-pass
- * - Master chain: gentle high-shelf cut -> peak limiter (make-up gain cancelled) -> master gain
- */
+/** Ogg assets and cached procedural samples share voice limits, spatial processing and the master limiter. */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private combatBus: GainNode | null = null;
   private priorityBus: GainNode | null = null;
 
-  private readonly buffers = new Map<SfxCueId, AudioBuffer>();
+  private readonly buffers = new Map<Cue | 'rescue_exhale', AudioBuffer>();
   private readonly activeVoices = new Set<ActiveVoice>();
-  private readonly lastVoiceByCue = new Map<SfxCueId, ActiveVoice>();
+  private readonly lastVoiceByCue = new Map<Cue, ActiveVoice>();
+  private readonly distantStarts = new Map<Cue, number>();
   private loadingPromise: Promise<void> | null = null;
 
   private muted = false;
@@ -121,6 +119,7 @@ export class AudioEngine {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted) this.stopTactical();
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.02);
     }
@@ -132,6 +131,7 @@ export class AudioEngine {
 
   public setMasterVolume(vol: number): void {
     this.masterVolume = Math.max(0, Math.min(1, vol));
+    if (!this.masterVolume) this.stopTactical();
     if (this.masterGain && this.ctx && !this.muted) {
       this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.02);
     }
@@ -254,6 +254,17 @@ export class AudioEngine {
     if (this.lastVoiceByCue.get(voice.cueId) === voice) this.lastVoiceByCue.delete(voice.cueId);
   }
 
+  /** Release just one channel, or all procedural voices on mute or scene change. */
+  public stopTactical(channelKey?: string): void {
+    if (!this.ctx) return;
+    for (const v of this.activeVoices) {
+      if (isTacticalCue(v.cueId) && (channelKey === undefined || channelKey === v.channelKey)) {
+        this.releaseVoice(v, this.ctx.currentTime);
+      }
+    }
+    if (channelKey === undefined) this.distantStarts.clear();
+  }
+
   /** The voice least missed if cut: quietest once its age is accounted for, never a priority cue if avoidable. */
   private pickStealVictim(now: number, impactsOnly: boolean): ActiveVoice | null {
     let victim: ActiveVoice | null = null;
@@ -273,17 +284,19 @@ export class AudioEngine {
     return victim;
   }
 
-  /**
-   * Plays a cue by SfxCueId or any feedback.json key / move name.
-   */
+  /** Accepts sample IDs, procedural cue IDs, feedback keys and move names. */
   public play(keyOrCue: string, opts?: PlayOptions): boolean {
     if (!feelTrace.on) return this.playCue(keyOrCue, opts);
     const world = this.traceWorld;
     this.traceWorld = null;
     const played = this.playCue(keyOrCue, opts);
-    traceEmit('sound', resolveFeedbackCueId(keyOrCue), undefined, {
+    const id = resolveCue(keyOrCue);
+    traceEmit('sound', id, undefined, {
       volume: opts?.volume ?? DEFAULT_PLAY_VOLUME,
-      priority: opts?.priority ?? false,
+      pitch: opts?.pitch ?? 1,
+      priority: opts?.priority ?? (isTacticalCue(id) || PRIORITY_CUES.has(id)),
+      channelKey: opts?.channelKey,
+      occluded: opts?.occluded,
       played,
       muted: this.muted,
       ...world,
@@ -291,13 +304,15 @@ export class AudioEngine {
     return played;
   }
 
-  private traceInaudible(keyOrCue: string, x: number, z: number, listenerDist: number): false {
-    traceEmit('sound', resolveFeedbackCueId(keyOrCue), undefined, { x, z, listenerDist, played: false, inaudible: true });
+  private traceInaudible(keyOrCue: string, x: number, z: number, listenerDist: number, opts?: PlayOptions): false {
+    traceEmit('sound', resolveCue(keyOrCue), undefined, {
+      x, z, listenerDist, pitch: opts?.pitch ?? 1, channelKey: opts?.channelKey, played: false, inaudible: true,
+    });
     return false;
   }
 
   private playCue(keyOrCue: string, opts?: PlayOptions): boolean {
-    if (this.muted) return false;
+    if (this.muted || !this.masterVolume) return false;
     const ctx = this.ensureContext();
     if (!ctx || !this.combatBus || !this.priorityBus) return false;
 
@@ -305,8 +320,15 @@ export class AudioEngine {
       void ctx.resume().catch(() => {});
     }
 
-    const cueId = resolveFeedbackCueId(keyOrCue);
-    const buffer = this.buffers.get(cueId);
+    const cueId = resolveCue(keyOrCue);
+    const tactical = isTacticalCue(cueId);
+    const exhale = cueId === 'rescue_breath' && !!opts?.exhale;
+    const sampleId = exhale ? 'rescue_exhale' : cueId;
+    let buffer = this.buffers.get(sampleId);
+    if (!buffer && tactical) {
+      buffer = synthesizeCue(ctx, cueId, exhale);
+      this.buffers.set(sampleId, buffer);
+    }
     if (!buffer) {
       // Kick off lazy load if not yet started
       void this.preloadAll();
@@ -314,9 +336,13 @@ export class AudioEngine {
     }
 
     const now = ctx.currentTime;
-    const mix = cueMix(cueId);
+    const mix = tactical ? { category: 'world', gain: 1, jitter: 0, otherGain: 1 } : cueMix(cueId);
     const isImpact = mix.category === 'impact';
-    const isPriority = opts?.priority ?? PRIORITY_CUES.has(cueId);
+    const isPriority = opts?.priority ?? (tactical || PRIORITY_CUES.has(cueId));
+    const distant = !isPriority && opts?.distant && mix.category !== 'world' && mix.category !== 'ui';
+    if (distant && now - (this.distantStarts.get(cueId) ?? -Infinity) < DISTANT_REPEAT_S) {
+      for (const voice of this.activeVoices) if (voice.isPriority) return false;
+    }
     const occluded = opts?.occluded ?? false;
 
     const baseVol = opts?.volume ?? DEFAULT_PLAY_VOLUME;
@@ -336,7 +362,8 @@ export class AudioEngine {
     // louder (e.g. the local hero's own swing) - then it replaces the earlier voice.
     const prev = this.lastVoiceByCue.get(cueId);
     if (prev && now - prev.startedAt < RETRIGGER_WINDOW_S) {
-      if (finalVol <= prev.level * RETRIGGER_OVERRIDE_RATIO) return false;
+      if (prev.isPriority && !isPriority) return false;
+      if (prev.isPriority === isPriority && finalVol <= prev.level * RETRIGGER_OVERRIDE_RATIO) return false;
       this.releaseVoice(prev, now);
     }
 
@@ -346,15 +373,18 @@ export class AudioEngine {
       for (const v of this.activeVoices) if (v.isImpact) impactCount++;
       if (impactCount >= MAX_IMPACT_VOICES) {
         const victim = this.pickStealVictim(now, true);
+        if (victim?.isPriority && !isPriority) return false;
         if (victim) this.releaseVoice(victim, now);
       }
     }
     if (this.activeVoices.size >= MAX_VOICES) {
       const victim = this.pickStealVictim(now, false);
+      if (victim?.isPriority && !isPriority) return false;
       if (victim) this.releaseVoice(victim, now);
     }
 
-    if (isPriority) {
+    if (distant) this.distantStarts.set(cueId, now);
+    if (isPriority && cueId !== 'rescue_breath' && cueId !== 'exit_tick') {
       this.duckCombatBus(cueId === 'boss_roar' ? 0.55 : 0.32);
     }
 
@@ -398,6 +428,7 @@ export class AudioEngine {
       source,
       gain: gainNode,
       cueId,
+      channelKey: opts?.channelKey,
       isImpact,
       isPriority,
       level: finalVol,
@@ -427,11 +458,9 @@ export class AudioEngine {
     const dx = x - this.listenerX;
     const dz = z - this.listenerZ;
     const dist = Math.hypot(dx, dz);
-    const maxRange = opts?.maxDistM && opts.maxDistM > MAX_HEAR_DIST_M ? opts.maxDistM : MAX_HEAR_DIST_M;
-    if (dist >= maxRange) return feelTrace.on ? this.traceInaudible(keyOrCue, x, z, dist) : false;
-
-    const atten = maxRange > MAX_HEAR_DIST_M ? linearFalloff(dist, maxRange) : distanceGain(dist);
-    if (atten <= 0.001) return feelTrace.on ? this.traceInaudible(keyOrCue, x, z, dist) : false;
+    const maxRange = opts?.maxDistM ?? MAX_HEAR_DIST_M;
+    const atten = maxRange > MAX_HEAR_DIST_M ? linearFalloff(dist, maxRange) : distanceGain(dist, maxRange);
+    if (atten <= 0.001) return feelTrace.on ? this.traceInaudible(keyOrCue, x, z, dist, opts) : false;
     const pan = Math.max(-0.85, Math.min(0.85, dx / Math.max(12, maxRange * 0.25)));
     if (feelTrace.on) this.traceWorld = { x, z, listenerDist: dist, atten };
 
@@ -454,20 +483,19 @@ export class AudioEngine {
       volume: (opts?.volume ?? DEFAULT_PLAY_VOLUME) * atten,
       pan,
       occluded: occluded ?? false,
+      distant: opts?.local === false && dist > MAX_HEAR_DIST_M / 2,
     });
   }
 
-  /**
-   * Synthesizes loud, spatial extraction portal horn, pulse, and stabilization beacons
-   * routed through the priority bus so players hear activation across the map.
-   */
-  public playPortalBeacon(
-    x: number,
-    z: number,
-    opts: { mode: 'activate' | 'pulse' | 'stabilized'; progress?: number; maxDistM?: number }
-  ): boolean {
-    if (feelTrace.on) traceEmit('sound', `portal_beacon:${opts.mode}`, undefined, { x, z, muted: this.muted });
-    if (this.muted) return false;
+  /** Play the public portal horn, pulse or stabilization chord on the priority bus. */
+  public playPortalBeacon(x: number, z: number, opts: BeaconOptions): boolean {
+    const played = this.startBeacon(x, z, opts);
+    if (feelTrace.on) traceEmit('sound', `portal_beacon:${opts.mode}`, undefined, { x, z, muted: this.muted, played });
+    return played;
+  }
+
+  private startBeacon(x: number, z: number, opts: BeaconOptions): boolean {
+    if (this.muted || !this.masterVolume) return false;
     const ctx = this.ensureContext();
     if (!ctx || !this.priorityBus) return false;
     if (ctx.state === 'suspended') {
@@ -563,6 +591,7 @@ export class AudioEngine {
     }
     this.activeVoices.clear();
     this.lastVoiceByCue.clear();
+    this.distantStarts.clear();
     this.buffers.clear();
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

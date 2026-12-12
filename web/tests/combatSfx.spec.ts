@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { TacticalAudio } from '../src/feedback/tacticalAudio';
+import { GADGET_KIND } from '../src/sim/types';
 import { heroClassOf, pickHitCue, pickMoveStartCue, type CombatCue } from '../src/feedback/combatSfx';
 import { SFX_CUE_IDS, SFX_MANIFEST } from '../src/feedback/sfxManifest';
 import {
@@ -285,5 +287,42 @@ describe('SFX runtime mix table', () => {
     expect(compressorMakeupGain(0, 0, 1)).toBeCloseTo(1, 3);
     expect(RETRIGGER_WINDOW_S).toBeGreaterThanOrEqual(0.03);
     expect(RETRIGGER_WINDOW_S).toBeLessThanOrEqual(0.06);
+  });
+});
+
+describe('SPEC-0027 gadget and control cues', () => {
+  const tuning = { reviveTicks: 300, seamChannelTicks: 300 };
+
+  it('uses the active zone, including at the origin, and ignores stims and reused slots', () => {
+    const playWorld = vi.fn(() => true);
+    const tactical = new TacticalAudio({ playWorld, stopTactical() {} },
+      (id) => id === 2 ? { x: 4, z: 5, team: 1, ko: false } : undefined, tuning);
+    const zone = { id: 4, kind: GADGET_KIND.FLARE, team: 1, owner: 2, x: 0, z: 0, radius: 3, ticksLeft: 60, durationTicks: 60 };
+    const event = { actor: zone.owner, value: zone.kind, value2: zone.id };
+    tactical.gadget(event, []);
+    tactical.gadget({ ...event, actor: 3 }, [zone]);
+    tactical.gadget({ ...event, actor: 3 }, [{ ...zone, owner: 3 }]);
+    tactical.gadget({ ...event, value: 3 }, [zone]);
+    expect(playWorld).not.toHaveBeenCalled();
+    tactical.gadget(event, [zone]);
+    tactical.gadget({ ...event, value: GADGET_KIND.SMOKE }, [{ ...zone, kind: GADGET_KIND.SMOKE, x: 7 }]);
+    const options = expect.objectContaining({ priority: true, maxDistM: 28 });
+    expect(playWorld).toHaveBeenNthCalledWith(1, 'deploy_flare', 0, 0, options);
+    expect(playWorld).toHaveBeenNthCalledWith(2, 'deploy_smoke', 7, 0, options);
+  });
+
+  it('warns only for a visible hostile cast, relative to the listener team', () => {
+    const playWorld = vi.fn(() => true);
+    const rival = { team: 1, x: -3, z: 2, ko: false };
+    const tactical = new TacticalAudio({ playWorld, stopTactical() {} }, (id) => id === 5 ? rival : undefined, tuning);
+    for (const move of ['wz_nova', 'wz_meteor', 'zzz_sw_judgement']) {
+      expect(tactical.warn(5, move, 1)).toBe(false);
+      expect(tactical.warn(9, move, 2)).toBe(false);
+      expect(tactical.warn(5, move, 2)).toBe(true);
+    }
+    expect(tactical.warn(5, 'drink_tonic', 2)).toBe(false);
+    expect(tactical.warn(5, 'staff_1', 2)).toBe(false);
+    expect(playWorld).toHaveBeenCalledTimes(3);
+    expect(playWorld).toHaveBeenCalledWith('control_warn', -3, 2, expect.objectContaining({ priority: true }));
   });
 });

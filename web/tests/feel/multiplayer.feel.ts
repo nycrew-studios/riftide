@@ -115,7 +115,9 @@ async function walkTo(p: Peer, target: number, reach: number, ms = 30_000): Prom
       return aim || 1e-9; // truthy for until()
     }
     const [mx, mz] = d < 2.5 ? [dx / d, dz / d] : steer(v.hero, t);
-    await script(p, { moveX: mx, moveZ: mz, aimYaw: aim });
+    // A slow renderer can skip the whole approach between samples. Ease the rescuer to a stop.
+    const speed = p.name === 'bravo' ? Math.min(1, d / 6) : 1;
+    await script(p, { moveX: mx * speed, moveZ: mz * speed, aimYaw: aim });
     return false;
   }, () => trail.filter((_, k) => k % 10 === 0).join('\n'));
 }
@@ -272,7 +274,9 @@ test.describe('multiplayer feel harness', () => {
       // Clip changes are left out: their cause is the latest event on the actor, so the reviver stopping to walk
       // reads as caused by REVIVE. A retried revive repeats the pair, so compare the set of presented kinds.
       const startKinds = [...new Set(presented.get(n)!.filter((e) => e.cause!.type === 'REVIVE' && e.kind !== 'anim').map((e) => `${e.kind}:${e.id}`))].sort();
-      expect(startKinds, n).toEqual(['sound:tear_channel', 'vfx:revive_ring', 'vfx:shockwave_ring']);
+      expect(startKinds, n).toEqual(['sound:rescue_start', 'vfx:revive_ring', 'vfx:shockwave_ring']);
+      const outcomes = presented.get(n)!.filter((e) => e.cause!.type === 'REVIVED' && e.kind === 'sound');
+      expect(outcomes.map((e) => e.id), n).toEqual(['rescue_gasp']);
       // Online, the ledger confirms an event before the client presents it: today 10-25 ticks after its sim tick.
       for (const e of presented.get(n)!.filter((x) => x.kind === 'banner' || x.kind === 'float')) {
         expect(e.tick - e.cause!.tick, `${n} ${e.id}`).toBeLessThan(90);

@@ -26,13 +26,15 @@ flowchart LR
     Loss --> Sanctuary
 ```
 
+* **Screens around the loop:** The hub's Dive tab runs **Party → Map → Dive** ([SPEC-0015](specs/0015-hub-shell-and-dive-flow.md)). The deploy veil and the first-raid brief cover the load before the raid ([SPEC-0014](specs/0014-deploy-veil-and-raid-brief.md)). **Return to Sanctuary** after the settlement lands on the Party kit check, so the player sees what came back before the next dive.
+
 ---
 
 ## 3. Hero Roster & Fixed MOBA Combat Kits
 
 ### 3.1 Account & Hero Roster Model (`1 Class = 1 Hero`)
 * **Single Raider Identity:** Players have one account Callsign—no creating, naming, or deleting multiple alt character slots.
-* **Instant Hero Switching:** All launch classes (**Swordmaster**, **Ranger**, **Mage**) live in a 1-click Hero Switcher inside the Sanctuary. Future classes (*Assassin*, *Spearman*, etc.) plug straight into this roster.
+* **Instant Hero Switching:** All launch classes (**Swordmaster**, **Ranger**, **Mage**) live in a 1-click Hero Switcher inside the Sanctuary: the Dive tab's Party step and the **Class** screen, which also shows Class Mastery and each hero's skin picker ([SPEC-0015](specs/0015-hub-shell-and-dive-flow.md), [SPEC-0016](specs/0016-list-and-ledger-screens.md)). Future classes (*Assassin*, *Spearman*, etc.) plug straight into this roster.
 * **Shared vs. Per-Class State:**
   * **Account-Shared:** Vault (Stash), Gold, Sanctuary Hideout station levels, Player Market listings, Seasonal Faction Quests, Friends, and unlocked Cosmetic Skins.
   * **Per-Class ("Mannequin" Persistence):** Currently equipped worn loadout + Tactical Belt, Class Mastery Level (`1 → 20`) & XP, and active `skinId`. Switching from Swordmaster to Mage swaps your active 3D hero cleanly while depositing carried backpack loot into the Shared Vault (preventing off-class mule hoarding).
@@ -61,6 +63,7 @@ flowchart LR
 ### 3.4 Per-Class Passive & Stat Skill Trees *(Planned Concept)*
 * **Passives & Stats Only (Zero Active Kit Swaps):** While every class's `LMB / RMB / Shift / Q / E / R` active abilities remain 100% fixed from Level 1, each class (**Swordmaster**, **Ranger**, **Mage**) is planned to have a compact **Passive & Stat Skill Tree** expressing sub-archetype preferences (e.g., bruised frontline poise vs. stamina sustain on Swordmaster; quiver tempo vs. dodge recovery on Ranger; mana weave vs. hazard burn on Mage).
 * **Bounded Point Budget & Fair PvP Ceilings:** Skill points accrue across Class Mastery (`Level 1 → 20`) up to a strict cap, with free respecs inside the Sanctuary Hideout. Nodes strictly grant deterministic passives and bounded stat increments (e.g., `+Max HP`, `+Stamina Regen`, `+Mana Regen`, `-Cooldown Haste %`, conditional passive procs on hit/dodge) capped within the same compressed PvP budget as gear perks—**never** uncapped `+Move Speed` or unseen active skill replacements so Level 1 raiders always compete on skill.
+* **Not Shown Until Built:** No hub or raid screen shows or mentions a passive or skill tree until the trees exist (Pablo, 2026-12-11; [SPEC-0016](specs/0016-list-and-ledger-screens.md) §3.3).
 
 ---
 
@@ -73,7 +76,7 @@ Character body geometry stays locked to the class silhouette + cosmetic `skinId`
 |---|---:|---|---|
 | **Primary Weapon** | `1` | **Class-Unique** | 2H Greatswords (*Swordmaster*), Bows (*Ranger*), Staves (*Mage*). Swaps live in 3D (`handslot.r` / `handslot.l`). |
 | **Armor** | `4` | **Universal (All Classes)** | `Helmet`, `Chest-piece`, `Gloves`, `Boots`. Unified base mitigation per tier; differentiated by randomized Perks. |
-| **Tactical Belt** | `4` | **Universal (All Classes)** | Quick-use consumables & MOBA gadgets unlocked from **Level 1**: Healing Potions (**heal over time**: a short drink while walk-slowed, then `300 HP` over `5s`; [SPEC-0002](specs/0002-heal-over-time-consumables.md)), Stamina/Haste Stims, **Vision Flares** (reveal Fog of War), **Smoke Vials** (break LOS for revives/extracts). |
+| **Tactical Belt** | `4` | **Universal (All Classes)** | Quick-use consumables & MOBA gadgets unlocked from **Level 1**: Healing Potions (**heal over time**: a short drink while walk-slowed, then `300 HP` over `5s`; [SPEC-0002](specs/0002-heal-over-time-consumables.md); a heal is refused at full HP, and a heal pressed while a drink runs is dropped at once, not queued, so the potion is kept; [SPEC-0017](specs/0017-action-bar-and-pinned-refusals.md)), Stamina/Haste Stims, **Vision Flares** (reveal Fog of War), **Smoke Vials** (break LOS for revives/extracts). |
 | **Backpack** | Grid/Slots | **Universal** | Holds looted gear, valuables, consumables, and spare weapons. |
 | **Safe Pocket** | `1 → 3` | **Universal (No Gear)** | Upgraded via Sanctuary Hideout. Retains quest items, keys, valuables, and consumables on death, **but items saved via Safe Pocket on death lose their `Extracted` tag** (cannot be listed on the Player Market or turned in for extract-required quests). **Weapons and Armor cannot enter the Safe Pocket.** |
 
@@ -196,7 +199,7 @@ Rather than fracturing queues into separate Seasonal/Eternal servers or forcing 
 * **Strict No-P2W Pledge:** Riftide never sells Gold, combat gear, extra Safe Pocket slots, or power consumables.
 * **Revenue Pillars:**
   1. **Seasonal Packs / Battle Pass (`~$10` per Rift Cycle):** Themed Hero Skins, Weapon Skins, Extraction Tear VFX, Emotes, Titles, and Sanctuary courtyard themes earned through play.
-  2. **Cosmetic Shop:** Curated Hero Skins (`skinId`), Weapon Skins, and VFX packs. **Class Lv 20 Mastery Skins** and **Seasonal Prestige Skins** remain strictly earnable in-game only.
+  2. **Cosmetic Shop (the hub's Store):** Curated Hero Skins (`skinId`), Weapon Skins, and VFX packs. **Class Lv 20 Mastery Skins** and **Seasonal Prestige Skins** remain strictly earnable in-game only. **Skins are never bought with Gold.** Starter skins are owned from the start. A skin is bought in the Store and equipped per hero on the Class screen. Store prices and the payment path are not decided yet ([SPEC-0016](specs/0016-list-and-ledger-screens.md) §3.4).
   3. **One-Time Verified Raider Pass (`~$10–$15`, optional F2P upgrade / Steam Verified path):** Unlocks High-Risk Maps, Player Market listings, and Seasonal Ranked (bundled with the current Season Pack), serving simultaneously as a clean monetization ramp and an anti-cheat/anti-RMT barrier while keeping Frontier maps free-to-try on Web and Steam.
 
 ### 8.3 Competitive Integrity & Anti-Cheat Architecture
@@ -222,6 +225,7 @@ Locked baseline per [asset_pipeline/style_bible.md](../asset_pipeline/style_bibl
 * **Built-In Flexibility Contract (Easy Future Tone/Style Shifts):**
   * **Hot-Swappable Palettes & Shader Profiles:** Colors, lighting contrast, shadow tinting, and material families live in JSON configs (`palette_*.json`, `material_families_*.json`, `profiles_v2.json`) rather than baked textures.
   * **Zero-Drift Drop-In GLB Replacement:** Every tile, prop, hero, and socket-baked weapon obeys strict dimension/pivot contracts verified by `python3 -m asset_pipeline verify-measurements`—meaning art passes, new biomes, or tonal pivots drop in with **zero `combat_core` collision drift or gameplay rewrites**.
+* **UI Kit (Riftcut):** Hub and raid UI use one kit: shared type tokens, and the §4.2 rarity colours on every item tile ([SPEC-0011](specs/0011-ui-tokens-and-rarity-language.md), [SPEC-0012](specs/0012-item-slot-component.md)). **The centre of the raid screen stays clear:** in-progress actions show in one action bar above the kit bar, and a refusal is pinned beside the control that was used ([SPEC-0013](specs/0013-kit-bar-and-tactical-belt.md), [SPEC-0017](specs/0017-action-bar-and-pinned-refusals.md), [SPEC-0018](specs/0018-raid-loot-side-panels-and-raid-density.md)).
 
 ---
 

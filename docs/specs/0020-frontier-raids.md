@@ -29,6 +29,8 @@ Select a destination in Dive. Local raids and online queues use the same map.
 Raiders can take an outer route for supplies or enter the central vault to fight the Keeper.
 The existing rules control death, extraction, interruptions and timeout.
 
+The markets use colored cloth and lanterns. The bridge uses snow, suspension chains and beacon towers. The foundry uses rail lines, cooling pipes and furnace light. All scenery follows the existing collision map.
+
 ## 4. Rules and tunables
 
 No new simulation rules or events. Map Studio compiles each source in `web/maps`.
@@ -60,6 +62,8 @@ No new simulation rules or events. Map Studio compiles each source in `web/maps`
 
 5. **AC-5** — Verify the routes in `web/tests/map.spec.ts`. Check both market approaches, the single bridge and the machine hall entrances.
 
+6. **AC-6** — In `web/tests/frontier.visual.ts`, capture the starting room, a landmark and the overview on each map. Check for shader errors. Check that the raid camera uses at most 60 draw calls and fewer than 400,000 triangles at each landmark.
+
 ## 7. Test plan
 
 Use the combined impact plan for maps, rendering, catalog, network configuration and gateway.
@@ -74,6 +78,8 @@ Use the combined impact plan for maps, rendering, catalog, network configuration
 No blocking questions. Retain current progression, combat and extraction rules.
 
 ## 9. Changelog
+
+- 2026-12-12 — Add distinct surface, lighting and landmark checks. Retain the approved routes.
 
 - 2026-12-12 — Replace the shared grid with three distinct layouts.
 - 2026-12-12 — Define three Frontier destinations.

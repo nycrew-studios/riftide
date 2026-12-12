@@ -1,3 +1,4 @@
+import accents from './palette_frontier.json';
 import { frontierKind } from './frontierTerrain';
 import type { ArtThemeConfig } from './artTheme';
 import type { CompiledVisualManifest } from './mapTypes';

@@ -17,13 +17,13 @@ using namespace detail;
 
 namespace {
 
-const char *const kRaidOpNames[RAID_OP_COUNT] = {"take", "drop", "equip", "unequip", "tear", "revive", "revive_stop", "open", "close", "interact", "split", "merge", "give_up", "sort", "use_utility"};
+const char *const kRaidOpNames[RAID_OP_COUNT] = {"take", "drop", "equip", "unequip", "tear", "revive", "revive_stop", "open", "close", "interact", "split", "merge", "give_up", "sort", "use_utility", "execute"};
 const char *const kRaidPlaceNames[PLACE_COUNT] = {"chest", "pile", "bag", "worn", "body"};
 constexpr int kRaidPlaceSize[PLACE_COUNT] = {kMaxChests, kMaxPiles, kMaxBagSlots, kWornSlots, kMaxBodies};
 const char *const kWornSlotNames[kWornSlots] = {"weapon", "head", "body", "hands", "feet", "utility_1", "utility_2", "utility_3", "utility_4"};
 const char *const kRaidOutcomeNames[] = {"running", "extracted", "died", "timed_out"};
 const char *const kSeamPhaseNames[] = {"dormant", "open", "shut", "charging"};
-const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot"};
+const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot", "squadmate"};
 const char *const kChannelEndNames[] = {"done", "hit", "moved", "command", "reach", "ko"};
 
 } // namespace
@@ -109,7 +109,7 @@ const char *seam_phase_name(int phase) {
 }
 
 const char *item_refusal_name(int refusal) {
-	return (refusal >= REFUSE_REACH && refusal <= REFUSE_SAFE_SLOT) ? kItemRefusalNames[refusal] : "";
+	return (refusal >= REFUSE_REACH && refusal <= REFUSE_SQUADMATE) ? kItemRefusalNames[refusal] : "";
 }
 
 const char *channel_end_name(int end) {
@@ -208,7 +208,7 @@ bool World::push_raid_action(uint64_t tick, int actor, const RaidAction &a) {
 		if (a.seam < 0 || a.seam >= kSeams) {
 			return false;
 		}
-	} else if (a.op == RAID_REVIVE) {
+	} else if (a.op == RAID_REVIVE || a.op == RAID_EXECUTE) {
 		if (a.index < 0 || a.index >= kMaxActors) {
 			return false; // #836: the down actor
 		}

@@ -15,6 +15,27 @@ export const REVIVE_KNEEL_IN = 'Revive_Kneel_In';
 export const REVIVE_LOOP = 'Revive_Loop';
 export const REVIVE_KNEEL_OUT = 'Revive_Kneel_Out';
 export const GET_UP = 'Get_Up';
+/**
+ * How far one Down_Crawl cycle carries the body, in metres: the planted forearm's 60 cm drag
+ * (asset_pipeline/cascadeur/poses.py CRAWL_STRIDE_CM). The clip's own speed is this over the clip's length from the
+ * GLB, so the playback rate follows the asset, not a copied speed.
+ */
+export const DOWN_CRAWL_STRIDE_M = 0.6;
+/** Bounds on the crawl's playback rate: a near-stop does not freeze the cycle, a lag spike does not blur it. */
+export const CRAWL_TIME_SCALE_MIN = 0.3;
+export const CRAWL_TIME_SCALE_MAX = 2.5;
+
+/**
+ * SPEC-0001 AC-3: the Down_Crawl time scale for a crawl at `speedMps` (measured from the body's ground motion): the
+ * speed over the clip's own speed (DOWN_CRAWL_STRIDE_M a cycle of `clipSeconds`), clamped. At the sim's
+ * down.crawl_speed_mps (0.45) and the shipped 1.333 s cycle this is 1x.
+ */
+export function crawlTimeScale(speedMps: number, clipSeconds: number): number {
+  if (!(clipSeconds > 0) || !Number.isFinite(speedMps)) return 1;
+  const clipMps = DOWN_CRAWL_STRIDE_M / clipSeconds;
+  return Math.min(CRAWL_TIME_SCALE_MAX, Math.max(CRAWL_TIME_SCALE_MIN, Math.max(0, speedMps) / clipMps));
+}
+
 /** The tonic drink (SPEC-0002), a one-shot locked to the move's frames. */
 export const DRINK_CLIP = 'Drink';
 

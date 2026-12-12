@@ -122,6 +122,7 @@ CC_EXPORT const char *cc_scn_down_json(int actor) {
 					{"pool", d.pool},
 					{"reviverSlot", d.reviver},
 					{"revivingSlot", d.reviving},
+					{"executingSlot", d.executing},
 					{"channelTicks", d.channel_ticks},
 					{"downer", d.downer},
 					{"downTick", d.down_tick},
@@ -131,7 +132,9 @@ CC_EXPORT const char *cc_scn_down_json(int actor) {
 									{"crawlSpeedMps", dd.crawl_speed_mps},
 									{"reviveTicks", dd.revive_ticks},
 									{"reviveReachM", dd.revive_reach_m},
-									{"reviveHpPermille", dd.revive_hp_permille}}},
+									{"reviveHpPermille", dd.revive_hp_permille},
+									{"executeTicks", dd.execute_ticks},
+									{"crawlBleedPermille", dd.crawl_bleed_permille}}},
 			};
 		}
 	}

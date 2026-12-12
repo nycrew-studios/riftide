@@ -3,12 +3,13 @@
 // (docs/specs/0001-downed-and-revive-feel.md) add their own cases here as one-liners over Scenario.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Scenario, TICKS_PER_SECOND, yawTo } from './scenario';
-import { CMD } from '../../src/sim/types';
+import { CMD, EV, RAID_OP } from '../../src/sim/types';
 
 // combat/downed.h ReviveEnd and DownOut, as EV revive_end's and down_out's detail.
 const REVIVE_END = { done: 0, released: 1, hit: 2, moved: 3, command: 4, reach: 5, down: 6, gone: 7 } as const;
 const DOWN_OUT = { finished: 0, bled_out: 1, squad_out: 2, raid: 3, gave_up: 4 } as const;
 const HIT_DOWNED = 4; // combat/events.h HitDetail
+const REFUSE_SQUADMATE = 19; // combat/events.h ItemRefusal (SPEC-0001 AC-7)
 
 interface Squad {
   s: Scenario;
@@ -146,5 +147,93 @@ describe('feel harness · downed (current rules)', () => {
     expect(drains.length).toBeGreaterThan(0);
     expect(drains.every((h) => h.detail === HIT_DOWNED)).toBe(true);
     expect(s.first('ko', { actor: a })).toMatchObject({ tick: out!.tick, other: r });
+  });
+});
+
+// SPEC-0001 AC-7: holding F on a downed rival finishes it after down.execute_ticks, credited to its downer; every
+// interrupt leaves it down. The executor `x` is a second rival (team 2) 1.5 m east of `a`; `r` downed `a`.
+describe('feel harness · SPEC-0001 AC-7 execute finisher', () => {
+  let q: Squad & { x: number };
+  beforeEach(async () => {
+    const d = await downedSquad();
+    const v = d.s.actor(d.a);
+    d.s.place(d.b, v.x + 20, v.z + 20); // the squadmate stays out of it
+    const x = d.s.spawn('player', { team: 2, at: [v.x + 1.5, v.z] });
+    q = { ...d, x };
+  });
+
+  it('a full channel: down_out finished on start + execute_ticks - 1, credited to the downer, then KO', () => {
+    const { s, a, r, x } = q;
+    const ticks = s.down(a).rules!.executeTicks;
+    expect(ticks).toBe(90); // balance.json down.execute_ticks: 1.5 s
+    const start = s.execute(x, a).waitFor('execute', { actor: x });
+    expect(start).toMatchObject({ other: a, value: ticks });
+    expect(start.ev).toBe(EV.EXECUTE); // forwarded to the client
+    const out = s.waitFor('down_out', { actor: a }, ticks + 5);
+    expect(out).toMatchObject({ tick: start.tick + ticks - 1, detail: DOWN_OUT.finished, other: r });
+    expect(s.first('execute_end', { actor: x })).toMatchObject({ tick: out.tick, detail: REVIVE_END.done, other: a });
+    expect(s.first('ko', { actor: a })).toMatchObject({ tick: out.tick, other: r });
+  });
+
+  it('a squadmate is never executed (refused squadmate)', () => {
+    const { s, a, b } = q;
+    s.place(b, s.actor(a).x - 1.5, s.actor(a).z).execute(b, a).step(1);
+    expect(s.first('item_refused', { actor: b })).toMatchObject({ value: RAID_OP.EXECUTE, detail: REFUSE_SQUADMATE });
+    expect(s.first('execute', { actor: b })).toBeUndefined();
+  });
+
+  const cuts: Array<[keyof typeof REVIVE_END, (q: Squad & { x: number }) => void]> = [
+    ['moved', ({ s, x }) => s.hold(x, { move: [1, 0] })],
+    ['released', ({ s, x }) => s.reviveStop(x)],
+    ['reach', ({ s, a, x }) => s.place(x, s.actor(a).x + 3, s.actor(a).z)],
+    ['command', ({ s, x }) => s.press(x, CMD.LIGHT)],
+    [
+      'hit',
+      ({ s, b, x }) => {
+        // the squadmate swings at the executor from the east
+        const v = s.actor(x);
+        s.place(b, v.x + 1.5, v.z).hold(b, { aim: yawTo({ x: v.x + 1.5, z: v.z }, v) });
+        for (let i = 0; i < 4 && !s.first('execute_end', { actor: x }); i++) s.press(b, CMD.LIGHT).step(20);
+        s.hold(b, null).place(b, v.x + 20, v.z + 20);
+      },
+    ],
+  ];
+
+  for (const [why, cut] of cuts) {
+    it(`execute interrupt: ${why} ends it with execute_end ${why}, the rival still down`, () => {
+      const { s, a, x } = q;
+      s.execute(x, a).waitFor('execute', { actor: x });
+      s.step(10);
+      cut(q);
+      const end = s.first('execute_end', { actor: x }) ?? s.waitFor('execute_end', { actor: x }, 120);
+      expect(end.detail, s.describe(end.tick - 30, ['execute', 'execute_end', 'hit']).join('\n')).toBe(REVIVE_END[why]);
+      expect(s.first('down_out', { actor: a })).toBeUndefined();
+      expect(s.isDown(a)).toBe(true);
+    });
+  }
+});
+
+// SPEC-0001 AC-8: crawling bleeds down.crawl_bleed_permille of hp a tick; lying still bleeds hp.
+describe('feel harness · SPEC-0001 AC-8 crawl bleed', () => {
+  it('two downed players with equal pools, one crawling: after 600 ticks the crawler lost permille / 1000 more', async () => {
+    const s = await Scenario.create();
+    const a = s.hero;
+    const h = s.actor(a);
+    const c = s.spawn('player', { team: 1, at: [h.x + 8, h.z] });
+    const r = s.spawn('player', { team: 2, at: [h.x - 8, h.z] });
+    s.knockDown(a, r);
+    s.place(r, h.x - 30, h.z);
+    s.knockDown(c, r);
+    s.place(r, h.x - 30, h.z);
+    s.step(90); // both lie (the fall is over)
+    const rules = s.down(a).rules!;
+    expect(rules.crawlBleedPermille).toBe(1500); // balance.json down.crawl_bleed_permille
+    const a0 = s.down(a).pool!;
+    const c0 = s.down(c).pool!;
+    s.hold(a, { move: [1, 0] }).step(600);
+    const crawled = a0 - s.down(a).pool!;
+    const still = c0 - s.down(c).pool!;
+    expect(still).toBe(600 * rules.hp);
+    expect(crawled * 1000).toBe(still * rules.crawlBleedPermille);
   });
 });

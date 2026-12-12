@@ -94,6 +94,7 @@ export class DeployVeil {
   private readonly opts: DeployVeilOptions;
   private readonly nowFn: () => number;
   private readonly artEl: HTMLImageElement;
+  private readonly panorama = el('div', 'hud-veil__panorama');
   private readonly bannerEl: HTMLElement;
   private readonly titleEl: HTMLElement;
   private readonly leadEl: HTMLElement;
@@ -132,8 +133,11 @@ export class DeployVeil {
     this.artEl = el('img', 'hud-veil__art');
     this.artEl.alt = '';
     this.artEl.draggable = false;
+    this.artEl.hidden = true;
     const scrim = el('div', 'hud-veil__scrim');
     const inner = el('div', 'hud-veil__inner');
+    const scene = el('header', 'hud-veil__scene');
+    this.panorama.hidden = true;
 
     this.bannerEl = el('div', 'rc-banner rc-banner--teal hud-veil__banner');
     this.titleEl = el('h1', 'rc-banner__title');
@@ -190,7 +194,8 @@ export class DeployVeil {
     this.dropBtn.append(el('span', 'rc-key', 'Space'), this.dropLabel, this.chipEl);
     this.dropBtn.addEventListener('click', () => this.drop());
 
-    inner.append(this.bannerEl, this.ordersEl, this.dropBtn);
+    scene.append(this.panorama, this.bannerEl);
+    inner.append(scene, this.ordersEl, this.dropBtn);
     this.element.append(this.artEl, scrim, inner);
 
     this.brief = new BriefCard({
@@ -341,6 +346,7 @@ export class DeployVeil {
     this.model = new DeployModel({ mode, firstRaid: this.isFirstRaid(), startMs: now });
     this.holdNow = mode === 'local';
     this.lastCountKind = '';
+    if (this.panorama.hidden) this.lastArt = ''; // Retry a missing image on the next dive.
     this.shown = false; // shown by the first render, so the veil never flashes the last raid's map
     this.briefModel.hide();
     this.element.hidden = true;
@@ -375,13 +381,38 @@ export class DeployVeil {
     this.brief.render(this.briefModel.state, landing);
   }
 
+  /** The background stays behind the scrim. Show the same map in the framed header. */
+  private setMapArt(url: string): void {
+    if (url === this.lastArt) return;
+    this.lastArt = url;
+    this.artEl.hidden = true;
+    this.artEl.removeAttribute('src');
+    this.panorama.replaceChildren();
+    this.panorama.hidden = !url;
+    if (!url) return;
+
+    // A new image cannot display the previous floor while its replacement decodes.
+    const view = el('img', 'hud-veil__view');
+    view.alt = '';
+    view.draggable = false;
+    view.hidden = true;
+    view.onload = () => {
+      if (view.parentElement !== this.panorama) return;
+      view.hidden = false;
+      this.artEl.src = url;
+      this.artEl.hidden = false;
+    };
+    view.onerror = () => {
+      if (view.parentElement === this.panorama) this.panorama.hidden = true;
+    };
+    this.panorama.append(view);
+    view.src = url;
+  }
+
   private renderVeil(f: DeployFrame, s: DeployHudState): void {
-    if (!this.shown) this.show();
+    this.setMapArt(s.mapArt ?? '');
     setText(this.titleEl, s.mapName);
-    if (s.mapArt && s.mapArt !== this.lastArt) {
-      this.lastArt = s.mapArt;
-      this.artEl.src = s.mapArt;
-    }
+    if (!this.shown) this.show();
     const allies = s.players.length > 0 ? allyNames(s.players, s.heroId, s.heroTeam) : [...(s.lobbySquad ?? [])];
     const lead = [squadLine(allies), s.players.length > 0 ? `${s.players.length} raiders` : null, s.storm || null].filter(Boolean).join(' · ');
     setText(this.leadEl, `${lead} · `);

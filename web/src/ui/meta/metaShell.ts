@@ -185,7 +185,19 @@ export class MetaHubShell {
     this.settingsView = new SettingsTabView(backend, { onTestAudio: cb.onTestAudio }, ledgerHost);
 
     this.pages = {
-      dive: { element: this.diveView.element, render: (snap) => this.diveView.render(snap, this.flow), setActive: (on) => this.diveView.setActive(on) },
+      dive: {
+        element: this.diveView.element,
+        render: (snap) => {
+          const root = this.diveView.element;
+          const frame = root.firstElementChild;
+          this.diveView.render(snap, this.flow);
+          // A rebuilt list starts at the first card. Keep the chosen destination in sight.
+          if (this.flow.step === 'map' && !this.flow.sub && frame !== root.firstElementChild) {
+            root.querySelector('.hub-map[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
+        },
+        setActive: (on) => this.diveView.setActive(on),
+      },
       inventory: this.inventoryView,
       class: this.classView,
       sanctuary: this.sanctuaryView,

@@ -1,33 +1,32 @@
+import { partitionCover } from './frontierTerrain';
+import { createGroveGeometry } from './frontierGrove';
+import { createLandmarkGeometry } from './frontierLandmarks';
+import { createBrazierFire, createBrazierStandGeometry } from './brazierFire';
+import { createDungeonFloor, projectObsidianWall } from './dungeonFloor';
 import * as THREE from 'three';
 import type { SeamInfo } from '../sim/types';
 import type { CompiledVisualManifest } from './mapTypes';
 import { type CutawayUniforms } from './cutaway';
 import { applyChiaroscuroShader } from './stylizedShader';
 import { applyDeathsDoorShader } from './deathsDoorShader';
-import {
-  createDeathsDoorFloorTextures,
-  createVaultbreakersFloorTexture,
-  getArtTheme,
-  type ArtThemeConfig,
-} from './artTheme';
+import { getArtTheme, type ArtThemeConfig } from './artTheme';
 import { buildVaultbreakersProps, type VaultbreakersPropsResult } from './vaultbreakersProps';
 import { buildDeathsDoorWorld, type DeathsDoorWorldResult } from './deathsDoorWorld';
 import { buildExteriorTerrainAndGrounding, type ExteriorTerrainResult } from './exteriorTerrain';
-import {
-  attachModularBiomeKit,
-  resolveBiomeKit,
-  type BiomeKitExtraResult,
-} from './biomeKit';
+import { attachModularBiomeKit, type BiomeKitExtraResult } from './biomeKit';
 import { buildCitadel2Polish, type Citadel2PolishResult } from './citadel2Polish';
-import { applyLosShader, type LosOcclusionController } from './losOcclusion';
+import type { LosOcclusionController } from './losOcclusion';
 import { buildInteractables, type ChestVisualState, type LooterRelation } from './interactables';
-import { geometryTriangles, mergeSimpleGeometries } from './mergeGeometry';
-import { createFlagstoneTexture, flatMat } from './palette';
+import { geometryTriangles } from './mergeGeometry';
+import { createBoulderGeometry, createUnitPillarGeometry } from './pillarGeometry';
+import { flatMat } from './palette';
 
 export type { ChestVisualState, LooterRelation };
 
 export interface DungeonBuildResult {
   group: THREE.Group;
+  /** Local footstep material. Worlds without a sampler use the stone recording. */
+  surfaceAt?(x: number, z: number): 'stone' | 'meadow' | 'iron' | 'wood';
   update(
     dt: number,
     elapsed: number,
@@ -39,47 +38,6 @@ export interface DungeonBuildResult {
   getDrawCallCount(): number;
   getTriangleCount(): number;
   dispose(): void;
-}
-
-/**
- * Unit stone pillar geometry (radius = 1.0, height = 1.0, base at y = 0).
- * Octagonal stepped plinth + shaft + stepped capital.
- */
-function createUnitPillarGeometry(): THREE.BufferGeometry {
-  const base = new THREE.CylinderGeometry(1.04, 1.12, 0.14, 8);
-  base.translate(0, 0.07, 0);
-
-  const shaft = new THREE.CylinderGeometry(0.95, 1.0, 0.74, 8);
-  shaft.translate(0, 0.51, 0);
-
-  const cap = new THREE.CylinderGeometry(1.10, 0.98, 0.12, 8);
-  cap.translate(0, 0.94, 0);
-
-  const merged = mergeSimpleGeometries([base, shaft, cap]);
-  base.dispose();
-  shaft.dispose();
-  cap.dispose();
-  return merged;
-}
-
-/**
- * Low-poly iron brazier pedestal + flared octagonal bowl.
- */
-function createBrazierStandGeometry(): THREE.BufferGeometry {
-  const foot = new THREE.CylinderGeometry(0.22, 0.34, 0.16, 6);
-  foot.translate(0, 0.08, 0);
-
-  const stem = new THREE.CylinderGeometry(0.11, 0.16, 0.54, 6);
-  stem.translate(0, 0.43, 0);
-
-  const bowl = new THREE.CylinderGeometry(0.38, 0.20, 0.26, 8);
-  bowl.translate(0, 0.80, 0);
-
-  const merged = mergeSimpleGeometries([foot, stem, bowl]);
-  foot.dispose();
-  stem.dispose();
-  bowl.dispose();
-  return merged;
 }
 
 export function buildDungeon(
@@ -120,22 +78,7 @@ export function buildDungeon(
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
-  // ---------------------------------------------------------------------------
-  // 1. Floor slabs (1 InstancedMesh, hand-painted stone diffuse + bump map)
-  // ---------------------------------------------------------------------------
-  const loadHandPaintedTex = (url: string, isColor: boolean, repeat = 1): THREE.Texture | null => {
-    if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
-    const loader = new THREE.TextureLoader();
-    const tex = loader.load(url);
-    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeat, repeat);
-    tex.anisotropy = 4;
-    textures.push(tex);
-    return tex;
-  };
-
+  // 1. Continuous stone floor and architectural textures.
   const isDeathsDoor = theme.id === 'deaths_door';
   const isVaultbreakers = theme.id === 'vaultbreakers';
   const isChiaroscuro = theme.id === 'chiaroscuro';
@@ -143,214 +86,38 @@ export function buildDungeon(
   const useSculptedKit = isDeathsDoor;
   const losUniforms = los?.uniforms;
 
-  // For Death's Door v2.0, load the Cycles-baked 3D sculpted seamless flagstone PBR texture set
-  // (albedo + tangent-space normal + packed ORM R=AO, G=Roughness). Fallback to canvas in headless Node tests.
-  const ddBakedAlbedo = isDeathsDoor && !isCitadel2 ? loadHandPaintedTex('./textures/dd_floor_albedo.png', true, 1) : null;
-  const ddBakedNormal = isDeathsDoor && !isCitadel2 ? loadHandPaintedTex('./textures/dd_floor_normal.png', false, 1) : null;
-  const ddBakedOrm = isDeathsDoor && !isCitadel2 ? loadHandPaintedTex('./textures/dd_floor_orm.png', false, 1) : null;
-  if (ddBakedAlbedo) ddBakedAlbedo.anisotropy = 8;
-  if (ddBakedNormal) ddBakedNormal.anisotropy = 8;
-  if (ddBakedOrm) {
-    ddBakedOrm.anisotropy = 8;
-    // Share UV0 cleanly for aoMap + roughnessMap
-    ddBakedOrm.channel = 0;
-  }
+  const {
+    floorMesh, surfaceAt, biomeKitCfg, loadHandPaintedTex, fallbackFlagstone,
+    paintedStoneAlbedo, paintedStoneBump, citadel2WallAlbedo, citadel2WallBump,
+  } = createDungeonFloor(manifest, theme, textures, losUniforms);
+  trackGeo(floorMesh.geometry);
+  trackMat(floorMesh.material);
+  group.add(floorMesh);
+  drawCalls += 1;
+  totalTriangles += geometryTriangles(floorMesh.geometry);
 
-  const ddFloorTex = isDeathsDoor && !ddBakedAlbedo && !isCitadel2 ? createDeathsDoorFloorTextures() : null;
-  if (ddFloorTex) {
-    textures.push(ddFloorTex.map, ddFloorTex.bumpMap);
-  }
-
-  const biomeKitCfg = resolveBiomeKit(manifest.biome);
-  const paintedStoneAlbedo = isCitadel2
-    ? loadHandPaintedTex('./textures/citadel2/floor_albedo.png', true, 1.0)
-    : isDeathsDoor
-      ? null
-      : loadHandPaintedTex(
-          isVaultbreakers ? './textures/vb_stone_albedo.png' : biomeKitCfg.textures.floorAlbedo,
-          true,
-          isVaultbreakers ? 1.0 : 0.5
-        );
-  const paintedStoneBump = isCitadel2
-    ? loadHandPaintedTex('./textures/citadel2/floor_bump.png', false, 1.0)
-    : isDeathsDoor
-      ? null
-      : loadHandPaintedTex(
-          isVaultbreakers ? './textures/vb_stone_bump.png' : biomeKitCfg.textures.floorBump,
-          false,
-          isVaultbreakers ? 1.0 : 0.5
-        );
-  const citadel2WallAlbedo = isCitadel2
-    ? loadHandPaintedTex('./textures/citadel2/wall_albedo.png', true, 1.0)
-    : null;
-  const citadel2WallBump = isCitadel2
-    ? loadHandPaintedTex('./textures/citadel2/wall_bump.png', false, 1.0)
-    : null;
-
-  const fallbackFlagstone = isCitadel2
-    ? paintedStoneAlbedo ?? createFlagstoneTexture()
-    : isDeathsDoor
-      ? ddBakedAlbedo ?? ddFloorTex?.map ?? null
-      : paintedStoneAlbedo ??
-        (theme.id === 'vaultbreakers' ? createVaultbreakersFloorTexture() : createFlagstoneTexture());
-  if (
-    fallbackFlagstone &&
-    fallbackFlagstone !== paintedStoneAlbedo &&
-    fallbackFlagstone !== ddBakedAlbedo &&
-    fallbackFlagstone !== ddFloorTex?.map
-  ) {
-    textures.push(fallbackFlagstone);
-  }
-
-  const floorMatOpts: THREE.MeshStandardMaterialParameters = {
-    roughness: isDeathsDoor ? (ddBakedOrm ? 1.0 : 0.88) : isVaultbreakers ? 0.82 : 0.88,
-    metalness: isDeathsDoor ? 0.02 : 0.05,
-    flatShading: !isDeathsDoor && !isVaultbreakers,
-    vertexColors: isDeathsDoor || isVaultbreakers,
-  };
-  if (fallbackFlagstone) floorMatOpts.map = fallbackFlagstone;
-  if (isDeathsDoor && ddBakedNormal) {
-    floorMatOpts.normalMap = ddBakedNormal;
-    floorMatOpts.normalScale = new THREE.Vector2(1.18, 1.18);
-  } else if (isDeathsDoor && ddFloorTex?.bumpMap) {
-    floorMatOpts.bumpMap = ddFloorTex.bumpMap;
-    floorMatOpts.bumpScale = 0.065;
-  } else if (paintedStoneBump) {
-    floorMatOpts.bumpMap = paintedStoneBump;
-    floorMatOpts.bumpScale = isVaultbreakers ? 0.058 : 0.035;
-  }
-  if (isDeathsDoor && ddBakedOrm) {
-    floorMatOpts.roughnessMap = ddBakedOrm;
-    floorMatOpts.aoMap = ddBakedOrm;
-    floorMatOpts.aoMapIntensity = 0.78;
-  }
-  const floorMat = trackMat(
-    isDeathsDoor
-      ? applyDeathsDoorShader(flatMat('#ffffff', floorMatOpts), {
-          family: 'stone_ruin',
-          mossStrength: 0.08,
-          worldPatchStrength: 0.08,
-          baseContactHeight: 0.0,
-          shadowTint: theme.shadowTint,
-          los: losUniforms,
-          losMinAmbient: 0.04,
-          variantTag: 'dd_floor',
-        })
-      : applyChiaroscuroShader(flatMat('#ffffff', floorMatOpts), {
-          celStrength: theme.floorCelStrength,
-          painterlyPatch: isVaultbreakers ? 0.16 : 0.0,
-          shadowTint: theme.shadowTint,
-          los: losUniforms,
-          losMinAmbient: 0.04,
-          variantTag: `floor_${theme.id}`,
-        })
-  );
-
-  if (isDeathsDoor || isVaultbreakers) {
-    // Seamless single-draw-call merged floor with continuous world-space XZ UVs (zero 2m tile seams!)
-    const tileCount = manifest.floorTiles.length;
-    const uvScale = isDeathsDoor ? 1 / 7.2 : 1 / 7.6;
-    const positions = new Float32Array(tileCount * 6 * 3);
-    const normals = new Float32Array(tileCount * 6 * 3);
-    const uvs = new Float32Array(tileCount * 6 * 2);
-    const colors = new Float32Array(tileCount * 6 * 3);
-
-    for (let i = 0; i < tileCount; i++) {
-      const tile = manifest.floorTiles[i];
-      const x0 = tile.x - tile.w * 0.5;
-      const x1 = tile.x + tile.w * 0.5;
-      const z0 = tile.z - tile.d * 0.5;
-      const z1 = tile.z + tile.d * 0.5;
-      const tint = theme.roomFloors[tile.role] ?? theme.roomFloors.fight;
-      color.set(tint.base);
-      if (isVaultbreakers && paintedStoneAlbedo) {
-        color.lerp(new THREE.Color('#ffffff'), 0.42);
-      }
-
-      // Two CCW upward-facing triangles: (x0,z0)-(x0,z1)-(x1,z1) and (x0,z0)-(x1,z1)-(x1,z0)
-      const verts: [number, number][] = [
-        [x0, z0],
-        [x0, z1],
-        [x1, z1],
-        [x0, z0],
-        [x1, z1],
-        [x1, z0],
-      ];
-      for (let v = 0; v < 6; v++) {
-        const vx = verts[v][0];
-        const vz = verts[v][1];
-        const pIdx = (i * 6 + v) * 3;
-        const uIdx = (i * 6 + v) * 2;
-        positions[pIdx] = vx;
-        positions[pIdx + 1] = 0.0;
-        positions[pIdx + 2] = vz;
-        normals[pIdx] = 0;
-        normals[pIdx + 1] = 1;
-        normals[pIdx + 2] = 0;
-        uvs[uIdx] = vx * uvScale;
-        uvs[uIdx + 1] = vz * uvScale;
-        colors[pIdx] = color.r;
-        colors[pIdx + 1] = color.g;
-        colors[pIdx + 2] = color.b;
-      }
-    }
-
-    const mergedFloorGeo = trackGeo(new THREE.BufferGeometry());
-    mergedFloorGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    mergedFloorGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-    mergedFloorGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    mergedFloorGeo.setAttribute('uv1', new THREE.BufferAttribute(uvs, 2));
-    mergedFloorGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-    const ddFloorMesh = new THREE.Mesh(mergedFloorGeo, floorMat);
-    ddFloorMesh.name = 'dungeon_floors_organic';
-    ddFloorMesh.receiveShadow = true;
-    group.add(ddFloorMesh);
-    drawCalls += 1;
-    totalTriangles += tileCount * 2;
-  } else {
-    const floorGeo = trackGeo(new THREE.BoxGeometry(manifest.tileSize, 0.16, manifest.tileSize));
-    const floorMesh = new THREE.InstancedMesh(floorGeo, floorMat, manifest.floorTiles.length);
-    floorMesh.receiveShadow = true;
-
-    for (let i = 0; i < manifest.floorTiles.length; i++) {
-      const tile = manifest.floorTiles[i];
-      dummy.position.set(tile.x, -0.08, tile.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(tile.w / manifest.tileSize, 1, tile.d / manifest.tileSize);
-      dummy.updateMatrix();
-      floorMesh.setMatrixAt(i, dummy.matrix);
-
-      const tint = theme.roomFloors[tile.role] ?? theme.roomFloors.fight;
-      const checker = (Math.round(tile.x / manifest.tileSize) + Math.round(tile.z / manifest.tileSize)) & 1;
-      // Keep subtle per-room tint without noisy checker contrast when hand-painted stone albedo is active
-      color.set(paintedStoneAlbedo ? tint.base : checker ? tint.alt : tint.base);
-      if (paintedStoneAlbedo) {
-        color.lerp(new THREE.Color('#ffffff'), theme.id === 'vaultbreakers' ? 0.56 : 0.48);
-      }
-      floorMesh.setColorAt(i, color);
-    }
-    registerInstanced(floorMesh, 'dungeon_floors');
-  }
-
-  // ---------------------------------------------------------------------------
   // 2 & 3. Beveled half-height walls + dark stone top-caps (2 InstancedMeshes)
   //        Exact 0.000m bounding-box match to combat_core WallSegment capsules!
-  // ---------------------------------------------------------------------------
   const wallGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
   const wallMatOpts: THREE.MeshStandardMaterialParameters = {
     roughness: isDeathsDoor ? 0.88 : theme.id === 'vaultbreakers' ? 0.80 : 0.86,
     metalness: isDeathsDoor ? 0.02 : 0.08,
     flatShading: !isDeathsDoor && theme.id !== 'vaultbreakers',
   };
-  if (citadel2WallAlbedo) {
+  const ashlar = isChiaroscuro && !isCitadel2 && !!paintedStoneAlbedo;
+  if (ashlar) {
+    wallMatOpts.map = loadHandPaintedTex(biomeKitCfg.textures.wallAlbedo, true);
+  } else if (citadel2WallAlbedo) {
     wallMatOpts.map = citadel2WallAlbedo;
   } else if (isDeathsDoor && fallbackFlagstone) {
     wallMatOpts.map = fallbackFlagstone;
   } else if (paintedStoneAlbedo) {
     wallMatOpts.map = paintedStoneAlbedo;
   }
-  if (citadel2WallBump) {
+  if (ashlar) {
+    wallMatOpts.bumpMap = loadHandPaintedTex(biomeKitCfg.textures.wallBump, false);
+    wallMatOpts.bumpScale = 0.055;
+  } else if (citadel2WallBump) {
     wallMatOpts.bumpMap = citadel2WallBump;
     wallMatOpts.bumpScale = 0.068;
   } else if (paintedStoneBump) {
@@ -386,6 +153,7 @@ export function buildDungeon(
           }
         )
   );
+  if (ashlar) projectObsidianWall(wallMat);
   const wallCapMat = trackMat(
     isDeathsDoor
       ? applyDeathsDoorShader(
@@ -460,14 +228,13 @@ export function buildDungeon(
     registerInstanced(wallCapMesh, 'dungeon_wall_caps');
   }
 
-  // ---------------------------------------------------------------------------
   // 4 & 5. Sculpted Hades stone pillars + recessed carved bronze rune collars
   //        (2 InstancedMeshes with cutaway, hand-inked stone UVs & Blender GLB swap)
-  // ---------------------------------------------------------------------------
-  const pillarCount = manifest.pillars.length;
+  const { columns, boulders, grove, bells, iron } = partitionCover(manifest, isChiaroscuro);
+  const pillarCount = columns.length;
   let pillarMeshRef: THREE.InstancedMesh | null = null;
   let runeMeshRef: THREE.InstancedMesh | null = null;
-  if (pillarCount > 0) {
+  if (manifest.pillars.length > 0) {
     const pillarStoneAlbedo = isDeathsDoor
       ? null
       : loadHandPaintedTex(
@@ -495,6 +262,39 @@ export function buildDungeon(
     const pillarTint = pillarStoneAlbedo
       ? new THREE.Color(theme.pillarStone).lerp(new THREE.Color('#ffffff'), 0.48)
       : theme.pillarStone;
+
+    if (boulders.length) {
+      const rockMat = trackMat(applyChiaroscuroShader(
+        flatMat(pillarStoneAlbedo ? '#ffffff' : '#777d87', { ...pillarMatOpts, vertexColors: true, roughness: 0.9, metalness: 0.02 }),
+        { cutaway: cutawayUniforms, los: losUniforms, celStrength: theme.wallCelStrength,
+          baseAoHeight: 0.9, baseAoStrength: theme.baseAoStrength, shadowTint: theme.shadowTint,
+          losMinAmbient: 0.06, variantTag: 'camp_boulders' }
+      ));
+      const rocks = new THREE.Mesh(trackGeo(createBoulderGeometry(boulders)), rockMat);
+      rocks.name = 'rupture_grounds_boulders';
+      rocks.castShadow = rocks.receiveShadow = true;
+      group.add(rocks);
+      drawCalls++;
+      totalTriangles += geometryTriangles(rocks.geometry);
+    }
+
+    for (const [name, sites] of [['grove', grove], ['bell', bells], ['iron', iron]] as const) {
+      if (!sites.length) continue;
+      const geometry = name === 'grove' ? createGroveGeometry(sites, [...sites, ...boulders]) : createLandmarkGeometry(sites, name);
+      const metal = name !== 'grove';
+      const material = trackMat(applyChiaroscuroShader(
+        flatMat('#ffffff', { flatShading: true, vertexColors: true, roughness: metal ? 0.61 : 0.94, metalness: metal ? 0.22 : 0 }),
+        { cutaway: cutawayUniforms, los: losUniforms, celStrength: theme.wallCelStrength,
+          baseAoHeight: 0.8, baseAoStrength: theme.baseAoStrength, shadowTint: theme.shadowTint,
+          losMinAmbient: 0.06, variantTag: 'frontier_landmark' }
+      ));
+      const mesh = new THREE.Mesh(trackGeo(geometry), material);
+      mesh.name = 'frontier_' + name;
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+      drawCalls++;
+      totalTriangles += geometryTriangles(geometry);
+    }
 
     const pillarGeo = trackGeo(createUnitPillarGeometry());
     const pillarMat = trackMat(
@@ -544,7 +344,7 @@ export function buildDungeon(
     runeMesh.receiveShadow = true;
 
     for (let i = 0; i < pillarCount; i++) {
-      const p = manifest.pillars[i];
+      const p = columns[i];
       dummy.position.set(p.x, 0, p.z);
       dummy.rotation.set(0, Math.PI / 8, 0);
       dummy.scale.set(p.radius, p.height, p.radius);
@@ -557,15 +357,13 @@ export function buildDungeon(
       dummy.updateMatrix();
       runeMesh.setMatrixAt(i, dummy.matrix);
     }
-    if (!useSculptedKit) {
+    if (!useSculptedKit && pillarCount > 0) {
       pillarMeshRef = registerInstanced(pillarMesh, 'dungeon_pillars');
       runeMeshRef = registerInstanced(runeMesh, 'dungeon_pillar_runes');
     }
   }
 
-  // ---------------------------------------------------------------------------
   // 6. Doorway stone thresholds & flanking plinths (1 InstancedMesh)
-  // ---------------------------------------------------------------------------
   const doorCount = manifest.doorways.length;
   let doorMeshRef: THREE.InstancedMesh | null = null;
   if (doorCount > 0) {
@@ -615,9 +413,7 @@ export function buildDungeon(
     }
   }
 
-  // ---------------------------------------------------------------------------
   // 7 & 8. Lit Braziers: iron stands + animated amber flames (2 InstancedMeshes)
-  // ---------------------------------------------------------------------------
   const brazierPositions = manifest.braziers.map((b) => ({
     x: b.x,
     y: 1.05,
@@ -628,6 +424,7 @@ export function buildDungeon(
   let brazierStandMeshRef: THREE.InstancedMesh | null = null;
   let brazierStandMatRef: THREE.Material | null = null;
   let brazierFlameMesh: THREE.InstancedMesh | null = null;
+  let fireClock: { value: number } | null = null;
   if (brazierPositions.length > 0) {
     const standGeo = trackGeo(createBrazierStandGeometry());
     const standMat = trackMat(
@@ -641,19 +438,9 @@ export function buildDungeon(
     standMesh.castShadow = false;
     standMesh.receiveShadow = true;
 
-    const flameGeo = trackGeo(new THREE.OctahedronGeometry(0.24, 0));
-    const flameMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: theme.brazierCore,
-        emissive: theme.brazierFlame,
-        emissiveIntensity: 2.1,
-        flatShading: true,
-        roughness: 0.25,
-        metalness: 0.0,
-      })
-    );
-    if (losUniforms) applyLosShader(flameMat, losUniforms, { variantTag: 'brazier_flame', minAmbient: 0.0 });
-    brazierFlameMesh = new THREE.InstancedMesh(flameGeo, flameMat, brazierPositions.length);
+    const fire = createBrazierFire(theme, losUniforms);
+    fireClock = fire.time;
+    brazierFlameMesh = new THREE.InstancedMesh(trackGeo(fire.geometry), trackMat(fire.material), brazierPositions.length);
 
     for (let i = 0; i < brazierPositions.length; i++) {
       const b = brazierPositions[i];
@@ -690,9 +477,7 @@ export function buildDungeon(
     brazierLights.push(pt);
   }
 
-  // ---------------------------------------------------------------------------
   // 9-13. Interactive chests and extraction tears (5 InstancedMeshes, shared by every world kit)
-  // ---------------------------------------------------------------------------
   const interactables = buildInteractables(manifest, theme, losUniforms);
   for (const mesh of interactables.meshes) group.add(mesh);
   drawCalls += interactables.drawCalls;
@@ -713,6 +498,7 @@ export function buildDungeon(
         wallMesh,
         wallCapMesh,
         pillarMesh: pillarMeshRef,
+        columns,
         runeMesh: runeMeshRef,
         doorMesh: doorMeshRef,
         brazierStandMesh: brazierStandMeshRef,
@@ -758,14 +544,15 @@ export function buildDungeon(
     heroPos?: { x: number; z: number }
   ): void {
     // 1. Animate brazier flames
+    if (fireClock) fireClock.value = elapsed;
     if (brazierFlameMesh) {
       for (let i = 0; i < brazierPositions.length; i++) {
         const b = brazierPositions[i];
         const phase = elapsed * 7.2 + i * 1.91;
         const flicker = 0.88 + Math.sin(phase) * 0.14 + Math.cos(phase * 1.7) * 0.08;
-        dummy.position.set(b.x, 1.06 + Math.sin(phase * 0.8) * 0.04, b.z);
+        dummy.position.set(b.x, 1.08, b.z);
         dummy.rotation.set(0, elapsed * 1.6 + i, Math.sin(phase * 0.6) * 0.14);
-        dummy.scale.set(0.9 * flicker, 1.38 * flicker, 0.9 * flicker);
+        dummy.scale.set(0.90 * flicker, 1.12 * flicker, 0.90 * flicker);
         dummy.updateMatrix();
         brazierFlameMesh.setMatrixAt(i, dummy.matrix);
       }
@@ -818,6 +605,7 @@ export function buildDungeon(
 
   return {
     group,
+    surfaceAt,
     update,
     getBrazierPositions: () => brazierPositions,
     getDrawCallCount: () => drawCalls + (biomeKitExtra?.drawCalls ?? 0),

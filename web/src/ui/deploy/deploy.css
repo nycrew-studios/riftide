@@ -9,14 +9,34 @@
   --hud-scrim-veil-edge: var(--rc-scrim-veil-edge);
   --hud-gut: 32px; --hud-gut-y: 30px; --hud-wipe: 320ms;
   --rc-drop: 4px 5px 0 var(--rc-ink); --rc-drop-s: 2px 3px 0 var(--rc-ink);
-  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--rc-ink);
+  position: fixed; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--rc-ink);
   transition: opacity var(--hud-wipe) ease-in; pointer-events: auto;
 }
 .hud-veil[hidden] { display: none; }
 .hud-veil.is-out { opacity: 0; pointer-events: none; }
 .hud-veil__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hud-veil__scrim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, var(--hud-scrim-veil), var(--hud-scrim-veil-edge) 78%); }
-.hud-veil__inner { position: relative; display: grid; gap: 22px; justify-items: center; width: min(1240px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); }
+.hud-veil__inner { position: relative; display: flex; flex-direction: column; gap: 22px; align-items: center; width: min(1240px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); }
+/* Only the landscape gives up space to longer field orders or the drop control. */
+.hud-veil__inner > .hud-orders, .hud-veil__inner > .hud-veil__drop { flex: none; }
+.hud-veil__scene { position: relative; width: 100%; display: grid; justify-items: center; align-items: end; min-height: min-content; }
+.hud-veil__scene:has(.hud-veil__panorama:not([hidden])) { height: min(42vh, 440px); }
+.hud-veil__panorama {
+  --cut: 22px;
+  position: absolute; inset: 0 3px 30px; pointer-events: none; background: var(--rc-ink);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.hud-veil__view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 48%; }
+/* Keep the bells and extraction crystal inside the short landscape crop. */
+.hud-veil__view[src$="/citadel_grounds_2.webp"] { object-position: center 17%; }
+.hud-veil__view[src$="/rupture_reaches.webp"] { object-position: center 20%; }
+.hud-veil__view[src$="/sunken_vault.webp"] { object-position: center 24%; }
+.hud-veil__panorama::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(transparent 66%, var(--rc-ink-a55)),
+    linear-gradient(135deg, var(--rc-paper-edge) 0 calc(var(--cut) * .75), transparent 0 calc(100% - var(--cut) * .75), var(--rc-paper-edge) 0);
+  box-shadow: inset 0 0 0 2px var(--rc-paper-edge), inset 0 0 0 5px var(--rc-ink-a55);
+}
 .hud-veil__banner { --rc-banner-h: 92px; --rc-banner-break: 56px; margin-left: 72px; padding-left: 44px; }
 .hud-veil__banner .rc-banner__title { font-size: 58px; }
 .hud-veil__count b { font: 900 1.2em/1 var(--rc-font-display); color: var(--rc-teal-white); font-variant-numeric: tabular-nums; }
@@ -58,6 +78,11 @@
 /* Touch (844x390): sub-line and key chips hidden, only the button counts */
 .hud-veil.touch-mode { --hud-gut: 12px; --hud-gut-y: 10px; }
 .hud-veil.touch-mode .hud-veil__inner { gap: 8px; }
+.hud-veil.touch-mode .hud-veil__scene:has(.hud-veil__panorama:not([hidden])) {
+  height: min(30vh, 236px); align-items: center; justify-items: start;
+}
+.hud-veil.touch-mode .hud-veil__panorama { --cut: 12px; inset: 0 3px; }
+.hud-veil.touch-mode .hud-veil__panorama:not([hidden]) + .hud-veil__banner { margin-left: 10px; }
 .hud-veil.touch-mode .hud-veil__banner { --rc-banner-h: 48px; --rc-banner-break: 30px; margin-right: 52px; padding: 4px 40px 8px 26px; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__title { font-size: 27px; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__sub { display: none; }

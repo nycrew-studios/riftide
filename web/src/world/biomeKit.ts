@@ -26,6 +26,8 @@ export interface BiomeKitConfig {
   textures: {
     floorAlbedo: string;
     floorBump: string;
+    wallAlbedo: string;
+    wallBump: string;
     stoneAlbedo: string;
     stoneBump: string;
   };
@@ -48,6 +50,8 @@ export const BIOME_KITS: Record<BiomeId, BiomeKitConfig> = {
     textures: {
       floorAlbedo: './textures/hades_stone_albedo.png',
       floorBump: './textures/hades_stone_bump.png',
+      wallAlbedo: './textures/torch_ink_wall_albedo.png',
+      wallBump: './textures/torch_ink_wall_bump.png',
       stoneAlbedo: './textures/hades_stone_albedo.png',
       stoneBump: './textures/hades_stone_bump.png',
     },
@@ -65,6 +69,8 @@ export interface BiomeUpgradeTargets {
   wallMesh: THREE.InstancedMesh;
   wallCapMesh: THREE.InstancedMesh;
   pillarMesh: THREE.InstancedMesh | null;
+  /** Same dense order as the instanced columns. The map can also contain natural cover. */
+  columns: Readonly<CompiledVisualManifest['pillars']>;
   runeMesh: THREE.InstancedMesh | null;
   doorMesh: THREE.InstancedMesh | null;
   brazierStandMesh: THREE.InstancedMesh | null;
@@ -84,6 +90,25 @@ interface SubmeshGeometries {
   stone: THREE.BufferGeometry | null;
   bronze: THREE.BufferGeometry | null;
   first: THREE.BufferGeometry | null;
+}
+
+/** Use a single cracked slab from the original painting on the raised capital. */
+function shadePillar(geometry: THREE.BufferGeometry): void {
+  const pos = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  if (!uv) return;
+  const colors = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const cap = y >= 0.959 && Math.hypot(x, z) < 0.83;
+    if (cap) uv.setXY(i, (383 + x * 65) / 512, 1 - (385 + z * 65) / 512);
+    const tone = cap ? (y > 0.995 ? 1.1 : 0.77) : y > 0.94 ? 0.65 : y < 0.14 ? 0.74 : 1;
+    colors.setXYZ(i, tone, tone, tone);
+  }
+  uv.needsUpdate = true;
+  geometry.setAttribute('color', colors);
 }
 
 function extractSubmeshes(scene: THREE.Object3D): SubmeshGeometries {
@@ -371,7 +396,7 @@ export function attachModularBiomeKit(
   });
 
   // 4. Sculpted Pillars (in-place upgrade -> 0 extra DCs!)
-  if (targets.pillarMesh && targets.runeMesh && manifest.pillars.length > 0) {
+  if (targets.pillarMesh && targets.runeMesh && targets.columns.length > 0) {
     const pMesh = targets.pillarMesh;
     const rMesh = targets.runeMesh;
     void loader
@@ -379,14 +404,19 @@ export function attachModularBiomeKit(
       .then((gltf) => {
         const { stone, bronze } = extractSubmeshes(gltf.scene);
         if (stone) {
+          if (theme.id === 'chiaroscuro' && pMesh.material instanceof THREE.MeshStandardMaterial) {
+            shadePillar(stone);
+            pMesh.material.vertexColors = stone.hasAttribute('color');
+            pMesh.material.needsUpdate = true;
+          }
           trackGeo(stone);
           pMesh.geometry = stone;
         }
         if (bronze) {
           trackGeo(bronze);
           rMesh.geometry = bronze;
-          for (let i = 0; i < manifest.pillars.length; i++) {
-            const p = manifest.pillars[i];
+          for (let i = 0; i < targets.columns.length; i++) {
+            const p = targets.columns[i];
             dummy.position.set(p.x, 0, p.z);
             dummy.rotation.set(0, Math.PI / 8, 0);
             dummy.scale.set(p.radius, p.height, p.radius);
@@ -414,32 +444,17 @@ export function attachModularBiomeKit(
       .catch(() => {});
   }
 
-  // 6 & 7. Sculpted Loot Chests (in-place geometry upgrade -> 0 extra DCs, preserves hinge animation!)
-  if (targets.chestBaseMesh && manifest.chests.length > 0) {
-    const cbMesh = targets.chestBaseMesh;
-    void loader
-      .loadAsync(kit.models.chestBase)
-      .then((gltf) => {
+  // Torch-Ink already has fitted hinges and a lined interior. Keep other kits' authored meshes.
+  if (theme.id !== 'chiaroscuro' && manifest.chests.length) {
+    const mount = (mesh: THREE.InstancedMesh | null, url: string) => {
+      if (!mesh) return;
+      void loader.loadAsync(url).then(gltf => {
         const { first } = extractSubmeshes(gltf.scene);
-        if (first) {
-          trackGeo(first);
-          cbMesh.geometry = first;
-        }
-      })
-      .catch(() => {});
-  }
-  if (targets.chestLidMesh && manifest.chests.length > 0) {
-    const clMesh = targets.chestLidMesh;
-    void loader
-      .loadAsync(kit.models.chestLid)
-      .then((gltf) => {
-        const { first } = extractSubmeshes(gltf.scene);
-        if (first) {
-          trackGeo(first);
-          clMesh.geometry = first;
-        }
-      })
-      .catch(() => {});
+        if (first) mesh.geometry = trackGeo(first);
+      }).catch(() => {});
+    };
+    mount(targets.chestBaseMesh, kit.models.chestBase);
+    mount(targets.chestLidMesh, kit.models.chestLid);
   }
 
   // 8. Corner Rubble & Broken Drum Prop Scatter (+1 DC, strictly non-blocking!)

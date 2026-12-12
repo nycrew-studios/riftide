@@ -1,3 +1,4 @@
+import { frontierKind } from './frontierTerrain';
 import type { ArtThemeConfig } from './artTheme';
 import type { CompiledVisualManifest } from './mapTypes';
 import { HOLLOW_ATMOSPHERE } from './hollow/hollowPalette';
@@ -53,12 +54,14 @@ const GLB_ATMOSPHERE = {
 };
 
 export function resolveAtmosphere(
-  manifest: Pick<CompiledVisualManifest, 'glbMapUrl' | 'visualKit'>,
+  manifest: Pick<CompiledVisualManifest, 'glbMapUrl' | 'visualKit'> & { name?: string },
   theme: ArtThemeConfig
 ): MapAtmosphere {
   if (manifest.visualKit === 'hollow') return HOLLOW_ATMOSPHERE;
 
   const isGlb = Boolean(manifest.glbMapUrl);
+  const kind = theme.id === 'chiaroscuro' && !isGlb ? frontierKind(manifest.name) : null;
+  const dawn = kind === 'meadow';
   const losShroud =
     theme.id === 'vaultbreakers' ? '#15101d' : theme.id === 'deaths_door' ? '#0e131d' : '#101428';
   return {
@@ -66,12 +69,12 @@ export function resolveAtmosphere(
     fogColor: isGlb ? GLB_ATMOSPHERE.fogColor : theme.fogColor,
     fogNear: isGlb ? GLB_ATMOSPHERE.fogNear : theme.fogNear,
     fogFar: isGlb ? GLB_ATMOSPHERE.fogFar : theme.fogFar,
-    hemiSky: isGlb ? GLB_ATMOSPHERE.hemiSky : theme.hemiSky,
-    hemiGround: isGlb ? GLB_ATMOSPHERE.hemiGround : theme.hemiGround,
-    hemiIntensity: isGlb ? GLB_ATMOSPHERE.hemiIntensity : theme.hemiIntensity,
+    hemiSky: isGlb ? GLB_ATMOSPHERE.hemiSky : dawn ? '#c8e7ff' : kind ? '#b1c4ed' : theme.hemiSky,
+    hemiGround: isGlb ? GLB_ATMOSPHERE.hemiGround : dawn ? '#485653' : theme.hemiGround,
+    hemiIntensity: isGlb ? GLB_ATMOSPHERE.hemiIntensity : dawn ? 1.56 : kind ? 1.16 : theme.hemiIntensity,
     overviewHemiIntensity: 1.65,
     sunColor: theme.sunColor,
-    sunIntensity: theme.sunIntensity,
+    sunIntensity: dawn ? 2.20 : kind ? 1.83 : theme.sunIntensity,
     sunPos: theme.sunPos,
     exposure: theme.exposure,
     cameraFar: isGlb ? GLB_ATMOSPHERE.cameraFar : 280,
@@ -82,7 +85,7 @@ export function resolveAtmosphere(
     sightRadius: 16.5,
     bloomThreshold: 0.88,
     bloomStrength: 0.36,
-    vignette: 0.24,
+    vignette: dawn ? 0.17 : 0.24,
     tiltShift: 0,
     skyLight: 0,
   };

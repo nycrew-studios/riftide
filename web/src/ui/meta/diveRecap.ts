@@ -51,7 +51,7 @@ export function buildRecap(ctx: DiveCtx): StepView {
       aside: verb('Check'),
       attrs: 'data-dive-sub="kit"',
     }),
-    rowHtml({ state: 'ok', tile: imageTile(mapArtUrl(mapDef.id)), title: `Map · ${esc(mapDef.name)}`, meta: esc(mapDef.tierLabel), aside: verb('Change'), attrs: 'data-dive-step="map"' }),
+    rowHtml({ state: 'ok', tile: imageTile(mapArtUrl(mapDef.id), 'hub-map-recap'), title: `Map · ${esc(mapDef.name)}`, meta: esc(mapDef.tierLabel), aside: verb('Change'), attrs: 'data-dive-step="map"' }),
     rowHtml({
       state: readyContracts > 0 ? 'ok' : 'locked',
       tile: `<span class="rc-tile hub-rowtile"><img class="rc-tile__art" src="${itemArtUrl('relic')}" alt="" draggable="false"></span>`,

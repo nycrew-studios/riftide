@@ -1,5 +1,8 @@
 import type { CompiledVisualManifest } from '../mapTypes';
 import type { GeoBuilder } from './hollowGeo';
+import { coping, masonry } from './hollowMasonry';
+import { buildOutcrop } from './hollowOutcrop';
+import type { PavingBuilder } from './hollowPaving';
 import {
   collectRimCorners,
   collectRimEdges,
@@ -31,7 +34,7 @@ const C = {
 };
 
 export interface TerrainBuilders {
-  floor: GeoBuilder;
+  floor: PavingBuilder;
   solid: GeoBuilder;
   glow: GeoBuilder;
 }
@@ -39,13 +42,12 @@ export interface TerrainBuilders {
 /** Stone floor: one quad per tile, tinted by what the room is for. Bridges get planks instead. */
 export function buildFloor(manifest: CompiledVisualManifest, out: TerrainBuilders, rng: Rng): void {
   const half = manifest.tileSize / 2;
-  const tints = new Map<number, RGB>();
-  for (const r of manifest.rooms) tints.set(r.id, rgb(HOLLOW.floor[r.tag ?? 'yard']));
-  const tags = new Map(manifest.rooms.map((r) => [r.id, r.tag ?? 'yard']));
+  const rooms = new Map(manifest.rooms.map((r) => [r.id, r]));
   for (const t of manifest.floorTiles) {
-    if (tags.get(t.roomId) === 'bridge') continue;
-    const base = tints.get(t.roomId) ?? C.rimTop;
-    out.floor.floorQuad(t.x - half, t.z - half, t.x + half, t.z + half, 0, shade(base, 0.975 + rng() * 0.05));
+    const room = rooms.get(t.roomId);
+    if (room?.tag === 'bridge') continue;
+    const base = room ? rgb(HOLLOW.floor[room.tag ?? 'yard']) : C.rimTop;
+    out.floor.tile(t.x, t.z, half, shade(base, 0.975 + rng() * 0.05), room);
   }
 }
 
@@ -64,11 +66,14 @@ export function buildRim(grid: HollowGrid, out: TerrainBuilders, rng: Rng, shore
 
   const block = (cx: number, cz: number, sx: number, sz: number): void => {
     const h1 = rand(rng, 0.8, 1.5);
-    out.solid.box(cx, -h1, cz, sx, h1, sz, shade(C.cliff, 1.08 + rng() * 0.12), kerbTop());
+    const side = shade(C.cliff, 0.88 + rng() * 0.16);
+    // Save the carved edge for the long blocks. The smaller stones narrow towards the top.
+    if (Math.max(sx, sz) > 1.2) coping(out.solid, cx, cz, sx, sz, -h1, h1, side, kerbTop());
+    else out.solid.box(cx, -h1, cz, sx, h1, sz, side, kerbTop(), { taper: 0.94 });
   };
-  const shelf = (cx: number, cz: number, sx: number, sz: number): void => {
+  const shelf = (cx: number, cz: number, sx: number, sz: number, nx: number, nz: number): void => {
     const top = -rand(rng, 0.75, 1.55);
-    out.solid.box(cx, CLIFF_FOOT, cz, sx, top - CLIFF_FOOT, sz, shade(C.cliffDeep, 0.95 + rng() * 0.2), shelfTop());
+    buildOutcrop(out.solid, cx, cz, sx, sz, nx, nz, CLIFF_FOOT, top, shade(C.cliffDeep, 0.85 + rng() * 0.2), shelfTop());
     // The shelf breaks the surface, so the waterline runs round it.
     shore?.stampRect(cx - sx / 2, cz - sz / 2, cx + sx / 2, cz + sz / 2);
   };
@@ -87,11 +92,11 @@ export function buildRim(grid: HollowGrid, out: TerrainBuilders, rng: Rng, shore
       if (alongX) {
         const cx = e.x0 + mid;
         block(cx, e.z0 + (e.nz * d1) / 2, piece, d1);
-        shelf(cx, e.z0 + (e.nz * d2) / 2, piece, d2);
+        shelf(cx, e.z0 + (e.nz * d2) / 2, piece, d2, e.nx, e.nz);
       } else {
         const cz = e.z0 + mid;
         block(e.x0 + (e.nx * d1) / 2, cz, d1, piece);
-        shelf(e.x0 + (e.nx * d2) / 2, cz, d2, piece);
+        shelf(e.x0 + (e.nx * d2) / 2, cz, d2, piece, e.nx, e.nz);
       }
     }
   }
@@ -101,7 +106,7 @@ export function buildRim(grid: HollowGrid, out: TerrainBuilders, rng: Rng, shore
     const d1 = rand(rng, 0.7, 0.95);
     const d2 = d1 + rand(rng, 0.4, 0.9);
     block(c.x + (c.nx * d1) / 2, c.z + (c.nz * d1) / 2, d1, d1);
-    shelf(c.x + (c.nx * d2) / 2, c.z + (c.nz * d2) / 2, d2, d2);
+    shelf(c.x + (c.nx * d2) / 2, c.z + (c.nz * d2) / 2, d2, d2, c.nx, c.nz);
   }
 }
 
@@ -129,14 +134,14 @@ function buildTallWall(run: WallRun, out: TerrainBuilders, rng: Rng): void {
     const ruined = rng() < 0.1;
     const h = ruined ? rand(rng, 1.3, 2.1) : rand(rng, 2.75, 3.25);
     const tint = 0.94 + rng() * 0.12;
-    alongBox(out.solid, run, start, len, 0, 0.42, 2 * WALL_HALF + 0.08, shade(C.wallDark, tint), shade(C.wallDark, tint));
-    alongBox(out.solid, run, start, len, 0.42, h - 0.42, 2 * WALL_HALF, shade(C.wallSide, tint), shade(C.wallTop, tint));
+    alongBox(out.solid, run, start, len, 0, 0.42, 2 * WALL_HALF, shade(C.cliffDeep, tint), shade(C.cliff, tint));
+    masonry(out.solid, run, start, len, h, tint, ruined);
     if (ruined) continue;
     // Two merlons per block.
     const merlon = 0.62;
     for (const frac of [0.25, 0.75]) {
       const mAt = start + len * frac - merlon / 2;
-      alongBox(out.solid, run, mAt, merlon, h, rand(rng, 0.42, 0.56), 2 * WALL_HALF, shade(C.wallSide, tint * 1.03), shade(C.wallTop, tint * 1.04));
+      alongBox(out.solid, run, mAt, merlon, h, rand(rng, 0.42, 0.56), 0.72, shade(C.wallDark, tint), shade(C.wallTop, tint * 1.04));
     }
   }
 }
@@ -149,8 +154,12 @@ function buildParapet(run: WallRun, out: TerrainBuilders, rng: Rng): void {
     const len = end - start;
     const h = rand(rng, 0.92, 1.08);
     const tint = 0.95 + rng() * 0.1;
-    alongBox(out.solid, run, start, len, 0, h, 2 * WALL_HALF - 0.1, shade(C.wallSide, tint), shade(C.wallSide, tint));
-    alongBox(out.solid, run, start + 0.03, len - 0.06, h, 0.13, 2 * WALL_HALF + 0.04, shade(C.wallTop, tint), rng() < 0.18 ? shade(C.moss, 1.0) : shade(C.wallTop, tint * 1.05));
+    masonry(out.solid, run, start, len, h, tint, false);
+    const mid = start + len / 2;
+    const mossy = rng() < 0.18;
+    coping(out.solid, run.ax + (run.horizontal ? mid : 0), run.az + (run.horizontal ? 0 : mid),
+      run.horizontal ? len - 0.06 : 0.8, run.horizontal ? 0.8 : len - 0.06, h, 0.13,
+      shade(C.wallDark, tint), mossy ? C.moss : shade(C.wallTop, tint * 0.88));
   }
 }
 
@@ -200,8 +209,9 @@ function buildGatePost(x: number, z: number, style: WallRun['style'], out: Terra
   const h = tall ? rand(rng, 3.5, 3.9) : rand(rng, 1.7, 2.0);
   const tint = 0.96 + rng() * 0.08;
   out.solid.box(x, 0, z, w + 0.12, 0.4, w + 0.12, shade(C.wallDark, tint), shade(C.wallDark, tint));
-  out.solid.box(x, 0.4, z, w, h - 0.4, w, shade(C.wallSide, tint), shade(C.wallTop, tint));
-  out.solid.box(x, h, z, w + 0.16, 0.16, w + 0.16, shade(C.wallTop, tint), shade(C.wallTop, tint * 1.05));
+  out.solid.box(x, 0.4, z, w, h - 0.4, w, shade(C.wallDark, tint), shade(C.wallTop, tint));
+  out.solid.box(x, h - 0.32, z, w + 0.08, 0.1, w + 0.08, C.cliffDeep, C.wallTop);
+  coping(out.solid, x, z, w + 0.16, w + 0.16, h, 0.16, shade(C.wallSide, tint), shade(C.wallTop, tint));
   if (rng() < 0.7) {
     // Lantern: iron cage round a warm pane, under a little roof.
     out.glow.box(x, h + 0.22, z, 0.3, 0.36, 0.3, C.lantern, C.lantern);
@@ -250,9 +260,46 @@ export function buildBridges(manifest: CompiledVisualManifest, out: TerrainBuild
       const tone = shade(mixRgb(C.wood, pick(rng, [C.woodLight, C.woodDark, C.wood]), 0.55), 0.94 + rng() * 0.12);
       const w = width + 0.46 + (rng() - 0.5) * 0.12;
       const yaw = (rng() - 0.5) * 0.03;
-      // The deck's top is the walking surface: exactly y = 0.
-      if (alongX) out.solid.box(at, -0.14, cross, step - 0.05, 0.14, w, shade(tone, 0.8), tone, { yaw });
-      else out.solid.box(cross, -0.14, at, w, 0.14, step - 0.05, shade(tone, 0.8), tone, { yaw });
+      // Plank coordinates follow the existing deck yaw. u follows the grain, v crosses it.
+      const cx = alongX ? at : cross, cz = alongX ? cross : at;
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
+      const point = (u: number, v: number, y: number): [number, number, number] => {
+        const x = alongX ? v : u, z = alongX ? u : v;
+        return [cx + cos * x + sin * z, y, cz - sin * x + cos * z];
+      };
+      const ring = (inset: number, y: number) => {
+        const u = w / 2 - inset, v = (step - 0.05) / 2 - inset;
+        return [point(-u, -v, y), point(u, -v, y), point(u, v, y), point(-u, v, y)];
+      };
+      const foot = ring(0, -0.14), lip = ring(0, -0.035), deck = ring(0.045, 0);
+      const cut = shade(tone, 0.64);
+      const edge = shade(mixRgb(tone, C.woodLight, 0.48), 1.25);
+      for (let k = 0; k < 4; k++) {
+        const j = (k + 1) % 4;
+        out.solid.quad(foot[k], foot[j], lip[j], lip[k], cut, cx, -0.07, cz);
+        out.solid.quad(lip[k], lip[j], deck[j], deck[k], k === 0 ? edge : tone, cx, -0.07, cz);
+      }
+      out.solid.quad(deck[0], deck[1], deck[2], deck[3], tone, cx, -0.07, cz);
+
+      // Reuse the width and yaw variations so decoration consumes no map random numbers.
+      for (let k = 0; k < 4; k++) {
+        const sign = k % 2 === 0 ? 1 : -1;
+        const phase = Math.sin((i + 3) * 4.2 + k * 1.9 + yaw * 90);
+        const u = sign * w * (0.25 + phase * 0.13);
+        const v = (k - 1.5) * 0.094;
+        const end = u - sign * w * (0.41 + 0.12 * phase);
+        const colour = shade(tone, k === 1 || k === 3 ? 1.21 : 0.78);
+        out.solid.tri(...point(u, v - 0.035, 0.006), ...point(end, v + phase * 0.03, 0.006),
+          ...point(u - sign * 0.35, v + 0.036, 0.006), colour, cx, -0.07, cz);
+      }
+      // Two small iron heads directly over the stringers. A single facet catches the light.
+      for (const sign of [-1, 1]) {
+        const u = sign * (width / 2 - 0.25);
+        const a = point(u - 0.07, 0, 0.008), b = point(u, -0.07, 0.008);
+        const c = point(u + 0.07, 0, 0.008), d = point(u, 0.07, 0.008);
+        out.solid.tri(...a, ...b, ...c, mixRgb(C.iron, C.woodLight, 0.38), cx, -0.07, cz);
+        out.solid.tri(...a, ...c, ...d, C.iron, cx, -0.07, cz);
+      }
     }
     for (const side of [-1, 1]) {
       const off = cross + side * (width / 2 - 0.25);

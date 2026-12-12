@@ -22,7 +22,7 @@ import { KillFeedController } from './killFeed';
 import { DeployVeil, allyEntries } from './deployVeil';
 import { mapArtUrl } from './art';
 import type { HeroModelPack } from '../actors/gltfActors';
-import type { MapId } from '../world/mapSwitcher';
+import { normalizeMapId, type MapId } from '../world/mapSwitcher';
 import './hud/hud.css';
 import './hud/kit.css';
 import './hud/actions.css';
@@ -405,17 +405,22 @@ export class RaidHud {
 
   render(s: HudState): void {
     this.lastClassId = s.classId;
-    const mapName = MAP_DEFS.find((m) => m.id === s.mapId)?.name ?? s.roomName;
+    const lobby = s.onlineLobby ?? null;
+    // While finding a raid the rendered map can still be the Sanctuary preview.
+    // raidFloor can also refer to the previous raid until the new snapshot binds.
+    const pendingPreset = s.phase === 'pick' && lobby?.status === 'in_raid' && !lobby.rejoining && lobby.squadPreset;
+    const deployMap = pendingPreset ? normalizeMapId(pendingPreset) : s.mapId;
+    const map = MAP_DEFS.find(m => m.id === deployMap);
+    const mapName = map?.name ?? s.roomName;
     const heroTeam = s.heroTeam ?? 1;
     const heroId = s.localActorId !== undefined && s.localActorId >= 0 ? s.localActorId : (s.hero?.id ?? -1);
     const players = s.players ?? [];
-    const lobby = s.onlineLobby ?? null;
     this.deploy.update({
       phase: s.phase,
       paused: s.paused,
       elapsedSec: s.elapsedSec,
       mapName,
-      mapArt: s.mapId ? mapArtUrl(s.mapId) : undefined,
+      mapArt: map ? mapArtUrl(map.id) : undefined,
       heroId,
       heroTeam,
       players,

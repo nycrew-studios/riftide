@@ -22,6 +22,47 @@ const newBackend = (): LocalMetaBackend => new LocalMetaBackend(catalog, memoryS
 const withGold = (snap: MetaSnapshot, gold: number): MetaSnapshot => ({ ...snap, save: { ...snap.save, gold } });
 const vendor = catalog.merchants[0];
 
+describe('SPEC-0033 AC-4: merchant catalog', () => {
+  const weapon = { id: 'blade', class: 'sword', kind: 'weapon', slot: 'weapon', value: 600, tier: 4 };
+  const req = { item_id: weapon.id, class_id: 'sword', min_class_level: 15 };
+  function parse(requisitions: unknown, item = weapon) {
+    const merchant = { id: 'armory', specialty: 'sword', requisitions };
+    return parseMetaCatalog(JSON.stringify({
+      items: JSON.stringify({ items: [item] }),
+      merchants: JSON.stringify({ merchants: [merchant] }),
+    })).merchants[0].requisitions;
+  }
+
+  it('allows an omitted list and defaults only an omitted rarity cap to Rare', () => {
+    expect(parse(undefined)).toEqual([]);
+    expect(parse([req])).toEqual([{ itemId: 'blade', classId: 'sword', minClassLevel: 15, maxRarity: 4 }]);
+  });
+
+  it('rejects malformed lists, missing fields, duplicate items and wrong specialties', () => {
+    for (const list of [null, {}, 'invalid', [null], [req, { ...req, min_class_level: 10 }],
+      [{ ...req, class_id: 'wizard' }], [{ ...req, class_id: undefined }], [{ ...req, item_id: 'missing' }],
+      [{ ...req, item_id: undefined }], [{ ...req, min_class_level: undefined }]]) {
+      expect(() => parse(list)).toThrow(/Invalid requisitions for merchant armory/);
+    }
+  });
+
+  it('rejects noninteger and out-of-range mastery levels and rarity caps', () => {
+    for (const value of [null, true, '15', 0, 5.5, 21]) {
+      expect(() => parse([{ ...req, min_class_level: value }])).toThrow(/Invalid requisitions/);
+    }
+    for (const value of [null, true, '4', 0, 3.5, 5]) {
+      expect(() => parse([{ ...req, max_rarity: value }])).toThrow(/Invalid requisitions/);
+    }
+  });
+
+  it('rejects invalid weapons and items above the requisition rarity cap', () => {
+    for (const patch of [{ kind: 'armour' }, { slot: 'body' }, { class: 'wizard' }, { value: 0 }, { tier: 0 }, { tier: 5 }]) {
+      expect(() => parse([req], { ...weapon, ...patch })).toThrow(/Invalid requisitions/);
+    }
+    expect(() => parse([{ ...req, max_rarity: 3 }])).toThrow(/Invalid requisitions/);
+  });
+});
+
 describe('Merchants model: tabs', () => {
   it('has a tab per vendor and Buy · Sell · Barter · Repair · Tasks under it', () => {
     const model = buildMerchantsModel(newBackend().getSnapshot(), catalog, vendor.id, 'buy');
@@ -37,6 +78,101 @@ describe('Merchants model: tabs', () => {
 });
 
 describe('Merchants model: Buy', () => {
+  it.each([
+    ['garran_flint', 'sword', 'charter_forged_sword', 5, 2, 240],
+    ['garran_flint', 'sword', 'foundry_arming_sword', 10, 3, 450],
+    ['garran_flint', 'sword', 'deepwarden_longsword', 15, 4, 600],
+    ['seren_vey', 'wizard', 'charter_staff', 5, 2, 240],
+    ['seren_vey', 'wizard', 'amethyst_rod', 10, 3, 450],
+    ['seren_vey', 'wizard', 'deepwarden_staff', 15, 4, 600],
+    ['mara_thorn', 'archer', 'charter_longbow', 5, 2, 240],
+    ['mara_thorn', 'archer', 'verdant_warbow', 10, 3, 450],
+    ['mara_thorn', 'archer', 'deepwarden_warbow', 15, 4, 600],
+  ] as const)('SPEC-0033 AC-5: %s sells %s hero %s at level %i, tier %i for %i Gold', (vendorId, classId, itemId, level, tier, price) => {
+    const load = (activeLevel: number) => {
+      const storage = memoryStorage();
+      const save = { classId, level: activeLevel, gold: 1000 };
+      storage.setItem('riftide_meta_save_v1', JSON.stringify({ save }));
+      return new LocalMetaBackend(catalog, storage);
+    };
+    const refuse = (backend: LocalMetaBackend, reason: RegExp) => {
+      const before = backend.getSnapshot();
+      const row = buildMerchantsModel(before, catalog, vendorId, 'buy').rows.find(r => r.id === itemId)!;
+      expect(row.state).toBe('locked');
+      expect(backend.buyFromMerchant(vendorId, itemId)).toMatchObject({ ok: false, error: expect.stringMatching(reason) });
+      const after = backend.getSnapshot().save;
+      expect(after.gold).toBe(before.save.gold);
+      expect(after.stash).toEqual(before.save.stash);
+      expect(after.spent).toEqual(before.save.spent);
+      expect(after.rep).toEqual(before.save.rep);
+    };
+    refuse(load(level - 1), /Mastery Lv/);
+    const backend = load(level); // Older saves have no separate hero profiles.
+    expect(backend.switchHeroClass(classId === 'sword' ? 'wizard' : 'sword').ok).toBe(true);
+    refuse(backend, /Select/);
+    expect(backend.switchHeroClass(classId).ok).toBe(true);
+    const before = backend.getSnapshot();
+    const quote = quoteVendorItem(catalog, before.save, vendorId, itemId);
+    expect(quote).toMatchObject({ canBuy: true, buy: price });
+    const row = buildMerchantsModel(before, catalog, vendorId, 'buy').rows.find(r => r.id === itemId)!;
+    expect(row.state).toBe('ok');
+    expect(backend.buyFromMerchant(vendorId, itemId).ok).toBe(true);
+    const after = backend.getSnapshot().save;
+    expect(after.gold).toBe(before.save.gold - quote.buy);
+    expect(after.stash).toContainEqual(expect.objectContaining({ id: itemId, rarity: tier, extracted: false }));
+    const index = after.stash.findIndex(item => item?.id === itemId);
+    const resale = quoteVendorItem(catalog, after, vendorId, itemId);
+    expect(resale.sell).toBeGreaterThan(0);
+    expect(backend.sellToMerchant(vendorId, `stash:${index}`).ok).toBe(true);
+    expect(backend.getSnapshot().save.gold).toBe(after.gold + resale.sell);
+  });
+
+  it('uses the active level when the profile still holds a previous level', () => {
+    const { save } = newBackend().getSnapshot();
+    save.classes.sword = { ...save.classes.sword, level: 20 };
+    expect(quoteVendorItem(catalog, save, 'garran_flint', 'charter_forged_sword').canBuy).toBe(false);
+    save.classes.sword.level = 1;
+    save.level = 5;
+    expect(quoteVendorItem(catalog, save, 'garran_flint', 'charter_forged_sword').canBuy).toBe(true);
+  });
+
+  it('does not lend a high active level to a missing hero profile', () => {
+    const { save } = newBackend().getSnapshot();
+    save.level = 20;
+    Reflect.deleteProperty(save.classes, 'wizard');
+    expect(quoteVendorItem(catalog, save, 'seren_vey', 'charter_staff').canBuy).toBe(false);
+  });
+
+  it('keeps unrelated Rare and Mythic gear unavailable at maximum mastery and loyalty', () => {
+    const { save } = newBackend().getSnapshot();
+    save.level = 20;
+    save.spent.garran_flint = save.rep.garran_flint = 1_000_000;
+    for (const id of ['deepwarden_arming_sword', 'belfry_arming_sword']) {
+      expect(quoteVendorItem(catalog, save, 'garran_flint', id).canBuy).toBe(false);
+    }
+  });
+
+  it('limits requisitions to weapons of the merchant specialty within the rarity cap', () => {
+    const { save } = newBackend().getSnapshot();
+    save.level = 20;
+    const merchant = catalog.merchantById.get('garran_flint')!;
+    const itemId = 'deepwarden_longsword';
+    const weapon = catalog.items.get(itemId)!;
+    const canBuy = (item = weapon, specialty = 'sword', maxRarity = 4) => {
+      const requisitions = [{ itemId, classId: 'sword' as const, minClassLevel: 15, maxRarity }];
+      const override = { ...merchant, specialty, requisitions, stock: [], sellsTiers: [1] };
+      const items = new Map(catalog.items).set(itemId, item);
+      const merchantById = new Map(catalog.merchantById).set(merchant.id, override);
+      return quoteVendorItem({ ...catalog, items, merchantById }, save, merchant.id, itemId).canBuy;
+    };
+    expect(canBuy()).toBe(true);
+    expect(canBuy(weapon, 'wizard')).toBe(false);
+    expect(canBuy(weapon, 'sword', 3)).toBe(false);
+    expect(canBuy({ ...weapon, ownerClass: 'archer' })).toBe(false);
+    expect(canBuy({ ...weapon, kind: 'armor' })).toBe(false);
+    expect(canBuy({ ...weapon, tier: 5 }, 'sword', 5)).toBe(false);
+  });
+
   it('prices every row with quoteVendorItem and marks it short when gold is below the price', () => {
     const snap = newBackend().getSnapshot();
     const model = buildMerchantsModel(withGold(snap, 0), catalog, vendor.id, 'buy');

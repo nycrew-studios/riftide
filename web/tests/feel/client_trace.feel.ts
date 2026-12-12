@@ -163,7 +163,8 @@ test('client trace: down, revive and drink are presented with their causing even
   const drinkBars = stack.filter((e) => barValue(e).includes('drink:'));
   expect(drinkBars[0]?.tick, why).toBe(startTick);
   expect(barValue(drinkBars[0])).toContain('Drinking · ');
-  const fullFill = drinkBars.find((e) => barValue(e).includes(':1.00:'));
+  // A completed revive can share this stack. Match only the drink bar.
+  const fullFill = drinkBars.find((e) => /(?:^| \| )drink:[^:]+:1\.00:/.test(barValue(e)));
   expect(Math.abs((fullFill?.tick ?? -99) - heal[0].cause!.tick), why).toBeLessThanOrEqual(1);
   // Its start: a sound and a clip. The drink clip is a short cast (no drink clip exists), not an attack swing.
   expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:Drink', 'sound:potion_drink']);

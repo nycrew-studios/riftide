@@ -190,11 +190,13 @@ export class HybridMetaBackend implements MetaBackend {
     const parsedClassId: ServerClassId = toCanonicalClassId(clsRaw);
     const classId: ServerClassId = this.optimisticClassId ?? parsedClassId;
     const isOptimisticPending = Boolean(this.optimisticClassId && this.optimisticClassId !== parsedClassId);
-    let serverXp = typeof raw.xp === 'number' ? raw.xp : base.xp;
-    let serverLevel = Math.max(
-      levelFromXp(serverXp, this.catalog.progression),
-      typeof raw.level === 'number' ? raw.level : 1
-    );
+    // SPEC-0033 AC-5. Only legacy saves without hero profiles use account mastery.
+    const rawClasses = (raw.classes ?? {}) as Record<string, Record<string, unknown>>;
+    const hasProfiles = Object.keys(rawClasses).length > 0;
+    const mastery = hasProfiles ? rawClasses[parsedClassId] : raw;
+    let serverXp = typeof mastery?.xp === 'number' ? mastery.xp : (hasProfiles ? 0 : base.xp);
+    let serverLevel = typeof mastery?.level === 'number' ? mastery.level : 1;
+    if (!hasProfiles) serverLevel = Math.max(levelFromXp(serverXp, this.catalog.progression), serverLevel);
     if (this.pendingResultXp && this.pendingResultXp.classId === parsedClassId && this.pendingResultXp.xp > serverXp) {
       serverXp = this.pendingResultXp.xp;
       serverLevel = Math.max(serverLevel, this.pendingResultXp.level);
@@ -222,7 +224,6 @@ export class HybridMetaBackend implements MetaBackend {
     const rawStash = Array.isArray(raw.stash) ? raw.stash : [];
     const stash: Array<MetaItemInstance | null> = Array.from({ length: cap }, (_, i) => parseServerItem(rawStash[i]));
 
-    const rawClasses = (raw.classes ?? {}) as Record<string, Record<string, unknown>>;
     const classes = { ...base.classes };
     for (const cid of ['sword', 'archer', 'wizard'] as const) {
       const c = rawClasses[cid];

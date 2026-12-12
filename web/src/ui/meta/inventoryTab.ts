@@ -178,7 +178,7 @@ export class InventoryTabView {
     else this.dock.hide();
 
     const layout = vkEl('div', 'vk-layout');
-    layout.append(this.buildHead(snap), this.buildVault(snap, selInst), this.buildKitColumn(snap));
+    layout.append(this.buildHead(), this.buildVault(snap, selInst), this.buildKitColumn(snap));
     this.dockMount.className = 'vk-dock';
     layout.append(this.dockMount, buildPrompts());
     this.element.append(layout);
@@ -189,14 +189,11 @@ export class InventoryTabView {
     return tileToLedgerInput(this.instanceToTile(loc, inst, snap));
   }
 
-  private buildHead(snap: MetaSnapshot): HTMLElement {
+  private buildHead(): HTMLElement {
     const head = vkEl('header', 'vk-head');
     const banner = vkEl('div', 'rc-banner is-slam vk-banner');
     banner.innerHTML = `<h1 class="rc-banner__title">Vault &amp; Kit</h1><span class="rc-banner__sub">Shared by all three heroes</span><span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>`;
-    const plate = vkEl('div', 'rc-plate vk-vaultplate');
-    const used = snap.save.stash.filter(Boolean).length;
-    plate.append(vkEl('span', 'rc-label', 'Vault'), vkEl('span', 'rc-num', `${used}/${snap.stashCapacity}`));
-    head.append(banner, plate);
+    head.append(banner);
     return head;
   }
 
@@ -235,6 +232,10 @@ export class InventoryTabView {
       }
     }
     actions.append(vkButton('rc-btn rc-btn--sm', 'Sort Vault', () => this.backend.sortContainer('stash'), 'sort-stash-btn'));
+    // The Vault's fill sits with its own controls, so the kit can take the whole right side.
+    const plate = vkEl('div', 'rc-plate vk-vaultplate');
+    plate.append(vkEl('span', 'rc-label', 'Vault'), vkEl('span', 'rc-num', `${snap.save.stash.filter(Boolean).length}/${snap.stashCapacity}`));
+    actions.append(plate);
     bar.append(tabs, actions);
     col.append(bar);
 

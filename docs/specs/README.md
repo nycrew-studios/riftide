@@ -54,5 +54,6 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 | [0016](0016-list-and-ledger-screens.md) | List and ledger screens (Class, Store, Sanctuary, Merchants, Market) | Draft |
 | [0017](0017-action-bar-and-pinned-refusals.md) | Action bar and pinned refusals | Draft |
 | [0018](0018-raid-loot-side-panels-and-raid-density.md) | Raid loot side panels and raid density | Draft |
+| [0019](0019-remove-skill-points-and-trees.md) | Remove skill points and skill trees | Draft |
 
 The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

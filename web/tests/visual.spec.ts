@@ -35,36 +35,125 @@ async function waitForRiftide(page: Page): Promise<void> {
   });
 }
 
-/** SPEC-0014: press Drop now and wait for the deploy veil to fade out (`WIPE_MS` 320 ms), as a player does after Dive. */
+/** Two animation frames: a frame that ran after whatever the page just did. */
+const afterFrames = (page: Page, n = 2): Promise<void> =>
+  page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        const step = (left: number) => (left <= 0 ? resolve() : requestAnimationFrame(() => step(left - 1)));
+        step(count);
+      }),
+    n
+  );
+
+/**
+ * SPEC-0014: after Dive, press Drop now and wait for the deploy veil to fade out (`WIPE_MS` 320 ms), as a player does.
+ * Only a first raid on the browser shows the veil; a later local raid hands over at once (SPEC-0014 §3), so this
+ * returns without a click when no veil came up.
+ */
 async function dropIn(page: Page): Promise<void> {
-  await page.click('#deploy-drop-btn');
-  await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
+  await afterFrames(page);
+  if (await page.locator('#deploy-veil').isVisible()) {
+    await page.click('#deploy-drop-btn');
+    await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
+  }
+}
+
+/** Forget that this browser has dived, so the next local Dive shows the first-raid veil again. */
+const forgetFirstRaid = (page: Page): Promise<void> => page.evaluate(() => localStorage.removeItem('riftide.firstRaidSeen.v1'));
+
+/**
+ * SPEC-0014 AC-1: once the veil is gone, no brief element, raid-start banner or leftover veil node sits in the top-centre
+ * band (x 30-70 %, y 0-25 %) or in the middle 40 % x 40 % (x 30-70 %, y 30-70 %). Sampled now and again after each
+ * `laterTicks` step (ticks after hand-over). `.map-dropdown` is a pre-existing top-centre element (Phase 8 owns it), so
+ * it is not part of this check.
+ */
+async function expectBriefClear(page: Page, laterTicks: number[] = []): Promise<void> {
+  await expect(page.locator('#deploy-veil')).toBeHidden();
+  const sample = (): Promise<string[]> =>
+    page.evaluate(() => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const zones: Array<[string, number, number, number, number]> = [
+        ['top-centre', 0.3 * w, 0, 0.7 * w, 0.25 * h],
+        ['middle', 0.3 * w, 0.3 * h, 0.7 * w, 0.7 * h],
+      ];
+      const out: string[] = [];
+      for (const node of document.querySelectorAll<HTMLElement>('#raid-brief, #raid-brief *, #deploy-veil, #deploy-veil *, #deploy-orders, #deploy-orders *')) {
+        const st = getComputedStyle(node);
+        if (st.display === 'none' || st.visibility === 'hidden') continue;
+        const r = node.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        for (const [name, x0, y0, x1, y1] of zones) {
+          if (!(r.right <= x0 || r.left >= x1 || r.bottom <= y0 || r.top >= y1)) out.push(`${node.id || node.className} in ${name}`);
+        }
+      }
+      if (document.querySelector('#deploy-veil:not([hidden])')) out.push('veil node left in the DOM, not hidden');
+      // The old raid-start banner ("<class> · <map> · <bots>" or "ONLINE RAID LIVE · <map>") must never come back.
+      const banner = document.querySelector('.raid-banner.show')?.textContent ?? '';
+      if (/RAID LIVE|\bALLY\b|\bRIVAL\b|BOTS?\b/i.test(banner)) out.push(`raid-start banner: ${banner}`);
+      return out;
+    });
+  const hits = await sample();
+  expect(hits, `brief elements in a clear zone: ${hits.join(', ')}`).toEqual([]);
+  for (const n of laterTicks) {
+    await page.evaluate((ticks) => {
+      window.__riftide!.stepTicks(ticks);
+      window.__riftide!.renderNow();
+    }, n);
+    const later = await sample();
+    expect(later, `after +${n} ticks: ${later.join(', ')}`).toEqual([]);
+  }
 }
 
 /**
- * SPEC-0014 AC-1: once the veil is gone, no brief element sits in the top-centre band (x 30-70 %, y 0-25 %) or in the
- * middle 40 % x 40 % (x 30-70 %, y 30-70 %).
+ * Real contrast under text (SPEC-0014 AC-5). For each element: read its text colour, make the text transparent, screenshot
+ * the element's box (whatever is really drawn under it: world, scrim, paper), and take the worst WCAG ratio between the
+ * text colour and the darkest and lightest pixel in that box. Returns the lowest ratio over all matched elements.
  */
-async function expectBriefClear(page: Page): Promise<void> {
-  await expect(page.locator('#deploy-veil')).toBeHidden();
-  const hits = await page.evaluate(() => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const zones: Array<[string, number, number, number, number]> = [
-      ['top-centre', 0.3 * w, 0, 0.7 * w, 0.25 * h],
-      ['middle', 0.3 * w, 0.3 * h, 0.7 * w, 0.7 * h],
-    ];
-    const out: string[] = [];
-    for (const node of document.querySelectorAll<HTMLElement>('#raid-brief, #raid-brief *')) {
-      const r = node.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      for (const [name, x0, y0, x1, y1] of zones) {
-        if (!(r.right <= x0 || r.left >= x1 || r.bottom <= y0 || r.top >= y1)) out.push(`${node.id || node.className} in ${name}`);
+async function worstContrastUnderText(page: Page, selector: string): Promise<{ ratio: number; count: number }> {
+  const boxes = await page.evaluate((sel) => {
+    return [...document.querySelectorAll<HTMLElement>(sel)]
+      .map((node) => {
+        const r = node.getBoundingClientRect();
+        const rgb = (getComputedStyle(node).color.match(/[\d.]+/g) ?? ['0', '0', '0']).slice(0, 3).map(Number);
+        return { x: Math.floor(r.left), y: Math.floor(r.top), w: Math.ceil(r.width) + 1, h: Math.ceil(r.height) + 1, rgb };
+      })
+      .filter((b) => b.w > 1 && b.h > 1 && b.x >= 0 && b.y >= 0);
+  }, selector);
+  const probeStyle = await page.addStyleTag({ content: `${selector} { color: transparent !important; text-shadow: none !important; }` });
+  let worst = Infinity;
+  for (const b of boxes) {
+    const png = await page.screenshot({ clip: { x: b.x, y: b.y, width: b.w, height: b.h } });
+    const lums = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      const f = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+      let lo = 1;
+      let hi = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.2126 * f(d[i]) + 0.7152 * f(d[i + 1]) + 0.0722 * f(d[i + 2]);
+        if (l < lo) lo = l;
+        if (l > hi) hi = l;
       }
+      return [lo, hi];
+    }, png.toString('base64'));
+    const f = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    const text = 0.2126 * f(b.rgb[0]) + 0.7152 * f(b.rgb[1]) + 0.0722 * f(b.rgb[2]);
+    for (const bg of lums) {
+      const [a, z] = [Math.max(text, bg), Math.min(text, bg)];
+      worst = Math.min(worst, (a + 0.05) / (z + 0.05));
     }
-    return out;
-  });
-  expect(hits, `brief elements in a clear zone: ${hits.join(', ')}`).toEqual([]);
+  }
+  await probeStyle.evaluate((n) => (n as HTMLElement).remove());
+  return { ratio: worst, count: boxes.length };
 }
 
 test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
@@ -301,6 +390,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 4. Mobile Landscape 844x390 (?touch=1)
     await page.setViewportSize({ width: 844, height: 390 });
+    await forgetFirstRaid(page); // the first Dive of this test already used up the first-raid veil
     await page.goto('/?map=sunken_vault&touch=1');
     await waitForRiftide(page);
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
@@ -753,47 +843,37 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       }, selectors);
     };
 
-    // 0. SPEC-0014 deploy veil on a fresh account (QA start with `{ deploy: true }`): five field orders, one count on the
-    // banner and the Drop now chip, no ring, contrast >= 4.5:1 under the brief text (AC-5), then the hand-over (AC-1).
+    // 0. SPEC-0014 deploy veil on a fresh account (QA start with `{ deploy: true }`): the sim is held under the veil, five
+    // field orders, one count on the banner and the Drop now chip, no ring, real contrast >= 4.5:1 under the brief text
+    // (AC-5), a key held through hand-over moves the hero (AC-2), then nothing in the clear zones (AC-1).
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.goto('/?map=sunken_vault');
+    await page.goto('/?map=sunken_vault&controls=wasd');
     await waitForRiftide(page);
     await page.evaluate(() => {
+      window.__riftide!.setTorchFog(false); // a lit world under the scrim
       window.__riftide!.selectClass('player', { allyCount: 2, rivalCount: 9, difficulty: 'normal' }, { deploy: true });
     });
     await expect(page.locator('#deploy-veil')).toBeVisible();
     await expect(page.locator('#deploy-orders .hud-orders__col')).toHaveCount(5);
+    // The first raid holds the sim: no tick runs under the veil, from the first frame on.
+    const held = await page.evaluate(async () => {
+      const t0 = window.__riftide!.getTelemetry().tick;
+      await new Promise((r) => setTimeout(r, 1000));
+      return { t0, t1: window.__riftide!.getTelemetry().tick };
+    });
+    expect(held.t0).toBeLessThanOrEqual(0);
+    expect(held.t1).toBe(held.t0);
     const veilCheck = await page.evaluate(() => {
       const num = (document.querySelector('#deploy-veil-count b') as HTMLElement | null)?.textContent ?? '';
       const chip = (document.querySelector('#deploy-drop-num') as HTMLElement | null)?.textContent ?? '';
       const veil = document.querySelector('#deploy-veil') as HTMLElement;
       const rootStyle = getComputedStyle(document.documentElement);
-      const rgb = (hex: string): number[] => {
-        const h = hex.trim().replace('#', '');
-        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-      };
-      const lum = (c: number[]) => {
-        const f = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-        return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
-      };
-      const contrast = (a: number[], b: number[]) => {
-        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-        return (hi + 0.05) / (lo + 0.05);
-      };
-      const textOf = (sel: string): number[] => {
-        const m = getComputedStyle(document.querySelector(sel) as Element).color.match(/[\d.]+/g) ?? ['0', '0', '0'];
-        return m.slice(0, 3).map((v) => Number(v) / 255);
-      };
-      // Worst case under the text: the darkest paper stop (the ledger paper fades from --rc-paper-hi to --rc-paper-shade).
-      const shade = rgb(rootStyle.getPropertyValue('--rc-paper-shade'));
       const scrimA = Number(/([\d.]+)\s*\)\s*$/.exec(rootStyle.getPropertyValue('--rc-scrim-veil'))?.[1] ?? 0);
       return {
         num,
         chip,
         rings: veil.querySelectorAll('.rc-ring, svg, circle, [role="progressbar"]').length,
         scrimA,
-        bodyContrast: contrast(textOf('.hud-orders__text'), shade),
-        titleContrast: contrast(textOf('.hud-orders__col b'), shade),
         fits: veil.scrollHeight <= veil.clientHeight,
       };
     });
@@ -801,15 +881,46 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(veilCheck.num).toMatch(/^[1-5]$/);
     expect(veilCheck.rings).toBe(0);
     expect(veilCheck.scrimA).toBeGreaterThanOrEqual(0.9);
-    expect(veilCheck.bodyContrast).toBeGreaterThanOrEqual(4.5);
-    expect(veilCheck.titleContrast).toBeGreaterThanOrEqual(4.5);
     expect(veilCheck.fits).toBe(true);
+    // AC-5: sample what is really drawn under the text (the lit world under the scrim and the paper), not the tokens.
+    const veilBody = await worstContrastUnderText(page, '.hud-orders__text');
+    const veilTitle = await worstContrastUnderText(page, '.hud-orders__col b');
+    expect(veilBody.count).toBe(5);
+    expect(veilTitle.count).toBe(5);
+    expect(veilBody.ratio, 'veil field-orders body text').toBeGreaterThanOrEqual(4.5);
+    expect(veilTitle.ratio, 'veil field-orders titles').toBeGreaterThanOrEqual(4.5);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-veil-1920x1080.png') });
-    await dropIn(page);
+
+    // Hand-over with W held: the veil swallows the keydown (any key skips the first-raid hold) and seeds it to Input.
+    const heroZ = (): Promise<number> => page.evaluate(() => window.__riftide!.getTelemetry().hero!.z);
+    const z0 = await heroZ();
+    await page.keyboard.down('KeyW');
+    await afterFrames(page, 2);
+    const z1 = await heroZ();
+    expect(z1, `hero z ${z0} -> ${z1}: a key held through hand-over must move the hero within 2 frames`).toBeLessThan(z0 - 0.001);
+    await page.keyboard.up('KeyW');
+    await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
     await page.evaluate(() => window.__riftide!.stepTicks(6));
     await expect(page.locator('#raid-brief')).toBeVisible();
-    await expectBriefClear(page);
+    await expectBriefClear(page, [114]); // AC-1 at +6 and +120 ticks after hand-over
+    await page.waitForTimeout(500); // the card's landing animation
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'open');
+    const card = await worstContrastUnderText(page, '#raid-brief .hud-brief__row > span:last-child, #raid-brief .hud-brief__row b, #raid-brief .hud-brief__title');
+    expect(card.count).toBeGreaterThanOrEqual(10);
+    expect(card.ratio, 'in-raid brief card (paper .86 over the world)').toBeGreaterThanOrEqual(4.5);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-brief-card-1920x1080.png') });
+
+    // A second dive on the same account hands over at once: no veil, no hold (SPEC-0014 §3).
+    const second = await page.evaluate(async () => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 2, rivalCount: 9, difficulty: 'normal' }, { deploy: true });
+      const veilAtStart = (document.querySelector('#deploy-veil') as HTMLElement).hidden;
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      return { veilAtStart, veilHidden: (document.querySelector('#deploy-veil') as HTMLElement).hidden, tick: api.getTelemetry().tick };
+    });
+    expect(second.veilAtStart).toBe(true);
+    expect(second.veilHidden).toBe(true);
+    expect(second.tick, 'a later raid runs ticks within 2 frames').toBeGreaterThan(0);
 
     // 1. 1920x1080 Rupture Valley (Frontier macro map) + Brief Card + Extraction Compass + Zero Overlap
     await page.goto('/?map=rupture_valley');

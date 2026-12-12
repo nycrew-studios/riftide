@@ -7,7 +7,51 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const GDD_MD_PATH = path.join(REPO_ROOT, 'docs', 'gdd.md');
 const CHANGES_MD_PATH = path.join(REPO_ROOT, 'docs', 'gdd-changes.md');
+const CHANGES_DIR = path.join(REPO_ROOT, 'docs', 'gdd-changes');
 const GDD_HTML_PATH = path.join(REPO_ROOT, 'docs', 'gdd.html');
+
+// One change-log entry per file: docs/gdd-changes/YYYY-MM-DD-<slug>.md.
+// Separate files let branches add entries without merge conflicts.
+const ENTRY_FILE_RE = /^(\d{4}-\d{2}-\d{2})-[a-z0-9][a-z0-9-]*\.md$/;
+const ENTRY_HEADING_RE = /^### (\d{4}-\d{2}-\d{2}) — .+$/m;
+
+export interface ChangeEntry {
+  file: string;
+  markdown: string;
+}
+
+/** Reads docs/gdd-changes.md (intro) and every entry file, newest first. Throws on a bad entry. */
+export function loadChangeEntries(changesDir: string = CHANGES_DIR): ChangeEntry[] {
+  const files = fs
+    .readdirSync(changesDir)
+    .filter((f) => f.endsWith('.md'))
+    .sort()
+    .reverse();
+  return files.map((file) => {
+    const match = ENTRY_FILE_RE.exec(file);
+    if (!match) {
+      throw new Error(`docs/gdd-changes/${file}: name must be YYYY-MM-DD-<slug>.md (lowercase slug)`);
+    }
+    const markdown = fs.readFileSync(path.join(changesDir, file), 'utf8').trim() + '\n';
+    const heading = ENTRY_HEADING_RE.exec(markdown);
+    if (!heading || heading[1] !== match[1]) {
+      throw new Error(`docs/gdd-changes/${file}: first line must be "### ${match[1]} — <summary>"`);
+    }
+    for (const bullet of ['- **Before:**', '- **After:**', '- **Why:**']) {
+      if (!markdown.includes(bullet)) {
+        throw new Error(`docs/gdd-changes/${file}: missing "${bullet}"`);
+      }
+    }
+    return { file, markdown };
+  });
+}
+
+/** Joins the intro (docs/gdd-changes.md) and all entries into the Markdown the HTML is built from. */
+export function loadChangesMarkdown(): string {
+  const intro = fs.readFileSync(CHANGES_MD_PATH, 'utf8').trimEnd();
+  const entries = loadChangeEntries().map((e) => e.markdown.trimEnd());
+  return `${intro}\n\n${entries.join('\n\n')}\n`;
+}
 
 export interface TocItem {
   id: string;
@@ -527,20 +571,14 @@ function main(): void {
   const args = new Set(process.argv.slice(2));
   const buildOnce = (): boolean => {
     const gddMd = fs.readFileSync(GDD_MD_PATH, 'utf8');
-    const changesMd = fs.readFileSync(CHANGES_MD_PATH, 'utf8');
+    const changesMd = loadChangesMarkdown();
     const nextHtml = buildGddHtmlString(gddMd, changesMd);
 
+    // docs/gdd.html is not committed, so --check validates the sources and proves the build runs.
     if (args.has('--check')) {
-      if (!fs.existsSync(GDD_HTML_PATH)) {
-        console.error('docs/gdd.html is missing. Run "make gdd" to generate it.');
-        return false;
-      }
-      const currentHtml = fs.readFileSync(GDD_HTML_PATH, 'utf8');
-      if (currentHtml !== nextHtml) {
-        console.error('docs/gdd.html is out of sync with docs/gdd.md or docs/gdd-changes.md. Run "make gdd".');
-        return false;
-      }
-      console.log('OK: docs/gdd.html matches docs/gdd.md + docs/gdd-changes.md');
+      console.log(
+        `OK: ${loadChangeEntries().length} change-log entries valid; docs/gdd.md builds (${Buffer.byteLength(nextHtml)} bytes)`,
+      );
       return true;
     }
 
@@ -553,16 +591,18 @@ function main(): void {
   if (!ok) process.exit(1);
 
   if (args.has('--watch')) {
-    console.log('Watching docs/gdd.md and docs/gdd-changes.md for changes...');
+    console.log('Watching docs/gdd.md, docs/gdd-changes.md and docs/gdd-changes/ for changes...');
+    const rebuild = (): void => {
+      try {
+        buildOnce();
+      } catch (err) {
+        console.error('Failed rebuilding docs/gdd.html:', err);
+      }
+    };
     for (const target of [GDD_MD_PATH, CHANGES_MD_PATH]) {
-      fs.watchFile(target, { interval: 400 }, () => {
-        try {
-          buildOnce();
-        } catch (err) {
-          console.error('Failed rebuilding docs/gdd.html:', err);
-        }
-      });
+      fs.watchFile(target, { interval: 400 }, rebuild);
     }
+    fs.watch(CHANGES_DIR, rebuild);
   }
 }
 

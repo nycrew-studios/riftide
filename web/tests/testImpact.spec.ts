@@ -54,6 +54,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
       'docs/roadmap.md',
       'asset_pipeline/riftide_asset_moodboard.html',
       'deploy/README.md',
+      '.claude/skills/spec-delivery/SKILL.md',
     ]);
 
     expect(plan.areas).toEqual(['docs-only']);

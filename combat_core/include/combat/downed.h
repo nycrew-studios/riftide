@@ -27,6 +27,8 @@ struct DownDef {
 	int32_t revive_ticks = 0;         // the revive's channel
 	Real revive_reach_m = 0;          // how close the reviver stands
 	int32_t revive_hp_permille = 0;   // the revived player's health, per mille of its max_hp
+	int32_t execute_ticks = 0;        // SPEC-0001 AC-7: the execute finisher's channel on a down rival
+	int32_t crawl_bleed_permille = 1000; // SPEC-0001 AC-8: the bleed per tick while crawling, per mille of hp
 };
 
 // Per player slot (ActorState::player_slot). The pool is in points: hp x bleed_ticks when it goes down, minus hp a
@@ -39,6 +41,8 @@ struct DownPlayer {
 	int32_t channel_ticks = 0; // as a reviver: ticks of its channel so far
 	int32_t downer = -1;       // the actor whose hit put it down
 	int32_t down_tick = 0;     // the tick it went down (the bleed starts on the next one)
+	int32_t executing = -1;    // SPEC-0001 AC-7, as an executor: the player slot it finishes, -1 = none
+							   // (channel_ticks counts it: a player revives or executes, never both)
 };
 
 struct DownState {
@@ -47,12 +51,13 @@ struct DownState {
 };
 
 static_assert(std::is_trivially_copyable_v<DownState>, "DownState must stay POD");
-static_assert(sizeof(DownPlayer) == 28 && alignof(DownPlayer) == 4);
-// 900: 32 players of 28 and the flag (676 with 24 players). A layout change moves only the checksums of raid scripts with a down.
-constexpr size_t kDownStateSize = 900;
+static_assert(sizeof(DownPlayer) == 32 && alignof(DownPlayer) == 4);
+// 1028: 32 players of 32 and the flag (900 with 28-byte players before SPEC-0001's execute). A layout change moves only the checksums of raid scripts with a down.
+constexpr size_t kDownStateSize = 1028;
 static_assert(sizeof(DownState) == kDownStateSize, "DownState's layout changed: update kDownStateSize deliberately");
 
-// How a revive's channel ended: EV_REVIVE_END's detail.
+// How a revive's channel ended: EV_REVIVE_END's detail, and the execute's (EV_EXECUTE_END, SPEC-0001 AC-7): done
+// there is the target finished.
 enum ReviveEnd : int32_t {
 	REVIVE_DONE = 0, // the down player stands
 	REVIVE_RELEASED, // F released (revive_stop)

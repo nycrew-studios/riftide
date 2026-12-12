@@ -291,6 +291,8 @@
     "down.bleed_ticks": 3600,
     "down.revive_ticks": 300,
     "down.revive_hp_permille": 250,
+    "down.execute_ticks": 90,
+    "down.crawl_bleed_permille": 1500,
     "weight.limit_g": 30000,
     "weight.cap_g": 42000,
     "weight.at_limit_permille": 750,

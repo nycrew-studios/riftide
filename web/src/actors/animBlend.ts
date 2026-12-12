@@ -15,6 +15,10 @@ import {
   type YawSpringState,
 } from './animBlendMath';
 import { resolveClipMarkers } from './animClipMarkers';
+import { crawlTimeScale, DOWN_CRAWL } from './presentationPose';
+
+/** Smoothing rate of the measured ground speed that drives the crawl's playback rate (1/s, ~80 ms). */
+const GROUND_SPEED_SMOOTHING = 12;
 
 export interface ClipChoice {
   name: string;
@@ -110,6 +114,8 @@ export class ActorAnimBlender {
   private lastX = 0;
   private lastZ = 0;
   private lastSpeed = 0;
+  /** The body's measured ground speed (m/s, smoothed) from the rendered position: a downed crawl has walkSpeed 0. */
+  private groundSpeed = 0;
   private leanPitch = 0;
   private leanRoll = 0;
 
@@ -287,6 +293,9 @@ export class ActorAnimBlender {
         : moveProgress >= 0.62;
     } else if (LOCO_CLIPS.has(now.clipName)) {
       act.timeScale = Math.max(0.75, Math.min(1.65, actor.walkSpeed / 3.8));
+    } else if (now.clipName === DOWN_CRAWL) {
+      // SPEC-0001 AC-3: the crawl cycle at the body's speed over the clip's own (updateFacing measures it).
+      act.timeScale = crawlTimeScale(this.groundSpeed, act.getClip().duration);
     }
     this.subFrameFresh = false;
 
@@ -315,6 +324,7 @@ export class ActorAnimBlender {
     if (!this.poseInit || dx * dx + dz * dz > TELEPORT_DIST_SQ || !(dt > 0)) {
       this.yawState.yaw = targetYaw;
       this.yawState.vel = 0;
+      this.groundSpeed = 0;
       if (!this.poseInit) {
         this.leanPitch = 0;
         this.leanRoll = 0;
@@ -322,6 +332,7 @@ export class ActorAnimBlender {
       this.poseInit = true;
     } else {
       stepYawSpring(this.yawState, targetYaw, dt);
+      this.groundSpeed = expSmooth(this.groundSpeed, Math.sqrt(dx * dx + dz * dz) / dt, GROUND_SPEED_SMOOTHING, dt);
       // Lean only while locomoting: combat silhouettes and hit timing stay exactly as authored.
       const leanOn = !this.current.tickLocked && actor.reactPhase <= 0 && !actor.ko;
       const accel = (speed - this.lastSpeed) / dt;

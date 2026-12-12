@@ -148,7 +148,7 @@ bool actor_is_audible(const combat::World &world, int actor) {
 		if (world.raid_state().players[slot].channel_seam >= 0) {
 			return true;
 		}
-		if (world.down_state().players[slot].reviving >= 0) {
+		if (world.down_state().players[slot].reviving >= 0 || world.down_state().players[slot].executing >= 0) {
 			return true;
 		}
 		if (world.search_state().open[slot].place != combat::PLACE_NONE) {

@@ -28,6 +28,10 @@ export interface DownRules {
   reviveTicks: number;
   reviveReachM: number;
   reviveHpPermille: number;
+  /** SPEC-0001 AC-7: the execute finisher's channel. */
+  executeTicks: number;
+  /** SPEC-0001 AC-8: the bleed a tick while crawling, per mille of hp. */
+  crawlBleedPermille: number;
 }
 
 /** An actor's DownState entry (combat/downed.h). */
@@ -38,6 +42,8 @@ export interface DownInfo {
   pool?: number;
   reviverSlot?: number;
   revivingSlot?: number;
+  /** SPEC-0001 AC-7: as an executor, the player slot it finishes (-1 = none). */
+  executingSlot?: number;
   channelTicks?: number;
   downer?: number;
   downTick?: number;

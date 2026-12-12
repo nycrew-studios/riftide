@@ -50,6 +50,7 @@ set(COMBAT_CORE_SOURCES
 	"${COMBAT_CORE_DIR}/src/raid.cpp"
 	"${COMBAT_CORE_DIR}/src/recording.cpp"
 	"${COMBAT_CORE_DIR}/src/regen.cpp"
+	"${COMBAT_CORE_DIR}/src/execute.cpp"
 	"${COMBAT_CORE_DIR}/src/pose_texts.cpp"
 	"${COMBAT_CORE_DIR}/src/reactions.cpp"
 	"${COMBAT_CORE_DIR}/src/replay.cpp"

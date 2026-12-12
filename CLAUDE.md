@@ -17,9 +17,9 @@ See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `c
 
 ## Canonical Game Design Document (GDD) & Change History
 
-- **Authoritative GDD:** Always consult [docs/gdd.md](docs/gdd.md) (rendered to [docs/gdd.html](docs/gdd.html)) as the canonical design source of truth before implementing or modifying classes, combat kits, gear/perks, durability, insurance, market/economy, Hideout stations, quests, raid pacing, or progression.
-- **Mandatory Change Log (`Before / After / Why`):** Whenever [docs/gdd.md](docs/gdd.md) changes, you **must** log a dated entry in [docs/gdd-changes.md](docs/gdd-changes.md) with explicit **Before**, **After**, and **Why** sections so design rationale is never lost.
-- **Keep HTML Synchronized:** After any edit to [docs/gdd.md](docs/gdd.md) or [docs/gdd-changes.md](docs/gdd-changes.md), run `make gdd` (`cd web && npm run build-gdd`) to rebuild [docs/gdd.html](docs/gdd.html) (verified automatically by `cd web && npm run check-gdd` and `web/tests/gdd.spec.ts`).
+- **Authoritative GDD:** Always consult [docs/gdd.md](docs/gdd.md) (viewer built locally to docs/gdd.html) as the canonical design source of truth before implementing or modifying classes, combat kits, gear/perks, durability, insurance, market/economy, Hideout stations, quests, raid pacing, or progression.
+- **Mandatory Change Log (`Before / After / Why`):** Whenever [docs/gdd.md](docs/gdd.md) changes, you **must** add one new file in [docs/gdd-changes/](docs/gdd-changes/), named `YYYY-MM-DD-<slug>.md`, with explicit **Before**, **After**, and **Why** sections so design rationale is never lost. Do not edit an existing entry or [docs/gdd-changes.md](docs/gdd-changes.md) to add one.
+- **Build the HTML Viewer:** `docs/gdd.html` is generated and not committed. Run `make gdd` (`cd web && npm run build-gdd`) to write it locally. `cd web && npm run check-gdd` validates the sources and entry files.
 
 ## Visual Reference & Asset Mood Board
 

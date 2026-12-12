@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran (HUD owner) |
+| Reviewers | Hiran (HUD owner) |
 | Created | 2026-12-11 |
 | GDD sections | §4.2 Rarity tiers, §9 Visual direction |
 | Tracking | [UI exploration](../ui-open-design-exploration.md) · Open Design project `riftide-ui-exploration` (`shared/tokens.css`, `painted/shared/paint.css`, `riftcut-d2/shared/riftcut.css`) |
@@ -82,7 +82,7 @@ Events: none.
 
 - [ ] T3's ◆ pip vs the ◇◆ lives pips: is the different position and size (pip top-left, lives along the bottom) enough, or should T3 change shape? **Pablo decides after a greyscale check.**
 - [x] Final font choice: **Big Shoulders Display**, Barlow / Barlow Semi Condensed, Spectral italic (Pablo, 2026-12-11).
-- [ ] Whether `aaaTheme.css` and `meta/themeRevamp.css` merge into `tokens.css` in this spec or in a follow-up cleanup. The port plan puts it in Phase 8 (cleanup); Phase 0 only adds the new files. **Haran confirms.**
+- [ ] Whether `aaaTheme.css` and `meta/themeRevamp.css` merge into `tokens.css` in this spec or in a follow-up cleanup. The port plan puts it in Phase 8 (cleanup); Phase 0 only adds the new files. **Hiran confirms.**
 - World-space rarity (loot beams, ground glow) is backlog #8, not this spec.
 
 ## 9. Changelog

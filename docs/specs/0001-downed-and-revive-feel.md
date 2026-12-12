@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Owner | Pablo |
-| Reviewers | Haran (animation/combat), art (clips), audio |
+| Reviewers | Hiran (animation/combat), art (clips), audio |
 | Created | 2026-12-10 |
 | GDD sections | §3.3 "Downed State & Physical Squad Recovery" |
 | Tracking | (none yet) |

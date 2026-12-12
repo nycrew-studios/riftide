@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran |
+| Reviewers | Hiran |
 | Created | 2026-12-11 |
 | GDD sections | §4.1 Loadout, §4.2 Rarity, §4.3 Durability Lives, §5.2 `Extracted` tag |
 | Tracking | [Port plan](../ui-riftcut-port-plan.md) phase 2 · prototype [`riftcut-d2/inventory/`](../ui-open-design/prototype/riftcut-d2/inventory/index.html) ([DESIGN_NOTES](../ui-open-design/prototype/riftcut-d2/inventory/DESIGN_NOTES.md)), kit `.rc-tile` in [KIT_NOTES](../ui-open-design/prototype/riftcut-d2/shared/KIT_NOTES.md) · depends on [SPEC-0011](0011-ui-tokens-and-rarity-language.md) · refusals via [SPEC-0017](0017-action-bar-and-pinned-refusals.md) · loot layout in [SPEC-0018](0018-raid-loot-side-panels-and-raid-density.md) |

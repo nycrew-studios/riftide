@@ -189,23 +189,6 @@ TEST(DownedExecute, Refusals) {
 	EXPECT_EQ(count(ev, EV_EXECUTE_END), 0);
 }
 
-// AC-7: a revive done first ends the execute gone; nobody is finished.
-TEST(DownedExecute, ARevivedRivalEndsTheExecuteGone) {
-	World w = execute_world({1, 1, 2, 2});
-	down_at(w, P, 8, 5);
-	place(w, P1, 7, 5, 1, 0);
-	act(w, P1, RAID_REVIVE, P);
-	steps(w, down_def(w).revive_ticks - down_def(w).execute_ticks + 10);
-	place(w, E2, 9, 5, -1, 0);
-	act(w, E2, RAID_EXECUTE, P);
-	const std::vector<Event> ev = steps(w, down_def(w).execute_ticks);
-	ASSERT_EQ(count(ev, EV_REVIVED, P), 1);
-	const Event *end = first(ev, EV_EXECUTE_END, E2);
-	ASSERT_NE(end, nullptr);
-	EXPECT_EQ(end->detail, REVIVE_GONE);
-	EXPECT_EQ(count(ev, EV_DOWN_OUT), 0);
-}
-
 // AC-8: two down players with equal pools, one crawling and one still: after 600 ticks the crawler has lost
 // crawl_bleed_permille / 1000 times what the still one lost.
 TEST(DownedExecute, CrawlingBleedsFasterByCrawlBleedPermille) {
@@ -263,9 +246,8 @@ TEST(DownedExecute, RefusedWhileRevivingDownOrDead) {
 	EXPECT_EQ(refusal(ev, P, RAID_EXECUTE), REFUSE_DOWNED);
 }
 
-// Pablo to decide (SPEC-0001 open point): a revive and an execute may run on one target at once. Today the shorter
-// execute (90 ticks) finishes it under a running revive (300), and the revive then ends gone.
-TEST(DownedExecute, AnExecuteUnderARunningReviveFinishesFirst) {
+// Pablo 2026-12-11: no finisher while a revive runs on the rival: it is refused busy, and the revive completes.
+TEST(DownedExecute, RefusedWhileAReviveRunsOnTheTarget) {
 	World w = execute_world({1, 1, 2, 2});
 	down_at(w, P, 8, 5);
 	place(w, P1, 7, 5, 1, 0);
@@ -273,14 +255,12 @@ TEST(DownedExecute, AnExecuteUnderARunningReviveFinishesFirst) {
 	step1(w);
 	place(w, E2, 9, 5, -1, 0);
 	act(w, E2, RAID_EXECUTE, P);
-	const std::vector<Event> ev = steps(w, down_def(w).execute_ticks + 2);
-	const Event *out = first(ev, EV_DOWN_OUT, P);
-	ASSERT_NE(out, nullptr);
-	EXPECT_EQ(out->detail, DOWN_OUT_FINISHED);
-	const Event *rend = first(ev, EV_REVIVE_END, P1);
-	ASSERT_NE(rend, nullptr);
-	EXPECT_EQ(rend->detail, REVIVE_GONE);
-	EXPECT_EQ(count(ev, EV_REVIVED), 0);
+	std::vector<Event> ev = step1(w);
+	EXPECT_EQ(refusal(ev, E2, RAID_EXECUTE), REFUSE_BUSY);
+	EXPECT_EQ(count(ev, EV_EXECUTE), 0);
+	ev = steps(w, down_def(w).revive_ticks);
+	EXPECT_EQ(count(ev, EV_REVIVED, P), 1);
+	EXPECT_EQ(count(ev, EV_DOWN_OUT), 0);
 }
 
 // The execute's state is DownState's: restoring the snapshot mid-channel replays to the same raid checksum.

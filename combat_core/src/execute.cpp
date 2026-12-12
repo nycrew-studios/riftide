@@ -9,7 +9,8 @@
 //
 // Refusals, the first that holds: over, dead (KO'd), downed, not_down (itself or not down), squadmate (same team:
 // a squadmate is revived, never executed), reach, busy (the actor revives, executes or tears already, is in a move
-// or a reaction, or the rival has an executor). State: DownPlayer::executing, counted by channel_ticks (a player
+// or a reaction, or the rival has an executor or a reviver: Pablo 2026-12-11, no finisher while a revive runs; a
+// revive started on a rival under a running finisher is still allowed). State: DownPlayer::executing, counted by channel_ticks (a player
 // revives or executes, never both). Distances squared on the ground plane; no rng.
 #include "combat/world.h"
 
@@ -53,7 +54,8 @@ void World::execute_action(int i, int ti, uint64_t t) {
 		for (int k = 0; k < kMaxPlayers && !taken; ++k) {
 			taken = down_.players[k].executing == tslot;
 		}
-		if (taken || down_.players[slot].reviving >= 0 || down_.players[slot].executing >= 0 ||
+		const bool revived = down_.players[tslot].reviver >= 0; // Pablo 2026-12-11: no finisher while a revive runs
+		if (taken || revived || down_.players[slot].reviving >= 0 || down_.players[slot].executing >= 0 ||
 				raid_.players[slot].channel_seam >= 0 || s.move >= 0 || s.react_phase != RP_NONE) {
 			refusal = REFUSE_BUSY;
 		}

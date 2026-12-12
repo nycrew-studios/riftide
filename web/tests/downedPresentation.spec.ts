@@ -109,6 +109,8 @@ describe('execute finisher (SPEC-0001 AC-7)', () => {
     expect(findNearestDownedRival(players, hero, 0, 1, 2.0)?.actorId).toBe(3);
     expect(findNearestDownedRival(players.slice(0, 2), hero, 0, 1, 2.0)).toBeNull();
     expect(findNearestDownedRival([player(6, 2, 2.1)], hero, 0, 1, 2.0)).toBeNull();
+    // A rival under a running revive is not offered: the sim refuses the finisher (busy).
+    expect(findNearestDownedRival([{ ...player(3, 2, 1.2), reviveProgress: 0.4 }], hero, 0, 1, 2.0)).toBeNull();
   });
 
   it('prompts the finisher and its progress, and names an interrupted finisher', () => {

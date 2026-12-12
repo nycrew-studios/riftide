@@ -10,10 +10,13 @@ export interface DownedPlayerLike {
   alive: boolean;
   x: number;
   z: number;
+  /** A revive's progress on this player (0 = none): the sim refuses a finisher while a revive runs. */
+  reviveProgress?: number;
 }
 
 /** The nearest downed, living player of another team within `reachM` of the hero, or null. The sim refuses a
- *  squadmate (REFUSE_SQUADMATE): a squadmate is revived, never executed. */
+ *  squadmate (REFUSE_SQUADMATE): a squadmate is revived, never executed. It also refuses a rival under a running
+ *  revive (busy; Pablo 2026-12-11), so that rival is not offered. */
 export function findNearestDownedRival<T extends DownedPlayerLike>(
   players: ReadonlyArray<T>,
   hero: { x: number; z: number },
@@ -24,7 +27,7 @@ export function findNearestDownedRival<T extends DownedPlayerLike>(
   let best: T | null = null;
   let bestDist = reachM;
   for (const p of players) {
-    if (p.actorId === heroId || !p.downed || !p.alive || p.team === heroTeam) continue;
+    if (p.actorId === heroId || !p.downed || !p.alive || p.team === heroTeam || (p.reviveProgress ?? 0) > 0) continue;
     const d = Math.hypot(hero.x - p.x, hero.z - p.z);
     if (d <= bestDist) {
       bestDist = d;

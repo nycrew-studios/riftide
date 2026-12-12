@@ -50,6 +50,8 @@
 .touch-mode .loot-sat__head .rc-medallion { --rc-size: 34px; }
 .touch-mode .loot-sat__title { font-size: 16px; }
 .touch-mode .loot-sat__who .rc-label { display: none; }
+.loot-key-warning { display: none; }
+.touch-mode .loot-key-warning { display: block; font: 600 12px/1.1 var(--rc-font-cond); color: var(--rc-amber); }
 .touch-mode .loot-close .rc-key { display: none; }
 .touch-mode .loot-carry { gap: 2px; }
 .touch-mode .loot-carry .rc-bar { --rc-bar-h: 12px; }

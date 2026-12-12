@@ -15,12 +15,16 @@ export function briefKeys(col: BriefColumn, small: boolean): HTMLElement {
   return wrap;
 }
 
-/** The "Your kit" keycaps follow the control scheme (the kit bar's caps, SPEC-0013 AC-2), in the veil and the corner card. */
-export function setBriefKitKeys(roots: readonly HTMLElement[], keys: readonly string[]): void {
-  for (const root of roots) {
-    for (const wrap of root.querySelectorAll<HTMLElement>('[data-brief="kit"] .hud-keys')) {
-      const small = wrap.querySelector('.rc-key--sm') !== null;
-      wrap.replaceChildren(...keys.map((k) => el('span', `rc-key${small ? ' rc-key--sm' : ''}`, k)));
+/** Refresh both views on a binding, hero or scheme change. Avoid rebuilding the card on each tick. */
+export function syncBrief(orders: HTMLElement, card: HTMLElement, columns: readonly BriefColumn[]): void {
+  for (const root of [orders, card]) {
+    const small = root === card;
+    for (const col of columns) {
+      const row = root.querySelector<HTMLElement>('[data-brief="' + col.id + '"]')!;
+      row.querySelector('.hud-keys')!.replaceWith(briefKeys(col, small));
+      row.querySelector('b')!.textContent = col.title;
+      row.lastElementChild!.textContent = col.text;
+      if (!small) row.querySelector('img')!.src = col.art;
     }
   }
 }

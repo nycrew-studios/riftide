@@ -283,9 +283,14 @@ export const SUBTICK_MAX_LEAD = 0.999;
  * [.., moveFrame + SUBTICK_MAX_LEAD]; when it falls behind the sim (hitstop release, dropped
  * frames) it catches up within a few frames instead of popping, so it cannot drift.
  */
-export function advanceSubTick(prev: number, moveFrame: number, dt: number, frozen: boolean): number {
+export function advanceSubTick(prev: number, moveFrame: number, dt: number, frozen: boolean, strikeFrame = 0): number {
   const upper = moveFrame + SUBTICK_MAX_LEAD;
-  if (frozen) return Math.min(prev, upper);
+  if (frozen) {
+    // SPEC-0021 AC-59. The hit event arrives before rendering. Hold the strike if this
+    // frame crossed it, and never rewind a later contact back to the strike.
+    if (strikeFrame > 0 && prev < strikeFrame && moveFrame >= strikeFrame) return strikeFrame;
+    return Math.min(prev, upper);
+  }
   const step = Math.max(0, dt) * SIM_TICK_RATE;
   let next = prev + step;
   const lag = moveFrame - next;

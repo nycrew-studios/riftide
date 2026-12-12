@@ -173,7 +173,7 @@ export function buildKitPanel(ctx: VaultKitCtx, tab: KitTabId, h: KitHandlers): 
   gear.append(worn, buildStatLine(snap));
   body.append(gear);
 
-  // Belt (4) and Safe Pocket (1 usable, the rest locked and display only)
+  // The hub can open extra slots. Only the first slot protects eligible items in a raid.
   const beltPane = pane('belt', 'Tactical Belt and Safe Pocket', tab);
   const beltSafe = vkEl('div', 'vk-beltsafe');
   const beltBox = vkEl('div');
@@ -206,9 +206,10 @@ export function buildKitPanel(ctx: VaultKitCtx, tab: KitTabId, h: KitHandlers): 
       const tile = ctx.tile(`bag:${i}`, inst, {
         safePocket: true,
         slotLabel: `${SAFE_POCKET_LABEL}${open > 1 ? ` ${i + 1}` : ''}`,
-        hint: 'Safe Pocket: kept on death (no weapons or armour). It strips the Extracted tag.',
+        hint: i === 0 ? 'Keys drop on death.' : 'You lose items in this slot if you fall.',
       });
-      cell.append(createItemSlot(tile, callbacks, { hub: true }), vkEl('span', 'rc-tilecell__cap', 'Kept'));
+      const caption = i === 0 && tile.kind !== 'key' ? 'Kept' : 'At risk';
+      cell.append(createItemSlot(tile, callbacks, { hub: true }), vkEl('span', 'rc-tilecell__cap', caption));
     } else {
       const tile: GridTileData = {
         loc: `safe-locked:${i}`,
@@ -226,7 +227,7 @@ export function buildKitPanel(ctx: VaultKitCtx, tab: KitTabId, h: KitHandlers): 
   beltPane.append(beltSafe);
   const note = vkEl('p', 'vk-note');
   note.textContent =
-    'Keys, valuables and supplies survive a fall in the pocket but lose the Extracted tag. Never weapons or armour.';
+    'Only slot 1 protects valuables and consumables. You drop keys and the contents of extra slots if you fall.';
   beltPane.append(note);
   body.append(beltPane);
 

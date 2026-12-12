@@ -143,6 +143,37 @@ describe('SPEC-0018 AC-3: Take all on the open coffer', () => {
     expect(takenSlots(a)).toEqual([0, 2, 3]);
   });
 
+  it('SPEC-0021 AC-14 distinguishes a stopped search from an empty chest and a partial reveal', () => {
+    const hidden = slot(0, { revealed: false });
+    const button = () => drawer.element.querySelector<HTMLButtonElement>('#loot-take-all-btn');
+    drawer.render(true, chest([hidden]), null, null, inv());
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.textContent).toContain('Close and reopen to continue');
+    expect(button()?.querySelector('.loot-takeall__key')).toBeNull();
+    key(window, 'KeyF');
+    expect(takenSlots(a)).toEqual([]);
+    drawer.render(true, chest([hidden, slot(1)]), null, null, inv());
+    expect(button()?.textContent).toContain('Take revealed items');
+    expect(button()?.disabled).toBe(false);
+    drawer.render(true, chest([]), null, null, inv());
+    expect(button()).toBeNull();
+    expect(drawer.element.textContent).toContain('The chest is empty');
+  });
+
+  it('SPEC-0021 AC-14 updates the visible shortcut when the interact key changes', () => {
+    drawer.destroy();
+    let code = 'KeyF';
+    drawer = new LootDrawer(document.body, { ...a, interactCode: () => code } as LootDrawerActions);
+    for (code of ['KeyF', 'KeyG']) {
+      drawer.render(true, chest([slot(0)]), null, null, inv());
+      expect(drawer.element.querySelector('.loot-takeall__key')?.textContent).toBe(code.slice(-1));
+    }
+    key(window, 'KeyF');
+    expect(takenSlots(a)).toEqual([]);
+    key(window, 'KeyG');
+    expect(takenSlots(a)).toEqual([0]);
+  });
+
   it('E sends no take (E is an ability)', () => {
     drawer.render(true, chest([slot(0), slot(1)]), null, null, inv());
     key(window, 'KeyE');
@@ -331,6 +362,45 @@ describe('Phase 6 review: drops send the slot they were dropped on; the sim refu
     expect(a.onDropBagSlot).not.toHaveBeenCalled();
     tile('bag:5').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     expect(a.onDropBagSlot).toHaveBeenCalledWith(5);
+  });
+
+  it('SPEC-0021 AC-39 keeps the key warning above both tabs and marks a pocketed key at risk', () => {
+    const sigil = slot(0, { name: 'bell_sigil_castle', kind: 'key', wornSlot: undefined });
+    drawer.render(true, null, null, null, inv({ bag: [sigil] }));
+    expect(drawer.element.querySelector('.loot-pocket .rc-tilecell__cap')?.textContent).toBe('At risk');
+    for (const id of ['gear', 'pack']) {
+      drawer.element.querySelector<HTMLElement>(`.loot-tabs [data-tab="${id}"]`)!.click();
+      expect(drawer.element.querySelector('.loot-sat__head .loot-key-warning')?.textContent).toContain('Keys drop on death');
+    }
+  });
+
+  it('SPEC-0021 AC-39 Shift-click equips or moves a valuable and never drops when the pocket is full', () => {
+    const gem = slot(5, { name: 'marrow_shard', kind: 'valuable', wornSlot: undefined, count: 2 });
+    const shift = (loc: string) => tile(loc).dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }));
+    drawer.render(true, null, null, null, inv({ bag: [slot(2), gem] }));
+    shift('bag:2');
+    shift('bag:5');
+    expect(a.onEquipBagSlot).toHaveBeenCalledWith(2);
+    expect(a.onSplitBagSlot).toHaveBeenCalledWith(5, 0, 2);
+
+    const held = slot(0, { name: 'bell_relic', kind: 'valuable', wornSlot: undefined });
+    drawer.render(true, null, null, null, inv({ bag: [held, gem] }));
+    shift('bag:0');
+    shift('bag:5');
+    expect(a.onSplitBagSlot).toHaveBeenCalledTimes(1);
+    expect(a.onDropBagSlot).not.toHaveBeenCalled();
+    tile('bag:0').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(a.onDropBagSlot).toHaveBeenCalledWith(0);
+  });
+
+  it('SPEC-0021 AC-39 Shift-click leaves a selection intact on the drop zone and a plain click drops it', () => {
+    drawer.render(true, null, null, null, inv({ bag: [slot(3)] }));
+    tile('bag:3').click();
+    const zone = drawer.element.querySelector<HTMLElement>('.loot-dropzone')!;
+    zone.dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }));
+    expect(a.onDropBagSlot).not.toHaveBeenCalled();
+    zone.click();
+    expect(a.onDropBagSlot).toHaveBeenCalledWith(3);
   });
 });
 

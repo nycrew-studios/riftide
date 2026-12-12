@@ -15,6 +15,9 @@
    Text switched to --rc-ink (no colour change): banner body/sub on teal/coral/brass banners (2.76-3.59 -> 4.58-6.31).
    .rc-btn--teal bottom stop is --rc-teal-banner, not --rc-teal-deep: ink on teal-deep is 3.28. */
 :root {
+  --rc-wardrobe-glow: #ffdeb133;
+  --rc-wardrobe-shadow: #0c0909dd;
+  --rc-wardrobe-shade: #160f1399;
   /* ink + obsidian */
   --rc-ink: #0c0a12;
   --rc-row: rgb(var(--rc-row-rgb) / 0.92);

@@ -35,6 +35,7 @@ function copyActorSnapshot(dst: ActorSnapshot, src: ActorSnapshot): void {
   dst.mana = src.mana;
   dst.reactPhase = src.reactPhase;
   dst.reactFrame = src.reactFrame;
+  dst.reactionTicksLeft = src.reactionTicksLeft;
   dst.wakeState = src.wakeState;
   dst.walkSpeed = src.walkSpeed;
   dst.weaponRarity = src.weaponRarity;

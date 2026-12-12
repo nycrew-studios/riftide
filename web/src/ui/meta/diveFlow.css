@@ -75,9 +75,10 @@
   display: grid; gap: 2px; align-content: start; padding: 6px 6px 10px; border: 0; background: none; color: var(--rc-text); cursor: pointer; text-align: left;
   filter: drop-shadow(var(--rc-drop-s)); transition: transform var(--rc-dur-fast) var(--rc-ease-out);
 }
-.hub-map__thumb { position: relative; display: block; aspect-ratio: 16 / 6.2; margin-bottom: 6px; }
-.hub-map__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%); outline: 3px solid var(--rc-ink); outline-offset: -3px; }
+.hub-map__thumb { position: relative; display: block; width: 100%; aspect-ratio: 16 / 6.2; margin-bottom: 6px; }
+.hub-map__thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%); outline: 3px solid var(--rc-ink); outline-offset: -3px; }
 .hub-map__thumb .rc-tag { position: absolute; left: 6px; bottom: 6px; }
+.hub-frame[data-step="map"] img:is([src$="/citadel_grounds_2.webp"], [src$="/rupture_reaches.webp"], [src$="/sunken_vault.webp"]) { object-position: center 22%; }
 .hub-tagicon { width: 14px; height: 14px; }
 .hub-map__name { padding: 0 6px; font: 800 20px/1.05 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); }
 .hub-map__meta { padding: 0 6px; font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); }
@@ -86,6 +87,19 @@
 .hub-map[aria-pressed="true"] .hub-map__meta { color: var(--rc-paper); }
 .hub-map[aria-disabled="true"] { cursor: not-allowed; }
 @media (hover: hover) { .hub-map:not([aria-pressed="true"]):not([aria-disabled="true"]):hover { transform: translateY(-2px); } }
+/* The Map ledger uses the selected scene in place of the small portrait stamp.
+   Reserve the same space while the capture loads and keep the title above it. */
+.hub-frame[data-step="map"][data-sub=""] .rc-ledger__head {
+  display: flex; flex-direction: column-reverse; align-items: stretch; gap: 10px;
+}
+.hub-frame[data-step="map"][data-sub=""] .rc-ledger__stamp {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 34vh;
+  position: relative; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.hub-frame[data-step="map"][data-sub=""] .rc-ledger__stamp img {
+  display: block; position: absolute; inset: 3px; padding: 0; background: var(--rc-ink);
+  object-fit: cover; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
 .hub-bots { display: flex; align-items: center; gap: 10px 28px; flex-wrap: wrap; }
 .hub-seg { display: flex; align-items: center; gap: 10px; }
 .hub-seg .rc-tab { min-width: var(--rc-hit); padding: 4px 12px 6px; font-size: 16px; }
@@ -93,6 +107,7 @@
 
 /* ---------- 3 · Dive recap rows ---------- */
 .hub-edit { color: var(--rc-cobalt-hi); font-size: 14px; }
+.hub-rows .hub-map-recap { width: calc(var(--rc-size) * 1.65); }
 .hub-rows .rc-row__meta { text-wrap: pretty; }
 
 /* The one amber button, always bottom right */
@@ -120,6 +135,7 @@
   .hub-map__thumb { aspect-ratio: 16 / 6.6; margin-bottom: 4px; }
   .hub-map__name { font-size: 16px; }
   .hub-map { padding: 5px 5px 7px; }
+  .hub-frame[data-step="map"][data-sub=""] .rc-ledger__stamp { max-height: 28vh; }
   .hub-kit { grid-template-columns: auto auto; }
   .hub-kit .hub-note { grid-column: 1 / -1; max-width: none; }
   .hub-dive { min-height: 56px; min-width: 220px; padding: 4px 26px; }
@@ -156,19 +172,29 @@
   .hub-map__name { font-size: 14px; padding: 0; align-self: end; }
   .hub-map__meta { font-size: 12px; padding: 0; align-self: start; }
   .hub-map[aria-pressed="true"] { transform: none; }
-  .hub-bots { display: grid; gap: 4px; }
+  .hub-frame[data-step="map"][data-sub=""] {
+    grid-template-areas: "head head" "list side" "aux aux" "prompts prompts";
+  }
+  .hub-frame[data-step="map"][data-sub=""] .rc-ledger__head { gap: 6px; }
+  .hub-frame[data-step="map"][data-sub=""] .rc-ledger__stamp { max-height: 25vh; }
+  .hub-bots { flex-wrap: nowrap; justify-content: space-between; gap: 12px; overflow-x: auto; }
+  .hub-bots .hub-seg { flex: none; }
   .hub-bots .hub-note { display: none; }
   .hub-seg { gap: 6px; }
   .hub-seg .rc-eyebrow { width: 52px; font-size: 12px; letter-spacing: .06em; }
-  .hub-seg .rc-tab { min-width: 40px; font-size: 14px; }
+  .hub-seg .rc-tab { min-width: var(--rc-hit); font-size: 14px; }
   .hub-kit { grid-template-columns: auto auto; gap: 4px 14px; }
   .hub-kit .rc-tile--sm { --rc-size: 40px; }
   .hub-kit .hub-note, .hub-kit .rc-key--sm, .hub-kit .rc-tilecell__cap { display: none; }
   .hub-kit__head { margin-bottom: 3px; }
   .hub-edit { display: none; }
-  .hub-dive { min-height: 46px; min-width: 0; padding: 2px 18px; }
+  /* SPEC-0021 AC-44. Keep the destination on the button even when the step labels collapse. */
+  .hub-dive { min-height: 46px; min-width: 176px; padding: 4px 14px 6px; }
+  .hub-dive .rc-btn__stack { gap: 1px; }
   .hub-dive .hub-dive__verb { font-size: 20px; }
-  .hub-dive .rc-btn__sub { display: none; }
+  .hub-dive .rc-btn__sub { font-size: 13px; line-height: 1.1; letter-spacing: .02em; white-space: nowrap; }
+  body:has(.raid-hud.touch-mode) .hub-frame .rc-prompts .rc-key { display: none; }
+  body:has(.raid-hud.touch-mode) .hub-frame .rc-prompts .rc-prompt { min-width: var(--rc-hit); justify-content: center; }
   .hub-dive__why { max-width: 160px; text-align: right; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

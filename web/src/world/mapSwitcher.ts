@@ -12,44 +12,8 @@ import type { CompiledVisualManifest, MapMetadata } from './mapTypes';
 import { createDebugOverlay, type DebugColliderOverlay } from '../ui/debugOverlay';
 import type { TacticalMinimap } from '../ui/minimap';
 
-export type MapId =
-  | 'summoners_rift'
-  | 'citadel_grounds'
-  | 'citadel_grounds_2'
-  | 'sunken_vault'
-  | 'rupture_camp'
-  | 'rupture_valley'
-  | 'rupture_reaches'
-  | 'obsidian_citadel'
-  | (string & {});
-
-export function normalizeMapId(raw?: string | null): MapId {
-  const s = (raw ?? '').trim().toLowerCase().replace(/_(solos|trios)$/, '');
-  if (s === 'sunken_vault' || s.includes('sunken_vault')) return 'sunken_vault';
-  if (s === 'rupture_camp' || s.includes('rupture_camp')) return 'rupture_camp';
-  if (s === 'rupture_valley' || s.startsWith('rupture_valley')) return 'rupture_valley';
-  if (s === 'rupture_reaches' || s.startsWith('rupture_reaches')) return 'rupture_reaches';
-  if (s === 'obsidian_citadel' || s.startsWith('obsidian_citadel')) return 'obsidian_citadel';
-  if (s === 'citadel_grounds_2' || s.includes('citadel_grounds_2') || s.includes('citadel2')) {
-    return 'citadel_grounds_2';
-  }
-  if (s === 'citadel_grounds' || s.includes('citadel_grounds')) return 'citadel_grounds';
-  if (s === 'summoners_rift' || s.includes('summoners_rift')) return 'summoners_rift';
-  if (s && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(s)) return s;
-  return 'citadel_grounds';
-}
-
-export function getMapTitle(mapId: MapId): string {
-  if (mapId === 'sunken_vault') return 'THE SUNKEN VAULT';
-  if (mapId === 'rupture_camp') return 'THE RUPTURE CAMP';
-  if (mapId === 'rupture_valley') return 'RUPTURE VALLEY';
-  if (mapId === 'rupture_reaches') return 'RUPTURE REACHES';
-  if (mapId === 'obsidian_citadel') return 'OBSIDIAN CITADEL';
-  if (mapId === 'citadel_grounds_2') return 'THE DROWNED PARISH';
-  if (mapId === 'citadel_grounds') return 'CITADEL GROUNDS';
-  if (mapId === 'summoners_rift') return "SUMMONER'S RIFT";
-  return mapId.replace(/[_-]+/g, ' ').toUpperCase();
-}
+import { getMapTitle, normalizeMapId, type MapId } from './mapId';
+export { getMapTitle, normalizeMapId, type MapId };
 
 export function getMapPolicy(mapId: MapId, manifest?: CompiledVisualManifest | null): MapMetadata {
   if (manifest?.metadata) {
@@ -81,6 +45,53 @@ export function getMapPolicy(mapId: MapId, manifest?: CompiledVisualManifest | n
 interface CachedMapAssets {
   visualManifest: CompiledVisualManifest;
   arenaJson?: string;
+}
+
+type MapLoadState = 'loading' | 'failed' | 'ready' | 'idle';
+
+/** SPEC-0021 AC-50. All local launch controls share the latest destination and one pending launch. */
+export class MapSelection {
+  private generation = 0;
+  private pending?: { id: MapId; done: Promise<void> };
+  private launch?: () => void;
+
+  constructor(
+    private readonly world: Pick<WorldMapController, 'activeMapId' | 'defaultMapId' | 'switchToMap'>,
+    private readonly report: (id: MapId, state: MapLoadState) => void,
+  ) {}
+
+  cancel(): void {
+    this.generation++;
+    this.pending = undefined;
+    this.launch = undefined;
+    this.report(this.world.activeMapId, 'idle');
+  }
+
+  select(rawMapId: MapId, launch?: () => void): Promise<void> {
+    const id = normalizeMapId(rawMapId);
+    if (launch) this.launch = launch;
+    if (this.pending?.id === id) return this.pending.done;
+    const generation = ++this.generation;
+    const isCurrent = () => generation === this.generation;
+    const finish = (state: 'ready' | 'failed' | 'idle') => {
+      if (!isCurrent()) return;
+      const start = this.launch;
+      this.pending = undefined;
+      this.launch = undefined;
+      if (state === 'ready') this.world.defaultMapId = id;
+      this.report(id, state);
+      if (state !== 'failed' && isCurrent()) start?.();
+    };
+    if (this.world.activeMapId === id && this.world.defaultMapId === id) {
+      finish('idle'); // A ready map can still launch synchronously on the original input.
+      return Promise.resolve();
+    }
+    const done = this.world.switchToMap(id, { reloadSimLevel: true, isCurrent })
+      .then(() => finish('ready'), () => finish('failed'));
+    this.pending = { id, done };
+    this.report(id, 'loading');
+    return done;
+  }
 }
 
 export interface WorldMapControllerOptions {
@@ -170,15 +181,15 @@ export class WorldMapController {
   }
 
   /** Each map is drawn by the world kit it asks for. */
-  private buildWorld(manifest: CompiledVisualManifest): { dungeon: DungeonBuildResult; ready: Promise<void> } {
+  private buildWorld(manifest: CompiledVisualManifest, los = this.losOcclusion): { dungeon: DungeonBuildResult; ready: Promise<void> } {
     if (manifest.glbMapUrl) {
       const srWorld = buildSummonersRiftWorld(manifest);
       return { dungeon: srWorld, ready: srWorld.ready };
     }
     const dungeon =
       manifest.visualKit === 'hollow'
-        ? buildHollowWorld(manifest, this.cutawayUniforms, this.theme, this.losOcclusion)
-        : buildDungeon(manifest, this.cutawayUniforms, this.theme, this.losOcclusion);
+        ? buildHollowWorld(manifest, this.cutawayUniforms, this.theme, los)
+        : buildDungeon(manifest, this.cutawayUniforms, this.theme, los);
     return { dungeon, ready: Promise.resolve() };
   }
 
@@ -190,10 +201,21 @@ export class WorldMapController {
     this.fog = fog;
   }
 
-  private rebuildWorld(mapId: MapId, manifest: CompiledVisualManifest): void {
+  private prepareWorld(manifest: CompiledVisualManifest) {
     const wasLosEnabled = this.losOcclusion ? this.losOcclusion.isEnabled() : true;
-    const wasDebugVisible = this.debugOverlay.isVisible();
+    const los = this.createLos(manifest, wasLosEnabled);
+    try {
+      los?.update(manifest.playerStart.x, manifest.playerStart.z, true);
+      const built = this.buildWorld(manifest, los);
+      const debug = createDebugOverlay(manifest, this.debugOverlay.isVisible());
+      return { ...built, debug, los, wasLosEnabled };
+    } catch (error) {
+      los?.dispose();
+      throw error;
+    }
+  }
 
+  private rebuildWorld(mapId: MapId, manifest: CompiledVisualManifest, built = this.prepareWorld(manifest)): void {
     this.scene.remove(this.dungeon.group);
     this.dungeon.dispose();
 
@@ -206,20 +228,17 @@ export class WorldMapController {
     this.activeMapTitle = getMapTitle(mapId);
     this.visualManifest = manifest;
 
-    this.losOcclusion = this.createLos(manifest, wasLosEnabled);
-    this.losOcclusion?.update(manifest.playerStart.x, manifest.playerStart.z, true);
-
-    const built = this.buildWorld(manifest);
+    this.losOcclusion = built.los;
     this.dungeon = built.dungeon;
     this.ready = built.ready;
     this.scene.add(this.dungeon.group);
 
-    this.debugOverlay = createDebugOverlay(manifest, wasDebugVisible);
+    this.debugOverlay = built.debug;
     this.scene.add(this.debugOverlay.group);
 
     this.minimap?.setManifest(manifest);
     if (this.losOcclusion) {
-      this.fog?.setWallLosOcclusion(wasLosEnabled);
+      this.fog?.setWallLosOcclusion(built.wasLosEnabled);
     } else {
       this.fog?.setWallLosOcclusion(false);
     }
@@ -251,9 +270,10 @@ export class WorldMapController {
   /**
    * Fetches (if needed) and switches the 3D scene, LOS occlusion, debug overlay, and minimap to targetMapId.
    */
-  async switchToMap(rawMapId: string, opts?: { reloadSimLevel?: boolean }): Promise<void> {
+  async switchToMap(rawMapId: string, opts?: { reloadSimLevel?: boolean; isCurrent?: () => boolean }): Promise<void> {
     const targetId = normalizeMapId(rawMapId);
     const reloadSimLevel = Boolean(opts?.reloadSimLevel);
+    const isCurrent = opts?.isCurrent ?? (() => true);
 
     let entry = this.cache.get(targetId);
     if (!entry) {
@@ -270,26 +290,34 @@ export class WorldMapController {
           : Promise.resolve(undefined),
       ]);
       entry = { visualManifest, arenaJson };
-      this.cache.set(targetId, entry);
     } else if (reloadSimLevel && !entry.arenaJson) {
       const res = await fetch(`./maps/${targetId}.arena.json`);
       if (!res.ok) throw new Error(`Failed to fetch ./maps/${targetId}.arena.json (${res.status})`);
-      entry.arenaJson = await res.text();
+      entry = { ...entry, arenaJson: await res.text() };
     }
 
-    if (reloadSimLevel && entry.arenaJson) {
-      this.sim.loadLevel(entry.arenaJson);
-    }
-
-    if (targetId !== this.activeMapId) {
-      this.rebuildWorld(targetId, entry.visualManifest);
-      await this.ready;
-    } else {
-      this.losOcclusion?.update(
-        entry.visualManifest.playerStart.x,
-        entry.visualManifest.playerStart.z,
-        true
-      );
+    if (!isCurrent()) return;
+    // Keep the current preview and simulation intact until both assets are ready.
+    // A late response may never replace a newer map or reload a running raid.
+    const built = targetId === this.activeMapId ? undefined : this.prepareWorld(entry.visualManifest);
+    let committed = false;
+    try {
+      await (built?.ready ?? this.ready);
+      if (!isCurrent()) return;
+      if (reloadSimLevel) {
+        if (!entry.arenaJson) throw new Error(`Empty arena for ${targetId}`);
+        this.sim.loadLevel(entry.arenaJson);
+      }
+      if (built) this.rebuildWorld(targetId, entry.visualManifest, built);
+      else this.losOcclusion?.update(entry.visualManifest.playerStart.x, entry.visualManifest.playerStart.z, true);
+      this.cache.set(targetId, entry);
+      committed = true;
+    } finally {
+      if (!committed && built) {
+        built.dungeon.dispose();
+        built.debug.dispose();
+        built.los?.dispose();
+      }
     }
   }
 

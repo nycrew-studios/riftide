@@ -178,6 +178,7 @@ struct Loadout {
 	bool has_passives = false;
 	int32_t passive_count = 0;
 	int32_t passives[kMaxPassiveNodes] = {};
+	int32_t ward_tier = 0; // SPEC-0031. Zero preserves the recording's original death XP rule.
 };
 static_assert(kWornSlots == 9 && kMaxBagSlots == 50, "Loadout::worn and Loadout::bag list one -1 per slot");
 
@@ -360,6 +361,11 @@ public:
 	bool sight_clear_with_gadgets(Real x0, Real y0, Real z0, Real x1, Real y1, Real z1, Real r, Vec3 &blocked) const;
 	// Returns true when `target_actor` is inside an active Vision Flare thrown by `observer_team` unobstructed by terrain walls.
 	bool actor_revealed_by_flare(int observer_team, int target_actor) const;
+	// SPEC-0022 AC-3. Current sight for this viewer only, independent of network interest.
+	bool signal_sight(int viewer, int target) const;
+	// Ticks until EV_REACTION_END if nothing interrupts the current reaction, including hit-stop and get-up.
+	// Returns zero for an inactive reaction, a downed player or a KO.
+	int reaction_ticks_left(int actor) const;
 	// Returns true if world position (x, y, z) lies inside any active Smoke Vial cylinder.
 	bool in_smoke_cloud(Real x, Real y, Real z) const;
 	const GadgetZone *gadget_zones() const { return raid_.gadgets; }
@@ -404,6 +410,9 @@ public:
 	void down_restore(const DownState &s) { down_ = s; }
 	// Whether the actor is a live player that is down (#836).
 	bool is_down(int actor) const;
+	// SPEC-0003 AC-11. A negative result permits a revive or finisher in the current state.
+	int down_action_refusal(int actor, int target, int op) const;
+	int revive_duration_ticks(int slot) const; // SPEC-0003: total for an active revive, 0 otherwise
 
 	// Monster drops (#928, monster_drops.h): its own state beside RaidState, folded into raid_checksum() once a monster
 	// body has held an item. The drop tables in effect are drops_data().
@@ -474,6 +483,7 @@ public:
 	uint64_t objectives_checksum() const;
 	const ObjectivesDef &objectives_data() const { return objectives_def_; }
 	const ObjectivesLevelDef &objectives_level() const { return objectives_level_; }
+	bool has_bell_sigil(int slot) const { return slot >= 0 && slot < kMaxPlayers && carried_sigil(slot) >= 0; }
 
 	static const char *version();
 	// Opt-in travel/checkpoint contract (#721); input applies at its sim tick, never in the client.
@@ -687,7 +697,8 @@ private:
 	Vec3 root_motion_delta(const MoveDef &md, int frame, Real face_x, Real face_z, Real carry_mps, Real scale) const;
 	void advance_reaction(int i, uint64_t t);
 	void end_reaction(int i, uint64_t t);
-	void slide_knockback(ActorState &s);
+	static void slide_knockback(ActorState &s);
+	int step_reaction(ActorState &s) const;
 	void collide_world(int i);
 	void sweep_world(int i, Vec3 from);
 	bool rock_between(Vec3 from, Vec3 to) const;
@@ -754,7 +765,8 @@ private:
 	bool phase1_evade_active(int actor) const;
 	int32_t phase1_attack_damage_permille(int attacker, int target, int move, bool is_melee, bool is_heavy_or_charge);
 	int32_t phase1_taken_permille(int target) const;
-	void phase1_on_hit_landed(int attacker, int target, int move, bool is_melee, bool is_heavy_or_charge);
+	void phase1_on_hit_landed(int attacker, int target, int move, bool is_melee, bool is_heavy_or_charge, uint64_t t);
+	void update_target_marks(int target, int transition, uint64_t t);
 	void phase1_on_kill(int attacker, int target);
 	// #1353 (stacks.cpp): a split or a merge in the bag (RAID_SPLIT, RAID_MERGE).
 	void raid_stack(int actor, const RaidAction &a, uint64_t t);
@@ -790,6 +802,9 @@ private:
 	void run_bots(uint64_t t);
 	void bot_raid_action(uint64_t t, int i, const RaidAction &a); // pushed, or kept for think_bots' caller
 	void bot_tick(int i, BotPlayer &b, PendingInput &in, uint64_t t);
+	bool bot_has_squad(int i) const;
+	bool bot_support(int i, BotPlayer &b, BotRaid &r, PendingInput &in, uint64_t t, bool &seen);
+	void bot_note_squad_hit(const Event &e);
 	bool bot_perceives(int i, int j) const;
 	bool bot_may_target(int i, int j, const BotLevelDef &lv) const;
 	bool bot_perceive(int i, BotPlayer &b, uint64_t t);
@@ -809,7 +824,7 @@ private:
 	void bot_leave(int i, BotRaid &r, uint64_t t);
 	void bot_roam(int i, BotPlayer &b, BotRaid &r);
 	void bot_raid_walk_to(int i, Real x, Real z);
-	int bot_best_item(int place, int index, Real &x, Real &z) const;
+	int bot_best_item(int place, int index, Real &x, Real &z, bool rescue) const;
 	int bot_nearest_seam(const ActorState &s, bool skip_shut) const;
 	// Skills and the caster (#1016, bots_cast.cpp).
 	bool bot_caster(const ActorState &s) const;
@@ -864,7 +879,7 @@ private:
 	int carried_sigil(int slot) const;
 	void place_sigils();
 	void step_sigils(uint64_t t);
-	int return_sigil(int chest, int def, bool initial);
+	int return_sigil(int chest, int def);
 	void reliquary_unsealed(int place, int actor, uint64_t t);
 
 	State state_;

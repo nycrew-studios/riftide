@@ -1,3 +1,4 @@
+import { cacheMarker } from '../feedback/reliquary';
 import type { CompiledVisualManifest } from '../world/mapTypes';
 import type { ActorSnapshot, PlayerRosterEntry } from '../sim/types';
 import { buildLayoutSvg, computeMapLayout, mapToWorld, mapToX, mapToY, type MapLayout } from './mapLayout';
@@ -9,6 +10,7 @@ const PAD = 40;
 const LINE = VIEW / 156; // the minimap's strokes, at this canvas's size
 
 export interface FullMapRenderState {
+  cache?: { x: number; z: number } | null;
   hero: ActorSnapshot | null;
   heroTeam: number;
   aimYaw: number;
@@ -83,6 +85,7 @@ export class FullTacticalMap {
     this.manifest = manifest;
     this.layout = computeMapLayout(manifest, VIEW, PAD);
     this.staticLayer.innerHTML = buildLayoutSvg(manifest, this.layout, LINE);
+    this.dynamicLayer.replaceChildren();
     this.lastMarkup = '';
   }
 
@@ -139,6 +142,7 @@ export class FullTacticalMap {
       );
     }
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.0);
+    if (state.cache) parts.push(cacheMarker(mapToX(l, state.cache.x), mapToY(l, state.cache.z), LINE, pulse));
     const heroId = state.hero?.id ?? -1;
     for (const pl of state.players) {
       if (pl.team !== state.heroTeam || pl.actorId === heroId || pl.extracted) continue;

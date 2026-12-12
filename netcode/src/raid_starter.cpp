@@ -1,4 +1,5 @@
 #include "net/raid_starter.h"
+#include "net/roster_players.h"
 #include "net/save_rows.h"
 
 #include "combat/bots.h"
@@ -64,39 +65,6 @@ bool spawn_point(const std::string &poses_dir, const std::string &level_file, js
 		return false;
 	}
 	return true;
-}
-
-json loadout_of(const SavedKit &kit, const std::vector<std::string> &worn_slots) {
-	json worn = json::object();
-	json bag = json::array();
-	for (size_t i = 0; i < kit.worn.size() && i < worn_slots.size(); ++i) {
-		if (kit.worn[i]) {
-			worn[worn_slots[i]] = kit.worn[i]->id + (kit.worn[i]->count > 1 ? "*" + std::to_string(kit.worn[i]->count) : "");
-		}
-	}
-	for (const auto &item : kit.bag) {
-		if (item) {
-			bag.push_back(item->id + (item->count > 1 ? "*" + std::to_string(item->count) : ""));
-		}
-	}
-	json loadout{{"items", json{{"worn", worn}, {"bag", bag}}}};
-	json worn_uids = json::object(); // #1994: the items' account uids, so the raid keeps them
-	json bag_uids = json::array();
-	for (size_t i = 0; i < kit.worn.size() && i < worn_slots.size(); ++i) {
-		if (kit.worn[i] && kit.worn[i]->uid != 0) {
-			worn_uids[worn_slots[i]] = kit.worn[i]->uid;
-		}
-	}
-	for (const auto &item : kit.bag) {
-		if (item) {
-			bag_uids.push_back(item->uid);
-		}
-	}
-	loadout["items"]["uids"] = json{{"worn", worn_uids}, {"bag", bag_uids}};
-	if (!kit.belt.empty()) {
-		loadout["belt"] = kit.belt;
-	}
-	return loadout;
 }
 
 double centimetres(double v) {
@@ -330,16 +298,27 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 		refuse(request, {}, err);
 		return;
 	}
-	size_t count = 0;
-	for (const RaidSquad &squad : request.squads) {
-		count += squad.names.size();
-	}
 	LobbyConfig starter_policy;
 	std::string policy_err;
 	const bool has_policy_cfg = !setup_.poses_dir.empty() &&
 			load_lobby_config(setup_.poses_dir + "/net.json", starter_policy, policy_err);
+	const LevelPolicy *policy = has_policy_cfg ?
+			resolve_level_policy(starter_policy, request.preset.empty() ? floor : request.preset) : nullptr;
 	const bool high_risk_floor = floor == "obsidian_citadel" ||
 			request.preset.rfind("obsidian_citadel", 0) == 0;
+	const bool needs_verification = policy ? policy->verified_raider_required : high_risk_floor;
+	size_t count = 0;
+	for (const RaidSquad &squad : request.squads) {
+		count += squad.names.size();
+		if (needs_verification) {
+			for (const std::string &name : squad.names) {
+				if (!saves_.verified_raider(name)) {
+					refuse(request, {}, "Verified Raider status required for this map.");
+					return;
+				}
+			}
+		}
+	}
 	const bool bots_allowed = !high_risk_floor && (!has_policy_cfg || preset_allows_bot_fill(starter_policy, request.preset));
 	const uint32_t effective_bot_squads = bots_allowed ? request.bot_squads : 0;
 	const uint32_t effective_bot_squad_size = bots_allowed ? request.bot_squad_size : 0;
@@ -359,7 +338,7 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 			const double angle = 2.0 * kPi * static_cast<double>(players.size()) / static_cast<double>(count);
 			const json at = json::array({centimetres(centre["x"].get<double>() + kRingRadiusM * std::sin(angle)),
 					centimetres(centre["z"].get<double>() + kRingRadiusM * std::cos(angle)), field(centre, "yaw_deg").is_number() ? centre["yaw_deg"] : json(0)});
-			json loadout = loadout_of(kit, saves_.rules().fields[saves_.rules().kit].worn);
+			json loadout = roster_loadout(kit, saves_.rules().fields[saves_.rules().kit].worn);
 			std::string no_body;
 			const std::string body = saves_.choice(name, save_rows::kBody, no_body);
 			if (!body.empty()) { // #874: the delver's body from the save; a save.json without the field: female
@@ -583,7 +562,10 @@ void ProcessRaidStarter::on_line(Raid &raid, const std::string &line, std::vecto
 			return;
 		}
 		ResultLine line;
-		read_result_line(result.dump(), line); // the name is a string: it reads
+		if (!read_result_line(result.dump(), line)) {
+			setup_.log(id + " result: " + name + " (invalid result, keeping escrow for recovery)");
+			return;
+		}
 		std::string err;
 		SettledXp settled;
 		const bool kept = saves_.settle(raid.raid_id, line, settled, err);
@@ -591,6 +573,7 @@ void ProcessRaidStarter::on_line(Raid &raid, const std::string &line, std::vecto
 			std::fprintf(stderr, "raid %u settle failed for %s: %s\n", raid.raid_id, name.c_str(), err.c_str());
 		}
 		json sent = result;
+		sent.erase("scrap_gold"); // Settlement only. The account save reports the credited amount.
 		if (kept) { // else the escrow is given back when the process exits
 			raid.settled.insert(name);
 			json &xp = sent["xp"];

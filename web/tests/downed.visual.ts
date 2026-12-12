@@ -5,14 +5,121 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { knockDownHero } from './feel/helpScene';
+import { stoneScene } from './feel/stoneScene';
 
 const SHOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../qa-screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const CMD_LIGHT = 0;
-const RAID_OP_REVIVE = 5;
 /** Ticks the revive channel has run when the screenshot is taken: about half the 300-tick channel. */
 const CHANNEL_TICKS_SHOWN = 150;
+
+test('SPEC-0021 AC-47: only a fresh uninterrupted hold while downed gives up', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?map=citadel_grounds&trace=1');
+  await page.waitForFunction(() => window.__riftide?.ready);
+  const rival = await knockDownHero(page, { holdBeforeDown: true });
+  const duration = await page.evaluate(rival => {
+    const api = window.__riftide!;
+    const { hero, raidStatus } = api.getTelemetry();
+    api.scenario!()!.place(rival, hero!.x + 20, hero!.z);
+    return raidStatus!.giveUpHoldTicks;
+  }, rival);
+  const step = (ticks: number) => page.evaluate(n => {
+    const api = window.__riftide!;
+    api.stepLiveInputTicks(n);
+    return api.getTelemetry().raidStatus?.heroDowned;
+  }, ticks);
+  const progress = () => page.locator('#give-up-btn').evaluate(el => (el as HTMLElement).style.getPropertyValue('--hold'));
+  expect(await step(duration)).toBe(true);
+  expect(await progress()).toBe('0');
+  await page.keyboard.up('f');
+
+  await page.keyboard.down('f');
+  expect(await step(Math.floor(duration / 2))).toBe(true);
+  expect(Number(await progress())).toBeGreaterThan(0);
+  await page.keyboard.up('f');
+  expect(await step(1)).toBe(true);
+  expect(await progress()).toBe('0');
+
+  await page.keyboard.down('f');
+  expect(await step(1)).toBe(true);
+  await page.keyboard.press('g'); // SPEC-0027: a Help request must not release the F hold.
+  expect(await step(duration - 2)).toBe(true);
+  const result = await page.evaluate(() => {
+    const api = window.__riftide!;
+    const id = api.getTelemetry().hero!.id;
+    api.stepLiveInputTicks(1);
+    return api.scenario!()!.rawEvents().find(e => e.actor === id && e.name === 'down_out');
+  });
+  await page.keyboard.up('f');
+  expect(result).toMatchObject({ detail: 4 }); // combat/downed.h DOWN_OUT_GAVE_UP
+});
+
+for (const [width, height] of [[1920, 1080], [1280, 720], [844, 390]]) {
+  test(`SPEC-0003 AC-15: stone revive at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?map=citadel_grounds&trace=1' + (width === 844 ? '&touch=1' : ''));
+    await page.waitForFunction(() => window.__riftide?.ready);
+    // Let the Citadel textures load before the manual simulation stops the render loop.
+    await page.waitForLoadState('networkidle');
+    const trace = await stoneScene(page);
+    expect(trace.find(e => e.id === 'revive_ring')?.data).toMatchObject({ channelTicks: 180, fillColor: '6adfff' });
+    await expect(page.locator('[data-action="downed"]')).toBeVisible();
+    const covered = await page.locator('[data-action="revived"]').evaluate(el => {
+      const a = el.getBoundingClientRect();
+      return [...document.querySelectorAll('.compass-pip')].some(pip => {
+        const b = pip.getBoundingClientRect();
+        return b.width > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+      });
+    });
+    expect(covered).toBe(false);
+    await page.screenshot({ path: path.join(SHOT_DIR, `stone-revive-${width}x${height}.png`) });
+  });
+
+  test(`SPEC-0026 AC-5: muted finisher warning at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?map=citadel_grounds&trace=1' + (width === 844 ? '&touch=1' : ''));
+    await page.waitForFunction(() => window.__riftide?.ready);
+    await page.waitForLoadState('networkidle');
+    const rival = await knockDownHero(page);
+    await page.keyboard.press('n');
+    await page.evaluate(rival => {
+      const api = window.__riftide!;
+      const abi = api.scenario!()!;
+      const hero = api.getTelemetry().hero!;
+      abi.place(rival, hero.x + 1.6, hero.z);
+      api.stepTicks(3);
+      abi.act(rival, 15, { index: hero.id }); // RAID_OP.EXECUTE
+      api.stepTicks(20);
+    }, rival);
+    const arrow = page.locator('#finisher-warning');
+    await expect(arrow).toBeVisible();
+    const label = page.locator('[data-action="downed"] .rc-action__label');
+    if (width <= 1280) await expect(label).toHaveText('Downed');
+    expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // Manual stepping stops the normal layout pass after ResizeObserver reports the new HUD size.
+    await page.evaluate(async () => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      window.__riftide!.stepTicks(1);
+    });
+    expect(await label.evaluate(el => {
+      const label = el.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('.compass-pip:not(.hidden)')).filter(pip => {
+        const r = pip.getBoundingClientRect();
+        return r.left < label.right && r.right > label.left && r.top < label.bottom && r.bottom > label.top;
+      }).map(pip => pip.textContent);
+    })).toEqual([]);
+    await page.screenshot({ path: path.join(SHOT_DIR, `finisher-warning-${width}x${height}.png`) });
+    await page.evaluate(rival => {
+      const api = window.__riftide!;
+      api.scenario!()!.act(rival, 6, {}); // RAID_OP.REVIVE_STOP also stops a finisher
+      api.stepTicks(1);
+    }, rival);
+    await expect(arrow).toBeHidden();
+  });
+}
 
 test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0001 AC-4)', async ({ page }) => {
   test.setTimeout(120_000);
@@ -27,8 +134,8 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
     timeout: 20_000,
   });
 
-  const run = await page.evaluate(
-    ({ CMD_LIGHT, RAID_OP_REVIVE, CHANNEL_TICKS_SHOWN }) => {
+  const down = await page.evaluate(
+    (CMD_LIGHT) => {
       const api = window.__riftide!;
       api.selectClass('player');
       api.setManualStep(true);
@@ -56,9 +163,40 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
       step(60); // the knockdown plays out; the squadmate lies
       abi.place(rival, hero.x + 20, hero.z); // the rival leaves; only the revive is on screen
 
-      // The hero kneels into the revive, standing still, within reach of the squadmate.
-      api.raidAction!(RAID_OP_REVIVE, -1, ally);
-      step(CHANNEL_TICKS_SHOWN);
+      return { ally, downed, x: hero.x, z: hero.z };
+    }, CMD_LIGHT
+  );
+  // SPEC-0003 AC-11. Press the real control while busy. The client must not send a refused revive.
+  const available = page.locator('.interact-prompt:not(.hidden)').filter({ hasText: /Revive P1/i });
+  await expect(available).toBeVisible();
+  const move = await page.evaluate(() => {
+    const api = window.__riftide!;
+    api.stepTicks(1, { aimYaw: 0, cmdMask: 1 });
+    return api.getTelemetry().hero!.moveId;
+  });
+  expect(move).toBeGreaterThanOrEqual(0);
+  await expect(available).toBeHidden();
+  await page.keyboard.down('f');
+  const actions = await page.evaluate(() => {
+    const api = window.__riftide!;
+    api.stepTicks(1);
+    return api.scenario!()!.rawEvents().map(e => e.name);
+  });
+  await page.keyboard.up('f');
+  expect(actions).not.toContain('item_refused');
+  expect(actions).not.toContain('revive');
+  await page.evaluate(({ x, z }) => {
+    const api = window.__riftide!;
+    api.stepTicks(90);
+    api.teleportHero(x, z);
+    api.stepTicks(1);
+  }, down);
+  await expect(available).toBeVisible();
+  await page.keyboard.down('f');
+  const run = await page.evaluate(
+    ({ ally, downed, CHANNEL_TICKS_SHOWN }) => {
+      const api = window.__riftide!;
+      for (let i = 0; i < CHANNEL_TICKS_SHOWN; i++) api.stepTicks(1);
       const t = api.getTelemetry();
       const allySlot = t.players.find((p) => p.actorId === ally)?.playerSlot ?? -2;
       const allyAnims = (window.__riftideTrace!.entries() as Array<{ kind: string; id: string; actor?: number }>)
@@ -73,7 +211,7 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
         revivingProgress: t.raidStatus?.heroRevivingProgress ?? -1,
       };
     },
-    { CMD_LIGHT, RAID_OP_REVIVE, CHANNEL_TICKS_SHOWN }
+    { ...down, CHANNEL_TICKS_SHOWN }
   );
 
   // Let the HUD and the renderer catch up with the state the sim just reached, then take the picture.

@@ -1,7 +1,7 @@
 import type { CompiledPillar, CompiledVisualManifest } from '../mapTypes';
 import type { GeoBuilder } from './hollowGeo';
 import type { WallRun } from './hollowGrid';
-import { HOLLOW, mixRgb, pick, rand, rgb, shade, type RGB, type Rng } from './hollowPalette';
+import { HOLLOW, makeRng, mixRgb, pick, rand, rgb, shade, type RGB, type Rng } from './hollowPalette';
 
 const C = {
   stone: rgb(HOLLOW.wallSide),
@@ -21,6 +21,8 @@ const C = {
   pot: rgb(HOLLOW.pot),
   potDark: rgb(HOLLOW.potDark),
   iron: rgb(HOLLOW.iron),
+  bronze: rgb(HOLLOW.bronze),
+  patina: mixRgb(rgb(HOLLOW.iron), rgb(HOLLOW.bronze), 0.27),
   wood: rgb(HOLLOW.wood),
   woodDark: rgb(HOLLOW.woodDark),
   water: rgb(HOLLOW.waterShallow),
@@ -33,7 +35,7 @@ export interface PropBuilders {
   glow: GeoBuilder;
 }
 
-/** A blossom tree: bare dark trunk, a few faceted clouds of pink or red, petals on the ground. */
+/** A low, spreading crown with a dark fork below each shelf of blossom. */
 export function addTree(
   out: PropBuilders, rng: Rng,
   x: number, y: number, z: number, height: number,
@@ -41,19 +43,44 @@ export function addTree(
 ): void {
   const trunkH = height * 0.56;
   const lean = (rng() - 0.5) * 0.5;
-  out.solid.box(x, y, z, 0.62, trunkH, 0.62, C.trunk, C.trunk, { taper: 0.5, leanX: lean, leanZ: (rng() - 0.5) * 0.4, yaw: rng() * 1.5 });
+  const drift = (rng() - 0.5) * 0.4;
+  const yaw = rng() * 1.5;
+  const tx = x + lean * Math.cos(yaw) + drift * Math.sin(yaw);
+  const tz = z - lean * Math.sin(yaw) + drift * Math.cos(yaw);
+  out.solid.box(x, y, z, 0.62, trunkH, 0.62, C.trunk, C.trunk, { taper: 0.52, leanX: lean, leanZ: drift, yaw });
+  // A separate stream keeps additions to one tree from moving the rest of the garden.
+  const detail = makeRng(`blossom:${x}:${z}`);
+  for (let i = 0; i < 3; i++) {
+    const a = yaw + i * 2 * Math.PI / 3;
+    out.solid.box(x + Math.cos(a) * 0.39, y, z + Math.sin(a) * 0.39, 0.32, 0.47, 0.24,
+      shade(C.trunk, 0.8), C.trunk, { yaw: -a, leanX: -0.25, taper: 0.38 });
+  }
   const hue = rng();
   const main = hue < 0.5 ? C.pink : hue < 0.8 ? C.rose : C.red;
   const alt = hue < 0.5 ? C.rose : hue < 0.8 ? C.pink : C.rose;
   const topY = y + trunkH + 0.75;
   const R = height * 0.26;
-  out.foliage.blob(x + lean, topY, z, R * 1.15, R * 0.82, R * 1.15, main, rng, 0.2);
+  const light = mixRgb(main, C.cloth, 0.28);
+  out.foliage.blob(tx, topY, tz, R * 1.06, R * 0.77, R, main, rng, 0.2);
+  out.foliage.blob(tx - R * 0.24, topY + R * 0.47, tz, R * 0.69, R * 0.34, R * 0.66, light, detail, 0.22);
   const lobes = 2 + Math.floor(rng() * 2);
   for (let i = 0; i < lobes; i++) {
-    const a = rng() * Math.PI * 2;
-    const d = R * (0.7 + rng() * 0.35);
+    const a = yaw + i * 2 * Math.PI / lobes + (rng() - 0.5) * 0.65;
+    const d = R * (0.74 + rng() * 0.3);
     const r = R * (0.55 + rng() * 0.25);
-    out.foliage.blob(x + lean + Math.cos(a) * d, topY - 0.25 + rng() * 0.7, z + Math.sin(a) * d, r, r * 0.78, r, rng() < 0.5 ? main : alt, rng, 0.22);
+    const bx = tx + Math.cos(a) * d, bz = tz + Math.sin(a) * d;
+    const by = topY - R * (0.14 + rng() * 0.36);
+    const tone = rng() < 0.5 ? main : alt;
+    const joint = 0.52 + i * 0.07;
+    const jx = x + (tx - x) * joint, jz = z + (tz - z) * joint;
+    // End solid wood just inside the crown. Only leaves overhang the walking lane.
+    const reach = Math.min(1, 1.02 / Math.hypot(bx - x, bz - z));
+    out.solid.box(jx, y + trunkH * joint, jz, 0.24, by - y - trunkH * joint, 0.23, C.trunk, C.trunk,
+      { leanX: x + (bx - x) * reach - jx, leanZ: z + (bz - z) * reach - jz, taper: 0.46 });
+    out.foliage.blob(bx, by, bz, r, r * 0.61, r, tone, rng, 0.22);
+    // Smaller tufts catch the light on the leading edge.
+    out.foliage.blob(bx - r * 0.32, by + r * 0.29, bz + r * 0.38,
+      r * 0.55, r * 0.35, r * 0.48, mixRgb(tone, light, 0.65), detail, 0.25);
   }
   if (!petals) return;
   for (let i = 0; i < 14; i++) {
@@ -61,21 +88,47 @@ export function addTree(
     const d = 0.6 + rng() * 2.6;
     const s = 0.1 + rng() * 0.1;
     const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-    out.foliage.floorQuad(px - s, pz - s * 0.7, px + s, pz + s * 0.7, y + 0.02, rng() < 0.5 ? main : alt);
+    const dx = Math.cos(a) * s, dz = Math.sin(a) * s, py = y + 0.025;
+    out.foliage.quad([px - dx, py, pz - dz], [px - dz * 0.55, py, pz + dx * 0.55],
+      [px + dx, py, pz + dz], [px + dz * 0.55, py, pz - dx * 0.55], rng() < 0.5 ? light : alt, px, y - 1, pz);
   }
 }
 
 function addColumn(out: PropBuilders, rng: Rng, p: CompiledPillar): void {
-  const r = p.radius;
+  const { x, z, radius: r, height: h } = p;
   const tint = 0.95 + rng() * 0.1;
-  out.solid.prism(p.x, 0, p.z, r, r, 0.32, 8, shade(C.stoneDark, tint), shade(C.stoneDark, tint * 1.1), Math.PI / 8);
+  const stone = shade(C.stone, tint);
+  const rim = shade(C.stoneTop, tint);
+  const ring = (y: number, height: number, base: number, end: number, side: RGB, lid: RGB) =>
+    out.solid.prism(x, y, z, r * base, r * end, height, 8, side, lid, Math.PI / 8);
+  ring(0, 0.32, 1, 1, C.stoneDark, stone);
+  ring(0.32, 0.18, 1, 0.87, stone, rim);
+  ring(0.5, 0.14, 0.88, 0.88, C.patina, C.bronze);
   const top = rng() < 0.4 ? C.moss : shade(C.stoneTop, tint);
-  out.solid.prism(p.x, 0.32, p.z, r * 0.86, r * 0.8, p.height - 0.32, 8, shade(C.stone, tint), top, Math.PI / 8);
-  if (p.height >= 3.0) {
-    out.solid.prism(p.x, p.height, p.z, r * 0.98, r * 0.98, 0.26, 8, shade(C.stoneTop, tint), shade(C.stoneTop, tint * 1.05), Math.PI / 8);
+  ring(0.64, h - 0.64, 0.8, 0.8, stone, top);
+  // A recessed lancet on each face, with one pale lip catching the light.
+  for (let i = 0; i < 8; i++) {
+    const cs = Math.cos(i * Math.PI / 4), sn = Math.sin(i * Math.PI / 4);
+    const at = (u: number, y: number) => [x + r * (0.743 * cs - u * sn), y, z + r * (0.743 * sn + u * cs)];
+    const peak = at(0, h - 0.4), foot = at(0, 0.75);
+    const right = at(0.15, h - 0.62), bottom = at(0.15, 0.88);
+    out.solid.quad(peak, right, bottom, foot, shade(stone, 0.74), x, h / 2, z);
+    out.solid.quad(peak, at(-0.15, h - 0.62), at(-0.15, 0.88), foot, shade(stone, 0.53), x, h / 2, z);
+    out.solid.quad(right, at(0.19, h - 0.6), at(0.19, 0.86), bottom, rim, x, h / 2, z);
+  }
+  ring(h - 0.35, 0.15, 0.84, 0.86, C.patina, C.bronze);
+  if (h >= 3.0) {
+    ring(h - 0.2, 0.2, 0.8, 0.97, C.stoneDark, rim);
+    ring(h, 0.15, 0.98, 0.98, stone, rim);
+    ring(h + 0.15, 0.11, 0.98, 0.87, rim, rim);
+    ring(h + 0.26, 0.04, 0.69, 0.65, C.patina, C.patina);
+    ring(h + 0.3, 0.05, 0.57, 0.51, C.bronze, stone);
+    out.solid.prism(x, h + 0.35, z, r * 0.34, 0, 0.09, 4, C.bronze);
   } else {
     // Broken: a shard still standing on the stump.
     out.solid.box(p.x + r * 0.2, p.height, p.z - r * 0.15, r * 0.7, 0.5 + rng() * 0.5, r * 0.6, shade(C.stone, tint), shade(C.stoneTop, tint), { taper: 0.5, yaw: rng() * 3 });
+    out.solid.box(x - r * 0.29, h, z + r * 0.18, r * 0.46, 0.29, r * 0.39, C.stoneDark, rim,
+      { taper: 0.62, yaw: -0.42, leanX: 0.11 });
   }
 }
 
@@ -83,13 +136,28 @@ function addStatue(out: PropBuilders, rng: Rng, p: CompiledPillar): void {
   const r = p.radius;
   const tint = 0.97 + rng() * 0.06;
   const stone = shade(C.stone, tint);
-  out.solid.box(p.x, 0, p.z, r * 1.36, 0.9, r * 1.36, shade(C.stoneDark, tint), shade(C.stoneTop, tint));
-  out.solid.box(p.x, 0.9, p.z, r * 1.1, 0.2, r * 1.1, stone, shade(C.stoneTop, tint));
+  const { x, z } = p;
+  const rim = shade(C.stoneTop, tint);
+  out.solid.box(x, 0, z, r * 1.4, 0.21, r * 1.4, C.stoneDark, stone, { taper: 0.89 });
+  out.solid.box(x, 0.21, z, r * 1.19, 0.56, r * 1.19, stone, rim, { taper: 0.91 });
+  out.solid.box(x, 0.77, z, r * 1.24, 0.13, r * 1.24, C.patina, C.bronze);
+  out.solid.box(x, 0.9, z, r * 1.38, 0.2, r * 1.38, stone, rim, { taper: 0.89 });
   // Robed, hooded figure.
   const bodyH = p.height - 1.1 - 0.75;
   out.solid.prism(p.x, 1.1, p.z, r * 0.6, r * 0.36, bodyH, 6, stone, stone, rng() * 1);
   out.solid.blob(p.x, 1.1 + bodyH + 0.3, p.z, r * 0.42, 0.42, r * 0.42, shade(C.stoneTop, tint), rng, 0.1);
-  out.solid.box(p.x, 1.1 + bodyH * 0.55, p.z, r * 1.25, 0.2, r * 0.3, stone, shade(C.stoneTop, tint), { yaw: Math.PI / 4 });
+  const neck = 1.1 + bodyH;
+  out.solid.prism(x, neck - 0.33, z, r * 0.64, r * 0.46, 0.26, 8, stone, rim);
+  out.solid.prism(x, neck - 0.11, z, r * 0.52, r * 0.43, 0.14, 8, C.patina, C.bronze);
+  // Shadow inside the hood, gathered sleeves and a bronze clasp.
+  out.solid.box(x, neck + 0.07, z + r * 0.32, r * 0.41, 0.42, r * 0.27, C.iron, C.stoneDark, { taper: 0.67 });
+  for (const side of [-1, 1]) {
+    out.solid.box(x + side * r * 0.23, neck - 0.76, z + r * 0.42, r * 0.37, 0.53, r * 0.38,
+      stone, rim, { leanX: side * r * 0.23, leanZ: -r * 0.31, taper: 0.92 });
+    out.solid.box(x + side * r * 0.27, 1.1, z + r * 0.37, r * 0.19, bodyH - 0.72, r * 0.3,
+      C.stoneDark, stone, { leanX: -side * r * 0.14, taper: 0.54 });
+  }
+  out.solid.prism(x, neck - 0.7, z + r * 0.56, r * 0.19, 0, 0.32, 5, C.bronze);
   if (rng() < 0.6) out.foliage.blob(p.x - r * 0.4, 0.95, p.z + r * 0.5, 0.3, 0.16, 0.3, C.moss, rng, 0.2);
 }
 
@@ -178,12 +246,13 @@ export function addGrass(out: PropBuilders, rng: Rng, x: number, y: number, z: n
   for (let i = 0; i < blades; i++) {
     const a = rng() * Math.PI * 2;
     const bx = x + Math.cos(a) * 0.14 * scale, bz = z + Math.sin(a) * 0.14 * scale;
-    const w = 0.07 * scale, h = (0.26 + rng() * 0.3) * scale;
-    const cs = Math.cos(a + 1.3), sn = Math.sin(a + 1.3);
-    const tipX = bx + Math.cos(a) * 0.12 * scale, tipZ = bz + Math.sin(a) * 0.12 * scale;
-    // Two-sided so a blade never vanishes edge-on.
-    out.foliage.tri(bx - cs * w, y, bz - sn * w, bx + cs * w, y, bz + sn * w, tipX, y + h, tipZ, tone, bx - sn, y, bz + cs);
-    out.foliage.tri(bx - cs * w, y, bz - sn * w, bx + cs * w, y, bz + sn * w, tipX, y + h, tipZ, tone, bx + sn, y, bz - cs);
+    const w = 0.1 * scale, h = (0.23 + rng() * 0.3) * scale;
+    const cs = Math.cos(a), sn = Math.sin(a);
+    const tipX = bx + cs * 0.23 * scale, tipZ = bz + sn * 0.23 * scale;
+    // The material is double-sided. Use both triangles for the fold along the blade.
+    const rx = bx + cs * w * 0.66, rz = bz + sn * w * 0.66;
+    out.foliage.tri(bx - sn * w, y, bz + cs * w, rx, y, rz, tipX, y + h, tipZ, shade(tone, 0.68), bx, y - 1, bz);
+    out.foliage.tri(rx, y, rz, bx + sn * w, y, bz - cs * w, tipX, y + h, tipZ, shade(tone, 1.14), bx, y - 1, bz);
   }
 }
 
@@ -195,12 +264,45 @@ function addBush(out: PropBuilders, rng: Rng, x: number, z: number): void {
   if (rng() < 0.5) out.foliage.blob(x + (rng() - 0.5) * 0.6, r * 0.5, z + (rng() - 0.5) * 0.6, r * 0.8, r * 0.66, r * 0.7, tone, rng, 0.22);
 }
 
-/**
- * What a squad leaves where it lands: a cold fire and its bedrolls, in the squad's colours.
- * All of it lies flat, so walking over it looks right.
- */
+/** Rolled linen, a folded blanket and the squad's stripe on a dark canvas backing. */
+function addBedroll(geo: GeoBuilder, x: number, z: number, yaw: number, cloth: RGB): void {
+  const cs = Math.cos(yaw), sn = Math.sin(yaw);
+  const at = (u: number, v: number, y: number): number[] => [x + u * cs + v * sn, y, z - u * sn + v * cs];
+  const band = (v: number, width: number, color: RGB) => {
+    geo.quad(at(-0.34, v, 0.137), at(0.34, v, 0.137), at(0.34, v + width, 0.137),
+      at(-0.34, v + width, 0.137), color, x, 0, z);
+  };
+  const rim = mixRgb(C.iron, cloth, 0.1);
+  geo.box(x, 0, z, 0.81, 0.065, 1.84, C.woodDark, rim, { yaw });
+  geo.box(x - sn * 0.1, 0.064, z - cs * 0.1, 0.74, 0.065, 1.49, shade(cloth, 0.44), shade(cloth, 0.77), { yaw, taper: 0.94 });
+  band(-0.71, 0.11, rim);
+  band(-0.55, 0.07, C.cloth);
+  band(0.35, 0.21, shade(cloth, 0.49));
+  const [hx, , hz] = at(0, 0.73, 0);
+  geo.box(hx, 0.065, hz, 0.76, 0.19, 0.38, shade(C.cloth, 0.68), C.cloth, { yaw, taper: 0.82 });
+  for (const side of [-1, 1]) {
+    const [sx, , sz] = at(side * 0.21, 0.73, 0);
+    geo.box(sx, 0.06, sz, 0.078, 0.205, 0.39, C.woodDark, C.wood, { yaw, taper: 0.84 });
+  }
+}
+
+/** Low, asymmetric tongues on the existing ember mesh. They stay within the ash ring. */
+function addCampFire(geo: GeoBuilder, x: number, z: number): void {
+  const edge = rgb('#fc681d');
+  const heart = shade(rgb('#ffcd54'), 2.3);
+  for (const [dx, dz, width, height, lean] of [
+    [-0.17, -0.04, 0.39, 0.55, -0.07],
+    [0.07, -0.08, 0.48, 0.8, 0.16],
+    [0.21, 0.08, 0.28, 0.41, 0.09],
+  ]) {
+    const cx = x + dx, cz = z + dz;
+    geo.box(cx, 0.1, cz, width, height, width * 0.82, edge, edge, { taper: 0, leanX: lean, leanZ: -0.14, yaw: dx * 2 });
+    geo.box(cx, 0.12, cz + 0.11, width * 0.73, height * 0.72, width * 0.65, heart, heart, { taper: 0, leanX: lean, leanZ: -0.1 });
+  }
+}
+
+/** Low camp dressing in the squad's colours. All placements are walkable. */
 export function buildCampDressing(manifest: CompiledVisualManifest, out: PropBuilders, rng: Rng): void {
-  const ember = shade(rgb(HOLLOW.lantern), 1.9);
   const ash = rgb('#3d3f42');
   for (const squad of manifest.squadLandings ?? []) {
     const room = manifest.rooms.find((r) => r.id === squad.roomId);
@@ -216,22 +318,19 @@ export function buildCampDressing(manifest: CompiledVisualManifest, out: PropBui
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + rng() * 0.3;
       const r = 0.1 + rng() * 0.05;
-      out.solid.blob(fx + Math.cos(a) * 0.68, r * 0.5, fz + Math.sin(a) * 0.68, r * 1.3, r, r * 1.3, shade(C.stone, 0.9 + rng() * 0.25), rng, 0.2);
+      out.solid.blob(fx + Math.cos(a) * 0.68, r * 0.55, fz + Math.sin(a) * 0.68, r * 1.75, r * 1.3, r * 1.75, shade(C.stone, 0.86 + rng() * 0.25), rng, 0.2);
     }
     for (let i = 0; i < 3; i++) {
       const a = rng() * Math.PI;
-      out.solid.box(fx, 0.03, fz, 0.9, 0.11, 0.13, shade(C.trunk, 0.7), shade(C.trunk, 0.55), { yaw: a });
+      out.solid.box(fx, 0.035 + i * 0.045, fz, 1.04, 0.14, 0.19, C.woodDark, shade(C.wood, 0.75), { yaw: a });
     }
-    out.glow.box(fx, 0.14, fz, 0.2, 0.05, 0.2, ember, ember, { yaw: 0.6 });
+    addCampFire(out.glow, fx, fz);
 
     for (let i = 0; i < 3; i++) {
       const a = Math.PI * (0.15 + i * 0.35) * side + Math.PI / 2;
       const bx = fx + Math.cos(a) * 2.1, bz = fz + Math.sin(a) * 2.1 * 0.9;
       const yaw = -a + Math.PI / 2 + (rng() - 0.5) * 0.4;
-      out.solid.box(bx, 0, bz, 0.72, 0.07, 1.8, shade(cloth, 0.62), shade(cloth, 0.8), { yaw });
-      // The rolled head end.
-      const hx = bx + Math.sin(yaw) * 0.78, hz = bz + Math.cos(yaw) * 0.78;
-      out.solid.box(hx, 0.07, hz, 0.74, 0.14, 0.3, C.cloth, C.cloth, { yaw });
+      addBedroll(out.solid, bx, bz, yaw, cloth);
     }
   }
 }

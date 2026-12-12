@@ -1,0 +1,46 @@
+{
+  "notes": "SPEC-0030 AC-3. Full Mythic perk stack against Common armor. The packed sword stays outside the empty Safe Pocket.",
+  "level": "netcode/tests/fixtures/levels/raid_loot.json",
+  "seed": 101,
+  "xp_floor": "raid",
+  "ticks": 300,
+  "expect_checksum": "313a19be3b9c8343",
+  "expect_raid_checksum": "9421a0b3ab0ce974",
+  "spawn": [
+    {
+      "kind": "player", "team": 1, "at": [0, 0, 0],
+      "loadout": {
+        "items": {
+          "worn": {
+            "weapon": "belfry_longsword", "head": "belfry_plate_head", "body": "belfry_plate_body",
+            "hands": "belfry_plate_hands", "feet": "belfry_plate_feet"
+          },
+          "bag": [null, "arming_sword"],
+          "uids": {"worn": {"weapon": 51}, "bag": [0, 52]},
+          "meta": {
+            "worn": {
+              "weapon": {"rarity": 5, "perks": [1, 2, 7], "max_lives": 3, "lives_remaining": 1, "extracted": true},
+              "head": {"rarity": 5, "perks": [1, 2, 7]},
+              "body": {"rarity": 5, "perks": [1, 2, 7]},
+              "hands": {"rarity": 5, "perks": [1, 2, 7]},
+              "feet": {"rarity": 5, "perks": [1, 2, 7]}
+            },
+            "bag": [{}, {"rarity": 4, "perks": [4, 5, 6], "max_lives": 4, "lives_remaining": 2}]
+          }
+        }
+      }
+    },
+    {
+      "kind": "player", "team": 2, "at": [0, -1.5, 0],
+      "loadout": {
+        "items": {
+          "worn": {
+            "weapon": "fieldwork_longsword", "head": "ringmail_coif", "body": "ringmail_shirt",
+            "hands": "ringmail_mitts", "feet": "ringmail_boots"
+          }
+        }
+      }
+    }
+  ],
+  "inputs": [{"tick": 260, "actor": 0, "commands": ["LIGHT"]}]
+}

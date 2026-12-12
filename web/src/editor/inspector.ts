@@ -233,6 +233,18 @@ export function renderInspector(container: HTMLElement, cb: InspectorCallbacks):
     if (!c) return;
     container.appendChild(el('div', 'insp-title', `Chest #${sel.index}`));
     container.appendChild(fieldRow('Label', textInput(c.label, (v) => mutate(() => { c.label = v; }))));
+    container.appendChild(fieldRow('Reliquary', selectInput([
+      { value: '', label: 'None' },
+      { value: 'sigil', label: 'Castle sigil source' },
+      { value: 'cache', label: 'Locked cache' },
+    ], c.reliquaryRole ?? '', (v) => mutate(() => {
+      c.reliquaryRole = v === 'sigil' || v === 'cache' ? v : undefined;
+      c.channelTicks = v === 'cache' ? c.channelTicks ?? 900 : undefined;
+    }))));
+    if (c.reliquaryRole === 'cache') {
+      container.appendChild(fieldRow('Unlock ticks (60/s)', numberInput(c.channelTicks ?? 900, 1,
+        (v) => mutate(() => { c.channelTicks = v; }), 1, 864000)));
+    }
     container.appendChild(
       fieldRow(
         'Loot Table',
@@ -277,6 +289,10 @@ export function renderInspector(container: HTMLElement, cb: InspectorCallbacks):
     container.appendChild(fieldRow('Group', textInput(s.group ?? '', (v) => mutate(() => { s.group = v || undefined; }))));
     container.appendChild(fieldRow('HP Mult', numberInput(s.hpMult ?? 1.0, 0.1, (v) => mutate(() => { s.hpMult = v === 1 ? undefined : v; }), 0.2, 5.0)));
     container.appendChild(fieldRow('Keeper Boss', checkboxInput(Boolean(s.isKeeper), (v) => mutate(() => { s.isKeeper = v || undefined; }))));
+    if (s.kind === 'bellwarden' || s.reliquaryBoss) {
+      container.appendChild(fieldRow('Reliquary boss', checkboxInput(Boolean(s.reliquaryBoss),
+        (v) => mutate(() => { s.reliquaryBoss = v || undefined; }))));
+    }
     container.appendChild(fieldRow('X (m)', numberInput(s.x, 0.5, (v) => mutate(() => { s.x = v; }))));
     container.appendChild(fieldRow('Z (m)', numberInput(s.z, 0.5, (v) => mutate(() => { s.z = v; }))));
     container.appendChild(fieldRow('Yaw (deg)', numberInput(s.yawDeg, 15, (v) => mutate(() => { s.yawDeg = v; }))));

@@ -1218,6 +1218,24 @@
   ],
   "raid": {
     "preset": "loop_test",
+    "objectives": {
+      "sigils": [
+        {
+          "item": "bell_sigil_castle",
+          "chest": 1
+        }
+      ],
+      "places": [
+        {
+          "kind": "reliquary",
+          "x": 0,
+          "z": 6,
+          "chest": 9,
+          "boss_spawn": 9,
+          "channel_ticks": 900
+        }
+      ]
+    },
     "squad_starts": [
       [
         {
@@ -1413,6 +1431,13 @@
         "yaw_deg": -90,
         "table": "chest_common",
         "notes": "Armory Rack Chest"
+      },
+      {
+        "x": 0,
+        "z": 6,
+        "yaw_deg": 180,
+        "table": "chest_vault",
+        "notes": "Bell Cache"
       }
     ]
   }

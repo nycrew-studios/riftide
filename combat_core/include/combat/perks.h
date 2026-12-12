@@ -47,8 +47,6 @@ constexpr int32_t kRiftExecKillStamina = 15;        // +15 stamina restored on K
 constexpr int32_t kRiftExecKillCdrTicks = 90;       // -1.5s trimmed from active cooldowns on KO
 
 // Innate passive constants (60 Hz ticks).
-constexpr int32_t kInnateMaxStacks = 3;
-constexpr int32_t kInnateWindowTicks = 240;         // 4.0s window
 constexpr int32_t kBleedDurationTicks = 180;        // 3.0s bleed (Swordmaster innate)
 constexpr int32_t kBleedIntervalTicks = 30;         // ticks every 0.5s
 constexpr int32_t kBleedDamagePerTick = 3;          // 18 total bleed dmg over 3s

@@ -1,3 +1,4 @@
+import { browserStorage } from '../meta/localSave';
 import { serverClassToClassId, type OnlineLobbyState } from '../sim/onlineClient';
 import { isSquadActivelyQueued, resolvePartyMemberStatus } from './meta/diveOnlinePanel';
 import { normalizeMapId } from '../world/mapSwitcher';
@@ -82,6 +83,14 @@ export class OnlineLobbyPanel {
   private preConnectClassChanged = false;
   private syncedInitialClass = false;
 
+  private readCallsign(): string | null {
+    try {
+      return browserStorage()?.getItem('riftide_callsign') ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   constructor(parent: HTMLElement, defaultServerUrl: string, autoOpen: boolean, actions: OnlinePanelActions) {
     this.actions = actions;
     this.expanded = autoOpen;
@@ -140,7 +149,7 @@ export class OnlineLobbyPanel {
     this.authBar.setServerAuth(this.serverAuth);
 
     const savedName =
-      (typeof localStorage !== 'undefined' && localStorage.getItem('riftide_callsign')) ||
+      this.readCallsign() ||
       `raider_${Math.floor(100 + Math.random() * 899)}`;
 
     const connRow = el('div', 'online-conn-row');
@@ -194,8 +203,10 @@ export class OnlineLobbyPanel {
         return;
       }
       clearLocalError();
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('riftide_callsign', name);
+      try {
+        browserStorage()?.setItem('riftide_callsign', name);
+      } catch {
+        // A private session can still connect without a saved callsign.
       }
       void this.handleConnect(serverUrl, name, code);
     };

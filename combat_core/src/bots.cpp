@@ -160,10 +160,48 @@ bool parse_level(const json &o, const std::string &where, BotLevelDef &out, std:
 	return true;
 }
 
+bool parse_ally(const json &o, BotAllyDef &a, std::string &err) {
+	const std::string where = "raid.bots.ally";
+	const auto flag = [&](const char *key, bool &out) {
+		const auto v = o.find(key);
+		if (v == o.end() || !v->is_boolean()) {
+			return fail(err, where + "." + key, "must be true or false");
+		}
+		out = v->get<bool>();
+		return true;
+	};
+	// Unlike the combat ranges, the ally ranges include their lower bound.
+	const auto metres = [&](const char *key, double lo, double hi, Real &out) {
+		const auto v = o.find(key);
+		if (v == o.end() || !v->is_number() || !(v->get<double>() >= lo && v->get<double>() <= hi)) {
+			return fail(err, where + "." + key, "must be a number in [" + std::to_string(lo) + ", " + std::to_string(hi) + "]");
+		}
+		out = static_cast<Real>(v->get<double>());
+		return true;
+	};
+	return only_keys(o, {"enabled", "retreat_below_permille", "revive_seek_m", "revive_safe_m", "revive_clear_ticks",
+				"revive_abort_m", "protect_m", "protect_radius_m", "protect_recent_ticks", "protect_below_permille",
+				"follow_max_m", "rally_stand_m", "rally_ticks", "resume_after_ticks", "rival_squads", "notes"}, where, err) &&
+			flag("enabled", a.enabled) && flag("rival_squads", a.rival_squads) &&
+			int_in(o, "retreat_below_permille", 0, 1000, where, a.retreat_below_permille, err) &&
+			metres("revive_seek_m", 0, 60, a.revive_seek_m) &&
+			metres("revive_safe_m", 0, 30, a.revive_safe_m) &&
+			metres("revive_abort_m", 0, o["revive_safe_m"].get<double>(), a.revive_abort_m) &&
+			int_in(o, "revive_clear_ticks", 0, 600, where, a.revive_clear_ticks, err) &&
+			metres("protect_m", 0, 60, a.protect_m) &&
+			metres("protect_radius_m", 0, 20, a.protect_radius_m) &&
+			int_in(o, "protect_recent_ticks", 0, 600, where, a.protect_recent_ticks, err) &&
+			int_in(o, "protect_below_permille", 0, 1000, where, a.protect_below_permille, err) &&
+			metres("follow_max_m", 5, 100, a.follow_max_m) &&
+			metres("rally_stand_m", 0.5, 10, a.rally_stand_m) &&
+			int_in(o, "rally_ticks", 60, 3600, where, a.rally_ticks, err) &&
+			int_in(o, "resume_after_ticks", 0, 1800, where, a.resume_after_ticks, err);
+}
+
 bool parse_bots(const json &o, BotsDef &out, std::string &err) {
 	const std::string where = "raid.bots";
 	BotsDef d;
-	if (!only_keys(o, {"sight_m", "view_deg", "memory_ticks", "hear_m", "reach_m", "whiff_m", "threat_m", "guard_hold_ticks", "roam_room_ticks", "roam_arrive_m", "loot_every_ticks", "loot_min_value", "loot_stand_m", "heal_below_permille", "heal_safe_ticks", "leave_below_permille", "extract_after_ticks", "seam_stand_m", "gap_m", "keep_min_m", "keep_max_m", "blink_m", "aim_chest_m", "casts", "cast_range_m", "levels", "kits", "notes"},
+	if (!only_keys(o, {"sight_m", "view_deg", "memory_ticks", "hear_m", "reach_m", "whiff_m", "threat_m", "guard_hold_ticks", "roam_room_ticks", "roam_arrive_m", "loot_every_ticks", "loot_min_value", "loot_stand_m", "heal_below_permille", "heal_safe_ticks", "leave_below_permille", "extract_after_ticks", "seam_stand_m", "gap_m", "keep_min_m", "keep_max_m", "blink_m", "aim_chest_m", "casts", "cast_range_m", "levels", "kits", "ally", "notes"},
 				where, err) ||
 			!real_in(o, "sight_m", 0, 1000, where, d.sight_m, err) || !real_in(o, "view_deg", 0, 360, where, d.view_deg, err) ||
 			!int_in(o, "memory_ticks", 0, 36000, where, d.memory_ticks, err) ||
@@ -183,6 +221,13 @@ bool parse_bots(const json &o, BotsDef &out, std::string &err) {
 			!real_in(o, "gap_m", 0, 100, where, d.gap_m, err) || !real_in(o, "keep_min_m", 0, 100, where, d.keep_min_m, err) ||
 			!real_in(o, "keep_max_m", 0, 100, where, d.keep_max_m, err) || !real_in(o, "blink_m", 0, 100, where, d.blink_m, err) ||
 			!real_in(o, "aim_chest_m", 0, 10, where, d.aim_chest_m, err)) {
+		return false;
+	}
+	const auto ally = o.find("ally");
+	if (ally == o.end()) {
+		return fail(err, where + ".ally", "missing");
+	}
+	if (!parse_ally(*ally, d.ally, err)) {
 		return false;
 	}
 	int32_t casts[kBotCastCount] = {};
@@ -377,6 +422,10 @@ void World::run_bots(uint64_t t) {
 		p->commands = 0;
 		p->forced_move = -1;
 		if (down) {
+			bool seen = false;
+			if (bot_has_squad(i) && bot_support(i, b, r, *p, t, seen)) {
+				continue;
+			}
 			bot_crawl(i, r); // #1015
 			continue;
 		}
@@ -385,11 +434,16 @@ void World::run_bots(uint64_t t) {
 }
 
 void World::bot_tick(int i, BotPlayer &b, PendingInput &in, uint64_t t) {
-	const bool seen = bot_perceive(i, b, t);
+	bool seen = bot_perceive(i, b, t);
 	const ActorState &s = state_.actors[i];
 	BotRaid &r = bots_.raid[s.player_slot];
-	r.goal = BOT_GOAL_NONE;
-	if (bot_drink(i, r, in, t)) { // #1015: a tonic, whether or not it knows an opponent
+	const bool squad = bot_has_squad(i);
+	if (squad) {
+		if (bot_support(i, b, r, in, t, seen)) return;
+	} else {
+		r.goal = BOT_GOAL_NONE;
+	}
+	if (!squad && bot_drink(i, r, in, t)) { // #1015: a tonic, whether or not it knows an opponent
 		return;
 	}
 	if (b.target < 0 || !seen) {

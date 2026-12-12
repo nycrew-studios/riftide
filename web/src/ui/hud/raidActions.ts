@@ -9,10 +9,13 @@ import { RefusalToasts } from './refusalToast';
 export interface RaidActionsOptions {
   touch: boolean;
   onGiveUpHold: (held: boolean) => void;
+  onHelp?: () => void;
   onRefusalCue: () => void;
 }
 
 export interface RaidActionsFrame {
+  reviveControl?: string;
+  reliquary?: import('../../sim/types').ReliquaryInfo | null;
   playing: boolean;
   /** Spectating or out: no bars. */
   spectating: boolean;
@@ -40,6 +43,7 @@ export class RaidActions {
     this.bar = new ActionBarView(mount, {
       touch: o.touch,
       onGiveUpHold: o.onGiveUpHold,
+      onHelp: o.onHelp,
       onLayout: (h) => {
         root.style.setProperty('--hud-act-h', `${h}px`); // the interact prompt lifts above the bar
         this.toasts.relayout(); // and so do the pinned toasts over it
@@ -64,6 +68,8 @@ export class RaidActions {
     const bars = this.stack.update(
       {
         heroId: f.hero?.id ?? -1,
+        reviveControl: f.reviveControl,
+        reliquary: f.reliquary,
         hero: f.hero,
         drinkItem: this.drinkLabel,
         raid: f.raid,
@@ -76,6 +82,9 @@ export class RaidActions {
       },
       performance.now(),
     );
-    this.bar.render(bars, f.giveUpProgress);
+    const canHelp = !!f.raid?.heroDowned && f.roster.some(
+      p => p.team === f.heroTeam && p.actorId !== f.hero?.id && p.alive && !p.extracted
+    );
+    this.bar.render(bars, f.giveUpProgress, canHelp);
   }
 }

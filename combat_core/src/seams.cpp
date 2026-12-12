@@ -136,6 +136,7 @@ void World::step_seams(uint64_t t) {
 				continue;
 			}
 			if (is_down(i)) {
+				update_target_marks(i, EV_EXTRACT, t);
 				down_.players[slot] = DownPlayer{}; // #926: it crawled into the light; a reviver's channel ends gone
 			}
 			rp.outcome = RAID_EXTRACTED;

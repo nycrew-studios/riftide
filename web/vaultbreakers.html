@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#17262e" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="preload" href="./wasm/combat_core.wasm" as="fetch" type="application/wasm" crossorigin />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2317262e'/><polygon points='16,4 26,16 16,28 6,16' fill='%2326e8ff'/></svg>" />
     <title>Riftide · Vaultbreakers Style</title>
@@ -13,6 +14,12 @@
   <body>
     <div id="float-layer"></div>
     <div id="ui-root"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <main id="launch" aria-label="Riftide">
+      <h1><img src="./ui/emblem.webp" alt="" />RIFTIDE</h1>
+      <div role="status">Loading game</div>
+      <button type="button" hidden>Retry</button>
+      <a href="">Reload game</a>
+    </main>
+    <script type="module" src="/src/launch.ts"></script>
   </body>
 </html>

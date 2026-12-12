@@ -15,6 +15,7 @@ import {
   RAID_PLACE,
   WORN_SLOT,
   type ActorSnapshot,
+  type BotSpawnSpec,
   type FrameInput,
   type PlayerClassId,
   type PlayerRosterEntry,
@@ -44,6 +45,12 @@ export interface ScenarioOptions {
   map?: string;
   hero?: PlayerClassId;
   seed?: number;
+  /** Optional isolated test data. Only startRaid drives the bots. */
+  bots?: BotSpawnSpec[];
+  levelJson?: string;
+  bundleJson?: string;
+  /** Use an unlocked seam without monsters or boss objectives for extraction checks. */
+  extractionFixture?: boolean;
 }
 
 export interface SpawnOptions {
@@ -106,10 +113,18 @@ export class Scenario {
 
   static async create(opts: ScenarioOptions = {}): Promise<Scenario> {
     const sim = await createWasmSimBridge({ nodeMode: true });
-    sim.init(fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8'));
+    sim.init(opts.bundleJson ?? fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8'));
     const map = opts.map ?? 'citadel_grounds';
-    sim.loadLevel(fs.readFileSync(path.join(WEB_ROOT, 'public', 'maps', `${map}.arena.json`), 'utf8'));
-    const hero = sim.startRaid(opts.hero ?? 'player', opts.seed ?? 1337);
+    let level = opts.levelJson ?? fs.readFileSync(path.join(WEB_ROOT, 'public', 'maps', `${map}.arena.json`), 'utf8');
+    if (opts.extractionFixture) {
+      const arena = JSON.parse(level);
+      arena.spawns = [];
+      delete arena.raid.objectives;
+      arena.raid.preset = 'test';
+      level = JSON.stringify(arena);
+    }
+    sim.loadLevel(level);
+    const hero = sim.startRaid(opts.hero ?? 'player', opts.seed ?? 1337, opts.bots);
     const abi = sim.scenarioAbi?.();
     if (!abi) {
       throw new Error('combat_core.wasm has no scenario ABI: run `make wasm`');

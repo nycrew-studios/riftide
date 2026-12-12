@@ -30,7 +30,7 @@ extern "C" {
 
 // A player of `kind` on `team` at (x, z) facing yaw_deg, driven only by cc_scn_queue_input (no bot brain). with_kit:
 // the bots' raid kit (World::give_bot_kit) when the level is a raid. Returns its actor id, -1 when refused.
-CC_EXPORT int cc_scn_spawn_player(const char *kind, int team, float x, float z, float yaw_deg, int with_kit) {
+CC_EXPORT int cc_scn_spawn_player(const char *kind, int team, float x, float z, float yaw_deg, int with_kit, int stone_slots) {
 	combat::World *w = cc_wasm::offline_world();
 	if (w == nullptr || kind == nullptr) {
 		cc_wasm::set_last_error("cc_scn_spawn_player: no offline raid");
@@ -38,6 +38,13 @@ CC_EXPORT int cc_scn_spawn_player(const char *kind, int team, float x, float z, 
 	}
 	combat::Loadout loadout;
 	loadout.belt[0] = 2; // as cc_start_raid's fallback tonic count
+	// SPEC-0003 test setup. Spawn through the normal loadout path.
+	if (stone_slots != 0) {
+		const int stone = w->raid_data().items.find("healing_stone");
+		if (stone < 0 || with_kit != 0) return -1;
+		if (stone_slots & 1) loadout.bag[0] = stone;
+		if (stone_slots & 2) loadout.worn[combat::WORN_UTILITY_4] = stone;
+	}
 	const int id = w->spawn(kind, team, loadout, combat::SpawnSpot{x, z, yaw_deg});
 	if (id < 0) {
 		cc_wasm::set_last_error(w->last_error());

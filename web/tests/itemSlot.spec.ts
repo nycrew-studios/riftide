@@ -13,6 +13,8 @@ import type { ChestContainerInfo, HeroInventoryInfo, ItemSlotInfo } from '../src
 import { createPaperDoll } from '../src/ui/inventoryGrid';
 import { LootDrawer, type LootDrawerActions } from '../src/ui/loot/lootPanels';
 import { InventoryTabView } from '../src/ui/meta/inventoryTab';
+import { buildKitCheck } from '../src/ui/meta/diveKit';
+import { stationBenefit } from '../src/ui/meta/models/sanctuaryModel';
 import { SettlementOverlay } from '../src/ui/meta/settlementView';
 import { createItemRow } from '../src/ui/itemRow';
 import { buildItemLedgerHtml, buildStatRows } from '../src/ui/itemLedger';
@@ -234,6 +236,17 @@ describe('SPEC-0012 §3: Safe Pocket slots', () => {
 });
 
 describe('SPEC-0012 §3: the ledger (item details and compare)', () => {
+  it('SPEC-0021 AC-9: raid keys have no retention or Market promise', () => {
+    const html = buildItemLedgerHtml({
+      itemId: 'bell_sigil_castle', name: 'Castle sigil', kind: 'key', slot: 'none', rarity: 'common',
+      tier: 1, value: 0, count: 1, maxStack: 1, massG: 100, foundInRaid: true,
+    }, { context: 'raid' });
+    expect(html).toContain('Raid only');
+    expect(html).toContain('You drop this key if you fall');
+    expect(html).toContain('It disappears when you extract');
+    expect(html).not.toMatch(/extract to list|Market-listable|Safe Pocket keeps/i);
+  });
+
   const cuirassNew = def({ id: 'scale', name: 'Scale Hauberk', tier: 2, rarity: 'uncommon', stats: { armor: 620, max_hp_permille: 30 } });
   const cuirassWorn = def({ id: 'padded', name: 'Padded Jack', tier: 1, stats: { armor: 480 } });
 
@@ -517,6 +530,26 @@ describe('SPEC-0012 AC-6: every item surface uses createItemSlot, and createItem
     expect(tiles.some((t) => t.dataset.loc?.startsWith('container:'))).toBe(true);
     expect(tiles.some((t) => t.dataset.loc?.startsWith('worn:'))).toBe(true);
     expect(tiles.some((t) => t.dataset.loc?.startsWith('bag:'))).toBe(true);
+  });
+
+  it('SPEC-0021 AC-9: the shrine, kit and Vault distinguish upgraded slots from raid protection', () => {
+    const backend = new LocalMetaBackend(loadCatalog(), memoryStorage());
+    const snap = backend.getSnapshot();
+    snap.save.safePocketSlots = 3;
+    snap.save.bag[1] = { id: 'healing_potion', count: 2 };
+    const kit = buildKitCheck(snap, backend, 'weapon');
+    expect(kit.aux).toContain('Slot 1 only');
+    expect(kit.aux).toContain('drop all keys');
+    expect(kit.aux).toContain('Pocket 2, Healing potion, At risk');
+    expect(kit.aux).toContain('Pocket 3, empty, At risk');
+    expect(stationBenefit('ward_shrine', 3, backend.catalog, 0)).toContain('Only slot 1 protects items in raids');
+    expect(stationBenefit('ward_shrine', 3, backend.catalog, 0)).toContain('You keep 55% of earned XP on death.');
+    const view = new InventoryTabView(backend, new ItemTooltipHost(document.body));
+    view.render(snap);
+    const captions = [...view.element.querySelectorAll('.vk-pane--belt [data-loc^="bag:"]')].map(
+      tile => tile.closest('.rc-tilecell')?.querySelector('.rc-tilecell__cap')?.textContent,
+    );
+    expect(captions).toEqual(['Kept', 'At risk', 'At risk']);
   });
 
   it('mounts the hub vault (inventory tab): vault grid and kit column are createItemSlot tiles', () => {

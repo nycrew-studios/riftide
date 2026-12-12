@@ -1,3 +1,4 @@
+import { cacheMarker } from '../feedback/reliquary';
 import type { CompiledVisualManifest } from '../world/mapTypes';
 import type { ActorSnapshot, PlayerRosterEntry } from '../sim/types';
 import { buildLayoutSvg, computeMapLayout, mapToX, mapToY, type MapLayout } from './mapLayout';
@@ -6,12 +7,13 @@ export interface MinimapPing {
   x: number;
   z: number;
   /** Only squad pings: the minimap shows layout, never raid intel (portals, loot, fights, sounds). */
-  kind: 'team';
+  kind: 'team' | 'help';
   age: number;
   duration: number;
 }
 
 export interface MinimapRenderState {
+  cache?: { x: number; z: number } | null;
   visible: boolean;
   hero: ActorSnapshot | null;
   heroTeam: number;
@@ -125,6 +127,8 @@ export class TacticalMinimap {
   clearPings(): void {
     this.pings.length = 0;
     this.lastDynMarkup = '';
+    this.dynamicLayer.replaceChildren();
+    this.accumDt = 1;
   }
 
   update(dt: number, elapsed: number, state: MinimapRenderState): void {
@@ -133,14 +137,14 @@ export class TacticalMinimap {
       this.element.classList.toggle('hidden', !state.visible);
       if (state.visible) this.accumDt = 1.0;
     }
-    if (!state.visible) return;
-
     for (let i = this.pings.length - 1; i >= 0; i--) {
       this.pings[i].age += dt;
       if (this.pings[i].age >= this.pings[i].duration) {
         this.pings.splice(i, 1);
       }
     }
+
+    if (!state.visible) return;
 
     // Throttle SVG updates to <= 20 Hz (50ms) so zero layout/paint pressure occurs at 144Hz
     this.accumDt += dt;
@@ -164,6 +168,7 @@ export class TacticalMinimap {
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.0);
 
     // Squad pings (where a teammate wants to go)
+    if (state.cache) parts.push(cacheMarker(this.toX(state.cache.x), this.toY(state.cache.z), 1, pulse));
     for (const p of this.pings) {
       const t = Math.min(1, p.age / p.duration);
       const alpha = Math.max(0, 1 - t);
@@ -171,7 +176,7 @@ export class TacticalMinimap {
       const py = this.toY(p.z).toFixed(1);
       const r = (3 + ((p.age * 1.6) % 1) * 9).toFixed(1);
       parts.push(
-        `<circle cx="${px}" cy="${py}" r="${r}" fill="none" stroke="rgba(255,224,130,${alpha.toFixed(2)})" stroke-width="1.5"/>`,
+        `<circle data-squad-ping="${p.kind}" cx="${px}" cy="${py}" r="${r}" fill="none" stroke="rgba(255,224,130,${alpha.toFixed(2)})" stroke-width="1.5"/>`,
         `<circle cx="${px}" cy="${py}" r="2.4" fill="rgba(255,224,130,${alpha.toFixed(2)})"/>`
       );
     }

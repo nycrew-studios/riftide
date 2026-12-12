@@ -236,6 +236,138 @@ TEST(Recording, LeavesOutWhatTheWorldRefused) {
 	EXPECT_EQ(back.entries.size(), original.entries.size() + original.raid.size() + 3) << "the inputs of the refused actions stay";
 }
 
+// SPEC-0030 AC-2. The first packed weapon must never slide into the empty Safe Pocket.
+TEST(Recording, LoadoutAttributesAndEmptySlotsSurviveReplay) {
+	Script original;
+	std::string err;
+	ASSERT_TRUE(parse_script(R"({
+		"level":"netcode/tests/fixtures/levels/raid_loot.json", "ticks":12, "inputs":[],
+		"spawn":[{"kind":"player","team":1,"loadout":{"items":{
+			"worn":{"weapon":"fieldwork_longsword"},
+			"bag":[null,"arming_sword",null,"healing_potion*2",null],
+			"uids":{"worn":{"weapon":12},"bag":[0,13,0,14,0]},
+			"meta":{
+				"worn":{"weapon":{"rarity":5,"max_lives":3,"lives_remaining":1,
+					"perks":[1,2,7],"mythic_passive_id":3,"extracted":true}},
+				"bag":[{},{"rarity":4,"max_lives":4,"lives_remaining":2,"perks":[9,0,10]}, {},{},{}]
+			}
+		}}}]
+	})", original, err)) << err;
+	const World w = played(original);
+	const auto &player = w.raid_state().players[0];
+	const ItemRef &weapon = player.worn[WORN_WEAPON];
+	EXPECT_EQ(weapon.uid, 12u);
+	EXPECT_EQ(weapon.lives_remaining, 1);
+	EXPECT_EQ(weapon.max_lives, 3);
+	EXPECT_EQ(weapon.rarity, 5);
+	EXPECT_EQ(weapon.perks[2], 7);
+	EXPECT_EQ(weapon.mythic_passive_id, 3);
+	EXPECT_NE(weapon.meta_flags & ITEM_META_EXTRACTED, 0);
+	EXPECT_EQ(weapon.flags & ITEM_FOUND_IN_RAID, 0);
+	EXPECT_EQ(player.bag[0].def, -1);
+	EXPECT_EQ(player.bag[1].uid, 13u);
+	EXPECT_EQ(player.bag[1].meta_flags & ITEM_META_EXTRACTED, 0);
+	EXPECT_EQ(player.bag[2].def, -1);
+	EXPECT_EQ(player.bag[3].uid, 14u);
+
+	Recording rec;
+	ASSERT_TRUE(recording_of(w, original, rec, err)) << err;
+	std::string text;
+	ASSERT_TRUE(write_recording(w, rec, text, err)) << err;
+	Script back;
+	ASSERT_TRUE(parse_script(text, back, err)) << err;
+	ASSERT_EQ(back.spawn_loadout.size(), 1u);
+	const auto &saved = back.spawn_loadout[0];
+	ASSERT_EQ(saved.bag_items.size(), 4u);
+	EXPECT_TRUE(saved.bag_items[0].empty());
+	EXPECT_TRUE(saved.bag_items[2].empty());
+	EXPECT_EQ(saved.bag_items[3], "healing_potion*2");
+	EXPECT_EQ(saved.loadout.bag_meta[1].rarity, 4);
+	EXPECT_EQ(saved.loadout.bag_meta[1].max_lives, 4);
+	EXPECT_EQ(saved.loadout.bag_meta[1].lives_remaining, 2);
+	EXPECT_EQ(saved.loadout.bag_meta[1].perks[2], 10);
+	const World again = played(back);
+	EXPECT_TRUE(verify_script_checksums(again, back, err)) << err;
+}
+
+TEST(Recording, LoadoutAttributesRejectBrokenItemsAndOrphanData) {
+	const auto parse = [](const json &items, std::string &err) {
+		Script s;
+		json doc = json::parse(R"({"spawn":[{"kind":"player"}],"ticks":1,"inputs":[]})");
+		doc["spawn"][0]["loadout"]["items"] = items;
+		return parse_script(doc.dump(), s, err);
+	};
+	json items{{"worn", {{"weapon", "fieldwork_longsword"}}}, {"bag", json::array({nullptr, "arming_sword"})}};
+	std::string err;
+	ASSERT_TRUE(parse(items, err)) << err; // Old scripts omit the entire metadata section.
+	for (const char *bad : {R"({"rarity":0})", R"({"rarity":6})", R"({"rarity":257})", R"({"rarity":1.5})",
+				 R"({"perks":[1,2]})", R"({"perks":[1,2,-1]})", R"({"perks":[1,2,11]})", R"({"mythic_passive_id":4})",
+				 R"({"max_lives":3})", R"({"lives_remaining":1})", R"({"max_lives":3,"lives_remaining":0})",
+				 R"({"max_lives":3,"lives_remaining":4})", R"({"max_lives":40,"lives_remaining":3})",
+				 R"({"extracted":1})", R"({"unknown":true})", "null"}) {
+		items["meta"]["worn"]["weapon"] = json::parse(bad);
+		EXPECT_FALSE(parse(items, err)) << bad;
+		EXPECT_NE(err.find("meta.worn.weapon"), std::string::npos) << err;
+	}
+	for (const char *bad : {R"({"worn":{"head":{}}})", R"({"worn":{"unknown":{}}})", R"({"bag":[{}]})",
+				 R"({"bag":[{}, {}, {}]})", R"({"bag":[{"extracted":false}, {}]})", R"({"other":{}})"}) {
+		items["meta"] = json::parse(bad);
+		EXPECT_FALSE(parse(items, err)) << bad;
+	}
+	items.erase("meta");
+	items["uids"]["bag"] = json::array({88, 89});
+	EXPECT_FALSE(parse(items, err));
+	EXPECT_NE(err.find("uids.bag[0]"), std::string::npos) << err;
+}
+
+// SPEC-0031 AC-4. An empty kit still carries its tier. Old scripts omit it.
+TEST(Recording, WardTiersSurviveReplayWithoutItems) {
+	Script original;
+	std::string err;
+	ASSERT_TRUE(parse_script(R"({
+		"level":"netcode/tests/fixtures/levels/raid_loot.json", "ticks":12, "inputs":[],
+		"spawn":[
+			{"kind":"player","team":1,"at":[0,0,0]},
+			{"kind":"player","team":2,"at":[3,0,0],"loadout":{"ward_tier":1}},
+			{"kind":"player","team":3,"at":[6,0,0],"loadout":{"ward_tier":2}},
+			{"kind":"player","team":4,"at":[9,0,0],"loadout":{"ward_tier":3}}
+		]
+	})", original, err)) << err;
+	const World w = played(original);
+	Recording rec;
+	ASSERT_TRUE(recording_of(w, original, rec, err)) << err;
+	std::string text;
+	ASSERT_TRUE(write_recording(w, rec, text, err)) << err;
+	const json doc = json::parse(text, nullptr, false);
+	ASSERT_FALSE(doc.is_discarded());
+	EXPECT_FALSE(doc.at("spawn").at(0).at("loadout").contains("ward_tier"));
+	Script back;
+	ASSERT_TRUE(parse_script(text, back, err)) << err;
+	ASSERT_EQ(back.spawn_loadout.size(), 4u);
+	const World again = played(back);
+	for (int i = 0; i <= 3; ++i) {
+		EXPECT_EQ(w.raid_state().players[i].ward_tier, i);
+		EXPECT_EQ(back.spawn_loadout[i].loadout.ward_tier, i);
+		EXPECT_EQ(again.raid_state().players[i].ward_tier, i);
+	}
+	EXPECT_TRUE(verify_script_checksums(again, back, err)) << err;
+	rec.players[0].loadout.ward_tier = 4;
+	EXPECT_FALSE(write_recording(w, rec, text, err));
+	EXPECT_NE(err.find("ward_tier"), std::string::npos) << err;
+}
+
+TEST(Recording, WardTierRejectsInvalidExplicitValues) {
+	json doc = json::parse(R"({"spawn":[{"kind":"player"}],"ticks":1,"inputs":[]})");
+	const json invalid = json::array({-1, 0, 4, 4294967297ULL, UINT64_MAX, 1.0, 1.5, "2", true, nullptr, json::array(), json::object()});
+	for (const auto &bad : invalid) {
+		Script s;
+		std::string err;
+		doc["spawn"][0]["loadout"]["ward_tier"] = bad;
+		EXPECT_FALSE(parse_script(doc.dump(), s, err)) << bad;
+		EXPECT_NE(err.find("loadout.ward_tier"), std::string::npos) << err;
+	}
+}
+
 TEST(Recording, RefusesWhatTheFormatCannotName) {
 	const Script original = load_script("raid_seam.json");
 	const World w = played(original);
@@ -248,14 +380,6 @@ TEST(Recording, RefusesWhatTheFormatCannotName) {
 	no_level.level.clear();
 	EXPECT_FALSE(write_recording(w, no_level, text, err));
 	EXPECT_NE(err.find("level"), std::string::npos) << err;
-
-	Recording gap = rec;
-	gap.players[0].name = "ana";
-	gap.players[0].loadout.bag[1] = 0; // slot 0 empty, slot 1 not
-	gap.players[0].loadout.bag[0] = -1;
-	EXPECT_FALSE(write_recording(w, gap, text, err));
-	EXPECT_NE(err.find("player ana"), std::string::npos) << err;
-	EXPECT_NE(err.find("gap"), std::string::npos) << err;
 
 	Recording item = rec;
 	item.players[0].loadout.worn[WORN_WEAPON] = 9999;

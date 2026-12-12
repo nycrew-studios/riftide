@@ -81,9 +81,10 @@ describe('SPEC-0015 AC-2: normalizeMetaTab', () => {
 describe('SPEC-0015 AC-3: hubBadges', () => {
   const NOW = 1_000_000;
   const contract = (completed: boolean, claimed: boolean) => ({ completed, claimed }) as never;
-  const snapshot = (over: Partial<{ contracts: unknown[]; scout: unknown; mailbox: number }> = {}): HubBadgeSnapshot =>
+  const snapshot = (over: Partial<{ contracts: unknown[]; tasks: Record<string, unknown[]>; scout: unknown; mailbox: number }> = {}): HubBadgeSnapshot =>
     ({
       contracts: over.contracts ?? [],
+      tasks: over.tasks ?? {},
       market: { mailbox: Array.from({ length: over.mailbox ?? 0 }, () => ({})) },
       save: { scoutDispatch: over.scout },
     }) as unknown as HubBadgeSnapshot;
@@ -100,6 +101,19 @@ describe('SPEC-0015 AC-3: hubBadges', () => {
     expect(badges.market).toBe(3);
     const others: MetaTabId[] = ['inventory', 'class', 'merchants', 'store', 'settings'];
     for (const id of others) expect(badges[id]).toBe(0);
+  });
+
+  it('SPEC-0021 AC-23 counts unclaimed completed tasks across vendors separately from Dive contracts', () => {
+    const badges = hubBadges(snapshot({ tasks: {
+      hob_tallow: [contract(true, false), contract(false, false)],
+      seren_vey: [contract(true, true), contract(true, false)],
+    } }), NOW);
+    expect(badges.merchants).toBe(2);
+    const automatic = hubBadges({ ...snapshot({ tasks: {
+      seren_vey: [{ completed: true, claimed: false }],
+    } }), mode: 'online' }, NOW);
+    expect(automatic.merchants).toBe(0);
+    expect(badges.dive).toBe(0);
   });
 
   it('shows no Sanctuary badge while the mission still runs, or when none is active', () => {

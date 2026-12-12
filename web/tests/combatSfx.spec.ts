@@ -1,16 +1,80 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { heroClassOf, pickHitCue, pickMoveStartCue, type CombatCue } from '../src/feedback/combatSfx';
+import { FINISHER_CUE, heroClassOf, pickHitCue, pickMoveStartCue, pickProjectileCue, type CombatCue } from '../src/feedback/combatSfx';
+import { AudioEngine } from '../src/feedback/audio';
+import { smokeVisible } from '../src/world/fogOfWar';
 import { SFX_CUE_IDS, SFX_MANIFEST } from '../src/feedback/sfxManifest';
+import { EV, GADGET_KIND } from '../src/sim/types';
+import { fillGadgetSound, gadgetSound } from '../src/feedback/gadgetSound';
 import {
   compressorMakeupGain,
   cueMix,
   distanceGain,
+  DUCK_GAIN,
   LIMITER,
   MAX_HEAR_DIST_M,
   RETRIGGER_WINDOW_S,
+  resolveMixedCue,
+  priorityCue,
 } from '../src/feedback/sfxMix';
+
+describe('SPEC-0026 AC-2 gadget sounds', () => {
+  const zone = { id: 3, owner: 4, team: 2, kind: GADGET_KIND.FLARE,
+    x: -8, z: 6, radius: 4, ticksLeft: 299, durationTicks: 300 };
+  const event = { type: EV.GADGET, actor: 4, value: zone.kind, value2: 3, x: zone.x, z: zone.z };
+  it('hears rival smoke at its centre only if its near edge is visible and no wall divides the zone', () => {
+    const smoke = { ...zone, kind: GADGET_KIND.SMOKE };
+    const viewer = { x: 0, y: 0, z: 0 };
+    let wall = false, otherCloud = false;
+    const sim = {
+      lineClear: (_x: number, _y: number, _z: number, x: number, y: number, z: number) =>
+        !wall && x === zone.x && z === zone.z && y === 1.25,
+      sightClearWithGadgets: (_x: number, _y: number, _z: number, x: number, _h: number, z: number, r = 0) =>
+        !otherCloud && Math.hypot(x - zone.x, z - zone.z) > zone.radius + r && Math.hypot(x, z) > 5.8,
+    };
+    const listen = (range: number) => gadgetSound({ ...event, value: smoke.kind }, [smoke], 1,
+      (x, z, radius, kind) => kind === GADGET_KIND.SMOKE && smokeVisible(sim, viewer, x, z, radius, range));
+    expect(listen(6)).toEqual({ cue: 'gadget_smoke', x: -8, z: 6 });
+    expect(listen(5)).toBeUndefined();
+    wall = true;
+    expect(listen(6)).toBeUndefined();
+    wall = false;
+    otherCloud = true;
+    expect(listen(6)).toBeUndefined();
+    expect(smokeVisible({ lineClear: () => true }, viewer, 0, 0, zone.radius, 6)).toBe(true);
+  });
+  it('uses the visible zone and never needs a hidden thrower position', () => {
+    const cue = gadgetSound(event, [zone], 1, (x, z, radius) => x === -8 && z === 6 && radius === 4);
+    expect(cue).toEqual({ cue: 'gadget_flare', x: -8, z: 6 });
+    expect(gadgetSound(event, [zone], 1, () => false)).toBeUndefined();
+    expect(gadgetSound(event, [{ ...zone, x: 0, z: 0 }], 2, () => false))
+      .toEqual({ cue: 'gadget_flare', x: 0, z: 0 });
+  });
+  it('accepts friendly smoke and rejects non-zone events, missing, expired and reused slots', () => {
+    const smoke = GADGET_KIND.SMOKE;
+    expect(gadgetSound({ ...event, value: smoke }, [{ ...zone, kind: smoke }], 2, () => false)?.cue)
+      .toBe('gadget_smoke');
+    expect(gadgetSound({ ...event, value: 3 }, [{ ...zone, kind: 3 }], 2, () => true)).toBeUndefined();
+    expect(gadgetSound(event, [], 2, () => true)).toBeUndefined();
+    for (const change of [{ id: 1 }, { owner: 3 }, { ticksLeft: 0 }, { x: 7 }, { kind: smoke }]) {
+      expect(gadgetSound(event, [{ ...zone, ...change }], 2, () => true)).toBeUndefined();
+    }
+  });
+  it('renders a bright transient and longer hiss without displacing priority rescue sounds', () => {
+    const tails = (['gadget_flare', 'gadget_smoke'] as const).map(cue => {
+      expect(resolveMixedCue(cue)).toBe(cue);
+      expect(priorityCue(cue)).toBe(false);
+      const samples = new Float32Array(31200);
+      fillGadgetSound(samples, 48000, cue);
+      expect(samples.some(s => Math.abs(s) > 0.1)).toBe(true);
+      expect(samples.every(s => Math.abs(s) < 1)).toBe(true);
+      expect(Math.abs(samples.at(-1)!)).toBe(0);
+      return samples.subarray(14400).reduce((power, sample) => power + sample ** 2, 0);
+    });
+    expect(tails[1]).toBeGreaterThan(4 * tails[0]);
+  });
+});
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const WEB_ROOT = path.resolve(__dirname, '..');
@@ -102,6 +166,94 @@ function lightChain(kind: string): string[] {
   const step = (m: string): number => Number.parseInt(/(\d+)$/.exec(m)?.[1] ?? '0', 10);
   return [...(commandsOf(kind).LIGHT?.moves ?? [])].sort((a, b) => step(a) - step(b));
 }
+
+describe('SPEC-0021 AC-60 projectile sounds', () => {
+  it('keeps every light-chain pitch and plays only the release', () => {
+    for (const kind of ['z_archer', 'wizard']) {
+      const moves = lightChain(kind);
+      expect(moves).toHaveLength(kind === 'z_archer' ? 5 : 6);
+      for (const move of moves) {
+        expect(pickProjectileCue(kind, move, 'draw'), move).toBeNull();
+        expect(pickProjectileCue(kind, move, 'release'), move).toEqual(start(kind, move));
+      }
+    }
+  });
+
+  it.each([
+    ['z_archer', 'zz_bow_pierce', 0.100],
+    ['z_archer', 'zz_bow_heavy', 0.215],
+    ['wizard', 'staff_heavy', 0.150],
+  ] as const)('separates the draw from the first transient for %s/%s', (kind, move, split) => {
+    const original = start(kind, move);
+    expect(pickProjectileCue(kind, move, 'draw')).toEqual({ ...original, sampleEndS: split });
+    expect(pickProjectileCue(kind, move, 'release')).toEqual({ ...original, sampleStartS: split });
+  });
+
+  it('leaves ground casts, mobility, other classes and non-chain moves on their original path', () => {
+    for (const [kind, move] of [
+      ['z_archer', 'zz_bow_barrage'], ['z_archer', 'zz_bow_leap'], ['z_archer', 'zz_bow_6'],
+      ['wizard', 'wz_meteor'], ['wizard', 'zzz_wz_step'], ['wizard', 'staff_4'], ['wizard', 'z_staff_3'],
+      ['player', 'light_1'], ['grunt', 'zz_bow_pierce'], ['wizard', 'zz_bow_1'], ['z_archer', 'staff_heavy'],
+    ]) {
+      expect(pickProjectileCue(kind, move, 'draw'), move).toBeNull();
+      expect(pickProjectileCue(kind, move, 'release'), move).toBeNull();
+    }
+  });
+
+  function audioFrame() {
+    const audio = new AudioEngine();
+    const starts: number[][] = [];
+    const ramps: number[][] = [];
+    const ctx = {
+      currentTime: 1,
+      createBufferSource: () => ({
+        playbackRate: { value: 1 }, connect() {}, stop() {}, start: (...args: number[]) => starts.push(args),
+      }),
+      createGain: () => ({
+        connect() {},
+        gain: {
+          value: 1, setValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {},
+          linearRampToValueAtTime: (...args: number[]) => ramps.push(args),
+        },
+      }),
+    };
+    return { audio, ctx, starts, ramps };
+  }
+
+  it('SPEC-0026 AC-2: a routine swing cannot suppress or replace a confirmed finisher', () => {
+    const { audio, ctx, starts, ramps } = audioFrame();
+    const key = FINISHER_CUE.cue;
+    Object.assign(audio, { ctx, combatBus: ctx.createGain(), priorityBus: {}, buffers: new Map([[resolveMixedCue(key), {}]]) });
+    expect(priorityCue(key)).toBe(false);
+    expect(audio.playWorld(key, 0, 0, { volume: 1 })).toBe(true);
+    ctx.currentTime += 0.01;
+    expect(audio.playWorld(key, 0, 0, FINISHER_CUE)).toBe(true);
+    expect(ramps).toEqual([[DUCK_GAIN, 1.05]]);
+    ctx.currentTime += 0.01;
+    expect(audio.playWorld(key, 0, 0, { volume: 1 })).toBe(false);
+    expect(starts).toHaveLength(2);
+  });
+
+  it('cuts the draw before the shot and allows the release in the same audio frame during catch-up', () => {
+    const { audio, ctx, starts, ramps } = audioFrame();
+    const draw = pickProjectileCue('z_archer', 'zz_bow_pierce', 'draw')!;
+    const shot = pickProjectileCue('z_archer', 'zz_bow_pierce', 'release')!;
+    Object.assign(audio, { ctx, combatBus: {}, priorityBus: {}, buffers: new Map([[draw.cue, {}]]) });
+    const play = (part: CombatCue) => audio.playWorld(part.cue, 0, 0, { ...part, pitch: 0.5, pitchJitter: 0 });
+    expect(play(draw)).toBe(true);
+    expect(starts).toEqual([[1, 0, 0.1]]);
+    expect(ramps).toEqual([[0, 1.2]]);
+    expect(play(shot)).toBe(true);
+    expect(starts[1]).toEqual([1, 0.1]);
+    expect(ramps[1][1]).toBeCloseTo(1.004);
+    expect(play(shot)).toBe(false); // existing same-cue guard
+    ctx.currentTime = 2;
+    expect(audio.playWorld(shot.cue, 80, 0, shot)).toBe(false);
+    audio.setMuted(true);
+    expect(play(shot)).toBe(false);
+    expect(starts).toHaveLength(2);
+  });
+});
 
 describe('Combat SFX cue selection', () => {
   it('recognises the three hero classes by actor kind', () => {

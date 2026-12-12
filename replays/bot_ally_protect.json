@@ -1,0 +1,17 @@
+{
+  "notes": "SPEC-0023 AC-6 and AC-9. The bot faces the first chest. An attacker behind it hits a teammate.",
+  "level": "netcode/tests/fixtures/levels/raid_loot.json",
+  "seed": 72,
+  "xp_floor": "raid",
+  "ticks": 116,
+  "expect_checksum": "0dadeca7d6a51ead",
+  "expect_raid_checksum": "ba3d6cc8d118a0b9",
+  "spawn": [
+    {"kind":"player","team":1,"at":[-9,-1.5,180]},
+    {"kind":"player","team":1,"at":[0,0,-90],"bot":"normal"},
+    {"kind":"player","team":2,"at":[-9,0,0],"loadout":{"max_hp":40}}
+  ],
+  "inputs": [
+    {"tick":60,"actor":2,"commands":["LIGHT"]}
+  ]
+}

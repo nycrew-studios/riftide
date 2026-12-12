@@ -115,6 +115,9 @@ json raid_result_json(const combat::World &world, const RaidFact &f) {
 			{"extract", x.extract}, {"bonus", x.bonus}, {"kept", x.kept}};
 	json out{{"actor", f.player}, {"name", f.name}, {"outcome", combat::raid_outcome_name(f.result.outcome)},
 			{"tick", f.result.tick}, {"home", home}, {"counts", json::parse(counts_json(f.counts))}, {"xp", xp}};
+	if (f.scrap_gold) {
+		out["scrap_gold"] = *f.scrap_gold;
+	}
 	if (f.run_through != combat::RUN_THROUGH_NONE) {
 		out["run_through"] = combat::run_through_name(f.run_through); // #1796: why the home came unmarked
 	}

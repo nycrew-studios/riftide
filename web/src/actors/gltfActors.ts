@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { RevenantWardrobe } from './revenants';
+import { gradeActorAtlas } from './actorPalette';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { HELD, type ActorSnapshot } from '../sim/types';
@@ -6,7 +8,7 @@ import { applyChiaroscuroShader } from '../world/stylizedShader';
 import { applyDeathsDoorShader } from '../world/deathsDoorShader';
 import type { ArtThemeConfig } from '../world/artTheme';
 import { getGearMeshByKey } from './gearCatalog';
-import { getSkinById } from '../meta/skinsCatalog';
+import { applySkinMaterials, rememberSkinMaterial } from './skinMaterials';
 import {
   WeaponGltfLibrary,
   type HeroWeaponLoadout,
@@ -15,6 +17,7 @@ import {
 } from './weaponGltf';
 import { ANIM_BLEND_ENABLED, ActorAnimBlender, isNockedArrowVisible, type AnimBlendFrame } from './animBlend';
 import { syncLegacyClipPlayback } from './animLegacyPlayback';
+import { KnockdownPose } from './knockdownPose';
 import { ANIM_QA_ENABLED, recordAnimQaSample } from './animQa';
 import { feelTrace, traceAnim } from '../trace/feelTrace';
 import { DRINK_CLIP, presentationClip, type PresentationPose, SIM_TICKS_PER_SECOND } from './presentationPose';
@@ -31,12 +34,14 @@ export type KayKitArchetype =
 interface LoadedTemplate {
   scene: THREE.Group;
   clips: Map<string, THREE.AnimationClip>;
+  standardRig: boolean;
 }
 
 export interface GltfActorInstance {
   archetype: KayKitArchetype;
   skinId: string;
   isHeroic: boolean;
+  standardRig: boolean;
   root: THREE.Group;
   model: THREE.Object3D;
   mixer: THREE.AnimationMixer;
@@ -55,6 +60,7 @@ export interface GltfActorInstance {
   activeClipName: string;
   /** Blended clip playback + smoothed facing state (created lazily; unused with ?animblend=0). */
   blend: ActorAnimBlender | null;
+  knockdown: KnockdownPose | null;
   baseScale: number;
   koPlayed: boolean;
 }
@@ -192,6 +198,7 @@ function sanitizeImportedGltfScene(scene: THREE.Object3D): void {
  * Riftide's Style A Chiaroscuro Torch-Ink / Style B Painterly PBR shaders.
  */
 export class GltfActorLibrary {
+  private readonly wardrobe = new RevenantWardrobe();
   private readonly loader = new GLTFLoader();
   private readonly templates = new Map<string, LoadedTemplate>();
   private readonly inflight = new Map<string, Promise<LoadedTemplate | null>>();
@@ -249,16 +256,20 @@ export class GltfActorLibrary {
         : heroicUrl ?? ARCHETYPE_URLS[archetype];
     const fallbackUrl = ARCHETYPE_URLS[archetype];
 
+    let standardRig = primaryUrl === BASE_HEROIC_URLS[archetype];
     const promise = this.loader
       .loadAsync(primaryUrl)
-      .catch(() => (primaryUrl !== fallbackUrl ? this.loader.loadAsync(fallbackUrl) : Promise.reject()))
+      .catch(() => {
+        standardRig = false;
+        return primaryUrl !== fallbackUrl ? this.loader.loadAsync(fallbackUrl) : Promise.reject();
+      })
       .then((gltf) => {
         sanitizeImportedGltfScene(gltf.scene);
         const clips = new Map<string, THREE.AnimationClip>();
         for (const clip of gltf.animations) {
           clips.set(clip.name, clip);
         }
-        const tpl: LoadedTemplate = { scene: gltf.scene, clips };
+        const tpl: LoadedTemplate = { scene: gltf.scene, clips, standardRig };
         this.templates.set(key, tpl);
         this.inflight.delete(key);
         return tpl;
@@ -297,7 +308,8 @@ export class GltfActorLibrary {
     archetype: KayKitArchetype,
     isHero: boolean,
     actorScale: number,
-    isLocalHero = isHero
+    isLocalHero = isHero,
+    kind = ''
   ): GltfActorInstance | null {
     const tpl = this.templates.get(this.cacheKey(archetype));
     if (!tpl) {
@@ -435,23 +447,13 @@ export class GltfActorLibrary {
             variantTag: `gltf_${this.theme.id}_${isHero ? 'hero' : isHeroic ? 'revenant' : 'foe'}`,
           });
         }
+        gradeActorAtlas(mat, archetype, tpl.standardRig && isHero && /^hero_(swordmaster|ranger|mage)_body$/.test(lowerName));
+        if (tpl.standardRig && archetype === 'skeleton_minion' && obj instanceof THREE.SkinnedMesh) {
+          this.wardrobe.fit(kind, obj, mat);
+        }
         obj.material = mat;
-        mat.userData.origColorHex = mat.color.getHex();
-        const origEmHex =
-          typeof mat.userData.baseEmissiveHex === 'number'
-            ? mat.userData.baseEmissiveHex
-            : mat.emissive.getHex();
-        const hasBakedEmissive = Boolean(mat.emissiveMap || origEmHex !== 0);
-        mat.userData.hasBakedEmissive = hasBakedEmissive;
-        mat.userData.origEmissiveHex = hasBakedEmissive ? origEmHex : 0x000000;
-        mat.userData.origEmissiveIntensity = hasBakedEmissive
-          ? (mat.userData.baseEmissiveIntensity ?? mat.emissiveIntensity)
-          : 0;
-        mat.userData.isWeaponMat =
-          lowerName.includes('weapon') ||
-          lowerName.includes('sword') ||
-          lowerName.includes('bow') ||
-          lowerName.includes('staff');
+        // A class name such as hero_swordmaster_body does not identify equipment.
+        rememberSkinMaterial(mat, /(?:^|[^a-z])(?:weapon|sword|bow|staff)(?:[^a-z]|$)/.test(lowerName));
         materials.push(mat);
       }
 
@@ -493,6 +495,7 @@ export class GltfActorLibrary {
       archetype,
       skinId: `${archetype}:default`,
       isHeroic,
+      standardRig: tpl.standardRig,
       root,
       model: cloned,
       mixer,
@@ -510,6 +513,7 @@ export class GltfActorLibrary {
       rangedArrowNode,
       activeClipName: 'Idle',
       blend: null,
+      knockdown: tpl.standardRig ? new KnockdownPose(cloned) : null,
       baseScale,
       koPlayed: false,
     };
@@ -575,6 +579,7 @@ export class GltfActorLibrary {
     if (!next) return; // Still loading asynchronously; will mount on next sync tick!
 
     bone.add(next.root);
+    applySkinMaterials(next.materials, inst.skinId);
     inst.materials.push(...next.materials);
     if (side === 'right') {
       inst.mountedRight = next;
@@ -589,12 +594,13 @@ export class GltfActorLibrary {
 
   public dispose(): void {
     this.outlineMat?.dispose();
+    this.wardrobe.dispose();
     this.weapons.dispose();
     this.templates.clear();
   }
 }
 
-function pickCombatClipName(
+export function pickCombatClipName(
   archetype: KayKitArchetype,
   actor: ActorSnapshot,
   actions: Map<string, THREE.AnimationAction>
@@ -831,6 +837,16 @@ function pickCombatClipName(
     if (m.includes('dodge') || m.includes('roll') || m.includes('dash') || m.includes('evade')) {
       return { name: pick('Dodge_Forward', 'Running_A'), tickLocked: true, loop: false };
     }
+    // SPEC-0021 AC-67. Resolve enemy gestures before the general ranged and caster rules.
+    if (m === 'marrow_fall' || m === 'bell_roar') {
+      return { name: pick('2H_Melee_Attack_Chop', '1H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+    }
+    if (m === 'bell_cleave') {
+      return { name: pick('2H_Melee_Attack_Slice', '2H_Melee_Attack_Chop'), tickLocked: true, loop: false };
+    }
+    if (m === 'lamp_swipe') {
+      return { name: pick('1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal'), tickLocked: true, loop: false };
+    }
     if (
       m.includes('bow') ||
       m.includes('shot') ||
@@ -895,6 +911,7 @@ function pickCombatClipName(
 
 /** Drop smoothed facing / lean state so a re-shown (culled, hidden, teleported) actor snaps into place. */
 export function resetGltfActorSmoothing(inst: GltfActorInstance): void {
+  inst.knockdown?.restore();
   inst.blend?.resetSmoothing();
 }
 
@@ -916,7 +933,6 @@ export function syncGltfActor(
   const rz = renderTransform ? renderTransform.z : actor.z;
   const yaw = renderTransform ? renderTransform.yaw : Math.atan2(actor.faceX, actor.faceZ);
   inst.root.position.set(rx, ry, rz);
-  inst.root.rotation.set(0, yaw, 0);
   inst.root.scale.set(squashScale.xz, squashScale.y, squashScale.xz);
 
   // A move the sim has started shows over a get-up or a kneel (the sim allows a press buffered during a get-up);
@@ -931,11 +947,17 @@ export function syncGltfActor(
       : null;
   const chosen = posed ?? pickCombatClipName(inst.archetype, actor, inst.actions);
   const nextAct = inst.actions.get(chosen.name);
+  const knockdown = !actor.ko && !posed && !presentation?.downed ? inst.knockdown : null;
+  const hold = hitstopActive && knockdown?.active;
+  if (!hold) {
+    inst.knockdown?.restore();
+    inst.root.rotation.set(0, yaw, 0);
+  }
 
   // Clip playback: blended (weight cross-fades + phase-warped, sub-tick-smoothed tick-locked time)
   // or, with ?animblend=0, the legacy hard-cut baseline. Both keep combat clips locked to sim frames.
   let frame: AnimBlendFrame | null = null;
-  if (ANIM_BLEND_ENABLED) {
+  if (!hold && ANIM_BLEND_ENABLED) {
     if (!inst.blend && inst.actions.size > 0) {
       inst.blend = new ActorAnimBlender(inst.mixer, inst.actions, inst.archetype, inst.activeClipName);
     }
@@ -943,9 +965,10 @@ export function syncGltfActor(
       inst.blend.updateFacing(yaw, rx, rz, actor, dt, inst.root.rotation);
       frame = inst.blend.update(chosen, actor, dt, hitstopActive);
     }
-  } else if (nextAct) {
+  } else if (!hold && nextAct) {
     frame = syncLegacyClipPlayback(inst.mixer, inst.actions, inst.activeClipName, chosen, actor, dt, hitstopActive);
   }
+  if (!hold) knockdown?.apply(actor.reactPhase, actor.reactFrame, actor.y);
 
   if (feelTrace.on) traceAnim(actor.id, chosen.name, { tickLocked: chosen.tickLocked, loop: chosen.loop });
   if (frame) {
@@ -1032,59 +1055,17 @@ export function syncGltfActorWeapon(
  */
 export function applyGltfActorSkin(inst: GltfActorInstance, skinId: string): void {
   inst.skinId = skinId;
-  const skin = getSkinById(skinId);
-  const isDefaultSkin = !skin || skin.id.endsWith(':default');
-  const bodyTint = new THREE.Color(isDefaultSkin ? '#ffffff' : (skin.bodyTintHex ?? '#ffffff'));
-  const weaponTint = new THREE.Color(isDefaultSkin ? '#ffffff' : (skin.weaponTintHex ?? '#ffffff'));
-  const emissiveColor = !isDefaultSkin && skin ? new THREE.Color(skin.emissiveHex) : null;
-
-  for (const mat of inst.materials) {
-    const origColor =
-      typeof mat.userData.origColorHex === 'number' ? mat.userData.origColorHex : mat.color.getHex();
-    mat.color.setHex(origColor);
-    const isWeapon = Boolean(mat.userData.isWeaponMat);
-    mat.color.multiply(isWeapon ? weaponTint : bodyTint);
-
-    const hasBakedEmissive = Boolean(mat.userData.hasBakedEmissive);
-    const origEmHex =
-      typeof mat.userData.origEmissiveHex === 'number' ? mat.userData.origEmissiveHex : 0x000000;
-    const origEmInt =
-      typeof mat.userData.origEmissiveIntensity === 'number' ? mat.userData.origEmissiveIntensity : 0;
-
-    if (!isDefaultSkin && skin && emissiveColor && isWeapon && skin.emissiveBoost > 0.15) {
-      mat.userData.baseEmissiveHex = emissiveColor.getHex();
-      mat.userData.baseEmissiveIntensity = Math.max(origEmInt, skin.emissiveBoost * 0.45);
-    } else if (!isDefaultSkin && skin && emissiveColor && hasBakedEmissive && origEmInt > 0.5) {
-      mat.userData.baseEmissiveHex = emissiveColor.getHex();
-      mat.userData.baseEmissiveIntensity = origEmInt;
-    } else {
-      mat.userData.baseEmissiveHex = origEmHex;
-      mat.userData.baseEmissiveIntensity = origEmInt;
+  applySkinMaterials(inst.materials, skinId);
+  const mesh = inst.swappedWeaponMesh;
+  if (mesh && mesh.material instanceof THREE.MeshStandardMaterial) {
+    let material = mesh.material;
+    if (!material.userData.isClonedForSkin) {
+      material = material.clone();
+      material.userData.isClonedForSkin = true;
+      rememberSkinMaterial(material, true);
+      mesh.material = material;
     }
-    mat.emissive.setHex(mat.userData.baseEmissiveHex as number);
-    mat.emissiveIntensity = mat.userData.baseEmissiveIntensity as number;
-  }
-
-  if (inst.swappedWeaponMesh) {
-    const m = inst.swappedWeaponMesh.material;
-    if (m instanceof THREE.MeshStandardMaterial) {
-      if (!m.userData.isClonedForSkin) {
-        const cloned = m.clone();
-        cloned.userData.isClonedForSkin = true;
-        cloned.userData.origColorHex = cloned.color.getHex();
-        inst.swappedWeaponMesh.material = cloned;
-      }
-      const wm = inst.swappedWeaponMesh.material as THREE.MeshStandardMaterial;
-      wm.color.setHex((wm.userData.origColorHex as number) ?? 0xffffff);
-      wm.color.multiply(weaponTint);
-      if (!isDefaultSkin && skin && emissiveColor && skin.emissiveBoost > 0.15) {
-        wm.emissive.copy(emissiveColor);
-        wm.emissiveIntensity = skin.emissiveBoost * 0.45;
-      } else {
-        wm.emissive.setHex(0x000000);
-        wm.emissiveIntensity = 0;
-      }
-    }
+    applySkinMaterials([material], skinId);
   }
 }
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { expectTouchCompassClear } from './hudGeometry';
 
 // Headless gate for The Drowned Parish (citadel_grounds_2): the daylight "hollow" kit, five squads of three on
 // five landings, and the draw budget, at the three supported viewports. Screenshots land in qa-screenshots/.
@@ -11,6 +12,32 @@ const SHOT_DIR = path.resolve(THIS_DIR, '../qa-screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const PARISH = '/?map=citadel_grounds_2&models=base';
+
+// SPEC-0021 AC-13. A row may have the right HP string and still paint an empty track.
+async function checkSquad(page: Page): Promise<void> {
+  const { players, hero } = await page.evaluate(() => window.__riftide!.getTelemetry());
+  const allies = players.filter(p => p.team === hero!.team && p.actorId !== hero!.id);
+  expect(allies).toHaveLength(2);
+  const rows = page.locator('.hud-mate');
+  await expect(rows).toHaveCount(2);
+  for (const [i, ally] of allies.entries()) {
+    const row = rows.nth(i);
+    await expect(row.locator('.squad-name')).toHaveText(ally.name);
+    const portrait = row.locator('.hud-mate__pt img');
+    const id = ally.kind === 'player' ? 'sword' : ally.kind === 'z_archer' ? 'archer' : 'wizard';
+    await expect(portrait).toHaveAttribute('src', `./ui/heroes/${id}_portrait.webp`);
+    await expect(portrait).toBeVisible();
+    await expect.poll(() => portrait.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const fill = row.locator('.squad-fill');
+    await expect(fill).toBeVisible();
+    const bar = await fill.evaluate(el => ({
+      ratio: el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width,
+      paint: getComputedStyle(el).backgroundImage,
+    }));
+    expect(bar.ratio).toBeCloseTo(ally.hp / ally.maxHp, 2);
+    expect(bar.paint).not.toBe('none');
+  }
+}
 
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -43,6 +70,7 @@ async function enterParish(page: Page, url = PARISH): Promise<void> {
   // Hero GLBs finish loading after the first frames
   await page.waitForTimeout(2000);
   await page.evaluate(() => window.__riftide!.renderNow());
+  await checkSquad(page);
 }
 
 test.describe('The Drowned Parish', () => {
@@ -113,6 +141,32 @@ test.describe('The Drowned Parish', () => {
     expect(errors).toEqual([]);
   });
 
+  test('SPEC-0021 AC-79: stone ledges, belfry and moorings stay inside the raid budget', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await enterParish(page);
+    const stops = [
+      ['apse', 0, -17], ['lily', 14, 41], ['watch', -48, -30],
+      ['gardener', -16, 64], ['harbour', 0, 89], ['reedbank', -88, 21],
+    ] as const;
+    for (const [name, x, z] of stops) {
+      const result = await page.evaluate(([sx, sz]) => {
+        const api = window.__riftide!;
+        api.teleportHero(sx, sz);
+        api.stepTicks(4, { aimYaw: Math.PI });
+        for (let i = 0; i < 4; i++) api.renderNow();
+        const { drawCalls, triangles, hero } = api.getTelemetry();
+        return { drawCalls, triangles, x: hero!.x, z: hero!.z };
+      }, [x, z] as const);
+      console.log('[Parish shore]', name, result);
+      expect(Math.hypot(result.x - x, result.z - z), name).toBeLessThan(1.5);
+      expect(result.drawCalls, name).toBeLessThanOrEqual(50);
+      expect(result.triangles, name).toBeLessThan(400_000);
+      await page.screenshot({ path: path.join(SHOT_DIR, 'parish-shore-' + name + '.png') });
+    }
+    expect(errors).toEqual([]);
+  });
+
   test('holds together at 1280x720 and on a phone in landscape', async ({ page }) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -126,6 +180,7 @@ test.describe('The Drowned Parish', () => {
     expect(tel.drawCalls, `phone drawCalls=${tel.drawCalls}`).toBeLessThanOrEqual(50);
     await expect(page.locator('#touch-controls')).toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, 'parish-09-landing-844x390-touch.png') });
+    await expectTouchCompassClear(page);
     expect(errors).toEqual([]);
   });
 });

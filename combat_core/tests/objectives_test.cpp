@@ -199,7 +199,6 @@ TEST(ObjectivesTest, TheInteractInputMovesNothingYet) {
 	for (int e = EV_TOLL; e <= EV_DOOR; ++e) {
 		EXPECT_STREQ(event_name(e), events[e - EV_TOLL]);
 	}
-	EXPECT_EQ(EV_DOOR + 3, EV_COUNT); // EV_GROUND_RESCUE (#1277), then EV_PASSIVE (skills_v2 step 7)
 	EXPECT_STREQ(item_refusal_name(REFUSE_LOCKED), "locked");
 	EXPECT_STREQ(item_refusal_name(REFUSE_KEY), "key");
 	EXPECT_STREQ(item_refusal_name(REFUSE_OPEN), "open");
@@ -209,4 +208,18 @@ TEST(ObjectivesTest, TheInteractInputMovesNothingYet) {
 	EXPECT_STREQ(sigil_where_name(SIGIL_CRUMBLED), "crumbled");
 	EXPECT_STREQ(toll_kind_name(TOLL_CARRY), "carry");
 	EXPECT_STREQ(toll_kind_name(TOLL_KIND_COUNT), "");
+}
+
+TEST(ObjectivesTest, NewEventsFollowExistingObjectiveAndCombatCodes) {
+	EXPECT_EQ(EV_DOOR + 1, EV_GROUND_RESCUE);
+	EXPECT_EQ(EV_DOOR + 2, EV_PASSIVE);
+	EXPECT_EQ(EV_EXECUTE_END + 1, EV_MARK);
+	EXPECT_EQ(EV_MARK + 1, EV_MARK_END);
+	EXPECT_EQ(EV_MARK_END + 1, EV_COUNT);
+	EXPECT_STREQ(event_name(EV_MARK), "mark");
+	EXPECT_STREQ(event_name(EV_MARK_END), "mark_end");
+	EXPECT_STREQ(mark_end_name(MARK_EXPIRED), "expired");
+	EXPECT_STREQ(mark_end_name(MARK_REPLACED), "replaced");
+	EXPECT_STREQ(mark_end_name(MARK_TARGET_DOWN), "target_down");
+	EXPECT_STREQ(mark_end_name(MARK_TARGET_OUT), "target_out");
 }

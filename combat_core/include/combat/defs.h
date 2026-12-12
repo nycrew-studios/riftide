@@ -819,8 +819,16 @@ struct HaulDef {
 	}
 };
 
+// SPEC-0022 AC-1. Legacy rules without the passives section retain the original values.
+struct InnateDef {
+	int window_ticks = 240;
+	int max_stacks = 3;
+	int mark_bonus_permille = 100;
+};
+
 struct RulesDef {
 	bool loaded = false;
+	InnateDef innate;
 	LeashDef leash;
 	PathsDef paths;
 	HaulDef haul;

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { lootPaint } from './lootPaint';
+import { lootSatchel } from './lootArt';
 import type { BodyContainerInfo, FloorPileInfo } from '../sim/types';
 
 const MAX_PILES = 64;
@@ -41,14 +43,15 @@ export class LootWorldMarkers {
     this.group.name = 'LootWorldMarkers';
 
     // Low-poly leather loot satchel for floor piles
-    const pileGeo = new THREE.DodecahedronGeometry(0.24, 0);
-    pileGeo.scale(1.15, 0.72, 0.95);
+    const pileGeo = lootSatchel();
     const pileMat = new THREE.MeshStandardMaterial({
-      color: '#c98a3b',
-      emissive: '#7a4b14',
-      emissiveIntensity: 0.45,
-      roughness: 0.65,
-      metalness: 0.2,
+      vertexColors: true,
+      map: lootPaint(),
+      flatShading: true,
+      emissive: '#632b0b',
+      emissiveIntensity: 0.22,
+      roughness: 0.84,
+      metalness: 0.06,
     });
     this.pileMesh = new THREE.InstancedMesh(pileGeo, pileMat, MAX_PILES);
     this.pileMesh.count = 0;
@@ -103,7 +106,8 @@ export class LootWorldMarkers {
     bodies: BodyContainerInfo[],
     elapsed: number,
     bodyLootStates?: ReadonlyMap<number, ActiveLooterKind>,
-    activeChestHalos?: readonly ActiveChestHalo[]
+    activeChestHalos?: readonly ActiveChestHalo[],
+    visible?: (x: number, z: number, radius: number, height: number) => boolean
   ): void {
     const pulse = 1.0 + 0.08 * Math.sin(elapsed * 4.5);
     const activePulse = 1.18 + 0.14 * Math.sin(elapsed * 7.2);
@@ -111,7 +115,8 @@ export class LootWorldMarkers {
     let pCount = 0;
     for (const p of piles) {
       if (pCount >= MAX_PILES || p.slots.length === 0) continue;
-      this.dummy.position.set(p.x, 0.18, p.z);
+      if (visible && !visible(p.x, p.z, 0, 0.2)) continue;
+      this.dummy.position.set(p.x, 0, p.z);
       this.dummy.rotation.set(0, p.index * 1.1, 0);
       this.dummy.scale.set(1, 1, 1);
       this.dummy.updateMatrix();
@@ -134,6 +139,7 @@ export class LootWorldMarkers {
     let bCount = 0;
     for (const b of bodies) {
       if (bCount >= MAX_BODY_MARKERS) continue;
+      if (visible && !visible(b.x, b.z, 0, 0.15)) continue;
       const looter = bodyLootStates?.get(b.index);
       if (b.slots.length === 0 && !looter) continue;
       const s = looter ? activePulse : pulse;
@@ -157,6 +163,7 @@ export class LootWorldMarkers {
     if (activeChestHalos && activeChestHalos.length > 0) {
       for (const h of activeChestHalos) {
         if (hCount >= MAX_LOOT_HALOS) break;
+        if (visible && !visible(h.x, h.z, 0, 0.44)) continue;
         this.dummy.position.set(h.x, 0.06, h.z);
         this.dummy.rotation.set(0, elapsed * 1.4, 0);
         this.dummy.scale.set(activePulse, 1, activePulse);

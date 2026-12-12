@@ -65,6 +65,8 @@ struct Listing {
 	uint32_t uid = 0; // #1994: the item's uid when the whole stack was listed; 0 a part (a new item when claimed)
 	bool extracted = true;
 	int64_t tax_bps = 1500;
+	// The saved item travels with its uid. Keep it here so even a legacy item without a uid keeps its rolls.
+	nlohmann::json snapshot = nullptr; // null for a split stack or a listing from before #81
 };
 
 // What waits in a mailbox: an item ({item, fir, count}) or gold (gold > 0), with when it arrived and why.
@@ -77,6 +79,7 @@ struct MailEntry {
 	int64_t at_s = 0;
 	std::string why; // bought, sold, cancelled, expired
 	uint32_t uid = 0; // #1994: the item's uid when it is a listing's whole stack; 0 a part or gold
+	nlohmann::json snapshot = nullptr; // only the final portion of a listing inherits the original item
 };
 
 struct MarketState {
@@ -84,7 +87,7 @@ struct MarketState {
 	std::map<std::string, std::vector<MailEntry>> mail;
 	uint64_t next_id = 1;
 	std::map<std::string, Restock> restock; // #1996: the vendors' restocked items by id (net/loyalty.h)
-	std::map<uint32_t, nlohmann::json> durability; // #1995: a listed item's "dur" by its uid, until it is claimed
+	std::map<uint32_t, nlohmann::json> durability; // #1995: legacy listings and mail without snapshots
 };
 bool operator==(const Listing &a, const Listing &b);
 bool operator==(const MailEntry &a, const MailEntry &b);

@@ -1,6 +1,7 @@
 // A script loadout's items (#602), moved out of replay.cpp (past its size limit) for #1994: the items a spawn carries
 // in, as item ids, and their instance ids, resolved into a Loadout by spawn_script (loadout_items); and the whole
 // loadout's resolver (P3a0), the learned set's node ids included (skills_v2 step 7).
+#include "combat/loadout_meta.h"
 #include "combat/replay.h"
 #include "combat/stacks.h"
 
@@ -57,6 +58,36 @@ bool parse_loadout_uids(const json &o, const std::string &where, ScriptLoadout &
 	return true;
 }
 
+// Validate after parsing the item lists. The metadata keys can precede the actual items in JSON.
+bool parse_item_overrides(const json &meta, const std::string &where, ScriptLoadout &out, std::string &err) {
+	if (!meta.is_object()) {
+		err = where + " must be an object";
+		return false;
+	}
+	for (const auto &[key, list] : meta.items()) {
+		if (key == "worn" && list.is_object()) {
+			for (const auto &[name, item] : list.items()) {
+				const int slot = worn_slot_from_name(name);
+				if (slot < 0 || out.worn_items[slot].empty() || !parse_loadout_meta(item, out.loadout.worn_meta[slot])) {
+					err = where + ".worn." + name + " needs a worn item and valid attributes";
+					return false;
+				}
+			}
+		} else if (key == "bag" && list.is_array() && list.size() == out.bag_items.size()) {
+			for (size_t i = 0; i < list.size(); ++i) {
+				if ((out.bag_items[i].empty() && !list[i].empty()) || !parse_loadout_meta(list[i], out.loadout.bag_meta[i])) {
+					err = where + ".bag[" + std::to_string(i) + "] has invalid attributes";
+					return false;
+				}
+			}
+		} else {
+			err = where + "." + key + " must be a worn slot map or a bag array with one entry per item";
+			return false;
+		}
+	}
+	return true;
+}
+
 } // namespace
 
 // A loadout's items (#602): {"worn": {"weapon": id, "head": id, "body": id}, "bag": [id, ...], "uids": {...}}, item
@@ -88,6 +119,10 @@ bool parse_loadout_items(const json &o, const std::string &where, ScriptLoadout 
 			}
 			out.bag_items.clear();
 			for (const json &id : *it) {
+				if (id.is_null()) {
+					out.bag_items.emplace_back(); // Preserve a hole, especially the Safe Pocket at slot 0.
+					continue;
+				}
 				if (!id.is_string() || id.get<std::string>().empty()) {
 					err = where + ".bag must be at most " + std::to_string(kMaxBagSlots) + " item ids";
 					return false;
@@ -98,12 +133,18 @@ bool parse_loadout_items(const json &o, const std::string &where, ScriptLoadout 
 			if (!parse_loadout_uids(*it, where + ".uids", out, err)) {
 				return false;
 			}
-		} else if (it.key() != "notes") {
+		} else if (it.key() != "meta" && it.key() != "notes") {
 			err = where + ": unknown key \"" + it.key() + "\"";
 			return false;
 		}
 	}
-	return true;
+	for (size_t i = 0; i < kMaxBagSlots; ++i) {
+		if (out.loadout.bag_uid[i] && (i >= out.bag_items.size() || out.bag_items[i].empty())) {
+			err = where + ".uids.bag[" + std::to_string(i) + "] needs an item";
+			return false;
+		}
+	}
+	return !o.contains("meta") || parse_item_overrides(o["meta"], where + ".meta", out, err);
 }
 
 bool loadout_items(const World &world, const ScriptLoadout &in, Loadout &out, std::string &err) {
@@ -125,7 +166,9 @@ bool loadout_items(const World &world, const ScriptLoadout &in, Loadout &out, st
 	}
 	for (int b = 0; b < kMaxBagSlots; ++b) {
 		out.bag[b] = -1;
-		if (b < static_cast<int>(in.bag_items.size()) && !find(stack_id(in.bag_items[b], out.bag_count[b]), out.bag[b])) {
+		out.bag_count[b] = 0;
+		if (b < static_cast<int>(in.bag_items.size()) && !in.bag_items[b].empty() &&
+				!find(stack_id(in.bag_items[b], out.bag_count[b]), out.bag[b])) {
 			return false;
 		}
 	}

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <limits>
 
 namespace combat {
 
@@ -60,7 +61,8 @@ bool parse_belt(const json &v, const std::string &where, int *belt, int &count, 
 }
 
 // A spawn's loadout (#591): {"damage_permille", "armour_permille", "max_hp", "locks", "belt", "items", "body" (#874:
-// "female" or "male"), "skill_bar", "passives" (skills_v2 step 7: node ids), "notes"}, all optional. The permilles' range is poses/items.json's loadout_permille, which World::spawn checks (#651).
+// "female" or "male"), "ward_tier", "skill_bar", "passives" (skills_v2 step 7: node ids), "notes"}, all optional.
+// The permilles' range is poses/items.json's loadout_permille, which World::spawn checks (#651).
 bool parse_loadout(const json &o, const std::string &where, ScriptLoadout &out, std::string &err) {
 	if (!o.is_object()) {
 		err = where + " must be an object";
@@ -96,6 +98,15 @@ bool parse_loadout(const json &o, const std::string &where, ScriptLoadout &out, 
 			if (!parse_loadout_items(*it, where + ".items", out, err)) {
 				return false;
 			}
+		} else if (k == "ward_tier") {
+			// SPEC-0031 AC-4. Only an absent field selects the legacy XP rule.
+			if (!it->is_number_integer() ||
+					(it->is_number_unsigned() && it->get<uint64_t>() > std::numeric_limits<int64_t>::max()) ||
+					!valid_ward_tier(it->get<int64_t>())) {
+				err = where + ".ward_tier must be an integer in [1, 3]";
+				return false;
+			}
+			out.loadout.ward_tier = it->get<int32_t>();
 		} else if (k == "body") {
 			const int body = it->is_string() ? delver_body_from_name(it->get<std::string>()) : -1;
 			if (body < 0) {

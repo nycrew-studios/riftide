@@ -1,14 +1,89 @@
 // The roster file's players (net/roster_players.h).
 #include "net/roster_players.h"
+#include "net/saves.h"
 
+#include "combat/loadout_meta.h"
 #include "combat/replay.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 namespace net {
 
 using nlohmann::json;
+
+namespace {
+
+json saved_meta(const SavedItem &item) {
+	combat::ItemMetaOverride meta{};
+	meta.rarity = item.rarity;
+	meta.lives_remaining = item.lives_remaining;
+	meta.max_lives = item.max_lives;
+	meta.mythic_passive_id = item.mythic_passive_id;
+	std::copy(item.perks.begin(), item.perks.end(), meta.perks);
+	meta.extracted = item.has_extracted ? item.extracted : item.fir;
+	return combat::loadout_meta_json(meta);
+}
+
+std::string stack_name(const SavedItem &item) {
+	return item.count > 1 ? item.id + "*" + std::to_string(item.count) : item.id;
+}
+
+} // namespace
+
+json roster_loadout(const SavedKit &kit, const std::vector<std::string> &worn_slots) {
+	json worn = json::object(), worn_uids = json::object(), worn_meta = json::object();
+	for (size_t i = 0; i < kit.worn.size() && i < worn_slots.size(); ++i) {
+		if (!kit.worn[i]) {
+			continue;
+		}
+		const auto &item = *kit.worn[i];
+		const auto &slot = worn_slots[i];
+		worn[slot] = stack_name(item);
+		if (item.uid != 0) {
+			worn_uids[slot] = item.uid;
+		}
+		if (auto meta = saved_meta(item); !meta.empty()) {
+			worn_meta[slot] = std::move(meta);
+		}
+	}
+	// Trim only trailing holes. Moving a weapon to slot zero would put it in the Safe Pocket.
+	json bag = json::array(), bag_uids = json::array(), bag_meta = json::array();
+	bool has_bag_meta = false;
+	size_t length = kit.bag.size();
+	while (length > 0 && !kit.bag[length - 1]) {
+		--length;
+	}
+	for (size_t i = 0; i < length; ++i) {
+		const auto &item = kit.bag[i];
+		if (item) {
+			bag.push_back(stack_name(*item));
+			bag_uids.push_back(item->uid);
+			bag_meta.push_back(saved_meta(*item));
+			has_bag_meta |= !bag_meta.back().empty();
+		} else {
+			bag.push_back(nullptr);
+			bag_uids.push_back(0);
+			bag_meta.push_back(json::object());
+		}
+	}
+	json items{{"worn", worn}, {"bag", bag}, {"uids", {{"worn", worn_uids}, {"bag", bag_uids}}}};
+	if (!worn_meta.empty()) {
+		items["meta"]["worn"] = std::move(worn_meta);
+	}
+	if (has_bag_meta) {
+		items["meta"]["bag"] = std::move(bag_meta);
+	}
+	json loadout{{"items", std::move(items)}};
+	if (kit.ward_tier != 0) {
+		loadout["ward_tier"] = kit.ward_tier;
+	}
+	if (!kit.belt.empty()) {
+		loadout["belt"] = kit.belt;
+	}
+	return loadout;
+}
 
 bool read_roster_players(const json &players, const combat::World &world, Roster &roster, std::string &err) {
 	json spawn = json::array();

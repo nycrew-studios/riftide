@@ -33,6 +33,7 @@
 #include "net/transport.h"
 
 #include "combat/events.h"
+#include "combat/mark_view.h"
 #include "combat/replay.h"
 #include "combat/world.h"
 
@@ -152,6 +153,8 @@ public:
 	bool send_team_ping(int32_t x_dm, int32_t z_dm);
 	// The teammates' pings since the last call, oldest first (at most kMaxQueuedTeamPings are kept).
 	std::vector<TeamPing> take_team_pings();
+	// SPEC-0022 AC-12. Only the host supplies the viewer's signals. Neither simulation world consumes them.
+	combat::MarkView mark_view() const;
 	// Once a rendered tick: section 4's five steps. Before ready() it only reads packets; after dropped(), nothing.
 	// Returns the ticks the present stepped: 0 (stalled, or shedding lead: `input`'s commands and raid action wait
 	// for the next tick stamped), 1, or 2 (gaining it: the second tick takes `input` without them). The start, by the first tick packet or a snapshot at or
@@ -274,6 +277,8 @@ private:
 	std::vector<Desync> desyncs_;
 	std::vector<std::string> log_;
 	std::vector<TeamPing> team_pings_;
+	combat::MarkView mark_view_;
+	uint64_t mark_view_tick_ = 0;
 	bool predicted_dirty_ = true;
 	std::array<uint64_t, kRecordRing> pred_tick_num_{};
 	std::array<uint64_t, kRecordRing> pred_tick_hash_{};

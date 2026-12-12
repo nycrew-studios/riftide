@@ -12,6 +12,7 @@ import { ClassTabView } from '../src/ui/meta/classTab';
 import type { LedgerTabHost } from '../src/ui/meta/ledgerTab';
 import { MarketTabView } from '../src/ui/meta/marketTab';
 import { MerchantsTabView, SCRAP_ARM_MS } from '../src/ui/meta/merchantsTab';
+import { MetaHubShell } from '../src/ui/meta/metaShell';
 import { DiveTabView } from '../src/ui/meta/diveTab';
 import { diveFlowAt } from '../src/ui/meta/diveFlow';
 import { SettingsTabView } from '../src/ui/meta/settingsTab';
@@ -33,6 +34,78 @@ const press = (key: string, target: Element = document.body): KeyboardEvent => {
 afterEach(() => {
   document.body.replaceChildren();
   vi.useRealTimers();
+});
+
+describe('SPEC-0021 AC-22, AC-23 · settlement reward links', () => {
+  function settledHub() {
+    vi.useFakeTimers();
+    // Keep the contract rotation deterministic. Both cadences have the same title and different ids.
+    const goal = { ...catalog.dailyContracts[0], kind: 'extract' as const, n: 1 };
+    const backend = new LocalMetaBackend({
+      ...catalog, dailyCount: 1, weeklyCount: 2,
+      dailyContracts: [{ ...goal, id: 'today' }],
+      weeklyContracts: ['week-a', 'week-b'].map(id => ({ ...goal, id, cadence: 'weekly' as const })),
+    }, memoryStorage());
+    const hub = new MetaHubShell(document.body, backend, {
+      defaultServerUrl: 'ws://localhost:1', autoOpenOnline: false,
+      onLaunchClass: vi.fn(), onMapChange: vi.fn(), onQuickDive: vi.fn(),
+    });
+    hub.setVisible(false);
+    backend.settleRaid({
+      outcome: 'extracted', mapId: 'sunken_vault', classId: 'player', elapsedSec: 72,
+      kills: 0, playerKills: 0, damageDealt: 0, seamsTorn: 1, wornAfter: {},
+      bagAfter: [{ id: 'silver_chalice', count: 1, extracted: true }], haulValue: 120,
+    });
+    return { hub, backend };
+  }
+
+  it('opens the right merchant and task, then waits for a separate Enter to claim', () => {
+    const { hub, backend } = settledHub();
+    const claim = vi.spyOn(backend, 'claimVendorTask');
+    hub.openReward({ kind: 'task', vendor: 'hob_tallow', id: 'hob_1' });
+    expect(hub.isVisible()).toBe(false);
+    hub.setVisible(true);
+    expect(hub.getActiveTab()).toBe('merchants');
+    const page = hub.element.querySelector('.meta-merchants-page')!;
+    expect(page.querySelector('[data-tab="hob_tallow"][aria-selected="true"]')).not.toBeNull();
+    expect(page.querySelector('[data-tab="tasks"][aria-selected="true"]')).not.toBeNull();
+    const row = page.querySelector<HTMLElement>('[data-row-id="hob_1"][aria-selected="true"]')!;
+    expect(document.activeElement).toBe(row);
+    expect(claim).not.toHaveBeenCalled();
+    const badge = hub.element.querySelector('[data-meta-tab="merchants"] .rc-rail__badge')!;
+    expect(badge.textContent).toBe('2');
+    press('Enter', row);
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(claim).toHaveBeenCalledWith('hob_1');
+    expect(badge.textContent).toBe('1');
+    hub.setVisible(false);
+  });
+
+  it('focuses the exact weekly contract by id, leaves the reward intact and supports Back', () => {
+    const { hub, backend } = settledHub();
+    const claim = vi.spyOn(backend, 'claimContract');
+    const weekly = backend.getSnapshot().contracts.filter(c => c.def.cadence === 'weekly');
+    const id = weekly[1].def.id;
+    hub.openReward({ kind: 'contract', cadence: 'weekly', id });
+    hub.setVisible(true);
+    expect(hub.getDiveFlow()).toEqual(diveFlowAt('party', 'contracts'));
+    const page = hub.element.querySelector('.meta-contracts-page')!;
+    expect(page.querySelector('[data-tab="weekly"][aria-selected="true"]')).not.toBeNull();
+    const row = page.querySelector<HTMLElement>('.rc-row[aria-selected="true"]')!;
+    expect(row.dataset.rowId).toBe(id);
+    expect(document.activeElement).toBe(row);
+    expect(claim).not.toHaveBeenCalled();
+    page.querySelector<HTMLElement>('.rc-ll__actions [data-key="Enter"]')!.click();
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(claim).toHaveBeenCalledWith(id);
+    expect(hub.handleEscape()).toBe(true);
+    expect(hub.getDiveFlow()).toEqual(diveFlowAt('party'));
+    hub.setVisible(false);
+    hub.enterHub('inventory');
+    hub.setVisible(true);
+    expect(hub.getActiveTab()).toBe('inventory');
+    hub.setVisible(false);
+  });
 });
 
 describe('Merchants · Sell: Scrap takes two presses', () => {
@@ -167,6 +240,31 @@ describe('Market · Browse: search by item name', () => {
     tab.element.querySelector<HTMLElement>('.rc-tab[data-tab="sell"]')!.click();
     expect(tab.element.querySelector('#market-search-input')).toBeNull();
   });
+});
+
+it('passes the selected offline mode to Dive without replacing the saved practice counts (#66)', () => {
+  const backend = new LocalMetaBackend(catalog, memoryStorage());
+  const bots = { allyCount: 2, rivalCount: 4, difficulty: 'hard' } as const;
+  backend.setBotConfig(bots);
+  const onLaunchClass = vi.fn();
+  const dive = new DiveTabView(backend, {
+    defaultServerUrl: 'ws://localhost:1',
+    autoOpenOnline: false,
+    onMapChange: vi.fn(),
+    onLaunchClass,
+    onSwitchTab: vi.fn(),
+    onChangeClassStep: vi.fn(),
+    onFlowChange: vi.fn(),
+  });
+  document.body.append(dive.element);
+  dive.setActive(true);
+  dive.render(backend.getSnapshot(), diveFlowAt('party'));
+  for (const [mode, squadSize] of [['solos', 1], ['trios', 3]] as const) {
+    dive.element.querySelector<HTMLElement>(`[data-queue="${mode}"]`)!.click();
+    dive.launch();
+    expect(onLaunchClass).toHaveBeenLastCalledWith(expect.any(String), { ...bots, squadSize });
+    expect(backend.getSnapshot().botConfig).toEqual(bots);
+  }
 });
 
 describe('Dive · Contracts keeps the Dive frame (SPEC-0015 AC-7)', () => {

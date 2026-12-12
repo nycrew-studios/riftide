@@ -5,6 +5,7 @@ import { CMD, type PlayerClassId } from '../../sim/types';
 import type { UnifiedInput } from '../../sim/input';
 import type { ControlScheme } from '../../meta/types';
 import { skillArtUrl, slotSkillArtId, type SkillSlot } from '../art';
+import { wireHold } from './touch';
 import { UI_ICONS } from '../icons';
 import {
   cooldownFraction,
@@ -29,6 +30,7 @@ const SWEEP_STEP = 1 / 120;
 const DASH_GLYPH =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l8 7-8 7V5zm10 0l8 7-8 7V5z" fill="currentColor"/></svg>';
 
+const SKILL_CMD = { q: CMD.SKILL_Q, e: CMD.SKILL_E, r: CMD.SKILL_R };
 const SKILL_SLOT: Partial<Record<KitRole, SkillSlot>> = { heavy: 'w', q: 'q', e: 'e', r: 'r' };
 
 interface Plate {
@@ -95,13 +97,10 @@ export class KitBar {
         this.input.triggerDodge();
         break;
       case 'q':
-        this.input.queueCmd(CMD.SKILL_Q);
-        break;
       case 'e':
-        this.input.queueCmd(CMD.SKILL_E);
-        break;
       case 'r':
-        this.input.queueCmd(CMD.SKILL_R);
+        this.input.queueCmd(SKILL_CMD[role]);
+        this.input.queueCmd(CMD.SKILL_RELEASE);
         break;
     }
   }
@@ -119,19 +118,13 @@ export class KitBar {
         this.press(role);
       });
     } else if (role !== 'light') {
-      // Touch (thumb arc): act on the press, Heavy is held to charge. Light is the aim stick, wired by `touch.ts`.
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        btn.classList.add('pressed');
-        if (role === 'heavy') this.input.setTouchHeavy(true);
-        else this.press(role);
+      // The aim stick owns Light. Keep each other plate tied to its own pointer.
+      wireHold(btn, held => {
+        if (role === 'heavy') this.input.setTouchHeavy(held);
+        else if (role === 'mobility') {
+          if (held) this.press(role);
+        } else this.input.setTouchSkill(SKILL_CMD[role], held);
       });
-      const release = () => {
-        btn.classList.remove('pressed');
-        if (role === 'heavy') this.input.setTouchHeavy(false);
-      };
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
     }
 
     const art = document.createElement('span');

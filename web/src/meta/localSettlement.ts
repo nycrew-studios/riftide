@@ -1,5 +1,7 @@
 import type { BotRaidConfig } from '../sim/types';
 import { levelFromXp, playerClassToServer } from './catalog';
+import { normalizeItemLives } from './localInventory';
+import { FIRST_RAID_UID } from './localSave';
 import {
   applyDeathLifePenalty,
   isAllowedInSafePocket,
@@ -53,6 +55,24 @@ export interface LocalSettlementContext {
   buildTaskEntries: () => Record<string, VendorTaskStateEntry[]>;
 }
 
+/** Match bring_home in netcode/src/saves_settle.cpp. A returned stack goes into the Vault or stays in the pack. */
+function packOverflow(ctx: LocalSettlementContext, overflow: Map<number, MetaItemInstance>, safeSlots: number): void {
+  const { catalog, state } = ctx;
+  const bag: Array<MetaItemInstance | null> = Array.from({ length: catalog.bagSlots }, () => null);
+  for (const item of overflow.values()) {
+    const pocketAllowed = isAllowedInSafePocket(catalog.items.get(item.id));
+    const slot = bag.findIndex((entry, index) => !entry && (index >= safeSlots || pocketAllowed));
+    if (slot < 0) {
+      // The sim reserves only slot 0. If upgraded pockets prevent a legal repack, preserve the original raid positions.
+      bag.fill(null);
+      for (const [original, stack] of overflow) bag[original] = stack;
+      break;
+    }
+    bag[slot] = item;
+  }
+  state.save.bag = bag;
+}
+
 export function applyLocalSettlement(
   ctx: LocalSettlementContext,
   input: RaidSettlementInput
@@ -95,7 +115,7 @@ export function applyLocalSettlement(
     const base = rawXp + prog.xpExtract;
     xpEarned = base + Math.floor((base * prog.xpExtractBonusPermille) / 1000);
   } else {
-    const keptPermille = wardShrineDeathXpPermille(state.save.hideoutStations?.ward_shrine ?? 1);
+    const keptPermille = wardShrineDeathXpPermille(prog, state.save.hideoutStations?.ward_shrine ?? 1);
     xpEarned = Math.floor((rawXp * keptPermille) / 1000);
   }
 
@@ -116,20 +136,31 @@ export function applyLocalSettlement(
 
   const keptItems: MetaItemInstance[] = [];
   const safePocketItems: MetaItemInstance[] = [];
+  const localLoss = input.outcome === 'fallen' ? input.localLoss : undefined;
   const lostItems: MetaItemInstance[] = [];
   const shatteredItems: string[] = [];
+  const overflow = new Map<number, MetaItemInstance>();
+  const storeReturned = (slot: number, item: MetaItemInstance) => {
+    if (!ctx.addItemToStash(item)) overflow.set(slot, normalizeItemLives(item, catalog));
+  };
+  const safeSlots = Math.max(1, Math.min(3, state.save.safePocketSlots || 1));
   let goldValueKept = 0;
   let shatterGold = 0;
 
   if (input.outcome === 'extracted') {
     // GDD v1.1 §4.2: zero durability wear on survival or extraction!
     for (const slot of WORN_SLOT_ORDER) {
-      const it = input.wornAfter[slot] ?? state.save.worn[slot];
-      if (!it) continue;
+      const it = input.wornAfter[slot] === undefined ? state.save.worn[slot] : input.wornAfter[slot];
+      if (!it) {
+        state.save.worn[slot] = null;
+        continue;
+      }
       const def = catalog.items.get(it.id);
       const { livesRemaining, maxLives } = itemLivesOf(it, def);
       const copy: MetaItemInstance = {
         ...it,
+        // A chest can issue the same temporary ID again on the next raid.
+        uid: it.uid && it.uid >= FIRST_RAID_UID ? ctx.allocUid() : it.uid,
         livesRemaining,
         maxLives,
         dur: def && (def.kind === 'weapon' || def.kind === 'armour') ? [livesRemaining, maxLives] : it.dur,
@@ -138,17 +169,16 @@ export function applyLocalSettlement(
       state.save.worn[slot] = copy;
       keptItems.push(copy);
     }
-    for (const it of bagItems) {
+    for (const [slot, it] of input.bagAfter.entries()) {
+      if (!it) continue;
       const def = catalog.items.get(it.id);
       goldValueKept += (def?.value ?? 0) * it.count;
       const extractedFlag = it.origin === 'vault' ? false : Boolean(it.extracted ?? it.fir ?? true);
       const settledItem: MetaItemInstance = { ...it, fir: extractedFlag, extracted: extractedFlag };
       keptItems.push(settledItem);
-      ctx.addItemToStash({ ...settledItem, uid: ctx.allocUid() });
+      storeReturned(slot, { ...settledItem, uid: ctx.allocUid() });
     }
-    state.save.bag = Array.from({ length: catalog.bagSlots }, () => null);
   } else {
-    const safeSlots = Math.max(1, Math.min(3, state.save.safePocketSlots || 1));
     for (let i = 0; i < safeSlots; i++) {
       const safe = input.bagAfter[i];
       if (!safe) continue;
@@ -158,18 +188,26 @@ export function applyLocalSettlement(
         const recovered: MetaItemInstance = { ...safe, fir: false, extracted: false, origin: 'safe_pocket', uid: ctx.allocUid() };
         safePocketItems.push(recovered);
         goldValueKept += (def?.value ?? 0) * safe.count;
-        ctx.addItemToStash(recovered);
-      } else {
+        storeReturned(i, recovered);
+      } else if (!localLoss) {
         lostItems.push({ ...safe });
       }
     }
-    for (let i = safeSlots; i < input.bagAfter.length; i++) {
-      const it = input.bagAfter[i];
-      if (it) lostItems.push({ ...it });
-    }
-    for (const slot of WORN_SLOT_ORDER) {
-      const it = input.wornAfter[slot] ?? state.save.worn[slot];
-      if (it) {
+    if (localLoss) {
+      // SPEC-0021 AC-77. The simulation has already consumed stacks, applied wear and
+      // removed shattered items. The home inventory above contains only the returns.
+      for (const item of localLoss.dropped) lostItems.push({ ...item });
+      for (const id of localLoss.shattered) shatteredItems.push(catalog.items.get(id)?.name ?? id);
+      shatterGold = localLoss.scrapGold;
+    } else {
+      // Older callers supply a final inventory without the simulation's loss record.
+      for (let i = safeSlots; i < input.bagAfter.length; i++) {
+        const it = input.bagAfter[i];
+        if (it) lostItems.push({ ...it });
+      }
+      for (const slot of WORN_SLOT_ORDER) {
+        const it = input.wornAfter[slot] === undefined ? state.save.worn[slot] : input.wornAfter[slot];
+        if (!it) continue;
         const def = catalog.items.get(it.id);
         if (def && def.value > 0 && catalog.durability.kinds.includes(def.kind)) {
           const wear = applyDeathLifePenalty(it, def);
@@ -182,13 +220,13 @@ export function applyLocalSettlement(
           lostItems.push({ ...it });
         }
       }
-      state.save.worn[slot] = null;
     }
+    for (const slot of WORN_SLOT_ORDER) state.save.worn[slot] = null;
     if (shatterGold > 0) {
       state.save.gold += shatterGold;
     }
-    state.save.bag = Array.from({ length: catalog.bagSlots }, () => null);
   }
+  packOverflow(ctx, overflow, safeSlots);
 
   if (state.save.classes?.[serverClass]) {
     state.save.classes[serverClass].worn = { ...state.save.worn };
@@ -205,7 +243,7 @@ export function applyLocalSettlement(
     if (kind === 'seams') return input.seamsTorn;
     if (kind === 'players') return input.playerKills;
     if (kind === 'kill') {
-      if (what && input.monsterKillsByKind?.[what]) return input.monsterKillsByKind[what];
+      if (what) return input.monsterKillsByKind?.[what] ?? 0;
       return Math.max(0, input.kills - input.playerKills);
     }
     return 0;
@@ -219,6 +257,7 @@ export function applyLocalSettlement(
       state.contractState[c.def.id] = { accepted: true, progress: next, claimed: false };
       contractUpdates.push({
         title: c.def.title,
+        destination: { kind: 'contract', id: c.def.id, cadence: c.def.cadence },
         before: c.progress,
         after: next,
         target: c.def.n,
@@ -235,6 +274,7 @@ export function applyLocalSettlement(
         state.taskState[t.def.id] = { accepted: true, progress: next, claimed: false };
         contractUpdates.push({
           title: t.def.title,
+          destination: { kind: 'task', id: t.def.id, vendor: t.def.vendor },
           before: t.progress,
           after: next,
           target: t.def.n,
@@ -261,7 +301,8 @@ export function applyLocalSettlement(
     keptItems,
     safePocketItems,
     lostItems,
-    shatterGold: shatterGold > 0 ? shatterGold : undefined,
+    lossRecorded: localLoss ? true : undefined,
+    shatterGold: localLoss || shatterGold > 0 ? shatterGold : undefined,
     shatteredItems: shatteredItems.length > 0 ? shatteredItems : undefined,
     goldValueKept,
     durabilityWorn: false,

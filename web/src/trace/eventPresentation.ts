@@ -15,6 +15,7 @@ export type Presentation =
   | { silent: string };
 
 export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
+  INTERACT_END: { channels: ['hud'], heroOnly: true },
   MOVE_START: { channels: ['sound', 'vfx'] },
   HIT: { channels: ['vfx', 'float', 'sound'] },
   EVADE: { silent: 'TODO(SPEC-0003): no dodge whiff cue or i-frame flash' },
@@ -33,14 +34,14 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   BODY: { silent: 'TODO(SPEC-0003): a body settling has no cue; bodies render from the body list' },
   ITEM: { channels: ['state'], heroOnly: true },
   ITEM_REFUSED: { channels: ['hud'], heroOnly: true },
-  SEAM_CHANNEL: { silent: 'TODO(SPEC-0003): tear start has no cue; progress shows only as prompt text' },
-  SEAM_CHANNEL_END: { channels: ['hud'], heroOnly: true }, // the action bar's interrupted bar names the cause (SPEC-0017)
+  SEAM_CHANNEL: { channels: ['sound'], heroOnly: true },
+  SEAM_CHANNEL_END: { channels: ['sound', 'hud'], heroOnly: true },
   SEAM_OPEN: { channels: ['vfx', 'sound', 'banner'] },
   SEAM_SHUT: { channels: ['banner'] },
   SEAM_READY: { channels: ['banner'] },
   EXTRACT: { channels: ['sound', 'state'], heroOnly: true },
   RAID_END: { silent: 'TODO(SPEC-0003): the outcome screen comes from raid status, not this event' },
-  PROJECTILE: { silent: 'projectiles render from the projectile list each frame; launch cue rides MOVE_START' },
+  PROJECTILE: { channels: ['vfx', 'sound'] }, // SPEC-0021 AC-60: one release per launch group.
   PROJECTILE_END: { silent: 'TODO(SPEC-0003): no impact cue when a projectile ends on rock or ground' },
   DOWN: { channels: ['banner', 'sound'] },
   // The reviver kneels (anim), everyone sees the ring on the downed ally and hears the cast start (SPEC-0001).
@@ -51,9 +52,9 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
   SEARCH_CLOSE: { channels: ['hud'] }, // SPEC-0017: "Search stopped · cause" on the action bar (the lid cue is still SPEC-0007's)
   // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero only).
-  REVIVE_END: { channels: ['hud', 'anim', 'vfx'] },
+  REVIVE_END: { channels: ['hud', 'anim', 'vfx', 'sound'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
-  GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },
+  GADGET: { channels: ['sound'] }, // SPEC-0026 AC-2: a visible flare or smoke placement.
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
   SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
   REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero
@@ -63,6 +64,8 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   EXECUTE_END: { channels: ['vfx', 'sound', 'banner'] },
   // SPEC-0017: the hero's refused press (empty slot, full health, downed, busy) pins a toast above its control.
   COMMAND_DROPPED: { channels: ['hud'], heroOnly: true },
+  MARK: { silent: 'SPEC-0022 AC-11 will show a signal only after the viewer sight check. Raw marks are offline diagnostics.' },
+  MARK_END: { silent: 'SPEC-0022 AC-11 will clear the signal from viewer state. Raw end events are offline diagnostics.' },
 };
 
 /**
@@ -90,13 +93,12 @@ export const UNFORWARDED_EVENTS: Record<string, string> = {
   SPAWN_REFUSED: 'world-command diagnostics',
   CHECKPOINT: 'traversal checkpoints are opt-in and unused in raids',
   STOREY: 'storey handoff is a camera concern',
-  TOLL: 'TODO(SPEC-0003): the great bell is unused on current maps',
-  INTERACT: 'TODO(SPEC-0003): interact channel start has no cue',
-  INTERACT_END: 'TODO(SPEC-0003): interact channel end has no cue',
+  TOLL: 'SPEC-0019: the latest public chest toll and its expiry travel in the objective snapshot',
+  INTERACT: 'SPEC-0019: the action bar uses confirmed progress, including after reconnect.',
   WARDED: 'TODO(SPEC-0003): a warded hit has no deflect cue',
   WAKE: 'TODO(SPEC-0003): boss wake has no sting',
   HOLD_DONE: 'bell hold, unused on current maps',
-  SIGIL_RETURN: 'sigils, unused on current maps',
+  SIGIL_RETURN: 'SPEC-0019: the inventory and world snapshots supply the new item state',
   SIGIL_PULSE: 'sigils, unused on current maps',
   DOOR: 'TODO(SPEC-0003): doors have no open/close cue',
   GROUND_RESCUE: 'a fall rescue needs no cue',

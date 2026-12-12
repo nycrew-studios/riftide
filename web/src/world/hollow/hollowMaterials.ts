@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { CUTAWAY_GLSL, type CutawayUniforms } from '../cutaway';
 import type { LosUniforms } from '../losOcclusion';
+import { resolveBiomeKit } from '../biomeKit';
+import { createStonePigments, paintedStoneGLSL } from '../obsidianStone';
+import { INLAY_GLSL, PAVING_GLSL } from './hollowPaving';
 import { HOLLOW } from './hollowPalette';
 import { distanceFieldRect, type DistanceField } from './hollowShore';
 
@@ -66,52 +69,6 @@ float hNoise( vec2 p ) {
 }
 `;
 
-/**
- * Flagstones: rows 2 m deep, slabs 2-4 m long, some split in two, grout between.
- * The floor darkens where it meets a wall or a prop, and moss gathers there and wherever it is damp.
- */
-const FLOOR_PATTERN_GLSL = /* glsl */ `
-#include <color_fragment>
-{
-  vec2 p = vWorldPos.xz;
-  float row = floor( p.y / 2.0 );
-  float rowRand = hHash( vec2( row, 7.0 ) );
-  float slabW = 2.0 + floor( rowRand * 2.99 );
-  float sx = ( p.x + rowRand * 9.0 ) / slabW;
-  float slab = floor( sx );
-  vec2 inSlab = vec2( fract( sx ) * slabW, fract( p.y / 2.0 ) * 2.0 );
-  vec2 slabSize = vec2( slabW, 2.0 );
-  float slabRand = hHash( vec2( slab, row ) );
-  if ( slabRand < 0.3 ) {
-    float backHalf = step( 1.0, inSlab.y );
-    inSlab.y -= backHalf;
-    slabSize.y = 1.0;
-    slabRand = hHash( vec2( slab + backHalf * 17.0, row + 3.0 ) );
-  }
-  float edge = min( min( inSlab.x, slabSize.x - inSlab.x ), min( inSlab.y, slabSize.y - inSlab.y ) );
-  float aa = max( fwidth( edge ), 0.004 );
-  float grout = 1.0 - smoothstep( 0.035, 0.035 + aa * 1.5, edge );
-  float worn = 1.0 - smoothstep( 0.03, 0.16, edge );
-
-  vec2 standUv = ( p - uStandRect.xy ) * uStandRect.zw;
-  float standing = texture2D( uStandTex, clamp( standUv, 0.0, 1.0 ) ).r * uStandMaxDist;
-  float corner = 1.0 - smoothstep( 0.0, 1.0, standing );
-  float sheltered = 1.0 - smoothstep( 0.3, 3.2, standing );
-
-  float damp = hNoise( p * 0.11 ) * 0.6 + hNoise( p * 0.37 + 11.0 ) * 0.4;
-  damp += ( hNoise( p * 2.1 + 3.0 ) - 0.5 ) * 0.09 + sheltered * 0.2;
-  float moss = smoothstep( 0.66, 0.71, damp + ( slabRand - 0.5 ) * 0.06 );
-  float groutMoss = grout * smoothstep( 0.5, 0.62, damp );
-
-  vec3 stone = diffuseColor.rgb * ( 0.93 + 0.14 * hHash( vec2( slabRand, 3.1 ) ) );
-  stone *= 1.0 - 0.07 * worn;
-  stone *= 1.0 - 0.3 * grout;
-  vec3 mossTone = uMossColor * ( 0.9 + 0.2 * hNoise( p * 0.9 + 5.0 ) );
-  vec3 ground = mix( stone, mossTone, max( moss * 0.9, groutMoss * 0.85 ) );
-  diffuseColor.rgb = ground * ( 1.0 - 0.3 * corner * corner );
-}
-`;
-
 const WIND_GLSL = /* glsl */ `
 #include <begin_vertex>
 {
@@ -127,12 +84,12 @@ interface InjectOpts {
   key: string;
   cutaway?: CutawayUniforms;
   /** The standing-distance field; its presence turns the flagstone pattern on. */
-  floorPattern?: { texture: THREE.Texture; field: DistanceField };
+  floorPattern?: { stain: string; texture: THREE.Texture; pigments: THREE.Texture; field: DistanceField };
   wind?: { value: number };
 }
 
 function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): void {
-  material.customProgramCacheKey = () => `riftide-hollow-${opts.key}-v1`;
+  material.customProgramCacheKey = () => `riftide-hollow-${opts.key}-v2`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uLosTex = los.uLosTex;
     shader.uniforms.uLosBounds = los.uLosBounds;
@@ -151,7 +108,10 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
       fragmentPars = `${CUTAWAY_GLSL.fragmentPars}\n${HOLLOW_VEIL_GLSL}`;
     }
     if (opts.floorPattern) {
-      shader.uniforms.uMossColor = { value: new THREE.Color(HOLLOW.moss) };
+      shader.uniforms.uStonePigments = { value: opts.floorPattern.pigments };
+      vertexPars += '\nattribute vec4 inlay;\nvarying vec4 vInlay;\n';
+      fragmentPars += '\nuniform sampler2D uStonePigments;\n' + INLAY_GLSL;
+      shader.uniforms.uMossColor = { value: new THREE.Color(opts.floorPattern.stain) };
       shader.uniforms.uStandTex = { value: opts.floorPattern.texture };
       shader.uniforms.uStandRect = { value: new THREE.Vector4(...distanceFieldRect(opts.floorPattern.field)) };
       shader.uniforms.uStandMaxDist = { value: opts.floorPattern.field.maxDist };
@@ -182,7 +142,10 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
       );
     }
     if (opts.floorPattern) {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', FLOOR_PATTERN_GLSL);
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvInlay = inlay;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_fragment>', paintedStoneGLSL)
+        .replace('#include <color_fragment>', PAVING_GLSL);
     }
   };
 }
@@ -203,10 +166,16 @@ function standInLos(): { los: LosUniforms; texture: THREE.Texture } {
 }
 
 /** Four materials carry the whole kit: stone floor, everything built, everything growing, everything lit. */
+export interface HollowMaterialStyle {
+  biome?: string;
+  stain?: string;
+}
+
 export function createHollowMaterials(
   cutaway: CutawayUniforms,
   standing: DistanceField,
-  losUniforms?: LosUniforms
+  losUniforms?: LosUniforms,
+  style: HollowMaterialStyle = {}
 ): HollowMaterials {
   const standIn = losUniforms ? null : standInLos();
   const los = losUniforms ?? standIn!.los;
@@ -214,7 +183,23 @@ export function createHollowMaterials(
 
   const floor = new THREE.MeshLambertMaterial({ vertexColors: true });
   const standingTexture = fieldTexture(standing);
-  inject(floor, los, { key: 'floor', floorPattern: { texture: standingTexture, field: standing } });
+  const pigments = createStonePigments();
+  inject(floor, los, { key: 'floor', floorPattern: { stain: style.stain ?? HOLLOW.moss, texture: standingTexture, pigments, field: standing } });
+
+  // Render the room tint until the painting is ready, including during a slow first dive.
+  let disposed = false;
+  let atlas: THREE.Texture | undefined;
+  if (typeof Image !== 'undefined') {
+    const url = resolveBiomeKit(style.biome).textures.floorAlbedo;
+    atlas = new THREE.TextureLoader().load(url, (texture) => {
+      if (disposed) return;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = 4;
+      floor.map = texture;
+      floor.needsUpdate = true;
+    });
+  }
 
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
   inject(solid, los, { key: 'solid', cutaway });
@@ -234,6 +219,9 @@ export function createHollowMaterials(
     time,
     los,
     dispose() {
+      disposed = true;
+      pigments.dispose();
+      atlas?.dispose();
       floor.dispose();
       solid.dispose();
       foliage.dispose();

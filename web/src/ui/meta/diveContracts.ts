@@ -21,6 +21,12 @@ export class ContractsTabView extends LedgerTab<ContractAction> {
     super(backend, host, 'meta-contracts-page', 'daily');
   }
 
+  selectContract(cadence: ContractsTabId, id: string): void {
+    this.tab = cadence;
+    this.rebuild();
+    this.selectRow(id);
+  }
+
   /** The step Esc returns to ("Back to party", "Back to map", "Back to the recap"). */
   setBackLabel(label: string): void {
     this.backLabel = label;

@@ -10,8 +10,8 @@ import { CMD, type FrameInput } from './types';
 export interface InputCallbacks {
   onInteract?: () => void;
   onInteractRelease?: () => void;
+  onReviveStranger?: (held: boolean) => void;
   onSpectateCycle?: (delta: number) => void;
-  onToggleFog?: () => void;
   onToggleBag?: () => void;
   onToggleDebug?: () => void;
   onToggleCameraTuner?: () => void;
@@ -51,17 +51,17 @@ export class UnifiedInput {
   private pendingMobaClicks: PendingMobaClick[] = [];
   private pendingMobaAttackNearest = false;
   private skillCastThisTick = false;
-  private mobaAutoWasActive = false;
 
   // Touch state
   private touchMoveX = 0;
   private touchMoveZ = 0;
   private touchAimActive = false;
   private touchAimX = 0;
-  private touchAimZ = -1;
+  private touchAimZ = 0;
   private touchAttackHeld = false;
   private touchHeavyHeld = false;
   private interactHeld = false;
+  private strangerHeld = false;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -101,12 +101,7 @@ export class UnifiedInput {
   setControlScheme(scheme: ControlScheme): void {
     if (this.controlScheme === scheme) return;
     this.controlScheme = scheme;
-    this.moba.reset();
-    this.pendingMobaClicks.length = 0;
-    this.pendingMobaAttackNearest = false;
-    this.mobaHeavyKeyHeld = false;
-    this.mobaAutoWasActive = false;
-    this.canvas.style.cursor = '';
+    this.clearBindings();
   }
 
   getMobaController(): MobaController {
@@ -119,23 +114,52 @@ export class UnifiedInput {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    if (!on) {
-      this.keys.clear();
-      this.mouseHeld.clear();
-      this.queuedMask = 0;
-      this.touchMoveX = 0;
-      this.touchMoveZ = 0;
-      this.touchAttackHeld = false;
-      this.touchHeavyHeld = false;
-      this.interactHeld = false;
-      this.mobaHeavyKeyHeld = false;
-      this.mobaAutoWasActive = false;
-      this.pendingMobaClicks.length = 0;
-      this.pendingMobaAttackNearest = false;
-      this.moba.reset();
-      this.canvas.style.cursor = '';
-      this.heldSkillCode = null;
+    if (!on) this.clearBindings();
+  }
+
+  // Preserve the last sampled holds until a simulation tick can send their releases.
+  private clearBindings(): void {
+    this.keys.clear();
+    this.mouseHeld.clear();
+    this.pointerActive = false;
+    this.queuedMask &= 1 << CMD.SKILL_RELEASE;
+    if (this.heldSkillCode) this.queuedMask |= 1 << CMD.SKILL_RELEASE;
+    this.heldSkillCode = null;
+    this.skillCastThisTick = false;
+    this.touchMoveX = this.touchMoveZ = 0;
+    this.touchAimActive = this.touchAttackHeld = this.touchHeavyHeld = false;
+    this.setTouchInteract(false);
+    this.setStrangerHeld(false);
+    this.mobaHeavyKeyHeld = false;
+    this.pendingMobaClicks.length = 0;
+    this.pendingMobaAttackNearest = false;
+    this.moba.reset();
+    this.canvas.style.cursor = '';
+  }
+
+  /** SPEC-0021 AC-62. The first paused tick still has to end held attacks and charges. */
+  neutralFrame(): FrameInput {
+    this.queuedMask &= 1 << CMD.SKILL_RELEASE;
+    return { moveX: 0, moveZ: 0, aimYaw: this.aimYaw, cmdMask: this.sampleAttacks(false, false) };
+  }
+
+  // One press per continuous attack. combat_core repeats at the next legal link
+  // and gives a deliberate skill or dodge priority over a held Light.
+  private sampleAttacks(light: boolean, heavy: boolean): number {
+    let mask = this.queuedMask;
+    this.queuedMask = 0;
+    if (light) {
+      if (!this.lightWasHeld) mask |= 1 << CMD.LIGHT;
+      mask |= 1 << CMD.LIGHT_HOLD;
+    } else if (this.lightWasHeld) {
+      mask |= 1 << CMD.LIGHT_RELEASE;
     }
+    if (heavy && !this.heavyWasHeld) mask |= 1 << CMD.HEAVY;
+    // A quick tap can start and end between two ticks.
+    if (!heavy && (this.heavyWasHeld || (mask & (1 << CMD.HEAVY)))) mask |= 1 << CMD.HEAVY_RELEASE;
+    this.lightWasHeld = light;
+    this.heavyWasHeld = heavy;
+    return mask;
   }
 
   /** Keys already down when input switched on (the deploy veil swallowed their keydown). Movement state only; no command fires. */
@@ -146,6 +170,12 @@ export class UnifiedInput {
 
   isInteractHeld(): boolean {
     return this.interactHeld;
+  }
+
+  setStrangerHeld(held: boolean): void {
+    if ((held && !this.enabled) || this.strangerHeld === held) return;
+    this.strangerHeld = held;
+    this.callbacks.onReviveStranger?.(held);
   }
 
   setTouchInteract(held: boolean): void {
@@ -159,27 +189,46 @@ export class UnifiedInput {
   }
 
   setTouchMove(nx: number, nz: number): void {
+    if (!this.enabled) return;
     this.touchMoveX = Math.max(-1, Math.min(1, nx));
     this.touchMoveZ = Math.max(-1, Math.min(1, nz));
   }
 
   setTouchAim(nx: number, nz: number, active: boolean): void {
+    if (!this.enabled) return;
     this.touchAimActive = active;
     if (active && Math.hypot(nx, nz) > 0.12) {
       this.touchAimX = nx;
       this.touchAimZ = nz;
       this.aimYaw = Math.atan2(-nx, -nz);
+    } else {
+      // Centre keeps the last facing without panning toward the previous drag.
+      this.touchAimX = this.touchAimZ = 0;
     }
   }
 
   setTouchAttack(held: boolean): void {
+    if (!this.enabled) return;
     if (held && !this.touchAttackHeld) {
       this.queueCmd(CMD.LIGHT);
     }
     this.touchAttackHeld = held;
   }
 
+  setTouchSkill(cmd: number, held: boolean): void {
+    if (!this.enabled) return;
+    const code = 'touch:' + cmd;
+    if (held) {
+      this.heldSkillCode = code;
+      this.queueCmd(cmd);
+    } else if (this.heldSkillCode === code) {
+      this.heldSkillCode = null;
+      this.queueCmd(CMD.SKILL_RELEASE);
+    }
+  }
+
   setTouchHeavy(held: boolean): void {
+    if (!this.enabled) return;
     if (held && !this.touchHeavyHeld) {
       this.queueCmd(CMD.HEAVY);
     } else if (!held && this.touchHeavyHeld) {
@@ -265,9 +314,7 @@ export class UnifiedInput {
     heroZ: number,
     mobaCtx?: MobaWorldContext
   ): FrameInput {
-    if (!this.enabled) {
-      return { moveX: 0, moveZ: 0, aimYaw: this.aimYaw, cmdMask: 0 };
-    }
+    if (!this.enabled) return this.neutralFrame();
 
     const planeY = mobaCtx?.hero.y ?? 0;
 
@@ -318,26 +365,8 @@ export class UnifiedInput {
 
       const steering = this.moba.computeSteering(mobaCtx, cursorAimYaw, 1 / 60);
 
-      let cmdMask = this.queuedMask;
-      this.queuedMask = 0;
-
-      // Auto-attack when in range of targeted enemy or Attack-Move target
-      if (steering.autoAttack) {
-        cmdMask |= 1 << CMD.LIGHT;
-        cmdMask |= 1 << CMD.LIGHT_HOLD;
-      } else if (this.mobaAutoWasActive) {
-        cmdMask |= 1 << CMD.LIGHT_RELEASE;
-      }
-      this.mobaAutoWasActive = steering.autoAttack;
-
-      // W skill (Heavy / Chargeable) hold-and-release support
       const heavyHeld = this.mobaHeavyKeyHeld;
-      if (heavyHeld && !this.heavyWasHeld) {
-        cmdMask |= 1 << CMD.HEAVY;
-      } else if (!heavyHeld && this.heavyWasHeld) {
-        cmdMask |= 1 << CMD.HEAVY_RELEASE;
-      }
-      this.heavyWasHeld = heavyHeld;
+      const cmdMask = this.sampleAttacks(steering.autoAttack, heavyHeld);
 
       // Quick-cast Q/W/E/R and Dodge ALWAYS aim toward the mouse cursor
       const finalAimYaw =
@@ -371,9 +400,7 @@ export class UnifiedInput {
     }
 
     if (this.isTouchMode) {
-      if (this.touchAimActive) {
-        this.aimYaw = Math.atan2(-this.touchAimX, -this.touchAimZ);
-      } else if (len > 0.15) {
+      if (!this.touchAimActive && len > 0.15) {
         this.aimYaw = Math.atan2(-moveX, -moveZ);
       }
     } else if (
@@ -387,30 +414,11 @@ export class UnifiedInput {
       }
     }
 
-    let cmdMask = this.queuedMask;
-    this.queuedMask = 0;
     this.skillCastThisTick = false;
-
-    // Sustained LMB / Touch attack hold
-    const lightHeld = this.mouseHeld.has(0) || this.touchAttackHeld;
-    if (lightHeld) {
-      if (!this.lightWasHeld) {
-        cmdMask |= 1 << CMD.LIGHT;
-      }
-      cmdMask |= 1 << CMD.LIGHT_HOLD;
-    } else if (this.lightWasHeld) {
-      cmdMask |= 1 << CMD.LIGHT_RELEASE;
-    }
-    this.lightWasHeld = lightHeld;
-
-    // Sustained RMB / Touch Heavy Attack (supports charge hold + release; no blocking)
-    const heavyHeld = this.mouseHeld.has(2) || this.touchHeavyHeld;
-    if (heavyHeld && !this.heavyWasHeld) {
-      cmdMask |= 1 << CMD.HEAVY;
-    } else if (!heavyHeld && this.heavyWasHeld) {
-      cmdMask |= 1 << CMD.HEAVY_RELEASE;
-    }
-    this.heavyWasHeld = heavyHeld;
+    const cmdMask = this.sampleAttacks(
+      this.mouseHeld.has(0) || this.touchAttackHeld,
+      this.mouseHeld.has(2) || this.touchHeavyHeld
+    );
 
     return {
       moveX,
@@ -500,8 +508,7 @@ export class UnifiedInput {
         this.queueCmd(CMD.SKILL_Q);
       } else if (mobaMode && e.code === kb.skillW) {
         this.mobaHeavyKeyHeld = true;
-        this.skillCastThisTick = true;
-        this.moba.onSkillOrDodge();
+        this.queueCmd(CMD.HEAVY);
       } else if (e.code === kb.skillE) {
         this.heldSkillCode = e.code;
         this.queueCmd(CMD.SKILL_E);
@@ -509,6 +516,9 @@ export class UnifiedInput {
         this.heldSkillCode = e.code;
         this.queueCmd(CMD.SKILL_R);
       } else if (mobaMode && e.code === kb.stopMove) {
+        this.pendingMobaClicks.length = 0;
+        this.pendingMobaAttackNearest = false;
+        this.mouseHeld.delete(2);
         this.moba.stop();
       } else if (mobaMode && e.code === kb.attackMove) {
         this.pendingMobaAttackNearest = true;
@@ -540,8 +550,8 @@ export class UnifiedInput {
       } else if (e.code === kb.interact) {
         this.interactHeld = true;
         this.callbacks.onInteract?.();
-      } else if (e.code === kb.fog) {
-        this.callbacks.onToggleFog?.();
+      } else if (e.code === kb.reviveStranger) {
+        this.setStrangerHeld(true);
       } else if (e.code === kb.camera) {
         this.callbacks.onToggleCameraTuner?.();
       } else if (e.code === kb.bag) {
@@ -557,6 +567,7 @@ export class UnifiedInput {
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === this.keybinds.reviveStranger) this.setStrangerHeld(false);
       if (e.code === this.keybinds.skillW && this.mobaHeavyKeyHeld) {
         this.mobaHeavyKeyHeld = false;
       }
@@ -570,19 +581,7 @@ export class UnifiedInput {
       }
     });
 
-    window.addEventListener('blur', () => {
-      this.keys.clear();
-      this.mouseHeld.clear();
-      this.mobaHeavyKeyHeld = false;
-      if (this.heldSkillCode) {
-        this.heldSkillCode = null;
-        this.queueCmd(CMD.SKILL_RELEASE);
-      }
-      if (this.interactHeld) {
-        this.interactHeld = false;
-        this.callbacks.onInteractRelease?.();
-      }
-    });
+    window.addEventListener('blur', () => this.clearBindings());
 
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
@@ -593,8 +592,8 @@ export class UnifiedInput {
       this.pointerActive = true;
     });
 
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch' || !this.enabled) return;
+    const press = (e: MouseEvent) => {
+      if (!this.enabled || this.mouseHeld.has(e.button)) return;
       if (this.callbacks.isCameraOrbitUnlocked?.()) return;
       const ndcX = (e.clientX / window.innerWidth) * 2 - 1;
       const ndcY = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -616,11 +615,22 @@ export class UnifiedInput {
 
       if (e.button === 0) this.queueCmd(CMD.LIGHT);
       if (e.button === 2) this.queueCmd(CMD.HEAVY);
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') press(e);
     });
-
+    // Pointer events report only the first button down and the last button up.
+    // Listen for the other mouse edges without treating a touch tap as a click.
+    canvas.addEventListener('mousedown', (e) => {
+      if (this.mouseHeld.size) press(e);
+    });
+    window.addEventListener('mouseup', (e) => this.mouseHeld.delete(e.button));
     window.addEventListener('pointerup', (e) => {
       if (e.pointerType === 'touch') return;
       this.mouseHeld.delete(e.button);
+    });
+    window.addEventListener('pointercancel', (e) => {
+      if (e.pointerType !== 'touch' && this.mouseHeld.size) this.clearBindings();
     });
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());

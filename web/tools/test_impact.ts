@@ -209,8 +209,11 @@ export function classifyFile(rawPath: string): AreaId {
   // 13. Meta-Game Domain Logic (`web/src/meta/`)
   if (
     f.startsWith('web/src/meta/') ||
+    f === 'web/tests/localSaveRecovery.spec.ts' ||
     f === 'web/tests/epic5_meta.spec.ts' ||
     f === 'web/tests/epic9_economy_roster.spec.ts' ||
+    f === 'web/tests/vaultParity.spec.ts' ||
+    f === 'web/tests/wardParity.spec.ts' ||
     f === 'web/tests/phase1Contract.spec.ts' ||
     f === 'web/tests/playtest_fixes.spec.ts'
   ) {
@@ -328,6 +331,9 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
   }
 
   if (has('web-meta') || fullCore) {
+    pureTests.add(PURE_TESTS.localSaveRecovery);
+    pureTests.add(PURE_TESTS.vaultParity);
+    pureTests.add(PURE_TESTS.wardParity);
     plan.typecheckWeb = true;
     plan.packPoses = true;
     plan.needsWasmBinary = true;
@@ -423,7 +429,13 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.compileAndCheckMaps = true;
     plan.needsWasmBinary = true;
     wasmTests.add(WASM_TESTS.feelDowned);
+    wasmTests.add(WASM_TESTS.allyBots);
+    wasmTests.add(WASM_TESTS.allyConfig);
     wasmTests.add(WASM_TESTS.feelHeal);
+    wasmTests.add(WASM_TESTS.feelReliquary);
+    wasmTests.add(WASM_TESTS.teamCombat);
+    wasmTests.add(WASM_TESTS.teamCombatMage);
+    wasmTests.add(WASM_TESTS.teamCombatSword);
   }
   if (feel || has('feel-harness')) pureTests.add(PURE_TESTS.playtestFixes); // AudioEngine lives in trace/feelTrace
   if (feel || has('web-visual-ui') || has('wasm-bridge') || fullCore) {
@@ -451,6 +463,8 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.impact);
   }
 
+  // The two-account roster case also starts a real server for local profile changes.
+  if (wasmTests.has(WASM_TESTS.epic9_roster)) plan.needsCombatServerBinary = true;
   plan.pureVitestFiles = Array.from(pureTests).sort();
   plan.wasmVitestFiles = Array.from(wasmTests).sort();
   return plan;

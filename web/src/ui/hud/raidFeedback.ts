@@ -71,6 +71,7 @@ interface Target {
 }
 
 export class RaidFeedback {
+  private usingStone = false;
   /** Sent ops by (op, place, index, slot), newest last; entries older than `OP_MEMO_MS` expire. */
   private ops: RaidOpMemo[] = [];
 
@@ -218,6 +219,7 @@ export class RaidFeedback {
 
   /** `EV_REVIVE` where the hero is the one being revived: remember who, for "Being revived · by Sera". */
   reviveStart(ev: SimEvent): void {
+    if (ev.actor === this.d.heroId()) this.usingStone = ev.value2 === 1;
     if (ev.other === this.d.heroId()) this.d.hud.actionStack.reviverName = this.nameOf(ev.actor);
   }
 
@@ -227,7 +229,14 @@ export class RaidFeedback {
     const stack = this.d.hud.actionStack;
     if (ev.actor === hero) {
       const cause = reviveCause(ev.detail);
-      if (ev.detail === 0) stack.noteEnd('reviving', { kind: 'done' });
+      const stone = this.usingStone;
+      this.usingStone = false;
+      if (stone && ev.detail === 0) stack.noteEnd('reviving', { kind: 'done', label: 'Revived', what: 'Stone used' });
+      else if (stone) {
+        const reason = cause ?? (ev.detail === 1 ? 'Released' : ev.detail === 6 ? 'Downed' : 'Target gone');
+        stack.noteEnd('reviving', { kind: 'interrupted', label: reason, what: 'Stone kept' });
+      }
+      else if (ev.detail === 0) stack.noteEnd('reviving', { kind: 'done' });
       else if (cause) stack.noteEnd('reviving', { kind: 'interrupted', label: 'Interrupted', what: cause });
       else stack.noteEnd('reviving', { kind: 'clear' });
     } else if (ev.other === hero) {
@@ -243,6 +252,14 @@ export class RaidFeedback {
     if (ev.actor !== heroId) return;
     const cause = searchCause(ev.detail);
     this.d.hud.actionStack.noteEnd('search', cause ? { kind: 'interrupted', label: 'Search stopped', what: cause } : { kind: 'clear' });
+  }
+
+  /** SPEC-0019. The cache retains progress when the carrier stops. */
+  cacheEnd(ev: SimEvent, heroId: number): void {
+    if (ev.actor !== heroId) return;
+    this.d.hud.actionStack.noteEnd('reliquary', ev.detail === 0
+      ? { kind: 'done', label: 'Unlocked', what: 'Bell Cache' }
+      : { kind: 'interrupted', label: channelCause(ev.detail) ?? 'Stopped', what: 'Progress saved' });
   }
 
   /** `EV_SEAM_CHANNEL_END`: the tear or the group extract was reset (hit, moved, cancelled, stepped out), finished, or cleared. */

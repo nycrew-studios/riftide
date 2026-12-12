@@ -149,8 +149,9 @@ bool parse_door(const json &e, const std::string &where, ObjectiveDoorDef &out, 
 }
 
 // A place: kind, x and z; a lever names its door and side, a reliquary its chest, and neither the other's keys.
-bool parse_place(const json &e, const std::string &where, const std::vector<ObjectiveDoorDef> &doors, int chests, ObjectivePlaceDef &out, std::string &err) {
-	if (!only_keys(e, {"kind", "x", "z", "door", "side", "chest", "notes"}, where, err) ||
+bool parse_place(const json &e, const std::string &where, const std::vector<ObjectiveDoorDef> &doors, int chests, int spawns,
+		ObjectivePlaceDef &out, std::string &err) {
+	if (!only_keys(e, {"kind", "x", "z", "door", "side", "chest", "boss_spawn", "channel_ticks", "notes"}, where, err) ||
 			!position(e, "x", where, out.x, err) || !position(e, "z", where, out.z, err)) {
 		return false;
 	}
@@ -161,8 +162,8 @@ bool parse_place(const json &e, const std::string &where, const std::vector<Obje
 	}
 	int32_t v = 0;
 	if (out.kind != OBJECTIVE_RELIQUARY) {
-		if (e.contains("chest")) {
-			return fail(err, where, "a door interaction has no \"chest\"");
+		if (e.contains("chest") || e.contains("boss_spawn") || e.contains("channel_ticks")) {
+			return fail(err, where, "a door interaction cannot use reliquary fields");
 		}
 		if (doors.empty()) {
 			return fail(err, where + ".door", "a door interaction needs a door in objectives.doors");
@@ -190,6 +191,18 @@ bool parse_place(const json &e, const std::string &where, const std::vector<Obje
 		return false;
 	}
 	out.chest = v;
+	if (e.contains("boss_spawn")) {
+		if (!int_in(e, "boss_spawn", 0, spawns - 1, where, v, err)) {
+			return false;
+		}
+		out.boss_spawn = v;
+	}
+	if (e.contains("channel_ticks")) {
+		if (!int_in(e, "channel_ticks", 1, kMaxObjectiveTicks, where, v, err)) {
+			return false;
+		}
+		out.channel_ticks = v;
+	}
 	return true;
 }
 
@@ -214,7 +227,7 @@ bool parse_level(const json &o, int chests, int spawns, ObjectivesLevelDef &out,
 	}
 	for (size_t i = 0; list != nullptr && i < list->size(); ++i) {
 		ObjectivePlaceDef p;
-		if (!parse_place((*list)[i], w + ".places[" + std::to_string(i) + "]", out.doors, chests, p,
+		if (!parse_place((*list)[i], w + ".places[" + std::to_string(i) + "]", out.doors, chests, spawns, p,
 					err)) {
 			return false;
 		}
@@ -283,6 +296,19 @@ bool parse_level(const json &o, int chests, int spawns, ObjectivesLevelDef &out,
 			return fail(err, wc, "min_x and min_z must be below max_x and max_z");
 		}
 		out.chasms.push_back(c);
+	}
+	for (const ObjectivePlaceDef &p : out.places) {
+		if (p.boss_spawn < 0) {
+			continue;
+		}
+		if (out.ward_spawn == p.boss_spawn || out.sigils.empty()) {
+			return fail(err, w, "an ordinary boss reliquary needs an unwarded boss and a sigil");
+		}
+		for (const auto &sigil : out.sigils) {
+			if (sigil.chest == p.chest) {
+				return fail(err, w, "a reliquary cannot contain its own key");
+			}
+		}
 	}
 	out.has_objectives = true;
 	return true;

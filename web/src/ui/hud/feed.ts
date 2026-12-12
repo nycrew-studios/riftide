@@ -1,25 +1,32 @@
 // The centre-edge messages of the raid HUD: boss bar (top), banner, the interact prompt (the verb only) and the spectator bar.
 // Channel progress and the downed bar live in the action bar (`actionBar.ts`, SPEC-0017). Nothing here goes in the middle.
 import type { ActorSnapshot, PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../../sim/types';
+import type { CompiledVisualManifest } from '../../world/mapTypes';
 import { SEAM_STATE } from '../../sim/types';
 import { feelTrace, traceHud } from '../../trace/feelTrace';
 import { executingPrompt } from '../../feedback/executeTarget';
 import { el, setText } from './dom';
+import { wireHold } from './touch';
 
 export interface FeedActions {
   onInteract: () => void;
+  onInteractHeld?: (held: boolean) => void;
+  onStrangerHeld?: (held: boolean) => void;
+  touch?: boolean;
   onSpectateCycle?: (delta: number) => void;
   onLeaveSpectate?: () => void;
 }
 
-/** The interact prompt's seam reach, metres. */
-export const SEAM_PROMPT_RANGE_M = 2.65;
+/** Show only the charge time supplied by this raid. A missing seam has no known duration. */
+export function portalChargeLabel(ticks?: number): string {
+  return ticks && ticks > 0 ? ` · ${Math.ceil(ticks / 60)}s` : '';
+}
 
-/** The seam the interact prompt is about: the nearest within `SEAM_PROMPT_RANGE_M` of the hero, or null. */
-export function promptSeam(hero: Pick<ActorSnapshot, 'x' | 'z'> | null, seams: readonly SeamInfo[]): SeamInfo | null {
+/** Interaction, the prompt and the charge bar all select the same rift. */
+export function promptSeam(hero: Pick<ActorSnapshot, 'x' | 'z'> | null, seams: readonly SeamInfo[], reachM: number): SeamInfo | null {
   if (!hero) return null;
   let best: SeamInfo | null = null;
-  let bestDist = SEAM_PROMPT_RANGE_M;
+  let bestDist = reachM;
   for (const sm of seams) {
     const d = Math.hypot(hero.x - sm.x, hero.z - sm.z);
     if (d <= bestDist) {
@@ -28,6 +35,19 @@ export function promptSeam(hero: Pick<ActorSnapshot, 'x' | 'z'> | null, seams: r
     }
   }
   return best;
+}
+
+/** SPEC-0021 AC-16. A tap starts the channel. Holding the same control while downed gives up. */
+export function seamPrompt(seam: SeamInfo | null, raid: RaidStatusInfo | null, control: string): string | null {
+  if (!seam) return null;
+  if (seam.state === SEAM_STATE.DORMANT) {
+    if (raid && raid.tick < raid.firstTearTick) return 'Rift locked';
+    return `[TAP ${control}] ${seam.twoStage ? 'Activate rift' : 'Tear rift'}`;
+  }
+  if (seam.state === SEAM_STATE.OPEN) {
+    return seam.twoStage ? `[TAP ${control}] Extract` : 'STEP INSIDE THE RIFT';
+  }
+  return null;
 }
 
 /**
@@ -40,38 +60,54 @@ export function derivePrompt(
   seams: SeamInfo[],
   players: PlayerRosterEntry[] | undefined,
   heroId = -1,
+  interactKey = 'F',
+  strangerKey = 'V',
+  heroTeam?: number,
 ): string | null {
   // Only the hero's own channel takes the prompt's place; another player's channel leaves the hero's prompt up.
   const channeling = seams.find((sm) => sm.state === SEAM_STATE.CHANNELING && sm.channeler === heroId);
-  const open = seams.find((sm) => sm.state === SEAM_STATE.OPEN);
   if (rs && rs.heroRevivingSlot >= 0) {
-    const name = players?.find((p) => p.playerSlot === rs.heroRevivingSlot)?.name ?? 'DOWNED PLAYER';
-    return `HOLD F · REVIVE ${name.toUpperCase()}`;
+    const target = players?.find((p) => p.playerSlot === rs.heroRevivingSlot);
+    const stranger = target && heroTeam !== undefined && target.team !== heroTeam;
+    const name = target?.name ?? 'DOWNED PLAYER';
+    return `HOLD ${stranger ? strangerKey : interactKey} · REVIVE ${name.toUpperCase()}${stranger ? ' (STRANGER)' : ''}`;
   }
   if (rs && (rs.heroExecutingSlot ?? -1) >= 0) {
     // SPEC-0001 AC-7: the hero's finisher on a downed rival.
     const rival = players?.find((p) => p.playerSlot === rs.heroExecutingSlot)?.name ?? 'DOWNED RIVAL';
-    return executingPrompt(rival, rs.heroExecutingProgress ?? 0);
+    return executingPrompt(rival, rs.heroExecutingProgress ?? 0, interactKey);
   }
   if (channeling) return null; // the action bar carries it
-  if (open && !base) return open.twoStage ? '[F] EXTRACT' : 'STEP INSIDE THE RIFT';
   return base;
 }
 
 export function bossTitle(roomName: string): string {
-  if (roomName.includes('Obsidian')) return 'BELLWARDEN · OBSIDIAN PINNACLE';
-  if (roomName.includes('Rupture')) return 'BELLWARDEN · RUPTURE HEART';
-  return 'BELLWARDEN · VAULT KEEPER';
+  if (roomName === 'The Obsidian Pinnacle (Boss Sanctum)') return 'BELLWARDEN · OBSIDIAN PINNACLE';
+  if (roomName === 'The Rupture Heart (Boss Sanctum)') return 'BELLWARDEN · RUPTURE HEART';
+  if (roomName === 'Vault Sanctum') return 'BELLWARDEN · VAULT KEEPER';
+  return 'BELLWARDEN · ' + roomName.toUpperCase();
 }
 
-export function showsBoss(bossAlive: boolean, roomName: string): boolean {
-  return bossAlive && (roomName === 'Vault Sanctum' || roomName.includes('Boss Sanctum'));
+/** SPEC-0021 AC-71. The authored spawn owns the encounter room, even if the boss moves. */
+export function visibleBossRoom(
+  manifest: Pick<CompiledVisualManifest, 'spawns' | 'rooms'>,
+  viewer: Pick<ActorSnapshot, 'x' | 'z'> | null | undefined,
+  boss: Pick<ActorSnapshot, 'id' | 'active' | 'ko' | 'hp'> | undefined,
+  visible: ReadonlyMap<number, boolean>,
+): string | null {
+  if (!viewer || !boss?.active || boss.ko || boss.hp <= 0 || !visible.get(boss.id)) return null;
+  const spawn = manifest.spawns.find(s => s.kind === 'bellwarden');
+  if (!spawn) return null;
+  const room = manifest.rooms.find(r => r.id === spawn.roomId);
+  if (!room || viewer.x < room.minX || viewer.x > room.maxX || viewer.z < room.minZ || viewer.z > room.maxZ) return null;
+  return room.name;
 }
 
 export class HudFeed {
   readonly bossBar: HTMLElement;
   readonly bannerEl: HTMLElement;
   readonly promptEl: HTMLButtonElement;
+  readonly strangerEl: HTMLButtonElement;
   readonly spectatorPanel: HTMLElement;
   private readonly bossName: HTMLElement;
   private readonly bossFill: HTMLElement;
@@ -95,7 +131,13 @@ export class HudFeed {
     this.bannerEl = el('div', 'raid-banner rc-plate');
     this.promptEl = el('button', 'interact-prompt rc-plate hidden');
     this.promptEl.type = 'button';
-    this.promptEl.addEventListener('click', () => actions.onInteract());
+    if (actions.onInteractHeld) wireHold(this.promptEl, actions.onInteractHeld);
+    else this.promptEl.addEventListener('click', () => actions.onInteract());
+    this.strangerEl = el('button', actions.touch
+      ? 'rc-btn tb-revive hidden'
+      : 'interact-prompt stranger-prompt rc-plate hidden');
+    this.strangerEl.type = 'button';
+    if (actions.onStrangerHeld) wireHold(this.strangerEl, actions.onStrangerHeld);
 
     // Squad spectator bar on death (Epic 3)
     this.spectatorPanel = el('div', 'spectator-panel rc-plate hidden');
@@ -121,9 +163,9 @@ export class HudFeed {
     return [this.bossBar, this.bannerEl, this.spectatorPanel];
   }
 
-  renderBoss(show: boolean, roomName: string, hp: number, maxHp: number): void {
-    this.bossBar.classList.toggle('hidden', !show);
-    if (!show) return;
+  renderBoss(roomName: string | null, hp: number, maxHp: number): void {
+    this.bossBar.classList.toggle('hidden', !roomName);
+    if (!roomName) return;
     setText(this.bossName, bossTitle(roomName));
     const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
     this.bossFill.style.width = `${pct.toFixed(1)}%`;
@@ -143,6 +185,16 @@ export class HudFeed {
     this.promptEl.classList.toggle('hidden', !prompt || hidden);
     if (prompt) setText(this.promptEl, prompt);
     if (feelTrace.on) traceHud('interact_prompt', !prompt || hidden ? null : prompt, 'prompt');
+  }
+
+  renderStranger(name: string | null, control: string, touch: boolean): void {
+    this.strangerEl.classList.toggle('hidden', !name);
+    const prompt = name ? `[Hold ${control}] Revive ${name} (stranger)` : null;
+    if (prompt) {
+      setText(this.strangerEl, touch ? 'Revive' : prompt);
+      this.strangerEl.setAttribute('aria-label', `Hold to revive ${name} (stranger)`);
+    }
+    if (feelTrace.on) traceHud('stranger_prompt', prompt, 'prompt');
   }
 
   renderSpectator(spectating: boolean, target: PlayerRosterEntry | null | undefined): void {

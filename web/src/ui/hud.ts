@@ -4,16 +4,11 @@ import { CLASS_META, CMD, type BotRaidConfig, type PlayerClassId } from '../sim/
 import type { ActorSnapshot, BodyContainerInfo, ChestContainerInfo, FloorPileInfo, HeroInventoryInfo, NetRaidStatus, PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../sim/types';
 import type { UnifiedInput } from '../sim/input';
 import { LootDrawer } from './loot/lootPanels';
-import type { OnlinePanelActions } from './onlinePanel';
+import type { HudActions } from './hud/hudActions';
+export type { HudActions } from './hud/hudActions';
 import type { OnlineLobbyState } from '../sim/onlineClient';
-import type {
-  ControlScheme,
-  MetaBackend,
-  MetaTabTarget,
-  RaidSettlementReport,
-  UserSettings,
-} from '../meta/types';
-import { readOnboardingDismissed, writeOnboardingDismissed } from '../meta/settingsStore';
+import type { ControlScheme, KeybindMap, MetaBackend, MetaTabTarget, RaidSettlementReport, UserSettings } from '../meta/types';
+import { DEFAULT_KEYBINDS, readOnboardingDismissed, writeOnboardingDismissed } from '../meta/settingsStore';
 import { MAP_DEFS, playerClassToServer } from '../meta/catalog';
 import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
@@ -22,7 +17,7 @@ import { KillFeedController } from './killFeed';
 import { DeployVeil } from './deployVeil';
 import { mapArtUrl } from './art';
 import type { HeroModelPack } from '../actors/gltfActors';
-import type { MapId } from '../world/mapSwitcher';
+import { normalizeMapId, type MapId } from '../world/mapSwitcher';
 import './hud/hud.css';
 import './hud/kit.css';
 import './hud/actions.css';
@@ -32,60 +27,16 @@ import { PauseScreen } from './hud/pauseScreen';
 import { HudFrame } from './hud/frame';
 import { HudSquad } from './hud/squad';
 import { HudStats } from './hud/stats';
-import { HudFeed, derivePrompt, showsBoss } from './hud/feed';
+import { raidValues } from './raidValues';
+import { HudFeed, derivePrompt } from './hud/feed';
 import { KitBar } from './hud/kitBar';
 import { RaidActions } from './hud/raidActions';
 import { renderLegacyOutcome } from './hud/legacyOutcome';
 import type { ActionTuning } from './hud/actionModel';
 import { TacticalBelt } from './hud/belt';
 import { buildTouchControls } from './hud/touch';
-import { heavyCharge, formatKeyCode, kitKeycaps, type KitBinds, type KitRole } from './hud/kitModel';
-import { setBriefKitKeys } from './deploy/briefCard';
-
-export interface HudActions {
-  onSelectClass: (classId: PlayerClassId) => void;
-  onBotConfigChange?: (config: BotRaidConfig) => void;
-  onDiveAgain: () => void;
-  onRestartRaid: () => void;
-  onReturnToMenu: () => void;
-  onTogglePause: () => void;
-  onToggleMute: () => void;
-  onToggleFog: () => void;
-  onToggleControlScheme?: () => void;
-  onUseConsumable?: (slotIndex: number) => void;
-  onToggleCameraTuner?: () => void;
-  onToggleBag: () => void;
-  onInteract: () => void;
-  /** The Give up button is held or released (pointer); the hold counts against the sim's `giveUpHoldTicks` in main. */
-  onGiveUpHold?: (held: boolean) => void;
-  /** The "nope" cue, once per pinned refusal toast. */
-  onRefusalCue?: () => void;
-  onSpectateCycle?: (delta: number) => void;
-  onLeaveSpectate?: () => void;
-  onTakeChestItem: (chestIdx: number, slot: number) => void;
-  onTakeBodyItem?: (bodyIdx: number, slot: number) => void;
-  onTakePileItem?: (pileIdx: number, slot: number) => void;
-  onEquipBagSlot: (bagSlot: number, targetWornSlot?: number) => void;
-  onUnequipWornSlot?: (wornSlotIdx: number, targetBagSlot?: number) => void;
-  onDropBagSlot?: (bagSlot: number) => void;
-  onDropWornSlot?: (wornSlotIdx: number) => void;
-  onSplitBagSlot?: (bagSlot: number, targetSlot: number, count: number) => void;
-  onMergeBagSlot?: (fromSlot: number, toSlot: number, count: number) => void;
-  onSortBag?: () => void;
-  onCloseChest: () => void;
-  onMapChange?: (mapId: MapId) => void;
-  onModelPackChange?: (pack: HeroModelPack) => void;
-  initialMapId?: MapId;
-  initialModelPack?: HeroModelPack;
-  online?: OnlinePanelActions;
-  defaultServerUrl?: string;
-  autoOpenOnline?: boolean;
-  metaBackend?: MetaBackend;
-  onQuickDive?: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
-  onToggleColliders?: () => void;
-  onOpenMetaTab?: (tab: MetaTabTarget) => void;
-  onTestAudio?: () => void;
-}
+import { heavyCharge, formatKeyCode, type KitRole } from './hud/kitModel';
+import { moveKeys } from './deploy/briefData';
 
 export interface HudState {
   phase: 'pick' | 'playing' | 'extracted' | 'fallen';
@@ -109,22 +60,23 @@ export interface HudState {
   spectating?: boolean;
   netStatus?: NetRaidStatus | null;
   onlineLobby?: OnlineLobbyState | null;
-  torchFog: boolean;
   controlScheme?: ControlScheme;
-  fogButtonLabel?: string;
   cameraTunerOpen?: boolean;
   cooldowns: { q: number; e: number; r: number; tonic: number };
   inventory: HeroInventoryInfo | null;
   activeChest: ChestContainerInfo | null;
+  reliquary?: import('../sim/types').ReliquaryInfo | null;
   activeBody?: BodyContainerInfo | null;
   activePile?: FloorPileInfo | null;
   bagOpen: boolean;
   interactPrompt: string | null;
+  strangerName?: string | null;
   /** What the hero is searching, for the action bar: the chest's label or the body's owner. */
   searchPlace?: string | null;
   bannerText: string | null;
   seams: SeamInfo[];
   bossAlive: boolean;
+  bossBarRoom: string | null;
   bossHp: number;
   bossMaxHp: number;
   settlement?: RaidSettlementReport | null;
@@ -159,6 +111,8 @@ export class RaidHud {
   private readonly hintEl: HTMLElement;
   private lastHintScheme = '';
   private readonly lootDrawer: LootDrawer;
+  private binds = DEFAULT_KEYBINDS;
+  private seamChannelTicks?: number;
   private readonly extractionCompass: ExtractionCompass;
   private readonly killFeed: KillFeedController;
   private readonly deploy: DeployVeil;
@@ -178,9 +132,10 @@ export class RaidHud {
 
     if (this.metaBackend) {
       this.metaShell = new MetaHubShell(this.root, this.metaBackend, {
+        heroLibrary: actions.heroLibrary,
         defaultServerUrl: actions.defaultServerUrl ?? 'ws://localhost:8080/ws/lobby',
         autoOpenOnline: Boolean(actions.autoOpenOnline),
-        onLaunchClass: (cid) => this.actions.onSelectClass(cid),
+        onLaunchClass: (cid, bots) => this.actions.onSelectClass(cid, bots),
         onQuickDive: (cid, mapId, bots) => {
           if (this.actions.onQuickDive) {
             this.actions.onQuickDive(cid, mapId, bots);
@@ -200,11 +155,15 @@ export class RaidHud {
       this.pickerScreen = this.legacyPicker.pickerScreen;
     }
 
-    this.pauseScreen = new PauseScreen(this.root, actions, () => ({ callsign: this.metaBackend?.getSnapshot().save.callsign, classId: playerClassToServer(this.lastClassId), mapId: this.metaBackend?.getSnapshot().activeMap }));
+    this.pauseScreen = new PauseScreen(this.root, actions, () => ({ callsign: this.metaBackend?.getSnapshot().save.callsign, classId: playerClassToServer(this.lastClassId), mapId: this.metaBackend?.getSnapshot().activeMap }), this.input.isTouchMode);
 
     // 3. Outcome Screen (Extracted / Fallen) — upgraded SettlementOverlay when metaBackend is present
     if (this.metaBackend) {
       this.settlementOverlay = new SettlementOverlay(this.root, {
+        onOpenReward: (target) => {
+          this.metaShell?.openReward(target);
+          this.actions.onReturnToMenu();
+        },
         onReturnToHall: () => {
           this.metaShell?.enterHub('dive');
           this.actions.onReturnToMenu();
@@ -253,7 +212,6 @@ export class RaidHud {
     topLeft.append(this.squad.element, this.squad.netBadge, this.deploy.brief.element);
 
     this.stats = new HudStats({
-      onToggleFog: () => this.actions.onToggleFog(),
       onToggleControlScheme: () => this.actions.onToggleControlScheme?.(),
       onToggleCameraTuner: () => this.actions.onToggleCameraTuner?.(),
       onToggleBag: () => this.actions.onToggleBag(),
@@ -261,6 +219,9 @@ export class RaidHud {
     });
     this.feed = new HudFeed({
       onInteract: () => this.actions.onInteract(),
+      onInteractHeld: held => this.input.setTouchInteract(held),
+      onStrangerHeld: held => this.input.setStrangerHeld(held),
+      touch: this.input.isTouchMode,
       onSpectateCycle: (d) => this.actions.onSpectateCycle?.(d),
       onLeaveSpectate: () => this.actions.onLeaveSpectate?.(),
     });
@@ -276,6 +237,7 @@ export class RaidHud {
     this.raidActions = new RaidActions(this.raidLayer, this.actionsMount, {
       touch: this.input.isTouchMode,
       onGiveUpHold: (held) => this.actions.onGiveUpHold?.(held),
+      onHelp: this.actions.onHelp,
       onRefusalCue: () => this.actions.onRefusalCue?.(),
     });
     this.bottomCluster = el('div', 'hud-bc skill-bar-hold');
@@ -298,7 +260,7 @@ export class RaidHud {
       onSortBag: () => this.actions.onSortBag?.(),
       onClose: () => this.actions.onCloseChest(),
       onNotice: (anchor, text) => this.refusals.pin(anchor, text), // "Satchel full · N left in the coffer" beside Take all (SPEC-0018)
-      interactCode: () => this.metaBackend?.getSnapshot().settings.keybinds.interact ?? 'KeyF',
+      interactCode: () => this.binds.interact,
       onRelayout: () => this.refusals.relayout(),
     });
     if (this.metaBackend) {
@@ -313,12 +275,14 @@ export class RaidHud {
 
     this.raidLayer.prepend(this.killFeed.vignette);
     this.adoptMinimap(this.root.querySelector<HTMLElement>('#tactical-minimap'));
+    const leftColumn = el('div', 'hud-left-column');
+    leftColumn.append(this.frame.element, topLeft);
     this.raidLayer.append(
-      this.frame.element,
-      topLeft,
+      leftColumn,
       this.stats.element,
       ...this.feed.elements(),
       this.feed.promptEl,
+      this.feed.strangerEl,
       this.bottomCluster,
       this.hintEl,
       this.touchLayer,
@@ -333,6 +297,8 @@ export class RaidHud {
   }
 
   public openMetaTab(tab: MetaTabTarget): void { this.metaShell?.enterHub(tab); }
+
+  public setMapNotice(text: string, failed: boolean): void { this.metaShell?.setMapNotice(text, failed); }
 
   public showClassPicker(): void { this.metaShell?.showClassPicker(); }
 
@@ -386,11 +352,14 @@ export class RaidHud {
   /** The interact prompt (`.interact-prompt`): a refusal of F (reach, locked, tear) pins its toast above it. */
   get promptEl(): HTMLElement { return this.feed.promptEl; }
 
+  get interactControl(): string { return this.input.isTouchMode ? 'USE' : formatKeyCode(this.binds.interact); }
+
   /** The pinned refusal toasts (SPEC-0017 §3.2): `pin(controlEl, reason)` shakes the control and pins the reason above it. */
   get refusals(): RaidActions['toasts'] { return this.raidActions.toasts; }
 
   /** The channel lengths for the action bar's time text (`parseActionTuning`); the bar stays empty until set. */
   setActionTuning(t: ActionTuning): void {
+    this.seamChannelTicks = t.seamChannelTicks;
     this.raidActions.setTuning(t);
   }
 
@@ -406,17 +375,22 @@ export class RaidHud {
 
   render(s: HudState): void {
     this.lastClassId = s.classId;
-    const mapName = MAP_DEFS.find((m) => m.id === s.mapId)?.name ?? s.roomName;
+    const lobby = s.onlineLobby ?? null;
+    // While finding a raid the rendered map can still be the Sanctuary preview.
+    // raidFloor can also refer to the previous raid until the new snapshot binds.
+    const pendingPreset = s.phase === 'pick' && lobby?.status === 'in_raid' && !lobby.rejoining && lobby.squadPreset;
+    const deployMap = pendingPreset ? normalizeMapId(pendingPreset) : s.mapId;
+    const map = MAP_DEFS.find(m => m.id === deployMap);
+    const mapName = map?.name ?? s.roomName;
     const heroTeam = s.heroTeam ?? 1;
     const heroId = s.hero?.id ?? -1;
     const players = s.players ?? [];
-    const lobby = s.onlineLobby ?? null;
     this.deploy.update({
       phase: s.phase,
       paused: s.paused,
       elapsedSec: s.elapsedSec,
       mapName,
-      mapArt: s.mapId ? mapArtUrl(s.mapId) : undefined,
+      mapArt: map ? mapArtUrl(map.id) : undefined,
       heroId,
       heroTeam,
       players,
@@ -427,6 +401,9 @@ export class RaidHud {
     const showPick = s.phase === 'pick';
     const showOutcome = s.phase === 'extracted' || s.phase === 'fallen';
     const showPause = s.phase === 'playing' && s.paused;
+    // SPEC-0021 AC-87. A replacement socket can open before the raid snapshot arrives.
+    const reconnecting = lobby?.status === 'reconnecting_raid' || lobby?.rejoining === true;
+    const onlineRaid = lobby?.status === 'in_raid' || s.netStatus?.active;
     if (this.metaShell) {
       this.metaShell.setVisible(showPick);
     } else {
@@ -440,13 +417,22 @@ export class RaidHud {
     this.raidLayer.classList.toggle('hidden', showPick);
     const scheme = s.controlScheme ?? this.input.getControlScheme();
     const isMoba = scheme === 'moba';
-    this.pauseScreen.render(showPause, s.muted, isMoba);
-    if (this.lastHintScheme !== scheme) {
-      this.lastHintScheme = scheme;
-      setBriefKitKeys([this.deploy.element, this.deploy.brief.element], Object.values(kitKeycaps(scheme)));
-      this.hintEl.innerHTML = isMoba
-        ? `<strong>RMB</strong> Move · <strong>LMB</strong> Attack · <strong>A</strong> Attack-Move · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
-        : `<strong>WASD</strong> Move · <strong>LMB</strong> Light · <strong>RMB</strong> Heavy · <strong>F</strong> Chests & Loot`;
+    this.pauseScreen.render(showPause, s.muted, isMoba, reconnecting ? 'reconnecting' : onlineRaid ? 'online' : 'local');
+    const twoStage = s.seams[0]?.twoStage ?? true;
+    const hintKey = scheme + '/' + s.classId + '/' + twoStage;
+    if (this.lastHintScheme !== hintKey) {
+      this.lastHintScheme = hintKey;
+      const kb = this.binds;
+      this.deploy.configureBrief(s.classId, scheme, kb, twoStage);
+      const hints = isMoba
+        ? [['RMB', 'Move'], ['LMB', 'Attack'], [formatKeyCode(kb.attackMove), 'Attack-Move'], [formatKeyCode(kb.stopMove), 'Stop']]
+        : [[moveKeys(kb), 'Move'], ['LMB', 'Light'], ['RMB', 'Heavy']];
+      hints.push([this.interactControl, 'Chests & Loot']);
+      this.hintEl.replaceChildren();
+      for (const [key, action] of hints) {
+        if (this.hintEl.firstChild) this.hintEl.append(' · ');
+        this.hintEl.append(el('strong', undefined, key), ' ' + action);
+      }
     }
 
     if (showPick || showOutcome) {
@@ -454,70 +440,61 @@ export class RaidHud {
         { phase: s.phase, elapsedSec: s.elapsedSec, kills: s.kills, bossAlive: s.bossAlive, players: s.players ?? [], seams: s.seams },
         { paused: s.paused, hp: s.hero?.hp ?? 0, maxHp: s.hero?.maxHp ?? 1, downed: false, bleedRatio: 1 }
       );
-      this.extractionCompass.update({
-        phase: s.phase,
-        paused: s.paused,
-        drawerOpen: false,
-        hero: s.hero,
-        seams: s.seams,
-        remainingSec: 0,
-        elapsedSec: s.elapsedSec,
-      });
+      this.extractionCompass.reset();
     }
 
     if (showOutcome) {
       if (this.settlementOverlay) return;
-      this.renderLegacyOutcome(s);
+      renderLegacyOutcome({ title: this.outcomeTitle, sub: this.outcomeSub, stats: this.outcomeStats, items: this.outcomeItems }, s);
       return;
     }
 
     const rs = s.raidStatus;
     const meta = CLASS_META[s.classId];
+    const snap = this.metaBackend?.getSnapshot();
+    const spectating = Boolean(s.spectating || s.spectateTarget);
     this.frame.render({
+      spectating,
       classId: s.classId,
       roomName: s.roomName,
       hero: s.hero,
       inventory: s.inventory,
       raidStatus: rs,
-      equippedSkins: this.metaBackend?.getSnapshot().save.equippedSkins,
+      equippedSkins: snap?.save.equippedSkins,
     });
 
     // Allied squadmates + the rival raiders alive counter (offline bots and online human squadmates alike)
     const allies = players.filter((p) => p.team === heroTeam && p.actorId !== heroId);
     const rivals = players.filter((p) => p.team !== heroTeam);
     this.squad.render(allies);
-    this.squad.renderNet(s.netStatus);
+    this.squad.renderNet(s.netStatus, reconnecting);
 
     // Raid countdown (amber <= 60 s, coral <= 25 s)
     const remainingSec = rs && rs.raidTickEnd > 0 ? Math.max(0, rs.raidTicksLeft / 60) : Math.max(0, 180 - s.elapsedSec);
     this.stats.render({
       kills: s.kills,
-      haulValue: s.haulValue,
+      itemValues: raidValues(s.inventory),
       remainingSec,
       rivals: rivals.length > 0 ? { alive: rivals.filter((p) => p.alive && !p.extracted).length, total: rivals.length } : null,
       isMoba,
-      torchFog: s.torchFog,
-      fogLabel: s.fogButtonLabel ?? (s.torchFog ? 'Torch: ON' : 'Torch: OFF'),
       cameraTunerOpen: Boolean(s.cameraTunerOpen),
       mode: this.deploy.modeParts({ players, heroId, heroTeam, mapName }),
     });
 
     // Downed: the portrait greys, kit + belt stay in place dimmed and inert (SPEC-0013 AC-4); the panel is Phase 5's to replace
-    const spectating = Boolean(s.spectating || s.spectateTarget);
     const isDowned = Boolean(rs?.heroDowned && !s.spectateTarget && !s.spectating);
     this.frame.setDowned(isDowned);
     this.kit.setDowned(isDowned);
     this.belt.setDowned(isDowned);
     this.feed.renderSpectator(spectating, s.spectateTarget);
-    this.feed.renderBoss(showsBoss(s.bossAlive, s.roomName), s.roomName, s.bossHp, s.bossMaxHp);
+    this.feed.renderBoss(s.bossBarRoom, s.bossHp, s.bossMaxHp);
 
     // Kit bar: skill names follow the bound Skill Tree actives when set in the Meta Hub
     let nameQ = meta.skills.q;
     let nameE = meta.skills.e;
     let nameR = meta.skills.r;
     let boundBar: readonly string[] = ['', '', ''];
-    if (this.metaBackend) {
-      const snap = this.metaBackend.getSnapshot();
+    if (this.metaBackend && snap) {
       const srvCls = playerClassToServer(s.classId);
       if (snap.save.classId === srvCls) {
         const tree = this.metaBackend.catalog.skillTrees[srvCls];
@@ -539,7 +516,11 @@ export class RaidHud {
     this.belt.render(s.inventory, s.cooldowns.tonic, s.hero);
 
     // Action bar (SPEC-0017): every action in progress, above the kit; refusals pin above their control (`refusals`)
+    const strangerControl = this.input.isTouchMode ? 'REVIVE' : formatKeyCode(this.binds.reviveStranger);
+    const target = rs && rs.heroRevivingSlot >= 0 ? players.find(p => p.playerSlot === rs.heroRevivingSlot) : null;
+    const helpingStranger = !!target && target.team !== heroTeam;
     this.raidActions.render({
+      reviveControl: helpingStranger ? strangerControl : this.interactControl,
       playing: s.phase === 'playing',
       spectating,
       hero: s.hero,
@@ -549,6 +530,7 @@ export class RaidHud {
       roster: players,
       seams: s.seams,
       activeChest: s.activeChest,
+      reliquary: s.reliquary,
       activeBody: s.activeBody ?? null,
       searchPlace: s.searchPlace ?? '',
       giveUpProgress: s.giveUpProgress ?? 0,
@@ -556,8 +538,13 @@ export class RaidHud {
 
     // Banner, and the interact / channel prompt (an active revive or seam channel overrides the plain prompt)
     this.feed.renderBanner(s.bannerText);
-    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, s.hero?.id ?? -1);
-    this.feed.renderPrompt(prompt, isDowned || spectating);
+    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, s.hero?.id ?? -1,
+      this.interactControl, strangerControl, heroTeam);
+    const busy = target || (rs?.heroExecutingSlot ?? -1) >= 0 || (s.interactPrompt && !prompt);
+    const stranger = helpingStranger ? target.name : busy ? null : s.strangerName ?? null;
+    this.feed.renderStranger(spectating ? null : stranger, strangerControl, this.input.isTouchMode);
+    // A downed raider can still use a rift. Main limits downed prompts to that action.
+    this.feed.renderPrompt(prompt, spectating);
 
     // Loot / Bag / Pile / Body drawer
     this.lootDrawer.setClassId(s.classId);
@@ -573,6 +560,8 @@ export class RaidHud {
       drawerOpen: showDrawer,
       hero: compassObserver,
       seams: s.seams,
+      raidStatus: rs,
+      channelTicks: this.seamChannelTicks,
       remainingSec,
       elapsedSec: s.elapsedSec,
       totalDurationSec,
@@ -585,13 +574,12 @@ export class RaidHud {
     );
   }
 
-  /** The plain Extracted / Fallen card used when no `MetaBackend` supplies the settlement overlay. */
-  private renderLegacyOutcome(s: HudState): void {
-    renderLegacyOutcome({ title: this.outcomeTitle, sub: this.outcomeSub, stats: this.outcomeStats, items: this.outcomeItems }, s);
-  }
-
   /** Keycaps follow the player's binds: the kit plates (Light/Heavy/Mobility/Q/E/R) and the pause menu's mute label. */
-  syncKeybinds(kb: Partial<KitBinds> & { mute?: string }): void {
+  syncKeybinds(kb: Partial<KeybindMap>): void {
+    this.binds = { ...this.binds, ...kb };
+    this.lastHintScheme = '';
+    this.pauseScreen.setKeybinds(this.binds);
+    this.raidActions.bar.syncKeybinds(kb);
     this.kit.setControls(this.input.getControlScheme(), kb);
     if (kb.mute) this.pauseScreen.setMuteKey(formatKeyCode(kb.mute));
   }

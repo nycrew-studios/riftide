@@ -9,14 +9,34 @@
   --hud-scrim-veil-edge: var(--rc-scrim-veil-edge);
   --hud-gut: 32px; --hud-gut-y: 30px; --hud-wipe: 320ms;
   --rc-drop: 4px 5px 0 var(--rc-ink); --rc-drop-s: 2px 3px 0 var(--rc-ink);
-  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--rc-ink);
+  position: fixed; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--rc-ink);
   transition: opacity var(--hud-wipe) ease-in; pointer-events: auto;
 }
 .hud-veil[hidden] { display: none; }
 .hud-veil.is-out { opacity: 0; pointer-events: none; }
 .hud-veil__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hud-veil__scrim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, var(--hud-scrim-veil), var(--hud-scrim-veil-edge) 78%); }
-.hud-veil__inner { position: relative; display: grid; gap: 22px; justify-items: center; width: min(1240px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); }
+.hud-veil__inner { position: relative; display: flex; flex-direction: column; gap: 22px; align-items: center; width: min(1240px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); }
+/* Only the landscape gives up space to longer field orders or the drop control. */
+.hud-veil__inner > .hud-orders, .hud-veil__inner > .hud-veil__drop { flex: none; }
+.hud-veil__scene { position: relative; width: 100%; display: grid; justify-items: center; align-items: end; min-height: min-content; }
+.hud-veil__scene:has(.hud-veil__panorama:not([hidden])) { height: min(42vh, 440px); }
+.hud-veil__panorama {
+  --cut: 22px;
+  position: absolute; inset: 0 3px 30px; pointer-events: none; background: var(--rc-ink);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.hud-veil__view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 48%; }
+/* Keep the bells and extraction crystal inside the short landscape crop. */
+.hud-veil__view[src$="/citadel_grounds_2.webp"] { object-position: center 17%; }
+.hud-veil__view[src$="/rupture_reaches.webp"] { object-position: center 20%; }
+.hud-veil__view[src$="/sunken_vault.webp"] { object-position: center 24%; }
+.hud-veil__panorama::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(transparent 66%, var(--rc-ink-a55)),
+    linear-gradient(135deg, var(--rc-paper-edge) 0 calc(var(--cut) * .75), transparent 0 calc(100% - var(--cut) * .75), var(--rc-paper-edge) 0);
+  box-shadow: inset 0 0 0 2px var(--rc-paper-edge), inset 0 0 0 5px var(--rc-ink-a55);
+}
 .hud-veil__banner { --rc-banner-h: 92px; --rc-banner-break: 56px; margin-left: 72px; padding-left: 44px; }
 .hud-veil__banner .rc-banner__title { font-size: 58px; }
 .hud-veil__count b { font: 900 1.2em/1 var(--rc-font-display); color: var(--rc-teal-white); font-variant-numeric: tabular-nums; }
@@ -58,12 +78,16 @@
 /* Touch (844x390): sub-line and key chips hidden, only the button counts */
 .hud-veil.touch-mode { --hud-gut: 12px; --hud-gut-y: 10px; }
 .hud-veil.touch-mode .hud-veil__inner { gap: 8px; }
+.hud-veil.touch-mode .hud-veil__scene:has(.hud-veil__panorama:not([hidden])) {
+  height: min(30vh, 236px); align-items: center; justify-items: start;
+}
+.hud-veil.touch-mode .hud-veil__panorama { --cut: 12px; inset: 0 3px; }
+.hud-veil.touch-mode .hud-veil__panorama:not([hidden]) + .hud-veil__banner { margin-left: 10px; }
 .hud-veil.touch-mode .hud-veil__banner { --rc-banner-h: 48px; --rc-banner-break: 30px; margin-right: 52px; padding: 4px 40px 8px 26px; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__title { font-size: 27px; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__sub { display: none; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__shards { right: -50px; transform: scale(.65); transform-origin: left center; }
 .hud-veil.touch-mode .hud-orders { --rc-pad: 8px 14px 10px; --rc-c2: 14px; --rc-fill-x: linear-gradient(transparent, transparent); }
-.hud-veil.touch-mode .hud-orders .rc-ledger__head { display: none; }
 .hud-veil.touch-mode .hud-orders__cols { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .hud-veil.touch-mode .hud-orders__col { padding: 0 8px; gap: 3px; }
 .hud-veil.touch-mode .hud-orders__col b { font-size: 14px; }
@@ -71,6 +95,35 @@
 .hud-veil.touch-mode .hud-orders__col span.hud-orders__text { font-size: 12px; line-height: 1.3; }
 .hud-veil.touch-mode .hud-veil__drop { min-height: 48px; font-size: 20px; }
 .hud-veil.touch-mode .hud-veil__drop .rc-key { display: none; }
+
+/* Painted references on the field orders match the hero and items in the live HUD. */
+.hud-orders .rc-ledger__stamp img { padding: 0; object-fit: cover; }
+.hud-orders__col { min-width: 0; grid-template-rows: 64px auto minmax(32px, auto) auto; }
+.hud-orders__art { width: 62px; height: 62px; object-fit: contain; filter: drop-shadow(0 2px 1px var(--rc-paper-ink-a22)); }
+.hud-orders__col .hud-keys { grid-row: 3; align-self: center; }
+.hud-orders__col b { grid-row: 2; }
+.hud-orders__col .hud-orders__text { grid-row: 4; }
+.hud-orders__col .rc-key { font-size: 13px; min-width: 26px; padding: 0 7px; }
+@media (max-height: 820px) {
+  .hud-orders__col { grid-template-rows: 50px auto minmax(32px, auto) auto; }
+  .hud-orders__art { width: 48px; height: 48px; }
+}
+.hud-veil.touch-mode .hud-orders .rc-ledger__head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; margin-bottom: 8px;
+}
+.hud-veil.touch-mode .hud-orders__dismiss { display: none; }
+.hud-veil.touch-mode .rc-ledger__stamp { width: 40px; height: 46px; }
+.hud-veil.touch-mode .rc-ledger__kicker { font-size: 12px; }
+.hud-veil.touch-mode .rc-ledger__title { font-size: 19px; }
+.hud-veil.touch-mode .hud-orders__art { width: 35px; height: 35px; }
+.hud-veil.touch-mode .hud-orders__col { grid-template-rows: 35px auto auto; }
+.hud-veil.touch-mode .hud-orders__col .hud-orders__text { grid-row: 3; }
+@media (max-height: 360px), (max-width: 760px) {
+  .hud-veil.touch-mode .hud-orders__art { display: none; }
+  .hud-veil.touch-mode .hud-orders__col { grid-template-rows: auto auto; }
+  .hud-veil.touch-mode .hud-orders__col b { grid-row: 1; }
+  .hud-veil.touch-mode .hud-orders__col .hud-orders__text { grid-row: 2; }
+}
 
 /* ---------- Corner brief card (raid chrome, under the squad frames) ---------- */
 .hud-brief { --rc-pad: 4px 12px 10px; --rc-c2: 18px; width: 100%; box-sizing: border-box; pointer-events: auto; }
@@ -86,8 +139,8 @@
 .hud-brief[data-state="closed"] .hud-brief__title { font-size: 14px; }
 .hud-brief__list { list-style: none; margin: 2px 0 0; padding: 7px 0 0; display: grid; gap: 7px; border-top: 2px solid var(--rc-paper-ink-a22); }
 .hud-brief[data-state="closed"] .hud-brief__list { display: none; }
-.hud-brief__row { display: grid; gap: 2px; font: 500 12px/1.3 var(--rc-font-ui); color: var(--rc-on-paper); } /* full ink: paper .86 over the lit world samples ~3.2:1 under the dim ink (AC-5) */
-.hud-brief__row b { font: 800 13px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-on-paper); }
+.hud-brief__row { display: grid; gap: 2px; font: 500 12px/1.3 var(--rc-font-ui); color: var(--rc-ink); }
+.hud-brief__row b { font: 800 13px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-ink); }
 .hud-brief .hud-keys .rc-tag { height: 22px; }
 .hud-brief .hud-keys .rc-key { min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; }
 .hud-brief__foot { display: flex; justify-content: flex-end; }
@@ -102,7 +155,17 @@
 }
 .touch-mode .hud-brief__title { font-size: 14px; }
 .touch-mode .hud-brief__toggle { min-height: 44px; }
-.touch-mode .hud-brief__list { max-height: 104px; overflow-y: auto; }
+/* Reserve the movement stick even with a second ally. Only the list scrolls. */
+.touch-mode .hud-tl:has(.hud-brief[data-state="open"]:not([hidden])) {
+  display: flex; flex-direction: column;
+  max-height: 100%;
+}
+.touch-mode .hud-tl > :not(.hud-brief) { flex-shrink: 0; }
+.touch-mode .hud-brief[data-state="open"]:not([hidden]) {
+  display: flex; flex-direction: column; min-height: 0;
+}
+.touch-mode .hud-brief__list { max-height: 104px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.touch-mode .hud-brief__row { grid-template-columns: minmax(0, 1fr); }
 .touch-mode .hud-brief__row .hud-keys { display: none; }
 .touch-mode .hud-brief__dismiss { min-height: 44px; }
 

@@ -187,6 +187,14 @@ bool World::take_damage(int attacker, int target, int damage, uint64_t t) {
 		}
 	}
 	st.ko = 1;
+	if (st.level_spawn >= 0 && objectives_.on) {
+		// SPEC-0019 AC-3. Credit every squad before the normal boss body and loot steps.
+		for (size_t i = 0; i < objectives_level_.places.size(); ++i) {
+			if (objectives_level_.places[i].boss_spawn == st.level_spawn) {
+				objectives_.places[i].boss_defeated = 1;
+			}
+		}
+	}
 	if (st.level_spawn >= 0 && st.level_spawn == data_.arena.keeper_spawn) {
 		state_.keeper_defeated = 1;
 	}
@@ -195,6 +203,7 @@ bool World::take_damage(int attacker, int target, int damage, uint64_t t) {
 		b = BufferedCommand{};
 	}
 	clear_hazards_of(target); // v1: a fallen monster's flares go out with it
+	update_target_marks(target, EV_KO, t);
 	emit(make_event(t, EV_KO, target, killer));
 	award_haul(target, t);
 	phase1_on_kill(attacker, target);
@@ -368,7 +377,7 @@ void World::resolve_hits(uint64_t t) {
 		damage = scale_permille(damage, st.armour_permille); // #591: the target's armour, after the guard
 		damage = scale_permille(damage, passive_taken_permille(h.target, h.attacker, h.move, PSRC_MELEE, h.pre)); // H13
 		damage = scale_permille(damage, phase1_taken_permille(h.target));
-		phase1_on_hit_landed(h.attacker, h.target, h.move, true, heavy_or_charge);
+		phase1_on_hit_landed(h.attacker, h.target, h.move, true, heavy_or_charge, t);
 
 		int detail = HIT_NORMAL;
 		if (is_down(h.target)) {

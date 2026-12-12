@@ -63,8 +63,8 @@ export const DEFAULT_KEYBINDS: KeybindMap = {
   tonic: 'KeyH',
   dodge: 'ShiftLeft',
   interact: 'KeyF',
+  reviveStranger: 'KeyV',
   bag: 'Tab',
-  fog: 'KeyV',
   camera: 'KeyC',
   map: 'KeyM',
   mute: 'KeyN',
@@ -84,8 +84,8 @@ export const KEYBIND_LABELS: Array<{ key: keyof KeybindMap; label: string }> = [
   { key: 'tonic', label: 'Quick Tonic (also 1–4 Belt)' },
   { key: 'dodge', label: 'Dodge / Dash' },
   { key: 'interact', label: 'Interact / Loot / Rift' },
+  { key: 'reviveStranger', label: 'Revive a stranger (hold)' },
   { key: 'bag', label: 'Toggle Gear & Pack' },
-  { key: 'fog', label: 'Toggle Fog of War' },
   { key: 'camera', label: 'Camera Tuner' },
   { key: 'map', label: 'Full Map / Ping' },
   { key: 'mute', label: 'Mute Audio' },
@@ -111,7 +111,6 @@ export function createDefaultSettings(): Epic11UserSettings {
     },
     graphics: {
       theme: 'chiaroscuro',
-      fogOfWar: true,
       bloom: true,
       shadows: 'high',
       cameraPreset: 'tactical',
@@ -133,7 +132,16 @@ function migrateKeybinds(merged: KeybindMap, saved: Partial<KeybindMap> | undefi
   if (saved && saved.map === undefined && merged.mute === merged.map) {
     merged.mute = DEFAULT_KEYBINDS.mute;
   }
+  // The fog-of-war toggle on V is gone (Pablo, 2026-12-12; SPEC-0003 Q10): a saved set drops it, and V is free.
+  delete (merged as KeybindMap & { fog?: string }).fog;
   return merged;
+}
+
+/** The retired fog-of-war switch (SPEC-0003 Q10) leaves saved graphics settings. */
+function withoutRetiredGraphics(g: UserSettings['graphics']): UserSettings['graphics'] {
+  const out = { ...g } as UserSettings['graphics'] & { fogOfWar?: boolean };
+  delete out.fogOfWar;
+  return out;
 }
 
 export function mergeSettings(
@@ -150,7 +158,7 @@ export function mergeSettings(
         : base.controlScheme,
     keybinds: migrateKeybinds({ ...base.keybinds, ...(patch.keybinds ?? {}) }, patch.keybinds),
     audio: { ...base.audio, ...(patch.audio ?? {}) },
-    graphics: { ...base.graphics, ...(patch.graphics ?? {}) },
+    graphics: withoutRetiredGraphics({ ...base.graphics, ...(patch.graphics ?? {}) }),
     accessibility: { ...base.accessibility, ...(patch.accessibility ?? {}) },
     onboardingDismissed,
   };

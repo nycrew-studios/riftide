@@ -10,6 +10,7 @@ import type {
   MapSource,
 } from './mapTypes';
 import { resolveZoneMeta } from './mapZones';
+import { compileReliquary, type ArenaReliquary } from './mapReliquary';
 
 export interface ArenaWallJson {
   points: [[number, number], [number, number]];
@@ -55,6 +56,7 @@ export interface ArenaJson {
   player_start: { x: number; z: number; yaw_deg: number };
   spawns: ArenaSpawnJson[];
   raid: {
+    objectives?: ArenaReliquary;
     preset: string;
     squad_starts: Array<Array<{ x: number; z: number; yaw_deg: number }>>;
     seams: Array<{ x: number; z: number; yaw_deg: number; notes: string }>;
@@ -525,6 +527,7 @@ export function compileMap(source: MapSource): {
     spawns: arenaSpawns,
     raid: {
       preset: source.raidPreset,
+      objectives: compileReliquary(source),
       squad_starts: squadStarts,
       seams: source.seams.map((s) => ({
         x: round3(s.x),

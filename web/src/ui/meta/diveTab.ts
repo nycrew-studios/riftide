@@ -1,4 +1,6 @@
 import { serverClassToPlayer } from '../../meta/catalog';
+import { heroSplashUrl } from '../art';
+import './kitStage.css';
 import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import {
   MAP_DEFS,
@@ -10,7 +12,7 @@ import {
   type WornSlotName,
 } from '../../meta/types';
 import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseAuth';
-import type { PlayerClassId } from '../../sim/types';
+import type { BotRaidConfig, PlayerClassId } from '../../sim/types';
 import { OnlineAuthBar } from '../onlineAuthBar';
 import { bannerHtml, chipsHtml, diveButtonHtml, promptsHtml } from './diveChrome';
 import { ContractsTabView } from './diveContracts';
@@ -19,7 +21,7 @@ import { buildKitCheck } from './diveKit';
 import { buildMapStep } from './diveMap';
 import { buildDiveOnlinePanel } from './diveOnlinePanel';
 import { buildParty } from './diveParty';
-import { el, promptHtml, type DiveCtx, type StepView } from './diveParts';
+import { el, esc, promptHtml, type DiveCtx, type StepView } from './diveParts';
 import { buildRecap } from './diveRecap';
 
 export interface DiveTabCallbacks {
@@ -31,7 +33,7 @@ export interface DiveTabCallbacks {
   onDiscoverAuth?: (url: string) => Promise<ServerAuthInfo>;
   onAuthChanged?: () => void;
   onMapChange: (mapId: MapId) => void;
-  onLaunchClass: (cid: PlayerClassId) => void;
+  onLaunchClass: (cid: PlayerClassId, bots: BotRaidConfig) => void;
   onSwitchTab: (tab: MetaTabId) => void;
   onChangeClassStep: () => void;
   /** The flow is view state owned by `MetaHubShell`; the tab asks it to change. */
@@ -160,6 +162,10 @@ export class DiveTabView {
   setActive(on: boolean): void {
     this.shown = on;
     this.contractsView?.setActive(on && this.flow.sub === 'contracts');
+  }
+
+  selectContract(cadence: 'daily' | 'weekly', id: string): void {
+    this.contractsView?.selectContract(cadence, id);
   }
 
   /**
@@ -309,7 +315,13 @@ export class DiveTabView {
     const frame = el('div', 'hub-frame');
     frame.dataset.step = flow.step;
     frame.dataset.sub = sub ?? '';
+    const hero = ctx.snap.save.classId;
+    const stage = sub === 'kit' ? `<figure class="kit-stage">
+      <img src="${heroSplashUrl(hero)}" alt="" draggable="false">
+      <figcaption><span>Level ${ctx.snap.save.level}</span><strong>${esc(this.backend.catalog.classes[hero].label)}</strong></figcaption>
+    </figure>` : '';
     frame.innerHTML = `<header class="hub-head">${bannerHtml(intro)}${chipsHtml(flow, ctx)}</header>
+      ${stage}
       <section class="hub-list" aria-label="${flow.step}">${view.list}</section>
       <section class="hub-aux"${view.aux ? '' : ' hidden'}>${view.aux ?? ''}</section>
       <div class="hub-side"><article class="rc-ledger hub-ledger" aria-live="polite">${view.ledger}</article></div>
@@ -353,7 +365,10 @@ export class DiveTabView {
     if (snap.mode === 'online') {
       this.backend.setQueueReady(!ctx.me?.ready, `${ctx.mapDef.id}_${this.queueMode}`);
     } else {
-      this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId));
+      this.cb.onLaunchClass(serverClassToPlayer(snap.save.classId), {
+        ...snap.botConfig,
+        squadSize: this.queueMode === 'solos' ? 1 : 3,
+      });
     }
   }
 

@@ -5,6 +5,7 @@
  * display only; the sim accepts or refuses every take.
  */
 import { classifyItemEquippability } from '../../meta/rules';
+import { formatKeyCode } from '../../meta/settingsStore';
 import { RARITY_TIERS } from '../../shared/phase1Contract';
 import type { ItemSlotInfo } from '../../sim/types';
 import { createItemRow, type ItemRowInfo } from '../itemRow';
@@ -36,6 +37,7 @@ export interface CofferDeps {
   tooltip: ItemLedgerHost;
   onTake: (slot: number) => void;
   onTakeAll: () => void;
+  interactCode: string;
   onTakeFit: () => void;
   onTakeAnyway: () => void;
   onGuardCancel: () => void;
@@ -97,21 +99,29 @@ function stingEl(s: CofferSting): HTMLElement {
   return p;
 }
 
-function takeAllButton(plan: TakePlan, scanning: boolean, onTakeAll: () => void): HTMLButtonElement {
+function takeAllButton(plan: TakePlan, model: CofferModel, deps: CofferDeps): HTMLButtonElement {
+  const { scanning, slots } = model;
+  const incomplete = plan.all.length < slots.length;
   const b = el('button', 'rc-btn rc-btn--primary rc-btn--block loot-takeall');
   b.type = 'button';
   b.id = 'loot-take-all-btn';
   b.disabled = scanning || plan.all.length === 0;
   const stack = el('span', 'rc-btn__stack');
-  stack.append(el('span', undefined, scanning ? 'Searching…' : 'Take all'));
-  if (!scanning) stack.append(el('span', 'rc-btn__sub', plan.all.length ? `${fmtKg(plan.totalMassG)} · ${fmtGold(plan.totalValue)}` : 'Nothing to take'));
+  if (scanning) {
+    stack.append(el('span', undefined, 'Searching…'));
+  } else if (plan.all.length === 0) {
+    stack.append(el('span', undefined, 'Search incomplete'), el('span', 'rc-btn__sub', 'Close and reopen to continue'));
+  } else {
+    stack.append(el('span', undefined, incomplete ? 'Take revealed items' : 'Take all'));
+    stack.append(el('span', 'rc-btn__sub', `${fmtKg(plan.totalMassG)} · ${fmtGold(plan.totalValue)}`));
+  }
   b.append(stack);
-  if (!scanning) {
-    const key = el('span', 'rc-key loot-takeall__key', 'F');
+  if (!b.disabled) {
+    const key = el('span', 'rc-key loot-takeall__key', formatKeyCode(deps.interactCode));
     key.setAttribute('aria-hidden', 'true');
     b.append(key);
   }
-  b.addEventListener('click', onTakeAll);
+  b.addEventListener('click', deps.onTakeAll);
   return b;
 }
 
@@ -169,6 +179,6 @@ export function buildCofferPanel(m: CofferModel, deps: CofferDeps): HTMLElement 
   if (deps.guardOpen && plan.overLimit) {
     root.append(buildGuard(plan, ctx.inv?.weightLimitGrams ?? 30000, { takeFit: deps.onTakeFit, takeAnyway: deps.onTakeAnyway, cancel: deps.onGuardCancel }));
   }
-  if (!(m.slots.length === 0 && !m.scanning)) root.append(takeAllButton(plan, m.scanning, deps.onTakeAll));
+  if (m.slots.length || m.scanning) root.append(takeAllButton(plan, m, deps));
   return root;
 }

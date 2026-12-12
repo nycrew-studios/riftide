@@ -9,6 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
+import { isRaidEnd, readRaidReturns, recoveredAfterDisconnect, withRaidReturns } from '../src/meta/onlineReturns';
+import type { RaidSettlementInput } from '../src/meta/types';
+import { openedByHero, raidValues, returnLabel } from '../src/ui/raidValues';
+import type { HeroInventoryInfo } from '../src/sim/types';
 import {
   DURABILITY_RULES,
   resolveSharedItemExtractedFlag,
@@ -123,6 +127,163 @@ async function stopProc(proc: ChildProcess | null): Promise<void> {
   });
 }
 
+describe('#76: local settlement separates pack value from worn gear and extraction flags', () => {
+  const catalog = loadCatalog();
+  it('shows only the pack in the HUD and counts found items in both locations', () => {
+    const inventory = {
+      bag: [{ value: 15, count: 2, foundInRaid: true }, { value: 50, count: 1, foundInRaid: false }],
+      wornItems: { body: { value: 500, count: 1 }, weapon: { value: 100, count: 1, foundInRaid: true } },
+    } as unknown as HeroInventoryInfo;
+    expect(raidValues(inventory)).toEqual({ pack: 80, equipped: 600, found: 130 });
+    expect(raidValues({ ...inventory, bag: [] }).pack).toBe(0);
+  });
+  it('uses the item flags, market rule and remaining lives for the item label', () => {
+    const def = catalog.items.get('arming_sword')!;
+    const item = { id: def.id, count: 1, fir: true, extracted: false };
+    expect(returnLabel(item, def)).toBe('Kept');
+    const fresh = { ...item, extracted: true };
+    expect(returnLabel(fresh, { ...def, marketable: true })).toBe('Extracted · Market item');
+    expect(returnLabel(fresh, { ...def, marketable: false })).toBe('Extracted · No resale');
+    expect(returnLabel({ ...fresh, livesRemaining: 0 }, def)).toBe('Extracted · No resale');
+  });
+  const settle = (bagAfter: RaidSettlementInput['bagAfter'], haulValue: number, outcome: RaidSettlementInput['outcome'] = 'extracted') =>
+    new LocalMetaBackend(catalog, createMemoryStorage()).settleRaid({
+      mapId: 'citadel_grounds', classId: 'player', elapsedSec: 240, outcome, bagAfter,
+      kills: 0, playerKills: 0, damageDealt: 0, seamsTorn: 0, haulValue,
+      wornAfter: { body: { id: 'wardens_brigandine', count: 1, origin: 'vault', fir: true } },
+    });
+  it('SPEC-0021 AC-26: counts personal rift openings without shared or unassigned exits', () => {
+    const events = [{ actor: 1 }, { actor: 0 }, { actor: 1 }, { actor: -1 }];
+    expect([0, 1, 2, -1].map(hero => events.filter(ev => openedByHero(ev, hero)).length)).toEqual([1, 2, 0, 0]);
+  });
+  it('SPEC-0021 AC-27: distinguishes terminal markers from login summaries and foreign results', () => {
+    const summary = { raid_id: 3, outcome: 'died', items: [], home: [] };
+    expect(recoveredAfterDisconnect(summary, false)).toBe(true);
+    expect(recoveredAfterDisconnect(summary, true)).toBe(false);
+    expect(recoveredAfterDisconnect({ ...summary, actor: 1 }, false)).toBe(false);
+    expect(isRaidEnd({ crashed: 1 })).toBe(true);
+    expect(isRaidEnd({ ticks: 840, recording: '' })).toBe(true);
+    expect(isRaidEnd({ outcome: 'died', home: [], ticks: 840, recording: '' })).toBe(false);
+    expect(isRaidEnd({ actor: 2, crashed: 1 })).toBe(false);
+  });
+  it.each(['extracted', 'fallen'] as const)('SPEC-0021 AC-27: online %s never settles against the offline Vault', outcome => {
+    const storage = createMemoryStorage();
+    const local = new LocalMetaBackend(catalog, storage);
+    const hybrid = new HybridMetaBackend(local);
+    const input: RaidSettlementInput = {
+      mapId: 'sunken_vault', classId: 'player', elapsedSec: 180, outcome,
+      kills: 3, playerKills: 0, damageDealt: 325, seamsTorn: 1, haulValue: 120,
+      bagAfter: [{ id: 'silver_chalice', count: 1, fir: true }], wornAfter: {},
+    };
+    hybrid.settleRaid({ ...input, outcome: 'extracted' }, false);
+    const key = 'riftide_meta_save_v1';
+    const saved = storage.getItem(key);
+    expect(saved).toBeTruthy();
+    const offline = structuredClone(local.getSnapshot().save);
+    // This is still an online raid after a disconnected final frame.
+    const pending = hybrid.settleRaid(input, true);
+    expect(pending).toMatchObject({ serverResult: 'pending', contractUpdates: [], keptItems: [] });
+    const result = {
+      actor: 3, outcome: outcome === 'fallen' ? 'died' : 'extracted',
+      home: [{ item: 'marrow_shard', slot: 9 }],
+      xp: { gained: 17, total: 37, level_before: 1, level: 1 },
+    };
+    expect(withRaidReturns(pending, readRaidReturns(result, 4, catalog))).toBe(pending);
+    for (const xp of [undefined, { ...result.xp, gained: -1 }, { ...result.xp, total: 1 }, { ...result.xp, level: 999 }]) {
+      expect(withRaidReturns(pending, readRaidReturns({ ...result, xp }, 3, catalog)).serverResult).toBe('unconfirmed');
+    }
+    const items = readRaidReturns(result, 3, catalog);
+    const received = withRaidReturns(pending, items);
+    expect(received).toMatchObject({ serverResult: 'confirmed', xpEarned: 17, xpBefore: 20, xpAfter: 37 });
+    expect([...received.safePocketItems, ...received.keptItems].map(it => it.id)).toEqual(['marrow_shard']);
+    expect(withRaidReturns(received, items)).toEqual(received);
+    expect(local.getSnapshot().save).toEqual(offline);
+    expect(storage.getItem(key)).toBe(saved);
+    expect(new LocalMetaBackend(catalog, storage).getSnapshot().save.stash).toEqual(offline.stash);
+  });
+  it('keeps a brought kit without adding it to an empty pack', () => {
+    const report = settle([], 500);
+    expect(report.goldValueKept).toBe(0);
+    expect(report.keptItems.find(i => i.id === 'wardens_brigandine')).toMatchObject({ extracted: false });
+  });
+  it('uses the same live lobby returns before and after a stale snapshot without paying twice', () => {
+    const result = { actor: 3, outcome: 'extracted', home: [
+      { slot: 0, item: 'arming_sword', found_in_raid: false, lives_remaining: 2, max_lives: 3, uid: 31 },
+      { slot: 9, item: 'marrow_shard', found_in_raid: true, extracted: true, count: 2 },
+      { slot: 12, item: 'silver_chalice', found_in_raid: true },
+    ] };
+    const early = readRaidReturns(result, 3, catalog);
+    const snapshot = settle([], 500);
+    const late = readRaidReturns(result, 3, catalog);
+    const report = withRaidReturns(snapshot, early);
+    expect(report).toEqual(withRaidReturns(snapshot, late));
+    expect(withRaidReturns(report, late)).toEqual(report);
+    expect(report.xpAfter).toBe(snapshot.xpAfter);
+    expect(snapshot.goldValueKept).toBe(0);
+    const pack = catalog.items.get('marrow_shard')!.value * 2 + catalog.items.get('silver_chalice')!.value;
+    expect(report.itemValues).toEqual({ pack, found: pack, equipped: catalog.items.get('arming_sword')!.value });
+    expect(report.goldValueKept).toBe(pack);
+    expect(report.keptItems).toMatchObject([
+      { id: 'arming_sword', extracted: false, dur: [2, 3], uid: 31 },
+      { id: 'marrow_shard', count: 2, extracted: true },
+      { id: 'silver_chalice', extracted: false },
+    ]);
+    expect(returnLabel(report.keptItems[2], catalog.items.get('silver_chalice'))).toBe('Kept');
+  });
+  it('replaces a stale pack with an empty result and rejects partial or unrelated reports', () => {
+    const snapshot = settle([null, { id: 'silver_chalice', count: 1 }], 500);
+    const result = { actor: 0, outcome: 'extracted', home: [] };
+    const empty = readRaidReturns(result, 0, catalog);
+    expect(withRaidReturns(snapshot, empty)).toMatchObject({ keptItems: [], goldValueKept: 0 });
+    const entry = { item: 'silver_chalice', slot: 10 };
+    for (const home of [[entry, entry], [entry, { item: 'silver_chalice', where: 'stash:0' }], [{ ...entry, slot: -1 }]]) {
+      expect(withRaidReturns(snapshot, readRaidReturns({ ...result, home }, 0, catalog))).toBe(snapshot);
+    }
+    expect(readRaidReturns(result, 1, catalog)).toBeNull();
+    expect(readRaidReturns({ ...result, actor: undefined }, 0, catalog)).toBeNull();
+  });
+  it.each(['died', 'timed_out'])('keeps the Safe Pocket after spectating a %s result', outcome => {
+    const items = readRaidReturns({ actor: 1, outcome, home: [
+      { slot: 9, item: 'marrow_shard', found_in_raid: true },
+    ] }, 1, catalog);
+    const fallen = settle([], 0, 'fallen');
+    const report = withRaidReturns(fallen, items);
+    expect(report.safePocketItems).toMatchObject([{ id: 'marrow_shard', extracted: false }]);
+    expect(report.goldValueKept).toBe(catalog.items.get('marrow_shard')!.value);
+    expect(report.lostItems).toEqual(fallen.lostItems);
+    const survived = settle([], 0);
+    expect(withRaidReturns(survived, items)).toBe(survived);
+  });
+  it('counts fresh loot and preserves its extraction flag', () => {
+    const report = settle([{ id: 'silver_chalice', count: 1, fir: true, origin: 'raid' }], 620);
+    expect(report.goldValueKept).toBe(catalog.items.get('silver_chalice')!.value);
+    expect(report.keptItems.find(i => i.id === 'silver_chalice')).toMatchObject({ fir: true, extracted: true });
+  });
+  it.each(['extracted', 'fallen'] as const)('does not restore an unequipped item after %s', outcome => {
+    const backend = new LocalMetaBackend(catalog, createMemoryStorage());
+    const item = { id: 'arming_sword', count: 1 };
+    const raid = {
+      mapId: 'citadel_grounds', classId: 'player' as const, elapsedSec: 240, kills: 0, playerKills: 0,
+      damageDealt: 0, seamsTorn: 0, haulValue: 0,
+    };
+    backend.settleRaid({ ...raid, outcome: 'extracted', wornAfter: { weapon: item }, bagAfter: [] });
+    expect(backend.getSnapshot().save.worn.weapon?.id).toBe(item.id);
+    const report = backend.settleRaid({ ...raid, outcome, wornAfter: { weapon: null }, bagAfter: [null, item] });
+    expect(backend.getSnapshot().save.worn.weapon).toBeNull();
+    expect([...report.keptItems, ...report.lostItems].filter(i => i.id === item.id)).toHaveLength(1);
+  });
+  it('counts only protected loot after death and clears both flags', () => {
+    const report = settle([{ id: 'marrow_shard', count: 1, extracted: true, fir: true }, { id: 'silver_chalice', count: 1 }], 680, 'fallen');
+    expect(report.goldValueKept).toBe(catalog.items.get('marrow_shard')!.value);
+    expect(report.safePocketItems).toMatchObject([{ id: 'marrow_shard', extracted: false, fir: false }]);
+    expect(report.lostItems.some(i => i.id === 'silver_chalice')).toBe(true);
+  });
+  it('counts recovered Vault gear in the pack without restoring its extraction flag', () => {
+    const report = settle([null, { id: 'arming_sword', count: 1, origin: 'vault', fir: true, dur: [2, 3] }], 600);
+    expect(report.goldValueKept).toBe(catalog.items.get('arming_sword')!.value);
+    expect(report.keptItems.find(i => i.id === 'arming_sword')).toMatchObject({ extracted: false, fir: false, dur: [2, 3] });
+  });
+});
 describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Online Parity', () => {
   it('validates canonical 000002 Supabase schema, UUID Safe Pocket constraint, strict RLS lockdown & SECURITY DEFINER RPCs', () => {
     const sql = fs.readFileSync(MIGRATION_000002, 'utf8');
@@ -231,6 +392,37 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
     } finally {
       await closeServer(srv);
     }
+  });
+
+  it.each([0, 2])('SPEC-0021 AC-26: a failed Scout claim leaves %i potions in the Vault and survives a retry', (count) => {
+    const catalog = loadCatalog();
+    const storage = createMemoryStorage();
+    const reload = () => new LocalMetaBackend(catalog, storage);
+    const { save } = reload().getSnapshot();
+    const key = 'riftide_meta_save_v1';
+    save.scoutDispatch = { active: true, durationHours: 8, completesAtMs: 1 };
+    save.stash = save.stash.map((_, i) => ({ id: 'pot_helm', count: 1, uid: 10000 + i }));
+    // Three potions fit in a new or existing stack. The two flares cannot fit yet.
+    save.stash[0] = count ? { id: 'healing_potion', count, extracted: false, uid: 10000 } : null;
+    storage.setItem(key, JSON.stringify({ save, nextUid: 20000 }));
+    const backend = reload();
+    expect(backend.claimScoutMission().ok).toBe(false);
+    expect(backend.getSnapshot().save.stash).toEqual(save.stash);
+    expect(backend.getSnapshot().save.scoutDispatch).toEqual(save.scoutDispatch);
+
+    // An unrelated save must not persist a partial reward or consume its item IDs.
+    expect(backend.moveSlot('stash:1', 'bag:1').ok).toBe(true);
+    expect(JSON.parse(storage.getItem(key)!).nextUid).toBe(20000);
+    const retry = reload();
+    expect(retry.getSnapshot().save.stash[0]).toEqual(save.stash[0]);
+    expect(retry.claimScoutMission().ok).toBe(true);
+    const settled = reload();
+    const result = settled.getSnapshot().save;
+    expect(result.scoutDispatch?.active).toBe(false);
+    expect(result.stash[0]).toMatchObject({ id: 'healing_potion', count: count + 3, extracted: false });
+    expect(result.stash[1]).toMatchObject({ id: 'vision_flare', count: 2, extracted: false });
+    expect(settled.claimScoutMission().ok).toBe(false);
+    expect(settled.getSnapshot().save.stash).toEqual(result.stash);
   });
 
   it('enforces Death-Only Durability Lives, Gold Shatter, Extracted tagging, Lv-1 Merchants & free Charter Kit', () => {
@@ -566,4 +758,86 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
     },
     35_000
   );
+});
+
+describe('SPEC-0021 AC-28: online goals use the lobby save', () => {
+  const catalog = loadCatalog();
+
+  function connected(local: LocalMetaBackend, saveJson: OnlineLobbyState['saveJson']) {
+    const state: OnlineLobbyState = {
+      status: 'connected', serverUrl: '', you: 'kael', squad: [], fill: false, invites: [], online: [], friends: [],
+      friendRequestsIn: [], friendRequestsOut: [], queueSquads: 0, queueSecondsLeft: 0, lastError: '', lastResultSummary: '',
+      saveRev: 1, saveJson, skillsJson: null, marketJson: null, raidPort: 0, raidTicket: '', raidFloor: '', rejoining: false,
+    };
+    const ops: unknown[] = [];
+    const backend = new HybridMetaBackend(local, {
+      getState: () => state,
+      sendAccountOp(op: string, args: unknown) { ops.push({ op, args }); return true; },
+    } as unknown as OnlineClient);
+    return { backend, state, ops };
+  }
+
+  it('keeps server slots and separates paid, pending and locked goals after a save refresh', () => {
+    const contracts = {
+      day: 1234, rerolled: 1233,
+      daily: [{ i: 8, n: 1, paid: false }, { i: 5, n: 2, paid: true }, { i: 0, n: 6, paid: false }],
+      weekly: [{ i: 2, n: 3, paid: false }],
+      tasks: { garran_flint: { step: 1, n: 4 }, seren_vey: { step: 4, n: 0 } },
+    };
+    const { backend, state, ops } = connected(new LocalMetaBackend(catalog, createMemoryStorage()), { contracts });
+    const snap = backend.getSnapshot();
+    expect(snap.contracts.map(c => [c.def.id, c.slot, c.progress, c.completed, c.claimed])).toEqual([
+      ['extract_2', 0, 1, false, false], ['seams_2', 1, 2, true, true],
+      ['grunts_6', 2, 6, true, false], ['players_5', 0, 3, false, false],
+    ]);
+    expect(snap.tasks.garran_flint.map(t => [t.progress, t.unlocked, t.accepted, t.completed, t.claimed])).toEqual([
+      [10, true, true, true, true], [4, true, true, true, false],
+      [0, false, false, false, false], [0, false, false, false, false],
+    ]);
+    expect(snap.tasks.seren_vey.every(task => task.claimed)).toBe(true);
+    expect(snap.tasks.hob_tallow).toBeUndefined();
+    expect(snap.rerollUsedToday).toBe(false);
+    expect(backend.rerollDailyContract(snap.contracts[0].slot).ok).toBe(true);
+    expect(ops).toEqual([{ op: 'reroll', args: { slot: 0 } }]);
+    backend.onOnlineLobbyUpdate({ ...state, saveRev: 2, saveJson: { contracts: {
+      ...contracts, rerolled: 1234, tasks: { garran_flint: { step: 2, n: 1 } },
+    } } });
+    const refreshed = backend.getSnapshot();
+    expect(refreshed.rerollUsedToday).toBe(true);
+    expect(refreshed.tasks.garran_flint[1].claimed).toBe(true);
+    expect(refreshed.tasks.garran_flint[2]).toMatchObject({ progress: 1, accepted: true, completed: false });
+  });
+
+  it('keeps offline rewards intact while online data is absent or malformed', () => {
+    const storage = createMemoryStorage();
+    const local = new LocalMetaBackend(catalog, storage);
+    expect(local.rerollDailyContract(0).ok).toBe(true);
+    local.settleRaid({
+      outcome: 'extracted', classId: 'player', mapId: 'sunken_vault', elapsedSec: 240, kills: 20, playerKills: 1,
+      monsterKillsByKind: { grunt: 10, grunt_elite: 2, wretch: 4, lamplighter: 2, remnant_bulwark: 1 },
+      seamsTorn: 2, damageDealt: 100, bagAfter: [{ id: 'marrow_shard', count: 1, fir: true }], wornAfter: {}, haulValue: 60,
+    });
+    const id = local.getSnapshot().contracts.find(c => c.completed && c.def.cadence === 'daily')!.def.id;
+    const before = storage.getItem('riftide_meta_save_v1');
+    const { backend, state, ops } = connected(local, null);
+    expect(backend.getSnapshot()).toMatchObject({ contracts: [], rerollUsedToday: false });
+    expect(backend.getSnapshot().tasks).toEqual({});
+    backend.onOnlineLobbyUpdate({ ...state, status: 'reconnecting_raid', saveJson: { contracts: {
+      daily: [null, { i: 999, n: 1, paid: true }, { i: 0, n: 1, paid: false }],
+      weekly: [{ i: 0, n: -1, paid: false }], tasks: { garran_flint: { step: 99, n: 1 } },
+    } } });
+    const snap = backend.getSnapshot();
+    expect(snap.tasks).toEqual({});
+    expect(snap.contracts.map(c => [c.def.id, c.slot])).toEqual([['grunts_6', 2]]);
+    expect(backend.acceptContract(id).ok).toBe(false);
+    expect(backend.claimContract(id).ok).toBe(false);
+    expect(backend.acceptVendorTask('garran_1').ok).toBe(false);
+    expect(backend.claimVendorTask('garran_1').ok).toBe(false);
+    expect(ops).toEqual([]);
+    expect(storage.getItem('riftide_meta_save_v1')).toBe(before);
+    backend.onOnlineLobbyUpdate({ ...state, status: 'disconnected' });
+    expect(backend.getSnapshot().rerollUsedToday).toBe(true);
+    expect(backend.claimContract(id).ok).toBe(true);
+    expect(backend.claimVendorTask('garran_1').ok).toBe(true);
+  });
 });

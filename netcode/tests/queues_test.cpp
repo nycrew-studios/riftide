@@ -137,6 +137,31 @@ TEST(QueuesLobby, SolosRejectsTwoPlayerSquad) {
 	EXPECT_TRUE(rig.starter.started.empty());
 }
 
+TEST(QueuesLobby, PromotionCannotCarryFrontierReadinessIntoARestrictedMap) {
+	Rig rig;
+	Client &a = rig.login("ann");
+	Client &b = rig.login("bob");
+	Client &c = rig.login("cam");
+	rig.saves.unverified = "cam";
+	b.send(ready(false, false, "obsidian_citadel_trios"));
+	rig.run_ms(kSettleMs);
+	rig.squad(a, {&b, &c});
+	a.send(ready(true, false, "rupture_valley_trios"));
+	b.send(ready(true));
+	c.send(ready(true));
+	rig.run_ms(kSettleMs);
+	ASSERT_NE(c.last(MessageId::kLobby), nullptr);
+	ASSERT_EQ(c.last(MessageId::kLobby)->view.squad.size(), 3u);
+	ASSERT_TRUE(c.last(MessageId::kLobby)->view.squad.back().ready);
+	a.send(message(MessageId::kLeave));
+	rig.run_ms(kSettleMs);
+	const auto &view = c.last(MessageId::kLobby)->view;
+	ASSERT_EQ(view.preset, "obsidian_citadel_trios");
+	ASSERT_EQ(view.squad.size(), 2u);
+	EXPECT_FALSE(view.squad[0].ready);
+	EXPECT_FALSE(view.squad[1].ready);
+}
+
 TEST(QueuesLobby, TriosQueueSupports4To5SquadsWithFillAndOpenGearEntry) {
 	Rig rig;
 	// Trio 1 built via fill_squad from mixed T1 + T5 gear

@@ -4,8 +4,15 @@
 // a stand-in HUD. Nothing here runs the sim.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drinkCommitFrame } from '../src/feedback/drinkFeedback';
+import { FloatTextPool } from '../src/feedback/floatText';
+import { OrthographicCamera } from 'three';
+import { crowded, damageOffset, shortCallsign } from '../src/ui/raidLabels';
+import { CacheCues, cachePrompt } from '../src/feedback/reliquary';
+import type { ReliquaryInfo } from '../src/sim/types';
 import { CMD, EV, SEAM_STATE, type ActorSnapshot, type PlayerRosterEntry, type RaidStatusInfo, type SeamInfo, type SimEvent } from '../src/sim/types';
 import { ActionBarView } from '../src/ui/hud/actionBar';
+import { GiveUpHold } from '../src/ui/hud/giveUpHold';
+import { helpShortcutAvailable, SquadPingSender } from '../src/ui/squadSignals';
 import {
   ActionTracker,
   deriveActions,
@@ -20,12 +27,12 @@ import {
   stackBars,
   type ActionInputs,
 } from '../src/ui/hud/actionModel';
-import { HudFeed, derivePrompt } from '../src/ui/hud/feed';
+import { HudFeed, derivePrompt, promptSeam, seamPrompt } from '../src/ui/hud/feed';
 import { RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
 import { DROP_DETAIL } from '../src/sim/refusalCodes';
 import { REFUSAL_FADE_MS, REFUSAL_MS, RefusalToasts } from '../src/ui/hud/refusalToast';
 
-const TUNING = { reviveTicks: 300, seamChannelTicks: 300 };
+const TUNING = { reviveTicks: 300, seamChannelTicks: 300, seamReachM: 2.5 };
 const ACTIVE_START = 31; // the drink's commit frame is 30
 
 function hero(over: Partial<ActorSnapshot> = {}): ActorSnapshot {
@@ -52,6 +59,88 @@ function inputs(over: Partial<ActionInputs> = {}): ActionInputs {
 }
 
 const chestSearch = (over: object = {}) => ({ place: 'Vault chest', scanning: true, progress: 0.5, revealed: 1, total: 4, allRevealed: false, ...over });
+
+describe('SPEC-0021 AC-47 · Give up requires a fresh press while downed', () => {
+  const down = raid({ heroDowned: true, giveUpHoldTicks: 3 });
+
+  it('ignores an earlier hold and restarts the full timer after an interrupted attempt', () => {
+    const hold = new GiveUpHold();
+    hold.press('interact', false);
+    for (let i = 0; i < down.giveUpHoldTicks; i++) expect(hold.tick(down)).toBe(false);
+    expect(hold.progress).toBe(0);
+    hold.release('interact');
+    hold.press('interact', true);
+    expect(hold.tick(down)).toBe(false);
+    expect(hold.progress).toBeCloseTo(1 / 3);
+    hold.release('interact');
+    expect(hold.progress).toBe(0);
+    hold.press('interact', true);
+    expect([hold.tick(down), hold.tick(down), hold.tick(down)]).toEqual([false, false, true]);
+    expect(hold.tick(down)).toBe(false);
+    expect(hold.progress).toBe(0);
+  });
+
+  it('cancels on recovery and keeps the dedicated button independent from Interact release', () => {
+    const hold = new GiveUpHold();
+    hold.press('button', true);
+    hold.tick(down);
+    expect(hold.tick(raid())).toBe(false);
+    expect(hold.progress).toBe(0);
+    expect(hold.tick(down)).toBe(false);
+    expect(hold.progress).toBe(0);
+    hold.press('button', true);
+    expect(hold.tick(down)).toBe(false);
+    hold.release('interact');
+    expect(hold.tick(down)).toBe(false);
+    expect(hold.tick(down)).toBe(true);
+  });
+});
+
+describe('SPEC-0019 AC-3, AC-6 and AC-8 · Bell Cache presentation', () => {
+  const cache: ReliquaryInfo = {
+    chest: 9, place: 0, x: 0, z: 0, bossDefeated: 1, hasKey: 1, done: 0, channeller: 1,
+    progressTicks: 300, durationTicks: 900, pauseTicks: 0, markerTicks: 300, tollTick: 100, reach: 2,
+  };
+
+  it('shows both missing requirements and honors the simulation reach', () => {
+    const idle = { ...cache, channeller: -1, hasKey: 0, bossDefeated: 0 };
+    expect(cachePrompt(idle, 1, 0, 0)).toMatch(/Bellwarden.*sigil/);
+    expect(cachePrompt({ ...idle, reach: 1 }, 1, 1.2, 0)).toContain('Move closer');
+    expect(cachePrompt({ ...cache, channeller: -1 }, 1, 0, 0)).toContain('Resume');
+  });
+
+  it('SPEC-0021 AC-41 shows the touch or remapped control when the cache is ready', () => {
+    const ready = { ...cache, channeller: -1 };
+    expect(cachePrompt(ready, 1, 0, 0, 'USE')).toBe('[USE] Resume unlocking Bell Cache');
+    expect(cachePrompt({ ...ready, progressTicks: 0 }, 1, 0, 0, 'G')).toBe('[G] Unlock Bell Cache');
+    expect(cachePrompt(cache, 1, 0, 0, 'USE')).toBeNull();
+  });
+
+  it('shows active time to the carrier, even when paused, and clears the bar on completion', () => {
+    const bars = (r: ReliquaryInfo) => deriveActions(inputs({ reliquary: r }));
+    expect(bars(cache)[0]).toMatchObject({ id: 'reliquary', fill: 1 / 3, time: '10 s', label: 'Unlocking' });
+    expect(bars({ ...cache, pauseTicks: 30 })[0]).toMatchObject({ paused: true, time: '10 s', label: 'Paused' });
+    expect(bars({ ...cache, channeller: 2 })).toEqual([]);
+    expect(bars({ ...cache, done: 1 })).toEqual([]);
+  });
+
+  it('rings once per visible toll and suppresses stale audio on reconnect', () => {
+    const cues = new CacheCues();
+    const audio = { playCacheBell: vi.fn(), play: vi.fn() };
+    const banner = vi.fn();
+    const frame = (r: ReliquaryInfo) => cues.update(r, 2, audio, banner);
+    frame({ ...cache, tollTick: 0, markerTicks: 0 });
+    frame(cache);
+    frame(cache);
+    const opened = { ...cache, done: 1, tollTick: 999 };
+    frame(opened);
+    cues.reset();
+    frame(opened);
+    expect(audio.playCacheBell.mock.calls).toEqual([[false], [true]]);
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(banner).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('SPEC-0017 AC-1: the action model returns one bar per running source', () => {
   it('drink: fill = drinkProgress, "Drinking · Healing Potion", seconds left to the commit', () => {
@@ -107,7 +196,7 @@ describe('SPEC-0017 AC-1: the action model returns one bar per running source', 
   it('extracting: only the seam whose channeler is the hero; squad count from roster positions', () => {
     const seam = { index: 0, state: SEAM_STATE.CHANNELING, channelProgress: 0.6, channeler: 1, twoStage: true, extractRadiusM: 3, x: 0, z: 0, openTicksLeft: 0 } as SeamInfo;
     const [b] = deriveActions(inputs({ seams: [seam] }));
-    expect(b).toMatchObject({ id: 'extract', fill: 0.6, time: '2 s', hint: 'Stepping out resets it' });
+    expect(b).toMatchObject({ id: 'extract', fill: 0.6, time: '2 s', hint: 'Moving or a hit cancels it' });
     expect(barTitle(b)).toBe('Extracting · squad 2/3 in the circle'); // the hero and Sera inside, Odile 40 m away
     expect(deriveActions(inputs({ seams: [{ ...seam, channeler: 7 }] }))).toEqual([]);
     expect(squadInCircle(seam, hero(), ROSTER, 1, 1)).toEqual({ inside: 2, total: 3 });
@@ -115,10 +204,43 @@ describe('SPEC-0017 AC-1: the action model returns one bar per running source', 
     expect(barTitle(plain)).toBe('Tearing the rift · stay still');
   });
 
-  it('reads the channel lengths from the poses bundle and throws on a missing key', () => {
-    const bundle = JSON.stringify({ balance: JSON.stringify({ raid: { 'down.revive_ticks': 300, 'seam.channel_ticks': 300 } }) });
+  it('reads channel lengths and rift reach from the poses bundle and rejects missing tuning', () => {
+    const balance = JSON.stringify({ raid: { 'down.revive_ticks': 300, 'seam.channel_ticks': 300 } });
+    const bundle = JSON.stringify({ balance, raid: JSON.stringify({ seam: { reach_m: 2.5 } }) });
     expect(parseActionTuning(bundle)).toEqual(TUNING);
+    expect(parseActionTuning(JSON.stringify({ balance, raid: { seam: { reach_m: 1.75 } } })).seamReachM).toBe(1.75);
+    expect(() => parseActionTuning(JSON.stringify({ balance, raid: { seam: {} } }))).toThrow(/raid\.seam\.reach_m/);
     expect(() => parseActionTuning(JSON.stringify({ balance: { raid: { 'down.revive_ticks': 300 } } }))).toThrow(/seam\.channel_ticks/);
+  });
+});
+
+describe('SPEC-0021 AC-16 · rift interaction', () => {
+  const open = { index: 0, x: 2.5, z: 0, state: SEAM_STATE.OPEN, twoStage: true, extractRadiusM: 3, channeler: -1 } as SeamInfo;
+
+  it('uses the configured interaction reach, including its edge, rather than the larger group circle', () => {
+    expect(promptSeam(hero(), [open], TUNING.seamReachM)).toBe(open);
+    expect(promptSeam(hero(), [open], 2.49)).toBeNull();
+    const outside = { ...open, x: 2.51 };
+    expect(promptSeam(hero(), [outside], TUNING.seamReachM)).toBeNull();
+    expect(derivePrompt(null, raid(), [outside], ROSTER, 1)).toBeNull();
+    expect(derivePrompt('[F] Loot Floor Pile', raid(), [outside], ROSTER, 1)).toBe('[F] Loot Floor Pile');
+    const charging = { ...outside, state: SEAM_STATE.CHARGING, chargeTicksLeft: 600, chargeTicksTotal: 3600 };
+    expect(deriveActions(inputs({ seams: [charging] }))).toEqual([]);
+    expect(deriveActions(inputs({ seams: [charging], tuning: { ...TUNING, seamReachM: 2.6 } }))[0].id).toBe('charge');
+  });
+
+  it('uses one tap to activate or extract, including when a hold would give up', () => {
+    const down = raid({ heroDowned: true, tick: 7200, firstTearTick: 7200 });
+    const dormant = { ...open, state: SEAM_STATE.DORMANT };
+    expect(seamPrompt(dormant, { ...down, tick: 7199 }, 'K')).toBe('Rift locked');
+    expect(seamPrompt(dormant, down, 'K')).toBe('[TAP K] Activate rift');
+    expect(seamPrompt(open, down, 'K')).toBe('[TAP K] Extract');
+    expect(seamPrompt(open, down, 'USE')).toBe('[TAP USE] Extract');
+    expect(seamPrompt({ ...open, twoStage: false }, down, 'USE')).toBe('STEP INSIDE THE RIFT');
+    expect(seamPrompt(null, down, 'USE')).toBeNull();
+    for (const state of [SEAM_STATE.CHARGING, SEAM_STATE.CHANNELING, SEAM_STATE.SHUT]) {
+      expect(seamPrompt({ ...open, state }, down, 'K')).toBeNull();
+    }
   });
 });
 
@@ -284,7 +406,8 @@ describe('SPEC-0017 AC-9: the interact prompt keeps only the verb', () => {
     expect(revive).not.toMatch(PROGRESS);
     const tear = derivePrompt(null, raid(), [channel], players, 1);
     expect(tear === null || !PROGRESS.test(tear)).toBe(true);
-    const open = derivePrompt(null, raid(), [{ ...channel, state: SEAM_STATE.OPEN, openTicksLeft: 900 }], players);
+    const ready = { ...channel, state: SEAM_STATE.OPEN, openTicksLeft: 900 };
+    const open = derivePrompt(seamPrompt(ready, raid(), 'F'), raid(), [ready], players);
     expect(open).not.toMatch(PROGRESS);
   });
 
@@ -308,16 +431,70 @@ describe('SPEC-0017 AC-9: the interact prompt keeps only the verb', () => {
 });
 
 describe('SPEC-0017 action bar DOM', () => {
+  it('SPEC-0027 AC-1 reserves remapped keys and keeps the Help button independent', () => {
+    const host = document.createElement('div');
+    const onGiveUpHold = vi.fn(), onHelp = vi.fn();
+    const view = new ActionBarView(host, { touch: false, onGiveUpHold, onHelp });
+    view.syncKeybinds({ interact: 'KeyG' });
+    view.render(new ActionTracker().update(inputs({ raid: raid({ heroDowned: true }) }), 0), 0, true);
+    const help = host.querySelector<HTMLButtonElement>('#squad-help-btn')!;
+    const key = help.querySelector<HTMLElement>('.rc-key')!;
+    expect(helpShortcutAvailable({ interact: 'KeyG' })).toBe(false);
+    expect(helpShortcutAvailable({ map: 'KeyG' })).toBe(false);
+    expect(key.style.display).toBe('none');
+    expect(host.querySelector('#give-up-btn .rc-key')!.textContent).toBe('G');
+    help.click();
+    expect(onHelp).toHaveBeenCalledOnce();
+    expect(onGiveUpHold).not.toHaveBeenCalled();
+    view.syncKeybinds({ interact: 'KeyF' });
+    expect(key.style.display).toBe('');
+    expect(host.querySelector('#give-up-btn .rc-key')!.textContent).toBe('F');
+  });
+
+  it.each([' ', 'Enter'])('SPEC-0027 AC-1 releasing G preserves a Give up hold on %j', (key) => {
+    const host = document.createElement('div');
+    const onGiveUpHold = vi.fn();
+    const view = new ActionBarView(host, { touch: false, onGiveUpHold, onHelp: vi.fn() });
+    view.render(new ActionTracker().update(inputs({ raid: raid({ heroDowned: true }) }), 0), 0, true);
+    const give = host.querySelector<HTMLButtonElement>('#give-up-btn')!;
+    give.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    give.dispatchEvent(new KeyboardEvent('keyup', { key: 'g', code: 'KeyG' }));
+    expect(onGiveUpHold.mock.calls).toEqual([[true]]);
+    give.dispatchEvent(new KeyboardEvent('keyup', { key }));
+    expect(onGiveUpHold.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('SPEC-0027 AC-1 rejects early Help after a map ping and allows a retry at 250 ms', () => {
+    const send = vi.fn(() => true);
+    const sender = new SquadPingSender(send);
+    expect(sender.submit(1, 2, 0)).toBe('sent');
+    expect(sender.submitHelp(3, 4, true, 249)).toBe('early');
+    expect(sender.submitHelp(3, 4, true, 250)).toBe('sent');
+    expect(send.mock.calls).toEqual([[1, 2], [3, 4]]);
+    send.mockReturnValueOnce(false);
+    expect(sender.submit(3, 4, 500)).toBe('offline');
+    expect(sender.submit(3, 4, 501)).toBe('sent');
+  });
+
   it('draws bars newest on top, fills with scaleX, and holds Give up on the downed bar (≥ one hold button)', () => {
     const host = document.createElement('div');
     const onHold = vi.fn();
-    const view = new ActionBarView(host, { touch: true, onGiveUpHold: onHold });
+    const onHelp = vi.fn();
+    const view = new ActionBarView(host, { touch: true, onGiveUpHold: onHold, onHelp });
     const t = new ActionTracker();
     t.update(inputs({ raid: raid({ heroDowned: true }) }), 0);
-    view.render(t.update(inputs({ raid: raid({ heroDowned: true, heroBeingRevivedProgress: 0.3 }), reviverName: 'Sera' }), 50), 0.5);
+    const bars = t.update(inputs({ raid: raid({ heroDowned: true, heroBeingRevivedProgress: 0.3 }), reviverName: 'Sera' }), 50);
+    view.render(bars, 0.5);
+    const help = host.querySelector<HTMLButtonElement>('#squad-help-btn')!;
+    expect(help.disabled).toBe(true);
+    view.render(bars, 0.5, true);
+    help.click();
+    expect(onHelp).toHaveBeenCalledTimes(1);
+    expect(onHold).not.toHaveBeenCalled();
     expect([...host.children].map((c) => (c as HTMLElement).dataset.action)).toEqual(['revived', 'downed']);
     expect(host.querySelector<HTMLElement>('[data-action="revived"] .rc-action__fill')!.style.transform).toBe('scaleX(0.3)');
     expect(host.querySelector('[data-action="downed"]')!.classList.contains('is-paused')).toBe(true);
+    expect(host.querySelector('[data-action="downed"] .rc-action__label')!.textContent).toBe('Bleed paused');
     const give = host.querySelector<HTMLElement>('#give-up-btn')!;
     expect(give.textContent).toContain('Give up');
     expect(give.style.getPropertyValue('--hold')).toBe('0.5');
@@ -425,5 +602,107 @@ describe('SPEC-0017 pinned refusal toasts', () => {
   it('REFUSAL_MS is 1800 ms with a 200 ms fade (SPEC-0017 §4)', () => {
     expect(REFUSAL_MS).toBe(1800);
     expect(REFUSAL_FADE_MS).toBe(200);
+  });
+});
+
+describe('SPEC-0026 AC-3: floating damage in a crowded fight', () => {
+  it('keeps player names intact and shortens bot callsigns only near another anchor', () => {
+    const point = { x: 400, y: 200 };
+    expect(crowded(point, [point])).toBe(false);
+    expect(crowded(point, [point, { x: 540, y: 215 }])).toBe(true);
+    expect(crowded(point, [point, { x: 450, y: 260 }])).toBe(false);
+    expect(shortCallsign('[BOT] Lyra', true)).toBe('Lyra');
+    expect(shortCallsign('[BOT] Lyra', false)).toBe('[BOT] Lyra');
+    expect(shortCallsign('[BOT] ', true)).toBe('[BOT] ');
+  });
+
+  it('lifts a hit clear of a fighter and a second hit without clipping the top', () => {
+    const hit = { left: 50, right: 80, top: 100, bottom: 124 };
+    const body = { ...hit, top: 112, bottom: 162 };
+    const other = { ...hit, top: 80, bottom: 99 };
+    expect(damageOffset(hit, [other, body], 200)).toEqual({ dx: 0, lift: 47 });
+    expect(damageOffset(hit, [body, other], 200)).toEqual({ dx: 0, lift: 47 });
+    expect(damageOffset(hit, [{ ...body, left: 105, right: 165 }], 200)).toEqual({ dx: 0, lift: 0 });
+    expect(damageOffset(hit, [{ ...body, top: 10 }], 200)).toEqual({ dx: 0, lift: 0 });
+  });
+
+  it('SPEC-0026 AC-3 uses the nearest higher gap without clipping the number or hiding a warning', () => {
+    const hit = { left: 30, right: 70, top: 100, bottom: 124 };
+    const body = { ...hit, top: 112, bottom: 162 };
+    const warning = { left: 48, right: 54, top: 4, bottom: 99 };
+    expect(damageOffset(hit, [body, warning], 110)).toEqual({ dx: -25, lift: 15 });
+    expect(damageOffset(hit, [warning, body], 110)).toEqual({ dx: -25, lift: 15 });
+    const edge = { left: 0, right: 10, top: 4, bottom: 99 };
+    expect(damageOffset(hit, [body, warning, edge], 110)).toEqual({ dx: 27, lift: 15 });
+    expect(damageOffset(hit, [body, warning, edge], 100)).toEqual({ dx: 0, lift: 0 });
+  });
+  function scene() {
+    const root = document.createElement('div');
+    const pool = new FloatTextPool(root);
+    const labels = () => Array.from(root.children)
+      .filter(el => (el as HTMLElement).style.display !== 'none')
+      .map(el => el.textContent);
+    return { pool, labels, root };
+  }
+
+  it('SPEC-0026 AC-7: hidden hits give new and merged numbers no horizontal motion', () => {
+    const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 30);
+    camera.position.set(0, 10, 0);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    for (const first of [0, 1]) {
+      const { pool, labels, root } = scene();
+      const hit = { actor: 3, other: 1, tick: 10 };
+      pool.spawn(8, 0, 1, 0, 'normal', first, 0, hit);
+      if (first) pool.spawn(5, 0, 1, 0, 'normal', 0, 0, { ...hit, tick: 11 });
+      const label = root.querySelector<HTMLElement>('.raid-float')!;
+      // Labels have a random initial offset. Compare their position over time, independent of pop scale.
+      const position = (dt: number) => {
+        pool.update(dt, camera, 800, 600);
+        return label.style.transform.split(')')[0];
+      };
+      const initial = position(0);
+      expect(initial).toMatch(/^translate3d\(/);
+      expect(position(0.05)).toBe(initial);
+      expect(labels()).toEqual([first ? '13' : '8']);
+    }
+  });
+
+  it('keeps a 12-tick window anchored to the first hit, even across repeated hits', () => {
+    const { pool, labels } = scene();
+    for (const tick of [100, 100, 111, 112, 113]) {
+      pool.spawn(10, 0, 1, 0, 'normal', 1, 0, { actor: 0, other: 1, tick });
+    }
+    expect(labels()).toEqual(['30', '20']);
+    pool.clear();
+    pool.spawn(8, 0, 1, 0, 'normal', 1, 0, { actor: 0, other: 1, tick: 113 });
+    expect(labels()).toEqual(['8']);
+  });
+
+  it('separates sources, targets, critical hits and hits without a visible target', () => {
+    const { pool, labels } = scene();
+    const hit = { actor: 0, other: 1, tick: 6 };
+    pool.spawn(6, 0, 1, 0, 'normal', 1, 0, hit);
+    pool.spawn(7, 0, 1, 0, 'normal', 1, 0, { ...hit, actor: 2 });
+    pool.spawn(8, 0, 1, 0, 'normal', 1, 0, { ...hit, other: 2 });
+    pool.spawn(75, 0, 1, 0, 'crit', 1, 0, hit);
+    pool.spawn(85, 0, 1, 0, 'crit', 1, 0, hit);
+    pool.spawn(9, 0, 1, 0, 'normal');
+    pool.spawn(10, 0, 1, 0, 'normal');
+    pool.spawn(11, 0, 1, 0, 'normal', 1, 0, hit);
+    expect(labels()).toEqual(['17', '7', '8', '160!', '9', '10']);
+  });
+
+  it('keeps incoming heavy hits separate from light hits, healing, guard breaks and knockout text', () => {
+    const { pool, labels } = scene();
+    const hit = { actor: 1, other: 0, tick: 6 };
+    pool.spawn(12, 0, 1, 0, 'stagger', 1, 0, hit, false);
+    pool.spawn(80, 0, 1, 0, 'stagger', 1, 0, hit, true);
+    pool.spawn('+25', 0, 1, 0, 'heal');
+    pool.spawn('GUARD BREAK!', 0, 1, 0, 'guard_break');
+    pool.spawn('SLAIN', 0, 1, 0, 'stagger');
+    pool.spawn(8, 0, 1, 0, 'stagger', 1, 0, hit, false);
+    expect(labels()).toEqual(['20', '80', '+25', 'GUARD BREAK!', 'SLAIN']);
   });
 });

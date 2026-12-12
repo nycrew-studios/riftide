@@ -173,46 +173,59 @@ function barterRows(snap: MetaSnapshot, catalog: MetaCatalog, vendor: MerchantDe
 
 /* ───────── Tasks ───────── */
 
-function taskRow(t: VendorTaskStateEntry, chainLength: number, catalog: MetaCatalog): ListRowSpec<MerchantAction> {
+function taskRow(t: VendorTaskStateEntry, chainLength: number, catalog: MetaCatalog, online: boolean): ListRowSpec<MerchantAction> {
   const reward = catalog.items.get(t.def.item);
+  const art = itemArtKey(reward);
+  const pending = online && !t.claimed && (t.completed || t.progress >= t.def.n);
   const pct = `${Math.min(t.def.n, t.progress)} / ${t.def.n}`;
   let state: RowState;
   let verb: ListRowSpec<MerchantAction>['verb'];
-  if (t.claimed) {
+  let word: string;
+  if (online) {
+    // SPEC-0021 AC-28. Full progress can precede the server's payment.
+    word = t.claimed ? 'Paid' : pending ? 'Pending' : t.unlocked ? 'Active' : 'Locked';
+    state = t.claimed ? 'maxed' : 'locked';
+    verb = { label: word };
+  } else if (t.claimed) {
+    word = 'Claimed';
     state = 'maxed';
     verb = { label: 'Done' };
   } else if (t.completed) {
+    word = 'Ready to claim';
     state = 'ok';
     verb = { label: 'Claim', action: { kind: 'claimTask', taskId: t.def.id } };
   } else if (!t.unlocked) {
+    word = 'Finish the step before';
     state = 'locked';
     verb = { label: 'Locked' };
   } else if (!t.accepted) {
+    word = 'Not accepted';
     state = 'ok';
     verb = { label: 'Accept', action: { kind: 'acceptTask', taskId: t.def.id } };
   } else {
+    word = 'In progress';
     state = 'locked';
     verb = { label: 'In progress' };
   }
-  const word = t.claimed ? 'Claimed' : t.completed ? 'Ready to claim' : !t.unlocked ? 'Finish the step before' : t.accepted ? 'In progress' : 'Not accepted';
   return {
     id: t.def.id,
     state,
     title: t.def.title,
     meta: `Step ${t.def.index + 1} of ${chainLength} · ${word}`,
-    tile: { art: 'relic', badge: t.claimed ? { kind: 'up', glyph: '✓' } : undefined },
+    tile: { art, badge: t.claimed ? { kind: 'up', glyph: '✓' } : online && (t.unlocked || pending) ? null : undefined },
     aside: { text: pct, tone: t.completed ? 'ok' : 'muted', label: `+${t.def.rep} rep` },
     verb,
     chits: [],
     ledger: {
-      stamp: { art: 'relic' },
+      stamp: { art },
       kicker: `Vendor task · step ${t.def.index + 1} of ${chainLength}`,
       title: t.def.title,
-      body: 'Progress advances when a raid settles.',
-      bar: { label: 'Progress', now: Math.min(t.def.n, t.progress), max: t.def.n, caption: pct },
+      body: `${reward?.name ?? t.def.item} → Shared Vault · +${t.def.rep} reputation`,
+      bar: { label: online ? word : 'Progress', now: Math.min(t.def.n, t.progress), max: t.def.n, caption: pct },
       facts: [
-        ['Reward', `${reward?.name ?? t.def.item} · +${t.def.rep} reputation`],
         ['State', word],
+        online ? ['Payment', pending ? 'Leave room in your Vault. The server pays after a raid.' : 'The server pays completed tasks after each raid.']
+          : ['Progress', 'Updates after each raid.'],
       ],
     },
   };
@@ -220,7 +233,7 @@ function taskRow(t: VendorTaskStateEntry, chainLength: number, catalog: MetaCata
 
 function taskRows(snap: MetaSnapshot, catalog: MetaCatalog, vendor: MerchantDef): ListRowSpec<MerchantAction>[] {
   const chain = snap.tasks[vendor.id] ?? [];
-  return chain.map((t) => taskRow(t, chain.length, catalog));
+  return chain.map((t) => taskRow(t, chain.length, catalog, snap.mode === 'online'));
 }
 
 /* ───────── Model ───────── */
@@ -251,11 +264,15 @@ export function buildMerchantsModel(
     tasks: () => taskRows(snap, catalog, vendor),
   };
   const rows = build[mode]();
-  const ready = (snap.tasks[vendor.id] ?? []).filter((t) => t.completed && !t.claimed).length;
+  const tabs = catalog.merchants.map(m => {
+    const ready = snap.mode === 'online' ? 0 : (snap.tasks[m.id] ?? []).filter(t => t.completed && !t.claimed).length;
+    return { id: m.id, label: m.name, count: ready || undefined };
+  });
+  const ready = tabs.find(t => t.id === vendor.id)?.count;
   return {
     screen: 'merchants',
     banner: { title: 'Merchants', sub: `${vendor.name} · ${vendor.title} · loyalty Lv ${loyalty.level}` },
-    tabs: catalog.merchants.map((m) => ({ id: m.id, label: m.name })),
+    tabs,
     activeTab: vendor.id,
     subTabs: MERCHANT_MODES.map((m) => ({
       id: m.id,
@@ -266,7 +283,7 @@ export function buildMerchantsModel(
     purse: { label: 'Gold', value: snap.save.gold },
     listLabel: `${vendor.name}: ${mode}`,
     rows,
-    empty: EMPTY[mode],
+    empty: mode === 'tasks' && snap.mode === 'online' ? { title: 'No tasks', text: 'No tasks from the server for this merchant.' } : EMPTY[mode],
     costsLabel: mode === 'sell' ? 'Payout' : mode === 'barter' ? 'You give' : 'Price',
     note: mode === 'sell' ? 'Scrap pays gold at the Armory Bench rate.' : vendor.line,
     extraPrompts: mode === 'sell' ? [scrapArmed ? { key: 'S', label: 'Confirm scrap', id: 'scrap', tone: 'coral' as const } : { key: 'S', label: 'Scrap', id: 'scrap' }] : undefined,

@@ -26,6 +26,13 @@ export interface OnlineServerOptions {
   queueWaitS?: number;
   /** Take the level's monsters out (default true). */
   calm?: boolean;
+  /** SPEC-0019. Stage the encounter in a temporary server fixture only. */
+  cacheEncounter?: boolean;
+  /** #76. Place two solo starts inside one exit in a scratch copy of Sunken Vault. */
+  settlementEncounter?: boolean;
+  stoneEncounter?: boolean;
+  /** #23 and #81. Give the scratch seller one extracted item for a trade with the buyer. */
+  marketEncounter?: boolean;
 }
 
 export interface OnlineServer {
@@ -123,6 +130,23 @@ function nearStarts(level: CalmLevel, visualFile: string): void {
   }
 }
 
+function seedMarketAccounts(data: string, poses: string): void {
+  // Match the Mythic item in netcode/tests/market_test.cpp. The lobby fills all other save fields.
+  const gear = {
+    id: 'arming_sword', uid: 4243, fir: true, extracted: true, rarity: 5,
+    perks: [3, 7, 0], mythic_passive_id: 2, dur: [2, 3], lives_remaining: 2, max_lives: 3,
+  };
+  const { version } = JSON.parse(fs.readFileSync(path.join(poses, 'save.json'), 'utf8'));
+  const created = new Date().toISOString();
+  for (const name of ['seller', 'buyer', 'guest']) {
+    const save = {
+      version, name, created, last_seen: created, level: 10, gold: 1000,
+      verified_raider: name === 'guest' ? 0 : 1, hideout_trade_post: 1, stash: name === 'seller' ? [gear] : [],
+    };
+    fs.writeFileSync(path.join(data, 'saves', `${name}.json`), JSON.stringify(save));
+  }
+}
+
 export async function startOnlineServer(opts: OnlineServerOptions = {}): Promise<OnlineServer> {
   const o: Required<OnlineServerOptions> = {
     level: opts.level ?? 'web/public/maps/sunken_vault.arena.json',
@@ -130,6 +154,10 @@ export async function startOnlineServer(opts: OnlineServerOptions = {}): Promise
     squadSize: opts.squadSize ?? 4,
     queueWaitS: opts.queueWaitS ?? 3,
     calm: opts.calm ?? true,
+    cacheEncounter: opts.cacheEncounter ?? false,
+    settlementEncounter: opts.settlementEncounter ?? false,
+    stoneEncounter: opts.stoneEncounter ?? false,
+    marketEncounter: opts.marketEncounter ?? false,
   };
   if (!fs.existsSync(SERVER_BIN)) throw new Error(`no ${SERVER_BIN}: run \`make net-build\``);
   if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('no web/dist: run `cd web && npm run build`');
@@ -137,11 +165,52 @@ export async function startOnlineServer(opts: OnlineServerOptions = {}): Promise
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'riftide-feel-'));
   const poses = path.join(root, 'repo', 'poses');
   fs.cpSync(path.join(REPO_ROOT, 'poses'), poses, { recursive: true });
+  if (o.stoneEncounter) {
+    // SPEC-0003 AC-14. Only the temporary lobby gives new heroes a stone.
+    const file = path.join(poses, 'expedition', 'classes.json');
+    const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const entry of catalog.classes) entry.starting_kit.push('healing_stone');
+    fs.writeFileSync(file, JSON.stringify(catalog));
+  }
   // The maps, with the raid level's monsters taken out (`calm`): the server sends the level to every client at
   // join, so the clients play it too, and scripted players are not interrupted by a roaming pack.
   const maps = path.join(root, 'repo', 'web', 'public', 'maps');
   fs.cpSync(path.join(REPO_ROOT, 'web', 'public', 'maps'), maps, { recursive: true });
-  if (o.calm) {
+  if (o.cacheEncounter) {
+    // Keep the compiled objective, loot tables and timers. Bring both opponents
+    // within reach so the test measures replication independently of pathfinding.
+    const file = path.join(root, 'repo', o.level);
+    const level = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const { places: [cache], sigils: [key] } = level.raid.objectives;
+    level.spawns = [{ ...level.spawns[cache.boss_spawn], x: cache.x + 1.3, z: cache.z - 1.4 }];
+    cache.boss_spawn = 0;
+    Object.assign(level.raid.chests[key.chest], { x: cache.x, z: cache.z + 0.5 });
+    level.raid.squad_starts.forEach((group: Array<{x: number; z: number}>, i: number) => {
+      group.forEach(p => Object.assign(p, { x: cache.x + (i % 2 ? 1.3 : -1.3), z: cache.z }));
+    });
+    fs.writeFileSync(file, JSON.stringify(level));
+    const config = path.join(poses, 'balance.json');
+    const balance = JSON.parse(fs.readFileSync(config, 'utf8'));
+    balance.fighters.bellwarden.max_hp = 1;
+    fs.writeFileSync(config, JSON.stringify(balance));
+    // Keep the boss stationary while slower browser clients load. Its first
+    // real hit still goes through the normal damage and defeat paths.
+    const actorFile = path.join(poses, 'actors.json');
+    const actors = JSON.parse(fs.readFileSync(actorFile, 'utf8'));
+    actors.kinds.bellwarden.brain.sight_m = 0.1;
+    actors.kinds.bellwarden.brain.melee_m = 0.1;
+    fs.writeFileSync(actorFile, JSON.stringify(actors));
+  } else if (o.settlementEncounter) {
+    const file = path.join(root, 'repo', o.level);
+    const level = JSON.parse(fs.readFileSync(file, 'utf8'));
+    level.spawns = [];
+    level.raid.preset = 'test'; // One channel. No charge wait or minimum raid duration.
+    const seam = level.raid.seams[0];
+    level.raid.squad_starts.forEach((group: Array<{x: number; z: number}>, i: number) => {
+      Object.assign(group[0], { x: seam.x + (i % 2 ? 0.85 : -0.85), z: seam.z });
+    });
+    fs.writeFileSync(file, JSON.stringify(level));
+  } else if (o.calm) {
     const levelFile = path.join(root, 'repo', o.level);
     const level = JSON.parse(fs.readFileSync(levelFile, 'utf8')) as CalmLevel;
     level.spawns = [];
@@ -162,12 +231,18 @@ export async function startOnlineServer(opts: OnlineServerOptions = {}): Promise
   }
   const bundle = JSON.parse(fs.readFileSync(path.join(DIST, 'poses-bundle.json'), 'utf8')) as Record<string, unknown>;
   bundle.net = netText;
+  if (o.stoneEncounter) bundle.classes = fs.readFileSync(path.join(poses, 'expedition', 'classes.json'), 'utf8');
+  if (o.cacheEncounter) {
+    bundle.balance = fs.readFileSync(path.join(poses, 'balance.json'), 'utf8');
+    bundle.actors = fs.readFileSync(path.join(poses, 'actors.json'), 'utf8');
+  }
   fs.writeFileSync(path.join(dist, 'poses-bundle.json'), JSON.stringify(bundle));
 
   const data = path.join(root, 'data');
   for (const d of ['saves', 'journal', 'raids', 'recordings', 'rosters', 'state', 'telemetry']) {
     fs.mkdirSync(path.join(data, d), { recursive: true });
   }
+  if (o.marketEncounter) seedMarketAccounts(data, poses);
 
   const logs: string[] = [];
   const lobby = spawn(

@@ -37,7 +37,7 @@ Feel review, playtest note (2026-12-10): *"The First Raid Brief stays over the t
     1. **Your kit** (`LMB RMB Shift Q E R`): light chain, heavy, leap, two skills and an ultimate, set by your class.
     2. **Tactical Belt** (`1 2 3 4`): four quick slots; a potion heals over 5 s.
     3. **Search & revive** (`F`): hold F at a chest, or over a downed squadmate.
-    4. **Satchel & Safe Pocket** (`I`, `Tab`): the pocket keeps keys, valuables and consumables if you fall; never weapons or armour.
+    4. **Satchel & Safe Pocket** (`I`, `Tab`) — Only slot 1 protects valuables and consumables. You drop keys, weapons and armour if you fall.
     5. **Listen · Extraction**: a rift tear hums; follow the sound, tears are never on your map.
   - **Drop now** (`.rc-btn--primary --lg`, keycap `Space`) with a number chip that matches the banner count.
 - **The count:** there is no ring. The seconds to the drop show in the banner sub-line and on the Drop now chip. On touch the sub-line is hidden, so only the button counts.

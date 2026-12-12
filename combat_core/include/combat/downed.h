@@ -2,8 +2,8 @@
 // data, state and names.
 //
 // In a raid level every player at 0 health goes down instead of dying, solo too. Down, it bleeds a pool of health
-// empty, may crawl, monsters leave it alone, and any hit still on its way drains the pool; any standing player
-// within reach holding F (the raid action `revive`) channels it back up at a quarter health; inside an open seam it
+// empty, may crawl, monsters leave it alone, and any hit still on its way drains the pool. A standing ally or a
+// stranger with a stone can channel a revive to a quarter health (SPEC-0003). Inside an open seam it
 // extracts; the raid action `give_up` (#1501) ends it at once. The rules are downed.cpp's; every number is poses/raid.json's `down` block.
 //
 // DownState is its own module state beside RaidState (as the raid's is beside State): one entry per player slot,
@@ -25,6 +25,7 @@ struct DownDef {
 	int32_t hp = 0;                   // the pool's health: each hit drains its damage from it
 	Real crawl_speed_mps = 0;         // a down player's crawl
 	int32_t revive_ticks = 0;         // the revive's channel
+	int32_t stranger_revive_item = -1; // SPEC-0003: item definition index, -1 restores unrestricted revives
 	Real revive_reach_m = 0;          // how close the reviver stands
 	int32_t revive_hp_permille = 0;   // the revived player's health, per mille of its max_hp
 	int32_t give_up_hold_ticks = 90;  // #1501: the game's hold on F to give up; the sim never reads it (SPEC-0017 bridge)
@@ -49,12 +50,14 @@ struct DownPlayer {
 struct DownState {
 	DownPlayer players[kMaxPlayers];
 	int32_t ever = 0; // 1 once a player has gone down: from then on the state is in raid_checksum()
+	// SPEC-0003: fixed duration by reviver slot. Zero for an ordinary revive or an inactive slot.
+	int32_t stone_ticks[kMaxPlayers] = {};
 };
 
 static_assert(std::is_trivially_copyable_v<DownState>, "DownState must stay POD");
 static_assert(sizeof(DownPlayer) == 32 && alignof(DownPlayer) == 4);
-// 1028: 32 players of 32 and the flag (900 with 28-byte players before SPEC-0001's execute). A layout change moves only the checksums of raid scripts with a down.
-constexpr size_t kDownStateSize = 1028;
+// 32 players of 32 bytes, the flag, then 32 stone channel durations.
+constexpr size_t kDownStateSize = 1156;
 static_assert(sizeof(DownState) == kDownStateSize, "DownState's layout changed: update kDownStateSize deliberately");
 
 // How a revive's channel ended: EV_REVIVE_END's detail, and the execute's (EV_EXECUTE_END, SPEC-0001 AC-7): done

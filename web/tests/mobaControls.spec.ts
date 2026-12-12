@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment happy-dom
+import { PerspectiveCamera } from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import { UnifiedInput } from '../src/sim/input';
+import { KitBar } from '../src/ui/hud/kitBar';
+import { buildTouchControls } from '../src/ui/hud/touch';
 import {
   getAutoAttackRange,
   MobaController,
@@ -6,7 +11,7 @@ import {
 } from '../src/sim/mobaControls';
 import { buildConsumableBelt, CONSUMABLE_BELT_SIZE } from '../src/sim/consumables';
 import { createDefaultSettings, mergeSettings } from '../src/meta/settingsStore';
-import type { ActorSnapshot, HeroInventoryInfo, PlayerClassId } from '../src/sim/types';
+import { CMD, type ActorSnapshot, type HeroInventoryInfo, type PlayerClassId } from '../src/sim/types';
 
 function makeActor(overrides: Partial<ActorSnapshot> = {}): ActorSnapshot {
   return {
@@ -53,6 +58,131 @@ function makeCtx(
     ...opts,
   };
 }
+
+describe('SPEC-0021 AC-62/63 attack commands at the simulation boundary', () => {
+  let input: UnifiedInput;
+  const held = 1 << CMD.LIGHT_HOLD;
+  const press = (1 << CMD.LIGHT) | held;
+  const release = 1 << CMD.LIGHT_RELEASE;
+  const key = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+
+  function controls(mode: 'moba' | 'wasd' | 'touch') {
+    const canvas = document.createElement('canvas');
+    window.history.replaceState(null, '', mode === 'touch' ? '/?touch=1' : '/');
+    input = new UnifiedInput(canvas);
+    input.setControlScheme(mode === 'wasd' ? 'wasd' : 'moba');
+    input.setEnabled(true);
+    const foe = makeActor({ id: 2, team: 1, kind: 'remnant_skirmisher', x: 1 });
+    const ctx = makeCtx(makeActor(), [foe]);
+    const camera = new PerspectiveCamera();
+    const sample = () => input.sample(camera, 0, 0, ctx);
+    const target = () => input.triggerMobaRightClickWorld(foe.x, foe.z, ctx);
+    return { canvas, foe, sample, target };
+  }
+
+  afterEach(() => {
+    input?.setEnabled(false);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])('AC-65 releases a captured skill once on %s', end => {
+    const { sample } = controls('touch');
+    const q = new KitBar(input).plateEl('q');
+    const send = (type: string, pointerId: number) =>
+      q.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId, button: 0 }));
+    send('pointerdown', 7);
+    expect(sample().cmdMask).toBe(1 << CMD.SKILL_Q);
+    send(end, 9);
+    expect(sample().cmdMask).toBe(0);
+    send(end, 7);
+    expect(sample().cmdMask).toBe(1 << CMD.SKILL_RELEASE);
+    send('pointerup', 7);
+    expect(sample().cmdMask).toBe(0);
+  });
+
+  it('AC-65 treats a desktop plate click as a tap', () => {
+    const { sample } = controls('wasd');
+    new KitBar(input).plateEl('q').click();
+    expect(sample().cmdMask).toBe((1 << CMD.SKILL_Q) | (1 << CMD.SKILL_RELEASE));
+    expect(sample().cmdMask).toBe(0);
+  });
+
+  it('sends one press per attack, then releases on Stop, loss of target or control change', () => {
+    const { foe, sample, target } = controls('moba');
+    target();
+    expect(sample().cmdMask).toBe(press);
+    for (let i = 0; i < 45; i++) expect(sample().cmdMask).toBe(held);
+    key('KeyA');
+    key('KeyS');
+    expect(sample().cmdMask).toBe(release);
+    expect(sample().cmdMask).toBe(0);
+    target();
+    expect(sample().cmdMask).toBe(press);
+    foe.ko = true;
+    expect(sample().cmdMask).toBe(release);
+    foe.ko = false;
+    target();
+    expect(sample().cmdMask).toBe(press);
+    input.setControlScheme('wasd');
+    expect(sample().cmdMask).toBe(release);
+    expect(sample().cmdMask).toBe(0);
+  });
+
+  it.each(['online', 'offline', 'blur'])('delivers each pending release once after %s interruption', mode => {
+    const { sample, target } = controls('moba');
+    target();
+    key('KeyW');
+    key('KeyQ');
+    expect(sample().cmdMask).toBe(press | (1 << CMD.HEAVY) | (1 << CMD.SKILL_Q));
+    if (mode === 'blur') window.dispatchEvent(new Event('blur'));
+    else input.setEnabled(false);
+    if (mode === 'offline') input.setEnabled(true);
+    const first = mode === 'online' ? input.neutralFrame() : sample();
+    expect(first.cmdMask).toBe(release | (1 << CMD.HEAVY_RELEASE) | (1 << CMD.SKILL_RELEASE));
+    expect(sample().cmdMask).toBe(0);
+    input.setEnabled(true);
+    expect(sample().cmdMask).toBe(0);
+  });
+
+  it('releases Light independently while the right mouse button stays down', () => {
+    const { canvas, sample } = controls('wasd');
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0 }));
+    canvas.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
+    expect(sample().cmdMask).toBe(press);
+    canvas.dispatchEvent(new MouseEvent('mousedown', { button: 2 }));
+    expect(sample().cmdMask).toBe(held | (1 << CMD.HEAVY));
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+    expect(sample().cmdMask).toBe(release);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', button: 2 }));
+    expect(sample().cmdMask).toBe(1 << CMD.HEAVY_RELEASE);
+    expect(sample().cmdMask).toBe(0);
+  });
+
+  it.each(['pointercancel', 'lostpointercapture', 'blur'])('keeps centred aim and releases both sticks on %s', type => {
+    const { sample } = controls('touch');
+    const kit = new KitBar(input);
+    const move = buildTouchControls(input, kit).querySelector<HTMLElement>('.stick-left')!;
+    const light = kit.plateEl('light');
+    const send = (pad: HTMLElement, event: string, pointerId: number, clientX = 0) =>
+      pad.dispatchEvent(new PointerEvent(event, { pointerId, pointerType: 'touch', button: 0, clientX }));
+    send(move, 'pointerdown', 1, 36);
+    const east = sample();
+    expect(east.aimYaw).toBeCloseTo(-Math.PI / 2);
+    send(light, 'pointerdown', 2);
+    expect(sample()).toMatchObject({ aimYaw: east.aimYaw, cmdMask: press });
+    send(light, 'pointerdown', 3, -36);
+    send(light, 'pointerup', 3);
+    expect(sample()).toMatchObject({ aimYaw: east.aimYaw, cmdMask: held });
+    if (type === 'blur') window.dispatchEvent(new Event(type));
+    else {
+      send(move, type, 1);
+      send(light, type, 2);
+    }
+    expect(sample()).toMatchObject({ moveX: 0, moveZ: 0, cmdMask: release });
+    expect(sample().cmdMask).toBe(0);
+    expect(light.classList.contains('is-drag')).toBe(false);
+  });
+});
 
 describe('MOBA Point-and-Click Controls (League-style)', () => {
   it('steers toward right-clicked ground point and stops cleanly on arrival', () => {

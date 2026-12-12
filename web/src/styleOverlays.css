@@ -467,7 +467,9 @@ body:has(#pause-screen.show) .map-dropdown { display: flex; z-index: 71; } /* ab
 
 .compass-pip {
   position: fixed;
-  transform: translate(-50%, -50%);
+  top: 0;
+  left: 0;
+  width: max-content;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -477,10 +479,21 @@ body:has(#pause-screen.show) .map-dropdown { display: flex; z-index: 71; } /* ab
   border: 1px solid rgb(var(--hud-ash-blue-rgb) / .45);
   color: var(--hud-mist-hi);
   font-size: 12px;
+  line-height: 16px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
   box-shadow: 0 4px 12px rgb(var(--hud-black-rgb) / .5);
   white-space: nowrap;
+}
+
+/* Use the HUD's condensed numbers in the narrow space between the centre and the minimap. */
+.touch-mode .compass-pip {
+  font: 700 13px/16px var(--rc-font-cond);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  padding-inline: 5px;
+  gap: 3px;
 }
 
 .compass-pip .compass-chevron {
@@ -544,9 +557,22 @@ body:has(#pause-screen.show) .map-dropdown { display: flex; z-index: 71; } /* ab
   opacity: 0.9;
 }
 
+/* A portal can open on the same tick as a time warning. Reserve both rows. */
+:has(> .raid-banner.show) > #raid-escalation-banner {
+  top: var(--hud-gut-y);
+}
+:has(> .raid-banner.show):has(> .boss-bar:not(.hidden)) > #raid-escalation-banner {
+  top: calc(var(--hud-gut-y) + 84px);
+}
 .touch-mode #raid-escalation-banner {
-  top: 34px;
+  top: 36px;
   padding: 4px 10px;
+}
+.touch-mode:has(.raid-banner.show) #raid-escalation-banner {
+  top: 49px;
+}
+.touch-mode:has(.raid-banner.show) #raid-escalation-banner .esc-detail {
+  display: none;
 }
 
 /* Canonical 5-Rarity Borders, Extracted Badges, Durability Lives & Phase 1 Paper-Doll */

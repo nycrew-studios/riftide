@@ -1,4 +1,4 @@
-import { COSMETIC_SKINS } from '../../meta/skinsCatalog';
+import { getSkinById } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
 import type { ActionOutcome, ListLedgerModel, ListRowSpec, SkinCellSpec } from '../riftcut/listLedgerModel';
 import { LedgerTab, type LedgerTabHost } from './ledgerTab';
@@ -16,7 +16,7 @@ export interface ClassTabOptions {
  */
 export class ClassTabView extends LedgerTab<ClassAction> {
   private readonly opts: ClassTabOptions;
-  private wanted: ServerClassId | undefined;
+  private lastActive: ServerClassId | undefined;
 
   constructor(backend: MetaBackend, host: LedgerTabHost, opts: ClassTabOptions = {}) {
     super(backend, host, 'meta-class-page');
@@ -24,7 +24,15 @@ export class ClassTabView extends LedgerTab<ClassAction> {
   }
 
   protected build(snap: MetaSnapshot): ListLedgerModel<ClassAction> {
-    return buildClassModel(snap, this.backend.catalog, this.wanted);
+    return buildClassModel(snap, this.backend.catalog);
+  }
+
+  override render(snap: MetaSnapshot): void {
+    const switched = this.lastActive !== snap.save.classId;
+    this.lastActive = snap.save.classId;
+    super.render(snap);
+    // Follow a switch made on another tab. A purchase or equip keeps the browsed hero.
+    if (switched && this.view.selectedRow?.id !== this.lastActive) this.selectRow(this.lastActive);
   }
 
   protected run(action: ClassAction | undefined, _row: ListRowSpec<ClassAction>): ActionOutcome {
@@ -39,11 +47,9 @@ export class ClassTabView extends LedgerTab<ClassAction> {
 
   /** Deep link from the Store: select the hero, and focus the skin in its picker when the link names one (SPEC-0016 §3.4). */
   focusOn(classId: ServerClassId | undefined, skinId?: string): void {
-    const hero = classId ?? COSMETIC_SKINS.find((s) => s.id === skinId)?.classId;
+    const hero = getSkinById(skinId)?.classId ?? classId;
     if (!hero) return;
-    this.wanted = hero;
-    this.rebuild();
     this.selectRow(hero);
-    if (skinId) this.focusAux(skinId);
+    if (!skinId || !this.focusAux(skinId)) this.view.focusSelectedRow();
   }
 }

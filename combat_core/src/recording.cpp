@@ -3,6 +3,7 @@
 #include "combat/recording.h"
 
 #include "combat/bots.h"
+#include "combat/loadout_meta.h"
 #include "combat/replay.h"
 
 #include <nlohmann/json.hpp>
@@ -66,6 +67,8 @@ bool loadout_json(const World &world, const std::string &kind, const Loadout &l,
 	}
 	json worn = json::object();
 	json bag = json::array();
+	json worn_meta = json::object();
+	json bag_meta = json::array();
 	std::string id;
 	for (int w = 0; w < kWornSlots; ++w) {
 		if (l.worn[w] >= 0) {
@@ -73,24 +76,36 @@ bool loadout_json(const World &world, const std::string &kind, const Loadout &l,
 				return false;
 			}
 			worn[worn_slot_name(w)] = stack_entry(id, l.worn_count[w]);
+			json meta = loadout_meta_json(l.worn_meta[w]);
+			if (!meta.empty()) {
+				worn_meta[worn_slot_name(w)] = std::move(meta);
+			}
 		}
 	}
-	bool gap = false;
-	for (int b = 0; b < kMaxBagSlots; ++b) {
+	int bag_size = kMaxBagSlots;
+	while (bag_size > 0 && l.bag[bag_size - 1] < 0) {
+		--bag_size;
+	}
+	for (int b = 0; b < bag_size; ++b) {
 		if (l.bag[b] < 0) {
-			gap = true;
-		} else if (gap) {
-			err = "a bag with a gap before slot " + std::to_string(b) + " (a script's bag fills from slot 0)";
-			return false;
+			bag.push_back(nullptr);
+			bag_meta.push_back(json::object());
 		} else if (!item_id(world, l.bag[b], id, err)) {
 			return false;
 		} else {
 			bag.push_back(stack_entry(id, l.bag_count[b])); // #1353: "id*n" for a stack
+			bag_meta.push_back(loadout_meta_json(l.bag_meta[b]));
 		}
 	}
 	out = json{{"damage_permille", l.damage_permille}, {"armour_permille", l.armour_permille}, {"max_hp", l.max_hp},
 			{"locks", locks}, {"belt", json(std::vector<int32_t>(std::begin(l.belt), std::end(l.belt)))},
 			{"items", json{{"worn", worn}, {"bag", bag}}}};
+	if (!worn_meta.empty()) {
+		out["items"]["meta"]["worn"] = std::move(worn_meta);
+	}
+	if (std::any_of(bag_meta.begin(), bag_meta.end(), [](const json &m) { return !m.empty(); })) {
+		out["items"]["meta"]["bag"] = std::move(bag_meta);
+	}
 	json worn_uids = json::object(); // #1994: the items' instance ids, only when one is set
 	json bag_uids = json::array();
 	for (int w = 0; w < kWornSlots; ++w) {
@@ -98,11 +113,18 @@ bool loadout_json(const World &world, const std::string &kind, const Loadout &l,
 			worn_uids[worn_slot_name(w)] = l.worn_uid[w];
 		}
 	}
-	for (int b = 0; b < kMaxBagSlots && l.bag[b] >= 0; ++b) {
-		bag_uids.push_back(l.bag_uid[b]);
+	for (int b = 0; b < bag_size; ++b) {
+		bag_uids.push_back(l.bag[b] < 0 ? 0u : l.bag_uid[b]);
 	}
 	if (!worn_uids.empty() || std::any_of(bag_uids.begin(), bag_uids.end(), [](const json &u) { return u != 0; })) {
 		out["items"]["uids"] = json{{"worn", worn_uids}, {"bag", bag_uids}};
+	}
+	if (l.ward_tier != 0) {
+		if (!valid_ward_tier(l.ward_tier)) {
+			err = "ward_tier must be in [1, 3]";
+			return false;
+		}
+		out["ward_tier"] = l.ward_tier;
 	}
 	if (l.body != BODY_FEMALE) { // #874: only when it is not the default, so a recording without one reads as before
 		out["body"] = delver_body_name(l.body);

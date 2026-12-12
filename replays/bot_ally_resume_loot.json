@@ -1,0 +1,17 @@
+{
+  "notes": "SPEC-0023 AC-8 and AC-9. Continue the protection case through the return to chest zero after the rival falls.",
+  "level": "netcode/tests/fixtures/levels/raid_loot.json",
+  "seed": 72,
+  "xp_floor": "raid",
+  "ticks": 900,
+  "expect_checksum": "d2a1f5063e20451a",
+  "expect_raid_checksum": "8847104a3412b000",
+  "spawn": [
+    {"kind":"player","team":1,"at":[-9,-1.5,180]},
+    {"kind":"player","team":1,"at":[0,0,-90],"bot":"normal"},
+    {"kind":"player","team":2,"at":[-9,0,0],"loadout":{"max_hp":40}}
+  ],
+  "inputs": [
+    {"tick":60,"actor":2,"commands":["LIGHT"]}
+  ]
+}

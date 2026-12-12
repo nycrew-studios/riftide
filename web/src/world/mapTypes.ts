@@ -86,6 +86,9 @@ export interface MapBrazierSource {
 }
 
 export interface MapChestSource {
+  /** Roles travel with the objects as Map Studio reorders or renames them. */
+  reliquaryRole?: 'sigil' | 'cache';
+  channelTicks?: number;
   x: number;
   z: number;
   yawDeg: number;
@@ -97,6 +100,7 @@ export interface MapChestSource {
 }
 
 export interface MapSpawnSource {
+  reliquaryBoss?: boolean;
   kind: string;
   x: number;
   z: number;

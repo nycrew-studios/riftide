@@ -252,10 +252,13 @@ bool World::bot_leaving(int i, uint64_t t) const {
 
 // The slot of the item the bot wants most in a chest or a body (and where that lies), or -1: nothing it wants, or
 // not a place it can take from. The places as raid_take reads them (items.cpp).
-int World::bot_best_item(int place, int index, Real &x, Real &z) const {
+int World::bot_best_item(int place, int index, Real &x, Real &z, bool rescue) const {
 	const ItemRef *items = nullptr;
 	int slots = 0;
 	if (place == PLACE_CHEST && index >= 0 && index < kMaxChests && raid_.chests[index].active != 0) {
+		if (locked_chest(place, index)) {
+			return -1;
+		}
 		const ContainerState &c = raid_.chests[index];
 		items = c.items;
 		slots = std::clamp(raid_data_.rules.container_slots, 0, kMaxContainerSlots);
@@ -284,7 +287,8 @@ int World::bot_best_item(int place, int index, Real &x, Real &z) const {
 			continue;
 		}
 		const ItemDef &d = defs[static_cast<size_t>(def)];
-		const int64_t score = d.kind == ITEM_POTION   ? std::numeric_limits<int64_t>::max()
+		const int64_t score = d.kind == ITEM_POTION || (rescue && def == raid_data_.rules.down.stranger_revive_item)
+				? std::numeric_limits<int64_t>::max()
 				: d.value >= bots_def_.loot_min_value ? int64_t(d.value)
 													  : int64_t(-1);
 		if (score > best_score) {
@@ -311,10 +315,22 @@ bool World::bot_loot(int i, BotRaid &r, PendingInput &in, uint64_t t) {
 	Real pick_z = 0;
 	Real best_d2 = 0;
 	const Real sight2 = bots_def_.sight_m * bots_def_.sight_m;
+	const bool rescue = bot_has_squad(i);
+	if (rescue && bots_.players[s.player_slot].saved_goal == BOT_GOAL_LOOT &&
+			r.place == PLACE_CHEST && r.index >= 0 && static_cast<size_t>(r.index) < raid_data_.level.chests.size()) {
+		// SPEC-0023 AC-8. Remember the location, not the contents. A squadmate
+		// could empty the chest while this bot is away on a rescue.
+		const RaidSpotDef &spot = raid_data_.level.chests[r.index].spot;
+		if (!near(s, spot.x, spot.z, bots_def_.sight_m) || rock_between(s.pos, Vec3{spot.x, s.pos.y, spot.z})) {
+			r.goal = BOT_GOAL_LOOT;
+			bot_raid_walk_to(i, spot.x, spot.z);
+			return true;
+		}
+	}
 	const auto consider = [&](int place, int index) {
 		Real x = 0;
 		Real z = 0;
-		const int slot = bot_best_item(place, index, x, z);
+		const int slot = bot_best_item(place, index, x, z, rescue);
 		if (slot < 0) {
 			return;
 		}
@@ -331,10 +347,15 @@ bool World::bot_loot(int i, BotRaid &r, PendingInput &in, uint64_t t) {
 		pick_z = z;
 		best_d2 = d2;
 	};
-	for (int c = 0; c < kMaxChests; ++c) {
+	if (rescue && bots_.players[s.player_slot].saved_goal == BOT_GOAL_LOOT) {
+		consider(r.place, r.index);
+		if (pick_place < 0) bots_.players[s.player_slot].saved_goal = BOT_GOAL_NONE;
+	}
+	const bool returning = pick_place >= 0;
+	for (int c = 0; !returning && c < kMaxChests; ++c) {
 		consider(PLACE_CHEST, c);
 	}
-	for (int n = 0; n < state_.body_count && n < kMaxBodies; ++n) {
+	for (int n = 0; !returning && n < state_.body_count && n < kMaxBodies; ++n) {
 		consider(PLACE_BODY, n);
 	}
 	if (pick_place < 0) {
@@ -364,6 +385,7 @@ bool World::bot_loot(int i, BotRaid &r, PendingInput &in, uint64_t t) {
 		a.index = pick_index;
 		a.slot = open ? pick_slot : -1;
 		bot_raid_action(t, i, a);
+		if (returning && open) bots_.players[s.player_slot].saved_goal = BOT_GOAL_NONE;
 		r.act_timer = bots_def_.loot_every_ticks;
 	}
 	return true;
@@ -372,13 +394,19 @@ bool World::bot_loot(int i, BotRaid &r, PendingInput &in, uint64_t t) {
 void World::bot_leave(int i, BotRaid &r, uint64_t t) {
 	const ActorState &s = state_.actors[i];
 	r.goal = BOT_GOAL_LEAVE;
-	r.seam = bot_nearest_seam(s, true);
+	BotPlayer &bot = bots_.players[s.player_slot];
+	const bool returning = bot.saved_goal == BOT_GOAL_LEAVE;
+	if (!returning || r.seam < 0 || r.seam >= kSeams || raid_.seams[r.seam].phase == SEAM_SHUT) {
+		r.seam = bot_nearest_seam(s, true);
+		if (returning) bot.saved_goal = BOT_GOAL_NONE;
+	}
 	if (r.seam < 0) {
 		clear_path(state_.actors[i]);
 		return;
 	}
 	const RaidSpotDef &spot = raid_data_.level.seams[r.seam];
 	if (raid_.players[s.player_slot].channel_seam >= 0) {
+		if (returning) bot.saved_goal = BOT_GOAL_NONE;
 		clear_path(state_.actors[i]); // tearing: stand and send nothing, so the channel runs
 		return;
 	}

@@ -5,10 +5,12 @@
 // Presentation only. A local raid is held by the caller while `held` is true; an online raid is never held.
 // A local raid starts the veil explicitly (`raidStarting`, called by `startRaid`), so the hold begins before the first
 // sim step. Only a first raid holds (SPEC-0014 §3); later local raids have no load time and hand over at once.
-import { readFirstRaidSeen, writeFirstRaidSeen } from '../meta/settingsStore';
-import type { PlayerRosterEntry } from '../sim/types';
-import { briefKeys, BriefCard } from './deploy/briefCard';
-import { BRIEF_COLUMNS, squadLine, squadWord } from './deploy/briefData';
+import { readFirstRaidSeen, writeFirstRaidSeen, DEFAULT_KEYBINDS } from '../meta/settingsStore';
+import type { KeybindMap, ControlScheme } from '../meta/types';
+import { playerClassToServer } from '../meta/catalog';
+import { CLASS_META, type PlayerClassId, type PlayerRosterEntry } from '../sim/types';
+import { briefKeys, BriefCard, syncBrief } from './deploy/briefCard';
+import { briefColumns, BRIEF_COLUMNS, squadLine, squadWord } from './deploy/briefData';
 import {
   BriefModel,
   DeployModel,
@@ -17,7 +19,7 @@ import {
   type DeployFrame,
   type DeployMode,
 } from './deploy/deployModel';
-import { UI_ART } from './art';
+import { heroPortraitUrl } from './art';
 import { el, setText } from './hud/dom';
 import './deploy/deploy.css';
 
@@ -79,12 +81,15 @@ export class DeployVeil {
   private readonly opts: DeployVeilOptions;
   private readonly nowFn: () => number;
   private readonly artEl: HTMLImageElement;
+  private readonly panorama = el('div', 'hud-veil__panorama');
   private readonly bannerEl: HTMLElement;
   private readonly titleEl: HTMLElement;
   private readonly leadEl: HTMLElement;
   private readonly countEl: HTMLElement;
   private numEl: HTMLElement | null = null;
   private readonly ordersEl: HTMLElement;
+  private readonly portrait = el('img');
+  private readonly ordersTitle = el('div', 'rc-ledger__kicker');
   private readonly dropBtn: HTMLButtonElement;
   private readonly dropLabel: HTMLElement;
   private readonly chipEl: HTMLElement;
@@ -117,8 +122,11 @@ export class DeployVeil {
     this.artEl = el('img', 'hud-veil__art');
     this.artEl.alt = '';
     this.artEl.draggable = false;
+    this.artEl.hidden = true;
     const scrim = el('div', 'hud-veil__scrim');
     const inner = el('div', 'hud-veil__inner');
+    const scene = el('header', 'hud-veil__scene');
+    this.panorama.hidden = true;
 
     this.bannerEl = el('div', 'rc-banner rc-banner--teal hud-veil__banner');
     this.titleEl = el('h1', 'rc-banner__title');
@@ -139,13 +147,11 @@ export class DeployVeil {
     this.ordersEl.setAttribute('aria-label', 'First raid brief');
     const head = el('div', 'rc-ledger__head');
     const stamp = el('span', 'rc-ledger__stamp');
-    const emblem = el('img');
-    emblem.src = UI_ART.emblem;
-    emblem.alt = '';
-    emblem.draggable = false;
-    stamp.append(emblem);
+    this.portrait.alt = '';
+    this.portrait.draggable = false;
+    stamp.append(this.portrait);
     const heading = el('div');
-    heading.append(el('div', 'rc-ledger__kicker', 'Field orders · first raid'), el('h2', 'rc-ledger__title', 'Read before the drop'));
+    heading.append(this.ordersTitle, el('h2', 'rc-ledger__title', 'Find loot. Escape through a rift.'));
     const dismiss = el('button', 'hud-orders__dismiss', "Don't show the brief");
     dismiss.type = 'button';
     dismiss.id = 'deploy-dismiss-btn';
@@ -160,7 +166,10 @@ export class DeployVeil {
     for (const col of BRIEF_COLUMNS) {
       const li = el('li', 'hud-orders__col');
       li.dataset.brief = col.id;
-      li.append(briefKeys(col, false), el('b', undefined, col.title), el('span', 'hud-orders__text', col.text));
+      const art = el('img', 'hud-orders__art');
+      art.alt = '';
+      art.draggable = false;
+      li.append(art, briefKeys(col, false), el('b', undefined, col.title), el('span', 'hud-orders__text', col.text));
       cols.append(li);
     }
     this.ordersEl.append(head, cols);
@@ -175,7 +184,8 @@ export class DeployVeil {
     this.dropBtn.append(el('span', 'rc-key', 'Space'), this.dropLabel, this.chipEl);
     this.dropBtn.addEventListener('click', () => this.drop());
 
-    inner.append(this.bannerEl, this.ordersEl, this.dropBtn);
+    scene.append(this.panorama, this.bannerEl);
+    inner.append(scene, this.ordersEl, this.dropBtn);
     this.element.append(this.artEl, scrim, inner);
 
     this.brief = new BriefCard({
@@ -187,10 +197,19 @@ export class DeployVeil {
       },
     });
 
+    this.configureBrief('player', 'wasd', DEFAULT_KEYBINDS, true);
     window.addEventListener('keydown', (e) => this.onKey(e), true);
     window.addEventListener('keyup', (e) => this.downKeys.delete(e.code), true);
     window.addEventListener('blur', () => this.downKeys.clear());
     window.addEventListener('pointerdown', (e) => this.onPointer(e), true);
+  }
+
+  /** Keep the same painted portrait and shortcuts from Dive through hand-over. */
+  configureBrief(hero: PlayerClassId, scheme: ControlScheme, kb: KeybindMap, twoStage: boolean): void {
+    const columns = briefColumns(this.opts.touch, scheme, kb, hero, twoStage);
+    syncBrief(this.ordersEl, this.brief.element, columns);
+    this.portrait.src = heroPortraitUrl(playerClassToServer(hero));
+    setText(this.ordersTitle, CLASS_META[hero].title + ' · First raid');
   }
 
   /** The sim should be held: a local veil is up. */
@@ -326,6 +345,7 @@ export class DeployVeil {
     this.model = new DeployModel({ mode, firstRaid: this.isFirstRaid(), startMs: now });
     this.holdNow = mode === 'local';
     this.lastCountKind = '';
+    if (this.panorama.hidden) this.lastArt = ''; // Retry a missing image on the next dive.
     this.shown = false; // shown by the first render, so the veil never flashes the last raid's map
     this.briefModel.hide();
     this.element.hidden = true;
@@ -360,13 +380,38 @@ export class DeployVeil {
     this.brief.render(this.briefModel.state, landing);
   }
 
+  /** The background stays behind the scrim. Show the same map in the framed header. */
+  private setMapArt(url: string): void {
+    if (url === this.lastArt) return;
+    this.lastArt = url;
+    this.artEl.hidden = true;
+    this.artEl.removeAttribute('src');
+    this.panorama.replaceChildren();
+    this.panorama.hidden = !url;
+    if (!url) return;
+
+    // A new image cannot display the previous floor while its replacement decodes.
+    const view = el('img', 'hud-veil__view');
+    view.alt = '';
+    view.draggable = false;
+    view.hidden = true;
+    view.onload = () => {
+      if (view.parentElement !== this.panorama) return;
+      view.hidden = false;
+      this.artEl.src = url;
+      this.artEl.hidden = false;
+    };
+    view.onerror = () => {
+      if (view.parentElement === this.panorama) this.panorama.hidden = true;
+    };
+    this.panorama.append(view);
+    view.src = url;
+  }
+
   private renderVeil(f: DeployFrame, s: DeployHudState): void {
-    if (!this.shown) this.show();
+    this.setMapArt(s.mapArt ?? '');
     setText(this.titleEl, s.mapName);
-    if (s.mapArt && s.mapArt !== this.lastArt) {
-      this.lastArt = s.mapArt;
-      this.artEl.src = s.mapArt;
-    }
+    if (!this.shown) this.show();
     const allies = s.players.length > 0 ? allyNames(s.players, s.heroId, s.heroTeam) : [...(s.lobbySquad ?? [])];
     const lead = [squadLine(allies), s.players.length > 0 ? `${s.players.length} raiders` : null, s.storm || null].filter(Boolean).join(' · ');
     setText(this.leadEl, `${lead} · `);

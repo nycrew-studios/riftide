@@ -1,0 +1,16 @@
+{
+  "notes": "SPEC-0019 AC-10. Initialize the map, refuse the locked cache and search the sigil chest.",
+  "level": "web/public/maps/citadel_grounds.arena.json",
+  "spawn": [
+    {"kind":"player","team":1,"at":[0,6,0]},
+    {"kind":"player","team":2,"at":[-31,0,90]}
+  ],
+  "ticks": 120,
+  "expect_checksum": "4f7a8029d2033d33",
+  "expect_raid_checksum": "90b27fe7be95251f",
+  "inputs": [],
+  "raid": [
+    {"tick":1,"actor":0,"op":"interact","place":0},
+    {"tick":1,"actor":1,"op":"open","from":"chest:1"}
+  ]
+}

@@ -92,6 +92,7 @@ struct Vendor {
 	std::set<std::string> deals;
 	std::vector<int32_t> sells_tiers;
 	std::vector<Barter> barters; // #1997: merchants.json's "barter", in order
+	std::map<std::string, int32_t> requisition_levels; // Weapon ID to minimum class level.
 };
 
 // The words the refusals name things by (items.json's "name" by id, expedition/classes.json's "label" by class id),

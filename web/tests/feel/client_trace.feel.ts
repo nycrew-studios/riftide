@@ -1,12 +1,403 @@
+import './stepScene';
+import './rescueExitScene';
 // Feel harness, client side: drive a down → revive → drink scenario in the real client (production build, ?trace=1),
 // one sim tick at a time through the manual-step hook, and assert what the client presented for each sim event.
 // Gaps that SPEC-0001/0002 will close are pinned as they are today, marked TODO, so the spec flips them.
 import { expect, test } from '@playwright/test';
+import { GADGET_KIND, RAID_OP, RAID_PLACE } from '../../src/sim/types';
+import { markHero } from './markScene';
+import { checkHelpRestrictions } from './helpScene';
+import { startNova } from './novaScene';
 import { causedBy, describeTrace, ofKind, readTrace, saveTrace, waitForRiftide } from './trace';
 
 const CMD_LIGHT = 0;
 const CMD_TONIC = 22;
 const RAID_OP_REVIVE = 5;
+
+for (const scheme of ['wasd', 'moba'] as const) {
+  test(`SPEC-0027 AC-4: Solo players and spectators cannot send Help with ${scheme}`, async ({ page }, info) => {
+    await page.goto('/?map=citadel_grounds&trace=1&allies=0&rivals=0');
+    await waitForRiftide(page);
+    await page.evaluate(scheme => window.__riftide!.setControlScheme(scheme), scheme);
+    expect(await page.evaluate(() => window.__riftide!.getControlScheme())).toBe(scheme);
+    await checkHelpRestrictions(page);
+    await saveTrace(info, `client-help-${scheme}`, await readTrace(page));
+  });
+}
+
+for (const caster of ['ally', 'rival'] as const) {
+  test(`SPEC-0022 AC-11: ${caster} Nova follows sight from cast through the live fuse`, async ({ page }, info) => {
+    await page.goto('/?map=citadel_grounds&trace=1&allies=0&rivals=0');
+    await waitForRiftide(page);
+    const cast = await startNova(page, -6, -9, caster);
+    // The same pillar as teamCombat.spec.ts. Move only the viewer. A hidden ally must also lose the ring.
+    const result = await page.evaluate(owner => {
+      const api = window.__riftide!;
+      const trace = window.__riftideTrace!;
+      api.teleportHero(-6, -3);
+      api.stepTicks(1, { aimYaw: 0 });
+      const hidden = api.getTelemetry().tick;
+      api.stepTicks(1, { aimYaw: 0 });
+      api.teleportHero(-3, -9);
+      api.stepTicks(1, { aimYaw: Math.PI / 2 });
+      const visible = api.getTelemetry().tick;
+      const event = (type: string) => trace.events().find(e => e.actor === owner && e.type === type);
+      for (let i = 0; i < 25 && !event('HAZARD_BURST'); i++) api.stepTicks(1, { aimYaw: Math.PI / 2 });
+      return { hidden, visible, hazard: event('HAZARD'), burst: event('HAZARD_BURST') };
+    }, cast.owner);
+    const trace = await readTrace(page);
+    await saveTrace(info, `client-nova-${caster}`, trace);
+    expect(result.hazard).toMatchObject({ detail: 3800, value: 2 });
+    expect(result.burst).toMatchObject({ detail: 3800 });
+    const warnings = ofKind(trace, 'vfx', 'nova_boundary');
+    expect(warnings.map(e => [e.tick, e.data?.phase])).toEqual([
+      [cast.tick, 'cast'], [result.hidden, 'end'], [result.visible, 'cast'],
+      [result.hazard!.tick, 'fuse'], [result.burst!.tick, 'end'],
+    ]);
+    for (const warning of warnings) {
+      expect(warning.data?.owner).toBe(cast.owner);
+      if (warning.data?.phase === 'end') continue;
+      expect(warning.data?.radius).toBeCloseTo(result.hazard!.detail / 1000);
+      expect(warning.data?.x).toBeCloseTo(cast.x);
+      expect(warning.data?.z).toBeCloseTo(cast.z);
+    }
+  });
+}
+
+test('SPEC-0026 AC-7: an arrow still hits after its Ranger takes cover, but the camera gives no bearing', async ({ page }, info) => {
+  await page.goto('/?map=citadel_grounds&trace=1&allies=0&rivals=0');
+  await waitForRiftide(page);
+  for (const hidden of [false, true]) {
+    const shot = await page.evaluate(({ hidden, light }) => {
+      const api = window.__riftide!;
+      const trace = window.__riftideTrace!;
+      api.setManualStep(true);
+      api.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+      api.setTorchFog(false);
+      api.setLosOcclusion(true);
+      api.teleportHero(-6, -9);
+      api.stepTicks(1);
+      const { id: hero, hp } = api.getTelemetry().hero!;
+      const scene = api.scenario!()!;
+      const ranger = scene.spawnPlayer('z_archer', 2, -3, -9, 90, true);
+      if (ranger < 0) throw new Error('Could not spawn the Ranger');
+      api.stepTicks(1);
+      trace.clear();
+      let release: number | undefined;
+      for (let i = 0; i < 60; i++) {
+        scene.queueInput(ranger, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i === 0 ? 1 << light : 0 });
+        api.stepTicks(1);
+        const events = trace.events().filter(e => e.actor === ranger);
+        // The projectile stays on the same path. Only its owner moves behind the Citadel pillar.
+        if (release === undefined) {
+          release = events.find(e => e.type === 'PROJECTILE')?.tick;
+          if (hidden && release !== undefined && !scene.place(ranger, -6, -3)) throw new Error('Could not move the Ranger');
+        }
+        const hit = events.find(e => e.type === 'HIT' && e.other === hero);
+        if (!hit) continue;
+        const state = api.getTelemetry();
+        return { release, hit, marked: state.raidStatus?.marks?.marked, damage: hp - state.hero!.hp };
+      }
+      throw new Error('No Ranger hit within 60 ticks');
+    }, { hidden, light: CMD_LIGHT });
+    const trace = await readTrace(page);
+    await saveTrace(info, hidden ? 'impact-hidden' : 'impact-visible', trace);
+    expect(shot.hit.hitSource).toBe('projectile');
+    expect(shot.release).toBeLessThan(shot.hit.tick);
+    expect(shot.damage).toBeGreaterThan(0);
+    expect(shot.marked).toBe(!hidden); // Independent sight check from the simulation.
+    const effects = causedBy(trace, 'HIT', 'vfx').filter(e =>
+      e.cause!.actor === shot.hit.actor && e.cause!.other === shot.hit.other && e.cause!.tick === shot.hit.tick);
+    expect(effects.filter(e => e.id.startsWith('impact_burst:'))).toHaveLength(1);
+    expect(effects.filter(e => e.id === 'camera_kick')).toHaveLength(hidden ? 0 : 1);
+  }
+});
+
+test('SPEC-0022 AC-14: the anonymous Marked tag follows Ranger sight and expires without a second shot', async ({ page }, info) => {
+  await page.goto('/?map=citadel_grounds&trace=1&allies=0&rivals=0');
+  await waitForRiftide(page);
+  const ranger = await markHero(page);
+  const tag = page.locator('#marked-status');
+  const { hero, hit, mark } = await page.evaluate(ranger => {
+    const hero = window.__riftide!.getTelemetry().hero!;
+    const shot = window.__riftideTrace!.events().filter(e => e.actor === ranger && e.other === hero.id);
+    return { hero, hit: shot.find(e => e.type === 'HIT'), mark: shot.find(e => e.type === 'MARK') };
+  }, ranger);
+  expect(hit).toMatchObject({ hitSource: 'projectile' });
+  expect(mark).toMatchObject({ tick: hit!.tick, value: 240 });
+  const checkTag = async (marked: boolean) => {
+    const marks = await page.evaluate(() => window.__riftide!.getTelemetry().raidStatus?.marks);
+    expect(marks).toEqual({ marked, targets: [] });
+    await expect(tag).toBeVisible({ visible: marked });
+    if (marked) {
+      await expect(tag).toHaveText('Marked');
+      for (const attr of ['title', 'aria-label']) expect([null, 'Marked']).toContain(await tag.getAttribute(attr));
+    }
+  };
+  await checkTag(true);
+
+  // Use the Citadel pillar from teamCombat.spec.ts. Only the Ranger moves to regain sight.
+  await page.evaluate(({ ranger, target }) => {
+    const api = window.__riftide!;
+    const scene = api.scenario!()!;
+    scene.place(target, -6, -9);
+    scene.place(ranger, -6, -3);
+    api.stepTicks(1);
+  }, { ranger, target: hero.id });
+  await checkTag(false);
+  await page.evaluate(ranger => {
+    const api = window.__riftide!;
+    api.scenario!()!.place(ranger, -3, -9);
+    api.stepTicks(1);
+  }, ranger);
+  await checkTag(true);
+
+  // Return to the quiet spawn room and verify that sight recovery did not refresh the timer.
+  await page.evaluate(({ ranger, hero, expiry }) => {
+    const api = window.__riftide!;
+    const scene = api.scenario!()!;
+    scene.place(hero.id, hero.x, hero.z);
+    scene.place(ranger, hero.x, hero.z - 3);
+    api.stepTicks(expiry - 1 - api.getTelemetry().tick);
+  }, { ranger, hero, expiry: mark!.tick + mark!.value });
+  await checkTag(true);
+  await page.evaluate(() => window.__riftide!.stepTicks(1));
+  await checkTag(false);
+  await saveTrace(info, 'client-marked', await readTrace(page));
+});
+
+test('SPEC-0021 AC-31: mute persists once per press across Pause, settlement and reload', async ({ page }) => {
+  await page.goto('/?map=sunken_vault&trace=1&allies=0&rivals=0');
+  await waitForRiftide(page);
+  const showAudio = async () => {
+    await page.locator('[data-meta-tab="settings"]').click();
+    await page.locator('[data-tab="audio"]').click();
+  };
+  const master = page.locator('[data-row-id="master"] input[type="range"]');
+  const sfx = page.locator('[data-row-id="sfx"] input[type="range"]');
+  const mute = page.getByRole('checkbox', { name: 'Mute all audio' });
+  const pauseAudio = page.locator('#pause-screen .pause-toggle').filter({ hasText: 'Audio:' });
+  const saved = () => page.evaluate(() => {
+    const { save, settings } = JSON.parse(localStorage.getItem('riftide_meta_save_v1')!);
+    return { rev: save.rev, muted: settings.audio.muted };
+  });
+
+  // Change both sliders to detect any reset to the defaults during a mute.
+  await showAudio();
+  const masterValue = String(Number(await master.inputValue()) - 1);
+  const sfxValue = String(Number(await sfx.inputValue()) - 1);
+  await master.press('ArrowLeft');
+  await sfx.press('ArrowLeft');
+  await expect(page.locator('[data-row-id="master"] .rc-row__meta')).toHaveText(masterValue + '%');
+  await expect(page.locator('[data-row-id="sfx"] .rc-row__meta')).toHaveText(sfxValue + '%');
+  await page.locator('[data-meta-tab="dive"]').click();
+  await page.evaluate(() => window.__riftide!.selectClass('player'));
+  await expect(page.locator('#picker-screen')).toBeHidden();
+  const before = await saved();
+  expect(before.muted).toBe(false);
+  await page.keyboard.down('n');
+  await page.keyboard.down('n'); // repeat while held
+  await page.keyboard.up('n');
+  expect(await saved()).toEqual({ rev: before.rev + 1, muted: true });
+
+  await page.keyboard.press('Escape');
+  await expect(pauseAudio).toHaveText('Audio: muted (N)');
+  await pauseAudio.click();
+  await expect(pauseAudio).toHaveText('Audio: on (N)');
+  expect(await saved()).toEqual({ rev: before.rev + 2, muted: false });
+  await pauseAudio.click();
+  await expect(pauseAudio).toHaveText('Audio: muted (N)');
+  expect(await saved()).toEqual({ rev: before.rev + 3, muted: true });
+  await page.locator('#pause-resume-btn').click();
+  await page.evaluate(() => window.__riftide!.triggerSettlement!('extracted'));
+  await page.locator('#settle-hall-btn').click();
+  await showAudio();
+  await expect(mute).toBeChecked();
+  await page.reload();
+  await waitForRiftide(page);
+  await showAudio();
+  await expect(mute).toBeChecked();
+  await expect(master).toHaveValue(masterValue);
+  await expect(sfx).toHaveValue(sfxValue);
+  await page.evaluate(() => window.__riftide!.selectClass('player'));
+  await expect(page.locator('#picker-screen')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(pauseAudio).toHaveText('Audio: muted (N)');
+});
+
+test('SPEC-0026 AC-2: a flare and smoke play at their landing points, a refused throw stays silent', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/?map=citadel_grounds&trace=1&allies=0&rivals=0');
+  await waitForRiftide(page);
+  await page.evaluate(() => window.__riftide!.openMetaTab!('inventory'));
+  // Equip the two starter stacks through the Vault before the sim reads the loadout.
+  for (const [item, slot] of [['Vision Flare', 2], ['Smoke Vial', 3]] as const) {
+    const stack = page.locator(`[data-loc^="stash:"][aria-label^="${item},"]:visible`).first();
+    // Starter stacks have two items. The belt only accepts a single item from storage.
+    await stack.click({ modifiers: ['Alt'] });
+    await page.locator('.split-modal-card [data-act="ok"]').click();
+    await page.locator('[data-loc^="stash:"].is-empty:visible').first().click();
+    await stack.click();
+    const belt = page.locator(`[data-loc="worn:utility_${slot}"]:visible`);
+    await belt.click();
+    await expect(belt).toHaveAttribute('aria-label', new RegExp('^' + item + ','));
+  }
+  const { hero, events } = await page.evaluate(({ use, worn }) => {
+    const api = window.__riftide!;
+    api.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+    api.setManualStep(true);
+    api.stepTicks(2, { aimYaw: 0 });
+    const origin = api.getTelemetry().hero!;
+    window.__riftideTrace!.clear();
+    // These short throws land on clear ground in the starting room. Distances are in cm.
+    api.raidAction!(use, worn, 1, -1, -1, 100);
+    api.stepTicks(1, { aimYaw: 0 });
+    api.raidAction!(use, worn, 2, -1, -1, 200);
+    api.stepTicks(65, { aimYaw: 0 }); // the first smoke attempt hits the shared cooldown
+    api.raidAction!(use, worn, 2, -1, -1, 200);
+    api.stepTicks(1, { aimYaw: 0 });
+    const events = window.__riftideTrace!.events()
+      .filter(e => e.actor === origin.id && (e.type === 'GADGET' || (e.type === 'ITEM_REFUSED' && e.value === use)));
+    return { hero: origin, events };
+  }, { use: RAID_OP.USE_UTILITY, worn: RAID_PLACE.WORN });
+  const trace = await readTrace(page);
+  await saveTrace(info, 'client-gadget-throws', trace);
+  expect(events.map(e => e.type)).toEqual(['GADGET', 'ITEM_REFUSED', 'GADGET']);
+  const sounds = ofKind(trace, 'sound').filter(e => e.id.startsWith('gadget_'));
+  expect(sounds.map(e => e.id), describeTrace(trace).join('\n')).toEqual(['gadget_flare', 'gadget_smoke']);
+  for (const [i, kind] of [GADGET_KIND.FLARE, GADGET_KIND.SMOKE].entries()) {
+    const sound = sounds[i];
+    expect(sound.cause).toMatchObject({ type: 'GADGET', value: kind, actor: hero.id });
+    expect(sound.tick).toBe(events[i * 2].tick);
+    expect(sound.data?.played).toBe(true);
+    expect(sound.data?.x).toBeCloseTo(hero.x + hero.faceX * (i + 1), 2);
+    expect(sound.data?.z).toBeCloseTo(hero.z + hero.faceZ * (i + 1), 2);
+  }
+});
+
+test('SPEC-0026 AC-1: the private exit cadence follows a confirmed channel, reset and retry', async ({ page }, info) => {
+  await page.goto('/?map=sunken_vault&trace=1&allies=0&rivals=0');
+  await waitForRiftide(page);
+  const result = await page.evaluate(async () => {
+    const api = window.__riftide!;
+    api.selectClass('player');
+    api.setManualStep(true);
+    api.stepTicks(1);
+    const { actors, hero, seams } = api.getTelemetry();
+    const seam = seams[0];
+    const abi = api.scenario!()!;
+    for (const a of actors) if (a.id !== hero!.id) abi.place(a.id, seams[1].x, seams[1].z);
+    const tear = () => api.raidAction!(4, -1, 0, -1, seam.index);
+    api.teleportHero(seam.x, seam.z);
+    tear();
+    api.stepTicks(1);
+    const charging = api.getTelemetry().seams[0];
+    if (!charging.chargeTicksLeft) throw new Error('Expected a charging two-stage portal');
+    api.stepTicks(charging.chargeTicksLeft);
+    window.__riftideTrace!.clear();
+    // The mixer uses the real Web Audio clock. Separate each beat so manual
+    // stepping cannot trigger the same-sound burst limiter within one frame.
+    const beat = () => new Promise<void>(resolve => setTimeout(resolve, 1000));
+    tear();
+    api.stepTicks(1);
+    await beat();
+    api.stepTicks(74);
+    await beat();
+    api.stepTicks(1, { moveX: 1 });
+    api.stepTicks(70);
+    await beat();
+    api.teleportHero(seam.x, seam.z);
+    tear();
+    api.stepTicks(1);
+    for (let i = 0; i < 5; i++) {
+      await beat();
+      api.stepTicks(60);
+    }
+    return api.getTelemetry().phase;
+  });
+  const trace = await readTrace(page);
+  await saveTrace(info, 'client-exit-retry', trace);
+  const sounds = ofKind(trace, 'sound').filter(e => e.id.startsWith('exit_') || e.id === 'extract_success');
+  expect(sounds.map(e => e.id), result + '\n' + describeTrace(trace).join('\n')).toEqual([
+    'exit_start', 'exit_pulse', 'exit_cancel',
+    'exit_start', 'exit_pulse', 'exit_pulse', 'exit_pulse', 'exit_pulse', 'extract_success',
+  ]);
+  expect(sounds[0].cause?.type).toBe('SEAM_CHANNEL');
+  expect(sounds[2].cause?.type).toBe('SEAM_CHANNEL_END');
+  expect(sounds.at(-1)?.cause?.type).toBe('EXTRACT');
+  for (const sound of sounds) expect(sound.data?.played, sound.id).toBe(true);
+});
+
+test('SPEC-0019 AC-8: the Bell Cache announces a start, saved progress and completion', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?map=citadel_grounds&trace=1');
+  await waitForRiftide(page);
+  // The manual cache sequence renders in one task. Allow the floor textures to arrive first.
+  await page.waitForLoadState('networkidle');
+  const progress = await page.evaluate(() => {
+    const api = window.__riftide!;
+    api.selectClass('player');
+    api.setManualStep(true);
+    api.stepTicks(1);
+    const abi = api.scenario!()!;
+    const { actors, hero } = api.getTelemetry();
+    const boss = actors.find(a => a.kind === 'bellwarden')!;
+    for (const a of actors) {
+      if (a.id !== hero!.id && a.id !== boss.id) abi.place(a.id, 29, -28);
+    }
+    abi.place(boss.id, 0, 27.6);
+    abi.setHp(boss.id, 1);
+    api.teleportHero(0, 29);
+    api.stepTicks(60, { aimYaw: 0, cmdMask: 1 });
+    const view = () => api.cacheView!()!;
+    const { source, cache } = view();
+    if (!cache.bossDefeated) throw new Error('Bellwarden still alive');
+    api.teleportHero(source.x, source.z);
+    api.raidAction!(7, 0, source.index);
+    api.stepTicks(300);
+    const key = view().source.slots.find(i => i.revealed && i.kind === 'key')!;
+    api.raidAction!(0, 0, source.index, key.slot);
+    api.stepTicks(1);
+    api.teleportHero(cache.x, cache.z);
+    api.raidAction!(9, -1, cache.place);
+    api.stepTicks(90);
+    // Manual stepping renders once per batch. The minimap refreshes at 20 Hz.
+    for (let frame = 0; frame < 3; ++frame) api.renderNow();
+    return view().cache.progressTicks;
+  });
+  expect(progress).toBe(90);
+  await expect(page.locator('[data-action="reliquary"]').first()).toContainText('Unlocking');
+  await expect(page.locator('[data-bell-cache]').first()).toBeAttached();
+  await page.screenshot({ path: info.outputPath('bell-cache.png') });
+  const state = await page.evaluate(() => {
+    const api = window.__riftide!;
+    api.stepTicks(1, { moveX: 1 });
+    const stopped = api.cacheView!()!.cache;
+    api.stepTicks(10);
+    api.raidAction!(9, -1, stopped.place);
+    api.stepTicks(810);
+    return { stopped, final: api.cacheView!()!.cache };
+  });
+  expect(state.stopped).toMatchObject({ channeller: -1, progressTicks: 90 });
+  expect(state.final).toMatchObject({ done: 1, hasKey: 0, markerTicks: 600 });
+  const trace = await readTrace(page);
+  expect(ofKind(trace, 'sound', 'bell_cache_start')).toHaveLength(1);
+  expect(ofKind(trace, 'sound', 'bell_cache_open')).toHaveLength(1);
+});
+
+import { stoneScene } from './stoneScene';
+
+for (const stranger of [false, true]) {
+  test(`SPEC-0003 AC-13: ${stranger ? 'stranger' : 'ally'} stone cue and ring`, async ({ page }) => {
+    await page.goto('/?map=citadel_grounds&trace=1');
+    await waitForRiftide(page);
+    const trace = await stoneScene(page, stranger);
+    expect(trace.filter(e => e.kind === 'sound').map(e => e.id)).toEqual([stranger ? 'revive_stranger' : 'revive_stone']);
+    expect(trace.find(e => e.id === 'revive_ring')?.data).toMatchObject({
+      channelTicks: stranger ? 300 : 180, stone: true, stranger, fillColor: '6adfff',
+    });
+  });
+}
 
 test('client trace: down, revive and drink are presented with their causing events', async ({ page }, info) => {
   const errors: string[] = [];
@@ -67,7 +458,10 @@ test('client trace: down, revive and drink are presented with their causing even
       // 2. The squadmate revives: 300 ticks.
       abi.act(b, RAID_OP_REVIVE, { index: a });
       const reviveStart = tick() + 1;
-      for (let i = 0; i < 64; i++) step(5);
+      for (let i = 0; i < 64; i++) {
+        if (i % 12 === 11) await new Promise(resolve => setTimeout(resolve, 1000));
+        step(5);
+      }
       const revived = !abi.down(a).down;
 
       // 3. The hero drinks a tonic at 250 health.
@@ -117,15 +511,19 @@ test('client trace: down, revive and drink are presented with their causing even
   // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
   const start = causedBy(trace, 'REVIVE');
   expect(ofKind(start, 'vfx').map((e) => e.id).sort()).toEqual(['revive_ring', 'shockwave_ring']);
-  // cast_gather resolves to the tear_channel file (sfxManifest alias): the trace records the file.
-  expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['tear_channel']);
+  expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['revive_start']);
+  expect(ofKind(trace, 'sound', 'revive_pulse').map(e => e.tick - run.reviveStart)).toEqual([60, 120, 180, 240]);
+  expect(ofKind(trace, 'sound', 'revive_cancel')).toHaveLength(0);
+  for (const sound of ofKind(trace, 'sound').filter(e => e.id.startsWith('revive_'))) {
+    expect(sound.data?.played, sound.id).toBe(true);
+  }
   // The reviver kneels in; the target is held on Down_Being_Revived.
   expect(ofKind(start, 'anim').map((e) => e.id).sort()).toEqual(['Down_Being_Revived', 'Revive_Kneel_In']);
 
   // EV REVIVED, 299 ticks after the start: float + sound + banner, the panel hides.
   const revived = causedBy(trace, 'REVIVED');
   expect(ofKind(revived, 'float').map((e) => e.id)).toEqual(['REVIVED!']);
-  expect(ofKind(revived, 'sound').map((e) => e.id)).toEqual(['potion_drink']);
+  expect(ofKind(revived, 'sound').map((e) => e.id)).toEqual(['revive_success']);
   expect(ofKind(revived, 'banner').map((e) => e.id)).toEqual(['BACK IN THE FIGHT!']);
   expect(revived[0].cause!.tick).toBe(run.reviveStart + 299);
   // The downed bar leaves with the revive: the first stack without it is the revive's last tick.
@@ -163,7 +561,8 @@ test('client trace: down, revive and drink are presented with their causing even
   const drinkBars = stack.filter((e) => barValue(e).includes('drink:'));
   expect(drinkBars[0]?.tick, why).toBe(startTick);
   expect(barValue(drinkBars[0])).toContain('Drinking · ');
-  const fullFill = drinkBars.find((e) => barValue(e).includes(':1.00:'));
+  // The stack can also contain a completed revive while the drink starts.
+  const fullFill = drinkBars.find((e) => /(?:^| \| )drink:[^:]+:1\.00:/.test(barValue(e)));
   expect(Math.abs((fullFill?.tick ?? -99) - heal[0].cause!.tick), why).toBeLessThanOrEqual(1);
   // Its start: a sound and a clip. The drink clip is a short cast (no drink clip exists), not an attack swing.
   expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:Drink', 'sound:potion_drink']);

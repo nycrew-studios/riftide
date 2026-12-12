@@ -4,12 +4,15 @@
 // less its sale price; after 500 random trades a save's gold is its starting gold plus its rows' gold deltas. The save
 // is a new swordmaster's from the real store (poses/save.json), its stash and kit set by hand.
 #include "net/account.h"
+#include "../src/account_detail.h"
 #include "net/saves.h"
 #include "repo_dir.h"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 #include <random>
 #include <unistd.h>
@@ -67,6 +70,44 @@ struct Trade : ::testing::Test {
 };
 
 // _trader's listed: each vendor sells its own stock at value.
+TEST_F(Trade, RejectsInvalidRequisitions) {
+	const fs::path source = repo_dir::poses();
+	const auto dir = fs::temp_directory_path() / ("combat_merchant_data_" + std::to_string(getpid()));
+	ASSERT_TRUE(fs::create_directory(dir));
+	for (const auto *file : {"items.json", "balance.json"}) {
+		fs::copy_file(source / file, dir / file);
+	}
+	auto doc = json::parse(std::ifstream(source / "merchants.json"));
+	auto &vendors = doc["merchants"];
+	const auto vendor = std::find_if(vendors.begin(), vendors.end(), [](const json &entry) {
+		return entry["id"] == "garran_flint";
+	});
+	ASSERT_NE(vendor, vendors.end());
+	auto &list = (*vendor)["requisitions"];
+	const json original = list;
+	auto load = [&]() {
+		std::ofstream(dir / "merchants.json") << doc.dump();
+		AccountRules parsed;
+		std::string error;
+		return account_detail::load_trade_rules(dir.string(), parsed, error);
+	};
+	ASSERT_TRUE(load());
+	for (const auto &bad : {json{{"class_id", "archer"}}, json{{"item_id", "missing"}},
+			json{{"item_id", "ringmail_coif"}}, json{{"item_id", "belfry_longsword"}},
+			json{{"item_id", "charter_staff"}}, json{{"min_class_level", 0}}, json{{"min_class_level", 21}},
+			json{{"min_class_level", 5.5}}, json{{"max_rarity", 5}}, json{{"max_rarity", 0}}}) {
+		list = original;
+		list[0].update(bad);
+		EXPECT_FALSE(load()) << bad.dump();
+	}
+	list = original;
+	list.push_back(original[0]);
+	EXPECT_FALSE(load());
+	list = "invalid";
+	EXPECT_FALSE(load());
+	fs::remove_all(dir);
+}
+
 TEST_F(Trade, EachVendorSellsItsOwnStockAtValue) {
 	EXPECT_EQ(rules.account.vendors.size(), 4u);
 	EXPECT_EQ(vendor("garran_flint").stock, vendor("garran_flint").listed);
@@ -117,11 +158,112 @@ TEST_F(Trade, AFullStashRefusesABuy) {
 	refused(buy("garran_flint", "ringmail_coif"), "Your inventory is full.", save.dump(), 0);
 }
 
-// Trader.why_not_in: an item the save's class cannot wield is not sold to it; a valuable would be.
+// SPEC-0033 AC-1, AC-2 and AC-5. Each hero unlocks Uncommon, Magic and Rare weapons in order.
+TEST_F(Trade, MasteryControlsRequisitions) {
+	struct Offer {
+		const char *merchant;
+		const char *hero;
+		const char *id;
+		int level;
+		int tier;
+		int value;
+	};
+	const Offer offers[] = {
+			{"garran_flint", "sword", "charter_forged_sword", 5, 2, 240},
+			{"garran_flint", "sword", "foundry_arming_sword", 10, 3, 450},
+			{"garran_flint", "sword", "deepwarden_longsword", 15, 4, 600},
+			{"seren_vey", "wizard", "charter_staff", 5, 2, 240},
+			{"seren_vey", "wizard", "amethyst_rod", 10, 3, 450},
+			{"seren_vey", "wizard", "deepwarden_staff", 15, 4, 600},
+			{"mara_thorn", "archer", "charter_longbow", 5, 2, 240},
+			{"mara_thorn", "archer", "verdant_warbow", 10, 3, 450},
+			{"mara_thorn", "archer", "deepwarden_warbow", 15, 4, 600},
+	};
+	const json initial = save;
+	MarketState market;
+	shared = AccountShared{&market, 1794524400};
+	for (const auto &[merchant, hero, id, level, tier, value] : offers) {
+		SCOPED_TRACE(id);
+		const auto &seller = vendor(merchant);
+		EXPECT_EQ(std::count(seller.listed.begin(), seller.listed.end(), id), 1);
+		EXPECT_EQ(std::count(seller.stock.begin(), seller.stock.end(), id), 1);
+		EXPECT_EQ(seller.deals.count(id), 1u);
+		EXPECT_EQ(rules.account.items.at(id).tier, tier);
+		save = initial;
+		row = JournalRow{};
+		market = MarketState{};
+		save["class"] = hero;
+		save["active_class_id"] = hero;
+		save["gold"] = 5000;
+		save["level"] = 20; // Stale account level must not override the hero's lower mastery.
+		save["classes"][hero]["level"] = level - 1;
+		save[spent_field(merchant)] = 20000;
+		save[rep_field(merchant)] = 1000;
+		ASSERT_EQ(loyalty_level(rules.account.loyalty, save, merchant), 4);
+		const std::string reason = std::string("Requires ") + hero + " Mastery Lv " + std::to_string(level) + ".";
+		const std::string before = save.dump();
+		refused(buy(merchant, id), reason, before, 0);
+		EXPECT_TRUE(market.restock.empty());
+
+		save["classes"][hero]["level"] = level;
+		save["level"] = 1;
+		save[spent_field(merchant)] = 0;
+		save[rep_field(merchant)] = 0;
+		ASSERT_EQ(loyalty_level(rules.account.loyalty, save, merchant), 1);
+		EXPECT_EQ(price(merchant, id).buy, value);
+		ASSERT_EQ(buy(merchant, id), "");
+		EXPECT_EQ(gold(), 5000 - value);
+		EXPECT_EQ(save["stash"][0], item(id));
+		ASSERT_EQ(row.gold.size(), 1u);
+		EXPECT_EQ(row.gold.front().d, -value);
+		const auto resale = price(merchant, id).sell;
+		EXPECT_GT(resale, 0);
+		row = JournalRow{};
+		ASSERT_EQ(sell(merchant, "stash:0", id), "");
+		EXPECT_EQ(gold(), 5000 - value + resale);
+	}
+}
+
+TEST_F(Trade, RequisitionsDoNotUnlockOtherRareOrMythicWeapons) {
+	save["gold"] = 5000;
+	save["level"] = 20;
+	save["classes"]["sword"]["level"] = 20;
+	save[spent_field("garran_flint")] = 20000;
+	save[rep_field("garran_flint")] = 1000;
+	const std::string before = save.dump();
+	auto &seller = rules.account.vendors.at("garran_flint");
+	for (const char *id : {"deepwarden_arming_sword", "belfry_longsword"}) {
+		SCOPED_TRACE(id);
+		EXPECT_EQ(std::count(seller.stock.begin(), seller.stock.end(), id), 0);
+		refused(buy("garran_flint", id), "This merchant does not sell that.", before, 0);
+		// Even an ordinary stock entry must pass the merchant's tier filter.
+		seller.listed.push_back(id);
+		seller.stock.push_back(id);
+		refused(buy("garran_flint", id), "This merchant does not sell equipment of that tier.", before, 0);
+	}
+}
+
+TEST_F(Trade, OnlyLegacySavesUseTopLevelMasteryForRequisitions) {
+	save["level"] = 5;
+	save["gold"] = 5000;
+	save["classes"] = json{{"wizard", {{"level", 20}}}};
+	const std::string before = save.dump();
+	refused(buy("garran_flint", "charter_forged_sword"), "Requires sword Mastery Lv 5.", before, 0);
+	save["classes"] = json::object();
+	ASSERT_EQ(buy("garran_flint", "charter_forged_sword"), "");
+	save.erase("classes");
+	EXPECT_EQ(buy("garran_flint", "charter_forged_sword"), "");
+}
+
+// SPEC-0033 AC-3. A class mismatch takes precedence over insufficient mastery.
 TEST_F(Trade, AClassBuysOnlyWhatItWields) {
 	save["gold"] = 5000;
-	refused(buy("seren_vey", "charter_staff"), "Your class cannot equip this item.", save.dump(), 0);
-	save["class"] = "wizard";
+	const std::string before = save.dump();
+	refused(buy("seren_vey", "charter_staff"), "Your class cannot equip this item.", before, 0);
+	save["classes"]["wizard"]["level"] = 5;
+	ASSERT_EQ(account::apply(rules, shared, save, AccountOp{"switch_hero", R"({"class":"wizard"})"}, row), "");
+	const std::string switched = save.dump();
+	refused(buy("garran_flint", "charter_forged_sword"), "Your class cannot equip this item.", switched, 0);
 	EXPECT_EQ(buy("seren_vey", "charter_staff"), "");
 }
 

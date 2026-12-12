@@ -225,11 +225,49 @@ void World::end_reaction(int i, uint64_t t) {
 
 void World::advance_reaction(int i, uint64_t t) {
 	ActorState &s = state_.actors[i];
+	const int event = step_reaction(s);
+	if (event == EV_REACTION_END) {
+		end_reaction(i, t);
+	} else if (event >= 0) {
+		emit(make_event(t, event, i, -1, -1, 0, 0, s.reaction));
+	}
+}
+
+// SPEC-0022 AC-11. Forecast only the current reaction. A later hit can replace it or change its duration.
+int World::reaction_ticks_left(int actor) const {
+	if (!valid_actor(actor)) {
+		return 0;
+	}
+	const ActorState &a = state_.actors[actor];
+	if (a.react_phase == RP_NONE || a.ko || is_down(actor)) {
+		return 0;
+	}
+	// Only airborne phases need integration. Reuse the live step for apex holds, landings and bounces.
+	// The bound matches flight_ticks in internal.h and prevents a non-landing state from hanging a viewer.
+	const auto grounded = [](const ActorState &s) {
+		// Control returns on the next tick after the last frame. Down falls through to get-up in the same tick.
+		return std::max(0, s.react_len - s.react_frame) + (s.react_phase == RP_DOWN ? s.getup_len : 0) + 1;
+	};
+	if (a.react_phase == RP_AIR || a.react_phase == RP_KD_AIR || (a.react_phase == RP_SLIDE && a.pos.y > 0)) {
+		ActorState projected = a;
+		for (int n = 1; n < 100000; ++n) {
+			if (step_reaction(projected) == EV_LAND) {
+				return a.freeze + n + grounded(projected);
+			}
+		}
+		return 0;
+	}
+	return a.freeze + grounded(a);
+}
+
+// Advance the supplied actor only. The live caller publishes the event. A forecast operates on a copy.
+int World::step_reaction(ActorState &s) const {
 	const ReactionDef &rd = data_.reactions.reactions[s.reaction];
-	auto land = [&](int type) {
+	int event = -1;
+	auto land = [&]() {
 		s.pos.y = 0;
 		s.vel = Vec3{};
-		emit(make_event(t, type, i, -1, -1, 0, 0, s.reaction));
+		event = EV_LAND;
 	};
 	switch (s.react_phase) {
 		case RP_SLIDE: {
@@ -240,18 +278,16 @@ void World::advance_reaction(int i, uint64_t t) {
 				integrate_vertical(s, data_.arena.gravity);
 				s.moved = 1;
 				if (touched_ground(s)) {
-					land(EV_LAND);
+					land();
 				}
 			}
 			if (s.react_frame < s.react_len) {
 				++s.react_frame;
 				slide_knockback(s);
-				return;
+			} else if (!airborne) {
+				return EV_REACTION_END;
 			}
-			if (!airborne) {
-				end_reaction(i, t);
-			}
-			return;
+			return event;
 		}
 
 		case RP_AIR: {
@@ -264,7 +300,7 @@ void World::advance_reaction(int i, uint64_t t) {
 			}
 			if (s.apex_hold > 0) {
 				--s.apex_hold;
-				return;
+				return event;
 			}
 			const JuggleDef &j = data_.reactions.juggle;
 			integrate_vertical(s, s.air_gravity * (Real(1) + j.gravity_per_hit * Real(s.juggle_hits)));
@@ -272,16 +308,16 @@ void World::advance_reaction(int i, uint64_t t) {
 				s.apex_pending = 0;
 				s.apex_hold = rd.apex_hold_frames;
 				s.vel.y = 0;
-				return;
+				return event;
 			}
 			if (touched_ground(s)) {
-				land(EV_LAND);
+				land();
 				s.juggle_hits = 0;
 				s.react_phase = RP_DOWN;
 				s.react_frame = 0;
 				s.react_len = s.down_len;
 			}
-			return;
+			return event;
 		}
 
 		case RP_KD_AIR:
@@ -296,23 +332,23 @@ void World::advance_reaction(int i, uint64_t t) {
 					const Vec3 v = s.vel;
 					s.pos.y = 0;
 					s.vel = Vec3{v.x * rd.restitution, -v.y * rd.restitution, v.z * rd.restitution};
-					emit(make_event(t, EV_BOUNCE, i, -1, -1, 0, 0, s.reaction));
+					return EV_BOUNCE;
 				} else {
-					land(EV_LAND);
+					land();
 					s.react_phase = RP_DOWN;
 					s.react_frame = 0;
 					s.react_len = s.down_len;
 				}
 			}
-			return;
+			return event;
 
 		case RP_DOWN:
 			if (s.react_frame < s.react_len) {
 				++s.react_frame;
-				return;
+				return event;
 			}
 			if (s.ko) {
-				return; // KO'd (#208): it never gets up; a respawn resets it
+				return event; // KO'd (#208): it never gets up; a respawn resets it
 			}
 			s.react_phase = RP_GETUP;
 			s.react_frame = 0;
@@ -322,13 +358,12 @@ void World::advance_reaction(int i, uint64_t t) {
 		case RP_GETUP:
 			if (s.react_frame < s.react_len) {
 				++s.react_frame;
-				return;
+				return event;
 			}
-			end_reaction(i, t);
-			return;
+			return EV_REACTION_END;
 
 		default:
-			return;
+			return event;
 	}
 }
 

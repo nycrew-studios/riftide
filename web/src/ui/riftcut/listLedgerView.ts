@@ -172,13 +172,23 @@ export class ListLedgerView<A> {
     const prevId = this.selectedId;
     const active = this.doc.activeElement;
     const hadFocus = !!active && this.listEl.contains(active);
+    const focusedSkin = active && this.costs.contains(active)
+      ? active.closest<HTMLElement>('.rc-ll__skintile')?.dataset.skin
+      : undefined;
     this.model = model;
     this.index = resolveSelection(model.rows, prevId, this.index, model.selectId);
     this.selectedId = model.rows[this.index]?.id;
+    if (this.selectedId !== prevId) this.hideNotice();
     this.renderHead();
     this.renderList();
     this.renderSelection(this.selectedId !== prevId, hadFocus);
+    if (focusedSkin && this.selectedId === prevId) this.focusAux(focusedSkin);
     if (this.selectedId !== prevId) this.cb.onSelect?.(this.selectedRow);
+  }
+
+  /** Follow a deep link or a reordered purchase without activating the selected row. */
+  focusSelectedRow(): void {
+    this.listEl.querySelector<HTMLElement>('.rc-row[aria-selected="true"]')?.focus();
   }
 
   /** Deep link: focus one picker tile (Store → Class with a skin). Returns false when the selected row has no such tile. */
@@ -198,14 +208,16 @@ export class ListLedgerView<A> {
     if (!this.model) return;
     const row = this.model.rows[index];
     if (!row) return;
-    const changed = row.id !== this.selectedId;
+    // An already selected row still owns its live preview and focused controls.
+    if (row.id === this.selectedId) {
+      if (focus) this.focusSelectedRow();
+      return;
+    }
     this.index = index;
     this.selectedId = row.id;
-    this.renderSelection(changed, focus);
-    if (changed) {
-      this.hideNotice();
-      this.cb.onSelect?.(row);
-    }
+    this.renderSelection(true, focus);
+    this.hideNotice();
+    this.cb.onSelect?.(row);
   }
 
   /** Enter. Calls the verb when the prompt is enabled; shakes the short chit and shows the error on refusal. */
@@ -226,6 +238,11 @@ export class ListLedgerView<A> {
   handleKey(ev: KeyboardEvent): void {
     if (!this.element.isConnected) return;
     if (this.opts.isBlocked?.()) return;
+    // Holding Enter across a Class / Store link must not buy or equip the focused skin.
+    if (ev.repeat && ev.key === 'Enter' && (this.model?.screen === 'class' || this.model?.screen === 'store')) {
+      ev.preventDefault();
+      return;
+    }
     if (ownsActivation(ev)) return;
     const action = ledgerKeyAction(ev as KeyLike, {
       rebindCapturing: this.opts.rebindCapturing?.() ?? false,
@@ -480,7 +497,9 @@ export class ListLedgerView<A> {
       el.append(this.d.make('p', 'rc-ledger__body', m.empty?.text ?? ''));
       return;
     }
-    fillLedger(this.d, el, row.ledger);
+    const details = this.d.make('div', 'rc-ll__details');
+    fillLedger(this.d, details, row.ledger);
+    el.append(details);
     if (swap) this.restartAnimation(el, 'is-swap');
   }
 

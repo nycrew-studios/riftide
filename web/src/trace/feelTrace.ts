@@ -9,6 +9,9 @@ import { EV, type SimEvent } from '../sim/types';
 export type TraceKind = 'anim' | 'sound' | 'vfx' | 'banner' | 'hud' | 'prompt' | 'float';
 
 export interface TraceCause {
+  /** #71. Only HIT carries a collision source and the simulation's move index. */
+  hitSource?: SimEvent['hitSource'];
+  move?: number;
   tick: number;
   ev: number;
   /** The EV key ('DOWN', 'REVIVE_END', ...). */
@@ -92,7 +95,18 @@ export function setTraceCause(ev: SimEvent | null): void {
     cause = null;
     return;
   }
-  cause = {
+  cause = describeCause(ev);
+  if (simEvents.length >= MAX_ENTRIES) simEvents.shift();
+  simEvents.push(cause);
+  // SPEC-0022 AC-2. Keep the mark in the timeline without replacing the hit that caused the reaction clip.
+  if (ev.type === EV.MARK || ev.type === EV.MARK_END) return;
+  if (ev.actor >= 0) lastCauseByActor.set(ev.actor, cause);
+  if (ev.other >= 0) lastCauseByActor.set(ev.other, cause);
+}
+
+function describeCause(ev: SimEvent): TraceCause {
+  return {
+    ...(ev.type === EV.HIT ? { hitSource: ev.hitSource, move: ev.move } : {}),
     tick: ev.tick,
     ev: ev.type,
     type: evName(ev.type),
@@ -101,10 +115,18 @@ export function setTraceCause(ev: SimEvent | null): void {
     detail: ev.detail,
     value: ev.value,
   };
-  if (simEvents.length >= MAX_ENTRIES) simEvents.shift();
-  simEvents.push(cause);
-  if (ev.actor >= 0) lastCauseByActor.set(ev.actor, cause);
-  if (ev.other >= 0) lastCauseByActor.set(ev.other, cause);
+}
+
+/** A visual can wait for release or the next fog pass. Do not record its event twice. */
+export function presentWithCause(ev: SimEvent, draw: () => void): void {
+  if (!feelTrace.on) return draw();
+  const previous = cause;
+  cause = describeCause(ev);
+  try {
+    draw();
+  } finally {
+    cause = previous;
+  }
 }
 
 function causeFor(actor: number | undefined): TraceCause | null {

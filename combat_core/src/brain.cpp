@@ -229,6 +229,15 @@ bool World::sees(int actor, int target) const {
 	return !rock_between(s.pos, ts.pos);
 }
 
+bool World::signal_sight(int viewer, int target) const {
+	if (viewer == target || !valid_actor(viewer) || !valid_actor(target)) {
+		return false;
+	}
+	const ActorState &from = state_.actors[viewer];
+	const ActorState &to = state_.actors[target];
+	return !from.ko && !to.ko && !hidden(target) && sees(viewer, target);
+}
+
 // The lowest-id live actor the sides let it target (#586: by default a player)
 // inside the sleeping monster's home room, or inside its group's wake box when
 // the group has one; -1 for none.

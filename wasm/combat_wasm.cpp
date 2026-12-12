@@ -35,11 +35,12 @@ namespace {
 using nlohmann::json;
 
 // Exact strides matching web/src/sim/types.ts
-constexpr int kActorStride = 28; // 26, 27: SPEC-0002's regen (health still to come, ticks left)
+constexpr int kActorStride = 29; // 26, 27: SPEC-0002 regen. 28: SPEC-0022 reaction ticks left.
 constexpr int kProjStride = 10;
-constexpr int kHazardStride = 8;
+constexpr int kHazardStride = 9;
+constexpr int kNovaStride = 5;
 constexpr int kGadgetStride = 9;
-constexpr int kEventStride = 12;
+constexpr int kEventStride = 13;
 constexpr int kShapeStride = 14;
 constexpr int kMaxEvents = 256;
 constexpr int kMaxShapes = 512;
@@ -53,6 +54,10 @@ int g_proj_count = 0;
 
 float g_hazards[combat::kMaxHazards * kHazardStride] = {};
 int g_hazard_count = 0;
+
+// SPEC-0022 AC-11. At most one preview per actor and one circle per live hazard.
+float g_novas[(combat::kMaxActors + combat::kMaxHazards) * kNovaStride] = {};
+int g_nova_count = 0;
 
 float g_gadgets[combat::kMaxGadgets * kGadgetStride] = {};
 int g_gadget_count = 0;
@@ -71,6 +76,7 @@ bool g_poses_ready = false;
 std::unique_ptr<combat::World> g_base_world;
 std::unique_ptr<combat::World> g_level_world;
 std::unique_ptr<combat::World> g_world;
+combat::OpeningTracker g_openings;
 const combat::World *g_online_world = nullptr;
 const combat::World *g_confirmed_world = nullptr;
 
@@ -80,6 +86,8 @@ std::unordered_map<std::string, std::string> g_item_display_names;
 // Track hero player_slot from cc_start_raid or online ClientSession
 int g_hero_actor_id = -1;
 int g_hero_player_slot = -1;
+// SPEC-0021 AC-76. The local owner's receipt is presentation data, outside the replay state.
+json g_local_loss;
 
 using RosterMeta = cc_wasm::RosterEntry;
 std::vector<RosterMeta> g_roster;
@@ -98,6 +106,11 @@ const char *bot_goal_name(int goal) {
 		case combat::BOT_GOAL_LEAVE: return "extract";
 		case combat::BOT_GOAL_CRAWL: return "crawl";
 		case combat::BOT_GOAL_DRINK: return "heal";
+		case combat::BOT_GOAL_RETREAT: return "retreat";
+		case combat::BOT_GOAL_REVIVE: return "revive";
+		case combat::BOT_GOAL_PROTECT: return "protect";
+		case combat::BOT_GOAL_REGROUP: return "regroup";
+		case combat::BOT_GOAL_FOLLOW: return "follow";
 		default:                     return "fight";
 	}
 }
@@ -153,6 +166,9 @@ int map_event_type(int32_t t) {
 		case combat::EV_EXECUTE:          return 40; // SPEC-0001 AC-7: the finisher's channel starts
 		case combat::EV_EXECUTE_END:      return 41; // SPEC-0001 AC-7: it ended (detail ReviveEnd; done: down_out follows)
 		case combat::EV_COMMAND_DROPPED:  return 42; // SPEC-0017: refused presses (detail DropDetail) for the pinned toast
+		case combat::EV_INTERACT_END:     return 43;
+		case combat::EV_MARK:             return 44;
+		case combat::EV_MARK_END:         return 45;
 		default:                          return -1;
 	}
 }
@@ -262,10 +278,20 @@ void write_shape(int actor_id, bool is_hurtbox, const combat::WorldShape &sh) {
 	++g_shape_count;
 }
 
+void write_nova(int owner, float x, float z, float radius, bool fuse) {
+	float *dst = g_novas + g_nova_count++ * kNovaStride;
+	dst[0] = static_cast<float>(owner);
+	dst[1] = x;
+	dst[2] = z;
+	dst[3] = radius;
+	dst[4] = fuse ? 1.0f : 0.0f;
+}
+
 void snapshot_buffers() {
 	g_actor_count = 0;
 	g_proj_count = 0;
 	g_hazard_count = 0;
+	g_nova_count = 0;
 	g_gadget_count = 0;
 	g_shape_count = 0;
 
@@ -290,6 +316,17 @@ void snapshot_buffers() {
 		const bool has_move = a.move >= 0 && a.move < move_count;
 		const combat::MoveDef *md = has_move ? &gd.moves[a.move] : nullptr;
 		const float world_y = a.pos.y + w->ground_at(a.pos.x, a.pos.z);
+
+		// Nova starts at the caster's feet. The live hazard takes over on its spawn frame.
+		// Query the effective radius without allocating a hazard slot or changing the simulation.
+		if (md && md->name == "wz_nova" && !md->hazards.empty() && a.move_frame < md->hazards.front().frame &&
+				!a.ko && !w->is_down(i)) {
+			combat::HazardState preview{};
+			preview.owner = i;
+			preview.move = a.move;
+			preview.def = 0;
+			write_nova(i, a.pos.x, a.pos.z, w->hazard_radius(preview), false);
+		}
 
 		dst[0] = static_cast<float>(i);
 		dst[1] = static_cast<float>(a.kind);
@@ -338,6 +375,7 @@ void snapshot_buffers() {
 		w->regen_left(i, regen_hp, regen_ticks); // SPEC-0002 AC-8: the HP bar's ghost segment
 		dst[26] = static_cast<float>(regen_hp);
 		dst[27] = static_cast<float>(regen_ticks);
+		dst[28] = a.react_phase == combat::RP_NONE ? 0.0f : static_cast<float>(w->reaction_ticks_left(i));
 		++g_actor_count;
 
 		if (!hidden) {
@@ -404,6 +442,11 @@ void snapshot_buffers() {
 		dst[5] = radius;
 		dst[6] = 1.0f;
 		dst[7] = progress;
+		const bool nova = h.move >= 0 && h.move < move_count && gd.moves[h.move].name == "wz_nova";
+		dst[8] = nova ? 1.0f : 0.0f;
+		if (nova) {
+			write_nova(h.owner, h.x, h.z, radius, true);
+		}
 		++g_hazard_count;
 	}
 
@@ -433,9 +476,16 @@ void snapshot_buffers() {
 void write_events_from(const combat::World &w, const std::vector<combat::Event> &events) {
 	g_event_count = 0;
 	const combat::State &st = w.state();
+	const bool offline = g_online_world == nullptr && &w == g_world.get();
 	for (const combat::Event &e : events) {
 		if (g_event_count >= kMaxEvents) {
 			break;
+		}
+		// SPEC-0022 AC-2/12. Raw mark events identify both actors. Online signals require
+		// a separate sight check for each viewer and an anonymous flag for the target.
+		const bool mark = e.type == combat::EV_MARK || e.type == combat::EV_MARK_END;
+		if (mark && !offline) {
+			continue;
 		}
 		const int mapped = map_event_type(e.type);
 		if (mapped < 0) {
@@ -443,7 +493,7 @@ void write_events_from(const combat::World &w, const std::vector<combat::Event> 
 		}
 		float ex = e.x;
 		float ez = e.z;
-		if (ex == 0.0f && ez == 0.0f) {
+		if (!mark && ex == 0.0f && ez == 0.0f) {
 			if (e.type == combat::EV_HIT && w.valid_actor(e.other)) {
 				ex = st.actors[e.other].pos.x;
 				ez = st.actors[e.other].pos.z;
@@ -465,8 +515,39 @@ void write_events_from(const combat::World &w, const std::vector<combat::Event> 
 		dst[9] = ex;
 		dst[10] = ez;
 		dst[11] = (e.type == combat::EV_HIT) ? static_cast<float>(e.value) : 0.0f;
+		// #71. Keep the actual collision source, including hazard and projectile slot zero.
+		dst[12] = e.type != combat::EV_HIT ? 0.0f : e.hazard >= 0 ? 3.0f : e.projectile >= 0 ? 2.0f : 1.0f;
 		++g_event_count;
 	}
+}
+
+// Freeze this before spectating. A teammate can remove stacks from held on later ticks.
+// An empty array means the owner dropped nothing. A missing receipt means no settled local death.
+void record_local_loss() {
+	if (g_online_world || !g_local_loss.is_null() || g_hero_player_slot < 0 ||
+			g_hero_player_slot >= combat::kMaxPlayers || !g_world->raid_data().ready) {
+		return;
+	}
+	const auto &owner = g_world->raid_state().players[g_hero_player_slot];
+	if (owner.outcome != combat::RAID_DIED && owner.outcome != combat::RAID_TIMED_OUT) {
+		return;
+	}
+	const auto &defs = g_world->raid_data().items.items;
+	json dropped = json::array();
+	json shattered = json::array();
+	for (int i = 0; i < combat::kHeldSlots; ++i) {
+		const auto &ref = owner.held[i];
+		if (ref.def >= 0 && ref.def < static_cast<int>(defs.size())) {
+			dropped.push_back(make_slot_json(i, ref, defs, true));
+		}
+	}
+	for (const auto &e : g_last_events) {
+		if (e.actor == g_hero_actor_id && e.type == combat::EV_ITEM_SHATTER &&
+				e.value >= 0 && e.value < static_cast<int>(defs.size())) {
+			shattered.push_back(defs[e.value].id);
+		}
+	}
+	g_local_loss = json{{"dropped", std::move(dropped)}, {"shattered", std::move(shattered)}};
 }
 
 void drain_events_to_buffer() {
@@ -476,6 +557,8 @@ void drain_events_to_buffer() {
 		return;
 	}
 	g_last_events = g_world->drain_events();
+	record_local_loss();
+	g_openings.observe(*g_world, g_last_events);
 	write_events_from(*g_world, g_last_events);
 }
 
@@ -569,6 +652,9 @@ bool poses_initialized() { return g_poses_ready; }
 
 void set_online_world(const combat::World *world, const combat::World *confirmed_world,
 		int hero_actor_id, int hero_player_slot, const std::vector<RosterEntry> &roster) {
+	// The scenario ABI must not retain the previous offline raid's raw events during an online session.
+	g_last_events.clear();
+	g_local_loss = nullptr;
 	g_online_world = world;
 	g_confirmed_world = confirmed_world;
 	g_hero_actor_id = hero_actor_id;
@@ -693,6 +779,8 @@ CC_EXPORT int cc_init_poses(const char *bundle_json) {
 	g_base_world = std::move(world);
 	g_level_world = std::make_unique<combat::World>(*g_base_world);
 	g_world = std::make_unique<combat::World>(*g_base_world);
+	g_openings = {};
+	g_local_loss = nullptr;
 	g_hero_actor_id = -1;
 	g_hero_player_slot = -1;
 	g_roster.clear();
@@ -723,6 +811,8 @@ CC_EXPORT int cc_load_level(const char *arena_json) {
 	g_confirmed_world = nullptr;
 	g_level_world = std::make_unique<combat::World>(*next);
 	g_world = std::move(next);
+	g_openings = {};
+	g_local_loss = nullptr;
 	g_hero_actor_id = -1;
 	g_hero_player_slot = -1;
 	g_roster.clear();
@@ -742,6 +832,8 @@ int start_raid_internal(const char *class_kind, uint32_t seed, const char *bots_
 	g_online_world = nullptr;
 	g_confirmed_world = nullptr;
 	g_world = std::make_unique<combat::World>(*g_level_world);
+	g_openings = {};
+	g_local_loss = nullptr;
 	g_world->set_seed(seed);
 	g_roster.clear();
 
@@ -812,6 +904,14 @@ int start_raid_internal(const char *class_kind, uint32_t seed, const char *bots_
 				: json();
 		const bool has_custom_worn = custom.is_object() && custom.contains("worn") && custom["worn"].is_object();
 		const bool has_custom_bag = custom.is_object() && custom.contains("bag") && custom["bag"].is_array();
+		if (custom.contains("ward_tier")) {
+			const auto &tier = custom["ward_tier"];
+			if (!tier.is_number_integer() || !combat::valid_ward_tier(tier.get<int64_t>())) {
+				g_last_error = "Invalid Ward Shrine tier";
+				return -1;
+			}
+			loadout.ward_tier = tier.get<int32_t>();
+		}
 
 		if (has_custom_worn) {
 			for (const auto &[slot_name, item_val] : custom["worn"].items()) {
@@ -1036,6 +1136,16 @@ CC_EXPORT int cc_sight_clear_with_gadgets(float x0, float y0, float z0, float x1
 	return w->sight_clear_with_gadgets(x0, y0, z0, x1, y1, z1, r, blocked) ? 1 : 0;
 }
 
+CC_EXPORT int cc_can_start_down_action(int actor, int target, int op) {
+	const combat::World *w = active_world();
+	return w && w->down_action_refusal(actor, target, op) < 0 ? 1 : 0;
+}
+
+CC_EXPORT int cc_signal_sight(int viewer, int target) {
+	const combat::World *w = active_world();
+	return w && w->signal_sight(viewer, target) ? 1 : 0;
+}
+
 CC_EXPORT int cc_actor_revealed_by_flare(int observer_team, int actor_id) {
 	const combat::World *w = active_world();
 	if (!w) {
@@ -1067,6 +1177,9 @@ CC_EXPORT int cc_proj_count() { return g_proj_count; }
 
 CC_EXPORT float *cc_hazards_ptr() { return g_hazards; }
 CC_EXPORT int cc_hazard_count() { return g_hazard_count; }
+
+CC_EXPORT float *cc_novas_ptr() { return g_novas; }
+CC_EXPORT int cc_nova_count() { return g_nova_count; }
 
 CC_EXPORT float *cc_gadgets_ptr() { return g_gadgets; }
 CC_EXPORT int cc_gadget_count() { return g_gadget_count; }
@@ -1177,6 +1290,33 @@ CC_EXPORT const char *cc_seams_json() {
 	return g_json_buf.c_str();
 }
 
+// SPEC-0019: expose only the local key and the public cache state. Use the
+// confirmed timeline online so a predicted start cannot ring a false bell.
+CC_EXPORT const char *cc_reliquary_json(int hero_id) {
+	const combat::World *w = g_confirmed_world ? g_confirmed_world : active_world();
+	if (!w || !w->objectives_state().on) return "null";
+	const auto &places = w->objectives_level().places;
+	const auto &rules = w->objectives_data();
+	for (size_t i = 0; i < places.size(); ++i) {
+		const auto &p = places[i];
+		if (p.kind != combat::OBJECTIVE_RELIQUARY || p.boss_spawn < 0) continue;
+		const auto &st = w->objectives_state().places[i];
+		const int slot = resolve_player_slot(hero_id);
+		const int toll = st.done ? st.completion_tick : st.last_toll_tick;
+		const int marker = toll > 0 ? std::max(0, toll + rules.toll_marker_ticks - static_cast<int>(w->tick())) : 0;
+		g_json_buf = json{
+			{"chest", p.chest}, {"place", i}, {"x", p.x}, {"z", p.z},
+			{"bossDefeated", st.boss_defeated}, {"hasKey", int(slot >= 0 && w->has_bell_sigil(slot))},
+			{"done", st.done}, {"channeller", st.channeller}, {"progressTicks", st.progress_ticks},
+			{"durationTicks", p.channel_ticks ? p.channel_ticks : rules.reliquary_channel_ticks},
+			{"pauseTicks", st.pause_ticks}, {"markerTicks", marker}, {"tollTick", toll},
+			{"reach", rules.interact_reach_m}
+		}.dump();
+		return g_json_buf.c_str();
+	}
+	return "null";
+}
+
 CC_EXPORT const char *cc_chest_json(int hero_id, int chest_idx) {
 	const combat::World *w = active_world();
 	if (!w || !w->raid_data().ready || chest_idx < 0 || chest_idx >= combat::kMaxChests) {
@@ -1272,10 +1412,16 @@ CC_EXPORT const char *cc_inventory_json(int hero_id) {
 		bag_slots = std::min(w->raid_data().rules.bag_slots, combat::kMaxBagSlots);
 		limit_g = w->raid_data().rules.weight.limit_g;
 		cap_g = w->raid_data().rules.weight.cap_g;
-		cs = combat::carry_stats(w->raid_data(), rp.worn, rp.bag);
+		// Match the host at settlement. Only the simulation decides which slots
+		// and extraction marks survive. Live inspection must keep raid keys.
+		combat::ItemRef home[combat::kHeldSlots];
+		const bool settled = rp.outcome != combat::RAID_RUNNING && w->raid_result(player_slot, home);
+		const auto *equipment = settled ? home : rp.worn;
+		const auto *pack = settled ? home + combat::kWornSlots : rp.bag;
+		cs = combat::carry_stats(w->raid_data(), equipment, pack);
 
 		for (int wi = 0; wi < combat::kWornSlots; ++wi) {
-			const combat::ItemRef &r = rp.worn[wi];
+			const combat::ItemRef &r = equipment[wi];
 			if (r.def >= 0 && r.def < static_cast<int>(defs.size())) {
 				const char *sname = combat::worn_slot_name(wi);
 				worn[sname] = defs[r.def].id;
@@ -1285,7 +1431,7 @@ CC_EXPORT const char *cc_inventory_json(int hero_id) {
 		}
 
 		for (int b = 0; b < bag_slots; ++b) {
-			const combat::ItemRef &r = rp.bag[b];
+			const combat::ItemRef &r = pack[b];
 			if (r.def >= 0 && r.def < static_cast<int>(defs.size())) {
 				bag.push_back(make_slot_json(b, r, defs, true));
 				haul_value += defs[r.def].value * combat::item_count(r);
@@ -1327,6 +1473,9 @@ CC_EXPORT const char *cc_inventory_json(int hero_id) {
 		{"staminaRegenPermille", cs.stamina_regen_permille},
 		{"encumbrance", enc},
 	};
+	if (!g_online_world && hero_id == g_hero_actor_id && player_slot == g_hero_player_slot && !g_local_loss.is_null()) {
+		obj["localLoss"] = g_local_loss;
+	}
 	g_json_buf = obj.dump();
 	return g_json_buf.c_str();
 }
@@ -1389,6 +1538,7 @@ CC_EXPORT const char *cc_players_json() {
 		bool extracted = false;
 		float bleed_ratio = 0.0f;
 		float revive_progress = 0.0f;
+		bool revive_with_stone = false;
 		float execute_progress = 0.0f; // SPEC-0001 AC-7: a rival's execute channel on this down player
 		std::string weapon_id;
 		int weapon_rarity = 0;
@@ -1425,8 +1575,9 @@ CC_EXPORT const char *cc_players_json() {
 				const float max_pool = static_cast<float>(ddef.hp) * static_cast<float>(ddef.bleed_ticks);
 				bleed_ratio = max_pool > 0.0f ? std::clamp(static_cast<float>(dp.pool) / max_pool, 0.0f, 1.0f) : 0.0f;
 				if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers && ddef.revive_ticks > 0) {
+					revive_with_stone = down.stone_ticks[dp.reviver] > 0;
 					revive_progress = std::clamp(
-						static_cast<float>(down.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
+						static_cast<float>(down.players[dp.reviver].channel_ticks) / static_cast<float>(w->revive_duration_ticks(dp.reviver)),
 						0.0f, 1.0f);
 				}
 				for (int k = 0; k < combat::kMaxPlayers && ddef.execute_ticks > 0; ++k) {
@@ -1455,6 +1606,7 @@ CC_EXPORT const char *cc_players_json() {
 			{"downed", downed},
 			{"bleedRatio", bleed_ratio},
 			{"reviveProgress", revive_progress},
+			{"reviveWithStone", revive_with_stone},
 			{"executeProgress", execute_progress},
 			{"extracted", extracted},
 			{"botGoal", goal},
@@ -1616,7 +1768,7 @@ CC_EXPORT const char *cc_piles_json() {
 CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	const combat::World *w = active_world();
 	if (!w) {
-		g_json_buf = R"({"tick":0,"raidTickEnd":0,"raidTicksLeft":0,"firstTearTick":0,"raidOver":false,"heroDowned":false,"heroBleedRatio":0,"heroBleedSeconds":0,"heroBeingRevivedProgress":0,"heroRevivingSlot":-1,"heroRevivingProgress":0,"giveUpHoldTicks":90,"charging":false,"chargeLevel":0,"chargeProgress":0,"precisionStacks":0,"camoTicks":0,"innateStacks":0,"markTarget":-1,"bleedTicks":0,"spellbladeTicks":0,"phantomStepTicks":0,"stimHasteTicks":0,"statuses":[]})";
+		g_json_buf = R"({"tick":0,"raidTickEnd":0,"raidTicksLeft":0,"firstTearTick":0,"raidOver":false,"heroDowned":false,"heroBleedRatio":0,"heroBleedSeconds":0,"heroBeingRevivedProgress":0,"heroRevivingSlot":-1,"heroRevivingProgress":0,"giveUpHoldTicks":90,"charging":false,"chargeLevel":0,"chargeProgress":0,"precisionStacks":0,"camoTicks":0,"innateStacks":0,"markTarget":-1,"markTicks":0,"bleedTicks":0,"spellbladeTicks":0,"phantomStepTicks":0,"stimHasteTicks":0,"statuses":[]})";
 		return g_json_buf.c_str();
 	}
 	const combat::RaidState &raid = w->raid_state();
@@ -1626,6 +1778,8 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	const int64_t ticks_left = std::max<int64_t>(0, end_tick - tick);
 
 	bool hero_downed = false;
+	bool has_stone = false, incoming_stone = false, outgoing_stone = false;
+	int incoming_ticks = 0, outgoing_ticks = 0;
 	float bleed_ratio = 0.0f;
 	float bleed_secs = 0.0f;
 	float being_revived_progress = 0.0f;
@@ -1640,6 +1794,7 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	int camo_ticks = 0;
 	int innate_stacks = 0;
 	int mark_target = -1;
+	int mark_ticks = 0;
 	int bleed_ticks = 0;
 	int spellblade_ticks = 0;
 	int phantom_step_ticks = 0;
@@ -1652,13 +1807,18 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		const combat::DownDef &ddef = rules.down;
 		const combat::DownPlayer &dp = ds.players[hero_slot];
 		hero_downed = (dp.down != 0);
+		has_stone = combat::carries_revive_item(raid.players[hero_slot], ddef.stranger_revive_item);
+		outgoing_stone = ds.stone_ticks[hero_slot] > 0;
+		outgoing_ticks = w->revive_duration_ticks(hero_slot);
 		if (hero_downed && ddef.hp > 0 && ddef.bleed_ticks > 0) {
 			const float max_pool = static_cast<float>(ddef.hp) * static_cast<float>(ddef.bleed_ticks);
 			bleed_ratio = max_pool > 0.0f ? std::clamp(static_cast<float>(dp.pool) / max_pool, 0.0f, 1.0f) : 0.0f;
 			bleed_secs = static_cast<float>(dp.pool) / (static_cast<float>(ddef.hp) * static_cast<float>(combat::kTickRate));
 			if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers && ddef.revive_ticks > 0) {
+				incoming_ticks = w->revive_duration_ticks(dp.reviver);
+				incoming_stone = ds.stone_ticks[dp.reviver] > 0;
 				being_revived_progress = std::clamp(
-					static_cast<float>(ds.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
+					static_cast<float>(ds.players[dp.reviver].channel_ticks) / static_cast<float>(incoming_ticks),
 					0.0f, 1.0f);
 			}
 		}
@@ -1670,7 +1830,7 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		if (dp.reviving >= 0 && dp.reviving < combat::kMaxPlayers && ddef.revive_ticks > 0) {
 			reviving_slot = dp.reviving;
 			reviving_progress = std::clamp(
-				static_cast<float>(dp.channel_ticks) / static_cast<float>(ddef.revive_ticks),
+				static_cast<float>(dp.channel_ticks) / static_cast<float>(outgoing_ticks),
 				0.0f, 1.0f);
 		}
 	}
@@ -1691,6 +1851,7 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		}
 		innate_stacks = a.innate_stacks;
 		mark_target = a.mark_target;
+		mark_ticks = mark_target >= 0 ? a.innate_window_ticks : 0;
 		bleed_ticks = a.bleed_ticks;
 		spellblade_ticks = a.spellblade_ticks;
 		phantom_step_ticks = a.phantom_step_ticks;
@@ -1711,13 +1872,44 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		}
 	}
 
+	// SPEC-0022 AC-12/14. Online, never reconstruct another viewer's marks from prediction.
+	combat::MarkView marks;
+	if (g_online_world) {
+		if (hero_id == g_hero_actor_id) {
+			marks = cc_wasm::online_marks();
+		}
+		// The unfiltered personal timer is an offline diagnostic. Online signals
+		// carry only the host-approved slots and the anonymous status of this viewer.
+		mark_target = -1;
+		mark_ticks = 0;
+	} else {
+		marks = combat::mark_view_for(*w, hero_id, false, [](int, int) { return true; }, &g_openings);
+	}
+	json visible = json::array();
+	json openings = json::array();
+	for (int slot = 0; slot < combat::kMaxPlayers; ++slot) {
+		if (marks.expires[slot] > w->tick()) {
+			visible.push_back({{"slot", slot}, {"expires", marks.expires[slot]}});
+		}
+		const auto &window = marks.openings[slot];
+		if (window.start <= w->tick() && w->tick() < window.expires) {
+			openings.push_back({{"slot", slot}, {"start", window.start}, {"expires", window.expires}});
+		}
+	}
 	json obj{
 		{"tick", tick},
 		{"raidTickEnd", end_tick},
+		{"marks", {{"marked", marks.marked}, {"targets", std::move(visible)}}},
+		{"openings", std::move(openings)},
 		{"raidTicksLeft", ticks_left},
 		{"firstTearTick", rules.seam.first_tear_tick},
 		{"raidOver", raid.raid_over != 0},
 		{"heroDowned", hero_downed},
+		{"heroHasHealingStone", has_stone},
+		{"heroRevivingWithStone", outgoing_stone},
+		{"heroBeingRevivedWithStone", incoming_stone},
+		{"heroReviveTicksTotal", outgoing_ticks},
+		{"heroBeingRevivedTicksTotal", incoming_ticks},
 		{"heroBleedRatio", bleed_ratio},
 		{"heroBleedSeconds", bleed_secs},
 		{"heroBeingRevivedProgress", being_revived_progress},
@@ -1733,6 +1925,7 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		{"camoTicks", camo_ticks},
 		{"innateStacks", innate_stacks},
 		{"markTarget", mark_target},
+		{"markTicks", mark_ticks},
 		{"bleedTicks", bleed_ticks},
 		{"spellbladeTicks", spellblade_ticks},
 		{"phantomStepTicks", phantom_step_ticks},
@@ -1760,7 +1953,11 @@ CC_EXPORT const char *cc_run_replay(const char *script_json) {
 		return g_json_buf.c_str();
 	}
 
-	auto w = std::make_unique<combat::World>(*g_base_world);
+	if (!script.level.empty() && !g_level_world) {
+		g_json_buf = json{{"ok", false}, {"error", "load the replay arena first"}}.dump();
+		return g_json_buf.c_str();
+	}
+	auto w = std::make_unique<combat::World>(script.level.empty() ? *g_base_world : *g_level_world);
 	if (!combat::spawn_script(*w, script, err)) {
 		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", err}}.dump();
 		return g_json_buf.c_str();
@@ -1782,7 +1979,22 @@ CC_EXPORT const char *cc_run_replay(const char *script_json) {
 
 	const std::string hex = combat::checksum_hex(w->checksum());
 	const bool ok = combat::verify_script_checksums(*w, script, err);
+	json actors = json::array();
+	for (int i = 0; i < w->state().actor_count && static_cast<size_t>(i) < script.spawn.size(); ++i) {
+		const auto &actor = w->state().actors[i];
+		actors.push_back({{"hp", actor.hp}, {"maxHp", actor.max_hp}, {"damageDealt", actor.stats.damage_dealt}});
+	}
+	// A departed actor no longer has its player slot. The progression ledger retains it.
+	json rewards = json::array();
+	for (int slot = 0; slot < combat::kMaxPlayers; ++slot) {
+		const auto xp = w->xp_result(slot);
+		if (xp.earned || xp.kept) {
+			rewards.push_back({{"slot", slot}, {"earnedXp", xp.earned}, {"keptXp", xp.kept}});
+		}
+	}
 	g_json_buf = json{
+		{"rewards", std::move(rewards)},
+		{"actors", std::move(actors)},
 		{"tick", static_cast<uint64_t>(w->tick())},
 		{"checksum", hex},
 		{"ok", ok},

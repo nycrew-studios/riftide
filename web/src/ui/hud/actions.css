@@ -42,6 +42,16 @@
 .touch-mode .hud-act .rc-action__time { font-size: 14px; }
 .touch-mode .hud-act .rc-action__icon { width: 22px; height: 22px; }
 .touch-mode .hud-act .rc-action__hint { font-size: var(--rc-fs-label); }
+/* Keep the ring visible above both bars on short landscape screens. */
+@media (max-height: 440px) {
+  .touch-mode .hud-actions:has([data-action="revived"]) { gap: 2px; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 6px); }
+  .touch-mode .hud-actions:has([data-action="revived"]) .rc-action--downed {
+    grid-template-areas: "label time hint" "track track hint";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 5px;
+  }
+  .touch-mode .hud-actions:has([data-action="revived"]) .rc-action--downed .rc-action__icon { display: none; }
+}
 
 /* ---------- Pinned refusal toast: one layer over the HUD, each toast placed above (or beside) the control it is about ---------- */
 .hud-toasts { position: fixed; inset: 0; z-index: 9; pointer-events: none; }

@@ -1,0 +1,20 @@
+{
+  "notes": "SPEC-0023 AC-3 and AC-9. A rival guards the Ranger from 5 m away. The bot must remove the threat before the revive.",
+  "level": "netcode/tests/fixtures/levels/raid_down.json",
+  "seed": 72,
+  "xp_floor": "raid",
+  "ticks": 1000,
+  "expect_checksum": "53c61dd833cc2a2e",
+  "expect_raid_checksum": "1987d9bdba6f773a",
+  "spawn": [
+    {"kind":"z_archer","team":1,"at":[0,-1.5,180],"loadout":{"max_hp":40}},
+    {"kind":"player","team":1,"at":[15,-3.15,90],"bot":"normal"},
+    {"kind":"player","team":2,"at":[0,0,0],"loadout":{"max_hp":40}},
+    {"kind":"player","team":1,"at":[0,1.5,0]},
+    {"kind":"player","team":3,"at":[-5,-3.15,-90],"loadout":{"max_hp":40}}
+  ],
+  "inputs": [
+    {"tick":1,"actor":2,"commands":["LIGHT"]},
+    {"tick":14,"actor":3,"commands":["LIGHT"]}
+  ]
+}

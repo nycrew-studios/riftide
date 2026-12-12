@@ -32,38 +32,12 @@ bool in_reach(const ActorState &a, const ActorState &b, Real r) {
 
 // One `execute` action of actor i on actor ti, in revive_actions' push order.
 void World::execute_action(int i, int ti, uint64_t t) {
-	const ActorState &s = state_.actors[i];
-	const int slot = s.player_slot;
-	const bool player = s.active && slot >= 0 && slot < kMaxPlayers;
-	int refusal = -1;
-	if (!player || raid_.raid_over || raid_.players[slot].outcome != RAID_RUNNING) {
-		refusal = REFUSE_OVER;
-	} else if (s.ko) {
-		refusal = REFUSE_DEAD;
-	} else if (is_down(i)) {
-		refusal = REFUSE_DOWNED;
-	} else if (ti == i || !is_down(ti)) {
-		refusal = REFUSE_NOT_DOWN;
-	} else if (state_.actors[ti].team == s.team) {
-		refusal = REFUSE_SQUADMATE;
-	} else if (!in_reach(s, state_.actors[ti], raid_data_.rules.down.revive_reach_m)) {
-		refusal = REFUSE_REACH;
-	} else {
-		const int tslot = state_.actors[ti].player_slot;
-		bool taken = false;
-		for (int k = 0; k < kMaxPlayers && !taken; ++k) {
-			taken = down_.players[k].executing == tslot;
-		}
-		const bool revived = down_.players[tslot].reviver >= 0; // Pablo 2026-12-11: no finisher while a revive runs
-		if (taken || revived || down_.players[slot].reviving >= 0 || down_.players[slot].executing >= 0 ||
-				raid_.players[slot].channel_seam >= 0 || s.move >= 0 || s.react_phase != RP_NONE) {
-			refusal = REFUSE_BUSY;
-		}
-	}
+	const int refusal = down_action_refusal(i, ti, RAID_EXECUTE);
 	if (refusal >= 0) {
 		emit(make_event(t, EV_ITEM_REFUSED, i, -1, -1, RAID_EXECUTE, -1, -1, refusal));
 		return;
 	}
+	const int slot = state_.actors[i].player_slot;
 	down_.players[slot].executing = state_.actors[ti].player_slot;
 	down_.players[slot].channel_ticks = 0;
 	emit(make_event(t, EV_EXECUTE, i, ti, -1, raid_data_.rules.down.execute_ticks));

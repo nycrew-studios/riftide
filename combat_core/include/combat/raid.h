@@ -127,6 +127,7 @@ struct ItemDef {
 	int32_t armor_class = ARMOR_CLASS_NONE; // #1335: a body, head, legs, hands, feet or back piece's construction
 	int32_t heal = 0;               // potions: the health one gives
 	int32_t heal_ticks = 1;         // SPEC-0002: over how many ticks (stats.heal_ticks; 1 instant); its drink's heal.ticks
+	int32_t revive_ticks_squadmate = 0; // SPEC-0003: single-use revive item, 0 for every other item
 	int32_t value = 0;              // gold; the trader's prices (game-only until phase 5)
 	int32_t stack = 1;              // #1353: the most one slot holds (items.json "stack"; 1 = it does not stack)
 	int32_t mass_g = 0;             // #1333: its mass in grams (items.json "mass_g", weight.h); tier never adds mass
@@ -369,6 +370,10 @@ enum RaidOutcome : int32_t {
 constexpr int kSafeBagSlot = 0;
 bool safe_kind(int item_kind);
 
+constexpr bool valid_ward_tier(int64_t tier) {
+	return tier >= phase1::kMinSafePocketSlots && tier <= phase1::kMaxSafePocketSlots;
+}
+
 struct RaidPlayerState {
 	ItemRef worn[kWornSlots];     // WornSlot order
 	ItemRef bag[kMaxBagSlots];    // the first raid.json bag_slots are in use; bag[kSafeBagSlot] the safe slot
@@ -378,8 +383,12 @@ struct RaidPlayerState {
 	int32_t channel_seam = -1;    // the seam it is tearing, -1 = none
 	int32_t channel_ticks = 0;    // ticks of the tear so far
 	int32_t scrap_gold = 0;       // Phase 1 Epic 12: Gold scrap awarded when durable gear shatters at 0 lives
-	int32_t reserved_pad = 0;     // keeps RaidPlayerState 8-byte aligned; always 0
+	int32_t ward_tier = 0;        // SPEC-0031. Reuse the old zero pad for legacy snapshots and replays.
 };
+
+// SPEC-0003: search the bag first, then the four belt slots. No other gear counts.
+bool carries_revive_item(const RaidPlayerState &player, int def);
+bool consume_revive_item(RaidPlayerState &player, int def);
 
 // A chest or a pile on the ground.
 struct ContainerState {

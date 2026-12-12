@@ -19,6 +19,7 @@ import {
   type SkillRulesDef,
   type StashRulesDef,
   type VendorTaskDef,
+  type WeaponRequisitionDef,
 } from './types';
 
 export * from './rules';
@@ -40,7 +41,7 @@ export const MAP_DEFS: MapDef[] = [
     tierLabel: 'T1–T3 · Bellwarden Lair',
     recommendedGear: 'Starter / Fieldwork',
     extractNote: '3 Rifts · 3m Quick Raid · Open Immediately',
-    description: 'Perimeter crypt alcoves converging on the Pillar Hall, Reliquary, and Vault Sanctum. Built for fast onboarding, combat pacing, and boss runs.',
+    description: 'Perimeter crypt alcoves converging on the Pillar Hall, Reliquary, and Vault Sanctum. Follow the pillars to the Bellwarden.',
   },
   {
     id: 'rupture_camp',
@@ -80,13 +81,13 @@ export const MAP_DEFS: MapDef[] = [
     tierLabel: 'T1–T4 · Macro PvEvP',
     recommendedGear: 'Any (Open Entry)',
     extractNote: '3 Central Rifts · 20m Raid · Unlocks @ 5:00',
-    description: 'The paced variant of Rupture Valley: 24 private switchback Spawn Pockets (each with its own guard and cache) open onto Muster Lanes, so no rival can reach your spawn in under ~25 s and you can loot your home pocket before anyone arrives. Docs: docs/maps/rupture_reaches.md.',
+    description: 'Search the cache at your landing. Follow the switchbacks past the guard to the Muster Lanes. Three rifts open in the center.',
     allowBotFill: true,
   },
   {
     id: 'citadel_grounds_2',
     name: 'The Drowned Parish',
-    subtitle: 'Death\'s Door Hollow Kit · 5 Squads of 3',
+    subtitle: 'Bell Court · 5 Squads of 3',
     tierLabel: 'T2–T3 · Flooded Causeways',
     recommendedGear: 'Charter / Foundry',
     extractNote: '3 Rifts · 5 Moored Landings',
@@ -101,7 +102,7 @@ export const MAP_DEFS: MapDef[] = [
     tierLabel: 'T1–T3 · Classic 3-Lane PvPvE',
     recommendedGear: 'Any (Open Entry)',
     extractNote: '3 Rifts · Turrets, Inhibitors & Nexuses',
-    description: 'Classic three-lane battlefield with terrain heightfield, river crossing, jungle camps, and 30 collidable lane structures.',
+    description: 'Cross the river between the three lanes. Jungle paths lead around the towers.',
     verifiedRaiderRequired: false,
     allowBotFill: true,
   },
@@ -130,6 +131,31 @@ function parseJsonString<T>(raw: unknown, fallback: T): T {
 
 const isRetiredShield = (id: string, def?: ItemDef): boolean =>
   Boolean(def && !def.quiver && (def.slot === 'shield' || /(?:^|_)(?:shield|buckler|heater)$/.test(id)));
+
+// SPEC-0033 AC-4. Keep the catalog checks in sync with account_trade.cpp read_requisitions.
+function parseRequisitions(merchant: Record<string, unknown>, items: ReadonlyMap<string, ItemDef>): WeaponRequisitionDef[] {
+  const list = merchant.requisitions;
+  if (list === undefined) return [];
+  const error = `Invalid requisitions for merchant ${merchant.id}`;
+  if (!Array.isArray(list)) throw new Error(error);
+  const seen = new Set<string>();
+  return list.map((entry: unknown, index): WeaponRequisitionDef => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`${error} at index ${index}`);
+    const { item_id: itemId, class_id: classId, min_class_level: minClassLevel, max_rarity: maxRarity = 4 } =
+      entry as Record<string, unknown>;
+    const item = typeof itemId === 'string' ? items.get(itemId) : undefined;
+    if ((classId !== 'sword' && classId !== 'archer' && classId !== 'wizard') || classId !== merchant.specialty ||
+        typeof minClassLevel !== 'number' || !Number.isInteger(minClassLevel) || minClassLevel < 1 || minClassLevel > 20 ||
+        typeof maxRarity !== 'number' || !Number.isInteger(maxRarity) || maxRarity < 1 || maxRarity > 4 ||
+        !item || item.kind !== 'weapon' || item.slot !== 'weapon' || item.ownerClass !== classId ||
+        !Number.isFinite(item.value) || item.value <= 0 || !Number.isInteger(item.tier) ||
+        item.tier < 1 || item.tier > maxRarity || seen.has(item.id)) {
+      throw new Error(`${error} at index ${index}`);
+    }
+    seen.add(item.id);
+    return { classId, minClassLevel, itemId: item.id, maxRarity };
+  });
+}
 
 export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
   const bundle = JSON.parse(posesBundleJson) as Record<string, unknown>;
@@ -269,7 +295,6 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       return true;
     });
     const rawBarter = Array.isArray(m.barter) ? (m.barter as BarterDef[]) : [];
-    const rawReqs = Array.isArray(m.requisitions) ? (m.requisitions as Array<Record<string, unknown>>) : [];
     return {
       id: String(m.id ?? ''),
       name: String(m.name ?? ''),
@@ -281,12 +306,7 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       stock: filteredStock,
       deals: Array.isArray(m.deals) ? (m.deals as string[]) : [],
       barter: rawBarter,
-      requisitions: rawReqs.map((r) => ({
-        classId: (String(r.class_id ?? 'sword') as ServerClassId),
-        minClassLevel: Number(r.min_class_level ?? 5),
-        itemId: String(r.item_id ?? ''),
-        maxRarity: Number(r.max_rarity ?? 4),
-      })),
+      requisitions: parseRequisitions(m, items),
     };
   });
   const merchantById = new Map<string, MerchantDef>();
@@ -403,6 +423,11 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
       xpKill[k.slice('xp.kill.'.length)] = v;
     }
   }
+  const wardRates = progressionDoc.ward_death_permille;
+  if (wardRates !== undefined && (!Array.isArray(wardRates) || wardRates.length !== 3 ||
+    !wardRates.every(rate => Number.isInteger(rate) && rate >= 0 && rate <= 1000))) {
+    throw new Error('Invalid Ward Shrine death XP rates');
+  }
   const progression: ProgressionRulesDef = {
     maxLevel: Number(progressionDoc.max_level ?? levelXp.length),
     levelXp,
@@ -415,6 +440,7 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     xpExtract: Number(balProg['xp.extract'] ?? 20),
     xpExtractBonusPermille: Number(balProg['xp.extract_bonus_permille'] ?? 500),
     xpKeptOnDeathPermille: Number(balProg['xp.kept_on_death_permille'] ?? 500),
+    wardDeathPermille: wardRates ?? [],
   };
 
   // Skill rules & trees

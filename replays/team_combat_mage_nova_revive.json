@@ -1,0 +1,26 @@
+{
+  "notes": "SPEC-0022 AC-9. The rival rushes the Grand Hall doorway. Nova launches the rival while the rescue finishes.",
+  "level": "web/public/maps/citadel_grounds.arena.json",
+  "seed": 70,
+  "xp_floor": "raid",
+  "ticks": 460,
+  "expect_checksum": "91f17a140bbd9e99",
+  "expect_raid_checksum": "a0d094f404006727",
+  "spawn": [
+    {"kind":"player","team":1,"at":[1.25,13.5,0],"loadout":{"max_hp":40}},
+    {"kind":"player","team":1,"at":[2.5,14.25,0]},
+    {"kind":"wizard","team":1,"at":[0,12,0]},
+    {"kind":"player","team":2,"at":[1.25,12,180]}
+  ],
+  "inputs": [
+    {"tick":1,"actor":3,"commands":["LIGHT"]},
+    {"tick":32,"actor":3,"move":[0,1]},
+    {"tick":82,"actor":3,"move":[0,0]},
+    {"tick":287,"actor":3,"move":[0,-1]},
+    {"tick":301,"actor":2,"commands":["SKILL_R"]},
+    {"tick":375,"actor":3,"move":[0,0],"commands":["LIGHT"]}
+  ],
+  "raid": [
+    {"tick":106,"actor":1,"op":"revive","target":0}
+  ]
+}

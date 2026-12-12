@@ -112,7 +112,7 @@ void World::step_interact(uint64_t t) {
 				refusal = REFUSE_OPEN;
 			} else if (pd.kind == OBJECTIVE_RELIQUARY && st.done) {
 				refusal = REFUSE_OPEN;
-			} else if (pd.kind == OBJECTIVE_RELIQUARY && !objectives_.ward.dead) {
+			} else if (pd.kind == OBJECTIVE_RELIQUARY && !(pd.boss_spawn >= 0 ? st.boss_defeated : objectives_.ward.dead)) {
 				refusal = REFUSE_LOCKED;
 			} else if (pd.kind == OBJECTIVE_RELIQUARY && carried_sigil(slot) < 0) {
 				refusal = REFUSE_KEY;
@@ -190,7 +190,8 @@ void World::step_interact(uint64_t t) {
 			--st.pause_ticks;
 			continue;
 		}
-		if (++st.progress_ticks < (lever ? def.lever_channel_ticks : def.reliquary_channel_ticks)) {
+		const int duration = pd.channel_ticks > 0 ? pd.channel_ticks : def.reliquary_channel_ticks;
+		if (++st.progress_ticks < (lever ? def.lever_channel_ticks : duration)) {
 			continue;
 		}
 		st.channeller = -1;

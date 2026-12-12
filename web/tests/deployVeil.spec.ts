@@ -2,11 +2,12 @@
 // SPEC-0014 (deploy veil and First Raid Brief): AC-2, AC-3, AC-4, AC-6 and the timing/state model behind them.
 // AC-1 (nothing top-centre or middle) and AC-5 (contrast under the brief text) are Playwright gates in visual.spec.ts.
 import fs from 'node:fs';
+import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
-import type { RaidSettlementReport } from '../src/meta/types';
+import type { RaidSettlementReport, RewardTarget } from '../src/meta/types';
 import type { PlayerRosterEntry } from '../src/sim/types';
 import { SettlementOverlay } from '../src/ui/meta/settlementView';
 import { BRIEF_COLUMNS, squadLine, squadWord } from '../src/ui/deploy/briefData';
@@ -262,6 +263,47 @@ describe('DeployVeil DOM', () => {
     expect(veil.brief.element.dataset.state).toBe('open');
   });
 
+  it('keeps the map preview in front of the scrim and replaces stale art without delaying deployment', () => {
+    const { veil, state } = makeVeil({ touch: true });
+    const first = './ui/maps/sunken_vault.webp', next = './ui/maps/citadel_grounds_2.webp';
+    const scene = veil.element.querySelector('.hud-veil__scrim + .hud-veil__inner .hud-veil__scene')!;
+    const preview = () => scene.querySelector<HTMLImageElement>('.hud-veil__view')!;
+    const backdrop = veil.element.querySelector<HTMLImageElement>('.hud-veil__art')!;
+    veil.raidStarting();
+    veil.update(state({ mapArt: first }));
+    const stale = preview();
+    expect(stale.getAttribute('src')).toBe(first);
+    veil.update(state({ mapName: 'Drowned Parish', mapArt: next }));
+    stale.dispatchEvent(new Event('load'));
+    expect(backdrop.hasAttribute('src')).toBe(false);
+    const current = preview();
+    expect(current.getAttribute('src')).toBe(next);
+    current.dispatchEvent(new Event('load'));
+    expect(current.hidden).toBe(false);
+    expect(backdrop.getAttribute('src')).toBe(next);
+    veil.update(state({ mapArt: next }));
+    expect(preview()).toBe(current);
+    veil.update(state({ mapArt: undefined }));
+    expect(preview()).toBeNull();
+    expect(backdrop.hasAttribute('src')).toBe(false);
+    expect(veil.drop()).toBe(true);
+  });
+
+  it('keeps the online banner available on an image error and never shows the veil on rejoin', () => {
+    const { veil, state } = makeVeil();
+    const pending = state({ phase: 'pick', lobbyStatus: 'in_raid', mapArt: './ui/maps/rupture_valley.webp' });
+    veil.update(pending);
+    veil.element.querySelector('.hud-veil__view')!.dispatchEvent(new Event('error'));
+    expect(veil.element.querySelector<HTMLElement>('.hud-veil__panorama')?.hidden).toBe(true);
+    expect(veil.element.hidden).toBe(false);
+    expect(veil.drop()).toBe(false);
+    veil.update({ ...pending, rejoining: true });
+    expect(veil.element.hidden).toBe(true);
+    veil.update({ ...pending, phase: 'playing', rejoining: true });
+    expect(veil.element.hidden).toBe(true);
+    expect(veil.brief.element.hidden).toBe(true);
+  });
+
   it('Space is Drop now, and no key reaches the game while the veil is up', () => {
     const { veil, dive, input } = makeVeil();
     dive();
@@ -291,6 +333,50 @@ describe('DeployVeil DOM', () => {
     expect(veil.element.classList.contains('is-out')).toBe(true);
   });
 
+  it('SPEC-0021 AC-9: the veil and brief name the protected slot and explain key loss', () => {
+    const { veil, dive } = makeVeil();
+    dive();
+    for (const root of [veil.element, veil.brief.element]) {
+      const text = root.querySelector('[data-brief="satchel"]')?.textContent;
+      expect(text).toContain('Only slot 1 protects valuables and consumables');
+      expect(text).toContain('You drop keys');
+    }
+  });
+
+  it('SPEC-0021 AC-43/46 shows the selected hero and active bindings on both brief views', () => {
+    const { veil, dive } = makeVeil();
+    dive();
+    const kb = { ...DEFAULT_KEYBINDS, interact: 'KeyJ', bag: 'KeyI', skillW: 'KeyU', moveUp: 'KeyZ' };
+    veil.configureBrief('wizard', 'moba', kb, true);
+    expect(veil.element.querySelector('.rc-ledger__stamp img')?.getAttribute('src')).toContain('wizard_portrait');
+    expect(veil.element.querySelectorAll('.hud-orders__art')).toHaveLength(5);
+    for (const root of [veil.element, veil.brief.element]) {
+      expect(root.querySelector('[data-brief="search"]')?.textContent).toContain('Tap J to search a chest. Hold J');
+      expect(root.querySelector('[data-brief="satchel"] .rc-key')?.textContent).toBe('I');
+      expect(root.querySelector('[data-brief="extraction"]')?.textContent).toContain('tap J again');
+      const keys = [...root.querySelectorAll('[data-brief="kit"] .rc-key')].map(key => key.textContent);
+      expect(keys).toEqual(['A/LMB', 'U', 'Space', 'Q', 'E', 'R']);
+    }
+    veil.configureBrief('z_archer', 'wasd', kb, false);
+    expect(veil.element.querySelector('[data-brief="kit"] img')?.getAttribute('src')).toContain('bow.webp');
+    for (const root of [veil.element, veil.brief.element]) {
+      expect(root.querySelector('[data-brief="kit"]')?.textContent).toContain('ZASD');
+      expect(root.querySelector('[data-brief="extraction"]')?.textContent).toContain('then step inside');
+    }
+  });
+
+  it('SPEC-0021 AC-43 teaches both sticks, the Gear panel and USE on touch', () => {
+    const { veil, dive } = makeVeil({ touch: true });
+    dive();
+    for (const root of [veil.element, veil.brief.element]) {
+      expect(root.querySelector('[data-brief="kit"]')?.textContent).toMatch(/left stick.*attack button/);
+      expect(root.querySelector('[data-brief="search"]')?.textContent).toMatch(/Tap USE.*Hold USE/);
+      expect(root.querySelector('[data-brief="satchel"]')?.textContent).toContain('Tap Gear');
+      expect(root.querySelector('[data-brief="extraction"]')?.textContent).toContain('tap USE again');
+      expect(root.querySelector('[data-brief] .rc-key')).toBeNull();
+    }
+  });
+
   it('AC-4: five columns, one teaches F to revive, one teaches extraction is found by sound, no "guild"', () => {
     const { veil, dive } = makeVeil();
     dive();
@@ -302,8 +388,7 @@ describe('DeployVeil DOM', () => {
     expect(revive.textContent).toMatch(/revive/i);
     expect(revive.textContent).toMatch(/downed squadmate/i);
     const ext = cols.find((c) => c.dataset.brief === 'extraction') as HTMLElement;
-    expect(ext.textContent).toMatch(/hums/i);
-    expect(ext.textContent).toMatch(/follow the sound/i);
+    expect(ext.textContent).toMatch(/follow the hum or arrow/i);
     expect(ext.textContent).toMatch(/never on your map/i);
     expect(ext.querySelector('.rc-tag--teal')?.textContent).toBe('Listen');
     const all = `${veil.element.textContent} ${veil.brief.element.textContent}`;
@@ -312,6 +397,15 @@ describe('DeployVeil DOM', () => {
     expect(veil.element.querySelectorAll('.rc-ledger')).toHaveLength(1);
     expect(veil.element.querySelectorAll('.rc-banner.rc-banner--teal')).toHaveLength(1);
     expect(veil.element.querySelector('.rc-btn--primary.rc-btn--lg .rc-key')?.textContent).toBe('Space');
+  });
+
+  it('SPEC-0021 AC-16: both brief views teach activation and the second action at an open rift', () => {
+    const { veil, dive } = makeVeil();
+    dive();
+    for (const root of [veil.element, veil.brief.element]) {
+      const text = root.querySelector('[data-brief="extraction"]')?.textContent;
+      expect(text).toMatch(/tap F to activate a rift.*when it opens, tap F again and stand still/i);
+    }
   });
 
   it('AC-6: F1 opens the folded card and the next move input folds it', () => {
@@ -521,11 +615,69 @@ describe('Extracted / Fallen settlement (phase 7)', () => {
   };
   const mount = (r: RaidSettlementReport) => {
     document.body.replaceChildren();
-    const calls = { hall: 0 };
-    const overlay = new SettlementOverlay(document.body, { onReturnToHall: () => void calls.hall++, onOpenInventory: () => undefined, onDiveAgain: () => undefined });
+    const calls = { hall: 0, opened: [] as RewardTarget[] };
+    const overlay = new SettlementOverlay(document.body, { onOpenReward: t => calls.opened.push(t), onReturnToHall: () => void calls.hall++, onOpenInventory: () => undefined, onDiveAgain: () => undefined });
     overlay.render(true, r, catalog);
     return { overlay, calls };
   };
+
+  it('SPEC-0021 AC-21/22: routes completed tasks by ID and shows the exact reward', () => {
+    const targets: RewardTarget[] = [
+      { kind: 'contract', cadence: 'daily', id: catalog.dailyContracts[0].id },
+      { kind: 'contract', cadence: 'weekly', id: catalog.weeklyContracts[0].id },
+      { kind: 'task', vendor: 'seren_vey', id: 'seren_1' },
+      { kind: 'task', vendor: 'seren_vey', id: 'missing' },
+      { kind: 'task', vendor: 'hob_tallow', id: 'hob_1' },
+    ];
+    const { overlay, calls } = mount({ ...report, contractUpdates: targets.map((destination, i) => ({
+      destination, title: 'A shared title', before: 0, after: 1, target: i === 4 ? 2 : 1, completedNow: i !== 4,
+    })) });
+    const links = [...overlay.element.querySelectorAll<HTMLButtonElement>('[data-reward]')];
+    expect(links.map(b => b.dataset.reward)).toEqual(targets.slice(0, 3).map(t => t.id));
+    expect(links[0].textContent).toContain(catalog.dailyContracts[0].gold.toLocaleString('en-US') + ' g');
+    expect(links[2].textContent).toMatch(/healing potion/i);
+    expect(calls.opened).toEqual([]);
+    links.forEach(b => b.click());
+    expect(calls).toEqual({ hall: 0, opened: targets.slice(0, 3) });
+  });
+  it('SPEC-0021 AC-78: separates dropped stacks, worn lives and shatter scrap from protected items', () => {
+    const fallen = { ...report, outcome: 'fallen' as const, lossRecorded: true };
+    const lostItems = [{ id: 'marrow_shard', count: 3 }, { id: 'iron_barbute', count: 1, livesRemaining: 2, maxLives: 3 }];
+    const screen = mount({ ...fallen, lostItems, shatteredItems: ['Foundry blade'], shatterGold: 37 }).overlay.element;
+    const dropped = screen.querySelector('.settle-sect.lost')!.textContent!;
+    expect(dropped).toContain('Dropped on death · 2');
+    expect(dropped).toContain('×3');
+    expect(dropped).toContain('2/3 lives');
+    expect(dropped).not.toMatch(/potion|Foundry/i);
+    const value = catalog.items.get('marrow_shard')!.value * 3 + catalog.items.get('iron_barbute')!.value;
+    expect(screen.querySelector('.settle-stats')?.textContent).toContain(value + ' gDropped value');
+    expect(screen.querySelector('.settle-scrap')?.textContent).toContain('Foundry blade+37 g in scrap');
+    expect(screen.textContent).not.toContain('can omit');
+    expect(mount({ ...fallen, lostItems: [] }).overlay.element.textContent).toContain('No items dropped');
+    const online = mount({ ...fallen, serverResult: 'confirmed' }).overlay.element;
+    expect(online.textContent).toContain('The server lists returned items only.');
+    expect(online.textContent).not.toMatch(/Dropped value|Dropped on death/);
+  });
+
+  it('SPEC-0021 AC-42 distinguishes an empty loss record from proof that the kit survived', () => {
+    for (const lostItems of [[], report.lostItems]) {
+      const screen = mount({ ...report, outcome: 'fallen', lostItems }).overlay.element;
+      expect(screen.textContent).toContain('Recorded losses');
+      expect(screen.textContent).toContain('This list can omit items you found during the raid.');
+      expect(screen.textContent?.includes('No losses recorded')).toBe(!lostItems.length);
+      expect(screen.textContent).not.toMatch(/No unsecured gear lost|Items lost/);
+      expect(screen.querySelector('.settle-stats')?.textContent).toContain('3Slain');
+    }
+  });
+
+  it('SPEC-0021 AC-27: shows no payout, progress bar or loss estimate before confirmation', () => {
+    for (const serverResult of ['pending', 'unconfirmed'] as const) {
+      const screen = mount({ ...report, outcome: 'fallen', serverResult, lostItems: [] }).overlay.element;
+      expect(screen.textContent).toContain(serverResult === 'pending' ? 'Awaiting server XP' : 'did not confirm');
+      expect(screen.textContent).not.toMatch(/620|No unsecured gear lost|Items lost/);
+      expect(screen.querySelector('.rc-bar')).toBeNull();
+    }
+  });
 
   it('keeps the gate selectors and says "Return to Sanctuary"', () => {
     const { overlay, calls } = mount(report);

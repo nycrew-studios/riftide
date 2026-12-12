@@ -8,6 +8,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -1531,6 +1532,9 @@ bool load_actors_json(GameData &data, std::string_view text, std::string &err) {
 		ActorKindDef k;
 		k.name = it.key();
 		const Reader rk = r.at(it.key());
+		if (k.name.starts_with("structure:")) {
+			return rk.fail("structure: is reserved for level pillars");
+		}
 		// #214: a kind with a "base" starts from that kind's object, and its own
 		// top-level keys replace the base's (one level: the base has no base). Its class is its own (#1758).
 		const json *obj = &it.value();
@@ -1562,6 +1566,12 @@ bool load_actors_json(GameData &data, std::string_view text, std::string &err) {
 		// #508: the regen pause stretches with the tempo like the move frames (36 -> 48 at 0.75).
 		k.stamina_regen_delay = Tempo{tempo_permille}.at(k.stamina_regen_delay);
 		parsed.push_back(std::move(k));
+	}
+	// Hot-reloading poses must not drop an id held by a live map structure.
+	for (const ActorKindDef &k : data.kinds) {
+		if (k.structure) {
+			parsed.push_back(k);
+		}
 	}
 	data.kinds = std::move(parsed);
 	data.tempo_permille = tempo_permille;
@@ -1762,6 +1772,9 @@ bool parse_spawn(const json &e, int room_count, LevelSpawnDef &sp, const Reader 
 	if (sp.kind_name.empty()) {
 		return r.fail("missing \"kind\"");
 	}
+	if (sp.kind_name.starts_with("structure:")) {
+		return r.fail("define a structure on its pillar, not in spawns");
+	}
 	const json *room = member(e, "room");
 	if (room == nullptr) {
 		return r.fail("missing \"room\"");
@@ -1872,13 +1885,24 @@ bool load_arena_json(GameData &data, std::string_view text, std::string &err) {
 			const Reader rp = r.at("pillars[" + std::to_string(i) + "]");
 			PillarDef p;
 			const json &e = (*pillars)[i];
-			if (!check_keys(e, {"x", "z", "radius", "blocks_hits"}, rp) || !req_real(e, "x", p.x, rp) ||
+			if (!check_keys(e, {"x", "z", "radius", "blocks_hits", "team", "max_hp"}, rp) || !req_real(e, "x", p.x, rp) ||
 					!req_real(e, "z", p.z, rp) || !req_real(e, "radius", p.radius, rp) ||
 					!opt_bool(e, "blocks_hits", p.blocks_hits, false, rp)) {
 				return false;
 			}
 			if (p.radius <= 0) {
 				return rp.fail("radius must be > 0");
+			}
+			if (member(e, "team") || member(e, "max_hp")) {
+				if (!req_int(e, "team", p.team, rp) || !opt_int(e, "max_hp", p.max_hp, 500, rp)) {
+					return false;
+				}
+				if (p.team < 0 || p.team > kMaxSquad || p.max_hp <= 0 || p.max_hp > 1000000000) {
+					return rp.fail("structure requires a valid team and max_hp in [1, 1000000000]");
+				}
+				if (!(p.radius >= Real(0.001) && p.radius <= Real(10000))) {
+					return rp.fail("structure radius must be in [0.001, 10000] metres");
+				}
 			}
 			arena.blocks_hits = arena.blocks_hits || p.blocks_hits;
 			arena.pillars.push_back(p);
@@ -1968,6 +1992,26 @@ bool load_arena_json(GameData &data, std::string_view text, std::string &err) {
 	}
 	if (arena.keeper_spawn >= static_cast<int>(arena.spawns.size())) {
 		return r.fail("opens_on_defeat is outside the level spawns");
+	}
+	// Append after authored spawns: their encounter/ward indices stay stable.
+	// Counting structures in the plan reserves their slots before pack extras.
+	for (size_t i = 0; i < arena.pillars.size(); ++i) {
+		const PillarDef &p = arena.pillars[i];
+		if (p.team < 0) {
+			continue;
+		}
+		if (arena.spawns.size() >= static_cast<size_t>(kMaxActors)) {
+			return r.fail("spawns and structures exceed kMaxActors");
+		}
+		LevelSpawnDef sp;
+		sp.structure_pillar = static_cast<int>(i);
+		sp.kind_name = "structure:" + std::to_string(static_cast<int>(std::round(p.radius * 1000)));
+		sp.x = p.x;
+		sp.z = p.z;
+		sp.room = -1;
+		sp.no_leash = true;
+		sp.haul_mult = 0;
+		arena.spawns.push_back(std::move(sp));
 	}
 	arena.loaded = true;
 	data.arena = std::move(arena);
@@ -2315,6 +2359,29 @@ bool GameData::link(std::string &err) {
 	std::vector<std::string> new_move_ids;
 	std::vector<std::string> new_reaction_ids;
 	std::vector<std::string> new_kind_ids;
+	for (const LevelSpawnDef &sp : arena.spawns) {
+		if (sp.structure_pillar < 0) {
+			continue;
+		}
+		const PillarDef &p = arena.pillars[sp.structure_pillar];
+		const int id = find_kind(sp.kind_name);
+		if (id >= 0) {
+			if (!kinds[id].structure) {
+				err = "link: structure kind conflicts with actors.json: " + sp.kind_name;
+				return false;
+			}
+			continue;
+		}
+		ActorKindDef k;
+		k.name = sp.kind_name;
+		k.structure = true;
+		k.max_hp = p.max_hp;
+		// The damageable surface precedes the solid pillar by 1 cm. Projectiles
+		// normally resolve exact ties in favour of terrain, even for allies.
+		k.hurt_radius = std::round(p.radius * 1000) / 1000 + Real(0.01);
+		k.hurt_height = 2 * k.hurt_radius + Real(2);
+		kinds.push_back(std::move(k));
+	}
 	if (!order_by_id(moves, move_ids, new_move_ids, "move", err) ||
 			!order_by_id(reactions.reactions, reaction_ids, new_reaction_ids, "reaction", err) ||
 			!order_by_id(kinds, kind_ids, new_kind_ids, "kind", err)) {
@@ -2465,6 +2532,11 @@ bool GameData::link(std::string &err) {
 		}
 	}
 	for (ActorKindDef &k : kinds) {
+		if (k.structure) {
+			k.death_reaction = -1;
+			k.shrug_mask = UINT32_MAX;
+			continue;
+		}
 		if (!reaction_ref(k.death_reaction_name, k.death_reaction, "kind " + k.name + " death")) {
 			return false;
 		}

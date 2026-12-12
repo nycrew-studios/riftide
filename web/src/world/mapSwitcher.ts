@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { SimBridge } from '../sim/types';
+import type { ActorSnapshot, SimBridge } from '../sim/types';
 import type { ArtThemeConfig } from './artTheme';
 import { resolveAtmosphere } from './atmosphere';
 import type { CutawayUniforms } from './cutaway';
@@ -9,6 +9,8 @@ import { buildSummonersRiftWorld } from './summonersRiftWorld';
 import type { FogOfWarController } from './fogOfWar';
 import { createLosOcclusion, type LosOcclusionController } from './losOcclusion';
 import type { CompiledVisualManifest, MapMetadata } from './mapTypes';
+import { arenaWithStructures, isStructureActor } from './mapStructures';
+import type { StructureViews } from './structureViews';
 import { createDebugOverlay, type DebugColliderOverlay } from '../ui/debugOverlay';
 import type { TacticalMinimap } from '../ui/minimap';
 import { getMapTitle, normalizeMapId, type MapId } from './mapId';
@@ -84,6 +86,7 @@ export class WorldMapController {
   private readonly cache = new Map<MapId, CachedMapAssets>();
   private minimap: TacticalMinimap | null = null;
   private fog: FogOfWarController | null = null;
+  private structureViews?: StructureViews;
 
   constructor(opts: WorldMapControllerOptions) {
     this.scene = opts.scene;
@@ -97,9 +100,11 @@ export class WorldMapController {
     this.activeMapTitle = getMapTitle(opts.defaultMapId);
     this.visualManifest = opts.initialManifest;
 
+    const arenaJson = arenaWithStructures(opts.initialArenaJson, opts.initialManifest);
+    this.sim.loadLevel(arenaJson);
     this.cache.set(opts.defaultMapId, {
       visualManifest: opts.initialManifest,
-      arenaJson: opts.initialArenaJson,
+      arenaJson,
     });
 
     this.losOcclusion = this.createLos(opts.initialManifest, true);
@@ -135,8 +140,10 @@ export class WorldMapController {
 
   /** Each map is drawn by the world kit it asks for. */
   private buildWorld(manifest: CompiledVisualManifest): { dungeon: DungeonBuildResult; ready: Promise<void> } {
+    this.structureViews = undefined;
     if (manifest.glbMapUrl) {
       const srWorld = buildSummonersRiftWorld(manifest);
+      this.structureViews = srWorld.structureViews;
       return { dungeon: srWorld, ready: srWorld.ready };
     }
     const dungeon =
@@ -144,6 +151,13 @@ export class WorldMapController {
         ? buildHollowWorld(manifest, this.cutawayUniforms, this.theme, this.losOcclusion)
         : buildDungeon(manifest, this.cutawayUniforms, this.theme, this.losOcclusion);
     return { dungeon, ready: Promise.resolve() };
+  }
+
+  /** Keep the complete snapshot for targeting, but only pose character rigs. */
+  syncStructures(actors: ActorSnapshot[], visible: ReadonlyMap<number, boolean>): ActorSnapshot[] {
+    if (!this.visualManifest.structures?.length) return actors;
+    this.structureViews?.sync(actors, visible);
+    return actors.filter((actor) => !isStructureActor(actor));
   }
 
   attachMinimap(minimap: TacticalMinimap): void {
@@ -233,12 +247,15 @@ export class WorldMapController {
             })
           : Promise.resolve(undefined),
       ]);
-      entry = { visualManifest, arenaJson };
+      entry = {
+        visualManifest,
+        arenaJson: arenaJson === undefined ? undefined : arenaWithStructures(arenaJson, visualManifest),
+      };
       this.cache.set(targetId, entry);
     } else if (reloadSimLevel && !entry.arenaJson) {
       const res = await fetch(`./maps/${targetId}.arena.json`);
       if (!res.ok) throw new Error(`Failed to fetch ./maps/${targetId}.arena.json (${res.status})`);
-      entry.arenaJson = await res.text();
+      entry.arenaJson = arenaWithStructures(await res.text(), entry.visualManifest);
     }
 
     if (reloadSimLevel && entry.arenaJson) {

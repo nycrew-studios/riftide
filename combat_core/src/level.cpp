@@ -330,6 +330,11 @@ bool rock_between(const GameData &data, Real x0, Real z0, Real x1, Real z1, bool
 			return w.blocks_hits && !(gate_open && w.keeper_gate) && segment_within(w, p, q, w.radius);
 		}
 		const PillarDef &c = arena.pillars[k - n];
+		// A hit ending at a structure's anchor reaches its own face. The same
+		// pillar still blocks attacks directed through it at another actor.
+		if (c.team >= 0 && c.x == x1 && c.z == z1) {
+			return false;
+		}
 		return c.blocks_hits && pillar_within(c, p, q, c.radius);
 	};
 	if (g.built) {
@@ -389,7 +394,7 @@ void World::clear_door_overlap(int index) {
 	}
 	for (int actor = 0; actor < state_.actor_count; ++actor) {
 		ActorState &body = state_.actors[actor];
-		if (body.active) {
+		if (body.active && !data_.kinds[body.kind].structure) {
 			push_out(body.pos.x, body.pos.z, wall, data_.kinds[body.kind].push_radius);
 		}
 	}
@@ -413,6 +418,11 @@ bool World::terrain_path_touches(Vec3 from, Vec3 to, Real radius) const {
 // does not push a body whose feet are over its top (feet_m).
 void World::collide_world(int i) {
 	ActorState &s = state_.actors[i];
+	if (data_.kinds[s.kind].structure) {
+		// Structures are anchored, including during hit-stop and after KO.
+		s.pos = Vec3{s.home_x, 0, s.home_z};
+		return;
+	}
 	const ArenaDef &arena = data_.arena;
 	const Real r = data_.kinds[s.kind].push_radius;
 	collide_rock(data_, r, s.pos.x, s.pos.z, state_.keeper_defeated != 0, feet_m(i));

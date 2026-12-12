@@ -19,28 +19,25 @@ async function loadSunkenVaultSim() {
 }
 
 describe('Playtest Gameplay Mechanics Suite', () => {
-  it('Ranger light attack chain never involuntarily backsteps, while E skill (Wind Leap) leaps back on demand', async () => {
+  it('Ranger shoots four deliberate basics without drifting, then vaults away on E', async () => {
     const sim = await loadSunkenVaultSim();
     const heroId = sim.startRaid('z_archer', 1337);
     const start = sim.getActors().find((a) => a.id === heroId)!;
 
-    // Fire full 1-2-3-4 light attack chain repeatedly with zero movement input
-    const seenMoves = new Set<string>();
-    for (let t = 0; t < 160; t++) {
+    const targetId = sim.getActors().find(a => a.kind === 'dummy')!.id;
+    const releases: number[] = [];
+    for (let t = 0; t < 170; t++) {
       sim.setInputAndStep(heroId, {
         moveX: 0,
         moveZ: 0,
         aimYaw: 0,
-        cmdMask: t % 12 === 0 ? 1 << CMD.LIGHT : 0,
+        targetId,
+        cmdMask: 1 << CMD.LIGHT,
       });
-      const h = sim.getActors().find((a) => a.id === heroId)!;
-      if (h.moveName) seenMoves.add(h.moveName);
+      if (sim.getEvents().some(e => e.actor === heroId && e.type === EV.PROJECTILE)) releases.push(t);
     }
 
-    expect(seenMoves.has('zz_bow_1')).toBe(true);
-    expect(seenMoves.has('zz_bow_2')).toBe(true);
-    expect(seenMoves.has('zz_bow_3')).toBe(true);
-    expect(seenMoves.has('zz_bow_4')).toBe(true);
+    expect(releases).toEqual([11, 60, 109, 158]);
 
     const afterLights = sim.getActors().find((a) => a.id === heroId)!;
     const drift = Math.hypot(afterLights.x - start.x, afterLights.z - start.z);
@@ -113,7 +110,8 @@ describe('Playtest Gameplay Mechanics Suite', () => {
         moveX: 0,
         moveZ: 0,
         aimYaw: 0,
-        cmdMask: t === 0 ? 1 << CMD.LIGHT : 0,
+        targetId: dummy.id,
+        cmdMask: 1 << CMD.LIGHT,
       });
     }
     const after = sim.getActors().find((a) => a.kind === 'dummy')!;
@@ -150,7 +148,7 @@ describe('Playtest Gameplay Mechanics Suite', () => {
     expect(awakeWestOnly[0].kind).toBe('grunt');
   });
 
-  it('Hades-grade movement & combat: instant 180-deg reversal, snappy 6-frame light startup, and Dash-Strike cancel', async () => {
+  it('reverses immediately and never queues an untargeted swing, including after a dodge', async () => {
     const sim = await loadSunkenVaultSim();
     const heroId = sim.startRaid('player', 1337);
 
@@ -163,9 +161,8 @@ describe('Playtest Gameplay Mechanics Suite', () => {
     const afterReverseX = sim.getActors().find((a) => a.id === heroId)!.x;
     expect(afterReverseX).toBeLessThan(peakX);
 
-    // Snappy melee light_1 -> light_2 -> light_3 combo chaining with <= 7-frame startup
+    // Mash the old chain cadence without a target.
     const seenMelee = new Set<string>();
-    let light1ActiveStart = 99;
     for (let t = 0; t < 60; t++) {
       sim.setInputAndStep(heroId, {
         moveX: 0,
@@ -174,21 +171,17 @@ describe('Playtest Gameplay Mechanics Suite', () => {
         cmdMask: t === 0 || t === 11 || t === 22 ? 1 << CMD.LIGHT : 0,
       });
       const h = sim.getActors().find((a) => a.id === heroId)!;
-      if (h.moveName) seenMelee.add(h.moveName);
-      if (h.moveName === 'light_1') light1ActiveStart = Math.min(light1ActiveStart, h.moveActiveStart);
+      if (h.moveName?.startsWith('light_')) seenMelee.add(h.moveName);
     }
-    expect(light1ActiveStart).toBeLessThanOrEqual(7);
-    expect(seenMelee.has('light_1')).toBe(true);
-    expect(seenMelee.has('light_2')).toBe(true);
-    expect(seenMelee.has('light_3')).toBe(true);
+    expect(seenMelee.size).toBe(0);
 
-    // Hades Dash-Strike: dodge diagonally (NE) and cancel directly into light_1 at tick 11
+    // The legacy dash-strike window cannot bypass the target requirement.
     sim.setInputAndStep(heroId, { moveX: 0.7, moveZ: -0.7, aimYaw: 0, cmdMask: 1 << CMD.DODGE_FORWARD });
     for (let t = 1; t < 11; t++) {
       sim.setInputAndStep(heroId, { moveX: 0.7, moveZ: -0.7, aimYaw: 0, cmdMask: 0 });
     }
     sim.setInputAndStep(heroId, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << CMD.LIGHT });
     const dashStrikeHero = sim.getActors().find((a) => a.id === heroId)!;
-    expect(dashStrikeHero.moveName).toBe('light_1');
+    expect(dashStrikeHero.moveName).not.toMatch(/^light_/);
   });
 });

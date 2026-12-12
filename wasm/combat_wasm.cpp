@@ -2,7 +2,10 @@
 // Compiled with -ffp-contract=off -fno-fast-math -fno-exceptions -DJSON_NOEXCEPTION.
 #include "wasm_shared.h"
 
+#include "net/order_input.h"
+
 #include "combat/archer.h"
+#include "combat/basic_attack.h"
 #include "combat/bots.h"
 #include "combat/defs.h"
 #include "combat/downed.h"
@@ -35,7 +38,7 @@ namespace {
 using nlohmann::json;
 
 // Exact strides matching web/src/sim/types.ts
-constexpr int kActorStride = 28; // 26, 27: SPEC-0002's regen (health still to come, ticks left)
+constexpr int kActorStride = 34; // 26–27: regen; 28–33: hurtbox and attack timing
 constexpr int kProjStride = 10;
 constexpr int kHazardStride = 8;
 constexpr int kGadgetStride = 9;
@@ -338,6 +341,15 @@ void snapshot_buffers() {
 		w->regen_left(i, regen_hp, regen_ticks); // SPEC-0002 AC-8: the HP bar's ghost segment
 		dst[26] = static_cast<float>(regen_hp);
 		dst[27] = static_cast<float>(regen_ticks);
+		const auto &kind = gd.kinds[a.kind];
+		dst[28] = kind.hurt_radius;
+		dst[29] = kind.hurt_height;
+		const auto basic = combat::basic_profile(kind.name);
+		dst[30] = basic.reach;
+		dst[31] = a.basic_recovery;
+		dst[32] = static_cast<float>(basic.interval);
+		dst[33] = md && a.basic_target && a.move_frame < md->first_active()
+				? static_cast<float>(basic.windup - (basic.interval - a.basic_recovery)) : 0;
 		++g_actor_count;
 
 		if (!hidden) {
@@ -969,7 +981,8 @@ CC_EXPORT int cc_start_raid(const char *class_kind, uint32_t seed) {
 	return start_raid_internal(class_kind, seed, "[]", nullptr);
 }
 
-CC_EXPORT void cc_set_input_and_step(int hero_id, float move_x, float move_z, float aim_yaw, uint32_t cmd_mask) {
+CC_EXPORT void cc_set_input_and_step(int hero_id, float move_x, float move_z, float aim_yaw, uint32_t cmd_mask,
+		int has_order, double target_id, int has_point, double aim_x, double aim_z) {
 	if (!g_world) {
 		return;
 	}
@@ -978,6 +991,10 @@ CC_EXPORT void cc_set_input_and_step(int hero_id, float move_x, float move_z, fl
 		// Top-down camera: camera_yaw = 0 so move_x/move_z map directly to world East/South (+X/+Z),
 		// camera_pitch = 0 (level), aim_yaw = world aim yaw (det_atan2(-dx, -dz), 0 = -Z North).
 		g_world->set_move_input(hero_id, next_tick, move_x, move_z, 0.0f, 0.0f, aim_yaw, true);
+		const auto order = net::OrderInput::from_frame(has_order != 0, target_id, has_point != 0, aim_x, aim_z);
+		if (order.enabled) {
+			g_world->set_order_input(hero_id, next_tick, order.target, order.has_point, order.x, order.z);
+		}
 		for (int b = 0; b < combat::CMD_COUNT; ++b) {
 			if ((cmd_mask & (1u << b)) != 0u) {
 				g_world->push_command(hero_id, next_tick, b);
@@ -1336,6 +1353,7 @@ CC_EXPORT const char *cc_cooldowns_json(int actor_id) {
 	const int utility_cd = (w && w->valid_actor(actor_id)) ? w->state().actors[actor_id].utility_cd_ticks : 0;
 	json obj{
 		{"q", command_cooldown_ticks(actor_id, combat::CMD_SKILL_Q)},
+		{"w", command_cooldown_ticks(actor_id, combat::CMD_HEAVY)},
 		{"e", command_cooldown_ticks(actor_id, combat::CMD_SKILL_E)},
 		{"r", command_cooldown_ticks(actor_id, combat::CMD_SKILL_R)},
 		{"tonic", command_cooldown_ticks(actor_id, combat::CMD_TONIC)},

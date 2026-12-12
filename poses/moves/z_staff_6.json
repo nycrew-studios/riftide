@@ -3,7 +3,7 @@
   "move": "z_staff_6",
   "kind": "attack",
   "scales_with": "arcane",
-  "notes": "Celestial Rupture (left mouse again late in Void Spiral: a plunge to the floor): the 9CG pack's AS_Attack_Air_to_Floor_01_Start_Seq + AS_Attack_Air_to_Floor_01_Loop_Seq + AS_Attack_Air_to_Floor_01_End_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 2 shots; the hits are the take's strikes on the move's frames.",
+  "notes": "Mage aerial basic attack 6: one straight, non-piercing projectile per release.",
   "fps": 60,
   "phases": {
     "startup": 14,
@@ -26,25 +26,27 @@
   "projectiles": [
     {
       "frame": 15,
-      "speed_mps": 30,
-      "radius": 0.95,
-      "lifetime_frames": 42,
-      "damage": 34,
+      "speed_mps": 36,
+      "radius": 0.42,
+      "lifetime_frames": 23,
+      "damage": 50,
       "reaction": "heavy_flinch",
       "hitstop": 4,
       "from_height_m": 1.32,
-      "from_forward_m": 0.68
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     },
     {
       "frame": 27,
-      "speed_mps": 30,
-      "radius": 0.95,
-      "lifetime_frames": 42,
-      "damage": 34,
+      "speed_mps": 36,
+      "radius": 0.42,
+      "lifetime_frames": 23,
+      "damage": 50,
       "reaction": "heavy_flinch",
       "hitstop": 4,
       "from_height_m": 1.32,
-      "from_forward_m": 0.68
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
   "root_motion": [],
@@ -73,7 +75,9 @@
         "wz_meteor",
         "ember_bolt",
         "flame_pillar",
-        "searing_channel"
+        "searing_channel",
+        "staff_heavy",
+        "zzz_wz_step"
       ]
     },
     {

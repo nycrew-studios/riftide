@@ -16,6 +16,7 @@ export const CLASS_META: Record<
     id: PlayerClassId;
     title: string;
     subtitle: string;
+    blurb: string;
     weaponLabel: string;
     heavyLabel: string;
     colorHex: string;
@@ -25,51 +26,80 @@ export const CLASS_META: Record<
     starterHead: string;
     starterBody: string;
     skills: { q: string; e: string; r: string };
+    skillTips: Record<'q' | 'w' | 'e' | 'r', { move: string; cooldown: number; text: string }>;
   }
 > = {
   player: {
     id: 'player',
     title: 'Swordmaster',
-    subtitle: '2H Vanguard · Heavy Longsword',
+    subtitle: '1,200 HP · Armoured engage & control',
+    blurb: 'Take the front line. Staggers are shorter and push you less. Rush into a pack, knock it down, then spin through the survivors.',
     weaponLabel: 'Heavy Longsword (2H)',
-    heavyLabel: 'Heavy Cleave',
+    heavyLabel: 'Tidecleave',
     colorHex: '#d4a656',
     accentHex: '#e6c278',
     starterWeapon: 'charter_longsword',
     starterShield: '',
     starterHead: 'iron_barbute',
     starterBody: 'wardens_brigandine',
-    skills: { q: 'Leaping Strike', e: 'Sovereign Judgement', r: 'Whirling Blade' },
+    skills: { q: 'Iron Rush', e: 'Fault Crown', r: 'Riptide' },
+    skillTips: {
+      q: { move: 'gap_closer', cooldown: 7, text: 'Rush up to 5 m toward your aim. Resist stagger and shove foes ahead for 95 damage.' },
+      w: { move: 'heavy', cooldown: 5, text: 'Sweep a 2.8 m arc for 120 damage. Charge for 168 and a stagger, or 216 and a knockdown at full charge.' },
+      e: { move: 'zzz_sw_judgement', cooldown: 10, text: 'Slam ahead for 45. A 2.3 m pulse staggers for 50, then a 3.8 m aftershock knocks foes down for 45.' },
+      r: { move: 'spinning_attack', cooldown: 40, text: 'Move while spinning. Resist stagger and deal 70 damage per sweep within 3.5 m. The fourth sweep staggers enemies.' },
+    },
   },
   z_archer: {
     id: 'z_archer',
     title: 'Ranger',
-    subtitle: 'Emerald Huntress · Precision',
+    subtitle: '800 HP · Single-target damage & escape',
+    blurb: 'Keep your distance. Hit a foe to mark them, then focus your shots for extra damage. Aim at a pursuer and vault backwards to reopen the gap.',
     weaponLabel: 'Huntress Bow',
-    heavyLabel: 'Power Shot',
+    heavyLabel: 'Heartseeker',
     colorHex: '#4ec28c',
     accentHex: '#7de0ae',
     starterWeapon: 'archer_bow',
     starterShield: '',
     starterHead: 'archer_hood',
     starterBody: 'archer_outfit',
-    skills: { q: 'Piercing Arrow', e: 'Wind Leap', r: 'Nature Barrage' },
+    skills: { q: 'Threadshot', e: 'Wind Vault', r: 'Last Quiver' },
+    skillTips: {
+      q: { move: 'zz_bow_pierce', cooldown: 8, text: 'Strafe while firing five arrows up to 15 m. Each stops at the first foe. A full charge staggers and deals 270 total if all five hit. 22 mana.' },
+      w: { move: 'zz_bow_heavy', cooldown: 5, text: 'Hit the first foe in an 18 m line for 130 damage. Charge for 182, or 234 and a stagger at full charge. 16 stamina.' },
+      e: { move: 'zz_bow_leap', cooldown: 9, text: 'Vault up to 5.5 m away from your aim. Briefly evade incoming hits. 20 stamina.' },
+      r: { move: 'zz_bow_barrage', cooldown: 40, text: 'Strafe while firing four arrows up to 18 m. Each stops at the first foe. The first three deal 55 each; the last staggers for 115. 45 mana.' },
+    },
   },
   wizard: {
     id: 'wizard',
     title: 'Mage',
-    subtitle: 'Arcane Scholar · Pyromancy',
+    subtitle: '900 HP · Area damage & squad healing',
+    blurb: 'Drop a meteor on a group and send pulses through the line. Stay near wounded allies to heal them and launch nearby enemies.',
     weaponLabel: 'Wizard Staff',
-    heavyLabel: 'Arcane Lance',
+    heavyLabel: 'Prism Wake',
     colorHex: '#7d8eff',
     accentHex: '#ff8a4c',
     starterWeapon: 'wizard_staff',
     starterShield: '',
     starterHead: 'wizard_headpiece',
     starterBody: 'wizard_robes',
-    skills: { q: 'Starfall Cataclysm', e: 'Astral Step', r: 'Sanctuary Nova' },
+    skills: { q: 'Starfall', e: 'Echo Step', r: 'Haven Nova' },
+    skillTips: {
+      q: { move: 'wz_meteor', cooldown: 9, text: 'Mark the ground under your cursor up to 14 m away. After a 0.4 s warning, a meteor knocks down foes within 3 m for 180 damage. 35 mana.' },
+      w: { move: 'staff_heavy', cooldown: 5, text: 'Move while sending four pulses up to 13 m. Each deals 40 damage to up to three enemies. 25 mana.' },
+      e: { move: 'zzz_wz_step', cooldown: 10, text: 'Evade backwards up to 4 m. A delayed blast where you started staggers foes within 2.8 m for 100 damage. 20 mana, 10 stamina.' },
+      r: { move: 'wz_nova', cooldown: 40, text: 'Heal yourself and standing allies in sight within 4.5 m for 150 HP. Launch enemies in the circle for 160 damage. 40 mana.' },
+    },
   },
 };
+
+export function skillTooltip(classId: PlayerClassId, slot: 'q' | 'w' | 'e' | 'r'): string {
+  const meta = CLASS_META[classId];
+  const name = slot === 'w' ? meta.heavyLabel : meta.skills[slot];
+  const tip = meta.skillTips[slot];
+  return `${name} · ${tip.cooldown}s cooldown\n${tip.text}`;
+}
 
 /** Mirrors combat_core/include/combat/command.h */
 export const CMD = {
@@ -228,7 +258,7 @@ export const SEAM_STATE = {
   CHARGING: 4,
 } as const;
 
-export const ACTOR_STRIDE = 28;
+export const ACTOR_STRIDE = 34;
 export const PROJ_STRIDE = 10;
 export const HAZARD_STRIDE = 8;
 export const GADGET_STRIDE = 9;
@@ -267,6 +297,13 @@ export interface ActorSnapshot {
   /** SPEC-0002: a drink's heal over time, its health still to come and ticks left (0 when none). */
   regenHp?: number;
   regenTicks?: number;
+  hurtRadius?: number;
+  hurtHeight?: number;
+  basicReach?: number;
+  /** Authoritative attack clock in simulation ticks; a zero windup means free to kite. */
+  basicRecovery?: number;
+  basicInterval?: number;
+  basicWindupLeft?: number;
 }
 
 export interface GadgetSnapshot {
@@ -559,6 +596,11 @@ export interface FrameInput {
   moveZ: number;
   aimYaw: number;
   cmdMask: number;
+  /** Locked hostile actor. Omission or -1 means no target, even with LIGHT held. */
+  targetId?: number;
+  /** Optional ground destination or cast point in world metres. Supply both coordinates. */
+  aimX?: number;
+  aimZ?: number;
 }
 
 export interface SimBridge {
@@ -603,7 +645,7 @@ export interface SimBridge {
   getRaidStatus(heroId: number): RaidStatusInfo;
   getPlayers(): PlayerRosterEntry[];
   getHeroInventory(heroId: number): HeroInventoryInfo;
-  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number; utility?: number };
+  getCooldowns(actorId: number): { q: number; w: number; e: number; r: number; tonic: number; utility?: number };
   getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen';
   getMoveName(moveId: number): string;
   getKindName(kindId: number): string;

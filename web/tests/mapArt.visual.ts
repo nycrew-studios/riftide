@@ -14,7 +14,8 @@ for (const { width, height, id } of views) {
     await page.waitForFunction(() => window.__riftide?.ready);
     await page.click('.hub-step[data-dive-step="map"]');
     const cards = page.locator('.dive-map-card');
-    await expect(cards).toHaveCount(8);
+    await expect(cards).toHaveCount(9);
+    await expect(cards.locator('img[src$="/maps/frostveil.webp"]')).toHaveCount(1);
     await expect.poll(() => cards.evaluateAll(nodes => nodes.every(card => {
       const img = card.querySelector('img');
       return img?.complete && img.naturalWidth === 1600 && img.naturalHeight === 900 &&

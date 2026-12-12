@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { elfHeadGear } from './frostveilElves';
 
 export type GearSlot = 'weapon' | 'offhand' | 'head';
 
@@ -100,13 +101,13 @@ function makeHeavyLongsword(tier: 1 | 2 | 3): THREE.BufferGeometry {
   return buildMergedGear(parts);
 }
 
-function makeBow(upgraded: boolean): THREE.BufferGeometry {
+function makeBow(upgraded: boolean, bare = false): THREE.BufferGeometry {
   const wood = upgraded ? '#2a6b4f' : '#784c2a';
   const tip = upgraded ? '#5cf2a9' : '#c9b489';
   const stringCol = upgraded ? '#94ffd0' : '#d6cfc2';
   const scale = upgraded ? 1.18 : 0.96;
 
-  return buildMergedGear([
+  const parts: PartSpec[] = [
     // Grip
     { geo: new THREE.CylinderGeometry(0.036, 0.036, 0.26, 6), color: '#452c1a', pos: [0, 0.0, 0] },
     // Upper limb
@@ -119,10 +120,12 @@ function makeBow(upgraded: boolean): THREE.BufferGeometry {
     { geo: new THREE.BoxGeometry(0.055, 0.26 * scale, 0.06), color: tip, pos: [0, -0.64 * scale, 0.18], rot: [-0.25, 0, 0] },
     // Bowstring
     { geo: new THREE.CylinderGeometry(0.012, 0.012, 1.32 * scale, 4), color: stringCol, pos: [0, 0, 0.11] },
-    // Nocked arrow pointing forward (+Z)
+  ];
+  if (!bare) parts.push(
     { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.78, 5), color: '#b58d59', pos: [0, 0.04, 0.42], rot: [Math.PI * 0.5, 0, 0] },
     { geo: new THREE.ConeGeometry(0.045, 0.14, 4), color: tip, pos: [0, 0.04, 0.84], rot: [Math.PI * 0.5, 0, 0] },
-  ]);
+  );
+  return buildMergedGear(parts);
 }
 
 function makeStaff(upgraded: boolean): THREE.BufferGeometry {
@@ -366,6 +369,12 @@ const BUILDERS: Record<string, () => THREE.BufferGeometry> = {
   // Bows
   bow_t1: () => makeBow(false),
   bow_t3: () => makeBow(true),
+  bow_t1_bare: () => makeBow(false, true),
+  bow_t3_bare: () => makeBow(true, true),
+  hero_arrow: () => buildMergedGear([
+    { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.78, 5), color: '#b58d59', pos: [0.06, 0.39, 0] },
+    { geo: new THREE.ConeGeometry(0.045, 0.14, 4), color: '#5cf2a9', pos: [0.06, 0.83, 0] },
+  ]),
   // Staves
   staff_t1: () => makeStaff(false),
   staff_t3: () => makeStaff(true),
@@ -395,6 +404,10 @@ const BUILDERS: Record<string, () => THREE.BufferGeometry> = {
   wretch_claw: () => makeWretchClaw(),
   bell_hammer: () => makeBellwardenHammer(),
   bell_crown: () => makeBossCrown(),
+  frostveil_skirmisher: () => elfHeadGear('skirmisher'),
+  frostveil_warden: () => elfHeadGear('warden'),
+  frostveil_acolyte: () => elfHeadGear('acolyte'),
+  frostveil_keeper: () => elfHeadGear('keeper'),
 };
 
 const GEAR_COLORS: Record<string, string> = {

@@ -138,6 +138,7 @@ int ClientSession::advance(const LocalInput &input) {
 	} else if (steps == 1) {
 		stamp(input, present_, true);
 	} else if (present_ > 0 && !is_dead_spectator()) { // a skipped or stalled frame: its commands go on the next tick stamped
+		carried_order_ = merged_order(input.order, input.commands, carried_order_, carried_commands_);
 		carried_commands_ |= input.commands;
 		carried_action_ = input.raid_action ? input.raid_action : carried_action_;
 	}
@@ -599,6 +600,11 @@ void ClientSession::stamp(const LocalInput &input, uint64_t tick, bool with_comm
 	quantise(r, input.move_x, input.move_z, input.yaw, input.pitch, input.aim_yaw, input.has_aim_yaw);
 	const std::optional<combat::RaidAction> action = input.raid_action ? input.raid_action : carried_action_;
 	r.commands = with_commands ? (input.commands | carried_commands_) & kCommandMask : 0; // the bits a record may carry
+	r.order = with_commands ? merged_order(input.order, input.commands, carried_order_, carried_commands_) : input.order;
+	if (!r.order.valid()) {
+		r.order = OrderInput{r.order.enabled}; // keep invalid local data out of prediction and retransmission
+	}
+	r.require_attack_order();
 	if (action && with_commands) {
 		r.has_raid_action = true;
 		r.raid_action = *action;
@@ -611,6 +617,7 @@ void ClientSession::stamp(const LocalInput &input, uint64_t tick, bool with_comm
 	}
 	if (with_commands) {
 		carried_commands_ = 0;
+		carried_order_ = {};
 		carried_action_.reset();
 	}
 	if (r.tick <= predicted_->tick()) {

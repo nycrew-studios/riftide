@@ -46,6 +46,7 @@ export interface LosOcclusionOptions {
 export const LOL_SIGHT_INNER = 12.5;
 export const LOL_SIGHT_RADIUS = 16.5;
 const UNIFORM_RAYS = 96;
+const ENDPOINT_TOLERANCE = 1e-5;
 
 function buildBlockingSegments(walls: readonly CompiledWallSegment[]): Seg2D[] {
   const segs: Seg2D[] = [];
@@ -85,8 +86,23 @@ function intersectRaySegment(
   const t = (qpx * seg.dz - qpz * seg.dx) / denom;
   if (t < 0.0) return Infinity;
   const u = (qpx * rdz - qpz * rdx) / denom;
-  if (u < -1e-5 || u > 1.0 + 1e-5) return Infinity;
+  if (u < -ENDPOINT_TOLERANCE || u > 1 + ENDPOINT_TOLERANCE) return Infinity;
   return t;
+}
+
+function segmentsInSight(ox: number, oz: number, segs: readonly Seg2D[], radius: number): Seg2D[] {
+  const radiusSq = radius * radius;
+  return segs.filter((s) => {
+    // A long wall can cross the sight disk even when both endpoints lie outside it.
+    // Project onto the whole segment, including the same tolerance as the ray test.
+    const x = ox - s.ax;
+    const z = oz - s.az;
+    const lenSq = s.dx * s.dx + s.dz * s.dz;
+    if (!lenSq) return false;
+    const u = (x * s.dx + z * s.dz) / lenSq;
+    const t = Math.max(-ENDPOINT_TOLERANCE, Math.min(1 + ENDPOINT_TOLERANCE, u));
+    return (x - t * s.dx) ** 2 + (z - t * s.dz) ** 2 <= radiusSq;
+  });
 }
 
 /**
@@ -98,6 +114,15 @@ export function computeVisibilityPolygon(
   oz: number,
   segs: readonly Seg2D[],
   maxRadius = LOL_SIGHT_RADIUS
+): number[] {
+  return traceVisibilityPolygon(ox, oz, segmentsInSight(ox, oz, segs, maxRadius), maxRadius);
+}
+
+function traceVisibilityPolygon(
+  ox: number,
+  oz: number,
+  segs: readonly Seg2D[],
+  maxRadius: number
 ): number[] {
   const angles: number[] = [];
 
@@ -146,19 +171,23 @@ function createFallbackWhiteTexture(): THREE.DataTexture {
   return tex;
 }
 
-function buildPillarBlockerSegments(
+function appendPillarBlockers(
+  out: Seg2D[],
   ox: number,
   oz: number,
-  pillars: readonly CompiledPillar[]
-): Seg2D[] {
-  const out: Seg2D[] = [];
+  pillars: readonly CompiledPillar[],
+  maxRadius: number
+): void {
+  const radiusSq = maxRadius * maxRadius;
   for (let i = 0; i < pillars.length; i++) {
     const p = pillars[i];
     const vx = p.x - ox;
     const vz = p.z - oz;
+    // The perpendicular blocker lies entirely beyond the pillar's center.
+    if (vx * vx + vz * vz > radiusSq) continue;
     const d = Math.hypot(vx, vz);
     const r = Math.max(0.35, p.radius);
-    if (d <= r + 0.15) continue;
+    if (d <= r + 0.15 || d + r * 0.22 > maxRadius) continue;
 
     // Place a tangent-width blocker slightly past center (+0.22*r) so the rock/pillar
     // itself remains fully illuminated while casting a clear dark LOS shadow wedge behind it!
@@ -175,7 +204,6 @@ function buildPillarBlockerSegments(
     const bz = cz + pz * halfW;
     out.push({ ax, az, bx, bz, dx: bx - ax, dz: bz - az });
   }
-  return out;
 }
 
 /**
@@ -195,7 +223,7 @@ export function createLosOcclusion(
   const SOFT_SIGHT_INNER = Math.min(options.sightInner ?? LOL_SIGHT_INNER, MAX_SIGHT_RADIUS - 0.5);
   const MASK_RES = options.maskRes ?? DEFAULT_MASK_RES;
   const wallSegs = buildBlockingSegments(wallSegments);
-  let activeSegs: Seg2D[] = wallSegs;
+  let activeSegs: Seg2D[] = [];
 
   // Pad world bounds generously so exterior cliffside terrain stays inside [0, 1] UV
   const pad = 28.0;
@@ -274,15 +302,13 @@ export function createLosOcclusion(
     lastHeroX = heroX;
     lastHeroZ = heroZ;
 
-    // Combine static walls with view-aligned rock/pillar tangent blockers so rocks cast real LOS shadows
-    activeSegs =
-      pillars.length > 0
-        ? wallSegs.concat(buildPillarBlockerSegments(heroX, heroZ, pillars))
-        : wallSegs;
+    // Share the local blockers with CPU sampling, including when no canvas exists.
+    activeSegs = segmentsInSight(heroX, heroZ, wallSegs, MAX_SIGHT_RADIUS);
+    appendPillarBlockers(activeSegs, heroX, heroZ, pillars, MAX_SIGHT_RADIUS);
 
     if (!ctx || !canvas) return;
 
-    const poly = computeVisibilityPolygon(heroX, heroZ, activeSegs, MAX_SIGHT_RADIUS);
+    const poly = traceVisibilityPolygon(heroX, heroZ, activeSegs, MAX_SIGHT_RADIUS);
     if (poly.length < 6) return;
 
     ctx.save();

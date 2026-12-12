@@ -1,0 +1,13 @@
+{
+  "notes": "A Ranger shoots the dummy and moves on release. A Mage's delayed Starfall retains the original ground point through subsequent orders.",
+  "spawn": ["z_archer", "dummy", "wizard"],
+  "ticks": 75,
+  "expect_checksum": "14d46b0a75b5b77d",
+  "inputs": [
+    { "tick": 1, "actor": 0, "target": 1, "commands": ["LIGHT"] },
+    { "tick": 1, "actor": 2, "target": -1, "point": [2.5, -3.25], "commands": ["SKILL_Q"] },
+    { "tick": 2, "actor": 2, "target": 1, "commands": ["LIGHT"] },
+    { "tick": 13, "actor": 0, "target": -1, "move": [1, 0], "point": [4, 2] },
+    { "tick": 16, "actor": 0, "target": -1, "move": [0, 0] }
+  ]
+}

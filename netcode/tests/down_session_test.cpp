@@ -48,9 +48,8 @@ LocalInput stand(uint64_t) { return LocalInput{}; }
 
 // Bo's camera keeps his spawn yaw (180 degrees, toward Ana): a sword swing faces the camera (#1585, #1726).
 LocalInput bo_downs_ana(uint64_t tick) {
-	LocalInput in;
+	LocalInput in = attack_once(0, kSwingAt)(tick);
 	in.yaw = combat::kPi;
-	in.commands = tick == kSwingAt ? bit(combat::CMD_LIGHT) : 0;
 	return in;
 }
 
@@ -202,7 +201,10 @@ TEST(DownOnline, DeadSpectatorPinsPresentAndStaysInSyncWithLivingTeammate) {
 			[](uint64_t tick) {
 				LocalInput in;
 				in.yaw = combat::Real(0);
-				in.commands = (tick >= 20 && tick % 25 == 0) ? bit(combat::CMD_LIGHT) : 0;
+				if (tick >= 20) {
+					in.order = OrderInput{true, 0}; // Bo keeps Ana targeted through each wind-up.
+					in.commands = bit(combat::CMD_LIGHT);
+				}
 				return in;
 			},
 			rig.clock.now_us());

@@ -477,9 +477,9 @@ describe('#64: the Q, E and R names and icons are the fixed moves of each class'
     }
   }
 
-  it('shows the Swordmaster E as Sovereign Judgement and the Mage Q as Starfall Cataclysm', () => {
-    expect(kitSkillNames('player').e).toBe('Sovereign Judgement');
-    expect(kitSkillNames('wizard').q).toBe('Starfall Cataclysm');
+  it('shows the Swordmaster E as Fault Crown and the Mage Q as Starfall', () => {
+    expect(kitSkillNames('player').e).toBe('Fault Crown');
+    expect(kitSkillNames('wizard').q).toBe('Starfall');
   });
 
   it('names the Q, E and R of every class differently, so no class keeps another class name', () => {
@@ -497,10 +497,10 @@ describe('#64: the Q, E and R names and icons are the fixed moves of each class'
     const cool = { q: 0, e: 0, r: 0 };
     const charge = { show: false, fraction: 0, level: 0, max: false };
     kit.render({ classId: 'wizard', names: kitSkillNames('wizard'), cooldowns: cool, charge });
-    expect(kit.skillName('r')).toBe('Sanctuary Nova');
-    expect(kit.element.querySelector('[data-ability="r"]')!.getAttribute('aria-label')).toMatch(/^Ultimate: Sanctuary Nova, (R, )?ready$/);
+    expect(kit.skillName('r')).toBe('Haven Nova');
+    expect(kit.element.querySelector('[data-ability="r"]')!.getAttribute('aria-label')).toMatch(/^Ultimate: Haven Nova, (R, )?ready$/);
     kit.render({ classId: 'player', names: kitSkillNames('player'), cooldowns: cool, charge });
-    expect(kit.skillName('e')).toBe('Sovereign Judgement');
-    expect(kit.skillName('r')).toBe('Whirling Blade');
+    expect(kit.skillName('e')).toBe('Fault Crown');
+    expect(kit.skillName('r')).toBe('Riptide');
   });
 });

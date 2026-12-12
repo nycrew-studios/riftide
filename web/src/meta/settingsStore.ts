@@ -74,7 +74,7 @@ export const KEYBIND_LABELS: Array<{ key: keyof KeybindMap; label: string }> = [
   { key: 'skillW', label: 'Skill W (MOBA Mode)' },
   { key: 'skillE', label: 'Skill E' },
   { key: 'skillR', label: 'Skill R' },
-  { key: 'attackMove', label: 'Auto-Attack Nearest (MOBA Mode)' },
+  { key: 'attackMove', label: 'Attack-move at cursor (MOBA Mode)' },
   { key: 'stopMove', label: 'Stop / Hold (MOBA Mode)' },
   { key: 'moveUp', label: 'Move North (WASD Mode)' },
   { key: 'moveDown', label: 'Move South (WASD Mode)' },

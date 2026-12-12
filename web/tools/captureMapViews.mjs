@@ -16,6 +16,7 @@ const shots = {
   rupture_camp: [0,1,0,5,11,44,1],
   rupture_valley: [47,-47,-9,9,10,43,1],
   rupture_reaches: [6,-54,-5,6,8,43,1],
+  frostveil: [3,99,-6,10,11,43,1],
   obsidian_citadel: [52,-52,-3,7,14,42,1],
   citadel_grounds_2: [0,-21,12,14,18,41,3],
   summoners_rift: [-23,-23,-13,12,15,43,1],
@@ -34,6 +35,9 @@ const sceneShot = `
     camera.lookAt(x,h,z);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    if (mapWorld.activeMapId === 'frostveil') {
+      mapWorld.dungeon.update(0, elapsed, cachedSeams, undefined, {x, z}, camera);
+    }
     sun.position.set(x+air.sunPos[0],air.sunPos[1],z+air.sunPos[2]);
     sun.target.position.set(x,0,z);
     sun.target.updateMatrixWorld();

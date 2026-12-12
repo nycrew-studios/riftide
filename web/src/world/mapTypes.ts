@@ -24,13 +24,20 @@ export interface MapPoiDef {
 }
 
 /** Which renderer builds the world. Absent means the classic dungeon kit. */
-export type MapVisualKit = 'hollow';
+export type MapVisualKit = 'hollow' | 'frostveil';
+
+/** Overlapping brush strokes in metres; level, traversable ice, not a water obstacle. */
+export interface IceStroke {
+  x: number;
+  z: number;
+  radius: number;
+}
 
 /** What a room is for, as the renderer dresses it (floor material, railings, props). */
 export type RoomTag = 'court' | 'camp' | 'yard' | 'bridge' | 'causeway' | 'pocket' | 'node';
 
 /** A collidable prop's look. Its footprint is always the pillar's radius. */
-export type PillarKind = 'column' | 'statue' | 'tree' | 'grave' | 'lamp' | 'urn' | 'fountain';
+export type PillarKind = 'column' | 'statue' | 'tree' | 'grave' | 'lamp' | 'urn' | 'fountain' | 'rock' | 'ice';
 
 /** Where one squad starts a raid: one seat per member, all facing yawDeg. */
 export interface MapSquadStart {
@@ -140,6 +147,7 @@ export interface MapSource {
   /** Display name, when it differs from the map id. */
   title?: string;
   visualKit?: MapVisualKit;
+  frozenRiver?: IceStroke[];
   /** Authored rich squad landings (name, color, roomId, seats) for hollow-kit maps. */
   squadLandings?: MapSquadStart[];
   playerStart: { x: number; z: number; yawDeg: number; roomId: number };
@@ -238,6 +246,7 @@ export interface CompiledVisualManifest {
   wallThickness: number;
   title?: string;
   visualKit?: MapVisualKit;
+  frozenRiver?: IceStroke[];
   /** Authored rich squad landings (name, color, roomId, seats) for hollow-kit maps. */
   squadLandings?: MapSquadStart[];
   /** Optional external full-world GLB map (e.g., Summoner's Rift) */

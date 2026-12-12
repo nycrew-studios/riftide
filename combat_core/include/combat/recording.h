@@ -37,6 +37,11 @@ struct RecordingInput {
 	RaidAction raid_action; // default-constructed when has_raid_action is false
 	bool has_aim_yaw = false; // #1067: written as "aim_yaw" only when given (none: the aim is the yaw)
 	Real aim_yaw = 0;
+	bool has_order = false;
+	int target = -1;
+	bool has_point = false;
+	Real point_x = 0;
+	Real point_z = 0;
 };
 
 // A world command applied at a tick; a spawn names its kind by index into the world's linked kinds.

@@ -70,7 +70,7 @@ test('client trace: down, revive and drink are presented with their causing even
       for (let i = 0; i < 64; i++) step(5);
       const revived = !abi.down(a).down;
 
-      // 3. The hero drinks a tonic at 250 health.
+      // 3. The hero drinks a tonic at 25% health.
       const hpBefore = api.getTelemetry().hero!.hp;
       api.stepTicks(1, { cmdMask: 1 << CMD_TONIC });
       const drinkTick = tick();
@@ -177,12 +177,14 @@ test('client trace: down, revive and drink are presented with their causing even
       // Damage the hero first: the first drink may have healed it to full, and a full-HP press drops as DROP_FULL_HEALTH.
       const abi = api.scenario?.();
       if (!abi) throw new Error('scenario ABI unavailable');
-      abi.setHp(api.getTelemetry().hero!.id, 100);
+      const hero = api.getTelemetry().hero!;
+      abi.setHp(hero.id, 100);
+      const targetId = abi.spawnPlayer('player', 2, hero.x, hero.z - 1.5, 180, true);
       api.stepTicks(1);
       api.stepTicks(1, { cmdMask: 1 << CMD_TONIC });
       const startTick = tick();
       for (let i = 0; i < 9; i++) api.stepTicks(1); // frame 10 of 30: before the commit
-      api.stepTicks(1, { cmdMask: 1 << CMD_LIGHT }); // the attack cancels the drink
+      api.stepTicks(1, { cmdMask: 1 << CMD_LIGHT, targetId }); // the attack cancels the drink
       const cancelTick = tick();
       api.stepTicks(1);
       return { startTick, cancelTick };

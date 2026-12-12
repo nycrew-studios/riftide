@@ -3,7 +3,7 @@
   "move": "zz_bow_barrage",
   "kind": "attack",
   "scales_with": "arrow",
-  "notes": "R \u00e2\u20ac\u201d Nature Barrage (Ultimate): the 9CG pack's AS_Ultimate_Attack_All_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 4 shots; the hits are the take's strikes on the move's frames.",
+  "notes": "Last Quiver: commit to one firing line. Three quick arrows and a heavier, staggering fourth; each stops on first contact.",
   "fps": 60,
   "phases": {
     "startup": 17,
@@ -23,197 +23,58 @@
   "stamina_cost": 0,
   "mana_cost": 45,
   "hitboxes": [],
-  "projectiles": [],
-  "hazards": [
+  "projectiles": [
     {
       "frame": 18,
-      "radius": 3.4,
-      "fuse_frames": 18,
-      "damage": 75,
+      "speed_mps": 58,
+      "radius": 0.45,
+      "lifetime_frames": 18,
+      "damage": 55,
       "reaction": "flinch",
-      "hitstop": 3,
-      "aim": "ground",
-      "aim_max_m": 15.0,
-      "from_height_m": 1.35
+      "hitstop": 2,
+      "from_height_m": 1.35,
+      "from_forward_m": 0.6,
+      "pierce_count": 0
+    },
+    {
+      "frame": 24,
+      "speed_mps": 58,
+      "radius": 0.45,
+      "lifetime_frames": 18,
+      "damage": 55,
+      "reaction": "flinch",
+      "hitstop": 2,
+      "from_height_m": 1.35,
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     },
     {
       "frame": 29,
-      "radius": 3.4,
-      "fuse_frames": 28,
-      "damage": 75,
-      "reaction": "heavy_flinch",
-      "hitstop": 3,
-      "aim": "ground",
-      "aim_max_m": 15.0,
-      "from_height_m": 1.35
+      "speed_mps": 58,
+      "radius": 0.45,
+      "lifetime_frames": 18,
+      "damage": 55,
+      "reaction": "flinch",
+      "hitstop": 2,
+      "from_height_m": 1.35,
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     },
     {
       "frame": 35,
-      "radius": 3.4,
-      "fuse_frames": 38,
-      "damage": 100,
-      "reaction": "knockdown",
-      "hitstop": 6,
-      "aim": "ground",
-      "aim_max_m": 15.0,
-      "from_height_m": 1.35
+      "speed_mps": 58,
+      "radius": 0.45,
+      "lifetime_frames": 18,
+      "damage": 115,
+      "reaction": "stagger",
+      "hitstop": 5,
+      "from_height_m": 1.35,
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        1,
-        1
-      ],
-      "forward": 0.00243,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        2,
-        2
-      ],
-      "forward": 0.01535,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        3,
-        3
-      ],
-      "forward": 0.01226,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        4,
-        4
-      ],
-      "forward": 0.01488,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        5,
-        5
-      ],
-      "forward": 0.03668,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        6,
-        6
-      ],
-      "forward": 0.02092,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        7,
-        7
-      ],
-      "forward": 0.02202,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        8,
-        8
-      ],
-      "forward": 0.04601,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        9,
-        9
-      ],
-      "forward": 0.02334,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        10,
-        10
-      ],
-      "forward": 0.02294,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        11,
-        11
-      ],
-      "forward": 0.04327,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        12,
-        12
-      ],
-      "forward": 0.01968,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        13,
-        13
-      ],
-      "forward": 0.01793,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        14,
-        14
-      ],
-      "forward": 0.0286,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        15,
-        15
-      ],
-      "forward": 0.00979,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        16,
-        16
-      ],
-      "forward": 0.00653,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        17,
-        17
-      ],
-      "forward": 0.0037,
-      "right": -0.0,
-      "ease": "linear"
-    }
-  ],
+  "hazards": [],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [
@@ -237,12 +98,13 @@
         "zz_bow_scatter",
         "zz_bow_leap",
         "dodge",
-        "roll"
+        "roll",
+        "zz_bow_heavy"
       ]
     }
   ],
   "move_cancel": 45,
-  "cast_walk_permille": 300,
+  "cast_walk_permille": 600,
   "steer": null,
   "carry": null,
   "armor": [],

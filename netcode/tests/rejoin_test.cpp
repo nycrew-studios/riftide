@@ -381,7 +381,7 @@ TEST(Rejoin, BackIntoARaidSomeoneQuitMatchesTheHost) {
 TEST(Rejoin, KilledWhileAwayAndBackAtTick900GetsDied) {
 	Rig rig("80", on_loot_level(true));
 	rig.add(kAnaTicket, stand, 0);
-	rig.add(202, testrig::press_once(combat::CMD_LIGHT, 600), 7000);
+	rig.add(202, testrig::attack_once(0, 600), 7000);
 	int most_seen = 0;
 	rig.on_advance = [&](size_t i) {
 		if (i == 1) {

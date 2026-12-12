@@ -3,7 +3,7 @@
   "move": "zzz_wz_step",
   "kind": "attack",
   "scales_with": "arcane",
-  "notes": "Wizard skill (#1437, Astral Step): the 9CG pack's AS_Combo_Attack_03_04_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Echo Step: retreat opposite aim, leaving a delayed stagger at the point of departure. Invulnerable on frames 2-10.",
   "fps": 60,
   "phases": {
     "startup": 1,
@@ -14,12 +14,12 @@
   "facing": "aim",
   "aim_frames": [
     1,
-    10
+    1
   ],
   "damage": 0,
   "reaction": null,
   "hitstop": null,
-  "cooldown_frames": 420,
+  "cooldown_frames": 600,
   "stamina_cost": 10,
   "mana_cost": 20,
   "invulnerable": [
@@ -27,25 +27,13 @@
     10
   ],
   "hitboxes": [],
-  "projectiles": [
-    {
-      "frame": 2,
-      "speed_mps": 35,
-      "radius": 0.62,
-      "lifetime_frames": 32,
-      "damage": 45,
-      "reaction": "flinch",
-      "hitstop": 3,
-      "from_height_m": 1.4,
-      "from_forward_m": 0.6
-    }
-  ],
+  "projectiles": [],
   "hazards": [
     {
       "frame": 2,
-      "radius": 2.3,
+      "radius": 2.8,
       "fuse_frames": 16,
-      "damage": 95,
+      "damage": 100,
       "reaction": "stagger",
       "hitstop": 4
     }
@@ -54,164 +42,11 @@
     {
       "frames": [
         3,
-        3
-      ],
-      "forward": -0.02029,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        4,
-        4
-      ],
-      "forward": -0.05737,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        5,
-        5
-      ],
-      "forward": -0.20491,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        6,
-        6
-      ],
-      "forward": -0.22885,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        7,
-        7
-      ],
-      "forward": -0.25889,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        8,
-        8
-      ],
-      "forward": -0.53121,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        9,
-        9
-      ],
-      "forward": -0.23123,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        10,
-        10
-      ],
-      "forward": -0.17295,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        11,
-        11
-      ],
-      "forward": -0.24451,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        12,
         12
       ],
-      "forward": -0.11196,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        13,
-        13
-      ],
-      "forward": -0.10743,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        14,
-        14
-      ],
-      "forward": -0.20012,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        15,
-        15
-      ],
-      "forward": -0.09323,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        16,
-        16
-      ],
-      "forward": -0.08868,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        17,
-        17
-      ],
-      "forward": -0.16439,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        18,
-        18
-      ],
-      "forward": -0.07588,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        19,
-        19
-      ],
-      "forward": -0.07167,
-      "right": -0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        20,
-        20
-      ],
-      "forward": -0.13139,
-      "right": -0.0,
-      "ease": "linear"
+      "forward": -4.0,
+      "right": 0.0,
+      "ease": "out"
     }
   ],
   "cancel": [
@@ -228,7 +63,8 @@
         "wz_tempest",
         "wz_meteor",
         "dodge",
-        "roll"
+        "roll",
+        "staff_heavy"
       ]
     }
   ],

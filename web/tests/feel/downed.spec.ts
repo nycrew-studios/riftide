@@ -71,7 +71,7 @@ describe('feel harness · downed (current rules)', () => {
     expect(s.isDown(a)).toBe(true);
   });
 
-  it('revive: a 5 s channel (300 ticks) finishes on start + 299, standing at 250 health', () => {
+  it('revive: a 5 s channel (300 ticks) finishes on start + 299, standing at 25% health', () => {
     const { s, a, b } = q;
     const start = s.revive(b, a).waitFor('revive', { actor: b });
     expect(start.other).toBe(a);
@@ -80,7 +80,7 @@ describe('feel harness · downed (current rules)', () => {
     expect(revived.other).toBe(b);
     expect(s.first('revive_end', { actor: b })).toMatchObject({ tick: revived.tick, detail: REVIVE_END.done });
     expect(s.isDown(a)).toBe(false);
-    expect(s.actor(a).hp).toBe(250); // 1000 x 250 / 1000
+    expect(s.actor(a).hp).toBe(300); // Swordmaster: 1200 x 250 / 1000
   });
 
   it('revive: the down player bleeds no pool while the channel runs', () => {

@@ -159,6 +159,7 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'web/tools/check_map.ts' ||
     f === 'web/tools/mapSquadChecks.ts' ||
     f === 'web/tests/map.spec.ts' ||
+    f === 'web/tests/mapStructures.spec.ts' ||
     f === 'web/tests/raidPacing.spec.ts'
   ) {
     return 'maps-and-pacing';
@@ -198,6 +199,7 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'web/public/poses-bundle.json' ||
     f === 'web/tests/wasm.spec.ts' ||
     f === 'web/tests/gameplay.spec.ts' ||
+    f === 'web/tests/mobaCombat.spec.ts' ||
     f === 'web/tests/epics1_2.spec.ts' ||
     f === 'web/tests/actor_interpolator.spec.ts' ||
     f === 'web/tests/mobaControls.spec.ts' ||
@@ -323,6 +325,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.mapEditor);
     pureTests.add(PURE_TESTS.hollow);
     wasmTests.add(WASM_TESTS.map);
+    wasmTests.add(WASM_TESTS.mapStructures);
     wasmTests.add(WASM_TESTS.raidPacing);
     wasmTests.add(WASM_TESTS.epic11_hud);
   }
@@ -353,6 +356,8 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.hollow);
     pureTests.add(PURE_TESTS.playtestFixes);
     for (const t of WEB_UI_PURE_TESTS) pureTests.add(t);
+    pureTests.add(PURE_TESTS.mobaControls);
+    wasmTests.add(WASM_TESTS.mapStructures);
     wasmTests.add(WASM_TESTS.epics1_2);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic11_hud);
@@ -401,6 +406,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     // Every orphan pure suite runs here: sim, poses data and web config all feed these specs. Keeps
     // web/package.json and vitest.config.ts changes from skipping them.
     const SIM_AND_CONFIG_PURE = [
+      PURE_TESTS.heroAnimation, PURE_TESTS.skillFeedback,
       PURE_TESTS.actorInterpolator, PURE_TESTS.animBlend, PURE_TESTS.combatSfx, PURE_TESTS.drinkFeedback, PURE_TESTS.fullMap,
       PURE_TESTS.hollow, ...SPEC_0015_PURE, PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel, PURE_TESTS.merchantsModel, PURE_TESTS.marketModel, PURE_TESTS.contractsModel,
       PURE_TESTS.mobaControls, PURE_TESTS.onlineClientSession, PURE_TESTS.playtestFixes, PURE_TESTS.spectate,

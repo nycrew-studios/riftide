@@ -3,7 +3,7 @@
   "move": "z_staff_4",
   "kind": "attack",
   "scales_with": "arcane",
-  "notes": "Astral Cataclysm Hit 4 \u00e2\u20ac\u201d Astral Lance: the 9CG pack's AS_Combo_Attack_01 step 4 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Mage basic attack 4: one straight, non-piercing projectile per release.",
   "fps": 60,
   "phases": {
     "startup": 9,
@@ -26,297 +26,18 @@
   "projectiles": [
     {
       "frame": 10,
-      "speed_mps": 44,
-      "radius": 0.65,
-      "lifetime_frames": 30,
-      "damage": 46,
+      "speed_mps": 36,
+      "radius": 0.42,
+      "lifetime_frames": 23,
+      "damage": 84,
       "reaction": "flinch",
       "hitstop": 3,
       "from_height_m": 1.3,
-      "from_forward_m": 0.68
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        1,
-        1
-      ],
-      "forward": 0.06268,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        2,
-        2
-      ],
-      "forward": 0.10604,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        3,
-        3
-      ],
-      "forward": 0.04781,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        4,
-        4
-      ],
-      "forward": 0.04741,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        5,
-        5
-      ],
-      "forward": 0.10334,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        6,
-        6
-      ],
-      "forward": 0.06039,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        7,
-        7
-      ],
-      "forward": 0.06945,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        8,
-        8
-      ],
-      "forward": 0.18937,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        9,
-        9
-      ],
-      "forward": 0.14599,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        10,
-        10
-      ],
-      "forward": 0.16904,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        11,
-        11
-      ],
-      "forward": 0.33034,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        12,
-        12
-      ],
-      "forward": 0.12844,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        13,
-        13
-      ],
-      "forward": 0.08219,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        14,
-        14
-      ],
-      "forward": 0.09178,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        15,
-        15
-      ],
-      "forward": 0.04568,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        16,
-        16
-      ],
-      "forward": 0.04545,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        17,
-        17
-      ],
-      "forward": 0.09001,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        18,
-        18
-      ],
-      "forward": 0.04445,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        19,
-        19
-      ],
-      "forward": 0.04396,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        20,
-        20
-      ],
-      "forward": 0.08634,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        21,
-        21
-      ],
-      "forward": 0.04222,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        22,
-        22
-      ],
-      "forward": 0.04157,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        23,
-        23
-      ],
-      "forward": 0.08072,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        24,
-        24
-      ],
-      "forward": 0.03907,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        25,
-        25
-      ],
-      "forward": 0.03813,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        26,
-        26
-      ],
-      "forward": 0.07322,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        27,
-        27
-      ],
-      "forward": 0.03501,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        28,
-        28
-      ],
-      "forward": 0.03376,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        29,
-        29
-      ],
-      "forward": 0.06383,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        30,
-        30
-      ],
-      "forward": 0.02987,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        31,
-        31
-      ],
-      "forward": 0.02855,
-      "right": 0.0,
-      "ease": "linear"
-    }
-  ],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [
@@ -342,7 +63,9 @@
         "wz_meteor",
         "ember_bolt",
         "flame_pillar",
-        "searing_channel"
+        "searing_channel",
+        "staff_heavy",
+        "zzz_wz_step"
       ]
     },
     {

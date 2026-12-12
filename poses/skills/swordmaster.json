@@ -80,7 +80,7 @@
   "nodes": [
     {
       "id": "leaping_strike",
-      "name": "Leaping Strike",
+      "name": "Iron Rush",
       "tree": "sm_offence",
       "type": "active",
       "role": "damage",
@@ -93,7 +93,7 @@
     },
     {
       "id": "whirling_blade",
-      "name": "Whirling Blade",
+      "name": "Riptide",
       "tree": "sm_offence",
       "type": "active",
       "role": "damage",
@@ -476,7 +476,7 @@
     },
     {
       "id": "sovereign_judgement",
-      "name": "Sovereign Judgement",
+      "name": "Fault Crown",
       "tree": "sm_defender",
       "type": "active",
       "role": "cc",

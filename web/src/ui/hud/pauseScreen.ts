@@ -13,24 +13,24 @@ type FeedbackContext = NonNullable<FeedbackModalOptions['getContext']>;
 export function pauseKeyRows(isMoba: boolean): string[][] {
   return isMoba
     ? [
-        ['RMB', 'Move / Target'],
+        ['RMB', 'Move / Attack Enemy'],
         ['LMB', 'Attack (on cursor)'],
         ['A', 'Attack-Move on Cursor'],
-        ['Q W E R', 'Combat Skills'],
+        ['Q W E R', 'Aim & Cast Skills'],
         ['1–4', 'Consumables'],
-        ['S', 'Stop Movement'],
+        ['S', 'Stop / Clear Target'],
         ['F', 'Open Chest / Loot'],
         ['SPACE', 'Dash'],
         ['TAB', 'Gear & Pack'],
       ]
     : [
         ['WASD', 'Move Hero'],
-        ['LMB / RMB', 'Light / Heavy'],
+        ['LMB / RMB', 'Attack Enemy / Heavy'],
         ['Q E R', 'Combat Skills'],
         ['1–4', 'Consumables'],
         ['SHIFT', 'Dodge Roll'],
         ['F', 'Open Chest / Loot'],
-        ['V / C', 'Fog / Camera'],
+        ['C', 'Camera'],
         ['TAB', 'Gear & Pack'],
       ];
 }

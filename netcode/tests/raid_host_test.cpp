@@ -75,6 +75,7 @@ bool ana(uint64_t tick, InputRecord &r) {
 	const combat::Real yaw = combat::Real(1.5);
 	quantise(r, x * combat::Real(0.6), 0, yaw, 0, yaw - x * combat::kPi / 2, true); // right of the camera, or left
 	r.commands = tick % 40 == 0 ? 1u << combat::CMD_LIGHT : 0;
+	r.order = {true, tick >= 40 && tick % 40 < 24 ? 1 : -1};
 	return true;
 }
 
@@ -84,6 +85,7 @@ bool bo(uint64_t tick, InputRecord &r) {
 	const combat::Real yaw = combat::Real(-1.5);
 	quantise(r, 0, z, yaw, 0, z > 0 ? yaw + combat::kPi : yaw, true); // behind the camera, or along it
 	r.commands = tick % 50 == 0 ? 1u << combat::CMD_LIGHT : 0;
+	r.order = {true, tick >= 50 && tick % 50 < 30 ? 0 : -1};
 	if (tick == 2 || tick == 40) { // #1010: open the chest, then take its first item once revealed (on 37)
 		r.has_raid_action = true;
 		r.raid_action.op = tick == 2 ? combat::RAID_OPEN : combat::RAID_TAKE;
@@ -356,6 +358,7 @@ InputRecord record_for(int actor, uint64_t tick, uint32_t commands) {
 	r.actor = actor;
 	quantise(r, 1, 0, 0, 0);
 	r.commands = commands;
+	r.order = {true, (commands & (1u << combat::CMD_LIGHT)) ? 1 - actor : -1};
 	return r;
 }
 
@@ -496,6 +499,7 @@ TEST(RaidHost, ALateRecordLandsOnTheNextTickWithItsCommands) {
 	ASSERT_EQ(landed.size(), 1u);
 	EXPECT_EQ(landed[0].actor, 0);
 	EXPECT_EQ(landed[0].commands, light);
+	EXPECT_EQ(landed[0].order.target, 1);
 	EXPECT_EQ(rig.host.counters().late_kept, 1u);
 	rig.run_ms(5);
 	const TickPacket p = rig.last_packet(*rig.a);
@@ -514,6 +518,7 @@ TEST(RaidHost, ARecordSevenTicksLateLosesItsCommands) {
 	const auto &landed = rig.host.recording()[s + 1].inputs;
 	ASSERT_EQ(landed.size(), 1u);
 	EXPECT_EQ(landed[0].commands, 0u);
+	EXPECT_EQ(landed[0].order.target, -1);
 	EXPECT_EQ(landed[0].move_x, kMoveSteps); // its move still lands
 	EXPECT_EQ(rig.host.counters().late_dropped, 1u);
 }

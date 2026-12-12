@@ -3,7 +3,7 @@
   "move": "staff_2",
   "kind": "attack",
   "scales_with": "arcane",
-  "notes": "Astral Cataclysm Hit 2 \u00e2\u20ac\u201d Crescent Pulse: the 9CG pack's AS_Combo_Attack_01 step 2 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Mage basic attack 2: one straight, non-piercing projectile per release.",
   "fps": 60,
   "phases": {
     "startup": 6,
@@ -26,81 +26,18 @@
   "projectiles": [
     {
       "frame": 7,
-      "speed_mps": 32,
-      "radius": 0.72,
-      "lifetime_frames": 36,
-      "damage": 34,
+      "speed_mps": 36,
+      "radius": 0.42,
+      "lifetime_frames": 23,
+      "damage": 72,
       "reaction": "flinch",
       "hitstop": 2,
       "from_height_m": 1.26,
-      "from_forward_m": 0.58
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        5,
-        5
-      ],
-      "forward": 0.0871,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        6,
-        6
-      ],
-      "forward": 0.09472,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        7,
-        7
-      ],
-      "forward": 0.10588,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        8,
-        8
-      ],
-      "forward": 0.17467,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        9,
-        9
-      ],
-      "forward": 0.02426,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        10,
-        10
-      ],
-      "forward": 0.01399,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        11,
-        11
-      ],
-      "forward": 0.0059,
-      "right": 0.0,
-      "ease": "linear"
-    }
-  ],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [
@@ -126,7 +63,9 @@
         "wz_meteor",
         "ember_bolt",
         "flame_pillar",
-        "searing_channel"
+        "searing_channel",
+        "staff_heavy",
+        "zzz_wz_step"
       ]
     },
     {

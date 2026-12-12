@@ -3,15 +3,28 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkMapInvariants, runWasmDashContainmentFuzz } from '../tools/check_map';
 import { getMapPolicy, normalizeMapId } from '../src/world/mapSwitcher';
+import { createWasmSimBridge } from '../src/sim/wasmBridge';
 import type { CompiledVisualManifest, MapSource } from '../src/world/mapTypes';
 
 const WEB_ROOT = path.resolve(__dirname, '..');
 
 describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
+  it('Frostveil cave caches break sight in combat_core while the nave remains open', async () => {
+    const sim = await createWasmSimBridge({ nodeMode: true });
+    sim.init(fs.readFileSync(path.join(WEB_ROOT, 'public/poses-bundle.json'), 'utf8'));
+    sim.loadLevel(fs.readFileSync(path.join(WEB_ROOT, 'public/maps/frostveil.arena.json'), 'utf8'));
+    sim.startRaid('player', 6001, []);
+    expect(sim.lineClear(-78, 1, -41, -62, 1, -43, 0.05)).toBe(false);
+    expect(sim.lineClear(79, 1, -19, 55, 1, -10, 0.05)).toBe(false);
+    expect(sim.lineClear(58, 1, 14, 71, 1, 0, 0.05)).toBe(false);
+    expect(sim.lineClear(70, 1, 0, 70, 1, -6, 0.05)).toBe(true);
+  });
+
   for (const mapName of [
     'sunken_vault',
     'citadel_grounds',
     'citadel_grounds_2',
+    'frostveil',
     'rupture_camp',
     'rupture_valley',
     'obsidian_citadel',

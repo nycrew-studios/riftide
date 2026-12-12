@@ -13,6 +13,7 @@ const MAPS = [
   'rupture_camp',
   'rupture_valley',
   'obsidian_citadel',
+  'frostveil',
 ] as const;
 
 async function loadRaidSim(mapName: (typeof MAPS)[number]) {
@@ -30,7 +31,7 @@ async function loadRaidSim(mapName: (typeof MAPS)[number]) {
   return { sim, manifest, arenaText };
 }
 
-describe('Epic 6: Headless Multi-Squad Bot Raid Pacing & Determinism across All 3 Maps', () => {
+describe('Epic 6: Headless Multi-Squad Bot Raid Pacing & Determinism', () => {
   for (const mapName of MAPS) {
     it(
       `[${mapName}] verifies multi-squad survival curve, PvE/PvP combat, loot acquisition, extraction cadence, and deterministic checksums`,
@@ -56,6 +57,8 @@ describe('Epic 6: Headless Multi-Squad Bot Raid Pacing & Determinism across All 
           mapName === 'obsidian_citadel'
         ) {
           expect(status0.raidTickEnd).toBe(43200); // 12m loop_test
+        } else if (mapName === 'frostveil') {
+          expect(status0.raidTickEnd).toBe(54000); // 15m macro_15m
         } else if (mapName === 'rupture_camp') {
           expect(status0.raidTickEnd).toBe(28800); // 8m loop_short
         } else {

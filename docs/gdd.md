@@ -45,13 +45,21 @@ flowchart LR
 | Input | Role | Launch Archetype Examples |
 |---|---|---|
 | **Innate Passive** | Always-on class combat hook | *Swordmaster:* Poise/bleed pressure · *Ranger:* Mark/kiting tempo · *Mage:* Arcane resonance |
-| **LMB** | Light Attack Chain | 3-hit melee combo / rapid arrow / arcane bolts |
-| **RMB** | Heavy Attack / Charged Strike | High-commitment cleave, piercing heavy shot, or charged blast |
-| **Shift** | Tactical Mobility | Directional dash, evasive vault, or arcane blink |
-| **Q & E** | Core Tactical Abilities (`6–14s` CD) | Skillshots, gap-closers, snares, zone denial, or timing counters |
-| **R** | Ultimate Ability (`35–60s` CD) | High-impact teamfight turner with a clear audio/visual telegraph |
+| **RMB** | Move or attack | Ground routes around obstacles. A visible hostile orders pursuit and single-target basic attacks, never a free swing. |
+| **A / Shift + RMB** | Attack-move | March toward the cursor and acquire a visible enemy in range; resume when it falls. |
+| **S / Space** | Stop / dodge | Stop drops the order. Dodge follows cursor direction. |
+| **Q / W / E** | Core skills | Cursor-directed abilities; chargeable W replaces the old heavy-attack mouse binding. |
+| **R** | Ultimate (`40s` CD) | High-impact teamfight ability with a clear telegraph. |
+
+* **Swordmaster — frontline (1,200 HP):** 75% stagger slide time and push. Iron Rush closes distance, Tidecleave sweeps an arc, Fault Crown knocks down a pack in two pulses, and Riptide spins through nearby enemies.
+* **Ranger — marksman (800 HP):** Threadshot fires in a line, Heartseeker charges against the first foe, Wind Vault retreats away from aim, and Last Quiver concentrates four shots down one lane.
+* **Mage — area control and support (900 HP):** Starfall marks a 3 m circle under the cursor up to 14 m away. Prism Wake pierces a group. Echo Step leaves a blast behind. Haven Nova launches enemies and heals the caster and living, standing squadmates within 4.5 m for up to 150 HP through clear sight. It cannot revive.
+* **Aim:** Capture the cursor at key press, including queued casts. A ground skill stops at its range limit or the near side of blocking terrain. Self-centred skills stay on the caster. A spell temporarily takes precedence over the current attack or move order.
 
 ### 3.3 Combat Pacing, TTK & The "Face-Check" Rule
+* **Basic attacks:** Swordmaster 60 ticks / 2.25 m, Ranger 49 ticks / 11 m, Mage 63 ticks / 10 m at 60 Hz, measured to the target's hurtbox. Only a live enemy (including hostile creatures, raiders and damageable structures) can receive a basic. Orders can cancel the wind-up; after release, moving or switching targets cannot reset the timer. Ranged basics follow the original target, not an intervening unit. Terrain still blocks them.
+* **Attack rhythm:** Wind-ups are 14 / 11 / 15 ticks respectively. The gold arc turns cyan on contact or launch; move immediately on the next tick. Basic sequences advance on release, survive repositioning and reset after two seconds without a release. A skill pressed in the final five ticks queues behind that hit. An explicit stop, retarget or move before release cancels the wind-up. Ordinary hits that cause no reaction do not pause a hero.
+* **Skill flow:** Each queued spell keeps its own world point. Direction is resolved from the caster's position when the spell begins. After the final shot, contact, hazard placement, heal or dash displacement, a new order can replace the remaining animation. Without an order the pose settles normally. Authored emergency evasions retain their specific cancel windows. Threadshot fires on ticks 14, 19, 24, 29 and 36 excluding charge holds. Threadshot, Last Quiver, Prism Wake and Riptide allow steering at 72%, 60%, 65% and 70% movement speed respectively, without turning the cast.
 * **1v1 Duels (`~5–7 seconds`):** Long enough for spacing, dodging skillshots, baiting cooldowns, and outplaying higher-tier gear.
 * **3v1 Focus-Fire Collapse (`~2–3 seconds`):** Overextending alone through a choke or face-checking Fog of War into a coordinated 3-man combo is swiftly lethal. Positioning, line-of-sight (`World::line_clear()`), wall-occluded footstep audio, and **Level-1 accessible Vision Flares** are core survival tools.
 * **Downed State & Physical Squad Recovery / Friend Sharing:**

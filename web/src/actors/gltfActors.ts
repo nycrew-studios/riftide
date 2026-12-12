@@ -18,6 +18,9 @@ import { syncLegacyClipPlayback } from './animLegacyPlayback';
 import { ANIM_QA_ENABLED, recordAnimQaSample } from './animQa';
 import { feelTrace, traceAnim } from '../trace/feelTrace';
 import { DRINK_CLIP, presentationClip, type PresentationPose, SIM_TICKS_PER_SECOND } from './presentationPose';
+import { FrostveilCostumes, type ElfRole } from './frostveilElves';
+import { heroClips, type HeroMotion } from './heroMotion';
+import { HeroRig } from './heroRig';
 
 export type KayKitArchetype =
   | 'knight'
@@ -55,6 +58,7 @@ export interface GltfActorInstance {
   activeClipName: string;
   /** Blended clip playback + smoothed facing state (created lazily; unused with ?animblend=0). */
   blend: ActorAnimBlender | null;
+  heroRig: HeroRig | null;
   baseScale: number;
   koPlayed: boolean;
 }
@@ -195,12 +199,13 @@ export class GltfActorLibrary {
   private readonly loader = new GLTFLoader();
   private readonly templates = new Map<string, LoadedTemplate>();
   private readonly inflight = new Map<string, Promise<LoadedTemplate | null>>();
+  private readonly frostveil = new FrostveilCostumes();
   private readonly theme: ArtThemeConfig;
   private readonly outlineMat: THREE.MeshBasicMaterial | null;
   public readonly weapons: WeaponGltfLibrary;
   private heroModelPack: HeroModelPack;
 
-  constructor(theme: ArtThemeConfig, initialPack: HeroModelPack = 'league') {
+  constructor(theme: ArtThemeConfig, initialPack: HeroModelPack = 'base') {
     this.theme = theme;
     this.weapons = new WeaponGltfLibrary(theme);
     this.heroModelPack = initialPack;
@@ -297,7 +302,8 @@ export class GltfActorLibrary {
     archetype: KayKitArchetype,
     isHero: boolean,
     actorScale: number,
-    isLocalHero = isHero
+    isLocalHero = isHero,
+    elfRole: ElfRole | null = null
   ): GltfActorInstance | null {
     const tpl = this.templates.get(this.cacheKey(archetype));
     if (!tpl) {
@@ -368,7 +374,17 @@ export class GltfActorLibrary {
 
       const srcMat = obj.material as THREE.MeshStandardMaterial;
       if (srcMat && srcMat.isMeshStandardMaterial) {
-        const mat = srcMat.clone();
+        const dressed = elfRole && obj instanceof THREE.SkinnedMesh && this.frostveil.fit(obj, elfRole);
+        const mat = dressed ? new THREE.MeshStandardMaterial({ vertexColors: true }) : srcMat.clone();
+        if (elfRole && lowerName.startsWith('weapon_')) {
+          // The embedded Revenant atlases have red-hot cores. Keep the authored
+          // prop, grip and timing but give the metal an icy blue sheen.
+          mat.color.set('#78cbff');
+          mat.emissiveMap = null;
+          mat.emissive.set('#08374f');
+          mat.userData.baseEmissiveHex = mat.emissive.getHex();
+          mat.userData.baseEmissiveIntensity = 1;
+        }
         if (this.theme.id === 'deaths_door') {
           const fam = (srcMat.userData?.material_family as string) || (isHero ? 'cloth_cloak' : 'enemy_chitin');
           mat.userData = { ...srcMat.userData, material_family: fam };
@@ -379,11 +395,7 @@ export class GltfActorLibrary {
             mat.roughness = 0.78;
             mat.metalness = 0.14;
             mat.flatShading = false;
-            if (!isHero) {
-              mat.color.multiply(new THREE.Color('#9ea2b0'));
-            } else {
-              mat.color.multiply(new THREE.Color('#ece8df'));
-            }
+            if (!elfRole) mat.color.multiply(new THREE.Color(isHero ? '#ece8df' : '#9ea2b0'));
           }
           // Preserve baked glowing weapon/crystal/core emissives on rest state
           if (fam === 'enemy_glow' || fam === 'crystal_teal' || fam === 'lantern_amber') {
@@ -397,7 +409,7 @@ export class GltfActorLibrary {
             worldPatchStrength: 0.0,
             baseContactHeight: 0.0,
             rimStrength: isHero ? 0.42 : 0.32,
-            rimColor: isHero ? '#F7EAD6' : '#EA665D',
+            rimColor: elfRole ? '#95caff' : isHero ? '#F7EAD6' : '#EA665D',
             shadowTint: this.theme.shadowTint,
             variantTag: `dd_char_${isHero ? 'hero' : 'foe'}`,
           });
@@ -430,7 +442,7 @@ export class GltfActorLibrary {
               : isHeroic
                 ? this.theme.actorRimStrength * 0.95
                 : this.theme.actorRimStrength * 0.55,
-            rimColor: isHero ? this.theme.actorRimColor : isHeroic ? '#ff745c' : '#94a8b8',
+            rimColor: elfRole ? '#95caff' : isHero ? this.theme.actorRimColor : isHeroic ? '#ff745c' : '#94a8b8',
             shadowTint: this.theme.shadowTint,
             variantTag: `gltf_${this.theme.id}_${isHero ? 'hero' : isHeroic ? 'revenant' : 'foe'}`,
           });
@@ -510,6 +522,9 @@ export class GltfActorLibrary {
       rangedArrowNode,
       activeClipName: 'Idle',
       blend: null,
+      heroRig: ANIM_BLEND_ENABLED && isHero && (
+        actions.has('Base_Knight_Light1') || actions.has('Base_Ranger_Shot1') || actions.has('Base_Mage_Cast1')
+      ) ? new HeroRig(cloned) : null,
       baseScale,
       koPlayed: false,
     };
@@ -589,6 +604,7 @@ export class GltfActorLibrary {
 
   public dispose(): void {
     this.outlineMat?.dispose();
+    this.frostveil.dispose();
     this.weapons.dispose();
     this.templates.clear();
   }
@@ -909,7 +925,8 @@ export function syncGltfActor(
   isWindup: boolean,
   squashScale: { xz: number; y: number },
   renderTransform?: { x: number; y: number; z: number; yaw: number },
-  presentation?: PresentationPose
+  presentation?: PresentationPose,
+  motion?: HeroMotion | null
 ): void {
   const rx = renderTransform ? renderTransform.x : actor.x;
   const ry = renderTransform ? renderTransform.y : actor.y;
@@ -929,7 +946,12 @@ export function syncGltfActor(
           return act ? Math.round(act.getClip().duration * SIM_TICKS_PER_SECOND) : null;
         })
       : null;
-  const chosen = posed ?? pickCombatClipName(inst.archetype, actor, inst.actions);
+  // Let the mixer own the whole body during recovery poses, including measured crawl speed.
+  const hero = inst.heroRig && !posed ? motion : null;
+  const clip = hero && heroClips[hero.kind][actor.moveName];
+  const chosen = posed ?? (clip && inst.actions.has(clip)
+    ? { name: clip, tickLocked: true, loop: false }
+    : pickCombatClipName(inst.archetype, actor, inst.actions));
   const nextAct = inst.actions.get(chosen.name);
 
   // Clip playback: blended (weight cross-fades + phase-warped, sub-tick-smoothed tick-locked time)
@@ -939,9 +961,15 @@ export function syncGltfActor(
     if (!inst.blend && inst.actions.size > 0) {
       inst.blend = new ActorAnimBlender(inst.mixer, inst.actions, inst.archetype, inst.activeClipName);
     }
-    if (inst.blend) {
-      inst.blend.updateFacing(yaw, rx, rz, actor, dt, inst.root.rotation);
-      frame = inst.blend.update(chosen, actor, dt, hitstopActive);
+    if (hero?.paused && inst.blend) {
+      // A movement order during hitstop can already clear the sim move.
+      // Hold the whole rig (including cloak, clip and arrow) until thaw.
+      inst.root.rotation.y = hero.facing;
+    } else if (inst.blend) {
+      inst.heroRig?.restore();
+      inst.blend.updateFacing(yaw, rx, rz, actor, dt, inst.root.rotation, hero);
+      frame = inst.blend.update(chosen, actor, dt, hitstopActive, hero);
+      inst.heroRig?.apply(hero ?? null, hitstopActive ? 0 : dt);
     }
   } else if (nextAct) {
     frame = syncLegacyClipPlayback(inst.mixer, inst.actions, inst.activeClipName, chosen, actor, dt, hitstopActive);
@@ -950,7 +978,7 @@ export function syncGltfActor(
   if (feelTrace.on) traceAnim(actor.id, chosen.name, { tickLocked: chosen.tickLocked, loop: chosen.loop });
   if (frame) {
     inst.activeClipName = frame.clipName;
-    if (inst.rangedArrowNode) inst.rangedArrowNode.visible = isNockedArrowVisible(chosen.name, frame);
+    if (inst.rangedArrowNode) inst.rangedArrowNode.visible = hero?.nocked ?? isNockedArrowVisible(chosen.name, frame);
   }
   if (ANIM_QA_ENABLED) recordAnimQaSample(actor.id, inst.root, inst.model, inst.activeClipName, inst.blend);
 
@@ -1000,7 +1028,8 @@ export function syncGltfActorWeapon(
     return;
   }
 
-  const geo = getGearMeshByKey(weaponKey);
+  const bareBow = inst.heroRig && inst.archetype === 'ranger' && weaponKey.startsWith('bow_');
+  const geo = getGearMeshByKey(bareBow ? `${weaponKey}_bare` : weaponKey);
   if (!geo || !inst.weaponAttachBone) {
     if (inst.defaultWeaponNode) {
       inst.defaultWeaponNode.visible = true;
@@ -1017,7 +1046,10 @@ export function syncGltfActorWeapon(
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
-  if (inst.defaultWeaponNode) {
+  if (inst.heroRig) {
+    // Procedural swaps are already grip-relative (+Y shaft, +Z arrow).
+    if (bareBow) mesh.rotation.x = -Math.PI / 2;
+  } else if (inst.defaultWeaponNode) {
     mesh.position.copy(inst.defaultWeaponNode.position);
     mesh.rotation.copy(inst.defaultWeaponNode.rotation);
   }

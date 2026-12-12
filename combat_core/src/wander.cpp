@@ -117,7 +117,8 @@ int World::wander_sighted(int i, uint64_t t) const {
 	const StoreysDef &storeys = traversal_def_.storeys;
 	for (int j = 0; j < state_.actor_count; ++j) {
 		const ActorState &o = state_.actors[j];
-		if (j == i || !o.active || o.ko || is_down(j) || !relation(i, j).brain_targets || camo_hides(i, j, sight) ||
+		if (j == i || !o.active || o.ko || data_.kinds[o.kind].structure || is_down(j) ||
+				!relation(i, j).brain_targets || camo_hides(i, j, sight) ||
 				storeys.storey_at(s.pos.x) != storeys.storey_at(o.pos.x)) {
 			continue;
 		}

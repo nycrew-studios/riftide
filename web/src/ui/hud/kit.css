@@ -24,7 +24,7 @@
 .hud-ab__glyph { position: absolute; inset: var(--rc-lw); z-index: 0; display: grid; place-items: center; clip-path: var(--rc-poly-in); color: var(--rc-paper-hi); background: linear-gradient(180deg, var(--rc-well-hi), var(--rc-well-lo)); }
 .hud-ab__glyph svg { width: 52%; height: 52%; }
 
-/* Heavy-attack charge (SPEC-0013 §8): a thin fill along the bottom of the Heavy plate. No centre text. */
+/* Charged attacks (SPEC-0013 §8): a thin fill along the bottom of the active plate. No centre text. */
 .hud-ab__charge { position: absolute; left: 6px; right: 6px; bottom: 5px; z-index: 2; height: 6px; background: var(--rc-ink); opacity: 0; transition: opacity 120ms linear; pointer-events: none; }
 .hud-ab__charge.is-on { opacity: 1; }
 .hud-ab__charge > i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left center; background: var(--rc-amber); }
@@ -36,6 +36,8 @@
   filter: drop-shadow(var(--rc-drop-s)); opacity: 0; pointer-events: none; transition: opacity var(--rc-dur-fast) var(--rc-ease-out); z-index: 6; }
 .hud-tip__name { font: 800 15px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
 .hud-tip__meta { font: 600 13px/1.2 var(--rc-font-cond); color: var(--rc-on-paper-dim); }
+.hud-tip__detail { width: min(260px, 40vw); margin-top: 4px; white-space: normal; font: 500 13px/1.35 var(--rc-font-ui); }
+.hud-tip__detail:empty { display: none; }
 @media (hover: hover) { .hud-cell:hover .hud-tip { opacity: 1; } }
 .hud-cell:focus-within .hud-tip { opacity: 1; }
 .hud-cell.has-refusal .hud-tip { opacity: 0; }

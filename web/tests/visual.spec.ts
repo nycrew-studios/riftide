@@ -325,7 +325,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
       // Place hero 1.35m south of dummy, facing North toward dummy (aimYaw = 0 -> faceZ = -1)
       api.teleportHero(dummy.x, dummy.z + 1.35);
-      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 0 }); // CMD.LIGHT
+      api.mobaRightClick(dummy.x, dummy.z);
+      api.stepLiveInputTicks(1);
       const afterStart = api.getTelemetry();
       const hero = afterStart.hero!;
       return {
@@ -343,8 +344,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Frame 1: startup
     await page.evaluate((targetFrame) => {
       const api = window.__riftide!;
-      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
-        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      for (let t = 0; t < 36 && api.getTelemetry().hero!.moveFrame < targetFrame; t++) {
+        api.stepLiveInputTicks(1);
       }
       api.renderNow();
     }, Math.max(2, Math.floor(stripMeta.activeStart / 2)));
@@ -353,8 +354,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Frame 2: active - 1
     await page.evaluate((targetFrame) => {
       const api = window.__riftide!;
-      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
-        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      for (let t = 0; t < 36 && api.getTelemetry().hero!.moveFrame < targetFrame; t++) {
+        api.stepLiveInputTicks(1);
       }
       api.renderNow();
     }, stripMeta.activeStart - 1);
@@ -363,8 +364,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Frame 3: active (impact frame!)
     const activeInfo = await page.evaluate((targetFrame) => {
       const api = window.__riftide!;
-      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
-        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      for (let t = 0; t < 36 && api.getTelemetry().hero!.moveFrame < targetFrame; t++) {
+        api.stepLiveInputTicks(1);
       }
       api.renderNow();
       const tel = api.getTelemetry();
@@ -381,8 +382,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Frame 4: active + 2 (flash + damage popup visible!)
     const postInfo = await page.evaluate((targetFrame) => {
       const api = window.__riftide!;
-      while (api.getTelemetry().hero!.moveFrame < targetFrame) {
-        api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+      for (let t = 0; t < 36 && api.getTelemetry().hero!.moveFrame < targetFrame; t++) {
+        api.stepLiveInputTicks(1);
       }
       api.renderNow();
       const tel = api.getTelemetry();
@@ -502,7 +503,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const mageWeapons = await page.evaluate(() => {
       const api = window.__riftide!;
       api.selectClass('wizard');
-      api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 1 << 0 });
+      api.stepTicks(10, { aimX: 4, aimZ: 12, cmdMask: 1 << 3 });
       return api.getTelemetry().heroWeapons;
     });
     expect(mageWeapons.right).toMatch(/^weapon_(lampwood_staff|arcane_staff|belfry_staff)$/);
@@ -1384,8 +1385,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Light attack (Attack1) mid-shot
     const lightTel = await page.evaluate(() => {
       const api = window.__riftide!;
-      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 0 }); // CMD.LIGHT
-      api.stepTicks(7, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      const dummy = api.getTelemetry().actors.find(a => a.kind === 'dummy')!;
+      api.stepTicks(12, { targetId: dummy.id, cmdMask: 1 });
       api.renderNow();
       return api.getTelemetry();
     });
@@ -1478,8 +1479,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Light attack 1 (Attack1 horizontal greatsword slash)
     const lightTel = await page.evaluate(() => {
       const api = window.__riftide!;
-      api.stepTicks(1, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 1 << 0 }); // CMD.LIGHT
-      api.stepTicks(7, { moveX: 0, moveZ: 0, aimYaw: Math.PI * 0.25, cmdMask: 0 });
+      const dummy = api.getTelemetry().actors.find(a => a.kind === 'dummy')!;
+      api.stepTicks(24, { targetId: dummy.id, cmdMask: 1 });
       api.renderNow();
       return api.getTelemetry();
     });

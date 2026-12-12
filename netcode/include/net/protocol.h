@@ -18,6 +18,7 @@
 #pragma once
 
 #include "net/bytes.h"
+#include "net/order_input.h"
 
 #include "combat/archer.h"
 #include "combat/bots.h"
@@ -75,7 +76,9 @@ namespace net {
 // (an older host cannot apply it, as v17's give_up and v20's sort).
 // 37: a belt-heal press while a drink runs is dropped at once (DROP_BUSY, SPEC-0017) instead of buffered, and a
 // full-HP utility potion is refused with REFUSE_FULL_HEALTH: the same inputs give a different sim result.
-constexpr uint32_t kProtocolVersion = 37;
+// 38: input records include the target and cast point. Snapshots include buffered aim,
+// basic attack timing, the next move, and projectile target generations.
+constexpr uint32_t kProtocolVersion = 38;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.
@@ -164,6 +167,16 @@ struct InputRecord {
 	uint32_t commands = 0; // a bit per combat::Command
 	bool has_raid_action = false;
 	combat::RaidAction raid_action; // default-constructed when has_raid_action is false
+	OrderInput order{};
+
+	// Raw, untargeted attacks remain available to offline replay scripts only.
+	// Keep prediction and the host's accepted input identical.
+	void require_attack_order() {
+		if (!order.enabled) {
+			commands &= ~((1u << combat::CMD_LIGHT) | (1u << combat::CMD_LIGHT_HOLD) |
+					(1u << combat::CMD_BACKSTEP_SLASH));
+		}
+	}
 };
 
 bool operator==(const InputRecord &a, const InputRecord &b);
@@ -185,8 +198,8 @@ void quantise(InputRecord &r, combat::Real move_x, combat::Real move_z, combat::
 		combat::Real aim_yaw = 0, bool has_aim_yaw = false);
 InputValues dequantise(const InputRecord &r);
 
-// Pushes the record into the world at its tick: set_move_input with the dequantised values, push_command per set
-// bit (lowest first), push_raid_action. False when the world refuses any of them.
+// Pushes the record into the world at its tick: set_move_input with the dequantised values, optional
+// set_order_input, push_command per set bit (lowest first), push_raid_action. False on any refusal.
 bool apply(combat::World &world, const InputRecord &r);
 
 // Records are written as deltas: one flag byte each, then only what changed since the previous record of the same

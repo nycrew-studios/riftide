@@ -2,26 +2,26 @@
   "schema": 1,
   "move": "zz_bow_leap",
   "kind": "dodge",
-  "notes": "E — Wind Leap: fast 0.5 s evasive backward/lateral mobility vault (4.4 m travel, 7 s cooldown, 20 stamina). Respects world collision and movement authority; invulnerable is null.",
+  "notes": "Wind Vault: evade directly away from the cursor, then turn the retreat into a shot.",
   "fps": 60,
   "phases": { "startup": 3, "active": 14, "recovery": 13 },
   "from_idle": true,
   "facing": "aim",
-  "aim_frames": [1, 3],
+  "aim_frames": [1, 1],
   "damage": 0,
   "reaction": null,
   "hitstop": null,
-  "cooldown_frames": 420,
+  "cooldown_frames": 540,
   "stamina_cost": 20,
-  "invulnerable": null,
+  "invulnerable": [3, 10],
   "hitboxes": [],
   "root_motion": [
-    { "frames": [1, 20], "forward": -4.4, "right": 0.0, "ease": "out" }
+    { "frames": [1, 20], "forward": -5.5, "right": 0.0, "ease": "out" }
   ],
   "cancel": [
     {
       "frames": [18, 30],
-      "into": ["zz_bow_1", "zz_bow_pierce", "zz_bow_scatter", "zz_bow_barrage", "dodge", "roll"]
+      "into": ["zz_bow_1", "zz_bow_heavy", "zz_bow_pierce", "zz_bow_scatter", "zz_bow_barrage", "dodge", "roll"]
     }
   ],
   "move_cancel": 22,

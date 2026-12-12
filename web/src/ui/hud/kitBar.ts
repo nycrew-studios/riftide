@@ -1,7 +1,7 @@
 // SPEC-0013 kit bar: six `.rc-ability` plates in role order Light · Heavy · Mobility · Q · E · R (R wider). Keycaps follow
-// the control scheme, a conic sweep plus seconds shows a cooldown, brass rim + burst mark "ready", the heavy-attack charge
-// fills the Heavy plate. The skill name lives in the tooltip and the accessible label only.
-import { CMD, type PlayerClassId } from '../../sim/types';
+// the control scheme, a conic sweep plus seconds shows a cooldown, brass rim + burst mark "ready", and the charge
+// fills the active plate. The skill name lives in the tooltip and the accessible label only.
+import { CLASS_META, CMD, type PlayerClassId } from '../../sim/types';
 import type { UnifiedInput } from '../../sim/input';
 import type { ControlScheme } from '../../meta/types';
 import { skillArtUrl, slotSkillArtId, type SkillSlot } from '../art';
@@ -42,7 +42,7 @@ interface Plate {
   key: HTMLElement;
   tipName: HTMLElement;
   tipMeta: HTMLElement;
-  charge: HTMLElement | null;
+  tipDetail: HTMLElement;
   totalTicks: number;
   lastTicks: number;
   lastCd: number;
@@ -55,8 +55,9 @@ export interface KitRender {
   /** Fixed move names per role (`kitSkillNames`); roles without a name fall back to the role label. */
   names: Partial<Record<KitRole, string>>;
   /** Cooldown ticks left, from the bridge. */
-  cooldowns: { q: number; e: number; r: number };
+  cooldowns: { q: number; w?: number; e: number; r: number };
   charge: HeavyCharge;
+  chargeRole?: 'heavy' | 'q';
 }
 
 export class KitBar {
@@ -66,6 +67,7 @@ export class KitBar {
   private binds: KitBinds = { ...DEFAULT_KIT_BINDS };
   private lastArtSig = '';
   private lastCapSig = '';
+  private readonly chargeBar = document.createElement('span');
 
   private readonly touch: boolean;
 
@@ -77,6 +79,10 @@ export class KitBar {
     this.element.setAttribute('role', 'group');
     this.element.setAttribute('aria-label', 'Abilities');
     for (const role of KIT_ROLES) this.element.append(this.buildPlate(role).cell);
+    this.chargeBar.className = 'hud-ab__charge';
+    this.chargeBar.setAttribute('aria-hidden', 'true');
+    this.chargeBar.append(document.createElement('i'));
+    this.plateEl('heavy').append(this.chargeBar);
     this.syncKeycaps();
   }
 
@@ -94,6 +100,7 @@ export class KitBar {
         break;
       case 'q':
         this.input.queueCmd(CMD.SKILL_Q);
+        if (!this.touch) this.input.queueCmd(CMD.SKILL_RELEASE);
         break;
       case 'e':
         this.input.queueCmd(CMD.SKILL_E);
@@ -117,19 +124,23 @@ export class KitBar {
         this.press(role);
       });
     } else if (role !== 'light') {
-      // Touch (thumb arc): act on the press, Heavy is held to charge. Light is the aim stick, wired by `touch.ts`.
+      // Touch (thumb arc): Heavy and Ranger Q can charge. Light is the aim stick, wired by `touch.ts`.
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        btn.setPointerCapture?.(e.pointerId);
         btn.classList.add('pressed');
         if (role === 'heavy') this.input.setTouchHeavy(true);
         else this.press(role);
       });
       const release = () => {
+        if (!btn.classList.contains('pressed')) return;
         btn.classList.remove('pressed');
         if (role === 'heavy') this.input.setTouchHeavy(false);
+        if (role === 'q') this.input.queueCmd(CMD.SKILL_RELEASE);
       };
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
     }
 
     const art = document.createElement('span');
@@ -144,14 +155,6 @@ export class KitBar {
     key.className = 'rc-key rc-key--sm';
     btn.append(art, cd, sec);
 
-    let charge: HTMLElement | null = null;
-    if (role === 'heavy') {
-      charge = document.createElement('span');
-      charge.className = 'hud-ab__charge';
-      charge.setAttribute('aria-hidden', 'true');
-      charge.append(document.createElement('i'));
-      btn.append(charge);
-    }
     btn.append(key);
 
     const tip = document.createElement('span');
@@ -161,7 +164,9 @@ export class KitBar {
     tipName.className = 'hud-tip__name';
     const tipMeta = document.createElement('span');
     tipMeta.className = 'hud-tip__meta';
-    tip.append(tipName, tipMeta);
+    const tipDetail = document.createElement('span');
+    tipDetail.className = 'hud-tip__detail';
+    tip.append(tipName, tipMeta, tipDetail);
     cell.append(btn, tip);
 
     const plate: Plate = {
@@ -174,7 +179,7 @@ export class KitBar {
       key,
       tipName,
       tipMeta,
-      charge,
+      tipDetail,
       totalTicks: 0,
       lastTicks: 0,
       lastCd: -1,
@@ -245,7 +250,7 @@ export class KitBar {
     }
     const ticksByRole: Record<KitRole, number> = {
       light: 0,
-      heavy: 0,
+      heavy: s.cooldowns.w ?? 0,
       mobility: 0,
       q: s.cooldowns.q,
       e: s.cooldowns.e,
@@ -264,7 +269,7 @@ export class KitBar {
       const meta = `${KIT_ROLE_LABEL[role]}${cap ? ` · ${cap}` : ''}${cdTxt ? ` · ${cdTxt} s` : ''}`;
       if (p.tipMeta.textContent !== meta) p.tipMeta.textContent = meta;
     }
-    this.renderCharge(s.charge);
+    this.renderCharge(s.charge, s.chargeRole);
   }
 
   private renderCooldown(p: Plate, ticks: number): void {
@@ -294,10 +299,10 @@ export class KitBar {
     p.burstTimer = window.setTimeout(() => p.btn.classList.remove('is-burst'), BURST_MS);
   }
 
-  private renderCharge(c: HeavyCharge): void {
-    const p = this.plates.get('heavy')!;
-    const bar = p.charge;
-    if (!bar) return;
+  private renderCharge(c: HeavyCharge, role: 'heavy' | 'q' = 'heavy'): void {
+    const bar = this.chargeBar;
+    const plate = this.plateEl(c.show ? role : 'heavy');
+    if (bar.parentElement !== plate) plate.append(bar);
     bar.classList.toggle('is-on', c.show);
     bar.classList.toggle('is-max', c.show && c.max);
     const fill = bar.firstElementChild as HTMLElement;
@@ -313,6 +318,10 @@ export class KitBar {
       const p = this.plates.get(role)!;
       const slot = SKILL_SLOT[role];
       if (slot) {
+        const tip = CLASS_META[s.classId].skillTips[slot];
+        const detail = `${tip.cooldown}s cooldown · ${tip.text}`;
+        p.tipDetail.textContent = detail;
+        p.btn.setAttribute('aria-description', detail);
         const img = document.createElement('img');
         img.className = 'rc-ability__art';
         img.src = skillArtUrl(slotSkillArtId(s.classId, slot));

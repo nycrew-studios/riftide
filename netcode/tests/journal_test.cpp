@@ -92,7 +92,7 @@ TEST_F(JournalTest, RowsAppendInOrderAcrossADateChange) {
 	ASSERT_EQ(second.size(), 2u);
 	EXPECT_EQ(second[0], R"({"journal": 0})");
 	EXPECT_EQ(second[1], journal_line(row("ana", 2, "escrow"), kNextDayMs));
-	EXPECT_EQ(j.path_of(kNextDayMs), (dir / "2026-11-13.jsonl").string());
+	EXPECT_EQ(std::filesystem::path(j.path_of(kNextDayMs)), dir / "2026-11-13.jsonl");
 }
 
 TEST_F(JournalTest, ARowThatFailsItsChecksWritesNothing) {

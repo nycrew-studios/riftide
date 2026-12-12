@@ -53,10 +53,7 @@ TEST(ClientSession, TwoClientsSeeTheKeeperReleaseTheMultiStoreyRaidSeal) {
 		r.director.clear();
 	});
 	ASSERT_EQ(rig.host.world().state().keeper_defeated, 0);
-	auto &a = rig.add(101, [](uint64_t tick) {
-		LocalInput in;
-		in.commands = tick % 30 == 4 ? bit(combat::CMD_LIGHT) : 0;
-		return in; }, 0);
+	auto &a = rig.add(101, attack_once(2, 4), 0);
 	auto &b = rig.add(202, [](uint64_t) { return LocalInput{}; }, 0);
 	rig.run_until_host_at(180);
 	rig.run_until_confirmed(180);
@@ -130,7 +127,7 @@ TEST(ClientSession, TwoClientsAt80msFor1800TicksMatchTheHostByteForByte) {
 TEST(ClientSession, OwnLightStartsOnItsTickOnTheClientAndOnTheHost) {
 	constexpr uint64_t kT = 150;
 	Rig rig("80");
-	Player &a = rig.add(101, press_once(combat::CMD_LIGHT, kT), 0);
+	Player &a = rig.add(101, attack_once(1, kT), 0);
 	rig.add(202, press_once(combat::CMD_LIGHT, 100000), 7000);
 	const int light_1 = rig.host.world().data().find_move("light_1");
 	ASSERT_GE(light_1, 0);
@@ -167,7 +164,24 @@ TEST(ClientSession, OwnLightStartsOnItsTickOnTheClientAndOnTheHost) {
 	EXPECT_EQ(host_frame, 1);
 	const std::vector<InputRecord> &applied = rig.host.recording()[kT].inputs; // it reached the host in time
 	EXPECT_TRUE(std::any_of(applied.begin(), applied.end(),
-			[](const InputRecord &r) { return r.actor == 0 && r.commands == bit(combat::CMD_LIGHT); }));
+			[](const InputRecord &r) { return r.actor == 0 && r.commands == bit(combat::CMD_LIGHT) && r.order.target == 1; }));
+}
+
+TEST(ClientSession, UntargetedLightNeverAnimatesEvenDuringPrediction) {
+	Rig rig("80");
+	rig.add(101, press_once(combat::CMD_LIGHT, 100), 0);
+	rig.add(202, [](uint64_t) { return LocalInput{}; }, 7000);
+	bool saw_press = false;
+	rig.on_advance = [&](size_t i) {
+		const auto &s = *rig.players[i]->session;
+		if (i == 0 && s.present_tick() == 100) {
+			saw_press = true;
+			EXPECT_EQ(s.world().state().actors[0].move, -1);
+		}
+	};
+	rig.run_until_host_at(105);
+	EXPECT_TRUE(saw_press);
+	EXPECT_EQ(rig.host.world().state().actors[0].move, -1);
 }
 
 TEST(ClientSession, AnotherPlayersDodgeShowsAfterTheBlindWindowAtTheRightFrame) {
@@ -340,7 +354,11 @@ TEST(ClientSession, AClientStalled12sLoadingTheFloorJoinsWithNoMismatch) {
 // \\wsl.localhost on a busy machine). The game sends loaded only after the floor's first frames, so all of it is
 // loading: past the absent-player deadline, inside kLoadingTimeoutMs. Both actors wait safely at tick zero.
 TEST(ClientSession, AClientStalled30sBuildingTheFloorIsNotDropped) {
-	Rig rig("80");
+	// Keep both clients in combat for the whole 45s. This rig has no result
+	// handler and should test loading and sync, not a raid ending mid-check.
+	Rig rig("80", [](Roster &r) {
+		for (auto &player : r.players) player.loadout.max_hp = 5000;
+	});
 	Player &a = rig.add(101, walk_and_swing_ana, 0);
 	Player &b = rig.add(202, walk_and_swing_bo, 7000);
 	b.load_stall_us = 30000000;
@@ -349,6 +367,7 @@ TEST(ClientSession, AClientStalled30sBuildingTheFloorIsNotDropped) {
 	ASSERT_EQ(rig.host.world().tick(), 1u);
 	rig.run_until_host_at(45 * combat::kTickRate);
 	rig.run_until_confirmed(45 * combat::kTickRate);
+	for (int i : {0, 1}) EXPECT_GT(rig.host.world().state().actors[i].hp, 0);
 	expect_clean(rig, a, 45 * combat::kTickRate);
 	const ClientSession &s = *b.session;
 	EXPECT_FALSE(s.dropped());

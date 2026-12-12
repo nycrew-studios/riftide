@@ -256,18 +256,19 @@ varying vec2 vUv;
 ${COMMON_NOISE_GLSL}
 
 void main() {
-  // vUv.y = 0 at narrow tip (front), 1 at wide mouth (tail)
-  float along = 1.0 - vUv.y;
+  // CylinderGeometry maps the wide base to 0 and the narrow tip to 1.
+  float along = vUv.y;
   float streaks = fbm2(vec2(vUv.x * 9.0, along * 4.5 - uProgress * 9.0));
-  float ring1 = exp(-pow((along - fract(uProgress * 2.2)) * 8.0, 2.0));
-  float ring2 = exp(-pow((along - fract(uProgress * 2.2 + 0.5)) * 9.0, 2.0));
+  // One travelling accent; looping it read as several releases per shot.
+  float distanceToRim = (along - mix(0.24, 0.92, uProgress)) * 8.0;
+  float rim = exp(-distanceToRim * distanceToRim);
 
   float edgeFade = smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(0.75, 1.0, along));
-  float lifeEnv = smoothstep(0.0, 0.10, uProgress) * (1.0 - smoothstep(0.45, 1.0, uProgress));
-  float energy = smoothstep(0.28, 0.82, streaks) * 0.85 + (ring1 + ring2) * 0.65;
+  float lifeEnv = 1.0 - smoothstep(0.28, 1.0, uProgress);
+  float energy = smoothstep(0.28, 0.82, streaks) * 0.85 + rim * 0.8;
 
   vec3 col = mix(uEdgeColor, uMidColor, smoothstep(0.15, 0.75, streaks));
-  col = mix(col, uCoreColor, smoothstep(0.55, 0.98, ring1 + ring2 + (1.0 - along) * 0.45));
+  col = mix(col, uCoreColor, smoothstep(0.55, 0.98, rim + (1.0 - along) * 0.45));
 
   float alpha = clamp(energy * edgeFade * lifeEnv, 0.0, 1.0);
   if (alpha < 0.015) discard;
@@ -305,9 +306,9 @@ void main() {
   float aInner = a - uProgress * 3.8;
 
   // Crisp outer perimeter ring + dashed rune band
-  float outerRing = smoothstep(0.045, 0.01, abs(r - 0.92));
-  float midRing = smoothstep(0.032, 0.008, abs(r - 0.70));
-  float innerRing = smoothstep(0.028, 0.008, abs(r - 0.42));
+  float outerRing = 1.0 - smoothstep(0.01, 0.045, abs(r - 0.92));
+  float midRing = 1.0 - smoothstep(0.008, 0.032, abs(r - 0.70));
+  float innerRing = 1.0 - smoothstep(0.008, 0.028, abs(r - 0.42));
 
   // Style-specific geometric crest & rune segments
   float segCount = uStyle < 0.5 ? 8.0 : (uStyle < 1.5 ? 6.0 : 12.0);
@@ -319,11 +320,11 @@ void main() {
   float starSpokes = uStyle < 0.5 ? 4.0 : (uStyle < 1.5 ? 6.0 : 6.0);
   float starWave = abs(cos(aInner * starSpokes * 0.5));
   float starRadius = 0.28 + 0.36 * pow(starWave, uStyle < 0.5 ? 2.8 : 1.6);
-  float starLine = smoothstep(0.035, 0.009, abs(r - starRadius)) * step(r, 0.72);
+  float starLine = (1.0 - smoothstep(0.009, 0.035, abs(r - starRadius))) * step(r, 0.72);
 
   // Expanding shockwave pulse ring traveling 0 -> 0.96
   float pulseR = clamp(uProgress * 1.15, 0.0, 0.96);
-  float pulseRing = smoothstep(0.085, 0.01, abs(r - pulseR)) * (1.0 - uProgress * 0.65);
+  float pulseRing = (1.0 - smoothstep(0.01, 0.085, abs(r - pulseR))) * (1.0 - uProgress * 0.65);
 
   // Soft noisy ground glow fill inside the circle
   float n = fbm2(p * 3.6 + vec2(uProgress * 1.6, -uProgress * 1.2));
@@ -341,7 +342,7 @@ void main() {
     1.5
   );
 
-  float lifeEnv = smoothstep(0.0, 0.09, uProgress) * (1.0 - smoothstep(0.62, 1.0, uProgress));
+  float lifeEnv = 1.0 - smoothstep(0.38, 1.0, uProgress);
   vec3 col = mix(uEdgeColor, uMidColor, smoothstep(0.18, 0.65, pattern));
   col = mix(col, uCoreColor, smoothstep(0.75, 1.25, pattern));
 

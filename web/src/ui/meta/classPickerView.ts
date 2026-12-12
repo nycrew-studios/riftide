@@ -2,7 +2,7 @@ import { playerClassToServer } from '../../meta/catalog';
 import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
 import type { SupabaseAuthController } from '../../sim/supabaseAuth';
-import { CLASS_META, type PlayerClassId } from '../../sim/types';
+import { CLASS_META, skillTooltip, type PlayerClassId } from '../../sim/types';
 import { heroSplashUrl, skillArtImg, slotSkillArtId, UI_ART, type SkillSlot } from '../art';
 import { renderHeroCrestSvg } from '../icons';
 
@@ -66,7 +66,7 @@ export class ClassPickerView {
       el(
         'p',
         'subtitle',
-        'Pick your Hero to enter the Sanctuary. Master Q W E R abilities, raid rival squads, and share your Vault & Gold across all 3 Heroes.'
+        'Pick a Hero to enter the Sanctuary. Hover over a skill to see what it does. All three Heroes share your Vault and Gold.'
       )
     );
 
@@ -88,9 +88,9 @@ export class ClassPickerView {
     card.append(this.authStrip);
 
     const ROLE_TAGS: Record<PlayerClassId, string> = {
-      player: 'MELEE VANGUARD',
-      z_archer: 'RANGED MARKSMAN',
-      wizard: 'ARCANE CASTER',
+      player: 'FRONTLINE',
+      z_archer: 'MARKSMAN',
+      wizard: 'AREA SUPPORT',
     };
     const grid = el('div', 'class-grid cp-class-grid');
     (['player', 'z_archer', 'wizard'] as PlayerClassId[]).forEach((cid, idx) => {
@@ -99,10 +99,11 @@ export class ClassPickerView {
       const btn = el('button', 'class-card');
       btn.type = 'button';
       btn.dataset.classId = cid;
+      btn.title = meta.blurb;
       btn.style.setProperty('--cls-color', meta.colorHex);
       const skinId = resolveEquippedSkinId(srvId, initSnap.save.equippedSkins);
       const skillChip = (slot: SkillSlot, label: string) =>
-        `<span class="cp-sk-chip">${skillArtImg(slotSkillArtId(cid, slot), 30)}<b>${slot.toUpperCase()}</b><span class="cp-sk-name">${label}</span></span>`;
+        `<span class="cp-sk-chip" title="${skillTooltip(cid, slot)}">${skillArtImg(slotSkillArtId(cid, slot), 30)}<b>${slot.toUpperCase()}</b><span class="cp-sk-name">${label}</span></span>`;
       btn.innerHTML = `
         <img class="class-card-art" src="${heroSplashUrl(srvId)}" alt="" draggable="false" />
         <div class="class-card-shade"></div>

@@ -7,6 +7,7 @@ const titles = {
   rupture_camp: 'THE RUPTURE CAMP',
   rupture_valley: 'RUPTURE VALLEY',
   rupture_reaches: 'RUPTURE REACHES',
+  frostveil: 'FROSTVEIL',
   obsidian_citadel: 'OBSIDIAN CITADEL',
 };
 

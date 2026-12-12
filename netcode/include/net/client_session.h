@@ -77,6 +77,7 @@ struct LocalInput {
 	bool has_aim_yaw = false;
 	uint32_t commands = 0; // a bit per combat::Command
 	std::optional<combat::RaidAction> raid_action;
+	OrderInput order{};
 };
 
 // What advance() hands on, once an advance: the events of the confirmed ticks it stepped (final, never re-emitted),
@@ -241,6 +242,7 @@ private:
 	int64_t sent_us_ = 0;            // the clock at the last inputs sent
 	uint64_t asked_ = 0;             // the advance the last snapshot request went out in; 0: none
 	uint32_t carried_commands_ = 0;  // a skipped or stalled frame's commands, for the next tick stamped
+	OrderInput carried_order_{};
 	std::optional<combat::RaidAction> carried_action_;
 	uint64_t next_correction_ = 0;   // the first advance a skip or a double may happen in
 	// #870, in the host's ticks (newest_confirmed_), which an engine catching up frames does not hurry:

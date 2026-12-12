@@ -438,7 +438,12 @@ CC_EXPORT int cc_net_raid_advance(
 		int index,
 		int slot,
 		int seam,
-		int count) {
+		int count,
+		int has_order,
+		double target_id,
+		int has_point,
+		double aim_x,
+		double aim_z) {
 	if (!g_session || !g_ledger) {
 		return 0;
 	}
@@ -450,6 +455,7 @@ CC_EXPORT int cc_net_raid_advance(
 	in.aim_yaw = aim_yaw;
 	in.has_aim_yaw = true;
 	in.commands = cmd_mask;
+	in.order = net::OrderInput::from_frame(has_order != 0, target_id, has_point != 0, aim_x, aim_z);
 	if (has_raid_action != 0) {
 		combat::RaidAction ra;
 		ra.op = op;

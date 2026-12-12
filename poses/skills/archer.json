@@ -60,7 +60,7 @@
   "nodes": [
     {
       "id": "piercing_arrow",
-      "name": "Piercing Arrow",
+      "name": "Threadshot",
       "tree": "ar_skirmisher",
       "type": "active",
       "role": "damage",
@@ -86,7 +86,7 @@
     },
     {
       "id": "wind_leap",
-      "name": "Wind Leap",
+      "name": "Wind Vault",
       "tree": "ar_skirmisher",
       "type": "active",
       "role": "damage",
@@ -266,7 +266,7 @@
     },
     {
       "id": "nature_barrage",
-      "name": "Nature Barrage",
+      "name": "Last Quiver",
       "tree": "ar_hunter",
       "type": "active",
       "role": "damage",

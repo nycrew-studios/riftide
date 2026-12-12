@@ -78,8 +78,8 @@ async function view(p: Peer): Promise<View> {
   });
 }
 
-async function script(p: Peer, input: { moveX?: number; moveZ?: number; aimYaw?: number } | null, press = 0) {
-  await p.page.evaluate(([i, c]) => window.__riftide!.scriptInput!(i, c), [input, press] as const);
+async function script(p: Peer, input: { moveX?: number; moveZ?: number; aimYaw?: number; targetId?: number; cmdMask?: number } | null) {
+  await p.page.evaluate((i) => window.__riftide!.scriptInput!(i), input);
 }
 
 async function until<T>(
@@ -173,13 +173,11 @@ test.describe('multiplayer feel harness', () => {
     await sleep(1200);
     for (const p of [bravo, charlie]) await script(p, { moveX: 0, moveZ: 0 });
 
-    // 1. delta walks to alpha and swings until alpha is down.
+    // 1. Hold an order on alpha through each wind-up. Reissuing walk every poll would cancel it.
+    const aim = await walkTo(delta, a.id, 1.6);
+    await script(delta, { aimYaw: aim, targetId: a.id, cmdMask: 1 << CMD_LIGHT });
     await until('alpha down', 90_000, async () => {
-      if ((await view(alpha)).downed) return true;
-      const aim = await walkTo(delta, a.id, 1.6);
-      await script(delta, { aimYaw: aim }, 1 << CMD_LIGHT);
-      await sleep(250);
-      return false;
+      return (await view(alpha)).downed;
     });
     await script(delta, { moveX: -1, moveZ: 0 }); // leave the body alone
     await sleep(1500);

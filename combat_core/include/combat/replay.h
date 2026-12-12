@@ -27,6 +27,11 @@ struct ScriptEntry {
 	Real pitch = 0;
 	bool has_aim_yaw = false; // #1067: "aim_yaw", the aim's yaw, radians; none: the camera yaw (World::set_move_input)
 	Real aim_yaw = 0;
+	bool has_order = false;
+	int target = -1;
+	bool has_point = false;
+	Real point_x = 0;
+	Real point_z = 0;
 	uint32_t commands = 0;
 	int forced_reaction = -1; // resolved against the world's reactions on apply
 	std::string forced_reaction_name;

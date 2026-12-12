@@ -43,6 +43,7 @@ set(COMBAT_CORE_SOURCES
 	"${COMBAT_CORE_DIR}/src/passives_hooks.cpp"
 	"${COMBAT_CORE_DIR}/src/perks.cpp"
 	"${COMBAT_CORE_DIR}/src/status.cpp"
+	"${COMBAT_CORE_DIR}/src/moba.cpp"
 	"${COMBAT_CORE_DIR}/src/paths.cpp"
 	"${COMBAT_CORE_DIR}/src/pill.cpp"
 	"${COMBAT_CORE_DIR}/src/progression.cpp"

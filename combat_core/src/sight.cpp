@@ -29,7 +29,20 @@ constexpr int kMaxSightSteps = 4096;
 
 bool World::line_clear(Real x0, Real y0, Real z0, Real x1, Real y1, Real z1, Real r, Vec3 &blocked) const {
 	const Vec3 p{x0, y0, z0};
-	const Vec3 d{x1 - x0, y1 - y0, z1 - z0};
+	Vec3 d{x1 - x0, y1 - y0, z1 - z0};
+	// An actor query to a structure sees its near surface, never through it.
+	// Only the synthesized tail of the spawn list can contain these anchors.
+	const auto &spawns = data_.arena.spawns;
+	for (auto it = spawns.rbegin(); it != spawns.rend() && it->structure_pillar >= 0; ++it) {
+		if (it->x == x1 && it->z == z1) {
+			const Real span = std::sqrt(d.x * d.x + d.z * d.z);
+			const Real edge = data_.arena.pillars[it->structure_pillar].radius + r + Real(0.001);
+			if (span > edge) {
+				d = d * ((span - edge) / span);
+			}
+			break;
+		}
+	}
 	Real stop = enter_terrain_rock(p, d, r);
 	const Real span = length(d);
 	// Written so a span that is not finite takes the most steps rather than casting it to an int.

@@ -16,6 +16,7 @@ import { buildExteriorTerrainAndGrounding, type ExteriorTerrainResult } from './
 import { attachModularBiomeKit, type BiomeKitExtraResult } from './biomeKit';
 import { buildCitadel2Polish, type Citadel2PolishResult } from './citadel2Polish';
 import type { LosOcclusionController } from './losOcclusion';
+import { buildFrostveil } from './frostveil/frostveilWorld';
 import { buildInteractables, type ChestVisualState, type LooterRelation } from './interactables';
 import { geometryTriangles } from './mergeGeometry';
 import { createBoulderGeometry, createUnitPillarGeometry } from './pillarGeometry';
@@ -32,7 +33,8 @@ export interface DungeonBuildResult {
     elapsed: number,
     seams?: readonly SeamInfo[],
     chestStates?: readonly ChestVisualState[],
-    heroPos?: { x: number; z: number }
+    heroPos?: { x: number; z: number },
+    camera?: THREE.Camera
   ): void;
   getBrazierPositions(): ReadonlyArray<{ x: number; y: number; z: number; roomId: number }>;
   getDrawCallCount(): number;
@@ -46,6 +48,7 @@ export function buildDungeon(
   theme: ArtThemeConfig = getArtTheme('chiaroscuro'),
   los?: LosOcclusionController
 ): DungeonBuildResult {
+  if (manifest.visualKit === 'frostveil') return buildFrostveil(manifest, cutawayUniforms, theme, los);
   const group = new THREE.Group();
   group.name = `dungeon_${manifest.name}`;
 

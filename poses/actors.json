@@ -27,7 +27,7 @@
           "finisher"
         ]
       },
-      "notes": "The sword and shield player (#2062 clean slate, Pablo 2026-11-29, docs/decisions.md): its command table reaches only the allowlist combat_core/tests/sword_allowlist_test.cpp guards (light_1-3, block, dodge, roll, jump, gap_closer, guard_break, spinning_attack) plus the belt's tonic. Left mouse (and S + left mouse) the light chain; the right mouse button the block (GUARD); Q the gap closer, E the guard break, R the spinning attack by default (Pablo 2026-11-29); no Shift chord; a skill bar from the Skills tab binds Q, E and R instead. The parked classes take this kind as their base with their own commands.",
+      "notes": "Swordmaster: high-health frontline with reduced stagger time and push. Q Iron Rush, W Tidecleave, E Fault Crown, R Riptide. GUARD is the legacy command id for Heavy, not a block.",
       "player": true,
       "infinite_hp": false,
       "hurtbox": {
@@ -80,9 +80,6 @@
       "travel_block": {
         "mode": "drive",
         "moves": [
-          "light_1",
-          "light_2",
-          "light_3",
           "gap_closer",
           "guard_break",
           "heavy"
@@ -241,9 +238,8 @@
           "wz_meteor"
         ]
       },
-      "notes": "The wizard class (#816, Hiran 2026-11-12; Astral Cataclysm 6-stage ranged projectile chain + full E/R/Shift skills): 850 health against the sword's 1,000 and 160 mana regenerating 9/s against 100 at 6/s. Left mouse (and S + left mouse) fires the 6-stage Astral Cataclysm ranged combo staff_1 -> staff_2 -> staff_3 -> z_staff_4 -> z_staff_5 -> z_staff_6 -> staff_1 at zero mana cost while moving; right mouse is the action camera's aim hold; no heavy attack (2026-11-26, docs/research/skill-loadout.md section 7: staff_heavy is parked); ranged classes dodge with Shift and a direction (Hiran 2026-11-16, New World's rule); the kind's own Q/E/R, which bots and bar-less scripts press (skills_v2 P3a, skill-loadout.md 8.7): Q calls down a ground-aimed Starfall Cataclysm (wz_meteor), E Astral Step (zzz_wz_step), R unleashes a self-centred launch shockwave + 150 HP heal (wz_nova); for bar-less scripts only, Shift+Q fires a guard-shattering Starlance (wz_shatter), Shift+E summons a 6-pillar Arcane Tempest (wz_tempest), Shift+R Starfall Cataclysm, keys 2-4 cast the fire spells; a bar actor's Shift keys and spells start nothing. The wz_* and z_staff_* moves sort after earlier moves so no replay checksum shifts. On the 9CG Mage pack (Hiran 2026-11-21: each take fitted onto the move's own timing), left mouse is a four-cast chain (Combo_Attack_01) that loops from z_staff_4 into staff_1; z_staff_5 and z_staff_6 are the air combo, started by left mouse from a jump or double jump.",
+      "notes": "Mage: area control and squad healing. Q Starfall, W Prism Wake, E Echo Step, R Haven Nova. Alternate commands remain available to scripts.",
       "base": "player",
-      "max_hp": 850,
       "mana": {
         "max": 160,
         "regen_per_s": 9,
@@ -483,9 +479,8 @@
           "zz_bow_barrage"
         ]
       },
-      "notes": "The Emerald Huntress Archer class: agile precision ranged DPS on the Emerald Huntress rig. 900 health, 120 mana regenerating 8/s, 3.8 m/s nimble run speed, Sharpshooter precision stacks and Camouflage haste/sight-veil.",
+      "notes": "Ranger: fragile marksman with precision stacks and a backward escape. Q Threadshot, W Heartseeker, E Wind Vault, R Last Quiver. Alternate commands remain available to scripts.",
       "base": "player",
-      "max_hp": 900,
       "run_speed_mps": 6.8,
       "combat_stance_ticks": 36,
       "mana": {

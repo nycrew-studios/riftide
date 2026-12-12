@@ -91,7 +91,10 @@ bool has_pending_cancel(const GameData &data, const ActorState &s, const MoveDef
 bool World::move_cancel(int i, uint64_t t) {
 	ActorState &s = state_.actors[i];
 	const MoveDef &md = data_.moves[s.move];
-	if (md.move_cancel <= 0 || s.move_frame < md.move_cancel || s.charging || s.pos.y > 0) {
+	const bool ordered = s.cast_aim.mode && !md.jump.enabled && md.belt_slot < 0 &&
+			(md.kind == MoveKind::Attack || md.kind == MoveKind::Dodge);
+	if (ordered ? !in_follow_through(s) :
+			(md.move_cancel <= 0 || s.move_frame < md.move_cancel || s.charging || s.pos.y > 0)) {
 		return false;
 	}
 	const auto can_pay = [this, i, &s](int m) { // H4-H5: the costs under the actor's passives
@@ -99,7 +102,7 @@ bool World::move_cancel(int i, uint64_t t) {
 		const Real mana = mana_cost_of(i, m);
 		return !(stamina > 0 && s.stamina < stamina) && !(mana > 0 && s.mana < mana);
 	};
-	if (has_pending_cancel(data_, s, md, skill_bar_active(i) ? &skill_bar_.actors[i] : nullptr, can_pay)) {
+	if (!ordered && has_pending_cancel(data_, s, md, skill_bar_active(i) ? &skill_bar_.actors[i] : nullptr, can_pay)) {
 		return false;
 	}
 	Real wx = 0;
@@ -145,7 +148,9 @@ void World::cast_walk(int i) {
 	const Real haste = Real(move_speed_permille(i)) * Real(0.001) * (Real(carry_speed_permille(i)) * Real(0.001)); // #1334
 	const Real target = base * haste * (Real(md.cast_walk_permille) * Real(0.001)) * (l > Real(1) ? Real(1) : l);
 	Real v = s.walk_mps;
-	if (v < target) {
+	if (s.cast_aim.mode) {
+		v = target;
+	} else if (v < target) {
 		v = v + acc >= target - kSpeedEps ? target : v + acc;
 	} else {
 		v = v - dec <= target + kSpeedEps ? target : v - dec;

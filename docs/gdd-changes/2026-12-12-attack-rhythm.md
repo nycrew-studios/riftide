@@ -1,0 +1,4 @@
+### 2026-12-12 — Attack rhythm and cast handoffs (§3.3)
+- **Before:** Ordered basics repeatedly used the first swing. A late skill cancelled an impending hit; some skills required waiting through recovery while others interrupted a dash. Threadshot took 92 ticks to hand off.
+- **After:** Keep the 60 / 49 / 63 tick attack intervals. Advance the sequence on release, remember it for two seconds, buffer late spells for five ticks and permit movement immediately after release. Preserve queued aim points, allow steering during longer channels, and hand off after the last committed event. Threadshot now hands off after 36 ticks on a tap.
+- **Why:** Make positioning and deliberate attack timing rewarding. Players can see and hear the release, keep moving through multi-hit skills, and chain casts without losing a projectile or shortening a dash.

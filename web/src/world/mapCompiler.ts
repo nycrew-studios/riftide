@@ -588,6 +588,7 @@ export function compileMap(source: MapSource): {
     wallThickness,
     ...(source.title ? { title: source.title } : {}),
     ...(source.visualKit ? { visualKit: source.visualKit } : {}),
+    ...(source.frozenRiver ? { frozenRiver: source.frozenRiver.map(p => ({ ...p })) } : {}),
     ...(source.squadLandings
       ? {
           squadLandings: source.squadLandings.map((s) => ({

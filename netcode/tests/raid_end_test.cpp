@@ -344,7 +344,8 @@ TEST(RaidEnd, OneExtractsTheOtherDiesThenTheRaidEnds) {
 	const std::filesystem::path dir =
 			std::filesystem::temp_directory_path() / ("combat_raid_end_test_" + std::to_string(getpid()));
 	std::filesystem::remove_all(dir);
-	RaidLogFile log;
+	auto logFile = std::make_unique<RaidLogFile>();
+	auto &log = *logFile;
 	std::string err;
 	ASSERT_TRUE(log.open((dir / "raids").string(), roster.raid_id, err)) << err;
 	ASSERT_TRUE(log.append(raid_log_header(roster, rig.host->world(), 1794524400), err)) << err;
@@ -360,9 +361,9 @@ TEST(RaidEnd, OneExtractsTheOtherDiesThenTheRaidEnds) {
 	});
 	Client &bo = rig.connect(202, [](uint64_t t, InputRecord &r) {
 		quantise(r, 0, 0, 0, 0);
-		// One light every 2 s (#1056): a sword chain pressed every 40 ticks spins and launches the pack off him, and
-		// he bleeds out past the run's 6000 ticks.
+		// One basic on the first grunt every two seconds.
 		r.commands = t % 120 == 40 ? 1u << combat::CMD_LIGHT : 0;
+		r.order = {true, t % 120 >= 40 && t % 120 < 70 ? 2 : -1};
 	});
 	rig.run_until([&] { return rig.host->ended(); }, 6000);
 	ASSERT_TRUE(rig.host->ended());
@@ -432,6 +433,8 @@ TEST(RaidEnd, OneExtractsTheOtherDiesThenTheRaidEnds) {
 	ASSERT_EQ(results.size(), 2u);
 	EXPECT_EQ(results[0], rig.printed[0]["result"]);
 	EXPECT_EQ(results[1], rig.printed[1]["result"]);
+	rig.log = nullptr;
+	logFile.reset(); // Windows cannot unlink an open raid log.
 	std::filesystem::remove_all(dir);
 }
 
@@ -512,6 +515,7 @@ TEST(RaidEnd, ASilentPlayerIsDroppedAndAnotherPlayerKillsIt) {
 	rig.connect(202, [](uint64_t t, InputRecord &r) {
 		quantise(r, 0, 0, 0, 0);
 		r.commands = t == 480 ? 1u << combat::CMD_LIGHT : 0;
+		r.order = {true, t >= 480 && t < 510 ? 0 : -1};
 	});
 	rig.run_to_tick(100);
 	ana.mute = true;
@@ -583,11 +587,13 @@ struct Watch {
 			// From tick 200, once Bo has her down (#1056: her own sword chain would launch him out of reach): dropped
 			// while she is down, ignored once she is out (no record of hers is applied).
 			r.commands = t >= 200 ? 1u << combat::CMD_LIGHT : 0;
+			r.order = {true, t >= 200 ? 1 : -1};
 		});
 		auto out = std::make_shared<bool>(false);
 		bo = &rig.connect(202, [out](uint64_t t, InputRecord &r) {
 			quantise(r, 0, 0, 0, 0);
 			r.commands = !*out && t >= 100 && t % 20 == 0 ? 1u << combat::CMD_LIGHT : 0;
+			r.order = {true, !*out && t >= 100 ? 0 : -1};
 		});
 		const uint64_t bleed = static_cast<uint64_t>(rig.host->world().raid_data().rules.down.bleed_ticks);
 		rig.run_until([&] { return rig.result_of("ana") != nullptr; }, 100 + bleed + 60); // #926: down first
@@ -703,7 +709,7 @@ TEST(RaidEnd, TheResultCountsKillsByKindAndSeamsTorn) {
 		// The nearest live monster within 8 m (the level's pack sleeps in the fight room, farther), else the seam.
 		combat::Real tx = 0;
 		combat::Real tz = kSeamZ;
-		bool fight = false;
+		int target = -1;
 		combat::Real best = 8;
 		for (int i = 1; i < st.actor_count; ++i) {
 			const combat::ActorState &m = st.actors[i];
@@ -712,7 +718,7 @@ TEST(RaidEnd, TheResultCountsKillsByKindAndSeamsTorn) {
 				best = d;
 				tx = m.pos.x;
 				tz = m.pos.z;
-				fight = true;
+				target = i;
 			}
 		}
 		const combat::Real d = std::hypot(tx - at.x, tz - at.z);
@@ -721,12 +727,9 @@ TEST(RaidEnd, TheResultCountsKillsByKindAndSeamsTorn) {
 		quantise(r, 0, 0, yaw, 0);
 		if (t < 20) {
 			r.commands = 0; // the monsters spawn on tick 5
-		} else if (fight) { // up to it, then a light every 20 ticks
-			if (d > 1.6f) {
-				quantise(r, 0, -1, yaw, 0);
-			} else {
-				r.commands = t % 20 == 0 ? 1u << combat::CMD_LIGHT : 0;
-			}
+		} else if (target >= 0) {
+			r.order = {true, target}; // chase and attack the nearest living monster
+			r.commands = 1u << combat::CMD_LIGHT;
 		} else if (*tear == 0 && d > 1.8f) {
 			quantise(r, 0, -1, yaw, 0); // up to the seam
 		} else if (*tear == 0) {
@@ -766,6 +769,7 @@ TEST(RaidEnd, TheResultCountsAPlayerOfAnotherTeam) {
 	Client &bo = rig.connect(202, [out](uint64_t t, InputRecord &r) {
 		quantise(r, 0, 0, 0, 0);
 		r.commands = !*out && t >= 100 && t % 20 == 0 ? 1u << combat::CMD_LIGHT : 0;
+		r.order = {true, !*out && t >= 100 ? 1 : -1}; // Cy, not her distant squadmate Ana
 	});
 	const uint64_t bleed = static_cast<uint64_t>(rig.host->world().raid_data().rules.down.bleed_ticks);
 	rig.run_until([&] { return rig.result_of("cy") != nullptr; }, 100 + bleed + 60);
@@ -856,6 +860,7 @@ TEST(RaidEnd, ARaidCountsXpAndItsRecordingReplaysWithItsFloor) {
 	rig.connect(101, [](uint64_t t, InputRecord &r) {
 		quantise(r, 0, 0, 0, 0);
 		r.commands = t % 40 == 20 ? 1u << combat::CMD_LIGHT : 0;
+		r.order = {true, t >= 20 ? 4 : -1}; // one player, three level spawns, then the director's grunt
 	});
 	const int32_t slot = rig.host->world().state().actors[0].player_slot;
 	rig.run_until([&] { return rig.host->world().progression_state().players[slot].kills > 0; }, 1500);

@@ -16,6 +16,7 @@ import {
 } from './animBlendMath';
 import { resolveClipMarkers } from './animClipMarkers';
 import { crawlTimeScale, DOWN_CRAWL } from './presentationPose';
+import type { HeroMotion } from './heroMotion';
 
 /** Smoothing rate of the measured ground speed that drives the crawl's playback rate (1/s, ~80 ms). */
 const GROUND_SPEED_SMOOTHING = 12;
@@ -241,7 +242,7 @@ export class ActorAnimBlender {
   }
 
   /** Advance clip selection, cross-fade weights, tick-locked clip time and the mixer for one rendered frame. */
-  public update(choice: ClipChoice, actor: ActorSnapshot, dt: number, hitstopActive: boolean): AnimBlendFrame {
+  public update(choice: ClipChoice, actor: ActorSnapshot, dt: number, hitstopActive: boolean, hero?: HeroMotion | null): AnimBlendFrame {
     const kind = classifyClip(choice, actor);
     const cur = this.current;
     if (this.actions.has(choice.name)) {
@@ -261,7 +262,13 @@ export class ActorAnimBlender {
     this.lastReactFrame = actor.reactFrame;
 
     // Weight ramps run on real time even through hitstop so a hit reaction still blends in.
-    for (const done of this.fader.update(dt)) {
+    // A newly visible actor or a dropped render frame can enter mid-strike.
+    // Do not spend the contact window fading in from an unrelated pose.
+    const atImpact = hero && choice.tickLocked && actor.moveFrame >= actor.moveActiveStart;
+    const stopped = atImpact && this.fader.isFading()
+      ? this.fader.snapTo(this.current.action)
+      : this.fader.update(dt);
+    for (const done of stopped) {
       done.stop();
       this.slots.delete(done);
     }
@@ -273,7 +280,9 @@ export class ActorAnimBlender {
     let pastActiveStart = false;
     const locked = now.tickLocked && actor.moveDuration > 0;
     if (locked) {
-      if (this.subFrameFresh) {
+      if (hero) {
+        this.subFrame = hero.frame;
+      } else if (this.subFrameFresh) {
         this.subFrame = actor.moveFrame; // first frame of a move shows exactly the sim frame
       } else {
         this.subFrame = advanceSubTick(this.subFrame, actor.moveFrame, dt, hitstopActive);
@@ -291,11 +300,18 @@ export class ActorAnimBlender {
       pastActiveStart = hasActiveWindow(actor.moveDuration, actor.moveActiveStart, actor.moveActiveEnd)
         ? this.subFrame >= actor.moveActiveStart
         : moveProgress >= 0.62;
-    } else if (LOCO_CLIPS.has(now.clipName)) {
+    } else if (!hero && LOCO_CLIPS.has(now.clipName)) {
       act.timeScale = Math.max(0.75, Math.min(1.65, actor.walkSpeed / 3.8));
     } else if (now.clipName === DOWN_CRAWL) {
       // SPEC-0001 AC-3: the crawl cycle at the body's speed over the clip's own (updateFacing measures it).
       act.timeScale = crawlTimeScale(this.groundSpeed, act.getClip().duration);
+    }
+    if (hero) {
+      for (const { key } of this.fader.getEntries()) {
+        if (!LOCO_CLIPS.has(key.getClip().name)) continue;
+        key.paused = true;
+        key.time = hero.cycle * key.getClip().duration;
+      }
     }
     this.subFrameFresh = false;
 
@@ -316,16 +332,19 @@ export class ActorAnimBlender {
     z: number,
     actor: ActorSnapshot,
     dt: number,
-    outEuler: THREE.Euler
+    outEuler: THREE.Euler,
+    hero?: HeroMotion | null
   ): void {
     const dx = x - this.lastX;
     const dz = z - this.lastZ;
     const speed = actor.ko ? 0 : Math.max(0, actor.walkSpeed);
-    if (!this.poseInit || dx * dx + dz * dz > TELEPORT_DIST_SQ || !(dt > 0)) {
-      this.yawState.yaw = targetYaw;
+    if (hero || !this.poseInit || dx * dx + dz * dz > TELEPORT_DIST_SQ || !(dt > 0)) {
+      // Both hero renderers share the same facing spring. Lean belongs on
+      // the torso, not the whole model (which tips planted feet off the floor).
+      this.yawState.yaw = hero?.facing ?? targetYaw;
       this.yawState.vel = 0;
       this.groundSpeed = 0;
-      if (!this.poseInit) {
+      if (hero || !this.poseInit) {
         this.leanPitch = 0;
         this.leanRoll = 0;
       }

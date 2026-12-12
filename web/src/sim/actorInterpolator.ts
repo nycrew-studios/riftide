@@ -41,6 +41,12 @@ function copyActorSnapshot(dst: ActorSnapshot, src: ActorSnapshot): void {
   dst.gearRarityMax = src.gearRarityMax;
   dst.regenHp = src.regenHp;
   dst.regenTicks = src.regenTicks;
+  dst.hurtRadius = src.hurtRadius;
+  dst.hurtHeight = src.hurtHeight;
+  dst.basicReach = src.basicReach;
+  dst.basicRecovery = src.basicRecovery;
+  dst.basicInterval = src.basicInterval;
+  dst.basicWindupLeft = src.basicWindupLeft;
 }
 
 /**

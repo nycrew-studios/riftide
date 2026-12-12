@@ -124,7 +124,7 @@ WorldShape World::hurtbox(int actor) const {
 	w.shape = Shape::Capsule;
 	w.radius = kd.hurt_radius;
 	const Real feet = s.pos.y + data_.arena.ground_at(s.pos.x, s.pos.z);
-	w.a = Vec3{s.pos.x, feet + kd.hurt_radius, s.pos.z};
+	w.a = Vec3{s.pos.x, feet + kd.hurt_bottom(), s.pos.z};
 	w.b = Vec3{s.pos.x, feet + kd.hurt_height - kd.hurt_radius, s.pos.z};
 	// A KO'd body (#208), a hidden sleeper (#191) or a get-up that can't be hit (#587) has none.
 	w.active = !s.ko && !concealed(s) && !getting_up_unhittable(data_, s) && !invulnerable(actor);
@@ -288,6 +288,8 @@ void World::resolve_hits(uint64_t t) {
 			}
 			const WorldShape hit = hitbox_world(a, sa, h);
 			for (int tg = 0; tg < state_.actor_count; ++tg) {
+				if (sa.basic_target && (tg + 1 != sa.basic_target ||
+						state_.actors[tg].generation != sa.basic_generation)) continue;
 				if (tg == a || !state_.actors[tg].active || state_.actors[tg].ko || concealed(state_.actors[tg]) ||
 						getting_up_unhittable(data_, state_.actors[tg]) || sa.hit_mask[h.group].test(tg)) {
 					continue; // KO'd (#208), a hidden sleeper (#191) or getting up (#587): no hurtbox, no hit, no evade
@@ -299,7 +301,9 @@ void World::resolve_hits(uint64_t t) {
 				if (is_down(tg) && !data_.kinds[sa.kind].player) {
 					continue; // #926: a monster's swing passes a down player; only a player's finishes it
 				}
-				if (!shapes_overlap(hit, hurtbox(tg)) || rock_between(sa.pos, st.pos)) {
+				// A locked melee strike already passed its reach check on release;
+				// the swing's decorative arc must neither miss nor cleave a bystander.
+				if ((!sa.basic_target && !shapes_overlap(hit, hurtbox(tg))) || rock_between(sa.pos, st.pos)) {
 					continue; // rock between them takes the hit, and no evade either (#187)
 				}
 				if (invulnerable(tg)) {
@@ -411,8 +415,10 @@ void World::resolve_hits(uint64_t t) {
 		++st.stats.hits_taken;
 		st.combo = had_control ? 1 : st.combo + 1;
 		sa.stats.max_combo = std::max(sa.stats.max_combo, st.combo);
-		sa.freeze = std::max(sa.freeze, hitstop);
-		st.freeze = std::max(st.freeze, hitstop);
+		// Keep the physical pause on the victim. Freezing the caster here
+		// stalls their next order and stretches multi-swing skills on contact.
+		if (!sa.cast_aim.mode) sa.freeze = std::max(sa.freeze, hitstop);
+		impact_pause(st, reaction, detail, hitstop);
 
 		// Every hit pushes radially (#290 Q4); the attacker's facing when both stand on one spot.
 		Real dx = sa.face_x;

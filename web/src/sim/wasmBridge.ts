@@ -32,6 +32,19 @@ import {
 } from './types';
 import { createScenarioAbi, type ScenarioAbi } from './scenarioAbi';
 
+// Live web frames always use orders. A missing target must never grant a free swing.
+type OrderArgs = [hasOrder: number, targetId: number, hasPoint: number, aimX: number, aimZ: number];
+
+function orderArgs({ targetId, aimX, aimZ }: FrameInput): OrderArgs {
+  return [
+    1,
+    targetId ?? -1,
+    aimX !== undefined && aimZ !== undefined ? 1 : 0,
+    aimX ?? 0,
+    aimZ ?? 0,
+  ];
+}
+
 interface CombatCoreModule {
   HEAPF32: Float32Array;
   HEAP32: Int32Array;
@@ -53,7 +66,8 @@ interface CombatCoreModule {
     moveX: number,
     moveZ: number,
     aimYaw: number,
-    cmdMask: number
+    cmdMask: number,
+    ...order: OrderArgs
   ): void;
   _cc_push_raid_action(
     actorId: number,
@@ -144,7 +158,8 @@ interface CombatCoreModule {
     index: number,
     slot: number,
     seam: number,
-    count: number
+    count: number,
+    ...order: OrderArgs
   ): number;
   _cc_net_raid_status_json(): number;
   _cc_net_raid_team_ping(xM: number, zM: number): number;
@@ -340,7 +355,8 @@ class WasmSimBridge implements SimBridge {
       input.moveX,
       input.moveZ,
       input.aimYaw,
-      input.cmdMask >>> 0
+      input.cmdMask >>> 0,
+      ...orderArgs(input)
     );
   }
 
@@ -446,6 +462,12 @@ class WasmSimBridge implements SimBridge {
         gearRarityMax: f32[o + 25] | 0,
         regenHp: f32[o + 26] | 0,
         regenTicks: f32[o + 27] | 0,
+        hurtRadius: f32[o + 28],
+        hurtHeight: f32[o + 29],
+        basicReach: f32[o + 30],
+        basicRecovery: f32[o + 31],
+        basicInterval: f32[o + 32],
+        basicWindupLeft: f32[o + 33],
       };
     }
     return out;
@@ -699,9 +721,9 @@ class WasmSimBridge implements SimBridge {
     return JSON.parse(text) as HeroInventoryInfo;
   }
 
-  getCooldowns(actorId: number): { q: number; e: number; r: number; tonic: number; utility?: number } {
+  getCooldowns(actorId: number): { q: number; w: number; e: number; r: number; tonic: number; utility?: number } {
     const text = this.mod.UTF8ToString(this.mod._cc_cooldowns_json(actorId | 0));
-    return JSON.parse(text) as { q: number; e: number; r: number; tonic: number; utility?: number };
+    return JSON.parse(text);
   }
 
   getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen' {
@@ -843,7 +865,8 @@ class WasmSimBridge implements SimBridge {
       raidAction ? raidAction.index | 0 : 0,
       raidAction ? raidAction.slot | 0 : -1,
       raidAction ? raidAction.seam | 0 : -1,
-      raidAction ? raidAction.count | 0 : 0
+      raidAction ? raidAction.count | 0 : 0,
+      ...orderArgs(input)
     );
   }
 

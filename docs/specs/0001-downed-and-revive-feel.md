@@ -123,3 +123,4 @@ The sim rules don't change for 3.1 and 3.2. The work is presentation plus two da
 
 - 2026-12-10: Draft, from the gameplay feel review.
 - 2026-12-11: Accepted. Execute finisher, crawl bleed cost and audible revives decided in scope (GDD §3.3, gdd-changes 2026-12-11).
+- 2026-12-11: Superseded in part by [SPEC-0003](0003-healing-stone.md). A stranger revive now needs a carried healing stone. The squadmate revive with a stone takes 3 s. The rule in §3.2 and AC-1 (stranger) no longer holds.

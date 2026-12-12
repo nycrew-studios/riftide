@@ -15,6 +15,11 @@
 
 ## Change Log
 
+### 2026-12-11 — Healing Stone Gates Stranger Revives & Speeds Squadmate Revives (Section 3.3)
+- **Before:** §3.3 said any standing raider, squadmate or stranger, can revive with a 5s stationary channel. A stranger revive cost nothing and needed no item. A squadmate revive took the same 5s.
+- **After:** §3.3 says a squadmate can be revived in 5s, or in 3s while the reviver carries a healing stone. A stranger can be revived only by a raider who carries a healing stone, on a 5s channel. The stone is used up when that revive completes. Details, tunables and acceptance criteria are in SPEC-0003. SPEC-0001 §3.2 (any standing raider may revive a stranger) is superseded for strangers.
+- **Why:** Pablo, 2026-12-11: a stranger revive should only be enabled with a specific item, the healing stone. The item makes a stranger revive a deliberate choice that costs a resource, and rewards a squadmate revive with a faster recovery.
+
 ### 2026-12-11 — World Premise: Ruptures, Raiders and No Guild (Section 6.3)
 - **Before:** §6.3 World Premise said only that the Riftide shattered reality into pocket ruins haunted by Rupture Revenants, with the Sanctuary on the fracture's rim. Why raiders dive, and who they are, was not stated. UI mock-ups had used a "guild" and "Guildhall" framing that the GDD never defined.
 - **After:** §6.3 adds that the world is ending: ruptures keep opening and spilling Revenants, and raiders dive to clear them, close or stabilise the ruptures, take relics and get out. Raiders are survivors, not a guild; the Sanctuary is a refuge and the Faction Contacts are independent. UI copy and quests never say "guild".

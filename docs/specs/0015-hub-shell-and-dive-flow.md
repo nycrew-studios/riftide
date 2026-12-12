@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran |
+| Reviewers | Hiran |
 | Created | 2026-12-11 |
 | GDD sections | §6.2 The Sanctuary, §6.3 World Premise, §8.2 Fair Monetization |
 | Tracking | [Port plan](../ui-riftcut-port-plan.md) phase 1 · prototype [`riftcut-d2/lobby/`](../ui-open-design/prototype/riftcut-d2/lobby/DESIGN_NOTES.md) · depends on [SPEC-0011](0011-ui-tokens-and-rarity-language.md) |
@@ -145,7 +145,7 @@ Events: none. Badges and step sub-lines read existing `MetaSnapshot` fields (`co
   - Default taken: kept `guildhall.webp`; renamed only the TS key to `UI_ART.bgSanctuary`.
 - [ ] **Pablo:** the art manifest prompts (`ui_art_manifest.json`) describe a "guild emblem" and "Guildhall". They are generation prompts, not copy. Rewrite them the next time that art is regenerated?
   - Default taken: prompts unchanged. `web/tools/ui_art_manifest.json` is allow-listed in the no-guild test (it is not user-facing copy).
-- [ ] **Haran:** should the online party panel move whole into Party, or split (account and server into the Offline/Online pill, party into Party)? Default: move whole; split later.
+- [ ] **Hiran:** should the online party panel move whole into Party, or split (account and server into the Offline/Online pill, party into Party)? Default: move whole; split later.
   - Default taken: the online party panel moves whole into Party (it sits in the side column).
 - Online party and invite flow redesign, Quick Dive from outside the Dive tab, and contract tracking (the prototype's **T · Track**) are out of scope.
 - Class, Store, Contracts, Sanctuary, Merchants, Market and Settings screen content is [SPEC-0016](0016-list-and-ledger-screens.md).

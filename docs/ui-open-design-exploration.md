@@ -1,6 +1,6 @@
 # UI exploration with Open Design (2026-12-11)
 
-**Goal:** see what Open Design (OD), driven through its MCP tools, produces for Riftide's weakest screens, compare it with today's UI, and pick what to port first. No production UI code changed in this exploration. Combat (Haran) and gameplay feel ([PR #39](https://github.com/nycrew-studios/riftide/pull/39)) are separate, but the HUD work here is shaped by that review's backlog items #4, #6, #7, #10, #13 and #14.
+**Goal:** see what Open Design (OD), driven through its MCP tools, produces for Riftide's weakest screens, compare it with today's UI, and pick what to port first. No production UI code changed in this exploration. Combat (Hiran) and gameplay feel ([PR #39](https://github.com/nycrew-studios/riftide/pull/39)) are separate, but the HUD work here is shaped by that review's backlog items #4, #6, #7, #10, #13 and #14.
 
 **Result in one line:** OD produced three linked, clickable prototypes in about 15 minutes each. They are clearly better than today's screens on hierarchy, item tiles and in-raid feedback. They also drifted from the GDD in places and didn't agree on a rarity language. The parts worth porting first are the foundations (tokens and rarity, the item tile, the kit bar and belt, the deploy veil), written up as SPEC-0011 to SPEC-0014.
 
@@ -119,7 +119,7 @@ The HUD's ChannelRing, ping wheel, edge arrows and death recap are the presentat
 
 **Worth it for:**
 - Exploring several surfaces in parallel.
-- Getting a linked, clickable flow quickly that Pablo and Haran can react to.
+- Getting a linked, clickable flow quickly that Pablo and Hiran can react to.
 - Producing component lists and token tables that map well onto the plain-TypeScript DOM UI.
 
 The output is better than a moodboard because it is interactive and covers touch.

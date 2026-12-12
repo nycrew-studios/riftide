@@ -344,7 +344,6 @@ export interface KeybindMap {
   dodge: string;
   interact: string;
   bag: string;
-  fog: string;
   camera: string;
   /** Opens the full tactical map (playtest item 9). */
   map: string;
@@ -361,7 +360,6 @@ export interface UserSettings {
   };
   graphics: {
     theme: 'chiaroscuro' | 'vaultbreakers';
-    fogOfWar: boolean;
     bloom: boolean;
     shadows: 'low' | 'medium' | 'high';
     cameraPreset: 'tactical' | 'close' | 'wide';

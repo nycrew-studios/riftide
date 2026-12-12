@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran |
+| Reviewers | Hiran |
 | Created | 2026-12-11 |
 | GDD sections | §2 Core loop (Dive Into Rift), §3.2 Kit, §4.1 Belt / Safe Pocket, §6.3 World premise |
 | Tracking | [Port plan](../ui-riftcut-port-plan.md) phase 7 · prototype [`riftcut-d2/hud/`](../ui-open-design/prototype/riftcut-d2/hud/index.html) step `deploy` ([DESIGN_NOTES](../ui-open-design/prototype/riftcut-d2/hud/DESIGN_NOTES.md)) · feel review backlog #13 |

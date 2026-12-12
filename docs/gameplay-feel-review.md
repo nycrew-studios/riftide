@@ -1,6 +1,6 @@
 # Gameplay Feel Review: 2026-12-10
 
-**Goal:** find the "players notice it immediately" gaps in how Riftide's interactions *feel*: the moment-to-moment presentation of things the sim already does. Combat tuning (Haran) and the UI overhaul (a separate Open Design task) are out of scope, except where a gap crosses into them.
+**Goal:** find the "players notice it immediately" gaps in how Riftide's interactions *feel*: the moment-to-moment presentation of things the sim already does. Combat tuning (Hiran) and the UI overhaul (a separate Open Design task) are out of scope, except where a gap crosses into them.
 
 **Method:**
 

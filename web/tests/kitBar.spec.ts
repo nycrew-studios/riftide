@@ -176,7 +176,7 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     document.body.append(root);
     const actions = {
       onSelectClass() {}, onDiveAgain() {}, onRestartRaid() {}, onReturnToMenu() {}, onTogglePause() {}, onToggleMute() {},
-      onToggleFog() {}, onToggleBag() {}, onInteract() {}, onTakeChestItem() {}, onEquipBagSlot() {}, onCloseChest() {},
+      onToggleBag() {}, onInteract() {}, onTakeChestItem() {}, onEquipBagSlot() {}, onCloseChest() {},
     };
     const hud = new RaidHud(root, input, actions);
     const caps = () => [...root.querySelectorAll('#kit-bar .rc-key')].map((k) => k.textContent);
@@ -185,6 +185,20 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     scheme.v = 'wasd';
     hud.syncKeybinds({ ...DEFAULT_KEYBINDS, skillQ: 'KeyZ', skillR: 'KeyV', dodge: 'KeyB' });
     expect(caps()).toEqual(['LMB', 'RMB', 'B', 'Z', 'E', 'V']);
+    root.remove();
+  });
+
+  it('the raid HUD has no fog-of-war switch (SPEC-0003 Q10)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const actions = {
+      onSelectClass() {}, onDiveAgain() {}, onRestartRaid() {}, onReturnToMenu() {}, onTogglePause() {}, onToggleMute() {},
+      onToggleBag() {}, onInteract() {}, onTakeChestItem() {}, onEquipBagSlot() {}, onCloseChest() {},
+    };
+    new RaidHud(root, { ...stubInput(), getControlScheme: () => 'moba' } as unknown as UnifiedInput, actions);
+    expect(root.querySelector('#fog-toggle-btn')).toBeNull();
+    expect(root.querySelector('#cam-tuner-btn')).not.toBeNull();
+    expect([...root.querySelectorAll('.tr-btns button')].map((b) => b.textContent)).not.toContain('Torch');
     root.remove();
   });
 

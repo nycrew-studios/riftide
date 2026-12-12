@@ -55,5 +55,6 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 | [0017](0017-action-bar-and-pinned-refusals.md) | Action bar and pinned refusals | Draft |
 | [0018](0018-raid-loot-side-panels-and-raid-density.md) | Raid loot side panels and raid density | Draft |
 | [0019](0019-remove-skill-points-and-trees.md) | Remove skill points and skill trees | Accepted |
+| [0024](0024-sunken-bell-shared-objective.md) | Sunken Bell: a shared squad objective | Draft |
 
 The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

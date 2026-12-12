@@ -2,16 +2,18 @@
    Ported from docs/ui-open-design/prototype/riftcut-d2/inventory/inventory.css (journey C). */
 .meta-page.vk-page { height: 100%; min-height: 0; overflow: visible; gap: 0; }
 .vk-layout {
+  /* Two columns: the Vault (and the item ledger under it) on the left, the whole kit on the right, so a loadout reads
+     on one screen without tabs or scrolling (Pablo, 2026-12-11). */
   height: 100%; min-height: 0; display: grid; align-items: start; gap: 12px 26px;
-  grid-template-columns: minmax(0, 540px) minmax(0, 600px) minmax(300px, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "head kit plate" "vault kit dock" "prompts prompts prompts";
+  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "head kit" "vault kit" "dock kit" "prompts prompts";
 }
 .vk-head { display: contents; }
 .vk-banner { grid-area: head; align-self: start; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
 .vk-banner .rc-banner__sub { white-space: nowrap; }
-.vk-vaultplate { grid-area: plate; justify-self: end; align-self: start; display: flex; align-items: center; gap: 10px; }
-.vk-vaultplate .rc-num { font-size: 23px; }
+.vk-vaultplate { display: flex; align-items: center; gap: 8px; --rc-pad: 4px 12px; }
+.vk-vaultplate .rc-num { font-size: 20px; }
 .vk-sec { margin: 0 0 8px; }
 .vk-note { margin: 10px 0 0; font: 500 var(--rc-fs-s)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); }
 .vk-none { grid-column: 1 / -1; }
@@ -42,21 +44,36 @@
 .vk-upgrade__info strong { color: var(--rc-text); font-weight: 700; }
 
 /* ---------- Kit column ---------- */
-.vk-kitcol { grid-area: kit; display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: 100%; padding-top: 6px; }
-.vk-kitcol .hero-switch-bar { flex: none; }
-.vk-risk { --rc-pad: 12px 18px; display: grid; gap: 6px; flex: none; }
+.vk-kitcol {
+  grid-area: kit; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px 16px; min-height: 0; max-height: 100%; padding-top: 6px;
+}
+.vk-kitcol .hero-switch-bar { min-width: 0; }
+.vk-kitcol > .vk-kit { grid-column: 1 / -1; }
+.vk-risk { --rc-pad: 12px 18px; display: grid; align-content: center; gap: 6px; }
 .vk-risk__main { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .vk-risk__num { font-size: 40px; line-height: .95; color: var(--rc-brass); text-shadow: 0 3px 0 var(--rc-ink); }
-.vk-kit { --rc-pad: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 0 1 auto; }
+.vk-kit { --rc-pad: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: 100%; align-self: start; }
 .vk-kit__head { display: flex; align-items: center; gap: 12px; }
 .vk-kit__who { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .vk-kit__who .rc-title { font-size: 22px; }
 .vk-kit__who .rc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vk-kit__tabs { display: none; }
 .vk-kit__tabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 14px; }
-.vk-kit__body { display: grid; gap: 16px; min-height: 0; overflow: auto; padding: 10px 6px 6px 2px; margin: -10px -6px 0 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
-.vk-worn { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.vk-kit__body {
+  /* Worn gear, then belt and pocket, on the left; the pack on the right. */
+  display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "gear pack" "belt pack";
+  align-content: start; gap: 16px 32px; min-height: 0; overflow: auto; padding: 10px 6px 6px 2px; margin: -10px -6px 0 0;
+  scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent;
+}
+.vk-pane--gear { grid-area: gear; }
+.vk-pane--belt { grid-area: belt; }
+.vk-pane--pack { grid-area: pack; min-width: 0; }
+.vk-pane--pack .vk-packhead { margin-bottom: 0; }
+.vk-worn { display: flex; flex-wrap: nowrap; gap: 10px 12px; }
 .vk-worn .doll-slot, .vk-slotrow .doll-slot { width: auto; min-width: 0; }
+.vk-worn .rc-tilecell__cap { white-space: nowrap; }
 .vk-beltsafe { display: flex; flex-wrap: wrap; gap: 12px 30px; }
 .vk-slotrow { display: flex; gap: 10px; align-items: flex-start; }
 .vk-slotrow .rc-tilecell { gap: 6px; }
@@ -77,40 +94,56 @@
 .vk-carry__num .rc-num { font-size: 20px; color: var(--rc-text); }
 
 /* ---------- Dock (the ledger) + prompts ---------- */
-.vk-dock { grid-area: dock; align-self: end; justify-self: end; width: min(100%, 470px); max-height: 100%; display: flex; }
+.vk-dock { grid-area: dock; align-self: end; width: 100%; display: flex; }
 .vk-dock .rc-ledger--dock { overflow: auto; max-height: 100%; }
 .vk-prompts { grid-area: prompts; }
 
 /* ---------- Compact desktop (1280x720): the kit sections become tabs, tiles shrink ---------- */
+/* ---------- Compact desktop (1280x720): the same two columns, smaller tiles, every kit section still in view ---------- */
 @media (max-height: 820px) {
-  .vk-layout { gap: 10px 22px; grid-template-columns: minmax(0, 450px) minmax(0, 410px) minmax(300px, 1fr); }
-  .vk-vaultgrid { --rc-tile: 64px; gap: 14px 10px; }
-  .vk-kit { --rc-pad: 14px 18px; gap: 10px; }
-  .vk-kit__tabs { display: flex; }
-  .vk-pane:not(.is-active) { display: none; }
-  .vk-worn .rc-tile { --rc-size: 64px; }
-  .vk-slotrow .rc-tile { --rc-size: 58px; }
-  .vk-risk__num { font-size: 32px; }
+  .vk-layout { gap: 8px 20px; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
+  .vk-banner .rc-banner__sub { display: none; }
+  .vk-vaultgrid { --rc-tile: 56px; gap: 12px 9px; padding-top: 12px; }
+  .vk-vaulttabs { flex-wrap: nowrap; gap: 3px; }
+  .vk-vaulttabs .rc-tab { flex: 1 1 auto; min-width: 0; padding: 3px 6px 5px; font-size: 14px; gap: 3px; }
+  .vk-kitcol { gap: 8px 12px; padding-top: 0; }
   .vk-kitcol .hero-switch-bar { display: none; }
+  .vk-kitcol > .vk-risk { grid-column: 1 / -1; }
+  .vk-risk { --rc-pad: 6px 16px; }
+  .vk-risk__num { font-size: 26px; }
+  .vk-kit { --rc-pad: 12px 16px; gap: 8px; }
+  .vk-kit__head .rc-medallion { --rc-size: 38px; }
+  .vk-kit__who .rc-title { font-size: 18px; }
+  .vk-kit__body { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 10px 24px; }
+  .vk-sec { margin-bottom: 6px; }
+  .vk-worn .rc-tile, .vk-slotrow .rc-tile { --rc-size: 52px; }
+  .vk-worn, .vk-slotrow { gap: 8px; }
+  .vk-beltsafe { gap: 8px 22px; }
+  .vk-stats { margin-top: 8px; gap: 2px 14px; }
+  .vk-note { display: none; }
+  .vk-pack { grid-template-columns: repeat(auto-fill, 44px); gap: 8px 6px; }
+  .vk-pack .rc-tile { --rc-size: 44px; }
   .vk-legend > div:nth-child(5) { display: none; }
   .vk-prompts .rc-prompt { font-size: 17px; }
 }
 
 /* ---------- Touch landscape 844x390 (and any very short screen) ---------- */
 @media (max-height: 560px) {
-  .vk-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "vault kit" "prompts prompts"; gap: 6px 12px; }
+  .vk-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "vault kit" "prompts prompts"; gap: 6px 12px; }
   .vk-head, .vk-banner, .vk-vaultplate, .vk-legend { display: none; }
   .vk-vault { gap: 4px; }
   .vk-vaulttabs { flex-wrap: nowrap; gap: 3px; }
   .vk-vaulttabs .rc-tab { flex: 1 1 auto; min-width: 0; padding: 2px 5px 4px; font-size: 13px; gap: 3px; }
   .vk-vaultgrid { --rc-tile: 48px; gap: 12px 8px; padding: 12px 4px 4px 2px; }
   .vk-kitcol { gap: 6px; padding-top: 0; }
-  .vk-risk { --rc-pad: 5px 12px; gap: 0; }
-  .vk-risk__num { font-size: 20px; }
+  /* The kit keeps its three tabs here, and each tab shows whole: the header and the gold plate give their rows to it. */
+  .vk-kitcol > .vk-risk, .vk-kit__head { display: none; }
   .vk-kit { --rc-pad: 8px 10px; gap: 6px; }
-  .vk-kit__head .rc-medallion { --rc-size: 34px; }
-  .vk-kit__who .rc-title { font-size: 16px; }
-  .vk-kit__who .rc-label { display: none; }
+  .vk-kit__tabs { display: flex; }
+  .vk-pane:not(.is-active) { display: none; }
+  .vk-kit[data-tab="pack"] .vk-carry { display: none; } /* the pack tab gets the carry meter's rows; it scrolls past 3 rows */
+  .vk-kit__body { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 6px; }
+  .vk-pane--gear, .vk-pane--belt, .vk-pane--pack { grid-area: auto; }
   .vk-kit__tabs .rc-tab { font-size: 13px; padding: 2px 6px 4px; min-width: 0; min-height: var(--rc-hit); }
   .vk-worn .rc-tile, .vk-slotrow .rc-tile { --rc-size: 48px; }
   .vk-worn, .vk-slotrow { gap: 6px 8px; }

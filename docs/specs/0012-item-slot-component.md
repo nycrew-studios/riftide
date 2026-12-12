@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran |
+| Reviewers | Hiran |
 | Created | 2026-12-11 |
 | GDD sections | §4.1 Loadout, §4.2 Rarity, §4.3 Durability Lives, §5.2 `Extracted` tag |
 | Tracking | [Port plan](../ui-riftcut-port-plan.md) phase 2 · prototype [`riftcut-d2/inventory/`](../ui-open-design/prototype/riftcut-d2/inventory/index.html) ([DESIGN_NOTES](../ui-open-design/prototype/riftcut-d2/inventory/DESIGN_NOTES.md)), kit `.rc-tile` in [KIT_NOTES](../ui-open-design/prototype/riftcut-d2/shared/KIT_NOTES.md) · depends on [SPEC-0011](0011-ui-tokens-and-rarity-language.md) · refusals via [SPEC-0017](0017-action-bar-and-pinned-refusals.md) · loot layout in [SPEC-0018](0018-raid-loot-side-panels-and-raid-density.md) |
@@ -109,5 +109,6 @@ Events: none new.
 
 - 2026-12-11: Draft, from the Open Design UI exploration.
 - 2026-12-11: Aligned with the decided Riftcut design 2. The tile is the kit's `.rc-tile` (paper plate, tier band + pip, seal, lives, count, badges); details and compare move to the docked `.rc-ledger`; unrevealed slots show a dim `?` and a reveal pulse only, with search progress in the action bar (SPEC-0017) instead of the old "channel-ring sweep"; raid tile sizes and alpha come from the design 2 raid density table; the per-tile scan bar in `createItemTile` is removed. References now point at the riftcut-d2 prototype and screenshots.
+- 2026-12-12: The Vault & Kit page shows the whole loadout on one screen (Pablo). Desktop has two columns: the Vault and the docked ledger on the left, and the kit on the right, with worn gear, belt and Safe Pocket beside the pack. The kit tabs stay only at 844×390 touch, where each tab shows whole and the pack scrolls. The Vault fill plate sits next to Sort Vault. Code: `web/src/ui/meta/vaultKit.css`, `inventoryTab.ts`.
 - 2026-12-11: Phase 2 implementation. Open questions answered with defaults, for Pablo to check: (1) no new icons, reuse `web/public/ui` and the crate art for the flare; (2) the Safe Pocket has 1 usable slot (bag 0), and further slots are locked and display only.
 - 2026-12-11: review fixes; the coffer `.rc-row` wiring lands with SPEC-0018 (phase 6).

@@ -213,6 +213,8 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
             path.join(REPO_ROOT, 'poses'),
             '--queue-wait',
             '1',
+            '--raid-ports', // own raid ports: the online specs run in parallel and must never pick the same one
+            '27100:27115',
           ],
           { cwd: tmpDir, stdio: ['ignore', 'pipe', 'pipe'] }
         );
@@ -239,6 +241,10 @@ describe('Epic 4C & 4D: Authoritative Online Server (WS) + Gateway + WASM Client
             String(gatewayPort),
             '--lobby-port',
             String(lobbyPort),
+            '--raid-port-min',
+            '27100',
+            '--raid-port-max',
+            '27115',
             '--dist',
             path.join(WEB_ROOT, 'dist'),
           ],

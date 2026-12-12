@@ -11,7 +11,6 @@ export interface InputCallbacks {
   onInteract?: () => void;
   onInteractRelease?: () => void;
   onSpectateCycle?: (delta: number) => void;
-  onToggleFog?: () => void;
   onToggleBag?: () => void;
   onToggleDebug?: () => void;
   onToggleCameraTuner?: () => void;
@@ -540,8 +539,6 @@ export class UnifiedInput {
       } else if (e.code === kb.interact) {
         this.interactHeld = true;
         this.callbacks.onInteract?.();
-      } else if (e.code === kb.fog) {
-        this.callbacks.onToggleFog?.();
       } else if (e.code === kb.camera) {
         this.callbacks.onToggleCameraTuner?.();
       } else if (e.code === kb.bag) {

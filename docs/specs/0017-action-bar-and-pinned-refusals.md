@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran (HUD owner) |
+| Reviewers | Hiran (HUD owner) |
 | Created | 2026-12-11 |
 | GDD sections | §3.3 Downed & squad recovery, §4.1 Tactical Belt / Safe Pocket, §7.2 Extraction |
 | Tracking | [Port plan](../ui-riftcut-port-plan.md) phase 5 · prototype [`riftcut-d2/hud/`](../ui-open-design/prototype/riftcut-d2/hud/index.html) ([DESIGN_NOTES](../ui-open-design/prototype/riftcut-d2/hud/DESIGN_NOTES.md), "Where each action shows now") · kit `.rc-action`, `.rc-toast--refusal` in [KIT_NOTES](../ui-open-design/prototype/riftcut-d2/shared/KIT_NOTES.md) · amends [SPEC-0001](0001-downed-and-revive-feel.md) §3.1 · presents [SPEC-0002](0002-heal-over-time-consumables.md) · used by [SPEC-0013](0013-kit-bar-and-tactical-belt.md), [SPEC-0018](0018-raid-loot-side-panels-and-raid-density.md) |
@@ -159,10 +159,10 @@ Sim and bridge changes:
 
 ## 8. Out of scope / open questions
 
-- [ ] The heavy-attack charge gauge (`RaidStatusInfo.charging`, `chargeLevel`, `chargeProgress`, today `hud.ts`'s "CHARGING HEAVY") is a combat input, not an action. Does it move into the action bar or stay a small gauge by the kit? **Haran decides.** (Note: the port plan lists `chargeProgress` as the portal charge; it is the heavy charge. The portal charge is `SeamInfo.chargeTicksLeft`.)
+- [ ] The heavy-attack charge gauge (`RaidStatusInfo.charging`, `chargeLevel`, `chargeProgress`, today `hud.ts`'s "CHARGING HEAVY") is a combat input, not an action. Does it move into the action bar or stay a small gauge by the kit? **Hiran decides.** (Note: the port plan lists `chargeProgress` as the portal charge; it is the heavy charge. The portal charge is `SeamInfo.chargeTicksLeft`.)
   - Default taken in Phase 4 (SPEC-0013 §9): the heavy charge is a small fill on the Heavy plate. It does not enter the action bar.
   - Default taken in Phase 5 (UI): confirmed. The heavy charge stays on the Heavy plate. The action bar shows only the portal charge (`charge` card, lowest priority).
-- [ ] "Extracting · squad 3/3 in the circle" (prototype) needs a count of squadmates inside `extractRadiusM`. The client can derive it from roster positions; is that acceptable as display, or should the sim send it? **Haran decides.**
+- [ ] "Extracting · squad 3/3 in the circle" (prototype) needs a count of squadmates inside `extractRadiusM`. The client can derive it from roster positions; is that acceptable as display, or should the sim send it? **Hiran decides.**
   - Default taken: the client derives the count from roster positions against `extractRadiusM` (`squadInCircle` in `actionModel.ts`). It is display only. The sim does not send it.
 - [ ] Hold G "call for help" is specified in SPEC-0001 but not built yet; the downed bar shows the button only once it exists. **SPEC-0001 owner.**
   - Default taken: Hold G does not exist in the code, so the UI slice builds only Hold F · Give up. The downed card gets a second button when Hold G lands.

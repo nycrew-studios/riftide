@@ -62,13 +62,13 @@
     "light": "#ffc35a",
     "abyss": "#886851",
     "air": {
-      "sky": "#c0d7fc",
-      "ground": "#996664",
-      "sun": "#ffddab",
+      "sky": "#a6bff6",
+      "ground": "#c27a60",
+      "sun": "#ffd195",
       "shroud": "#65505a",
-      "sunIntensity": 2.42,
-      "hemiIntensity": 1.34,
-      "exposure": 0.96
+      "sunIntensity": 2.96,
+      "hemiIntensity": 1.29,
+      "exposure": 1.01
     }
   },
   "frost": {
@@ -82,12 +82,12 @@
     "light": "#a3faff",
     "abyss": "#112440",
     "air": {
-      "sky": "#9aaee9",
-      "ground": "#49578a",
-      "sun": "#c2edff",
+      "sky": "#819dec",
+      "ground": "#524789",
+      "sun": "#b5eeff",
       "shroud": "#3a517f",
-      "sunIntensity": 2.18,
-      "hemiIntensity": 1.56,
+      "sunIntensity": 2.4,
+      "hemiIntensity": 1.45,
       "exposure": 1.04
     }
   },
@@ -102,12 +102,12 @@
     "light": "#ff6917",
     "abyss": "#281f27",
     "air": {
-      "sky": "#98bed8",
-      "ground": "#664457",
-      "sun": "#ffcc9e",
+      "sky": "#8daed8",
+      "ground": "#a25343",
+      "sun": "#ffd5ad",
       "shroud": "#363348",
-      "sunIntensity": 1.42,
-      "hemiIntensity": 1.52,
+      "sunIntensity": 1.55,
+      "hemiIntensity": 1.34,
       "exposure": 1.06
     }
   },

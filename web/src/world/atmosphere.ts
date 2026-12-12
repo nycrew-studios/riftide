@@ -64,8 +64,8 @@ export function resolveAtmosphere(
     return {
       ...HOLLOW_ATMOSPHERE, background: sky, fogColor: sky, hemiGround: ground,
       hemiSky: sky, sunColor: sun, losShroud: shroud, tiltShift: 0.72,
-      sunIntensity, hemiIntensity, exposure, sunPos: [-26, 32, 17],
-      bloomThreshold: 0.97, bloomStrength: 0.26, vignette: 0.21,
+      sunIntensity, hemiIntensity, exposure, sunPos: [-28, 29, -15],
+      bloomThreshold: 0.94, bloomStrength: 0.34, vignette: 0.29,
       // The 268 m crossing needs 530 m of height in the overview at a 30 degree FOV.
       cameraFar: 620,
       heroLightScale: manifest.visualKit === 'iron' ? 0.6 : 0.12,

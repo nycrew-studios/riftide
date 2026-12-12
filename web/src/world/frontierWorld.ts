@@ -1,3 +1,4 @@
+import { lightShafts } from './frontierLight';
 import palettes from './palette_frontier.json';
 import { marketStreet, palm, stall } from './frontierMarket';
 import { frostSpan } from './frontierFrost';
@@ -33,14 +34,21 @@ export function buildFrontierWorld(
   group.name = 'frontier_' + map.name;
   const p = palettes[kit];
   const standing = buildStandingField(map);
-  const mats = createHollowMaterials(cutaway, standing, los?.uniforms, p.stain, frontierFinish(map, standing));
+  const mats = createHollowMaterials(
+    cutaway,
+    standing,
+    los?.uniforms,
+    p.stain,
+    frontierFinish(map, standing)
+  );
   mats.glow.fog = true;
   const objects = buildInteractables(map, theme, los?.uniforms);
   const air = frontierAir(map, mats);
+  const shafts = lightShafts(map, mats);
   const fans = kit === 'iron' ? coolingFans(map, mats.solid) : null;
   if (fans) group.add(fans.mesh);
   const { meshes, triangles } = buildScenery(map, kit, mats);
-  group.add(...meshes, ...objects.meshes, air.points);
+  group.add(...meshes, ...objects.meshes, air.points, shafts.mesh);
   const lamps = map.braziers.map((b) => ({ ...b, y: 1.15 }));
   return {
     group,
@@ -50,12 +58,13 @@ export function buildFrontierWorld(
       objects.update(dt, elapsed, seams, chests);
     },
     getBrazierPositions: () => lamps,
-    getDrawCallCount: () => meshes.length + 1 + (fans ? 1 : 0) + objects.drawCalls,
-    getTriangleCount: () => triangles + objects.triangles + (fans?.triangles ?? 0),
+    getDrawCallCount: () => meshes.length + 2 + (fans ? 1 : 0) + objects.drawCalls,
+    getTriangleCount: () => triangles + shafts.triangles + objects.triangles + (fans?.triangles ?? 0),
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose();
       fans?.dispose();
       air.dispose();
+      shafts.dispose();
       mats.dispose();
       objects.dispose();
     },
@@ -96,7 +105,10 @@ function buildScenery(map: CompiledVisualManifest, kit: Kit, mats: ReturnType<ty
       z = (minZ + maxZ) / 2;
     const width = maxX - minX,
       depth = maxZ - minZ;
-    const floor = shade(rgb(p.floor), r.tag === 'bridge' ? (snow ? 0.98 : 0.66) : r.tag === 'court' ? 1.1 : 1);
+    const floor = shade(
+      rgb(p.floor),
+      r.tag === 'bridge' ? (snow ? 0.98 : 0.66) : r.tag === 'court' ? 1.1 : 1
+    );
     ground.floorQuad(minX, minZ, maxX, maxZ, 0, floor);
     const stripe = (cx: number, cz: number, w: number, d: number, color: RGB, y = 0.012) =>
       stone.floorQuad(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, y, color);
@@ -147,15 +159,21 @@ function buildScenery(map: CompiledVisualManifest, kit: Kit, mats: ReturnType<ty
       for (const sign of [-1, 1]) {
         const long = width > depth;
         const offset = sign * (Math.min(width, depth) / 2 - 1);
-        stripe(x + (long ? 0 : offset), z + (long ? offset : 0), long ? width : 0.25, long ? 0.25 : depth, trim);
+        stripe(
+          x + (long ? 0 : offset),
+          z + (long ? offset : 0),
+          long ? width : 0.25,
+          long ? 0.25 : depth,
+          trim
+        );
       }
     }
     if (!snow && !iron && r.tag === 'court' && map.seams.some((s) => s.roomId === r.id)) {
       // A painted loading ring and a distinct glyph at each market.
       const east = x > 0;
       const dye = east ? accent : trim;
-      stone.prism(x, 0, z, 6.1, 6.1, 0.011, 24, dye);
-      stone.prism(x, 0, z, 5.6, 5.6, 0.015, 24, floor);
+      // Paint only the outline so tile joints and drifting light cross the courtyard.
+      rim(stone, x, 0, z, 6.1, 0.5, 0.011, dye, 32);
       const mark = (u: number, v: number, w: number, d: number, yaw = 0) =>
         stone.box(x + u, 0.02, z + v, w, 0.01, d, dye, dye, { yaw });
       if (east) {
@@ -243,10 +261,14 @@ function buildScenery(map: CompiledVisualManifest, kit: Kit, mats: ReturnType<ty
         stone.box(x, 0, z, 0.35, h + 0.3, thickness + 0.13, metal, trim, { yaw });
         stone.box(x, h - 0.5, z, step, 0.11, thickness + 0.04, accent, trim, { yaw });
       } else if (snow) {
-        stone.box(x, h + 0.25, z, step, 0.08 + rng() * 0.27, thickness + 0.12, cap, cap, { yaw, taper: 0.68 });
+        stone.box(x, h + 0.25, z, step, 0.08 + rng() * 0.27, thickness + 0.12, cap, cap, {
+          yaw,
+          taper: 0.68,
+        });
       } else {
         stone.box(x, h - 0.46, z, step, 0.18, thickness + 0.04, trim, cap, { yaw });
-        if (i % 2 === 0) stone.box(x, h + 0.25, z, step * 0.46, 0.48, thickness, wall, cap, { yaw, taper: 0.8 });
+        if (i % 2 === 0)
+          stone.box(x, h + 0.25, z, step * 0.46, 0.48, thickness, wall, cap, { yaw, taper: 0.8 });
       }
     }
   }

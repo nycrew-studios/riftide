@@ -1,4 +1,7 @@
 import type { CompiledVisualManifest } from '../mapTypes';
+import { addBelfry } from './hollowBelfry';
+import { addRowboat } from './hollowBoat';
+import { addIslet } from './hollowIslet';
 import type { GeoBuilder } from './hollowGeo';
 import type { HollowGrid } from './hollowGrid';
 import { HOLLOW, pick, rand, rgb, shade, type RGB, type Rng } from './hollowPalette';
@@ -11,16 +14,15 @@ const C = {
   stoneTop: rgb(HOLLOW.wallTop),
   stoneDark: rgb(HOLLOW.wallDark),
   cliff: rgb(HOLLOW.cliff),
-  cliffDeep: rgb(HOLLOW.cliffDeep),
   moss: rgb(HOLLOW.moss),
-  mossBright: rgb(HOLLOW.mossBright),
   lily: rgb(HOLLOW.lily),
+  vein: rgb(HOLLOW.mossBright),
+  cream: rgb(HOLLOW.cloth),
   pink: rgb(HOLLOW.foliagePink),
   green: rgb(HOLLOW.foliageGreen),
   deep: rgb(HOLLOW.foliageDeep),
   grass: rgb(HOLLOW.grass),
   wood: rgb(HOLLOW.wood),
-  woodLight: rgb(HOLLOW.woodLight),
   woodDark: rgb(HOLLOW.woodDark),
   bronze: rgb(HOLLOW.bronze),
   iron: rgb(HOLLOW.iron),
@@ -43,12 +45,28 @@ function openWater(grid: HollowGrid, x: number, z: number, r: number): boolean {
   return true;
 }
 
-function disc(geo: GeoBuilder, x: number, y: number, z: number, r: number, segs: number, col: RGB, yaw: number, gap = 0): void {
-  // `gap` leaves out wedges, for the notch in a lily pad.
-  for (let i = gap; i < segs; i++) {
-    const a0 = yaw + (i / segs) * Math.PI * 2;
-    const a1 = yaw + ((i + 1) / segs) * Math.PI * 2;
-    geo.tri(x, y, z, x + Math.cos(a0) * r, y, z + Math.sin(a0) * r, x + Math.cos(a1) * r, y, z + Math.sin(a1) * r, col, x, y - 1, z);
+/** A cupped, notched leaf. Stagger the rim height so nearby leaves can overlap. */
+function addLily(geo: GeoBuilder, x: number, y: number, z: number, r: number, col: RGB, yaw: number): void {
+  const base = y + r * 0.09;
+  const rim = (i: number): [number, number, number] => {
+    const a = yaw + i * Math.PI * 0.23;
+    return [x + r * Math.cos(a), base + r * (0.12 + 0.055 * Math.sin(a * 2)), z + r * Math.sin(a)];
+  };
+  for (let i = 0; i < 8; i++) {
+    const tint = i === 3 ? C.vein : shade(col, 0.9 + 0.32 * Math.sin(i + yaw));
+    geo.tri(x, base, z, ...rim(i), ...rim(i + 1), tint, x, y - 1, z);
+  }
+}
+
+/** Fold each petal along a pale central ridge around the pink bud. */
+function addLotus(geo: GeoBuilder, x: number, y: number, z: number, yaw: number): void {
+  for (let i = 0; i < 6; i++) {
+    const a = yaw + i * Math.PI / 3, dx = Math.cos(a), dz = Math.sin(a);
+    const tip = (i % 2) ? 0.22 : 0.29;
+    for (const k of [-1, 1]) {
+      geo.tri(x, y + 0.1, z, x + dx * 0.16 + dz * k * 0.103, y + 0.065, z + dz * 0.16 - dx * k * 0.103,
+        x + dx * tip, y + 0.2, z + dz * tip, k < 0 ? C.pink : C.cream, x, y - 1, z);
+    }
   }
 }
 
@@ -84,13 +102,9 @@ function buildIslets(
     const top = rand(rng, -1.1, 0.15);
     const yaw = rng() * 0.5;
     const mossy = rng() < 0.6;
-    out.solid.box(x, -4.6, z, size * 2, top + 4.6, size * 1.7, shade(C.cliff, 1.0 + rng() * 0.15), mossy ? shade(C.moss, 0.9 + rng() * 0.2) : shade(C.stoneTop, 0.9), { yaw });
-    shore.stampDisc(x, z, size * 0.92);
-    // A lower step on one side.
-    const sa = rng() * Math.PI * 2;
-    const sx = x + Math.cos(sa) * size * 0.9, sz = z + Math.sin(sa) * size * 0.8;
-    out.solid.box(sx, -4.6, sz, size * 1.1, top - 0.5 + 4.6, size, shade(C.cliffDeep, 1.1), shade(C.cliff, 1.2), { yaw: yaw + 0.3 });
-    shore.stampDisc(sx, sz, size * 0.5);
+    const side = shade(C.cliff, 1.0 + rng() * 0.15);
+    const cap = mossy ? shade(C.moss, 0.9 + rng() * 0.2) : shade(C.stoneTop, 0.9);
+    addIslet(out, shore, x, top, z, size, yaw, side, cap, mossy, rng() * Math.PI * 2);
 
     const roll = rng();
     if (roll < 0.42) {
@@ -147,9 +161,13 @@ function buildWaterPlants(
     for (let i = 0; i < n; i++) {
       const px = x + (rng() - 0.5) * 3.4, pz = z + (rng() - 0.5) * 3.4;
       if (!openWater(grid, px, pz, 2.8)) continue;
-      const r = 0.2 + rng() * 0.26;
-      disc(out.foliage, px, y, pz, r, 7, shade(C.lily, 0.88 + rng() * 0.26), rng() * 6.28, 1);
-      if (rng() < 0.16) out.foliage.blob(px, y + 0.09, pz, 0.11, 0.09, 0.11, C.pink, rng, 0.15);
+      const r = 0.24 + rng() * 0.29;
+      const col = shade(C.lily, 0.94 + rng() * 0.3), yaw = rng() * 6.28;
+      addLily(out.foliage, px, y, pz, r, col, yaw);
+      if (rng() < 0.16) {
+        out.foliage.blob(px, y + 0.15, pz, 0.11, 0.105, 0.11, C.pink, rng, 0.15);
+        addLotus(out.foliage, px, y, pz, yaw);
+      }
     }
   }
 
@@ -166,38 +184,39 @@ function buildWaterPlants(
       const tone = shade(rng() < 0.5 ? C.grass : C.green, 0.85 + rng() * 0.25);
       const lean = (rng() - 0.5) * 0.3;
       out.foliage.tri(rx - 0.05, WATER_Y, rz, rx + 0.05, WATER_Y, rz, rx + lean, WATER_Y + h, rz + lean * 0.5, tone, rx, WATER_Y, rz + 1);
+      for (const side of [-1, 1]) {
+        const dx = side * (0.21 + (i % 3) * 0.09);
+        out.foliage.tri(rx, WATER_Y, rz, rx + dx * 0.55, WATER_Y + h * 0.27, rz + 0.06,
+          rx + dx, WATER_Y + h * 0.62, rz + lean, shade(tone, side < 0 ? 0.69 : 1.15), rx, WATER_Y, rz + 1);
+      }
       if (rng() < 0.3) out.solid.box(rx + lean, WATER_Y + h - 0.1, rz + lean * 0.5, 0.08, 0.26, 0.08, C.woodDark, C.woodDark);
     }
   }
 }
 
-/** An open boat: dark boards inside, a pale gunwale round them, two thwarts. `yaw` turns its length off the Z axis. */
-function addRowboat(out: PropBuilders, x: number, z: number, yaw: number): void {
-  const cs = Math.cos(yaw), sn = Math.sin(yaw);
-  // (across, along) in the boat's own frame to world.
-  const at = (across: number, along: number): [number, number] => [x + across * cs + along * sn, z - across * sn + along * cs];
-  const y = WATER_Y - 0.08;
-  out.solid.box(x, y, z, 1.1, 0.14, 3.0, C.woodDark, shade(C.woodDark, 0.75), { yaw });
+/** Fold the cloth and its stitched diamond over the same central ridge. */
+function addBanner(geo: GeoBuilder, cx: number, top: number, cz: number, cloth: RGB): void {
+  const point = (u: number, v: number, lift = 0): [number, number, number] =>
+    [cx + u, top - v, cz + 0.25 - Math.abs(u) * 0.18 + v * 0.08 + lift];
+  const linen = rgb(HOLLOW.cloth);
   for (const side of [-1, 1]) {
-    const [bx, bz] = at(side * 0.6, 0);
-    out.solid.box(bx, y, bz, 0.12, 0.56, 3.1, C.wood, C.woodLight, { yaw, leanX: side * 0.1 });
+    const x = side * 0.56;
+    const light = side === 1 ? 0.78 : 1;
+    const panel = (a: number, b: number, c: number, d: number, tint: RGB) =>
+      geo.quad(point(0, a), point(x, b), point(x, c), point(0, d), shade(tint, light), cx, top, cz - 1);
+    panel(0, 0, 0.16, 0.16, C.iron);
+    panel(0.16, 0.16, 2.13, 1.64, cloth);
+    panel(1.64, 2.13, 2.21, 1.72, linen);
+    panel(1.72, 2.21, 2.4, 1.91, C.iron);
+    geo.tri(...point(0, 0.37, 0.018), ...point(side * 0.37, 0.99, 0.018), ...point(0, 1.61, 0.018),
+      C.iron, cx, top, cz - 1);
+    geo.tri(...point(0, 0.62, 0.036), ...point(side * 0.2, 0.99, 0.036), ...point(0, 1.36, 0.036),
+      shade(linen, light), cx, top, cz - 1);
   }
-  // Bow and stern: the boards close in to a blunt point.
-  for (const end of [-1, 1]) {
-    const [ex, ez] = at(0, end * 1.62);
-    out.solid.box(ex, y, ez, 1.24, 0.56, 0.3, C.wood, C.woodLight, { yaw, taper: 0.6, leanZ: end * 0.16 });
-  }
-  for (const along of [-0.6, 0.55]) {
-    const [tx, tz] = at(0, along);
-    out.solid.box(tx, y + 0.32, tz, 1.16, 0.06, 0.26, C.woodLight, C.woodLight, { yaw });
-  }
-  // An oar shipped across the thwarts.
-  const [ox, oz] = at(0.2, 0);
-  out.solid.box(ox, y + 0.4, oz, 0.07, 0.05, 2.5, C.woodLight, C.woodLight, { yaw: yaw + 0.12 });
 }
 
 /** A rowboat moored off each landing, and the squad's colours flying over it. */
-function buildLandings(manifest: CompiledVisualManifest, grid: HollowGrid, out: PropBuilders, rng: Rng, placed: Placed[]): void {
+function buildLandings(manifest: CompiledVisualManifest, grid: HollowGrid, shore: DistanceMask, out: PropBuilders, rng: Rng, placed: Placed[]): void {
   for (const squad of manifest.squadLandings ?? []) {
     const room = manifest.rooms.find((r) => r.id === squad.roomId);
     if (!room) continue;
@@ -210,14 +229,9 @@ function buildLandings(manifest: CompiledVisualManifest, grid: HollowGrid, out: 
     for (const [cx, cz] of corners.slice(0, 2)) {
       const h = 6.2;
       out.solid.box(cx, 0, cz, 0.18, h, 0.18, C.woodDark, C.woodDark);
-      out.solid.box(cx, h - 0.5, cz, 1.3, 0.1, 0.1, C.woodDark, C.woodDark);
+      out.solid.box(cx, h - 0.5, cz + 0.14, 1.46, 0.1, 0.3, C.woodDark, C.bronze);
       out.solid.prism(cx, h, cz, 0.14, 0, 0.3, 4, C.bronze, C.bronze);
-      // The cloth hangs from the yard, cut to a swallowtail.
-      const x0 = cx - 0.55, x1 = cx + 0.55, top = h - 0.5, foot = h - 2.9;
-      const zc = cz + 0.07;
-      out.foliage.quad([x0, top, zc], [x1, top, zc], [x1, foot + 0.4, zc], [x0, foot + 0.4, zc], cloth, cx, top, zc - 1);
-      out.foliage.tri(x0, foot + 0.4, zc, cx, foot + 0.4, zc, x0, foot, zc, shade(cloth, 0.9), cx, top, zc - 1);
-      out.foliage.tri(x1, foot + 0.4, zc, cx, foot + 0.4, zc, x1, foot, zc, shade(cloth, 0.9), cx, top, zc - 1);
+      addBanner(out.foliage, cx, h - 0.5, cz, cloth);
     }
 
     // The boat: off whichever side has open water.
@@ -229,7 +243,11 @@ function buildLandings(manifest: CompiledVisualManifest, grid: HollowGrid, out: 
       if (!openWater(grid, bx, bz, 3.4) || crowded(placed, bx, bz, 2.4)) continue;
       const jx = bx + (rng() - 0.5) * 3, jz = bz + (rng() - 0.5) * 0.6;
       placed.push({ x: jx, z: jz, r: 2.2 });
-      addRowboat(out, jx, jz, yaw + (rng() - 0.5) * 0.5);
+      const angle = yaw + (rng() - 0.5) * 0.5;
+      addRowboat(out, jx, jz, angle);
+      for (const d of [-1.2, -0.6, 0, 0.6, 1.2]) {
+        shore.stampDisc(jx + d * Math.sin(angle), jz + d * Math.cos(angle), 0.57 - 0.12 * Math.abs(d));
+      }
       // Mooring post.
       out.solid.prism(jx + 1.5, -4.4, jz + 1.6, 0.13, 0.11, 4.4 + WATER_Y + 1.0, 6, C.woodDark, C.wood);
       break;
@@ -248,19 +266,7 @@ function buildBellTower(manifest: CompiledVisualManifest, grid: HollowGrid, shor
   placed.push({ x, z, r: 5 });
   const w = 4.6;
   shore.stampRect(x - w / 2 - 0.4, z - w / 2 - 0.4, x + w / 2 + 0.4, z + w / 2 + 0.4);
-  out.solid.box(x, -4.6, z, w + 0.8, 4.6 - 0.9, w + 0.8, C.cliff, C.moss);
-  out.solid.box(x, -0.9, z, w, 6.1, w, C.stone, C.stoneTop, { taper: 0.94 });
-  out.solid.box(x, 5.2, z, w + 0.2, 0.3, w + 0.2, C.stoneTop, C.stoneTop);
-  // Belfry: four piers, the bell between them.
-  const pier = w * 0.47 - 0.45;
-  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    out.solid.box(x + dx * pier, 5.5, z + dz * pier, 0.8, 1.9, 0.8, C.stone, C.stoneTop);
-  }
-  out.solid.prism(x, 6.0, z, 0.85, 0.42, 0.9, 8, C.bronze, shade(C.bronze, 0.8));
-  out.solid.box(x, 6.9, z, 0.12, 0.5, 0.12, C.iron, C.iron);
-  out.solid.box(x, 7.4, z, w + 0.3, 0.26, w + 0.3, C.stoneTop, C.stoneTop);
-  out.solid.prism(x, 7.66, z, (w + 0.7) * 0.72, 0, 2.5, 4, shade(C.stoneDark, 0.82), C.stoneDark, Math.PI / 4);
-  out.solid.box(x, 10.1, z, 0.1, 0.8, 0.1, C.iron, C.iron);
+  addBelfry(out, x, z);
 }
 
 /** Everything beyond the walls. None of it can be reached, so none of it needs a collider. */
@@ -269,7 +275,7 @@ export function buildScenery(
 ): void {
   const placed: Placed[] = [];
   buildBellTower(manifest, grid, shore, out, placed);
-  buildLandings(manifest, grid, out, rng, placed);
+  buildLandings(manifest, grid, shore, out, rng, placed);
   buildIslets(manifest, grid, shore, out, rng, placed);
   buildRocks(manifest, grid, shore, out, rng, placed);
   buildWaterPlants(manifest, grid, out, rng, placed);

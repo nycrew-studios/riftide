@@ -262,6 +262,47 @@ describe('DeployVeil DOM', () => {
     expect(veil.brief.element.dataset.state).toBe('open');
   });
 
+  it('keeps the map preview in front of the scrim and replaces stale art without delaying deployment', () => {
+    const { veil, state } = makeVeil({ touch: true });
+    const first = './ui/maps/sunken_vault.webp', next = './ui/maps/citadel_grounds_2.webp';
+    const scene = veil.element.querySelector('.hud-veil__scrim + .hud-veil__inner .hud-veil__scene')!;
+    const preview = () => scene.querySelector<HTMLImageElement>('.hud-veil__view')!;
+    const backdrop = veil.element.querySelector<HTMLImageElement>('.hud-veil__art')!;
+    veil.raidStarting();
+    veil.update(state({ mapArt: first }));
+    const stale = preview();
+    expect(stale.getAttribute('src')).toBe(first);
+    veil.update(state({ mapName: 'Drowned Parish', mapArt: next }));
+    stale.dispatchEvent(new Event('load'));
+    expect(backdrop.hasAttribute('src')).toBe(false);
+    const current = preview();
+    expect(current.getAttribute('src')).toBe(next);
+    current.dispatchEvent(new Event('load'));
+    expect(current.hidden).toBe(false);
+    expect(backdrop.getAttribute('src')).toBe(next);
+    veil.update(state({ mapArt: next }));
+    expect(preview()).toBe(current);
+    veil.update(state({ mapArt: undefined }));
+    expect(preview()).toBeNull();
+    expect(backdrop.hasAttribute('src')).toBe(false);
+    expect(veil.drop()).toBe(true);
+  });
+
+  it('keeps the online banner available on an image error and never shows the veil on rejoin', () => {
+    const { veil, state } = makeVeil();
+    const pending = state({ phase: 'pick', lobbyStatus: 'in_raid', mapArt: './ui/maps/rupture_valley.webp' });
+    veil.update(pending);
+    veil.element.querySelector('.hud-veil__view')!.dispatchEvent(new Event('error'));
+    expect(veil.element.querySelector<HTMLElement>('.hud-veil__panorama')?.hidden).toBe(true);
+    expect(veil.element.hidden).toBe(false);
+    expect(veil.drop()).toBe(false);
+    veil.update({ ...pending, rejoining: true });
+    expect(veil.element.hidden).toBe(true);
+    veil.update({ ...pending, phase: 'playing', rejoining: true });
+    expect(veil.element.hidden).toBe(true);
+    expect(veil.brief.element.hidden).toBe(true);
+  });
+
   it('Space is Drop now, and no key reaches the game while the veil is up', () => {
     const { veil, dive, input } = makeVeil();
     dive();

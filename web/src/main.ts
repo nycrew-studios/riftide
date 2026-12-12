@@ -1,3 +1,4 @@
+import { frontierKind } from './world/frontierTerrain';
 import * as THREE from 'three';
 import './style.css';
 import './ui/meta/hub.css';
@@ -149,6 +150,7 @@ interface RiftideDebugApi {
   setHeroSkin?(skinId: string): boolean;
   triggerSettlement?(outcome: 'extracted' | 'fallen'): RaidSettlementReport | null;
   getTelemetry(): {
+    lighting?: { sky: string; fill: number; sun: number; sight: number; torch: boolean };
     drawCalls: number;
     triangles: number;
     tick: number;
@@ -180,7 +182,13 @@ declare global {
   }
 }
 
-async function bootstrap(): Promise<void> {
+async function loadRequired(path: string): Promise<Response> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Failed to load ${path} (${response.status})`);
+  return response;
+}
+
+export async function bootstrap(setStage: (text: string) => void): Promise<void> {
   const uiRoot = document.getElementById('ui-root')!;
   const floatLayer = document.getElementById('float-layer')!;
   preloadUiArt();
@@ -262,13 +270,15 @@ async function bootstrap(): Promise<void> {
   }
 
   // 2. Load compiled map assets, poses bundle & combat_core.wasm
+  setStage('Loading the raid');
   const [posesBundleText, arenaJsonText, initialManifest, sim] = await Promise.all([
-    fetch('./poses-bundle.json').then((r) => r.text()),
-    fetch(`./maps/${initialMapId}.arena.json`).then((r) => r.text()),
-    fetch(`./maps/${initialMapId}.visual.json`).then((r) => r.json() as Promise<CompiledVisualManifest>),
+    loadRequired('./poses-bundle.json').then((r) => r.text()),
+    loadRequired(`./maps/${initialMapId}.arena.json`).then((r) => r.text()),
+    loadRequired(`./maps/${initialMapId}.visual.json`).then((r) => r.json() as Promise<CompiledVisualManifest>),
     createWasmSimBridge({ wasmUrl: './wasm/combat_core.js' }),
   ]);
 
+  setStage('Building the world');
   sim.init(posesBundleText);
   const downedTuning = parseDownedTuning(posesBundleText);
   sim.loadLevel(arenaJsonText);
@@ -1240,7 +1250,7 @@ async function bootstrap(): Promise<void> {
     scene.environmentIntensity = air.skyLight;
   };
   // A map with its own world kit starts in that kit's light; the rest keep the bootstrap lighting above.
-  if (mapWorld.visualManifest.visualKit) {
+  if (mapWorld.visualManifest.visualKit || (theme.id === 'chiaroscuro' && frontierKind(mapWorld.visualManifest.name))) {
     applyMapAtmosphere(mapWorld.visualManifest);
   } else {
     airManifest = mapWorld.visualManifest;
@@ -2553,6 +2563,7 @@ async function bootstrap(): Promise<void> {
   });
 
   // Preload optimized CC0 rigged KayKit GLB characters so the first rendered frame shows real models
+  setStage('Preparing raiders and equipment');
   await actorView.preloadCharacters().catch(() => {});
 
   // Expose QA & Telemetry API for Playwright gates
@@ -2744,6 +2755,9 @@ async function bootstrap(): Promise<void> {
           )
         : cachedBodies;
       return {
+        lighting: feelTrace.on ? {
+          sky: hemi.color.getHexString(), fill: hemi.intensity, sun: sun.intensity, sight: air.sightRadius, torch: air.torchFog,
+        } : undefined,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         tick: sim.getTick(),
@@ -2771,6 +2785,7 @@ async function bootstrap(): Promise<void> {
   // Start fixed 60 Hz animation loop
   let lastTime = performance.now();
   let accumulator = 0;
+  let deploymentHeld = false;
 
   const neutralFrameInput = (): FrameInput => ({ moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 });
 
@@ -2779,12 +2794,16 @@ async function bootstrap(): Promise<void> {
   // the raid session on the same 60 Hz clock rather than once per display frame (C6). Returns true if a tick stepped.
   const advanceFixed = (dt: number, maxSteps: number): boolean => {
     // SPEC-0014: a local raid waits out the deploy veil (the hero is not attackable while the count runs).
-    if (phase === 'playing' && !onlineMode && hud.isDeployHeld()) {
+    const wasHeld = deploymentHeld;
+    deploymentHeld = phase === 'playing' && !onlineMode && hud.isDeployHeld();
+    if (deploymentHeld) {
       accumulator = 0;
       return false;
     }
     if (phase === 'playing' && (!paused || onlineMode) && !manualStepMode) {
-      accumulator += dt;
+      // SPEC-0014 AC-2. Start on the first playable frame even at 240 Hz.
+      // Keep the clock at zero during the hold. Never carry its time into the raid.
+      accumulator += wasHeld && !onlineMode ? Math.max(dt, FIXED_DT) : dt;
       let steps = 0;
       while (accumulator >= FIXED_DT && steps < maxSteps) {
         stepOneTick(paused ? neutralFrameInput() : undefined);
@@ -2865,8 +2884,3 @@ async function bootstrap(): Promise<void> {
   renderFrame(FIXED_DT);
   requestAnimationFrame(loop);
 }
-
-bootstrap().catch((err) => {
-  console.error('Riftide failed to initialize:', err);
-  document.body.innerHTML = `<div style="padding:32px;color:#ff8a8a;font-family:monospace"><h2>Riftide Initialization Error</h2><pre>${String(err)}</pre></div>`;
-});

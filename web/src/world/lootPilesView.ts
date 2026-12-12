@@ -1,3 +1,5 @@
+import { lootPaint } from './lootPaint';
+import { lootSatchel } from './lootArt';
 import * as THREE from 'three';
 import type { BodyContainerInfo, FloorPileInfo } from '../sim/types';
 
@@ -41,14 +43,15 @@ export class LootWorldMarkers {
     this.group.name = 'LootWorldMarkers';
 
     // Low-poly leather loot satchel for floor piles
-    const pileGeo = new THREE.DodecahedronGeometry(0.24, 0);
-    pileGeo.scale(1.15, 0.72, 0.95);
+    const pileGeo = lootSatchel();
     const pileMat = new THREE.MeshStandardMaterial({
-      color: '#c98a3b',
-      emissive: '#7a4b14',
-      emissiveIntensity: 0.45,
-      roughness: 0.65,
-      metalness: 0.2,
+      vertexColors: true,
+      map: lootPaint(),
+      flatShading: true,
+      emissive: '#632b0b',
+      emissiveIntensity: 0.22,
+      roughness: 0.84,
+      metalness: 0.06,
     });
     this.pileMesh = new THREE.InstancedMesh(pileGeo, pileMat, MAX_PILES);
     this.pileMesh.count = 0;
@@ -111,7 +114,7 @@ export class LootWorldMarkers {
     let pCount = 0;
     for (const p of piles) {
       if (pCount >= MAX_PILES || p.slots.length === 0) continue;
-      this.dummy.position.set(p.x, 0.18, p.z);
+      this.dummy.position.set(p.x, 0, p.z);
       this.dummy.rotation.set(0, p.index * 1.1, 0);
       this.dummy.scale.set(1, 1, 1);
       this.dummy.updateMatrix();

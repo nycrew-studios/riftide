@@ -19,6 +19,7 @@ export const PURE_TESTS = {
   drinkFeedback: 'tests/drinkFeedback.spec.ts', // SPEC-0002: the drink's HUD and presentation helpers
   fullMap: 'tests/full_map.spec.ts',
   hollow: 'tests/hollow.spec.ts',
+  dungeonFloor: 'tests/dungeonFloor.spec.ts',
   mobaControls: 'tests/mobaControls.spec.ts',
   onlineClientSession: 'tests/online_client_session.spec.ts',
   playtestFixes: 'tests/playtest_fixes.spec.ts',
@@ -60,7 +61,7 @@ export const SPEC_0015_PURE = [PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TEST
 /** Pure suites that every `web-visual-ui` change runs (the Riftcut UI port adds its suites here, SPEC-0011..0018). */
 export const WEB_UI_PURE_TESTS: readonly string[] = [
   PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot, PURE_TESTS.kitBar, PURE_TESTS.deployVeil,
-  PURE_TESTS.actionBar, PURE_TESTS.refusalReasons, PURE_TESTS.lootPanels,
+  PURE_TESTS.dungeonFloor, PURE_TESTS.actionBar, PURE_TESTS.refusalReasons, PURE_TESTS.lootPanels,
   ...SPEC_0015_PURE,
   PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel,
   PURE_TESTS.merchantsModel, PURE_TESTS.marketModel, PURE_TESTS.contractsModel, PURE_TESTS.hubLedgerTabs,

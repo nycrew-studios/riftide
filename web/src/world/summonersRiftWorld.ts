@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { SEAM_STATE, type SeamInfo } from '../sim/types';
+import { buildTears } from './tearArt';
+import type { SeamInfo } from '../sim/types';
 import {
   sampleGroundHeight,
   type CompiledVisualManifest,
   type MapStructureInstance,
 } from './mapTypes';
 import type { ChestVisualState, DungeonBuildResult } from './dungeonBuilder';
-import { PALETTE } from './palette';
+import { geometryTriangles } from './mergeGeometry';
 
 export interface SummonersRiftWorldResult extends DungeonBuildResult {
   readonly ready: Promise<void>;
@@ -283,50 +284,15 @@ export function buildSummonersRiftWorld(manifest: CompiledVisualManifest): Summo
   // ---------------------------------------------------------------------------
   // 3. Terrain-snapped Extraction Rift Tears (3 InstancedMeshes)
   // ---------------------------------------------------------------------------
-  const seamCount = manifest.seams.length;
-  let seamCrystalMesh: THREE.InstancedMesh | null = null;
-  let seamRingMesh: THREE.InstancedMesh | null = null;
-  let seamBeamMesh: THREE.InstancedMesh | null = null;
-
-  if (seamCount > 0) {
-    const crystalGeo = trackGeo(new THREE.OctahedronGeometry(0.55, 0));
-    crystalGeo.scale(0.68, 1.55, 0.68);
-    const crystalMat = trackMat(
-      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92 })
-    );
-    seamCrystalMesh = new THREE.InstancedMesh(crystalGeo, crystalMat, seamCount);
-
-    const ringGeo = trackGeo(new THREE.RingGeometry(1.18, 1.55, 24));
-    ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: '#ffffff',
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-      })
-    );
-    seamRingMesh = new THREE.InstancedMesh(ringGeo, ringMat, seamCount);
-
-    const beamGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.85, 3.6, 12, 1, true));
-    beamGeo.translate(0, 1.8, 0);
-    const beamMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: '#ffffff',
-        transparent: true,
-        opacity: 0.22,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    seamBeamMesh = new THREE.InstancedMesh(beamGeo, beamMat, seamCount);
-
-    group.add(seamCrystalMesh, seamRingMesh, seamBeamMesh);
+  const tears = buildTears(manifest.seams, undefined, (x, z) => sampleGroundHeight(manifest, x, z));
+  if (tears) {
+    for (const mesh of tears.meshes) {
+      group.add(mesh);
+      drawCalls++;
+      totalTriangles += geometryTriangles(mesh.geometry) * mesh.count;
+    }
   }
 
-  // ---------------------------------------------------------------------------
   // 4. Subtle Summoner's Rift Sunlight Motes (1 Points draw call)
   // ---------------------------------------------------------------------------
   const MOTE_COUNT = 80;
@@ -395,93 +361,7 @@ export function buildSummonersRiftWorld(manifest: CompiledVisualManifest): Summo
       if (dirty) chestLidMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 2. Animate extraction tears snapped to terrain height
-    if (seamCrystalMesh && seamRingMesh && seamBeamMesh) {
-      for (let i = 0; i < seamCount; i++) {
-        const s = manifest.seams[i];
-        const gy = sampleGroundHeight(manifest, s.x, s.z);
-        const live = seams?.find((item) => item.index === i);
-        const state = live ? live.state : SEAM_STATE.DORMANT;
-        const progress = live ? live.channelProgress : 0;
-        const radiusScale = (live?.extractRadiusM ?? 1.55) / 1.55;
-
-        let spinSpeed = 0.85;
-        let bobY = gy + 1.25 + Math.sin(elapsed * 2.2 + i * 1.5) * 0.14;
-        let crystalScale = 0.92;
-        let ringScale = (0.96 + Math.sin(elapsed * 2.0 + i) * 0.04) * radiusScale;
-        let beamScaleXZ = 0.52;
-        let beamScaleY = 0.45;
-        let mainHex: string = PALETTE.tearEmerald;
-        let beamHex: string = PALETTE.tearCyan;
-
-        if (state === SEAM_STATE.CHARGING) {
-          const chTotal = live?.chargeTicksTotal ?? 0;
-          const chProg = chTotal > 0 ? Math.max(0, Math.min(1, 1 - (live?.chargeTicksLeft ?? 0) / chTotal)) : 0.5;
-          spinSpeed = 2.4 + chProg * 3.0;
-          bobY = gy + 1.48 + chProg * 0.35 + Math.sin(elapsed * 7.5 + i) * 0.12;
-          crystalScale = 1.12 + chProg * 0.25;
-          ringScale = (0.92 + Math.sin(elapsed * 7.5) * 0.08) * radiusScale;
-          beamScaleXZ = 0.95 + chProg * 0.55;
-          beamScaleY = 1.65 + chProg * 1.15 + Math.sin(elapsed * 7.0) * 0.2;
-          mainHex = '#ff9f43';
-          beamHex = '#ff6b4a';
-        } else if (state === SEAM_STATE.CHANNELING) {
-          spinSpeed = 2.6 + progress * 3.5;
-          bobY = gy + 1.38 + progress * 0.45 + Math.sin(elapsed * 9.0) * 0.08;
-          crystalScale = 1.05 + progress * 0.25;
-          ringScale = (0.94 + Math.sin(elapsed * 10.0) * 0.08) * radiusScale;
-          beamScaleXZ = 0.85 + progress * 0.55;
-          beamScaleY = 1.6 + progress * 1.0;
-          mainHex = '#fff1a8';
-          beamHex = '#ffe082';
-        } else if (state === SEAM_STATE.OPEN) {
-          spinSpeed = 4.2;
-          bobY = gy + 1.65 + Math.sin(elapsed * 4.5 + i) * 0.16;
-          crystalScale = 1.28;
-          ringScale = (1.0 + Math.sin(elapsed * 5.0) * 0.05) * radiusScale;
-          beamScaleXZ = 1.25;
-          beamScaleY = 1.35;
-          mainHex = PALETTE.tearCyan;
-          beamHex = PALETTE.tearEmerald;
-        } else if (state === SEAM_STATE.SHUT) {
-          spinSpeed = 0.15;
-          bobY = gy + 0.72;
-          crystalScale = 0.58;
-          ringScale = 0.72 * radiusScale;
-          beamScaleXZ = 0.001;
-          beamScaleY = 0.001;
-          mainHex = PALETTE.tearShut;
-          beamHex = PALETTE.tearShut;
-        }
-
-        dummy.position.set(s.x, bobY, s.z);
-        dummy.rotation.set(0, elapsed * spinSpeed + i * 2.1, 0);
-        dummy.scale.set(crystalScale, crystalScale, crystalScale);
-        dummy.updateMatrix();
-        seamCrystalMesh.setMatrixAt(i, dummy.matrix);
-        seamCrystalMesh.setColorAt(i, color.set(mainHex));
-
-        dummy.position.set(s.x, gy + 0.06, s.z);
-        dummy.rotation.set(0, elapsed * 0.35 * (i % 2 === 0 ? 1 : -1), 0);
-        dummy.scale.set(ringScale, ringScale, ringScale);
-        dummy.updateMatrix();
-        seamRingMesh.setMatrixAt(i, dummy.matrix);
-        seamRingMesh.setColorAt(i, color.set(mainHex));
-
-        dummy.position.set(s.x, gy + 0.06, s.z);
-        dummy.rotation.set(0, -elapsed * 1.1, 0);
-        dummy.scale.set(beamScaleXZ, beamScaleY, beamScaleXZ);
-        dummy.updateMatrix();
-        seamBeamMesh.setMatrixAt(i, dummy.matrix);
-        seamBeamMesh.setColorAt(i, color.set(beamHex));
-      }
-      seamCrystalMesh.instanceMatrix.needsUpdate = true;
-      seamRingMesh.instanceMatrix.needsUpdate = true;
-      seamBeamMesh.instanceMatrix.needsUpdate = true;
-      if (seamCrystalMesh.instanceColor) seamCrystalMesh.instanceColor.needsUpdate = true;
-      if (seamRingMesh.instanceColor) seamRingMesh.instanceColor.needsUpdate = true;
-      if (seamBeamMesh.instanceColor) seamBeamMesh.instanceColor.needsUpdate = true;
-    }
+    tears?.update(elapsed, seams);
 
     // 3. Drift subtle sunlight motes around the hero
     const hx = heroPos?.x ?? manifest.playerStart.x;
@@ -501,6 +381,7 @@ export function buildSummonersRiftWorld(manifest: CompiledVisualManifest): Summo
   }
 
   function dispose(): void {
+    tears?.dispose();
     for (const root of loadedRoots) {
       root.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {

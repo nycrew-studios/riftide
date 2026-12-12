@@ -6,8 +6,11 @@ import type { ChestVisualState, DungeonBuildResult } from '../dungeonBuilder';
 import { buildInteractables } from '../interactables';
 import type { LosOcclusionController } from '../losOcclusion';
 import type { CompiledVisualManifest } from '../mapTypes';
+import { limitParishDraw } from './hollowBands';
 import { GeoBuilder } from './hollowGeo';
-import { buildHollowGrid, classifyWallRuns } from './hollowGrid';
+import { parishChest } from './hollowChest';
+import { PavingBuilder } from './hollowPaving';
+import { buildHollowGrid, classifyWallRuns, type HollowGrid } from './hollowGrid';
 import { createHollowMaterials } from './hollowMaterials';
 import { makeRng } from './hollowPalette';
 import { buildCampDressing, buildFloorDressing, buildPillarProps, buildWallDressing } from './hollowProps';
@@ -15,6 +18,11 @@ import { buildScenery } from './hollowScenery';
 import { buildStandingField, createShoreMask } from './hollowShore';
 import { buildBridges, buildFloor, buildRim, buildShrineLanterns, buildWalls, shrineSpot } from './hollowTerrain';
 import { buildHollowWater } from './hollowWater';
+
+/** Bridge cells receive planks in place of the normal stone paving. */
+export function parishSurfaceAt(grid: HollowGrid, x: number, z: number): 'wood' | 'stone' {
+  return grid.tag(Math.floor(x / grid.tile), Math.floor(z / grid.tile)) === 'bridge' ? 'wood' : 'stone';
+}
 
 /**
  * Builds a map in the "hollow" kit: a walled stone plateau standing in a green lake,
@@ -33,7 +41,7 @@ export function buildHollowWorld(
   const runs = classifyWallRuns(manifest, grid);
   const shoreMask = createShoreMask(grid);
 
-  const floor = new GeoBuilder();
+  const floor = new PavingBuilder();
   const solid = new GeoBuilder();
   const foliage = new GeoBuilder();
   const glow = new GeoBuilder();
@@ -53,7 +61,7 @@ export function buildHollowWorld(
   buildCampDressing(manifest, props, seed('camps'));
   buildScenery(manifest, grid, shoreMask, props, seed('scenery'));
 
-  const materials = createHollowMaterials(cutawayUniforms, buildStandingField(manifest), los?.uniforms);
+  const materials = createHollowMaterials(cutawayUniforms, buildStandingField(manifest), los?.uniforms, manifest.biome);
   const geometries: THREE.BufferGeometry[] = [];
   let triangles = 0;
   let drawCalls = 0;
@@ -66,7 +74,8 @@ export function buildHollowWorld(
     mesh.name = name;
     mesh.castShadow = cast;
     mesh.receiveShadow = receive;
-    // One mesh spans the whole map; some part of it is always in view.
+    // One mesh per material. Restrict the two large merged meshes each pass.
+    if (builder === solid || builder === foliage) limitParishDraw(mesh);
     mesh.frustumCulled = false;
     group.add(mesh);
     triangles += builder.triangleCount;
@@ -82,7 +91,7 @@ export function buildHollowWorld(
   triangles += 2;
   drawCalls++;
 
-  const interactables = buildInteractables(manifest, theme, los?.uniforms);
+  const interactables = buildInteractables(manifest, theme, los?.uniforms, parishChest);
   for (const mesh of interactables.meshes) group.add(mesh);
   drawCalls += interactables.drawCalls;
   triangles += interactables.triangles;
@@ -91,6 +100,7 @@ export function buildHollowWorld(
 
   return {
     group,
+    surfaceAt: (x, z) => parishSurfaceAt(grid, x, z),
     update(
       dt: number,
       elapsed: number,

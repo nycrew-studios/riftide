@@ -3,8 +3,8 @@ import type { PlayerClassId } from '../sim/types';
 
 /**
  * Painted UI art registry (hero splash art, ability icons, item icons, map cards, backdrops).
- * Every file is rendered by `web/tools/generate_ui_art.py` from `web/tools/ui_art_manifest.json`
- * into `web/public/ui/`. Presentation only: no gameplay rule ever reads from this module.
+ * Use tools/captureMapViews.mjs for map images and tools/generate_ui_art.py for other artwork.
+ * Presentation only. Gameplay rules never read from this module.
  */
 const ART_BASE = './ui/';
 

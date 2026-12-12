@@ -1,3 +1,4 @@
+import './hollowSceneryChecks';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -188,6 +189,41 @@ describe('Hollow kit: world', () => {
     floor.computeBoundingBox();
     expect(floor.boundingBox!.min.y).toBe(0);
     expect(floor.boundingBox!.max.y).toBe(0);
+  });
+
+  it('keeps the painting aligned across grid seams and the bronze work in landings and the great court', () => {
+    const floor = (world.group.getObjectByName('hollow_floor') as THREE.Mesh).geometry;
+    const pos = floor.getAttribute('position');
+    const uv = floor.getAttribute('uv');
+    const inlay = floor.getAttribute('inlay');
+    expect(uv.count).toBe(pos.count);
+    expect(inlay.count).toBe(pos.count);
+    let error = 0;
+    const camps = new Set<string>();
+    const courts = new Set<string>();
+    for (let i = 0; i < pos.count; i++) {
+      error = Math.max(error, Math.abs(uv.getX(i) * 9.6 - pos.getX(i)), Math.abs(uv.getY(i) * 9.6 + pos.getZ(i)));
+      const key = [inlay.getX(i), inlay.getY(i)].join(',');
+      if (inlay.getZ(i) > 0) camps.add(key);
+      if (inlay.getZ(i) < 0) courts.add(key);
+    }
+    expect(error).toBeLessThan(0.00001);
+    expect(camps.size).toBe(5);
+    expect([...courts]).toEqual(['0,0']);
+  });
+
+  it('keeps the banded chest lid on the original hinge when it opens', () => {
+    const lids = world.group.getObjectByName('dungeon_chest_lids') as THREE.InstancedMesh;
+    expect(lids.geometry.getAttribute('color').count).toBe(lids.geometry.getAttribute('position').count);
+    const closed = new THREE.Matrix4(), open = new THREE.Matrix4();
+    lids.getMatrixAt(0, closed);
+    world.update(0.1, 1, [], [{ index: 0, opened: true }]);
+    lids.getMatrixAt(0, open);
+    expect(open.equals(closed)).toBe(false);
+    const origin = new THREE.Vector3();
+    expect(origin.clone().applyMatrix4(open)).toEqual(origin.clone().applyMatrix4(closed));
+    const lip = new THREE.Vector3(0, 0, 0.6);
+    expect(lip.clone().applyMatrix4(open).y).toBeGreaterThan(lip.clone().applyMatrix4(closed).y);
   });
 
   it('stands nothing solid where an actor can walk', () => {

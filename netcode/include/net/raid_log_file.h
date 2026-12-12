@@ -5,6 +5,8 @@
 //                 "players": [{"actor", "name", "team", "bot"}]}   (#1876's keys, plus the names only the server has)
 //   a result     {"t": tick, "ev": "result", "actor", "name", "outcome", "home", "xp"?}
 //   the end      {"t": ticks, "ev": "end", "recording": path}
+//   a note       {"t": tick, "ev": "ping" | "watch_start" | "watch_end" | "drop" | "rejoin", "actor", "name", "team",
+//                 "x_dm"?, "z_dm"?}   (RaidHost::take_notes; the pilot's measures, docs/playtests/squad-return-pilot)
 // A result line is the object the process prints under "result" with its "tick" as "t": written and flushed to the
 // disk (fflush, fsync) before the line goes to the lobby, so a lobby that dies after the print settles it from here at
 // its next start (FileSaveStore::repair). Event lines come later (#1892).
@@ -52,6 +54,8 @@ nlohmann::json raid_result_json(const combat::World &world, const RaidFact &f);
 nlohmann::json raid_result_line(const nlohmann::json &result);
 nlohmann::json printed_result(const nlohmann::json &line);
 nlohmann::json raid_end_line(const RaidFact &f);
+// A note's log line (RaidNote): "x_dm" and "z_dm" on a ping only. The lobby never reads it; read_raid_results skips it.
+nlohmann::json raid_note_line(const RaidNote &n);
 
 // One fact of the host's: its log line appended (a result's on the disk first), then its line for the lobby,
 // {"result": ...} or {"end": {"ticks", "recording"}}, handed to `print`. The line is printed even when the log

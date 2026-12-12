@@ -530,6 +530,7 @@ void redact_snapshot_for_peer(const combat::World &world, const PeerVisibility &
 				raid.players[p].channel_seam = -1;
 				raid.players[p].channel_ticks = 0;
 				down.players[p] = combat::DownPlayer{};
+				down.channels[p] = combat::ReviveChannel{}; // SPEC-0003: its revive's length and stone
 			}
 			// A visible rival keeps its bag: its carry weight sets its speed and its potions its heals, both of which
 			// the client re-simulates (desync review C4).

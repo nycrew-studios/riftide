@@ -21,9 +21,11 @@ function runNativeReplay(scriptPath) {
   if (!match) {
     throw new Error(`Could not parse combat_replay output for ${scriptPath}:\n${stdout}`);
   }
+  const raid = stdout.match(/^raid checksum ([0-9a-fA-F]+)$/m); // a raid level's own (SPEC-0003 AC-14)
   return {
     tick: Number(match[1]),
     checksum: match[2].toLowerCase(),
+    raidChecksum: raid ? raid[1].toLowerCase() : undefined,
   };
 }
 
@@ -79,18 +81,26 @@ async function main() {
 
     const nativeRes = runNativeReplay(scriptPath);
 
+    // A script on a level (SPEC-0003 AC-14: a raid level, for the downed rules): the WASM build reads no files, so
+    // the level's text goes with the script, as combat_replay loads it from the repo root.
+    const levelPath = JSON.parse(scriptText).level;
+    const levelText = levelPath ? fs.readFileSync(path.join(repoRoot, levelPath), 'utf8') : '';
     const scriptPtr = allocCString(mod, scriptText);
+    const levelPtr = allocCString(mod, levelText);
     let wasmJsonStr = '';
     try {
-      const resPtr = mod._cc_run_replay(scriptPtr);
+      const resPtr = mod._cc_run_replay_level(scriptPtr, levelPtr);
       wasmJsonStr = mod.UTF8ToString(resPtr);
     } finally {
       mod._free(scriptPtr);
+      mod._free(levelPtr);
     }
     const wasmRes = JSON.parse(wasmJsonStr);
 
     const tickMatch = nativeRes.tick === wasmRes.tick;
-    const checksumMatch = nativeRes.checksum === String(wasmRes.checksum).toLowerCase();
+    const checksumMatch =
+      nativeRes.checksum === String(wasmRes.checksum).toLowerCase() &&
+      nativeRes.raidChecksum === (wasmRes.raid_checksum === undefined ? undefined : String(wasmRes.raid_checksum).toLowerCase());
     // SPEC-0017 AC-11: a committed replay's expect_checksum pins its hash across sim changes.
     const expected = JSON.parse(scriptText).expect_checksum;
     const expectedMatch = expected === undefined || String(expected).toLowerCase() === nativeRes.checksum;
@@ -112,7 +122,10 @@ async function main() {
         console.error(`       expect_checksum mismatch: script=${expected} vs native=${nativeRes.checksum}`);
       }
       if (!checksumMatch) {
-        console.error(`       checksum mismatch: native=${nativeRes.checksum} vs wasm=${wasmRes.checksum}`);
+        console.error(
+          `       checksum mismatch: native=${nativeRes.checksum} vs wasm=${wasmRes.checksum}` +
+            ` (raid: native=${nativeRes.raidChecksum} vs wasm=${wasmRes.raid_checksum})`
+        );
       }
     }
   }

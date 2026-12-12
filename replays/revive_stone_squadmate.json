@@ -1,0 +1,66 @@
+{
+  "notes": "SPEC-0003 AC-14, the healing stone in the replay corpus (wasm/verify_determinism.mjs runs it native vs WASM; expect_raid_checksum pins the raid state, with DownState's revive channels). On netcode/tests/fixtures/levels/raid_test.json (preset test): player 2 (squad 2, 3 m east, facing west) downs player 1 (squad 1, 40 max health) with one light on tick 11; it lies at x -0.15. Player 0, its squadmate at x -1.9 (1.75 m off, inside down.revive_reach_m), carries 2 healing stones in its bag and sends revive on tick 200. The channel is 180 ticks (stats.revive_ticks_squadmate), not 300: EV_REVIVE value 180, done on 200 + 179 = 379, player 1 stands with 10 health (25%), and 1 stone is used up (bag keeps 1). Re-baselined for the merge with main's revised hero combat and movement (1561038): no input changed; expect_raid_checksum unchanged, so the revive channel, the stand-up and the stone use are the same. (checksum was 572c6a240b344518.)",
+  "expect_checksum": "f607029b69d1007c",
+  "expect_raid_checksum": "9fd23a240464691a",
+  "level": "netcode/tests/fixtures/levels/raid_test.json",
+  "seed": 7,
+  "spawn": [
+    {
+      "kind": "player",
+      "team": 1,
+      "at": [
+        -1.9,
+        -8,
+        0
+      ],
+      "loadout": {
+        "items": {
+          "bag": [
+            "healing_stone*2"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "player",
+      "team": 1,
+      "at": [
+        1.5,
+        -8,
+        0
+      ],
+      "loadout": {
+        "max_hp": 40
+      }
+    },
+    {
+      "kind": "player",
+      "team": 2,
+      "at": [
+        3,
+        -8,
+        90
+      ]
+    }
+  ],
+  "ticks": 460,
+  "inputs": [
+    {
+      "tick": 5,
+      "actor": 2,
+      "commands": [
+        "LIGHT"
+      ],
+      "notes": "player 2's light_1 from 3 m east downs player 1 (40 max health), knocked to x -0.15"
+    }
+  ],
+  "raid": [
+    {
+      "tick": 200,
+      "actor": 0,
+      "op": "revive",
+      "target": 1,
+      "notes": "F on the down squadmate, a stone in the bag: a 180-tick channel"
+    }
+  ]
+}

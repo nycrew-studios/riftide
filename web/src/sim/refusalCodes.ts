@@ -25,6 +25,7 @@ export const ITEM_REFUSAL_NAMES = [
   'SAFE_SLOT',
   'SQUADMATE', // SPEC-0001 AC-7: execute on a squadmate
   'FULL_HEALTH', // SPEC-0017: a utility-slot potion at full health (was BUSY)
+  'NO_REVIVE_ITEM', // SPEC-0003: a stranger revive without a healing stone carried
 ] as const;
 
 export type ItemRefusalName = (typeof ITEM_REFUSAL_NAMES)[number];

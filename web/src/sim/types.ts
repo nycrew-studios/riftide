@@ -226,7 +226,7 @@ export const EV = {
   PROJECTILE: 25,
   PROJECTILE_END: 26,
   DOWN: 27,
-  REVIVE: 28,
+  REVIVE: 28, // SPEC-0003: value the channel in ticks (180 with a stone on a squadmate), value2 the stone def used on done (-1 none)
   REVIVED: 29,
   DOWN_OUT: 30,
   SEARCH_OPEN: 31,
@@ -649,7 +649,7 @@ export interface SimBridge {
   getRaidOutcome(heroId: number): 'playing' | 'extracted' | 'fallen';
   getMoveName(moveId: number): string;
   getKindName(kindId: number): string;
-  runReplayScript(scriptJson: string): { tick: number; checksum: string; ok: boolean; error: string };
+  runReplayScript(scriptJson: string, levelJson?: string): { tick: number; checksum: string; raid_checksum?: string; ok: boolean; error: string };
   // Epic 4C: Netcode WASM hooks (ClientSession, EventLedger, Lobby/Account codecs)
   netSetTimeUs?(nowUs: number): void;
   netOnConnected?(peerId: number): void;

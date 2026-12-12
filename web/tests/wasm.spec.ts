@@ -36,10 +36,14 @@ describe('Gate 1: WASM Sim & Native Replay Determinism Parity', () => {
       const nativeTick = Number(m![1]);
       const nativeChecksum = m![2];
 
-      const wasmRes = sim.runReplayScript(scriptJson);
+      const { level } = JSON.parse(scriptJson) as { level?: string };
+      const levelJson = level ? fs.readFileSync(path.join(REPO_ROOT, level), 'utf8') : '';
+      const wasmRes = sim.runReplayScript(scriptJson, levelJson);
       expect(wasmRes.ok, `WASM replay error in ${file}: ${wasmRes.error}`).toBe(true);
       expect(wasmRes.tick).toBe(nativeTick);
       expect(wasmRes.checksum).toBe(nativeChecksum);
+      const nativeRaid = nativeOut.match(/^raid checksum ([0-9a-f]{16})$/m)?.[1];
+      expect(wasmRes.raid_checksum, file).toBe(nativeRaid);
     }
   });
 

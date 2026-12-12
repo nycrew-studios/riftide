@@ -26,6 +26,8 @@ export interface OnlineServerOptions {
   queueWaitS?: number;
   /** Take the level's monsters out (default true). */
   calm?: boolean;
+  /** Item ids every class's starting kit also gets, so a new save raids with them (e.g. a healing stone). */
+  startingItems?: string[];
 }
 
 export interface OnlineServer {
@@ -130,6 +132,7 @@ export async function startOnlineServer(opts: OnlineServerOptions = {}): Promise
     squadSize: opts.squadSize ?? 4,
     queueWaitS: opts.queueWaitS ?? 3,
     calm: opts.calm ?? true,
+    startingItems: opts.startingItems ?? [],
   };
   if (!fs.existsSync(SERVER_BIN)) throw new Error(`no ${SERVER_BIN}: run \`make net-build\``);
   if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('no web/dist: run `cd web && npm run build`');
@@ -155,6 +158,13 @@ export async function startOnlineServer(opts: OnlineServerOptions = {}): Promise
   const netText = patchNet(fs.readFileSync(path.join(poses, 'net.json'), 'utf8'), o, raidPorts);
   fs.writeFileSync(path.join(poses, 'net.json'), netText);
 
+  // A new save's kit is its class's starting_kit; the client's content hash covers classes.json as it does net.json.
+  const classesFile = path.join(poses, 'expedition', 'classes.json');
+  const classes = JSON.parse(fs.readFileSync(classesFile, 'utf8')) as { classes: Array<{ starting_kit: string[] }> };
+  for (const c of classes.classes) c.starting_kit.push(...o.startingItems);
+  const classesText = o.startingItems.length ? JSON.stringify(classes, null, 2) : null;
+  if (classesText) fs.writeFileSync(classesFile, classesText);
+
   const dist = path.join(root, 'dist');
   fs.mkdirSync(dist);
   for (const entry of fs.readdirSync(DIST)) {
@@ -162,6 +172,7 @@ export async function startOnlineServer(opts: OnlineServerOptions = {}): Promise
   }
   const bundle = JSON.parse(fs.readFileSync(path.join(DIST, 'poses-bundle.json'), 'utf8')) as Record<string, unknown>;
   bundle.net = netText;
+  if (classesText) bundle.classes = classesText;
   fs.writeFileSync(path.join(dist, 'poses-bundle.json'), JSON.stringify(bundle));
 
   const data = path.join(root, 'data');

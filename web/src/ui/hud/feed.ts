@@ -56,13 +56,21 @@ export function derivePrompt(
   players: PlayerRosterEntry[] | undefined,
   heroId = -1,
   canAct = true,
+  strangerKey = 'V',
 ): string | null {
   if (!canAct) return null;
   // Only the hero's own channel takes the prompt's place; another player's channel leaves the hero's prompt up.
   const channeling = seams.find((sm) => sm.state === SEAM_STATE.CHANNELING && sm.channeler === heroId);
   const open = seams.find((sm) => sm.state === SEAM_STATE.OPEN);
   const revivingName = reviveTargetName(rs, players);
-  if (revivingName !== null) return `HOLD F · REVIVE ${revivingName.toUpperCase()}`;
+  if (revivingName !== null && rs) {
+    const target = players?.find((p) => p.playerSlot === rs.heroRevivingSlot);
+    const name = revivingName.toUpperCase();
+    const heroTeam = players?.find((p) => p.actorId === heroId)?.team;
+    // SPEC-0003 §3.3: a stranger revive is held on V.
+    const stranger = target && heroTeam !== undefined && target.team !== heroTeam;
+    return stranger ? `HOLD ${strangerKey} · REVIVE ${name} (STRANGER)` : `HOLD F · REVIVE ${name}`;
+  }
   if (rs && (rs.heroExecutingSlot ?? -1) >= 0) {
     // SPEC-0001 AC-7: the hero's finisher on a downed rival.
     const rival = players?.find((p) => p.playerSlot === rs.heroExecutingSlot)?.name ?? 'DOWNED RIVAL';

@@ -84,7 +84,7 @@ interface InjectOpts {
   key: string;
   cutaway?: CutawayUniforms;
   /** The standing-distance field; its presence turns the flagstone pattern on. */
-  floorPattern?: { texture: THREE.Texture; pigments: THREE.Texture; field: DistanceField };
+  floorPattern?: { stain: string; texture: THREE.Texture; pigments: THREE.Texture; field: DistanceField };
   wind?: { value: number };
 }
 
@@ -111,7 +111,7 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
       shader.uniforms.uStonePigments = { value: opts.floorPattern.pigments };
       vertexPars += '\nattribute vec4 inlay;\nvarying vec4 vInlay;\n';
       fragmentPars += '\nuniform sampler2D uStonePigments;\n' + INLAY_GLSL;
-      shader.uniforms.uMossColor = { value: new THREE.Color(HOLLOW.moss) };
+      shader.uniforms.uMossColor = { value: new THREE.Color(opts.floorPattern.stain) };
       shader.uniforms.uStandTex = { value: opts.floorPattern.texture };
       shader.uniforms.uStandRect = { value: new THREE.Vector4(...distanceFieldRect(opts.floorPattern.field)) };
       shader.uniforms.uStandMaxDist = { value: opts.floorPattern.field.maxDist };
@@ -179,13 +179,13 @@ export function createHollowMaterials(
   const floor = new THREE.MeshLambertMaterial({ vertexColors: true });
   const standingTexture = fieldTexture(standing);
   const pigments = createStonePigments();
-  inject(floor, los, { key: 'floor', floorPattern: { texture: standingTexture, pigments, field: standing } });
+  inject(floor, los, { key: 'floor', floorPattern: { stain: style.stain ?? HOLLOW.moss, texture: standingTexture, pigments, field: standing } });
 
   // Render the room tint until the painting is ready, including during a slow first dive.
   let disposed = false;
   let atlas: THREE.Texture | undefined;
   if (typeof Image !== 'undefined') {
-    const url = resolveBiomeKit(biome).textures.floorAlbedo;
+    const url = resolveBiomeKit(style.biome).textures.floorAlbedo;
     atlas = new THREE.TextureLoader().load(url, (texture) => {
       if (disposed) return;
       texture.colorSpace = THREE.SRGBColorSpace;

@@ -4,6 +4,7 @@ import { createLandmarkGeometry } from './frontierLandmarks';
 import { createBrazierFire, createBrazierStandGeometry } from './brazierFire';
 import { createDungeonFloor, projectObsidianWall } from './dungeonFloor';
 import * as THREE from 'three';
+import { buildFrontierWorld } from './frontierWorld';
 import type { SeamInfo } from '../sim/types';
 import type { CompiledVisualManifest } from './mapTypes';
 import { type CutawayUniforms } from './cutaway';
@@ -46,6 +47,9 @@ export function buildDungeon(
   theme: ArtThemeConfig = getArtTheme('chiaroscuro'),
   los?: LosOcclusionController
 ): DungeonBuildResult {
+  if (manifest.visualKit && manifest.visualKit !== 'hollow') {
+    return buildFrontierWorld(manifest, manifest.visualKit, cutawayUniforms, theme, los);
+  }
   const group = new THREE.Group();
   group.name = `dungeon_${manifest.name}`;
 

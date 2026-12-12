@@ -17,10 +17,11 @@ export const ALL_RAID_MAPS = [
   'rupture_camp',
   'rupture_valley',
   'rupture_reaches',
+  'sunken_bazaar', 'frostfall_crossing', 'ironworks',
   'obsidian_citadel',
 ] as const;
 
-export const MACRO_OPEN_ENTRY_MAPS = new Set<string>(['rupture_valley', 'obsidian_citadel']);
+export const MACRO_OPEN_ENTRY_MAPS = new Set<string>(['rupture_valley', 'obsidian_citadel', 'sunken_bazaar', 'frostfall_crossing', 'ironworks']);
 
 export interface ActorRadiusInfo {
   kind: string;
@@ -549,14 +550,14 @@ export function checkMapInvariants(
           `"obsidian_citadel" metadata must be { tier: 'high_risk', verifiedRaiderRequired: true, allowBotFill: false }.`
         );
       }
-    } else if (mapSource.name === 'rupture_valley') {
+    } else {
       if (
         mapSource.metadata.tier !== 'frontier' ||
         mapSource.metadata.verifiedRaiderRequired !== false ||
         mapSource.metadata.allowBotFill !== true
       ) {
         errors.push(
-          `"rupture_valley" metadata must be { tier: 'frontier', verifiedRaiderRequired: false, allowBotFill: true }.`
+          `"${mapSource.name}" metadata must be { tier: 'frontier', verifiedRaiderRequired: false, allowBotFill: true }.`
         );
       }
     }

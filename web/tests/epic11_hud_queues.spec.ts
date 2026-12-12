@@ -69,6 +69,22 @@ describe('Epic 11: Queues & Open Gear Entry Config (poses/net.json)', () => {
     );
   });
 
+  for (const floor of ['sunken_bazaar', 'frostfall_crossing', 'ironworks']) {
+    it(`SPEC-0020 AC-4: routes both queues to ${floor}`, () => {
+      const config = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'poses/net.json'), 'utf8'));
+      for (const mode of ['solos', 'trios']) {
+        const key = floor + '_' + mode;
+        expect(normalizeMapId(key)).toBe(floor);
+        expect(config.public_levels).toContain(key);
+        expect(config.levels[key]).toBe('web/public/maps/' + floor + '.arena.json');
+        expect(config.lobby.level_policies[key]).toMatchObject({
+          floor, queue: 'macro_' + mode, tier: 'frontier', allow_bot_fill: true,
+          verified_raider_required: false, open_gear_entry: true,
+        });
+      }
+    });
+  }
+
   it('exposes Frontier and High-Risk policies in mapSwitcher', () => {
     expect(normalizeMapId('rupture_valley')).toBe('rupture_valley');
     expect(normalizeMapId('obsidian_citadel')).toBe('obsidian_citadel');

@@ -24,7 +24,7 @@ export interface MapPoiDef {
 }
 
 /** Which renderer builds the world. Absent means the classic dungeon kit. */
-export type MapVisualKit = 'hollow';
+export type MapVisualKit = 'hollow' | 'bazaar' | 'frost' | 'iron';
 
 /** What a room is for, as the renderer dresses it (floor material, railings, props). */
 export type RoomTag = 'court' | 'camp' | 'yard' | 'bridge' | 'causeway' | 'pocket' | 'node';

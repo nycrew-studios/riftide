@@ -13,6 +13,7 @@ describe('Gates 2 & 3: Dungeon Map Invariants & 200-Dash Containment', () => {
     'citadel_grounds',
     'citadel_grounds_2',
     'rupture_camp',
+    'sunken_bazaar', 'frostfall_crossing', 'ironworks',
     'rupture_valley',
     'obsidian_citadel',
   ] as const) {
@@ -106,6 +107,23 @@ describe('Epic 11: Macro Open-Entry Maps (220m+, POIs, SoloStarts, Policies & St
       expect(policy.verifiedRaiderRequired).toBe(spec.verifiedRaiderRequired);
       expect(policy.allowBotFill).toBe(spec.allowBotFill);
       expect(policy.openGearEntry).toBe(true);
+    });
+  }
+});
+
+describe('SPEC-0020 AC-1: Frontier routes', () => {
+  for (const id of ['sunken_bazaar', 'frostfall_crossing', 'ironworks']) {
+    it(`[${id}] has a central vault and no dead-end passages`, () => {
+      const map: MapSource = JSON.parse(fs.readFileSync(path.join(WEB_ROOT, 'maps', id + '.map.json'), 'utf8'));
+      expect(map.soloStarts).toHaveLength(12);
+      expect(map.pois?.filter(p => p.category === 'boss_sanctum')).toHaveLength(1);
+      const boss = map.spawns.find(s => s.isKeeper);
+      expect(boss?.kind).toBe('bellwarden');
+      expect(map.chests.some(c => c.rarity === 'vault' && c.roomId === boss?.roomId)).toBe(true);
+      for (const room of map.rooms.filter(r => r.role === 'tunnel')) {
+        const doors = map.doorways.filter(d => d.fromRoom === room.id || d.toRoom === room.id);
+        expect(doors.length, room.name).toBeGreaterThanOrEqual(2);
+      }
     });
   }
 });

@@ -245,6 +245,9 @@ export class OnlineLobbyPanel {
 
     this.mapSelect = el('select', 'online-select');
     [
+      { id: 'sunken_bazaar', label: 'The Sunken Bazaar' },
+      { id: 'frostfall_crossing', label: 'Frostfall Crossing' },
+      { id: 'ironworks', label: 'The Ironworks' },
       { id: 'summoners_rift', label: "Summoner's Rift" },
       { id: 'citadel_grounds', label: 'Citadel Grounds' },
       { id: 'citadel_grounds_2', label: 'The Drowned Parish' },

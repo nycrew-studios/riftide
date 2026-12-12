@@ -61,7 +61,7 @@ export function buildHollowWorld(
   buildCampDressing(manifest, props, seed('camps'));
   buildScenery(manifest, grid, shoreMask, props, seed('scenery'));
 
-  const materials = createHollowMaterials(cutawayUniforms, buildStandingField(manifest), los?.uniforms, manifest.biome);
+  const materials = createHollowMaterials(cutawayUniforms, buildStandingField(manifest), los?.uniforms, { biome: manifest.biome });
   const geometries: THREE.BufferGeometry[] = [];
   let triangles = 0;
   let drawCalls = 0;

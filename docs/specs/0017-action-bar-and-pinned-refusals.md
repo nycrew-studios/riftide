@@ -84,6 +84,8 @@ The sim decides every refusal and every progress value; the client maps codes to
 | Not enough mana | `EV_MANA_BLOCKED` | Exists | Not enough mana |
 | Not enough stamina | `EV_DODGE_FAILED` | Exists | Not enough stamina |
 | Belt slot empty | `EV_COMMAND_DROPPED` · `DROP_EMPTY` | Not forwarded | Empty slot · fill it from your satchel (I) |
+| Empty utility slot (`RAID_USE_UTILITY`) | `EV_ITEM_REFUSED` · `REFUSE_EMPTY` (value2 −1) | **Sim adds** (today the use returns with no event) | Empty slot · fill it from your satchel (I) |
+| Utility on cooldown, on a belt tile | `EV_ITEM_REFUSED` · `REFUSE_BUSY` | Exists | {Item} ready in N.N s (snapshot `utility` cooldown) / Not ready yet |
 | Belt potion at full HP | `EV_COMMAND_DROPPED` · `DROP_FULL_HEALTH` | Not forwarded | Already at full health |
 | Any command while downed | `EV_COMMAND_DROPPED` · `DROP_DOWNED` | Not forwarded | Can't act while downed |
 | Utility-slot potion at full HP | `EV_ITEM_REFUSED` · **`REFUSE_FULL_HEALTH`** | **Sim adds** (today `REFUSE_BUSY`) | Already at full health |
@@ -105,6 +107,7 @@ Sim and bridge changes:
 2. Add `DROP_BUSY` to `DropDetail`: a belt-heal press while the actor's drink move runs is dropped at once with this detail, for every actor (players and bots), from the frame the press arrives to the end of the drink, recovery frames included. The potion is not used. Before this change such a press was buffered and could start a second drink when the first ended; this is a feel change. The protocol version goes to 36.
 3. Forward `EV_COMMAND_DROPPED` in `wasm/combat_wasm.cpp` `map_event_type`, add it to `EV` in `web/src/sim/types.ts`, and move it from `UNFORWARDED_EVENTS` to `EVENT_PRESENTATION` with channel `hud`. The client presents it for the hero only and only for `DROP_EMPTY`, `DROP_FULL_HEALTH`, `DROP_DOWNED`, `DROP_BUSY`.
 4. New enum values are appended, so existing replays and checksums keep their values.
+5. `raid_use_utility` (`gadgets.cpp`) emits `EV_ITEM_REFUSED` · `REFUSE_EMPTY` (op `RAID_USE_UTILITY`) for an empty utility slot. It is an event only: no state change, so the checksum is the same. The client sends a press on an empty belt slot, and the refusal pins on that tile.
 
 **Client tunables** (presentation only):
 
@@ -140,7 +143,7 @@ Sim and bridge changes:
 6. **AC-6:** Given the bridge, when the forwarded event set is checked, then `COMMAND_DROPPED` is forwarded and declared in `EVENT_PRESENTATION`. → `web/tests/feel/coverage.spec.ts`
 7. **AC-7:** Given `EV_REVIVE_END` with `REVIVE_HIT` while the hero is being revived, when it is handled, then within 1 frame the revive bar is `is-interrupted` and reads "Interrupted · Hit", and it is gone after `INTERRUPT_HOLD_MS`. → `web/tests/actionBar.spec.ts`
 8. **AC-8:** Given 1920×1080, 1280×720 and 844×390 `?touch=1` with a downed + being-revived stack, when the HUD renders, then the action bar's bottom edge is above the kit bar's (belt's, on touch) top edge with a gap ≤ 24 px and its centre x is within 4 px of the kit bar's; at 1920×1080 and 1280×720 its rect does not intersect the middle 40 % × 40 % of the viewport. → `web/tests/visual.spec.ts` (Gate 6)
-9. **AC-9:** Given a revive or seam channel running, when the prompt renders, then `.interact-prompt` contains no `%` and no digits. → `web/tests/actionBar.spec.ts`
+9. **AC-9:** Given a revive or seam channel running, when the prompt renders, then `.interact-prompt` contains no progress digits (no `%`, no seconds). → `web/tests/actionBar.spec.ts`
 10. **AC-10:** Given a traced drink, when the trace is read, then the `action_bar` hud entry appears on the drink's start tick and reaches fill 1 on its commit tick (± 1 frame), and a cancelled drink logs "Drink cancelled · potion kept" on the cancel tick. → `web/tests/feel/client_trace.feel.ts`
 11. **AC-11:** Given a recorded replay, when it is replayed after the new enum values, then the replay hash is identical. → `wasm/verify_determinism.mjs`
 
@@ -182,3 +185,10 @@ Sim and bridge changes:
   - Debug hook `window.__riftide.setDebugRaidStatus(patch|null)` is HUD-only. Gate 6 and screenshots use it.
   - Gate 6 selectors: `#raid-actions`, `.rc-action[data-action]`, `#give-up-btn`. `#downed-panel` is removed.
   - Open for Phase 6: the loot drawer still draws its own `.scan-progress-*` search bar (`itemSlot.spec.ts` tests it). The action bar already carries the search card.
+- 2026-12-11: Review fixes. Notes:
+  - Sim: an empty utility slot emits `EV_ITEM_REFUSED` · `REFUSE_EMPTY` (§4 item 5). Event only; the WASM is rebuilt and `verify_determinism` matches.
+  - A refused raid action is matched by its op (`EV_ITEM_REFUSED.value`) to a per-op memo of sends that expires after 2 s. A belt use pins on the last pressed tile (`lastBeltUseIndex`).
+  - Only presses are presented: a drop of a held or released input (`LIGHT_HOLD`, `*_RELEASE`) shows nothing. The same text on the same control refreshes the toast with no new cue or shake.
+  - The tear charge bar shows only for the seam the interact prompt picks, while the hero is within 2.65 m. Only the hero's own channel hides the prompt.
+  - A finished tear or extract shows ✓. A T4/T5 reveal stings the search bar. The action stack takes pointer events only on its buttons.
+  - AC-9 reads "no progress digits (no `%`, no seconds)". `setDebugRaidStatus` works only with `?trace=1`.

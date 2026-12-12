@@ -38,6 +38,7 @@ The sim is already complete and Arc Raiders-shaped ([downed.cpp](../../combat_co
   - Audio is low-passed and a heartbeat loop runs; it gets faster below 15 s.
   - A pained vocal plays (per class, ~0.6 s).
   - The HUD shows the bleed ring, "Hold F: Give up", and a new "**Hold G: Call for help**" that pings the hero's location to the squad.
+  - Amended by [SPEC-0017](0017-action-bar-and-pinned-refusals.md) §3.1: the self-HUD bleed ring is now the downed bar in the action bar. Hold F and Hold G are unchanged.
 - **Others:**
   - Every player within 25 m hears the vocal plus a body-hit-floor thud.
   - **Allies** get a revive icon above the body visible through walls, a pulsing minimap pip, and the voice line "X is down!".
@@ -123,3 +124,4 @@ The sim rules don't change for 3.1 and 3.2. The work is presentation plus two da
 
 - 2026-12-10: Draft, from the gameplay feel review.
 - 2026-12-11: Accepted. Execute finisher, crawl bleed cost and audible revives decided in scope (GDD §3.3, gdd-changes 2026-12-11).
+- 2026-12-11: §3.1 points to the SPEC-0017 amendment (the bleed ring is the downed bar in the action bar).

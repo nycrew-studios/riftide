@@ -173,6 +173,11 @@ test('client trace: down, revive and drink are presented with their causing even
     ({ CMD_LIGHT, CMD_TONIC }) => {
       const api = window.__riftide!;
       const tick = () => api.getTelemetry().tick;
+      // Damage the hero first: the first drink may have healed it to full, and a full-HP press drops as DROP_FULL_HEALTH.
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      abi.setHp(api.getTelemetry().hero!.id, 100);
+      api.stepTicks(1);
       api.stepTicks(1, { cmdMask: 1 << CMD_TONIC });
       const startTick = tick();
       for (let i = 0; i < 9; i++) api.stepTicks(1); // frame 10 of 30: before the commit

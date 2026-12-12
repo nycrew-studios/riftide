@@ -32,6 +32,8 @@ export const PURE_TESTS = {
   hubNav: 'tests/hubNav.spec.ts',
   diveFlow: 'tests/diveFlow.spec.ts',
   noGuildCopy: 'tests/noGuildCopy.spec.ts',
+  // SPEC-0012: ItemSlot, item ledger, loadout names (happy-dom); reads UI sources as text.
+  itemSlot: 'tests/itemSlot.spec.ts',
 } as const;
 
 // SPEC-0015 pure suites. `noGuildCopy` reads web/src (all .ts) and poses/*.json; `hubNav` reads `MetaSnapshot`.

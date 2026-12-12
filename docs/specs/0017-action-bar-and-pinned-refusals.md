@@ -84,6 +84,8 @@ The sim decides every refusal and every progress value; the client maps codes to
 | Not enough mana | `EV_MANA_BLOCKED` | Exists | Not enough mana |
 | Not enough stamina | `EV_DODGE_FAILED` | Exists | Not enough stamina |
 | Belt slot empty | `EV_COMMAND_DROPPED` · `DROP_EMPTY` | Not forwarded | Empty slot · fill it from your satchel (I) |
+| Empty utility slot (`RAID_USE_UTILITY`) | `EV_ITEM_REFUSED` · `REFUSE_EMPTY` (value2 −1) | **Sim adds** (today the use returns with no event) | Empty slot · fill it from your satchel (I) |
+| Utility on cooldown, on a belt tile | `EV_ITEM_REFUSED` · `REFUSE_BUSY` | Exists | {Item} ready in N.N s (snapshot `utility` cooldown) / Not ready yet |
 | Belt potion at full HP | `EV_COMMAND_DROPPED` · `DROP_FULL_HEALTH` | Not forwarded | Already at full health |
 | Any command while downed | `EV_COMMAND_DROPPED` · `DROP_DOWNED` | Not forwarded | Can't act while downed |
 | Utility-slot potion at full HP | `EV_ITEM_REFUSED` · **`REFUSE_FULL_HEALTH`** | **Sim adds** (today `REFUSE_BUSY`) | Already at full health |
@@ -102,9 +104,10 @@ The sim decides every refusal and every progress value; the client maps codes to
 Sim and bridge changes:
 
 1. Add `REFUSE_FULL_HEALTH` to `ItemRefusal` (`combat_core/include/combat/events.h`) and use it in `gadgets.cpp` for the full-HP utility potion. Add it to `item_refusal_name` (`raid.cpp`).
-2. Add `DROP_BUSY` to `DropDetail`: a belt-heal press while the hero's drink move runs is dropped at once with this detail. The potion is not used (as today).
+2. Add `DROP_BUSY` to `DropDetail`: a belt-heal press while the actor's drink move runs is dropped at once with this detail, for every actor (players and bots), from the frame the press arrives to the end of the drink, recovery frames included. The potion is not used. Before this change such a press was buffered and could start a second drink when the first ended; this is a feel change. The protocol version goes to 36.
 3. Forward `EV_COMMAND_DROPPED` in `wasm/combat_wasm.cpp` `map_event_type`, add it to `EV` in `web/src/sim/types.ts`, and move it from `UNFORWARDED_EVENTS` to `EVENT_PRESENTATION` with channel `hud`. The client presents it for the hero only and only for `DROP_EMPTY`, `DROP_FULL_HEALTH`, `DROP_DOWNED`, `DROP_BUSY`.
 4. New enum values are appended, so existing replays and checksums keep their values.
+5. `raid_use_utility` (`gadgets.cpp`) emits `EV_ITEM_REFUSED` · `REFUSE_EMPTY` (op `RAID_USE_UTILITY`) for an empty utility slot. It is an event only: no state change, so the checksum is the same. The client sends a press on an empty belt slot, and the refusal pins on that tile.
 
 **Client tunables** (presentation only):
 
@@ -140,7 +143,7 @@ Sim and bridge changes:
 6. **AC-6:** Given the bridge, when the forwarded event set is checked, then `COMMAND_DROPPED` is forwarded and declared in `EVENT_PRESENTATION`. → `web/tests/feel/coverage.spec.ts`
 7. **AC-7:** Given `EV_REVIVE_END` with `REVIVE_HIT` while the hero is being revived, when it is handled, then within 1 frame the revive bar is `is-interrupted` and reads "Interrupted · Hit", and it is gone after `INTERRUPT_HOLD_MS`. → `web/tests/actionBar.spec.ts`
 8. **AC-8:** Given 1920×1080, 1280×720 and 844×390 `?touch=1` with a downed + being-revived stack, when the HUD renders, then the action bar's bottom edge is above the kit bar's (belt's, on touch) top edge with a gap ≤ 24 px and its centre x is within 4 px of the kit bar's; at 1920×1080 and 1280×720 its rect does not intersect the middle 40 % × 40 % of the viewport. → `web/tests/visual.spec.ts` (Gate 6)
-9. **AC-9:** Given a revive or seam channel running, when the prompt renders, then `.interact-prompt` contains no `%` and no digits. → `web/tests/actionBar.spec.ts`
+9. **AC-9:** Given a revive or seam channel running, when the prompt renders, then `.interact-prompt` contains no progress digits (no `%`, no seconds). → `web/tests/actionBar.spec.ts`
 10. **AC-10:** Given a traced drink, when the trace is read, then the `action_bar` hud entry appears on the drink's start tick and reaches fill 1 on its commit tick (± 1 frame), and a cancelled drink logs "Drink cancelled · potion kept" on the cancel tick. → `web/tests/feel/client_trace.feel.ts`
 11. **AC-11:** Given a recorded replay, when it is replayed after the new enum values, then the replay hash is identical. → `wasm/verify_determinism.mjs`
 
@@ -158,12 +161,34 @@ Sim and bridge changes:
 
 - [ ] The heavy-attack charge gauge (`RaidStatusInfo.charging`, `chargeLevel`, `chargeProgress`, today `hud.ts`'s "CHARGING HEAVY") is a combat input, not an action. Does it move into the action bar or stay a small gauge by the kit? **Haran decides.** (Note: the port plan lists `chargeProgress` as the portal charge; it is the heavy charge. The portal charge is `SeamInfo.chargeTicksLeft`.)
   - Default taken in Phase 4 (SPEC-0013 §9): the heavy charge is a small fill on the Heavy plate. It does not enter the action bar.
+  - Default taken in Phase 5 (UI): confirmed. The heavy charge stays on the Heavy plate. The action bar shows only the portal charge (`charge` card, lowest priority).
 - [ ] "Extracting · squad 3/3 in the circle" (prototype) needs a count of squadmates inside `extractRadiusM`. The client can derive it from roster positions; is that acceptable as display, or should the sim send it? **Haran decides.**
+  - Default taken: the client derives the count from roster positions against `extractRadiusM` (`squadInCircle` in `actionModel.ts`). It is display only. The sim does not send it.
 - [ ] Hold G "call for help" is specified in SPEC-0001 but not built yet; the downed bar shows the button only once it exists. **SPEC-0001 owner.**
-- [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.**
+  - Default taken: Hold G does not exist in the code, so the UI slice builds only Hold F · Give up. The downed card gets a second button when Hold G lands.
+- [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.** Default taken: fixed in the sim/bridge PR.
+  - Done in the sim/bridge slice. The UI reads the same tunable through the hold callback.
 - [ ] On touch (844×390) the downed + being-revived stack with its 44 px hold buttons reaches about y = 180 of 390 (prototype measurement), inside the middle 40 % × 40 % box (y 117–273). Accept it on touch, shorten the hint row there, or put the hold buttons beside the stick? **Pablo decides.**
+  - Default taken: the hint row is shortened. At 820 px height or less and on touch, the downed card puts the Give up button in the track row. The stack still reaches the centre box on touch only (bar top y = 205 of 390 at 844×390). On desktop the stack stays outside the middle 40 % × 40 % box.
 - The ping wheel still opens around the player while G is held (a momentary menu, not a progress circle). Moving it is out of scope.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the decided Riftcut design 2 and port plan phase 5. Amends SPEC-0001 §3.1 (the self-HUD bleed ring becomes the downed bar in the action bar; Hold G / Hold F unchanged).
+- 2026-12-11: sim/bridge slice. Default taken for §8 giveUpHoldTicks: fixed in this bridge change (reads `down.give_up_hold_ticks`).
+- 2026-12-11: UI slice (AC-1..4, 6..10; SPEC-0013 AC-3). Action bar, pinned refusal toasts and `COMMAND_DROPPED` presentation. Notes:
+  - Layout: a `.hud-kitwrap` wrapper centres the action bar on the kit bar, not on the kit + belt cluster.
+  - The interact prompt shows the verb only (`HOLD F · REVIVE NAME`, `[F] EXTRACT`). Seconds and digits moved into the bar, so the open-state rift countdown seconds are gone from the prompt.
+  - The client-gated "rift unlocks in N s" banner is now a toast pinned to the prompt (`ITEM_REFUSAL.EARLY` text).
+  - The downed card is compact (button in the track row) at 820 px height or less and on touch. On touch the first-raid brief hides while the downed or revived card shows.
+  - Silent event count in `tests/feel/coverage.spec.ts` is 14, not 15, because this slice also presents `SEARCH_CLOSE` (AC-6).
+  - Debug hook `window.__riftide.setDebugRaidStatus(patch|null)` is HUD-only. Gate 6 and screenshots use it.
+  - Gate 6 selectors: `#raid-actions`, `.rc-action[data-action]`, `#give-up-btn`. `#downed-panel` is removed.
+  - Open for Phase 6: the loot drawer still draws its own `.scan-progress-*` search bar (`itemSlot.spec.ts` tests it). The action bar already carries the search card.
+- 2026-12-11: Review fixes. Notes:
+  - Sim: an empty utility slot emits `EV_ITEM_REFUSED` · `REFUSE_EMPTY` (§4 item 5). Event only; the WASM is rebuilt and `verify_determinism` matches.
+  - A refused raid action is matched by its op (`EV_ITEM_REFUSED.value`) to a per-op memo of sends that expires after 2 s. A belt use pins on the last pressed tile (`lastBeltUseIndex`).
+  - Only presses are presented: a drop of a held or released input (`LIGHT_HOLD`, `*_RELEASE`) shows nothing. The same text on the same control refreshes the toast with no new cue or shake.
+  - The tear charge bar shows only for the seam the interact prompt picks, while the hero is within 2.65 m. Only the hero's own channel hides the prompt.
+  - A finished tear or extract shows ✓. A T4/T5 reveal stings the search bar. The action stack takes pointer events only on its buttons.
+  - AC-9 reads "no progress digits (no `%`, no seconds)". `setDebugRaidStatus` works only with `?trace=1`.

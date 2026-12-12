@@ -9,6 +9,7 @@ import './ui/artThemeLobby.css';
 import './ui/artThemeHud.css';
 import './ui/riftcut/index.css';
 import {
+  CLASS_META,
   EV,
   RAID_OP,
   RAID_PLACE,
@@ -55,7 +56,7 @@ import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
 import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
-import { downOutBanner, reviveEndBanner } from './feedback/downedText';
+import { downOutBanner } from './feedback/downedText';
 import { parseDownedTuning, strangerReviveAllowed } from './feedback/downedTuning';
 import { ReviveRings } from './feedback/reviveRing';
 import { RaidHud } from './ui/hud';
@@ -71,6 +72,13 @@ import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
 import { readInjectedServerAuth } from './sim/supabaseAuth';
 import type { ScenarioAbi } from './sim/scenarioAbi';
+import { RaidFeedback } from './ui/hud/raidFeedback';
+import { promptSeam } from './ui/hud/feed';
+import { itemRefusalText } from './ui/hud/refusalReasons';
+import { ITEM_REFUSAL } from './sim/refusalCodes';
+import { parseActionTuning } from './ui/hud/actionModel';
+import { buildMoveRoles } from './ui/hud/moveRoles';
+import type { KitRole } from './ui/hud/kitModel';
 import {
   enableFeelTrace,
   feelTrace,
@@ -130,6 +138,8 @@ interface RiftideDebugApi {
   /** Test-only (?trace=1): the lobby client, for scripted squads (tests/feel/multiplayer.feel.ts). */
   online?(): OnlineClient | null;
   openNearestChestAndEquip(): boolean;
+  /** Gate 6 / QA: overlay these fields on the raid status the HUD reads (a downed + being-revived stack), or null to clear. HUD only. */
+  setDebugRaidStatus?(patch: Partial<RaidStatusInfo> | null): void;
   openNearestChestDrawer?(): boolean;
   openMetaTab?(tab: MetaTabTarget): void;
   setHeroSkin?(skinId: string): boolean;
@@ -359,6 +369,8 @@ async function bootstrap(): Promise<void> {
   let spectateActorId: number | null = null;
   let lastSpectateActorId: number | null = null;
   let giveUpHoldTicks = 0;
+  let debugRaidStatus: Partial<RaidStatusInfo> | null = null;
+  let giveUpPointerHeld = false; // the downed bar's Give up button is held (SPEC-0017)
   let warned3m = false;
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
@@ -422,6 +434,7 @@ async function bootstrap(): Promise<void> {
     count = 0
   ) => {
     if (heroId < 0) return;
+    raidFeedback.noteRaidOp(op, place, index, slot); // a refusal pins above the control this came from (SPEC-0017)
     if (onlineMode && onlineClient.isInRaid()) {
       onlineClient.queueRaidAction(op, place, index, slot, seam, count);
     } else {
@@ -491,18 +504,7 @@ async function bootstrap(): Promise<void> {
     return best;
   };
 
-  const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => {
-    let best: SeamInfo | null = null;
-    let bestDist = 2.65;
-    for (const sm of cachedSeams) {
-      const d = Math.hypot(hero.x - sm.x, hero.z - sm.z);
-      if (d <= bestDist) {
-        bestDist = d;
-        best = sm;
-      }
-    }
-    return best;
-  };
+  const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => promptSeam(hero, cachedSeams); // the prompt's seam (feed.ts)
 
   const getLivingSquadmates = (): PlayerRosterEntry[] =>
     cachedPlayers.filter((p) => p.team === heroTeam && p.actorId !== heroId && p.alive && !p.extracted);
@@ -530,8 +532,7 @@ async function bootstrap(): Promise<void> {
       if (seam.state === SEAM_STATE.DORMANT) {
         const firstTick = cachedRaidStatus?.firstTearTick ?? 0;
         if (sim.getTick() < firstTick) {
-          const waitSec = Math.ceil((firstTick - sim.getTick()) / 60);
-          showBanner(`EXTRACTION RIFT UNLOCKS IN ${waitSec}s`, 1.8);
+          hud.refusals.pin(hud.promptEl, itemRefusalText(ITEM_REFUSAL.EARLY) ?? '');
           return true;
         }
         dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
@@ -1250,9 +1251,7 @@ async function bootstrap(): Promise<void> {
     },
     onToggleFog: toggleVisionOverlay,
     onToggleControlScheme: toggleControlScheme,
-    onUseConsumable: (slotIdx) => {
-      useConsumableSlot(slotIdx);
-    },
+    onUseConsumable: (slotIdx) => useConsumableSlot(slotIdx),
     onToggleCameraTuner: () => {
       cameraTuner.toggleOpen();
     },
@@ -1265,11 +1264,10 @@ async function bootstrap(): Promise<void> {
       }
     },
     onInteract: handleInteract,
-    onGiveUp: () => {
-      if (phase !== 'playing' || !cachedRaidStatus?.heroDowned) return;
-      dispatchRaidAction(RAID_OP.GIVE_UP, -1, 0, -1, -1, 0);
-      giveUpHoldTicks = 0;
+    onGiveUpHold: (held) => {
+      giveUpPointerHeld = held && phase === 'playing' && Boolean(cachedRaidStatus?.heroDowned);
     },
+    onRefusalCue: () => audio.play('ui_error', { volume: 0.5 }),
     onSpectateCycle: (delta) => cycleSpectator(delta),
     onLeaveSpectate: () => {
       spectateActorId = null;
@@ -1375,6 +1373,21 @@ async function bootstrap(): Promise<void> {
     },
   });
   hud.setBotConfig(botConfig);
+  hud.setActionTuning(parseActionTuning(posesBundleText));
+  // SPEC-0017: refusals pin above their control, ends feed the action bar. `processEvents` only calls in.
+  const moveRolesByKind = new Map<string, ReadonlyMap<string, KitRole>>();
+  const raidFeedback = new RaidFeedback({
+    hud,
+    root: uiRoot,
+    heroId: () => heroId,
+    moveRoles: () => moveRolesByKind.get(currentClass) ?? moveRolesByKind.set(currentClass, buildMoveRoles(posesBundleText, currentClass)).get(currentClass)!,
+    moveName: (id) => sim.getMoveName(id),
+    roster: () => cachedPlayers,
+    className: () => CLASS_META[currentClass].title,
+    touch: input.isTouchMode,
+    inventory: () => cachedInventory,
+    utilityCooldown: () => (cachedCooldowns as { utility?: number }).utility ?? 0,
+  });
 
   const closeInRaidDrawers = (): boolean => {
     if (openChestIdx === null && openBodyIdx === null && openPileIdx === null && !bagOpen) {
@@ -1730,9 +1743,7 @@ async function bootstrap(): Promise<void> {
         }
 
         case EV.SEAM_CHANNEL_END: {
-          if (ev.actor === heroId && ev.detail !== 0) {
-            showBanner('RIFT CHANNEL INTERRUPTED · STAY CLEAR OF DAMAGE & MOVEMENT', 2.2);
-          }
+          raidFeedback.seamChannelEnd(ev, heroId); // the action bar names the cause (SPEC-0017)
           break;
         }
 
@@ -1769,6 +1780,7 @@ async function bootstrap(): Promise<void> {
         case EV.REVIVE: {
           // The reviver kneels into the channel; every client sees the ring on the downed ally and hears the cast start.
           actorView.startRevive(ev.actor, ev.other, ev.tick);
+          raidFeedback.reviveStart(ev);
           if (other) {
             vfx.spawnShockwaveRing(other.x, other.z, 1.2, '#ffd166', 0.45, 0.2);
             audio.playWorld('cast_gather', other.x, other.z, { volume: 0.8, local: ev.actor === heroId });
@@ -1792,10 +1804,7 @@ async function bootstrap(): Promise<void> {
         case EV.REVIVE_END: {
           actorView.endRevive(ev.actor, ev.tick);
           reviveRings.end(ev.other, ev.detail !== 0);
-          const cut = reviveEndBanner(ev.detail);
-          if (ev.actor === heroId && cut) {
-            showBanner(cut, 1.8);
-          }
+          raidFeedback.reviveEnd(ev); // the action bar's interrupted bar names the cause (SPEC-0017)
           break;
         }
 
@@ -1814,24 +1823,30 @@ async function bootstrap(): Promise<void> {
           break;
         }
 
+        // SPEC-0017: refusals pin a toast above the control the player used, never a centre banner.
         case EV.MANA_BLOCKED: {
-          if (ev.actor === heroId) {
-            showBanner('NOT ENOUGH MANA', 1.1);
-          }
+          if (ev.actor === heroId) raidFeedback.manaBlocked(ev);
           break;
         }
 
         case EV.DODGE_FAILED: {
-          if (ev.actor === heroId) {
-            showBanner('NOT ENOUGH STAMINA', 0.9);
-          }
+          if (ev.actor === heroId) raidFeedback.dodgeFailed(ev);
           break;
         }
 
         case EV.COOLDOWN_BLOCKED: {
-          if (ev.actor === heroId) {
-            showBanner('SKILL ON COOLDOWN', 0.9);
-          }
+          if (ev.actor === heroId) raidFeedback.cooldownBlocked(ev);
+          break;
+        }
+
+        case EV.COMMAND_DROPPED: {
+          // Only the hero's, and only EMPTY / FULL_HEALTH / DOWNED / BUSY are worded (refusalReasons.ts).
+          if (ev.actor === heroId) raidFeedback.commandDropped(ev);
+          break;
+        }
+
+        case EV.SEARCH_CLOSE: {
+          raidFeedback.searchClose(ev, heroId);
           break;
         }
 
@@ -1851,9 +1866,7 @@ async function bootstrap(): Promise<void> {
         }
 
         case EV.ITEM_REFUSED: {
-          if (ev.actor === heroId) {
-            showBanner('CANNOT EQUIP OR STORE · CHECK CLASS, SLOT, OR SAFE POCKET RULES', 1.6);
-          }
+          if (ev.actor === heroId) raidFeedback.itemRefused(ev);
           break;
         }
       }
@@ -1910,7 +1923,7 @@ async function bootstrap(): Promise<void> {
           ));
 
     // Hold [F] while downed to Give Up immediately
-    if (cachedRaidStatus?.heroDowned && input.isInteractHeld()) {
+    if (cachedRaidStatus?.heroDowned && (input.isInteractHeld() || giveUpPointerHeld)) {
       giveUpHoldTicks++;
       const needTicks = cachedRaidStatus.giveUpHoldTicks || 90;
       if (giveUpHoldTicks >= needTicks) {
@@ -1919,6 +1932,7 @@ async function bootstrap(): Promise<void> {
       }
     } else {
       giveUpHoldTicks = 0;
+      giveUpPointerHeld = false;
     }
 
     if (onlineMode) {
@@ -2398,7 +2412,7 @@ async function bootstrap(): Promise<void> {
       } else {
         const np = findNearestPile(hero);
         if (np && openPileIdx === null) {
-          interactPrompt = `[F] Loot Floor Pile (${np.slots.length})`;
+          interactPrompt = '[F] Loot Floor Pile';
         } else {
           const nb = findNearestBody(hero);
           if (nb && openBodyIdx === null) {
@@ -2416,13 +2430,10 @@ async function bootstrap(): Promise<void> {
               if (ns) {
                 if (ns.state === SEAM_STATE.DORMANT) {
                   interactPrompt = ns.twoStage
-                    ? `[F] Activate Extraction Portal (60s Charge)`
+                    ? `[F] Activate Extraction Portal`
                     : `[F] Tear Extraction Rift`;
-                } else if (ns.state === SEAM_STATE.CHARGING) {
-                  const sec = Math.max(1, Math.ceil((ns.chargeTicksLeft ?? 0) / 60));
-                  interactPrompt = `Portal Charging… ${sec}s`;
                 } else if (ns.state === SEAM_STATE.OPEN && ns.twoStage) {
-                  interactPrompt = `[F] Hold / Touch Portal (5s Squad Extract)`;
+                  interactPrompt = `[F] Extract`; // the charge and the channel show in the action bar
                 }
               }
             }
@@ -2456,7 +2467,7 @@ async function bootstrap(): Promise<void> {
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
-      raidStatus: cachedRaidStatus,
+      raidStatus: debugRaidStatus && cachedRaidStatus ? { ...cachedRaidStatus, ...debugRaidStatus } : cachedRaidStatus,
       giveUpProgress,
       spectateTarget,
       spectating: spectateActorId !== null || isLocalHeroDead(),
@@ -2477,6 +2488,10 @@ async function bootstrap(): Promise<void> {
       activePile,
       bagOpen,
       interactPrompt,
+      searchPlace:
+        activeChest && openChestIdx !== null
+          ? (activeManifest.chests[openChestIdx]?.label ?? 'Chest')
+          : (activeBody?.ownerName ?? null),
       bannerText,
       seams: cachedSeams,
       bossAlive: Boolean(boss && !boss.ko),
@@ -2597,6 +2612,9 @@ async function bootstrap(): Promise<void> {
       manualStepMode = on;
     },
     renderNow: () => renderFrame(FIXED_DT),
+    setDebugRaidStatus: (patch) => {
+      if (feelTrace.on) debugRaidStatus = patch; // a test hook: only with ?trace=1, like scriptInput and raidAction
+    },
     scenario: () => (feelTrace.on && !onlineMode ? (sim.scenarioAbi?.() ?? null) : null),
     scriptInput: (next, press = 0) => {
       if (!feelTrace.on) return;

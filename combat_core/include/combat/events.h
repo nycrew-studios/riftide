@@ -147,6 +147,7 @@ enum ItemRefusal : int32_t {
 	REFUSE_STACK,     // split or merge (#1353): not one item, it does not stack, or the count does not fit
 	REFUSE_WRONG_CLASS,
 	REFUSE_SAFE_SLOT, // split (#1999): only a valuable or a key goes into the safe slot, bag 0
+	REFUSE_FULL_HEALTH, // SPEC-0017: a healing potion used from a utility slot at full health; nothing is used
 };
 
 // How a tear's channel ended (#601): EV_SEAM_CHANNEL_END's detail.
@@ -208,6 +209,7 @@ enum DropDetail : int32_t {
 	DROP_FULL,          // #699: the sequence queue holds kBufferSlots presses already; this one never joined it
 	DROP_DOWNED,        // #836: the actor is down: every command is dropped
 	DROP_FULL_HEALTH,   // #1499: a belt heal (a tonic, a potion) at full health: nothing starts, nothing is used
+	DROP_BUSY,          // SPEC-0017: a belt heal pressed while a belt heal (the drink) runs: dropped at once, nothing used
 };
 
 // Frame data of one hit, for the training dummy's per-hit line (EV_HIT only).

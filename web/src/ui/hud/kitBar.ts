@@ -229,6 +229,11 @@ export class KitBar {
     this.element.setAttribute('aria-disabled', downed ? 'true' : 'false');
   }
 
+  /** The skill name a plate shows in its tooltip ("Whirling Blade"): the refusal toast's "{Skill} ready in N.N s". */
+  skillName(role: KitRole): string {
+    return this.plates.get(role)?.tipName.textContent ?? KIT_ROLE_LABEL[role];
+  }
+
   /** A refused press: coral outline and a 2×4 px shake for 160 ms (`.is-refused`). Phase 5 calls this from the sim refusal event. */
   flashRefused(role: KitRole): void {
     flashRefusedClass(this.plateEl(role));

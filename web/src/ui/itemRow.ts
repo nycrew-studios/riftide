@@ -16,7 +16,8 @@ export interface ItemRowInfo {
   valueText?: string;
 }
 
-export function createItemRow(tile: GridTileData, info: ItemRowInfo = {}, cb: GridTileCallbacks = {}): HTMLElement {
+/** `scope` is the container identity for the reveal pulse (`chest:3`), as in `ItemSlotOptions.scope`. */
+export function createItemRow(tile: GridTileData, info: ItemRowInfo = {}, cb: GridTileCallbacks = {}, scope = ''): HTMLElement {
   const rarityId = tile.rarityId ?? resolveCanonicalRarityId(tile.rarity, tile.tier);
   const tier = tile.tier && tile.tier > 0 ? tile.tier : rarityId;
   const row = document.createElement('button');
@@ -25,7 +26,7 @@ export function createItemRow(tile: GridTileData, info: ItemRowInfo = {}, cb: Gr
   row.dataset.loc = tile.loc;
   row.dataset.tier = String(Math.min(5, Math.max(1, tier)));
   // The row is the control; the tile inside is art only. The ledger opens from the row (hover, focus, long-press).
-  const plate = createItemSlot(tile, {}, { inert: true, badges: false });
+  const plate = createItemSlot(tile, {}, { inert: true, badges: false, scope });
   const main = document.createElement('span');
   main.className = 'rc-row__main';
   const title = document.createElement('span');

@@ -27,6 +27,7 @@ struct DownDef {
 	int32_t revive_ticks = 0;         // the revive's channel
 	Real revive_reach_m = 0;          // how close the reviver stands
 	int32_t revive_hp_permille = 0;   // the revived player's health, per mille of its max_hp
+	int32_t give_up_hold_ticks = 90;  // #1501: the game's hold on F to give up; the sim never reads it (SPEC-0017 bridge)
 };
 
 // Per player slot (ActorState::player_slot). The pool is in points: hp x bleed_ticks when it goes down, minus hp a

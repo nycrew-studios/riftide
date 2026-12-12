@@ -36,6 +36,11 @@ export const PURE_TESTS = {
   itemSlot: 'tests/itemSlot.spec.ts',
   // SPEC-0013: kit bar, 4-slot belt, raid-HUD split models (happy-dom); reads defs.h, input.ts and HUD CSS as text.
   kitBar: 'tests/kitBar.spec.ts',
+  // SPEC-0017: action bar model + DOM, pinned refusal toasts, the reason table (happy-dom); reads poses-bundle.json.
+  actionBar: 'tests/actionBar.spec.ts',
+  refusalReasons: 'tests/refusalReasons.spec.ts',
+  // SPEC-0018: raid loot panels, Take all planner and F key (happy-dom); reads web/src/ui/loot/* as text.
+  lootPanels: 'tests/lootPanels.spec.ts',
   // SPEC-0014: deploy veil timing model, brief card and copy (happy-dom); reads the deploy CSS and kit tokens as text.
   deployVeil: 'tests/deployVeil.spec.ts',
   // SPEC-0016: ListLedger model, key filter, Sanctuary / Class / Store models. Pure TS over meta and ui modules.
@@ -55,6 +60,7 @@ export const SPEC_0015_PURE = [PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TEST
 /** Pure suites that every `web-visual-ui` change runs (the Riftcut UI port adds its suites here, SPEC-0011..0018). */
 export const WEB_UI_PURE_TESTS: readonly string[] = [
   PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot, PURE_TESTS.kitBar, PURE_TESTS.deployVeil,
+  PURE_TESTS.actionBar, PURE_TESTS.refusalReasons, PURE_TESTS.lootPanels,
   ...SPEC_0015_PURE,
   PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel,
   PURE_TESTS.merchantsModel, PURE_TESTS.marketModel, PURE_TESTS.contractsModel, PURE_TESTS.hubLedgerTabs,

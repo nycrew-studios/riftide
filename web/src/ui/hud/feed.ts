@@ -1,48 +1,54 @@
-// The centre-edge messages of the raid HUD: boss bar (top), banner, the channel / interact prompt, the spectator bar and the
-// downed panel. Phase 5 (SPEC-0017) moves the channel prompt and the downed panel into the action bar (`#raid-actions`);
-// until then they sit just above it. Nothing here goes in the middle of the screen.
-import type { PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../../sim/types';
+// The centre-edge messages of the raid HUD: boss bar (top), banner, the interact prompt (the verb only) and the spectator bar.
+// Channel progress and the downed bar live in the action bar (`actionBar.ts`, SPEC-0017). Nothing here goes in the middle.
+import type { ActorSnapshot, PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../../sim/types';
 import { SEAM_STATE } from '../../sim/types';
 import { feelTrace, traceHud } from '../../trace/feelTrace';
 import { el, setText } from './dom';
 
 export interface FeedActions {
   onInteract: () => void;
-  onGiveUp?: () => void;
   onSpectateCycle?: (delta: number) => void;
   onLeaveSpectate?: () => void;
 }
 
-/** The text of the interact / channel prompt, or null. A revive or seam channel in progress overrides the plain prompt. */
+/** The interact prompt's seam reach, metres. */
+export const SEAM_PROMPT_RANGE_M = 2.65;
+
+/** The seam the interact prompt is about: the nearest within `SEAM_PROMPT_RANGE_M` of the hero, or null. */
+export function promptSeam(hero: Pick<ActorSnapshot, 'x' | 'z'> | null, seams: readonly SeamInfo[]): SeamInfo | null {
+  if (!hero) return null;
+  let best: SeamInfo | null = null;
+  let bestDist = SEAM_PROMPT_RANGE_M;
+  for (const sm of seams) {
+    const d = Math.hypot(hero.x - sm.x, hero.z - sm.z);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = sm;
+    }
+  }
+  return best;
+}
+
+/**
+ * The text of the interact prompt, or null. The prompt keeps only the verb (SPEC-0017 §3.1): no percentage and no seconds.
+ * Progress and time of a revive, a tear charge or a channel live in the action bar, so those return the plain verb or nothing.
+ */
 export function derivePrompt(
   base: string | null,
   rs: RaidStatusInfo | null | undefined,
   seams: SeamInfo[],
   players: PlayerRosterEntry[] | undefined,
+  heroId = -1,
 ): string | null {
-  const channeling = seams.find((sm) => sm.state === SEAM_STATE.CHANNELING);
-  const charging = seams.find((sm) => sm.state === SEAM_STATE.CHARGING);
+  // Only the hero's own channel takes the prompt's place; another player's channel leaves the hero's prompt up.
+  const channeling = seams.find((sm) => sm.state === SEAM_STATE.CHANNELING && sm.channeler === heroId);
   const open = seams.find((sm) => sm.state === SEAM_STATE.OPEN);
   if (rs && rs.heroRevivingSlot >= 0) {
-    // Named from the roster: a squadmate or a stranger, whoever the channel is on.
     const name = players?.find((p) => p.playerSlot === rs.heroRevivingSlot)?.name ?? 'DOWNED PLAYER';
-    return `REVIVING ${name.toUpperCase()}… ${Math.round(rs.heroRevivingProgress * 100)}% (HOLD F)`;
+    return `HOLD F · REVIVE ${name.toUpperCase()}`;
   }
-  if (channeling) {
-    return channeling.twoStage
-      ? `PORTING OUT… ${Math.round(channeling.channelProgress * 100)}% (STAY INSIDE CIRCLE)`
-      : `TEARING EXTRACTION RIFT… ${Math.round(channeling.channelProgress * 100)}%`;
-  }
-  if (open && !base) {
-    const secLeft = Math.ceil(open.openTicksLeft / 60);
-    return open.twoStage
-      ? `PORTAL STABILIZED · TOUCH [F] FOR 5s TO EXTRACT (${secLeft}s)`
-      : `EXTRACTION RIFT OPEN · STEP INSIDE (${secLeft}s)`;
-  }
-  if (charging && !base) {
-    const secLeft = Math.max(1, Math.ceil((charging.chargeTicksLeft ?? 0) / 60));
-    return `PORTAL CHARGING… ${secLeft}s TO STABILIZE`;
-  }
+  if (channeling) return null; // the action bar carries it
+  if (open && !base) return open.twoStage ? '[F] EXTRACT' : 'STEP INSIDE THE RIFT';
   return base;
 }
 
@@ -60,14 +66,10 @@ export class HudFeed {
   readonly bossBar: HTMLElement;
   readonly bannerEl: HTMLElement;
   readonly promptEl: HTMLButtonElement;
-  readonly downedPanel: HTMLElement;
   readonly spectatorPanel: HTMLElement;
   private readonly bossName: HTMLElement;
   private readonly bossFill: HTMLElement;
   private readonly bossHp: HTMLElement;
-  private readonly downedFill: HTMLElement;
-  private readonly downedTimer: HTMLElement;
-  private readonly giveUpFill: HTMLElement;
   private readonly spectatorName: HTMLElement;
 
   constructor(actions: FeedActions) {
@@ -88,31 +90,6 @@ export class HudFeed {
     this.promptEl = el('button', 'interact-prompt rc-plate hidden');
     this.promptEl.type = 'button';
     this.promptEl.addEventListener('click', () => actions.onInteract());
-
-    // Downed / crawl / give-up panel (Epic 3). Phase 5 replaces it with the downed action bar.
-    this.downedPanel = el('div', 'downed-panel rc-plate rc-plate--coral hidden');
-    this.downedPanel.id = 'downed-panel';
-    const dHead = el('div', 'downed-head');
-    dHead.append(el('span', 'downed-title', 'DOWNED · CRAWL TO COVER OR RIFT'));
-    this.downedTimer = el('span', 'downed-timer', '60s');
-    dHead.append(this.downedTimer);
-    const dBar = el('div', 'rc-bar rc-bar--sm hud-bar downed-bar');
-    const dTrack = el('div', 'hud-bar__track downed-track');
-    this.downedFill = el('div', 'bar-fill downed-fill');
-    dTrack.append(this.downedFill);
-    dBar.append(dTrack);
-    const dFoot = el('div', 'downed-foot');
-    const giveUpWrap = el('div', 'giveup-wrap');
-    const giveUpTrack = el('div', 'giveup-track');
-    this.giveUpFill = el('div', 'giveup-fill');
-    giveUpTrack.append(this.giveUpFill);
-    giveUpWrap.append(el('span', 'downed-hint', 'Hold [F] to Give Up'), giveUpTrack);
-    const giveUp = el('button', 'rc-btn rc-btn--sm danger-btn', 'Give Up');
-    giveUp.type = 'button';
-    giveUp.id = 'give-up-btn';
-    giveUp.addEventListener('click', () => actions.onGiveUp?.());
-    dFoot.append(giveUpWrap, giveUp);
-    this.downedPanel.append(dHead, dBar, dFoot);
 
     // Squad spectator bar on death (Epic 3)
     this.spectatorPanel = el('div', 'spectator-panel rc-plate hidden');
@@ -135,7 +112,7 @@ export class HudFeed {
 
   /** Every element the HUD appends to its root, in stacking order. */
   elements(): HTMLElement[] {
-    return [this.bossBar, this.bannerEl, this.downedPanel, this.spectatorPanel];
+    return [this.bossBar, this.bannerEl, this.spectatorPanel];
   }
 
   renderBoss(show: boolean, roomName: string, hp: number, maxHp: number): void {
@@ -160,18 +137,6 @@ export class HudFeed {
     this.promptEl.classList.toggle('hidden', !prompt || hidden);
     if (prompt) setText(this.promptEl, prompt);
     if (feelTrace.on) traceHud('interact_prompt', !prompt || hidden ? null : prompt, 'prompt');
-  }
-
-  renderDowned(isDowned: boolean, rs: RaidStatusInfo | null | undefined, giveUpProgress: number): void {
-    this.downedPanel.classList.toggle('hidden', !isDowned);
-    if (feelTrace.on) traceHud('downed_panel', isDowned ? 'shown' : null);
-    if (!isDowned || !rs) return;
-    this.downedFill.style.width = `${Math.round(rs.heroBleedRatio * 100)}%`;
-    setText(
-      this.downedTimer,
-      rs.heroBeingRevivedProgress > 0 ? `REVIVING ${Math.round(rs.heroBeingRevivedProgress * 100)}%` : `${Math.ceil(rs.heroBleedSeconds)}s`,
-    );
-    this.giveUpFill.style.width = `${Math.round(Math.max(0, Math.min(1, giveUpProgress)) * 100)}%`;
   }
 
   renderSpectator(spectating: boolean, target: PlayerRosterEntry | null | undefined): void {

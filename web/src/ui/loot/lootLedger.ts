@@ -34,6 +34,10 @@ export class LootLedgerHost extends ItemTooltipHost implements LootLedger {
     if (this.visible && !this.sheetOpen) this.pinned = true;
   }
 
+  get isPinned(): boolean {
+    return this.pinned;
+  }
+
   unpin(): void {
     if (!this.pinned) return;
     this.pinned = false;

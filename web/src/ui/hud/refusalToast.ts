@@ -28,6 +28,14 @@ interface Pinned {
   fade: number;
   remove: number;
   cell: HTMLElement | null;
+  /** How to find the control again after its row is rebuilt (`[data-loc="…"]` or `#id`); null: no stable key. */
+  key: string | null;
+}
+
+/** A stable selector for a control: a loot or satchel slot by `data-loc`, else its id. */
+function anchorKey(control: HTMLElement): string | null {
+  if (control.dataset.loc) return `[data-loc="${control.dataset.loc}"]`;
+  return control.id ? `#${control.id}` : null;
 }
 
 export class RefusalToasts {
@@ -40,7 +48,7 @@ export class RefusalToasts {
    * @param onRefuse the "nope" cue, once per pinned toast
    */
   constructor(
-    root: HTMLElement,
+    private readonly root: HTMLElement,
     private readonly actionsMount: HTMLElement,
     private readonly onRefuse: () => void = () => {},
   ) {
@@ -64,7 +72,7 @@ export class RefusalToasts {
       window.clearTimeout(had.fade);
       window.clearTimeout(had.remove);
       had.fade = window.setTimeout(() => had.el.classList.add('is-leaving'), REFUSAL_MS);
-      had.remove = window.setTimeout(() => this.drop(control), REFUSAL_MS + REFUSAL_FADE_MS);
+      had.remove = window.setTimeout(() => this.drop(had.control), REFUSAL_MS + REFUSAL_FADE_MS);
       return had.el;
     }
     this.drop(control);
@@ -82,9 +90,10 @@ export class RefusalToasts {
 
     const cell = control.closest<HTMLElement>('.hud-cell');
     cell?.classList.add('has-refusal'); // hides the control's own tooltip while the toast shows
-    const fade = window.setTimeout(() => el.classList.add('is-leaving'), REFUSAL_MS);
-    const remove = window.setTimeout(() => this.drop(control), REFUSAL_MS + REFUSAL_FADE_MS);
-    this.pinned.set(control, { el, reason, control, side: Boolean(opts.side), fade, remove, cell });
+    const p: Pinned = { el, reason, control, side: Boolean(opts.side), fade: 0, remove: 0, cell, key: anchorKey(control) };
+    p.fade = window.setTimeout(() => el.classList.add('is-leaving'), REFUSAL_MS);
+    p.remove = window.setTimeout(() => this.drop(p.control), REFUSAL_MS + REFUSAL_FADE_MS); // p.control: relayout may re-anchor it
+    this.pinned.set(control, p);
     return el;
   }
 
@@ -98,9 +107,27 @@ export class RefusalToasts {
     this.pinned.delete(control);
   }
 
-  /** The action bar appeared, left or changed height: every pinned toast takes its place again (the lift rule). */
+  /**
+   * The action bar appeared, left or changed height, or the loot rows were rebuilt: every pinned toast takes its place
+   * again (the lift rule). A control that left the page is found again by its key; with none, the toast goes (never 0,0).
+   */
   relayout(): void {
-    for (const p of this.pinned.values()) this.place(p.el, p.control, p.side);
+    for (const [control, p] of [...this.pinned]) {
+      if (!control.isConnected) {
+        const again = p.key ? (this.root.querySelector<HTMLElement>(p.key) ?? document.querySelector<HTMLElement>(p.key)) : null;
+        if (!again || this.pinned.has(again)) {
+          this.drop(control);
+          continue;
+        }
+        this.pinned.delete(control);
+        p.cell?.classList.remove('has-refusal');
+        p.control = again;
+        p.cell = again.closest<HTMLElement>('.hud-cell');
+        p.cell?.classList.add('has-refusal');
+        this.pinned.set(again, p);
+      }
+      this.place(p.el, p.control, p.side);
+    }
   }
 
   /** Removes every toast (a new raid, a screen change). */

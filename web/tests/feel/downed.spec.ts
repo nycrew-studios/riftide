@@ -336,7 +336,7 @@ describe('feel harness · SPEC-0003 healing stone revives', () => {
     const revived = s.waitFor('revived', { actor: a }, 200);
     expect(revived.tick).toBe(start.tick + 179);
     expect(s.first('revive_end', { actor: b })).toMatchObject({ tick: revived.tick, detail: REVIVE_END.done });
-    expect(s.actor(a).hp).toBe(250); // SPEC-0003 Q3: the same 25% as a normal revive
+    expect(s.actor(a).hp).toBe(300); // Swordmaster 1200 x 250 / 1000; SPEC-0003 Q3: the same 25% as a normal revive
     expect(s.down(b)).toMatchObject({ reviveChannelTicks: 0, reviveStone: -1 });
   });
 

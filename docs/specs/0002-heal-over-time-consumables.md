@@ -4,7 +4,7 @@
 |---|---|
 | Status | Implemented |
 | Owner | Pablo |
-| Reviewers | Haran (combat pacing overlap) |
+| Reviewers | Hiran (combat pacing overlap) |
 | Created | 2026-12-10 |
 | GDD sections | §3.3 Combat pacing & TTK, §4.1 Tactical Belt |
 | Tracking | (none yet) |
@@ -97,7 +97,7 @@ Health gained per tick uses integer math: `floor(total * (k+1) / ticks) - floor(
 
 **Open:**
 - [ ] **Pablo:** should an instant "Vita" tier exist at launch, or later? (Non-blocking: `heal_ticks = 1` already supports it.)
-- [ ] **Haran:** sanity-check 60 HP/s against the combat rework's DPS once it lands. Retune within the bounds in §4.
+- [ ] **Hiran:** sanity-check 60 HP/s against the combat rework's DPS once it lands. Retune within the bounds in §4.
 - [ ] Healing a teammate with a potion (Arc Raiders alt-fire) is out of scope here. It would be a candidate SPEC-00xx.
 
 ## 9. Changelog

@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran (combat kit owner) |
+| Reviewers | Hiran (combat kit owner) |
 | Created | 2026-12-11 |
 | GDD sections | §3.2 Fixed MOBA kits, §4.1 Tactical Belt |
 | Tracking | [Port plan](../ui-riftcut-port-plan.md) phase 4 · prototype [`riftcut-d2/hud/`](../ui-open-design/prototype/riftcut-d2/hud/index.html) ([DESIGN_NOTES](../ui-open-design/prototype/riftcut-d2/hud/DESIGN_NOTES.md)) · depends on [SPEC-0011](0011-ui-tokens-and-rarity-language.md), [SPEC-0012](0012-item-slot-component.md) · presents [SPEC-0002](0002-heal-over-time-consumables.md) (drink) · action bar and refusals in [SPEC-0017](0017-action-bar-and-pinned-refusals.md) · raid density in [SPEC-0018](0018-raid-loot-side-panels-and-raid-density.md) |
@@ -94,7 +94,7 @@ Events and state consumed:
 
 - [ ] What was key `5` used for? If players rely on it, which item moves where when the belt shrinks to 4? **Pablo decides.**
   - Default taken: key `5` is unbound in raid. The 5th slot held the 5th distinct consumable (tonic first, then by count). Pressing it queued `CMD.TONIC` for any consumable. After the belt shrinks to 4, nothing is deleted: the 5th item stays in the satchel and the stash. The player drinks it from the pack.
-- [ ] Should the kit bar show the innate passive (GDD §3.2) as a small seventh chip? The prototype shows it as a buff by the HP bar instead. **Haran decides.**
+- [ ] Should the kit bar show the innate passive (GDD §3.2) as a small seventh chip? The prototype shows it as a buff by the HP bar instead. **Hiran decides.**
   - Default taken: the innate passive is not a 7th chip. It stays a buff by the HP bar.
 - Heavy-attack charge gauge (asked in SPEC-0017 §8): default taken, a small fill on the Heavy plate. The text "CHARGING HEAVY" is removed from the screen centre.
 - HP ghost segment and regen tag: owned by SPEC-0002. World-space revive ring: SPEC-0001 (`web/src/feedback/reviveRing.ts`). Action bar, reason table and toast: SPEC-0017.

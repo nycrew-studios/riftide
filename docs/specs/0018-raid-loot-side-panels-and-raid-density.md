@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner | Pablo |
-| Reviewers | Haran (HUD owner) |
+| Reviewers | Hiran (HUD owner) |
 | Created | 2026-12-11 |
 | GDD sections | §4.1 Loadout / Tactical Belt / Safe Pocket, §5.1 Death floor, §9 Visual direction |
 | Tracking | [Port plan](../ui-riftcut-port-plan.md) phases 4 (density) and 6 (loot) · prototype [`riftcut-d2/inventory/`](../ui-open-design/prototype/riftcut-d2/inventory/index.html) and [`riftcut-d2/hud/`](../ui-open-design/prototype/riftcut-d2/hud/index.html) ("Raid density" in both DESIGN_NOTES) · kit `.rc-raid` in [KIT_NOTES](../ui-open-design/prototype/riftcut-d2/shared/KIT_NOTES.md) · depends on [SPEC-0012](0012-item-slot-component.md), [SPEC-0017](0017-action-bar-and-pinned-refusals.md) |

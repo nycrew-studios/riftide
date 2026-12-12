@@ -34,7 +34,8 @@ Pablo (2026-12-11): the hub keeps a top tab bar (Dive · Vault & Kit · Class ·
   - Sanctuary: a Scout Roost mission ready to claim.
   - Market: mailbox entries.
   - Friends (end group): invites plus incoming friend requests, as today.
-- **1280×720:** the Offline/Online pill drops out of the end group so the eight tabs fit on one line. Labels stay full.
+- **1920×1080:** nothing is hidden; the brand reads "RIFTIDE · Sanctuary" and the end group shows every control, including Debug (F3).
+- **1280×720:** the Offline/Online pill drops out of the end group so the eight tabs fit on one line. Labels stay full. At 1280 the pill alone was not enough, so at 1440 px and below the callsign also drops (review fix, 2026-12-11; Pablo to check). Between 1440 and 1760 px the bar only tightens (smaller tab padding, brand, gold and Friends).
 - **844×390 `?touch=1`:** a compact row with an icon and a short label per tab (Dive, Vault, Class, Sanctum, Traders, Market, Store, Settings). It scrolls sideways with snap, the current tab scrolls into view, and every target is at least 44 px. The end group shows only gold and Friends. The full label goes in `aria-label`.
 - **Esc** on any tab other than Dive goes to Dive, as today. Esc never opens the pause menu in the hub.
 
@@ -63,8 +64,8 @@ Pablo (2026-12-11): the hub keeps a top tab bar (Dive · Vault & Kit · Class ·
 - **2 Map:** the map cards and map ledger, replacing the map picker modal. Offline, the sandbox bot allies (0–3) and rivals (0/2/4/6) sit under the cards. Online, a non-leader sees the leader's pick, read-only, as today.
 - **3 Dive:** recap rows (Party, Kit, Map, Contracts), each jumping to its step or sub-view, and the dive manifest ledger on the right (map, risk bracket, gear score, kit warnings).
 - **Dive button:** one amber `.rc-btn--primary` in the footer on every step, the only amber button on the screen. Offline it launches the raid with the current hero (today's Quick Dive, including `ensureCharterStarterKit()` on an empty kit). Online it is Ready & Queue / Cancel Ready. When the map needs a Verified Raider it is disabled and says why. It keeps the id **`#dive-quick-btn`**; `#dive-launch-btn` goes away.
-- **Contracts** open from the **C** prompt or the Contracts recap row. They are a sub-view of the Dive tab: the Dive tab stays current, and Esc goes back to the step you came from. The screen itself is a ListLedgerView (SPEC-0016). The Merchants tab stops showing contracts; vendor tasks stay there.
-- **Keys:** Q / E move between steps (prev / next); Enter on step 3 dives; C opens Contracts; V opens Vault & Kit; Esc closes Contracts or Kit check, then steps back (Dive → Map → Party). Keys are ignored while focus is in a text field.
+- **Contracts** open from the **C** prompt or the Contracts recap row. They are a sub-view of the Dive tab: the Dive frame stays (banner, the three step chips, and a footer with V · Vault & Kit and the one amber Dive button), the ListLedgerView fills the space between, and Esc goes back to the step you came from. Esc from Contracts opened on Kit check returns to Party. The screen itself is a ListLedgerView (SPEC-0016). The Merchants tab stops showing contracts; vendor tasks stay there.
+- **Keys:** Q / E move between steps (prev / next); Enter on step 3 dives; C opens Contracts; V opens Vault & Kit; Esc closes Contracts or Kit check, then steps back (Dive → Map → Party). Keys are ignored while focus is in a text field. Inside Contracts, Q / E / Enter / R belong to the list; only V (and Esc) stay Dive keys.
 
 ### 3.4 Where the step state lives
 
@@ -141,11 +142,17 @@ Events: none. Badges and step sub-lines read existing `MetaSnapshot` fields (`co
 ## 8. Out of scope / open questions
 
 - [ ] **Pablo:** rename `web/public/ui/bg/guildhall.webp` to `sanctuary.webp`? It is not user-facing, the prototype assets are byte-identical to `web/public/ui`, and the art manifest id is `bg_guildhall`. Default: keep the file name, rename only the TS key.
+  - Default taken: kept `guildhall.webp`; renamed only the TS key to `UI_ART.bgSanctuary`.
 - [ ] **Pablo:** the art manifest prompts (`ui_art_manifest.json`) describe a "guild emblem" and "Guildhall". They are generation prompts, not copy. Rewrite them the next time that art is regenerated?
+  - Default taken: prompts unchanged. `web/tools/ui_art_manifest.json` is allow-listed in the no-guild test (it is not user-facing copy).
 - [ ] **Haran:** should the online party panel move whole into Party, or split (account and server into the Offline/Online pill, party into Party)? Default: move whole; split later.
+  - Default taken: the online party panel moves whole into Party (it sits in the side column).
 - Online party and invite flow redesign, Quick Dive from outside the Dive tab, and contract tracking (the prototype's **T · Track**) are out of scope.
 - Class, Store, Contracts, Sanctuary, Merchants, Market and Settings screen content is [SPEC-0016](0016-list-and-ledger-screens.md).
 
 ## 9. Changelog
 
 - 2026-12-11 — Draft, from the port plan phase 1 and Pablo's decisions of 2026-12-11.
+- 2026-12-11 — Phase 1 implementation. Open questions answered with the defaults above, for Pablo to check. Notes: the compact nav is the kit class `.rc-topnav--compact`, set by the shell for `?touch=1` or a width of 900 px or less. Page classes use the `hub-` prefix. The Class tab temporarily mounts the existing skins view and Store is a placeholder, until SPEC-0016. On touch, the Class overview button is hidden (use the Class tab) and the ledger keeps the head and the blurb.
+- 2026-12-11: review fix: at ≤ 1400 px the callsign also drops; Pablo to check. (Implemented at ≤ 1440 px, because with the pill and callsign shown the bar overflows between 1401 and 1440 px.) Also: Esc from Contracts opened on Kit check returns to Party (§3.3); the online panel shows on Party and on Party · Kit check (§3.3); list screens use only the side and bottom veils, and only Vault & Kit adds the flat veil (§3.5).
+- 2026-12-11: review fix: Contracts is drawn inside the Dive frame, so the step chips, V and the amber Dive button stay (AC-7); Gate 11 checks that Contracts has exactly one primary button. Inside Contracts, only V is a Dive key.

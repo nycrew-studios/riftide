@@ -562,7 +562,7 @@ describe('SPEC-0012 AC-6: every item surface uses createItemSlot, and createItem
 
   it.each([
     ['HUD belt (Phase 4 module, not mounted here)', 'ui/hud/belt.ts'],
-    ['merchants sell grid', 'ui/meta/merchantsTab.ts'],
+    ['merchants, market and the other ledger screens (ledgerTab.ts renderTile)', 'ui/meta/ledgerTab.ts'],
     ['paper doll', 'ui/inventoryGrid.ts'],
   ])('%s imports createItemSlot from itemSlot', (_name, rel) => {
     expect(read(rel)).toMatch(/import[^;]*\bcreateItemSlot\b[^;]*from '\.{1,2}\/(ui\/)?(\.\/)?(inventoryGrid|itemSlot)'/s);

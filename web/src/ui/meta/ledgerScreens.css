@@ -1,0 +1,37 @@
+/* ListLedger hub screens (SPEC-0016): Sanctuary, Class, Store, Merchants, Market. Page rules over riftcut/listLedger.css.
+   Tokens only: no raw colour, no text under 12 px, no backdrop-filter. */
+.meta-ledger-page { display: block; height: 100%; min-height: 0; box-sizing: border-box; }
+.meta-ledger-page .rc-ll { height: 100%; }
+/* Gold lives in the top bar (SPEC-0015): the model's purse plate stays hidden on hub screens. */
+.meta-ledger-page .rc-ll__purse { display: none; }
+
+/* ---------- Market sign-in card ---------- */
+.meta-market-lock { max-width: 720px; margin-top: 28px; }
+
+/* ---------- Settings: one row per setting, controls in the row's aside ---------- */
+.meta-settings-page .rc-ll { grid-template-areas: "head head" "list ledger" "prompts prompts"; }
+.settings-row { cursor: default; padding-left: 20px; grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; }
+.settings-row.is-dimmed { opacity: .55; }
+.settings-group { margin: 12px 0 0 -4px; list-style: none; }
+.settings-group:first-child { margin-top: 0; }
+.settings-ctl { box-sizing: border-box; min-height: 40px; background: var(--rc-ink); color: var(--rc-text); border: 2px solid var(--rc-slate); font: 700 var(--rc-fs-m)/1 var(--rc-font-cond); }
+.settings-ctl:focus-visible, .settings-keycap:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 2px; }
+.settings-ctl--select { min-width: 190px; padding: 4px 10px; }
+.settings-ctl--range { min-width: 190px; padding: 0; accent-color: var(--rc-teal); }
+.settings-ctl--check { width: 28px; min-height: 28px; accent-color: var(--rc-teal); }
+.settings-toggle { display: inline-grid; place-items: center; min-width: var(--rc-hit); min-height: var(--rc-hit); }
+.settings-keycap { min-width: 120px; }
+.settings-keycap.is-listening { outline: 3px solid var(--rc-brass-hi); }
+@media (max-width: 960px), (max-height: 560px) {
+  .meta-settings-page .rc-ll { grid-template-areas: "head head" "list ledger" "prompts prompts"; }
+  .settings-ctl--select, .settings-ctl--range { min-width: 120px; }
+  .settings-keycap { min-width: 84px; min-height: var(--rc-hit); }
+}
+
+/* Dive · Contracts sub-view: the Dive frame keeps its banner and step chips; the list + ledger fills the rest and owns the footer
+   (Esc, Enter, R, V and the amber Dive button). The view's own "Contracts" banner is hidden, its Daily / Weekly tabs stay. */
+.hub-frame[data-sub="contracts"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head" "body"; }
+.hub-body { grid-area: body; min-height: 0; }
+.hub-body > .meta-contracts-page { height: 100%; }
+.hub-body .rc-ll__head .rc-banner { display: none; }
+.hub-contracts-foot { display: contents; }

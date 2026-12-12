@@ -15,7 +15,7 @@ export function artUrl(path: string): string {
 export const UI_ART = {
   emblem: artUrl('emblem.webp'),
   bgTitle: artUrl('bg/title.webp'),
-  bgGuildhall: artUrl('bg/guildhall.webp'),
+  bgSanctuary: artUrl('bg/guildhall.webp'),
   settleExtracted: artUrl('bg/settle_extracted.webp'),
   settleFallen: artUrl('bg/settle_fallen.webp'),
 } as const;
@@ -205,7 +205,7 @@ export function preloadUiArt(): void {
   const urls: string[] = [
     UI_ART.emblem,
     UI_ART.bgTitle,
-    UI_ART.bgGuildhall,
+    UI_ART.bgSanctuary,
     ...(['sword', 'archer', 'wizard'] as ServerClassId[]).flatMap((c) => [
       heroSplashUrl(c),
       heroPortraitUrl(c),

@@ -19,7 +19,7 @@ import { buildInteractables } from './interactables';
 import type { LosOcclusionController } from './losOcclusion';
 import type { CompiledVisualManifest, MapVisualKit } from './mapTypes';
 
-type Kit = Exclude<MapVisualKit, 'hollow'>;
+type Kit = Exclude<MapVisualKit, 'hollow' | 'frostveil'>;
 
 /** All standing geometry follows Map Studio wall runs, pillars and brazier markers. */
 export function buildFrontierWorld(

@@ -164,7 +164,7 @@ export class KillFeedController {
 
     this.ticker = document.createElement('div');
     this.ticker.id = 'kill-feed';
-    this.ticker.className = 'kill-feed hidden';
+    this.ticker.className = 'kill-feed hud-feed hidden';
     this.ticker.setAttribute('aria-live', 'polite');
 
     parent.append(this.vignette, this.ticker);
@@ -201,7 +201,7 @@ export class KillFeedController {
       const html = visibleEntries
         .map(
           (e) =>
-            `<div class="kf-row kind-${e.kind}${e.important ? ' important' : ''}"><span class="kf-dot"></span><span>${e.text}</span></div>`
+            `<div class="kf-row hud-feed__row rc-cut kind-${e.kind}${e.important ? ' important' : ''}"><span class="kf-dot"></span><span>${e.text}</span></div>`
         )
         .join('');
       if (this.ticker.innerHTML !== html) {

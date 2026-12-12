@@ -425,11 +425,12 @@ TEST(RaidState, EventNames) {
 	EXPECT_STREQ(item_refusal_name(REFUSE_WRONG_CLASS), "wrong_class");
 	EXPECT_STREQ(item_refusal_name(REFUSE_SAFE_SLOT), "safe_slot"); // #1999
 	EXPECT_STREQ(item_refusal_name(REFUSE_SQUADMATE), "squadmate"); // SPEC-0001 AC-7
-	for (int reason = REFUSE_REACH; reason <= REFUSE_SQUADMATE; ++reason) {
+	for (int reason = REFUSE_REACH; reason <= REFUSE_FULL_HEALTH; ++reason) {
 		EXPECT_STRNE(item_refusal_name(reason), "");
 	}
 	EXPECT_STREQ(item_refusal_name(-1), "");
-	EXPECT_STREQ(item_refusal_name(REFUSE_SQUADMATE + 1), "");
+	EXPECT_STREQ(item_refusal_name(REFUSE_FULL_HEALTH), "full_health"); // SPEC-0017
+	EXPECT_STREQ(item_refusal_name(REFUSE_FULL_HEALTH + 1), "");
 	EXPECT_STREQ(channel_end_name(CHANNEL_KO), "ko");
 	EXPECT_EQ(raid_item_detail(PLACE_CHEST, 2, PLACE_BAG, 5), (PLACE_CHEST << 24) | (2 << 16) | (PLACE_BAG << 8) | 5);
 }

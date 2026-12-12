@@ -60,10 +60,10 @@ const DOCK_PROMPT =
  */
 export class ItemTooltipHost implements ItemLedgerHost {
   readonly element: HTMLElement;
-  private readonly docked: boolean;
-  private readonly context: 'hub' | 'raid';
-  private visible = false;
-  private sheetOpen = false;
+  protected readonly docked: boolean;
+  protected readonly context: 'hub' | 'raid';
+  protected visible = false;
+  protected sheetOpen = false;
   private outsideHandler: ((ev: Event) => void) | null = null;
 
   constructor(parent: HTMLElement = document.body, opts: ItemLedgerHostOptions = {}) {

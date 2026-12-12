@@ -210,6 +210,9 @@ export const EV = {
   REGEN_TICK: 39, // SPEC-0002: once a second of a drink's heal over time
   EXECUTE: 40, // SPEC-0001 AC-7: a finisher's channel on a down rival starts (value: its ticks)
   EXECUTE_END: 41, // SPEC-0001 AC-7: it ended (detail ReviveEnd; done: DOWN_OUT finished follows)
+  /** SPEC-0017: a refused press. actor; other: the newer command (DROP_SUPERSEDED) or -1; move: the running move or -1;
+   * value: the command (CMD); value2: the move frame; reaction; detail: DROP_DETAIL (sim/refusalCodes.ts). */
+  COMMAND_DROPPED: 42,
 } as const;
 
 export const GADGET_KIND = {

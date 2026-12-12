@@ -122,6 +122,7 @@ bool parse_down(const nlohmann::json &o, const std::string &where, bool partial,
 	out.revive_ticks = static_cast<int32_t>(v[3]);
 	out.revive_reach_m = static_cast<Real>(v[4]);
 	out.revive_hp_permille = static_cast<int32_t>(v[5]);
+	out.give_up_hold_ticks = static_cast<int32_t>(v[6]);
 	out.execute_ticks = static_cast<int32_t>(v[7]);
 	out.crawl_bleed_permille = static_cast<int32_t>(v[8]);
 	return true;

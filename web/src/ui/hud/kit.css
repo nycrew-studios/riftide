@@ -1,0 +1,94 @@
+/* Kit bar, Tactical Belt, thumb arc (SPEC-0013). Ported from the Riftcut design 2 prototype (`hud/hud.css`). Tokens only;
+   sizes come from the `--hud-*` table in hud.css. */
+
+/* ---------- Kit bar: Light · Heavy · Mobility · Q · E · R ---------- */
+.hud-kit { display: flex; align-items: flex-end; gap: var(--hud-kit-gap); transition: opacity 200ms ease; }
+.hud-cell { position: relative; display: inline-grid; justify-items: center; }
+.hud-kit .hud-cell--gap { margin-left: calc(var(--hud-kit-gap) * 1.4); }
+.hud-kit .hud-cell { --hud-sz: var(--hud-ab); isolation: isolate; }
+.hud-kit .hud-cell--ult { --hud-sz: var(--hud-ult); }
+.hud-kit .rc-ability { --rc-size: var(--hud-sz); }
+/* Port plan §3: a plate's subtree changes every frame (the sweep, the Heavy charge, the aim knob), so the plate carries no
+   `filter`. The hard ink shadow and the ready glow sit on the static cell: two childless pseudo-elements under the plate. */
+.hud-kit .rc-ability, .hud-kit .rc-ability.is-ready { filter: none; }
+.hud-kit .hud-cell::before, .hud-kit .hud-cell::after { content: ""; position: absolute; left: 0; top: 0; width: var(--hud-sz); height: var(--hud-sz); z-index: -1; pointer-events: none;
+  --hud-cut: calc(var(--hud-sz) * .22);
+  clip-path: polygon(var(--hud-cut) 0, calc(100% - var(--hud-cut)) 0, 100% var(--hud-cut), 100% calc(100% - var(--hud-cut)), calc(100% - var(--hud-cut)) 100%, var(--hud-cut) 100%, 0 calc(100% - var(--hud-cut)), 0 var(--hud-cut)); }
+.hud-kit .hud-cell::before { background: var(--rc-ink-a7); transform: translate(2px, 2px); }
+.hud-kit .hud-cell::after { z-index: -2; background: var(--rc-glow-amber-a55); filter: blur(7px); opacity: 0; transition: opacity var(--rc-dur-fast) var(--rc-ease-out); }
+.hud-kit .hud-cell:has(> .is-ready)::after { opacity: 1; }
+.hud-kit .rc-ability:not(.is-ready) { --rc-line: var(--rc-slate); }   /* cooling: a steel rim keeps the cut silhouette on a dark frame */
+.hud-kit .rc-ability > .rc-key, .hud-belt .hud-cell > .rc-key { white-space: nowrap; }
+.hud-belt .hud-cell > .rc-key { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); z-index: 3; }
+.hud-ab__art { display: contents; }
+.hud-ab__glyph { position: absolute; inset: var(--rc-lw); z-index: 0; display: grid; place-items: center; clip-path: var(--rc-poly-in); color: var(--rc-paper-hi); background: linear-gradient(180deg, var(--rc-well-hi), var(--rc-well-lo)); }
+.hud-ab__glyph svg { width: 52%; height: 52%; }
+
+/* Heavy-attack charge (SPEC-0013 §8): a thin fill along the bottom of the Heavy plate. No centre text. */
+.hud-ab__charge { position: absolute; left: 6px; right: 6px; bottom: 5px; z-index: 2; height: 6px; background: var(--rc-ink); opacity: 0; transition: opacity 120ms linear; pointer-events: none; }
+.hud-ab__charge.is-on { opacity: 1; }
+.hud-ab__charge > i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left center; background: var(--rc-amber); }
+.hud-ab__charge.is-max > i { background: var(--rc-brass-hi); }
+
+/* Tooltip: the skill name lives here and in the aria-label only */
+.hud-tip { --rc-c1: 0px; --rc-c2: 10px; --rc-c3: 0px; --rc-c4: 0px; --rc-lw: 2px; --rc-fill: linear-gradient(180deg, var(--rc-paper-hi), var(--rc-paper)); --rc-facet-hi: var(--rc-white-a4);
+  position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; padding: 6px 14px; white-space: nowrap; color: var(--rc-on-paper);
+  filter: drop-shadow(var(--rc-drop-s)); opacity: 0; pointer-events: none; transition: opacity var(--rc-dur-fast) var(--rc-ease-out); z-index: 6; }
+.hud-tip__name { font: 800 15px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
+.hud-tip__meta { font: 600 13px/1.2 var(--rc-font-cond); color: var(--rc-on-paper-dim); }
+@media (hover: hover) { .hud-cell:hover .hud-tip { opacity: 1; } }
+.hud-cell:focus-within .hud-tip { opacity: 1; }
+.hud-cell.has-refusal .hud-tip { opacity: 0; }
+
+/* Refused: coral outline and a 2×4 px shake for 160 ms (SPEC-0013 §3). The kit's 300 ms shake is shortened here. */
+.hud-kit .rc-ability.is-refused, .hud-belt .rc-tile.is-refused { --rc-line: var(--rc-coral); animation: hud-refused 160ms ease-in-out; }
+@keyframes hud-refused { 25% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-2px, 2px); } }
+
+/* Downed (SPEC-0013 AC-4): kit and belt stay in the DOM, dimmed to .35 and inert. The action bar above stays at full strength. */
+.hud-kit.is-downed, .hud-belt.is-downed { opacity: .35; pointer-events: none; }
+.rc-raid .hud-kit.is-downed, .rc-raid .hud-belt.is-downed { opacity: .35; }
+
+/* ---------- Tactical Belt: exactly 4 dark tiles, keys 1-4 ---------- */
+.hud-belt { display: flex; align-items: flex-end; gap: 8px; transition: opacity 200ms ease; }
+.hud-belt .rc-tile { --rc-size: var(--hud-belt); }
+.hud-belt__tile { display: contents; }
+.hud-belt .rc-tile__art { position: relative; z-index: 1; }
+.hud-belt .rc-tile__count { z-index: 2; }
+.hud-cell.is-cooling .hud-belt__tile { opacity: .6; }
+/* SPEC-0002: the drink's radial fill to its commit, and the amber flash when it is interrupted (potion kept) */
+.hud-slot-fill { position: absolute; inset: 3px; z-index: 2; pointer-events: none; opacity: 0;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  background: conic-gradient(var(--rc-glow-amber-a55) calc(var(--drink, 0) * 1turn), transparent 0); }
+.hud-cell.drinking .hud-slot-fill { opacity: 1; }
+.hud-cell.interrupted .hud-slot-fill { opacity: 1; background: var(--rc-glow-amber-a55); animation: hud-drink-flash .36s ease-out 3; }
+@keyframes hud-drink-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- Touch: thumb arc (Light 76 px stick, the others 48 px chips on a 145 px arc), 4 belt chips, move stick ---------- */
+.touch-layer { position: fixed; inset: 0; pointer-events: none; z-index: 7; }
+.touch-mode .rc-ability, .touch-mode .rc-tile, .touch-mode .hud-touchact, .stick-pad { touch-action: none; }
+.touch-mode .hud-bc { inset: 0; transform: none; display: block; }
+.touch-mode .hud-belt { position: absolute; left: 50%; bottom: var(--hud-gut-y); transform: translateX(-50%); gap: 6px; }
+.touch-mode .hud-belt .rc-key, .touch-mode .hud-kit .rc-key, .touch-mode .hud-tip { display: none; }
+.hud-kit.touch-arc { position: absolute; right: var(--hud-gut); bottom: var(--hud-gut-y); width: 217px; height: 207px; display: block; }
+.touch-arc .hud-cell { position: absolute; left: calc(169px + var(--ax, 0px)); top: calc(169px + var(--ay, 0px)); transform: translate(-50%, -50%); margin: 0; }
+.touch-arc .hud-cell:nth-child(1) { --hud-sz: 76px; }
+.touch-arc .hud-cell:nth-child(2) { --ax: -145px; --ay: 0px; }
+.touch-arc .hud-cell:nth-child(3) { --ax: -134px; --ay: -55.5px; }
+.touch-arc .hud-cell:nth-child(4) { --ax: -102.5px; --ay: -102.5px; }
+.touch-arc .hud-cell:nth-child(5) { --ax: -55.5px; --ay: -134px; }
+.touch-arc .hud-cell:nth-child(6) { --ax: 0px; --ay: -145px; }
+.touch-arc .rc-ability .rc-ability__sec { font-size: 16px; }
+.touch-arc .rc-ability.pressed { transform: scale(.94); }
+.stick-right .stick-knob { position: absolute; z-index: 4; left: 50%; top: 50%; margin: -15px 0 0 -15px; width: 30px; height: 30px; background: transparent; border: 2px solid var(--rc-brass-hi); box-shadow: 0 0 0 1px var(--rc-ink); border-radius: 50%; pointer-events: none; transition: transform 160ms var(--rc-ease-out); }
+.stick-right.is-drag .stick-knob, .stick-left.is-drag .stick-knob { transition: none; }
+
+.stick-pad { pointer-events: auto; }
+.stick-left { position: absolute; left: var(--hud-gut); bottom: var(--hud-gut-y); width: 116px; height: 116px; display: grid; place-items: center; border-radius: 50%; background: rgb(var(--rc-obs-lo-rgb) / .5); border: 3px solid var(--rc-ink); box-shadow: 2px 2px 0 var(--rc-ink-a7); }
+.stick-left .stick-knob { width: 52px; height: 56px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(135deg, var(--rc-brass-hi) 0 30%, var(--rc-brass) 30% 62%, var(--rc-brass-deep) 62%); transition: transform 160ms var(--rc-ease-out); }
+.hud-touchact { position: absolute; right: calc(var(--hud-gut) + 217px + 8px); bottom: var(--hud-gut-y); min-height: 46px; min-width: var(--rc-hit); pointer-events: auto; }
+.hud-touchact.pressed { transform: scale(.94); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-kit, .hud-belt, .hud-ab__charge, .hud-tip { transition: none; }
+  .hud-kit .rc-ability.is-refused, .hud-belt .rc-tile.is-refused, .hud-cell.interrupted .hud-slot-fill { animation: none; }
+}

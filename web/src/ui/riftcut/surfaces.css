@@ -43,7 +43,7 @@
 .rc-banner--coral { --rc-banner: var(--rc-coral-banner); --rc-banner-hi: var(--rc-coral); --rc-banner-deep: var(--rc-coral-banner-deep); --rc-banner-crack: var(--rc-crack-h-coral); }
 .rc-banner--brass { --rc-banner: var(--rc-brass-banner); --rc-banner-hi: var(--rc-brass); --rc-banner-deep: var(--rc-brass-banner-deep); }
 .rc-banner--sm { --rc-banner-h: 44px; --rc-banner-break: 30px; padding: 6px calc(var(--rc-banner-break) + 14px) 9px 26px; margin-right: 52px; }
-.rc-banner--sm .rc-banner__title { font-size: 22px; }
+.rc-banner--sm .rc-banner__title { font-size: 20px; }
 .rc-banner--sm .rc-banner__shards { right: -50px; transform: scale(.72); transform-origin: left center; }
 .rc-banner.is-slam { animation: rc-slam var(--rc-dur-slam) var(--rc-ease-over) both; }
 .rc-banner.is-slam .rc-banner__shards > i { animation: rc-shard 360ms 80ms var(--rc-ease-out) both; }
@@ -147,7 +147,7 @@ button.rc-tile { cursor: pointer; }
 .rc-tile__badge--up { background: var(--rc-teal); }
 .rc-tile__badge--lock { background: var(--rc-paper-shade); }
 .rc-tile__badge--short { background: var(--rc-coral); }
-.rc-tile__count { position: absolute; right: 5px; bottom: calc(var(--rc-size) * var(--rc-band-k, .07) + 3px); font: 800 15px/1 var(--rc-font-display); color: var(--rc-paper-hi); text-shadow: 0 2px 0 var(--rc-ink), 1px 0 0 var(--rc-ink), -1px 0 0 var(--rc-ink), 0 -1px 0 var(--rc-ink); }
+.rc-tile__count { position: absolute; right: 5px; bottom: calc(var(--rc-size) * var(--rc-band-k, .07) + 3px); font: 800 14px/1 var(--rc-font-display); color: var(--rc-paper-hi); text-shadow: 0 2px 0 var(--rc-ink), 1px 0 0 var(--rc-ink), -1px 0 0 var(--rc-ink), 0 -1px 0 var(--rc-ink); }
 .rc-tile .rc-lives { position: absolute; left: 5px; bottom: calc(var(--rc-size) * var(--rc-band-k, .07) + 4px); }
 .rc-tile__seal { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--rc-teal); box-shadow: 0 0 0 2px var(--rc-ink); }
 .rc-tile__seal--none { background: transparent; box-shadow: inset 0 0 0 2px var(--rc-paper-ink-a45); outline: 1px dashed var(--rc-paper-ink-a5); outline-offset: -1px; }
@@ -220,7 +220,7 @@ button.rc-tile { transition: transform var(--rc-dur-fast) var(--rc-ease-out); }
 }
 .rc-cost__name { font: 700 var(--rc-fs-s)/1.1 var(--rc-font-cond); text-align: center; color: var(--rc-on-paper); }
 .rc-cost__art { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 0 var(--rc-paper-ink-a3)); }
-.rc-cost__need { font: 900 26px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-on-paper); }
+.rc-cost__need { font: 900 23px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-on-paper); }
 .rc-cost__have { font: 600 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .04em; color: var(--rc-on-paper-dim); }
 .rc-cost.is-short { --rc-line: var(--rc-coral-deep); --rc-fill-x: linear-gradient(315deg, var(--rc-coral) 0 14px, transparent 14px); }
 .rc-cost.is-short .rc-cost__need { color: var(--rc-paper-coral); }

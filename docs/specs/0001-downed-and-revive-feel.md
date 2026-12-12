@@ -38,6 +38,7 @@ The sim is already complete and Arc Raiders-shaped ([downed.cpp](../../combat_co
   - Audio is low-passed and a heartbeat loop runs; it gets faster below 15 s.
   - A pained vocal plays (per class, ~0.6 s).
   - The HUD shows the bleed ring, "Hold F: Give up", and a new "**Hold G: Call for help**" that pings the hero's location to the squad.
+  - Amended by [SPEC-0017](0017-action-bar-and-pinned-refusals.md) §3.1: the self-HUD bleed ring is now the downed bar in the action bar. Hold F and Hold G are unchanged.
 - **Others:**
   - Every player within 25 m hears the vocal plus a body-hit-floor thud.
   - **Allies** get a revive icon above the body visible through walls, a pulsing minimap pip, and the voice line "X is down!".
@@ -125,3 +126,4 @@ The sim rules don't change for 3.1 and 3.2. The work is presentation plus two da
 - 2026-12-11: Accepted. Execute finisher, crawl bleed cost and audible revives decided in scope (GDD §3.3, gdd-changes 2026-12-11).
 - 2026-12-11: AC-3, AC-7 and AC-8 implemented. `execute` raid action and channel (`combat_core/src/execute.cpp`), `EV_EXECUTE` / `EV_EXECUTE_END` forwarded to the client, `down.execute_ticks = 90` and `down.crawl_bleed_permille = 1500` in `poses/balance.json`. `revive_stop` (F released) ends either channel. A squadmate is refused (`squadmate`). A finisher is refused (`busy`) while a revive runs on the target (Pablo, 2026-12-11); a revive may still start under a running finisher. The crawl clip's rate is the measured ground speed over the clip's own speed.
 - 2026-12-11: Superseded in part by [SPEC-0003](0003-healing-stone.md). A stranger revive now needs a carried healing stone. The squadmate revive with a stone takes 3 s. The rule in §3.2 and AC-1 (stranger) no longer holds.
+- 2026-12-11: §3.1 points to the SPEC-0017 amendment (the bleed ring is the downed bar in the action bar).

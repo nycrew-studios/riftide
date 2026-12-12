@@ -1,0 +1,56 @@
+/* Action bar + pinned refusal toasts (SPEC-0017). Ported from the Riftcut design 2 prototype (`hud/hud.css`). Tokens only; text
+   >= 12 px. The kit's `.rc-action` / `.rc-toast` do the look; this file sets sizes, the fill transform and the toast layer.
+   Per-frame updates touch only the fill's `transform` and `textContent`; no filter and no backdrop-filter on a per-frame node. */
+
+/* ---------- Action bar: `#raid-actions` (`.hud-actions`, `.rc-actions`) above the kit bar, growing upward ---------- */
+.hud-actions { gap: 6px; }
+.hud-act { width: 100%; padding: 6px 13px 8px 16px; gap: 3px 10px; filter: none; }
+.hud-act .rc-action__icon { width: 29px; height: 29px; }
+.hud-act .rc-action__label { font-size: 15px; }
+.hud-act .rc-action__what { margin-left: 0; }
+.hud-act .rc-action__time { font-size: 16px; }
+.hud-act .rc-action__track { height: 10px; }
+.hud-act .rc-action__fill { width: calc(100% - 8px); transform-origin: left center; transform: scaleX(0); transition: none; }
+.hud-act .rc-action__hint { gap: 6px; margin-top: 3px; }
+.hud-act .rc-action__hint[hidden] { display: none; }
+.hud-act .rc-btn { gap: 6px; font-size: 14px; }
+.hud-act .rc-btn > :not(.hud-hold) { position: relative; z-index: 1; }
+.hud-act.is-paused .rc-action__fill { animation: none; opacity: .5; }
+.hud-act.is-done { opacity: 1; }
+.hud-act.is-sting { --rc-act: var(--rc-brass-hi); }
+.hud-hold { position: absolute; inset: var(--rc-lw); z-index: 0; clip-path: var(--rc-poly-in); transform-origin: left center; transform: scaleX(var(--hold, 0)); background: color-mix(in srgb, var(--rc-coral-hi) 45%, transparent); pointer-events: none; }
+.is-downed .hud-actions { opacity: 1; }
+/* The downed bar's only hint is the Give up button: where height is short (720p, touch) it shares the track's row, so the stack
+   stays out of the middle 40 % x 40 % at 720p (AC-8) and is as short as it can be on touch (§8: shorten the hint row). */
+@media (max-height: 820px) {
+  .hud-actions { bottom: calc(100% + 12px); }
+  .hud-act.rc-action--downed { grid-template-areas: "icon label time" "icon track hint"; }
+  .hud-act.rc-action--downed .rc-action__hint { grid-area: hint; grid-column: auto; margin-top: 0; }
+  .hud-act.rc-action--downed .rc-action__track { min-width: 96px; }
+  .hud-act { padding: 5px 11px 6px 14px; }
+  .hud-act .rc-action__label { font-size: 14px; }
+  .hud-act .rc-action__time { font-size: 14px; }
+  .hud-act .rc-action__icon { width: 25px; height: 25px; }
+}
+.touch-mode .hud-kitwrap { position: static; } /* the thumb arc is positioned against `.hud-bc`, as before the wrapper */
+.touch-mode .hud-act.rc-action--downed { grid-template-areas: "icon label time" "icon track hint"; }
+.touch-mode .hud-act.rc-action--downed .rc-action__hint { grid-area: hint; grid-column: auto; margin-top: 0; }
+.touch-mode .hud-act .rc-key { display: none; }
+.touch-mode .hud-act .rc-btn { min-height: var(--rc-hit); font-size: 13px; padding: 2px 9px; }
+.touch-mode .hud-act { padding: 4px 10px 6px 13px; }
+.touch-mode .hud-act .rc-action__label { font-size: 14px; }
+.touch-mode .hud-act .rc-action__time { font-size: 14px; }
+.touch-mode .hud-act .rc-action__icon { width: 22px; height: 22px; }
+.touch-mode .hud-act .rc-action__hint { font-size: var(--rc-fs-label); }
+
+/* ---------- Pinned refusal toast: one layer over the HUD, each toast placed above (or beside) the control it is about ---------- */
+.hud-toasts { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+.hud-refusal { position: absolute; transform: translateX(-50%); pointer-events: none; }
+.hud-refusal.is-side { transform: translateY(-50%); }
+.hud-refusal .rc-toast { max-width: none; width: max-content; padding: 5px 13px 5px 15px; gap: 8px; }
+.hud-refusal .rc-toast__icon { grid-row: auto; width: 17px; height: 17px; }
+.hud-refusal .rc-toast__icon svg { width: 100%; height: 100%; }
+.hud-refusal .rc-toast__title { font-size: 14px; white-space: nowrap; }
+.hud-refusal.is-leaving { opacity: 0; transition: opacity 200ms ease-in; }
+.touch-mode .hud-refusal .rc-toast__title { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .hud-refusal.is-leaving { transition: none; } }

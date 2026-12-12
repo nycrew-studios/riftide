@@ -52,7 +52,7 @@ export function mountMapDropdown(root: HTMLElement, opts: MapDropdownOptions): M
     opts.onPick(id);
   });
   // Keys typed while the list has focus must not drive the hero.
-  select.addEventListener('keydown', (e) => e.stopPropagation());
+  select.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); }); // Esc still closes the pause menu
 
   sync();
   return {

@@ -1,0 +1,52 @@
+/* The coffer column (SPEC-0018 §3.1): banner, status, sting, rows, skeleton rows, guard, Take all. */
+.loot-coffer { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 100%; }
+.loot-banner { align-self: flex-start; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; flex: none; }
+.loot-banner .rc-banner__sub { white-space: nowrap; }
+.rc-raid .loot-banner:is(:hover, :focus-within) { --rc-raid-a: var(--rc-raid-a-hot); } /* SPEC-0018 AC-5: the coffer banner is chrome: hot >= .9 */
+.loot-status { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; font: 600 14px/1.2 var(--rc-font-cond); color: var(--rc-text); flex: none; }
+.loot-status b { color: var(--rc-brass); font-weight: 700; }
+.loot-status__aside { margin-left: auto; font-size: 15px; }
+.loot-sting {
+  --rc-c1: 0px; --rc-c2: 10px; --rc-c3: 0px; --rc-c4: 10px; --rc-lw: 3px;
+  --rc-fill: linear-gradient(90deg, var(--rc-tc) 0 55%, color-mix(in srgb, var(--rc-tc) 55%, var(--rc-row-solid)));
+  align-self: flex-start; display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 15px 6px 10px; flex: none;
+  color: var(--rc-ink); font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .12em; text-transform: uppercase;
+  filter: drop-shadow(var(--rc-drop-s)); animation: loot-sting-in 420ms var(--rc-ease-over) both;
+}
+.loot-sting b { font: 900 15px/1 var(--rc-font-display); letter-spacing: var(--rc-track); color: var(--rc-ink); text-shadow: none; }
+.loot-sting .rc-pip { width: 16px; height: 16px; }
+.loot-sting .rc-pip::after { background: var(--rc-paper-hi); }
+@keyframes loot-sting-in { from { transform: translateX(-30px); opacity: 0; } }
+.loot-list { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0; padding: 3px 12px 6px 20px; list-style: none; display: grid; gap: 6px; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
+.loot-list > li { min-width: 0; }
+.loot-list .rc-row--item { min-height: var(--loot-row-h); gap: 11px; padding: 4px 20px 4px 5px; }
+.loot-list .rc-row--item .rc-tile { --rc-size: var(--loot-row-tile); }
+.loot-list .rc-row__title { font-size: 17px; }
+.loot-list .rc-row__meta { font-size: var(--rc-fs-s); }
+.loot-list .rc-row__aside .rc-num { font-size: 15px; }
+.loot-list .rc-row__aside .rc-num--ui { font-size: var(--rc-fs-s); color: var(--rc-text-dim); }
+.loot-skel { cursor: default; opacity: .7; min-height: var(--loot-row-h); gap: 11px; padding: 4px 20px 4px 5px; }
+.loot-skel .rc-tile { --rc-size: var(--loot-row-tile); }
+.loot-skel .rc-row__main { gap: 8px; }
+.loot-skel__bar { display: block; height: 12px; width: 70%; background: var(--rc-white-a14); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.loot-skel__bar--s { width: 40%; }
+.loot-none { --rc-pad: 14px 18px; margin-right: 14px; flex: none; }
+.loot-none .rc-ledger__title { font-size: var(--rc-fs-l); }
+.loot-takeall { flex: none; min-height: 52px; margin-right: 14px; width: auto; align-items: center; justify-content: center; gap: 10px; }
+.loot-takeall .rc-btn__stack { font-size: 21px; }
+.loot-takeall:disabled { cursor: not-allowed; }
+.loot-takeall__key { margin-left: 4px; }
+.loot-guard { --rc-pad: 12px 14px; display: grid; gap: 8px; margin-right: 14px; flex: none; }
+.loot-guard__t { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 var(--rc-fs-l)/1.1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-coral); }
+.loot-guard__d { margin: 0; font-size: var(--rc-fs-s); color: var(--rc-text); }
+.loot-guard__acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.loot-guard__acts .rc-btn { min-height: var(--rc-hit); font-size: 14px; padding: 4px 9px; }
+@media (max-height: 820px) {
+  .loot-list .rc-row__title { font-size: 15px; }
+  .loot-list .rc-row__meta { font-size: 13px; }
+  .loot-takeall { min-height: 46px; }
+  .loot-takeall .rc-btn__stack { font-size: 18px; }
+  .loot-sting { padding: 4px 13px 5px 9px; }
+  .loot-sting b { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .loot-sting { animation: none; } }

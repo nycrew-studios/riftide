@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { expectTextFloor } from './helpers/textFloor';
+import { assertHudLayout } from './hudGeometry';
+import { centreIntrusions, floorProblems, panelEdgeProblems, raidAlpha, type CentreBox } from './lootGates';
 import {
   expectHubNavFits,
   expectLedgerLayout,
@@ -16,14 +19,33 @@ const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SHOT_DIR = path.resolve(THIS_DIR, '../qa-screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
+/** SPEC-0018 AC-1: the middle 40 % x 40 % of the viewport. No persistent HUD or loot panel rect may enter it in a raid. */
+const CENTRE_BOX: CentreBox = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.7 };
+
+/** SPEC-0018 AC-1, AC-5, AC-7 for the raid HUD in normal play: centre clear, alpha .58 / >= .94 (prefers-contrast) / hot >= .9, no text under 12 px. */
+async function expectRaidDensity(page: Page, touch: boolean): Promise<void> {
+  expect(await centreIntrusions(page, CENTRE_BOX), 'HUD chrome in the middle 40 % x 40 %').toEqual([]);
+  const a = await raidAlpha(page, '.hud-clock');
+  expect(a.rest, 'chrome fill alpha').toBeCloseTo(0.58, 2);
+  expect(a.hot, 'hovered chrome alpha').toBeGreaterThanOrEqual(0.9);
+  expect(a.backdrop, 'backdrop-filter in the raid HUD').toEqual([]);
+  await page.emulateMedia({ contrast: 'more' });
+  expect((await raidAlpha(page, '.hud-clock')).rest, 'prefers-contrast: more').toBeGreaterThanOrEqual(0.94);
+  await page.emulateMedia({ contrast: null });
+  expect(await floorProblems(page, false), `raid text under 12 px${touch ? ' (touch)' : ''}`).toEqual([]);
+}
+
 interface ErrorTracker {
   errors: string[];
 }
 
 function attachErrorTracker(page: Page): ErrorTracker {
   const tracker: ErrorTracker = { errors: [] };
+  // The lobby asks its origin which sign-in it uses (supabaseAuth.ts `discoverServerAuth`). The netcode server answers;
+  // `vite preview` has no such route, and the client falls back quietly. The browser still logs the 404, so skip that URL only.
+  const optional = (url: string): boolean => new URL(url, 'http://local').pathname === '/api/server-info';
   page.on('console', (msg) => {
-    if (msg.type() === 'error') {
+    if (msg.type() === 'error' && !optional(msg.location().url)) {
       tracker.errors.push(`console.error: ${msg.text()}`);
     }
   });
@@ -31,17 +53,224 @@ function attachErrorTracker(page: Page): ErrorTracker {
     tracker.errors.push(`pageerror: ${err.message}`);
   });
   page.on('response', (res) => {
-    if (res.status() >= 400) {
+    if (res.status() >= 400 && !(res.status() === 404 && optional(res.url()))) {
       tracker.errors.push(`HTTP ${res.status()}: ${res.url()}`);
     }
   });
   return tracker;
 }
 
+/**
+ * SPEC-0017 AC-8 / SPEC-0013 AC-4 (Gate 6): with a downed + being-revived stack, the action bar sits directly above the kit bar (the
+ * belt, on touch): gap <= 24 px, centres within 4 px; at the desktop sizes it stays out of the middle 40 % x 40 % of the screen.
+ */
+async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<void> {
+  const m = await page.evaluate((touchMode) => {
+    const api = window.__riftide!;
+    api.setDebugRaidStatus!({ heroDowned: true, heroBeingRevivedProgress: 0.3, heroBleedRatio: 0.6, heroBleedSeconds: 36 });
+    api.renderNow();
+    const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    const bar = rect('#raid-actions');
+    const base = rect(touchMode ? '#consumable-belt' : '#kit-bar');
+    const kit = document.querySelector('#kit-bar')!;
+    const cards = [...document.querySelectorAll('#raid-actions .rc-action')].map((c) => (c as HTMLElement).dataset.action);
+    return {
+      cards,
+      gap: base.top - bar.bottom,
+      dx: Math.abs(bar.left + bar.width / 2 - (base.left + base.width / 2)),
+      bar: { l: bar.left, t: bar.top, r: bar.right, b: bar.bottom },
+      kitInDom: Boolean(kit) && getComputedStyle(kit).display !== 'none',
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+    };
+  }, touch);
+  expect(m.cards, 'a downed + being-revived stack: Being revived above Downed').toEqual(['revived', 'downed']);
+  expect(m.gap, 'action bar bottom is above the kit (belt) top').toBeGreaterThanOrEqual(0);
+  expect(m.gap, 'gap to the kit (belt) <= 24 px').toBeLessThanOrEqual(24);
+  expect(m.dx, 'centre x within 4 px of the kit (belt)').toBeLessThanOrEqual(4);
+  expect(m.kitInDom).toBe(true);
+  const outOfCentre = (r: { l: number; t: number; r: number; b: number }) =>
+    r.r <= m.vw * 0.3 || r.l >= m.vw * 0.7 || r.b <= m.vh * 0.3 || r.t >= m.vh * 0.7;
+  if (!touch) {
+    expect(outOfCentre(m.bar), `the action bar ${JSON.stringify(m.bar)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
+  }
+  // SPEC-0013 AC-4 on the live page (as Gate 6b): downed dims the kit and the belt to <= .5 once their 200 ms transition ends.
+  // The transition advances only on drawn frames, so the check polls on animation frames.
+  for (const sel of ['.hud-kit', '#consumable-belt']) {
+    const dimmed = await page
+      .waitForFunction((q) => Number(getComputedStyle(document.querySelector(q)!).opacity) <= 0.5, sel, { polling: 'raf', timeout: 8000 })
+      .then(() => true, () => false);
+    const opacity = await page.locator(sel).evaluate((n) => Number(getComputedStyle(n).opacity));
+    expect(dimmed, `${sel} opacity while downed at ${m.vw}x${m.vh} is ${opacity}`).toBe(true);
+  }
+  if (touch) {
+    await page.evaluate(() => {
+      window.__riftide!.setDebugRaidStatus!(null);
+      window.__riftide!.renderNow();
+    });
+    return;
+  }
+  // SPEC-0017 AC-8: a revive puts a bar in the stack and the prompt lifts above it, still out of the middle 40 % x 40 %.
+  const p = await page.evaluate(() => {
+    const api = window.__riftide!;
+    api.setDebugRaidStatus!({ heroDowned: false, heroBeingRevivedProgress: 0, heroRevivingSlot: 0, heroRevivingProgress: 0.4 });
+    api.renderNow();
+    const box = (sel: string) => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    };
+    const prompt = document.querySelector('.interact-prompt')!;
+    const out = { prompt: box('.interact-prompt'), bar: box('#raid-actions'), shown: !prompt.classList.contains('hidden') };
+    api.setDebugRaidStatus!(null);
+    api.renderNow();
+    return out;
+  });
+  expect(p.shown, 'the revive prompt shows').toBe(true);
+  expect(p.prompt.b, 'the prompt lifts above the action bar').toBeLessThanOrEqual(p.bar.t);
+  expect(outOfCentre(p.prompt), `the lifted prompt ${JSON.stringify(p.prompt)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
+}
+
 async function waitForRiftide(page: Page): Promise<void> {
   await page.waitForFunction(() => Boolean((window as unknown as { __riftide?: { ready?: boolean } }).__riftide?.ready), {
     timeout: 20000,
   });
+}
+
+/** Two animation frames: a frame that ran after whatever the page just did. */
+const afterFrames = (page: Page, n = 2): Promise<void> =>
+  page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        const step = (left: number) => (left <= 0 ? resolve() : requestAnimationFrame(() => step(left - 1)));
+        step(count);
+      }),
+    n
+  );
+
+/**
+ * SPEC-0014: after Dive, press Drop now and wait for the deploy veil to fade out (`WIPE_MS` 320 ms), as a player does.
+ * Only a first raid on the browser shows the veil; a later local raid hands over at once (SPEC-0014 §3), so this
+ * returns without a click when no veil came up.
+ */
+async function dropIn(page: Page): Promise<void> {
+  await afterFrames(page);
+  if (await page.locator('#deploy-veil').isVisible()) {
+    // The 5 s count may end (or the veil may already be fading) while a screenshot runs: a short click timeout, and the
+    // veil being hidden afterwards is what counts.
+    await page.click('#deploy-drop-btn', { timeout: 1500 }).catch(() => undefined);
+    await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
+  }
+}
+
+/** Forget that this browser has dived, so the next local Dive shows the first-raid veil again. */
+const forgetFirstRaid = (page: Page): Promise<void> => page.evaluate(() => localStorage.removeItem('riftide.firstRaidSeen.v1'));
+
+/**
+ * SPEC-0014 AC-1: once the veil is gone, no brief element, raid-start banner or leftover veil node sits in the top-centre
+ * band (x 30-70 %, y 0-25 %) or in the middle 40 % x 40 % (x 30-70 %, y 30-70 %). Sampled now and again after each
+ * `laterTicks` step (ticks after hand-over). The debug map switcher sits top centre, so a raid hides it (the pause menu shows it).
+ */
+async function expectBriefClear(page: Page, laterTicks: number[] = []): Promise<void> {
+  await expect(page.locator('#deploy-veil')).toBeHidden();
+  await expect(page.locator('.map-dropdown')).toBeHidden();
+  const sample = (): Promise<string[]> =>
+    page.evaluate(() => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const zones: Array<[string, number, number, number, number]> = [
+        ['top-centre', 0.3 * w, 0, 0.7 * w, 0.25 * h],
+        ['middle', 0.3 * w, 0.3 * h, 0.7 * w, 0.7 * h],
+      ];
+      const out: string[] = [];
+      for (const node of document.querySelectorAll<HTMLElement>('#raid-brief, #raid-brief *, #deploy-veil, #deploy-veil *, #deploy-orders, #deploy-orders *')) {
+        const st = getComputedStyle(node);
+        if (st.display === 'none' || st.visibility === 'hidden') continue;
+        const r = node.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        for (const [name, x0, y0, x1, y1] of zones) {
+          if (!(r.right <= x0 || r.left >= x1 || r.bottom <= y0 || r.top >= y1)) out.push(`${node.id || node.className} in ${name}`);
+        }
+      }
+      if (document.querySelector('#deploy-veil:not([hidden])')) out.push('veil node left in the DOM, not hidden');
+      // The old raid-start banner ("<class> · <map> · <bots>" or "ONLINE RAID LIVE · <map>") must never come back.
+      const banner = document.querySelector('.raid-banner.show')?.textContent ?? '';
+      if (/RAID LIVE|\bALLY\b|\bRIVAL\b|BOTS?\b/i.test(banner)) out.push(`raid-start banner: ${banner}`);
+      return out;
+    });
+  const hits = await sample();
+  expect(hits, `brief elements in a clear zone: ${hits.join(', ')}`).toEqual([]);
+  for (const n of laterTicks) {
+    await page.evaluate((ticks) => {
+      window.__riftide!.stepTicks(ticks);
+      window.__riftide!.renderNow();
+    }, n);
+    const later = await sample();
+    expect(later, `after +${n} ticks: ${later.join(', ')}`).toEqual([]);
+  }
+}
+
+/**
+ * Real contrast under text (SPEC-0014 AC-5). Reads each element's text colour, makes all the matched text transparent,
+ * takes ONE screenshot (whatever is really drawn under the text: world, scrim, paper), and for each element's box takes
+ * the worst WCAG ratio between the text colour and the darkest and lightest pixel in it. One screenshot, because the
+ * first-raid veil only holds 5 s. Returns the lowest ratio and the element count for each selector.
+ */
+async function worstContrastUnderText(page: Page, selectors: string[]): Promise<Array<{ ratio: number; count: number; worst: string }>> {
+  const all = selectors.join(', ');
+  const boxes = await page.evaluate((sels) => {
+    return sels.map((sel) =>
+      [...document.querySelectorAll<HTMLElement>(sel)]
+        .map((node) => {
+          const r = node.getBoundingClientRect();
+          const rgb = (getComputedStyle(node).color.match(/[\d.]+/g) ?? ['0', '0', '0']).slice(0, 3).map(Number);
+          // Inset by 1 px: the box edge must not catch the next element's border (a keycap 2 px above a title).
+          return { x: Math.ceil(r.left) + 1, y: Math.ceil(r.top) + 1, w: Math.floor(r.width) - 2, h: Math.floor(r.height) - 2, rgb };
+        })
+        .filter((b) => b.w > 1 && b.h > 1 && b.x >= 0 && b.y >= 0)
+    );
+  }, selectors);
+  const probeStyle = await page.addStyleTag({ content: `${all} { color: transparent !important; text-shadow: none !important; }` });
+  const png = await page.screenshot();
+  await probeStyle.evaluate((n) => (n as HTMLElement).remove());
+  const results = await page.evaluate(
+    async ({ b64, groups }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+      ctx.drawImage(img, 0, 0);
+      const f = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+      const lum = (r: number, g: number, b: number) => 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      return groups.map((boxes) => {
+        let worst = Infinity;
+        let where = '';
+        for (const b of boxes) {
+          const d = ctx.getImageData(b.x, b.y, Math.min(b.w, c.width - b.x), Math.min(b.h, c.height - b.y)).data;
+          let lo = 1;
+          let hi = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const l = lum(d[i], d[i + 1], d[i + 2]);
+            if (l < lo) lo = l;
+            if (l > hi) hi = l;
+          }
+          const text = lum(b.rgb[0], b.rgb[1], b.rgb[2]);
+          for (const bg of [lo, hi]) {
+            const ratio = (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
+            if (ratio < worst) {
+              worst = ratio;
+              where = `box ${b.x},${b.y} ${b.w}x${b.h} text rgb(${b.rgb.join(',')}) bg lum ${bg.toFixed(3)}`;
+            }
+          }
+        }
+        return { ratio: worst, count: boxes.length, worst: where };
+      });
+    },
+    { b64: png.toString('base64'), groups: boxes }
+  );
+  return results;
 }
 
 test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
@@ -215,12 +444,13 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 1. 1280x720 Class Picker + In-Raid Two-Handed Swordmaster (no shield!)
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?map=sunken_vault');
+    await page.goto('/?map=sunken_vault&trace=1'); // trace=1: `setDebugRaidStatus` is a trace-gated test hook
     await waitForRiftide(page);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-picker-1280x720.png') });
 
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await dropIn(page); // SPEC-0014: the real Dive path shows the deploy veil first
     const swordmasterWeapons = await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
       return window.__riftide!.getTelemetry().heroWeapons;
@@ -228,6 +458,12 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
+    await expectTextFloor(page, 'raid HUD 1280x720');
+    await expectBriefClear(page); // SPEC-0014 AC-1 at 1280x720
+    // SPEC-0013 AC-5 at 1280x720: the hint (`.hud-br`) must clear the belt
+    await assertHudLayout(page, 'compact');
+    await expectActionStackAboveKit(page, false);
+    await expectRaidDensity(page, false);
 
     // 2. 1920x1080 Full HD + Ranger + Chest loot & live 3D gear equip!
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -243,23 +479,12 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(rangerWeapons.left).toMatch(/^weapon_(shortbow|huntress_bow|belfry_warbow)$/);
     expect(rangerWeapons.right).toBe('weapon_huntress_arrow');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
+    await expectRaidDensity(page, false);
+    await expectBriefClear(page); // SPEC-0014 AC-1 at 1920x1080
 
-    // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
-    const desktopOverlap = await page.evaluate(() => {
-      const rects = ['.hud-tl', '.hud-tr', '.skill-bar', '#tactical-minimap']
-        .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
-        .filter((r): r is DOMRect => Boolean(r && r.width > 0 && r.height > 0));
-      for (let i = 0; i < rects.length; i++) {
-        for (let j = i + 1; j < rects.length; j++) {
-          const a = rects[i];
-          const b = rects[j];
-          const overlap = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-          if (overlap) return true;
-        }
-      }
-      return false;
-    });
-    expect(desktopOverlap).toBe(false);
+    // SPEC-0013 AC-5: zero overlap, §4 sizes and the belt at 1920x1080
+    await assertHudLayout(page, 'desktop');
+    await expectActionStackAboveKit(page, false);
 
     // 3. Mage class cast screenshot
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -275,37 +500,25 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 4. Mobile Landscape 844x390 (?touch=1)
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?map=sunken_vault&touch=1');
+    await forgetFirstRaid(page); // the first Dive of this test already used up the first-raid veil
+    await page.goto('/?map=sunken_vault&touch=1&trace=1');
     await waitForRiftide(page);
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await expect(page.locator('#deploy-veil')).toBeVisible();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-veil-844x390.png') });
+    await dropIn(page);
     await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
+    await expectRaidDensity(page, true);
+    await expectBriefClear(page); // SPEC-0014 AC-1 at 844x390 (the card starts folded on touch)
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
 
-    // Verify touch controls + minimap visible & zero overlapping rects at 844x390
-    const mobileCheck = await page.evaluate(() => {
-      const selectors = ['.hud-tl', '.hud-tr', '#tactical-minimap', '.stick-left', '.stick-right', '.touch-arc'];
-      const rects = selectors.map((sel) => {
-        const r = document.querySelector(sel)?.getBoundingClientRect();
-        return { sel, r };
-      });
-      const missing = rects.filter((x) => !x.r || x.r.width === 0).map((x) => x.sel);
-      const overlaps: string[] = [];
-      for (let i = 0; i < rects.length; i++) {
-        for (let j = i + 1; j < rects.length; j++) {
-          const a = rects[i].r;
-          const b = rects[j].r;
-          if (!a || !b) continue;
-          const ov = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-          if (ov) overlaps.push(`${rects[i].sel} <-> ${rects[j].sel}`);
-        }
-      }
-      return { missing, overlaps };
-    });
-    expect(mobileCheck.missing).toEqual([]);
-    expect(mobileCheck.overlaps).toEqual([]);
+    // Touch controls + minimap visible, zero overlap, §4 sizes, targets >= 44 px at 844x390
+    await assertHudLayout(page, 'touch');
+    await expectActionStackAboveKit(page, true);
 
     // 5. Verify Pause / Restart / Main Menu reset flow cleanly
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -313,6 +526,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await waitForRiftide(page);
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await dropIn(page);
     await page.evaluate(() => window.__riftide!.stepTicks(15));
     const tickBeforeReset = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
     expect(tickBeforeReset).toBeGreaterThan(10);
@@ -320,6 +534,13 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Open Menu via HUD button, screenshot Pause Menu, Restart Raid
     await page.click('#hud-menu-btn');
     await expect(page.locator('#pause-screen')).toHaveClass(/show/);
+    await expect(page.locator('.map-dropdown'), 'the map switcher is back while the raid is paused').toBeVisible();
+    const switcherOnTop = await page.evaluate(() => {
+      const sel = document.querySelector<HTMLElement>('.map-dropdown-select');
+      const r = sel?.getBoundingClientRect();
+      return Boolean(r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.map-dropdown'));
+    });
+    expect(switcherOnTop, 'nothing covers the map switcher in the pause menu').toBe(true);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-pause-menu.png') });
     await page.click('#pause-restart-btn');
     await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
@@ -340,6 +561,49 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(afterClassSwitch.phase).toBe('playing');
     expect(afterClassSwitch.hero?.kind).toBe('z_archer');
 
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 6b: downed dims the kit bar and the belt but keeps them in the DOM (SPEC-0013 AC-4)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=citadel_grounds&trace=1');
+    await waitForRiftide(page);
+    const downed = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.stepTicks(1);
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      const hero = api.getTelemetry().hero!;
+      abi.spawnPlayer('player', 1, hero.x - 4, hero.z, 0, true); // a living squadmate, so the hero is downed, not dead
+      const rival = abi.spawnPlayer('player', 2, hero.x + 1.2, hero.z, 90, true);
+      api.stepTicks(1);
+      abi.setHp(hero.id, 1);
+      let isDown = false;
+      for (let i = 0; i < 240 && !isDown; i++) {
+        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 : 0 });
+        api.stepTicks(1);
+        isDown = Boolean(abi.down(hero.id).down);
+      }
+      api.stepTicks(30);
+      api.renderNow();
+      return isDown;
+    });
+    expect(downed, 'the hero was knocked down').toBe(true);
+    await page.waitForTimeout(600); // the HUD catches up, and its 200 ms opacity transition ends
+    for (const sel of ['.hud-kit', '#consumable-belt']) {
+      const el = page.locator(sel);
+      await expect(el, `${sel} stays in the DOM`).toHaveCount(1);
+      await expect(el).toBeVisible();
+      const opacity = await el.evaluate((n) => Number(getComputedStyle(n).opacity));
+      expect(opacity, `${sel} opacity while downed`).toBeLessThanOrEqual(0.5);
+      expect(opacity, `${sel} is dimmed, not hidden`).toBeGreaterThan(0.2);
+    }
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6b-downed-1280x720.png') });
     expect(tracker.errors).toEqual([]);
   });
 
@@ -480,6 +744,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
     });
     expect(drawerMinimapOverlap).toBe(false);
+    // SPEC-0018 AC-1 / AC-2: the pack-only view is a satchel at the right edge, no coffer, the centre clear.
+    expect(await centreIntrusions(page, CENTRE_BOX), 'pack view in the middle 40 % x 40 %').toEqual([]);
+    expect(await panelEdgeProblems(page, false)).toEqual([]);
 
     // Escape must close the open pack drawer without triggering pause menu
     await page.keyboard.press('Escape');
@@ -500,13 +767,16 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(openedTouchChest).toBe(true);
     await expect(page.locator('#loot-drawer')).not.toHaveClass(/hidden/);
-    const smallTiles = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('#loot-drawer .rc-tile')]
-        .map((n) => ({ loc: n.dataset.loc, r: n.getBoundingClientRect() }))
-        .filter((t) => t.r.width > 0 && t.r.height > 0 && (t.r.width < 44 || t.r.height < 44))
-        .map((t) => `${t.loc} ${Math.round(t.r.width)}x${Math.round(t.r.height)}`)
-    );
-    expect(smallTiles, 'touch tile tap targets under 44 px').toEqual([]);
+    // SPEC-0018 AC-7: every loot control (rows, tabs, buttons, tiles) is >= 44 px, no raid text is under 12 px. Rows are the control
+    // for a coffer item (its tile is art). The search action bar lives in the footer gap, never under the panels.
+    expect(await floorProblems(page, true), 'touch loot controls under 44 px or text under 12 px').toEqual([]);
+    const footer = await page.evaluate(() => {
+      const bottom = Math.max(...['.loot-coffer', '.loot-satchel'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0));
+      const bar = document.querySelector('#raid-actions')?.getBoundingClientRect();
+      return { bottom, vh: window.innerHeight, barTop: bar && bar.height > 0 ? bar.top : null };
+    });
+    expect(footer.bottom, 'the panels leave a footer gap for the action bar').toBeLessThanOrEqual(footer.vh - 44);
+    if (footer.barTop !== null) expect(footer.barTop).toBeGreaterThanOrEqual(footer.bottom);
     // The worn weapon is always filled (the hero spawns armed), so the long-press target is guaranteed.
     const wornWeapon = page.locator('#loot-drawer [data-loc="worn:weapon"]');
     await expect(wornWeapon).toHaveCount(1);
@@ -561,6 +831,11 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await expect(page.locator(sel), `${sel} at 1920`).toBeVisible();
     }
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-nav-1920x1080.png'), clip: { x: 0, y: 0, width: 1920, height: 120 } });
+    // A mouse window between the compact row (<= 900 px) and 1280 px: short labels, then icons only, and no overlap
+    for (const width of [1100, 901]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expectHubNavFits(page);
+    }
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
     // SPEC-0015 AC-7: one primary action, the Dive button, on Party (kit check), Party, Map and Dive
@@ -570,6 +845,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await page.click(`[data-dive-step="${step}"]`);
       await expectOnlyDivePrimary(page, step);
     }
+    await expectTextFloor(page, 'dive tab 1280x720');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-1280x720.png') });
 
     // Friends & Invites opens on demand with zero mock players, and Escape closes it cleanly
@@ -605,6 +881,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       }
       if (tab !== 'inventory') await expectLedgerLayout(page, `${tab} 1280x720`, false);
       await expectSharpBackdrop(page, tab);
+      await expectTextFloor(page, `${tab} tab 1280x720`);
       await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`) });
     }
 
@@ -669,8 +946,14 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       return api.openNearestChestDrawer!();
     });
     expect(openedChest1280).toBe(true);
-    await expect(page.locator('#loot-drawer')).toHaveClass(/side-by-side/);
+    await expect(page.locator('#loot-drawer .loot-coffer')).toBeVisible();
+    await expect(page.locator('#loot-drawer .loot-satchel')).toBeVisible();
     await expect(page.locator('#loot-take-all-btn')).toBeVisible();
+    // SPEC-0018 AC-1 / AC-2 at 1280x720: coffer left of the 30 % line, satchel (368 px) at the 70 % line, the centre clear.
+    expect(await centreIntrusions(page, CENTRE_BOX), 'loot panels in the middle 40 % x 40 % at 1280x720').toEqual([]);
+    expect(await panelEdgeProblems(page, true)).toEqual([]);
+    expect(await floorProblems(page, false), 'raid text under 12 px with the loot panels open').toEqual([]);
+    await expectTextFloor(page, 'loot screen 1280x720');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-inraid-chest-grid-1280x720.png') });
 
     const chestOverlap1280 = await page.evaluate(() => {
@@ -709,9 +992,21 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(openedChest1920).toBe(true);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-inraid-chest-grid-1920x1080.png') });
+    expect(await centreIntrusions(page, CENTRE_BOX), 'loot panels in the middle 40 % x 40 % at 1920x1080').toEqual([]);
+    expect(await panelEdgeProblems(page, true)).toEqual([]);
+    expect(await floorProblems(page, false), 'raid text under 12 px with the loot panels open').toEqual([]);
+    // SPEC-0018 AC-5: the loot panels use the raid knobs (.58 chrome, .64 satchel, hot >= .9), and never a backdrop-filter.
+    const chestAlpha = await raidAlpha(page, '.loot-coffer .rc-banner');
+    expect(chestAlpha.backdrop).toEqual([]);
+    expect(chestAlpha.rest, 'coffer chrome alpha').toBeCloseTo(0.58, 2);
+    expect(chestAlpha.hot, 'hovered coffer chrome alpha').toBeGreaterThanOrEqual(0.9);
+    expect((await raidAlpha(page, '.loot-satchel')).rest).toBeCloseTo(0.64, 2);
+    await page.emulateMedia({ contrast: 'more' });
+    expect((await raidAlpha(page, '.loot-satchel')).rest, 'satchel under prefers-contrast: more').toBeGreaterThanOrEqual(0.94);
+    await page.emulateMedia({ contrast: null });
     await page.evaluate(() => window.__riftide!.setManualStep(false));
 
-    // Verify zero overlap between side-by-side loot drawer and minimap at 1920x1080
+    // Verify zero overlap between the loot panels and the minimap at 1920x1080
     const chestOverlap = await page.evaluate(() => {
       const a = document.querySelector('#loot-drawer')?.getBoundingClientRect();
       const b = document.querySelector('#tactical-minimap')?.getBoundingClientRect();
@@ -752,6 +1047,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       expect(t.full).toBe('none');
       expect(t.short).not.toBe('none');
     }
+    // All eight short labels fit at 844 px: no tab is cut off or hidden past the strip's edge
+    const strip = await page.locator('.hub-nav .rc-topnav__tabs').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+    expect(strip.sw, 'the touch tab strip does not scroll').toBeLessThanOrEqual(strip.cw + 1);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
@@ -766,7 +1064,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(tracker.errors).toEqual([]);
   });
 
-  test('Gate 12 (Epic 11): Macro Open-Entry Maps, Compass, Onboarding Strip, Safe Pocket Reject & 3-Viewport Non-Overlap', async ({
+  test('Gate 12 (Epic 11, SPEC-0014): Macro Open-Entry Maps, Compass, Deploy Veil and Brief Card, Safe Pocket Reject & 3-Viewport Non-Overlap', async ({
     page,
   }) => {
     const tracker = attachErrorTracker(page);
@@ -801,8 +1099,97 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       }, selectors);
     };
 
-    // 1. 1920x1080 Rupture Valley (Frontier macro map) + Onboarding Strip + Extraction Compass + Zero Overlap
+    // 0. SPEC-0014 deploy veil on a fresh account (QA start with `{ deploy: true }`): the sim is held under the veil, five
+    // field orders, one count on the banner and the Drop now chip, no ring, real contrast >= 4.5:1 under the brief text
+    // (AC-5), a key held through hand-over moves the hero (AC-2), then nothing in the clear zones (AC-1).
     await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/?map=sunken_vault&controls=wasd');
+    await waitForRiftide(page);
+    // The first raid holds the sim from the start: no tick runs under the veil, not even on the first frames. The sim
+    // reports its own start tick (1) right after `startRaid`; it must still be that value 1 s of frames later.
+    const held = await page.evaluate(async () => {
+      const api = window.__riftide!;
+      api.setTorchFog(false); // a lit world under the scrim
+      api.selectClass('player', { allyCount: 2, rivalCount: 9, difficulty: 'normal' }, { deploy: true });
+      const t0 = api.getTelemetry().tick;
+      await new Promise((r) => setTimeout(r, 1000));
+      return { t0, t1: api.getTelemetry().tick };
+    });
+    await expect(page.locator('#deploy-veil')).toBeVisible();
+    await expect(page.locator('#deploy-orders .hud-orders__col')).toHaveCount(5);
+    expect(held.t1, `sim ticks under the veil: ${held.t0} -> ${held.t1}`).toBe(held.t0);
+    const veilCheck = await page.evaluate(() => {
+      const num = (document.querySelector('#deploy-veil-count b') as HTMLElement | null)?.textContent ?? '';
+      const chip = (document.querySelector('#deploy-drop-num') as HTMLElement | null)?.textContent ?? '';
+      const veil = document.querySelector('#deploy-veil') as HTMLElement;
+      const rootStyle = getComputedStyle(document.documentElement);
+      const scrimA = Number(/([\d.]+)\s*\)\s*$/.exec(rootStyle.getPropertyValue('--rc-scrim-veil'))?.[1] ?? 0);
+      return {
+        num,
+        chip,
+        rings: veil.querySelectorAll('.rc-ring, svg, circle, [role="progressbar"]').length,
+        scrimA,
+        fits: veil.scrollHeight <= veil.clientHeight,
+      };
+    });
+    expect(veilCheck.num).toBe(veilCheck.chip);
+    expect(veilCheck.num).toMatch(/^[1-5]$/);
+    expect(veilCheck.rings).toBe(0);
+    expect(veilCheck.scrimA).toBeGreaterThanOrEqual(0.9);
+    expect(veilCheck.fits).toBe(true);
+    // AC-5: sample what is really drawn under the text (the lit world under the scrim and the paper), not the tokens.
+    const [veilBody, veilTitle] = await worstContrastUnderText(page, ['.hud-orders__text', '.hud-orders__col b']);
+    expect(veilBody.count).toBe(5);
+    expect(veilTitle.count).toBe(5);
+    expect(veilBody.ratio, `veil field-orders body text: ${veilBody.worst}`).toBeGreaterThanOrEqual(4.5);
+    expect(veilTitle.ratio, `veil field-orders titles: ${veilTitle.worst}`).toBeGreaterThanOrEqual(4.5);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-veil-1920x1080.png') });
+
+    // Hand-over with W held: the veil swallows the keydown (any key skips the first-raid hold) and seeds it to Input.
+    const heroZ = (): Promise<number> => page.evaluate(() => window.__riftide!.getTelemetry().hero!.z);
+    const z0 = await heroZ();
+    await page.keyboard.down('KeyW');
+    await afterFrames(page, 2);
+    const z1 = await heroZ();
+    expect(z1, `hero z ${z0} -> ${z1}: a key held through hand-over must move the hero within 2 frames`).toBeLessThan(z0 - 0.001);
+    await page.keyboard.up('KeyW');
+    await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
+    await page.evaluate(() => window.__riftide!.stepTicks(6));
+    await expect(page.locator('#raid-brief')).toBeVisible();
+    await expectBriefClear(page, [114]); // AC-1 at +6 and +120 ticks after hand-over
+    await page.waitForTimeout(500); // the card's landing animation
+    // The held W above folded the card (AC-6); F1 reopens it so its text can be sampled.
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
+    await page.keyboard.press('F1');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'open');
+    await page.waitForTimeout(500);
+    // A screenshot takes ~15 s here and the card folds 9 s after it opens: reopen it (close + open in one task) every 3 s while sampling.
+    await page.evaluate(() => {
+      const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F1', key: 'F1', bubbles: true }));
+      (window as unknown as { __keepBrief: number }).__keepBrief = window.setInterval(() => (press(), press()), 3000);
+    });
+    const [card] = await worstContrastUnderText(page, ['#raid-brief .hud-brief__row > span:last-child, #raid-brief .hud-brief__row b, #raid-brief .hud-brief__title']);
+    await page.evaluate(() => window.clearInterval((window as unknown as { __keepBrief: number }).__keepBrief));
+    expect(card.count).toBeGreaterThanOrEqual(10);
+    expect(card.ratio, `in-raid brief card (paper .86 over the world): ${card.worst}`).toBeGreaterThanOrEqual(4.5);
+    // The card auto-folds 9 s after it opens (`BRIEF_FOLD_MS`) and a screenshot is slow: sample it first, then reopen it for the picture.
+    if ((await page.locator('#raid-brief').getAttribute('data-state')) !== 'open') await page.keyboard.press('F1');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'open');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-brief-card-1920x1080.png') });
+
+    // A second dive on the same account hands over at once: no veil, no hold (SPEC-0014 §3).
+    const second = await page.evaluate(async () => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 2, rivalCount: 9, difficulty: 'normal' }, { deploy: true });
+      const veilAtStart = (document.querySelector('#deploy-veil') as HTMLElement).hidden;
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      return { veilAtStart, veilHidden: (document.querySelector('#deploy-veil') as HTMLElement).hidden, tick: api.getTelemetry().tick };
+    });
+    expect(second.veilAtStart).toBe(true);
+    expect(second.veilHidden).toBe(true);
+    expect(second.tick, 'a later raid runs ticks within 2 frames').toBeGreaterThan(0);
+
+    // 1. 1920x1080 Rupture Valley (Frontier macro map) + Brief Card + Extraction Compass + Zero Overlap
     await page.goto('/?map=rupture_valley');
     await waitForRiftide(page);
     const rvTel = await page.evaluate(() => {
@@ -814,22 +1201,23 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(rvTel.drawCalls, `rupture_valley drawCalls=${rvTel.drawCalls}`).toBeLessThanOrEqual(50);
     expect(rvTel.triangles, `rupture_valley triangles=${rvTel.triangles}`).toBeLessThanOrEqual(750000);
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    await expect(page.locator('#raid-brief')).toBeVisible();
     expect(await page.locator('#extraction-compass .compass-pip:not(.hidden)').count()).toBeGreaterThan(0);
     expect(
       await checkOverlaps([
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
-        '#onboarding-strip',
         '#tactical-minimap',
-        '.skill-bar',
+        '.hud-bl',
+        '.hud-kit',
+        '#consumable-belt',
         '.compass-pip:not(.hidden)',
       ])
     ).toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-rupture-1920x1080.png') });
 
-    // 2. 1280x720 Obsidian Citadel (High-Risk macro map) + Onboarding Strip + Loot Drawer Safe Pocket Rejection
+    // 2. 1280x720 Obsidian Citadel (High-Risk macro map) + Brief Card + Loot Drawer Safe Pocket Rejection
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/?map=obsidian_citadel');
     await waitForRiftide(page);
@@ -842,44 +1230,93 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(ocTel.drawCalls, `obsidian_citadel drawCalls=${ocTel.drawCalls}`).toBeLessThanOrEqual(50);
     expect(ocTel.triangles, `obsidian_citadel triangles=${ocTel.triangles}`).toBeLessThanOrEqual(750000);
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    await expect(page.locator('#raid-brief')).toBeVisible();
+    // The open card is 410 px tall at 1280x720 and an edge-clamped compass pip can sit under it for the 9 s before it folds
+    // (found in SPEC-0014 review; the pip is not part of this phase). Check the card's own zones open, then fold it for the overlap check.
+    await expectBriefClear(page);
+    await page.keyboard.press('F1');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
     expect(
       await checkOverlaps([
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
-        '#onboarding-strip',
         '#tactical-minimap',
-        '.skill-bar',
+        '.hud-bl',
+        '.hud-kit',
+        '#consumable-belt',
         '.compass-pip:not(.hidden)',
       ])
     ).toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-obsidian-1280x720.png') });
 
-    // Open Pack ([Tab]) -> verify Phase 1 (1W + 4A + 4B) + click Weapon then Safe Pocket (bag:0) -> triggers explicit rejection banner!
+    // Open Pack ([Tab]): the satchel shows Weapon + 4 armour, the 4-slot belt and the Safe Pocket. SPEC-0018 AC-4: the client no longer blocks
+    // a weapon dropped on the Safe Pocket; the sim refuses it (REFUSE_SAFE_SLOT) and the toast is pinned beside the pocket slot.
+    // Two cases (SPEC-0018 §9): the worn weapon (an unequip aimed at bag 0), then the same sword from the pack (a split to bag 0).
     await page.keyboard.press('Tab');
     await expect(page.locator('#loot-drawer')).toBeVisible();
-    await expect(page.locator('#loot-drawer .paper-doll.phase1-layout')).toBeVisible();
-    await page.click('#loot-drawer [data-loc="worn:weapon"]');
-    await page.click('#loot-drawer [data-loc="bag:0"]');
-    await expect(page.locator('#safe-pocket-reject-banner')).toBeVisible();
-    await expect(page.locator('#safe-pocket-reject-banner')).toContainText(/Weapons & Armor cannot be pocketed/i);
+    await expect(page.locator('#loot-satchel .loot-worn')).toBeVisible();
+    await expect(page.locator('#loot-satchel .loot-belt .rc-tile')).toHaveCount(4);
+    await page.click('#loot-satchel [data-loc="worn:weapon"]'); // select the worn weapon
+    await page.click('#loot-satchel [data-loc="bag:0"]'); // drop it on the Safe Pocket: refused, it stays worn
+    const wornAfterPocket = await page.evaluate(() => {
+      window.__riftide!.stepTicks(2);
+      window.__riftide!.renderNow();
+      const inv = window.__riftide!.getTelemetry().inventory;
+      return { worn: Boolean(inv?.worn.weapon), pocket: inv?.bag.some((b) => b.slot === 0) ?? false };
+    });
+    expect(wornAfterPocket, 'the worn weapon is refused by the Safe Pocket and stays worn').toEqual({ worn: true, pocket: false });
+    const wornToast = page.locator('.rc-toast', { hasText: /Weapons and armour can't go in the Safe Pocket/i });
+    await expect(wornToast).toBeVisible();
+    await expect(wornToast, 'the first toast goes before the pack case (2 s)').toHaveCount(0, { timeout: 5000 });
+    await page.click('#loot-satchel [data-loc="worn:weapon"]'); // select the worn weapon again
+    await page.click('#loot-satchel .loot-tabs [data-tab="pack"]');
+    await page.locator('#loot-satchel .loot-pack .rc-tile.is-empty').first().click(); // equip's reverse: it goes to the pack
+    const weaponBagSlot = await page.evaluate(() => {
+      window.__riftide!.stepTicks(3);
+      window.__riftide!.renderNow();
+      return window.__riftide!.getTelemetry().inventory?.bag.find((b) => b.kind === 'weapon')?.slot ?? -1;
+    });
+    expect(weaponBagSlot, 'the unequipped weapon is in the pack').toBeGreaterThan(0);
+    await page.click(`#loot-satchel [data-loc="bag:${weaponBagSlot}"]`); // select the sword in the pack
+    await page.click('#loot-satchel .loot-tabs [data-tab="gear"]');
+    await page.click('#loot-satchel [data-loc="bag:0"]'); // drop it on the Safe Pocket
+    await page.evaluate(() => {
+      window.__riftide!.stepTicks(2);
+      window.__riftide!.renderNow();
+    });
+    const toast = page.locator('.rc-toast', { hasText: /Weapons and armour can't go in the Safe Pocket/i });
+    await expect(toast).toBeVisible();
+    await expect(page.locator('#safe-pocket-reject-banner')).toHaveCount(0);
+    const beside = await page.evaluate(() => {
+      const pocket = document.querySelector('#loot-satchel [data-loc="bag:0"]')!.getBoundingClientRect();
+      const t = [...document.querySelectorAll('.rc-toast')].find((n) => /Safe Pocket/i.test(n.textContent ?? ''))!.getBoundingClientRect();
+      return Math.hypot(t.left + t.width / 2 - (pocket.left + pocket.width / 2), t.top + t.height / 2 - (pocket.top + pocket.height / 2));
+    });
+    expect(beside, 'the toast is pinned beside the pocket slot (within 220 px)').toBeLessThan(220);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-loot-safe-reject.png') });
     await page.keyboard.press('Escape');
 
-    // Dismiss Onboarding Strip & verify persistence across reload
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
-    await page.click('#onboarding-dismiss-btn');
-    await expect(page.locator('#onboarding-strip')).toHaveClass(/hidden/);
+    // AC-6: F1 reopens the folded card, the next move input folds it. "Don't show the brief" persists across reload.
+    await page.keyboard.press('KeyD'); // a move input folds the card if it is still open (it auto-folds after 9 s too)
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
+    await page.keyboard.press('F1');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'open');
+    await page.keyboard.press('KeyD');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
+    await page.keyboard.press('F1');
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'open');
+    await page.click('#raid-brief-dismiss');
+    await expect(page.locator('#raid-brief')).toBeHidden();
     await page.reload();
     await waitForRiftide(page);
     await page.evaluate(() => {
       window.__riftide!.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
       window.__riftide!.stepTicks(6);
     });
-    await expect(page.locator('#onboarding-strip')).toHaveClass(/hidden/);
+    await expect(page.locator('#raid-brief')).toBeHidden();
 
-    // 3. Mobile Landscape 844x390 (?touch=1) zero HUD overlap (clear storage so onboarding strip is visible too!)
+    // 3. Mobile Landscape 844x390 (?touch=1) zero HUD overlap (clear storage so the brief card is back, folded on touch)
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => localStorage.clear());
     await page.goto('/?map=rupture_valley&touch=1');
@@ -888,17 +1325,17 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       window.__riftide!.selectClass('player', { allyCount: 1, rivalCount: 4, difficulty: 'normal' });
       window.__riftide!.stepTicks(8);
     });
-    await expect(page.locator('#onboarding-strip')).toBeVisible();
+    await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
     expect(
       await checkOverlaps([
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
         '#tactical-minimap',
-        '#onboarding-strip',
+        '.hud-bl',
         '.stick-left',
-        '.stick-right',
         '.touch-arc',
+        '#consumable-belt',
       ])
     ).toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-mobile-844x390.png') });
@@ -1270,6 +1707,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
+    await dropIn(page);
     const switchedTel = await page.evaluate(() => {
       const api = window.__riftide!;
       api.stepTicks(10, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
@@ -1282,7 +1720,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(tracker.errors).toEqual([]);
   });
 
-  test('Gate 12: MOBA Point-and-Click (RMB + QWER + 1-5 Consumables) & Live WASD Toggle', async ({
+  test('Gate 12: MOBA Point-and-Click (RMB + QWER + 1-4 Consumables) & Live WASD Toggle', async ({
     page,
   }) => {
     const tracker = attachErrorTracker(page);
@@ -1299,13 +1737,13 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       api.renderNow();
     });
 
-    // 1. Default mode is MOBA with Q/W/E/R skill slots and 5-slot 1-5 consumable belt
+    // 1. Default mode is MOBA with Q/W/E/R skill slots and 4-slot 1-4 consumable belt
     expect(await page.evaluate(() => window.__riftide!.getControlScheme())).toBe('moba');
     await expect(page.locator('#ctrl-scheme-btn')).toHaveText('MOBA');
-    const skillKeysMoba = await page.locator('.skill-slot .sk-key').allTextContents();
-    expect(skillKeysMoba).toEqual(['Q', 'W', 'E', 'R']);
-    const beltKeys = await page.locator('#consumable-belt .cb-key').allTextContents();
-    expect(beltKeys).toEqual(['1', '2', '3', '4', '5']);
+    const skillKeysMoba = await page.locator('.hud-kit .rc-key').allTextContents();
+    expect(skillKeysMoba).toEqual(['A/LMB', 'W', 'Space', 'Q', 'E', 'R']);
+    const beltKeys = await page.locator('#consumable-belt .rc-key').allTextContents();
+    expect(beltKeys).toEqual(['1', '2', '3', '4']);
 
     // 2. Right-click ground destination moves hero toward clicked spot & renders green pulse
     const moveRes = await page.evaluate(() => {
@@ -1328,16 +1766,24 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const afterW = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.moveName);
     expect(afterW).not.toBe('idle');
 
-    // Verify consumable belt slot 1 has starter Healing Potions and triggers cleanly via hotkey 1
+    // The belt is 1:1 with the sim's worn utility_1..4: tile 1 shows utility_1 (the starter potions) and nothing else
     await page.evaluate(() => window.__riftide!.stepLiveInputTicks(50));
     const potsBefore = await page.evaluate(
-      () => window.__riftide!.getTelemetry().inventory?.potions ?? 0
+      () => window.__riftide!.getTelemetry().inventory?.wornItems?.utility_1?.count ?? 0
     );
     expect(potsBefore).toBeGreaterThan(0);
-    await expect(page.locator('#consumable-belt .consumable-slot').first()).not.toHaveClass(/empty/);
-    await expect(page.locator('#consumable-belt .consumable-slot .cb-count').first()).toHaveText(
+    await expect(page.locator('#consumable-belt .hud-cell').first()).not.toHaveClass(/is-empty/);
+    await expect(page.locator('#consumable-belt .hud-cell .rc-tile__count').first()).toHaveText(
       `×${potsBefore}`
     );
+    const emptyTiles = await page
+      .locator('#consumable-belt .hud-cell')
+      .evaluateAll((cells) => cells.map((c) => c.classList.contains('is-empty')));
+    const wornFilled = await page.evaluate(() => {
+      const w = window.__riftide!.getTelemetry().inventory?.wornItems ?? {};
+      return [1, 2, 3, 4].map((n) => !!w[`utility_${n}`] && (w[`utility_${n}`].count ?? 0) > 0);
+    });
+    expect(emptyTiles).toEqual(wornFilled.map((f) => !f));
     expect(await page.evaluate(() => window.__riftide!.useConsumable(0))).toBe(true);
     expect(await page.evaluate(() => window.__riftide!.useConsumable(4))).toBe(false);
     await page.keyboard.press('Digit1');
@@ -1427,8 +1873,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.evaluate(() => window.__riftide!.renderNow());
     expect(await page.evaluate(() => window.__riftide!.getControlScheme())).toBe('wasd');
     await expect(page.locator('#ctrl-scheme-btn')).toHaveText('WASD');
-    const skillKeysWasd = await page.locator('.skill-slot .sk-key').allTextContents();
-    expect(skillKeysWasd).toEqual(['Q', 'RMB', 'E', 'R']);
+    const skillKeysWasd = await page.locator('.hud-kit .rc-key').allTextContents();
+    expect(skillKeysWasd).toEqual(['LMB', 'RMB', 'Shift', 'Q', 'E', 'R']);
 
     // Verify WASD movement works in WASD mode (teleport to open center Mid Lane first)
     const beforeWasdX = await page.evaluate(() => {
@@ -1445,9 +1891,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const afterWasdX = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.x);
     expect(afterWasdX).toBeGreaterThan(beforeWasdX + 0.5);
 
-    // Verify zero overlap between .skill-bar and #tactical-minimap at 1280x720
+    // Verify zero overlap between the bottom-centre kit/belt group and #tactical-minimap at 1280x720
     const boxes = await page.evaluate(() => {
-      const sb = document.querySelector('.skill-bar')!.getBoundingClientRect();
+      const sb = document.querySelector('.hud-bc')!.getBoundingClientRect();
       const mm = document.querySelector('#tactical-minimap')!.getBoundingClientRect();
       return { sbRight: sb.right, mmLeft: mm.left, sbLeft: sb.left };
     });

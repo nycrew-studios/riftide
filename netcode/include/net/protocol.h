@@ -73,7 +73,9 @@ namespace net {
 // view hash (net/view_hash.h), 0 while the view is changing; bots in a culled raid arrive as input records.
 // 36: SPEC-0001 AC-7: DownPlayer::executing grows DownState to 1028 bytes, and the raid action op 15 is `execute`
 // (an older host cannot apply it, as v17's give_up and v20's sort).
-constexpr uint32_t kProtocolVersion = 36;
+// 37: a belt-heal press while a drink runs is dropped at once (DROP_BUSY, SPEC-0017) instead of buffered, and a
+// full-HP utility potion is refused with REFUSE_FULL_HEALTH: the same inputs give a different sim result.
+constexpr uint32_t kProtocolVersion = 37;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.

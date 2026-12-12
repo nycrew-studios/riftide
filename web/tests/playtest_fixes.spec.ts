@@ -1,13 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
 import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
 import { AudioEngine } from '../src/feedback/audio';
 import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
-import { SEAM_STATE, type SeamInfo } from '../src/sim/types';
+import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, WORN_SLOT, type PlayerRosterEntry, type SeamInfo, type SimEvent } from '../src/sim/types';
+import { DROP_DETAIL, ITEM_REFUSAL } from '../src/sim/refusalCodes';
+import { resetBeltUse, useBeltSlot } from '../src/sim/consumables';
+import { OP_MEMO_MS, RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
 import { resolveSeamPhase } from '../src/ui/extractionCompass';
 import { computeDangerIntensity } from '../src/ui/killFeed';
 import { getMapTitle, normalizeMapId } from '../src/world/mapSwitcher';
@@ -307,6 +310,112 @@ describe('Playtest fixes regression suite', () => {
       } else {
         delete g.window;
       }
+    }
+  });
+});
+
+describe('SPEC-0017 AC-3 / SPEC-0013 AC-3: a belt refusal pins a toast above the slot, with no centre banner', () => {
+  const cells = [0, 1, 2, 3].map((i) => ({ slot: i }) as unknown as HTMLElement);
+  const tiles = [0, 1, 2, 3].map((i) => ({ tile: i }) as unknown as HTMLElement);
+  const other = {} as HTMLElement;
+  const bagSlot = { bag: 4 } as unknown as HTMLElement;
+  const pin = vi.fn();
+  const showBanner = vi.fn(); // main.ts's centre banner: no refusal path may reach it
+  const hud = {
+    kitBar: { element: other, plateEl: () => other, cellEl: () => other, skillName: () => 'Skill' },
+    tacticalBelt: { element: other, cellEl: (i: number) => cells[i], tileEl: (i: number) => tiles[i] },
+    promptEl: other,
+    refusals: { pin },
+    actionStack: { noteEnd() {}, reviverName: null },
+  } as unknown as FeedbackHud;
+  let now = 0;
+  const root = { querySelector: (sel: string) => (sel === '[data-loc="bag:4"]' ? bagSlot : null) } as unknown as ParentNode;
+  const feedback = new RaidFeedback({
+    hud, root, heroId: () => 1, moveRoles: () => new Map(), moveName: () => '', roster: () => [] as PlayerRosterEntry[],
+    className: () => 'Swordmaster', touch: false, now: () => now,
+  });
+  const sent: number[][] = [];
+  // main.ts `dispatchRaidAction`: notes the op for the refusal router, then sends it.
+  const send = (op: number, place: number, index: number, slot: number) => {
+    feedback.noteRaidOp(op, place, index, slot);
+    sent.push([op, place, index, slot]);
+  };
+  const refused = (op: number, detail: number): SimEvent => ({ tick: 5, type: EV.ITEM_REFUSED, actor: 1, other: -1, move: -1, value: op, value2: -1, detail } as SimEvent);
+  const dropped = (detail: number, cmd: number): SimEvent => ({ tick: 5, type: EV.COMMAND_DROPPED, actor: 1, other: -1, move: -1, value: cmd, value2: 0, detail } as SimEvent);
+
+  it('full HP, belt key 1: useBeltSlot sends USE_UTILITY; ITEM_REFUSED FULL_HEALTH reads "Already at full health" above belt tile 0', () => {
+    pin.mockClear();
+    sent.length = 0;
+    resetBeltUse();
+    expect(useBeltSlot(0, null, send)).toBe(true); // key 1
+    expect(sent).toEqual([[RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1, -1]]);
+    feedback.itemRefused(refused(RAID_OP.USE_UTILITY, ITEM_REFUSAL.FULL_HEALTH));
+    expect(pin).toHaveBeenCalledTimes(1);
+    const [control, text, opts] = pin.mock.calls[0];
+    expect(control).toBe(cells[0]);
+    expect(text).toBe('Already at full health');
+    expect(opts.flash).toBe(tiles[0]);
+    expect(showBanner).not.toHaveBeenCalled();
+  });
+
+  it('belt slot 3 refused: pinned on tile index 2 even after another op is sent in between', () => {
+    pin.mockClear();
+    now = 1000;
+    useBeltSlot(2, null, send); // key 3
+    send(RAID_OP.EQUIP, 2, 4, -1); // a satchel equip goes out before the belt refusal comes back
+    now = 1100;
+    feedback.itemRefused(refused(RAID_OP.USE_UTILITY, ITEM_REFUSAL.EMPTY));
+    expect(pin.mock.calls[0][0]).toBe(cells[2]);
+    expect(pin.mock.calls[0][1]).toBe('Empty slot · fill it from your satchel (I)');
+    // The equip's own refusal still finds its satchel slot (matched by op, not by "last op sent").
+    feedback.itemRefused(refused(RAID_OP.EQUIP, ITEM_REFUSAL.WRONG_CLASS));
+    expect(pin.mock.calls[1][0]).toBe(bagSlot);
+    expect(showBanner).not.toHaveBeenCalled();
+  });
+
+  it('an op memo expires after OP_MEMO_MS: a late refusal falls back to the kit bar', () => {
+    pin.mockClear();
+    now = 5000;
+    send(RAID_OP.EQUIP, 2, 4, -1);
+    now = 5000 + OP_MEMO_MS + 1;
+    feedback.itemRefused(refused(RAID_OP.EQUIP, ITEM_REFUSAL.WRONG_CLASS));
+    expect(pin.mock.calls[0][0]).toBe(other);
+  });
+
+  it('a utility on cooldown (BUSY) on a belt tile reads a belt text, not the seam text', () => {
+    pin.mockClear();
+    useBeltSlot(1, null, send);
+    feedback.itemRefused(refused(RAID_OP.USE_UTILITY, ITEM_REFUSAL.BUSY));
+    expect(pin.mock.calls[0][0]).toBe(cells[1]);
+    expect(pin.mock.calls[0][1]).toBe('Not ready yet');
+  });
+
+  it('a dropped TONIC (DROP_BUSY) pins to the belt press memo', () => {
+    pin.mockClear();
+    useBeltSlot(3, null, send);
+    feedback.commandDropped(dropped(DROP_DETAIL.BUSY, CMD.TONIC));
+    expect(pin.mock.calls[0][0]).toBe(cells[3]);
+    expect(pin.mock.calls[0][1]).toBe('Already drinking');
+    resetBeltUse();
+  });
+
+  it('drops the client does not present (expired, superseded, a held or released input) pin nothing', () => {
+    pin.mockClear();
+    feedback.commandDropped(dropped(DROP_DETAIL.EXPIRED, CMD.LIGHT));
+    feedback.commandDropped(dropped(DROP_DETAIL.SUPERSEDED, CMD.LIGHT));
+    feedback.commandDropped(dropped(DROP_DETAIL.DOWNED, CMD.LIGHT_HOLD));
+    feedback.commandDropped(dropped(DROP_DETAIL.DOWNED, CMD.LIGHT_RELEASE));
+    feedback.commandDropped(dropped(DROP_DETAIL.DOWNED, CMD.HEAVY_RELEASE));
+    expect(pin).not.toHaveBeenCalled();
+  });
+
+  it('no refusal case in processEvents calls showBanner (the banner stays for raid moments)', () => {
+    const main = fs.readFileSync(path.resolve(__dirname, '../src/main.ts'), 'utf8');
+    for (const k of ['COMMAND_DROPPED', 'ITEM_REFUSED', 'COOLDOWN_BLOCKED', 'MANA_BLOCKED', 'DODGE_FAILED', 'SEARCH_CLOSE', 'SEAM_CHANNEL_END', 'REVIVE_END']) {
+      const at = main.indexOf(`case EV.${k}:`);
+      expect(at, k).toBeGreaterThan(0);
+      const body = main.slice(at, main.indexOf('break;', at));
+      expect(body, `EV.${k}`).not.toMatch(/showBanner\(/);
     }
   });
 });

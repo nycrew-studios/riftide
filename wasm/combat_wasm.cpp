@@ -152,6 +152,7 @@ int map_event_type(int32_t t) {
 		case combat::EV_REGEN_TICK:       return 39; // SPEC-0002 (EV_REGEN_END stays here: the bars read the snapshot)
 		case combat::EV_EXECUTE:          return 40; // SPEC-0001 AC-7: the finisher's channel starts
 		case combat::EV_EXECUTE_END:      return 41; // SPEC-0001 AC-7: it ended (detail ReviveEnd; done: down_out follows)
+		case combat::EV_COMMAND_DROPPED:  return 42; // SPEC-0017: refused presses (detail DropDetail) for the pinned toast
 		default:                          return -1;
 	}
 }
@@ -1724,7 +1725,7 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		{"heroRevivingProgress", reviving_progress},
 		{"heroExecutingSlot", executing_slot},
 		{"heroExecutingProgress", executing_progress},
-		{"giveUpHoldTicks", 90},
+		{"giveUpHoldTicks", w->raid_data().rules.down.give_up_hold_ticks}, // SPEC-0017 §8: down.give_up_hold_ticks
 		{"charging", charging},
 		{"chargeLevel", charge_level},
 		{"chargeProgress", charge_progress},

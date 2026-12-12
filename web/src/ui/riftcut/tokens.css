@@ -110,11 +110,11 @@
   --rt-fs-display: clamp(24px, calc(24px + (100vw - 844px) * .01115), 36px);
   --rc-fs-label: 12px;
   --rc-fs-s: 14px;
-  --rc-fs-m: 16px;
-  --rc-fs-l: 20px;
-  --rc-fs-xl: 26px;
-  --rc-fs-title: clamp(26px, 2.2vw + 8px, 40px);
-  --rc-fs-hero: clamp(40px, 4vw + 10px, 76px);
+  --rc-fs-m: 15px;
+  --rc-fs-l: 18px;
+  --rc-fs-xl: 23px;
+  --rc-fs-title: clamp(24px, 1.9vw + 8px, 34px);
+  --rc-fs-hero: clamp(36px, 3.4vw + 8px, 64px);
   --rc-track: 0.04em;
 
   /* geometry */
@@ -155,12 +155,19 @@
   --rc-brass-banner: #b17f2c;      /* was #b8842e: paper-hi title 2.86 -> 3.07 (large text, 3:1) */
   --rc-brass-banner-deep: #5f4113;
   --rc-amber-low: #d98a3a;
+  --rc-amber-key-lo: #6a3a10;      /* keycap on the amber primary button; amber-hi text on it 6.9:1 */
 
 
   /* ---- translucent colours moved out of the kit files (SPEC-0011 AC-1); values are the ones the prototype used ---- */
   /* ink shadows, veils and glows (alpha washes over art; "a" + digits after the decimal point = alpha) */
+  --rc-ink-a22: rgba(12, 10, 18, .22);
   --rc-ink-a55: rgba(12, 10, 18, .55);
   --rc-ink-a7: rgba(12, 10, 18, .7);
+  --rc-scrim-settle: rgba(8, 9, 14, .78);       /* Extracted / Fallen: left scrim behind the ledger (fallen .8) */
+  --rc-scrim-settle-mid: rgba(8, 9, 14, .5);
+  --rc-scrim-settle-clear: rgba(8, 9, 14, 0);
+  --rc-scrim-veil: rgba(8, 9, 14, .92);        /* deploy veil centre: >= 90 % opaque (SPEC-0014 AC-5) */
+  --rc-scrim-veil-edge: rgba(8, 9, 14, .97);   /* deploy veil edge */
   --rc-facet-lo-dark: rgba(0, 0, 0, .3);
   --rc-text-shadow-soft: rgba(0, 0, 0, .6);
   --rc-cd-veil: rgba(8, 9, 14, .74);
@@ -250,6 +257,110 @@
   /* facet light (low-poly bevel on cut corners) */
   --rc-facet-hi: rgba(255, 255, 255, 0.10);
   --rc-facet-lo: rgba(0, 0, 0, 0.28);
+
+  /* ---- --hud-*: colours of the sheets that are not on the kit yet (SPEC-0011 AC-1, Phase 8). One token per base colour.
+     A translucent use keeps its own alpha at the rule: rgb(var(--hud-x-rgb) / .22). ---- */
+  --hud-alarm-rgb: 255 76 88;
+  --hud-alarm-text: #ffc2c8;
+  --hud-amber-hot: #ff9a3d;
+  --hud-amber-night-rgb: 34 22 10;
+  --hud-aqua-rgb: 68 214 196;
+  --hud-aqua-pale: #a9d8d4;
+  --hud-arcane: #7d8eff;
+  --hud-arcane-vivid: #7c6bff;
+  --hud-ash-blue-rgb: 154 163 178;
+  --hud-ash-night-rgb: 18 14 16;
+  --hud-bark: #1b1511;
+  --hud-black-rgb: 0 0 0;
+  --hud-blood-night-rgb: 42 14 18;
+  --hud-channel-rgb: 92 164 255;
+  --hud-channel-text: #a8d1ff;
+  --hud-char-rgb: 14 11 9;
+  --hud-cream-gold: #f3deb3;
+  --hud-crimson: #e04b5e; --hud-crimson-rgb: 224 75 94;
+  --hud-cyan-rgb: 91 232 214;
+  --hud-downed-text: #ffd080;
+  --hud-ember: #ff942e;
+  --hud-error-text: #ff96a2;
+  --hud-escalate-text: #ffe3a8;
+  --hud-frost: #eef2f8;
+  --hud-gilt: #d9ae5f; --hud-gilt-rgb: 217 174 95;
+  --hud-gilt-deep: #dea84a; --hud-gilt-deep-rgb: 222 168 74;
+  --hud-gilt-hi: #f2cf83; --hud-gilt-hi-rgb: 242 207 131;
+  --hud-gilt-soft: #e2bc6e; --hud-gilt-soft-rgb: 226 188 110;
+  --hud-gold-pale: #ffd57a;
+  --hud-gold-queued-rgb: 255 209 102;
+  --hud-gore-rgb: 160 18 28;
+  --hud-gore-hi-rgb: 185 22 34;
+  --hud-green: #42d992; --hud-green-rgb: 66 217 146;
+  --hud-haul-text: #ccf7e4;
+  --hud-ice-mint: #d8fff4;
+  --hud-invalid-rgb: 255 80 100;
+  --hud-invalid-hi-rgb: 255 110 128;
+  --hud-ivory-rgb: 255 240 200;
+  --hud-ivory-warm: #fff4d6; --hud-ivory-warm-rgb: 255 244 214;
+  --hud-jade: #3be8b0; --hud-jade-rgb: 59 232 176;
+  --hud-jade-deep-rgb: 28 132 112;
+  --hud-linen: #f5eee4; --hud-linen-rgb: 245 238 228;
+  --hud-loot-cyan: #36f2cf; --hud-loot-cyan-rgb: 54 242 207;
+  --hud-loot-text: #84ffea;
+  --hud-map-name: #cfe8dc;
+  --hud-mist: #cbd5e1;
+  --hud-mist-hi: #dce3ef;
+  --hud-navy-night-rgb: 9 13 22;
+  --hud-ochre-rgb: 164 118 42;
+  --hud-ok-text: #a9f7d2;
+  --hud-open-text: #8af4c2;
+  --hud-parchment-text: #d9d1c0;
+  --hud-pine-night-rgb: 10 26 22;
+  --hud-plum-deep: #17131d; --hud-plum-deep-rgb: 23 19 29;
+  --hud-plum-night-rgb: 40 32 54;
+  --hud-plum-panel-rgb: 28 25 36;
+  --hud-queued-rgb: 255 196 61;
+  --hud-queued-text: #ffe39a; --hud-queued-text-rgb: 255 227 154;
+  --hud-ranger-green: #6ce0a0;
+  --hud-ready-text: #8bf7d2;
+  --hud-rift-mint: #3ce6b8; --hud-rift-mint-rgb: 60 230 184;
+  --hud-rival-rgb: 255 90 82;
+  --hud-rival-text: #ff9c96;
+  --hud-rose: #f3adb7;
+  --hud-rose-dim-rgb: 224 92 110;
+  --hud-sand: #d6c5a3;
+  --hud-sky: #72bdff; --hud-sky-rgb: 114 189 255;
+  --hud-sky-text: #bae0ff;
+  --hud-slate-text: #95a2ba;
+  --hud-soot-rgb: 22 18 16;
+  --hud-staff-violet: #a99cff;
+  --hud-steel-blue-rgb: 130 155 195;
+  --hud-steel-dim: #677285;
+  --hud-stone-text: #c8c0b0;
+  --hud-taupe: #b0a18e;
+  --hud-tide-deep-rgb: 10 48 46;
+  --hud-tide-night-rgb: 12 34 38;
+  --hud-umber-rgb: 62 44 24;
+  --hud-umber-deep-rgb: 56 39 22;
+  --hud-violet-night-rgb: 16 15 22;
+  --hud-void: #07070c; --hud-void-rgb: 7 7 12;
+  --hud-warn: #f5b642; --hud-warn-rgb: 245 182 66;
+  --hud-white: #ffffff; --hud-white-rgb: 255 255 255;
+  --hud-wine-night-rgb: 36 11 16;
+  /* feedback dialog (cool slate) */
+  --hud-line: #242b38; --hud-line-hi: #303a4d;
+  --hud-slate-hi: #a9b4c7;
+  --hud-info: #93c5fd;
+  --hud-error-soft: #fca5a5;
+  --hud-submit: #3b82f6;
+  /* r g b triplets of kit colours, for the same translucent uses */
+  --rc-brass-rgb: 230 180 90;
+  --rc-brass-deep-rgb: 138 98 35;
+  --rc-brass-hi-rgb: 255 217 143;
+  --rc-emerald-rgb: 78 194 140;
+  --rc-ink-rgb: 12 10 18;
+  --rc-row-lo-rgb: 14 17 26;
+  --rc-well-rgb: 22 26 40;
+  --rc-well-lo-rgb: 16 19 29;
+  /* chevron of the map switcher (data URI, so its colour lives here) */
+  --hud-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e8c474' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 
   /* motion */
   --rt-dur-fast: 120ms;           /* SPEC-0011 feel matrix: rim brighten on hover / focus */

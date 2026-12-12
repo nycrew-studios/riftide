@@ -84,7 +84,7 @@ An entry's `kind` is one of:
 | `sound` | Cue id (`portal_beacon:<mode>` for the beacon) | `{volume, priority, played, muted}` and, for world sounds, `{x, z, listenerDist, atten}`. Out-of-range world sounds are `{played: false, inaudible: true}` |
 | `vfx` | `impact_burst:<tier>`, `camera_kick`, `hit_flash`, `hitstop:<tier>`, `shockwave_ring`, `gear_swap_burst`, `class_skill:<move>`, `textured:<kind>`, `revive_ring` (the revive channel's ring, per revive in view) | Position, strength, size |
 | `banner` | Banner text | `{duration}` |
-| `hud` / `prompt` | `downed_panel` / `interact_prompt` | `{value}`: the new state (`null` when hidden) |
+| `hud` / `prompt` | `action_bar` / `interact_prompt` / `refusal_toast` | `{value}`: the new state (`null` when hidden). `action_bar` is each bar as `id:state:fill:title`, joined by ` \| ` (SPEC-0017); `refusal_toast` is one entry per pinned toast, `{value}` its text |
 | `float` | Float text | `{kind, x, z}` |
 
 `cause` is the sim event being processed when the entry was made. If none was, it is that actor's latest event within the last 2 ticks. `cause.tick` minus `entry.tick` is the presentation lag: online it is usually 5–25 ticks.

@@ -1,0 +1,67 @@
+/* The satchel (SPEC-0018 §3.1), right edge: header, carry meter, tabs (compact screens), worn, belt + pocket, pack, drop zone.
+   Ported from riftcut-d2/inventory/inventory.css (.inv-sat*, .inv-carry, .inv-worn, .inv-slotrow, .inv-pack). Tokens only; text >= 12 px.
+   Tile sizes come from the raid knobs in riftcut/hud.css (--rc-raid-tile-worn / -belt / -pack). */
+.loot-satchel { --rc-pad: 16px 18px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: 100%; box-sizing: border-box; }
+.loot-sat__head { display: flex; align-items: center; gap: 12px; flex: none; }
+.loot-sat__who { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.loot-sat__title { margin: 0; font: 900 22px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-paper-hi); text-shadow: 0 2px 0 var(--rc-ink); }
+.loot-sat__who .rc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loot-close { gap: 8px; flex: none; min-height: var(--rc-hit); }
+
+/* ---------- Carry meter: the kit bar with the over-limit hatch past the limit tick ---------- */
+.loot-carry { display: grid; gap: 4px; flex: none; }
+.loot-carry .rc-barhead { margin-bottom: 0; align-items: center; }
+.loot-carry__lab { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.loot-carry__band { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loot-carry[data-band="light"] .loot-carry__band { color: var(--rc-emerald); }
+.loot-carry[data-band="heavy"] .loot-carry__band { color: var(--rc-amber); }
+.loot-carry[data-band="overweight"] .loot-carry__band { color: var(--rc-coral); }
+.loot-carry__num { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; }
+.loot-carry__num .rc-num { font-size: 20px; color: var(--rc-text); }
+.loot-overzone {
+  position: absolute; top: 3px; bottom: 3px; right: 4px; left: calc(4px + (100% - 8px) * var(--at)); pointer-events: none;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rc-coral) 42%, transparent) 0 3px, transparent 3px 7px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* ---------- Tabs: only where one screen cannot hold the gear and the pack (1280x720, touch) ---------- */
+.loot-tabs { display: none; flex: none; }
+.loot-tabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 14px; min-height: var(--rc-hit); }
+.loot-sat__body { display: grid; gap: 14px; min-height: 0; overflow: auto; padding: 10px 6px 6px 2px; margin: -10px -6px 0 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; align-content: start; }
+.loot-pane { display: grid; gap: 14px; min-width: 0; align-content: start; }
+
+/* ---------- Worn · belt · pocket ---------- */
+.loot-sec { min-width: 0; }
+.loot-worn { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.loot-worn .rc-tile { --rc-size: var(--rc-raid-tile-worn); }
+.loot-beltpocket { display: flex; flex-wrap: wrap; gap: 12px 26px; }
+.loot-slotrow { display: flex; gap: 8px; align-items: flex-start; }
+.loot-slotrow .rc-tile { --rc-size: var(--rc-raid-tile-belt); }
+.loot-slotrow .rc-tilecell, .loot-worn .rc-tilecell { gap: 5px; }
+.loot-slotrow .rc-tilecell__cap, .loot-worn .rc-tilecell__cap { white-space: nowrap; max-width: none; }
+.loot-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; font: 500 var(--rc-fs-s)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: 0 1px 0 var(--rc-ink), 0 0 6px var(--rc-text-shadow-soft); }
+
+/* ---------- Pack ---------- */
+.loot-pack { display: grid; grid-template-columns: repeat(auto-fill, var(--rc-raid-tile-pack)); gap: 8px 5px; justify-content: start; }
+.loot-pack .rc-tile { --rc-size: var(--rc-raid-tile-pack); }
+.loot-sort { min-height: var(--rc-hit); }
+.loot-dropzone {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: var(--rc-hit); margin-top: 10px; padding: 6px 12px; flex: none;
+  font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rc-coral) 7%, transparent) 0 8px, transparent 8px 16px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); outline: 2px dashed color-mix(in srgb, var(--rc-coral) 45%, transparent); outline-offset: -4px; cursor: pointer;
+}
+.loot-dropzone svg { color: var(--rc-coral); flex: none; }
+.loot-dropzone.is-hot { color: var(--rc-paper-hi); background: color-mix(in srgb, var(--rc-coral) 22%, transparent); }
+
+/* ---------- Where the screen is short: 1280x720 (max-height 820) and touch share the tabs ---------- */
+@media (max-height: 820px) {
+  .loot-satchel { --rc-pad: 14px 16px; gap: 9px; }
+  .loot-sat__title { font-size: 19px; }
+  .loot-tabs { display: flex; }
+  .loot-satchel[data-tab="gear"] .loot-pane--pack, .loot-satchel[data-tab="pack"] .loot-pane--gear { display: none; }
+  .loot-worn { gap: 8px 10px; }
+  .loot-beltpocket { gap: 10px 18px; }
+  .loot-dropzone { display: none; }
+  .loot-sat__body { gap: 10px; }
+}

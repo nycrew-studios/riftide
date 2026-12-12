@@ -41,14 +41,14 @@ Feel review, playtest note (2026-12-10): *"The First Raid Brief stays over the t
     5. **Listen · Extraction**: a rift tear hums; follow the sound, tears are never on your map.
   - **Drop now** (`.rc-btn--primary --lg`, keycap `Space`) with a number chip that matches the banner count.
 - **The count:** there is no ring. The seconds to the drop show in the banner sub-line and on the Drop now chip. On touch the sub-line is hidden, so only the button counts.
-  - Local raid: the count is the remaining veil time (§4), and Drop now skips it.
+  - Local raid, first raid on the account: the count is the remaining veil time (§4), and Drop now skips it. A later local raid has no load time, so it has no count and hands over at once.
   - Online, while the queue has not matched: the sub-line reads "Finding raid… 0:12" (elapsed), the chip is hidden and Drop now is disabled ("Waiting for raid"). Once the server gives a start time, the count takes over.
 - **Hand-over:** on the first playable tick (or Drop now), the veil fades out over `WIPE_MS`. The brief lands as a card at the top left, under the squad frames, open on desktop and folded to its title bar on touch. It folds by itself after `BRIEF_FOLD_MS`. The mode line goes into the clock + haul plate at the top right.
   - Nothing is drawn at the top centre, and nothing in the middle 40 % × 40 % (SPEC-0018).
 - **Brief card in raid (`.rc-raid`):** paper at alpha .86, width `--hud-mate-w` (240 px @1920, 212 @1280, 186 touch), title 18 / 16 / 14 px, rows ≥ 12 px. Toggle button ≥ 44 px on touch.
 - **Reopen:** `F1` or a tap on the card title toggles it open. It folds on any move or attack input.
 - **First raid vs later:**
-  - First raid on an account: the veil holds for at least `FIRST_RAID_MIN_MS` (Drop now or any key skips it).
+  - First raid on an account: the veil holds for at least `FIRST_RAID_MIN_MS` (Drop now or any key skips it). The sim does not step during the hold, and a key held through hand-over reaches the game.
   - Later raids: the veil only covers the real load or queue time. "Don't show the brief" in Settings hides the field orders and the corner card but keeps the map and squad line.
 - **Others see:** nothing. This is local UI.
 
@@ -58,11 +58,11 @@ No sim rules. The veil is presentation only and reads the queue/load state the c
 
 | Tunable | File · key | Default | Bounds | Notes |
 |---|---|---|---|---|
-| Minimum veil time, first raid | `web/src/ui/deployVeil.ts` · `FIRST_RAID_MIN_MS` | 4000 ms | 0–8000 ms | Skippable |
-| Local-raid count | `deployVeil.ts` · `LOCAL_DROP_S` | 5 s | 0–10 s | Prototype counts 5 |
-| Veil fade-out | `deployVeil.ts` · `WIPE_MS` | 320 ms | 200–1000 ms | Prototype fade |
-| Brief auto-fold | `deployVeil.ts` · `BRIEF_FOLD_MS` | 9000 ms | 4000–20000 ms | Desktop only; touch starts folded |
-| Veil scrim | `riftcut/hud.css` · `--hud-scrim-veil` | .92 centre, .97 edge | ≥ .90 | AC-5 |
+| Minimum veil time, first raid | `web/src/ui/deploy/deployModel.ts` · `FIRST_RAID_MIN_MS` | 4000 ms | 0–8000 ms | Skippable |
+| Local-raid count, first raid only | `deployModel.ts` · `LOCAL_DROP_S` | 5 s | 0–10 s | Prototype counts 5. Later local raids have no count |
+| Veil fade-out | `deployModel.ts` · `WIPE_MS` | 320 ms | 200–1000 ms | Prototype fade |
+| Brief auto-fold | `deployModel.ts` · `BRIEF_FOLD_MS` | 9000 ms | 4000–20000 ms | Desktop only; touch starts folded |
+| Veil scrim | `ui/deploy/deploy.css` · `--hud-scrim-veil` (from `riftcut/tokens.css` · `--rc-scrim-veil`, `--rc-scrim-veil-edge`) | .92 centre, .97 edge | ≥ .90 | AC-5 |
 | Old auto-hide | `onboardingStrip.ts` · `ONBOARDING_AUTO_HIDE_SEC` | removed | | The top-centre strip is retired |
 | Persisted dismiss | `meta/settingsStore.ts` · `onboardingDismissed` | reused | | Now hides only the brief |
 
@@ -98,11 +98,23 @@ Events: none new. It uses the existing raid-start / first-snapshot signal and th
 ## 8. Out of scope / open questions
 
 - [ ] Deploy SFX and the camera ease touch the feel layer. Should they ship with this spec or wait for the feel-review owner? **Pablo decides.**
+  - **Default taken:** neither ships with the UI slice. No camera change, and no sound (the audio set has no deploy whoosh; `tear_open` and `dodge_whoosh` are other cues and are not reused). The feel-review owner picks them up later.
 - [ ] Do we keep a mode line in the HUD at all after the hand-over, or only in the pause menu? **Pablo decides.**
+  - **Default taken:** kept. It sits in the top-right clock + haul plate as a small cell (squad word over the map name, e.g. `Duo` / `Sunken Vault`), hidden on touch. The old top-centre raid-start banner (class · map · bots) is removed.
 - [ ] Online: does the server send a start time the veil can count down to, or only "match found"? If only the latter, the online veil shows no count. **Netcode owner.**
+  - **Default taken:** only "match found". `onlineClient.ts` receives `raid_start { port, ticket }` and the lobby state (`queueSquads`, `queueSecondsLeft`, the bot-fill launch ETA of the queue). Neither is a start time for the raid. The online veil therefore shows "Finding raid… m:ss" (time since the match was found), the chip is hidden and Drop now is disabled. It hands over on the first playable tick. `DeployModel.setStartAt()` takes a start time when the server adds one.
 - The Dive tab flow (Party → Map → Dive) is SPEC-0015's. The Extracted / Fallen settlement is a separate phase 7 item.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the Open Design UI exploration.
 - 2026-12-11: Aligned with the decided Riftcut design 2. "Guildhall" becomes the Sanctuary (no guild fiction). No countdown ring: the count is in the banner sub-line and on the Drop now button chip (button only on touch). The brief is five field-orders columns on one ledger sheet, folding into a top-left card (open on desktop, folded on touch) with raid density sizes. Scrim raised to ≥ 90 %; veil fade 320 ms as in the prototype; brief auto-fold 9 s named as a tunable. AC-3 added for the count and AC-4 for the no-guild copy. References point at the riftcut-d2 HUD prototype.
+- 2026-12-11: Implemented in `feat/ui-riftcut-p7-veil` (phase 7). Choices where the spec left room:
+  - Review fix (master decision, SPEC-0014 §3): only a **first** local raid holds, for `max(LOCAL_DROP_S, FIRST_RAID_MIN_MS)` (sim paused from `startRaid`, 0 ticks under the veil, input off). Later local raids have no load time and hand over at once (the veil may flash for up to `WIPE_MS` or not show). This replaces the first draft, which held every local raid for 5 s. An online raid is never held, so `FIRST_RAID_MIN_MS` does not apply online: the veil hands over on the first playable tick (AC-2).
+  - Online, the veil starts when the lobby reports `in_raid` (match found), not during the pre-match queue. The queue stays in the Dive panel, which has its own Cancel. A raid rejoin shows no veil and no card.
+  - Any key skips the veil (not Esc, F-keys, modifiers); the key never reaches the game.
+  - The card folds on any key press or pointer press outside it after hand-over; F1 or a tap on the title toggles it. "Don't show the brief" is on the veil ledger and on the card; the Settings toggle is left to the hub screens slice.
+  - The Rift Storm modifier has no client data yet, so the banner shows it only when the HUD state supplies one.
+  - QA entry points `__riftide.selectClass` and `quickDive` start without the veil unless called with `{ deploy: true }`.
+  - Extracted / Fallen settlement restyled over the paintings: kit banner, one ledger with the haul on `createItemSlot()`, stat plates and **Return to Sanctuary** (`#settle-hall-btn`).
+- 2026-12-11: Phase 7 review fixes: the hold starts in `startRaid` (explicit raid-start call, no elapsed-time guess); a held key reaches `Input` at hand-over; the online "ONLINE RAID LIVE" banner is removed (the veil and the mode line cover it); QA entry points pass the skip flag through `startRaid`; the local count freezes while the pause menu is open, and the pause menu sits above the veil; the settlement plates keep **Rivals** and **Damage** next to Haul value, XP and Slain / Items lost (five plates, as the prototype).

@@ -1,0 +1,175 @@
+/* Riftide raid HUD layout (SPEC-0013 / SPEC-0018 §3.2). Ported from docs/ui-open-design/prototype/riftcut-d2/hud/hud.css onto
+   the real DOM in ui/hud/*.ts. Edges only: the middle of the screen stays clear. Tokens only (no raw colour); text >= 12 px.
+   Per-frame updates touch only `transform`, `width` and `textContent`; no backdrop-filter anywhere. */
+
+/* ---------- Sizes: 1920×1080 default, 1280×720 (max-height 820), 844×390 touch (`.touch-mode`) ---------- */
+.raid-hud {
+  --hud-gut: 24px; --hud-gut-y: 22px; --hud-ab: 58px; --hud-ult: 70px; --hud-belt: 48px;
+  --hud-medal: 80px; --hud-frame-w: 350px; --hud-mate-w: 240px; --hud-mate-pt: 42px;
+  --hud-map: 184px; --hud-kit-gap: 10px; --hud-act-w: 390px; --hud-clock-h: 58px; --hud-btn-h: 30px;
+  --hud-ink-edge: drop-shadow(2px 0 0 var(--rc-ink)) drop-shadow(-2px 0 0 var(--rc-ink)) drop-shadow(0 2px 0 var(--rc-ink)) drop-shadow(0 -2px 0 var(--rc-ink));
+}
+@media (max-height: 820px) {
+  .raid-hud {
+    --hud-gut: 16px; --hud-gut-y: 16px; --hud-ab: 48px; --hud-ult: 58px; --hud-belt: 42px;
+    --hud-medal: 60px; --hud-frame-w: 240px; --hud-mate-w: 212px; --hud-mate-pt: 36px;
+    --hud-map: 142px; --hud-kit-gap: 7px; --hud-act-w: 360px; --hud-clock-h: 50px;
+  }
+}
+.raid-hud.touch-mode {
+  --hud-gut: 10px; --hud-gut-y: 9px; --hud-ab: 48px; --hud-ult: 48px; --hud-belt: 46px;
+  --hud-medal: 42px; --hud-frame-w: 226px; --hud-mate-w: 186px; --hud-mate-pt: 30px;
+  --hud-map: 80px; --hud-kit-gap: 0px; --hud-act-w: 296px; --hud-clock-h: 44px; --hud-btn-h: 0px;
+}
+/* Top of the kit + its keycaps, above the bottom gutter: the prompt, downed and spectator panels sit above it. */
+.raid-hud { --hud-kit-top: calc(var(--hud-gut-y) + 10px + var(--hud-ult) + 16px); }
+
+/* ---------- Regions ---------- */
+.hud-tl { position: fixed; top: var(--hud-gut-y); left: var(--hud-gut); width: var(--hud-mate-w); display: grid; gap: 8px; justify-items: start; }
+.hud-bl { position: fixed; bottom: var(--hud-gut-y); left: var(--hud-gut); }
+.hud-tr { position: fixed; top: var(--hud-gut-y); right: var(--hud-gut); display: grid; gap: 6px; justify-items: end; }
+.hud-bc { position: fixed; bottom: calc(var(--hud-gut-y) + 10px); left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: calc(var(--hud-kit-gap) * 2.6); pointer-events: none; }
+.hud-bc > :not(.hud-actions) { pointer-events: auto; }
+.hud-kitwrap { position: relative; }
+/* The hint wraps inside the space right of the bottom cluster (kit + belt, centred): at 1280×720 it never reaches the belt. */
+.raid-hud { --hud-bc-w: calc(var(--hud-ab) * 5 + var(--hud-ult) + var(--hud-kit-gap) * 10.4 + var(--hud-belt) * 4 + 24px); }
+.hud-br { position: fixed; bottom: var(--hud-gut-y); right: var(--hud-gut); max-width: min(34vw, calc(50vw - var(--hud-bc-w) / 2 - var(--hud-gut) - 16px)); text-align: right; font: 600 var(--rc-fs-label)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.hud-br strong { color: var(--rc-brass-hi); font-weight: 700; }
+
+/* ---------- Player frame ---------- */
+.hud-pframe { display: grid; grid-template-columns: var(--hud-medal) minmax(0, 1fr); gap: 12px; align-items: end; width: var(--hud-frame-w); pointer-events: auto; }
+.hud-pframe .rc-medallion { --rc-size: var(--hud-medal); }
+.hud-hero-crest { position: relative; }
+.hud-hero-portrait { display: block; }
+.hud-pframe__body { display: grid; gap: 5px; min-width: 0; padding-bottom: 4px; }
+.hud-pframe__top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; }
+.hud-pframe__name { margin: 0; font: 900 22px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-paper-hi); text-shadow: var(--rc-halo); }
+.hud-pframe__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.hud-pframe__room { font: 600 var(--rc-fs-label)/1 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hud-hpnum { margin-left: auto; font: 700 13px/1 var(--rc-font-ui); font-variant-numeric: tabular-nums; color: var(--rc-text); text-shadow: var(--rc-halo); }
+
+/* Bars: kit `.rc-bar` frame, a static track holding the per-frame fill (inline width %). No drop shadow: the fill repaints. */
+.hud-bar { filter: none; }
+.hud-bar__track { position: absolute; top: 3px; bottom: 3px; left: 4px; right: 4px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.hud-bar .bar-fill { height: 100%; width: 100%; transition: width 60ms linear; background: linear-gradient(180deg, var(--rc-white-a35) 0 2px, var(--rc-bar-c) 2px 60%, var(--rc-bar-c2)); }
+.hud-bar--hp { --rc-bar-c: var(--rc-hp); --rc-bar-c2: var(--rc-coral-deep); --rc-bar-h: 20px; }
+.hud-bar--stam { --rc-bar-c: var(--rc-amber); --rc-bar-c2: var(--rc-amber-deep); --rc-bar-h: 10px; width: 86%; }
+.hud-bar--mana { --rc-bar-c: var(--rc-cobalt-lite); --rc-bar-c2: var(--rc-cobalt); --rc-bar-h: 10px; width: 86%; }
+.boss-bar .hud-bar { --rc-bar-h: 12px; }
+.boss-fill { --rc-bar-c: var(--rc-coral); --rc-bar-c2: var(--rc-coral-deep); }
+.squad-fill { transition: width 120ms linear; }
+.hud-bar.is-down .bar-fill { filter: none; opacity: .6; }
+@media (max-height: 820px) {
+  .hud-pframe { gap: 10px; }
+  .hud-pframe__name { font-size: 17px; }
+  .hud-hpnum { font-size: 12px; }
+  .hud-bar--hp { --rc-bar-h: 17px; }
+}
+.touch-mode .hud-bl { top: var(--hud-gut-y); bottom: auto; }
+.touch-mode .hud-pframe { align-items: center; gap: 8px; }
+.touch-mode .hud-pframe__name, .touch-mode .hud-pframe__foot { display: none; }
+.touch-mode .hud-pframe__top { min-height: 0; }
+.touch-mode .hud-hpnum { margin-left: 0; }
+.touch-mode .hud-bar--hp { --rc-bar-h: 14px; }
+.touch-mode .hud-bar--stam, .touch-mode .hud-bar--mana { --rc-bar-h: 8px; }
+.touch-mode .hud-pframe__body { gap: 4px; padding-bottom: 0; }
+.touch-mode .hud-tl { top: calc(var(--hud-gut-y) + 62px); gap: 6px; }   /* below the player frame, which grows to ~54 px with a status chip */
+
+.status-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.status-pill { height: 22px; font-size: 12px; }
+.gear-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+.gear-pill { display: inline-flex; align-items: center; gap: 5px; font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.gear-pill svg { width: 14px; height: 14px; }
+.gear-pill.warn { color: var(--rc-amber); }
+
+/* ---------- Squad (top-left) ---------- */
+.hud-squad { display: grid; gap: 7px; width: 100%; }
+.hud-mate { display: grid; grid-template-columns: var(--hud-mate-pt) minmax(0, 1fr); gap: 10px; align-items: center; }
+.hud-mate .rc-medallion { --rc-size: var(--hud-mate-pt); }
+.hud-mate__body { display: grid; gap: 4px; min-width: 0; }
+.hud-mate__head { display: flex; align-items: center; gap: 7px; min-height: 18px; text-shadow: var(--rc-halo); }
+.hud-mate__name { font: 800 14px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-emerald); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-mate__state { margin-left: auto; font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); color: var(--rc-text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-mate__state.is-down { color: var(--rc-amber); }
+.hud-mate__state.is-loot { color: var(--rc-teal-hi); }
+.hud-mate.dead { opacity: .45; }
+.hud-mate.is-down .rc-medallion { filter: grayscale(1) brightness(.7); }
+.net-badge { height: 22px; font-size: var(--rc-fs-label); }
+@media (max-height: 820px) { .hud-mate__name { font-size: 14px; } }
+.touch-mode .hud-mate { gap: 8px; }
+.touch-mode .hud-mate__name { font-size: 13px; }
+
+/* ---------- Top-right: clock + haul plate, buttons, minimap, kill feed ---------- */
+.hud-clock { --rc-c1: 0px; --rc-c2: 12px; --rc-c3: 0px; --rc-c4: 12px; display: flex; align-items: center; gap: 20px; height: var(--hud-clock-h); padding: 6px 14px 6px 18px; box-sizing: border-box; pointer-events: auto; }
+.hud-stat { display: grid; justify-items: end; gap: 2px; }
+.hud-stat__label { font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--rc-text-dim); }
+.hud-stat__num { font: 800 20px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap; }
+.hud-stat--haul .hud-stat__num { color: var(--rc-brass); }
+.timer-warn { color: var(--rc-amber); }
+.timer-crit { color: var(--rc-coral); }
+@media (max-height: 820px) { .hud-clock { gap: 14px; padding: 5px 12px 5px 15px; } .hud-stat__num { font-size: 17px; } }
+.touch-mode .hud-tr { grid-auto-flow: column; align-items: start; gap: 7px; }
+.touch-mode .hud-clock { gap: 10px; padding: 3px 9px 3px 12px; }
+.touch-mode .hud-stat__label { display: none; }
+.touch-mode .hud-stat__num { font-size: 14px; }
+.touch-mode .hud-stat--kills { display: none; }
+.touch-mode .tr-btns { order: -1; }
+
+.tr-btns { display: flex; align-items: center; justify-content: flex-end; gap: 5px; pointer-events: auto; }
+.hud-trbtn { min-width: 0; min-height: var(--hud-btn-h); padding: 4px 10px; font: 700 var(--rc-fs-label)/1 var(--rc-font-cond); letter-spacing: .06em; text-transform: uppercase; }
+.hud-trbtn.is-on { --rc-line: var(--rc-brass); color: var(--rc-brass-hi); }
+.touch-mode .hud-trbtn { min-height: var(--rc-hit); min-width: var(--rc-hit); }
+.touch-mode #ctrl-scheme-btn, .touch-mode #cam-tuner-btn { display: none; }
+
+/* Minimap: obsidian panel under the buttons. Layout, squad and pings; never extraction. */
+.hud-map { position: fixed; right: var(--hud-gut); top: calc(var(--hud-gut-y) + var(--hud-clock-h) + var(--hud-btn-h) + 14px); width: var(--hud-map); box-sizing: border-box; display: grid; gap: 5px; --rc-pad: 6px 8px 8px; pointer-events: none; z-index: 6; --rc-raid-a: .45; }
+.hud-map.hidden { display: none; }
+.hud-map__head { display: flex; justify-content: space-between; gap: 8px; padding-right: 12px; font: 800 13px/1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-text-dim); }
+.minimap-north { color: var(--rc-brass); }
+.hud-map__svg { display: block; width: 100%; height: auto; aspect-ratio: 1; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.touch-mode .hud-map { top: calc(var(--hud-gut-y) + var(--hud-clock-h) + 6px); --rc-pad: 4px 5px 5px; gap: 3px; pointer-events: auto; cursor: pointer; }
+.touch-mode .hud-map__head { font-size: 12px; padding-right: 0; letter-spacing: .03em; }
+.touch-mode .hud-map__head span:last-child { display: none; }
+
+/* Kill feed: slanted obsidian slips under the minimap */
+.hud-feed { position: fixed; right: var(--hud-gut); top: calc(var(--hud-gut-y) + var(--hud-clock-h) + var(--hud-btn-h) + var(--hud-map) + 58px); width: min(260px, 26vw); display: grid; gap: 4px; justify-items: end; pointer-events: none; z-index: 6; }
+.hud-feed__row { --rc-c1: 0px; --rc-c2: 0px; --rc-c3: 0px; --rc-c4: 12px; --rc-lw: 2px; --rc-fill: var(--rc-row); display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 15px; font: 700 13px/1.1 var(--rc-font-cond); color: var(--rc-text); filter: drop-shadow(var(--rc-drop-s)); }
+.kf-row .kf-dot { flex: none; width: 8px; height: 8px; background: var(--rc-text-dim); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.kf-row.kind-kill .kf-dot, .kf-row.kind-boss .kf-dot { background: var(--rc-coral); }
+.kf-row.kind-down .kf-dot { background: var(--rc-amber); }
+.kf-row.kind-revive .kf-dot, .kf-row.kind-extract .kf-dot, .kf-row.kind-rift .kf-dot { background: var(--rc-emerald); }
+@media (max-height: 820px) { .hud-feed__row { font-size: 12px; padding: 2px 9px 2px 13px; } .hud-feed__row:nth-child(n+4) { display: none; } }
+.touch-mode .hud-feed { top: auto; right: auto; left: var(--hud-gut); bottom: calc(var(--hud-gut-y) + 116px + 10px); width: var(--hud-mate-w); justify-items: start; }
+.touch-mode .hud-feed__row:nth-child(n+3) { display: none; }
+.touch-mode .hud-br { display: none; }
+
+/* ---------- Centre-edge messages: boss bar (top), banner, prompt, spectator. The downed bar is in the action bar (actions.css). ---------- */
+.boss-bar { position: fixed; top: var(--hud-gut-y); left: 50%; transform: translateX(-50%); width: min(380px, 42vw); box-sizing: border-box; display: grid; gap: 5px; padding: 6px 14px; --rc-c1: 0px; --rc-c3: 0px; }
+.boss-header { display: flex; justify-content: space-between; gap: 10px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .08em; color: var(--rc-coral-hi); }
+.raid-banner { position: fixed; top: calc(var(--hud-gut-y) + 52px); left: 50%; transform: translateX(-50%); padding: 6px 18px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--rc-brass-hi); white-space: nowrap; opacity: 0; transition: opacity 200ms ease; }
+.raid-banner.show { opacity: 1; }
+.interact-prompt { position: fixed; bottom: calc(var(--hud-kit-top) + 12px + var(--hud-act-h, 0px)); left: 50%; transform: translateX(-50%); padding: 8px 20px; border: 0; font: 800 var(--rc-fs-s)/1.1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-teal-hi); cursor: pointer; pointer-events: auto; }
+.spectator-panel { position: fixed; bottom: calc(var(--hud-kit-top) + 12px); left: 50%; transform: translateX(-50%); width: min(380px, 80vw); box-sizing: border-box; display: grid; gap: 6px; padding: 8px 16px 10px; pointer-events: auto; color: var(--rc-paper-hi); }
+.spectator-panel { grid-auto-flow: column; align-items: center; width: auto; gap: 10px; }
+.spectator-name { font: 800 var(--rc-fs-s)/1 var(--rc-font-display); letter-spacing: .08em; color: var(--rc-teal-hi); }
+.spectator-panel .rc-btn { min-height: var(--rc-hit); }
+.touch-mode .interact-prompt { font-size: var(--rc-fs-label); padding: 6px 12px; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px + var(--hud-act-h, 0px)); }
+.touch-mode .spectator-panel { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px); }
+.touch-mode .raid-banner { top: auto; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 120px); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Action bar mount (SPEC-0017: `actionBar.ts` fills it, `actions.css` sizes the bars) ---------- */
+.hud-actions { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); width: var(--hud-act-w); z-index: 4; pointer-events: none; }
+.hud-actions button { pointer-events: auto; } /* only the Give up button takes the pointer: MOBA click-to-move passes through the stack */
+.hud-actions:empty { display: none; }
+.touch-mode .hud-actions { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 14px); position: fixed; }
+
+/* ---------- Raid density (SPEC-0018 §3.2): the kit's `.rc-raid` does plates / tiles; the HUD adds feed, map, danger ---------- */
+.rc-raid .hud-feed__row { --rc-fill: linear-gradient(180deg, rgb(var(--rc-obs-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-obs-lo-rgb) / var(--rc-raid-a))); text-shadow: 0 1px 0 var(--rc-ink), 0 0 6px var(--rc-text-shadow-soft); }
+.rc-raid .rc-plate--coral { --rc-fill: linear-gradient(180deg, rgb(var(--rc-danger-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-danger-lo-rgb) / var(--rc-raid-a))); color: var(--rc-paper-hi); }
+.rc-raid .hud-clock:is(:hover, :focus-within), .rc-raid .hud-feed__row:hover { --rc-raid-a: var(--rc-raid-a-hot); }
+.rc-raid .hud-trbtn { text-shadow: 0 1px 0 var(--rc-ink); }
+@media (prefers-contrast: more) {
+  .rc-raid .hud-feed__row, .rc-raid .hud-map { --rc-raid-a: .94; }
+  .rc-raid .rc-plate--coral { --rc-fill: linear-gradient(180deg, rgb(var(--rc-danger-hi-rgb) / .94), rgb(var(--rc-danger-lo-rgb) / .94)); }
+}
+@media (prefers-reduced-motion: reduce) { .raid-banner, .hud-bar .bar-fill { transition: none; } }

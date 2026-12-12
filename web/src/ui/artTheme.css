@@ -12,8 +12,8 @@
   object-fit: cover;
   border-radius: 22%;
   box-shadow:
-    0 0 0 1px rgba(226, 188, 110, 0.5),
-    0 2px 6px rgba(0, 0, 0, 0.6);
+    0 0 0 1px rgb(var(--hud-gilt-soft-rgb) / .5),
+    0 2px 6px rgb(var(--hud-black-rgb) / .6);
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -22,7 +22,7 @@
   display: block;
   flex-shrink: 0;
   object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+  filter: drop-shadow(0 2px 3px rgb(var(--hud-black-rgb) / .7));
   user-select: none;
   -webkit-user-drag: none;
   pointer-events: none;
@@ -41,7 +41,7 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: #07070c;
+  background: var(--hud-void);
 }
 
 .meta-backdrop-layer {
@@ -69,39 +69,20 @@
   inset: 0;
   transition: background 400ms ease;
   background:
-    linear-gradient(180deg, rgba(7, 7, 12, 0.82) 0%, rgba(7, 7, 12, 0.3) 26%, rgba(7, 7, 12, 0.42) 66%, rgba(7, 7, 12, 0.92) 100%),
-    radial-gradient(ellipse 75% 85% at 50% 52%, transparent 30%, rgba(5, 5, 9, 0.72) 100%);
+    linear-gradient(180deg, rgb(var(--hud-void-rgb) / .82) 0%, rgb(var(--hud-void-rgb) / .3) 26%, rgb(var(--hud-void-rgb) / .42) 66%, rgb(var(--hud-void-rgb) / .92) 100%),
+    radial-gradient(ellipse 75% 85% at 50% 52%, transparent 30%, rgb(var(--hud-void-rgb) / .72) 100%);
 }
 
 .meta-shell-screen[data-scene='picker'] .meta-backdrop-vignette {
   background:
-    linear-gradient(180deg, rgba(7, 7, 12, 0.7) 0%, rgba(7, 7, 12, 0.5) 34%, rgba(7, 7, 12, 0.78) 100%),
-    radial-gradient(ellipse 80% 80% at 50% 45%, transparent 20%, rgba(5, 5, 9, 0.78) 100%);
+    linear-gradient(180deg, rgb(var(--hud-void-rgb) / .7) 0%, rgb(var(--hud-void-rgb) / .5) 34%, rgb(var(--hud-void-rgb) / .78) 100%),
+    radial-gradient(ellipse 80% 80% at 50% 45%, transparent 20%, rgb(var(--hud-void-rgb) / .78) 100%);
 }
 
 .meta-shell-screen > .class-picker-stage,
 .meta-shell-screen > .meta-shell-frame {
   position: relative;
   z-index: 1;
-}
-
-/* Lobby panels read as smoked glass over the painted hall instead of opaque slabs */
-.cm-hall-layout .meta-card,
-.meta-dive-hall-page .dive-bottom-strip {
-  background: linear-gradient(180deg, rgba(20, 18, 27, 0.88) 0%, rgba(11, 10, 16, 0.93) 100%);
-}
-
-.meta-brand {
-  align-items: center;
-  gap: 7px;
-}
-
-.meta-brand-emblem {
-  width: 30px;
-  height: 30px;
-  margin: -4px 0;
-  object-fit: contain;
-  filter: drop-shadow(0 0 8px rgba(60, 230, 184, 0.35));
 }
 
 /* ─── Step 1 · Champion select: full-bleed key art + hero splash cards ─── */
@@ -120,19 +101,19 @@
   height: 62px;
   margin: 0 auto -6px;
   object-fit: contain;
-  filter: drop-shadow(0 0 18px rgba(60, 230, 184, 0.42)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+  filter: drop-shadow(0 0 18px rgb(var(--hud-rift-mint-rgb) / .42)) drop-shadow(0 4px 10px rgb(var(--hud-black-rgb) / .7));
 }
 
 .class-picker-card .brand-title {
-  font-size: 44px;
+  font-size: 40px;
   margin: 0 0 2px;
-  text-shadow: 0 0 34px rgba(230, 184, 92, 0.45), 0 2px 0 rgba(0, 0, 0, 0.9);
+  text-shadow: 0 0 34px rgb(var(--rc-brass-rgb) / .45), 0 2px 0 rgb(var(--hud-black-rgb) / .9);
 }
 
 .class-picker-card .subtitle {
   margin-bottom: 6px;
-  color: #d9d1c0;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  color: var(--hud-parchment-text);
+  text-shadow: 0 1px 6px rgb(var(--hud-black-rgb) / .9);
 }
 
 .cp-class-grid {
@@ -148,9 +129,9 @@
   min-height: clamp(250px, 53vh, 600px);
   padding: 0 !important;
   border-radius: 15px !important;
-  border: 1px solid rgba(226, 188, 110, 0.3) !important;
-  background: #0b0b11 !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.62);
+  border: 1px solid rgb(var(--hud-gilt-soft-rgb) / .3) !important;
+  background: var(--rc-ink) !important;
+  box-shadow: 0 16px 40px rgb(var(--hud-black-rgb) / .62);
 }
 
 .class-card-art {
@@ -177,8 +158,8 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, rgba(8, 8, 13, 0.5) 0%, transparent 20%, transparent 40%, rgba(8, 8, 13, 0.8) 64%, rgba(8, 8, 13, 0.97) 86%),
-    linear-gradient(0deg, color-mix(in srgb, var(--cls-color, #d4a656) 16%, transparent), transparent 42%);
+    linear-gradient(180deg, rgb(var(--hud-void-rgb) / .5) 0%, transparent 20%, transparent 40%, rgb(var(--hud-void-rgb) / .8) 64%, rgb(var(--hud-void-rgb) / .97) 86%),
+    linear-gradient(0deg, color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 16%, transparent), transparent 42%);
 }
 
 .class-card-top {
@@ -194,8 +175,8 @@
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: rgba(8, 8, 13, 0.62);
-  border: 1px solid rgba(226, 188, 110, 0.4);
+  background: rgb(var(--hud-void-rgb) / .62);
+  border: 1px solid rgb(var(--hud-gilt-soft-rgb) / .4);
 }
 
 .class-card .class-key {
@@ -204,8 +185,8 @@
   padding: 3px 0;
   text-align: center;
   border-radius: 7px;
-  background: rgba(8, 8, 13, 0.7);
-  border: 1px solid color-mix(in srgb, var(--cls-color, #d4a656) 55%, transparent);
+  background: rgb(var(--hud-void-rgb) / .7);
+  border: 1px solid color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 55%, transparent);
   font-family: var(--font-mono);
   font-size: 12px;
 }
@@ -217,27 +198,27 @@
 
 .class-card .class-role-tag {
   margin-top: 0;
-  background: rgba(8, 8, 13, 0.72);
+  background: rgb(var(--hud-void-rgb) / .72);
 }
 
 .class-card .class-name {
-  font-size: 25px !important;
+  font-size: 22px !important;
   margin: 6px 0 1px;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 2px 12px rgb(var(--hud-black-rgb) / .9);
 }
 
 .class-card .class-sub {
-  color: #cfc7b6;
+  color: var(--hud-parchment-text);
   margin-bottom: 0;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 4px rgb(var(--hud-black-rgb) / .9);
 }
 
 .cp-sk-chip {
   gap: 6px;
   padding: 3px 7px 3px 3px;
   border-radius: 8px;
-  background: rgba(8, 9, 14, 0.74);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--rc-ink-rgb) / .74);
+  border-color: rgb(var(--hud-white-rgb) / .1);
 }
 
 .cp-sk-chip .rf-skill-art {
@@ -257,16 +238,15 @@
 
 .class-card:hover .cp-enter-hint,
 .class-card.selected-class .cp-enter-hint {
-  background: color-mix(in srgb, var(--cls-color, #d4a656) 46%, rgba(16, 17, 26, 0.9));
-  box-shadow: 0 0 18px color-mix(in srgb, var(--cls-color, #d4a656) 34%, transparent);
+  background: color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 46%, rgb(var(--rc-row-lo-rgb) / .9));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 34%, transparent);
 }
 
 .cp-footer {
-  border-top-color: rgba(226, 188, 110, 0.2);
+  border-top-color: rgb(var(--hud-gilt-soft-rgb) / .2);
   padding-top: 8px;
 }
 
-/* ─── Compact heights & mobile landscape ─── */
 @media (max-height: 800px) {
   .cp-emblem {
     width: 48px;
@@ -274,7 +254,7 @@
   }
 
   .class-picker-card .brand-title {
-    font-size: 34px;
+    font-size: 31px;
   }
 
   .class-picker-card .subtitle {
@@ -304,7 +284,7 @@
   }
 
   .class-picker-card .brand-title {
-    font-size: 22px;
+    font-size: 20px;
     margin: 0;
   }
 
@@ -327,7 +307,7 @@
   }
 
   .class-card .class-name {
-    font-size: 17px !important;
+    font-size: 15px !important;
   }
 
   .class-card-body {
@@ -337,7 +317,7 @@
   .cp-enter-hint {
     margin-top: 6px !important;
     padding: 6px 8px;
-    font-size: 10px !important;
+    font-size: 12px !important;
   }
 
   .cp-footer {

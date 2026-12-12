@@ -304,7 +304,7 @@ export class SettingsTabView {
       {
         id: 'scheme',
         title: 'Control scheme',
-        help: 'MOBA Point & Click moves with the right mouse button and uses Q W E R. Classic WASD moves with the keyboard. Keys 1–5 always use belt items.',
+        help: 'MOBA Point & Click moves with the right mouse button and uses Q W E R. Classic WASD moves with the keyboard. Keys 1–4 always use belt items.',
         value: isMoba ? 'MOBA Point & Click' : 'Classic WASD',
         control: () => this.selectControl('Control scheme', s.controlScheme, [{ val: 'moba', text: 'MOBA Point & Click' }, { val: 'wasd', text: 'Classic WASD' }], (v) => up({ controlScheme: v === 'wasd' ? 'wasd' : 'moba' }), 'settings-control-scheme'),
       },

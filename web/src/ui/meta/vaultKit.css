@@ -11,7 +11,7 @@
 .vk-banner { grid-area: head; align-self: start; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
 .vk-banner .rc-banner__sub { white-space: nowrap; }
 .vk-vaultplate { grid-area: plate; justify-self: end; align-self: start; display: flex; align-items: center; gap: 10px; }
-.vk-vaultplate .rc-num { font-size: 26px; }
+.vk-vaultplate .rc-num { font-size: 23px; }
 .vk-sec { margin: 0 0 8px; }
 .vk-note { margin: 10px 0 0; font: 500 var(--rc-fs-s)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); }
 .vk-none { grid-column: 1 / -1; }
@@ -46,14 +46,14 @@
 .vk-kitcol .hero-switch-bar { flex: none; }
 .vk-risk { --rc-pad: 12px 18px; display: grid; gap: 6px; flex: none; }
 .vk-risk__main { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.vk-risk__num { font-size: 44px; line-height: .95; color: var(--rc-brass); text-shadow: 0 3px 0 var(--rc-ink); }
+.vk-risk__num { font-size: 40px; line-height: .95; color: var(--rc-brass); text-shadow: 0 3px 0 var(--rc-ink); }
 .vk-kit { --rc-pad: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 0 1 auto; }
 .vk-kit__head { display: flex; align-items: center; gap: 12px; }
 .vk-kit__who { display: grid; gap: 2px; min-width: 0; flex: 1; }
-.vk-kit__who .rc-title { font-size: 24px; }
+.vk-kit__who .rc-title { font-size: 22px; }
 .vk-kit__who .rc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vk-kit__tabs { display: none; }
-.vk-kit__tabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 15px; }
+.vk-kit__tabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 14px; }
 .vk-kit__body { display: grid; gap: 16px; min-height: 0; overflow: auto; padding: 10px 6px 6px 2px; margin: -10px -6px 0 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
 .vk-worn { display: flex; flex-wrap: wrap; gap: 10px 14px; }
 .vk-worn .doll-slot, .vk-slotrow .doll-slot { width: auto; min-width: 0; }
@@ -74,7 +74,7 @@
 .vk-carry[data-band="heavy"] .vk-band { color: var(--rc-amber); }
 .vk-carry[data-band="overweight"] .vk-band { color: var(--rc-coral); }
 .vk-carry__num { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; }
-.vk-carry__num .rc-num { font-size: 22px; color: var(--rc-text); }
+.vk-carry__num .rc-num { font-size: 20px; color: var(--rc-text); }
 
 /* ---------- Dock (the ledger) + prompts ---------- */
 .vk-dock { grid-area: dock; align-self: end; justify-self: end; width: min(100%, 470px); max-height: 100%; display: flex; }
@@ -90,10 +90,10 @@
   .vk-pane:not(.is-active) { display: none; }
   .vk-worn .rc-tile { --rc-size: 64px; }
   .vk-slotrow .rc-tile { --rc-size: 58px; }
-  .vk-risk__num { font-size: 36px; }
+  .vk-risk__num { font-size: 32px; }
   .vk-kitcol .hero-switch-bar { display: none; }
   .vk-legend > div:nth-child(5) { display: none; }
-  .vk-prompts .rc-prompt { font-size: 19px; }
+  .vk-prompts .rc-prompt { font-size: 17px; }
 }
 
 /* ---------- Touch landscape 844x390 (and any very short screen) ---------- */
@@ -106,10 +106,10 @@
   .vk-vaultgrid { --rc-tile: 48px; gap: 12px 8px; padding: 12px 4px 4px 2px; }
   .vk-kitcol { gap: 6px; padding-top: 0; }
   .vk-risk { --rc-pad: 5px 12px; gap: 0; }
-  .vk-risk__num { font-size: 22px; }
+  .vk-risk__num { font-size: 20px; }
   .vk-kit { --rc-pad: 8px 10px; gap: 6px; }
   .vk-kit__head .rc-medallion { --rc-size: 34px; }
-  .vk-kit__who .rc-title { font-size: 18px; }
+  .vk-kit__who .rc-title { font-size: 16px; }
   .vk-kit__who .rc-label { display: none; }
   .vk-kit__tabs .rc-tab { font-size: 13px; padding: 2px 6px 4px; min-width: 0; min-height: var(--rc-hit); }
   .vk-worn .rc-tile, .vk-slotrow .rc-tile { --rc-size: 48px; }
@@ -120,7 +120,7 @@
   .vk-note, .vk-stats { display: none; }
   .vk-dock { display: contents; }
   .vk-dock .rc-ledger--dock:not(.is-sheet) { display: none; }
-  .vk-prompts .rc-prompt { font-size: 17px; min-height: var(--rc-hit); }
+  .vk-prompts .rc-prompt { font-size: 15px; min-height: var(--rc-hit); }
   .vk-prompts .rc-key { display: none; }
   .vk-upgrade { display: none; }
 }

@@ -77,6 +77,7 @@ export class HubTopNav {
       const btn = el('button', 'rc-tab rc-tab--nav meta-nav-btn');
       btn.type = 'button';
       btn.dataset.metaTab = t.id;
+      btn.title = t.label; // below 1040 px the tab shows its icon only
       btn.innerHTML = `${hubIcon(t.icon, 'rc-tab__icon')}<span class="rc-tab__full">${t.label}</span><span class="rc-tab__short" aria-hidden="true">${t.short}</span>`;
       const badge = el('span', 'rc-rail__badge');
       badge.hidden = true;

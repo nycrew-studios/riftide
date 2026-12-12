@@ -1,15 +1,18 @@
 // SPEC-0011 (UI tokens, type scale, rarity language, Riftcut kit). Phase 0 of docs/ui-riftcut-port-plan.md.
 // Pure text checks: Vitest runs in node, so the CSS files are read with fs and parsed with small regex helpers.
-//   AC-1 (kit files only): no raw colour (hex, rgb()/rgba()/hsl() with numbers, named colour) outside
-//     web/src/ui/riftcut/tokens.css. Legacy CSS joins in Phase 8.
+//   AC-1: no raw colour (hex, rgb()/rgba()/hsl() with numbers, named colour) in any UI stylesheet under web/src outside
+//     web/src/ui/riftcut/tokens.css. Exempt: web/src/editor/editor.css (Map Studio, not game UI; SPEC-0011 §9).
+//   AC-3 (CSS half): no font-size under 12 px in any UI stylesheet. The computed-style half is in visual.spec.ts Gate 6.
 //   AC-2: tier tokens --rt-t1..t5, tier-N / data-tier rules on the kit, one pip shape per tier.
 //   AC-4: every text/fill pair of every kit component reaches WCAG AA (4.5:1; 3:1 for large display text).
 //   AC-5: no feTurbulence and no raster border-image in any CSS under web/src (legacy included).
-//   Also: 12 px font floor in the kit, self-hosted fonts <= 250 KB with licences, and no global bare-element selector.
+//   Also: every var() colour or size token is defined, self-hosted fonts <= 250 KB with licences, and no global bare-element
+//     selector in the kit.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { calcPx, fontSizes, rawColours } from './helpers/cssChecks';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(__dirname, '..');
@@ -144,44 +147,20 @@ describe('SPEC-0011 kit layout', () => {
 });
 
 describe('SPEC-0011 AC-1: no raw colours in the kit outside tokens.css', () => {
-  /** Every CSS named colour. `transparent` and `currentColor` are the only names the kit may use. */
-  const NAMED = new Set(
-    ('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue ' +
-      'cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon ' +
-      'darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen ' +
-      'fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon ' +
-      'lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey ' +
-      'lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen ' +
-      'mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen ' +
-      'paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell ' +
-      'sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '),
-  );
-
-  /** Raw colours in a CSS text: hex, colour functions with literal numbers, named colours (declaration values only). */
-  function rawColours(css: string): string[] {
-    const hits: string[] = [];
-    for (const m of css.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) hits.push(m[0]);
-    for (const m of css.matchAll(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*[-+.\d]/g)) hits.push(m[0]);
-    for (const m of css.matchAll(/(?<![\w-])[a-z-]+\s*:\s*([^;{}]+)/g)) {
-      const value = m[1].replace(/"[^"]*"|'[^']*'|url\([^)]*\)|var\(--[\w-]+\)|--[\w-]+/g, ' ');
-      for (const w of value.matchAll(/(?<![\w.#-])[a-zA-Z]+(?![\w-])/g)) if (NAMED.has(w[0].toLowerCase())) hits.push(w[0]);
-    }
-    return hits;
-  }
-
   it('keeps every non-token kit file free of hex, rgb()/rgba()/hsl() numbers and named colours', () => {
     for (const f of kitFiles.filter((n) => n !== 'tokens.css')) expect(rawColours(kitCss(f)), f).toEqual([]);
   });
 
   it('keeps the detector honest: it catches each raw form and lets token-only forms through', () => {
     for (const bad of ['color: #abc', 'color: #aabbcc', 'color: #aabbccdd', 'color: rgb(1, 2, 3)', 'color: rgba(0 0 0 / .5)', 'color: hsl(10 20% 30%)',
-      'color: hsla(10, 20%, 30%, .5)', 'background: linear-gradient(red, blue)', 'mask: linear-gradient(black, transparent)', '--x: rgba(255, 255, 255, .1)']) {
+      'color: hsla(10, 20%, 30%, .5)', 'background: linear-gradient(red, blue)', 'background: url("data:image/svg+xml,%3Csvg stroke=\'%23e8c474\'")', 'mask: linear-gradient(black, transparent)', '--x: rgba(255, 255, 255, .1)']) {
       expect(rawColours(bad).length, bad).toBeGreaterThan(0);
     }
     for (const good of ['color: var(--rc-ink)', 'color: transparent', 'color: currentColor', 'color: inherit', 'background: rgb(var(--rc-row-rgb) / .5)',
       'box-shadow: 0 0 4px color-mix(in srgb, var(--rc-teal) 55%, transparent)', 'font: 800 var(--rc-fs-l)/1 var(--rc-font-display)', 'filter: drop-shadow(var(--rc-drop))']) {
       expect(rawColours(good), good).toEqual([]);
     }
+    expect(rawColours('#dead-row:hover { opacity: .5 }')).toEqual([]); // an id selector is not a colour
   });
 
   it('defines every --rc-*/--rt-* token the kit files use', () => {
@@ -454,56 +433,33 @@ describe('SPEC-0011 AC-5: no feTurbulence and no raster border-image in any styl
   });
 });
 
+// ---------- font size reader (AC-3) ----------
+
+/** Smallest value of every `--rc-size` the kit defines (px literal or token): what a `calc(var(--rc-size) * k)` font gets at worst. */
+const sizes = [...kitFiles.map(kitCss).join('\n').matchAll(/--rc-size\s*:\s*([^;}]+)/g)].map((m) => {
+  const v = resolveVars(m[1].trim(), tokens);
+  if (!/^[\d.]+px$/.test(v)) throw new Error(`--rc-size must be a px length or a px token: ${m[1]}`);
+  return parseFloat(v);
+});
+const MIN_SIZE = Math.min(...sizes);
+
+/** Smallest size the value can take, in px. `undefined` for inherit/initial/unset/revert. Throws when it cannot read the value. */
+function minPx(raw: string): number | undefined {
+  const value = resolveVars(raw.replace(/\s*!important\s*$/, '').trim().replace(/var\(--rc-size\)/g, `${MIN_SIZE}px`), tokens);
+  if (/^(inherit|initial|unset|revert)$/.test(value)) return undefined;
+  if (/\d(em|ex|ch|%)(?![a-z])/.test(value) && !/rem/.test(value)) throw new Error(`relative font size, the kit has no parent to resolve it against: ${raw}`);
+  if (/^calc\(/.test(value)) return calcPx(value);
+  const clamp = value.match(/^clamp\(\s*([\d.]+)(px|rem)\b/);
+  const direct = value.match(/^([\d.]+)(px|rem)$/);
+  const m = clamp ?? direct;
+  if (!m) throw new Error(`cannot read a font size from: ${raw}`);
+  return parseFloat(m[1]) * (m[2] === 'px' ? 1 : 16);
+}
+
 describe('SPEC-0011: 12 px font floor in the kit', () => {
-  /** Smallest value of every `--rc-size` the kit defines (px literal or token): what a `calc(var(--rc-size) * k)` font gets at worst. */
-  const sizes = [...kitFiles.map(kitCss).join('\n').matchAll(/--rc-size\s*:\s*([^;}]+)/g)].map((m) => {
-    const v = resolveVars(m[1].trim(), tokens);
-    if (!/^[\d.]+px$/.test(v)) throw new Error(`--rc-size must be a px length or a px token: ${m[1]}`);
-    return parseFloat(v);
-  });
-  const MIN_SIZE = Math.min(...sizes);
-
-  /** Evaluate a px-only calc() expression (+ - * / and parentheses); throws on any other unit. */
-  function calcPx(expr: string): number {
-    const flat = expr.replace(/calc\(/g, '(').replace(/(\d(?:\.\d+)?|\.\d+)px/g, '$1');
-    if (!/^[\d\s.+\-*/()]+$/.test(flat)) throw new Error(`cannot evaluate a font size from: ${expr}`);
-    return Function(`"use strict"; return (${flat});`)() as number;
-  }
-
-  /** Smallest size the value can take, in px. `undefined` for inherit/initial/unset/revert. Throws when it cannot read the value. */
-  function minPx(raw: string): number | undefined {
-    const value = resolveVars(raw.trim().replace(/var\(--rc-size\)/g, `${MIN_SIZE}px`), tokens);
-    if (/^(inherit|initial|unset|revert)$/.test(value)) return undefined;
-    if (/\d(em|ex|ch|%)(?![a-z])/.test(value) && !/rem/.test(value)) throw new Error(`relative font size, the kit has no parent to resolve it against: ${raw}`);
-    if (/^calc\(/.test(value)) return calcPx(value);
-    const clamp = value.match(/^clamp\(\s*([\d.]+)(px|rem)\b/);
-    const direct = value.match(/^([\d.]+)(px|rem)$/);
-    const m = clamp ?? direct;
-    if (!m) throw new Error(`cannot read a font size from: ${raw}`);
-    return parseFloat(m[1]) * (m[2] === 'px' ? 1 : 16);
-  }
-
-  /** Split a `font:` shorthand to its size token: [style] weight SIZE[/line-height] family. */
-  function shorthandSize(value: string): string {
-    const rest = value
-      .trim()
-      .replace(/^(?:(?:italic|oblique|normal)\s+)?(?:\d{3}|normal|bold)\s+/, '');
-    let depth = 0;
-    let end = 0;
-    for (; end < rest.length; end++) {
-      const ch = rest[end];
-      if (ch === '(') depth++;
-      else if (ch === ')') depth--;
-      else if (depth === 0 && (ch === '/' || /\s/.test(ch))) break;
-    }
-    return rest.slice(0, end);
-  }
-
   const declarations: Array<{ file: string; size: string }> = [];
   for (const f of kitFiles) {
-    const css = kitCss(f);
-    for (const m of css.matchAll(/(?<![\w-])font-size\s*:\s*([^;}]+)/g)) declarations.push({ file: f, size: m[1] });
-    for (const m of css.matchAll(/(?<![\w-])font\s*:\s*([^;}]+)/g)) declarations.push({ file: f, size: shorthandSize(m[1]) });
+    for (const size of fontSizes(kitCss(f))) declarations.push({ file: f, size });
   }
 
   it('reads a useful number of font declarations', () => {
@@ -527,6 +483,62 @@ describe('SPEC-0011: 12 px font floor in the kit', () => {
     const names = [...tokens.keys()].filter((n) => /^--r[tc]-fs-/.test(n));
     expect(names.length).toBeGreaterThanOrEqual(11);
     for (const n of names) expect(minPx(tokens.get(n)!), n).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe('SPEC-0011 AC-1 and AC-3 across every UI stylesheet', () => {
+  /** tokens.css holds the colours. editor.css styles Map Studio, a desktop dev tool, not game UI (SPEC-0011 §9). */
+  const EXEMPT = new Set(['ui/riftcut/tokens.css', 'editor/editor.css']);
+  const rel = (f: string): string => path.relative(SRC, f).split(path.sep).join('/');
+  const sheets = walk(SRC, '.css').filter((f) => !EXEMPT.has(rel(f)));
+  const sheet = (f: string): string => stripComments(read(f));
+
+  it('finds the sheets, and every exempt file still exists', () => {
+    expect(sheets.length).toBeGreaterThan(30);
+    for (const f of EXEMPT) expect(fs.existsSync(path.join(SRC, f)), f).toBe(true);
+  });
+
+  it('AC-1: has no raw colour outside tokens.css', () => {
+    const hits = sheets.map((f) => [rel(f), rawColours(sheet(f))] as const).filter(([, found]) => found.length > 0);
+    expect(hits).toEqual([]);
+  });
+
+  it('AC-1: keeps UI styles in stylesheets, not in strings that TypeScript injects', () => {
+    const injected = walk(path.join(SRC, 'ui'), '.ts').filter((f) => /createElement\(['"]style['"]\)|<style[\s>]/.test(read(f))).map(rel);
+    expect(injected).toEqual([]);
+  });
+
+  it('AC-3: has no font size under 12 px (an em or % size must be 1em / 100 % or more)', () => {
+    const bad: string[] = [];
+    for (const f of sheets) {
+      for (const size of fontSizes(sheet(f))) {
+        const relative = size.trim().match(/^([\d.]+)(em|%)$/);
+        if (relative) {
+          if (parseFloat(relative[1]) < (relative[2] === '%' ? 100 : 1)) bad.push(`${rel(f)}: ${size}`);
+          continue;
+        }
+        try {
+          const px = minPx(size);
+          if (px !== undefined && px < 12) bad.push(`${rel(f)}: ${size.trim()} = ${px}px`);
+        } catch (e) {
+          bad.push(`${rel(f)}: ${(e as Error).message}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('defines every --rc-*, --rt-* and --hud-* token that a sheet reads without a fallback', () => {
+    const all = walk(SRC, '.css').map(sheet).join('\n');
+    const scripts = walk(SRC, '.ts').map(read).join('\n');
+    const missing = new Set<string>();
+    for (const f of sheets) {
+      for (const m of sheet(f).matchAll(/var\(\s*(--(?:rc|rt|hud)-[\w-]+)\s*\)/g)) {
+        const set = new RegExp(`${m[1]}\\s*:`).test(all) || scripts.includes(`'${m[1]}'`) || scripts.includes(`${m[1]}:`);
+        if (!set) missing.add(`${rel(f)}: ${m[1]}`);
+      }
+    }
+    expect([...missing]).toEqual([]);
   });
 });
 

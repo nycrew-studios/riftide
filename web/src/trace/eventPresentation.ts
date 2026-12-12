@@ -18,8 +18,8 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   MOVE_START: { channels: ['sound', 'vfx'] },
   HIT: { channels: ['vfx', 'float', 'sound'] },
   EVADE: { silent: 'TODO(SPEC-0003): no dodge whiff cue or i-frame flash' },
-  DODGE_FAILED: { channels: ['banner'], heroOnly: true },
-  COOLDOWN_BLOCKED: { channels: ['banner'], heroOnly: true },
+  DODGE_FAILED: { channels: ['hud'], heroOnly: true }, // SPEC-0017: a pinned toast above the plate, never a banner
+  COOLDOWN_BLOCKED: { channels: ['hud'], heroOnly: true },
   KO: { channels: ['vfx', 'float', 'sound', 'banner'] },
   BLOCKED: { channels: ['vfx', 'float', 'sound'] },
   GUARD_BREAK: { channels: ['vfx', 'float', 'sound'] },
@@ -27,14 +27,14 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   PHASE: { silent: 'TODO(SPEC-0003): boss phase change has no sting or banner' },
   HAZARD: { silent: 'TODO(SPEC-0003): hazard spawn shown only by the per-frame hazard sync, no cue' },
   HAZARD_BURST: { channels: ['vfx', 'sound'] },
-  MANA_BLOCKED: { channels: ['banner'], heroOnly: true },
+  MANA_BLOCKED: { channels: ['hud'], heroOnly: true },
   SPAWN: { silent: 'actor views follow the actor list each frame; no spawn cue by design' },
   DESPAWN: { silent: 'actor views follow the actor list each frame; no despawn cue by design' },
   BODY: { silent: 'TODO(SPEC-0003): a body settling has no cue; bodies render from the body list' },
   ITEM: { channels: ['state'], heroOnly: true },
-  ITEM_REFUSED: { channels: ['banner'], heroOnly: true },
+  ITEM_REFUSED: { channels: ['hud'], heroOnly: true },
   SEAM_CHANNEL: { silent: 'TODO(SPEC-0003): tear start has no cue; progress shows only as prompt text' },
-  SEAM_CHANNEL_END: { channels: ['banner'], heroOnly: true },
+  SEAM_CHANNEL_END: { channels: ['hud'], heroOnly: true }, // the action bar's interrupted bar names the cause (SPEC-0017)
   SEAM_OPEN: { channels: ['vfx', 'sound', 'banner'] },
   SEAM_SHUT: { channels: ['banner'] },
   SEAM_READY: { channels: ['banner'] },
@@ -44,14 +44,14 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   PROJECTILE_END: { silent: 'TODO(SPEC-0003): no impact cue when a projectile ends on rock or ground' },
   DOWN: { channels: ['banner', 'sound'] },
   // The reviver kneels (anim), everyone sees the ring on the downed ally and hears the cast start (SPEC-0001).
-  REVIVE: { channels: ['anim', 'sound', 'vfx'] },
+  REVIVE: { channels: ['anim', 'sound', 'vfx', 'hud'] }, // hud: remembers the reviver's name for "Being revived · by Sera"
   REVIVED: { channels: ['float', 'sound', 'banner', 'anim'] },
   DOWN_OUT: { channels: ['banner'], heroOnly: true },
   SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
-  SEARCH_CLOSE: { silent: 'TODO(SPEC-0007): no close cue' },
-  // The banner is the hero's only (main.ts); the anim ends the kneel for every reviver; the vfx cuts the ring.
-  REVIVE_END: { channels: ['banner', 'anim', 'vfx'] },
+  SEARCH_CLOSE: { channels: ['hud'] }, // SPEC-0017: "Search stopped · cause" on the action bar (the lid cue is still SPEC-0007's)
+  // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero only).
+  REVIVE_END: { channels: ['hud', 'anim', 'vfx'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
   GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
@@ -61,6 +61,8 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   EXECUTE: { channels: ['vfx', 'sound'] },
   // The ring completes or shatters red; a finish lands heavy; the banner names the cut, the hero's only.
   EXECUTE_END: { channels: ['vfx', 'sound', 'banner'] },
+  // SPEC-0017: the hero's refused press (empty slot, full health, downed, busy) pins a toast above its control.
+  COMMAND_DROPPED: { channels: ['hud'], heroOnly: true },
 };
 
 /**
@@ -76,7 +78,6 @@ export const UNFORWARDED_EVENTS: Record<string, string> = {
   BOUNCE: 'TODO(SPEC-0001): knockdown bounce',
   FORCED_REACTION: 'debug input only',
   MOVE_CANCEL: 'move cancels show through the actor state',
-  COMMAND_DROPPED: 'TODO(SPEC-0002/SPEC-0004): refused inputs (full-HP drink, downed) are silent',
   JUMP: 'TODO(SPEC-0003): no jump cue',
   JUMP_LAND: 'TODO(SPEC-0003): no jump landing cue',
   RESPAWN: 'not used in raids',

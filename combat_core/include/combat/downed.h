@@ -27,6 +27,7 @@ struct DownDef {
 	int32_t revive_ticks = 0;         // the revive's channel
 	Real revive_reach_m = 0;          // how close the reviver stands
 	int32_t revive_hp_permille = 0;   // the revived player's health, per mille of its max_hp
+	int32_t give_up_hold_ticks = 90;  // #1501: the game's hold on F to give up; the sim never reads it (SPEC-0017 bridge)
 	int32_t execute_ticks = 0;        // SPEC-0001 AC-7: the execute finisher's channel on a down rival
 	int32_t crawl_bleed_permille = 1000; // SPEC-0001 AC-8: the bleed per tick while crawling, per mille of hp
 };

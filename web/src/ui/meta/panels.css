@@ -1,0 +1,154 @@
+/* Shared cards, friends list, worn-gear slots, stack split, settlement notes, accessibility and responsive rules.
+   Keep this file last of the four: its media queries override hub.css and modals.css. */
+
+.friends-add-row {
+  display: flex;
+  gap: 6px;
+}
+
+.friends-add-row input {
+  flex: 1;
+}
+
+.friends-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.friend-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: rgb(var(--hud-white-rgb) / .03);
+  font-size: 12px;
+}
+
+.friend-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.friend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hud-steel-dim);
+}
+.friend-dot.online { background: var(--emerald); }
+.friend-dot.in-raid { background: var(--amber); }
+
+.friend-status {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+/* 5A: Dive Tab */
+
+.dive-map-card {
+  text-align: left;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgb(var(--hud-white-rgb) / .03);
+  border: 1px solid rgb(var(--hud-white-rgb) / .12);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dive-map-card:hover {
+  border-color: rgb(var(--rc-brass-rgb) / .5);
+}
+
+/* 5B: Shared Grid Inventory, Tiles, Paper-Doll & Tooltip (Full-viewport zero-scroll layout!) */
+.meta-inv-page {
+  height: 100%;
+}
+
+.meta-inv-page .meta-card {
+  padding: 9px 10px;
+  gap: 6px;
+}
+
+.doll-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doll-slot-lbl {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  text-align: center;
+}
+
+/* Stack Split Modal */
+.split-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgb(var(--hud-void-rgb) / .68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.split-modal-card {
+  width: 280px;
+  padding: 14px;
+  border-radius: 9px;
+  background: rgb(var(--rc-row-lo-rgb) / .98);
+  border: 1px solid var(--gold);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.split-title { font-size: 12px; font-weight: 800; color: var(--gold); }
+.split-val { font-size: 12px; text-align: center; }
+.split-range { width: 100%; }
+.split-btns { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* 5F: Settings & Settlement */
+.settings-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.settle-note { font-size: 12px; color: var(--amber); }
+.settle-contracts { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 7px; background: rgb(var(--hud-jade-rgb) / .07); border: 1px solid rgb(var(--hud-jade-rgb) / .3); }
+.settle-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* Accessibility toggles */
+html.high-contrast .hud-panel,
+html.high-contrast .meta-card {
+  border-color: rgb(var(--hud-queued-text-rgb) / .85);
+}
+html.reduced-motion * {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Responsive: Mobile Landscape (844x390) & Compact Desktop */
+@media (max-width: 1024px) {
+  .meta-dive-hall-page,
+.meta-inv-page {
+    height: auto;
+    overflow: visible;
+  }
+  .cp-class-grid,
+.debug-class-row {
+    grid-template-columns: 1fr;
+  }
+  }
+
+@media (max-height: 450px) {
+  .meta-shell-screen { padding: 6px; }
+  .meta-card { padding: 8px; }
+}

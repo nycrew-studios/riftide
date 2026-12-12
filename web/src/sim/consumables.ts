@@ -1,9 +1,10 @@
-import type { HeroInventoryInfo } from './types';
+import { RAID_OP, RAID_PLACE, WORN_SLOT, type HeroInventoryInfo } from './types';
 
-export const CONSUMABLE_BELT_SIZE = 5;
+/** The Tactical Belt has 4 slots, as `combat_core` `kBeltSlots` (defs.h) and GDD §4.1; SPEC-0013 AC-1 pins them equal. */
+export const CONSUMABLE_BELT_SIZE = 4;
 
 export interface ConsumableSlot {
-  /** 0-based index (hotkey 1..5). */
+  /** 0-based index (hotkey 1..4). */
   slotIndex: number;
   hotkey: string;
   itemName: string;
@@ -11,21 +12,8 @@ export interface ConsumableSlot {
   shortLabel: string;
   count: number;
   kind: 'tonic' | 'consumable' | 'empty';
-}
-
-function isConsumableItem(kind: string, name: string): boolean {
-  const k = kind.toLowerCase();
-  const n = name.toLowerCase();
-  return (
-    k === 'potion' ||
-    k === 'consumable' ||
-    n.includes('potion') ||
-    n.includes('tonic') ||
-    n.includes('elixir') ||
-    n.includes('bandage') ||
-    n.includes('salve') ||
-    n.includes('flask')
-  );
+  /** Rarity tier of the carried item (1-5) for the tile's band; absent on an empty slot. */
+  tier?: number;
 }
 
 function toShortLabel(displayName: string): string {
@@ -41,84 +29,57 @@ function toShortLabel(displayName: string): string {
 }
 
 /**
- * Builds the 5-slot consumable belt (hotkeys 1–5) from combat_core HeroInventoryInfo.
- * Slot 1 always prioritizes Healing Potions / Tonics so pressing `1` heals immediately,
- * while Slots 2–5 populate with any additional unique consumables carried in the pack.
+ * The Tactical Belt, 1:1 with the sim's worn `utility_1..4` (SPEC-0013 AC-1): tile `i` shows `wornItems['utility_{i+1}']`
+ * and pressing key `i + 1` uses that slot. No grouping and no reordering; bag items and `inv.potions` never show here.
  */
 export function buildConsumableBelt(inv: HeroInventoryInfo | null): ConsumableSlot[] {
-  const grouped = new Map<
-    string,
-    { itemName: string; label: string; count: number; isTonic: boolean }
-  >();
-
-  if (inv) {
-    const carried = [...Object.values(inv.wornItems ?? {}), ...inv.bag];
-    for (const item of carried) {
-      if (!item || item.count <= 0) continue;
-      if (!isConsumableItem(item.kind, item.name)) continue;
-      const isTonic =
-        item.kind.toLowerCase() === 'potion' ||
-        item.name.toLowerCase().includes('healing') ||
-        item.name.toLowerCase().includes('tonic');
-      const existing = grouped.get(item.name);
-      if (existing) {
-        existing.count += item.count;
-      } else {
-        grouped.set(item.name, {
-          itemName: item.name,
-          label: item.displayName || item.name,
-          count: item.count,
-          isTonic,
-        });
-      }
-    }
-
-    // Ensure starter / tracked potions always match inv.potions (covers worn belt + bag)
-    const potionCount = Math.max(0, inv.potions ?? 0);
-    const tonicEntry = [...grouped.values()].find((g) => g.isTonic);
-    if (potionCount > 0) {
-      if (tonicEntry) {
-        tonicEntry.count = Math.max(tonicEntry.count, potionCount);
-      } else {
-        grouped.set('healing_potion', {
-          itemName: 'healing_potion',
-          label: 'Healing Potion',
-          count: potionCount,
-          isTonic: true,
-        });
-      }
-    }
-  }
-
-  const ordered = [...grouped.values()].sort((a, b) => {
-    if (a.isTonic !== b.isTonic) return a.isTonic ? -1 : 1;
-    return b.count - a.count;
-  });
-
   const slots: ConsumableSlot[] = [];
   for (let i = 0; i < CONSUMABLE_BELT_SIZE; i++) {
-    const entry = ordered[i];
-    if (entry && entry.count > 0) {
+    const item = inv?.wornItems?.[`utility_${i + 1}`];
+    const base = { slotIndex: i, hotkey: String(i + 1) };
+    if (item && item.count > 0) {
+      const name = item.name.toLowerCase();
+      const isTonic = item.kind.toLowerCase() === 'potion' || name.includes('healing') || name.includes('tonic');
+      const label = item.displayName || item.name;
       slots.push({
-        slotIndex: i,
-        hotkey: String(i + 1),
-        itemName: entry.itemName,
-        label: entry.label,
-        shortLabel: toShortLabel(entry.label),
-        count: entry.count,
-        kind: entry.isTonic ? 'tonic' : 'consumable',
+        ...base,
+        itemName: item.name,
+        label,
+        shortLabel: toShortLabel(label),
+        count: item.count,
+        kind: isTonic ? 'tonic' : 'consumable',
+        tier: item.tier,
       });
     } else {
-      slots.push({
-        slotIndex: i,
-        hotkey: String(i + 1),
-        itemName: '',
-        label: i === 0 ? 'Potion (Empty)' : 'Empty Slot',
-        shortLabel: '—',
-        count: 0,
-        kind: 'empty',
-      });
+      slots.push({ ...base, itemName: '', label: 'Empty Slot', shortLabel: '—', count: 0, kind: 'empty' });
     }
   }
   return slots;
+}
+
+/** The raid action sender (`main.ts` `dispatchRaidAction`, local or online). */
+export type RaidActionSender = (op: number, place: number, index: number, slot: number, seam: number, count?: number) => void;
+
+let lastUsedBeltIndex = -1;
+
+/** The belt index of the last use sent, or -1: a refusal (`EV.ITEM_REFUSED`) is pinned to that tile. */
+export function lastBeltUseIndex(): number {
+  return lastUsedBeltIndex;
+}
+
+/** Forgets the last use (a new raid). */
+export function resetBeltUse(): void {
+  lastUsedBeltIndex = -1;
+}
+
+/**
+ * Uses belt slot `index` (key `index + 1` or a click): one `USE_UTILITY` on worn `utility_{index+1}`. The sim decides
+ * what it does (a potion starts the drink, a gadget fires) and refuses at full HP, on cooldown, or on an empty slot
+ * (`REFUSE_EMPTY`, SPEC-0017 §4): the refusal is pinned on this tile, so an empty slot is sent too.
+ */
+export function useBeltSlot(index: number, _inv: HeroInventoryInfo | null, send: RaidActionSender): boolean {
+  if (!Number.isInteger(index) || index < 0 || index >= CONSUMABLE_BELT_SIZE) return false;
+  lastUsedBeltIndex = index;
+  send(RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + index, -1, -1, 700);
+  return true;
 }

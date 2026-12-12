@@ -138,6 +138,10 @@ json input_json(const RecordingInput &r) {
 	if (r.has_aim_yaw) { // #1067
 		e["aim_yaw"] = r.aim_yaw;
 	}
+	if (r.has_order) {
+		e["target"] = r.target;
+		if (r.has_point) e["point"] = json::array({r.point_x, r.point_z});
+	}
 	if (r.commands != 0) {
 		json names = json::array();
 		for (int c = 0; c < CMD_COUNT; ++c) {

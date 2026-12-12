@@ -243,6 +243,8 @@ void World::spawn_projectile(int i, const ProjectileDef &pd, int def, uint64_t t
 	pr.owner = i;
 	pr.owner_generation = s.generation;
 	pr.team = s.team;
+	pr.basic_target = s.basic_target;
+	pr.basic_generation = s.basic_generation;
 	pr.move = s.move;
 	pr.cast = s.casts;
 	pr.def = def;
@@ -272,6 +274,19 @@ void World::fly_projectile(int slot, uint64_t t) {
 	}
 	const ProjectileDef &pd = data_.moves[pr.move].projectiles[pr.def];
 	const Vec3 from = pr.pos;
+	if (pr.basic_target) {
+		const int target = pr.basic_target - 1;
+		const ActorState &o = state_.actors[target];
+		if (!o.active || o.ko || o.generation != pr.basic_generation || concealed(o) || o.team == pr.team) {
+			end_projectile(slot, PROJ_END_EXPIRED, -1, from, t);
+			return;
+		}
+		const Real height = data_.arena.ground_at(o.pos.x, o.pos.z) + o.pos.y +
+				data_.kinds[o.kind].hurt_height * Real(0.5);
+		const Vec3 delta{o.pos.x - from.x, height - from.y, o.pos.z - from.z};
+		const Real len = std::sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+		if (len > kMoveDeadZone) pr.vel = delta * (pd.speed_mps / len);
+	}
 	pr.pos.x += pr.vel.x * kDt;
 	pr.pos.z += pr.vel.z * kDt;
 	pr.pos.y += pr.vel.y * kDt - Real(0.5) * pd.gravity * kDt * kDt;
@@ -299,6 +314,7 @@ void World::fly_projectile(int slot, uint64_t t) {
 	const Real min_z = std::min(from.z, pr.pos.z);
 	const Real max_z = std::max(from.z, pr.pos.z);
 	for (int tg = 0; tg < state_.actor_count; ++tg) {
+		if (pr.basic_target && tg + 1 != pr.basic_target) continue;
 		const ActorState &st = state_.actors[tg];
 		if (tg == pr.owner || !st.active || st.ko || concealed(st) || getting_up_unhittable(data_, st) ||
 				!data_.sides.rows[SidesDef::relation_of(pr.team, st.team)].hits) {
@@ -310,7 +326,7 @@ void World::fly_projectile(int slot, uint64_t t) {
 			continue;
 		}
 		const Real feet = st.pos.y + data_.arena.ground_at(st.pos.x, st.pos.z);
-		const Real u = enter_capsule(from, d, st.pos.x, st.pos.z, feet + kd.hurt_radius, feet + kd.hurt_height - kd.hurt_radius,
+		const Real u = enter_capsule(from, d, st.pos.x, st.pos.z, feet + kd.hurt_bottom(), feet + kd.hurt_height - kd.hurt_radius,
 				reach);
 		if (u >= stop) {
 			continue; // behind the rock or the ground (at the same point too), or out of reach
@@ -359,6 +375,10 @@ bool World::projectile_meets(int slot, int target, const Vec3 &at, uint64_t t) {
 			e.x = at.x;
 			e.z = at.z;
 			emit(e);
+		}
+		if (pr.basic_target) {
+			end_projectile(slot, PROJ_END_EXPIRED, target, at, t);
+			return true;
 		}
 		return false; // it flies on
 	}
@@ -440,7 +460,7 @@ bool World::projectile_meets(int slot, int target, const Vec3 &at, uint64_t t) {
 	++st.stats.hits_taken;
 	st.combo = had_control ? 1 : st.combo + 1;
 	so.stats.max_combo = std::max(so.stats.max_combo, st.combo);
-	st.freeze = std::max(st.freeze, hitstop); // the caster is elsewhere: only the target holds
+	impact_pause(st, reaction, detail, hitstop);
 	Real dir_x = st.face_x * Real(-1);
 	Real dir_z = st.face_z * Real(-1);
 	normalize_xz(pr.vel.x, pr.vel.z, dir_x, dir_z); // pushed along its flight; straight down: backwards

@@ -3,7 +3,7 @@
   "move": "wz_nova",
   "kind": "attack",
   "scales_with": "arcane",
-  "notes": "Wizard R skill (SKILL_R, Sanctuary Nova; Hiran 2026-11-12): the 9CG pack's AS_Skill_03_Seq fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Haven Nova: heal the caster and nearby allies on release, then launch enemies inside the same circle two ticks later.",
   "fps": 60,
   "phases": {
     "startup": 13,
@@ -21,20 +21,20 @@
   "hitstop": null,
   "cooldown_frames": 2400,
   "stamina_cost": 0,
-  "mana_cost": 20,
+  "mana_cost": 40,
   "heal": {
     "amount": 150,
     "frame": 14,
     "cooldown_frames": 1200,
-    "interrupt_on_damage": true
+    "interrupt_on_damage": false
   },
   "hitboxes": [],
   "hazards": [
     {
       "frame": 14,
-      "radius": 3.8,
+      "radius": 4.5,
       "fuse_frames": 2,
-      "damage": 135,
+      "damage": 160,
       "reaction": "launch",
       "hitstop": 4
     }
@@ -48,6 +48,8 @@
       ],
       "into": [
         "staff_1",
+        "staff_heavy",
+        "zzz_wz_step",
         "wz_blink",
         "wz_shatter",
         "wz_tempest",

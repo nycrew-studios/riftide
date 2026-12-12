@@ -45,10 +45,20 @@ void ground_aim(const GameData &data, const ActorState &s, const HazardDef &hd, 
 	// The ray's height over the ground r metres out (XZ).
 	const auto above = [&](Real r) { return eye + rise * r - arena.ground_at(s.pos.x + fx * r, s.pos.z + fz * r); };
 	Real reach = hd.aim_max_m;
+	if (s.cast_aim.mode == 2) {
+		const Real dx = s.cast_aim.x - s.pos.x;
+		const Real dz = s.cast_aim.z - s.pos.z;
+		const Real distance = std::sqrt(dx * dx + dz * dz);
+		reach = std::min(distance, hd.aim_max_m);
+		if (distance > 0) {
+			fx = dx / distance;
+			fz = dz / distance;
+		}
+	}
 	Real prev_r = 0;
 	Real prev_h = above(0); // from_height_m > 0 (the loader): the ray starts above the ground
 	const int n = static_cast<int>(std::ceil(hd.aim_max_m / kAimStepM));
-	for (int k = 1; k <= n; ++k) {
+	for (int k = 1; s.cast_aim.mode != 2 && k <= n; ++k) {
 		const Real r = std::min(hd.aim_max_m, Real(k) * kAimStepM);
 		const Real h = above(r);
 		if (h <= 0) {
@@ -260,7 +270,7 @@ void World::burst_hazard(int slot, uint64_t t) {
 		++st.stats.hits_taken;
 		st.combo = had_control ? 1 : st.combo + 1;
 		so.stats.max_combo = std::max(so.stats.max_combo, st.combo);
-		st.freeze = std::max(st.freeze, hitstop); // the owner is elsewhere: only the target holds
+		impact_pause(st, reaction, detail, hitstop);
 		Real dir_x = st.face_x * Real(-1);
 		Real dir_z = st.face_z * Real(-1);
 		normalize_xz(dx, dz, dir_x, dir_z); // pushed out from the centre; on the centre, backwards

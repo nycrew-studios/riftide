@@ -3,7 +3,7 @@
   "move": "zz_bow_4",
   "kind": "attack",
   "scales_with": "arrow",
-  "notes": "Emerald Volley Hit 4 \u00e2\u20ac\u201d Spinning Shot: the 9CG pack's AS_Combo_Attack_01 step 4 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Ranger basic attack 4: one straight, non-piercing projectile per release.",
   "fps": 60,
   "phases": {
     "startup": 8,
@@ -27,14 +27,15 @@
     {
       "frame": 9,
       "speed_mps": 48,
-      "radius": 0.52,
-      "lifetime_frames": 36,
-      "gravity": 0.8,
-      "damage": 46,
+      "radius": 0.34,
+      "lifetime_frames": 18,
+      "gravity": 0.0,
+      "damage": 120,
       "reaction": "heavy_flinch",
       "hitstop": 3,
       "from_height_m": 1.36,
-      "from_forward_m": 0.7
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
   "root_motion": [],
@@ -59,7 +60,9 @@
         "zz_bow_1",
         "zz_bow_pierce",
         "zz_bow_scatter",
-        "zz_bow_barrage"
+        "zz_bow_barrage",
+        "zz_bow_heavy",
+        "zz_bow_leap"
       ]
     }
   ],

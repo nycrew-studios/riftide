@@ -19,7 +19,7 @@ namespace {
 
 using namespace testrig;
 
-constexpr uint64_t kSwing = 10;         // light_1 KOs the elite at about 18; its body rolls about 180 ticks later
+constexpr uint64_t kSwing = 10;         // light_1 KOs the elite; its body rolls about 180 ticks later
 constexpr uint64_t kWalkFrom = 400;     // Ana walks north to the body (raid_monster_loot.json's walk)
 constexpr uint64_t kWalkTo = 440;
 constexpr uint64_t kOpen = 450;         // #1010: the body opened; its slot 0 revealed on 485
@@ -64,8 +64,8 @@ combat::RaidAction take_slot0() {
 }
 
 LocalInput ana_loots(uint64_t tick) {
-	LocalInput in;
-	in.commands = tick == kSwing ? bit(combat::CMD_LIGHT) : 0;
+	// Director's elite follows Ana, Cy and the three sleeping level spawns.
+	LocalInput in = attack_once(5, kSwing)(tick);
 	in.move_z = tick >= kWalkFrom && tick < kWalkTo ? combat::Real(-1) : combat::Real(0);
 	if (tick == kOpen) {
 		in.raid_action = take_slot0();

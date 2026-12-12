@@ -17,13 +17,13 @@ import {
 export class MobaGroundMarkers {
   private readonly root = new THREE.Group();
 
-  // Click pulse (move / attack / attack_move / interact)
+  // Click pulse (move / attack / attack_move)
   private readonly pulseGroup = new THREE.Group();
   private readonly pulseRingMat: THREE.MeshBasicMaterial;
   private readonly pulseRing: THREE.Mesh;
   private readonly pulseArrows: THREE.Mesh[] = [];
   private pulseAge = 99;
-  private pulseDuration = 0.42;
+  private readonly pulseDuration = 0.36;
   private lastPulseSeq = -1;
 
   // Active locked target reticle
@@ -38,6 +38,10 @@ export class MobaGroundMarkers {
   private readonly rangeRing: THREE.Mesh;
   private readonly rangeFill: THREE.Mesh;
   private rangeRadiusCurrent = 1;
+  private readonly attackClock = new THREE.Mesh(
+    new THREE.RingGeometry(0.86, 0.95, 64, 1, Math.PI / 2).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }),
+  );
 
   private groundHeightFn: (x: number, z: number) => number = () => 0;
 
@@ -45,20 +49,25 @@ export class MobaGroundMarkers {
     this.root.name = 'moba-ground-markers';
 
     // 1. Click pulse ring + 4 inward arrows
-    const pulseRingGeo = new THREE.RingGeometry(0.46, 0.58, 32);
+    const pulseRingGeo = new THREE.RingGeometry(0.45, 0.53, 48);
     pulseRingGeo.rotateX(-Math.PI / 2);
     this.pulseRingMat = new THREE.MeshBasicMaterial({
       color: 0x39e58c,
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      toneMapped: false,
       side: THREE.DoubleSide,
     });
     this.pulseRing = new THREE.Mesh(pulseRingGeo, this.pulseRingMat);
     this.pulseGroup.add(this.pulseRing);
 
-    const arrowGeo = new THREE.ConeGeometry(0.11, 0.28, 3);
-    arrowGeo.rotateX(Math.PI / 2);
+    // Flat notched chevrons stay legible from both tactical camera angles.
+    const arrowGeo = new THREE.BufferGeometry();
+    arrowGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+      -0.17, 0, -0.12, 0, 0, 0.15, 0.17, 0, -0.12, 0, 0, -0.04,
+    ], 3));
+    arrowGeo.setIndex([0, 1, 3, 1, 2, 3]);
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(arrowGeo, this.pulseRingMat);
       const angle = (i * Math.PI) / 2;
@@ -71,18 +80,19 @@ export class MobaGroundMarkers {
     this.root.add(this.pulseGroup);
 
     // 2. Locked target reticle (rotating crimson double ring)
-    const lockGeo = new THREE.RingGeometry(0.68, 0.8, 32);
+    const lockGeo = new THREE.RingGeometry(0.66, 0.74, 48);
     lockGeo.rotateX(-Math.PI / 2);
     const lockMat = new THREE.MeshBasicMaterial({
       color: 0xff4343,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.96,
+      toneMapped: false,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     this.lockRing = new THREE.Mesh(lockGeo, lockMat);
 
-    const outerGeo = new THREE.RingGeometry(0.88, 0.96, 6);
+    const outerGeo = new THREE.RingGeometry(0.88, 0.94, 6);
     outerGeo.rotateX(-Math.PI / 2);
     const outerMat = new THREE.MeshBasicMaterial({
       color: 0xff8060,
@@ -97,12 +107,13 @@ export class MobaGroundMarkers {
     this.root.add(this.lockGroup);
 
     // 3. Hovered enemy ring
-    const hoverGeo = new THREE.RingGeometry(0.62, 0.72, 28);
+    const hoverGeo = new THREE.RingGeometry(0.6, 0.67, 40);
     hoverGeo.rotateX(-Math.PI / 2);
     const hoverMat = new THREE.MeshBasicMaterial({
       color: 0xffb347,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.86,
+      toneMapped: false,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -111,7 +122,7 @@ export class MobaGroundMarkers {
     this.root.add(this.hoverRing);
 
     // 4. Attack-move range indicator (unit radius scaled dynamically to class AA range)
-    const rangeGeo = new THREE.RingGeometry(0.965, 1.0, 64);
+    const rangeGeo = new THREE.RingGeometry(0.985, 1.0, 96);
     rangeGeo.rotateX(-Math.PI / 2);
     const rangeMat = new THREE.MeshBasicMaterial({
       color: 0x8ad8ff,
@@ -122,7 +133,7 @@ export class MobaGroundMarkers {
     });
     this.rangeRing = new THREE.Mesh(rangeGeo, rangeMat);
 
-    const rangeFillGeo = new THREE.CircleGeometry(0.965, 48);
+    const rangeFillGeo = new THREE.CircleGeometry(0.985, 96);
     rangeFillGeo.rotateX(-Math.PI / 2);
     const rangeFillMat = new THREE.MeshBasicMaterial({
       color: 0x5ab8ff,
@@ -135,6 +146,8 @@ export class MobaGroundMarkers {
     this.rangeRing.add(this.rangeFill);
     this.rangeRing.visible = false;
     this.root.add(this.rangeRing);
+    this.attackClock.visible = false;
+    this.root.add(this.attackClock);
 
     scene.add(this.root);
   }
@@ -144,6 +157,7 @@ export class MobaGroundMarkers {
   }
 
   hideAll(): void {
+    this.attackClock.visible = false;
     this.pulseGroup.visible = false;
     this.lockGroup.visible = false;
     this.hoverRing.visible = false;
@@ -162,18 +176,36 @@ export class MobaGroundMarkers {
     hoveredHostileId: number | null;
     attackMoveArmed: boolean;
   }): void {
-    if (!params.enabled) {
+    if (!params.enabled || !params.hero?.active || params.hero.ko || params.hero.hp <= 0) {
       this.hideAll();
       return;
     }
 
+    // A shrinking arc, without another HUD bar. Gold until release, then
+    // cyan while the player can reposition without losing the attack.
+    const { x, z, basicRecovery = 0, basicInterval = 0, basicWindupLeft = 0 } = params.hero;
+    this.attackClock.visible = basicRecovery > 0 && basicInterval > 0;
+    if (this.attackClock.visible) {
+      this.attackClock.position.set(x, this.groundHeightFn(x, z) + 0.08, z);
+      this.attackClock.geometry.setDrawRange(0, 6 * Math.ceil(64 * basicRecovery / basicInterval));
+      this.attackClock.material.color.setHex(basicWindupLeft > 0 ? 0xffcb66 : 0x72efff);
+      this.attackClock.material.opacity = basicWindupLeft > 0 ? 0.94 : 0.68;
+    }
+
+    // A downed target has zero HP but remains targetable until KO.
+    const locked = params.lockedTargetId == null ? null : params.actors.find(
+      (a) => a.id === params.lockedTargetId && a.active && !a.ko
+    );
     // Trigger fresh click pulse when seq increments
-    if (params.lastPulse && params.lastPulse.seq !== this.lastPulseSeq) {
-      this.lastPulseSeq = params.lastPulse.seq;
+    const pulse = params.lastPulse;
+    if (!pulse || (pulse.kind === 'attack' && pulse.targetId !== locked?.id)) {
+      this.pulseGroup.visible = false;
+    } else if (pulse.seq !== this.lastPulseSeq) {
+      this.lastPulseSeq = pulse.seq;
       this.pulseAge = 0;
-      const gy = this.groundHeightFn(params.lastPulse.x, params.lastPulse.z);
-      this.pulseGroup.position.set(params.lastPulse.x, gy + 0.05, params.lastPulse.z);
-      const color = params.lastPulse.kind === 'move' ? 0x39e58c : 0xff4747;
+      const gy = this.groundHeightFn(pulse.x, pulse.z);
+      this.pulseGroup.position.set(pulse.x, gy + 0.05, pulse.z);
+      const color = pulse.kind === 'move' ? 0x45f7a4 : pulse.kind === 'attack_move' ? 0xffae42 : 0xff5353;
       this.pulseRingMat.color.setHex(color);
       this.pulseGroup.visible = true;
     }
@@ -185,9 +217,12 @@ export class MobaGroundMarkers {
       if (t >= 1) {
         this.pulseGroup.visible = false;
       } else {
-        const s = 1.25 - t * 0.82;
-        this.pulseRing.scale.setScalar(Math.max(0.2, s));
-        const arrowDist = 0.78 * (1 - t * 0.68);
+        if (pulse?.kind === 'attack' && locked) {
+          this.pulseGroup.position.set(locked.x, this.groundHeightFn(locked.x, locked.z) + 0.07, locked.z);
+        }
+        const remaining = (1 - t) ** 2;
+        this.pulseRing.scale.setScalar(0.42 + remaining * 0.8);
+        const arrowDist = 0.39 + remaining * 0.46;
         for (let i = 0; i < this.pulseArrows.length; i++) {
           const angle = (i * Math.PI) / 2;
           this.pulseArrows[i].position.set(
@@ -196,21 +231,17 @@ export class MobaGroundMarkers {
             Math.cos(angle) * arrowDist
           );
         }
-        this.pulseRingMat.opacity = Math.max(0, (1 - t) * 0.92);
+        this.pulseRingMat.opacity = 1 - t * t;
       }
     }
 
     // Active locked target ring
-    const locked =
-      params.lockedTargetId != null
-        ? params.actors.find((a) => a.id === params.lockedTargetId && a.active && !a.ko)
-        : null;
     if (locked) {
       const gy = this.groundHeightFn(locked.x, locked.z);
-      const pad = 1.0 + getActorTargetPadding(locked) * 0.75;
+      const pad = 0.55 + getActorTargetPadding(locked);
       this.lockGroup.position.set(locked.x, gy + 0.06, locked.z);
       this.lockGroup.scale.setScalar(pad);
-      this.lockOuter.rotation.y = params.timeSec * 2.4;
+      this.lockOuter.rotation.y = params.timeSec * 1.2;
       this.lockGroup.visible = true;
     } else {
       this.lockGroup.visible = false;
@@ -223,7 +254,7 @@ export class MobaGroundMarkers {
         : null;
     if (hovered) {
       const gy = this.groundHeightFn(hovered.x, hovered.z);
-      const pad = 1.0 + getActorTargetPadding(hovered) * 0.75;
+      const pad = 0.55 + getActorTargetPadding(hovered);
       this.hoverRing.position.set(hovered.x, gy + 0.055, hovered.z);
       this.hoverRing.scale.setScalar(pad);
       this.hoverRing.visible = true;
@@ -232,8 +263,8 @@ export class MobaGroundMarkers {
     }
 
     // Attack-Move range circle around hero while `A` is armed
-    if (params.attackMoveArmed && params.hero && params.hero.active && !params.hero.ko) {
-      const range = getAutoAttackRange(params.heroClass);
+    if (params.attackMoveArmed) {
+      const range = params.hero.basicReach ?? getAutoAttackRange(params.heroClass);
       const gy = this.groundHeightFn(params.hero.x, params.hero.z);
       this.rangeRing.position.set(params.hero.x, gy + 0.045, params.hero.z);
       if (Math.abs(range - this.rangeRadiusCurrent) > 0.01) {

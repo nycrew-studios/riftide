@@ -1,4 +1,4 @@
-import type { PlayerClassId } from '../sim/types';
+import { CLASS_META, type PlayerClassId } from '../sim/types';
 import {
   type BarterDef,
   type ClassMetaDef,
@@ -77,6 +77,16 @@ export const MAP_DEFS: MapDef[] = [
     recommendedGear: 'Any (Open Entry)',
     extractNote: '3 Central Rifts · 20m Raid · Unlocks @ 5:00',
     description: 'Search the cache at your landing. Follow the switchbacks past the guard to the Muster Lanes. Three rifts open in the center.',
+    allowBotFill: true,
+  },
+  {
+    id: 'frostveil',
+    name: 'Frostveil',
+    subtitle: 'Glacial Passes · Court of Winter',
+    tierLabel: 'T1–T3 · Ice Elf Hunt',
+    recommendedGear: 'Any (Open Entry)',
+    extractNote: '3 Rifts · 15m Raid · First Tear @ 3:00',
+    description: 'Cross the exposed ice at Mirrorwater, slip through Foxfire Delve, or take the fork beneath Twin Fangs. The ice elves guard the Winter Crown and the caches deep in Starfall Grotto.',
     allowBotFill: true,
   },
   {
@@ -467,6 +477,7 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
   const classes = {} as Record<ServerClassId, ClassMetaDef>;
   for (const cid of ['sword', 'archer', 'wizard'] as ServerClassId[]) {
     const raw = rawClasses.find((c) => c.id === cid) ?? {};
+    const hero = CLASS_META[serverClassToPlayer(cid)];
     const startingKit =
       cid === 'sword'
         ? ['charter_longsword']
@@ -477,10 +488,10 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
             : ['lampwood_staff'];
     classes[cid] = {
       id: cid,
-      playerClassId: serverClassToPlayer(cid),
-      label: String(raw.label ?? (cid === 'sword' ? 'Swordmaster' : cid === 'archer' ? 'Ranger' : 'Mage')),
-      tagline: String(raw.tagline ?? ''),
-      blurb: String(raw.blurb ?? ''),
+      playerClassId: hero.id,
+      label: hero.title,
+      tagline: hero.subtitle,
+      blurb: hero.blurb,
       startingKit,
       fullKit: Array.isArray(raw.full_kit)
         ? (raw.full_kit as string[]).filter((id) => !isRetiredShield(id, items.get(id)))

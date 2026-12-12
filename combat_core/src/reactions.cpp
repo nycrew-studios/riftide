@@ -63,10 +63,18 @@ static Real stagger_m(Real m, int permille) {
 
 void World::begin_reaction(int target, int reaction, Real dir_x, Real dir_z) {
 	ActorState &s = state_.actors[target];
+	if (data_.kinds[s.kind].structure) {
+		return; // forced reactions bypass kind_reaction()
+	}
 	const ReactionDef &rd = data_.reactions.reactions[reaction];
 	// Any reaction interrupts the current move; a charge is lost (GDD), and so is the sprint (#175),
 	// which a Shift + W held through the reaction resumes once the actor is free (#217).
 	end_sprint(s, data_.kinds[s.kind], false);
+	if (s.basic_target && s.move >= 0 && s.move_frame < data_.moves[s.move].first_active()) {
+		s.basic_recovery = 0;
+		s.cooldown[s.move] = 0;
+	}
+	s.basic_target = s.basic_generation = 0;
 	s.move = -1;
 	s.move_frame = 0;
 	s.frame_advanced = 0;

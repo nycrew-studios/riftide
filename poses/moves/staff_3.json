@@ -3,7 +3,7 @@
   "move": "staff_3",
   "kind": "attack",
   "scales_with": "arcane",
-  "notes": "Astral Cataclysm Hit 3 \u00e2\u20ac\u201d Twin Comets: the 9CG pack's AS_Combo_Attack_01 step 3 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Mage basic attack 3: one straight, non-piercing projectile per release.",
   "fps": 60,
   "phases": {
     "startup": 8,
@@ -26,155 +26,18 @@
   "projectiles": [
     {
       "frame": 9,
-      "speed_mps": 31,
-      "radius": 0.58,
-      "lifetime_frames": 38,
-      "damage": 22,
+      "speed_mps": 36,
+      "radius": 0.42,
+      "lifetime_frames": 23,
+      "damage": 76,
       "reaction": "flinch",
       "hitstop": 1,
       "from_height_m": 1.25,
-      "from_forward_m": 0.56
-    },
-    {
-      "frame": 9,
-      "speed_mps": 31,
-      "radius": 0.58,
-      "lifetime_frames": 38,
-      "damage": 22,
-      "reaction": "flinch",
-      "hitstop": 2,
-      "from_height_m": 1.31,
-      "from_forward_m": 0.56
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        7,
-        7
-      ],
-      "forward": 0.01051,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        8,
-        8
-      ],
-      "forward": 0.20483,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        9,
-        9
-      ],
-      "forward": 0.16026,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        10,
-        10
-      ],
-      "forward": 0.20857,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        11,
-        11
-      ],
-      "forward": 0.21736,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        12,
-        12
-      ],
-      "forward": 0.03469,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        13,
-        13
-      ],
-      "forward": 0.03156,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        14,
-        14
-      ],
-      "forward": 0.08336,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        15,
-        15
-      ],
-      "forward": 0.05396,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        16,
-        16
-      ],
-      "forward": 0.05422,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        17,
-        17
-      ],
-      "forward": 0.10836,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        18,
-        18
-      ],
-      "forward": 0.05376,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        19,
-        19
-      ],
-      "forward": 0.05326,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        20,
-        20
-      ],
-      "forward": 0.10414,
-      "right": 0.0,
-      "ease": "linear"
-    }
-  ],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [
@@ -200,7 +63,9 @@
         "wz_meteor",
         "ember_bolt",
         "flame_pillar",
-        "searing_channel"
+        "searing_channel",
+        "staff_heavy",
+        "zzz_wz_step"
       ]
     },
     {

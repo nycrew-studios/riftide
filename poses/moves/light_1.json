@@ -3,7 +3,7 @@
   "move": "light_1",
   "kind": "attack",
   "scales_with": "melee",
-  "notes": "Light 1 (#2062 clean slate), clip sword_regular_a (+ sword_regular_a_rec when the chain stops): 11 startup / 4 active (f12-15) / 25 recovery. The body moves only by the clip's root step (0.81 m); held It turns to the aim yaw on its first frame (facing aim, Pablo 2026-11-30): the camera's, or with Settings > Camera > Attack direction on Character the held WASD direction, else the facing. Nothing moves it during the swing. Dodge and roll from f1, block from f11, light_2 on f18-19, the three skills from f18, light_1 again from f27, walk out from f25.",
+  "notes": "Swordmaster basic cut 1: aim on entry, no forward step.",
   "fps": 60,
   "phases": {
     "startup": 6,
@@ -43,26 +43,7 @@
       "group": 0
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        1,
-        6
-      ],
-      "forward": 0.374,
-      "right": 0.0,
-      "ease": "out"
-    },
-    {
-      "frames": [
-        7,
-        10
-      ],
-      "forward": 0.106,
-      "right": 0.0,
-      "ease": "linear"
-    }
-  ],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [
@@ -100,7 +81,9 @@
       "into": [
         "gap_closer",
         "guard_break",
-        "spinning_attack"
+        "spinning_attack",
+        "heavy",
+        "zzz_sw_judgement"
       ]
     }
   ],

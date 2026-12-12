@@ -15,6 +15,8 @@ export const PURE_TESTS = {
   // Pure TS over sim / actor / UI / meta modules (none imports src/sim/wasmBridge).
   actorInterpolator: 'tests/actor_interpolator.spec.ts',
   animBlend: 'tests/animBlend.spec.ts',
+  heroAnimation: 'tests/heroAnimation.spec.ts',
+  skillFeedback: 'tests/skillFeedback.spec.ts',
   combatSfx: 'tests/combatSfx.spec.ts',
   drinkFeedback: 'tests/drinkFeedback.spec.ts', // SPEC-0002: the drink's HUD and presentation helpers
   fullMap: 'tests/full_map.spec.ts',
@@ -60,6 +62,7 @@ export const SPEC_0015_PURE = [PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TEST
 
 /** Pure suites that every `web-visual-ui` change runs (the Riftcut UI port adds its suites here, SPEC-0011..0018). */
 export const WEB_UI_PURE_TESTS: readonly string[] = [
+  PURE_TESTS.heroAnimation, PURE_TESTS.skillFeedback,
   PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot, PURE_TESTS.kitBar, PURE_TESTS.deployVeil,
   PURE_TESTS.dungeonFloor, PURE_TESTS.actionBar, PURE_TESTS.refusalReasons, PURE_TESTS.lootPanels,
   ...SPEC_0015_PURE,
@@ -71,6 +74,8 @@ export const WEB_UI_PURE_TESTS: readonly string[] = [
 export const WASM_TESTS = {
   wasm: 'tests/wasm.spec.ts',
   gameplay: 'tests/gameplay.spec.ts',
+  mobaCombat: 'tests/mobaCombat.spec.ts',
+  mapStructures: 'tests/mapStructures.spec.ts',
   epics1_2: 'tests/epics1_2.spec.ts',
   epics3_4: 'tests/epics3_4.spec.ts',
   epic5_meta: 'tests/epic5_meta.spec.ts',

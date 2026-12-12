@@ -1,4 +1,4 @@
-import type { MapSource, RoomRole } from '../world/mapTypes';
+import type { MapSource, PillarKind, RoomRole } from '../world/mapTypes';
 import { resolveZoneMeta, ZONE_ORDER, ZONE_PALETTE, type ZoneType } from '../world/mapZones';
 import {
   BIOME_OPTIONS,
@@ -109,7 +109,7 @@ export function renderInspector(container: HTMLElement, cb: InspectorCallbacks):
     container.appendChild(
       fieldRow(
         'Biome',
-        selectInput(
+        map.visualKit === 'frostveil' ? el('span', 'insp-label', 'Frostveil') : selectInput(
           BIOME_OPTIONS.map((b) => ({ value: b.id, label: b.label })),
           map.biome ?? 'obsidian_citadel',
           (v) => mutate(() => { map.biome = v; })
@@ -218,6 +218,12 @@ export function renderInspector(container: HTMLElement, cb: InspectorCallbacks):
     const p = map.pillars[sel.index];
     if (!p) return;
     container.appendChild(el('div', 'insp-title', `Pillar #${sel.index}`));
+    if (map.visualKit === 'frostveil') {
+      container.appendChild(fieldRow('Cover', selectInput([
+        { value: 'tree', label: 'Snow fir' }, { value: 'rock', label: 'Boulder' },
+        { value: 'ice', label: 'Ice bloom' }, { value: 'column', label: 'Court spire' },
+      ], p.kind ?? 'rock', v => mutate(() => { p.kind = v as PillarKind; }))));
+    }
     container.appendChild(fieldRow('X (m)', numberInput(p.x, 0.5, (v) => mutate(() => { p.x = v; }))));
     container.appendChild(fieldRow('Z (m)', numberInput(p.z, 0.5, (v) => mutate(() => { p.z = v; }))));
     container.appendChild(fieldRow('Radius (m)', numberInput(p.radius, 0.1, (v) => mutate(() => { p.radius = Math.max(0.4, v); }), 0.4, 3.0)));

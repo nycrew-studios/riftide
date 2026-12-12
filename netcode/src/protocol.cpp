@@ -78,7 +78,10 @@ constexpr uint32_t IN_MORE = 1u << 7;     // a second flag byte follows: MORE_*,
 constexpr int kInputFlags = 8;
 constexpr uint32_t MORE_RAID = 1u << 0; // a raid action follows
 constexpr uint32_t MORE_AIM = 1u << 1;  // #1067: an aim yaw follows (u16, steps like the yaw)
-constexpr int kMoreFlags = 2;
+constexpr uint32_t MORE_ORDER = 1u << 2; // u8 target + 1; zero means explicitly untargeted
+constexpr uint32_t MORE_POINT = 1u << 3; // two world-space Real values, only with MORE_ORDER
+constexpr int kMoreFlags = 4;
+static_assert(combat::kMaxActors <= UINT8_MAX);
 
 void write_raid_action(ByteWriter &w, const combat::RaidAction &a) {
 	w.write_zigzag(a.op);
@@ -112,7 +115,7 @@ bool valid_record(const InputRecord &r, uint64_t base_tick) {
 	return r.actor >= 0 && r.actor < combat::kMaxActors && r.tick > base_tick &&
 			r.tick - base_tick <= kMaxRecordTicks && r.move_x >= -kMoveSteps && r.move_z >= -kMoveSteps &&
 			r.pitch >= -kPitchSteps && (r.commands & ~kCommandMask) == 0 &&
-			(!r.has_raid_action || valid_raid_action(r.raid_action)) &&
+			r.order.valid() && (!r.has_raid_action || valid_raid_action(r.raid_action)) &&
 			(r.has_aim_yaw ? r.aim_yaw != r.yaw : r.aim_yaw == 0); // as quantise() gives it
 }
 
@@ -166,16 +169,19 @@ bool read_id(ByteReader &r, MessageId &out) {
 bool operator==(const InputRecord &a, const InputRecord &b) {
 	return a.tick == b.tick && a.actor == b.actor && a.move_x == b.move_x && a.move_z == b.move_z && a.yaw == b.yaw &&
 			a.pitch == b.pitch && a.has_aim_yaw == b.has_aim_yaw && a.aim_yaw == b.aim_yaw &&
-			a.commands == b.commands && a.has_raid_action == b.has_raid_action &&
+			a.commands == b.commands && a.order == b.order && a.has_raid_action == b.has_raid_action &&
 			(!a.has_raid_action || same_raid_action(a.raid_action, b.raid_action));
 }
 
 bool apply(combat::World &world, const InputRecord &r) {
-	if ((r.commands & ~kCommandMask) != 0) {
+	if ((r.commands & ~kCommandMask) != 0 || !r.order.valid()) {
 		return false;
 	}
 	const InputValues v = dequantise(r);
 	bool ok = world.set_move_input(r.actor, r.tick, v.move_x, v.move_z, v.yaw, v.pitch, v.aim_yaw, v.has_aim_yaw);
+	if (r.order.enabled) {
+		ok = world.set_order_input(r.actor, r.tick, r.order.target, r.order.has_point, r.order.x, r.order.z) && ok;
+	}
 	for (int cmd = 0; cmd < combat::CMD_COUNT; ++cmd) {
 		if (r.commands & (1u << cmd)) {
 			ok = world.push_command(r.actor, r.tick, cmd) && ok;
@@ -209,7 +215,8 @@ bool encode_inputs(std::span<const InputRecord> records, uint64_t base_tick, Byt
 		flags |= r.yaw != p.yaw ? IN_YAW : 0;
 		flags |= r.pitch != p.pitch ? IN_PITCH : 0;
 		flags |= r.commands != 0 ? IN_COMMANDS : 0;
-		const uint32_t more = (r.has_raid_action ? MORE_RAID : 0) | (r.has_aim_yaw ? MORE_AIM : 0);
+		const uint32_t more = (r.has_raid_action ? MORE_RAID : 0) | (r.has_aim_yaw ? MORE_AIM : 0) |
+				(r.order.enabled ? MORE_ORDER : 0) | (r.order.has_point ? MORE_POINT : 0);
 		flags |= more != 0 ? IN_MORE : 0;
 		w.write_flags(flags, kInputFlags);
 		if (!(flags & IN_SAME_ACTOR)) {
@@ -241,6 +248,13 @@ bool encode_inputs(std::span<const InputRecord> records, uint64_t base_tick, Byt
 		}
 		if (more & MORE_RAID) {
 			write_raid_action(w, r.raid_action);
+		}
+		if (more & MORE_ORDER) {
+			w.write_u8(static_cast<uint8_t>(r.order.target + 1));
+		}
+		if (more & MORE_POINT) {
+			write_real(w, r.order.x);
+			write_real(w, r.order.z);
 		}
 		prev[static_cast<size_t>(r.actor)] = r;
 		last_actor = r.actor;
@@ -298,6 +312,16 @@ bool decode_inputs(ByteReader &rd, uint64_t base_tick, std::vector<InputRecord> 
 		r.raid_action = combat::RaidAction{};
 		if (r.has_raid_action && !read_raid_action(rd, r.raid_action)) {
 			return false;
+		}
+		r.order = OrderInput{}; // optional per tick, never inherited from this actor's delta base
+		r.order.enabled = (more & MORE_ORDER) != 0;
+		if (r.order.enabled) {
+			r.order.target = static_cast<int32_t>(rd.read_u8()) - 1;
+		}
+		r.order.has_point = (more & MORE_POINT) != 0;
+		if (r.order.has_point) {
+			r.order.x = read_real(rd);
+			r.order.z = read_real(rd);
 		}
 		if (!rd.ok() || !valid_record(r, base_tick)) {
 			return false;

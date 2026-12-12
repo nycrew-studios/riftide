@@ -25,7 +25,12 @@ void World::think_bots(std::vector<BotInput> &out) {
 		b.has_aim_yaw = p->has_aim_yaw;
 		b.aim_yaw = p->aim_yaw;
 		b.commands = p->commands;
+		b.order_target = p->order_target;
+		b.cursor = p->cursor;
 		// Taken back out: the caller pushes the input again, as every client will.
+		p->has_order = false;
+		p->order_target = -1;
+		p->cursor = {};
 		p->has_move = false;
 		p->move_x = 0;
 		p->move_z = 0;

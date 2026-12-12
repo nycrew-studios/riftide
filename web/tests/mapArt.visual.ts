@@ -14,7 +14,8 @@ for (const { width, height, id } of views) {
     await page.waitForFunction(() => window.__riftide?.ready);
     await page.click('.hub-step[data-dive-step="map"]');
     const cards = page.locator('.dive-map-card');
-    await expect(cards).toHaveCount(11); // Eight current maps plus three Frontier maps.
+    await expect(cards).toHaveCount(12); // Eight original maps, Frostveil, and three Frontier maps.
+    await expect(cards.locator('img[src$="/maps/frostveil.webp"]')).toHaveCount(1);
     await expect.poll(() => cards.evaluateAll(nodes => nodes.every(card => {
       const img = card.querySelector('img');
       return img?.complete && img.naturalWidth >= 960 && img.naturalHeight >= 540 &&

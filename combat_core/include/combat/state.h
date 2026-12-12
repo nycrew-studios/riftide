@@ -62,9 +62,18 @@ enum HeldBit : int32_t {
 	HELD_SKILL = 64,
 };
 
+// Snapshot the cursor on the key press, not when a queued skill finally fires.
+struct CastAim {
+	int32_t mode = 0; // 0: legacy continuous aim, 1: locked bearing, 2: locked world point
+	Real yaw = 0;
+	Real x = 0;
+	Real z = 0;
+};
+
 struct BufferedCommand {
 	int32_t cmd = -1;        // Command, -1 = empty slot
 	int32_t frames_left = 0; // consumable while > 0
+	CastAim aim;
 };
 
 struct FightStats {
@@ -262,6 +271,13 @@ struct ActorState {
 	int32_t bleed_actor = -1;            // attacker actor index applying bleed (-1 = none)
 	int32_t utility_cd_ticks = 0;        // shared cooldown ticks between Tactical Belt gadget uses
 	int32_t stim_haste_ticks = 0;        // remaining ticks of Haste Stim speed boost (separate from Perk 10)
+	CastAim cast_aim;
+	int32_t basic_target = 0; // slot + 1; zero for skills and untargeted NPC moves
+	int32_t basic_generation = 0;
+	// One snapshot word. Only an actual release advances the authored chain.
+	uint16_t basic_recovery = 0; // wall ticks, independent of animation/recovery cancels
+	uint8_t basic_next = 0; // move index + 1, or zero for the grounded opener
+	uint8_t basic_grace = 0; // remaining ticks to continue the sequence
 };
 
 // A delayed ground hit (v1, MoveDef::hazards): spawned by a move frame round its owner's brain target or where a
@@ -299,6 +315,8 @@ struct ProjectileState {
 	int32_t ticks_left = 0;
 	int32_t flags = 0;
 	int32_t cast = 0;             // the owner's ActorState::casts when it was spawned (#2212)
+	int32_t basic_target = 0;
+	int32_t basic_generation = 0;
 };
 
 // What stays of a dead actor for the whole raid (part 5; #585 adds the layout, unused until #589): its kind,
@@ -354,7 +372,7 @@ static_assert(sizeof(Vec3) == 3 * sizeof(Real));
 static_assert(sizeof(FightStats) % 4 == 0 && alignof(ActorState) == 4);
 static_assert(sizeof(ActorMask) == kActorMaskWords * 4 && alignof(ActorMask) == 4);
 static_assert(sizeof(HazardState) == 48 && alignof(HazardState) == 4);
-static_assert(sizeof(ProjectileState) == 60 && alignof(ProjectileState) == 4); // 60: +4 for cast (#2212)
+static_assert(sizeof(ProjectileState) == 68 && alignof(ProjectileState) == 4);
 static_assert(sizeof(BodyState) == 40 && alignof(BodyState) == 4);
 static_assert(sizeof(State) ==
 				16 + kMaxActors * sizeof(ActorState) + kMaxHazards * sizeof(HazardState) +
@@ -377,7 +395,7 @@ static_assert(sizeof(State) ==
 // by 24 player slots (M34: five squads of four); 1196: +4 for sprint_lock (P6, #2149); 1208: +12 for the stagger
 // limiter's stagger_run, stagger_refuse and stagger_reset (#2147); 1224: +16 for crowd control's diminishing returns,
 // cc_casts, cc_window and cc_from (#2212); 1344 (Phase 1 Epic 12): +32 for kMaxPlayers 24->32 + 88 for 22 runtime fields.
-constexpr size_t kActorStateSize = 1344;
+constexpr size_t kActorStateSize = 1344 + (kBufferSlots + 1) * sizeof(CastAim) + 12;
 static_assert(sizeof(ActorState) == kActorStateSize,
 		"ActorState changed size: update kActorStateSize deliberately and re-baseline committed checksums");
 

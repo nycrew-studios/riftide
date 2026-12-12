@@ -78,6 +78,7 @@ TEST(RunThroughOnline, TheResultLineTheSettleAndTheShownResultCarryIt) {
 	ASSERT_TRUE(saves.settle(9, r, xp, err)) << err;
 	std::ifstream file(dir / "saves" / "ana.json");
 	const json ana = json::parse(file, nullptr, false);
+	file.close(); // settlement rewrites this save; Windows locks open handles
 	EXPECT_EQ(ana["last_raid"]["run_through"], "time");
 	ASSERT_EQ(ana["last_raid"]["items"].size(), 2u);
 	for (const json &item : ana["last_raid"]["items"]) {

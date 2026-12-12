@@ -161,6 +161,11 @@ endif()
 find_package(GTest REQUIRED)
 enable_testing()
 file(GLOB COMBAT_NET_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
+if(WIN32)
+	# Match the platform-specific sources in combat_net above. These fixtures
+	# link the process raid starter (fork/wait) or require POSIX sockets.
+	list(FILTER COMBAT_NET_TEST_SOURCES EXCLUDE REGEX "/(raid_starter|queues|saves|saves_skills|ws_transport)_test\\.cpp$")
+endif()
 add_executable(combat_net_tests ${COMBAT_NET_TEST_SOURCES})
 target_link_libraries(combat_net_tests PRIVATE combat_net_bot GTest::gtest_main)
 target_compile_options(combat_net_tests PRIVATE -ffp-contract=off -fno-fast-math -Wall -Wextra -Werror)

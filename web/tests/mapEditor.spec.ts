@@ -9,8 +9,50 @@ import {
   reindexRoomsAndRefs,
 } from '../src/editor/editorState';
 import { validateMapLive } from '../src/editor/mapValidator';
+import { createFrostveil } from '../src/editor/frostveil';
 
 describe('2D/3D Map Generator & Semantic Zone Pipeline', () => {
+  it('generates a macro forest with connected, concealed passages and no arbitrary dividers', () => {
+    const source = createFrostveil('forest_test');
+    const { stats, issues, compiled } = validateMapLive(source);
+    expect(issues).toEqual([]);
+    expect(stats.reachablePct).toBe(100);
+    expect(stats.minDoorwayClearanceM).toBeGreaterThanOrEqual(5);
+    const { arena, visual } = compiled!;
+    expect(visual.visualKit).toBe('frostveil');
+    expect(visual.frozenRiver).toEqual(source.frozenRiver);
+    expect(visual.floorTiles.length * source.tileSize ** 2).toBe(8576 * 5);
+    expect(new Set(visual.pois?.map(p => p.name)).size).toBe(8);
+    expect(visual.soloStarts).toHaveLength(12);
+    expect(arena.spawns.length).toBeGreaterThanOrEqual(78);
+    expect(arena.spawns.length + 32).toBeLessThanOrEqual(128);
+    expect(arena.raid.chests.length).toBeLessThanOrEqual(32);
+    for (const name of ['Foxfire Delve', 'Starfall Grotto', 'Twin Fangs']) {
+      const ids = new Set(visual.rooms.filter(r => r.name === name && r.role === 'tunnel').map(r => r.id));
+      const mouths = visual.doorways.filter(d => ids.has(d.fromRoom) !== ids.has(d.toRoom));
+      expect(mouths.length, name).toBeGreaterThanOrEqual(2);
+      expect(visual.chests.some(c => ids.has(c.roomId) && c.rarity === 'rare'), name).toBe(true);
+    }
+    expect(checkMapInvariants(source, arena, visual).errors).toEqual([]);
+    const cells = new Set(visual.floorTiles.map(t => `${t.x},${t.z}`));
+    for (const { ax, az, bx, bz } of visual.wallSegments) {
+      const dx = ax === bx ? 0 : 1, dz = az === bz ? 0 : 1;
+      for (let i = 1; i < Math.hypot(bx - ax, bz - az); i += 2) {
+        const x = ax + i * dx, z = az + i * dz;
+        expect(cells.has(`${x - dz},${z - dx}`)).not.toBe(cells.has(`${x + dz},${z + dx}`));
+      }
+    }
+  });
+
+  it('still detects a sealed cave on grids above 250,000 half-metre cells', () => {
+    const map = createFrostveil();
+    const tunnels = new Set(map.rooms.filter(r => r.name === 'Foxfire Delve').map(r => r.id));
+    map.doorways = map.doorways.filter(d => tunnels.has(d.fromRoom) === tunnels.has(d.toRoom));
+    const { stats, issues } = validateMapLive(map);
+    expect(stats.reachablePct).toBeLessThan(100);
+    expect(issues.some(i => i.message.includes('unreachable'))).toBe(true);
+  });
+
   it('generates a 6-zone starter map that passes all compileMap + checkMapInvariants gates', () => {
     const map = createStarterMap('starter_test');
     const { arena, visual } = compileMap(map);

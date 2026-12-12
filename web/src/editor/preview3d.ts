@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { CompiledVisualManifest } from '../world/mapTypes';
 import { resolveZoneMeta } from '../world/mapZones';
 import { getArtTheme, type ArtStyleId } from '../world/artTheme';
+import { resolveAtmosphere } from '../world/atmosphere';
 import { createCutawayUniforms } from '../world/cutaway';
 import { buildDungeon, type DungeonBuildResult } from '../world/dungeonBuilder';
 
@@ -44,7 +45,7 @@ export class MapPreview3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(theme.background);
 
-    this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.5, 400);
+    this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.5, 1100);
     this.camera.position.set(0, 42, 42);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -52,7 +53,7 @@ export class MapPreview3D {
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.47;
     this.controls.minDistance = 8;
-    this.controls.maxDistance = 180;
+    this.controls.maxDistance = 850;
 
     this.hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, theme.hemiIntensity * 1.15);
     this.scene.add(this.hemi);
@@ -97,14 +98,6 @@ export class MapPreview3D {
 
   public setArtStyle(style: ArtStyleId): void {
     this.artStyle = style;
-    const theme = getArtTheme(style);
-    this.scene.background = new THREE.Color(theme.background);
-    this.renderer.toneMappingExposure = theme.exposure;
-    this.hemi.color.set(theme.hemiSky);
-    this.hemi.groundColor.set(theme.hemiGround);
-    this.hemi.intensity = theme.hemiIntensity * 1.15;
-    this.sun.color.set(theme.sunColor);
-    this.sun.intensity = theme.sunIntensity;
     if (this.lastManifest) {
       this.rebuild(this.lastManifest, false);
     }
@@ -130,7 +123,17 @@ export class MapPreview3D {
     }
 
     const theme = getArtTheme(this.artStyle);
+    const air = manifest.visualKit === 'frostveil' ? resolveAtmosphere(manifest, theme) : theme;
+    this.scene.background = new THREE.Color(air.background);
+    this.renderer.toneMappingExposure = air.exposure;
+    this.hemi.color.set(air.hemiSky);
+    this.hemi.groundColor.set(air.hemiGround);
+    this.hemi.intensity = air.hemiIntensity * 1.15;
+    this.sun.color.set(air.sunColor);
+    this.sun.intensity = air.sunIntensity;
+    this.sun.position.set(...air.sunPos);
     const cutaway = createCutawayUniforms(manifest.wallHeight + 2.0);
+    if (manifest.visualKit === 'frostveil') cutaway.uEnabled.value = 0;
     this.dungeon = buildDungeon(manifest, cutaway, theme);
     this.scene.add(this.dungeon.group);
 
@@ -154,7 +157,8 @@ export class MapPreview3D {
     const cz = (m.bounds.minZ + m.bounds.maxZ) * 0.5;
     const span = Math.max(16, m.bounds.maxX - m.bounds.minX, m.bounds.maxZ - m.bounds.minZ);
     this.controls.target.set(cx, 0, cz);
-    this.camera.position.set(cx, span * 0.85, cz + span * 0.72);
+    const fit = m.visualKit === 'frostveil' ? 1.5 / Math.min(1, this.camera.aspect) : 1;
+    this.camera.position.set(cx, span * 0.85 * fit, cz + span * 0.72 * fit);
     this.controls.update();
   }
 
@@ -243,9 +247,7 @@ export class MapPreview3D {
     const dt = Math.min(0.05, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
     this.controls.update();
-    if (this.dungeon) {
-      this.dungeon.update(dt, elapsed);
-    }
+    this.dungeon?.update(dt, elapsed, undefined, undefined, undefined, this.camera);
     this.renderer.render(this.scene, this.camera);
   };
 

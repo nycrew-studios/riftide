@@ -266,6 +266,7 @@ public:
 	// camera_yaw (movement, the movement keys' facing, melee); without it the aim yaw is camera_yaw.
 	bool set_move_input(int actor, uint64_t tick, Real move_x, Real move_z, Real camera_yaw, Real camera_pitch = 0,
 			Real aim_yaw = 0, bool has_aim_yaw = false);
+	bool set_order_input(int actor, uint64_t tick, int target, bool has_point, Real x, Real z);
 	bool push_command(int actor, uint64_t tick, int command);
 	// Debug input: start a reaction as if hit (no damage, no hit-stop).
 	bool push_forced_reaction(int actor, uint64_t tick, int reaction);
@@ -435,6 +436,8 @@ public:
 	// A culled client never runs a brain that would read the world it cannot see. Not state: set it on every world.
 	struct BotInput {
 		int actor = -1;
+		int order_target = -1;
+		CastAim cursor{};
 		Real move_x = 0;
 		Real move_z = 0;
 		Real yaw = 0;
@@ -530,6 +533,10 @@ private:
 		Real pitch = 0; // #593
 		bool has_aim_yaw = false; // #1067: else the aim's yaw is `yaw`
 		Real aim_yaw = 0;
+		bool has_order = false;
+		int order_target = -1;
+		bool basic_ready = false;
+		CastAim cursor;
 		uint32_t commands = 0;
 		int forced_reaction = -1;
 		int forced_move = -1; // a brain phase's transition move (v1): starts this tick, the actor being free
@@ -639,6 +646,13 @@ private:
 	// Marks tick t as the actor's last combat action (#497, State::last_combat_tick).
 	void enter_combat(int actor, uint64_t t);
 	void apply_inputs(uint64_t t);
+	void apply_order(int i, PendingInput &p, uint64_t t);
+	void ordered_basic(int i, const PendingInput &p, uint64_t t);
+	void advance_basic_chain(ActorState &s, const MoveDef &md);
+	bool in_follow_through(const ActorState &s) const;
+	void impact_pause(ActorState &s, int reaction, int detail, int hitstop);
+	bool try_buffered(int i, const BufferedCommand &b, bool &started, uint64_t t, bool chord = true);
+	void heal_allies(int i, uint64_t t);
 	void apply_loadout_inputs(uint64_t t); // #591: set_locks and set_belt
 	void buffer_push(int i, int cmd, int frames, uint64_t t);
 	void update_actor(int i, uint64_t t);

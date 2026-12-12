@@ -381,6 +381,14 @@ void World::run_bots(uint64_t t) {
 			continue;
 		}
 		bot_tick(i, b, *p, t);
+		// Raider bots choose their own intent, but their basics use the same
+		// wind-up, target filtering and attack clock as a human's order.
+		const bool pressing = (p->commands & bit(CMD_LIGHT)) != 0;
+		const bool sustaining = s.move >= 0 && s.basic_target != 0;
+		if (pressing || sustaining) {
+			const bool locked = valid_actor(b.target) && state_.actors[b.target].generation == b.target_generation;
+			set_order_input(i, t, locked ? b.target : -1, false, 0, 0);
+		}
 	}
 }
 
@@ -481,6 +489,9 @@ bool World::bot_may_target(int i, int j, const BotLevelDef &lv) const {
 		return false;
 	}
 	const ActorState &o = state_.actors[j];
+	if (data_.kinds[o.kind].structure) {
+		return false; // raid bots cannot navigate to a solid pillar's centre
+	}
 	if (o.wake == WAKE_ASLEEP && in_raid(state_.actors[i]) && bot_leaving(i, state_.tick + 1)) {
 		return false; // #1015: on its way out it lets sleeping monsters lie
 	}

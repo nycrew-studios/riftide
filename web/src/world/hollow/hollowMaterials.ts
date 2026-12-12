@@ -96,10 +96,10 @@ export interface HollowMaterialStyle {
 interface InjectOpts {
   finish?: SurfaceFinish;
   clock?: { value: number };
-  key: 'solid' | 'floor' | 'glow' | 'foliage';
+  key: string;
   cutaway?: CutawayUniforms;
   /** The standing-distance field; its presence turns the flagstone pattern on. */
-  floorPattern?: { stain: string; texture: THREE.Texture; pigments: THREE.Texture; field: DistanceField };
+  floorPattern?: { stain: string; texture: THREE.Texture; pigments?: THREE.Texture; field: DistanceField; fragment: string };
   wind?: { value: number };
 }
 
@@ -123,9 +123,11 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
       fragmentPars = `${CUTAWAY_GLSL.fragmentPars}\n${HOLLOW_VEIL_GLSL}`;
     }
     if (opts.floorPattern) {
-      shader.uniforms.uStonePigments = { value: opts.floorPattern.pigments };
-      vertexPars += '\nattribute vec4 inlay;\nvarying vec4 vInlay;\n';
-      fragmentPars += '\nuniform sampler2D uStonePigments;\n' + INLAY_GLSL;
+      if (opts.floorPattern.pigments) {
+        shader.uniforms.uStonePigments = { value: opts.floorPattern.pigments };
+        vertexPars += '\nattribute vec4 inlay;\nvarying vec4 vInlay;\n';
+        fragmentPars += '\nuniform sampler2D uStonePigments;\n' + INLAY_GLSL;
+      }
       shader.uniforms.uMossColor = { value: new THREE.Color(opts.floorPattern.stain) };
       shader.uniforms.uStandTex = { value: opts.floorPattern.texture };
       shader.uniforms.uStandRect = { value: new THREE.Vector4(...distanceFieldRect(opts.floorPattern.field)) };
@@ -166,13 +168,14 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
       );
     }
     if (opts.floorPattern) {
-      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvInlay = inlay;');
+      if (opts.floorPattern.pigments) {
+        shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvInlay = inlay;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', paintedStoneGLSL);
+      }
       const floor = opts.finish?.floor
-        ? PAVING_GLSL + '\n{\n' + opts.finish.floor + '\n}'
-        : PAVING_GLSL;
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <map_fragment>', paintedStoneGLSL)
-        .replace('#include <color_fragment>', floor);
+        ? opts.floorPattern.fragment + '\n{\n' + opts.finish.floor + '\n}'
+        : opts.floorPattern.fragment;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', floor);
     } else if (opts.finish && (opts.key === 'solid' || opts.key === 'glow')) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <color_fragment>',
@@ -197,27 +200,60 @@ function standInLos(): { los: LosUniforms; texture: THREE.Texture } {
   };
 }
 
+export interface CustomHollowFloor {
+  key: string;
+  fragment: string;
+}
+
 /** Four materials carry the whole kit: stone floor, everything built, everything growing, everything lit. */
 export function createHollowMaterials(
   cutaway: CutawayUniforms,
   standing: DistanceField,
   losUniforms?: LosUniforms,
-  style: HollowMaterialStyle = {},
+  biome?: string,
+  customFloor?: CustomHollowFloor
+): HollowMaterials;
+export function createHollowMaterials(
+  cutaway: CutawayUniforms,
+  standing: DistanceField,
+  losUniforms?: LosUniforms,
+  style?: HollowMaterialStyle,
   finish?: SurfaceFinish
+): HollowMaterials;
+export function createHollowMaterials(
+  cutaway: CutawayUniforms,
+  standing: DistanceField,
+  losUniforms?: LosUniforms,
+  styleOrBiome: HollowMaterialStyle | string = {},
+  finishOrCustomFloor?: SurfaceFinish | CustomHollowFloor
 ): HollowMaterials {
+  const style = typeof styleOrBiome === 'string' ? { biome: styleOrBiome } : styleOrBiome;
+  const customFloor = finishOrCustomFloor && 'fragment' in finishOrCustomFloor ? finishOrCustomFloor : undefined;
+  const finish = finishOrCustomFloor && 'light' in finishOrCustomFloor ? finishOrCustomFloor : undefined;
   const standIn = losUniforms ? null : standInLos();
   const los = losUniforms ?? standIn!.los;
   const time = { value: 0 };
 
   const floor = new THREE.MeshLambertMaterial({ vertexColors: true });
   const standingTexture = fieldTexture(standing);
-  const pigments = createStonePigments();
-  inject(floor, los, { key: 'floor', clock: time, finish, floorPattern: { stain: style.stain ?? HOLLOW.moss, texture: standingTexture, pigments, field: standing } });
+  const pigments = customFloor ? undefined : createStonePigments();
+  inject(floor, los, {
+    key: customFloor?.key ?? 'floor',
+    clock: time,
+    finish,
+    floorPattern: {
+      stain: style.stain ?? HOLLOW.moss,
+      texture: standingTexture,
+      pigments,
+      field: standing,
+      fragment: customFloor?.fragment ?? PAVING_GLSL,
+    },
+  });
 
   // Render the room tint until the painting is ready, including during a slow first dive.
   let disposed = false;
   let atlas: THREE.Texture | undefined;
-  if (typeof Image !== 'undefined') {
+  if (!customFloor && typeof Image !== 'undefined') {
     const url = resolveBiomeKit(style.biome).textures.floorAlbedo;
     atlas = new THREE.TextureLoader().load(url, (texture) => {
       if (disposed) return;
@@ -248,7 +284,7 @@ export function createHollowMaterials(
     los,
     dispose() {
       disposed = true;
-      pigments.dispose();
+      pigments?.dispose();
       atlas?.dispose();
       finish?.light.dispose();
       floor.dispose();

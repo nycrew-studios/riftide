@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { RAID_OP } from '../src/sim/types';
 
 const SHOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../qa-screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -117,7 +118,7 @@ test('Gate 11b: the revive prompt and banner end when the downed squadmate is el
   });
 
   const run = await page.evaluate(
-    ({ CMD_LIGHT }) => {
+    ({ CMD_LIGHT, giveUp }) => {
       const api = window.__riftide!;
       api.selectClass('player');
       api.setManualStep(true);
@@ -143,16 +144,16 @@ test('Gate 11b: the revive prompt and banner end when the downed squadmate is el
         downed = Boolean(abi.down(ally).down);
       }
 
-      // Keep the rival on the downed squadmate until the squadmate is eliminated (bounded: 600 ticks).
+      // Give up while the revive banner is still live, independent of knockback and attack cadence.
+      abi.act(ally, giveUp, {});
       let eliminatedAfter = -1;
-      for (let i = 0; i < 600 && eliminatedAfter < 0; i++) {
-        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 << CMD_LIGHT : 0 });
+      for (let i = 0; i < 10 && eliminatedAfter < 0; i++) {
         step(1);
         if (alive() === false) eliminatedAfter = i + 1;
       }
       return { downed, eliminated: eliminatedAfter >= 0, eliminatedAfter, allyAlive: alive() };
     },
-    { CMD_LIGHT }
+    { CMD_LIGHT, giveUp: RAID_OP.GIVE_UP }
   );
 
   // Let the HUD and the banner catch up with the state the sim reached.

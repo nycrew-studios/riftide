@@ -79,8 +79,8 @@ export function bossTitle(roomName: string): string {
   return 'BELLWARDEN · VAULT KEEPER';
 }
 
-export function showsBoss(bossAlive: boolean, roomName: string): boolean {
-  return bossAlive && (roomName === 'Vault Sanctum' || roomName.includes('Boss Sanctum'));
+export function showsBoss(bossAlive: boolean, roomName: string, activeTitle?: string): boolean {
+  return bossAlive && (!!activeTitle || roomName === 'Vault Sanctum' || roomName.includes('Boss Sanctum'));
 }
 
 export class HudFeed {
@@ -136,10 +136,11 @@ export class HudFeed {
     return [this.bossBar, this.bannerEl, this.spectatorPanel];
   }
 
-  renderBoss(show: boolean, roomName: string, hp: number, maxHp: number): void {
+  renderBoss(show: boolean, roomName: string, hp: number, maxHp: number, activeTitle?: string): void {
     this.bossBar.classList.toggle('hidden', !show);
+    this.bossBar.classList.toggle('frostveil-keeper', !!activeTitle);
     if (!show) return;
-    setText(this.bossName, bossTitle(roomName));
+    setText(this.bossName, activeTitle ?? bossTitle(roomName));
     const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
     this.bossFill.style.width = `${pct.toFixed(1)}%`;
     setText(this.bossHp, `${Math.ceil(hp)} / ${Math.ceil(maxHp)}`);

@@ -3,7 +3,7 @@
   "move": "zzz_sw_judgement",
   "kind": "attack",
   "scales_with": "melee",
-  "notes": "Swordmaster skill (#1437, Sovereign Judgement): armoured earth slam (24 damage and stagger) with an inner molten blast (17 damage and stagger) and four shockwave pillars (18 damage and knockdown): 59 on one target, 1.4 lights, the CC skills' cap in docs/design/skill-standard.md (57, 39 and 42 until 2026-12-05, Pablo, #2212). One cast for the diminishing returns, so its three hits land in full. 16 s cooldown. Grit to f18 (push_stagger and stagger; docs/design/new-world-reactions.md G1, #2148).",
+  "notes": "Fault Crown: slam ahead, stagger nearby foes and drop them with a widening aftershock. Both pulses originate at the Swordmaster.",
   "fps": 60,
   "phases": { "startup": 16, "active": 6, "recovery": 24 },
   "from_idle": true,
@@ -16,7 +16,7 @@
       "frames": [17, 22],
       "shape": "arc",
       "reach": [0.0, 2.25],
-      "angles": [-50, 34],
+      "angles": [-45, 45],
       "height": [0.2, 2.0],
       "margin": 0.25,
       "hit_margin": 0.65,
@@ -34,9 +34,7 @@
     },
     {
       "frame": 20,
-      "count": 4,
-      "ring_m": [2.6, 3.0],
-      "radius": 1.75,
+      "radius": 3.8,
       "fuse_frames": 14,
       "reaction": "knockdown",
       "hitstop": 5
@@ -50,7 +48,7 @@
     { "frames": [23, 46], "into": ["dodge", "roll", "block"] },
     {
       "frames": [26, 46],
-      "into": ["light_1", "jump", "backstep_slash", "gap_closer", "launcher", "guard_break", "spinning_attack", "finisher", "ember_bolt", "flame_pillar", "searing_channel"]
+      "into": ["light_1", "jump", "backstep_slash", "gap_closer", "launcher", "guard_break", "heavy", "spinning_attack", "finisher", "ember_bolt", "flame_pillar", "searing_channel"]
     }
   ],
   "move_cancel": 35,

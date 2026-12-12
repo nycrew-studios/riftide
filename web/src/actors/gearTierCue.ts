@@ -111,6 +111,7 @@ export interface PushGearCueActor {
   tier: CanonicalRarityId;
   showRing: boolean;
   showNameplatePip: boolean;
+  headroom?: number;
   camera: THREE.Camera | null;
 }
 
@@ -140,11 +141,13 @@ export class GearTierCuePool {
 
   constructor(maxActors = 48) {
     this.maxActors = maxActors;
-    const geo = new THREE.TorusGeometry(0.47, 0.036, 6, 20);
+    // Keep rarity close to the belt. A wide hoop passes over the hands
+    // during a draw or swing and competes with the attack clock below.
+    const geo = new THREE.TorusGeometry(0.34, 0.019, 6, 20);
     this.mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.56,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -189,7 +192,7 @@ export class GearTierCuePool {
         const vw = window.innerWidth || 0;
         const vh = window.innerHeight || 0;
         if (vw > 0 && vh > 0) {
-          this.proj.set(actor.x, actor.y + 2.38 * actor.scale, actor.z);
+          this.proj.set(actor.x, actor.y + 2.38 * actor.scale + (actor.headroom ?? 0), actor.z);
           this.proj.project(actor.camera);
           if (this.proj.z >= -1 && this.proj.z <= 1) {
             const sx = (this.proj.x * 0.5 + 0.5) * vw;

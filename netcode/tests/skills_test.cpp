@@ -171,8 +171,8 @@ TEST_F(Skills, ALearnIsRefusedInWords) {
 	learn(ann, "whirling_blade"); // row 1
 	EXPECT_EQ(ann.refusal(), "Learn a skill in row 1 of Swordmaster first.");
 	EXPECT_EQ(ann.last(MessageId::kSkills), nullptr) << "nothing changed, nothing sent";
-	learn(ann, "final_strike"); // an upgrade of Leaping Strike, checked before its row
-	EXPECT_EQ(ann.refusal(), "Learn Leaping Strike first.");
+	learn(ann, "final_strike"); // an upgrade of Iron Rush, checked before its row
+	EXPECT_EQ(ann.refusal(), "Learn Iron Rush first.");
 	learn(ann, "starburst_fan");
 	EXPECT_EQ(ann.refusal(), "Not a skill of your class.");
 	learn(ann, "no_such_node");
@@ -314,7 +314,7 @@ TEST_F(Skills, AnUnlearnKeepsThePathWholeAndEmptiesItsSlot) {
 	bar(ann, "leaping_strike,whirling_blade,,,");
 	ASSERT_EQ(ann.refusal(), "");
 	learn(ann, "leaping_strike", false);
-	EXPECT_EQ(ann.refusal(), "Unlearn Whirling Blade and Final Strike first.") << "the row gate and the parent";
+	EXPECT_EQ(ann.refusal(), "Unlearn Riptide and Final Strike first.") << "the row gate and the parent";
 	learn(ann, "achilles_heel"); // a second row-0 node holds row 1 open
 	learn(ann, "leaping_strike", false);
 	EXPECT_EQ(ann.refusal(), "Unlearn Final Strike first.");

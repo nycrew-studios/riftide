@@ -14,6 +14,7 @@ import './ui/artThemeHud.css';
 import './ui/riftcut/index.css';
 import {
   CLASS_META,
+  CMD,
   EV,
   RAID_OP,
   RAID_PLACE,
@@ -56,10 +57,11 @@ import { ActorViewManager } from './actors/actorView';
 import { resolveHeroModelPack, type HeroModelPack } from './actors/gltfActors';
 import { HitFeedbackSystem } from './feedback/hitFeedback';
 import { MobaGroundMarkers } from './feedback/mobaMarkers';
+import { isStructureActor } from './world/mapStructures';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
-import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
-import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
+import { DRINK_MOVE, DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
+import { heroClassOf, pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
 import { downOutBanner, executeEndBanner, REVIVE_STALE_MARGIN_TICKS } from './feedback/downedText';
 import { ExecuteChannels, executePrompt, findNearestDownedRival } from './feedback/executeTarget';
 import { parseDownedTuning, strangerReviveAllowed } from './feedback/downedTuning';
@@ -159,6 +161,7 @@ interface RiftideDebugApi {
     roomName: string;
     hero: ActorSnapshot | null;
     heroScreenPos: { x: number; y: number } | null;
+    groundCastScreenPos: { x: number; y: number } | null;
     weaponTipPos: { x: number; y: number; z: number } | null;
     activeShapes: DebugShape[];
     actors: ActorSnapshot[];
@@ -281,7 +284,6 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   setStage('Building the world');
   sim.init(posesBundleText);
   const downedTuning = parseDownedTuning(posesBundleText);
-  sim.loadLevel(arenaJsonText);
   const metaCatalog = parseMetaCatalog(posesBundleText);
   const localMetaBackend = new LocalMetaBackend(metaCatalog);
   localMetaBackend.setActiveMap(initialMapId);
@@ -312,13 +314,16 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   mapWorld.attachFog(fog);
 
   const initialModelPack = resolveHeroModelPack(urlParams.get('models'));
-  // Room for a full raid on the largest map: 15 players and its 46 monsters.
-  const actorView = new ActorViewManager(scene, 64, theme, initialModelPack);
+  // Match combat_core's kMaxActors, including raids with large PvE rosters.
+  const actorView = new ActorViewManager(scene, 128, theme, initialModelPack);
+  const hasIceElves = (manifest: CompiledVisualManifest) =>
+    manifest.visualKit === 'frostveil' || manifest.biome === 'frostveil';
 
   const lootMarkers = new LootWorldMarkers();
   scene.add(lootMarkers.group);
   const mobaMarkers = new MobaGroundMarkers(scene);
-  mobaMarkers.setGroundHeightSampler((x, z) => sampleGroundHeight(mapWorld.visualManifest, x, z));
+  const groundHeight = (x: number, z: number) => sampleGroundHeight(mapWorld.visualManifest, x, z);
+  mobaMarkers.setGroundHeightSampler(groundHeight);
 
   const vfx = new HitFeedbackSystem();
   scene.add(vfx.group);
@@ -377,7 +382,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let cachedPiles: FloorPileInfo[] = [];
   let cachedRaidStatus: RaidStatusInfo | null = null;
   let cachedNetStatus: NetRaidStatus | null = null;
-  let cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
+  const emptyCooldowns: ReturnType<typeof sim.getCooldowns> = { q: 0, w: 0, e: 0, r: 0, tonic: 0 };
+  let cachedCooldowns = emptyCooldowns;
   let onlineLobbyState: OnlineLobbyState | null = null;
   let onlineOutcomeConfirmed = false;
   let pendingOnlineDeathResult: Record<string, unknown> | null = null;
@@ -679,8 +685,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     cachedCooldowns = sim.getCooldowns(heroId);
     cachedInventory = sim.getHeroInventory(heroId);
     refreshPlayerMeta();
-    vfx.syncProjectiles(sim.getProjectiles());
-    vfx.syncHazards(sim.getHazards());
+    vfx.syncProjectiles(sim.getProjectiles(), heroTeam);
+    vfx.syncHazards(sim.getHazards(), groundHeight, heroTeam);
     vfx.syncCombatShapes(cachedShapes, cachedActors);
     gadgetsView.sync(phase === 'playing' ? (sim.getGadgets?.() ?? []) : [], elapsed);
   };
@@ -772,7 +778,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     }
     cachedSeams = sim.getSeams();
     cachedInventory = sim.getHeroInventory(heroId);
-    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 };
+    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : emptyCooldowns;
     cachedShapes = sim.getDebugShapes();
     floatText.clear();
     botNameplates.clear();
@@ -1022,7 +1028,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     pendingOnlineDeathResult = null;
     lastCapturedSimTick = -1;
     cachedNetStatus = null;
-    cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
+    cachedCooldowns = emptyCooldowns;
     if (mapWorld.activeMapId !== mapWorld.defaultMapId) {
       mapWorld.switchToCachedMap(mapWorld.defaultMapId, { reloadSimLevel: true });
     }
@@ -1085,10 +1091,15 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     actors: cachedActors,
     heroTeam,
     heroClass: currentClass,
+    isVisible: (actor) => isStructureActor(actor)
+      ? sim.lineClear(hero.x, hero.y + 1, hero.z, actor.x, actor.y + 1, actor.z, 0.05)
+      : actorVisMap.get(actor.id) !== false &&
+        (mapWorld.losOcclusion?.sampleVisibility(actor.x, actor.z) ?? 1) > 0.08,
     lineClear: (x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r),
   });
 
   const input = new UnifiedInput(renderer.domElement, {
+    groundHeight,
     onInteract: handleInteract,
     onInteractRelease: handleInteractRelease,
     onSpectateCycle: cycleSpectator,
@@ -1419,7 +1430,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     className: () => CLASS_META[currentClass].title,
     touch: input.isTouchMode,
     inventory: () => cachedInventory,
-    utilityCooldown: () => (cachedCooldowns as { utility?: number }).utility ?? 0,
+    utilityCooldown: () => cachedCooldowns.utility ?? 0,
   });
 
   const closeInRaidDrawers = (): boolean => {
@@ -1560,9 +1571,21 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   const executeChannels = new ExecuteChannels(downedTuning.executeChannelTicks, REVIVE_STALE_MARGIN_TICKS);
   scene.add(reviveRings.group);
 
-  const processEvents = (events: SimEvent[], actors: ActorSnapshot[]) => {
+  const isBaseHero = (a: ActorSnapshot | undefined) =>
+    !!a && a.team >= 1 && !!heroClassOf(a.kind) && actorView.getHeroModelPack() === 'base';
+
+  const processEvents = (events: SimEvent[], actors: ActorSnapshot[], previous: ActorSnapshot[]) => {
     const byId = new Map<number, ActorSnapshot>();
-    for (const a of actors) byId.set(a.id, a);
+    for (const a of actors) {
+      byId.set(a.id, a);
+      // Play the swing or shot at release, never on a cancelled wind-up.
+      if (!a.active || a.moveFrame !== a.moveActiveStart || a.moveId < 0 || !a.basicRecovery) continue;
+      const prev = previous.find(p => p.id === a.id);
+      if (!prev?.basicWindupLeft || prev.moveId !== a.moveId) continue;
+      const cue = pickMoveStartCue(a.kind, a.team, a.moveName, isBaseHero(a));
+      if (cue) audio.playWorld(cue.cue, a.x, a.z, { ...cue, local: a.id === heroId });
+    }
+    let kicked = false;
 
     for (const ev of events) {
       if (feelTrace.on) setTraceCause(ev);
@@ -1575,19 +1598,16 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         case EV.MOVE_START: {
           const moveName = sim.getMoveName(ev.move);
           const mLow = moveName.toLowerCase();
-          const isHeroActor =
-            Boolean(actor) &&
-            actor!.team >= 1 &&
-            (actor!.kind === 'player' || actor!.kind === 'z_archer' || actor!.kind === 'wizard');
-          const isBaseHeroActor = isHeroActor && actorView.getHeroModelPack() === 'base';
-
-          if (isHeroActor && actor) {
-            vfx.triggerClassSkillVfx(actor, moveName);
+          if (ev.actor === heroId && moveName === DRINK_MOVE) {
+            // An earlier auto-attack must not cancel the drink on the next frame.
+            // Leave plain movement alone; a new attack order can still interrupt it.
+            const orders = input.getMobaController();
+            if (orders.getOrderKind() === 'attack_target' || orders.getOrderKind() === 'attack_move') orders.stop();
           }
 
           // Per-class / per-move cue selection lives in feedback/combatSfx.ts (unit tested).
-          const startCue = pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHeroActor);
-          if (startCue) {
+          const startCue = pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHero(actor));
+          if (startCue && !actor?.basicWindupLeft) {
             audio.playWorld(startCue.cue, ex, ez, { ...startCue, local: !actor || actor.id === heroId });
           }
           if (mLow.includes('roar')) {
@@ -1602,7 +1622,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           const tx = target ? target.x : ev.x;
           const tz = target ? target.z : ev.z;
           const dmg = Math.round(ev.damage || ev.value);
-          const heavy = dmg >= 70 || ev.reaction >= 2;
+          const heavy = dmg >= 140 || ev.reaction >= 2;
           const isPlayerHit = target?.id === heroId;
           const moveName = sim.getMoveName(ev.move);
 
@@ -1611,24 +1631,26 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
           if (target) {
             actorView.triggerHitFlash(target.id, heavy ? 3 : 2, heavy ? -0.45 : -0.3);
-            actorView.triggerHitstop(target.id, heavy ? 'heavy' : 'light');
+            if (!heroClassOf(target.kind)) actorView.triggerHitstop(target.id, heavy ? 'heavy' : 'light');
           }
           if (attacker) {
             if (attacker.id === heroId && !isPlayerHit) {
               damageDealt += dmg;
             }
-            actorView.triggerHitstop(attacker.id, heavy ? 'heavy' : 'light');
-            if (attacker.id === heroId || isPlayerHit) {
-              vfx.triggerCameraKick(hitDx, hitDz, heavy ? 0.34 : 0.16);
+            // Delayed impacts cannot freeze an unrelated cast or stack
+            // camera impulses for every victim of the same area effect.
+            if (!kicked && (isPlayerHit || (attacker.id === heroId && heavy))) {
+              kicked = true;
+              vfx.triggerCameraKick(hitDx, hitDz, heavy ? 0.1 : 0.03);
             }
           }
 
-          // Standardized Hades impact burst: 2-frame diamond flash star + contact ring + directional spark needles
-          vfx.spawnImpactBurst(tx, 1.15, tz, hitDx, hitDz, heavy ? 'heavy' : 'light');
+          const ground = target?.y ?? groundHeight(tx, tz);
+          vfx.spawnImpactBurst(tx, ground + 1.15, tz, hitDx, hitDz, heavy ? 'heavy' : 'light');
           floatText.spawn(
             heavy && !isPlayerHit ? `${dmg}!` : `${dmg}`,
             tx,
-            1.75,
+            ground + 1.75,
             tz,
             isPlayerHit ? 'stagger' : heavy ? 'crit' : 'normal',
             hitDx,
@@ -1644,8 +1666,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           if (target) {
             const bdx = actor ? target.x - actor.x : 0;
             const bdz = actor ? target.z - actor.z : 1;
-            vfx.spawnImpactBurst(target.x, 1.15, target.z, bdx, bdz, 'blocked');
-            floatText.spawn('BLOCKED', target.x, 1.8, target.z, 'blocked', bdx, bdz);
+            vfx.spawnImpactBurst(target.x, target.y + 1.15, target.z, bdx, bdz, 'blocked');
+            floatText.spawn('BLOCKED', target.x, target.y + 1.8, target.z, 'blocked', bdx, bdz);
             audio.playWorld('block_clang', target.x, target.z, { volume: 0.9 });
           }
           break;
@@ -1658,8 +1680,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
             const gdz = actor ? target.z - actor.z : 1;
             actorView.triggerHitFlash(target.id, 3, -0.52);
             actorView.triggerHitstop(target.id, 'break');
-            vfx.spawnImpactBurst(target.x, 1.2, target.z, gdx, gdz, 'break');
-            floatText.spawn('GUARD BREAK!', target.x, 1.95, target.z, 'guard_break', gdx, gdz);
+            vfx.spawnImpactBurst(target.x, target.y + 1.2, target.z, gdx, gdz, 'break');
+            floatText.spawn('GUARD BREAK!', target.x, target.y + 1.95, target.z, 'guard_break', gdx, gdz);
             audio.playWorld('guard_break', target.x, target.z, { volume: 1.0, priority: true });
           }
           break;
@@ -1667,6 +1689,13 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
         case EV.KO: {
           const victim = actor;
+          if (victim && isStructureActor(victim)) {
+            if (ev.detail !== -999) {
+              floatText.spawn('DESTROYED', victim.x, victim.y + 2, victim.z, 'stagger');
+              vfx.spawnShockwaveRing(victim.x, victim.z, victim.hurtRadius ?? 2, '#eb9550');
+            }
+            break;
+          }
           // Only the hero's own KOs count (EV_KO's other is the killer, or a downed player's downer): a teammate's or
           // a bot's kill is not the hero's.
           const heroKill = ev.other === heroId;
@@ -1695,13 +1724,14 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
                   ? 'RAIDER SLAIN!'
                   : 'SLAIN',
               victim.x,
-              1.9,
+              victim.y + 1.9,
               victim.z,
               'stagger'
             );
             audio.playWorld('enemy_ko', victim.x, victim.z, { volume: 0.95 });
             if (victim.kind === 'bellwarden') {
-              showBanner('BELLWARDEN SLAIN · CLAIM THE VAULT & EXTRACT!', 3.2);
+              const name = hasIceElves(mapWorld.visualManifest) ? 'FROSTVEIL KEEPER' : 'BELLWARDEN';
+              showBanner(`${name} SLAIN · CLAIM THE VAULT & EXTRACT!`, 3.2);
             } else if (isRivalRaider) {
               const rivalEntry = cachedPlayers.find((p) => p.actorId === victim.id);
               showBanner(`${rivalEntry?.name ?? 'RIVAL RAIDER'} ELIMINATED · LOOT THEIR BODY!`, 2.4);
@@ -1711,18 +1741,22 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.HEAL: {
-          if (actor) {
+          if (actor && actorVisMap.get(actor.id) !== false) {
             // SPEC-0002: a drink's commit floats the dose it committed (the bar's ghost shows it coming in) and gets
             // the glow chime, green motes from the feet and, on touch, a light rumble; an instant heal floats its gain.
             const heal = healPresentation(ev);
-            floatText.spawn(`+${heal.amount}`, actor.x, 1.8, actor.z, 'heal');
+            // A full-health instant heal can also report zero gain and a nonzero nominal dose.
+            if (heal.amount <= 0 || (heal.regen && sim.getMoveName(ev.move) !== DRINK_MOVE)) break;
+            floatText.spawn(`+${heal.amount}`, actor.x, actor.y + 1.8, actor.z, 'heal');
             if (heal.regen) {
               audio.playWorld('potion_glow', actor.x, actor.z, { volume: 0.85 });
-              vfx.spawnGearSwapBurst(actor.x, 0.25, actor.z, REGEN_GREEN);
+              vfx.spawnGearSwapBurst(actor.x, actor.y + 0.25, actor.z, REGEN_GREEN);
               if (actor.id === heroId) {
                 drinkWatch.noteCommit();
                 drinkRumble(input.isTouchMode);
               }
+            } else {
+              vfx.spawnShockwaveRing(actor.x, actor.z, 1.05, '#68f7bd');
             }
           }
           break;
@@ -1730,7 +1764,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
         case EV.REGEN_TICK: {
           // SPEC-0002: once a second of regen, a faint green ring at the drinker's feet; the hero hears a quiet shimmer.
-          if (actor) {
+          if (actor && actorVisMap.get(actor.id) !== false) {
             vfx.spawnShockwaveRing(actor.x, actor.z, 0.95, REGEN_GREEN, 0.6, 0.35);
             if (actor.id === heroId) audio.play('regen_shimmer', { volume: 0.55 });
           }
@@ -1738,7 +1772,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.HAZARD_BURST: {
-          vfx.spawnShockwaveRing(ev.x, ev.z, 3.2, '#ff8a4c');
+          const y = groundHeight(ev.x, ev.z);
+          vfx.spawnHazardBurst(ev, sim.getMoveName(ev.move), y, actor?.team === heroTeam);
           audio.playWorld('spell_nova', ev.x, ev.z, { volume: 0.95 });
           break;
         }
@@ -1827,7 +1862,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         case EV.REVIVED: {
           actorView.markGetUp(ev.actor, ev.tick);
           if (actor) {
-            floatText.spawn('REVIVED!', actor.x, 1.9, actor.z, 'heal');
+            floatText.spawn('REVIVED!', actor.x, actor.y + 1.9, actor.z, 'heal');
             audio.playWorld('potion_drink', actor.x, actor.z, { volume: 0.9 });
             if (actor.id === heroId) {
               showBanner('BACK IN THE FIGHT!', 2.0);
@@ -1957,6 +1992,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     const scripted: FrameInput | undefined =
       scriptedInput || scriptedPress
         ? {
+            ...scriptedInput,
             moveX: scriptedInput?.moveX ?? 0,
             moveZ: scriptedInput?.moveZ ?? 0,
             aimYaw: scriptedInput?.aimYaw ?? input.getAimYaw(),
@@ -1998,10 +2034,13 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     } else {
       sim.setInputAndStep(heroId, frameInput);
     }
+    const previous = cachedActors;
     cachedActors = sim.getActors();
     const events = sim.getEvents();
     if (feelTrace.on) setTraceTick(sim.getTick());
-    processEvents(events, cachedActors);
+    processEvents(events, cachedActors, previous);
+    // Release frames can fall between render snapshots when several sim ticks run together.
+    vfx.syncClassReleases(cachedActors, heroTeam);
 
     invRefreshCounter++;
     if (invRefreshCounter >= 6 || events.length > 0) {
@@ -2310,7 +2349,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       elapsed,
       cachedSeams,
       chestVisuals,
-      camActor ? { x: camActor.x, z: camActor.z } : activeManifest.playerStart
+      camActor ? { x: camActor.x, z: camActor.z } : activeManifest.playerStart,
+      camera
     );
     if (phase === 'playing') {
       for (const seam of cachedSeams) {
@@ -2372,7 +2412,10 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
     // Sync interpolated actors & debug overlay
     actorView.setSimTick(sim.getTick());
-    actorView.sync(renderActors, dt, elapsed, cachedInventory, camera, playerWeapons);
+    const iceElves = hasIceElves(activeManifest);
+    actorView.setFrostveil(iceElves);
+    const characters = mapWorld.syncStructures(renderActors, actorVisMap);
+    actorView.sync(characters, dt, elapsed, cachedInventory, camera, playerWeapons);
     reviveRings.update(sim.getTick());
     if (heroId >= 0) {
       const srvCls = playerClassToServer(currentClass);
@@ -2510,6 +2553,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         : 0;
 
     const boss = cachedActors.find((a) => a.kind === 'bellwarden');
+    const roomName = camActor ? mapWorld.getRoomName(camActor.x, camActor.z) : 'Entry Vestibule';
+    const keeperCourt = iceElves && camActor && boss && Math.hypot(camActor.x - boss.x, camActor.z - boss.z) < 14;
     hud.render({
       phase,
       paused,
@@ -2522,7 +2567,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       hero,
       localActorId: heroId,
       heroTeam,
-      roomName: camActor ? mapWorld.getRoomName(camActor.x, camActor.z) : 'Entry Vestibule',
+      roomName,
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
@@ -2548,6 +2593,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       bannerText,
       seams: cachedSeams,
       bossAlive: Boolean(boss && !boss.ko),
+      bossTitle: keeperCourt ? `FROSTVEIL KEEPER · ${roomName.toUpperCase()}` : undefined,
       bossHp: boss?.hp ?? 0,
       bossMaxHp: boss?.maxHp ?? 6000,
       settlement: lastSettlement,
@@ -2617,6 +2663,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     },
     stepTicks: (count, partialInput) => {
       const fi: FrameInput = {
+        ...partialInput,
         moveX: partialInput?.moveX ?? 0,
         moveZ: partialInput?.moveZ ?? 0,
         aimYaw: partialInput?.aimYaw ?? input.getAimYaw(),
@@ -2624,7 +2671,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       };
       input.setAimYaw(fi.aimYaw);
       for (let i = 0; i < count; i++) {
-        stepOneTick(i === 0 ? fi : { ...fi, cmdMask: 0 });
+        const sustained = fi.targetId != null && fi.targetId >= 0 ? fi.cmdMask & (1 << CMD.LIGHT) : 0;
+        stepOneTick(i === 0 ? fi : { ...fi, cmdMask: sustained });
       }
       renderFrame(FIXED_DT);
     },
@@ -2728,6 +2776,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     getTelemetry: () => {
       const hero = cachedActors.find((a) => a.id === heroId) ?? null;
       let heroScreenPos: { x: number; y: number } | null = null;
+      let groundCastScreenPos: { x: number; y: number } | null = null;
       let weaponTipPos: { x: number; y: number; z: number } | null = null;
       if (hero) {
         projVec.set(hero.x, hero.y + 1.0, hero.z).project(camera);
@@ -2737,6 +2786,14 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         };
         const tip = actorView.getWeaponTipPos(heroId);
         if (tip) weaponTipPos = { x: tip.x, y: tip.y, z: tip.z };
+        const cast = sim.getHazards().find(h => h.active && h.owner === heroId);
+        if (cast) {
+          projVec.set(cast.x, sampleGroundHeight(mapWorld.visualManifest, cast.x, cast.z), cast.z).project(camera);
+          groundCastScreenPos = {
+            x: (projVec.x + 1) * window.innerWidth / 2,
+            y: (1 - projVec.y) * window.innerHeight / 2,
+          };
+        }
       }
       const isProdOnline = onlineMode && !import.meta.env.DEV && !feelTrace.on; // the feel harness sees all
       const telemetryActors = isProdOnline
@@ -2766,6 +2823,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         roomName: hero ? mapWorld.getRoomName(hero.x, hero.z) : 'Entry Vestibule',
         hero,
         heroScreenPos,
+        groundCastScreenPos,
         weaponTipPos,
         activeShapes: cachedShapes,
         actors: telemetryActors,

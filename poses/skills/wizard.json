@@ -93,7 +93,7 @@
     },
     {
       "id": "starfall_cataclysm",
-      "name": "Starfall Cataclysm",
+      "name": "Starfall",
       "tree": "wz_starcaller",
       "type": "active",
       "role": "damage",
@@ -274,7 +274,7 @@
     },
     {
       "id": "sanctuary_nova",
-      "name": "Sanctuary Nova",
+      "name": "Haven Nova",
       "tree": "wz_void_warden",
       "type": "active",
       "role": "cc",
@@ -288,7 +288,7 @@
     },
     {
       "id": "astral_step",
-      "name": "Astral Step",
+      "name": "Echo Step",
       "tree": "wz_void_warden",
       "type": "active",
       "role": "cc",

@@ -503,7 +503,8 @@ bool parse_script(std::string_view text, Script &out, std::string &err) {
 		for (auto it = e.begin(); it != e.end(); ++it) {
 			const std::string &k = it.key();
 			if (k != "tick" && k != "actor" && k != "move" && k != "yaw" && k != "pitch" && k != "aim_yaw" &&
-					k != "commands" && k != "force_reaction" && k != "locks" && k != "belt" && k != "notes") {
+					k != "target" && k != "point" && k != "commands" && k != "force_reaction" &&
+					k != "locks" && k != "belt" && k != "notes") {
 				err = where + ": unknown key \"" + k + "\"";
 				return false;
 			}
@@ -529,6 +530,25 @@ bool parse_script(std::string_view text, Script &out, std::string &err) {
 			se.has_move = true;
 			se.move_x = static_cast<Real>((*m)[0].get<double>());
 			se.move_z = static_cast<Real>((*m)[1].get<double>());
+		}
+		if (auto target = e.find("target"); target != e.end()) {
+			if (!target->is_number_integer() || *target < -1 || *target >= kMaxActors) {
+				err = where + ": target must be -1 or an actor id";
+				return false;
+			}
+			se.has_order = true;
+			se.target = target->get<int>();
+		}
+		if (auto p = e.find("point"); p != e.end()) {
+			if (!se.has_order || !p->is_array() || p->size() != 2 || !(*p)[0].is_number() ||
+					!(*p)[1].is_number() || std::abs((*p)[0].get<double>()) > 32768 ||
+					std::abs((*p)[1].get<double>()) > 32768) {
+				err = where + ": point requires target and bounded [x, z]";
+				return false;
+			}
+			se.has_point = true;
+			se.point_x = (*p)[0].get<Real>();
+			se.point_z = (*p)[1].get<Real>();
 		}
 		if (!entry_number(e, "yaw", where, se.has_yaw, se.yaw, err) ||
 				!entry_number(e, "pitch", where, se.has_pitch, se.pitch, err) || // #593: positive up
@@ -634,6 +654,7 @@ int apply_script_tick(World &world, const Script &script, uint64_t tick) {
 		bool has_yaw = false;
 		bool has_pitch = false; // #593
 		bool has_aim_yaw = false; // #1067
+		const ScriptEntry *order = nullptr;
 		Real move_x = 0;
 		Real move_z = 0;
 		Real yaw = 0;
@@ -669,6 +690,7 @@ int apply_script_tick(World &world, const Script &script, uint64_t tick) {
 		m.has_yaw = m.has_yaw || e.has_yaw;
 		m.has_pitch = m.has_pitch || e.has_pitch;
 		m.has_aim_yaw = m.has_aim_yaw || e.has_aim_yaw;
+		if (e.has_order) m.order = &e;
 		m.commands |= e.commands;
 		if (!e.forced_reaction_name.empty()) {
 			m.forced = e.forced_reaction_name;
@@ -692,6 +714,10 @@ int apply_script_tick(World &world, const Script &script, uint64_t tick) {
 			// Keep whichever part no entry mentions; the aim yaw is the camera yaw unless one gives it (#1067).
 			world.set_move_input(a, tick, m.has_move ? m.move_x : s.in_move_x, m.has_move ? m.move_z : s.in_move_z,
 					m.has_yaw ? m.yaw : s.in_yaw, m.has_pitch ? m.pitch : s.in_pitch, m.aim_yaw, m.has_aim_yaw);
+		}
+		if (m.order) {
+			const auto &e = *m.order;
+			world.set_order_input(a, tick, e.target, e.has_point, e.point_x, e.point_z);
 		}
 		for (int c = 0; c < CMD_COUNT; ++c) {
 			if (m.commands & (1u << c)) {

@@ -43,6 +43,9 @@ export interface RigPushOptions {
   alpha?: number;
   /** Optional scale override for squash/stretch or KO settle */
   isDummy?: boolean;
+  /** A socketed costume supplies both the face and the eyes. */
+  customHead?: boolean;
+  fitArms?: boolean;
 }
 
 const DEFAULT_PALETTE: ActorPalette = {
@@ -531,6 +534,7 @@ export class RigInstancedPool {
   private readonly offArm = new THREE.Matrix4()
     .makeTranslation(0, -0.26, 0)
     .multiply(new THREE.Matrix4().makeScale(0.95, 0.86, 0.95));
+  private readonly fittedArm = new THREE.Matrix4();
   private readonly offCape = new THREE.Matrix4().makeTranslation(0, -0.43, -0.02);
   private readonly offHead = new THREE.Matrix4().makeTranslation(0, 0.04, 0);
   private readonly offPauldron = new THREE.Matrix4().makeTranslation(0, 0.02, 0);
@@ -635,6 +639,12 @@ export class RigInstancedPool {
     batch.count = idx + 1;
   }
 
+  private armOffset(socket: THREE.Object3D, fit = false): THREE.Matrix4 {
+    if (!fit) return this.offArm;
+    const length = -socket.position.y;
+    return this.fittedArm.makeScale(0.95, (length + 0.06) / 0.7, 0.95).setPosition(0, -length / 2, 0);
+  }
+
   public pushActor(rig: ActorRig, palette: ActorPalette, opts?: RigPushOptions): void {
     const alpha = opts?.alpha ?? 1.0;
     if (alpha < 0.05) return;
@@ -671,8 +681,8 @@ export class RigInstancedPool {
     // 3. Limbs (leftLeg, rightLeg, leftArm, rightArm)
     this.pushOne(this.limbBatch, rig.leftLeg.matrixWorld, this.offLeg, palette.cloth, er, eg, eb, ea, hitFlash);
     this.pushOne(this.limbBatch, rig.rightLeg.matrixWorld, this.offLeg, palette.cloth, er, eg, eb, ea, hitFlash);
-    this.pushOne(this.limbBatch, rig.leftArm.matrixWorld, this.offArm, palette.armor, er, eg, eb, ea, hitFlash);
-    this.pushOne(this.limbBatch, rig.rightArm.matrixWorld, this.offArm, palette.armor, er, eg, eb, ea, hitFlash);
+    this.pushOne(this.limbBatch, rig.leftArm.matrixWorld, this.armOffset(rig.offhandSocket, opts?.fitArms), palette.armor, er, eg, eb, ea, hitFlash);
+    this.pushOne(this.limbBatch, rig.rightArm.matrixWorld, this.armOffset(rig.weaponSocket, opts?.fitArms), palette.armor, er, eg, eb, ea, hitFlash);
 
     // 4. Cape (if enabled)
     if (palette.hasCape && !opts?.isDummy) {
@@ -680,7 +690,9 @@ export class RigInstancedPool {
     }
 
     // 5. Head
-    this.pushOne(this.headBatch, rig.headSocket.matrixWorld, this.offHead, palette.head, er, eg, eb, ea, hitFlash);
+    if (!opts?.customHead) {
+      this.pushOne(this.headBatch, rig.headSocket.matrixWorld, this.offHead, palette.head, er, eg, eb, ea, hitFlash);
+    }
 
     // 6. Pauldrons (if enabled)
     if (palette.hasPauldrons && !opts?.isDummy) {
@@ -689,7 +701,7 @@ export class RigInstancedPool {
     }
 
     // 7. Eyes (skip for training dummy)
-    if (!opts?.isDummy) {
+    if (!opts?.isDummy && !opts?.customHead) {
       const eyeCol = hitFlash > 0.5 ? '#ffffff' : palette.eye;
       this.pushOne(this.eyeBatch, rig.eyePivot.matrixWorld, this.offEyeL, eyeCol, 0, 0, 0, 0, 0);
       this.pushOne(this.eyeBatch, rig.eyePivot.matrixWorld, this.offEyeR, eyeCol, 0, 0, 0, 0, 0);

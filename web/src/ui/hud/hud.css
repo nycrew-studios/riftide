@@ -147,6 +147,9 @@
 /* ---------- Centre-edge messages: boss bar (top), banner, prompt, spectator. The downed bar is in the action bar (actions.css). ---------- */
 .boss-bar { position: fixed; top: var(--hud-gut-y); left: 50%; transform: translateX(-50%); width: min(380px, 42vw); box-sizing: border-box; display: grid; gap: 5px; padding: 6px 14px; --rc-c1: 0px; --rc-c3: 0px; }
 .boss-header { display: flex; justify-content: space-between; gap: 10px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .08em; color: var(--rc-coral-hi); }
+.frostveil-keeper { --rc-line: var(--rc-teal-hi); }
+.frostveil-keeper .boss-header { font-size: var(--rc-fs-label); color: var(--rc-teal-hi); }
+.frostveil-keeper .boss-hp { white-space: nowrap; }
 .raid-banner { position: fixed; top: calc(var(--hud-gut-y) + 52px); left: 50%; transform: translateX(-50%); padding: 6px 18px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--rc-brass-hi); white-space: nowrap; opacity: 0; transition: opacity 200ms ease; }
 .raid-banner.show { opacity: 1; }
 .interact-prompt { position: fixed; bottom: calc(var(--hud-kit-top) + 12px + var(--hud-act-h, 0px)); left: 50%; transform: translateX(-50%); padding: 8px 20px; border: 0; font: 800 var(--rc-fs-s)/1.1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-teal-hi); cursor: pointer; pointer-events: auto; }
@@ -157,6 +160,7 @@
 .touch-mode .interact-prompt { font-size: var(--rc-fs-label); padding: 6px 12px; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px + var(--hud-act-h, 0px)); }
 .touch-mode .spectator-panel { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 76px); }
 .touch-mode .raid-banner { top: auto; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 120px); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+.touch-mode[data-map="frostveil"] .raid-banner { top: calc(var(--hud-gut-y) + 62px); bottom: auto; }
 
 /* ---------- Action bar mount (SPEC-0017: `actionBar.ts` fills it, `actions.css` sizes the bars) ---------- */
 .hud-actions { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); width: var(--hud-act-w); z-index: 4; pointer-events: none; }

@@ -3,7 +3,7 @@
   "move": "staff_1",
   "kind": "attack",
   "scales_with": "arcane",
-  "notes": "Astral Cataclysm Hit 1 \u00e2\u20ac\u201d Arcane Needle: the 9CG pack's AS_Combo_Attack_01 step 1 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Mage basic attack 1: one straight, non-piercing projectile per release.",
   "fps": 60,
   "phases": {
     "startup": 4,
@@ -26,72 +26,18 @@
   "projectiles": [
     {
       "frame": 5,
-      "speed_mps": 38,
-      "radius": 0.55,
-      "lifetime_frames": 32,
-      "damage": 28,
+      "speed_mps": 36,
+      "radius": 0.42,
+      "lifetime_frames": 23,
+      "damage": 68,
       "reaction": "flinch",
       "hitstop": 2,
       "from_height_m": 1.3,
-      "from_forward_m": 0.6
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        3,
-        3
-      ],
-      "forward": 0.02574,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        4,
-        4
-      ],
-      "forward": 0.07494,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        5,
-        5
-      ],
-      "forward": 0.2305,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        6,
-        6
-      ],
-      "forward": 0.16559,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        7,
-        7
-      ],
-      "forward": 0.12188,
-      "right": 0.0,
-      "ease": "linear"
-    },
-    {
-      "frames": [
-        8,
-        8
-      ],
-      "forward": 0.04372,
-      "right": 0.0,
-      "ease": "linear"
-    }
-  ],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [
@@ -117,7 +63,9 @@
         "wz_meteor",
         "ember_bolt",
         "flame_pillar",
-        "searing_channel"
+        "searing_channel",
+        "staff_heavy",
+        "zzz_wz_step"
       ]
     },
     {

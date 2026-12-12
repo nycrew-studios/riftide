@@ -88,11 +88,25 @@ constexpr uint32_t bit(int command) { return 1u << command; }
 // A player's input for the tick it is stamped with.
 using Script = std::function<LocalInput(uint64_t tick)>;
 
+// A click persists through wind-up. A single command bit without an order
+// cannot start a basic, and clearing the order on the next tick cancels it.
+inline Script attack_once(int target, uint64_t at) {
+	return [target, at](uint64_t tick) {
+		LocalInput in;
+		in.order = {true, tick >= at && tick < at + 30 ? target : -1};
+		in.commands = tick == at ? bit(combat::CMD_LIGHT) : 0;
+		return in;
+	};
+}
+
+// Alternate attack and reposition orders. Give each duel both movement and
+// contact for the entire 30-second sync window, without ending the raid early.
 inline LocalInput walk_and_swing_ana(uint64_t tick) {
 	LocalInput in;
 	in.move_x = (tick / 90) % 2 == 0 ? combat::Real(0.6) : combat::Real(-0.6);
 	in.yaw = combat::Real(1.5);
-	in.commands = tick % 40 == 0 ? bit(combat::CMD_LIGHT) : 0;
+	in.commands = tick % 180 == 40 ? bit(combat::CMD_LIGHT) : 0;
+	in.order = {true, tick % 180 >= 40 && tick % 180 < 85 ? 1 : -1};
 	return in;
 }
 
@@ -100,7 +114,8 @@ inline LocalInput walk_and_swing_bo(uint64_t tick) {
 	LocalInput in;
 	in.move_z = (tick / 60) % 2 == 0 ? combat::Real(0.5) : combat::Real(-0.5);
 	in.yaw = combat::Real(-1.5);
-	in.commands = tick % 50 == 0 ? bit(combat::CMD_LIGHT) : 0;
+	in.commands = tick % 180 == 50 ? bit(combat::CMD_LIGHT) : 0;
+	in.order = {true, tick % 180 >= 50 && tick % 180 < 95 ? 0 : -1};
 	in.commands |= tick % 170 == 0 ? bit(combat::CMD_DODGE_BACK) : 0;
 	return in;
 }

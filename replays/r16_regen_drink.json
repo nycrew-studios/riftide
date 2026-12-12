@@ -1,5 +1,5 @@
 {
-  "notes": "SPEC-0002 AC-7, the regen in the replay corpus (wasm/verify_determinism.mjs runs it native vs WASM; combat_core/tests/replay_test.cpp checks the checksum): squad 2's player lands five lights on squad 1's (228 damage), which drinks a tonic at tick 240 (commit on 269: 300 over 300 ticks, a regen_tick a second) and walks while it heals, then drinks again at 400: the second commit on 429 replaces the 140 left (regen_end replaced) with a fresh 300, which ends on 729 (regen_end done).",
+  "notes": "SPEC-0002 AC-7, the regen in the replay corpus (wasm/verify_determinism.mjs runs it native vs WASM; combat_core/tests/replay_test.cpp checks the checksum): squad 2's player lands five lights on squad 1's (446 damage), which drinks a tonic at tick 240 (commit on 269: 300 over 300 ticks, a regen_tick a second) and walks while it heals, then drinks again at 400: the second commit on 429 replaces the 140 left (regen_end replaced) with a fresh 300, which ends on 729 (regen_end done).",
   "spawn": [
     {
       "kind": "player",
@@ -109,5 +109,5 @@
       ]
     }
   ],
-  "expect_checksum": "a3b96107adf73bc0"
+  "expect_checksum": "c7bc48180135e661"
 }

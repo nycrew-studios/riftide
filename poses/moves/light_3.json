@@ -3,7 +3,7 @@
   "move": "light_3",
   "kind": "attack",
   "scales_with": "melee",
-  "notes": "Light 3 (#2062 clean slate), clip sword_regular_c, the chain's last cut (loops into light_1): 22 startup / 4 active (f23-26) / 13 recovery. Root step 1.33 m forward; held It turns to the aim yaw on its first frame (facing aim, Pablo 2026-11-30): the camera's, or with Settings > Camera > Attack direction on Character the held WASD direction, else the facing. Dodge and roll from f1, block from f27, light_1 and the three skills from f33, walk out from f33.",
+  "notes": "Swordmaster basic cut 3: aim on entry, no forward step.",
   "fps": 60,
   "phases": {
     "startup": 9,
@@ -43,26 +43,7 @@
       "group": 0
     }
   ],
-  "root_motion": [
-    {
-      "frames": [
-        1,
-        9
-      ],
-      "forward": 0.53,
-      "right": 0.0,
-      "ease": "out"
-    },
-    {
-      "frames": [
-        10,
-        14
-      ],
-      "forward": 0.15,
-      "right": 0.0,
-      "ease": "linear"
-    }
-  ],
+  "root_motion": [],
   "cancel": [
     {
       "frames": [
@@ -100,7 +81,9 @@
       "into": [
         "gap_closer",
         "guard_break",
-        "spinning_attack"
+        "spinning_attack",
+        "heavy",
+        "zzz_sw_judgement"
       ]
     }
   ],

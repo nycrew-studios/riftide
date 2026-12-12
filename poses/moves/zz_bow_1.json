@@ -3,7 +3,7 @@
   "move": "zz_bow_1",
   "kind": "attack",
   "scales_with": "arrow",
-  "notes": "Emerald Volley Hit 1 \u00e2\u20ac\u201d Begin Draw: the 9CG pack's AS_Combo_Attack_01 step 1 fitted onto the move's own timing (tools/pilot/pack_moves.py, Hiran 2026-11-21: the class keeps its timings): 1 shot; the hits are the take's strikes on the move's frames.",
+  "notes": "Ranger basic attack 1: one straight, non-piercing projectile per release.",
   "fps": 60,
   "phases": {
     "startup": 6,
@@ -26,15 +26,16 @@
   "projectiles": [
     {
       "frame": 7,
-      "speed_mps": 42,
-      "radius": 0.45,
-      "lifetime_frames": 34,
-      "gravity": 1.2,
-      "damage": 30,
+      "speed_mps": 48,
+      "radius": 0.34,
+      "lifetime_frames": 18,
+      "gravity": 0.0,
+      "damage": 100,
       "reaction": "flinch",
       "hitstop": 2,
       "from_height_m": 1.36,
-      "from_forward_m": 0.68
+      "from_forward_m": 0.6,
+      "pierce_count": 0
     }
   ],
   "root_motion": [],
@@ -59,7 +60,9 @@
         "zz_bow_2",
         "zz_bow_pierce",
         "zz_bow_scatter",
-        "zz_bow_barrage"
+        "zz_bow_barrage",
+        "zz_bow_heavy",
+        "zz_bow_leap"
       ]
     }
   ],

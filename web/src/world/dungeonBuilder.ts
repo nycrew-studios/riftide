@@ -5,6 +5,7 @@ import { createBrazierFire, createBrazierStandGeometry } from './brazierFire';
 import { createDungeonFloor, projectObsidianWall } from './dungeonFloor';
 import * as THREE from 'three';
 import { buildFrontierWorld } from './frontierWorld';
+import { buildFrostveil } from './frostveil/frostveilWorld';
 import type { SeamInfo } from '../sim/types';
 import type { CompiledVisualManifest } from './mapTypes';
 import { type CutawayUniforms } from './cutaway';
@@ -33,7 +34,8 @@ export interface DungeonBuildResult {
     elapsed: number,
     seams?: readonly SeamInfo[],
     chestStates?: readonly ChestVisualState[],
-    heroPos?: { x: number; z: number }
+    heroPos?: { x: number; z: number },
+    camera?: THREE.Camera
   ): void;
   getBrazierPositions(): ReadonlyArray<{ x: number; y: number; z: number; roomId: number }>;
   getDrawCallCount(): number;
@@ -47,6 +49,7 @@ export function buildDungeon(
   theme: ArtThemeConfig = getArtTheme('chiaroscuro'),
   los?: LosOcclusionController
 ): DungeonBuildResult {
+  if (manifest.visualKit === 'frostveil') return buildFrostveil(manifest, cutawayUniforms, theme, los);
   if (manifest.visualKit && manifest.visualKit !== 'hollow') {
     return buildFrontierWorld(manifest, manifest.visualKit, cutawayUniforms, theme, los);
   }

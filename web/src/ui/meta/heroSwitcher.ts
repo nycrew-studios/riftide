@@ -3,11 +3,7 @@ import { resolveEquippedSkinId } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
 import { renderHeroCrestSvg } from '../icons';
 
-const HERO_ORDER: Array<{ id: ServerClassId; label: string; weaponHint: string }> = [
-  { id: 'sword', label: 'Swordmaster', weaponHint: '2H Longsword · Vanguard' },
-  { id: 'archer', label: 'Ranger', weaponHint: 'Longbow · Quiver' },
-  { id: 'wizard', label: 'Mage', weaponHint: 'Arcane Staff · Caster' },
-];
+const HERO_ORDER: ServerClassId[] = ['sword', 'archer', 'wizard'];
 
 /**
  * 1-Click Sanctuary Hero Switcher (`1 Class = 1 Hero`).
@@ -31,7 +27,8 @@ export function buildHeroSwitcherBar(
   const row = document.createElement('div');
   row.className = 'hero-switch-row';
 
-  for (const h of HERO_ORDER) {
+  for (const id of HERO_ORDER) {
+    const h = backend.catalog.classes[id];
     const active = snap.save.classId === h.id;
     const profile = snap.save.classes?.[h.id];
     const rawXp = active ? snap.save.xp : (profile?.xp ?? 0);
@@ -47,6 +44,7 @@ export function buildHeroSwitcherBar(
     btn.type = 'button';
     btn.className = `hero-switch-btn${active ? ' active' : ''}`;
     btn.dataset.heroClass = h.id;
+    btn.title = `${h.tagline}\n${h.blurb}`;
     btn.innerHTML = `
       <span class="hsb-crest">${renderHeroCrestSvg(h.id, skinId, 28)}</span>
       <span class="hsb-meta">

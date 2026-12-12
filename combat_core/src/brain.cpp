@@ -239,7 +239,7 @@ int World::waking_player(int actor) const {
 			(s.level_spawn >= 0 && s.level_spawn < static_cast<int>(spawns.size())) ? &spawns[s.level_spawn] : nullptr;
 	for (int j = 0; j < state_.actor_count; ++j) {
 		const ActorState &o = state_.actors[j];
-		if (j == actor || !o.active || o.ko || is_down(j) || !relation(actor, j).brain_targets ||
+		if (j == actor || !o.active || o.ko || data_.kinds[o.kind].structure || is_down(j) || !relation(actor, j).brain_targets ||
 				camo_hides(actor, j, data_.kinds[s.kind].brain.sight_m)) {
 			continue; // #926: a down player wakes nobody; a hidden one passes by
 		}
@@ -427,7 +427,7 @@ int World::brain_pick_target(int actor) const {
 	Real best_d2 = sight * sight;
 	for (int j = 0; j < state_.actor_count; ++j) {
 		const ActorState &o = state_.actors[j];
-		if (j == actor || !o.active || o.ko || is_down(j) || !relation(actor, j).brain_targets) {
+		if (j == actor || !o.active || o.ko || data_.kinds[o.kind].structure || is_down(j) || !relation(actor, j).brain_targets) {
 			continue;
 		}
 		const Real dx = o.pos.x - s.pos.x;
@@ -451,7 +451,7 @@ int World::nearest_target(int actor) const {
 	Real best_d2 = 0;
 	for (int j = 0; j < state_.actor_count; ++j) {
 		const ActorState &o = state_.actors[j];
-		if (j == actor || !o.active || o.ko || is_down(j) || !relation(actor, j).brain_targets ||
+		if (j == actor || !o.active || o.ko || data_.kinds[o.kind].structure || is_down(j) || !relation(actor, j).brain_targets ||
 				camo_hides(actor, j, data_.kinds[s.kind].brain.sight_m)) {
 			continue;
 		}

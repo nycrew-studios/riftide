@@ -5,6 +5,7 @@
 #include "net/event_ledger.h"
 
 #include "raid_rig.h"
+#include "combat/basic_attack.h"
 
 #include "combat/state.h"
 #include "repo_dir.h"
@@ -294,15 +295,6 @@ void bo_in_front(Roster &r) {
 	r.players[1].spot = combat::SpawnSpot{0, -13.5, 0};
 }
 
-// Presses `command` on each tick of `at`.
-Script presses(int command, std::vector<uint64_t> at) {
-	return [command, at](uint64_t tick) {
-		LocalInput in;
-		in.commands = std::find(at.begin(), at.end(), tick) != at.end() ? bit(command) : 0;
-		return in;
-	};
-}
-
 Script still() {
 	return press_once(combat::CMD_LIGHT, 1000000);
 }
@@ -315,7 +307,8 @@ TEST(EventLedgerRaid, AnasHitOnAMonsterPlaysOnceOnHerOwnTick) {
 		r.director[0].cmd.spawn.x = 0;
 		r.director[0].cmd.spawn.z = -13.5;
 	});
-	lr.add(101, presses(combat::CMD_LIGHT, {kPress}), 0);
+	// Two players, three sleeping level spawns, then the director's grunt.
+	lr.add(101, attack_once(5, kPress), 0);
 	lr.add(202, still(), 7000);
 	lr.rig.run_until_host_at(kPress + 60);
 	lr.rig.run_until_confirmed(kPress + 60);
@@ -341,7 +334,8 @@ const combat::MoveDef &move_def(const LedgerRig &lr, const char *name) {
 
 // light_1 lands on its first active frame, counted from the tick after the press.
 uint64_t light_hit_ticks(const LedgerRig &lr) {
-	return static_cast<uint64_t>(move_def(lr, "light_1").first_active() - 1);
+	return static_cast<uint64_t>(std::max(move_def(lr, "light_1").first_active() - 1,
+			combat::basic_profile("player").windup));
 }
 
 // Bo learns of Ana's press after the blind window: her swing's start reaches him 4 to 8 ticks late. light_1's
@@ -349,7 +343,7 @@ uint64_t light_hit_ticks(const LedgerRig &lr) {
 TEST(EventLedgerRaid, AnasHitOnAStillBoPlaysOnceForEachAndHerSwingReachesBoLate) {
 	LedgerRig lr(bo_in_front);
 	const uint64_t kLightHitTicks = light_hit_ticks(lr);
-	lr.add(101, presses(combat::CMD_LIGHT, {kPress}), 0);
+	lr.add(101, attack_once(1, kPress), 0);
 	lr.add(202, still(), 7000);
 	lr.rig.run_until_host_at(kPress + 60);
 	lr.rig.run_until_confirmed(kPress + 60);
@@ -371,7 +365,7 @@ TEST(EventLedgerRaid, AnasHitOnAStillBoPlaysOnceForEachAndHerSwingReachesBoLate)
 TEST(EventLedgerRaid, BosDodgeInsideTheBlindWindowRetractsTheHitAnaSaw) {
 	LedgerRig lr(bo_in_front);
 	const uint64_t kLightHitTicks = light_hit_ticks(lr);
-	lr.add(101, presses(combat::CMD_LIGHT, {kPress}), 0);
+	lr.add(101, attack_once(1, kPress), 0);
 	// Bo's dodge is invulnerable from its frame invulnerable.first (counted from the press tick, #1726), so it is
 	// pressed to cover the hit's tick exactly: Ana cannot see it in time.
 	const uint64_t kDodgeAt = kPress + kLightHitTicks + 1 - static_cast<uint64_t>(move_def(lr, "dodge").invulnerable.first);
@@ -391,24 +385,16 @@ TEST(EventLedgerRaid, BosDodgeInsideTheBlindWindowRetractsTheHitAnaSaw) {
 }
 
 TEST(EventLedgerRaid, BosKoPlaysOnceOnlyAfterItsTickIsConfirmed) {
-	// light_1, light_2, light_3 (140 damage), then a pause past light_3's end: the next press starts light_1 again,
-	// never light_4, whose launch would put Bo out of her reach (#1056). Ana downs him about tick 974 and finishes
-	// him about 1261. No director grunt: its staggers would break her chains and carry the two apart.
+	// Keep the attack order until Bo falls. No director grunt to interrupt the duel.
 	LedgerRig lr([](Roster &r) {
 		bo_in_front(r);
 		r.director.clear();
 	});
-	// The pause after light_3 is its length plus a grace past which a press starts light_1 again.
-	constexpr uint64_t kGap = 30;
-	constexpr uint64_t kChainGrace = 20;
-	const uint64_t period = 2 * kGap + static_cast<uint64_t>(move_def(lr, "light_3").total()) + kChainGrace;
-	std::vector<uint64_t> swings;
-	for (uint64_t t = kPress; t < 1500; t += period) {
-		for (const uint64_t at : {t, t + kGap, t + 2 * kGap}) {
-			swings.push_back(at);
-		}
-	}
-	lr.add(101, presses(combat::CMD_LIGHT, swings), 0);
+	lr.add(101, [](uint64_t tick) {
+		LocalInput in;
+		in.order = {true, tick >= kPress ? 1 : -1};
+		return in;
+	}, 0);
 	lr.add(202, still(), 7000);
 	// #926: Bo goes down first and lies out of her reach; his KO is the bleed-out's (other -1) or her finish.
 	const uint64_t until = 1500 + static_cast<uint64_t>(lr.rig.host.world().raid_data().rules.down.bleed_ticks);

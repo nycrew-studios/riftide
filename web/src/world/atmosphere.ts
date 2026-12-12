@@ -59,6 +59,16 @@ export function resolveAtmosphere(
   theme: ArtThemeConfig
 ): MapAtmosphere {
   if (manifest.visualKit === 'hollow') return HOLLOW_ATMOSPHERE;
+  if (manifest.visualKit === 'frostveil') {
+    return {
+      background: '#c5dfef', fogColor: '#bed6ed', fogNear: 41, fogFar: 82,
+      hemiSky: '#c0deff', hemiGround: '#7d9fc9', hemiIntensity: 1.65, overviewHemiIntensity: 1.8,
+      sunColor: '#fff0da', sunIntensity: 2.45, sunPos: [-24, 26, -14],
+      exposure: 1.04, cameraFar: 720, torchFog: false, heroLightScale: 0.12,
+      losShroud: '#7196bd', sightInner: 23, sightRadius: 30,
+      bloomThreshold: 1.22, bloomStrength: 0.21, vignette: 0.13, tiltShift: 1.35, skyLight: 0.75,
+    };
+  }
 
   if (manifest.visualKit) {
     const { sky, ground, sun, shroud, sunIntensity, hemiIntensity, exposure } = accents[manifest.visualKit].air;

@@ -79,6 +79,7 @@ int Bot::advance() {
 
 LocalInput Bot::think() {
 	LocalInput in;
+	in.order.enabled = true;
 	const combat::World &world = session_.world();
 	const combat::State &state = world.state();
 	const int32_t me = session_.local_actor();
@@ -151,8 +152,9 @@ LocalInput Bot::think() {
 			blocking_ = true;
 		} else if (unit() < kDodgeChance) {
 			in.commands |= bit(kDodges[next() % 4]);
-		} else if (t % kLightEveryTicks == 0) {
-			in.commands |= bit(combat::CMD_LIGHT);
+		} else {
+			in.order.target = target.index;
+			if (t % kLightEveryTicks == 0) in.commands |= bit(combat::CMD_LIGHT);
 		}
 		return in;
 	}

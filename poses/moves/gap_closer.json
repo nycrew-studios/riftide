@@ -3,19 +3,19 @@
   "move": "gap_closer",
   "kind": "attack",
   "scales_with": "melee",
-  "notes": "Gap Closer (#2062 clean slate: one of the sword player's three skills), clip sword_dash: a committed forward lunge that heavy-flinches (tier T2, docs/design/skill-standard.md; a flinch until 2026-12-05, Pablo, #2212), 12 startup / 6 active (f13-18) / 17 recovery, root travel 3.10 m (2.32 m in the lunge). It turns to the aim yaw on its first frame (facing aim, Pablo 2026-11-30): the camera's, or with Settings > Camera > Attack direction on Character the held WASD direction, else the facing. Dodge and roll from f1, block from f21, light_1, the jump and the other skills from f30, walk out from f30.",
+  "notes": "Iron Rush: drive up to 5 m along the aim line. Resist staggers through contact; the sweep pushes foes back.",
   "fps": 60,
   "phases": {"startup": 12, "active": 6, "recovery": 17},
   "from_idle": true,
   "facing": "aim",
   "aim_frames": [1, 1],
-  "reaction": "heavy_flinch",
+  "reaction": "push_stagger",
   "hitboxes": [
     {
       "frames": [13, 18],
       "shape": "arc",
       "reach": [0.0, 2.3],
-      "angles": [-55, 65],
+      "angles": [-60, 60],
       "height": [0.6, 1.9],
       "margin": 0.25,
       "hit_margin": 0.65,
@@ -24,17 +24,18 @@
     }
   ],
   "root_motion": [
-    {"frames": [1, 12], "forward": 0.445, "right": 0.131, "ease": "linear"},
-    {"frames": [13, 18], "forward": 2.315, "right": -0.092, "ease": "linear"},
-    {"frames": [19, 27], "forward": 0.337, "right": 0.0, "ease": "linear"}
+    {"frames": [1, 12], "forward": 1.5, "right": 0.0, "ease": "linear"},
+    {"frames": [13, 18], "forward": 3.5, "right": 0.0, "ease": "out"}
   ],
   "cancel": [
     {"frames": [1, 35], "into": ["dodge", "roll"]},
     {"frames": [21, 35], "into": ["block"]},
-    {"frames": [30, 35], "into": ["light_1", "jump", "guard_break", "spinning_attack"]}
+    {"frames": [30, 35], "into": ["light_1", "jump", "guard_break", "zzz_sw_judgement", "heavy", "spinning_attack"]}
   ],
   "move_cancel": 30,
-  "armor": [],
+  "armor": [
+    {"frames": [1, 18], "ignores": ["push_stagger", "stagger"]}
+  ],
   "charge": null,
   "events": [
     {"frame": 10, "name": "trail_on"},

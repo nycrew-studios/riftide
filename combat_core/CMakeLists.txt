@@ -38,6 +38,7 @@ add_library(combat_core STATIC
 	src/items.cpp
 	src/level.cpp
 	src/lunge.cpp
+	src/moba.cpp
 	src/monster_drops.cpp
 	src/objectives_data.cpp
 	src/run_through.cpp

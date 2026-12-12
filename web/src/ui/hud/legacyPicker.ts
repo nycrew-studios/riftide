@@ -56,13 +56,14 @@ export class LegacyPicker {
       const card = el('button', 'class-card');
       card.type = 'button';
       card.dataset.classId = cid;
+      card.title = meta.blurb;
       card.style.setProperty('--cls-color', meta.colorHex);
       card.innerHTML = `
         <div class="class-key">${i + 1}</div>
         <div class="class-name">${meta.title}</div>
         <div class="class-sub">${meta.subtitle}</div>
-        <div class="class-weapon">${meta.weaponLabel} · RMB ${meta.heavyLabel}</div>
-        <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
+        <div class="class-weapon">${meta.weaponLabel}</div>
+        <div class="class-skills"><span>Q</span> ${meta.skills.q} · <span>W</span> ${meta.heavyLabel} · <span>E</span> ${meta.skills.e} · <span>R</span> ${meta.skills.r}</div>
       `;
       const tag = el('div', 'class-sub', '');
       tag.dataset.modelTag = cid;
@@ -88,6 +89,7 @@ export class LegacyPicker {
       { id: 'summoners_rift', text: "Summoner's Rift" },
       { id: 'citadel_grounds', text: 'Citadel Grounds' },
       { id: 'citadel_grounds_2', text: 'The Drowned Parish' },
+      { id: 'frostveil', text: 'Frostveil' },
       { id: 'sunken_vault', text: 'Sunken Vault' },
       { id: 'rupture_camp', text: 'Rupture Camp' },
     ];
@@ -197,7 +199,7 @@ export class LegacyPicker {
         'picker-hint',
         this.input.isTouchMode
           ? 'Touch twin-stick enabled · Tap a class to enter the dungeon'
-          : 'WASD Move · Mouse Aim · LMB Light · RMB Heavy · Q/E/R Skills · Shift Dodge · F Loot/Extract · Tab Gear'
+          : 'MOBA: RMB Move / Attack · Q W E R Skills · WASD mode: LMB Attack · RMB Heavy · Q E R Skills'
       )
     );
     this.pickerScreen.append(pickerCard);

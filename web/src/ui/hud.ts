@@ -40,7 +40,7 @@ import { renderLegacyOutcome } from './hud/legacyOutcome';
 import type { ActionTuning } from './hud/actionModel';
 import { TacticalBelt } from './hud/belt';
 import { buildTouchControls } from './hud/touch';
-import { heavyCharge, formatKeyCode, kitKeycaps, type KitBinds, type KitRole } from './hud/kitModel';
+import { heavyCharge, formatKeyCode, type KitBinds, type KitRole } from './hud/kitModel';
 import { setBriefKitKeys } from './deploy/briefCard';
 
 export interface HudActions {
@@ -113,7 +113,7 @@ export interface HudState {
   onlineLobby?: OnlineLobbyState | null;
   controlScheme?: ControlScheme;
   cameraTunerOpen?: boolean;
-  cooldowns: { q: number; e: number; r: number; tonic: number };
+  cooldowns: { q: number; w?: number; e: number; r: number; tonic: number };
   inventory: HeroInventoryInfo | null;
   activeChest: ChestContainerInfo | null;
   activeBody?: BodyContainerInfo | null;
@@ -125,6 +125,7 @@ export interface HudState {
   bannerText: string | null;
   seams: SeamInfo[];
   bossAlive: boolean;
+  bossTitle?: string;
   bossHp: number;
   bossMaxHp: number;
   settlement?: RaidSettlementReport | null;
@@ -442,15 +443,17 @@ export class RaidHud {
       this.outcomeScreen.classList.toggle('show', showOutcome);
     }
     this.raidLayer.classList.toggle('hidden', showPick);
+    if (this.raidLayer.dataset.map !== (s.mapId ?? '')) this.raidLayer.dataset.map = s.mapId ?? '';
     const scheme = s.controlScheme ?? this.input.getControlScheme();
     const isMoba = scheme === 'moba';
     this.pauseScreen.render(showPause, s.muted, isMoba);
     if (this.lastHintScheme !== scheme) {
       this.lastHintScheme = scheme;
-      setBriefKitKeys([this.deploy.element, this.deploy.brief.element], Object.values(kitKeycaps(scheme)));
+      this.kit.setControls(scheme);
+      setBriefKitKeys([this.deploy.element, this.deploy.brief.element], this.kit.keycaps(), this.input.isTouchMode ? 'touch' : scheme);
       this.hintEl.innerHTML = isMoba
-        ? `<strong>RMB</strong> Move · <strong>LMB</strong> Attack · <strong>A</strong> Attack-Move · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
-        : `<strong>WASD</strong> Move · <strong>LMB</strong> Light · <strong>RMB</strong> Heavy · <strong>F</strong> Chests & Loot`;
+        ? `<strong>RMB</strong> Move / Attack · <strong>LMB</strong> Attack · <strong>A</strong> Attack-Move · <strong>S</strong> Stop · <strong>F</strong> Loot`
+        : `<strong>WASD</strong> Move · <strong>LMB</strong> Attack Enemy · <strong>RMB</strong> Heavy · <strong>F</strong> Loot`;
     }
 
     if (showPick || showOutcome) {
@@ -511,15 +514,15 @@ export class RaidHud {
     this.kit.setDowned(isDowned);
     this.belt.setDowned(isDowned);
     this.feed.renderSpectator(spectating, s.spectateTarget);
-    this.feed.renderBoss(showsBoss(s.bossAlive, s.roomName), s.roomName, s.bossHp, s.bossMaxHp);
+    this.feed.renderBoss(showsBoss(s.bossAlive, s.roomName, s.bossTitle), s.roomName, s.bossHp, s.bossMaxHp, s.bossTitle);
 
     // Kit bar: the Q, E and R names and icons are the class's fixed moves (GDD §3.2). A saved skill bar does not change them (#64).
-    this.kit.setControls(scheme);
     this.kit.render({
       classId: s.classId,
       names: { light: meta.weaponLabel, heavy: meta.heavyLabel, mobility: 'Dodge', ...kitSkillNames(s.classId) },
       cooldowns: s.cooldowns,
       charge: heavyCharge(rs),
+      chargeRole: s.hero?.moveName === meta.skillTips.q.move ? 'q' : 'heavy',
     });
     this.belt.render(s.inventory, s.cooldowns.tonic, s.hero);
 
@@ -581,6 +584,7 @@ export class RaidHud {
   /** Keycaps follow the player's binds: the kit plates (Light/Heavy/Mobility/Q/E/R) and the pause menu's mute label. */
   syncKeybinds(kb: Partial<KitBinds> & { mute?: string }): void {
     this.kit.setControls(this.input.getControlScheme(), kb);
+    this.lastHintScheme = '';
     if (kb.mute) this.pauseScreen.setMuteKey(formatKeyCode(kb.mute));
   }
 }

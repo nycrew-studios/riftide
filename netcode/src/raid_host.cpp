@@ -705,6 +705,7 @@ void RaidHost::take_inputs(Peer &peer) {
 
 bool RaidHost::take_record(Peer &peer, InputRecord record) {
 	const uint64_t stepped = world_->tick();
+	record.require_attack_order();
 	if (record.actor != peer.player) {
 		++counters_.foreign;
 		return false;
@@ -732,6 +733,7 @@ bool RaidHost::take_record(Peer &peer, InputRecord record) {
 	}
 	if (stepped + 1 - record.tick > config_.late_max_ticks) {
 		record.commands = 0;
+		record.order = OrderInput{record.order.enabled};
 		record.has_raid_action = false;
 		record.raid_action = combat::RaidAction{};
 		++counters_.late_dropped;
@@ -758,7 +760,9 @@ void RaidHost::place(uint64_t tick, const InputRecord &record, bool own) {
 	const bool replace = own && !slot.own;
 	InputRecord merged = replace ? record : slot.record;
 	const InputRecord &other = replace ? slot.record : record;
+	merged.order = merged_order(merged.order, merged.commands, other.order, other.commands);
 	merged.commands |= other.commands;
+	merged.require_attack_order();
 	if (!merged.has_raid_action && other.has_raid_action) {
 		merged.has_raid_action = true;
 		merged.raid_action = other.raid_action;
@@ -1109,6 +1113,7 @@ void RaidHost::drop(int player) {
 	release.move_x = 0;
 	release.move_z = 0;
 	release.commands = kReleaseCommands;
+	release.order = OrderInput{run.last.order.enabled}; // stand without reissuing the previous target or cast
 	release.has_raid_action = false;
 	release.raid_action = combat::RaidAction{};
 	place(t, release, true);
@@ -1193,6 +1198,7 @@ void RaidHost::push_bot_inputs(TickLog &log) {
 		// Quantised as a player's, and applied here as the record: the host steps exactly what the clients replay.
 		quantise(r, b.move_x, b.move_z, b.yaw, b.pitch, b.aim_yaw, b.has_aim_yaw);
 		r.commands = b.commands & kCommandMask;
+		r.order = OrderInput{b.cursor.mode != 0, b.order_target, b.cursor.mode == 2, b.cursor.x, b.cursor.z};
 		if (b.has_raid_action) {
 			r.has_raid_action = true;
 			r.raid_action = b.raid_action;
@@ -1293,7 +1299,8 @@ bool RaidHost::recording_script(std::string &out, std::string &err) const {
 		for (const InputRecord &r : log.inputs) {
 			const InputValues v = dequantise(r);
 			rec.inputs.push_back(combat::RecordingInput{r.tick, r.actor, v.move_x, v.move_z, v.yaw, v.pitch,
-					r.commands, r.has_raid_action, r.raid_action, v.has_aim_yaw, v.aim_yaw});
+					r.commands, r.has_raid_action, r.raid_action, v.has_aim_yaw, v.aim_yaw,
+					r.order.enabled, r.order.target, r.order.has_point, r.order.x, r.order.z});
 		}
 	}
 	return combat::write_recording(*world_, rec, out, err);

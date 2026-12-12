@@ -4,6 +4,7 @@
 #include "combat/world.h"
 
 #include "combat/balance.h"
+#include "combat/basic_attack.h"
 #include "combat/data.h"
 #include "combat/perks.h"
 #include "internal.h"
@@ -344,6 +345,12 @@ int World::spawn_level() {
 		s.level_spawn = static_cast<int32_t>(p.spawn);
 		s.home_x = p.x;
 		s.home_z = p.z;
+		if (sp.structure_pillar >= 0) {
+			const PillarDef &pillar = data_.arena.pillars[sp.structure_pillar];
+			s.team = pillar.team;
+			s.hp = s.max_hp = pillar.max_hp;
+			s.wake = WAKE_NONE;
+		}
 		place_actor(free_slot(), s, state_.tick);
 	}
 	return static_cast<int>(plan.size());
@@ -711,6 +718,7 @@ void World::apply_loadout_inputs(uint64_t t) {
 
 void World::buffer_push(int i, int cmd, int frames, uint64_t t) {
 	ActorState &s = state_.actors[i];
+	const BufferedCommand press{cmd, frames, pending_[i][t % kInputRing].cursor};
 	const ActorKindDef &kd = data_.kinds[s.kind];
 	int n = 0;
 	while (n < kBufferSlots && s.buffer[n].cmd >= 0) {
@@ -719,7 +727,7 @@ void World::buffer_push(int i, int cmd, int frames, uint64_t t) {
 	if (kd.queue_abilities && kd.queue_sequence) {
 		// Sequence queue (#699): renew duplicate tail instead of queueing mashing twice.
 		if (n > 0 && s.buffer[n - 1].cmd == cmd) {
-			s.buffer[n - 1].frames_left = frames;
+			s.buffer[n - 1] = press;
 			return;
 		}
 		// Chord upgrade while waiting (#100): Shift arriving within chord_frames replaces its plain press.
@@ -730,8 +738,7 @@ void World::buffer_push(int i, int cmd, int frames, uint64_t t) {
 			}
 			if (effective_binding(i, cmd).upgrades_mask & last) {
 				emit_dropped(i, s.buffer[n - 1].cmd, DROP_SUPERSEDED, cmd, t);
-				s.buffer[n - 1].cmd = cmd;
-				s.buffer[n - 1].frames_left = frames;
+				s.buffer[n - 1] = press;
 				return;
 			}
 		}
@@ -747,8 +754,7 @@ void World::buffer_push(int i, int cmd, int frames, uint64_t t) {
 		}
 		n = kBufferSlots - 1;
 	}
-	s.buffer[n].cmd = cmd;
-	s.buffer[n].frames_left = frames;
+	s.buffer[n] = press;
 }
 
 void World::apply_inputs(uint64_t t) {
@@ -757,11 +763,12 @@ void World::apply_inputs(uint64_t t) {
 		if (!s.active) {
 			continue;
 		}
-		const PendingInput &p = pending_[i][t % kInputRing];
+		PendingInput &p = pending_[i][t % kInputRing];
 		if (p.tick != t || s.ko || state_.descent != DESCENT_RUNNING) {
 			// A KO'd actor ignores every input until it respawns (#208); everyone does after the descent's end (#198).
 			continue;
 		}
+		if (p.has_order && !is_down(i)) apply_order(i, p, t);
 		if (p.has_move) {
 			s.in_move_x = p.move_x;
 			s.in_move_z = p.move_z;
@@ -885,6 +892,8 @@ void World::update_actor(int i, uint64_t t) {
 	s.frame_advanced = 0;
 	s.walking = 0;
 	s.moved = 0;
+	if (s.basic_recovery > 0) --s.basic_recovery;
+	if (s.basic_grace && --s.basic_grace == 0) s.basic_next = 0;
 	const Vec3 from = s.pos; // the tick's move is swept from here (#224)
 	const ActorKindDef &kd = data_.kinds[s.kind];
 	// KO'd (#208): the clock to the respawn runs through hit-stop too, so the
@@ -1005,7 +1014,8 @@ void World::update_actor(int i, uint64_t t) {
 			start_move(i, p.forced_move, CommandBinding{}, 0, t);
 			s.brain_pending = 0;
 		} else if (!reaction_cancelled && !consume_buffer(i, t)) {
-			hold_repeat(i, t);
+			if (p.tick == t && p.has_order) ordered_basic(i, p, t);
+			else hold_repeat(i, t);
 		}
 		if (s.move >= 0) {
 			steer(i);
@@ -1020,6 +1030,9 @@ void World::update_actor(int i, uint64_t t) {
 		} else if (s.frame_advanced) {
 			apply_drop(i);
 			apply_root_motion(i);
+			cast_walk(i);
+		} else if (s.charging && s.cast_aim.mode) {
+			// Holding a pose pauses its animation, not its strafe.
 			cast_walk(i);
 		}
 		fall_unsupported(i);
@@ -1052,6 +1065,13 @@ void World::update_actor(int i, uint64_t t) {
 void World::advance_move(int i, uint64_t t) {
 	ActorState &s = state_.actors[i];
 	const MoveDef &md = data_.moves[s.move];
+	if (s.basic_target && s.move_frame < md.first_active()) {
+		// Stretch only anticipation. Advance through every authored contact
+		// frame once; a held pose cannot spawn an extra projectile or hit.
+		const BasicProfile kit = basic_profile(data_.kinds[s.kind].name);
+		const int elapsed = kit.interval - s.basic_recovery;
+		if (elapsed * md.startup < s.move_frame * kit.windup) return;
+	}
 	if (md.charge.enabled && !s.charge_released && s.move_frame == md.charge.hold_frame) {
 		// Holding: the move waits at the hold frame and the charge grows.
 		s.charging = 1;
@@ -1072,6 +1092,7 @@ void World::advance_move(int i, uint64_t t) {
 	}
 	++s.move_frame;
 	s.frame_advanced = 1;
+	if (s.basic_target && s.move_frame == md.first_active()) advance_basic_chain(s, md);
 	if (s.move_frame > md.total()) {
 		finish_cast_walk(i, md);
 		s.move = -1;
@@ -1122,6 +1143,7 @@ void World::heal(int i, uint64_t t) {
 	const int32_t before = s.hp;
 	s.hp = std::min(s.max_hp, s.hp + hd.amount);
 	emit(make_event(t, EV_HEAL, i, -1, s.move, s.hp - before, hd.amount, -1, hd.amount));
+	heal_allies(i, t);
 }
 
 void World::release_charge(int i, uint64_t t, bool automatic) {
@@ -1266,7 +1288,8 @@ MoveMask World::allowed_now(int i) const {
 	if (s.react_phase != RP_NONE) {
 		return skill_bar_cancels(i, guard_cancels(s, 0)) & open;
 	}
-	if (s.move < 0) {
+	if (s.move < 0 || in_follow_through(s) ||
+			(s.basic_target && s.move_frame < data_.moves[s.move].first_active())) {
 		return skill_bar_cancels(i, data_.idle_mask) & open;
 	}
 	const MoveDef &md = data_.moves[s.move];
@@ -1312,7 +1335,7 @@ bool World::consume_buffer(int i, uint64_t t) {
 	for (int k = 0; k < n; ++k) {
 		const int j = order[k];
 		const bool was_started = started;
-		if (!try_command(i, s.buffer[j].cmd, started, t)) {
+		if (!try_buffered(i, s.buffer[j], started, t)) {
 			continue;
 		}
 		used[j] = true;
@@ -1384,7 +1407,7 @@ bool World::consume_sequence(int i, uint64_t t) {
 	bool started = false;
 	for (int j = 0; j < n && !started; ++j) {
 		const int cmd = s.buffer[j].cmd;
-		if (!urgent_command(i, cmd) || !try_command(i, cmd, started, t, chord(j))) {
+		if (!urgent_command(i, cmd) || !try_buffered(i, s.buffer[j], started, t, chord(j))) {
 			continue;
 		}
 		used[j] = true;
@@ -1401,7 +1424,7 @@ bool World::consume_sequence(int i, uint64_t t) {
 		if (used[j]) {
 			continue;
 		}
-		if (try_command(i, s.buffer[j].cmd, started, t, chord(j))) {
+		if (try_buffered(i, s.buffer[j], started, t, chord(j))) {
 			used[j] = true;
 		} else if (in_move || started) {
 			break; // the head waits for its frame (or for next tick: one start per tick); no one passes it
@@ -1533,7 +1556,18 @@ bool World::try_command(int i, int cmd, bool &started, uint64_t t, bool chord) {
 	if (started) {
 		return false; // one move start per tick; keep it buffered
 	}
-	const MoveMask allowed = allowed_now(i);
+	MoveMask allowed = allowed_now(i);
+	if (cmd == CMD_LIGHT && s.basic_next && pending_[i][t % kInputRing].has_order && s.pos.y <= 0) {
+		const MoveMask next = move_bit(s.basic_next - 1);
+		// The same grounded opener must be available. A chain never opens a
+		// cancel window, unlocks a skill, or advances merely because of a click.
+		for (int base : b.moves) {
+			if (data_.moves[base].from_idle && (allowed & move_bit(base)) && !(skill_locked(s) & next)) {
+				allowed = next;
+				break;
+			}
+		}
+	}
 	for (int m : b.moves) {
 		if (!(allowed & move_bit(m))) {
 			continue;
@@ -1576,7 +1610,7 @@ void World::start_facing(const ActorState &s, const MoveDef &md, const CommandBi
 		Real &fz) const {
 	fx = s.face_x;
 	fz = s.face_z;
-	if (md.facing == Facing::Aim) {
+	if (s.cast_aim.mode || md.facing == Facing::Aim) {
 		yaw_forward(s.in_aim_yaw, fx, fz);
 	} else if (md.facing == Facing::Command && binding.has_dir) {
 		Real wx = 0;
@@ -1620,6 +1654,12 @@ bool World::pay_stamina(ActorState &s, int move, int replaced) {
 
 void World::start_move(int i, int move, const CommandBinding &binding, MoveMask allowed, uint64_t t) {
 	ActorState &s = state_.actors[i];
+	if (s.basic_target && s.move >= 0 && s.move_frame < data_.moves[s.move].first_active()) {
+		emit(make_event(t, EV_MOVE_CANCEL, i, -1, s.move, s.move_frame));
+		s.basic_recovery = 0;
+		s.cooldown[s.move] = 0;
+	}
+	s.basic_target = s.basic_generation = 0;
 	const MoveDef &md = data_.moves[move];
 	if (s.react_phase != RP_NONE) {
 		end_reaction(i, t); // #570: a light reaction cancelled into a guard (guard_cancels): its slide is cut
@@ -1757,6 +1797,7 @@ bool World::held_facing(const ActorState &s, Facing facing, Real &fx, Real &fz) 
 // the window, so a charge held at its hold frame keeps steering.
 void World::steer(int i) {
 	ActorState &s = state_.actors[i];
+	if (s.cast_aim.mode) return;
 	const MoveDef &md = data_.moves[s.move];
 	const SteerDef &st = md.steer;
 	if (!st.enabled || !st.frames.contains(s.move_frame) || md.facing == Facing::Command) {
@@ -1795,6 +1836,8 @@ void World::walk(int i) {
 	Real wz = 0;
 	rotate_by_yaw(s.in_move_x, s.in_move_z, s.in_yaw, wx, wz);
 	const Real l2 = wx * wx + wz * wz;
+	const PendingInput &order = pending_[i][(state_.tick + 1) % kInputRing];
+	const bool direct = order.tick == state_.tick + 1 && order.has_order;
 	if (l2 <= kMoveDeadZone * kMoveDeadZone) {
 		end_sprint(s, kd, false); // nothing to sprint along; the hold stays and sprints when a key is held again
 	} else if ((s.held & HELD_SPRINT) && !(s.held & (HELD_SPRINTING | HELD_SPRINT_SPENT)) &&
@@ -1809,14 +1852,14 @@ void World::walk(int i) {
 	Real target = 0;
 	if (l2 <= kMoveDeadZone * kMoveDeadZone) {
 		// Released: slow down along the facing.
-		v = v - dec > kSpeedEps ? v - dec : Real(0);
+		v = !direct && v - dec > kSpeedEps ? v - dec : Real(0);
 	} else {
 		const Real l = std::sqrt(l2);
 		const Real dx = wx / l;
 		const Real dz = wz / l;
 		const Real haste = Real(move_speed_permille(i)) * Real(0.001) * (Real(carry_speed_permille(i)) * Real(0.001)); // #1334
 		target = full_speed(s, kd) * haste * (l > Real(1) ? Real(1) : l);
-		bool turn = v <= 0;
+		bool turn = direct || v <= 0;
 		if (!turn) {
 			const Real c = s.face_x * dx + s.face_z * dz;
 			if (c < kd.reverse_cos) {
@@ -1844,7 +1887,9 @@ void World::walk(int i) {
 			s.face_z = dz;
 		}
 		if (target >= 0) {
-			if (v < target) {
+			if (direct && !sprinting) {
+				v = target; // turn and move on the order tick, including after a release
+			} else if (v < target) {
 				if (!sprinting || v < kd.run_speed - kSpeedEps) {
 					// Up to the target; while sprinting, up to the run first.
 					const Real cap = sprinting ? std::min(target, kd.run_speed) : target;
@@ -1866,6 +1911,7 @@ void World::walk(int i) {
 		}
 	}
 	if (v <= 0) {
+		if (direct) s.walk_mps = 0;
 		return;
 	}
 	const Real step = v * kDt;
@@ -2150,6 +2196,7 @@ void World::separate_actors() {
 			// The XZ distance first (#596): most pairs are far apart, and it is cheaper than the ground's height.
 			const ActorKindDef &ka = data_.kinds[a.kind];
 			const ActorKindDef &kb = data_.kinds[b.kind];
+			if (ka.structure || kb.structure) continue;
 			Real dx = b.pos.x - a.pos.x;
 			Real dz = b.pos.z - a.pos.z;
 			const Real min_d = ka.push_radius + kb.push_radius;

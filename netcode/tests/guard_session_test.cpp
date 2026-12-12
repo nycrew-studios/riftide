@@ -76,6 +76,7 @@ TEST(GuardSession, RmbHeavyAttackExecutesOnlineWithNoBlockOrParry) {
 	rig.add(202, [](uint64_t tick) {
 		LocalInput in; // facing Ana (-z): yaw 0
 		in.commands = tick >= kBoFrom && tick < kEnd && (tick - kBoFrom) % kBoEvery == 0 ? testrig::bit(combat::CMD_LIGHT) : 0;
+		in.order = {true, tick >= kBoFrom && tick < kEnd && (tick - kBoFrom) % kBoEvery < 30 ? 0 : -1};
 		return in; }, 7000);
 	rig.run_until_confirmed(kEnd, 60000);
 

@@ -131,7 +131,7 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(plan.needsWasmBinary).toBe(true);
     // hollow.spec.ts loads web/public/maps/*.visual.json, so map edits run it too.
     expect(plan.pureVitestFiles).toEqual(['tests/hollow.spec.ts', 'tests/mapEditor.spec.ts']);
-    expect(plan.wasmVitestFiles).toEqual(['tests/epic11_hud_queues.spec.ts', 'tests/map.spec.ts', 'tests/raidPacing.spec.ts']);
+    expect(plan.wasmVitestFiles).toEqual(['tests/epic11_hud_queues.spec.ts', 'tests/map.spec.ts', 'tests/mapStructures.spec.ts', 'tests/raidPacing.spec.ts']);
     expect(plan.runNetcodeCtest).toBe(false);
     expect(plan.needsCombatServerBinary).toBe(false);
   });
@@ -182,6 +182,9 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(corePlan.wasmVitestFiles).toEqual([...Object.values(WASM_TESTS)].sort());
     expect(corePlan.runFeelClient).toBe(true);
     expect(corePlan.runFeelMultiplayer).toBe(true);
+    expect(corePlan.wasmVitestFiles).toEqual(
+      expect.arrayContaining(['tests/mobaCombat.spec.ts', 'tests/mapStructures.spec.ts'])
+    );
   });
 
   it('keeps web/package.json changes scoped to web builds & tests without C++ netcode ctest or Python GLBs', () => {

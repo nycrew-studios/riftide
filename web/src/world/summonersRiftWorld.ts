@@ -10,9 +10,11 @@ import {
 } from './mapTypes';
 import type { ChestVisualState, DungeonBuildResult } from './dungeonBuilder';
 import { geometryTriangles } from './mergeGeometry';
+import { StructureViews } from './structureViews';
 
 export interface SummonersRiftWorldResult extends DungeonBuildResult {
   readonly ready: Promise<void>;
+  readonly structureViews: StructureViews;
 }
 
 const STRUCTURE_GLB_URLS: Record<MapStructureInstance['kind'], string> = {
@@ -33,6 +35,7 @@ const STRUCTURE_GLB_URLS: Record<MapStructureInstance['kind'], string> = {
 export function buildSummonersRiftWorld(manifest: CompiledVisualManifest): SummonersRiftWorldResult {
   const group = new THREE.Group();
   group.name = 'summoners_rift_world';
+  const structureViews = new StructureViews();
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -204,6 +207,7 @@ export function buildSummonersRiftWorld(manifest: CompiledVisualManifest): Summo
         instance.rotation.set(0, (st.yawDeg * Math.PI) / 180, 0);
         instance.scale.setScalar(st.scale);
         structuresGroup.add(instance);
+        structureViews.bind(st, instance, structuresGroup);
 
         const stats = templateStats.get(st.kind);
         if (stats) {
@@ -382,6 +386,7 @@ export function buildSummonersRiftWorld(manifest: CompiledVisualManifest): Summo
 
   function dispose(): void {
     tears?.dispose();
+    structureViews.dispose();
     for (const root of loadedRoots) {
       root.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
@@ -398,6 +403,7 @@ export function buildSummonersRiftWorld(manifest: CompiledVisualManifest): Summo
   return {
     group,
     ready,
+    structureViews,
     update,
     getBrazierPositions: () => [],
     getDrawCallCount: () => drawCalls,

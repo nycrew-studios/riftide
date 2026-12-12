@@ -14,6 +14,7 @@ import {
 import { validateMapLive, type LiveValidationResult } from './mapValidator';
 import { MapCanvas2D } from './canvas2d';
 import { MapPreview3D } from './preview3d';
+import { createFrostveil } from './frostveil';
 import { renderInspector } from './inspector';
 
 type ViewMode = '2d' | 'split' | '3d';
@@ -161,6 +162,7 @@ async function bootstrapEditor(): Promise<void> {
 
   const refreshAll = (reason?: string, refit3D = false) => {
     mapNameInput.value = currentMap.name;
+    if (mapSelect.value !== currentMap.name) mapSelect.value = currentMap.name;
     lastValidation = validateMapLive(currentMap);
     renderValidation();
     renderInspector(inspectorPanel, {
@@ -269,6 +271,14 @@ async function bootstrapEditor(): Promise<void> {
     currentMap = createStarterMap(mapNameInput.value.trim() || 'custom_dungeon');
     selection = null;
     refreshAll('Generated 6-zone starter dungeon!', true);
+    canvas2d.fitToMap();
+  });
+
+  document.getElementById('btn-new-forest')!.addEventListener('click', () => {
+    history.push(currentMap);
+    currentMap = createFrostveil('custom_forest');
+    selection = null;
+    refreshAll('Generated Frostveil forest. Rename before saving a new variant.', true);
     canvas2d.fitToMap();
   });
 

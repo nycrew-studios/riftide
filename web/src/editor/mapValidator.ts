@@ -26,6 +26,36 @@ export interface LiveValidationResult {
   };
 }
 
+const CELL_M = 0.5;
+const MAX_COMPILE_TILES = 250_000;
+const MAX_BFS_CELLS = 2_000_000; // 12 MB for walkable, visited and the queue combined.
+
+// compileMap itself iterates the entire tile rectangle, even between distant rooms.
+// Reject malformed or excessive spans before it can allocate the floor tiles.
+function checkTileBounds(source: MapSource): void {
+  if (!Number.isFinite(source.tileSize) || source.tileSize <= 0) {
+    throw new Error('Tile size must be finite and positive.');
+  }
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (const { gx, gz, gw, gd } of source.rooms) {
+    if (![gx, gz, gw, gd, gx + gw, gz + gd].every(Number.isSafeInteger) || gw <= 0 || gd <= 0) {
+      throw new Error('Rooms require integer grid coordinates and positive tile dimensions.');
+    }
+    minX = Math.min(minX, gx);
+    minZ = Math.min(minZ, gz);
+    maxX = Math.max(maxX, gx + gw);
+    maxZ = Math.max(maxZ, gz + gd);
+  }
+  // The compiler rounds world coordinates to millimetres before scanning for seats.
+  const safeEdge = (edge: number) => Number.isSafeInteger(Math.round(edge * source.tileSize * 1000));
+  if (![minX, minZ, maxX, maxZ].every(safeEdge)) {
+    throw new Error('Map bounds exceed supported world coordinate precision.');
+  }
+  if ((maxX - minX) * (maxZ - minZ) > MAX_COMPILE_TILES) {
+    throw new Error(`Map bounds exceed the live reachability limit of ${MAX_COMPILE_TILES} tiles.`);
+  }
+}
+
 function pointToSegmentDist(
   px: number,
   pz: number,
@@ -40,6 +70,46 @@ function pointToSegmentDist(
   if (lenSq <= 1e-12) return Math.hypot(px - ax, pz - az);
   const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
   return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+}
+
+function rasterizeWalkable(visual: CompiledVisualManifest, cols: number, rows: number): Uint8Array {
+  const { minX, minZ } = visual.bounds;
+  const walkable = new Uint8Array(cols * rows);
+  // Inclusive cell-center bounds, clipped to the grid. Rooms fill contiguous row runs.
+  const first = (v: number, origin: number) => Math.max(0, Math.ceil((v - origin) / CELL_M - 0.5));
+  const last = (v: number, origin: number, size: number) =>
+    Math.min(size - 1, Math.floor((v - origin) / CELL_M - 0.5));
+  for (const r of visual.rooms) {
+    const x0 = first(r.minX, minX);
+    const x1 = last(r.maxX, minX, cols);
+    const z0 = first(r.minZ, minZ);
+    const z1 = last(r.maxZ, minZ, rows);
+    for (let iz = z0; iz <= z1; iz++) {
+      walkable.fill(1, iz * cols + x0, iz * cols + x1 + 1);
+    }
+  }
+
+  // Only test centers in each inflated AABB. The exact capsule test preserves
+  // rounded wall ends; a pillar is a zero-length segment with the same inflation.
+  function carve(ax: number, az: number, bx: number, bz: number, radius: number): void {
+    const pad = radius + 0.55;
+    const x0 = first(Math.min(ax, bx) - pad, minX);
+    const x1 = last(Math.max(ax, bx) + pad, minX, cols);
+    const z0 = first(Math.min(az, bz) - pad, minZ);
+    const z1 = last(Math.max(az, bz) + pad, minZ, rows);
+    for (let iz = z0; iz <= z1; iz++) {
+      const cz = minZ + (iz + 0.5) * CELL_M;
+      for (let ix = x0; ix <= x1; ix++) {
+        const idx = iz * cols + ix;
+        if (!walkable[idx]) continue;
+        const cx = minX + (ix + 0.5) * CELL_M;
+        if (pointToSegmentDist(cx, cz, ax, az, bx, bz) < pad) walkable[idx] = 0;
+      }
+    }
+  }
+  for (const w of visual.wallSegments) carve(w.ax, w.az, w.bx, w.bz, w.radius);
+  for (const p of visual.pillars) carve(p.x, p.z, p.x, p.z, p.radius);
+  return walkable;
 }
 
 /**
@@ -72,6 +142,7 @@ export function validateMapLive(source: MapSource): LiveValidationResult {
 
   let compiled: { arena: ArenaJson; visual: CompiledVisualManifest };
   try {
+    checkTileBounds(source);
     compiled = compileMap(source);
   } catch (err) {
     issues.push({
@@ -177,56 +248,26 @@ export function validateMapLive(source: MapSource): LiveValidationResult {
   }
 
   // 4. Fast 0.5m inflated BFS reachability from playerStart
-  const cellM = 0.5;
-  const inflate = 0.55;
   const { minX, maxX, minZ, maxZ } = visual.bounds;
-  const cols = Math.max(1, Math.ceil((maxX - minX) / cellM));
-  const rows = Math.max(1, Math.ceil((maxZ - minZ) / cellM));
+  const cols = Math.ceil((maxX - minX) / CELL_M);
+  const rows = Math.ceil((maxZ - minZ) / CELL_M);
   const total = cols * rows;
 
-  let reachablePct = 100;
-  if (total <= 250000) {
-    const walkable = new Uint8Array(total);
+  let reachablePct = 0;
+  if (!Number.isSafeInteger(total) || total <= 0 || total > MAX_BFS_CELLS) {
+    issues.push({
+      severity: 'error',
+      message: `Invalid or oversized live reachability grid (limit ${MAX_BFS_CELLS} cells at ${CELL_M}m).`,
+    });
+  } else {
+    const walkable = rasterizeWalkable(visual, cols, rows);
     const visited = new Uint8Array(total);
     let walkableCount = 0;
-
-    for (let iz = 0; iz < rows; iz++) {
-      const cz = minZ + (iz + 0.5) * cellM;
-      for (let ix = 0; ix < cols; ix++) {
-        const cx = minX + (ix + 0.5) * cellM;
-        let inside = false;
-        for (const r of visual.rooms) {
-          if (cx >= r.minX && cx <= r.maxX && cz >= r.minZ && cz <= r.maxZ) {
-            inside = true;
-            break;
-          }
-        }
-        if (!inside) continue;
-
-        let blocked = false;
-        for (const w of visual.wallSegments) {
-          if (pointToSegmentDist(cx, cz, w.ax, w.az, w.bx, w.bz) < w.radius + inflate) {
-            blocked = true;
-            break;
-          }
-        }
-        if (blocked) continue;
-        for (const p of visual.pillars) {
-          if (Math.hypot(cx - p.x, cz - p.z) < p.radius + inflate) {
-            blocked = true;
-            break;
-          }
-        }
-        if (blocked) continue;
-
-        walkable[iz * cols + ix] = 1;
-        walkableCount++;
-      }
-    }
+    for (let i = 0; i < total; i++) walkableCount += walkable[i];
 
     const toCell = (x: number, z: number): [number, number] => [
-      Math.max(0, Math.min(cols - 1, Math.floor((x - minX) / cellM))),
-      Math.max(0, Math.min(rows - 1, Math.floor((z - minZ) / cellM))),
+      Math.max(0, Math.min(cols - 1, Math.floor((x - minX) / CELL_M))),
+      Math.max(0, Math.min(rows - 1, Math.floor((z - minZ) / CELL_M))),
     ];
 
     const [sx, sz] = toCell(source.playerStart.x, source.playerStart.z);
@@ -240,7 +281,6 @@ export function validateMapLive(source: MapSource): LiveValidationResult {
         x: source.playerStart.x,
         z: source.playerStart.z,
       });
-      reachablePct = 0;
     } else {
       const q = new Int32Array(total);
       let head = 0;

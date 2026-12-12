@@ -630,6 +630,11 @@ struct ActorKindDef {
 	ArcherDef archer;
 	ClassDef cls;
 	StaggerLimitDef stagger_limit; // #2147
+	// A map structure has no rig, inputs, brain or pushbox. Its solid footprint
+	// belongs to the level. Extend the capsule's straight side down to ground
+	// so a low hit reaches even a very wide structure at its visible edge.
+	bool structure = false;
+	Real hurt_bottom() const { return structure ? Real(0) : hurt_radius; }
 };
 
 // The level (#187: poses/arena.json, or a Dungeon floor). Positions are world
@@ -641,6 +646,8 @@ struct PillarDef {
 	Real z = 0;
 	Real radius = 0;
 	bool blocks_hits = false; // the court's pillars block bodies only
+	int team = -1; // >= 0: also a stationary, damageable structure
+	int max_hp = 0;
 };
 
 // A polyline wall (a rock face, a cave outline, the rim of a pool), radius
@@ -739,6 +746,7 @@ struct LevelSpawnDef {
 	Real wake_max_x = 0;
 	Real wake_max_z = 0;
 	std::vector<WanderPoint> wander; // its route while it sleeps (terrain M32, wander.h); empty: it stands still
+	int structure_pillar = -1; // derived after parsing, never part of a monster pack
 };
 
 struct ArenaDef {

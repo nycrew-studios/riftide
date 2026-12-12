@@ -40,6 +40,9 @@ import { resolveHeroWeaponLoadout } from './weaponGltf';
 import { feelTrace, traceAnim, traceEmit } from '../trace/feelTrace';
 import { type PresentationPose } from './presentationPose';
 import { reviveLive } from '../feedback/downedText';
+import { elfPalette, elfRoleFor } from './frostveilElves';
+import { heroClass, HeroMotion } from './heroMotion';
+import { applyHeroFallback, resetHeroFallback, getHeroWeaponTip } from './heroRig';
 
 interface GearBatch {
   mesh: THREE.InstancedMesh;
@@ -54,6 +57,7 @@ interface ActorViewRecord {
   kind: string;
   skinId: string;
   rig: ActorRig;
+  motion: HeroMotion | null;
   palette: ActorPalette;
   archetype: KayKitArchetype | null;
   gltf: GltfActorInstance | null;
@@ -158,6 +162,7 @@ export class ActorViewManager {
   private heroId = -1;
   /** The local hero's squad (1..N), from its last seen snapshot; allies and rivals are relative to it. */
   private heroTeam = 1;
+  private frostveil = false;
   private syncFrame = 0;
   private onGearSwap: GearSwapCallback | null = null;
 
@@ -175,7 +180,7 @@ export class ActorViewManager {
     parent?: THREE.Object3D,
     maxActors = 48,
     theme: ArtThemeConfig = getArtTheme('chiaroscuro'),
-    initialModelPack: HeroModelPack = 'league'
+    initialModelPack: HeroModelPack = 'base'
   ) {
     this.maxActors = maxActors;
     this.theme = theme;
@@ -213,7 +218,7 @@ export class ActorViewManager {
     const shadowTex = this.createContactShadowTexture();
     const shadowMat = new THREE.MeshBasicMaterial({
       color: 0x05060b,
-      map: shadowTex ?? undefined,
+      map: shadowTex,
       transparent: true,
       opacity: shadowTex ? 0.78 : 0.45,
       depthWrite: false,
@@ -357,6 +362,19 @@ export class ActorViewManager {
 
   public setHeroId(heroId: number): void {
     this.heroId = heroId;
+  }
+
+  public setFrostveil(enabled: boolean): void {
+    if (this.frostveil === enabled) return;
+    this.frostveil = enabled;
+    // Map changes can reuse actor IDs, including enemies currently outside LOS.
+    // Keep visibility state and player models; rebuild only affected GLB clones.
+    for (const rec of this.records.values()) {
+      if (rec.gltf && elfRoleFor(rec.archetype)) {
+        disposeGltfActorInstance(rec.gltf);
+        rec.gltf = null;
+      }
+    }
   }
 
   public getHeroModelPack(): HeroModelPack {
@@ -587,6 +605,7 @@ export class ActorViewManager {
     const rec = this.records.get(actorId);
     if (!rec) return null;
     if (rec.gltf?.rightHandBone && rec.gltf.root.visible) {
+      if (rec.gltf.heroRig) return getHeroWeaponTip(rec.gltf, out);
       rec.gltf.root.updateMatrixWorld(true);
       rec.gltf.rightHandBone.getWorldPosition(out);
       if (
@@ -596,6 +615,9 @@ export class ActorViewManager {
         out.y += 0.35;
       }
       return out;
+    }
+    if (rec.motion?.kind === 'z_archer' && !rec.frozenPose) {
+      return rec.rig.offhandSocket.localToWorld(out.set(0, 0, 0));
     }
     return getWeaponTipWorldPos(rec.rig, out);
   }
@@ -660,6 +682,7 @@ export class ActorViewManager {
     const rig = createActorRig(actor.kind, scale);
     const palette = getActorPalette(actor.kind, this.theme.id);
     const archetype = resolveActorArchetype(actor.kind);
+    const heroKind = heroClass(actor);
 
     const classMeta = CLASS_META[actor.kind as PlayerClassId];
     const starterWeaponId = classMeta?.starterWeapon ?? '';
@@ -674,6 +697,7 @@ export class ActorViewManager {
       kind: actor.kind,
       skinId: `${actor.kind}:default`,
       rig,
+      motion: heroKind ? new HeroMotion(heroKind) : null,
       palette,
       archetype,
       gltf: null,
@@ -827,6 +851,7 @@ export class ActorViewManager {
       // A get-up mark must not outlive the reaction, even on an actor drawn off-screen (it would taint a later knockdown).
       const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
       if (hidden) {
+        rec.motion?.reset();
         if (rec.gltf) {
           rec.gltf.root.visible = false;
           resetGltfActorSmoothing(rec.gltf); // re-shown actors snap to the sim facing instead of sweeping
@@ -882,26 +907,17 @@ export class ActorViewManager {
         rec.ghostHoldLeft = 0;
       }
 
-      // Local visual hitstop freezes pose progress
-      let pose: MovePose;
-      if (rec.hitstopLeft > 0) {
-        rec.hitstopLeft = Math.max(0, rec.hitstopLeft - dt);
-        pose =
-          rec.frozenPose ??
-          sampleMovePose(
-            actor.moveName,
-            actor.moveFrame,
-            actor.moveDuration,
-            actor.moveActiveStart,
-            actor.moveActiveEnd,
-            actor.heldMask,
-            actor.reactPhase,
-            actor.reactFrame,
-            actor.walkSpeed,
-            elapsedTime
-          );
+      const frozen = rec.hitstopLeft > 0;
+      if (frozen) rec.hitstopLeft = Math.max(0, rec.hitstopLeft - dt);
+      const motion = rec.motion?.sample(actor, dt, frozen, yaw);
+      let pose: MovePose | null = null;
+      if (motion) {
+        rec.frozenPose = null;
+        rec.rig.root.rotation.y = motion.facing;
+        applyHeroFallback(rec.rig, motion, rec.recoilPitch);
       } else {
-        pose = sampleMovePose(
+        if (rec.motion) resetHeroFallback(rec.rig);
+        pose = (frozen ? rec.frozenPose : null) ?? sampleMovePose(
           actor.moveName,
           actor.moveFrame,
           actor.moveDuration,
@@ -913,11 +929,11 @@ export class ActorViewManager {
           actor.walkSpeed,
           elapsedTime
         );
-        rec.frozenPose = pose;
+        if (!frozen) rec.frozenPose = pose;
       }
 
       // Apply KO collapse
-      if (actor.ko) {
+      if (actor.ko && pose) {
         const fall = Math.min(1, rec.koElapsed / 0.35);
         pose = {
           ...pose,
@@ -928,19 +944,20 @@ export class ActorViewManager {
         };
       }
 
-      applyPoseToRig(rec.rig, pose, rec.recoilPitch);
+      if (pose) applyPoseToRig(rec.rig, pose, rec.recoilPitch);
 
       // Hit-flash (2-frame pure white) and uninterruptible poise highlight
       const hitFlash = rec.hitFlashFrames > 0 ? 1.0 : 0.0;
       if (rec.hitFlashFrames > 0) {
         rec.hitFlashFrames--;
       }
-      const poiseGlow = !actor.ko && pose.isPoiseWindow ? 1.0 : 0.0;
+      const poiseGlow = !actor.ko && pose?.isPoiseWindow ? 1.0 : 0.0;
       const isDummy = actor.kind.toLowerCase().includes('dummy');
+      const elfRole = this.frostveil && actor.team === 0 ? elfRoleFor(rec.archetype) : null;
 
       // Prefer real rigged CC0 KayKit GLB character whenever loaded!
       if (rec.archetype && !rec.gltf) {
-        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale, isHero);
+        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale, isHero, elfRole);
         if (inst) {
           applyGltfActorSkin(inst, rec.skinId);
           this.gltfGroup.add(inst.root);
@@ -966,37 +983,48 @@ export class ActorViewManager {
           rec.gltf,
           actor,
           dt,
-          rec.hitstopLeft > 0,
+          motion ? frozen : rec.hitstopLeft > 0,
           hitFlash,
           poiseGlow,
-          pose.isWindup,
+          pose?.isWindup ?? false,
           squashScale,
           { x: rx, y: ry, z: rz, yaw },
-          this.presentationPoseFor(actor)
+          this.presentationPoseFor(actor),
+          motion
         );
       } else {
         if (feelTrace.on) {
           const key = actor.moveName || (actor.reactPhase > 0 ? `react_${actor.reactPhase}` : actor.walkSpeed > 0.35 ? 'walk' : 'idle');
           traceAnim(actor.id, `rig:${key}`);
         }
-        this.rigPool.pushActor(rec.rig, rec.palette, {
+        this.rigPool.pushActor(rec.rig, elfRole ? elfPalette : rec.palette, {
           hitFlash,
           poiseGlow,
           alpha,
           isDummy,
+          customHead: !!elfRole,
+          fitArms: !!motion,
         });
 
         // Push socketed gear (skip gear on collapsed KO bodies to keep scene crisp & save DCs)
-        if (!actor.ko) {
+        if (!actor.ko || elfRole) {
           let er = 0, eg = 0, eb = 0, ea = 0;
           if (hitFlash > 0.01) {
             er = 1; eg = 1; eb = 1; ea = hitFlash;
           } else if (poiseGlow > 0.01) {
             er = 0.847; eg = 0.925; eb = 1.0; ea = 0.68;
           }
-          this.pushGear(rec.weaponKey, rec.rig.weaponSocket.matrixWorld, er, eg, eb, ea);
-          this.pushGear(rec.offhandKey, rec.rig.offhandSocket.matrixWorld, er, eg, eb, ea);
-          this.pushGear(rec.headKey, rec.rig.headSocket.matrixWorld, er, eg, eb, ea);
+          if (!actor.ko) {
+            if (motion?.kind === 'z_archer') {
+              this.pushGear(`${rec.weaponKey}_bare`, rec.rig.offhandSocket.matrixWorld, er, eg, eb, ea);
+              if (motion.nocked) this.pushGear('hero_arrow', rec.rig.weaponSocket.matrixWorld, er, eg, eb, ea);
+            } else {
+              this.pushGear(rec.weaponKey, rec.rig.weaponSocket.matrixWorld, er, eg, eb, ea);
+            }
+            this.pushGear(rec.offhandKey, rec.rig.offhandSocket.matrixWorld, er, eg, eb, ea);
+          }
+          const head = elfRole ? `frostveil_${elfRole}` : rec.headKey;
+          this.pushGear(head, rec.rig.headSocket.matrixWorld, er, eg, eb, ea);
         }
       }
 
@@ -1032,6 +1060,8 @@ export class ActorViewManager {
       const isBoss = actor.kind.toLowerCase().includes('bellwarden') || actor.kind.toLowerCase().includes('boss');
       const isAllyBot = !isHero && actor.team === this.heroTeam;
       const isRivalBot = !isHero && actor.team >= 1 && actor.team !== this.heroTeam;
+      // Clear the swept crest and the Keeper's diadem without moving the belt aura.
+      const headroom = elfRole ? 0.63 * rec.rig.scale : 0;
       const isElitePve =
         actor.kind.toLowerCase().includes('revenant') ||
         actor.kind.toLowerCase().includes('sentinel') ||
@@ -1070,6 +1100,7 @@ export class ActorViewManager {
           tier: gearTier,
           showRing: isHero || isPlayerActor || isBoss,
           showNameplatePip,
+          headroom,
           camera: camera ?? null,
         });
       }
@@ -1081,7 +1112,7 @@ export class ActorViewManager {
         const ghostRatio = Math.max(ratio, Math.min(1, rec.ghostHp / actor.maxHp));
         const barW = isBoss ? 1.9 : 1.05 * Math.min(1.3, rec.rig.scale);
         const barH = isBoss ? 1.05 : 0.72;
-        const barY = ry + 2.15 * rec.rig.scale;
+        const barY = ry + 2.15 * rec.rig.scale + headroom;
 
         // Background bar
         this.tmpPos.set(rx, barY, rz);

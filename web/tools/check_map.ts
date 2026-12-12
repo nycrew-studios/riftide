@@ -13,6 +13,7 @@ import { MACRO_RAID_LIMITS } from '../src/shared/phase1Contract';
 
 export const ALL_RAID_MAPS = [
   'citadel_grounds',
+  'frostveil',
   'sunken_vault',
   'rupture_camp',
   'rupture_valley',

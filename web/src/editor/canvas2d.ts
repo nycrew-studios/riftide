@@ -104,7 +104,8 @@ export class MapCanvas2D {
     const ch = Math.max(200, rect.height);
     this.camX = (minX + maxX) * 0.5;
     this.camZ = (minZ + maxZ) * 0.5;
-    this.pxPerMeter = Math.max(6, Math.min(48, Math.min((cw * 0.82) / w, (ch * 0.82) / d)));
+    const minScale = map.visualKit === 'frostveil' ? 0.5 : 6;
+    this.pxPerMeter = Math.max(minScale, Math.min(48, (cw * 0.82) / w, (ch * 0.82) / d));
     this.requestRender();
   }
 
@@ -165,7 +166,8 @@ export class MapCanvas2D {
       e.preventDefault();
       const before = this.screenToWorld(e.clientX, e.clientY);
       const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-      this.pxPerMeter = Math.max(5, Math.min(72, this.pxPerMeter * factor));
+      const minScale = this.cb.getMap().visualKit === 'frostveil' ? 0.5 : 5;
+      this.pxPerMeter = Math.max(minScale, Math.min(72, this.pxPerMeter * factor));
       const after = this.screenToWorld(e.clientX, e.clientY);
       this.camX += before.x - after.x;
       this.camZ += before.z - after.z;
@@ -592,7 +594,7 @@ export class MapCanvas2D {
   }
 
   private hitTest(map: MapSource, wx: number, wz: number): SelectionTarget {
-    const pickR = Math.max(0.85, 14 / this.pxPerMeter);
+    const pickR = Math.max(0.85, (this.pxPerMeter < 5 ? 3 : 14) / this.pxPerMeter);
     if (Math.hypot(wx - map.playerStart.x, wz - map.playerStart.z) <= pickR) {
       return { kind: 'playerStart' };
     }
@@ -760,6 +762,17 @@ export class MapCanvas2D {
 
     const sel = this.cb.getSelection();
 
+    // At valley scale show the river, cave cuts and POIs, not editing handles
+    // for every full-width band join. Zoom in to inspect individual openings.
+    const survey = map.visualKit === 'frostveil' && this.pxPerMeter < 5;
+    ctx.fillStyle = '#366f90';
+    for (const p of map.frozenRiver ?? []) {
+      const pt = this.worldToScreen(p.x, p.z, width, height);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, p.radius * this.pxPerMeter, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // 2. Color-coded semantic rooms
     for (let i = 0; i < map.rooms.length; i++) {
       const r = map.rooms[i];
@@ -772,6 +785,7 @@ export class MapCanvas2D {
 
       ctx.fillStyle = `${zoneColor}36`;
       ctx.fillRect(tl.x, tl.y, rw, rh);
+      if (survey && !isSelected) continue;
 
       ctx.strokeStyle = isSelected ? '#ffffff' : zoneColor;
       ctx.lineWidth = isSelected ? 2.5 : 1.5;
@@ -806,6 +820,7 @@ export class MapCanvas2D {
       const dw = d.gw * ts * this.pxPerMeter;
       const dh = d.gd * ts * this.pxPerMeter;
       const isSelected = sel?.kind === 'doorway' && sel.index === i;
+      if (survey && !isSelected) continue;
       ctx.fillStyle = isSelected ? 'rgba(56, 189, 248, 0.42)' : 'rgba(250, 204, 21, 0.22)';
       ctx.fillRect(tl.x, tl.y, dw, dh);
       ctx.setLineDash([4, 4]);
@@ -842,6 +857,13 @@ export class MapCanvas2D {
       const p = map.pillars[i];
       const pt = this.worldToScreen(p.x, p.z, width, height);
       const isSelected = sel?.kind === 'pillar' && sel.index === i;
+      if (survey && !isSelected) {
+        ctx.fillStyle = p.kind === 'tree' ? '#47858a' : '#b4d8ec';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, Math.max(0.8, p.radius * this.pxPerMeter), 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
       if (this.showClearance || isSelected) {
         ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.22)';
         ctx.lineWidth = 1;
@@ -865,7 +887,7 @@ export class MapCanvas2D {
       const b = map.braziers[i];
       const pt = this.worldToScreen(b.x, b.z, width, height);
       const isSelected = sel?.kind === 'brazier' && sel.index === i;
-      const r = Math.max(5, 0.42 * this.pxPerMeter);
+      const r = Math.max(survey ? 1.5 : 5, 0.42 * this.pxPerMeter);
       ctx.fillStyle = '#f97316';
       ctx.strokeStyle = isSelected ? '#ffffff' : '#fed7aa';
       ctx.lineWidth = isSelected ? 2.5 : 1.2;
@@ -884,7 +906,7 @@ export class MapCanvas2D {
       const c = map.chests[i];
       const pt = this.worldToScreen(c.x, c.z, width, height);
       const isSelected = sel?.kind === 'chest' && sel.index === i;
-      const s = Math.max(6, 0.55 * this.pxPerMeter);
+      const s = Math.max(survey ? 2.5 : 6, 0.55 * this.pxPerMeter);
       ctx.fillStyle = c.rarity === 'vault' ? '#ec4899' : c.rarity === 'rare' ? '#a855f7' : '#eab308';
       ctx.strokeStyle = isSelected ? '#ffffff' : '#fef08a';
       ctx.lineWidth = isSelected ? 2.5 : 1.4;
@@ -915,7 +937,7 @@ export class MapCanvas2D {
       const sp = map.spawns[i];
       const pt = this.worldToScreen(sp.x, sp.z, width, height);
       const isSelected = sel?.kind === 'spawn' && sel.index === i;
-      const r = Math.max(6, (sp.isKeeper ? 0.72 : 0.52) * this.pxPerMeter);
+      const r = Math.max(survey && !sp.isKeeper ? 2 : 6, (sp.isKeeper ? 0.72 : 0.52) * this.pxPerMeter);
       ctx.fillStyle = sp.isKeeper ? '#be123c' : '#ef4444';
       ctx.strokeStyle = isSelected ? '#ffffff' : '#fecaca';
       ctx.lineWidth = isSelected ? 2.5 : 1.5;
@@ -925,6 +947,7 @@ export class MapCanvas2D {
       ctx.stroke();
 
       // Facing tick
+      if (survey) continue;
       const rad = (sp.yawDeg * Math.PI) / 180;
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
@@ -956,6 +979,21 @@ export class MapCanvas2D {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 10px ui-monospace, monospace';
       ctx.fillText('P', pt.x - 3.5, pt.y + 3.5);
+    }
+
+    if (survey && this.showLabels) {
+      ctx.save();
+      ctx.font = '600 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0c1018';
+      ctx.fillStyle = '#e0f2fe';
+      for (const poi of map.pois ?? []) {
+        const pt = this.worldToScreen(poi.x, poi.z, width, height);
+        ctx.strokeText(poi.name, pt.x, pt.y - 13);
+        ctx.fillText(poi.name, pt.x, pt.y - 13);
+      }
+      ctx.restore();
     }
 
     // 11. Validation issue pins

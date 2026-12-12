@@ -386,7 +386,7 @@ int plan_waypoint(const GameData &data, const ActorState &s, Real x, Real z, boo
 	CellBox from_box; // the hunter's own room, left out of goal_box
 	if (arena.rooms.empty()) {
 		area = whole(g);
-	} else if (s.wake != WAKE_NONE || (s.level_flags & LEVEL_NO_LEASH)) {
+	} else if (data.kinds[s.kind].player || s.wake != WAKE_NONE || (s.level_flags & LEVEL_NO_LEASH)) {
 		const int cur = arena.room_at(s.pos.x, s.pos.z);
 		if (cur < 0) {
 			return -1;
@@ -729,7 +729,7 @@ bool World::brain_walk_to(int i, Real x, Real z) {
 	PathStats &ps = path_stats();
 	const bool no_plan = wp < 0 || wp >= g.nx * g.nz;
 	const bool slot = (t + static_cast<uint64_t>(i)) % static_cast<uint64_t>(data_.rules.paths.replan_frames) == 0;
-	bool replan = no_plan || slot;
+	bool replan = no_plan || slot || (data_.kinds[s.kind].player && s.brain_step != goal + 1);
 	if (!replan && s.brain_aux == 0) {
 		Real wx = 0;
 		Real wz = 0;

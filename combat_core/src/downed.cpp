@@ -425,8 +425,9 @@ void World::end_revive(int slot, int actor, int end, uint64_t t) {
 // the raid, or the raid is over), dead (KO'd), downed, not_down (the target is itself or not down), reach, busy
 // (the actor revives or tears already, is in a move or a reaction, so not standing still, or the target has a
 // reviver), no_revive_item (SPEC-0003, revive_item.cpp: a stranger, and no down.stranger_revive_item carried). The
-// channel's length and stone are fixed here (DownState::channels), and EV_REVIVE carries them as value and value2. revive_stop ends the actor's channel, if any. give_up (#1501) is refused over, dead or not_down (the actor
-// stands); else the actor dies here.
+// channel's length and stone are fixed here (DownState::channels), and EV_REVIVE carries them as value and value2.
+// revive_stop ends the actor's channel, if any. give_up (#1501) is refused over, dead or not_down (the actor stands);
+// else the actor dies here.
 void World::revive_actions(uint64_t t) {
 	const PendingRaidAction *acts[kRaidActionRing];
 	int n = 0;

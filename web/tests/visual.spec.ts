@@ -64,11 +64,14 @@ async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<vo
   if (!touch) {
     expect(outOfCentre(m.bar), `the action bar ${JSON.stringify(m.bar)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
   }
-  // SPEC-0013 AC-4 on the live page (as Gate 6b): downed dims the kit and the belt to <= .5 after their 200 ms transition.
-  await page.waitForTimeout(600);
+  // SPEC-0013 AC-4 on the live page (as Gate 6b): downed dims the kit and the belt to <= .5 once their 200 ms transition ends.
+  // The transition advances only on drawn frames, so the check polls on animation frames.
   for (const sel of ['.hud-kit', '#consumable-belt']) {
+    const dimmed = await page
+      .waitForFunction((q) => Number(getComputedStyle(document.querySelector(q)!).opacity) <= 0.5, sel, { polling: 'raf', timeout: 2000 })
+      .then(() => true, () => false);
     const opacity = await page.locator(sel).evaluate((n) => Number(getComputedStyle(n).opacity));
-    expect(opacity, `${sel} opacity while downed at ${m.vw}x${m.vh}`).toBeLessThanOrEqual(0.5);
+    expect(dimmed, `${sel} opacity while downed at ${m.vw}x${m.vh} is ${opacity}`).toBe(true);
   }
   if (touch) {
     await page.evaluate(() => {

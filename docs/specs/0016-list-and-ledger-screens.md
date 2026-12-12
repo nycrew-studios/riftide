@@ -34,10 +34,11 @@ One component, `web/src/ui/riftcut/listLedgerView.ts`, draws every screen below 
 - **Ledger:** stamp, kicker, title, body, facts list, optional bar, flavour line. It cross-fades on selection change (120 ms).
 - **Cost chits:** name, icon, the amount needed, "have N" under it. A short chit is coral with a corner cut. They come from the model; the view never computes a price.
 - **Prompt footer:** Q · Prev / E · Next on the left; on the right Enter · *verb* (teal when allowed, coral when refused, disabled when not applicable), any extra screen keys, and Esc · Back.
-- **Keys:** Q / ArrowUp = previous row, E / ArrowDown = next (both wrap); Enter = the verb on the selected row; Esc = close a sub-view, else the shell's back (to Dive). Keys are ignored while focus is in a text field or the Settings rebind capture is listening.
+- **Keys:** Q / ArrowUp = previous row, E / ArrowDown = next (both wrap); Enter = the verb on the selected row; Esc = close a sub-view, else the shell's back (to Dive). Keys are ignored while focus is in a text field, while the Settings rebind capture is listening (the capture also stops when Settings is hidden), and while a hub modal (Account, Friends, Debug) is open.
+- **Typing fields:** a number field (Market price, quantity) or the search field is never re-created while it has focus. It keeps the text the player typed (an empty field stays empty, "12" can grow to "120"); the number the backend gets is clamped when the action runs, and the field shows the clamped value when it loses focus.
 - **Refusal:** pressing Enter on a refused row shakes the short chit once and shows the backend's error in the notice bar. The view never decides the outcome: the verb calls the backend and the next snapshot redraws.
 - **Touch (844×390 `?touch=1`):** rows are at least 44 px. Tap selects; tapping the selected row again, or the Enter prompt (shown as a 44 px button), confirms. The list scrolls; the ledger and chits stay in view beside it. Q / E prompts are hidden on touch.
-- **Accessibility:** the list is a `listbox` with `aria-selected` rows; the ledger is `aria-live="polite"`.
+- **Accessibility:** the list is a `listbox` with `aria-selected` rows; the ledger is `aria-live="polite"`. Settings rows hold live controls, so they are not options: the kit's `.is-selected` marks the selected row and no `aria-selected` is set.
 
 ### 3.2 Screens
 
@@ -52,7 +53,7 @@ One component, `web/src/ui/riftcut/listLedgerView.ts`, draws every screen below 
 | **Store** | Hero skins · Weapon skins & VFX | §3.4 | §3.4 | Price chit | §3.4 |
 | **Settings** | Keybinds · Audio · Graphics & camera · Accessibility (today's four cards) | One row per setting | What it does | — | Restyle only: same controls and `updateSettings` / `resetSettings` calls as today |
 
-Merchants' Scrap stays as a Sell-tab action (`scrapItem`); Contracts leave Merchants (`#merchants-contracts-btn` goes away, SPEC-0015).
+Merchants' Scrap stays as a Sell-tab action (`scrapItem`), on key **S**, and takes two presses: the first arms it (the prompt reads "S · Confirm scrap" in coral) for 3 s or until the selection, tab or screen changes; the second scraps. The Sell tab also lists worn gear as scrap-only rows (the backend does not sell worn items: "Unequip an item before selling it"). **Repair** stays as a sub-tab but is an empty ledger ("Gear doesn't wear out. Lives only drop when you fall (GDD §4.3).") because gear has Death-Only Lives and `repairWithMerchant` always refuses. Market Browse has a search field (`#market-search-input`) that filters listings by item name. Contracts leave Merchants (`#merchants-contracts-btn` goes away, SPEC-0015).
 
 ### 3.3 Class
 
@@ -132,13 +133,23 @@ Events: none.
 ## 8. Out of scope / open questions
 
 - [ ] **Pablo:** Store pricing and payment (currency, platform store, Season Pack overlap with GDD §8.2 pillar 1). Until decided, the chit reads "— · price TBD" and online purchases are refused.
+  - Default taken (2026-12-11): the chit reads "— · price TBD" with a tag glyph, never gold; online purchases are refused with "The Store opens later."
 - [ ] **Pablo:** the catalog has no Lv 20 Mastery skins, prestige skins, weapon skins or VFX packs. Who authors them, and should the Class unlock track show the Lv 20 skin by name before it exists? Default: "Mastery skin (coming)".
+  - Default taken (2026-12-11): the Lv 20 track step reads "Mastery skin (coming)". No new catalog items. If a `mastery` skin exists for the class, the step shows its name.
 - [ ] **Pablo:** the two `store` skins per class (220 g / 350 g today): stay in the Store, or become starter / earned so the Store opens with only new items?
+  - Default taken (2026-12-11): the 220 g / 350 g skins stay in the Store (`source: 'store'`), now with no gold price. Starter skins (`unlockGold` 0 before) are `source: 'starter'`.
 - [ ] **Haran:** GDD §6.2 says stations cost gold plus valuables / trophies; `hideoutStationUpgradeCost()` returns gold only. The chits show what the rules return; adding the valuables cost is a meta-rules change for its own spec.
+  - Default taken (2026-12-11): station chits show gold only, what `hideoutStationUpgradeCost()` returns.
 - [ ] **Haran:** even-level caches and class emblems (GDD §6.1) have no data. Leave them out of the track until they do?
+  - Default taken (2026-12-11): even-level caches and emblems stay out of the unlock track until they have data.
+- [ ] **Pablo:** who owns skins online? The server does not own skins yet, so the client cannot tell a real online unlock from a skin granted in the offline sandbox.
+  - Default taken (2026-12-11): online, ownership = starter skins only. `equipSkin` online refuses any non-starter skin with its "how to get it" text, and the online snapshot lists only starter skins as unlocked. Skins granted offline stay in the local save and show again offline.
 - Not verified: whether the online server persists `unlocked_skins` / equipped skins (the DB column exists per `epic9_economy_roster.spec.ts`, but `OnlineMetaBackend` skin calls only delegate to the local mirror).
-- Contract tracking (prototype **T · Track**), vendor dialogue beats and Market search UX are out of scope.
+- Contract tracking (prototype **T · Track**) and vendor dialogue beats are out of scope. Market search is a plain name filter; sort and category filters are out of scope.
 
 ## 9. Changelog
 
 - 2026-12-11 — Draft, from the port plan phase 3 and Pablo's decisions of 2026-12-11.
+- 2026-12-11 — Models + backend slice. Open questions answered with defaults, for Pablo to check: (1) price chit "— · price TBD", online purchases refused; (2) Lv 20 step "Mastery skin (coming)", no new catalog items; (3) the 220 g / 350 g skins stay in the Store (`source: 'store'`, no gold price); (4) station chits show gold only; (5) even-level caches and emblems left out of the unlock track. Built: `listLedgerModel.ts`, `listLedgerView.ts`, `listLedger.css`, the Sanctuary / Class / Store models, `CosmeticSkinDef.source` and `price: null`, `purchaseCosmetic`; `unlockSkin` removed. Note: a Class row is `maxed` (brass, verb disabled) for the active hero and `ok` for the others; the prototype used the reverse.
+- 2026-12-11: review fixes. Old saves keep skins bought with gold (no refund). Online ownership = starter skins only until the server owns skins (default; Pablo to check).
+- 2026-12-11: second review fixes. Defaults for Pablo to check: (1) **Repair** stays as a sub-tab but shows an empty ledger "Gear doesn't wear out. Lives only drop when you fall (GDD §4.3)." with no per-row verbs, because `localRepairWithMerchant` always refuses under Death-Only Lives; drop the sub-tab instead? (2) **Scrap** is two presses (S arms for 3 s, S again scraps) and worn gear shows in Sell as scrap-only rows. (3) Market Browse has a name search again (`#market-search-input`); keys are ignored while typing, Esc clears it. (4) A Store → Class link focuses the named skin tile in the picker. Also: ledger keys stand down behind hub modals; number fields keep what you type; the suggested listing price (1.15×, min 10) lives in `web/src/meta/marketRules.ts`, and the stack payout and the Vault-capacity count in `web/src/meta/merchantRules.ts`, so the UI computes nothing; Settings rows use `.is-selected`; the banner slams once per title instead of on every redraw.

@@ -314,6 +314,7 @@ private:
 public:
 	// #1995: a broken worn item refuses the ready (SaveStore::ready_refusal).
 	std::string ready_refusal(std::string_view name) override;
+	bool verified_raider(std::string_view name) override;
 	// #2000: the gold value of `name`'s kit, worn and in the bag, each item its items.json value times its count.
 	int64_t kit_value(std::string_view name) override;
 	// #1994: a fresh account uid, 1 to combat::kRaidUid - 1, never handed out before in this saves directory.

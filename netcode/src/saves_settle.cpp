@@ -489,6 +489,12 @@ json FileSaveStore::raid_durability(uint32_t raid_id, uint32_t uid, const json &
 	return json();
 }
 
+bool FileSaveStore::verified_raider(std::string_view name) {
+	json save;
+	return load(*this, std::string(name), unix_now_(), save) == Loaded::kOk &&
+			field(save, save_rows::kVerifiedRaider) == 1;
+}
+
 std::string FileSaveStore::ready_refusal(std::string_view name_view) {
 	json save;
 	if (load(*this, std::string(name_view), unix_now_(), save) != Loaded::kOk) {

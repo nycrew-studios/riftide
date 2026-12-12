@@ -376,6 +376,8 @@ class LoggedSaves final : public SaveStore {
 public:
 	explicit LoggedSaves(FileSaveStore &saves) :
 			saves_(saves) {}
+	bool verified_raider(std::string_view name) override { return saves_.verified_raider(name); }
+	std::string ready_refusal(std::string_view name) override { return saves_.ready_refusal(name); }
 	bool verify_token(std::string_view name, std::string_view token) override {
 		return saves_.verify_token(name, token);
 	}

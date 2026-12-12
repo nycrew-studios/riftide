@@ -60,6 +60,8 @@ struct FakeStarter final : RaidStarter {
 };
 
 struct FakeSaves final : SaveStore {
+	std::string unverified;
+	bool verified_raider(std::string_view name) override { return name != unverified; }
 	std::string open(std::string_view name) override { return "{\"save\": \"" + std::string(name) + "\"}"; }
 	// As FileSaveStore with poses/save.json: body is the one choice field, female or male (#874).
 	std::string set_choice(std::string_view name, std::string_view field, std::string_view value) override {

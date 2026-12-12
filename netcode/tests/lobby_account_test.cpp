@@ -141,6 +141,39 @@ struct LobbyAccount : ::testing::Test {
 	void write(const std::string &name, const json &save) const {
 		std::ofstream(dir / "saves" / (name + ".json")) << save.dump();
 	}
+	void set_verified(const std::string &name, bool verified) const {
+		json save = read(name);
+		save["verified_raider"] = verified ? 1 : 0;
+		write(name, save);
+	}
+	void ready_on(Client &c, const std::string &preset) {
+		LobbyMessage request;
+		request.id = MessageId::kReady;
+		request.on = true;
+		request.preset = preset;
+		send_bytes(c, encode_lobby(request));
+	}
+	void form_party(Client &ann, Client &bob) {
+		LobbyMessage request;
+		request.id = MessageId::kInvite;
+		request.name = "bob";
+		send_bytes(ann, encode_lobby(request));
+		request.id = MessageId::kAccept;
+		request.name = "ann";
+		send_bytes(bob, encode_lobby(request));
+		ASSERT_TRUE(bob.refusal_about(MessageId::kAccept).empty());
+	}
+	void expect_queued(const Client &c, const std::string &preset, size_t members) const {
+		const auto view = std::find_if(c.got.rbegin(), c.got.rend(),
+				[](const LobbyMessage &m) { return m.id == MessageId::kLobby; });
+		ASSERT_NE(view, c.got.rend());
+		EXPECT_EQ(view->view.preset, preset);
+		EXPECT_EQ(view->view.queue_squads, 1u);
+		ASSERT_EQ(view->view.squad.size(), members);
+		for (const auto &member : view->view.squad) {
+			EXPECT_TRUE(member.ready) << member.name;
+		}
+	}
 	// `name`'s save with an arming sword in stash slot 0 and a fir Foundry blade in slot 1; its rev.
 	uint64_t give_two(const std::string &name) const {
 		json save = read(name);
@@ -296,6 +329,92 @@ TEST_F(LobbyAccount, AHelloWithOtherPricesIsRefused) {
 	EXPECT_EQ(hello_with("cid", "{\"merchants\": []}"), "");
 	EXPECT_EQ(hello_with("dee", "{\"merchants\": []}\r"), ""); // a CR is not hashed: CRLF and LF checkouts agree
 	EXPECT_EQ(hello_with("eve", "{\"merchants\": []}\n"), "data: merchants.json");
+}
+
+// #25: the lobby must use the saved entitlement and the leader's map for the whole squad.
+constexpr const char *kMapRefusal = "Verified Raider status required for this map.";
+
+TEST_F(LobbyAccount, EveryHighRiskPresetRequiresVerifiedRaider) {
+	Client &ann = login("ann");
+	set_verified("ann", false);
+	for (const char *preset : {"obsidian_citadel", "obsidian_citadel_solos", "obsidian_citadel_trios"}) {
+		SCOPED_TRACE(preset);
+		ready_on(ann, preset);
+		EXPECT_EQ(ann.refusal_about(MessageId::kReady), kMapRefusal);
+	}
+	EXPECT_TRUE(rows().empty());
+	set_verified("ann", true);
+	ready_on(ann, "obsidian_citadel_solos");
+	EXPECT_TRUE(ann.refusal_about(MessageId::kReady).empty());
+	expect_queued(ann, "obsidian_citadel_solos", 1);
+}
+
+TEST_F(LobbyAccount, HighRiskChecksTheMemberEvenWhenTheyRequestFrontier) {
+	Client &ann = login("ann");
+	Client &bob = login("bob");
+	form_party(ann, bob);
+	set_verified("ann", true);
+	set_verified("bob", false);
+	ready_on(ann, "obsidian_citadel_trios");
+	EXPECT_EQ(ann.refusal_about(MessageId::kReady), kMapRefusal);
+	set_verified("bob", true);
+	ready_on(ann, "obsidian_citadel_trios");
+	ASSERT_TRUE(ann.refusal_about(MessageId::kReady).empty());
+	set_verified("bob", false);
+	ready_on(bob, "rupture_valley_trios");
+	EXPECT_EQ(bob.refusal_about(MessageId::kReady), kMapRefusal);
+	set_verified("bob", true);
+	ready_on(bob, "rupture_valley_trios");
+	expect_queued(bob, "obsidian_citadel_trios", 2);
+}
+
+TEST_F(LobbyAccount, MixedPartyCanQueueFrontierButCannotSwitchToHighRiskWhileReady) {
+	Client &ann = login("ann");
+	Client &bob = login("bob");
+	form_party(ann, bob);
+	set_verified("ann", true);
+	set_verified("bob", false);
+	ready_on(bob, "rupture_valley_trios");
+	ready_on(ann, "rupture_valley_trios");
+	expect_queued(ann, "rupture_valley_trios", 2);
+	LobbyMessage change;
+	change.id = MessageId::kProfile;
+	change.name = "preset";
+	change.text = "obsidian_citadel_trios";
+	send_bytes(ann, encode_lobby(change));
+	EXPECT_EQ(ann.refusal_about(MessageId::kProfile), kMapRefusal);
+	ready_on(ann, "obsidian_citadel_trios");
+	EXPECT_EQ(ann.refusal_about(MessageId::kReady), kMapRefusal);
+	run(1100); // Wait for the next queue countdown broadcast.
+	expect_queued(ann, "rupture_valley_trios", 2);
+}
+
+TEST_F(LobbyAccount, PromotionCannotRequeueAnUnverifiedMemberOnTheirPreviousHighRiskMap) {
+	Client &ann = login("ann");
+	Client &bob = login("bob");
+	set_verified("bob", true);
+	LobbyMessage change;
+	change.id = MessageId::kProfile;
+	change.name = "preset";
+	change.text = "obsidian_citadel_trios";
+	send_bytes(bob, encode_lobby(change));
+	ASSERT_TRUE(bob.refusal_about(MessageId::kProfile).empty());
+	form_party(ann, bob);
+	set_verified("bob", false);
+	ready_on(ann, "rupture_valley_trios");
+	ready_on(bob, "rupture_valley_trios");
+	expect_queued(bob, "rupture_valley_trios", 2);
+
+	LobbyMessage leave;
+	leave.id = MessageId::kLeave;
+	send_bytes(ann, encode_lobby(leave));
+	const auto view = std::find_if(bob.got.rbegin(), bob.got.rend(),
+			[](const LobbyMessage &m) { return m.id == MessageId::kLobby; });
+	ASSERT_NE(view, bob.got.rend());
+	ASSERT_EQ(view->view.squad.size(), 1u);
+	EXPECT_TRUE(view->view.squad.front().leader);
+	EXPECT_FALSE(view->view.squad.front().ready);
+	EXPECT_EQ(view->view.queue_squads, 0u);
 }
 
 // #1799: market_query answers the view (a listing made through an account request shows in it) or a refusal about

@@ -165,6 +165,7 @@ public:
 	virtual int64_t kit_value(std::string_view) { return 0; }
 	// #1995: why `name` may not ready ("" when they may): a worn item broken. A store without saves never refuses.
 	virtual std::string ready_refusal(std::string_view) { return {}; }
+	virtual bool verified_raider(std::string_view name) = 0;
 	// An account request (#1889, net/account.h) made against the save's `rev`: "" when done, else the refusal in
 	// words. A store without the account rules (the lobby tests' fakes) refuses it.
 	virtual std::string account(std::string_view, uint64_t, uint32_t, const AccountOp &) { return kNoAccount; }
@@ -288,6 +289,7 @@ private:
 	void join(const std::string &name, uint32_t squad);
 	void leave(const std::string &name);
 	void requeue(uint32_t squad);
+	bool squad_has_access(uint32_t squad, const std::string &preset) const;
 	bool fills(uint32_t squad) const;
 	const std::string &preset_of(uint32_t squad) const; // its leader's (#1468)
 	// The next raid's teams (#1378): indexes into queue_, each team's oldest first, the teams in queue order; only the

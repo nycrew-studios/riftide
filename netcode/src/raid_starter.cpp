@@ -330,16 +330,27 @@ void ProcessRaidStarter::start(const RaidRequest &request) {
 		refuse(request, {}, err);
 		return;
 	}
-	size_t count = 0;
-	for (const RaidSquad &squad : request.squads) {
-		count += squad.names.size();
-	}
 	LobbyConfig starter_policy;
 	std::string policy_err;
 	const bool has_policy_cfg = !setup_.poses_dir.empty() &&
 			load_lobby_config(setup_.poses_dir + "/net.json", starter_policy, policy_err);
+	const LevelPolicy *policy = has_policy_cfg ?
+			resolve_level_policy(starter_policy, request.preset.empty() ? floor : request.preset) : nullptr;
 	const bool high_risk_floor = floor == "obsidian_citadel" ||
 			request.preset.rfind("obsidian_citadel", 0) == 0;
+	const bool needs_verification = policy ? policy->verified_raider_required : high_risk_floor;
+	size_t count = 0;
+	for (const RaidSquad &squad : request.squads) {
+		count += squad.names.size();
+		if (needs_verification) {
+			for (const std::string &name : squad.names) {
+				if (!saves_.verified_raider(name)) {
+					refuse(request, {}, "Verified Raider status required for this map.");
+					return;
+				}
+			}
+		}
+	}
 	const bool bots_allowed = !high_risk_floor && (!has_policy_cfg || preset_allows_bot_fill(starter_policy, request.preset));
 	const uint32_t effective_bot_squads = bots_allowed ? request.bot_squads : 0;
 	const uint32_t effective_bot_squad_size = bots_allowed ? request.bot_squad_size : 0;

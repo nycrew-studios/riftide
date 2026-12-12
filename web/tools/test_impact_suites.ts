@@ -34,11 +34,22 @@ export const PURE_TESTS = {
   noGuildCopy: 'tests/noGuildCopy.spec.ts',
   // SPEC-0012: ItemSlot, item ledger, loadout names (happy-dom); reads UI sources as text.
   itemSlot: 'tests/itemSlot.spec.ts',
+  // SPEC-0016: ListLedger model, key filter, Sanctuary / Class / Store models. Pure TS over meta and ui modules.
+  listLedger: 'tests/listLedger.spec.ts', // also reads web/public/poses-bundle.json (the meta catalog)
+  listLedgerView: 'tests/listLedgerView.spec.ts', // happy-dom (devDependency): the view's key routing
+  storeModel: 'tests/storeModel.spec.ts', // also reads web/public/poses-bundle.json
 } as const;
 
 // SPEC-0015 pure suites. `noGuildCopy` reads web/src (all .ts) and poses/*.json; `hubNav` reads `MetaSnapshot`.
 // So they run for the visual UI, web-meta, wasm-bridge and combat-core (poses) areas.
 export const SPEC_0015_PURE = [PURE_TESTS.hubNav, PURE_TESTS.diveFlow, PURE_TESTS.noGuildCopy] as const;
+
+/** Pure suites that every `web-visual-ui` change runs (the Riftcut UI port adds its suites here, SPEC-0011..0018). */
+export const WEB_UI_PURE_TESTS: readonly string[] = [
+  PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot,
+  ...SPEC_0015_PURE,
+  PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel,
+];
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */
 export const WASM_TESTS = {

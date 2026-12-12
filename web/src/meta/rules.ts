@@ -140,6 +140,9 @@ export function computeScrapGold(
   return { canScrap: true, gold: unit * Math.max(1, item.count), livesRemaining, maxLives };
 }
 
+/** Highest tier every Sanctuary station reaches today (`upgradeHideoutStation` refuses past it). */
+export const HIDEOUT_MAX_TIER = 3;
+
 export function hideoutStationUpgradeCost(stationId: HideoutStationId, nextTier: number): number {
   const base = stationId === 'vault' || stationId === 'trade_post' ? 600 : 500;
   return nextTier <= 2 ? base : base * 3;
@@ -684,4 +687,14 @@ export function classifyItemEquippability(
     badgeText: 'LOOT',
     detailText: 'NOT EQUIPPABLE · SELL / BARTER LOOT',
   };
+}
+
+/** What a Scout Roost run returns (item id and count). The Sanctuary screen and the claim both read this. */
+export function scoutMissionRewards(hours: 2 | 8, tier: number): Array<{ itemId: string; count: number }> {
+  return hours === 8
+    ? [
+        { itemId: 'healing_potion', count: 2 + tier },
+        { itemId: 'vision_flare', count: 2 },
+      ]
+    : [{ itemId: 'smoke_vial', count: 1 + tier }];
 }

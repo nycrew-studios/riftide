@@ -2,6 +2,8 @@ import {
   getSkinById,
   getSkinsForClass,
   resolveEquippedSkinId,
+  skinAcquireHint,
+  skinSourceLabel,
   type CosmeticSkinDef,
 } from '../../meta/skinsCatalog';
 import type { MetaBackend, MetaSnapshot, ServerClassId } from '../../meta/types';
@@ -104,7 +106,7 @@ export class SkinsTabView {
     const headRow = el('div', 'meta-card-head-row');
     headRow.append(
       el('span', 'meta-card-head', RARITY_LABELS[previewSkin.rarity]),
-      el('span', `skins-status-pill${isEquipped ? ' equipped' : isUnlocked ? ' owned' : ''}`, isEquipped ? 'EQUIPPED' : isUnlocked ? 'OWNED' : `${previewSkin.unlockGold}g`)
+      el('span', `skins-status-pill${isEquipped ? ' equipped' : isUnlocked ? ' owned' : ''}`, isEquipped ? 'EQUIPPED' : isUnlocked ? 'OWNED' : skinSourceLabel(previewSkin.source))
     );
     previewCard.append(headRow);
 
@@ -153,13 +155,9 @@ export class SkinsTabView {
         if (res.ok) this.cb.onSkinEquipped?.(previewSkin.id);
       });
     } else {
-      const canAfford = snap.save.gold >= previewSkin.unlockGold;
-      actionBtn.textContent = `Unlock & Equip (${previewSkin.unlockGold}g)`;
-      actionBtn.disabled = !canAfford;
-      actionBtn.addEventListener('click', () => {
-        const res = this.backend.unlockSkin(previewSkin.id);
-        if (res.ok) this.cb.onSkinEquipped?.(previewSkin.id);
-      });
+      // Skins are never sold for gold (GDD §8.2). The Store screen (SPEC-0016) replaces this Locker.
+      actionBtn.textContent = skinAcquireHint(previewSkin.source);
+      actionBtn.disabled = true;
     }
     actionRow.append(actionBtn);
     previewCard.append(actionRow);
@@ -189,7 +187,7 @@ export class SkinsTabView {
       itemBtn.innerHTML = `
         <div class="skin-card-top">
           <span class="skin-rarity-tag">${skin.rarity.toUpperCase()}</span>
-          <span class="skin-own-tag">${eq ? 'EQUIPPED' : owned ? 'OWNED' : `${skin.unlockGold}g`}</span>
+          <span class="skin-own-tag">${eq ? 'EQUIPPED' : owned ? 'OWNED' : skinSourceLabel(skin.source)}</span>
         </div>
         <div class="skin-card-crest">${renderHeroCrestSvg(activeCls, skin, 74)}</div>
         <div class="skin-card-name">${skin.name}</div>

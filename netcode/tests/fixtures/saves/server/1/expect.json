@@ -8,11 +8,12 @@
     "/skills_epoch": 1,
     "/class": "sword",
     "/kit/worn/weapon/id": "foundry_blade",
-    "/kit/worn/head": null,
+    "/kit/worn/head/id": "leather_cap",
+    "/kit/worn/head/fir": false,
     "/kit/bag/0/id": "marrow_shard",
     "/kit/belt/0": 2,
     "/stash/0/id": "arming_sword",
-    "/stash/2/id": "leather_cap",
+    "/stash/2": null,
     "/stash/3/id": "silver_chalice"
   },
   "bea.json": {

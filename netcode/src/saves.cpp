@@ -4,6 +4,7 @@
 #include "saves_detail.h"
 
 #include "combat/balance.h"
+#include "combat/item_access.h"
 #include "combat/raid.h"
 #include "combat/replay.h"
 
@@ -122,7 +123,7 @@ bool read_ids(const json &ref, const std::string &poses_dir, SaveField &f, std::
 				f.slot_of[id->get<std::string>()] = entry["slot"].get<std::string>();
 			}
 			if (entry.is_object() && entry.contains("class") && entry["class"].is_string()) {
-				f.class_of[id->get<std::string>()] = entry["class"].get<std::string>();
+				f.class_of[id->get<std::string>()] = combat::universal_armor(entry) ? "any" : entry["class"].get<std::string>();
 			}
 		}
 	}

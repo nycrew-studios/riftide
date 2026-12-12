@@ -188,9 +188,12 @@ int64_t mastery_level(const json &save, const std::string &hero) {
 	return level != profile->end() && level->is_number_integer() ? level->get<int64_t>() : 1;
 }
 
-bool wields(const SaveRules &rules, const json &save, const TradeItem &item) {
+bool wields(const SaveRules &rules, const json &save, const std::string &id) {
 	const std::string played = rules.classes ? save.value(rules.fields[*rules.classes].name, std::string()) : "";
-	return !item.owner.empty() && (item.owner == "any" || item.owner == played);
+	// The kit knows equip permissions. TradeItem::owner determines merchant stock.
+	const auto &classes = save_detail::kit_field(rules).class_of;
+	const auto it = classes.find(id);
+	return it != classes.end() && !it->second.empty() && (it->second == "any" || it->second == played);
 }
 
 } // namespace
@@ -287,7 +290,7 @@ std::string account_detail::buy(const SaveRules &rules, const AccountShared &sha
 	const TradeItem &item = trade.items.at(id);
 	const auto req = v.requisition_levels.find(id);
 	if (req != v.requisition_levels.end()) {
-		if (!wields(rules, save, item)) {
+		if (!wields(rules, save, id)) {
 			return kCannotEquip;
 		}
 		if (mastery_level(save, item.owner) < req->second) {
@@ -303,7 +306,7 @@ std::string account_detail::buy(const SaveRules &rules, const AccountShared &sha
 		const int64_t left_s = std::max<int64_t>(shared.market->restock.at(id).refill_s - shared.now_s, 0);
 		return "Sold out: back in " + std::to_string(left_s / 3600) + " h " + std::to_string(left_s % 3600 / 60) + " m.";
 	}
-	if (req == v.requisition_levels.end() && item.slot != "none" && !wields(rules, save, item)) {
+	if (req == v.requisition_levels.end() && item.slot != "none" && !wields(rules, save, id)) {
 		return kCannotEquip;
 	}
 	if (save[save_rows::kGold].get<int64_t>() < price) {

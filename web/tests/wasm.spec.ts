@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { createWasmSimBridge } from '../src/sim/wasmBridge';
+import { ITEM_REFUSAL } from '../src/sim/refusalCodes';
 import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, type PlayerClassId } from '../src/sim/types';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -40,6 +41,37 @@ describe('Gate 1: WASM Sim & Native Replay Determinism Parity', () => {
       expect(wasmRes.tick).toBe(nativeTick);
       expect(wasmRes.checksum).toBe(nativeChecksum);
     }
+  });
+
+  const swordArmor = { head: 'ringmail_coif', body: 'ringmail_shirt', hands: 'ringmail_mitts', feet: 'ringmail_boots' };
+  const rangerArmor = { head: 'leather_cap', body: 'delvers_jack', hands: 'delvers_wraps', feet: 'delvers_boots' };
+  const mageArmor = { head: 'wayfarer_mage_head', body: 'wayfarer_mage_body', hands: 'wayfarer_mage_hands', feet: 'wayfarer_mage_feet' };
+  it.each([
+    ['player', 'charter_longsword', rangerArmor, mageArmor, 'archer_bow'],
+    ['z_archer', 'archer_bow', mageArmor, swordArmor, 'wizard_staff'],
+    ['wizard', 'wizard_staff', swordArmor, rangerArmor, 'charter_longsword'],
+  ] as const)('GDD §4.1 · %s can start and swap all four armor slots but rejects a foreign weapon', async (kind, weapon, initial, spare, foreign) => {
+    const sim = await createWasmSimBridge({ nodeMode: true });
+    sim.init(fs.readFileSync(path.join(WEB_ROOT, 'public/poses-bundle.json'), 'utf8'));
+    sim.loadLevel(fs.readFileSync(path.join(WEB_ROOT, 'public/maps/sunken_vault.arena.json'), 'utf8'));
+    const worn = { weapon, ...initial };
+    const bag = [null, ...Object.values(spare), foreign];
+    const hero = sim.startRaidWithLoadout!(kind, 101, [], JSON.stringify({ worn, bag }));
+    expect(sim.getHeroInventory(hero).worn).toMatchObject(worn);
+    const equip = (slot: number) => {
+      sim.pushRaidAction(hero, RAID_OP.EQUIP, RAID_PLACE.BAG, slot, -1, -1);
+      sim.setInputAndStep(hero, { moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    };
+    for (let slot = 1; slot <= 4; slot++) equip(slot);
+    expect(sim.getHeroInventory(hero).worn).toMatchObject({ weapon, ...spare });
+    equip(5);
+    expect(sim.getEvents().find(e => e.type === EV.ITEM_REFUSED && e.actor === hero))
+      .toMatchObject({ value: RAID_OP.EQUIP, detail: ITEM_REFUSAL.WRONG_CLASS });
+    const after = sim.getHeroInventory(hero);
+    expect(after.worn.weapon).toBe(weapon);
+    expect(after.bag.map(item => item.name)).toEqual([...Object.values(initial), foreign]);
+    expect(() => sim.startRaidWithLoadout!(kind, 101, [], JSON.stringify({ worn: { weapon: foreign } })))
+      .toThrow('class cannot equip ' + foreign);
   });
 
   it('runs all 3 classes in Sunken Vault with deterministic combat, loot, and extraction', async () => {

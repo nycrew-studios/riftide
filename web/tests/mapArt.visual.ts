@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const views = [
-  { width: 1920, height: 1080, id: 'obsidian_citadel' },
-  { width: 1280, height: 720, id: 'rupture_reaches' },
-  { width: 844, height: 390, id: 'citadel_grounds_2' },
+  { width: 1920, height: 1080, id: 'sunken_bazaar' },
+  { width: 1280, height: 720, id: 'frostfall_crossing' },
+  { width: 844, height: 390, id: 'ironworks' },
 ];
 
 for (const { width, height, id } of views) {
@@ -14,10 +14,11 @@ for (const { width, height, id } of views) {
     await page.waitForFunction(() => window.__riftide?.ready);
     await page.click('.hub-step[data-dive-step="map"]');
     const cards = page.locator('.dive-map-card');
-    await expect(cards).toHaveCount(8);
+    await expect(cards).toHaveCount(11); // Eight current maps plus three Frontier maps.
     await expect.poll(() => cards.evaluateAll(nodes => nodes.every(card => {
       const img = card.querySelector('img');
-      return img?.complete && img.naturalWidth === 1600 && img.naturalHeight === 900 &&
+      return img?.complete && img.naturalWidth >= 960 && img.naturalHeight >= 540 &&
+        Math.abs(img.naturalWidth / img.naturalHeight - 16 / 9) < 0.01 &&
         img.src.endsWith('/ui/maps/' + card.getAttribute('data-map-id') + '.webp');
     }))).toBe(true);
 

@@ -37,6 +37,7 @@ The revive item is a design choice of this game. No reference is needed for the 
 | No stone | Stranger | Refused. No channel starts. |
 
 - **Consumption:** A healing stone is used up when a revive with it completes. An interrupted channel does not use it up. The reviver keeps the stone.
+- **Source:** A healing stone is a random drop. It is an entry in a loot table in `poses/items.json` (`tables`). Players find it in the raid like other loot. It is not sold, crafted, or granted by a quest in this spec.
 - **Prompt:** A squadmate prompt is unchanged. A stranger prompt is shown only when the reviver carries a stone. It reads `[Hold F] Revive {name} (stranger)`. When the reviver has no stone, the prompt for a stranger is not shown.
 - **What ends it:** The same interrupts as SPEC-0001 §3.2: a hit on the reviver, a move input, a command on the channel-interrupt list, leaving reach, or the target leaving the downed state. An interrupt does not use the stone.
 - **What other players see:** Allies and enemies see the same kneel and ring as SPEC-0001. A stone revive uses a different ring colour and a stone sound, so a 3 s squadmate revive and a 5 s stranger revive can be told apart.
@@ -48,7 +49,8 @@ The revive item is a design choice of this game. No reference is needed for the 
 | Normal revive channel | `poses/balance.json` · `raid.down.revive_ticks` | 300 (5 s) | 1–864000 | Existing key. Used for a squadmate with no stone, and for a stranger with a stone. |
 | Stone revive channel, squadmate | `poses/items.json` · `healing_stone.stats.revive_ticks_squadmate` (new) | 180 (3 s) | 1–`revive_ticks` | Must be shorter than the normal channel. Spawn refuses a stone that differs from this value. |
 | Item that gates strangers | `poses/raid.json` · `down.stranger_revive_item` (new) | `"healing_stone"` | an item id from `poses/items.json` | `null` turns the gate off, which restores SPEC-0001 behaviour. |
-| Stone use | `poses/items.json` · `healing_stone.consume_on_revive` (new) | `true` | `true` | Default is consumed on a completed revive. See §8, Q1. |
+| Stone use | `poses/items.json` · `healing_stone.consume_on_revive` (new) | `true` | `true` | Used up on a completed revive. See §8, Q1. |
+| Stone drop | `poses/items.json` · `tables.<loot table>` entry `healing_stone` (new) | weight to set in the code PR | a positive integer weight | A random drop. Which loot table gets the entry, and its weight, is set in the code PR and reviewed by Pablo. |
 
 Rules the sim enforces:
 
@@ -102,15 +104,19 @@ Asset gaps (must exist before the ACs pass):
 
 How each kind of AC is tested is in [`docs/testing/feel-harness.md`](../testing/feel-harness.md).
 
-## 8. Out of scope / open questions
+## 8. Out of scope / decisions
 
-- [ ] **Q1 (Pablo):** Is the healing stone used up on each completed revive, or is it reusable? This spec assumes used up (`consume_on_revive: true`).
-- [ ] **Q2 (Pablo):** Does "enemy" in your words mean a stranger, that is, any player who is not on the downed player's team? This spec uses that reading.
-- [ ] **Q3 (Pablo):** Does a stone revive also change the HP the revived player gets back? This spec keeps the current 25% HP.
-- [ ] **Q4 (Pablo):** Where does a healing stone come from: loot, the Hideout, or a shop? Out of scope here. The item must exist in `poses/items.json` before AC-2 can be tested in a raid.
-- [ ] **Q5 (Pablo):** Is "carries" the bag or belt only, or also a worn slot? This spec counts the bag and the belt.
-- Out of scope: a self-revive item, and the crawl time scale (SPEC-0001 AC-3).
+Decided (2026-12-11). Q4 is Pablo's answer. Q1, Q2, Q3 and Q5 are the proposed defaults, and Pablo can change them:
+
+- **Q1 — Use:** The healing stone is used up on each completed revive. It is not reusable. (`consume_on_revive: true`.) Default, to confirm.
+- **Q2 — "Enemy":** "Enemy" means a stranger: any player not on the downed player's team. Default, to confirm.
+- **Q3 — HP:** A stone revive restores the same 25% HP as a normal revive. Default, to confirm.
+- **Q4 — Source:** The healing stone is a random drop from a loot table in `poses/items.json`. (Pablo, 2026-12-11.)
+- **Q5 — Carry:** "Carries" means the stone is in the bag or the belt. A worn slot does not count. Default, to confirm.
+
+Out of scope: a self-revive item, and the crawl time scale (SPEC-0001 AC-3). A value not yet set: the drop weight and which loot table gets the entry (see §4).
 
 ## 9. Changelog
 
 - 2026-12-11 — Draft. Decisions from Pablo: the item is called the healing stone; a stranger revive needs one carried; a squadmate revive takes 3 s with one; a stranger revive takes 5 s.
+- 2026-12-11 — Decisions recorded for Q1 to Q5 (§8). Q4: the stone is a random loot-table drop. Q1, Q2, Q3 and Q5 are the proposed defaults, to confirm.

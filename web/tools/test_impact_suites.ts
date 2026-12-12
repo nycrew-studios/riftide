@@ -22,6 +22,8 @@ export const PURE_TESTS = {
   fullMap: 'tests/full_map.spec.ts',
   hollow: 'tests/hollow.spec.ts',
   dungeonFloor: 'tests/dungeonFloor.spec.ts',
+  // Issue #66: bot squad layout per map (selected squad size), pure TS over the visual manifests.
+  botRoster: 'tests/botRoster.spec.ts',
   mobaControls: 'tests/mobaControls.spec.ts',
   onlineClientSession: 'tests/online_client_session.spec.ts',
   playtestFixes: 'tests/playtest_fixes.spec.ts',

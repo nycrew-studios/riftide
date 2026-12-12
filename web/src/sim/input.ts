@@ -14,6 +14,9 @@ export interface InputCallbacks {
   groundHeight?: (x: number, z: number) => number;
   onInteract?: () => void;
   onInteractRelease?: () => void;
+  /** SPEC-0003: the stranger-revive key or the touch Revive button, held as interact is. */
+  onReviveStranger?: () => void;
+  onReviveStrangerRelease?: () => void;
   onSpectateCycle?: (delta: number) => void;
   onToggleBag?: () => void;
   onToggleDebug?: () => void;
@@ -59,6 +62,7 @@ export class UnifiedInput {
   private touchAttackHeld = false;
   private touchHeavyHeld = false;
   private interactHeld = false;
+  private strangerHeld = false;
 
   private readonly callbacks: InputCallbacks;
   private enabled = false;
@@ -119,6 +123,7 @@ export class UnifiedInput {
     this.touchAttackHeld = false;
     this.touchHeavyHeld = false;
     this.interactHeld = false;
+    this.strangerHeld = false;
     this.mobaHeavyKeyHeld = false;
     this.heldSkill = null;
     this.pendingOrder = null;
@@ -136,6 +141,18 @@ export class UnifiedInput {
 
   isInteractHeld(): boolean {
     return this.interactHeld;
+  }
+
+  isReviveStrangerHeld(): boolean {
+    return this.strangerHeld;
+  }
+
+  /** The V key or the touch Revive button goes down or up: one press, one release. */
+  setReviveStrangerHeld(held: boolean): void {
+    if (held === this.strangerHeld) return;
+    this.strangerHeld = held;
+    if (held) this.callbacks.onReviveStranger?.();
+    else this.callbacks.onReviveStrangerRelease?.();
   }
 
   setTouchInteract(held: boolean): void {
@@ -471,6 +488,8 @@ export class UnifiedInput {
       } else if (e.code === kb.interact) {
         this.interactHeld = true;
         this.callbacks.onInteract?.();
+      } else if (e.code === kb.reviveStranger) {
+        this.setReviveStrangerHeld(true);
       } else if (e.code === kb.camera) {
         this.callbacks.onToggleCameraTuner?.();
       } else if (e.code === kb.bag) {
@@ -499,13 +518,16 @@ export class UnifiedInput {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();
       }
+      if (e.code === this.keybinds.reviveStranger) this.setReviveStrangerHeld(false);
     });
 
     window.addEventListener('blur', () => {
       const interact = this.interactHeld;
+      const stranger = this.strangerHeld;
       this.clearInput();
       this.cursor.active = false;
       if (interact) this.callbacks.onInteractRelease?.();
+      if (stranger) this.callbacks.onReviveStrangerRelease?.();
     });
 
     canvas.addEventListener('pointermove', (e) => {

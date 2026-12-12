@@ -215,6 +215,8 @@ export function buildBotSpawns(
     LAUNCH_CLASSES[(Math.floor(rng() * LAUNCH_CLASSES.length) + i) % LAUNCH_CLASSES.length];
 
   const authoredSquads = Array.isArray(manifest.squadStarts) ? manifest.squadStarts : [];
+  // The selected mode: the hero's squad is the size of every rival squad (Solos 1, Trios 3).
+  const squadSize = allyCount + 1;
 
   // 1. Allied squadmates (team 1) gathered around playerStart (prefer authored squadStarts[0][1..3])
   const allySeats = authoredSquads[0]?.slice(1) ?? [];
@@ -238,9 +240,9 @@ export function buildBotSpawns(
     });
   }
 
-  // 2. Rival bot squads (teams 2..5, prefer authored perimeter squadStarts[1..4])
+  // 2. Rival bot squads of the selected size (teams 2, 3, ...; prefer authored perimeter squadStarts[1..4])
   if (rivalCount > 0) {
-    const rivalSquadSize = rivalCount >= 4 ? 2 : 1;
+    const rivalSquadSize = squadSize;
     const rivalSquadCount = Math.ceil(rivalCount / rivalSquadSize);
 
     if (authoredSquads.length >= 5) {
@@ -250,7 +252,10 @@ export function buildBotSpawns(
         const seatIdx = i % rivalSquadSize;
         const pool = rivalSquadPools[squadIdx % rivalSquadPools.length];
         const team = 2 + squadIdx;
-        const authored = pool[seatIdx % pool.length];
+        // Squads past the fourth perimeter pool reuse its seats after the first rival round.
+        const seatSlot =
+          Math.floor(squadIdx / rivalSquadPools.length) * rivalSquadSize + seatIdx;
+        const authored = pool[seatSlot % pool.length];
         const spot =
           authored && isSpotClear(authored.x, authored.z, manifest, taken, 0.9, 1.0, 0)
             ? (() => {

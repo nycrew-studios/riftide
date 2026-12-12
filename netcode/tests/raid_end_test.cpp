@@ -480,6 +480,13 @@ TEST(RaidEnd, ADroppedPlayerStandsUntilTheRaidEnds) {
 	const uint64_t dropped = release_tick(*rig.host, 0);
 	EXPECT_GE(dropped, 200u);
 	EXPECT_LE(dropped, 202u);
+	const std::vector<RaidNote> notes = rig.host->take_notes(); // the pilot's log: one drop line, hers
+	ASSERT_EQ(notes.size(), 1u);
+	EXPECT_EQ(notes[0].kind, RaidNote::Kind::kDrop);
+	EXPECT_EQ(notes[0].player, 0);
+	EXPECT_EQ(notes[0].name, "ana");
+	EXPECT_GE(notes[0].tick, 200u);
+	EXPECT_LE(notes[0].tick, 202u);
 	const combat::ActorState &s = rig.host->world().state().actors[0];
 	EXPECT_EQ(s.in_move_x, 0); // she stopped
 	EXPECT_EQ(s.in_move_z, 0);
@@ -628,6 +635,11 @@ TEST(RaidEnd, ADeadPlayerWatchesUntilItLeaves) {
 	const uint64_t out = w.result->result.tick;
 	w.rig.run_to_tick(out + 4 * combat::kTickRate); // twice the 2 s a dead peer was let go after
 	w.expect_watching(4 * combat::kTickRate);
+	std::vector<RaidNote> notes = w.rig.host->take_notes(); // the pilot's spectate time starts with her result
+	ASSERT_EQ(notes.size(), 1u);
+	EXPECT_EQ(notes[0].kind, RaidNote::Kind::kWatchStart);
+	EXPECT_EQ(notes[0].name, "ana");
+	EXPECT_GE(notes[0].tick, out);
 	for (uint64_t t = out + 1; t < w.rig.host->recording().size(); ++t) {
 		for (const InputRecord &r : w.rig.host->recording()[t].inputs) {
 			EXPECT_NE(r.actor, 0) << t; // none of her records after her result
@@ -641,6 +653,10 @@ TEST(RaidEnd, ADeadPlayerWatchesUntilItLeaves) {
 	const uint64_t unsent = w.rig.host->counters().unsent_ticks;
 	w.rig.run_to_tick(out + 5 * combat::kTickRate);
 	EXPECT_FALSE(w.rig.host->ended());
+	notes = w.rig.host->take_notes(); // and ends when she leaves; a watcher's leaving is no drop
+	ASSERT_EQ(notes.size(), 1u);
+	EXPECT_EQ(notes[0].kind, RaidNote::Kind::kWatchEnd);
+	EXPECT_EQ(notes[0].name, "ana");
 	EXPECT_EQ(w.rig.host->counters().unsent_ticks, unsent); // no tick packet for a peer that left
 	EXPECT_GE(w.bo->ticks, bo_ticks + combat::kTickRate - 2);
 	w.rig.expect_recording_replays();
@@ -668,6 +684,17 @@ TEST(RaidEnd, ADeadPlayerWatchesUntilTheRaidEnds) {
 	EXPECT_EQ(w.rig.facts[2].kind, RaidFact::Kind::kEnd);
 	w.rig.run_until([&] { return w.rig.host->finished(); }, UINT64_MAX);
 	EXPECT_TRUE(w.ana->dropped); // kResultLingerUs after the end
+	std::vector<RaidNote> hers; // her watch, start to end
+	for (const RaidNote &n : w.rig.host->take_notes()) {
+		EXPECT_NE(n.kind, RaidNote::Kind::kDrop) << n.name; // his quit is no drop
+		if (n.player == 0) {
+			hers.push_back(n);
+		}
+	}
+	ASSERT_EQ(hers.size(), 2u);
+	EXPECT_EQ(hers[0].kind, RaidNote::Kind::kWatchStart);
+	EXPECT_EQ(hers[1].kind, RaidNote::Kind::kWatchEnd);
+	EXPECT_GE(hers[1].tick, hers[0].tick);
 	EXPECT_EQ(w.ana->results.size(), 1u);
 	w.rig.expect_recording_replays();
 }

@@ -15,7 +15,7 @@ import {
   SILENT,
   STAMINA_TEXT,
 } from '../src/ui/hud/refusalReasons';
-import { CMD } from '../src/sim/types';
+import { CMD, RAID_OP } from '../src/sim/types';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -54,6 +54,14 @@ describe('SPEC-0017 AC-4: the reason table is complete', () => {
     expect(itemRefusalText(ITEM_REFUSAL.BUSY, { belt: true })).toBe(BELT_NOT_READY_TEXT);
     expect(itemRefusalText(ITEM_REFUSAL.BUSY, { belt: true, item: 'Vision Flare', cooldownFrames: 150 })).toBe('Vision Flare ready in 2.5 s');
     expect(itemRefusalText(ITEM_REFUSAL.EMPTY, { belt: true })).toBe('Empty slot · fill it from your satchel (I)');
+    // SPEC-0003 §4 rule 6 and §3.4: BUSY on an item move is the revive's item lock; on a revive or a finisher, the
+    // downed player already has a reviver. A tear keeps the seam text.
+    for (const op of [RAID_OP.TAKE, RAID_OP.DROP, RAID_OP.EQUIP, RAID_OP.UNEQUIP, RAID_OP.SPLIT, RAID_OP.MERGE, RAID_OP.SORT]) {
+      expect(itemRefusalText(ITEM_REFUSAL.BUSY, { op })).toBe("Can't move items while reviving");
+    }
+    expect(itemRefusalText(ITEM_REFUSAL.BUSY, { op: RAID_OP.REVIVE })).toBe('Someone is already reviving them');
+    expect(itemRefusalText(ITEM_REFUSAL.BUSY, { op: RAID_OP.EXECUTE })).toBe('Someone is already reviving them');
+    expect(itemRefusalText(ITEM_REFUSAL.BUSY, { op: RAID_OP.TEAR })).toBe('Someone is already tearing it');
     expect(DROP_TEXT.EMPTY).toBe('Empty slot · fill it from your satchel (I)');
     expect(DROP_TEXT.BUSY).toBe('Already drinking');
     expect(DROP_TEXT.DOWNED).toBe("Can't act while downed");

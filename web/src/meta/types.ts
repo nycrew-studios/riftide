@@ -346,6 +346,8 @@ export interface KeybindMap {
   tonic: string;
   dodge: string;
   interact: string;
+  /** SPEC-0003: hold to revive a downed stranger while carrying a healing stone (V, both control schemes). */
+  reviveStranger: string;
   bag: string;
   camera: string;
   /** Opens the full tactical map (playtest item 9). */

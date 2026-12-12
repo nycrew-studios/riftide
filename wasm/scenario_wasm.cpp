@@ -8,11 +8,13 @@
 #include "combat/downed.h"
 #include "combat/events.h"
 #include "combat/raid.h"
+#include "combat/stacks.h"
 #include "combat/state.h"
 #include "combat/world.h"
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -83,6 +85,70 @@ CC_EXPORT int cc_scn_set_hp(int actor, int hp) {
 	return 1;
 }
 
+// SPEC-0003 test setup: puts `count` of item `item_id` (items.json) in `actor`'s raid inventory, through
+// raid_snapshot/raid_restore as cc_scn_set_hp does through restore. slot -1: the first free bag slot after the safe
+// slot; 0..3: the utility slot utility_1..utility_4 (replacing what it held). The item is the raid's (owner -1, not
+// found in raid). Returns 1, or 0 for no raid, no such actor or item, a count outside 1..its stack, or no free slot.
+CC_EXPORT int cc_scn_give_item(int actor, const char *item_id, int count, int slot) {
+	combat::World *w = cc_wasm::offline_world();
+	if (w == nullptr || item_id == nullptr || !w->valid_actor(actor) || !w->raid_data().ready) {
+		cc_wasm::set_last_error("cc_scn_give_item: no offline raid or no such actor");
+		return 0;
+	}
+	const int pslot = w->state().actors[actor].player_slot;
+	const int def = w->raid_data().items.find(item_id);
+	if (pslot < 0 || pslot >= combat::kMaxPlayers || def < 0 || !combat::stack_fits(w->raid_data().items, def, count) ||
+			count < 1 || slot < -1 || slot > 3) {
+		cc_wasm::set_last_error(std::string("cc_scn_give_item: bad player, item, count or slot for ") + item_id);
+		return 0;
+	}
+	auto raid = std::make_unique<combat::RaidState>(w->raid_snapshot());
+	combat::RaidPlayerState &p = raid->players[pslot];
+	combat::ItemRef *at = nullptr;
+	if (slot >= 0) {
+		at = &p.worn[combat::WORN_UTILITY + slot];
+	} else {
+		const int bag = std::min(w->raid_data().rules.bag_slots, combat::kMaxBagSlots);
+		for (int b = combat::kSafeBagSlot + 1; b < bag && at == nullptr; ++b) {
+			at = p.bag[b].def < 0 ? &p.bag[b] : nullptr;
+		}
+	}
+	if (at == nullptr) {
+		cc_wasm::set_last_error("cc_scn_give_item: no free bag slot");
+		return 0;
+	}
+	*at = combat::stacked(combat::ItemRef{static_cast<int16_t>(def), 0, -1, 0}, count);
+	w->raid_restore(*raid);
+	cc_wasm::offline_refresh();
+	return 1;
+}
+
+// SPEC-0003: an actor's raid inventory, {"bag": [{"slot", "id", "count"}], "worn": [{"slot", "id", "count"}]} for
+// every slot in use (worn slot numbers are combat::WornSlot: utility_1 is 5), {} when it is no raid player.
+CC_EXPORT const char *cc_scn_items_json(int actor) {
+	const combat::World *w = cc_wasm::offline_world();
+	json out = json::object();
+	if (w != nullptr && w->valid_actor(actor) && w->raid_data().ready) {
+		const int pslot = w->state().actors[actor].player_slot;
+		if (pslot >= 0 && pslot < combat::kMaxPlayers) {
+			const combat::RaidPlayerState &p = w->raid_state().players[pslot];
+			const auto &defs = w->raid_data().items.items;
+			const auto list = [&](const combat::ItemRef *refs, int n) {
+				json a = json::array();
+				for (int k = 0; k < n; ++k) {
+					if (refs[k].def >= 0 && refs[k].def < static_cast<int>(defs.size())) {
+						a.push_back(json{{"slot", k}, {"id", defs[refs[k].def].id}, {"count", combat::item_count(refs[k])}});
+					}
+				}
+				return a;
+			};
+			out = json{{"bag", list(p.bag, combat::kMaxBagSlots)}, {"worn", list(p.worn, combat::kWornSlots)}};
+		}
+	}
+	g_scn_json = out.dump();
+	return g_scn_json.c_str();
+}
+
 // Every event of the last offline step, forwarded to the client or not, with combat_core's names.
 CC_EXPORT const char *cc_scn_events_json() {
 	json out = json::array();
@@ -126,6 +192,8 @@ CC_EXPORT const char *cc_scn_down_json(int actor) {
 					{"channelTicks", d.channel_ticks},
 					{"downer", d.downer},
 					{"downTick", d.down_tick},
+					{"reviveChannelTicks", w->down_state().channels[slot].ticks}, // SPEC-0003: as a reviver, 0 = none
+					{"reviveStone", w->down_state().channels[slot].stone},
 					{"rules",
 							{{"bleedTicks", dd.bleed_ticks},
 									{"hp", dd.hp},
@@ -134,7 +202,11 @@ CC_EXPORT const char *cc_scn_down_json(int actor) {
 									{"reviveReachM", dd.revive_reach_m},
 									{"reviveHpPermille", dd.revive_hp_permille},
 									{"executeTicks", dd.execute_ticks},
-									{"crawlBleedPermille", dd.crawl_bleed_permille}}},
+									{"crawlBleedPermille", dd.crawl_bleed_permille},
+									{"strangerReviveItem", dd.stranger_revive_item >= 0 &&
+															dd.stranger_revive_item < static_cast<int>(w->raid_data().items.items.size())
+													? json(w->raid_data().items.items[dd.stranger_revive_item].id)
+													: json(nullptr)}}},
 			};
 		}
 	}

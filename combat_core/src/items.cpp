@@ -390,8 +390,18 @@ int World::raid_refusal(int actor) const {
 																	   : -1; // #836
 }
 
-void World::raid_sort(int actor, uint64_t t) {
+// SPEC-0003 §4 rule 6: why the actor cannot move items now, or -1. raid_refusal's reasons, then busy while the actor
+// channels a revive: the channel's healing stone (fixed on its start tick) stays in the inventory until the channel
+// completes and uses it, or ends. Release (revive_stop) and every other channel end are not item moves, so they still run.
+int World::raid_transfer_refusal(int actor) const {
 	if (const int why = raid_refusal(actor); why >= 0) {
+		return why;
+	}
+	return down_.players[state_.actors[actor].player_slot].reviving >= 0 ? REFUSE_BUSY : -1;
+}
+
+void World::raid_sort(int actor, uint64_t t) {
+	if (const int why = raid_transfer_refusal(actor); why >= 0) {
 		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_SORT, -1, -1, why));
 		return;
 	}
@@ -447,7 +457,7 @@ void World::raid_take(int actor, const RaidAction &a, uint64_t t) {
 	const auto refuse = [&](int why, int def) {
 		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_TAKE, def, -1, why));
 	};
-	if (const int why = raid_refusal(actor); why >= 0) {
+	if (const int why = raid_transfer_refusal(actor); why >= 0) {
 		refuse(why, -1);
 		return;
 	}
@@ -530,7 +540,7 @@ void World::raid_drop(int actor, const RaidAction &a, uint64_t t) {
 	const auto refuse = [&](int why, int def) {
 		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_DROP, def, -1, why));
 	};
-	if (const int why = raid_refusal(actor); why >= 0) {
+	if (const int why = raid_transfer_refusal(actor); why >= 0) {
 		refuse(why, -1);
 		return;
 	}
@@ -593,7 +603,7 @@ void World::raid_equip(int actor, const RaidAction &a, uint64_t t) {
 	const auto refuse = [&](int why, int def) {
 		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_EQUIP, def, -1, why));
 	};
-	if (const int why = raid_refusal(actor); why >= 0) {
+	if (const int why = raid_transfer_refusal(actor); why >= 0) {
 		refuse(why, -1);
 		return;
 	}
@@ -640,7 +650,7 @@ void World::raid_unequip(int actor, const RaidAction &a, uint64_t t) {
 	const auto refuse = [&](int why, int def) {
 		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_UNEQUIP, def, -1, why));
 	};
-	if (const int why = raid_refusal(actor); why >= 0) {
+	if (const int why = raid_transfer_refusal(actor); why >= 0) {
 		refuse(why, -1);
 		return;
 	}

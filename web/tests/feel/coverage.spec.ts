@@ -37,7 +37,7 @@ const HELPERS: Record<string, string> = {
 };
 const CHANNEL_CALLS: Record<string, RegExp> = {
   banner: /showBanner\(/,
-  sound: /audio\.play(World|PortalBeacon)?\(/,
+  sound: /audio\.play(World|PortalBeacon)?\(|tactical\.(reviveStart|reviveEnd|revived|seamStart|seamEnd|extracted|gadget|warn)\(/,
   float: /floatText\.spawn\(/,
   vfx: /vfx\.|reviveRings\.|actorView\.trigger/,
   state: /cachedInventory|finalizeRaidOutcome\(/,
@@ -89,15 +89,13 @@ describe('feel harness · event presentation coverage', () => {
       'PHASE',
       'HAZARD',
       'BODY',
-      'SEAM_CHANNEL',
       'RAID_END',
       'PROJECTILE_END',
       'SEARCH_OPEN',
       'PASSIVE',
-      'GADGET',
       'ITEM_SHATTER',
     ]);
-    expect(silent.length).toBe(14); // REVIVE (SPEC-0001), COMMAND_DROPPED and SEARCH_CLOSE (SPEC-0017) are presented now
+    expect(silent.length).toBe(12); // SPEC-0027 presents SEAM_CHANNEL and GADGET.
   });
 
   it("SPEC-0017: the client's refusal codes mirror events.h's ItemRefusal and DropDetail in order", () => {

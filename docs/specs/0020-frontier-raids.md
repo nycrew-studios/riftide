@@ -22,9 +22,9 @@ Factory suggests close fights around machinery. Each raid uses an original floor
 
 Select a destination in Dive. Local raids and online queues use the same map.
 
-- The Sunken Bazaar has a central market, open caravan courts and covered passages.
-- Frostfall Crossing has a long main bridge and two flank routes across the ice.
-- The Ironworks has staggered workshops and short links around a central furnace.
+- The Sunken Bazaar has two extraction courts. The long road and the short arcade meet at the east court. The west tunnels connect to the middle gate.
+- Frostfall Crossing has one continuous bridge between two keeps. Both sides must cross the Crown of Winter to reach the opposite keep.
+- The Ironworks has one machine hall with a silo bank. Offices and service passages give access to the hall from different directions.
 
 Raiders can take an outer route for supplies or enter the central vault to fight the Keeper.
 The existing rules control death, extraction, interruptions and timeout.
@@ -58,6 +58,8 @@ No new simulation rules or events. Map Studio compiles each source in `web/maps`
 3. **AC-3** — Given the Dive menu, when a player selects each card, then the raid loads the correct world. Verify with `web/tests/frontier.visual.ts`.
 4. **AC-4** — Given a destination, when the lobby resolves Solos or Trios, then both use the matching arena. Verify with `web/tests/epic11_hud_queues.spec.ts`.
 
+5. **AC-5** — Verify the routes in `web/tests/map.spec.ts`. Check both market approaches, the single bridge and the machine hall entrances.
+
 ## 7. Test plan
 
 Use the combined impact plan for maps, rendering, catalog, network configuration and gateway.
@@ -73,4 +75,5 @@ No blocking questions. Retain current progression, combat and extraction rules.
 
 ## 9. Changelog
 
+- 2026-12-12 — Replace the shared grid with three distinct layouts.
 - 2026-12-12 — Define three Frontier destinations.

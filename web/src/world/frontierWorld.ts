@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ArtThemeConfig } from './artTheme';
 import type { CutawayUniforms } from './cutaway';
 import type { DungeonBuildResult } from './dungeonBuilder';
+import { landmark, surroundings } from './frontierScenery';
 import { GeoBuilder } from './hollow/hollowGeo';
 import { createHollowMaterials } from './hollow/hollowMaterials';
 import { makeRng, rgb, shade, type RGB } from './hollow/hollowPalette';
@@ -12,10 +13,10 @@ import type { CompiledVisualManifest, MapVisualKit } from './mapTypes';
 
 type Kit = Exclude<MapVisualKit, 'hollow'>;
 const palettes = {
-  bazaar: { floor: '#ce9c66', stain: '#e6b874', wall: '#bd7047', cap: '#efbf80', metal: '#543438',
-    trim: '#219395', accent: '#b02d38', light: '#ffc35a', abyss: '#704134' },
-  frost: { floor: '#7797bd', stain: '#dcefff', wall: '#475e80', cap: '#ecfbff', metal: '#203659',
-    trim: '#6ad4e6', accent: '#4063a7', light: '#a3faff', abyss: '#24345e' },
+  bazaar: { floor: '#c6aa85', stain: '#d5ba95', wall: '#c19472', cap: '#efbf80', metal: '#543438',
+    trim: '#219395', accent: '#b02d38', light: '#ffc35a', abyss: '#886851' },
+  frost: { floor: '#607999', stain: '#dcefff', wall: '#475e80', cap: '#ecfbff', metal: '#203659',
+    trim: '#6ad4e6', accent: '#4063a7', light: '#a3faff', abyss: '#112440' },
   iron: { floor: '#797675', stain: '#55494b', wall: '#4e4b54', cap: '#96705c', metal: '#302e37',
     trim: '#d6973d', accent: '#ab4c26', light: '#ff6917', abyss: '#281f27' },
 };
@@ -34,14 +35,16 @@ export function buildFrontierWorld(
   const stone = new GeoBuilder(), ground = new GeoBuilder(), lit = new GeoBuilder();
   const iron = kit === 'iron', snow = kit === 'frost';
   const bounds = map.bounds;
-  stone.floorQuad(bounds.minX - 80, bounds.minZ - 80, bounds.maxX + 80, bounds.maxZ + 80, -6, rgb(p.abyss));
+  // Fill the full landscape viewport when the camera fits the longest bridge.
+  const margin = bounds.maxZ - bounds.minZ;
+  stone.floorQuad(bounds.minX - margin, bounds.minZ - margin, bounds.maxX + margin, bounds.maxZ + margin, -6, rgb(p.abyss));
 
   // Thin surface inlays distinguish the main routes from the outer courts.
   for (const r of map.rooms) {
     const { minX, maxX, minZ, maxZ } = r;
     const x = (minX + maxX) / 2, z = (minZ + maxZ) / 2;
     const width = maxX - minX, depth = maxZ - minZ;
-    const floor = shade(rgb(p.floor), r.tag === 'bridge' ? 0.74 : r.tag === 'court' ? 1.1 : 1);
+    const floor = shade(rgb(p.floor), r.tag === 'bridge' ? (snow ? 0.98 : 0.66) : r.tag === 'court' ? 1.1 : 1);
     ground.floorQuad(minX, minZ, maxX, maxZ, 0, floor);
     const stripe = (cx: number, cz: number, w: number, d: number, color: RGB, y = 0.012) =>
       stone.floorQuad(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, y, color);
@@ -56,29 +59,63 @@ export function buildFrontierWorld(
         }
       }
     }
-    if (r.tag === 'bridge') {
+    if (iron) {
+      // Machinery service lanes and the recessed rail bed.
+      const rail = r.tag === 'node' || r.tag === 'yard' || r.tag === 'bridge';
       const alongX = width > depth;
-      const length = Math.max(width, depth), span = Math.min(width, depth);
-      for (const sign of [-1, 1]) {
-        const offset = sign * (span / 2 - 1);
-        stripe(x + (alongX ? 0 : offset), z + (alongX ? offset : 0),
-          alongX ? length : 0.32, alongX ? 0.32 : length, snow ? cap : metal);
-      }
-      for (let i = -length / 2 + 1; i < length / 2; i += 2) {
-        stripe(x + (alongX ? i : 0), z + (alongX ? 0 : i),
-          alongX ? 0.1 : span - 2.4, alongX ? span - 2.4 : 0.1, iron ? metal : trim);
-      }
-    } else if (iron) {
-      for (const side of [-1, 1]) {
-        const cx = x + side * (width / 2 - 2.2);
-        stripe(cx, z, 1.25, depth - 4, metal);
-        for (let dz = -depth / 2 + 2.3; dz < depth / 2 - 2; dz += 0.6) {
-          stripe(cx, z + dz, 1, 0.23, accent, 0.024);
+      const length = Math.max(width, depth);
+      if (rail) {
+        const lane = (u: number, v: number, a: number, b: number, col: RGB, y: number) =>
+          stripe(x + (alongX ? u : v), z + (alongX ? v : u), alongX ? a : b, alongX ? b : a, col, y);
+        lane(0, 0, length, 3.8, shade(metal, 0.5), 0.009);
+        for (let i = 0.5; i < length; i++) lane(i - length / 2, 0, 0.34, 3.4, wall, 0.015);
+        for (const s of [-1, 1]) {
+          lane(0, s * 1.1, length, 0.17, rgb('#afb3ae'), 0.02);
+          lane(0, s * 2.2, length, 0.12, trim, 0.023);
         }
       }
-    } else {
-      // Layered tile medallions and a contrasting woven edge in each trading court.
-      const size = r.tag === 'camp' ? 2.6 : 4;
+      for (const side of [-1, 1]) {
+        stripe(x + side * (width / 2 - 1.5), z, 0.12, depth - 3, trim);
+        stripe(x, z + side * (depth / 2 - 1.5), width - 3, 0.12, trim);
+      }
+    } else if (snow && (r.tag === 'bridge' || r.tag === 'node' || r.tag === 'court')) {
+      // One unbroken deck between keeps. Side inlays identify the two approaches.
+      const glow = z > 0 ? trim : rgb('#e3875a');
+      for (const sign of [-1, 1]) {
+        stripe(x + sign * 8, z, 1.1, depth, metal);
+        stripe(x + sign * 8, z, 0.14, depth, glow, 0.022);
+        stripe(x + sign * 5, z, 0.16, depth, cap);
+        for (let dz = -depth / 2 + 2; dz <= depth / 2 - 2; dz += 4) {
+          stone.box(x + sign * 8, 0.024, z + dz, 0.95, 0.02, 0.95, wall, cap, { yaw: Math.PI / 4 });
+          stone.box(x + sign * 8, 0.045, z + dz, 0.64, 0.01, 0.64, wall, glow, { yaw: Math.PI / 4 });
+        }
+      }
+    } else if (!snow && r.tag === 'bridge') {
+      for (const sign of [-1, 1]) {
+        const long = width > depth;
+        const offset = sign * (Math.min(width, depth) / 2 - 1);
+        stripe(x + (long ? 0 : offset), z + (long ? offset : 0), long ? width : 0.25, long ? 0.25 : depth, trim);
+      }
+    }
+    if (!snow && !iron && r.tag === 'court' && map.seams.some(s => s.roomId === r.id)) {
+      // A painted loading ring and a distinct glyph at each market.
+      const east = x > 0;
+      const dye = east ? accent : trim;
+      stone.prism(x, 0, z, 6.1, 6.1, 0.011, 24, dye);
+      stone.prism(x, 0, z, 5.6, 5.6, 0.015, 24, floor);
+      const mark = (u: number, v: number, w: number, d: number, yaw = 0) =>
+        stone.box(x + u, 0.02, z + v, w, 0.01, d, dye, dye, { yaw });
+      if (east) {
+        for (const s of [-1, 1]) mark(s * 1.25, 0, 0.88, 7, s * 0.36);
+        mark(0, 1, 3, 0.85);
+      } else {
+        mark(-1.8, 0, 0.86, 6.8);
+        for (const v of [-3, 0, 3]) mark(-0.28, v, 3.68, 0.86);
+        for (const s of [-1, 1]) mark(1.52, s * 1.5, 0.9, 2.94);
+      }
+    }
+    if (r.tag === 'node' && !iron) {
+      const size = 5;
       const count = snow ? 6 : 8;
       for (let i = 0; i < 4; i++) {
         const radius = size * [1, 0.94, 0.8, 0.72][i];
@@ -117,7 +154,10 @@ export function buildFrontierWorld(
     }
   }
 
-  for (const { x, z, radius: r, height: h, kind } of map.pillars) {
+  surroundings(map, stone, lit);
+  for (const pillar of map.pillars) {
+    if (landmark(stone, lit, kit, pillar)) continue;
+    const { x, z, radius: r, height: h, kind } = pillar;
     const drum = (y: number, a: number, b: number, height: number, col: RGB, top = col) =>
       stone.prism(x, h * y, z, a * r, b * r, height * h, 10, col, top);
     drum(0, 1, 0.94, 0.14, metal, cap);
@@ -207,6 +247,7 @@ export function buildFrontierWorld(
   }
 
   const mats = createHollowMaterials(cutaway, buildStandingField(map), los?.uniforms, p.stain);
+  mats.glow.fog = true;
   const objects = buildInteractables(map, theme, los?.uniforms);
   const meshes = [new THREE.Mesh(ground.build(), mats.floor), new THREE.Mesh(stone.build(), mats.solid),
     new THREE.Mesh(lit.build(), mats.glow)];

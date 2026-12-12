@@ -34,6 +34,8 @@ for (const [map, room, width, height] of [
     expect(state.roomName).toBe(room);
     expect(state.hero).not.toBeNull();
     await page.screenshot({ path: `qa-screenshots/frontier-${map}-${width}x${height}.png` });
+    await page.evaluate(() => window.__riftide!.setCameraOverview(true));
+    await page.screenshot({ path: `qa-screenshots/frontier-${map}-overview.png` });
     expect(errors).toEqual([]);
   });
 }

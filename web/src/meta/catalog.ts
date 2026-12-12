@@ -101,7 +101,7 @@ export const MAP_DEFS: MapDef[] = [
     tierLabel: 'Frontier · PvPvE',
     recommendedGear: 'Any (Open Entry)',
     extractNote: '3 Rifts · 12 min raid',
-    description: 'Follow the lanterns through the Blue Arcade or cross the open courts. The Keeper guards the Well of Coins.',
+    description: 'Take the long road or the short arcade to Saffron Court. The west tunnels lead to the Salt Market.',
     allowBotFill: true,
   },
   {
@@ -111,7 +111,7 @@ export const MAP_DEFS: MapDef[] = [
     tierLabel: 'Frontier · PvPvE',
     recommendedGear: 'Any (Open Entry)',
     extractNote: '3 Rifts · 12 min raid',
-    description: 'Cross the exposed Frostspan for a direct route to the Crown of Winter. Take the outer paths for cover and supplies.',
+    description: 'One bridge connects the two keeps. Use the towers for cover as you cross the Crown of Winter.',
     allowBotFill: true,
   },
   {
@@ -121,7 +121,7 @@ export const MAP_DEFS: MapDef[] = [
     tierLabel: 'Frontier · PvPvE',
     recommendedGear: 'Any (Open Entry)',
     extractNote: '3 Rifts · 12 min raid',
-    description: 'Move between the rolling mill and casting yard through short service passages. The Crucible holds the richest cache.',
+    description: 'Enter the machine hall through the offices or take the service ducts past the silos. The Keeper guards the Crucible.',
     allowBotFill: true,
   },
   {

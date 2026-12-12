@@ -20,6 +20,9 @@
 
 namespace combat {
 
+// The bound on every `down.*_ticks` value and on an item's revive_ticks_squadmate: four hours of ticks.
+constexpr int32_t kMaxDownTicks = 60 * 60 * 60 * 4;
+
 // poses/raid.json's `down` block. Ticks are wall-clock at 60 Hz, never tempo-scaled, like the rest of raid.json.
 struct DownDef {
 	int32_t bleed_ticks = 0;          // a fresh pool bleeds empty over this many ticks
@@ -49,7 +52,8 @@ struct DownPlayer {
 };
 
 // SPEC-0003 (revive_item.cpp), per reviver slot: its revive's channel, fixed on the start tick. It never changes while
-// the channel runs, even when the stone leaves the reviver's inventory.
+// the channel runs. The stone cannot leave the reviver's inventory meanwhile: World::raid_transfer_refusal refuses
+// every take, drop, equip, unequip, sort and stack move of a reviver `busy`.
 struct ReviveChannel {
 	int32_t ticks = 0;  // the channel's length: down.revive_ticks, or a carried stone's revive_ticks_squadmate; 0 = none
 	int32_t stone = -1; // the item def the revive uses up when it completes (consume_on_revive), -1 = none

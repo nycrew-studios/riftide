@@ -58,7 +58,6 @@ struct DownKey {
 	bool integer;
 	const char *bounds; // as the error prints them
 };
-constexpr int kMaxDownTicks = 60 * 60 * 60 * 4; // four hours of ticks: a bound, as data.cpp's kMaxRaidTicks
 const DownKey kDownKeys[] = {
 		{"bleed_ticks", 1, kMaxDownTicks, true, "an integer in [1, 864000]"},
 		{"hp", 1, 100000, true, "an integer in [1, 100000]"},

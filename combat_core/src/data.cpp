@@ -2937,11 +2937,10 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 	const Reader rs = r.at("stats");
 	if (stat == nullptr) {
 		// SPEC-0003: a gadget may be a revive item; its bound above is down.revive_ticks (load_down_rules).
-		constexpr int kMaxReviveTicks = 60 * 60 * 60 * 4; // downed.cpp's bound on down.revive_ticks
 		const bool gadget = it.kind == ITEM_GADGET;
 		if (!(gadget ? check_keys(*stats, {"revive_ticks_squadmate"}, rs) : check_keys(*stats, {}, rs)) ||
 				(member(*stats, "revive_ticks_squadmate") != nullptr &&
-						!int_in(*stats, "revive_ticks_squadmate", it.revive_ticks_squadmate, 1, kMaxReviveTicks, rs))) {
+						!int_in(*stats, "revive_ticks_squadmate", it.revive_ticks_squadmate, 1, kMaxDownTicks, rs))) {
 			return false;
 		}
 	} else if (!check_keys(*stats, {stat, it.kind == ITEM_POTION ? "heal_ticks" : stat, "max_hp_permille", "max_stamina", "stamina_regen_centi", "max_mana_permille", "mana_regen_permille"}, rs)) {

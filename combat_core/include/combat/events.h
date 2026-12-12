@@ -136,7 +136,7 @@ enum ItemRefusal : int32_t {
 	REFUSE_OVER,      // the actor is out of the raid, or the raid is over
 	// A tear's own (#604, seams.cpp):
 	REFUSE_EARLY,     // the raid tick has not reached seam.first_tear_tick
-	REFUSE_BUSY,      // the seam is open, someone is tearing it, or the actor is tearing one already
+	REFUSE_BUSY,      // the seam is open, someone is tearing it, or the actor is tearing one already; SPEC-0003: an item move while the actor revives
 	REFUSE_SHUT,      // the seam is healed shut
 	// #836 (downed.cpp):
 	REFUSE_DOWNED,    // the actor is down: every raid action but a tear waits for its revive (#1088)

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Scenario, TICKS_PER_SECOND, yawTo } from './scenario';
-import { CMD, EV, RAID_OP } from '../../src/sim/types';
+import { CMD, EV, RAID_OP, RAID_PLACE } from '../../src/sim/types';
 import { ITEM_REFUSAL } from '../../src/sim/refusalCodes';
 import { createWasmSimBridge } from '../../src/sim/wasmBridge';
 
@@ -409,6 +409,40 @@ describe('feel harness · SPEC-0003 healing stone revives', () => {
     expect(s.itemCount(b, STONE)).toBe(1);
   });
 
+  // SPEC-0003 §4 rule 6 (Pablo, 2026-12-12): a reviver cannot move items, so the channel's stone cannot leave the
+  // inventory and come back unused (the review's drop-and-pick-up loophole on 1 stone).
+  it('AC-5 (SPEC-0003): during the channel a drop or unequip of the stone is refused busy, and the stone is used at completion', () => {
+    const { s, a, b } = q;
+    s.giveItem(b, STONE).giveItem(b, STONE, 1, 0);
+    const bagSlot = s.items(b).bag!.find((e) => e.id === STONE)!.slot;
+    const start = s.revive(b, a).waitFor('revive', { actor: b });
+    expect(start.value).toBe(180);
+    s.step(10);
+    s.act(b, RAID_OP.DROP, { place: RAID_PLACE.BAG, index: bagSlot }).step(1);
+    s.act(b, RAID_OP.UNEQUIP, { place: RAID_PLACE.WORN, index: 5 }).step(1); // utility_1
+    const refused = s.events('item_refused', { actor: b });
+    expect(refused.map((e) => [e.value, e.detail])).toEqual([
+      [RAID_OP.DROP, ITEM_REFUSAL.BUSY],
+      [RAID_OP.UNEQUIP, ITEM_REFUSAL.BUSY],
+    ]);
+    expect(s.itemCount(b, STONE)).toBe(2);
+    expect(s.waitFor('revived', { actor: a }, 200).tick).toBe(start.tick + 179);
+    expect(s.itemCount(b, STONE)).toBe(1); // the bag's stone went; the belt's stays
+  });
+
+  it('AC-5 (SPEC-0003): release still ends the channel while items are locked, and items move again after it', () => {
+    const { s, a, b } = q;
+    s.giveItem(b, STONE);
+    const bagSlot = s.items(b).bag!.find((e) => e.id === STONE)!.slot;
+    s.revive(b, a).waitFor('revive', { actor: b });
+    s.step(30);
+    s.reviveStop(b);
+    expect(s.waitFor('revive_end', { actor: b }, 5).detail).toBe(REVIVE_END.released);
+    s.act(b, RAID_OP.DROP, { place: RAID_PLACE.BAG, index: bagSlot }).step(1);
+    expect(s.first('item_refused', { actor: b })).toBeUndefined();
+    expect(s.itemCount(b, STONE)).toBe(0); // dropped on a pile: not used by a revive
+  });
+
   it('AC-6 (SPEC-0003): a stone on the reviver\'s teammate does not count: the stranger revive is refused', () => {
     const { s, a, x } = q;
     const v = s.actor(a);
@@ -479,6 +513,30 @@ describe('feel harness · SPEC-0003 healing stone revives', () => {
     expect(end).toMatchObject({ other: a, detail: REVIVE_END.gone });
     expect(s.first('revived', { actor: a })).toBeUndefined();
     expect(s.itemCount(x, STONE)).toBe(1);
+  });
+});
+
+// SPEC-0003 §4: down.stranger_revive_item null turns the gate off and restores SPEC-0001's stranger revive.
+describe('feel harness · SPEC-0003 gate off', () => {
+  it('data (SPEC-0003): with down.stranger_revive_item null a stranger with no stone revives in 300 ticks', async () => {
+    const bundle = JSON.parse(fs.readFileSync(BUNDLE, 'utf8')) as Record<string, string>;
+    const raid = JSON.parse(bundle.raid);
+    raid.down.stranger_revive_item = null;
+    bundle.raid = JSON.stringify(raid);
+    const s = await Scenario.create({ bundle: JSON.stringify(bundle) });
+    const a = s.hero;
+    const h = s.actor(a);
+    const r = s.spawn('player', { team: 2, at: [h.x - 8, h.z] });
+    s.knockDown(a, r);
+    const v = s.actor(a);
+    s.place(r, v.x - 20, v.z);
+    const x = s.spawn('player', { team: 3, at: [v.x - 1.5, v.z] });
+    expect(s.down(a).rules!.strangerReviveItem).toBeNull();
+    expect(s.itemCount(x, STONE)).toBe(0);
+    const start = s.revive(x, a).waitFor('revive', { actor: x });
+    expect(start.value).toBe(300);
+    expect(s.first('item_refused', { actor: x })).toBeUndefined();
+    expect(s.waitFor('revived', { actor: a }, 400).tick).toBe(start.tick + 299);
   });
 });
 

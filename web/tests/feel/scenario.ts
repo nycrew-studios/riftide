@@ -44,6 +44,8 @@ export interface ScenarioOptions {
   map?: string;
   hero?: PlayerClassId;
   seed?: number;
+  /** A poses bundle (JSON text) in place of web/public/poses-bundle.json, e.g. with one rule patched. */
+  bundle?: string;
 }
 
 export interface SpawnOptions {
@@ -106,7 +108,7 @@ export class Scenario {
 
   static async create(opts: ScenarioOptions = {}): Promise<Scenario> {
     const sim = await createWasmSimBridge({ nodeMode: true });
-    sim.init(fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8'));
+    sim.init(opts.bundle ?? fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8'));
     const map = opts.map ?? 'citadel_grounds';
     sim.loadLevel(fs.readFileSync(path.join(WEB_ROOT, 'public', 'maps', `${map}.arena.json`), 'utf8'));
     const hero = sim.startRaid(opts.hero ?? 'player', opts.seed ?? 1337);

@@ -1,0 +1,157 @@
+/* Riftide Riftcut kit (SPEC-0011): bar, ability, medallion, ring, action bar, raid density, reduced motion.
+   Ported from docs/ui-open-design/prototype/riftcut-d2/shared/riftcut.css. Raw hex lives in tokens.css only. */
+/* ---------- 16. Bars (HP, carry, progress) ---------- */
+.rc-bar {
+  --v: 1; --g: 0; --rc-bar-c: var(--rc-coral); --rc-bar-c2: var(--rc-coral-bar); --rc-bar-h: 18px; --rc-bar-seg: 0;
+  position: relative; height: var(--rc-bar-h); isolation: isolate;
+  filter: drop-shadow(var(--rc-drop-s));
+}
+.rc-bar::before { content: ""; position: absolute; inset: 0; background: var(--rc-ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); z-index: -2; }
+.rc-bar::after { content: ""; position: absolute; inset: 3px 4px; background: var(--rc-well-lo); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); z-index: -1; }
+.rc-bar__ghost, .rc-bar__fill { position: absolute; top: 3px; bottom: 3px; left: 4px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: width 300ms var(--rc-ease-out); }
+.rc-bar__ghost { width: calc((100% - 8px) * var(--g)); background: repeating-linear-gradient(135deg, var(--rc-white-a5) 0 3px, var(--rc-white-a2) 3px 6px); }
+.rc-bar__fill { width: calc((100% - 8px) * var(--v)); background: linear-gradient(180deg, var(--rc-white-a35) 0 2px, var(--rc-bar-c) 2px 60%, var(--rc-bar-c2)); }
+.rc-bar--seg .rc-bar__fill { -webkit-mask: repeating-linear-gradient(90deg, var(--rc-mask-on) 0 calc(var(--rc-seg-w, 10%) - 2px), transparent calc(var(--rc-seg-w, 10%) - 2px) var(--rc-seg-w, 10%)); mask: repeating-linear-gradient(90deg, var(--rc-mask-on) 0 calc(var(--rc-seg-w, 10%) - 2px), transparent calc(var(--rc-seg-w, 10%) - 2px) var(--rc-seg-w, 10%)); }
+.rc-bar--hp { --rc-bar-c: var(--rc-hp); --rc-bar-c2: var(--rc-coral-deep); }
+.rc-bar--ally { --rc-bar-c: var(--rc-emerald); --rc-bar-c2: var(--rc-emerald-deep); --rc-bar-h: 12px; }
+.rc-bar--enemy { --rc-bar-c: var(--rc-coral); --rc-bar-c2: var(--rc-coral-deep); --rc-bar-h: 10px; }
+.rc-bar--ward { --rc-bar-c: var(--rc-cobalt-lite); --rc-bar-c2: var(--rc-cobalt); --rc-bar-h: 10px; }
+.rc-bar--teal { --rc-bar-c: var(--rc-teal); --rc-bar-c2: var(--rc-teal-deep); }
+.rc-bar--carry { --rc-bar-c: var(--rc-emerald); --rc-bar-c2: var(--rc-emerald-deep); }
+.rc-bar--carry.is-medium { --rc-bar-c: var(--rc-paper); --rc-bar-c2: var(--rc-paper-shade); }
+.rc-bar--carry.is-heavy { --rc-bar-c: var(--rc-amber); --rc-bar-c2: var(--rc-amber-deep); }
+.rc-bar--carry.is-over { --rc-bar-c: var(--rc-coral); --rc-bar-c2: var(--rc-coral-deep); }
+.rc-bar--sm { --rc-bar-h: 12px; }
+.rc-bar--lg { --rc-bar-h: 24px; }
+.rc-bar__tick { position: absolute; top: -3px; bottom: -3px; width: 3px; background: var(--rc-ink); left: calc(4px + (100% - 8px) * var(--at)); }
+.rc-bar.is-low .rc-bar__fill { animation: rc-pulse 900ms ease-in-out infinite; }
+@keyframes rc-pulse { 50% { filter: brightness(1.45); } }
+.rc-barhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+
+/* ---------- 17. Ability plate (HUD) ---------- */
+.rc-ability {
+  --rc-size: 64px; --cd: 0; --rc-lw: 3px;
+  --rc-c1: calc(var(--rc-size) * .22); --rc-c2: calc(var(--rc-size) * .22); --rc-c3: calc(var(--rc-size) * .22); --rc-c4: calc(var(--rc-size) * .22);
+  --rc-fill: var(--rc-well);
+  display: inline-grid; place-items: center; flex: none;
+  width: var(--rc-size); height: var(--rc-size);
+  filter: drop-shadow(var(--rc-drop-s));
+  border: 0; padding: 0; background: none; font: inherit; color: var(--rc-text); cursor: pointer;
+}
+.rc-ability__art { position: absolute; inset: var(--rc-lw); width: calc(100% - var(--rc-lw) * 2); height: calc(100% - var(--rc-lw) * 2); object-fit: cover; clip-path: var(--rc-poly-in); z-index: 0; }
+.rc-ability__cd { position: absolute; inset: var(--rc-lw); clip-path: var(--rc-poly-in); z-index: 1; background: conic-gradient(var(--rc-cd-veil) calc(var(--cd) * 1turn), transparent 0); pointer-events: none; }
+.rc-ability__sec { position: relative; z-index: 2; font: 900 calc(var(--rc-size) * .42)/1 var(--rc-font-display); color: var(--rc-paper-hi); text-shadow: var(--rc-halo); }
+.rc-ability > .rc-key { position: absolute; z-index: 3; bottom: -13px; left: 50%; transform: translateX(-50%); }
+.rc-ability.is-ready { --rc-line: var(--rc-brass); filter: drop-shadow(0 0 0 var(--rc-ink)) drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 8px var(--rc-glow-amber-a55)); }
+.rc-ability.is-ready::before { background: linear-gradient(180deg, var(--rc-brass-hi), var(--rc-brass-deep)); }
+.rc-ability.is-burst { animation: rc-burst 420ms var(--rc-ease-out); }
+.rc-ability.is-refused { --rc-line: var(--rc-coral); animation: rc-shake 300ms ease-in-out; }
+.rc-ability--ult { --rc-size: 76px; }
+.rc-ability--sm { --rc-size: 52px; }
+@keyframes rc-burst { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 100% { transform: scale(1); } }
+
+/* ---------- 18. Medallion (portrait) ---------- */
+.rc-medallion {
+  --rc-size: 72px; --rc-lw: 3px; --rc-ring: var(--rc-brass);
+  --rc-poly: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  --rc-poly-in: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  --rc-fill: var(--rc-ring);
+  display: inline-grid; place-items: center; flex: none; width: var(--rc-size); height: calc(var(--rc-size) * 1.1);
+  filter: drop-shadow(var(--rc-drop-s));
+}
+.rc-medallion img { width: calc(100% - 12px); height: calc(100% - 12px); object-fit: cover; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.rc-medallion__badge { position: absolute; right: -4px; bottom: 2px; min-width: 22px; height: 22px; display: grid; place-items: center; padding: 0 4px; font: 800 13px/1 var(--rc-font-display); color: var(--rc-ink); background: var(--rc-brass); border: 2px solid var(--rc-ink); }
+.rc-medallion--self { --rc-ring: var(--rc-amber); }
+.rc-medallion--ally { --rc-ring: var(--rc-emerald); }
+.rc-medallion--cobalt { --rc-ring: var(--rc-cobalt-lite); }
+.rc-medallion--open { --rc-ring: repeating-linear-gradient(135deg, var(--rc-muted) 0 5px, var(--rc-well) 5px 10px); }
+.rc-medallion--sm { --rc-size: 48px; }
+.rc-medallion--lg { --rc-size: 112px; }
+.rc-medallion.is-down img { filter: grayscale(1) brightness(.6); }
+
+/* ---------- 19. Faceted channel ring ---------- */
+.rc-ring {
+  --p: 0; --rc-size: 96px; --rc-ring-c: var(--rc-teal);
+  --rc-12: polygon(50% 0, 75% 6.7%, 93.3% 25%, 100% 50%, 93.3% 75%, 75% 93.3%, 50% 100%, 25% 93.3%, 6.7% 75%, 0 50%, 6.7% 25%, 25% 6.7%);
+  position: relative; display: grid; place-items: center; width: var(--rc-size); height: var(--rc-size);
+  clip-path: var(--rc-12); background: var(--rc-ink);
+}
+.rc-ring::before { content: ""; position: absolute; inset: 4px; clip-path: var(--rc-12); background: conic-gradient(var(--rc-ring-c) calc(var(--p) * 1turn), var(--rc-obs-ring-track) 0); }
+.rc-ring::after { content: ""; position: absolute; inset: 14%; clip-path: var(--rc-12); background: radial-gradient(circle at 40% 35%, var(--rc-well-hi), var(--rc-well-lo)); box-shadow: inset 0 0 0 3px var(--rc-ink); }
+.rc-ring__center { position: relative; z-index: 1; display: grid; justify-items: center; gap: 1px; text-align: center; }
+.rc-ring__time { font: 900 calc(var(--rc-size) * .3)/1 var(--rc-font-display); color: var(--rc-paper-hi); }
+.rc-ring__label { font: 700 var(--rc-fs-label)/1.1 var(--rc-font-cond); letter-spacing: .1em; text-transform: uppercase; color: var(--rc-text-dim); }
+.rc-ring--extract { --rc-ring-c: var(--rc-teal-hi); }
+.rc-ring--search { --rc-ring-c: var(--rc-brass); }
+.rc-ring--revive { --rc-ring-c: var(--rc-emerald); }
+.rc-ring--danger { --rc-ring-c: var(--rc-coral); }
+/* ---------- 22c. Action bar (HUD, design 2) ----------
+   Every in-progress action lives here, directly above the kit bar: never a centre-screen circle.
+   <div class="rc-action rc-action--drink" style="--p:.4"><span class="rc-action__icon">…</span><span class="rc-action__label">Drinking</span>
+     <span class="rc-action__what">Healing potion</span><span class="rc-action__time">2.1 s</span><span class="rc-action__track"><span class="rc-action__fill"></span></span><span class="rc-action__hint">…</span></div>
+   --p is 0..1 progress (for --downed it is the bleed-out remaining, drawn draining). */
+.rc-action {
+  --p: 0; --rc-act: var(--rc-brass); --rc-act-deep: var(--rc-brass-deep);
+  --rc-c1: 0px; --rc-c2: 14px; --rc-c3: 0px; --rc-c4: 14px; --rc-lw: 3px;
+  --rc-fill: linear-gradient(180deg, var(--rc-obs-action-top), var(--rc-obs-action-bot));
+  --rc-fill-x: linear-gradient(90deg, var(--rc-act) 0 6px, var(--rc-ink) 6px 9px, transparent 9px);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon label time" "icon track track";
+  align-items: center; gap: 4px 12px; width: min(460px, 100%); padding: 8px 16px 10px 20px; box-sizing: border-box;
+  color: var(--rc-text); filter: drop-shadow(var(--rc-drop-s));
+}
+.rc-action__icon { grid-area: icon; display: grid; place-items: center; width: 36px; height: 36px; color: var(--rc-act); }
+.rc-action__icon img, .rc-action__icon svg { width: 100%; height: 100%; object-fit: contain; }
+.rc-action__label { grid-area: label; min-width: 0; font: 800 20px/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-act); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-action__what { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); text-transform: none; letter-spacing: 0; color: var(--rc-text-dim); margin-left: 6px; }
+.rc-action__time { grid-area: time; font: 900 22px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-paper-hi); }
+.rc-action__track { grid-area: track; position: relative; height: 12px; background: var(--rc-ink); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.rc-action__fill { position: absolute; top: 3px; bottom: 3px; left: 4px; width: calc((100% - 8px) * var(--p)); background: linear-gradient(180deg, var(--rc-white-a4) 0 2px, var(--rc-act) 2px 60%, var(--rc-act-deep)); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); transition: width 120ms linear; }
+.rc-action__hint { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; justify-content: flex-end; font: 600 var(--rc-fs-label)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); }
+.rc-action--drink { --rc-act: var(--rc-amber); --rc-act-deep: var(--rc-amber-deep); }
+.rc-action--revive { --rc-act: var(--rc-emerald); --rc-act-deep: var(--rc-emerald-deep); }
+.rc-action--search { --rc-act: var(--rc-brass); --rc-act-deep: var(--rc-brass-deep); }
+.rc-action--extract { --rc-act: var(--rc-teal-hi); --rc-act-deep: var(--rc-teal-deep); }
+.rc-action--downed { --rc-act: var(--rc-coral); --rc-act-deep: var(--rc-coral-deep); --rc-fill: linear-gradient(180deg, var(--rc-danger-action-top), var(--rc-danger-action-bot)); }
+.rc-action--downed .rc-action__fill { animation: rc-pulse 900ms ease-in-out infinite; }
+.rc-action.is-interrupted { --rc-act: var(--rc-coral); --rc-act-deep: var(--rc-coral-deep); animation: rc-shake 300ms ease-in-out; }
+.rc-action.is-in { animation: rc-action-in var(--rc-dur-med) var(--rc-ease-over) both; }
+.rc-action.is-done { --rc-act: var(--rc-teal-hi); }
+@keyframes rc-action-in { from { transform: translateY(12px); opacity: 0; } }
+.rc-action--sm { width: min(340px, 100%); padding: 5px 12px 7px 16px; gap: 3px 8px; }
+.rc-action--sm .rc-action__icon { width: 26px; height: 26px; }
+.rc-action--sm .rc-action__label { font-size: 16px; }
+.rc-action--sm .rc-action__time { font-size: 17px; }
+.rc-action--sm .rc-action__track { height: 10px; }
+.rc-actions { display: grid; gap: 6px; justify-items: center; }   /* stack when two run at once (e.g. downed + being revived) */
+
+
+/* ---------- 22d. Raid density (design 2, decided) ----------
+   Put .rc-raid on the raid HUD root and on in-raid windows (loot, satchel).
+   Chrome is see-through so movement behind it stays visible; ink outlines stay solid so shapes still read;
+   a panel goes solid while you point at it or it holds focus. Text gets an ink halo on the thinner fills.
+   Knobs: --rc-raid-a (chrome alpha), --rc-raid-a-read (paper / panes you read), --rc-raid-a-hot (hover/focus). */
+.rc-raid { --rc-raid-a: .58; --rc-raid-a-read: .86; --rc-raid-a-hot: .94; --rc-drop: 3px 4px 0 var(--rc-ink-a7); --rc-drop-s: 2px 2px 0 var(--rc-ink-a7); }
+.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-toast, .rc-rail__item):not(.rc-panel--paper) {
+  --rc-fill: linear-gradient(180deg, rgb(var(--rc-obs-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-obs-lo-rgb) / var(--rc-raid-a)));
+  text-shadow: 0 1px 0 var(--rc-ink), 0 0 6px var(--rc-text-shadow-soft);
+}
+.rc-raid .rc-panel--danger { --rc-fill: linear-gradient(180deg, rgb(var(--rc-danger-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-danger-lo-rgb) / var(--rc-raid-a))); }
+.rc-raid .rc-panel--rift, .rc-raid .rc-plate--teal { --rc-fill: linear-gradient(180deg, rgb(var(--rc-rift-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-rift-lo-rgb) / var(--rc-raid-a))); }
+.rc-raid .rc-action { --rc-fill: linear-gradient(180deg, var(--rc-obs-action-raid-top), var(--rc-obs-action-raid-bot)); text-shadow: 0 1px 0 var(--rc-ink); }
+.rc-raid .rc-action--downed { --rc-fill: linear-gradient(180deg, var(--rc-danger-action-raid-top), var(--rc-danger-action-raid-bot)); }
+.rc-raid .rc-tile--dark { --rc-fill: linear-gradient(180deg, rgb(var(--rc-plate-rgb) / var(--rc-raid-a)), rgb(var(--rc-row-rgb) / var(--rc-raid-a))); }
+.rc-raid .rc-tile--dark.is-empty { --rc-fill: repeating-linear-gradient(135deg, var(--rc-white-a04) 0 6px, transparent 6px 12px), rgb(var(--rc-obs-lo-rgb) / calc(var(--rc-raid-a) - .1)); }
+.rc-raid :is(.rc-ledger, .rc-panel--paper) { --rc-fill: var(--rc-grid), linear-gradient(180deg, rgb(var(--rc-paper-hi-rgb) / var(--rc-raid-a-read)), rgb(var(--rc-paper-shade-rgb) / var(--rc-raid-a-read))); }
+.rc-raid .rc-tile:not(.rc-tile--dark):not(.is-empty):not(.is-locked) { --rc-fill: radial-gradient(90% 80% at 40% 30%, var(--rc-paper-raid-hi), var(--rc-paper-raid-mid) 60%, var(--rc-paper-raid-lo)); }
+.rc-raid .rc-tile.is-empty:not(.rc-tile--dark) { --rc-fill: repeating-linear-gradient(135deg, var(--rc-paper-ink-a07) 0 6px, transparent 6px 12px), var(--rc-paper-shade-a5); }
+.rc-raid .rc-bar::after { background: var(--rc-obs-bar-raid); }
+/* solid while in use */
+.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-ledger):is(:hover, :focus-within) { --rc-raid-a: var(--rc-raid-a-hot); --rc-raid-a-read: .97; }
+.rc-raid .rc-panel:is(:hover, :focus-within) .rc-row { --rc-raid-a: .8; }
+@media (prefers-contrast: more) { .rc-raid { --rc-raid-a: .9; --rc-raid-a-read: .97; } }
+
+/* ---------- 23. Motion safety ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .rc-banner.is-slam, .rc-banner.is-slam .rc-banner__shards > i, .rc-toast.is-in, .rc-ability.is-burst, .rc-tile.is-refused, .rc-cost.is-refused, .rc-bar.is-low .rc-bar__fill, .rc-action.is-in, .rc-action.is-interrupted, .rc-action--downed .rc-action__fill { animation: none; }
+  .rc-row, .rc-btn, .rc-tile, .rc-rail__item { transition: none; transform: none !important; }
+}

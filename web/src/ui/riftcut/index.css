@@ -1,0 +1,8 @@
+/* Riftide Riftcut kit (SPEC-0011). Import order matters: tokens, fonts, facet recipe, surfaces, controls, hud.
+   Only `.rc-*` / `.tier-*` / `[hidden]` selectors. Nothing here targets a bare element. */
+@import './tokens.css';
+@import './fonts.css';
+@import './facet.css';
+@import './surfaces.css';
+@import './controls.css';
+@import './hud.css';

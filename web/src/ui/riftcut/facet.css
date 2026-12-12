@@ -1,0 +1,53 @@
+/* Riftide Riftcut kit (SPEC-0011): global [hidden] rule, type helpers, the facet recipe.
+   Ported from docs/ui-open-design/prototype/riftcut-d2/shared/riftcut.css. Raw hex lives in tokens.css only. */
+/* hidden always wins over a component's display rule (design 2 fix) */
+[hidden]:not([hidden="until-found" i]) { display: none !important; }
+
+/* ---------- 2. Type helpers ---------- */
+.rc-display { font-family: var(--rc-font-display); font-weight: 800; text-transform: uppercase; letter-spacing: var(--rc-track); line-height: 1; }
+.rc-title { margin: 0; font: 800 var(--rc-fs-title)/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-text); }
+.rc-title--sm { font-size: var(--rc-fs-l); }
+.rc-title--hero { font-size: var(--rc-fs-hero); font-weight: 900; }
+.rc-eyebrow { font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .14em; text-transform: uppercase; color: var(--rc-brass); }
+.rc-label { font: 600 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-text-dim); }
+.rc-num { font-family: var(--rc-font-display); font-weight: 800; font-variant-numeric: tabular-nums lining-nums; letter-spacing: .02em; white-space: nowrap; }
+.rc-num--ui { font-family: var(--rc-font-ui); font-weight: 700; font-variant-numeric: tabular-nums; }
+.rc-flavour { font: italic 400 var(--rc-fs-m)/1.45 var(--rc-font-flavour); color: var(--rc-flavour); }
+.rc-halo { text-shadow: var(--rc-halo); }
+.rc-gold { color: var(--rc-brass); }
+.rc-ok { color: var(--rc-teal-hi); }
+.rc-short { color: var(--rc-coral); }
+
+/* ---------- 3. The facet recipe (shared by every cut shape) ----------
+   ::before = ink silhouette, ::after = fill inset by --rc-lw. Both clipped to
+   the cut polygon; the element itself carries the hard ink drop shadow.
+   Knobs: --rc-c1..c4 (cut TL/TR/BR/BL), --rc-lw, --rc-line, --rc-fill, --rc-fill-x. */
+.rc-cut, .rc-panel, .rc-ledger, .rc-tile, .rc-row, .rc-cost, .rc-btn, .rc-key, .rc-tab,
+.rc-toast, .rc-tag, .rc-rail__item, .rc-ability, .rc-medallion, .rc-shard, .rc-plate, .rc-action {
+  --rc-c1: 8px; --rc-c2: 8px; --rc-c3: 8px; --rc-c4: 8px;
+  --rc-line: var(--rc-ink);
+  --rc-fill: var(--rc-row);
+  --rc-fill-x: linear-gradient(transparent, transparent);
+  --rc-poly: polygon(var(--rc-c1) 0, calc(100% - var(--rc-c2)) 0, 100% var(--rc-c2), 100% calc(100% - var(--rc-c3)), calc(100% - var(--rc-c3)) 100%, var(--rc-c4) 100%, 0 calc(100% - var(--rc-c4)), 0 var(--rc-c1));
+  --rc-i1: max(0px, calc(var(--rc-c1) - var(--rc-lw) * .59));
+  --rc-i2: max(0px, calc(var(--rc-c2) - var(--rc-lw) * .59));
+  --rc-i3: max(0px, calc(var(--rc-c3) - var(--rc-lw) * .59));
+  --rc-i4: max(0px, calc(var(--rc-c4) - var(--rc-lw) * .59));
+  --rc-poly-in: polygon(var(--rc-i1) 0, calc(100% - var(--rc-i2)) 0, 100% var(--rc-i2), 100% calc(100% - var(--rc-i3)), calc(100% - var(--rc-i3)) 100%, var(--rc-i4) 100%, 0 calc(100% - var(--rc-i4)), 0 var(--rc-i1));
+  position: relative;
+  isolation: isolate;
+}
+:is(.rc-cut, .rc-panel, .rc-ledger, .rc-tile, .rc-row, .rc-cost, .rc-btn, .rc-key, .rc-tab, .rc-toast, .rc-tag, .rc-rail__item, .rc-ability, .rc-medallion, .rc-shard, .rc-plate, .rc-action)::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: var(--rc-line); clip-path: var(--rc-poly);
+}
+:is(.rc-cut, .rc-panel, .rc-ledger, .rc-tile, .rc-row, .rc-cost, .rc-btn, .rc-key, .rc-tab, .rc-toast, .rc-tag, .rc-rail__item, .rc-ability, .rc-medallion, .rc-shard, .rc-plate, .rc-action)::after {
+  content: ""; position: absolute; inset: var(--rc-lw); z-index: -1; pointer-events: none;
+  background:
+    var(--rc-fill-x),
+    linear-gradient(135deg, var(--rc-facet-hi) 0 calc(var(--rc-i1) * .72 + 5px), transparent 0) top left / 60% 60% no-repeat,
+    linear-gradient(315deg, var(--rc-facet-lo) 0 calc(var(--rc-i3) * .72 + 5px), transparent 0) bottom right / 60% 60% no-repeat,
+    var(--rc-fill);
+  clip-path: var(--rc-poly-in);
+}
+.rc-drop { filter: drop-shadow(var(--rc-drop)); }

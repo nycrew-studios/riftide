@@ -565,6 +565,51 @@ describe('Extracted / Fallen settlement (phase 7)', () => {
     expect(fell.querySelector('.settle-cell.is-lost')).not.toBeNull();
   });
 
+  // GitHub #76: the plate and the ledger captions must name what they count. Worn gear returns but is not Market-listable.
+  const plateValue = (root: HTMLElement, label: string) =>
+    [...root.querySelectorAll('.settle-stat')].find((p) => p.querySelector('.rc-label')?.textContent === label)?.querySelector('.rc-num')?.textContent;
+
+  it('empty bag exit: the bag value plate reads 0 g and the returned worn sword is not Market-listable (#76)', () => {
+    const root = mount({ ...report, goldValueKept: 0, keptItems: [{ id: 'arming_sword', count: 1, fir: false, extracted: false }] }).overlay.element;
+    expect(plateValue(root, 'Bag value')).toBe('0 g');
+    expect(plateValue(root, 'Haul value')).toBeUndefined();
+    const cell = root.querySelector('.settle-cell.is-kept')!;
+    expect(cell.textContent).toContain('Returned · not Market-listable');
+    expect(cell.textContent).not.toContain('Extracted');
+    const value = catalog.items.get('arming_sword')?.value ?? 0;
+    expect(value).toBeGreaterThan(0);
+    expect(cell.textContent).toContain(`${value} g`);
+  });
+
+  it('fresh loot on extraction: the bag value plate sums the bag and the loot is Extracted · Market-listable (#76)', () => {
+    const root = mount({ ...report, goldValueKept: 40, keptItems: [{ id: 'healing_potion', count: 1, fir: true, extracted: true }] }).overlay.element;
+    expect(plateValue(root, 'Bag value')).toBe('40 g');
+    const cell = root.querySelector('.settle-cell.is-kept')!;
+    expect(cell.textContent).toContain('Extracted · Market-listable');
+    expect(cell.textContent).not.toContain('Returned');
+  });
+
+  it('worn gear with an Extracted flag keeps the Extracted caption; the same gear without it reads Returned (#76)', () => {
+    const eligible = mount({ ...report, keptItems: [{ id: 'arming_sword', count: 1, fir: true, extracted: true }] }).overlay.element;
+    expect(eligible.querySelector('.settle-cell.is-kept')!.textContent).toContain('Extracted · Market-listable');
+    const returned = mount({ ...report, keptItems: [{ id: 'arming_sword', count: 1, fir: false, extracted: false }] }).overlay.element;
+    expect(returned.querySelector('.settle-cell.is-kept')!.textContent).toContain('Returned · not Market-listable');
+  });
+
+  it('Safe Pocket death: the plate reads Kept value and the recovered item stays not extracted, never Market-listable (#76)', () => {
+    const root = mount({
+      ...report,
+      outcome: 'fallen',
+      goldValueKept: 120,
+      safePocketItems: [{ id: 'healing_potion', count: 2, fir: false, extracted: false, origin: 'safe_pocket' }],
+    }).overlay.element;
+    expect(plateValue(root, 'Kept value')).toBe('120 g');
+    expect(plateValue(root, 'Bag value')).toBeUndefined();
+    const cell = root.querySelector('.settle-cell.is-safe')!;
+    expect(cell.textContent).toContain('not extracted');
+    expect(cell.textContent).not.toContain('Market-listable');
+  });
+
   it('keeps the CSS to tokens, solid fills and the text and touch floors', () => {
     const css = read('src/ui/meta/settlement.css').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/backdrop-filter/);

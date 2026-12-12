@@ -54,7 +54,9 @@ const afterFrames = (page: Page, n = 2): Promise<void> =>
 async function dropIn(page: Page): Promise<void> {
   await afterFrames(page);
   if (await page.locator('#deploy-veil').isVisible()) {
-    await page.click('#deploy-drop-btn');
+    // The 5 s count may end (or the veil may already be fading) while a screenshot runs: a short click timeout, and the
+    // veil being hidden afterwards is what counts.
+    await page.click('#deploy-drop-btn', { timeout: 1500 }).catch(() => undefined);
     await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
   }
 }

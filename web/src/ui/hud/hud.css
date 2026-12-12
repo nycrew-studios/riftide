@@ -71,7 +71,7 @@
 .touch-mode .hud-bar--hp { --rc-bar-h: 14px; }
 .touch-mode .hud-bar--stam, .touch-mode .hud-bar--mana { --rc-bar-h: 8px; }
 .touch-mode .hud-pframe__body { gap: 4px; padding-bottom: 0; }
-.touch-mode .hud-tl { top: calc(var(--hud-gut-y) + 52px); gap: 6px; }
+.touch-mode .hud-tl { top: calc(var(--hud-gut-y) + 58px); gap: 6px; } /* the touch player plate is 54 px tall: 4 px of air */
 
 .status-pills { display: flex; flex-wrap: wrap; gap: 4px; }
 .status-pill { height: 22px; font-size: 12px; }

@@ -283,6 +283,7 @@ export class AudioEngine {
     const played = this.playCue(keyOrCue, opts);
     traceEmit('sound', resolveFeedbackCueId(keyOrCue), undefined, {
       volume: opts?.volume ?? DEFAULT_PLAY_VOLUME,
+      pitch: opts?.pitch ?? 1,
       priority: opts?.priority ?? false,
       played,
       muted: this.muted,

@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
-import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
+import { DEFAULT_KEYBINDS, KEYBIND_LABELS, createDefaultSettings, mergeSettings } from '../src/meta/settingsStore';
+import { ReviveControls, type ReviveControlDeps } from '../src/feedback/reviveTargets';
+import { UnifiedInput } from '../src/sim/input';
 import { AudioEngine } from '../src/feedback/audio';
 import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
-import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, WORN_SLOT, type PlayerRosterEntry, type SeamInfo, type SimEvent } from '../src/sim/types';
+import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, WORN_SLOT, type HeroInventoryInfo, type PlayerRosterEntry, type RaidStatusInfo, type SeamInfo, type SimEvent } from '../src/sim/types';
 import { DROP_DETAIL, ITEM_REFUSAL } from '../src/sim/refusalCodes';
 import { resetBeltUse, useBeltSlot } from '../src/sim/consumables';
 import { OP_MEMO_MS, RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
@@ -417,5 +419,169 @@ describe('SPEC-0017 AC-3 / SPEC-0013 AC-3: a belt refusal pins a toast above the
       const body = main.slice(at, main.indexOf('break;', at));
       expect(body, `EV.${k}`).not.toMatch(/showBanner\(/);
     }
+  });
+});
+
+describe('SPEC-0003 AC-17 / AC-11: F and V on a downed player', () => {
+  const downed = (actorId: number, team: number, x: number, over: Partial<PlayerRosterEntry> = {}) =>
+    ({ actorId, playerSlot: actorId, name: `P${actorId}`, team, downed: true, alive: true, x, z: 0, ...over }) as PlayerRosterEntry;
+  const MATE = downed(2, 1, 1);
+  const RIVAL = downed(3, 2, 1);
+  const stoneBag = { bag: [{ name: 'healing_stone', count: 1 }] } as unknown as HeroInventoryInfo;
+
+  const rig = (players: PlayerRosterEntry[], inventory: HeroInventoryInfo | null) => {
+    const sent: number[][] = [];
+    const held = { interact: false, stranger: false };
+    const state = { raid: null as RaidStatusInfo | null, hero: { x: 0, z: 0 } as { x: number; z: number } | null };
+    const deps: ReviveControlDeps = {
+      hero: () => state.hero,
+      heroId: () => 1,
+      heroTeam: () => 1,
+      players: () => players,
+      inventory: () => inventory,
+      raid: () => state.raid,
+      reachM: 2,
+      strangerItem: 'healing_stone',
+      send: (op, id) => void sent.push([op, id]),
+      banner: () => {},
+      keyHeld: (k) => held[k],
+      strangerKeyLabel: () => 'V',
+    };
+    const controls = new ReviveControls(deps);
+    const down = (k: 'interact' | 'stranger') => {
+      held[k] = true;
+      if (k === 'interact') controls.pressInteract();
+      else controls.pressStranger();
+    };
+    const up = (k: 'interact' | 'stranger') => {
+      held[k] = false;
+      controls.release(k);
+    };
+    return { controls, sent, state, down, up };
+  };
+
+  it('AC-17 (SPEC-0003): F on a stranger sends execute, with and without a stone, and never revives', () => {
+    for (const inventory of [null, stoneBag]) {
+      const r = rig([RIVAL], inventory);
+      r.down('interact');
+      expect(r.sent).toEqual([[RAID_OP.EXECUTE, 3]]);
+      expect(r.controls.prompts().interact).toBe('[HOLD F] Finish P3');
+    }
+  });
+
+  it('AC-17 (SPEC-0003): V revives a stranger only with a stone; without one it prompts and sends nothing', () => {
+    const without = rig([RIVAL], null);
+    expect(without.controls.prompts().stranger).toBeNull();
+    without.down('stranger');
+    without.up('stranger');
+    expect(without.sent).toEqual([]);
+
+    const withStone = rig([RIVAL], stoneBag);
+    expect(withStone.controls.prompts().stranger).toEqual({ name: 'P3', text: '[Hold V] Revive P3 (stranger)' });
+    withStone.down('stranger');
+    withStone.up('stranger');
+    expect(withStone.sent).toEqual([[RAID_OP.REVIVE, 3], [RAID_OP.REVIVE_STOP, -1]]);
+  });
+
+  it('AC-17 (SPEC-0003): F on a squadmate sends revive, stone or not, and V leaves a squadmate alone', () => {
+    for (const inventory of [null, stoneBag]) {
+      const r = rig([MATE], inventory);
+      expect(r.controls.prompts()).toEqual({ interact: '[HOLD F] Revive P2', stranger: null });
+      r.down('stranger');
+      r.up('stranger');
+      expect(r.sent).toEqual([]);
+      r.down('interact');
+      r.up('interact');
+      expect(r.sent).toEqual([[RAID_OP.REVIVE, 2], [RAID_OP.REVIVE_STOP, -1]]);
+    }
+  });
+
+  it("AC-17 (SPEC-0003): each key stops only its own channel; the other key's press sends nothing meanwhile", () => {
+    const r = rig([RIVAL], stoneBag);
+    r.down('stranger');
+    r.down('interact'); // busy: the sim would refuse a finisher under the hero's own revive
+    r.up('interact');
+    expect(r.sent).toEqual([[RAID_OP.REVIVE, 3]]);
+    r.up('stranger');
+    expect(r.sent.at(-1)).toEqual([RAID_OP.REVIVE_STOP, -1]);
+
+    r.sent.length = 0;
+    r.down('interact');
+    r.down('stranger');
+    r.up('stranger');
+    expect(r.sent).toEqual([[RAID_OP.EXECUTE, 3]]);
+    r.up('interact');
+    expect(r.sent.at(-1)).toEqual([RAID_OP.REVIVE_STOP, -1]);
+  });
+
+  it('AC-17 (SPEC-0003): a release with no press of its own stops only the channel the sim reports for that key', () => {
+    const r = rig([downed(3, 2, 1, { reviveProgress: 0.5 })], stoneBag);
+    r.state.raid = { heroRevivingSlot: 3 } as RaidStatusInfo; // a stranger revive: V's
+    r.up('interact');
+    expect(r.sent).toEqual([]);
+    r.up('stranger');
+    expect(r.sent).toEqual([[RAID_OP.REVIVE_STOP, -1]]);
+  });
+
+  it('AC-11 (SPEC-0003): no prompt under a running revive, out of reach, or while the hero cannot channel', () => {
+    const r = rig([downed(3, 2, 1, { reviveProgress: 0.2 }), downed(2, 1, 2.5)], stoneBag);
+    expect(r.controls.prompts()).toEqual({ interact: null, stranger: null });
+    r.down('stranger');
+    r.down('interact');
+    expect(r.sent).toEqual([]);
+    const gone = rig([RIVAL], stoneBag);
+    gone.state.hero = null; // downed, spectating or not in a raid
+    expect(gone.controls.prompts()).toEqual({ interact: null, stranger: null });
+    gone.down('stranger');
+    expect(gone.sent).toEqual([]);
+  });
+
+  it('AC-17 (SPEC-0003): V is a rebindable key in both schemes, held and released as F is', () => {
+    expect(DEFAULT_KEYBINDS.reviveStranger).toBe('KeyV');
+    expect(KEYBIND_LABELS.map((l) => l.key)).toContain('reviveStranger');
+    for (const scheme of ['wasd', 'moba'] as const) {
+      const on: Record<string, (e: unknown) => void> = {};
+      vi.stubGlobal('window', {
+        location: { search: `?controls=${scheme}` },
+        matchMedia: () => ({ matches: false }),
+        addEventListener: (type: string, fn: (e: unknown) => void) => void (on[type] = fn),
+      });
+      vi.stubGlobal('document', { activeElement: null });
+      vi.stubGlobal('HTMLElement', class {});
+      try {
+        const log: string[] = [];
+        const input = new UnifiedInput({ addEventListener() {}, style: {} } as unknown as HTMLCanvasElement, {
+          onInteract: () => log.push('F down'),
+          onInteractRelease: () => log.push('F up'),
+          onReviveStranger: () => log.push('V down'),
+          onReviveStrangerRelease: () => log.push('V up'),
+        });
+        input.setEnabled(true);
+        const key = (type: 'keydown' | 'keyup', code: string, repeat = false) => on[type]({ code, repeat, target: null, preventDefault() {} });
+        key('keydown', 'KeyV');
+        key('keydown', 'KeyV', true); // auto-repeat
+        expect(input.isReviveStrangerHeld()).toBe(true);
+        key('keyup', 'KeyV');
+        key('keydown', 'KeyF');
+        key('keyup', 'KeyF');
+        key('keydown', 'KeyV');
+        on.blur({}); // focus lost: the hold ends
+        input.setKeybinds({ ...DEFAULT_KEYBINDS, reviveStranger: 'KeyG' });
+        key('keydown', 'KeyG');
+        key('keyup', 'KeyG');
+        expect(log, scheme).toEqual(['V down', 'V up', 'F down', 'F up', 'V down', 'V up', 'V down', 'V up']);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  });
+
+  it('AC-17 (SPEC-0003): a saved set that already uses V keeps it, and the stranger revive takes a free key', () => {
+    const { reviveStranger: _new, ...old } = { ...DEFAULT_KEYBINDS, tonic: 'KeyV' };
+    const merged = mergeSettings(createDefaultSettings(), { keybinds: old as typeof DEFAULT_KEYBINDS });
+    expect(merged.keybinds.tonic).toBe('KeyV');
+    expect(merged.keybinds.reviveStranger).toBe('KeyG');
+    const fresh = mergeSettings(createDefaultSettings(), { keybinds: (({ reviveStranger: _r, ...rest }) => rest)(DEFAULT_KEYBINDS) as typeof DEFAULT_KEYBINDS });
+    expect(fresh.keybinds.reviveStranger).toBe('KeyV');
   });
 });

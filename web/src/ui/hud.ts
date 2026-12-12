@@ -39,6 +39,7 @@ import { renderLegacyOutcome } from './hud/legacyOutcome';
 import type { ActionTuning } from './hud/actionModel';
 import { TacticalBelt } from './hud/belt';
 import { buildTouchControls } from './hud/touch';
+import type { StrangerOffer } from './hud/reviveOffer';
 import { heavyCharge, formatKeyCode, kitKeycaps, type KitBinds, type KitRole } from './hud/kitModel';
 import { setBriefKitKeys } from './deploy/briefCard';
 
@@ -117,6 +118,7 @@ export interface HudState {
   activePile?: FloorPileInfo | null;
   bagOpen: boolean;
   interactPrompt: string | null;
+  strangerPrompt?: StrangerOffer; // SPEC-0003: the V prompt on a downed stranger
   /** What the hero is searching, for the action bar: the chest's label or the body's owner. */
   searchPlace?: string | null;
   bannerText: string | null;
@@ -273,6 +275,7 @@ export class RaidHud {
       touch: this.input.isTouchMode,
       onGiveUpHold: (held) => this.actions.onGiveUpHold?.(held),
       onRefusalCue: () => this.actions.onRefusalCue?.(),
+      input: this.input,
     });
     this.bottomCluster = el('div', 'hud-bc skill-bar-hold');
     const kitWrap = el('div', 'hud-kitwrap'); // the action bar centres on the kit bar, not on the kit + belt cluster
@@ -546,11 +549,12 @@ export class RaidHud {
       activeBody: s.activeBody ?? null,
       searchPlace: s.searchPlace ?? '',
       giveUpProgress: s.giveUpProgress ?? 0,
+      strangerPrompt: s.strangerPrompt,
     });
 
     // Banner, and the interact / channel prompt (an active revive or seam channel overrides the plain prompt)
     this.feed.renderBanner(s.bannerText);
-    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, s.hero?.id ?? -1);
+    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, s.hero?.id ?? -1, this.raidActions.strangerKey);
     this.feed.renderPrompt(prompt, isDowned || spectating);
 
     // Loot / Bag / Pile / Body drawer
@@ -585,7 +589,8 @@ export class RaidHud {
   }
 
   /** Keycaps follow the player's binds: the kit plates (Light/Heavy/Mobility/Q/E/R) and the pause menu's mute label. */
-  syncKeybinds(kb: Partial<KitBinds> & { mute?: string }): void {
+  syncKeybinds(kb: Partial<KitBinds> & { mute?: string; reviveStranger?: string }): void {
+    if (kb.reviveStranger) this.raidActions.strangerKey = formatKeyCode(kb.reviveStranger);
     this.kit.setControls(this.input.getControlScheme(), kb);
     if (kb.mute) this.pauseScreen.setMuteKey(formatKeyCode(kb.mute));
   }

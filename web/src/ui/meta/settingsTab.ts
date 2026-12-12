@@ -312,7 +312,7 @@ export class SettingsTabView {
       { title: 'Combat abilities and belt', keys: ['skillQ', 'skillW', 'skillE', 'skillR', 'tonic', 'dodge'] },
       { title: 'MOBA point & click keys', keys: ['attackMove', 'stopMove'], dimmed: !isMoba },
       { title: 'Classic WASD movement', keys: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'], dimmed: isMoba },
-      { title: 'Interaction and tactical HUD', keys: ['interact', 'bag', 'camera', 'mute'] },
+      { title: 'Interaction and tactical HUD', keys: ['interact', 'reviveStranger', 'bag', 'camera', 'mute'] },
     ];
     const labels = new Map(KEYBIND_LABELS.map((x) => [x.key, x.label]));
     for (const grp of groups) {

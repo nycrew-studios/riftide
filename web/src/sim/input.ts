@@ -10,6 +10,9 @@ import { CMD, type FrameInput } from './types';
 export interface InputCallbacks {
   onInteract?: () => void;
   onInteractRelease?: () => void;
+  /** SPEC-0003: the stranger-revive key or the touch Revive button, held as interact is. */
+  onReviveStranger?: () => void;
+  onReviveStrangerRelease?: () => void;
   onSpectateCycle?: (delta: number) => void;
   onToggleBag?: () => void;
   onToggleDebug?: () => void;
@@ -61,6 +64,7 @@ export class UnifiedInput {
   private touchAttackHeld = false;
   private touchHeavyHeld = false;
   private interactHeld = false;
+  private strangerHeld = false;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -127,6 +131,7 @@ export class UnifiedInput {
       this.touchAttackHeld = false;
       this.touchHeavyHeld = false;
       this.interactHeld = false;
+      this.strangerHeld = false;
       this.mobaHeavyKeyHeld = false;
       this.mobaAutoWasActive = false;
       this.pendingMobaClicks.length = 0;
@@ -145,6 +150,18 @@ export class UnifiedInput {
 
   isInteractHeld(): boolean {
     return this.interactHeld;
+  }
+
+  isReviveStrangerHeld(): boolean {
+    return this.strangerHeld;
+  }
+
+  /** The V key or the touch Revive button goes down or up: one press, one release. */
+  setReviveStrangerHeld(held: boolean): void {
+    if (held === this.strangerHeld) return;
+    this.strangerHeld = held;
+    if (held) this.callbacks.onReviveStranger?.();
+    else this.callbacks.onReviveStrangerRelease?.();
   }
 
   setTouchInteract(held: boolean): void {
@@ -539,6 +556,8 @@ export class UnifiedInput {
       } else if (e.code === kb.interact) {
         this.interactHeld = true;
         this.callbacks.onInteract?.();
+      } else if (e.code === kb.reviveStranger) {
+        this.setReviveStrangerHeld(true);
       } else if (e.code === kb.camera) {
         this.callbacks.onToggleCameraTuner?.();
       } else if (e.code === kb.bag) {
@@ -561,6 +580,7 @@ export class UnifiedInput {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();
       }
+      if (e.code === this.keybinds.reviveStranger) this.setReviveStrangerHeld(false);
       if (this.heldSkillCode && e.code === this.heldSkillCode) {
         this.heldSkillCode = null;
         this.queueCmd(CMD.SKILL_RELEASE);
@@ -579,6 +599,7 @@ export class UnifiedInput {
         this.interactHeld = false;
         this.callbacks.onInteractRelease?.();
       }
+      this.setReviveStrangerHeld(false);
     });
 
     canvas.addEventListener('pointermove', (e) => {

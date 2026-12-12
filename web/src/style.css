@@ -12,7 +12,7 @@
 }
 
 html[data-theme='vaultbreakers'] {
-  --bg: var(--rc-well-lo);
+  --bg: var(--hud-plum-deep);
   --panel: rgb(var(--hud-soot-rgb) / .88);
   --border: rgb(var(--hud-gilt-deep-rgb) / .36);
   --fg: var(--hud-linen);
@@ -115,7 +115,7 @@ canvas {
   inset: 0;
   display: none;
   place-items: center;
-  background: rgb(var(--rc-ink-rgb) / .72);
+  background: rgb(var(--hud-void-rgb) / .72);
   backdrop-filter: blur(4px);
   z-index: 20;
   padding: 14px;
@@ -542,7 +542,7 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(var(--rc-ink-rgb) / .62);
+  background: rgb(var(--hud-void-rgb) / .62);
   z-index: 40;
 }
 
@@ -645,7 +645,7 @@ canvas {
   margin-top: 10px;
   text-align: left;
   border-radius: 9px;
-  background: rgb(var(--rc-row-lo-rgb) / .78);
+  background: rgb(var(--hud-navy-night-rgb) / .78);
   border: 1px solid rgb(var(--hud-cyan-rgb) / .26);
   padding: 8px 12px;
 }
@@ -920,7 +920,7 @@ canvas {
   padding: 4px 6px 4px 12px;
   border: 1px solid rgb(var(--hud-gilt-rgb) / .55);
   border-radius: 999px;
-  background: rgb(var(--hud-soot-rgb) / .82);
+  background: rgb(var(--hud-char-rgb) / .82);
   box-shadow: 0 4px 14px rgb(var(--hud-black-rgb) / .45);
   font: 600 12px/1 system-ui, sans-serif;
   letter-spacing: 0.12em;
@@ -933,14 +933,14 @@ canvas {
   padding: 4px 8px;
   border: 1px solid rgb(var(--hud-gilt-rgb) / .35);
   border-radius: 999px;
-  background: var(--rc-on-amber);
+  background: var(--hud-bark);
   color: var(--rc-paper);
   font: 600 12px/1.2 system-ui, sans-serif;
   letter-spacing: 0.04em;
   cursor: pointer;
 }
 .map-dropdown-select:focus-visible { outline: 2px solid var(--hud-gilt); outline-offset: 1px; }
-.map-dropdown-select option { background: var(--rc-on-amber); color: var(--rc-paper); }
+.map-dropdown-select option { background: var(--hud-bark); color: var(--rc-paper); }
 /* The hub (Dive/Inventory/... tabs) has its own map picker and a top nav bar: step aside while it is open. */
 body:has(.meta-shell-screen.show .meta-shell-frame:not(.hidden)) .map-dropdown { display: none; }
 /* It is a debug control: the raid keeps the top centre clear for the HUD (SPEC-0014 AC-1). Pause the raid to change the map.
@@ -1033,7 +1033,7 @@ body:has(#pause-screen.show) .map-dropdown { display: flex; }
 .compass-pip.phase-closing {
   border-color: rgb(var(--hud-warn-rgb) / .95);
   color: var(--hud-gold-pale);
-  background: rgb(var(--rc-on-amber-rgb) / .92);
+  background: rgb(var(--hud-amber-night-rgb) / .92);
 }
 
 .compass-pip.phase-channeling {
@@ -1054,7 +1054,7 @@ body:has(#pause-screen.show) .map-dropdown { display: flex; }
   gap: 2px;
   padding: 6px 14px;
   border-radius: 8px;
-  background: rgb(var(--rc-ink-rgb) / .92);
+  background: rgb(var(--hud-ash-night-rgb) / .92);
   border: 1px solid rgb(var(--hud-warn-rgb) / .72);
   color: var(--hud-escalate-text);
   pointer-events: none;
@@ -1064,7 +1064,7 @@ body:has(#pause-screen.show) .map-dropdown { display: flex; }
 
 #raid-escalation-banner.sev-crit {
   border-color: rgb(var(--hud-alarm-rgb) / .92);
-  background: rgb(var(--hud-blood-night-rgb) / .94);
+  background: rgb(var(--hud-wine-night-rgb) / .94);
   color: var(--hud-alarm-text);
 }
 

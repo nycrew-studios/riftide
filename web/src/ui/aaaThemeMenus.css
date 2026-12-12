@@ -6,7 +6,7 @@
 
 /* ─── AAA PAUSE COMMAND OVERLAY ─── */
 #pause-screen {
-  background: rgb(var(--rc-ink-rgb) / .68);
+  background: rgb(var(--hud-void-rgb) / .68);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -47,14 +47,14 @@
   margin-top: 14px;
   padding: 11px 13px;
   border-radius: 10px;
-  background: rgb(var(--rc-ink-rgb) / .72);
+  background: rgb(var(--hud-void-rgb) / .72);
   border: 1px solid rgb(var(--hud-white-rgb) / .08);
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 7px 14px;
   text-align: left;
   font-size: 12px;
-  color: var(--hud-bone-dim);
+  color: var(--hud-parchment-text);
 }
 
 .pause-key-item {
@@ -82,7 +82,7 @@
 .meta-shell-screen {
   background:
     radial-gradient(ellipse 80% 55% at 50% 14%, rgb(var(--hud-umber-rgb) / .28), transparent 64%),
-    radial-gradient(circle at 50% 60%, rgb(var(--rc-ink-rgb) / .78), rgb(var(--rc-ink-rgb) / .92)) !important;
+    radial-gradient(circle at 50% 60%, rgb(var(--rc-ink-rgb) / .78), rgb(var(--hud-void-rgb) / .92)) !important;
   backdrop-filter: blur(7px);
   -webkit-backdrop-filter: blur(7px);
 }
@@ -169,7 +169,7 @@
   background: rgb(var(--rc-ink-rgb) / .65);
   border: 1px solid rgb(var(--hud-white-rgb) / .08);
   font-size: 12px;
-  color: var(--hud-bone-dim);
+  color: var(--hud-parchment-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

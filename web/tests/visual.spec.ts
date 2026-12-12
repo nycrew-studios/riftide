@@ -825,6 +825,11 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await expect(page.locator(sel), `${sel} at 1920`).toBeVisible();
     }
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-nav-1920x1080.png'), clip: { x: 0, y: 0, width: 1920, height: 120 } });
+    // A mouse window between the compact row (<= 900 px) and 1280 px: short labels, then icons only, and no overlap
+    for (const width of [1100, 901]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expectHubNavFits(page);
+    }
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
     // SPEC-0015 AC-7: one primary action, the Dive button, on Party (kit check), Party, Map and Dive

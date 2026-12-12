@@ -41,7 +41,7 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: var(--rc-ink);
+  background: var(--hud-void);
 }
 
 .meta-backdrop-layer {
@@ -69,14 +69,14 @@
   inset: 0;
   transition: background 400ms ease;
   background:
-    linear-gradient(180deg, rgb(var(--rc-ink-rgb) / .82) 0%, rgb(var(--rc-ink-rgb) / .3) 26%, rgb(var(--rc-ink-rgb) / .42) 66%, rgb(var(--rc-ink-rgb) / .92) 100%),
-    radial-gradient(ellipse 75% 85% at 50% 52%, transparent 30%, rgb(var(--rc-ink-rgb) / .72) 100%);
+    linear-gradient(180deg, rgb(var(--hud-void-rgb) / .82) 0%, rgb(var(--hud-void-rgb) / .3) 26%, rgb(var(--hud-void-rgb) / .42) 66%, rgb(var(--hud-void-rgb) / .92) 100%),
+    radial-gradient(ellipse 75% 85% at 50% 52%, transparent 30%, rgb(var(--hud-void-rgb) / .72) 100%);
 }
 
 .meta-shell-screen[data-scene='picker'] .meta-backdrop-vignette {
   background:
-    linear-gradient(180deg, rgb(var(--rc-ink-rgb) / .7) 0%, rgb(var(--rc-ink-rgb) / .5) 34%, rgb(var(--rc-ink-rgb) / .78) 100%),
-    radial-gradient(ellipse 80% 80% at 50% 45%, transparent 20%, rgb(var(--rc-ink-rgb) / .78) 100%);
+    linear-gradient(180deg, rgb(var(--hud-void-rgb) / .7) 0%, rgb(var(--hud-void-rgb) / .5) 34%, rgb(var(--hud-void-rgb) / .78) 100%),
+    radial-gradient(ellipse 80% 80% at 50% 45%, transparent 20%, rgb(var(--hud-void-rgb) / .78) 100%);
 }
 
 .meta-shell-screen > .class-picker-stage,
@@ -112,7 +112,7 @@
 
 .class-picker-card .subtitle {
   margin-bottom: 6px;
-  color: var(--hud-bone-dim);
+  color: var(--hud-parchment-text);
   text-shadow: 0 1px 6px rgb(var(--hud-black-rgb) / .9);
 }
 
@@ -158,7 +158,7 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, rgb(var(--rc-ink-rgb) / .5) 0%, transparent 20%, transparent 40%, rgb(var(--rc-ink-rgb) / .8) 64%, rgb(var(--rc-ink-rgb) / .97) 86%),
+    linear-gradient(180deg, rgb(var(--hud-void-rgb) / .5) 0%, transparent 20%, transparent 40%, rgb(var(--hud-void-rgb) / .8) 64%, rgb(var(--hud-void-rgb) / .97) 86%),
     linear-gradient(0deg, color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 16%, transparent), transparent 42%);
 }
 
@@ -175,7 +175,7 @@
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: rgb(var(--rc-ink-rgb) / .62);
+  background: rgb(var(--hud-void-rgb) / .62);
   border: 1px solid rgb(var(--hud-gilt-soft-rgb) / .4);
 }
 
@@ -185,7 +185,7 @@
   padding: 3px 0;
   text-align: center;
   border-radius: 7px;
-  background: rgb(var(--rc-ink-rgb) / .7);
+  background: rgb(var(--hud-void-rgb) / .7);
   border: 1px solid color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 55%, transparent);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -198,7 +198,7 @@
 
 .class-card .class-role-tag {
   margin-top: 0;
-  background: rgb(var(--rc-ink-rgb) / .72);
+  background: rgb(var(--hud-void-rgb) / .72);
 }
 
 .class-card .class-name {
@@ -208,7 +208,7 @@
 }
 
 .class-card .class-sub {
-  color: var(--hud-stone-text);
+  color: var(--hud-parchment-text);
   margin-bottom: 0;
   text-shadow: 0 1px 4px rgb(var(--hud-black-rgb) / .9);
 }

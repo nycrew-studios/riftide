@@ -263,16 +263,19 @@
   --hud-alarm-rgb: 255 76 88;
   --hud-alarm-text: #ffc2c8;
   --hud-amber-hot: #ff9a3d;
+  --hud-amber-night-rgb: 34 22 10;
   --hud-aqua-rgb: 68 214 196;
   --hud-aqua-pale: #a9d8d4;
   --hud-arcane: #7d8eff;
   --hud-arcane-vivid: #7c6bff;
   --hud-ash-blue-rgb: 154 163 178;
+  --hud-ash-night-rgb: 18 14 16;
+  --hud-bark: #1b1511;
   --hud-black-rgb: 0 0 0;
   --hud-blood-night-rgb: 42 14 18;
-  --hud-bone-dim: #d6d0c4;
   --hud-channel-rgb: 92 164 255;
   --hud-channel-text: #a8d1ff;
+  --hud-char-rgb: 14 11 9;
   --hud-cream-gold: #f3deb3;
   --hud-crimson: #e04b5e; --hud-crimson-rgb: 224 75 94;
   --hud-cyan-rgb: 91 232 214;
@@ -304,11 +307,15 @@
   --hud-map-name: #cfe8dc;
   --hud-mist: #cbd5e1;
   --hud-mist-hi: #dce3ef;
+  --hud-navy-night-rgb: 9 13 22;
   --hud-ochre-rgb: 164 118 42;
   --hud-ok-text: #a9f7d2;
   --hud-open-text: #8af4c2;
+  --hud-parchment-text: #d9d1c0;
   --hud-pine-night-rgb: 10 26 22;
+  --hud-plum-deep: #17131d; --hud-plum-deep-rgb: 23 19 29;
   --hud-plum-night-rgb: 40 32 54;
+  --hud-plum-panel-rgb: 28 25 36;
   --hud-queued-rgb: 255 196 61;
   --hud-queued-text: #ffe39a; --hud-queued-text-rgb: 255 227 154;
   --hud-ranger-green: #6ce0a0;
@@ -331,8 +338,12 @@
   --hud-tide-deep-rgb: 10 48 46;
   --hud-tide-night-rgb: 12 34 38;
   --hud-umber-rgb: 62 44 24;
+  --hud-umber-deep-rgb: 56 39 22;
+  --hud-violet-night-rgb: 16 15 22;
+  --hud-void: #07070c; --hud-void-rgb: 7 7 12;
   --hud-warn: #f5b642; --hud-warn-rgb: 245 182 66;
   --hud-white: #ffffff; --hud-white-rgb: 255 255 255;
+  --hud-wine-night-rgb: 36 11 16;
   /* feedback dialog (cool slate) */
   --hud-line: #242b38; --hud-line-hi: #303a4d;
   --hud-slate-hi: #a9b4c7;
@@ -345,7 +356,6 @@
   --rc-brass-hi-rgb: 255 217 143;
   --rc-emerald-rgb: 78 194 140;
   --rc-ink-rgb: 12 10 18;
-  --rc-on-amber-rgb: 27 18 8;
   --rc-row-lo-rgb: 14 17 26;
   --rc-well-rgb: 22 26 40;
   --rc-well-lo-rgb: 16 19 29;

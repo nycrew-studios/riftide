@@ -4,7 +4,7 @@
   padding: 12px;
   align-items: stretch;
   justify-content: stretch;
-  background: radial-gradient(circle at 50% 25%, rgb(var(--rc-well-lo-rgb) / .86), rgb(var(--rc-ink-rgb) / .94));
+  background: radial-gradient(circle at 50% 25%, rgb(var(--rc-well-lo-rgb) / .86), rgb(var(--hud-void-rgb) / .94));
 }
 
 .meta-shell-frame {

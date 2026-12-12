@@ -1,8 +1,0 @@
-/* Raid tile sizes for the loot drawer (SPEC-0012). Values come from the
-   --rc-raid-tile-* knobs in riftcut/hud.css so the drawer and the HUD agree. */
-.loot-grid-drawer .container-grid .rc-tile { --rc-size: var(--rc-raid-tile-row); }
-.loot-grid-drawer .phase1-gear-row .rc-tile { --rc-size: var(--rc-raid-tile-worn); }
-.loot-grid-drawer .phase1-belt-slots .rc-tile { --rc-size: var(--rc-raid-tile-belt); }
-.loot-grid-drawer .raid-bag-grid .rc-tile { --rc-size: var(--rc-raid-tile-pack); }
-.loot-grid-drawer .container-grid,
-.loot-grid-drawer .raid-bag-grid { justify-items: center; }

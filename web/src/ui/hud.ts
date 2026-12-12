@@ -3,7 +3,7 @@
 import { CLASS_META, CMD, type BotRaidConfig, type PlayerClassId } from '../sim/types';
 import type { ActorSnapshot, BodyContainerInfo, ChestContainerInfo, FloorPileInfo, HeroInventoryInfo, NetRaidStatus, PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../sim/types';
 import type { UnifiedInput } from '../sim/input';
-import { LootDrawer } from './lootDrawer';
+import { LootDrawer } from './loot/lootPanels';
 import type { OnlinePanelActions } from './onlinePanel';
 import type { OnlineLobbyState } from '../sim/onlineClient';
 import type {
@@ -288,6 +288,7 @@ export class RaidHud {
       onMergeBagSlot: (f, t, c) => this.actions.onMergeBagSlot?.(f, t, c),
       onSortBag: () => this.actions.onSortBag?.(),
       onClose: () => this.actions.onCloseChest(),
+      onNotice: (anchor, text) => this.refusals.pin(anchor, text), // "Satchel full · N left in the coffer" beside Take all (SPEC-0018)
     });
     if (this.metaBackend) {
       this.lootDrawer.setCatalog(this.metaBackend.catalog);
@@ -542,7 +543,7 @@ export class RaidHud {
     // Loot / Bag / Pile / Body drawer
     this.lootDrawer.setClassId(s.classId);
     const showDrawer = Boolean((s.activeChest || s.activeBody || s.activePile || s.bagOpen) && !isDowned && !spectating);
-    this.lootDrawer.render(showDrawer, s.activeChest, s.activeBody ?? null, s.activePile ?? null, s.inventory);
+    this.lootDrawer.render(showDrawer, s.activeChest, s.activeBody ?? null, s.activePile ?? null, s.inventory, s.searchPlace);
 
     // Epic 11: off-screen extraction rift compass, escalation alerts, kill feed, low-HP vignette, and the 60 s onboarding
     const totalDurationSec = rs && rs.raidTickEnd > 0 ? rs.raidTickEnd / 60 : 180;

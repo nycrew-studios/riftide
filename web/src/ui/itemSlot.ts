@@ -177,7 +177,7 @@ function livesHtml(l: { left: number; max: number }): string {
   return `<span class="rc-lives${last ? ' rc-lives--last' : ''}" aria-hidden="true">${s}</span>`;
 }
 
-function betterThanWorn(tile: GridTileData): boolean {
+export function betterThanWorn(tile: GridTileData): boolean {
   const d = tile.def;
   const c = tile.compareDef;
   if (!d || !c) return false;

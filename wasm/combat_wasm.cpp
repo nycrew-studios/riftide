@@ -1749,7 +1749,10 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	return g_json_buf.c_str();
 }
 
-CC_EXPORT const char *cc_run_replay(const char *script_json) {
+// A replay script on the level text its "level" names (SPEC-0003 AC-14: the WASM build reads no files, so
+// wasm/verify_determinism.mjs reads the level file and passes its text, as combat_replay's load_script_level loads it).
+// level_json null or empty: no level, as cc_run_replay. On a raid level the result carries raid_checksum too.
+CC_EXPORT const char *cc_run_replay_level(const char *script_json, const char *level_json) {
 	if (!g_base_world) {
 		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", "poses not initialized"}}.dump();
 		return g_json_buf.c_str();
@@ -1767,6 +1770,10 @@ CC_EXPORT const char *cc_run_replay(const char *script_json) {
 	}
 
 	auto w = std::make_unique<combat::World>(*g_base_world);
+	if (level_json != nullptr && level_json[0] != '\0' && !combat::load_level(*w, level_json, err)) {
+		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", "level " + script.level + ": " + err}}.dump();
+		return g_json_buf.c_str();
+	}
 	if (!combat::spawn_script(*w, script, err)) {
 		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", err}}.dump();
 		return g_json_buf.c_str();
@@ -1788,13 +1795,21 @@ CC_EXPORT const char *cc_run_replay(const char *script_json) {
 
 	const std::string hex = combat::checksum_hex(w->checksum());
 	const bool ok = combat::verify_script_checksums(*w, script, err);
-	g_json_buf = json{
+	json out{
 		{"tick", static_cast<uint64_t>(w->tick())},
 		{"checksum", hex},
 		{"ok", ok},
 		{"error", err},
-	}.dump();
+	};
+	if (w->raid_data().level.has_raid) {
+		out["raid_checksum"] = combat::checksum_hex(w->raid_checksum());
+	}
+	g_json_buf = out.dump();
 	return g_json_buf.c_str();
+}
+
+CC_EXPORT const char *cc_run_replay(const char *script_json) {
+	return cc_run_replay_level(script_json, nullptr);
 }
 
 } // extern "C"

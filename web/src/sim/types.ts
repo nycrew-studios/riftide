@@ -196,7 +196,7 @@ export const EV = {
   PROJECTILE: 25,
   PROJECTILE_END: 26,
   DOWN: 27,
-  REVIVE: 28,
+  REVIVE: 28, // SPEC-0003: value the channel in ticks (180 with a stone on a squadmate), value2 the stone def used on done (-1 none)
   REVIVED: 29,
   DOWN_OUT: 30,
   SEARCH_OPEN: 31,

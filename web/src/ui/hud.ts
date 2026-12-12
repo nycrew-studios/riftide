@@ -331,17 +331,11 @@ export class RaidHud {
     this.root.append(this.deploy.element);
   }
 
-  public openMetaTab(tab: MetaTabTarget): void {
-    this.metaShell?.enterHub(tab);
-  }
+  public openMetaTab(tab: MetaTabTarget): void { this.metaShell?.enterHub(tab); }
 
-  public showClassPicker(): void {
-    this.metaShell?.showClassPicker();
-  }
+  public showClassPicker(): void { this.metaShell?.showClassPicker(); }
 
-  public isClassPickerOpen(): boolean {
-    return this.metaShell?.isClassPickerOpen() ?? false;
-  }
+  public isClassPickerOpen(): boolean { return this.metaShell?.isClassPickerOpen() ?? false; }
 
   /** SPEC-0014: a local raid is held (sim paused, input off) while the deploy veil counts down. Online raids are never held. */
   public isDeployHeld(): boolean { return this.deploy.held; }
@@ -350,9 +344,7 @@ export class RaidHud {
   public deployRaidStart(skip: boolean): void { this.deploy.raidStarting({ skip }); }
 
   /** True while the Sanctuary shell's opaque painted backdrop hides the whole 3D canvas. */
-  public isWorldCovered(): boolean {
-    return this.metaShell?.isVisible() ?? false;
-  }
+  public isWorldCovered(): boolean { return this.metaShell?.isVisible() ?? false; }
 
   public toggleDebugQuickDive(): void {
     this.metaShell?.toggleDebugModal();

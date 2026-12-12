@@ -3,6 +3,7 @@
 import type { ActorSnapshot, PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../../sim/types';
 import { SEAM_STATE } from '../../sim/types';
 import { feelTrace, traceHud } from '../../trace/feelTrace';
+import { executingPrompt } from '../../feedback/executeTarget';
 import { el, setText } from './dom';
 
 export interface FeedActions {
@@ -46,6 +47,11 @@ export function derivePrompt(
   if (rs && rs.heroRevivingSlot >= 0) {
     const name = players?.find((p) => p.playerSlot === rs.heroRevivingSlot)?.name ?? 'DOWNED PLAYER';
     return `HOLD F · REVIVE ${name.toUpperCase()}`;
+  }
+  if (rs && (rs.heroExecutingSlot ?? -1) >= 0) {
+    // SPEC-0001 AC-7: the hero's finisher on a downed rival.
+    const rival = players?.find((p) => p.playerSlot === rs.heroExecutingSlot)?.name ?? 'DOWNED RIVAL';
+    return executingPrompt(rival, rs.heroExecutingProgress ?? 0);
   }
   if (channeling) return null; // the action bar carries it
   if (open && !base) return open.twoStage ? '[F] EXTRACT' : 'STEP INSIDE THE RIFT';

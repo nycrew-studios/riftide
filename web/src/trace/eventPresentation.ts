@@ -57,6 +57,10 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
   SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
   REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero
+  // SPEC-0001 AC-7: the finisher's violet ring under the downed rival for everyone in view, and its wind-up sound.
+  EXECUTE: { channels: ['vfx', 'sound'] },
+  // The ring completes or shatters red; a finish lands heavy; the banner names the cut, the hero's only.
+  EXECUTE_END: { channels: ['vfx', 'sound', 'banner'] },
   // SPEC-0017: the hero's refused press (empty slot, full health, downed, busy) pins a toast above its control.
   COMMAND_DROPPED: { channels: ['hud'], heroOnly: true },
 };

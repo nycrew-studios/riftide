@@ -22,8 +22,12 @@
 // F for down.give_up_hold_ticks before it sends the action: the sim acts on the action alone. No squad-out (#926):
 // down_out squad_out is never emitted; its name stays so the others do not move.
 //
-// Each tick, after items and seams and before step_raid: (1) this tick's revive, revive_stop and give_up in push order;
-// (2) the channels, reviving players by slot; (3) the bleed, down players in actor order. Only DownState changes, plus the KOs and the revived player's health and get-up.
+// A standing rival may finish it instead (SPEC-0001 AC-7, execute.cpp): `execute` channels down.execute_ticks under the
+// revive's interrupts, and done is down_out finished, credited to its downer. Crawling bleeds down.crawl_bleed_permille
+// of the pool's hp a tick instead of hp (SPEC-0001 AC-8).
+//
+// Each tick, after items and seams and before step_raid: (1) this tick's revive, execute, revive_stop and give_up in
+// push order; (2) the channels, reviving players by slot, then executing ones; (3) the bleed, down players in actor order. Only DownState changes, plus the KOs and the revived player's health and get-up.
 // Distances are squared, in Real, on the ground plane; the pool is integer points; no rng.
 #include "combat/world.h"
 
@@ -63,6 +67,8 @@ const DownKey kDownKeys[] = {
 		{"revive_reach_m", 0.01, 100, false, "in [0.01, 100]"},
 		{"revive_hp_permille", 1, 1000, true, "an integer in [1, 1000]"},
 		{"give_up_hold_ticks", 1, kMaxDownTicks, true, "an integer in [1, 864000]"}, // #1501: the game's hold, read as a tunable
+		{"execute_ticks", 1, kMaxDownTicks, true, "an integer in [1, 864000]"},       // SPEC-0001 AC-7: the finisher's channel
+		{"crawl_bleed_permille", 1000, 5000, true, "an integer in [1000, 5000]"},     // SPEC-0001 AC-8: crawling bleeds faster
 };
 
 bool within(const ActorState &a, const ActorState &b, Real r) {
@@ -117,6 +123,8 @@ bool parse_down(const nlohmann::json &o, const std::string &where, bool partial,
 	out.revive_reach_m = static_cast<Real>(v[4]);
 	out.revive_hp_permille = static_cast<int32_t>(v[5]);
 	out.give_up_hold_ticks = static_cast<int32_t>(v[6]);
+	out.execute_ticks = static_cast<int32_t>(v[7]);
+	out.crawl_bleed_permille = static_cast<int32_t>(v[8]);
 	return true;
 }
 
@@ -267,6 +275,23 @@ void World::drop_down_commands(int i, uint32_t commands, uint64_t t) {
 	}
 }
 
+// Whether down actor i crawls this tick (SPEC-0001 AC-8): it lies at the end of its down phase, no revive channels
+// on it, and its held direction is past the dead zone. update_down moves it when this holds before its reaction step,
+// and the bleed charges down.crawl_bleed_permille when it holds after it. The two differ only on the tick the fall
+// ends with a direction held, or a revive is cut with one held: that tick bleeds the crawl rate with no step
+// (accepted: 150 points of a 1,080,000 pool, and no state is kept between the two).
+bool World::down_crawls(int i) const {
+	const ActorState &s = state_.actors[i];
+	const bool lying = s.react_phase == RP_NONE || (s.react_phase == RP_DOWN && s.react_frame >= s.react_len);
+	if (!lying || down_.players[s.player_slot].reviver >= 0) {
+		return false;
+	}
+	Real wx = 0;
+	Real wz = 0;
+	rotate_by_yaw(s.in_move_x, s.in_move_z, s.in_yaw, wx, wz);
+	return wx * wx + wz * wz > kMoveDeadZone * kMoveDeadZone;
+}
+
 // After the clocks and regeneration: its reaction runs until it lies at the end of the down phase, and then holds
 // there (no get-up); from then on, unless a revive channels on it, it crawls along the held direction at
 // down.crawl_speed_mps, turning at its kind's rate. No walking, sprint or buffer.
@@ -276,30 +301,28 @@ void World::update_down(int i, Vec3 from, uint64_t t) {
 	s.walk_mps = 0;
 	if (!lying) {
 		advance_reaction(i, t);
-	} else if (down_.players[s.player_slot].reviver < 0) {
+	} else if (down_crawls(i)) {
 		const ActorKindDef &kd = data_.kinds[s.kind];
 		Real wx = 0;
 		Real wz = 0;
 		rotate_by_yaw(s.in_move_x, s.in_move_z, s.in_yaw, wx, wz);
 		const Real l2 = wx * wx + wz * wz;
-		if (l2 > kMoveDeadZone * kMoveDeadZone) {
-			const Real l = std::sqrt(l2);
-			const Real dx = wx / l;
-			const Real dz = wz / l;
-			if (s.face_x * dx + s.face_z * dz >= kd.turn_cos) {
-				s.face_x = dx;
-				s.face_z = dz;
-			} else {
-				const Real side = s.face_x * dz - s.face_z * dx >= 0 ? kd.turn_sin : -kd.turn_sin;
-				const Real nx = s.face_x * kd.turn_cos - s.face_z * side;
-				const Real nz = s.face_x * side + s.face_z * kd.turn_cos;
-				normalize_xz(nx, nz, s.face_x, s.face_z);
-			}
-			const Real step = raid_data_.rules.down.crawl_speed_mps * std::min(l, Real(1)) * kDt;
-			s.pos.x += s.face_x * step;
-			s.pos.z += s.face_z * step;
-			s.moved = 1;
+		const Real l = std::sqrt(l2);
+		const Real dx = wx / l;
+		const Real dz = wz / l;
+		if (s.face_x * dx + s.face_z * dz >= kd.turn_cos) {
+			s.face_x = dx;
+			s.face_z = dz;
+		} else {
+			const Real side = s.face_x * dz - s.face_z * dx >= 0 ? kd.turn_sin : -kd.turn_sin;
+			const Real nx = s.face_x * kd.turn_cos - s.face_z * side;
+			const Real nz = s.face_x * side + s.face_z * kd.turn_cos;
+			normalize_xz(nx, nz, s.face_x, s.face_z);
 		}
+		const Real step = raid_data_.rules.down.crawl_speed_mps * std::min(l, Real(1)) * kDt;
+		s.pos.x += s.face_x * step;
+		s.pos.z += s.face_z * step;
+		s.moved = 1;
 	}
 	sweep_world(i, from);
 }
@@ -359,7 +382,8 @@ void World::revive_actions(uint64_t t) {
 	const PendingRaidAction *acts[kRaidActionRing];
 	int n = 0;
 	for (const PendingRaidAction &p : raid_actions_) {
-		if (p.tick == t && (p.action.op == RAID_REVIVE || p.action.op == RAID_REVIVE_STOP || p.action.op == RAID_GIVE_UP)) {
+		if (p.tick == t && (p.action.op == RAID_REVIVE || p.action.op == RAID_REVIVE_STOP || p.action.op == RAID_GIVE_UP ||
+								   p.action.op == RAID_EXECUTE)) {
 			acts[n++] = &p;
 		}
 	}
@@ -370,10 +394,16 @@ void World::revive_actions(uint64_t t) {
 		const ActorState &s = state_.actors[i];
 		const int slot = s.player_slot;
 		const bool player = s.active && slot >= 0 && slot < kMaxPlayers;
-		if (acts[k]->action.op == RAID_REVIVE_STOP) {
+		if (acts[k]->action.op == RAID_REVIVE_STOP) { // F released: it ends the actor's revive or execute
 			if (player && down_.players[slot].reviving >= 0) {
 				end_revive(slot, i, REVIVE_RELEASED, t);
+			} else if (player && down_.players[slot].executing >= 0) {
+				end_execute(slot, i, REVIVE_RELEASED, t);
 			}
+			continue;
+		}
+		if (acts[k]->action.op == RAID_EXECUTE) {
+			execute_action(i, acts[k]->action.index, t);
 			continue;
 		}
 		if (acts[k]->action.op == RAID_GIVE_UP) {
@@ -402,7 +432,8 @@ void World::revive_actions(uint64_t t) {
 			refusal = REFUSE_NOT_DOWN;
 		} else if (!within(s, state_.actors[ti], dd.revive_reach_m)) {
 			refusal = REFUSE_REACH;
-		} else if (down_.players[slot].reviving >= 0 || raid_.players[slot].channel_seam >= 0 || s.move >= 0 ||
+		} else if (down_.players[slot].reviving >= 0 || down_.players[slot].executing >= 0 ||
+				raid_.players[slot].channel_seam >= 0 || s.move >= 0 ||
 				s.react_phase != RP_NONE || down_.players[state_.actors[ti].player_slot].reviver >= 0) {
 			refusal = REFUSE_BUSY;
 		}
@@ -468,7 +499,10 @@ void World::step_down(uint64_t t) {
 		end_revive(slot, i, end < 0 ? REVIVE_DONE : end, t);
 	}
 
-	// (3) The bleed: paused while revived, and not on the tick it went down (a fresh pool lasts bleed_ticks ticks).
+	step_execute(t); // (2b) the execute channels (SPEC-0001 AC-7, execute.cpp), by the executor's slot
+
+	// (3) The bleed: paused while revived, and not on the tick it went down (a fresh pool lasts bleed_ticks ticks). A
+	// crawling player bleeds down.crawl_bleed_permille of hp a tick (SPEC-0001 AC-8: Arc Raiders' "don't scoot").
 	for (int i = 0; i < state_.actor_count; ++i) {
 		if (!is_down(i)) {
 			continue;
@@ -477,7 +511,8 @@ void World::step_down(uint64_t t) {
 		if (d.reviver >= 0 || static_cast<uint64_t>(d.down_tick) == t) {
 			continue;
 		}
-		d.pool = std::max(0, d.pool - dd.hp);
+		const int32_t bleed = down_crawls(i) ? scale_permille(dd.hp, dd.crawl_bleed_permille) : dd.hp;
+		d.pool = std::max(0, d.pool - bleed);
 		if (d.pool == 0) {
 			const int killer = down_killer(i, -1); // #981: the downer, as for a finish
 			end_down(i, DOWN_OUT_BLED_OUT, killer, t);

@@ -424,6 +424,7 @@ TEST(RaidState, EventNames) {
 	EXPECT_STREQ(item_refusal_name(REFUSE_STACK), "stack");           // #1353
 	EXPECT_STREQ(item_refusal_name(REFUSE_WRONG_CLASS), "wrong_class");
 	EXPECT_STREQ(item_refusal_name(REFUSE_SAFE_SLOT), "safe_slot"); // #1999
+	EXPECT_STREQ(item_refusal_name(REFUSE_SQUADMATE), "squadmate"); // SPEC-0001 AC-7
 	for (int reason = REFUSE_REACH; reason <= REFUSE_FULL_HEALTH; ++reason) {
 		EXPECT_STRNE(item_refusal_name(reason), "");
 	}

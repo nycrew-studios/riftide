@@ -150,7 +150,9 @@ int map_event_type(int32_t t) {
 		case combat::EV_ITEM_SHATTER:     return 37;
 		case combat::EV_SEAM_CHARGE:      return 38;
 		case combat::EV_REGEN_TICK:       return 39; // SPEC-0002 (EV_REGEN_END stays here: the bars read the snapshot)
-		case combat::EV_COMMAND_DROPPED:  return 40; // SPEC-0017: refused presses (detail DropDetail) for the pinned toast
+		case combat::EV_EXECUTE:          return 40; // SPEC-0001 AC-7: the finisher's channel starts
+		case combat::EV_EXECUTE_END:      return 41; // SPEC-0001 AC-7: it ended (detail ReviveEnd; done: down_out follows)
+		case combat::EV_COMMAND_DROPPED:  return 42; // SPEC-0017: refused presses (detail DropDetail) for the pinned toast
 		default:                          return -1;
 	}
 }
@@ -1387,6 +1389,7 @@ CC_EXPORT const char *cc_players_json() {
 		bool extracted = false;
 		float bleed_ratio = 0.0f;
 		float revive_progress = 0.0f;
+		float execute_progress = 0.0f; // SPEC-0001 AC-7: a rival's execute channel on this down player
 		std::string weapon_id;
 		int weapon_rarity = 0;
 		int gear_rarity_max = 0;
@@ -1426,6 +1429,12 @@ CC_EXPORT const char *cc_players_json() {
 						static_cast<float>(down.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
 						0.0f, 1.0f);
 				}
+				for (int k = 0; k < combat::kMaxPlayers && ddef.execute_ticks > 0; ++k) {
+					if (down.players[k].executing == rm.player_slot) {
+						execute_progress = std::clamp(static_cast<float>(down.players[k].channel_ticks) /
+										static_cast<float>(ddef.execute_ticks), 0.0f, 1.0f);
+					}
+				}
 			}
 		}
 
@@ -1446,6 +1455,7 @@ CC_EXPORT const char *cc_players_json() {
 			{"downed", downed},
 			{"bleedRatio", bleed_ratio},
 			{"reviveProgress", revive_progress},
+			{"executeProgress", execute_progress},
 			{"extracted", extracted},
 			{"botGoal", goal},
 			{"lootingPlace", looting_place},
@@ -1621,6 +1631,8 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	float being_revived_progress = 0.0f;
 	int reviving_slot = -1;
 	float reviving_progress = 0.0f;
+	int executing_slot = -1;          // SPEC-0001 AC-7: the hero's execute channel
+	float executing_progress = 0.0f;
 	bool charging = false;
 	int charge_level = 0;
 	float charge_progress = 0.0f;
@@ -1649,6 +1661,11 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 					static_cast<float>(ds.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
 					0.0f, 1.0f);
 			}
+		}
+		if (dp.executing >= 0 && dp.executing < combat::kMaxPlayers && ddef.execute_ticks > 0) {
+			executing_slot = dp.executing;
+			executing_progress = std::clamp(
+				static_cast<float>(dp.channel_ticks) / static_cast<float>(ddef.execute_ticks), 0.0f, 1.0f);
 		}
 		if (dp.reviving >= 0 && dp.reviving < combat::kMaxPlayers && ddef.revive_ticks > 0) {
 			reviving_slot = dp.reviving;
@@ -1706,6 +1723,8 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 		{"heroBeingRevivedProgress", being_revived_progress},
 		{"heroRevivingSlot", reviving_slot},
 		{"heroRevivingProgress", reviving_progress},
+		{"heroExecutingSlot", executing_slot},
+		{"heroExecutingProgress", executing_progress},
 		{"giveUpHoldTicks", w->raid_data().rules.down.give_up_hold_ticks}, // SPEC-0017 §8: down.give_up_hold_ticks
 		{"charging", charging},
 		{"chargeLevel", charge_level},

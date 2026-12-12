@@ -468,6 +468,7 @@ enum RaidOp : int32_t {
 	RAID_GIVE_UP,  // #1501: a down player gives up: it dies at once (downed.cpp)
 	RAID_SORT,     // group the bag by item kind and descending tier
 	RAID_USE_UTILITY, // Phase 1 Epic 12: quick-use utility_1..4 Tactical Belt item (index 0..3 or WORN_UTILITY..WORN_UTILITY_4)
+	RAID_EXECUTE,  // SPEC-0001 AC-7: start finishing a down rival (index: its actor), F pressed; revive_stop ends it
 	RAID_OP_COUNT
 };
 
@@ -487,7 +488,7 @@ enum RaidPlace : int32_t {
 struct RaidAction {
 	int op = RAID_TAKE;
 	int place = PLACE_NONE; // from
-	int index = 0;          // its slot, chest, pile or body; a WornSlot for PLACE_WORN; revive: the down actor;
+	int index = 0;          // its slot, chest, pile or body; a WornSlot for PLACE_WORN; revive, execute: the down actor;
 							// interact: the objectives place (#1209)
 	int slot = -1;          // take: the container's or body's held slot, -1 = its first item (unused by the other ops)
 	int seam = -1;          // tear only

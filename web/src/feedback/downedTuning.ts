@@ -1,5 +1,5 @@
 // Downed and revive numbers the client presents, read from the poses bundle the sim also reads: balance.json `down`
-// (revive_ticks) and raid.json `down` (revive_reach_m, crawl_speed_mps). Nothing here copies a gameplay value, and a
+// (revive_ticks, execute_ticks) and raid.json `down` (revive_reach_m, crawl_speed_mps). Nothing here copies a gameplay value, and a
 // missing key throws rather than falling back to a number.
 
 export interface DownedTuning {
@@ -9,6 +9,8 @@ export interface DownedTuning {
   reviveReachM: number;
   /** The crawl speed the Down_Crawl cadence is matched to, in metres a second (raid.json down.crawl_speed_mps). */
   crawlSpeedMps: number;
+  /** The execute finisher's channel in ticks (SPEC-0001 AC-7; balance.json down.execute_ticks). */
+  executeChannelTicks: number;
 }
 
 /**
@@ -43,6 +45,7 @@ export function parseDownedTuning(bundleJson: string): DownedTuning {
     reviveChannelTicks: positive(balanceRaid, 'balance.raid', 'down.revive_ticks'),
     reviveReachM: positive(raidDown, 'raid.down', 'revive_reach_m'),
     crawlSpeedMps: positive(raidDown, 'raid.down', 'crawl_speed_mps'),
+    executeChannelTicks: positive(balanceRaid, 'balance.raid', 'down.execute_ticks'),
   };
 }
 

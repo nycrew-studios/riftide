@@ -29,6 +29,7 @@ export const ITEM_REFUSAL_TEXT: Record<ItemRefusalName, ReasonText> = {
   STACK: "Doesn't stack there",
   WRONG_CLASS: "{Class} can't use this",
   SAFE_SLOT: "Weapons and armour can't go in the Safe Pocket",
+  SQUADMATE: SILENT, // SPEC-0001 AC-7: the client only aims execute at a rival (executeTarget.ts)
   FULL_HEALTH: 'Already at full health',
 };
 

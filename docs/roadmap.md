@@ -1,6 +1,6 @@
 # Riftide Roadmap — Canonical MOBA-Extraction Build Ladder
 
-> **Canonical Specification:** This roadmap aligns 100% with the **Canonical Game Design Document v1.1** ([docs/gdd.md](./gdd.md) · [docs/gdd.html](./gdd.html)) and its change ledger ([docs/gdd-changes.md](./gdd-changes.md)), following the four-phase build ladder in `docs/gdd.md` §10.1.
+> **Canonical Specification:** This roadmap aligns 100% with the **Canonical Game Design Document v1.1** ([docs/gdd.md](./gdd.md)) and its change ledger ([docs/gdd-changes/](./gdd-changes/)), following the four-phase build ladder in `docs/gdd.md` §10.1.
 >
 > **Visual 1-Page Roadmap:** Open [roadmap.html](./roadmap.html) in any browser for the interactive single-page diagram.
 

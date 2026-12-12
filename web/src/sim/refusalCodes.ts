@@ -23,12 +23,13 @@ export const ITEM_REFUSAL_NAMES = [
   'STACK',
   'WRONG_CLASS',
   'SAFE_SLOT',
+  'SQUADMATE', // SPEC-0001 AC-7: execute on a squadmate
   'FULL_HEALTH', // SPEC-0017: a utility-slot potion at full health (was BUSY)
 ] as const;
 
 export type ItemRefusalName = (typeof ITEM_REFUSAL_NAMES)[number];
 
-/** Name -> code, e.g. ITEM_REFUSAL.FULL_HEALTH === 19. */
+/** Name -> code, e.g. ITEM_REFUSAL.FULL_HEALTH === 20. */
 export const ITEM_REFUSAL = Object.fromEntries(ITEM_REFUSAL_NAMES.map((n, i) => [n, i])) as {
   readonly [K in ItemRefusalName]: number;
 };

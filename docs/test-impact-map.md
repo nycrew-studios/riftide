@@ -30,8 +30,8 @@ flowchart TD
 
 | Area ID | Touched Paths | Required Build Steps | Tests Executed |
 |---|---|---|---|
-| **`docs-only`** | `README.md`, `docs/*.md` *(except `gdd*` & `test-impact-map.md`)*, `art-study/**`, `deploy/README.md`, `asset_pipeline/*.md`, `asset_pipeline/*.html`, `.gitignore`, `.dockerignore` | **None** | **None (`0` tests)** |
-| **`gdd-governance`** | `docs/gdd.md`, `docs/gdd-changes.md`, `docs/gdd.html`, `AGENTS.md`, `CLAUDE.md`, `web/tools/build_gdd.ts`, `web/tests/gdd.spec.ts` | **None** | `npm run check-gdd`<br>`tests/gdd.spec.ts` |
+| **`docs-only`** | `README.md`, `docs/*.md` *(except `gdd*` & `test-impact-map.md`)*, `art-study/**`, `.claude/skills/**`, `deploy/README.md`, `asset_pipeline/*.md`, `asset_pipeline/*.html`, `.gitignore`, `.dockerignore` | **None** | **None (`0` tests)** |
+| **`gdd-governance`** | `docs/gdd.md`, `docs/gdd-changes.md`, `docs/gdd-changes/**`, `AGENTS.md`, `CLAUDE.md`, `web/tools/build_gdd.ts`, `web/tests/gdd.spec.ts` | **None** | `npm run check-gdd`<br>`tests/gdd.spec.ts` |
 | **`test-impact`** | `docs/test-impact-map.md`, `web/tools/test_impact.ts`, `web/tools/test_impact_suites.ts`, `web/tools/test_impact_run.ts`, `web/tests/testImpact.spec.ts` | `tsc --noEmit` | `tests/testImpact.spec.ts` *(includes the no-orphans guard; runs whenever any `web/tests/**/*.spec.ts` changes)* |
 | **`assets-glb`** | `asset_pipeline/**/*.py`, `asset_pipeline/manifest.json`, `asset_pipeline/config.json`, `asset_pipeline/style/**`, `asset_pipeline/assets/**`, `web/public/assets/**/*.glb`, `web/src/actors/weaponGltf.ts`, `web/tests/weaponGltf.spec.ts` | `tsc --noEmit` | `python3 -m asset_pipeline verify-measurements` *(when `asset_pipeline/` or `.glb` touched)*<br>`tests/weaponGltf.spec.ts` |
 | **`audio-sfx`** | `poses/feedback.json`, `web/src/feedback/**`, `web/tools/generate_sfx.py`, `web/public/sfx/**`, `web/tests/audio.spec.ts`, `web/tests/combatSfx.spec.ts`, `web/tests/drinkFeedback.spec.ts` | `sfx` *(if `generate_sfx.py` touched)*, `tsc --noEmit` | `tests/audio.spec.ts`<br>`tests/combatSfx.spec.ts`<br>`tests/drinkFeedback.spec.ts`<br>`tests/playtest_fixes.spec.ts` |

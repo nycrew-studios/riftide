@@ -236,7 +236,7 @@ function packSection(ctx: TileCtx, inv: HeroInventoryInfo, h: PanelHandlers): HT
   const used = inv.bag.filter((b) => b.slot !== safeIdx).length;
   const head = el('div', 'loot-sec__head');
   head.append(el('h3', 'rc-eyebrow loot-sec__t', `Pack · ${used}/${Math.max(0, total - 1)}`));
-  const btns = el('div', 'loot-btn-row');
+  const btns = el('div', 'loot-sort-row');
   const sort = el('button', 'rc-btn rc-btn--sm loot-sort', 'Sort');
   sort.type = 'button';
   sort.id = 'sort-bag-btn';

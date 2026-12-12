@@ -100,8 +100,7 @@ body {
 
 .meta-card,
 .modal-card,
-.hud-panel,
-.loot-drawer {
+.hud-panel {
   background: linear-gradient(180deg, rgba(21, 19, 27, 0.95) 0%, rgba(12, 11, 17, 0.97) 100%);
   border: 1px solid var(--brass-border);
   box-shadow:

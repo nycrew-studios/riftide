@@ -10,7 +10,7 @@ import {
 } from '../src/ui/extractionCompass';
 import { computeDangerIntensity, diffRaidEvents, type KillFeedSnapshotInput } from '../src/ui/killFeed';
 import { resolveCanonicalRarityId, tileLives } from '../src/ui/itemSlot';
-import { checkSafePocketItem, summarizeContainerForQuickScan } from '../src/ui/lootDrawer';
+import { checkSafePocketItem, summarizeContainerForQuickScan } from '../src/ui/loot/lootPanels';
 import {
   createDefaultSettings,
   mergeSettings,

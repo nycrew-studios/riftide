@@ -56,7 +56,7 @@
 /* ---------- Shared parts ---------- */
 .loot-sec__t { margin: 0 0 6px; }
 .loot-sec__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.loot-btn-row { display: flex; gap: 6px; }
+.loot-sort-row { display: flex; gap: 6px; }
 .loot-empty-note { padding: 12px; font: 600 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-text-dim); }
 .loot-drawer .rc-tile.is-drop-no { --rc-line: var(--rc-coral); --rc-lw: 3px; }
 .loot-drawer .rc-tile.is-drop { --rc-line: var(--rc-teal); }

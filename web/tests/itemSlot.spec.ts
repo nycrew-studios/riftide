@@ -11,7 +11,7 @@ import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import type { RaidSettlementReport } from '../src/meta/types';
 import type { ChestContainerInfo, HeroInventoryInfo, ItemSlotInfo } from '../src/sim/types';
 import { createPaperDoll } from '../src/ui/inventoryGrid';
-import { LootDrawer, type LootDrawerActions } from '../src/ui/lootDrawer';
+import { LootDrawer, type LootDrawerActions } from '../src/ui/loot/lootPanels';
 import { InventoryTabView } from '../src/ui/meta/inventoryTab';
 import { SettlementOverlay } from '../src/ui/meta/settlementView';
 import { createItemRow } from '../src/ui/itemRow';
@@ -569,7 +569,7 @@ describe('SPEC-0012 AC-6: every item surface uses createItemSlot, and createItem
   });
 
   it('keeps the old per-tile markup out of the UI', () => {
-    for (const f of ['ui/itemSlot.ts', 'ui/inventoryGrid.ts', 'ui/lootDrawer.ts', 'ui/meta/inventoryTab.ts']) {
+    for (const f of ['ui/itemSlot.ts', 'ui/inventoryGrid.ts', 'ui/loot/lootPanels.ts', 'ui/loot/cofferPanel.ts', 'ui/loot/satchelPanel.ts', 'ui/meta/inventoryTab.ts']) {
       expect(read(f), f).not.toMatch(/tile-scan-bar|tile-top-bar|tile-fir|tile-equip-tag|dur-pip/);
     }
   });
@@ -686,14 +686,15 @@ describe('SPEC-0012: loot drawer behaviour', () => {
   const scanChest = (progress: number, slots: ItemSlotInfo[] = [filled(0, 'arming_sword', { revealed: false })]) =>
     chestInfo(slots, { scanning: true, scanningSlot: 0, scanProgress: progress });
 
-  it('moves the scan bar in place: the tiles are not rebuilt while the scan progresses', () => {
+  it('keeps the coffer rows while the scan progresses and draws no progress bar in the panels (SPEC-0018: it lives in the action bar)', () => {
     const drawer = new LootDrawer(document.body, drawerActions());
     drawer.render(true, scanChest(0.1), null, null, heroInv());
-    const firstTile = drawer.element.querySelector('.container-grid .rc-tile')!;
+    const firstRow = drawer.element.querySelector('.loot-coffer .loot-skel')!;
+    expect(firstRow).not.toBeNull();
     drawer.render(true, scanChest(0.55), null, null, heroInv());
-    expect(drawer.element.querySelector('.container-grid .rc-tile')).toBe(firstTile);
-    expect(drawer.element.querySelector('.scan-progress-pct')!.textContent).toBe('55%');
-    expect((drawer.element.querySelector('.scan-progress-fill') as HTMLElement).style.width).toBe('55%');
+    expect(drawer.element.querySelector('.loot-coffer .loot-skel')).toBe(firstRow);
+    expect(drawer.element.querySelector('[class*="scan-progress"]')).toBeNull();
+    expect(firstRow.querySelector('.rc-tile.is-unrevealed')).not.toBeNull();
   });
 
   it('shows a found item as "Found in raid" and gives the Extracted seal only to an extracted item', () => {
@@ -712,15 +713,15 @@ describe('SPEC-0012: loot drawer behaviour', () => {
     expect(ledger.textContent).not.toContain('Extracted · Market-listable');
   });
 
-  it('keeps the Safe Pocket refusal shake across the rebuild that follows a refused move', () => {
-    const drawer = new LootDrawer(document.body, drawerActions());
+  it('sends a weapon dropped on the Safe Pocket: the client no longer blocks it, the sim refuses (SPEC-0018 AC-4)', () => {
+    const actions = drawerActions();
+    const drawer = new LootDrawer(document.body, actions);
     const inv = heroInv([filled(3, 'arming_sword')]);
     drawer.render(true, null, null, null, inv);
     drawer.element.querySelector<HTMLElement>('[data-loc="bag:3"]')!.click(); // select the weapon
     drawer.element.querySelector<HTMLElement>('[data-loc="bag:0"]')!.click(); // try the Safe Pocket
-    expect(drawer.element.querySelector('.safe-pocket-reject-banner')!.classList.contains('hidden')).toBe(false);
-    drawer.render(true, null, null, null, inv); // the forced rebuild replaces the node
-    expect(drawer.element.querySelector('.rc-tile.is-safe')!.classList.contains('is-refused')).toBe(true);
+    expect(actions.onSplitBagSlot).toHaveBeenCalledWith(3, 0, 1);
+    expect(document.querySelector('#safe-pocket-reject-banner, .safe-pocket-reject-banner')).toBeNull();
   });
 
   it('closes an open ledger sheet when the drawer hides', () => {
@@ -749,9 +750,9 @@ describe('SPEC-0012: loot drawer behaviour', () => {
     const drawer = new LootDrawer(document.body, drawerActions());
     drawer.render(true, chestInfo([filled(0, 'arming_sword', { revealed: false })], { index: 1 }), null, null, heroInv());
     drawer.render(true, chestInfo([filled(0, 'arming_sword')], { index: 2 }), null, null, heroInv());
-    expect(drawer.element.querySelector('[data-loc="container:0"]')!.classList.contains('is-revealing')).toBe(false);
+    expect(drawer.element.querySelector('.rc-tile[data-loc="container:0"]')!.classList.contains('is-revealing')).toBe(false);
     drawer.render(true, chestInfo([filled(0, 'arming_sword', { revealed: false })], { index: 3 }), null, null, heroInv());
     drawer.render(true, chestInfo([filled(0, 'arming_sword')], { index: 3, opened: true }), null, null, heroInv());
-    expect(drawer.element.querySelector('[data-loc="container:0"]')!.classList.contains('is-revealing')).toBe(true);
+    expect(drawer.element.querySelector('.rc-tile[data-loc="container:0"]')!.classList.contains('is-revealing')).toBe(true);
   });
 });

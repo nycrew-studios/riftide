@@ -29,8 +29,8 @@
 .loot-skel .rc-row__main { gap: 8px; }
 .loot-skel__bar { display: block; height: 12px; width: 70%; background: var(--rc-white-a14); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .loot-skel__bar--s { width: 40%; }
-.loot-empty { --rc-pad: 14px 18px; margin-right: 14px; flex: none; }
-.loot-empty .rc-ledger__title { font-size: var(--rc-fs-l); }
+.loot-none { --rc-pad: 14px 18px; margin-right: 14px; flex: none; }
+.loot-none .rc-ledger__title { font-size: var(--rc-fs-l); }
 .loot-takeall { flex: none; min-height: 52px; margin-right: 14px; width: auto; align-items: center; justify-content: center; gap: 10px; }
 .loot-takeall .rc-btn__stack { font-size: 23px; }
 .loot-takeall:disabled { cursor: not-allowed; }

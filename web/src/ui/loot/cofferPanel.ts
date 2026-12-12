@@ -136,7 +136,7 @@ export function buildCofferPanel(m: CofferModel, deps: CofferDeps): HTMLElement 
   const scope = `${m.kind}:${m.index}`;
   const plan = planTakeAll(m.slots, ctx.inv?.carriedGrams ?? 0, ctx.inv?.weightLimitGrams);
   if (m.slots.length === 0) {
-    const empty = el('div', 'rc-ledger loot-empty');
+    const empty = el('div', 'rc-ledger loot-none');
     empty.append(el('p', 'rc-ledger__title', m.scanning ? 'Searching…' : m.emptyText));
     root.append(empty);
   } else {

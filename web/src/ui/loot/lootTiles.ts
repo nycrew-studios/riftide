@@ -119,7 +119,7 @@ export interface SafePocketCheckResult {
 }
 
 /** Drag preview of the Safe Pocket rule, from the shared contract. The sim still decides; this only colours the target. */
-export function checkSafePocketItem(item: { kind?: string } | null | undefined): SafePocketCheckResult {
+export function checkSafePocketItem(item: { kind?: string; displayName?: string } | null | undefined): SafePocketCheckResult {
   if (!item) return { allowed: true };
   return { allowed: isSafePocketAllowedKind(item.kind ?? '') };
 }

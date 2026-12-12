@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft |
+| Status | Accepted |
 | Owner | Pablo Prieto Posada |
 | Reviewers | Hiran (combat/HUD), Adil (objectives/levels) |
 | Created | 2026-12-12 |
@@ -77,3 +77,4 @@ No new feel phase. The fixed Q, E and R moves keep their existing feel rules.
 ## 9. Changelog
 
 - 2026-12-12 — Draft.
+- 2026-12-12 — Accepted by Pablo. Decisions: accept the spec; no migration in the repo (remote already clean); PR and merge into main after the combined verification on omarchy-mini.

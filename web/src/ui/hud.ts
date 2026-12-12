@@ -9,7 +9,7 @@ import type { OnlineLobbyState } from '../sim/onlineClient';
 import type {
   ControlScheme,
   MetaBackend,
-  MetaTabId,
+  MetaTabTarget,
   RaidSettlementReport,
   UserSettings,
 } from '../meta/types';
@@ -76,7 +76,7 @@ export interface HudActions {
   metaBackend?: MetaBackend;
   onQuickDive?: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
   onToggleColliders?: () => void;
-  onOpenMetaTab?: (tab: MetaTabId) => void;
+  onOpenMetaTab?: (tab: MetaTabTarget) => void;
   onTestAudio?: () => void;
 }
 
@@ -321,7 +321,7 @@ export class RaidHud {
     this.root.append(this.deploy.element);
   }
 
-  public openMetaTab(tab: MetaTabId): void {
+  public openMetaTab(tab: MetaTabTarget): void {
     this.metaShell?.enterHub(tab);
   }
 

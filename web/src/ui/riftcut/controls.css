@@ -145,3 +145,20 @@
 .rc-tab--nav.is-current, .rc-tab--nav[aria-current="page"] { --rc-fill: linear-gradient(180deg, var(--rc-paper-hi), var(--rc-paper)); color: var(--rc-on-paper); transform: translateY(3px); }
 .rc-tab--nav .rc-rail__badge { margin-left: 2px; }
 @media (hover: hover) { .rc-tab--nav:hover:not(.is-current):not([aria-current="page"]) { color: var(--rc-text); } }
+
+/* ---------- 22c. Top nav, compact mode (touch 844x390 and windows <= 900 px; SPEC-0015 §3.1) ----------
+   The shell adds .rc-topnav--compact. Each tab carries <span class="rc-tab__full"> and <span class="rc-tab__short">.
+   Row scrolls sideways with snap, every target >= 44 px, the end group keeps only gold and Friends (.rc-topnav__keep). */
+.rc-tab--nav .rc-tab__short { display: none; }
+.rc-topnav--compact { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 52px; gap: 8px; padding: 0 8px; }
+.rc-topnav--compact .rc-topnav__brand { min-width: var(--rc-hit); min-height: var(--rc-hit); justify-content: center; }
+.rc-topnav--compact .rc-topnav__brand img { width: 30px; height: 30px; }
+.rc-topnav--compact .rc-topnav__name, .rc-topnav--compact .rc-topnav__where { display: none; }
+.rc-topnav--compact .rc-topnav__tabs { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px 6px 0 0; gap: 3px; }
+.rc-topnav--compact .rc-topnav__tabs::-webkit-scrollbar { display: none; }
+.rc-topnav--compact .rc-tab--nav { flex: none; scroll-snap-align: start; min-height: var(--rc-hit); min-width: var(--rc-hit); padding: 2px 9px 6px; font-size: 14px; gap: 5px; }
+.rc-topnav--compact .rc-tab--nav .rc-tab__full { display: none; }
+.rc-topnav--compact .rc-tab--nav .rc-tab__short { display: inline; }
+.rc-topnav--compact .rc-tab--nav .rc-rail__badge { min-width: 18px; height: 18px; font-size: 12px; }
+.rc-topnav--compact .rc-topnav__end { gap: 6px; }
+.rc-topnav--compact .rc-topnav__end > :not(.rc-topnav__keep) { display: none; }

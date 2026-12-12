@@ -13,7 +13,21 @@ import type {
 
 export * from './rosterTypes';
 
-export type MetaTabId = 'hall' | 'dive' | 'inventory' | 'skills' | 'skins' | 'merchants' | 'market' | 'settings';
+/** The eight hub tabs (SPEC-0015 §3.2). Old ids ('hall', 'skills', 'skins') are aliases: see `normalizeMetaTab()`. */
+export type MetaTabId = 'dive' | 'inventory' | 'class' | 'sanctuary' | 'merchants' | 'market' | 'store' | 'settings';
+/** Dive sub-view and step a deep link can name (SPEC-0015 §3.2). */
+export type MetaDiveStep = 'party' | 'map' | 'dive';
+export type MetaDiveSub = 'kit' | 'contracts';
+/**
+ * A deep link into the hub: a tab id, an old alias, or a tab with an optional sub-target.
+ * `classId` and `skinId` are accepted but ignored in SPEC-0015. SPEC-0016 (Phase 3, Class screen) consumes them.
+ */
+export type MetaTabTarget =
+  | MetaTabId
+  | 'hall'
+  | 'skills'
+  | 'skins'
+  | { tab: MetaTabId | 'hall' | 'skills' | 'skins'; step?: MetaDiveStep; sub?: MetaDiveSub; classId?: ServerClassId; skinId?: string };
 export type ServerClassId = 'sword' | 'archer' | 'wizard';
 export type QueueModeId = 'solos' | 'trios';
 export type MapId =
@@ -545,7 +559,8 @@ export interface MetaBackend {
 
   // 7A: Cosmetic Skins Locker (zero gameplay stats)
   equipSkin(skinId: string): MetaActionResult;
-  unlockSkin(skinId: string): MetaActionResult;
+  /** Cosmetic Store (SPEC-0016). Never touches `save.gold`; mastery and prestige skins are earn-only. */
+  purchaseCosmetic(cosmeticId: string): MetaActionResult;
 
   // 5D: Merchants & Contracts
   buyFromMerchant(vendorId: string, itemId: string): MetaActionResult;

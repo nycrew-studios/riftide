@@ -71,6 +71,7 @@ The revive item is a design choice of this game. No reference is needed for the 
 - **Carry:** the stone counts in the bag or in a belt slot (`utility_1` to `utility_4`). A gear slot (weapon, head, body, hands, feet) does not count (Q5). Being nearby, or a stone on a teammate, does not count.
 - **HP:** a stone revive restores 25% HP, as a normal revive (Q3).
 - **Interrupt:** an interrupted channel does not use the stone. The reviver keeps it.
+- **Items locked during a revive:** while a player channels a revive, the sim refuses every item move of that player (take, drop, equip, unequip, sort, stack) as `busy`. Release of the key and every other channel end still work (Q11).
 - **Bots:** an ally bot uses a carried stone for a squadmate revive by the same rule as a person. No bot revives a stranger (Q8; [SPEC-0023](0023-practice-ally-bots.md)).
 
 ### 3.3 Keys on a downed stranger (Q6 and Q9, decided)
@@ -105,15 +106,16 @@ These rules are in the sim today. The stone does not change them. The ACs in §6
 | Stone revive channel, squadmate | `poses/items.json` · `healing_stone.stats.revive_ticks_squadmate` (new) | 180 (3 s) | 1–`revive_ticks` | Must be shorter than the normal channel. Load refuses a value outside the bounds. |
 | Item that gates strangers | `poses/raid.json` · `down.stranger_revive_item` (new) | `"healing_stone"` | an item id from `poses/items.json`, or `null` | `null` turns the gate off, which restores SPEC-0001 behaviour. |
 | Stone use | `poses/items.json` · `healing_stone.consume_on_revive` (new) | `true` | `true` | Used up on every completed stone revive, squadmate or stranger (§8, Q1, decided). |
-| Stone drop | `poses/items.json` · `tables.<loot table>` entry `healing_stone` (new) | weight to set in the code PR | a positive integer weight | Which table (`chest_common`, `chest_rich`, `chest_vault`, `reliquary`) and the weight are set in the code PR and reviewed by Pablo. |
+| Stone drop | `poses/items.json` · `tables.chest_rich` draw 1, entry `healing_stone` (new) | listed 1 time (1 in 6 rich chests) | a positive number of entries | A trial value (Q12). Every other table leaves the stone out, so their draws do not change. The item: rarity rare, value 120 gold, existing market rules. |
 
 Rules the sim enforces:
 
 1. On a `revive` raid action, the sim checks the target. If the target is a stranger, the sim checks that the reviver carries `down.stranger_revive_item` (bag or `utility_1` to `utility_4`). If not, the sim refuses the action with a new refusal `REFUSE_NO_REVIVE_ITEM` and starts no channel.
-2. The sim picks the channel length on the start tick: `revive_ticks_squadmate` when the target is a squadmate and the reviver carries a stone, `revive_ticks` otherwise. The length does not change during the channel, even if the stone leaves the inventory.
+2. The sim picks the channel length on the start tick: `revive_ticks_squadmate` when the target is a squadmate and the reviver carries a stone, `revive_ticks` otherwise. The length does not change during the channel. The stone cannot leave the inventory during the channel (rule 6).
 3. The sim emits the channel length in `EV_REVIVE` (`value`). The client fills the ring from it.
 4. On a completed revive that used a stone, the sim removes 1 stone from the reviver's inventory, 1 time, on the completion tick. It takes the stone from the bag first, then from the lowest belt slot. An interrupted channel removes nothing.
 5. Only the sim decides. The client shows the prompt from the same data, and a refused action shows the refusal (SPEC-0017).
+6. While a player channels a revive, the sim refuses each item move of that player (take, drop, equip, unequip, sort, stack) with `busy`. Thus a stone cannot leave the inventory and return unused. The release (`revive_stop`) and the other channel ends are not item moves, so they still run (Q11).
 
 Events: `EV_REVIVE` carries the channel length (new). `EV_REVIVE_END` is unchanged. `EV_ITEM_REFUSED` gets `REFUSE_NO_REVIVE_ITEM` (new).
 
@@ -192,9 +194,11 @@ Decided. Every answer below is Pablo's:
 - **Q8 — Bots:** an ally bot uses a carried stone for a squadmate revive by the same rule as a person ([SPEC-0023](0023-practice-ally-bots.md)). No bot revives a stranger. Pablo, 2026-12-12.
 - **Q9 — Second key:** V (§3.3). Pablo, 2026-12-12.
 
+- **Q11 — Items during a revive:** the sim refuses every item move of a reviver with `busy` while its channel runs (§4 rule 6). Without this rule, a reviver could drop the stone during the channel, pick it up after, and use 1 stone many times. Pablo, 2026-12-12 (also the coordinator's provisional decision).
+- **Q12 — Drop:** a trial value: the stone is listed 1 time in `chest_rich` draw 1 (1 in 6 rich chests; about 0.5 stones a raid on `citadel_grounds`). Rarity rare, value 120 gold, existing market rules. Pablo, 2026-12-12 (also the coordinator's provisional decision).
 - **Q10 — Fog toggle:** removed. Players cannot turn fog of war off. Turning it off was a wallhack in local raids, because the client then drew rivals behind walls. Online, the host hides them only when its sight culling is on. Pablo, 2026-12-12. Done in `web/src` on 2026-12-12, with regression tests in `web/tests/full_map.spec.ts` and `web/tests/kitBar.spec.ts`. The test-only hooks (`setTorchFog`, `setLosOcclusion`, `setCameraOverview` in the QA API) stay for screenshots.
 
-Out of scope: a self-revive item, the crawl time scale (SPEC-0001 AC-3), any change to damage on downed players, and the rescue-window experiments ([rescue-experiments.md](../testing/rescue-experiments.md)). A value not yet set: the drop weight and the loot table (see §4).
+Out of scope: a self-revive item, the crawl time scale (SPEC-0001 AC-3), any change to damage on downed players, and the rescue-window experiments ([rescue-experiments.md](../testing/rescue-experiments.md)). The drop weight is a trial value (Q12).
 
 ## 9. Changelog
 
@@ -205,3 +209,4 @@ Out of scope: a self-revive item, the crawl time scale (SPEC-0001 AC-3), any cha
 - 2026-12-12 — Pablo's decisions: Q2, Q3 and Q5 confirmed (§3.2 is now agreed), Q8 (ally bots use a carried stone for a squadmate revive; no bot revives a stranger) and Q9 (the stranger revive key is V; touch gets a separate button). Added Q10: the fog-of-war toggle is on V today and must move.
 - 2026-12-12 — Q10 decided by Pablo: the fog-of-war toggle is removed (V key, HUD button, dead Settings row). V is free for the stranger revive.
 - 2026-12-12 — Accepted by Pablo. Every question in §8 is decided. The drop weight and the loot table are set in the code PR (§4).
+- 2026-12-12 — Code review of the sim slice: a reviver could drop the stone during the channel and keep it. Added §4 rule 6 and Q11 (item moves refused `busy` during a revive). Q12: the drop trial (1 in 6 rich chests, rare, 120 gold). Both Pablo's decisions.

@@ -279,6 +279,7 @@ export class LootDrawer {
     if (this.guardOpen === on) return;
     this.guardOpen = on;
     this.cofferSig = '';
+    this.rebuildCoffer(); // at once: the guard must not wait for the next HUD frame
   }
 
   /** Take all: nothing while searching; over the carry limit it asks first; otherwise one take per revealed slot, in order. */

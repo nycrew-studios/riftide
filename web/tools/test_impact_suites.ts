@@ -35,6 +35,8 @@ export const PURE_TESTS = {
   // SPEC-0017: action bar model + DOM, pinned refusal toasts, the reason table (happy-dom); reads poses-bundle.json.
   actionBar: 'tests/actionBar.spec.ts',
   refusalReasons: 'tests/refusalReasons.spec.ts',
+  // SPEC-0018: raid loot panels, Take all planner and F key (happy-dom); reads web/src/ui/loot/* as text.
+  lootPanels: 'tests/lootPanels.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

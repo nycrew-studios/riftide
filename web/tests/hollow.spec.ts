@@ -109,8 +109,9 @@ describe('The Drowned Parish: five squads of three', () => {
   it('leaves maps without authored landings on the old planner', () => {
     const old = load('citadel_grounds');
     expect(old.squadLandings).toBeUndefined();
+    // Issue #66: the rival squad takes the selected size (Duo here: 1 squadmate + the hero), so 2 rivals share team 2.
     const plan = buildBotSpawns(old, { allyCount: 1, rivalCount: 2, difficulty: 'normal' }, 1337);
-    expect(plan.map((s) => s.team)).toEqual([1, 2, 3]);
+    expect(plan.map((s) => s.team)).toEqual([1, 2, 2]);
   });
 });
 

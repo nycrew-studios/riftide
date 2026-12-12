@@ -2841,7 +2841,7 @@ bool parse_raid_rules(const json &root, RaidRulesDef &out, const Reader &r) {
 }
 
 bool parse_item(const json &e, ItemDef &out, const Reader &r) {
-	if (!check_keys(e, {"id", "name", "kind", "slot", "rarity", "stats", "value", "stack", "mass_g", "tier", "armor_class", "powers", "text", "class", "model", "market", "two_handed", "quiver", "mythic_passive", "gadget_kind", "gadget_duration_ticks", "gadget_radius_cm", "cooldown_ticks", "default_lives", "is_charter", "notes"}, r)) {
+	if (!check_keys(e, {"id", "name", "kind", "slot", "rarity", "stats", "value", "stack", "mass_g", "tier", "armor_class", "powers", "text", "class", "model", "market", "two_handed", "quiver", "mythic_passive", "gadget_kind", "gadget_duration_ticks", "gadget_radius_cm", "cooldown_ticks", "default_lives", "is_charter", "consume_on_revive", "notes"}, r)) {
 		return false;
 	}
 	ItemDef it;
@@ -2859,7 +2859,8 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 			!opt_int(e, "gadget_radius_cm", it.gadget_radius_cm, 0, r) ||
 			!opt_int(e, "cooldown_ticks", it.cooldown_ticks, 0, r) ||
 			!opt_int(e, "default_lives", parsed_lives, -1, r) ||
-			!opt_bool(e, "is_charter", it.is_charter, false, r)) {
+			!opt_bool(e, "is_charter", it.is_charter, false, r) ||
+			!opt_bool(e, "consume_on_revive", it.consume_on_revive, false, r)) {
 		return false;
 	}
 	if (it.id.empty() || it.id.find('.') != std::string::npos) {
@@ -2935,7 +2936,11 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 	}
 	const Reader rs = r.at("stats");
 	if (stat == nullptr) {
-		if (!check_keys(*stats, {}, rs)) {
+		// SPEC-0003: a gadget may be a revive item; its bound above is down.revive_ticks (load_down_rules).
+		const bool gadget = it.kind == ITEM_GADGET;
+		if (!(gadget ? check_keys(*stats, {"revive_ticks_squadmate"}, rs) : check_keys(*stats, {}, rs)) ||
+				(member(*stats, "revive_ticks_squadmate") != nullptr &&
+						!int_in(*stats, "revive_ticks_squadmate", it.revive_ticks_squadmate, 1, kMaxDownTicks, rs))) {
 			return false;
 		}
 	} else if (!check_keys(*stats, {stat, it.kind == ITEM_POTION ? "heal_ticks" : stat, "max_hp_permille", "max_stamina", "stamina_regen_centi", "max_mana_permille", "mana_regen_permille"}, rs)) {

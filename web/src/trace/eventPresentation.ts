@@ -1,6 +1,6 @@
 // Event → presentation declarations (docs/testing/feel-harness.md). Every sim event the client receives (EV in
 // sim/types.ts) is declared here: the channels main.ts's processEvents presents it on, or an explicit `silent`
-// mark with the reason and the spec that will give it feedback. web/tests/feelCoverage.spec.ts checks this table
+// mark with the reason and the spec that will give it feedback. web/tests/feel/coverage.spec.ts checks this table
 // against EV, against processEvents' `case EV.X` list, and against the bridge's forwarded set, so a new event
 // cannot ship silently and a silent one cannot hide. Seeded from the client as of 2026-12-11.
 import type { EV } from '../sim/types';
@@ -33,12 +33,12 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   BODY: { silent: 'TODO(SPEC-0003): a body settling has no cue; bodies render from the body list' },
   ITEM: { channels: ['state'], heroOnly: true },
   ITEM_REFUSED: { channels: ['hud'], heroOnly: true },
-  SEAM_CHANNEL: { silent: 'TODO(SPEC-0003): tear start has no cue; progress shows only as prompt text' },
-  SEAM_CHANNEL_END: { channels: ['hud'], heroOnly: true }, // the action bar's interrupted bar names the cause (SPEC-0017)
+  SEAM_CHANNEL: { channels: ['sound'] }, // SPEC-0027: the accepted final channel starts the latch.
+  SEAM_CHANNEL_END: { channels: ['hud', 'sound'] }, // the action bar's interrupted bar names the cause (SPEC-0017)
   SEAM_OPEN: { channels: ['vfx', 'sound', 'banner'] },
   SEAM_SHUT: { channels: ['banner'] },
   SEAM_READY: { channels: ['banner'] },
-  EXTRACT: { channels: ['sound', 'state'], heroOnly: true },
+  EXTRACT: { channels: ['sound', 'state'] },
   RAID_END: { silent: 'TODO(SPEC-0003): the outcome screen comes from raid status, not this event' },
   PROJECTILE: { silent: 'projectiles render from the projectile list each frame; launch cue rides MOVE_START' },
   PROJECTILE_END: { silent: 'TODO(SPEC-0003): no impact cue when a projectile ends on rock or ground' },
@@ -50,10 +50,11 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
   SEARCH_CLOSE: { channels: ['hud'] }, // SPEC-0017: "Search stopped · cause" on the action bar (the lid cue is still SPEC-0007's)
-  // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero only).
-  REVIVE_END: { channels: ['hud', 'anim', 'vfx'] },
+  // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero
+  // only), and pins "Healing stone used" when the hero's stone channel completes (SPEC-0003).
+  REVIVE_END: { channels: ['hud', 'anim', 'vfx', 'sound'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
-  GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },
+  GADGET: { channels: ['sound'] }, // SPEC-0027: only the active flare or smoke zone.
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
   SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
   REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero

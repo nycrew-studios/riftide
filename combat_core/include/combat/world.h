@@ -739,6 +739,7 @@ private:
 	void raid_take(int actor, const RaidAction &a, uint64_t t);
 	void raid_drop(int actor, const RaidAction &a, uint64_t t);
 	int raid_refusal(int actor) const;
+	int raid_transfer_refusal(int actor) const; // SPEC-0003: raid_refusal, then busy while the actor revives
 	void raid_sort(int actor, uint64_t tick);
 	// #603 (items.cpp): equip and unequip, the stats and the belt a raid player's items give, and the potion a
 	// belt heal drinks.
@@ -784,6 +785,15 @@ private:
 	void execute_action(int i, int target, uint64_t t);
 	void step_execute(uint64_t t);
 	void end_execute(int slot, int actor, int end, uint64_t t);
+	// The healing stone (SPEC-0003, revive_item.cpp): a revive's channel fixed on its start tick (its length and the
+	// item it uses up, or the refusal no_revive_item), and the item used up when it completes.
+	struct ReviveStart {
+		int refusal;   // -1, or REFUSE_NO_REVIVE_ITEM
+		int32_t ticks; // the channel's length
+		int32_t stone; // the item def used up on done, -1 none
+	};
+	ReviveStart revive_start(int i, int target) const;
+	void use_revive_stone(int slot, int actor, int def);
 	// Monster drops (#928, monster_drops.cpp): each monster body not rolled yet rolls its kind's table.
 	void roll_drops();
 	// Bot players (#1014, bots.cpp): after the brains, each standing bot in actor id order writes its input.

@@ -111,7 +111,7 @@ interface CombatCoreModule {
   _cc_bodies_json(heroId: number): number;
   _cc_piles_json(): number;
   _cc_raid_status_json(heroId: number): number;
-  _cc_run_replay(scriptPtr: number): number;
+  _cc_run_replay_level(scriptPtr: number, levelPtr: number): number;
 
   // Epic 4C: Netcode WASM exports
   _cc_net_set_time_us(nowUs: number): void;
@@ -715,21 +715,13 @@ class WasmSimBridge implements SimBridge {
     return 'playing';
   }
 
-  runReplayScript(scriptJson: string): {
-    tick: number;
-    checksum: string;
-    ok: boolean;
-    error: string;
-  } {
-    const text = this.withCString(scriptJson, (ptr) =>
-      this.mod.UTF8ToString(this.mod._cc_run_replay(ptr))
+  runReplayScript(scriptJson: string, levelJson = ''): ReturnType<SimBridge['runReplayScript']> {
+    // The browser has no replay file system. Supply the same level data as the native runner.
+    return this.withCString(scriptJson, (scriptPtr) =>
+      this.withCString(levelJson, (levelPtr) =>
+        JSON.parse(this.mod.UTF8ToString(this.mod._cc_run_replay_level(scriptPtr, levelPtr)))
+      )
     );
-    return JSON.parse(text) as {
-      tick: number;
-      checksum: string;
-      ok: boolean;
-      error: string;
-    };
   }
 
   // ---- Epic 4C: Netcode WASM Bridge ----

@@ -149,7 +149,13 @@
 .boss-header { display: flex; justify-content: space-between; gap: 10px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .08em; color: var(--rc-coral-hi); }
 .raid-banner { position: fixed; top: calc(var(--hud-gut-y) + 52px); left: 50%; transform: translateX(-50%); padding: 6px 18px; font: 800 var(--rc-fs-label)/1 var(--rc-font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--rc-brass-hi); white-space: nowrap; opacity: 0; transition: opacity 200ms ease; }
 .raid-banner.show { opacity: 1; }
-.interact-prompt { position: fixed; bottom: calc(var(--hud-kit-top) + 12px + var(--hud-act-h, 0px)); left: 50%; transform: translateX(-50%); padding: 8px 20px; border: 0; font: 800 var(--rc-fs-s)/1.1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-teal-hi); cursor: pointer; pointer-events: auto; }
+.interact-prompt, .stranger-prompt { position: fixed; bottom: calc(var(--hud-kit-top) + 12px + var(--hud-act-h, 0px)); left: 50%; transform: translateX(-50%); padding: 8px 20px; border: 0; font: 800 var(--rc-fs-s)/1.1 var(--rc-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-teal-hi); cursor: pointer; pointer-events: auto; }
+/* SPEC-0003: the V prompt on a downed stranger takes the F prompt's place, or sits above it. Blue, as the stone's ring. */
+.stranger-prompt { color: var(--rc-cobalt-hi); }
+.raid-hud:has(.interact-prompt:not(.hidden)) .stranger-prompt { margin-bottom: 40px; }
+/* Touch: the Revive button is in the action bar (`reviveOffer.ts`). */
+.hud-actions .hud-revive-btn { justify-self: center; min-height: var(--rc-hit); touch-action: none; color: var(--rc-cobalt-hi); }
+.hud-actions .hud-revive-btn.pressed { transform: scale(.94); }
 .spectator-panel { position: fixed; bottom: calc(var(--hud-kit-top) + 12px); left: 50%; transform: translateX(-50%); width: min(380px, 80vw); box-sizing: border-box; display: grid; gap: 6px; padding: 8px 16px 10px; pointer-events: auto; color: var(--rc-paper-hi); }
 .spectator-panel { grid-auto-flow: column; align-items: center; width: auto; gap: 10px; }
 .spectator-name { font: 800 var(--rc-fs-s)/1 var(--rc-font-display); letter-spacing: .08em; color: var(--rc-teal-hi); }

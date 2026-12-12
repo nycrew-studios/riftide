@@ -278,6 +278,12 @@ int run(RaidHost &host, Transport &base_transport, RaidLogFile &log) {
 				status = 1;
 			}
 		}
+		for (const RaidNote &n : host.take_notes()) { // the raid log only: the lobby never sees a note
+			std::string err;
+			if (!log.append(raid_note_line(n), err)) {
+				std::fprintf(stderr, "combat_server: the raid log: %s\n", err.c_str());
+			}
+		}
 		std::this_thread::sleep_for(kServiceInterval);
 	}
 	std::vector<NetEvent> flush; // the disconnects go out

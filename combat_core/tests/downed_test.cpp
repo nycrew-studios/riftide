@@ -462,6 +462,9 @@ SCRIPT_CHECK(Downed, MonsterScript, "raid_down_monster.json") {
 }
 
 // #1501 (Pablo, 2026-11-17: "someone random can technically revive them"): a stranger within reach revives a solo player.
+// TODO(SPEC-0003): a stranger revive now needs a carried healing stone (down.stranger_revive_item), or it is refused
+// REFUSE_NO_REVIVE_ITEM. This suite is not built (COMBAT_TESTS=OFF) and raid_down_stranger.json does not exist; when
+// both return, give P1 a healing_stone in the script. The live cases are in web/tests/feel/downed.spec.ts (AC-3, AC-4).
 SCRIPT_CHECK(Downed, StrangerScript, "raid_down_stranger.json") {
 	r.run_to_end();
 	const Event *down = first(r.ev, EV_DOWN, P);

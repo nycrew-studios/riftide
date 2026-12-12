@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drinkCommitFrame } from '../src/feedback/drinkFeedback';
 import { CMD, EV, SEAM_STATE, type ActorSnapshot, type PlayerRosterEntry, type RaidStatusInfo, type SeamInfo, type SimEvent } from '../src/sim/types';
 import { ActionBarView } from '../src/ui/hud/actionBar';
+import { ReviveOffer } from '../src/ui/hud/reviveOffer';
 import {
   ActionTracker,
   deriveActions,
@@ -459,5 +460,67 @@ describe('#65: no stale or invalid instruction (revive target, downed, eliminate
 
   it('keeps the action instruction for a living hero that can act', () => {
     expect(derivePrompt('[F] Search Orin', raid(), [], [])).toBe('[F] Search Orin');
+  });
+});
+
+describe('SPEC-0003 AC-17: the stranger-revive prompt and the touch Revive button', () => {
+  const offer = { name: 'Vex', text: '[Hold V] Revive Vex (stranger)' };
+  let host: HTMLElement;
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.append(host);
+  });
+  afterEach(() => host.remove());
+
+  const rig = (touch: boolean) => {
+    const log: boolean[] = [];
+    let held = false;
+    const input = {
+      setReviveStrangerHeld: (h: boolean) => {
+        if (h !== held) log.push((held = h));
+      },
+      isReviveStrangerHeld: () => held,
+    };
+    return { log, input, view: new ReviveOffer(host, input, touch) };
+  };
+  const pointer = (el: EventTarget, type: string, pointerId: number) =>
+    el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId }));
+
+  it('AC-17 (SPEC-0003): desktop shows the V prompt only with an offer, and holding it holds V', () => {
+    const { view, log } = rig(false);
+    expect(view.render(null, false)).toBeNull(); // nothing for the action bar on desktop
+    const pill = host.querySelector<HTMLElement>('.stranger-prompt')!;
+    expect(pill.classList.contains('hidden')).toBe(true);
+    view.render(offer, false);
+    expect(pill.classList.contains('hidden')).toBe(false);
+    expect(pill.textContent).toBe(offer.text);
+    pointer(pill, 'pointerdown', 4);
+    view.render(null, false); // the channel started: the pill hides, the release must still arrive
+    pointer(window, 'pointerup', 4);
+    expect(log).toEqual([true, false]);
+  });
+
+  it('AC-17 (SPEC-0003): touch puts a Revive button in the action bar while the prompt shows or it is held', () => {
+    const { view, log } = rig(true);
+    const bar = new ActionBarView(host, { touch: true, onGiveUpHold() {} });
+    const draw = (o: typeof offer | null, blocked = false) => bar.render([], 0, view.render(o, blocked));
+    draw(null);
+    expect(host.querySelector('.hud-revive-btn')).toBeNull();
+    draw(offer);
+    const btn = host.querySelector<HTMLElement>('.hud-revive-btn')!;
+    expect(btn.textContent).toBe('Revive Vex');
+    pointer(btn, 'pointerdown', 7);
+    draw(null); // the channel runs: the button stays under the thumb
+    expect(host.querySelector('.hud-revive-btn')).toBe(btn);
+    pointer(btn, 'pointerup', 7);
+    draw(null);
+    expect(host.querySelector('.hud-revive-btn')).toBeNull();
+    expect(log).toEqual([true, false]);
+
+    draw(offer);
+    pointer(host.querySelector('.hud-revive-btn')!, 'pointerdown', 8);
+    draw(offer, true); // the hero went down: the hold ends and the button leaves
+    expect(log).toEqual([true, false, true, false]);
+    expect(host.querySelector('.hud-revive-btn')).toBeNull();
   });
 });

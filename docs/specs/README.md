@@ -45,7 +45,7 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 |---|---|---|
 | [0001](0001-downed-and-revive-feel.md) | Downed, revive & finisher feel | Accepted |
 | [0002](0002-heal-over-time-consumables.md) | Heal-over-time consumables | Accepted |
-| [0003](0003-healing-stone.md) | Healing stone (revive item) | Draft |
+| [0003](0003-healing-stone.md) | Healing stone (revive item) | Accepted |
 | [0011](0011-ui-tokens-and-rarity-language.md) | UI tokens, type scale, rarity language (Riftcut kit) | Draft |
 | [0012](0012-item-slot-component.md) | Item slot component | Draft |
 | [0013](0013-kit-bar-and-tactical-belt.md) | Kit bar and tactical belt | Draft |
@@ -55,6 +55,15 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 | [0017](0017-action-bar-and-pinned-refusals.md) | Action bar and pinned refusals | Draft |
 | [0018](0018-raid-loot-side-panels-and-raid-density.md) | Raid loot side panels and raid density | Draft |
 | [0019](0019-remove-skill-points-and-trees.md) | Remove skill points and skill trees | Accepted |
+| [0020](0020-crowded-fight-visibility.md) | Visibility in crowded fights | Draft |
+| [0021](0021-squad-pings-and-ultimate-readiness.md) | Squad pings and ally ultimate readiness | Draft |
+| [0022](0022-class-cooperation-openings.md) | Class cooperation openings (Ranger mark, Swordmaster interrupt, Mage Nova cover) | Draft |
+| [0023](0023-practice-ally-bots.md) | Practice ally bots: regroup, protect, retreat, safe revives | Draft |
 | [0024](0024-sunken-bell-shared-objective.md) | Sunken Bell: a shared squad objective | Draft |
+| [0025](0025-squad-equipment-return.md) | Automatic equipment return | Rejected |
+| [0026](0026-squad-recap-and-party-retry.md) | Squad recap and party retry | Draft |
+| [0027](0027-rescue-extraction-and-danger-audio.md) | Rescue, extraction and danger sounds | Implementing |
+| [0028](0028-extraction-discovery-and-timing-plan.md) | Extraction discovery and contested timing | Draft |
+| [0029](0029-settlement-value-components.md) | Settlement value components | Draft |
 
 The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

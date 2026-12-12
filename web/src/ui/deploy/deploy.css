@@ -96,6 +96,7 @@
   .hud-brief .rc-ledger__kicker { display: none; }
   .hud-brief__row { grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-items: center; }
   .hud-brief__row > span:last-child { grid-column: 1 / -1; }
+  .hud-brief__row[data-brief="kit"] { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }   /* six keycaps fill the 212 px row: title drops below */
   .hud-brief__row .hud-keys .rc-key { min-width: 20px; height: 20px; padding: 0 4px; }
 }
 .touch-mode .hud-brief__title { font-size: 14px; }

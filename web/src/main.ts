@@ -10,7 +10,6 @@ import './ui/artThemeLobby.css';
 import './ui/artThemeHud.css';
 import './ui/riftcut/index.css';
 import {
-  CLASS_META,
   CMD,
   EV,
   RAID_OP,
@@ -743,11 +742,8 @@ async function bootstrap(): Promise<void> {
       lastHeroZ = hero.z;
       mapWorld.losOcclusion?.update(hero.x, hero.z, true);
     }
-    const botNote =
-      botSpecs.length > 0
-        ? ` · ${activeBotCfg.allyCount} ALLY / ${activeBotCfg.rivalCount} RIVAL BOTS`
-        : '';
-    showBanner(`${CLASS_META[cid].title.toUpperCase()} · ${mapWorld.activeMapTitle}${botNote}`, 2.4);
+    // SPEC-0014: the raid-start mode banner (class · map · bots) is gone from the top centre; the deploy veil and the
+    // top-right plate's mode line carry it.
     audio.play('ui_click', { volume: 0.8 });
   };
 

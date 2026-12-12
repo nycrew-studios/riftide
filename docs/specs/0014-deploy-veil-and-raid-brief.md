@@ -98,11 +98,22 @@ Events: none new. It uses the existing raid-start / first-snapshot signal and th
 ## 8. Out of scope / open questions
 
 - [ ] Deploy SFX and the camera ease touch the feel layer. Should they ship with this spec or wait for the feel-review owner? **Pablo decides.**
+  - **Default taken:** neither ships with the UI slice. No camera change, and no sound (the audio set has no deploy whoosh; `tear_open` and `dodge_whoosh` are other cues and are not reused). The feel-review owner picks them up later.
 - [ ] Do we keep a mode line in the HUD at all after the hand-over, or only in the pause menu? **Pablo decides.**
+  - **Default taken:** kept. It sits in the top-right clock + haul plate as a small cell (squad word over the map name, e.g. `Duo` / `Sunken Vault`), hidden on touch. The old top-centre raid-start banner (class · map · bots) is removed.
 - [ ] Online: does the server send a start time the veil can count down to, or only "match found"? If only the latter, the online veil shows no count. **Netcode owner.**
+  - **Default taken:** only "match found". `onlineClient.ts` receives `raid_start { port, ticket }` and the lobby state (`queueSquads`, `queueSecondsLeft`, the bot-fill launch ETA of the queue). Neither is a start time for the raid. The online veil therefore shows "Finding raid… m:ss" (time since the match was found), the chip is hidden and Drop now is disabled. It hands over on the first playable tick. `DeployModel.setStartAt()` takes a start time when the server adds one.
 - The Dive tab flow (Party → Map → Dive) is SPEC-0015's. The Extracted / Fallen settlement is a separate phase 7 item.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the Open Design UI exploration.
 - 2026-12-11: Aligned with the decided Riftcut design 2. "Guildhall" becomes the Sanctuary (no guild fiction). No countdown ring: the count is in the banner sub-line and on the Drop now button chip (button only on touch). The brief is five field-orders columns on one ledger sheet, folding into a top-left card (open on desktop, folded on touch) with raid density sizes. Scrim raised to ≥ 90 %; veil fade 320 ms as in the prototype; brief auto-fold 9 s named as a tunable. AC-3 added for the count and AC-4 for the no-guild copy. References point at the riftcut-d2 HUD prototype.
+- 2026-12-11: Implemented in `feat/ui-riftcut-p7-veil` (phase 7). Choices where the spec left room:
+  - The veil covers a local raid for `LOCAL_DROP_S` on every raid; a first raid holds `max(LOCAL_DROP_S, FIRST_RAID_MIN_MS)`. A local raid is held (sim paused, input off) while the veil counts. An online raid is never held, so `FIRST_RAID_MIN_MS` does not apply online: the veil hands over on the first playable tick (AC-2).
+  - Online, the veil starts when the lobby reports `in_raid` (match found), not during the pre-match queue. The queue stays in the Dive panel, which has its own Cancel. A raid rejoin shows no veil and no card.
+  - Any key skips the veil (not Esc, F-keys, modifiers); the key never reaches the game.
+  - The card folds on any key press or pointer press outside it after hand-over; F1 or a tap on the title toggles it. "Don't show the brief" is on the veil ledger and on the card; the Settings toggle is left to the hub screens slice.
+  - The Rift Storm modifier has no client data yet, so the banner shows it only when the HUD state supplies one.
+  - QA entry points `__riftide.selectClass` and `quickDive` start without the veil unless called with `{ deploy: true }`.
+  - Extracted / Fallen settlement restyled over the paintings: kit banner, one ledger with the haul on `createItemSlot()`, three stat plates and **Return to Sanctuary** (`#settle-hall-btn`).

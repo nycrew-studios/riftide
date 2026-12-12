@@ -15,6 +15,7 @@ import {
   type DeployFrame,
   type DeployMode,
 } from './deploy/deployModel';
+import { UI_ART } from './art';
 import { el, setText } from './hud/dom';
 import './deploy/deploy.css';
 
@@ -62,7 +63,7 @@ export interface DeployVeilOptions {
 
 /** Allies of the hero's team (names). Pure, for the banner. */
 export function allyNames(players: readonly PlayerRosterEntry[], heroId: number, heroTeam: number): string[] {
-  return players.filter((p) => p.team === heroTeam && p.actorId !== heroId).map((p) => p.name);
+  return players.filter((p) => p.team === heroTeam && p.actorId !== heroId).map((p) => p.name.replace(/^\[BOT\]\s*/i, ''));
 }
 
 /** Keys that never count as "any key" for Drop now or as move/attack input. */
@@ -131,7 +132,11 @@ export class DeployVeil {
     this.ordersEl.setAttribute('aria-label', 'First raid brief');
     const head = el('div', 'rc-ledger__head');
     const stamp = el('span', 'rc-ledger__stamp');
-    stamp.append(el('span'));
+    const emblem = el('img');
+    emblem.src = UI_ART.emblem;
+    emblem.alt = '';
+    emblem.draggable = false;
+    stamp.append(emblem);
     const heading = el('div');
     heading.append(el('div', 'rc-ledger__kicker', 'Field orders · first raid'), el('h2', 'rc-ledger__title', 'Read before the drop'));
     const dismiss = el('button', 'hud-orders__dismiss', "Don't show the brief");

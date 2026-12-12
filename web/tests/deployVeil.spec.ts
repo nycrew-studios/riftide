@@ -506,7 +506,7 @@ describe('deploy sources', () => {
 
   it('is gone from the top centre: the old strip is retired', () => {
     expect(fs.existsSync(path.resolve(here, '../src/ui/onboardingStrip.ts'))).toBe(false);
-    expect(read('src/style.css')).not.toContain('onboarding-strip');
+    for (const f of ['src/style.css', 'src/styleBase.css', 'src/styleOverlays.css']) expect(read(f), f).not.toContain('onboarding-strip');
   });
 });
 

@@ -535,6 +535,12 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.click('#hud-menu-btn');
     await expect(page.locator('#pause-screen')).toHaveClass(/show/);
     await expect(page.locator('.map-dropdown'), 'the map switcher is back while the raid is paused').toBeVisible();
+    const switcherOnTop = await page.evaluate(() => {
+      const sel = document.querySelector<HTMLElement>('.map-dropdown-select');
+      const r = sel?.getBoundingClientRect();
+      return Boolean(r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.map-dropdown'));
+    });
+    expect(switcherOnTop, 'nothing covers the map switcher in the pause menu').toBe(true);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-pause-menu.png') });
     await page.click('#pause-restart-btn');
     await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);

@@ -536,7 +536,7 @@ export class RaidHud {
 
     // Banner, and the interact / channel prompt (an active revive or seam channel overrides the plain prompt)
     this.feed.renderBanner(s.bannerText);
-    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players);
+    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, s.hero?.id ?? -1);
     this.feed.renderPrompt(prompt, isDowned || spectating);
 
     // Loot / Bag / Pile / Body drawer

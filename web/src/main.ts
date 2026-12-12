@@ -74,6 +74,7 @@ import { HybridMetaBackend } from './meta/onlineBackend';
 import { readInjectedServerAuth } from './sim/supabaseAuth';
 import type { ScenarioAbi } from './sim/scenarioAbi';
 import { RaidFeedback } from './ui/hud/raidFeedback';
+import { promptSeam } from './ui/hud/feed';
 import { itemRefusalText } from './ui/hud/refusalReasons';
 import { ITEM_REFUSAL } from './sim/refusalCodes';
 import { parseActionTuning } from './ui/hud/actionModel';
@@ -503,18 +504,7 @@ async function bootstrap(): Promise<void> {
     return best;
   };
 
-  const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => {
-    let best: SeamInfo | null = null;
-    let bestDist = 2.65;
-    for (const sm of cachedSeams) {
-      const d = Math.hypot(hero.x - sm.x, hero.z - sm.z);
-      if (d <= bestDist) {
-        bestDist = d;
-        best = sm;
-      }
-    }
-    return best;
-  };
+  const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => promptSeam(hero, cachedSeams); // the prompt's seam (feed.ts)
 
   const getLivingSquadmates = (): PlayerRosterEntry[] =>
     cachedPlayers.filter((p) => p.team === heroTeam && p.actorId !== heroId && p.alive && !p.extracted);
@@ -1394,14 +1384,13 @@ async function bootstrap(): Promise<void> {
     hud,
     root: uiRoot,
     heroId: () => heroId,
-    moveRoles: () => {
-      if (!moveRolesByKind.has(currentClass)) moveRolesByKind.set(currentClass, buildMoveRoles(posesBundleText, currentClass));
-      return moveRolesByKind.get(currentClass)!;
-    },
+    moveRoles: () => moveRolesByKind.get(currentClass) ?? moveRolesByKind.set(currentClass, buildMoveRoles(posesBundleText, currentClass)).get(currentClass)!,
     moveName: (id) => sim.getMoveName(id),
     roster: () => cachedPlayers,
     className: () => CLASS_META[currentClass].title,
     touch: input.isTouchMode,
+    inventory: () => cachedInventory,
+    utilityCooldown: () => (cachedCooldowns as { utility?: number }).utility ?? 0,
   });
 
   const closeInRaidDrawers = (): boolean => {
@@ -2624,7 +2613,7 @@ async function bootstrap(): Promise<void> {
     },
     renderNow: () => renderFrame(FIXED_DT),
     setDebugRaidStatus: (patch) => {
-      debugRaidStatus = patch;
+      if (feelTrace.on) debugRaidStatus = patch; // a test hook: only with ?trace=1, like scriptInput and raidAction
     },
     scenario: () => (feelTrace.on && !onlineMode ? (sim.scenarioAbi?.() ?? null) : null),
     scriptInput: (next, press = 0) => {

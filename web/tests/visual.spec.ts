@@ -44,8 +44,6 @@ async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<vo
     const base = rect(touchMode ? '#consumable-belt' : '#kit-bar');
     const kit = document.querySelector('#kit-bar')!;
     const cards = [...document.querySelectorAll('#raid-actions .rc-action')].map((c) => (c as HTMLElement).dataset.action);
-    api.setDebugRaidStatus!(null);
-    api.renderNow();
     return {
       cards,
       gap: base.top - bar.bottom,
@@ -61,10 +59,42 @@ async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<vo
   expect(m.gap, 'gap to the kit (belt) <= 24 px').toBeLessThanOrEqual(24);
   expect(m.dx, 'centre x within 4 px of the kit (belt)').toBeLessThanOrEqual(4);
   expect(m.kitInDom).toBe(true);
+  const outOfCentre = (r: { l: number; t: number; r: number; b: number }) =>
+    r.r <= m.vw * 0.3 || r.l >= m.vw * 0.7 || r.b <= m.vh * 0.3 || r.t >= m.vh * 0.7;
   if (!touch) {
-    const out = m.bar.r <= m.vw * 0.3 || m.bar.l >= m.vw * 0.7 || m.bar.b <= m.vh * 0.3 || m.bar.t >= m.vh * 0.7;
-    expect(out, `the action bar ${JSON.stringify(m.bar)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
+    expect(outOfCentre(m.bar), `the action bar ${JSON.stringify(m.bar)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
   }
+  // SPEC-0013 AC-4 on the live page (as Gate 6b): downed dims the kit and the belt to <= .5 after their 200 ms transition.
+  await page.waitForTimeout(600);
+  for (const sel of ['.hud-kit', '#consumable-belt']) {
+    const opacity = await page.locator(sel).evaluate((n) => Number(getComputedStyle(n).opacity));
+    expect(opacity, `${sel} opacity while downed at ${m.vw}x${m.vh}`).toBeLessThanOrEqual(0.5);
+  }
+  if (touch) {
+    await page.evaluate(() => {
+      window.__riftide!.setDebugRaidStatus!(null);
+      window.__riftide!.renderNow();
+    });
+    return;
+  }
+  // SPEC-0017 AC-8: a revive puts a bar in the stack and the prompt lifts above it, still out of the middle 40 % x 40 %.
+  const p = await page.evaluate(() => {
+    const api = window.__riftide!;
+    api.setDebugRaidStatus!({ heroDowned: false, heroBeingRevivedProgress: 0, heroRevivingSlot: 0, heroRevivingProgress: 0.4 });
+    api.renderNow();
+    const box = (sel: string) => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    };
+    const prompt = document.querySelector('.interact-prompt')!;
+    const out = { prompt: box('.interact-prompt'), bar: box('#raid-actions'), shown: !prompt.classList.contains('hidden') };
+    api.setDebugRaidStatus!(null);
+    api.renderNow();
+    return out;
+  });
+  expect(p.shown, 'the revive prompt shows').toBe(true);
+  expect(p.prompt.b, 'the prompt lifts above the action bar').toBeLessThanOrEqual(p.bar.t);
+  expect(outOfCentre(p.prompt), `the lifted prompt ${JSON.stringify(p.prompt)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
 }
 
 async function waitForRiftide(page: Page): Promise<void> {
@@ -244,7 +274,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 1. 1280x720 Class Picker + In-Raid Two-Handed Swordmaster (no shield!)
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?map=sunken_vault');
+    await page.goto('/?map=sunken_vault&trace=1'); // trace=1: `setDebugRaidStatus` is a trace-gated test hook
     await waitForRiftide(page);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-picker-1280x720.png') });
 
@@ -294,7 +324,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 4. Mobile Landscape 844x390 (?touch=1)
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?map=sunken_vault&touch=1');
+    await page.goto('/?map=sunken_vault&touch=1&trace=1');
     await waitForRiftide(page);
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');

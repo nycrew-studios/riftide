@@ -74,11 +74,11 @@ export function resetBeltUse(): void {
 
 /**
  * Uses belt slot `index` (key `index + 1` or a click): one `USE_UTILITY` on worn `utility_{index+1}`. The sim decides
- * what it does (a potion starts the drink, a gadget fires) and refuses at full HP or on cooldown. An empty slot sends nothing.
+ * what it does (a potion starts the drink, a gadget fires) and refuses at full HP, on cooldown, or on an empty slot
+ * (`REFUSE_EMPTY`, SPEC-0017 §4): the refusal is pinned on this tile, so an empty slot is sent too.
  */
-export function useBeltSlot(index: number, inv: HeroInventoryInfo | null, send: RaidActionSender): boolean {
+export function useBeltSlot(index: number, _inv: HeroInventoryInfo | null, send: RaidActionSender): boolean {
   if (!Number.isInteger(index) || index < 0 || index >= CONSUMABLE_BELT_SIZE) return false;
-  if (buildConsumableBelt(inv)[index].kind === 'empty') return false;
   lastUsedBeltIndex = index;
   send(RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + index, -1, -1, 700);
   return true;

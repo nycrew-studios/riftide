@@ -3,12 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RAID_OP, RAID_PLACE, WORN_SLOT } from '../src/sim/types';
 import { buildConsumableBelt, CONSUMABLE_BELT_SIZE, lastBeltUseIndex, resetBeltUse, useBeltSlot } from '../src/sim/consumables';
 import type { UnifiedInput } from '../src/sim/input';
-import { CMD, EV, type SimEvent } from '../src/sim/types';
-import { DROP_DETAIL } from '../src/sim/refusalCodes';
+import { EV, type SimEvent } from '../src/sim/types';
+import { ITEM_REFUSAL } from '../src/sim/refusalCodes';
 import { RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
 import { RefusalToasts } from '../src/ui/hud/refusalToast';
 import type { HeroInventoryInfo, ItemSlotInfo, PlayerRosterEntry, RaidStatusInfo } from '../src/sim/types';
@@ -84,18 +84,20 @@ describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
     for (const i of [0, 1, 3]) expect(tb.cellEl(i).classList.contains('is-empty')).toBe(true);
   });
 
-  it('sends USE_UTILITY on worn utility_{i+1} for a filled slot, nothing for an empty one, and remembers the index', () => {
+  it('sends USE_UTILITY on worn utility_{i+1} for any slot (the sim refuses an empty one), and remembers the index', () => {
     const sent: number[][] = [];
     const send = (op: number, place: number, index: number, slot: number, seam: number, count = 0) =>
       void sent.push([op, place, index, slot, seam, count]);
     const inv = inventory([item('Healing Potion', 'potion', 5)], { utility_3: item('vision_flare', 'consumable', 2) });
     resetBeltUse();
     expect(lastBeltUseIndex()).toBe(-1);
-    expect(useBeltSlot(0, inv, send)).toBe(false); // the bag potion is not on the belt
-    expect(sent).toHaveLength(0);
-    expect(lastBeltUseIndex()).toBe(-1);
+    expect(useBeltSlot(0, inv, send)).toBe(true); // the bag potion is not on the belt: slot 0 is empty, the sim refuses EMPTY
+    expect(lastBeltUseIndex()).toBe(0);
     expect(useBeltSlot(2, inv, send)).toBe(true);
-    expect(sent).toEqual([[RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + 2, -1, -1, 700]]);
+    expect(sent).toEqual([
+      [RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1, -1, -1, 700],
+      [RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + 2, -1, -1, 700],
+    ]);
     expect(lastBeltUseIndex()).toBe(2);
     expect(useBeltSlot(4, inv, send)).toBe(false);
     resetBeltUse();
@@ -405,7 +407,7 @@ describe('modularity: every HUD module stays under 600 lines', () => {
 });
 
 describe('SPEC-0013 AC-3: a refused belt press shakes slot 0 and pins its toast, with no centre banner', () => {
-  it('belt key 1 at full HP: slot 0 gets .is-refused in the frame of the event; the toast sits in the toast layer', () => {
+  it('belt key 1 at full HP: useBeltSlot → USE_UTILITY → ITEM_REFUSED FULL_HEALTH; slot 0 gets .is-refused; the toast sits in the toast layer', () => {
     const kit = new KitBar(stubInput());
     const belt = new TacticalBelt(() => {});
     const mount = document.createElement('div');
@@ -414,14 +416,21 @@ describe('SPEC-0013 AC-3: a refused belt press shakes slot 0 and pins its toast,
     const refusals = new RefusalToasts(root, mount);
     const hud = { kitBar: kit, tacticalBelt: belt, promptEl: document.createElement('div'), refusals, actionStack: { noteEnd() {}, reviverName: null } } as unknown as FeedbackHud;
     const fb = new RaidFeedback({ hud, root, heroId: () => 1, moveRoles: () => new Map(), moveName: () => '', roster: () => [], className: () => 'Swordmaster', touch: false });
-    belt.render(inventory([item('Healing Potion', 'potion', 3)]), 0, null);
+    const inv = inventory([], { utility_1: item('Healing Potion', 'potion', 3) });
+    belt.render(inv, 0, null);
+    const sent: number[] = [];
+    const showBanner = vi.fn();
 
-    fb.noteBeltPress(0);
-    fb.commandDropped({ tick: 1, type: EV.COMMAND_DROPPED, actor: 1, other: -1, move: -1, value: CMD.TONIC, detail: DROP_DETAIL.FULL_HEALTH } as SimEvent);
+    resetBeltUse();
+    expect(useBeltSlot(0, inv, (op, place, index, slot) => { fb.noteRaidOp(op, place, index, slot); sent.push(op); })).toBe(true); // key 1
+    expect(sent).toEqual([RAID_OP.USE_UTILITY]);
+    fb.itemRefused({ tick: 1, type: EV.ITEM_REFUSED, actor: 1, other: -1, move: -1, value: RAID_OP.USE_UTILITY, value2: 0, detail: ITEM_REFUSAL.FULL_HEALTH } as SimEvent);
 
     expect(belt.tileEl(0)!.classList.contains('is-refused')).toBe(true);
     expect(belt.cellEl(0).classList.contains('has-refusal')).toBe(true);
     expect(root.querySelector('.hud-refusal')!.textContent).toBe('Already at full health');
     expect(belt.tileEl(1)?.classList.contains('is-refused') ?? false).toBe(false);
+    expect(showBanner).not.toHaveBeenCalled();
+    resetBeltUse();
   });
 });

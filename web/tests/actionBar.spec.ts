@@ -4,7 +4,7 @@
 // a stand-in HUD. Nothing here runs the sim.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drinkCommitFrame } from '../src/feedback/drinkFeedback';
-import { EV, SEAM_STATE, type ActorSnapshot, type PlayerRosterEntry, type RaidStatusInfo, type SeamInfo, type SimEvent } from '../src/sim/types';
+import { CMD, EV, SEAM_STATE, type ActorSnapshot, type PlayerRosterEntry, type RaidStatusInfo, type SeamInfo, type SimEvent } from '../src/sim/types';
 import { ActionBarView } from '../src/ui/hud/actionBar';
 import {
   ActionTracker,
@@ -13,6 +13,7 @@ import {
   INTERRUPT_HOLD_MS,
   MAX_STACK,
   SEARCH_DONE_HOLD_MS,
+  STING_MS,
   barTitle,
   parseActionTuning,
   squadInCircle,
@@ -21,6 +22,7 @@ import {
 } from '../src/ui/hud/actionModel';
 import { HudFeed, derivePrompt } from '../src/ui/hud/feed';
 import { RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
+import { DROP_DETAIL } from '../src/sim/refusalCodes';
 import { REFUSAL_FADE_MS, REFUSAL_MS, RefusalToasts } from '../src/ui/hud/refusalToast';
 
 const TUNING = { reviveTicks: 300, seamChannelTicks: 300 };
@@ -93,6 +95,13 @@ describe('SPEC-0017 AC-1: the action model returns one bar per running source', 
     const [b] = deriveActions(inputs({ seams: [seam] }));
     expect(b).toMatchObject({ id: 'charge', tone: 'extract', fill: 0.25, time: '45 s' });
     expect(barTitle(b)).toBe('Rift tear charging · loud');
+  });
+
+  it('rift tear charging: only the seam the interact prompt picks, while the hero is at it (review finding 2)', () => {
+    const seam = { index: 0, state: SEAM_STATE.CHARGING, chargeTicksLeft: 2700, chargeTicksTotal: 3600, channelProgress: 0, channeler: -1, x: 30, z: 0, openTicksLeft: 0 } as SeamInfo;
+    expect(deriveActions(inputs({ seams: [seam] })), 'a seam charging 30 m away shows no bar').toEqual([]);
+    const near = { ...seam, index: 1, state: SEAM_STATE.DORMANT, x: 1, z: 0 } as SeamInfo;
+    expect(deriveActions(inputs({ seams: [seam, near] })), 'the prompt picks the near dormant seam: no bar').toEqual([]);
   });
 
   it('extracting: only the seam whose channeler is the hero; squad count from roster positions', () => {
@@ -233,6 +242,19 @@ describe('SPEC-0017 AC-7: an interrupted revive holds, names the cause and leave
     t3.update(inputs({ seams: [seam] }), 0);
     fb3.seamChannelEnd(ev(EV.SEAM_CHANNEL_END, 2), 1);
     expect(barTitle(t3.update(inputs(), 16)[0])).toBe('Extraction reset · Moved');
+
+    // CHANNEL_DONE (detail 0): the tear finished reads done (✓), not a silent clear.
+    const t4 = new ActionTracker();
+    t4.update(inputs({ seams: [seam] }), 0);
+    makeFeedback(t4).seamChannelEnd(ev(EV.SEAM_CHANNEL_END, 0), 1);
+    expect(t4.update(inputs(), 16)[0]).toMatchObject({ id: 'extract', state: 'done', time: '✓', fill: 1 });
+  });
+
+  it('a T4 / T5 reveal during the search pulses its bar (is-sting) for STING_MS', () => {
+    const t = new ActionTracker();
+    expect(t.update(inputs({ search: chestSearch({ topTier: 2 }) }), 0)[0].sting).toBe(false);
+    expect(t.update(inputs({ search: chestSearch({ revealed: 2, topTier: 4 }) }), 16)[0].sting).toBe(true);
+    expect(t.update(inputs({ search: chestSearch({ revealed: 2, topTier: 4 }) }), 16 + STING_MS)[0].sting).toBe(false);
   });
 
   it('drink: cut short keeps the potion ("Drink cancelled · potion kept"); reaching the commit reads done', () => {
@@ -251,16 +273,24 @@ describe('SPEC-0017 AC-7: an interrupted revive holds, names the cause and leave
 
 describe('SPEC-0017 AC-9: the interact prompt keeps only the verb', () => {
   const players = [{ playerSlot: 1, name: 'Sera' }] as PlayerRosterEntry[];
-  const channel = { index: 0, state: SEAM_STATE.CHANNELING, channelProgress: 0.6, twoStage: true } as SeamInfo;
+  const channel = { index: 0, state: SEAM_STATE.CHANNELING, channelProgress: 0.6, twoStage: true, channeler: 1 } as SeamInfo;
 
-  it('a revive channel and a seam channel carry no % and no digits', () => {
+  // "No progress digits": no `%` and no seconds ("3 s", "2.5 s"); a name with a digit is not progress.
+  const PROGRESS = /%|\d+(\.\d+)?\s*s\b/;
+
+  it('a revive channel and a seam channel carry no progress digits (no %, no seconds)', () => {
     const revive = derivePrompt('[HOLD F] Revive Sera', raid({ heroRevivingSlot: 1, heroRevivingProgress: 0.43 }), [], players);
     expect(revive).toBe('HOLD F · REVIVE SERA');
-    expect(revive).not.toMatch(/[%\d]/);
-    const tear = derivePrompt(null, raid(), [channel], players);
-    expect(tear === null || !/[%\d]/.test(tear)).toBe(true);
+    expect(revive).not.toMatch(PROGRESS);
+    const tear = derivePrompt(null, raid(), [channel], players, 1);
+    expect(tear === null || !PROGRESS.test(tear)).toBe(true);
     const open = derivePrompt(null, raid(), [{ ...channel, state: SEAM_STATE.OPEN, openTicksLeft: 900 }], players);
-    expect(open).not.toMatch(/[%\d]/);
+    expect(open).not.toMatch(PROGRESS);
+  });
+
+  it("only the hero's own channel hides the prompt; another player's channel leaves it up (review finding 3)", () => {
+    expect(derivePrompt('[F] Search Vault chest', raid(), [channel], players, 1), 'the hero channels').toBeNull();
+    expect(derivePrompt('[F] Search Vault chest', raid(), [{ ...channel, channeler: 7 }], players, 1)).toBe('[F] Search Vault chest');
   });
 
   it('the rendered prompt element holds the verb only', () => {
@@ -268,7 +298,7 @@ describe('SPEC-0017 AC-9: the interact prompt keeps only the verb', () => {
     feed.renderPrompt(derivePrompt('[F] Search Vault chest', raid(), [], players), false);
     expect(feed.promptEl.textContent).toBe('[F] Search Vault chest');
     feed.renderPrompt(derivePrompt(null, raid({ heroRevivingSlot: 1, heroRevivingProgress: 0.43 }), [], players), false);
-    expect(feed.promptEl.textContent).not.toMatch(/[%\d]/);
+    expect(feed.promptEl.textContent).not.toMatch(PROGRESS);
   });
 
   it('#downed-panel is gone from the feed', () => {
@@ -366,6 +396,30 @@ describe('SPEC-0017 pinned refusal toasts', () => {
     vi.advanceTimersByTime(REFUSAL_FADE_MS);
     expect(layerRoot.querySelectorAll('.hud-refusal')).toHaveLength(0);
     expect(a.classList.contains('has-refusal')).toBe(false);
+  });
+
+  it('downed with LMB held 30 ticks: at most one toast and one cue (review finding 1)', () => {
+    const kitCell = control(100, 500);
+    const hud = {
+      kitBar: { element: kitCell, plateEl: () => kitCell, cellEl: () => kitCell, skillName: () => 'Skill' },
+      tacticalBelt: { element: kitCell, cellEl: () => kitCell, tileEl: () => kitCell },
+      promptEl: kitCell,
+      refusals: toasts,
+      actionStack: { noteEnd() {}, reviverName: null },
+    } as unknown as FeedbackHud;
+    const fb = new RaidFeedback({ hud, root: layerRoot, heroId: () => 1, moveRoles: () => new Map(), moveName: () => '', roster: () => [], className: () => 'Swordmaster', touch: false });
+    const drop = (tick: number, cmd: number): SimEvent => ({ tick, type: EV.COMMAND_DROPPED, actor: 1, other: -1, move: -1, value: cmd, detail: DROP_DETAIL.DOWNED } as SimEvent);
+    for (let tick = 0; tick < 30; tick++) {
+      if (tick === 0) fb.commandDropped(drop(tick, CMD.LIGHT)); // the press edge
+      fb.commandDropped(drop(tick, CMD.LIGHT_HOLD)); // the hold, every tick
+      vi.advanceTimersByTime(16);
+    }
+    expect(layerRoot.querySelectorAll('.hud-refusal').length).toBeLessThanOrEqual(1);
+    expect(nope).toHaveBeenCalledTimes(1);
+    // Pressed again every tick (MOBA auto-attack): the same text on the same control is one toast, one cue, one shake.
+    for (let tick = 30; tick < 60; tick++) fb.commandDropped(drop(tick, CMD.LIGHT));
+    expect(layerRoot.querySelectorAll('.hud-refusal')).toHaveLength(1);
+    expect(nope).toHaveBeenCalledTimes(1);
   });
 
   it('REFUSAL_MS is 1800 ms with a 200 ms fade (SPEC-0017 §4)', () => {

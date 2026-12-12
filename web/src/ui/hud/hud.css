@@ -158,7 +158,8 @@
 .touch-mode .raid-banner { top: auto; bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 120px); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Action bar mount (SPEC-0017: `actionBar.ts` fills it, `actions.css` sizes the bars) ---------- */
-.hud-actions { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); width: var(--hud-act-w); z-index: 4; pointer-events: auto; }
+.hud-actions { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); width: var(--hud-act-w); z-index: 4; pointer-events: none; }
+.hud-actions button { pointer-events: auto; } /* only the Give up button takes the pointer: MOBA click-to-move passes through the stack */
 .hud-actions:empty { display: none; }
 .touch-mode .hud-actions { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 14px); position: fixed; }
 

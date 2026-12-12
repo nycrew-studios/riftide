@@ -1,6 +1,6 @@
 // The centre-edge messages of the raid HUD: boss bar (top), banner, the interact prompt (the verb only) and the spectator bar.
 // Channel progress and the downed bar live in the action bar (`actionBar.ts`, SPEC-0017). Nothing here goes in the middle.
-import type { PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../../sim/types';
+import type { ActorSnapshot, PlayerRosterEntry, RaidStatusInfo, SeamInfo } from '../../sim/types';
 import { SEAM_STATE } from '../../sim/types';
 import { feelTrace, traceHud } from '../../trace/feelTrace';
 import { el, setText } from './dom';
@@ -9,6 +9,24 @@ export interface FeedActions {
   onInteract: () => void;
   onSpectateCycle?: (delta: number) => void;
   onLeaveSpectate?: () => void;
+}
+
+/** The interact prompt's seam reach, metres. */
+export const SEAM_PROMPT_RANGE_M = 2.65;
+
+/** The seam the interact prompt is about: the nearest within `SEAM_PROMPT_RANGE_M` of the hero, or null. */
+export function promptSeam(hero: Pick<ActorSnapshot, 'x' | 'z'> | null, seams: readonly SeamInfo[]): SeamInfo | null {
+  if (!hero) return null;
+  let best: SeamInfo | null = null;
+  let bestDist = SEAM_PROMPT_RANGE_M;
+  for (const sm of seams) {
+    const d = Math.hypot(hero.x - sm.x, hero.z - sm.z);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = sm;
+    }
+  }
+  return best;
 }
 
 /**
@@ -20,8 +38,10 @@ export function derivePrompt(
   rs: RaidStatusInfo | null | undefined,
   seams: SeamInfo[],
   players: PlayerRosterEntry[] | undefined,
+  heroId = -1,
 ): string | null {
-  const channeling = seams.find((sm) => sm.state === SEAM_STATE.CHANNELING);
+  // Only the hero's own channel takes the prompt's place; another player's channel leaves the hero's prompt up.
+  const channeling = seams.find((sm) => sm.state === SEAM_STATE.CHANNELING && sm.channeler === heroId);
   const open = seams.find((sm) => sm.state === SEAM_STATE.OPEN);
   if (rs && rs.heroRevivingSlot >= 0) {
     const name = players?.find((p) => p.playerSlot === rs.heroRevivingSlot)?.name ?? 'DOWNED PLAYER';

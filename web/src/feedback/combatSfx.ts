@@ -146,7 +146,7 @@ export function pickProjectileCue(
   let split: number;
   switch (heroClassOf(actorKind)) {
     case 'ranger':
-      if (/^zz_bow_[1-5]$/.test(move)) return phase === 'release' ? pickRangerCue(move) : null;
+      if (move === 'zz_bow_barrage' || /^zz_bow_[1-5]$/.test(move)) return phase === 'release' ? pickRangerCue(move) : null;
       if (move !== 'zz_bow_pierce' && move !== 'zz_bow_heavy') return null;
       split = move === 'zz_bow_pierce' ? 0.100 : 0.215;
       sound = pickRangerCue(move);

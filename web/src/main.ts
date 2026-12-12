@@ -1653,6 +1653,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       if (!a.active || a.moveFrame !== a.moveActiveStart || a.moveId < 0 || !a.basicRecovery) continue;
       const prev = previous.find(p => p.id === a.id);
       if (!prev?.basicWindupLeft || prev.moveId !== a.moveId) continue;
+      if (pickProjectileCue(a.kind, a.moveName, 'release')) continue;
       const cue = pickMoveStartCue(a.kind, a.team, a.moveName, isBaseHero(a));
       if (cue) audio.playWorld(cue.cue, a.x, a.z, { ...cue, local: a.id === heroId });
     }
@@ -1680,7 +1681,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           }
 
           // Per-class / per-move cue selection lives in feedback/combatSfx.ts (unit tested).
-          const startCue = actor && pickProjectileCue(actor.kind, moveName, 'release')
+          const startCue = actor?.basicWindupLeft ? null : actor && pickProjectileCue(actor.kind, moveName, 'release')
             ? pickProjectileCue(actor.kind, moveName, 'draw')
             : pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHeroActor);
           if (startCue) {

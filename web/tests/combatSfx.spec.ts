@@ -191,7 +191,7 @@ describe('SPEC-0021 AC-60 projectile sounds', () => {
 
   it('leaves ground casts, mobility, other classes and non-chain moves on their original path', () => {
     for (const [kind, move] of [
-      ['z_archer', 'zz_bow_barrage'], ['z_archer', 'zz_bow_leap'], ['z_archer', 'zz_bow_6'],
+      ['z_archer', 'zz_bow_leap'], ['z_archer', 'zz_bow_6'],
       ['wizard', 'wz_meteor'], ['wizard', 'zzz_wz_step'], ['wizard', 'staff_4'], ['wizard', 'z_staff_3'],
       ['player', 'light_1'], ['grunt', 'zz_bow_pierce'], ['wizard', 'zz_bow_1'], ['z_archer', 'staff_heavy'],
     ]) {

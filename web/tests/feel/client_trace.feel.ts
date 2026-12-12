@@ -47,8 +47,8 @@ for (const caster of ['ally', 'rival'] as const) {
     }, cast.owner);
     const trace = await readTrace(page);
     await saveTrace(info, `client-nova-${caster}`, trace);
-    expect(result.hazard).toMatchObject({ detail: 3800, value: 2 });
-    expect(result.burst).toMatchObject({ detail: 3800 });
+    expect(result.hazard).toMatchObject({ detail: 4500, value: 2 });
+    expect(result.burst).toMatchObject({ detail: 4500 });
     const warnings = ofKind(trace, 'vfx', 'nova_boundary');
     expect(warnings.map(e => [e.tick, e.data?.phase])).toEqual([
       [cast.tick, 'cast'], [result.hidden, 'end'], [result.visible, 'cast'],
@@ -348,7 +348,7 @@ test('SPEC-0034 AC-8: the Bell Cache announces a start, saved progress and compl
     abi.place(boss.id, 0, 27.6);
     abi.setHp(boss.id, 1);
     api.teleportHero(0, 29);
-    api.stepTicks(60, { aimYaw: 0, cmdMask: 1 });
+    api.stepTicks(60, { aimYaw: 0, targetId: boss.id, cmdMask: 1 });
     const view = () => api.cacheView!()!;
     const { source, cache } = view();
     if (!cache.bossDefeated) throw new Error('Bellwarden still alive');

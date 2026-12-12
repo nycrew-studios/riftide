@@ -300,7 +300,7 @@ test('SPEC-0034 AC-3/6/11: rivals share boss credit, bells and immediate access'
         const d = Math.hypot(dx, dz);
         const aimYaw = Math.atan2(-dx, -dz);
         if (d > 1.8) await script(rival, { aimYaw, moveX: dx/d, moveZ: dz/d });
-        else await script(rival, { aimYaw, cmdMask: 1 << CMD_LIGHT });
+        else await script(rival, { aimYaw, targetId: enemy.id, cmdMask: 1 << CMD_LIGHT });
       }
       await sleep(350);
       return false;
@@ -326,7 +326,7 @@ test('SPEC-0034 AC-3/6/11: rivals share boss credit, bells and immediate access'
     let sourceState = '';
     const key = await until('sigil', 20_000, async () => {
       const current = (await cache(carrier))?.source;
-      sourceState = JSON.stringify({ hero: (await view(carrier)).hero, current });
+      sourceState = JSON.stringify({ events: await carrier.page.evaluate(()=>window.__riftideTrace!.events().slice(-6)), hero: (await view(carrier)).hero, current });
       return current?.slots.find(s => s.revealed && s.kind === 'key');
     }, () => sourceState);
     await act(carrier, 0, source.index, key.slot);
@@ -425,6 +425,7 @@ test('SPEC-0022 AC-12: a Ranger shares one mark with allies and an anonymous fla
     const [alpha, , , delta] = peers;
     expect(await alpha.page.evaluate(() => window.__riftide!.getTelemetry().hero?.kind)).toBe('z_archer');
     const a = (await view(alpha)).hero!;
+    await walkTo(peers[2], a.id, 1.8);
     await walkTo(delta, a.id, 3);
     const d = (await view(delta)).hero!;
     expect(d.team).not.toBe(a.team);
@@ -433,7 +434,9 @@ test('SPEC-0022 AC-12: a Ranger shares one mark with allies and an anonymous fla
     expect(slot).toBeGreaterThanOrEqual(0);
     const empty = { marked: false, targets: [] };
     for (const p of peers) expect((await read(p)).marks, p.name).toEqual(empty);
-    await script(alpha, { aimYaw: Math.atan2(a.x - d.x, a.z - d.z), cmdMask: 1 << CMD_LIGHT });
+    await script(alpha, { aimYaw: Math.atan2(a.x - d.x, a.z - d.z), targetId: d.id, cmdMask: 1 << CMD_LIGHT });
+    await until("Ranger releases the shot", 10000, async () => (await view(delta)).hero!.hp < d.hp);
+    await script(alpha, null);
     const active = await Promise.all(peers.map(p => until(p.name + ' sees the mark', 10_000, async () => {
       const snapshot = await read(p);
       return (snapshot.marks?.marked || snapshot.marks?.targets.length) ? snapshot : false;
@@ -564,7 +567,7 @@ for (const stoneEncounter of [false, true]) test.describe(stoneEncounter ? 'SPEC
       if ((await view(alpha)).downed) return true;
       const aim = await walkTo(delta, a.id, 1.6);
       if ((await view(alpha)).downed) return true;
-      await script(delta, { aimYaw: aim, cmdMask: 1 << CMD_LIGHT });
+      await script(delta, { aimYaw: aim, targetId: a.id, cmdMask: 1 << CMD_LIGHT });
       await sleep(250);
       return false;
     });

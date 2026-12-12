@@ -10,7 +10,7 @@ const casts: Cast[] = [
   ['z_archer', CMD.LIGHT, 'zz_bow_1'],
   ['z_archer', CMD.SKILL_Q, 'zz_bow_pierce', 'projectiles'],
   ['z_archer', CMD.SKILL_E, 'zz_bow_leap', 'mobility'],
-  ['z_archer', CMD.SKILL_R, 'zz_bow_barrage', 'ground'],
+  ['z_archer', CMD.SKILL_R, 'zz_bow_barrage', 'projectiles'],
   ['wizard', CMD.LIGHT, 'staff_1'],
   ['wizard', CMD.SKILL_Q, 'wz_meteor', 'ground'],
   ['wizard', CMD.SKILL_E, 'zzz_wz_step', 'mobility'],
@@ -25,18 +25,26 @@ export async function checkClassRelease(page: Page): Promise<void> {
     api.setManualStep(true);
     return cases.map(([hero, command, move, timing]) => {
       api.selectClass(hero);
-      api.teleportHero(3.2, 14.6); // Open space in the entry room, clear of the dummy.
+      const dummy = api.getTelemetry().actors.find(a => a.kind === 'dummy')!;
+      const basic = command === 0;
+      if (basic) api.teleportHero(dummy.x + 1.8, dummy.z);
+      else api.teleportHero(3.2, 14.6);
       const aimYaw = Math.PI / 4;
       api.stepTicks(5, { aimYaw });
       trace.clear();
-      api.stepTicks(1, { aimYaw, cmdMask: 1 << command });
+      if (basic) {
+        api.setControlScheme('moba');
+        api.mobaRightClick(dummy.x, dummy.z);
+        api.stepLiveInputTicks(1);
+      } else api.stepTicks(1, { aimYaw, cmdMask: 1 << command });
       const started = api.getTelemetry();
       const actor = started.hero!;
       if (actor.moveName !== move) throw new Error(`${hero} expected ${move}, got ${actor.moveName || 'idle'}`);
 
-      const toActive = actor.moveActiveStart - actor.moveFrame;
-      if (toActive > 1) api.stepTicks(toActive - 1, { aimYaw });
-      if (toActive > 0) api.stepTicks(1, { aimYaw });
+      const toActive = actor.basicWindupLeft || (actor.moveActiveStart - actor.moveFrame);
+      if (basic) api.stepLiveInputTicks(toActive);
+      else if (toActive > 1) api.stepTicks(toActive - 1, { aimYaw });
+      if (!basic && toActive > 0) api.stepTicks(1, { aimYaw });
       const active = api.getTelemetry();
       api.stepTicks(actor.moveDuration - actor.moveActiveStart + 1, { aimYaw });
       // Charged shots can hold the windup. Hitstop can also extend a swing.
@@ -71,8 +79,8 @@ export async function checkClassRelease(page: Page): Promise<void> {
   for (const result of results) {
     expect(result.finished, result.move).toBe(true);
     if (result.timing === 'projectiles') {
-      expect(result.sampled, 'Ranger Q still holds the charge').toBeLessThan(result.firstActive);
-      expect(result.expected, result.move).toHaveLength(5);
+      if (result.move === 'zz_bow_pierce') expect(result.sampled, 'Ranger Q still holds the charge').toBeLessThan(result.firstActive);
+      expect(result.expected, result.move).toHaveLength(result.move === 'zz_bow_barrage' ? 4 : 5);
     } else {
       expect(result.sampled, result.move).toBe(result.firstActive);
     }

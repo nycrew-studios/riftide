@@ -22,7 +22,7 @@ export function canShowCue(
 }
 
 export function isGroundSkill(move: string): boolean {
-  return move === 'wz_meteor' || move === 'wz_nova' || move === 'zz_bow_barrage';
+  return move === 'wz_meteor' || move === 'wz_nova';
 }
 
 interface Cue {

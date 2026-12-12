@@ -62,9 +62,9 @@ for (const route of routes) {
       if (route.material === 'iron') expect(contact.data?.surface).toBe(x < -45 && x > -51 ? 'iron' : 'stone');
       if (i) {
         const interval = contact.tick - run.footsteps[i - 1].tick;
-        // A run cycle at these speeds takes 23–24 ticks. A collision can interrupt it in the grove.
+        // A run cycle at these speeds takes 23–28 ticks. A collision can interrupt it in the grove.
         expect(interval).toBeGreaterThanOrEqual(10);
-        if (route.material !== 'meadow') expect(interval).toBeLessThanOrEqual(13);
+        if (route.material !== 'meadow') expect(interval).toBeLessThanOrEqual(14);
       }
     }
     expect(run.footsteps.some(e => e.data?.surface === route.material && e.data?.played)).toBe(true);

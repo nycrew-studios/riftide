@@ -170,11 +170,11 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
   // SPEC-0003 AC-11. Press the real control while busy. The client must not send a refused revive.
   const available = page.locator('.interact-prompt:not(.hidden)').filter({ hasText: /Revive P1/i });
   await expect(available).toBeVisible();
-  const move = await page.evaluate(() => {
+  const move = await page.evaluate(heavy => {
     const api = window.__riftide!;
-    api.stepTicks(1, { aimYaw: 0, cmdMask: 1 << CMD.HEAVY });
+    api.stepTicks(1, { aimYaw: 0, cmdMask: 1 << heavy });
     return api.getTelemetry().hero!.moveId;
-  });
+  }, CMD.HEAVY);
   expect(move).toBeGreaterThanOrEqual(0);
   await expect(available).toBeHidden();
   await page.keyboard.down('f');

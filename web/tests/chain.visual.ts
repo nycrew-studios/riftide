@@ -69,11 +69,10 @@ function checkLaunches(log: Awaited<ReturnType<typeof read>>, count: number) {
 test('SPEC-0021 AC-59–61,64: match held light attacks to contact and projectile groups', async ({ page }) => {
   await loadRaid(page);
   for (const who of ['player', 'z_archer', 'wizard'] as const) {
-    await choose(page, who);
-    await page.mouse.move(who === 'player' ? 328 : 941, 357);
-    await page.mouse.down();
-    await advance(page, who === 'player' ? 34 : 48);
-    await page.mouse.up();
+    await choose(page, who, true);
+    const interval = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.basicInterval!);
+    await advance(page, interval * (who === 'player' ? 2 : 3) + 20);
+    await page.keyboard.press('s');
     await advance(page, 1);
     const log = await read(page);
     await page.screenshot({ path: path.join(shots, 'chain-' + who + '-1280x720.png') });
@@ -85,7 +84,7 @@ test('SPEC-0021 AC-59–61,64: match held light attacks to contact and projectil
       expect(log.effects).toEqual(who === 'wizard'
         ? ['staff_1', 'staff_2', 'staff_3', 'z_staff_4']
         : ['zz_bow_1', 'zz_bow_2', 'zz_bow_3', 'zz_bow_4']);
-      expect(log.shots).toHaveLength(who === 'wizard' ? 5 : 4);
+      expect(log.shots).toHaveLength(4);
       checkLaunches(log, 4);
     }
   }
@@ -113,7 +112,7 @@ test('SPEC-0021 AC-62: Stop, Pause and control changes end auto attacks', async 
   await loadRaid(page);
   for (const end of ['stop', 'pause', 'switch']) {
     await choose(page, 'player', true);
-    await advance(page, 10);
+    await advance(page, 18);
     if (end === 'stop') await page.keyboard.press('s');
     else if (end === 'switch') await page.evaluate(() => window.__riftide!.setControlScheme('wasd'));
     else {
@@ -133,15 +132,24 @@ test.describe('Touch controls', () => {
   test('SPEC-0021 AC-63,65: preserve aim at centre and release a tapped skill', async ({ page }) => {
     await loadRaid(page, true);
     await choose(page, 'z_archer');
+    await page.evaluate(() => {
+      const api = window.__riftide!;
+      const d = api.getTelemetry().actors.find(a => a.kind === 'dummy')!;
+      api.teleportHero(d.x + 1.8, d.z);
+      api.stepTicks(1);
+    });
     const stick = (await page.locator('.stick-left').boundingBox())!;
-    await page.mouse.move(stick.x + stick.width / 2 + 30, stick.y + stick.height / 2);
+    await page.mouse.move(stick.x + stick.width / 2 - 30, stick.y + stick.height / 2);
     await page.mouse.down();
     await advance(page, 10);
     await page.mouse.up();
-    await page.locator('.stick-right').tap();
-    await advance(page, 4);
+    const aim = (await page.locator('.stick-right').boundingBox())!;
+    await page.mouse.move(aim.x + aim.width / 2, aim.y + aim.height / 2);
+    await page.mouse.down();
+    await advance(page, 14);
+    await page.mouse.up();
     const hero = await page.evaluate(() => window.__riftide!.getTelemetry().hero!);
-    expect(hero.faceX).toBeGreaterThan(.8);
+    expect(hero.faceX).toBeLessThan(-.8);
     expect(Math.abs(hero.faceZ)).toBeLessThan(.25);
     expect((await read(page)).starts).toHaveLength(1);
     await choose(page, 'z_archer');

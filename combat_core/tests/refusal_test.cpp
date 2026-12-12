@@ -31,7 +31,7 @@ int potion_of(const World &w) {
 
 // A raid level with P (squad 1, `potions` healing potions in utility slot 1, so on the belt) at the origin and E
 // (squad 2) 20 m east; tick 1 run, its events drained.
-World refusal_world(int potions) {
+World refusal_world(int potions, const char *weapon = nullptr) {
 	World w;
 	std::string err;
 	EXPECT_TRUE(load_real_poses(w, err)) << err;
@@ -41,6 +41,9 @@ World refusal_world(int potions) {
 	lo.max_hp = kMaxHp;
 	lo.worn[WORN_UTILITY] = potion_of(w);
 	lo.worn_count[WORN_UTILITY] = potions;
+	if (weapon) {
+		lo.worn[WORN_WEAPON] = w.raid_data().items.find(weapon);
+	}
 	EXPECT_EQ(w.spawn("player", 1, lo), P) << w.last_error();
 	EXPECT_EQ(w.spawn("player", 2), E) << w.last_error();
 	place(w, P, 0, 0, 0, -1);
@@ -167,4 +170,33 @@ TEST(Refusal, AnEmptyUtilitySlotIsRefusedEmpty) {
 	EXPECT_EQ(r->value, RAID_USE_UTILITY);
 	EXPECT_EQ(r->value2, -1) << "no item";
 	EXPECT_EQ(w.checksum(), quiet.checksum()) << "no state change";
+}
+
+// SPEC-0018 §9 (review finding 1): a worn weapon dragged onto the Safe Pocket is an unequip aimed at bag 0, and the sim
+// refuses it with REFUSE_SAFE_SLOT; the sword stays worn. Aimed at a free pack slot, it goes into that slot.
+TEST(Refusal, AWornWeaponAimedAtTheSafePocketIsRefusedSafeSlot) {
+	World w = refusal_world(2, "arming_sword");
+	const int sword = w.raid_state().players[0].worn[WORN_WEAPON].def;
+	ASSERT_GE(sword, 0);
+	RaidAction un;
+	un.op = RAID_UNEQUIP;
+	un.place = PLACE_WORN;
+	un.index = WORN_WEAPON;
+	un.slot = kSafeBagSlot;
+	ASSERT_TRUE(w.push_raid_action(w.tick() + 1, P, un));
+	std::vector<Event> ev = steps(w, 2);
+	ASSERT_EQ(count(ev, EV_ITEM_REFUSED, P), 1);
+	const Event *r = first(ev, EV_ITEM_REFUSED, P);
+	EXPECT_EQ(r->detail, REFUSE_SAFE_SLOT) << item_refusal_name(r->detail);
+	EXPECT_EQ(r->value, RAID_UNEQUIP);
+	EXPECT_EQ(r->value2, sword);
+	EXPECT_EQ(w.raid_state().players[0].worn[WORN_WEAPON].def, sword) << "still worn";
+	EXPECT_LT(w.raid_state().players[0].bag[kSafeBagSlot].def, 0) << "the pocket stays empty";
+
+	un.slot = 5;
+	ASSERT_TRUE(w.push_raid_action(w.tick() + 1, P, un));
+	ev = steps(w, 2);
+	EXPECT_EQ(count(ev, EV_ITEM_REFUSED, P), 0);
+	EXPECT_EQ(w.raid_state().players[0].bag[5].def, sword) << "into the slot it was dropped on";
+	EXPECT_LT(w.raid_state().players[0].worn[WORN_WEAPON].def, 0);
 }

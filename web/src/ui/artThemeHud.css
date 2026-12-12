@@ -1,18 +1,7 @@
 /* =============================================================================
- * Riftide Painted Art Layer (In-raid HUD, inventory, tooltips, pause)
- * Companion to artTheme.css. Sizes the painted ability / item / portrait art
- * emitted by `ui/art.ts` inside the command deck, belts and item grids.
+ * Riftide Painted Art Layer (pause menu)
+ * Companion to artTheme.css: the painted emblem on the pause screen (`ui/art.ts`).
  * ============================================================================= */
-
-/* ─── Item grids: art fills the tile, the name is captioned over its lower edge ─── */
-
-/* Rarity tier glow painted under the item art */
-
-/* ─── Tooltip, market, merchant, haul chips ─── */
-
-/* ─── Paper-doll hero figure ─── */
-
-/* Phase 1 9-slot paper-doll header banner with hero splash art */
 
 /* ─── Pause overlay emblem ─── */
 .pause-emblem {

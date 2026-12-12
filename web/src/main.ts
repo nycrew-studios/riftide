@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import './style.css';
-import './ui/meta/meta.css';
+import './ui/meta/hub.css';
+import './ui/meta/dive.css';
+import './ui/meta/modals.css';
+import './ui/meta/panels.css';
 import './ui/meta/themeRevamp.css';
 import './ui/aaaTheme.css';
 import './ui/aaaThemeMenus.css';

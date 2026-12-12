@@ -1,12 +1,7 @@
 /* =============================================================================
  * Riftide Painted Art Layer (Sanctuary hub)
- * Companion to artTheme.css: Dive lobby hero frame, destination card, map picker,
- * settlement banner and the Class & Skills tab art.
+ * Companion to artTheme.css: the Dive destination card and the settlement banner.
  * ============================================================================= */
-
-/* ─── Dive lobby · hero splash frame ─── */
-
-/* Bottom-aligned right rail that can never clip its first card off-screen */
 
 /* ─── Dive lobby · destination card + map picker ─── */
 
@@ -34,7 +29,3 @@
   height: 100%;
   object-fit: cover;
 }
-
-/* ─── Class & Skills tab ─── */
-
-/* ─── Compact heights & mobile landscape ─── */

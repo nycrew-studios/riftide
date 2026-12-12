@@ -85,8 +85,6 @@
   z-index: 1;
 }
 
-/* Lobby panels read as smoked glass over the painted hall instead of opaque slabs */
-
 /* ─── Step 1 · Champion select: full-bleed key art + hero splash cards ─── */
 .class-picker-card {
   width: min(1160px, 96vw);
@@ -249,7 +247,6 @@
   padding-top: 8px;
 }
 
-/* ─── Compact heights & mobile landscape ─── */
 @media (max-height: 800px) {
   .cp-emblem {
     width: 48px;
@@ -320,7 +317,7 @@
   .cp-enter-hint {
     margin-top: 6px !important;
     padding: 6px 8px;
-    font-size: 10px !important;
+    font-size: 12px !important;
   }
 
   .cp-footer {

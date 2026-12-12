@@ -91,8 +91,6 @@ input[type='range']::-webkit-slider-thumb:hover {
   transform: scale(1.14);
 }
 
-/* Custom Pill Toggle Switches replacing native blue checkboxes */
-
 /* ─── TOP-CENTER MAP SWITCHER ─── */
 .map-dropdown {
   background: var(--aaa-glass) !important;
@@ -105,7 +103,7 @@ input[type='range']::-webkit-slider-thumb:hover {
 }
 
 .map-dropdown-lbl {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.16em;
   color: var(--brass-bright);
@@ -135,7 +133,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   border-radius: 6px;
   padding: 5px 10px;
   font-family: var(--font-ui);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   background: rgb(var(--hud-white-rgb) / .05);
@@ -188,7 +186,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   }
 
   .map-dropdown-select {
-    font-size: 10px !important;
+    font-size: 12px !important;
     padding: 3px 16px 3px 4px !important;
     max-width: 96px;
   }

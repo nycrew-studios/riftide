@@ -1,4 +1,5 @@
 import { CANONICAL_CLASS_LABELS, type CanonicalClassId } from '../shared/phase1Contract';
+import './feedbackModal.css';
 
 export type FeedbackCategory = 'bug' | 'balance' | 'performance' | 'ux' | 'other';
 export type FeedbackSeverity = 'low' | 'medium' | 'high' | 'critical';
@@ -37,34 +38,6 @@ export interface FeedbackModalController {
   close: () => void;
   isOpen: () => boolean;
   destroy: () => void;
-}
-
-const STYLE_ID = 'riftide-feedback-modal-styles';
-
-function ensureStyles(): void {
-  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-.riftide-fb-backdrop{position:fixed;inset:0;z-index:900;background:rgba(8,10,14,.74);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px}
-.riftide-fb-backdrop.hidden{display:none}
-.riftide-fb-card{width:min(520px,100%);background:#131720;border:1px solid #303a4d;border-radius:12px;color:#edf1f7;font-family:system-ui,-apple-system,sans-serif;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.riftide-fb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.riftide-fb-title{font-size:16px;font-weight:700;letter-spacing:.02em;margin:0}
-.riftide-fb-close{background:transparent;border:1px solid #303a4d;color:#b8c2d3;border-radius:6px;padding:4px 9px;cursor:pointer}
-.riftide-fb-ctx{font-size:12px;color:#8fa0b8;background:#0d1017;border:1px solid #242b38;border-radius:6px;padding:6px 10px;margin-bottom:12px}
-.riftide-fb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
-.riftide-fb-field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
-.riftide-fb-field label{font-size:12px;color:#a9b4c7;font-weight:600}
-.riftide-fb-field input,.riftide-fb-field select,.riftide-fb-field textarea{background:#0d1017;border:1px solid #2d3647;border-radius:7px;color:#edf1f7;padding:8px 10px;font-size:13px;font-family:inherit}
-.riftide-fb-field textarea{min-height:96px;resize:vertical}
-.riftide-fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
-.riftide-fb-status{font-size:12px;min-height:16px;color:#93c5fd}
-.riftide-fb-status.err{color:#fca5a5}
-.riftide-fb-submit{background:#3b82f6;border:none;border-radius:7px;color:#fff;font-weight:600;padding:8px 14px;cursor:pointer}
-.riftide-fb-submit:disabled{opacity:.55;cursor:not-allowed}
-`;
-  document.head.append(style);
 }
 
 export function resolveFeedbackEndpoint(endpointOrigin?: string): string {
@@ -122,7 +95,6 @@ export function mountFeedbackModal(
   root: HTMLElement,
   opts: FeedbackModalOptions = {}
 ): FeedbackModalController {
-  ensureStyles();
 
   const backdrop = document.createElement('div');
   backdrop.className = 'riftide-fb-backdrop hidden';

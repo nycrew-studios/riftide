@@ -1,0 +1,18 @@
+/* The in-game Report Bug / Feedback dialog (feedbackModal.ts). Colours are tokens (SPEC-0011 AC-1). */
+.riftide-fb-backdrop{position:fixed;inset:0;z-index:900;background:rgb(var(--rc-ink-rgb) / .74);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px}
+.riftide-fb-backdrop.hidden{display:none}
+.riftide-fb-card{width:min(520px,100%);background:var(--rc-panel-lo);border:1px solid var(--hud-line-hi);border-radius:12px;color:var(--hud-frost);font-family:system-ui,-apple-system,sans-serif;padding:18px 20px;box-shadow:0 20px 60px rgb(var(--hud-black-rgb) / .6)}
+.riftide-fb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.riftide-fb-title{font-size:16px;font-weight:700;letter-spacing:.02em;margin:0}
+.riftide-fb-close{background:transparent;border:1px solid var(--hud-line-hi);color:var(--hud-slate-hi);border-radius:6px;padding:4px 9px;cursor:pointer}
+.riftide-fb-ctx{font-size:12px;color:var(--hud-slate-text);background:var(--rc-row-lo);border:1px solid var(--hud-line);border-radius:6px;padding:6px 10px;margin-bottom:12px}
+.riftide-fb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.riftide-fb-field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.riftide-fb-field label{font-size:12px;color:var(--hud-slate-hi);font-weight:600}
+.riftide-fb-field input,.riftide-fb-field select,.riftide-fb-field textarea{background:var(--rc-row-lo);border:1px solid var(--hud-line-hi);border-radius:7px;color:var(--hud-frost);padding:8px 10px;font-size:13px;font-family:inherit}
+.riftide-fb-field textarea{min-height:96px;resize:vertical}
+.riftide-fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.riftide-fb-status{font-size:12px;min-height:16px;color:var(--hud-info)}
+.riftide-fb-status.err{color:var(--hud-error-soft)}
+.riftide-fb-submit{background:var(--hud-submit);border:none;border-radius:7px;color:var(--hud-white);font-weight:600;padding:8px 14px;cursor:pointer}
+.riftide-fb-submit:disabled{opacity:.55;cursor:not-allowed}

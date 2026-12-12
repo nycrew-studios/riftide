@@ -333,6 +333,12 @@
   --hud-umber-rgb: 62 44 24;
   --hud-warn: #f5b642; --hud-warn-rgb: 245 182 66;
   --hud-white: #ffffff; --hud-white-rgb: 255 255 255;
+  /* feedback dialog (cool slate) */
+  --hud-line: #242b38; --hud-line-hi: #303a4d;
+  --hud-slate-hi: #a9b4c7;
+  --hud-info: #93c5fd;
+  --hud-error-soft: #fca5a5;
+  --hud-submit: #3b82f6;
   /* r g b triplets of kit colours, for the same translucent uses */
   --rc-brass-rgb: 230 180 90;
   --rc-brass-deep-rgb: 138 98 35;

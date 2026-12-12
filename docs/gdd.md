@@ -141,6 +141,8 @@ Your **Sanctuary** is your **permanent, account-wide ratchet of progress**—it 
 
 ### 6.3 Story, Factions & High-Impact Quests
 * **World Premise:** The **Riftide** shattered reality into unstable pocket ruins rich in relics and haunted by Rupture Revenants. Your Sanctuary sits on the fracture's rim.
+  * **The world is ending.** Ruptures keep tearing open and spilling Rupture Revenants into what is left of the world. **Raiders** dive through them to clear the monsters, **close or stabilise the ruptures**, take what relics they can carry, and get out before the rift takes them.
+  * **Raiders are survivors, not a guild.** There is no guild, order or company in the fiction; the Sanctuary is a refuge, and the four Faction Contacts are independent survivors with their own agendas. UI copy and quests use this framing ("Sanctuary", "raider", "rupture"), never "guild".
 * **4 Faction Contacts (*Hades*-Style Concise Dialogue Beats):**
   1. *The Charter Warden* (order, Vault & Ward Shrine progression)
   2. *The Foundry Smith* (weapons, Armory Bench mastery, boss hunting)

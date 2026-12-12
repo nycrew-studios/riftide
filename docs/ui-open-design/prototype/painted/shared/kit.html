@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · Painted Kit</title>
+<meta name="description" content="Living style sheet for Riftide's painted rift-ink UI kit: every component, state and tier, shown over real in-engine frames.">
+<link rel="icon" href="../../assets/emblem.webp">
+<link rel="stylesheet" href="../../shared/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cormorant+SC:wght@600;700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="paint.css">
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+/* ---------- Kit page chrome (documentation only — not part of the kit API) ---------- */
+:root { --doc-max: 1360px; --doc-veil: rgba(11, 13, 20, 0.6); }
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--pk-text);
+  font-family: var(--pk-font-ui);
+  font-size: 16px;
+  line-height: 1.5;
+  background-color: var(--pk-slate-0);
+  -webkit-font-smoothing: antialiased;
+}
+/* Component: DocBackdrop — the real in-engine frame behind the whole sheet */
+.doc-bg { position: fixed; inset: 0; z-index: -2; pointer-events: none; }
+.doc-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.doc-bg::after { content: ""; position: absolute; inset: 0; background: var(--doc-veil); transition: opacity var(--pk-dur-med) var(--pk-ease-out); }
+body.no-veil .doc-bg::after { opacity: 0; }
+h1, h2, h3, p { margin: 0; }
+img { max-width: 100%; }
+:focus-visible { outline: 2px solid var(--pk-bronze-hi); outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.doc { max-width: var(--doc-max); margin: 0 auto; padding: 40px 32px 96px; display: grid; gap: 64px;  grid-template-columns: minmax(0, 1fr); }
+/* Component: DocHeader */
+.doc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; }
+.doc-head p { max-width: 64ch; margin-top: 12px; font-size: 18px; }
+.doc-head .od-cluster { --od-gap: 8px; margin-top: 16px; }
+/* Component: DocNav (sticky tab strip) */
+.doc-nav { position: sticky; top: 8px; z-index: 30; }
+.doc-nav .pk-panel { --pk-pad: 6px 12px 0; }
+/* Component: DocSection */
+.sec { display: grid; gap: 20px; }
+.sec-head { display: grid; gap: 8px; }
+.sec-head p { max-width: 72ch; color: var(--pk-text); }
+.sec-sub { display: grid; gap: 12px; }
+.sec-sub > h3 { font-family: var(--pk-font-ui); font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pk-gold); text-shadow: var(--pk-text-halo); }
+.doc-grid { display: grid; gap: 20px; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+.spec { display: block; font-family: var(--pk-font-num); font-size: 12px; font-weight: 500; color: var(--pk-text-dim); }
+.spec b { color: var(--pk-text); font-weight: 700; }
+.caption { display: block; font-size: 14px; color: var(--pk-text-dim); }
+.demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; }
+.cell { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.cell .spec { max-width: 16ch; }
+
+/* Component: Stage (scaled fixed-resolution frame) */
+.stage-wrap { position: relative; width: 100%; overflow: hidden; }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #000; }
+.stage > img.stage-frame { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: absolute; }
+.stage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.seg { display: inline-flex; gap: 4px; }
+
+/* Swatches */
+.swatch { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center; }
+.swatch-chip { width: 56px; height: 56px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 10px); background: var(--c); box-shadow: inset 0 0 0 2px var(--pk-ink), inset 0 6px 0 rgba(255, 255, 255, 0.12); }
+.swatch-name { display: block; font-weight: 800; }
+.swatch .spec { display: block; }
+
+/* Button state matrix */
+.matrix { display: grid; grid-template-columns: 120px repeat(5, minmax(0, 1fr)); gap: 16px 12px; align-items: center; }
+.matrix .spec { text-align: center; }
+.matrix .rowhead { text-align: left; }
+
+/* Anatomy legend */
+.anatomy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
+.anatomy-demo { position: relative; padding: 16px 0; }
+.anatomy ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; }
+
+/* Toast stack (live region) */
+.toast-stack { position: fixed; right: 24px; bottom: 24px; z-index: 50; display: grid; gap: 10px; justify-items: end; pointer-events: none; }
+.toast-stack > * { pointer-events: auto; }
+
+/* Rail demo */
+.rail-demo { display: grid; grid-template-columns: 240px auto; gap: 32px; align-items: start; }
+.rail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+
+/* Touch stage composition */
+.t-stick { position: absolute; left: 34px; bottom: 30px; width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle, rgba(244, 234, 214, 0.08) 0 55%, rgba(6, 7, 11, 0.55) 56%); box-shadow: inset 0 0 0 2px rgba(201, 152, 68, 0.6), 0 0 0 2px var(--pk-ink); }
+.t-stick::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-30%, -60%); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a4560, #141826); box-shadow: 0 0 0 2px var(--pk-ink), inset 0 0 0 2px var(--pk-bronze-mid); }
+
+@media (max-width: 1100px) {
+  .doc-grid { --cols: 2 !important; }
+  .matrix { grid-template-columns: 96px repeat(5, minmax(120px, 1fr)); overflow-x: auto; }
+}
+@media (max-width: 720px) {
+  .doc { padding: 24px 16px 80px; gap: 48px; }
+  .doc-head { grid-template-columns: minmax(0, 1fr); }
+  .doc-grid { --cols: 1 !important; }
+  .rail-demo, .anatomy { grid-template-columns: minmax(0, 1fr); }
+  .matrix-wrap { overflow-x: auto; }
+  .matrix { min-width: 760px; }
+}
+</style>
+</head>
+<body>
+<!-- Icon family: 24px grid, 1.75 stroke, round caps, outline only -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.5"/></g></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></g></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 9-8 9-8-9z"/><path d="M12 11v5M12 8v.5"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></symbol>
+    <symbol id="i-rift" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7-3 13-3-13z"/><path d="M5 9l4 1M19 9l-4 1"/></g></symbol>
+    <symbol id="i-dive" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l8 2 8-2"/><path d="M12 3v12M8 11l4 4 4-4"/></g></symbol>
+    <symbol id="i-vault" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l3-4h12l3 4v11H3z"/><path d="M3 13h18M12 13v3"/></g></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h11l-2 4 2 4H7"/><path d="M7 3v18"/></g></symbol>
+    <symbol id="i-hearth" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10l8-6 8 6v10"/><path d="M9 20v-4l3-3 3 3v4M3 20h18"/></g></symbol>
+    <symbol id="i-scales" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/></g></symbol>
+    <symbol id="i-pack" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 13h6"/></g></symbol>
+    <symbol id="i-ping" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21l-6-9a6 6 0 1 1 12 0z"/><path d="M12 7v4"/></g></symbol>
+  </defs>
+</svg>
+
+<!-- Component: DocBackdrop -->
+<div class="doc-bg" aria-hidden="true"><img src="../../context/style/raid-clean-chest-1920.jpg" width="1920" height="1080" alt=""></div>
+
+<main class="doc" id="top">
+  <!-- Component: DocHeader -->
+  <header class="doc-head">
+    <div>
+      <span class="pk-eyebrow pk-halo">Riftide · shared UI kit v1.0 · painted rift-ink</span>
+      <h1 class="pk-title pk-title--lg pk-anim-brush">Painted Rift-Ink Kit</h1>
+      <p class="pk-halo">Every reusable piece for the HUD, the Guildhall and the satchel, painted to match the low-poly, hand-painted world. Shown straight over a real in-engine frame, so what reads here reads in the raid. Item names, numbers and timers on this sheet are sample values.</p>
+      <div class="od-cluster">
+        <span class="pk-tag pk-tag--muted">paint.css</span>
+        <span class="pk-tag pk-tag--muted">KIT_NOTES.md</span>
+        <span class="pk-tag pk-tag--extracted">no raster frames</span>
+      </div>
+    </div>
+    <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="veil" aria-pressed="true">
+      <span class="pk-btn__label">Veil on</span>
+      <span class="pk-btn__sub">dims the frame behind the docs</span>
+    </button>
+  </header>
+
+  <!-- Component: DocNav -->
+  <nav class="doc-nav" aria-label="Kit sections">
+    <div class="pk-panel pk-panel--quiet">
+      <div class="pk-tabs" role="tablist" id="docTabs">
+        <button class="pk-tab" role="tab" type="button" data-target="context" aria-selected="true">In context</button>
+        <button class="pk-tab" role="tab" type="button" data-target="tokens" aria-selected="false">Tokens</button>
+        <button class="pk-tab" role="tab" type="button" data-target="panels" aria-selected="false">Panels</button>
+        <button class="pk-tab" role="tab" type="button" data-target="buttons" aria-selected="false">Buttons</button>
+        <button class="pk-tab" role="tab" type="button" data-target="portraits" aria-selected="false">Portraits</button>
+        <button class="pk-tab" role="tab" type="button" data-target="slots" aria-selected="false">Item slots</button>
+        <button class="pk-tab" role="tab" type="button" data-target="abilities" aria-selected="false">Abilities</button>
+        <button class="pk-tab" role="tab" type="button" data-target="bars" aria-selected="false">Bars &amp; rings</button>
+        <button class="pk-tab" role="tab" type="button" data-target="labels" aria-selected="false">Tags &amp; toasts</button>
+        <button class="pk-tab" role="tab" type="button" data-target="nav" aria-selected="false">Navigation</button>
+        <button class="pk-tab" role="tab" type="button" data-target="motion" aria-selected="false">Motion</button>
+        <button class="pk-tab" role="tab" type="button" data-target="touch" aria-selected="false">844 touch</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ============ In context ============ -->
+  <section class="sec" id="context" aria-labelledby="t-context">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-context">In context</h2>
+      <p class="pk-halo">An edges-only HUD composed only from kit pieces, laid over the clean chest-room frame at its real resolution. Switch to 1280×720 to see the same pixel sizes on the smaller screen.</p>
+    </header>
+    <div class="stage-bar">
+      <div class="seg" role="group" aria-label="Logical resolution">
+        <button class="pk-btn pk-btn--sm pk-btn--secondary" type="button" data-action="res" data-w="1920" data-h="1080" aria-pressed="true">1920×1080</button>
+        <button class="pk-btn pk-btn--sm pk-btn--secondary" type="button" data-action="res" data-w="1280" data-h="720" aria-pressed="false">1280×720</button>
+      </div>
+      <span class="spec pk-halo" id="scaleNote">Preview scaled to fit</span>
+    </div>
+    <div class="stage-wrap" data-stage="ctx">
+      <div class="stage" id="ctxStage" style="width:1920px;height:1080px" data-w="1920" data-h="1080">
+        <img class="stage-frame" src="../../context/style/raid-clean-chest-1920.jpg" width="1920" height="1080" alt="In-engine frame: the chest room seen top-down, with the player in the centre and coral enemies around the pillars">
+
+        <!-- squad, top-left -->
+        <div class="hud" style="left:28px;top:28px;display:grid;gap:14px;width:250px">
+          <div class="od-row" style="--od-gap:12px">
+            <span class="pk-frame pk-frame--sm pk-frame--ally"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Ranger, ally"></span>
+            <div class="pk-bar pk-bar--sm od-fill" style="--v:.84">
+              <div class="pk-bar__head"><span class="pk-bar__label">Sera</span><span class="pk-bar__num">252</span></div>
+              <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+            </div>
+          </div>
+          <div class="od-row" style="--od-gap:12px">
+            <span class="pk-frame pk-frame--sm pk-frame--down"><img src="../../assets/heroes/wizard_portrait.webp" width="192" height="192" alt="Mage, downed"></span>
+            <div class="od-fill" style="display:grid;gap:4px">
+              <span class="pk-bar__label" style="color:#ffb3a3">Ivo · downed</span>
+              <span class="pk-tag pk-tag--danger" style="justify-self:start">Bleeding out <span class="pk-num">0:21</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- toast, top-right -->
+        <div class="hud" style="right:28px;top:28px">
+          <div class="pk-toast pk-toast--info" role="status">
+            <span class="pk-toast__icon"><svg class="od-icon" aria-hidden="true"><use href="#i-rift"/></svg></span>
+            <span class="pk-toast__text"><span class="pk-toast__title">Extraction charge started</span><span class="pk-toast__body">It can be heard up to 180 m away. Hold until the ring fills.</span></span>
+          </div>
+        </div>
+
+        <!-- channel ring above the player (world space) -->
+        <div class="hud" style="left:900px;top:392px" data-ring-slot="ctx"></div>
+
+        <!-- self frame, bottom-left -->
+        <div class="hud" style="left:28px;bottom:36px;display:flex;align-items:flex-end;gap:16px;width:440px">
+          <span class="pk-frame pk-frame--lg pk-frame--self"><img src="../../assets/heroes/sword_portrait.webp" width="192" height="192" alt="Swordmaster, you"><span class="pk-frame__badge">5</span></span>
+          <div class="od-fill" style="display:grid;gap:8px;padding-bottom:6px">
+            <h3 class="pk-title pk-title--sm pk-title--plain" style="font-size:24px">Swordmaster</h3>
+            <div class="pk-bar" style="--v:.62;--ghost:.78;--n:4">
+              <div class="pk-bar__head"><span class="pk-bar__label">HP</span><span class="pk-bar__num">186 / 300</span></div>
+              <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__ghost"></i><i class="pk-bar__fill"></i></div></div>
+            </div>
+            <div class="pk-bar pk-bar--stamina" style="--v:.45">
+              <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- kit + belt, bottom-centre -->
+        <div class="hud" style="left:50%;bottom:28px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:28px">
+          <div class="od-row" style="--od-gap:10px;align-items:flex-end" data-kit="ctx"></div>
+          <div class="od-row" style="--od-gap:8px;align-items:flex-end">
+            <span class="pk-slotcell"><span class="pk-slot pk-slot--sm" data-tier="1" role="img" aria-label="Belt 1: Healing potion, Common, 3 in stack"><span class="pk-slot__well"><img class="pk-slot__art" src="../../assets/items/potion.webp" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip"></span><span class="pk-slot__count">×3</span></span></span><span class="pk-key">1</span></span>
+            <span class="pk-slotcell"><span class="pk-slot pk-slot--sm is-empty" role="img" aria-label="Belt 2: empty"></span><span class="pk-key">2</span></span>
+            <span class="pk-slotcell"><span class="pk-slot pk-slot--sm is-empty" role="img" aria-label="Belt 3: empty"></span><span class="pk-key">3</span></span>
+            <span class="pk-slotcell"><span class="pk-slot pk-slot--sm is-empty" role="img" aria-label="Belt 4: empty"></span><span class="pk-key">4</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Tokens ============ -->
+  <section class="sec" id="tokens" aria-labelledby="t-tokens">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-tokens">Palette, rarity &amp; type</h2>
+      <p class="pk-halo">Mood-board colours as <code>--pk-*</code> on top of the shared <code>--rt-*</code> tokens. Quiet, dark chrome; colour bursts only where something happens.</p>
+    </header>
+    <div class="pk-panel">
+      <div class="doc-grid" style="--cols:3">
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-slate-1)"></span><span><span class="swatch-name">Obsidian Slate</span><span class="spec">--pk-slate-0 #0b0d14 · -1 #131724 · --pk-slate #4b5875</span><span class="caption">Ground and cards</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-paint-bronze)"></span><span><span class="swatch-name">Tarnished Bronze</span><span class="spec">--pk-bronze #c99844 · --pk-gold #d4a656</span><span class="caption">Frames, trim, numerals · 7.4:1 as text</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-coral)"></span><span><span class="swatch-name">Rupture Coral</span><span class="spec">--pk-coral #ff745c</span><span class="caption">Danger, enemies, refusals · 6.4:1</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-emerald)"></span><span><span class="swatch-name">Huntress Emerald</span><span class="spec">--pk-emerald #4ec28c</span><span class="caption">Allies, safe, heal · 7.9:1</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-indigo)"></span><span><span class="swatch-name">Arcane Indigo</span><span class="spec">--pk-indigo #7d8eff</span><span class="caption">Arcane, shield · 5.9:1</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-amber)"></span><span><span class="swatch-name">Amber torch</span><span class="spec">--pk-amber #f3af65</span><span class="caption">You, warm light, primary action</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-teal)"></span><span><span class="swatch-name">Rift teal</span><span class="spec">--pk-teal #41d4d1</span><span class="caption">Rift tears, channels, Extracted</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-text)"></span><span><span class="swatch-name">Parchment text</span><span class="spec">--pk-text #f4ead6 · --pk-text-dim #b4a995</span><span class="caption">15:1 and 7.6:1 on slate</span></span></div>
+        <div class="swatch"><span class="swatch-chip" style="--c:var(--pk-ink)"></span><span><span class="swatch-name">Ink</span><span class="spec">--pk-ink #06070b</span><span class="caption">Outlines on every key shape</span></span></div>
+      </div>
+      <span class="pk-divider" aria-hidden="true"></span>
+      <div class="doc-grid" style="--cols:2">
+        <div class="sec-sub">
+          <h3>Rarity · one language everywhere</h3>
+          <div class="demo-row">
+            <span class="pk-tag pk-tag--tier" data-tier="1"><span class="pk-pip" aria-hidden="true"></span>T1 Common</span>
+            <span class="pk-tag pk-tag--tier" data-tier="2"><span class="pk-pip" aria-hidden="true"></span>T2 Uncommon</span>
+            <span class="pk-tag pk-tag--tier" data-tier="3"><span class="pk-pip" aria-hidden="true"></span>T3 Magic</span>
+            <span class="pk-tag pk-tag--tier" data-tier="4"><span class="pk-pip" aria-hidden="true"></span>T4 Rare</span>
+            <span class="pk-tag pk-tag--tier" data-tier="5"><span class="pk-pip" aria-hidden="true"></span>T5 Mythic</span>
+          </div>
+          <span class="caption">● circle · ▲ triangle · ◆ diamond · ⬢ hexagon · ★ star, coloured <code>--rt-t1…t5</code>. Shape carries the tier without colour.</span>
+        </div>
+        <div class="sec-sub">
+          <h3>Type</h3>
+          <span class="pk-title pk-title--sm pk-title--plain" style="font-size:32px">Cormorant SC · carved display</span>
+          <span style="font-weight:700;font-size:18px">Alegreya Sans · sturdy humanist labels, 12 px floor</span>
+          <span class="pk-num" style="font-size:22px;font-weight:800;color:var(--pk-gold)">JetBrains Mono 186 / 300 · 0:21 · ×3</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Panels ============ -->
+  <section class="sec" id="panels" aria-labelledby="t-panels">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-panels">Panels</h2>
+      <p class="pk-halo"><code>.pk-panel</code>: painted fill with tonal patches and dry-brush streaks, a bevelled bronze frame with rim light from the top-left, ink outline, irregular chamfers.</p>
+    </header>
+    <div class="doc-grid" style="--cols:3">
+      <div class="pk-panel pk-anim-slam" style="--i:0">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm">Default</h3><span class="spec">.pk-panel</span></div>
+        <div class="pk-panel__body"><p>Guildhall cards, the satchel, settlement. Bronze frame on slate.</p></div>
+      </div>
+      <div class="pk-panel pk-panel--raised">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm">Raised</h3><span class="spec">--raised</span></div>
+        <div class="pk-panel__body"><p>A panel that sits on another panel: compare card, slide-over.</p></div>
+      </div>
+      <div class="pk-panel pk-panel--quiet">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm pk-title--plain">Quiet</h3><span class="spec">--quiet</span></div>
+        <div class="pk-panel__body"><p>Thin ink-slate frame for the edges-only HUD, where bronze would shout.</p></div>
+      </div>
+      <div class="pk-panel pk-panel--danger">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm pk-title--coral">Danger</h3><span class="spec">--danger</span></div>
+        <div class="pk-panel__body"><p>Fallen, last-life warnings, overweight guard.</p></div>
+      </div>
+      <div class="pk-panel pk-panel--rift">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm pk-title--rift">Rift</h3><span class="spec">--rift</span></div>
+        <div class="pk-panel__body"><p>Extracted, Rift Storm, anything the Rift touches.</p></div>
+      </div>
+      <div class="pk-panel" style="--pk-pad:16px 20px">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm pk-title--emerald">Titles</h3><span class="spec">.pk-title + modifiers</span></div>
+        <div class="pk-panel__body">
+          <span class="caption">Brush stroke colour: default bronze, <code>--coral</code>, <code>--rift</code>, <code>--emerald</code>, or <code>--plain</code> for none. <code>--sm</code> and <code>--lg</code> sizes.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Buttons ============ -->
+  <section class="sec" id="buttons" aria-labelledby="t-buttons">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-buttons">Buttons</h2>
+      <p class="pk-halo"><code>.pk-btn</code>: faceted, ink-outlined, one primary per screen. States shown with forcing classes (<code>.is-hover</code>, <code>.is-pressed</code>, <code>.is-focus</code>) so they can be compared; the real ones respond to the pointer and keyboard.</p>
+    </header>
+    <div class="pk-panel">
+      <div class="matrix-wrap">
+        <div class="matrix">
+          <span></span><span class="spec">default</span><span class="spec">hover</span><span class="spec">pressed</span><span class="spec">focus</span><span class="spec">disabled</span>
+          <span class="spec rowhead"><b>--primary</b></span>
+          <button class="pk-btn pk-btn--primary" type="button">Dive</button>
+          <button class="pk-btn pk-btn--primary is-hover" type="button">Dive</button>
+          <button class="pk-btn pk-btn--primary is-pressed" type="button">Dive</button>
+          <button class="pk-btn pk-btn--primary is-focus" type="button">Dive</button>
+          <button class="pk-btn pk-btn--primary" type="button" disabled>Dive</button>
+          <span class="spec rowhead"><b>--secondary</b></span>
+          <button class="pk-btn pk-btn--secondary" type="button">Vault &amp; Kit</button>
+          <button class="pk-btn pk-btn--secondary is-hover" type="button">Vault &amp; Kit</button>
+          <button class="pk-btn pk-btn--secondary is-pressed" type="button">Vault &amp; Kit</button>
+          <button class="pk-btn pk-btn--secondary is-focus" type="button">Vault &amp; Kit</button>
+          <button class="pk-btn pk-btn--secondary" type="button" disabled>Vault &amp; Kit</button>
+          <span class="spec rowhead"><b>--danger</b></span>
+          <button class="pk-btn pk-btn--danger" type="button">Drop item</button>
+          <button class="pk-btn pk-btn--danger is-hover" type="button">Drop item</button>
+          <button class="pk-btn pk-btn--danger is-pressed" type="button">Drop item</button>
+          <button class="pk-btn pk-btn--danger is-focus" type="button">Drop item</button>
+          <button class="pk-btn pk-btn--danger" type="button" disabled>Drop item</button>
+        </div>
+      </div>
+      <span class="pk-divider" aria-hidden="true"></span>
+      <div class="demo-row">
+        <a class="pk-btn pk-btn--primary pk-btn--lg" href="#buttons" data-action="noop"><span class="pk-btn__label">Dive</span><span class="pk-btn__sub">Sunken Vault · Trios · fill on</span></a>
+        <button class="pk-btn pk-btn--secondary" type="button"><span class="pk-btn__row"><svg class="od-icon" aria-hidden="true"><use href="#i-vault"/></svg><span>Open vault</span></span></button>
+        <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button">Sort</button>
+        <button class="pk-btn pk-btn--secondary pk-btn--icon" type="button" aria-label="Ping"><svg class="od-icon" aria-hidden="true"><use href="#i-ping"/></svg></button>
+        <button class="pk-btn pk-btn--danger pk-btn--sm" type="button"><span class="pk-btn__row"><svg class="od-icon" aria-hidden="true"><use href="#i-warn"/></svg><span>Take all anyway</span></span></button>
+      </div>
+      <span class="caption" style="margin-top:12px">Sizes: <code>--lg</code> 64 px, default 48 px, <code>--sm</code> 40 px (44 px on touch), <code>--icon</code> 48×48. Ink on amber is 6.5:1 or better.</span>
+    </div>
+  </section>
+
+  <!-- ============ Portraits ============ -->
+  <section class="sec" id="portraits" aria-labelledby="t-portraits">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-portraits">Portrait medallions</h2>
+      <p class="pk-halo"><code>.pk-frame.pk-frame--medallion</code>: the painted portraits sit in a hex medallion (or <code>--shield</code>), never a square thumbnail. Relationship rides on the frame paint and on a text label.</p>
+    </header>
+    <div class="pk-panel">
+      <div class="demo-row" style="gap:28px 36px">
+        <div class="cell"><span class="pk-frame pk-frame--medallion pk-frame--lg pk-frame--self"><img src="../../assets/heroes/sword_portrait.webp" width="192" height="192" alt="Swordmaster"><span class="pk-frame__badge">5</span></span><span class="spec"><b>--lg --self</b> + badge</span></div>
+        <div class="cell"><span class="pk-frame pk-frame--medallion"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Ranger"></span><span class="spec"><b>default</b> 72 px</span></div>
+        <div class="cell"><span class="pk-frame pk-frame--medallion pk-frame--ally"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Ranger, ally"></span><span class="spec"><b>--ally</b></span></div>
+        <div class="cell"><span class="pk-frame pk-frame--medallion pk-frame--down"><img src="../../assets/heroes/wizard_portrait.webp" width="192" height="192" alt="Mage, downed"><span class="pk-frame__badge">↓</span></span><span class="spec"><b>--down</b></span></div>
+        <div class="cell"><span class="pk-frame pk-frame--medallion pk-frame--enemy"><img src="../../assets/heroes/wizard_portrait.webp" width="192" height="192" alt="Rival Mage"></span><span class="spec"><b>--enemy</b></span></div>
+        <div class="cell"><span class="pk-frame pk-frame--shield pk-frame--lg"><img src="../../assets/heroes/wizard_portrait.webp" width="192" height="192" alt="Mage"></span><span class="spec"><b>--shield --lg</b></span></div>
+        <div class="cell"><span class="pk-frame pk-frame--medallion pk-frame--sm pk-frame--ally"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Ranger"></span><span class="spec"><b>--sm</b> 48 px</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Item slots ============ -->
+  <section class="sec" id="slots" aria-labelledby="t-slots">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-slots">Item slots</h2>
+      <p class="pk-halo"><code>.pk-slot</code>: the v1 ItemSlot anatomy, painted. Frame weight and silhouette grow with tier. Nothing is written over the art; the full name lives in the row variant, the compare card or a caption under the slot.</p>
+    </header>
+    <div class="pk-panel">
+      <div class="anatomy">
+        <div class="anatomy-demo">
+          <span class="pk-slot pk-slot--lg" data-tier="3" role="img" aria-label="Marrow shard, T3 Magic, Extracted, 2 of 3 lives, 2 in stack">
+            <span class="pk-slot__well">
+              <img class="pk-slot__art" src="../../assets/items/gem.webp" width="160" height="160" alt="">
+              <span class="pk-pip pk-slot__pip"></span>
+              <span class="pk-slot__seal"></span>
+              <span class="pk-lives pk-slot__lives"><i></i><i></i><i class="is-lost"></i></span>
+              <span class="pk-slot__count">×2</span>
+            </span>
+          </span>
+        </div>
+        <ol>
+          <li><b>Tier pip</b>, top-left: shape + colour (● ▲ ◆ ⬢ ★).</li>
+          <li><b>Extracted rosette</b>, top-right: teal. Dashed ring (<code>__seal--none</code>) = not extracted, hub only.</li>
+          <li><b>Lives</b>, bottom-left: diamonds; hollow = lost; coral on the last life.</li>
+          <li><b>Count</b>, bottom-right: stack size in mono.</li>
+          <li><b>New</b>: amber notch on the top edge (<code>.is-new</code>).</li>
+        </ol>
+      </div>
+      <span class="pk-divider" aria-hidden="true"></span>
+      <div class="sec-sub">
+        <h3>Tiers T1 → T5</h3>
+        <div class="demo-row" id="tierRow"></div>
+      </div>
+      <span class="pk-divider" aria-hidden="true"></span>
+      <div class="sec-sub">
+        <h3>States · click to try</h3>
+        <div class="demo-row" id="stateRow"></div>
+        <span class="caption">Selected uses <code>aria-pressed</code>. Locked and invalid targets refuse with a shake and a specific reason.</span>
+      </div>
+      <span class="pk-divider" aria-hidden="true"></span>
+      <div class="sec-sub">
+        <h3>Row variant · coffer, touch lists</h3>
+        <div style="display:grid;gap:8px;max-width:560px" id="rowList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Abilities ============ -->
+  <section class="sec" id="abilities" aria-labelledby="t-abilities">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-abilities">Abilities</h2>
+      <p class="pk-halo"><code>.pk-ability</code>: faceted kit slot with a keycap, a cooldown sweep and an ember burst when it comes back. Click one to cast; click again while it cools to see the refusal.</p>
+    </header>
+    <div class="pk-panel">
+      <div class="demo-row" style="gap:20px 28px;align-items:flex-end" data-kit="demo"></div>
+      <span class="pk-divider" aria-hidden="true"></span>
+      <div class="demo-row" style="gap:20px 28px;align-items:flex-end">
+        <div class="cell"><button class="pk-ability is-ready" type="button" aria-label="Whirling Blade, ready"><img class="pk-ability__art" src="../../assets/skills/whirling_blade.webp" width="192" height="192" alt=""><span class="pk-key">Q</span></button><span class="spec"><b>.is-ready</b></span></div>
+        <div class="cell"><button class="pk-ability is-cooling" type="button" style="--pk-cd:.62" aria-label="Leaping Strike, 5 seconds"><img class="pk-ability__art" src="../../assets/skills/leaping_strike.webp" width="192" height="192" alt=""><span class="pk-ability__cd"></span><span class="pk-ability__time">5</span><span class="pk-key">E</span></button><span class="spec"><b>.is-cooling</b> --pk-cd .62</span></div>
+        <div class="cell"><button class="pk-ability is-active" type="button" aria-label="Guard Break, active"><img class="pk-ability__art" src="../../assets/skills/guard_break.webp" width="192" height="192" alt=""><span class="pk-key">RMB</span></button><span class="spec"><b>.is-active</b></span></div>
+        <div class="cell"><button class="pk-ability" type="button" disabled aria-label="Shield Rush, locked"><img class="pk-ability__art" src="../../assets/skills/shield_rush.webp" width="192" height="192" alt=""><span class="pk-key">Shift</span></button><span class="spec"><b>:disabled</b></span></div>
+        <div class="cell"><button class="pk-ability" type="button" aria-label="Piercing Arrow, 2 charges"><img class="pk-ability__art" src="../../assets/skills/piercing_arrow.webp" width="192" height="192" alt=""><span class="pk-ability__charges">2</span><span class="pk-key">E</span></button><span class="spec"><b>__charges</b></span></div>
+        <div class="cell"><button class="pk-ability pk-ability--ult is-ready" type="button" aria-label="Sovereign Judgement, ready"><img class="pk-ability__art" src="../../assets/skills/sovereign_judgement.webp" width="192" height="192" alt=""><span class="pk-key">R</span></button><span class="spec"><b>--ult</b></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Bars & rings ============ -->
+  <section class="sec" id="bars" aria-labelledby="t-bars">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-bars">Bars &amp; ChannelRing</h2>
+      <p class="pk-halo"><code>.pk-bar</code>: angled ends, a bronze track, notches every quarter, a striped ghost segment for incoming heals and a coral trail for damage just taken. <code>.pk-ring</code>: a 12-sided bronze ring with facet highlights.</p>
+    </header>
+    <div class="doc-grid" style="--cols:2">
+      <div class="pk-panel">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm">Bars</h3><span class="spec">--v · --ghost · --trail · --n</span></div>
+        <div class="pk-panel__body" style="gap:18px">
+          <div class="pk-bar" id="demoHp" style="--v:.62;--ghost:0;--trail:.62;--n:4" role="meter" aria-label="HP" aria-valuemin="0" aria-valuemax="300" aria-valuenow="186">
+            <div class="pk-bar__head"><span class="pk-bar__label">HP · you</span><span class="pk-bar__num" id="demoHpNum">186 / 300</span></div>
+            <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__trail"></i><i class="pk-bar__ghost"></i><i class="pk-bar__fill"></i></div></div>
+          </div>
+          <div class="demo-row" style="gap:8px">
+            <button class="pk-btn pk-btn--danger pk-btn--sm" type="button" data-action="hit">Take a hit</button>
+            <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="drink">Drink potion</button>
+            <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="hp-reset">Reset</button>
+          </div>
+          <div class="pk-bar is-critical" style="--v:.14;--n:4">
+            <div class="pk-bar__head"><span class="pk-bar__label">HP · critical</span><span class="pk-bar__num">42 / 300</span></div>
+            <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+          </div>
+          <div class="pk-bar pk-bar--stamina" style="--v:.45;--n:3">
+            <div class="pk-bar__head"><span class="pk-bar__label">Stamina</span><span class="pk-bar__num">45</span></div>
+            <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+          </div>
+          <div class="pk-bar pk-bar--shield" style="--v:.7">
+            <div class="pk-bar__head"><span class="pk-bar__label">Ward</span><span class="pk-bar__num">70</span></div>
+            <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+          </div>
+          <div class="pk-bar pk-bar--enemy pk-bar--sm" style="--v:.38">
+            <div class="pk-bar__head"><span class="pk-bar__label">Remnant bulwark</span><span class="pk-bar__num">38%</span></div>
+            <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="pk-panel">
+        <div class="pk-panel__head"><h3 class="pk-title pk-title--sm pk-title--rift">ChannelRing</h3><span class="spec">--p 0…1</span></div>
+        <div class="pk-panel__body" style="gap:28px">
+          <div class="demo-row" style="gap:28px 36px;align-items:flex-start;padding-bottom:28px">
+            <div data-ring-slot="demo"></div>
+            <div data-ring-slot="revive"></div>
+            <div data-ring-slot="bleed"></div>
+            <div data-ring-slot="interrupted"></div>
+          </div>
+          <div class="demo-row" style="gap:8px">
+            <button class="pk-btn pk-btn--primary pk-btn--sm" type="button" data-action="channel">Start extracting</button>
+            <button class="pk-btn pk-btn--danger pk-btn--sm" type="button" data-action="interrupt">Interrupt</button>
+          </div>
+          <span class="caption">Variants: <code>--extract</code> teal, <code>--revive</code> emerald, <code>--drink</code> amber, <code>--bleed</code> coral (drains), <code>.is-interrupted</code> coral, dashed, shakes.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Tags & toasts ============ -->
+  <section class="sec" id="labels" aria-labelledby="t-labels">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-labels">Tags, pips, keys &amp; toasts</h2>
+      <p class="pk-halo">Small pieces keep the 12 px floor and the ink outline. Refusals always say exactly why.</p>
+    </header>
+    <div class="doc-grid" style="--cols:2">
+      <div class="pk-panel">
+        <div class="pk-panel__body" style="gap:18px">
+          <div class="sec-sub"><h3>.pk-tag</h3>
+            <div class="demo-row" style="gap:10px">
+              <span class="pk-tag pk-tag--extracted">Extracted</span>
+              <span class="pk-tag pk-tag--lost">Extracted</span>
+              <span class="pk-tag pk-tag--new">New</span>
+              <span class="pk-tag pk-tag--danger">Last life</span>
+              <span class="pk-tag pk-tag--ally">Ally</span>
+              <span class="pk-tag pk-tag--arcane">Arcane</span>
+              <span class="pk-tag pk-tag--muted">Not extracted</span>
+              <span class="pk-tag">Default</span>
+            </div>
+          </div>
+          <div class="sec-sub"><h3>.pk-pip · .pk-lives · .pk-key</h3>
+            <div class="demo-row" style="gap:14px">
+              <span class="pk-pip pk-pip--lg" data-tier="1" role="img" aria-label="T1"></span>
+              <span class="pk-pip pk-pip--lg" data-tier="2" role="img" aria-label="T2"></span>
+              <span class="pk-pip pk-pip--lg" data-tier="3" role="img" aria-label="T3"></span>
+              <span class="pk-pip pk-pip--lg" data-tier="4" role="img" aria-label="T4"></span>
+              <span class="pk-pip pk-pip--lg" data-tier="5" role="img" aria-label="T5"></span>
+              <span class="pk-lives pk-lives--lg" role="img" aria-label="3 of 4 lives"><i></i><i></i><i></i><i class="is-lost"></i></span>
+              <span class="pk-lives pk-lives--lg pk-lives--last" role="img" aria-label="Last life: 1 of 3"><i></i><i class="is-lost"></i><i class="is-lost"></i></span>
+              <span class="pk-key">LMB</span><span class="pk-key">Shift</span><span class="pk-key">Q</span><span class="pk-key">Tab</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pk-panel">
+        <div class="pk-panel__body" style="gap:14px">
+          <div class="pk-toast pk-toast--refusal">
+            <span class="pk-toast__icon"><svg class="od-icon" aria-hidden="true"><use href="#i-hand"/></svg></span>
+            <span class="pk-toast__text"><span class="pk-toast__title">Can't go in the Safe Pocket</span><span class="pk-toast__body">Weapons and armour can't go in the Safe Pocket. Keys, valuables, consumables and quest items can.</span></span>
+          </div>
+          <div class="pk-toast pk-toast--info">
+            <span class="pk-toast__icon"><svg class="od-icon" aria-hidden="true"><use href="#i-info"/></svg></span>
+            <span class="pk-toast__text"><span class="pk-toast__title">Dropped Pot helm</span><span class="pk-toast__body">It stays on the floor where you stand.</span></span>
+            <button class="pk-btn pk-btn--secondary pk-btn--sm pk-toast__action" type="button">Undo</button>
+          </div>
+          <div class="pk-toast pk-toast--success">
+            <span class="pk-toast__icon"><svg class="od-icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+            <span class="pk-toast__text"><span class="pk-toast__title">4 items in the vault</span><span class="pk-toast__body">Flagged New until your next dive.</span></span>
+          </div>
+          <div class="demo-row" style="gap:8px">
+            <button class="pk-btn pk-btn--danger pk-btn--sm" type="button" data-action="toast" data-kind="refusal">Show a refusal</button>
+            <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="toast" data-kind="info">Show info</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Navigation ============ -->
+  <section class="sec" id="nav" aria-labelledby="t-nav">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-nav">Tabs &amp; rail</h2>
+      <p class="pk-halo"><code>.pk-tabs</code> / <code>.pk-tab</code> for filters and panel sections; <code>.pk-rail-item</code> for the Guildhall rail. The current item gets the full painted plate; hover only lights the fill.</p>
+    </header>
+    <div class="pk-panel">
+      <div class="sec-sub">
+        <h3>Tabs · vault filters</h3>
+        <div class="pk-tabs" role="tablist" aria-label="Vault filters" data-tabs="demo">
+          <button class="pk-tab" role="tab" type="button" aria-selected="true">All <span class="pk-tab__count">16</span></button>
+          <button class="pk-tab" role="tab" type="button" aria-selected="false">Weapons <span class="pk-tab__count">3</span></button>
+          <button class="pk-tab" role="tab" type="button" aria-selected="false">Armour <span class="pk-tab__count">6</span></button>
+          <button class="pk-tab" role="tab" type="button" aria-selected="false">Supplies <span class="pk-tab__count">4</span></button>
+          <button class="pk-tab" role="tab" type="button" aria-selected="false">Valuables <span class="pk-tab__count">3</span></button>
+        </div>
+      </div>
+      <span class="pk-divider" aria-hidden="true"></span>
+      <div class="rail-demo">
+        <ul class="rail-list" data-rail="full">
+          <li><button class="pk-rail-item" type="button" aria-current="page"><svg class="od-icon" aria-hidden="true"><use href="#i-dive"/></svg><span class="pk-rail-item__label">Dive</span></button></li>
+          <li><button class="pk-rail-item" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-vault"/></svg><span class="pk-rail-item__label">Vault &amp; Kit</span><span class="pk-tag pk-tag--new pk-rail-item__badge">4 new</span></button></li>
+          <li><button class="pk-rail-item" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span class="pk-rail-item__label">Contracts</span><span class="pk-tag pk-tag--extracted pk-rail-item__badge">3</span></button></li>
+          <li><button class="pk-rail-item" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-hearth"/></svg><span class="pk-rail-item__label">Sanctuary</span></button></li>
+          <li><button class="pk-rail-item" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-scales"/></svg><span class="pk-rail-item__label">Market</span></button></li>
+        </ul>
+        <div class="sec-sub">
+          <h3>--compact · touch rail</h3>
+          <ul class="rail-list" data-rail="compact" style="grid-template-columns:repeat(5,72px)">
+            <li><button class="pk-rail-item pk-rail-item--compact" type="button" aria-current="page"><svg class="od-icon" aria-hidden="true"><use href="#i-dive"/></svg><span class="pk-rail-item__label">Dive</span></button></li>
+            <li><button class="pk-rail-item pk-rail-item--compact" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-vault"/></svg><span class="pk-rail-item__label">Vault</span></button></li>
+            <li><button class="pk-rail-item pk-rail-item--compact" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span class="pk-rail-item__label">Contracts</span></button></li>
+            <li><button class="pk-rail-item pk-rail-item--compact" type="button" aria-expanded="true"><svg class="od-icon" aria-hidden="true"><use href="#i-hearth"/></svg><span class="pk-rail-item__label">Sanctuary</span></button></li>
+            <li><button class="pk-rail-item pk-rail-item--compact" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-scales"/></svg><span class="pk-rail-item__label">Market</span></button></li>
+          </ul>
+          <span class="caption"><code>aria-current="page"</code> = where you are (bronze plate, amber icon). <code>aria-expanded="true"</code> = its panel is open (teal plate).</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Motion ============ -->
+  <section class="sec" id="motion" aria-labelledby="t-motion">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-motion">Motion</h2>
+      <p class="pk-halo">Physical, short, transform and opacity only. Slam-in with overshoot (320 ms), ink-splash and ember bursts (400 ms), refusal shake (300 ms), exits at 200 ms. With reduced motion turned on, all of it is off and the end state shows at once.</p>
+    </header>
+    <div class="pk-panel">
+      <div class="demo-row" style="gap:36px;align-items:flex-end">
+        <div class="cell">
+          <div class="pk-panel pk-panel--raised" id="mSlam" style="--pk-pad:14px 18px;width:180px"><span class="pk-title pk-title--sm">Slam-in</span></div>
+          <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="replay" data-target="mSlam" data-anim="pk-anim-slam">Replay</button>
+        </div>
+        <div class="cell">
+          <span class="pk-slot pk-slot--lg" data-tier="5" id="mReveal" role="img" aria-label="Reliquary charm, T5 Mythic">
+            <span class="pk-fx-splash" style="--pk-fx-color:var(--pk-t5-accent)"></span>
+            <span class="pk-fx-embers" style="--pk-fx-color:var(--pk-t5)"></span>
+            <span class="pk-slot__well"><img class="pk-slot__art" src="../../assets/items/relic.webp" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip"></span><span class="pk-slot__seal"></span><span class="pk-lives pk-slot__lives"><i></i><i></i><i></i><i></i></span></span>
+          </span>
+          <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="reveal">Ink-splash + embers</button>
+        </div>
+        <div class="cell">
+          <span class="pk-slot" data-tier="2" id="mShake" role="img" aria-label="Arming sword, T2"><span class="pk-slot__well"><img class="pk-slot__art" src="../../assets/items/sword.webp" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip"></span><span class="pk-lives pk-slot__lives"><i></i><i></i><i></i></span></span></span>
+          <button class="pk-btn pk-btn--danger pk-btn--sm" type="button" data-action="refuse" data-target="mShake">Refusal shake</button>
+        </div>
+        <div class="cell">
+          <h3 class="pk-title" id="mBrush">Extracted</h3>
+          <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="replay" data-target="mBrush" data-anim="pk-anim-brush">Brush stroke</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Touch ============ -->
+  <section class="sec" id="touch" aria-labelledby="t-touch">
+    <header class="sec-head">
+      <h2 class="pk-title" id="t-touch">844×390 touch landscape</h2>
+      <p class="pk-halo">The same classes inside <code>.pk-touch</code>, over the real 844×390 frame. Every target is 44 px or more; keycaps are hidden; labels stay at 12 px or more.</p>
+    </header>
+    <div class="stage-wrap" data-stage="touch" style="max-width:844px">
+      <div class="stage pk-touch" id="touchStage" style="width:844px;height:390px" data-w="844" data-h="390">
+        <img class="stage-frame" src="../../context/style/raid-clean-chest-844.jpg" width="844" height="390" alt="In-engine frame at 844 by 390: the chest room, top-down">
+        <div class="hud" style="left:12px;top:10px;display:flex;align-items:center;gap:10px;width:250px">
+          <span class="pk-frame pk-frame--sm pk-frame--self"><img src="../../assets/heroes/sword_portrait.webp" width="192" height="192" alt="Swordmaster, you"></span>
+          <div class="od-fill" style="display:grid;gap:4px">
+            <div class="pk-bar pk-bar--sm" style="--v:.62;--ghost:.78;--n:4">
+              <div class="pk-bar__head"><span class="pk-bar__label">HP</span><span class="pk-bar__num">186</span></div>
+              <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__ghost"></i><i class="pk-bar__fill"></i></div></div>
+            </div>
+            <div class="pk-bar pk-bar--stamina" style="--v:.45;--pk-bar-h:6px"><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></div>
+          </div>
+        </div>
+        <div class="hud" style="right:12px;top:10px;display:flex;gap:8px">
+          <button class="pk-btn pk-btn--secondary pk-btn--icon" type="button" aria-label="Open pack"><svg class="od-icon" aria-hidden="true"><use href="#i-pack"/></svg></button>
+          <button class="pk-btn pk-btn--secondary pk-btn--icon" type="button" aria-label="Ping"><svg class="od-icon" aria-hidden="true"><use href="#i-ping"/></svg></button>
+        </div>
+        <div class="hud" style="left:50%;top:10px;transform:translateX(-50%)">
+          <div class="pk-toast pk-toast--refusal" style="max-width:300px;padding:8px 14px 8px 10px;--od-icon-size:20px">
+            <span class="pk-toast__icon" style="width:24px;height:24px"><svg class="od-icon" aria-hidden="true"><use href="#i-hand"/></svg></span>
+            <span class="pk-toast__text"><span class="pk-toast__title" style="font-size:14px">Can't go in the Safe Pocket</span><span class="pk-toast__body" style="font-size:12px">Weapons and armour stay in the pack.</span></span>
+          </div>
+        </div>
+        <div class="hud" style="left:381px;top:150px" data-ring-slot="touch"></div>
+        <span class="t-stick" aria-hidden="true"></span>
+        <div class="hud" style="left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px">
+          <span class="pk-slot pk-slot--sm" data-tier="1" role="img" aria-label="Belt 1: Healing potion ×3"><span class="pk-slot__well"><img class="pk-slot__art" src="../../assets/items/potion.webp" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip"></span><span class="pk-slot__count">×3</span></span></span>
+          <span class="pk-slot pk-slot--sm is-empty" role="img" aria-label="Belt 2: empty"></span>
+          <span class="pk-slot pk-slot--sm is-empty" role="img" aria-label="Belt 3: empty"></span>
+          <span class="pk-slot pk-slot--sm is-empty" role="img" aria-label="Belt 4: empty"></span>
+        </div>
+        <div class="hud" style="right:14px;bottom:10px;width:220px;height:170px" data-kit="touch"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Component: ToastStack (live region for demo toasts) -->
+<div class="toast-stack" id="toastStack" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  const A = '../../assets/';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const icon = (id) => `<svg class="od-icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  const TIER = { 1: 'Common', 2: 'Uncommon', 3: 'Magic', 4: 'Rare', 5: 'Mythic' };
+
+  /* ---------- Component: ItemSlot builder (same markup as KIT_NOTES) ---------- */
+  function slot(o) {
+    const lives = o.lives ? `<span class="pk-lives pk-slot__lives${o.lives[0] === 1 ? ' pk-lives--last' : ''}">${Array.from({ length: o.lives[1] }, (_, i) => `<i${i >= o.lives[0] ? ' class="is-lost"' : ''}></i>`).join('')}</span>` : '';
+    const seal = o.seal === undefined ? '' : `<span class="pk-slot__seal${o.seal ? '' : ' pk-slot__seal--none'}"></span>`;
+    const label = o.aria || `${o.name}, T${o.tier} ${TIER[o.tier]}${o.seal ? ', Extracted' : o.seal === false ? ', not extracted' : ''}${o.lives ? `, ${o.lives[0]} of ${o.lives[1]} lives` : ''}${o.count ? `, ${o.count} in stack` : ''}`;
+    const tag = o.button ? 'button' : 'span';
+    const attrs = o.button ? `type="button" aria-label="${label}" ${o.pressed !== undefined ? `aria-pressed="${o.pressed}"` : ''}` : `role="img" aria-label="${label}"`;
+    return `<${tag} class="pk-slot ${o.cls || ''}" ${o.tier ? `data-tier="${o.tier}"` : ''} ${attrs} ${o.data || ''}>
+      <span class="pk-slot__well">${o.icon ? `<img class="pk-slot__art" src="${A}${o.icon}" width="160" height="160" alt="">` : ''}${o.tier ? '<span class="pk-pip pk-slot__pip"></span>' : ''}${seal}${lives}${o.count ? `<span class="pk-slot__count">×${o.count}</span>` : ''}${o.lock ? `<span class="pk-slot__lock">${icon('lock')}</span>` : ''}</span></${tag}>`;
+  }
+  const cell = (html, spec) => `<div class="cell">${html}<span class="spec">${spec}</span></div>`;
+
+  $('#tierRow').innerHTML = [
+    cell(slot({ tier: 1, icon: 'items/dagger.webp', name: 'Rusted dagger', seal: true, lives: [3, 3] }), '<b>T1</b> ● 2 px frame'),
+    cell(slot({ tier: 2, icon: 'items/helm.webp', name: 'Pot helm', seal: true, lives: [2, 3] }), '<b>T2</b> ▲ one notch'),
+    cell(slot({ tier: 3, icon: 'items/gem.webp', name: 'Marrow shard', seal: true, count: 2 }), '<b>T3</b> ◆ two bevels, inner ring'),
+    cell(slot({ tier: 4, icon: 'items/shield.webp', name: 'Bellwarden shield', seal: true, lives: [3, 4] }), '<b>T4</b> ⬢ octagon, double ring'),
+    cell(slot({ tier: 5, icon: 'items/relic.webp', name: 'Reliquary charm', seal: true, lives: [4, 4] }), '<b>T5</b> ★ gold + crimson, glow')
+  ].join('');
+
+  $('#stateRow').innerHTML = [
+    cell(slot({ tier: 2, icon: 'items/gloves.webp', name: 'Ward-stitched gloves', seal: true, lives: [3, 3], button: true, pressed: false, data: 'data-action="select"' }), 'default · button'),
+    cell(slot({ tier: 3, icon: 'items/cuirass.webp', name: 'Scale hauberk', seal: true, lives: [3, 3], button: true, pressed: true, data: 'data-action="select"' }), '<b>aria-pressed</b> selected'),
+    cell(slot({ tier: 1, icon: 'items/boots.webp', name: 'Worn trail boots', seal: true, lives: [1, 3], button: true, pressed: false, data: 'data-action="select"' }), 'last life'),
+    cell(slot({ tier: 2, icon: 'items/necklace.webp', name: 'Hale pendant', seal: false, cls: 'is-new', button: true, pressed: false, data: 'data-action="select"' }), '<b>.is-new</b> · not extracted'),
+    cell(slot({ cls: 'is-empty is-open is-target', aria: 'Safe Pocket slot, open, valid target', button: true, data: 'data-action="select"' }), '<b>.is-target</b> open pocket'),
+    cell(slot({ cls: 'is-empty', aria: 'Empty belt slot' }), '<b>.is-empty</b>'),
+    cell(slot({ cls: 'is-locked', lock: true, aria: 'Safe Pocket slot, locked until Ward Shrine II', button: true, data: 'data-action="refuse-slot" data-reason="locked"' }), '<b>.is-locked</b> · click'),
+    cell(slot({ tier: 2, icon: 'items/sword.webp', name: 'Arming sword', lives: [3, 3], cls: 'is-refused', button: true, data: 'data-action="refuse-slot" data-reason="weapon"' }), '<b>.is-refused</b> · click')
+  ].join('');
+
+  const ROWS = [
+    { tier: 4, icon: 'items/shield.webp', name: 'Bellwarden shield', kind: 'Armour · off-hand', w: '4.2 kg', v: '1,650g', seal: true, lives: [3, 4] },
+    { tier: 3, icon: 'items/gem.webp', name: 'Marrow shard', kind: 'Valuable', w: '0.2 kg', v: '610g', seal: true, count: 2 },
+    { tier: 1, icon: 'items/potion.webp', name: 'Healing potion', kind: 'Consumable · belt', w: '0.3 kg', v: '45g', seal: false, count: 3 }
+  ];
+  $('#rowList').innerHTML = ROWS.map((r) => `<button class="pk-slot pk-slot--row" data-tier="${r.tier}" type="button" aria-pressed="false" data-action="select">
+      <span class="pk-slot__well"><img class="pk-slot__art" src="${A}${r.icon}" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip"></span><span class="pk-slot__seal${r.seal ? '' : ' pk-slot__seal--none'}"></span>${r.lives ? `<span class="pk-lives pk-slot__lives">${Array.from({ length: r.lives[1] }, (_, i) => `<i${i >= r.lives[0] ? ' class="is-lost"' : ''}></i>`).join('')}</span>` : ''}${r.count ? `<span class="pk-slot__count">×${r.count}</span>` : ''}</span>
+      <span class="pk-slot__text"><span class="pk-slot__name">${r.name}</span><span class="pk-slot__meta"><span class="pk-slot__tier">T${r.tier} ${TIER[r.tier]}</span><span>${r.kind}</span>${r.seal ? '<span class="pk-tag pk-tag--extracted">Extracted</span>' : ''}</span></span>
+      <span class="pk-slot__value"><span>${r.v}</span><small>${r.w}</small></span>
+    </button>`).join('');
+
+  /* ---------- Component: ChannelRing builder ---------- */
+  const P42 = '50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63';
+  const P47 = '50,3 73.5,9.3 90.7,26.5 97,50 90.7,73.5 73.5,90.7 50,97 26.5,90.7 9.3,73.5 3,50 9.3,26.5 26.5,9.3';
+  const P37 = '50,13 68.5,17.96 82.04,31.5 87,50 82.04,68.5 68.5,82.04 50,87 31.5,82.04 17.96,68.5 13,50 17.96,31.5 31.5,17.96';
+  const P36 = '50,14 68,18.82 81.18,32 86,50 81.18,68 68,81.18 50,86 32,81.18 18.82,68 14,50 18.82,32 32,18.82';
+  function ring(o) {
+    return `<div class="pk-ring ${o.cls || ''}" style="--p:${o.p}" role="progressbar" aria-label="${o.label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(o.p * 100)}" ${o.id ? `id="${o.id}"` : ''}>
+      <svg class="pk-ring__svg" viewBox="0 0 100 100" aria-hidden="true">
+        <polygon class="pk-ring__disc" points="${P36}"/>
+        <polygon class="pk-ring__ink" points="${P42}"/>
+        <polygon class="pk-ring__bronze" points="${P42}"/>
+        <polygon class="pk-ring__facets" points="${P42}" pathLength="12"/>
+        <polygon class="pk-ring__rim" points="${P47}"/>
+        <polygon class="pk-ring__seam" points="${P37}"/>
+        <polygon class="pk-ring__prog" points="${P42}" pathLength="100"/>
+      </svg>
+      <span class="pk-ring__center"><span class="pk-ring__time">${o.time}</span><span class="pk-ring__unit">${o.unit || ''}</span></span>
+      <span class="pk-ring__label pk-tag ${o.tag || 'pk-tag--extracted'}">${o.label}</span>
+    </div>`;
+  }
+  const put = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
+  put('[data-ring-slot="ctx"]', ring({ cls: 'pk-ring--extract', p: 0.58, time: '4.2', unit: 'sec', label: 'Extracting' }));
+  put('[data-ring-slot="demo"]', ring({ cls: 'pk-ring--extract', p: 0.0, time: '10.0', unit: 'sec', label: 'Extracting', id: 'demoRing' }));
+  put('[data-ring-slot="revive"]', ring({ cls: 'pk-ring--revive pk-ring--sm', p: 0.4, time: '3.0', unit: 'sec', label: 'Reviving', tag: 'pk-tag--ally' }));
+  put('[data-ring-slot="bleed"]', ring({ cls: 'pk-ring--bleed pk-ring--sm', p: 0.7, time: '0:21', label: 'Bleeding out', tag: 'pk-tag--danger', id: 'bleedRing' }));
+  put('[data-ring-slot="interrupted"]', ring({ cls: 'pk-ring--drink pk-ring--sm is-interrupted', p: 0.55, time: '✕', label: 'Interrupted', tag: 'pk-tag--danger' }));
+  put('[data-ring-slot="touch"]', ring({ cls: 'pk-ring--extract pk-ring--sm', p: 0.58, time: '4.2', unit: 'sec', label: 'Extracting' }));
+
+  /* ---------- Component: Kit bar builder (LMB · RMB · Shift · Q · E · R) ---------- */
+  const KIT = [
+    { key: 'LMB', art: 'skills/heavy_sword.webp', name: 'Greatsword chain', cd: 0 },
+    { key: 'RMB', art: 'skills/guard_break.webp', name: 'Guard Break', cd: 6 },
+    { key: 'Shift', art: 'skills/wind_leap.webp', name: 'Wind Leap', cd: 4 },
+    { key: 'Q', art: 'skills/whirling_blade.webp', name: 'Whirling Blade', cd: 8 },
+    { key: 'E', art: 'skills/leaping_strike.webp', name: 'Leaping Strike', cd: 10 },
+    { key: 'R', art: 'skills/sovereign_judgement.webp', name: 'Sovereign Judgement', cd: 20, ult: true }
+  ];
+  function ability(k, i, opts = {}) {
+    return `<button class="pk-ability${k.ult ? ' pk-ability--ult' : ''}${opts.sm ? ' pk-ability--sm' : ''}" type="button" data-action="cast" data-cd="${k.cd}" data-name="${k.name}" aria-label="${k.name} (${k.key}), ready">
+      <span class="pk-ability__fx pk-fx-embers"></span>
+      <img class="pk-ability__art" src="${A}${k.art}" width="192" height="192" alt="">
+      <span class="pk-ability__cd"></span><span class="pk-ability__time"></span>
+      ${opts.nokey ? '' : `<span class="pk-key">${k.key}</span>`}
+    </button>`;
+  }
+  put('[data-kit="ctx"]', KIT.map((k, i) => ability(k, i)).join(''));
+  put('[data-kit="demo"]', KIT.map((k, i) => `<div class="cell">${ability(k, i)}<span class="spec">${k.name} · ${k.cd ? k.cd + ' s' : 'no cooldown'}</span></div>`).join(''));
+  /* touch thumb arc: attack 76 px + four 52 px abilities */
+  const tk = $('[data-kit="touch"]');
+  if (tk) {
+    const pos = [[150, 92, 0, 76], [78, 112, 1, 52], [86, 48, 2, 52], [144, 8, 3, 52], [10, 112, 4, 52]];
+    tk.innerHTML = pos.map(([x, y, idx, size]) => `<div style="position:absolute;left:${x}px;top:${y}px">${ability({ ...KIT[idx], ult: false }, idx, { nokey: true }).replace('class="pk-ability', `style="--pk-size:${size}px;margin:0" class="pk-ability`)}</div>`).join('');
+  }
+
+  /* ---------- Behaviour ---------- */
+  function restart(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+  let toastN = 0;
+  function toast(kind, title, body) {
+    const stack = $('#toastStack');
+    const el = document.createElement('div');
+    el.className = `pk-toast pk-toast--${kind} ${kind === 'refusal' ? 'pk-anim-shake' : 'pk-anim-slide'}`;
+    el.id = `t${++toastN}`;
+    el.innerHTML = `<span class="pk-toast__icon">${icon(kind === 'refusal' ? 'hand' : 'info')}</span><span class="pk-toast__text"><span class="pk-toast__title"></span><span class="pk-toast__body"></span></span>`;
+    el.querySelector('.pk-toast__title').textContent = title;
+    el.querySelector('.pk-toast__body').textContent = body;
+    stack.appendChild(el);
+    while (stack.children.length > 3) stack.firstElementChild.remove();
+    setTimeout(() => { el.classList.add('is-leaving'); setTimeout(() => el.remove(), 220); }, 3200);
+  }
+
+  /* abilities: cooldown sweep + ready burst */
+  const cooling = new WeakMap();
+  function cast(btn) {
+    const total = Number(btn.dataset.cd) || 0;
+    const name = btn.dataset.name;
+    if (cooling.has(btn)) {
+      restart(btn, 'pk-anim-shake');
+      const left = Math.max(0, cooling.get(btn) - performance.now()) / 1000;
+      toast('refusal', `${name} isn't ready`, `Back in ${left.toFixed(1)} s.`);
+      return;
+    }
+    restart(btn, 'is-ready-burst');
+    if (!total) return;
+    const end = performance.now() + total * 1000;
+    cooling.set(btn, end);
+    btn.classList.remove('is-ready');
+    btn.classList.add('is-cooling');
+    const time = btn.querySelector('.pk-ability__time');
+    const tick = (now) => {
+      const left = Math.max(0, end - now);
+      btn.style.setProperty('--pk-cd', (left / (total * 1000)).toFixed(4));
+      time.textContent = left > 0 ? (left >= 3000 ? Math.ceil(left / 1000) : (left / 1000).toFixed(1)) : '';
+      if (left > 0) requestAnimationFrame(tick);
+      else {
+        cooling.delete(btn);
+        btn.classList.remove('is-cooling');
+        btn.classList.add('is-ready');
+        restart(btn, 'is-ready-burst');
+        btn.setAttribute('aria-label', `${name}, ready`);
+        setTimeout(() => btn.classList.remove('is-ready'), 1600);
+      }
+    };
+    btn.setAttribute('aria-label', `${name}, cooling down`);
+    requestAnimationFrame(tick);
+  }
+
+  /* HP demo */
+  const hp = { v: 186, max: 300, raf: 0 };
+  function setHp(v, opts = {}) {
+    const bar = $('#demoHp');
+    hp.v = Math.max(0, Math.min(hp.max, v));
+    bar.style.setProperty('--v', (hp.v / hp.max).toFixed(3));
+    if (!opts.keepTrail) setTimeout(() => bar.style.setProperty('--trail', (hp.v / hp.max).toFixed(3)), 20);
+    bar.setAttribute('aria-valuenow', String(Math.round(hp.v)));
+    $('#demoHpNum').textContent = `${Math.round(hp.v)} / ${hp.max}`;
+    bar.classList.toggle('is-critical', hp.v / hp.max < 0.2);
+  }
+
+  /* channel ring demo */
+  let chan = { raf: 0, start: 0, dur: 10000 };
+  function setRing(el, p, txt) {
+    el.style.setProperty('--p', p.toFixed(4));
+    el.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    if (txt !== undefined) el.querySelector('.pk-ring__time').textContent = txt;
+  }
+  function startChannel() {
+    const r = $('#demoRing');
+    cancelAnimationFrame(chan.raf);
+    r.classList.remove('is-interrupted');
+    r.querySelector('.pk-ring__label').textContent = 'Extracting';
+    r.querySelector('.pk-ring__label').className = 'pk-ring__label pk-tag pk-tag--extracted';
+    chan.start = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - chan.start) / chan.dur);
+      setRing(r, p, ((1 - p) * chan.dur / 1000).toFixed(1));
+      if (p < 1) chan.raf = requestAnimationFrame(step);
+      else { r.querySelector('.pk-ring__label').textContent = 'Extracted'; toast('info', 'Extracted', 'Your haul is safe in the vault.'); }
+    };
+    chan.raf = requestAnimationFrame(step);
+  }
+  function interruptChannel() {
+    const r = $('#demoRing');
+    cancelAnimationFrame(chan.raf);
+    r.classList.add('is-interrupted');
+    r.querySelector('.pk-ring__time').textContent = '✕';
+    const lab = r.querySelector('.pk-ring__label');
+    lab.textContent = 'Interrupted';
+    lab.className = 'pk-ring__label pk-tag pk-tag--danger';
+    restart(r, 'pk-anim-shake');
+    toast('refusal', 'Extraction interrupted', 'You took damage. Start the channel again.');
+  }
+  /* bleed-out ring drains on a loop */
+  const bleed = $('#bleedRing');
+  if (bleed) {
+    const total = 30000; let t0 = performance.now() - 9000;
+    const step = (now) => {
+      const left = Math.max(0, total - ((now - t0) % (total + 2000)));
+      setRing(bleed, left / total, `0:${String(Math.ceil(left / 1000)).padStart(2, '0')}`);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* Delegated clicks */
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action], .pk-tab');
+    if (!t) return;
+    if (t.classList.contains('pk-tab') && !t.dataset.action) {
+      const list = t.closest('[role="tablist"]');
+      $$('.pk-tab', list).forEach((b) => b.setAttribute('aria-selected', String(b === t)));
+      if (t.dataset.target) { const s = document.getElementById(t.dataset.target); if (s) s.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+      return;
+    }
+    switch (t.dataset.action) {
+      case 'noop': e.preventDefault(); toast('info', 'Dive', 'In the lobby this links to the deploy step.'); break;
+      case 'veil': {
+        const on = t.getAttribute('aria-pressed') !== 'true';
+        t.setAttribute('aria-pressed', String(on));
+        document.body.classList.toggle('no-veil', !on);
+        t.querySelector('.pk-btn__label').textContent = on ? 'Veil on' : 'Veil off';
+        break;
+      }
+      case 'res': {
+        $$('[data-action="res"]').forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
+        const st = $('#ctxStage');
+        st.dataset.w = t.dataset.w; st.dataset.h = t.dataset.h;
+        st.style.width = `${t.dataset.w}px`; st.style.height = `${t.dataset.h}px`;
+        fitStages();
+        break;
+      }
+      case 'select': {
+        const pressed = t.getAttribute('aria-pressed') === 'true';
+        const group = t.parentElement.closest('.demo-row, #rowList');
+        if (group) $$('[data-action="select"][aria-pressed]', group).forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        t.setAttribute('aria-pressed', String(!pressed));
+        break;
+      }
+      case 'refuse-slot': {
+        restart(t, 'pk-anim-shake');
+        if (t.dataset.reason === 'locked') toast('refusal', 'Safe Pocket slot locked', 'Upgrade the Ward Shrine to tier II to open this slot.');
+        else toast('refusal', "Can't go in the Safe Pocket", 'Weapons and armour can’t go in the Safe Pocket.');
+        break;
+      }
+      case 'refuse': {
+        const el = document.getElementById(t.dataset.target);
+        el.classList.add('is-refused');
+        restart(el, 'pk-anim-shake');
+        setTimeout(() => el.classList.remove('is-refused'), 900);
+        break;
+      }
+      case 'replay': restart(document.getElementById(t.dataset.target), t.dataset.anim); break;
+      case 'reveal': {
+        const el = $('#mReveal');
+        restart(el, 'pk-anim-reveal');
+        el.querySelectorAll('.pk-fx-splash, .pk-fx-embers').forEach((fx) => restart(fx, 'is-on'));
+        break;
+      }
+      case 'cast': cast(t); break;
+      case 'hit': {
+        const bar = $('#demoHp');
+        bar.style.setProperty('--trail', (hp.v / hp.max).toFixed(3));
+        setHp(hp.v - 54, { keepTrail: true });
+        setTimeout(() => bar.style.setProperty('--trail', (hp.v / hp.max).toFixed(3)), 30);
+        break;
+      }
+      case 'drink': {
+        const bar = $('#demoHp');
+        const target = Math.min(hp.max, hp.v + 90);
+        bar.style.setProperty('--ghost', (target / hp.max).toFixed(3));
+        const from = hp.v, t0 = performance.now(), dur = reduce ? 1 : 2400;
+        cancelAnimationFrame(hp.raf);
+        const step = (now) => {
+          const k = Math.min(1, (now - t0) / dur);
+          setHp(from + (target - from) * k);
+          if (k < 1) hp.raf = requestAnimationFrame(step); else bar.style.setProperty('--ghost', '0');
+        };
+        hp.raf = requestAnimationFrame(step);
+        break;
+      }
+      case 'hp-reset': cancelAnimationFrame(hp.raf); $('#demoHp').style.setProperty('--ghost', '0'); setHp(186); break;
+      case 'channel': startChannel(); break;
+      case 'interrupt': interruptChannel(); break;
+      case 'toast':
+        if (t.dataset.kind === 'refusal') toast('refusal', "Can't equip Bellwarden shield", 'Swordmaster wields a two-handed greatsword: no off-hand.');
+        else toast('info', 'Rift Storm moved', 'Chests in its path roll one tier higher.');
+        break;
+      default: break;
+    }
+  });
+
+  /* Rail demos: single current item */
+  document.addEventListener('click', (e) => {
+    const item = e.target.closest('.pk-rail-item');
+    if (!item) return;
+    const list = item.closest('[data-rail]');
+    $$('.pk-rail-item', list).forEach((b) => { b.removeAttribute('aria-current'); b.removeAttribute('aria-expanded'); });
+    item.setAttribute('aria-current', 'page');
+  });
+
+  /* Keep the sticky tabs in sync with scroll */
+  const tabs = $$('#docTabs .pk-tab');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.target === en.target.id)));
+      });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    $$('main > section.sec').forEach((s) => io.observe(s));
+  }
+
+  /* Scale fixed-resolution stages to fit their column */
+  function fitStages() {
+    $$('.stage-wrap').forEach((wrap) => {
+      const st = $('.stage', wrap);
+      const w = Number(st.dataset.w), h = Number(st.dataset.h);
+      const k = Math.min(1, wrap.clientWidth / w);
+      st.style.transform = `scale(${k})`;
+      wrap.style.height = `${Math.round(h * k)}px`;
+      if (wrap.dataset.stage === 'ctx') $('#scaleNote').textContent = k < 1 ? `Preview at ${Math.round(k * 100)}% of ${w}×${h}` : `${w}×${h} at 100%`;
+    });
+  }
+  window.addEventListener('resize', fitStages);
+  fitStages();
+})();
+</script>
+</body>
+</html>

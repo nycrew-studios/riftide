@@ -13,6 +13,10 @@ Write one before implementing any of these:
 
 You don't need one for bug fixes that restore specified behaviour, for pure refactors, for asset swaps, or for tuning a number inside the bounds a spec already sets.
 
+## Spec first is the default (suggested)
+
+For other non-trivial work, a spec is the suggested default, not a rule. When you ask an agent to build something, it suggests to write the spec with you first. Then it checks the spec against the code (files, tunables, clips, sounds, testable ACs) before you finalize it. You can always say "skip the spec" and start implementing. Small changes and exploratory or research work skip it. The full workflow is in [AGENTS.md](../../AGENTS.md) § "Default workflow: spec first".
+
 ## Lifecycle
 
 ```
@@ -41,5 +45,13 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 |---|---|---|
 | [0001](0001-downed-and-revive-feel.md) | Downed, revive & finisher feel | Accepted |
 | [0002](0002-heal-over-time-consumables.md) | Heal-over-time consumables | Accepted |
+| [0011](0011-ui-tokens-and-rarity-language.md) | UI tokens, type scale, rarity language (Riftcut kit) | Draft |
+| [0012](0012-item-slot-component.md) | Item slot component | Draft |
+| [0013](0013-kit-bar-and-tactical-belt.md) | Kit bar and tactical belt | Draft |
+| [0014](0014-deploy-veil-and-raid-brief.md) | Deploy veil and raid brief | Draft |
+| [0015](0015-hub-shell-and-dive-flow.md) | Hub shell and Dive flow | Draft |
+| [0016](0016-list-and-ledger-screens.md) | List and ledger screens (Class, Store, Sanctuary, Merchants, Market) | Draft |
+| [0017](0017-action-bar-and-pinned-refusals.md) | Action bar and pinned refusals | Draft |
+| [0018](0018-raid-loot-side-panels-and-raid-density.md) | Raid loot side panels and raid density | Draft |
 
 The backlog of feel gaps these specs come from is in [docs/gameplay-feel-review.md](../gameplay-feel-review.md).

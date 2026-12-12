@@ -1,0 +1,1808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide — In-Raid HUD</title>
+<meta name="description" content="Riftide in-raid HUD prototype: deploy, fight and recover, squad crisis, extraction and death recap — desktop and 844×390 touch.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a090e'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='none' stroke='%23d9ae5f' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2341d4d1'/%3E%3C/svg%3E">
+<!-- Shared system first: palette, rarity, type, motion (--rt-*) -->
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cormorant+SC:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+/* ==========================================================================
+   HUD tokens (added on top of ../shared/tokens.css --rt-*)
+   ========================================================================== */
+:root {
+  /* Surfaces over the 3D world */
+  --hud-ink: rgba(12, 11, 17, 0.84);
+  --hud-ink-solid: #121019;
+  --hud-ink-deep: rgba(10, 9, 14, 0.92);
+  --hud-hairline: var(--rt-brass-rim);
+  --hud-hairline-hi: rgba(242, 207, 131, 0.62);
+  --hud-text: var(--rt-parchment);
+  --hud-text-dim: var(--rt-parchment-dim);
+
+  /* Vitals */
+  --hud-hp: #c4463e;
+  --hud-hp-hi: #df6a5d;
+  --hud-hp-track: rgba(244, 234, 214, 0.08);
+  --hud-hp-ghost: rgba(65, 212, 209, 0.58);
+  --hud-hp-ghost-2: rgba(65, 212, 209, 0.28);
+  --hud-stamina: var(--rt-amber);
+  --hud-critical: var(--rt-danger);
+
+  /* Relationship colours (paired with shape: self = notched disc, ally = disc, enemy = diamond) */
+  --hud-self: var(--rt-amber);
+  --hud-ally: var(--rt-teal);
+  --hud-enemy: var(--rt-danger);
+  --hud-channel: var(--rt-teal);
+  --hud-loot: var(--rt-brass-bright);
+
+  /* Cooldown + refusal */
+  --hud-cd-veil: rgba(8, 7, 12, 0.74);
+  --hud-refuse-bg: #2a1315;
+  --hud-refuse-glow: rgba(234, 102, 93, 0.28);
+
+  /* World mock */
+  --hud-floor-0: #1b202b;
+  --hud-floor-1: #12151d;
+  --hud-floor-line: rgba(150, 165, 195, 0.055);
+  --hud-wall: rgba(120, 132, 156, 0.28);
+  --hud-room: rgba(37, 45, 59, 0.55);
+
+  /* Spacing (4/8 rhythm) */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  /* Radii: tight inside, softer outside */
+  --r-xs: 2px; --r-s: 4px; --r-m: 8px;
+
+  /* Type scale (desktop 1920; overridden per viewport on .stage) */
+  --fs-micro: 12px; --fs-xs: 13px; --fs-s: 15px; --fs-m: 17px; --fs-l: 21px; --fs-xl: 28px; --fs-2xl: 44px; --fs-3xl: 72px;
+
+  /* Motion */
+  --dur-flash: 420ms;
+  --dur-exit: 160ms;
+  --dur-heal: 5000ms;
+  --dur-beat: 860ms;
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Layers */
+  --z-world: 0; --z-markers: 10; --z-edges: 15; --z-vignette: 18; --z-hud: 20; --z-downed: 24; --z-wheel: 30; --z-veil: 40;
+
+  /* Presenter chrome (deliberately NOT the game's palette) */
+  --pr-bg: #18191c;
+  --pr-bg-2: #222428;
+  --pr-ink: #e3e4e7;
+  --pr-dim: #9a9ea6;
+  --pr-line: #33363c;
+  --pr-on: #f2f2f4;
+  --pr-font: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+/* ==========================================================================
+   Page + presenter chrome
+   ========================================================================== */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column; min-height: 100dvh;
+  background: #0d0e11; color: var(--pr-ink);
+  font-family: var(--rt-font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+kbd { font-family: var(--rt-font-num); }
+
+/* Component: PresenterBar — prototype controls, visually separate from the HUD */
+.presenter {
+  flex: none; display: grid; gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--pr-bg); border-bottom: 1px dashed var(--pr-line);
+  font-family: var(--pr-font); font-size: 13px; color: var(--pr-ink);
+}
+.presenter__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.presenter__tag {
+  display: block; padding: 2px 8px; border: 1px solid var(--pr-line); border-radius: 3px;
+  color: var(--pr-dim); letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px;
+}
+.presenter__name { display: block; color: var(--pr-on); font-weight: 700; }
+.presenter__rail { --od-rail-pad: 0px; flex: 1 1 420px; min-width: 0; align-items: center; }
+.presenter__group { display: flex; align-items: center; gap: 4px; padding-right: var(--sp-2); border-right: 1px solid var(--pr-line); }
+.presenter__group:last-child { border-right: 0; }
+.presenter__j { display: block; color: var(--pr-dim); padding: 0 4px; font-size: 11px; }
+.pbtn {
+  min-height: 32px; padding: 4px 10px; border: 1px solid var(--pr-line); border-radius: 4px;
+  background: var(--pr-bg-2); color: var(--pr-ink); cursor: pointer; font-family: var(--pr-font); font-size: 12px;
+  transition: background var(--rt-dur-fast) var(--rt-ease-out), border-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.pbtn:hover { background: #2c2f34; border-color: #4a4e56; color: var(--pr-on); }
+.pbtn:active { transform: translateY(1px); }
+.pbtn:focus-visible { outline: 2px solid var(--pr-on); outline-offset: 2px; }
+.pbtn[aria-current="step"], .pbtn[aria-pressed="true"] { background: var(--pr-on); color: #111; border-color: var(--pr-on); }
+.presenter__ctrl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.presenter__seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--pr-line); border-radius: 5px; }
+.presenter__seg .pbtn { border-color: transparent; }
+.presenter__caption { margin: 0; color: var(--pr-dim); line-height: 1.5; max-width: 110ch; }
+.presenter__caption b { color: var(--pr-ink); font-weight: 700; }
+
+/* Component: Viewport — scales the fixed-size stage to fit the window */
+.viewport { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; padding: var(--sp-4); overflow: hidden; }
+.stage-wrap { position: relative; }
+.stage {
+  position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden;
+  width: 1920px; height: 1080px;
+  font-family: var(--rt-font-ui); font-size: var(--fs-m); color: var(--hud-text); line-height: 1.35;
+  outline: 1px solid var(--pr-line);
+  --gut: 32px; --kit: 68px; --slot: 60px; --map: 232px; --portrait: 76px; --frame-w: 380px; --mate-w: 300px;
+  --mate-pt: 40px; --actor: 38px; --chan: 84px; --wheel: 248px; --bar-h: 16px;
+}
+.stage[data-vp="small"] {
+  width: 1280px; height: 720px;
+  --gut: 20px; --kit: 54px; --slot: 48px; --map: 168px; --portrait: 58px; --frame-w: 300px; --mate-w: 236px;
+  --mate-pt: 32px; --actor: 30px; --chan: 68px; --wheel: 208px; --bar-h: 13px;
+  --fs-micro: 11px; --fs-xs: 12px; --fs-s: 13px; --fs-m: 15px; --fs-l: 18px; --fs-xl: 24px; --fs-2xl: 36px; --fs-3xl: 56px;
+}
+.stage[data-vp="touch"] {
+  width: 844px; height: 390px;
+  --gut: 12px; --kit: 48px; --slot: 44px; --map: 104px; --portrait: 40px; --frame-w: 228px; --mate-w: 180px;
+  --mate-pt: 24px; --actor: 22px; --chan: 56px; --wheel: 188px; --bar-h: 10px;
+  --fs-micro: 11px; --fs-xs: 11px; --fs-s: 12px; --fs-m: 13px; --fs-l: 15px; --fs-xl: 20px; --fs-2xl: 28px; --fs-3xl: 40px;
+}
+
+/* ==========================================================================
+   Component: WorldMock — dark slate top-down floor + actor discs (not the subject)
+   ========================================================================== */
+.world {
+  position: absolute; inset: 0; z-index: var(--z-world);
+  background:
+    radial-gradient(34% 30% at 50% 58%, rgba(243, 175, 101, 0.11), transparent 72%),
+    radial-gradient(20% 22% at 74% 30%, rgba(65, 212, 209, 0.07), transparent 70%),
+    repeating-linear-gradient(0deg, var(--hud-floor-line) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(90deg, var(--hud-floor-line) 0 1px, transparent 1px 56px),
+    linear-gradient(170deg, var(--hud-floor-0), var(--hud-floor-1));
+  cursor: crosshair;
+}
+.world::after { /* grain */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.35; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+.is-downed .world { filter: saturate(0.25) brightness(0.75); }
+.room {
+  position: absolute; display: block; border: 2px solid var(--hud-wall); background: var(--hud-room);
+  box-shadow: inset 0 14px 0 rgba(0, 0, 0, 0.32), 0 18px 40px rgba(4, 5, 10, 0.5);
+}
+.room--hall  { left: 33%; top: 36%; width: 34%; height: 46%; }
+.room--west  { left: 6%;  top: 22%; width: 20%; height: 34%; }
+.room--north { left: 60%; top: 8%;  width: 26%; height: 30%; }
+.room--south { left: 22%; top: 84%; width: 30%; height: 22%; }
+.corridor { position: absolute; display: block; background: rgba(37, 45, 59, 0.4); border-block: 2px solid var(--hud-wall); }
+.corridor--w { left: 26%; top: 44%; width: 7%; height: 7%; }
+.corridor--n { left: 62%; top: 30%; width: 5%; height: 6%; border-block: 0; border-inline: 2px solid var(--hud-wall); }
+.torch {
+  position: absolute; display: block; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--rt-amber); box-shadow: 0 0 22px 10px rgba(243, 175, 101, 0.28);
+}
+.torch--a { left: 36%; top: 40%; } .torch--b { left: 64%; top: 40%; }
+
+/* Component: Actor — shape encodes relationship (colour-blind safe) */
+.actor {
+  position: absolute; display: block; width: var(--actor); height: var(--actor);
+  transform: translate(-50%, -50%); border-radius: 50%;
+  transition: transform 1200ms var(--rt-ease-out);
+}
+.actor--self { background: radial-gradient(circle at 40% 35%, #5a4028, #241a10); border: 3px solid var(--hud-self); box-shadow: 0 0 0 6px rgba(243, 175, 101, 0.14), 0 6px 18px rgba(0, 0, 0, 0.6); }
+.actor--self::after { /* facing notch */
+  content: ""; position: absolute; left: 50%; top: -9px; width: 0; height: 0; transform: translateX(-50%);
+  border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 8px solid var(--hud-self);
+}
+.actor--ally { background: radial-gradient(circle at 40% 35%, #234846, #0f1f1f); border: 3px solid var(--hud-ally); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
+.actor--enemy { border-radius: 4px; transform: translate(-50%, -50%) rotate(45deg); background: #3a1513; border: 3px solid var(--hud-enemy); width: calc(var(--actor) * 0.82); height: calc(var(--actor) * 0.82); }
+.actor__name {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  display: block; white-space: nowrap; font-size: var(--fs-xs); font-weight: 700; color: var(--hud-ally);
+  text-shadow: 0 1px 2px #000, 0 0 8px #000;
+}
+.prop--chest {
+  position: absolute; display: block; width: calc(var(--actor) * 1.3); height: calc(var(--actor) * 0.9);
+  transform: translate(-50%, -50%); border-radius: 3px;
+  background: linear-gradient(180deg, #6b4a22, #3a2612); border: 2px solid var(--rt-brass);
+  box-shadow: 0 0 24px rgba(217, 174, 95, 0.25);
+}
+.prop--portal {
+  position: absolute; display: block; width: calc(var(--actor) * 1.7); height: calc(var(--actor) * 1.7);
+  transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, rgba(65, 212, 209, 0.9) 0 18%, rgba(65, 212, 209, 0.25) 40%, transparent 70%);
+  border: 2px solid var(--hud-channel);
+}
+.prop--portal::after { /* beacon: audible, never on the minimap */
+  content: ""; position: absolute; inset: -60%; border-radius: 50%; border: 2px solid rgba(65, 212, 209, 0.5);
+  animation: beacon 1600ms var(--rt-ease-out) infinite;
+}
+@keyframes beacon { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+.xcircle { /* 3 m group extraction circle */
+  position: absolute; display: block; width: calc(var(--actor) * 7); height: calc(var(--actor) * 7);
+  transform: translate(-50%, -50%); border-radius: 50%;
+  border: 2px dashed rgba(65, 212, 209, 0.75); background: rgba(65, 212, 209, 0.07);
+}
+
+/* ==========================================================================
+   World-space layers: markers, edge arrows, vignette
+   ========================================================================== */
+.markers, .edges { position: absolute; inset: 0; pointer-events: none; }
+.markers { z-index: var(--z-markers); }
+.edges { z-index: var(--z-edges); }
+.is-interactive { pointer-events: auto; }
+
+/* Component: ChannelRing — ONE world-space ring for revive, extract, search, drink */
+.chan {
+  position: absolute; display: grid; place-items: center; width: var(--chan); height: var(--chan);
+  transform: translate(-50%, -50%);
+  animation: chan-in var(--rt-dur-med) var(--rt-ease-out);
+  --chan-c: var(--hud-channel);
+}
+.chan[data-tone="danger"] { --chan-c: var(--hud-critical); }
+@keyframes chan-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.82); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.chan__svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.chan__track { fill: rgba(10, 9, 14, 0.42); stroke: rgba(244, 234, 214, 0.16); stroke-width: 5; }
+.chan__arc { fill: none; stroke: var(--chan-c); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 188.5; stroke-dashoffset: 188.5; filter: drop-shadow(0 0 4px var(--chan-c)); }
+.chan__time { position: relative; display: block; font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-s); color: var(--hud-text); text-shadow: 0 1px 3px #000; }
+.chan__label {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  display: grid; gap: 0; justify-items: center; white-space: nowrap;
+  padding: 3px var(--sp-2); border-radius: var(--r-s); background: var(--hud-ink-deep); border: 1px solid rgba(65, 212, 209, 0.4);
+}
+.chan[data-tone="danger"] .chan__label { border-color: rgba(234, 102, 93, 0.5); }
+.chan__who { display: block; font-size: var(--fs-xs); font-weight: 800; color: var(--chan-c); }
+.chan__verb { display: block; font-size: var(--fs-xs); color: var(--hud-text); }
+.chan[data-state="interrupted"] { --chan-c: var(--hud-critical); }
+.chan[data-state="interrupted"] .chan__label { border-color: var(--hud-critical); background: var(--hud-refuse-bg); }
+.chan[data-state="done"] { opacity: 0; transition: opacity var(--dur-exit) var(--ease-in); }
+
+/* Component: PingMarker — world marker; kind = colour + glyph */
+.ping {
+  position: absolute; display: grid; justify-items: center; gap: 4px; transform: translate(-50%, -100%);
+  animation: ping-in 260ms var(--rt-ease-out);
+  --ping-c: var(--hud-loot);
+}
+@keyframes ping-in { from { opacity: 0; transform: translate(-50%, -130%); } to { opacity: 1; transform: translate(-50%, -100%); } }
+.ping[data-kind="enemy"]  { --ping-c: var(--hud-enemy); }
+.ping[data-kind="danger"] { --ping-c: var(--rt-amber); }
+.ping[data-kind="go"]     { --ping-c: var(--hud-channel); }
+.ping[data-kind="help"]   { --ping-c: var(--hud-channel); }
+.ping__pin {
+  display: grid; place-items: center; width: calc(var(--actor) * 1.05); height: calc(var(--actor) * 1.05);
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: var(--hud-ink-deep); border: 2px solid var(--ping-c); color: var(--ping-c);
+  --od-icon-size: calc(var(--actor) * 0.55);
+}
+.ping__pin .od-icon { transform: rotate(45deg); }
+.ping__label {
+  display: block; white-space: nowrap; padding: 2px var(--sp-2); border-radius: var(--r-s);
+  background: var(--hud-ink-deep); color: var(--hud-text); font-size: var(--fs-xs); font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--ping-c) 55%, transparent);
+}
+.ping__stem { display: block; width: 2px; height: calc(var(--actor) * 0.6); background: var(--ping-c); }
+.ping::after { /* ground ripple */
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: calc(var(--actor) * 1.2); height: calc(var(--actor) * 0.45);
+  transform: translateX(-50%); border-radius: 50%; border: 2px solid var(--ping-c); opacity: 0.6;
+}
+
+/* Component: InteractPrompt — contextual world prompt (F) */
+.prompt {
+  position: absolute; display: flex; align-items: center; gap: var(--sp-2);
+  transform: translate(-50%, calc(-100% - var(--actor)));
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-1); border-radius: var(--r-s);
+  background: var(--hud-ink-deep); border: 1px solid var(--hud-hairline-hi);
+  color: var(--hud-text); text-decoration: none; font-size: var(--fs-s); font-weight: 700; white-space: nowrap; cursor: pointer;
+  transition: background var(--rt-dur-fast) var(--rt-ease-out);
+}
+.prompt:hover { background: #1f1a12; }
+.prompt:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 2px; }
+.keycap {
+  display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 3px;
+  background: var(--rt-brass); color: #1a140a; font-family: var(--rt-font-num); font-size: var(--fs-micro); font-weight: 700;
+}
+.stage[data-vp="touch"] .prompt .keycap { display: none; }
+.stage[data-vp="touch"] .prompt { padding: var(--sp-1) var(--sp-2); }
+
+/* Component: FloatDamage */
+.dmg {
+  position: absolute; display: block; transform: translate(-50%, -50%);
+  font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-l); color: var(--hud-hp-hi);
+  text-shadow: 0 2px 4px #000; animation: dmg 900ms var(--rt-ease-out) forwards;
+}
+@keyframes dmg { from { opacity: 1; transform: translate(-50%, -50%); } to { opacity: 0; transform: translate(-50%, -260%); } }
+
+/* Component: EdgeArrow — off-screen attacker or ping, pinned to the screen edge */
+.edge {
+  position: absolute; display: grid; justify-items: center; gap: 2px; transform: translate(-50%, -50%);
+  --edge-c: var(--hud-enemy);
+}
+.edge[data-tone="ally"] { --edge-c: var(--hud-channel); }
+.edge__chev {
+  display: grid; place-items: center; width: calc(var(--actor) * 1.3); height: calc(var(--actor) * 1.3);
+  transform: rotate(var(--ang, 0deg)); color: var(--edge-c);
+  --od-icon-size: 100%; filter: drop-shadow(0 0 6px var(--edge-c));
+}
+.edge__chev .od-icon { fill: currentColor; stroke: none; }
+.edge.is-hit .edge__chev { animation: edge-hit 380ms var(--rt-ease-out); }
+@keyframes edge-hit { 0% { opacity: 1; } 30% { opacity: 0.35; } 100% { opacity: 1; } }
+.edge__label {
+  display: grid; justify-items: center; padding: 2px var(--sp-2); border-radius: var(--r-s);
+  background: var(--hud-ink-deep); border: 1px solid color-mix(in srgb, var(--edge-c) 55%, transparent); white-space: nowrap;
+}
+.edge__name { display: block; font-size: var(--fs-xs); font-weight: 800; color: var(--edge-c); }
+.edge__dist { display: block; font-family: var(--rt-font-num); font-size: var(--fs-micro); color: var(--hud-text); }
+
+/* Component: HeartbeatVignette + HitFlash */
+.vignette, .hitflash { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-vignette); opacity: 0; }
+.vignette { background: radial-gradient(ellipse at center, transparent 52%, rgba(234, 102, 93, 0.42) 100%); transition: opacity 300ms var(--rt-ease-out); }
+.is-critical .vignette { opacity: 1; animation: beat var(--dur-beat) infinite; }
+@keyframes beat { 0%, 100% { opacity: 0.5; } 12% { opacity: 1; } 24% { opacity: 0.62; } 36% { opacity: 0.92; } }
+.hitflash { background: radial-gradient(ellipse at center, transparent 60%, rgba(234, 102, 93, 0.5) 100%); }
+.is-hit .hitflash { animation: hitflash 360ms var(--rt-ease-out); }
+@keyframes hitflash { from { opacity: 1; } to { opacity: 0; } }
+
+/* ==========================================================================
+   HUD regions (screen-anchored chrome; the centre stays clear)
+   ========================================================================== */
+.hud { position: absolute; inset: 0; z-index: var(--z-hud); pointer-events: none; }
+.hud a, .hud button, .hud .panel { pointer-events: auto; }
+.hud-tl { position: absolute; top: var(--gut); left: var(--gut); display: grid; gap: var(--sp-3); width: var(--mate-w); }
+.hud-tr { position: absolute; top: var(--gut); right: var(--gut); display: grid; gap: var(--sp-2); justify-items: end; }
+.hud-bl { position: absolute; bottom: var(--gut); left: var(--gut); }
+.hud-bc { position: absolute; bottom: var(--gut); left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: var(--sp-4); }
+.hud-br { position: absolute; bottom: var(--gut); right: var(--gut); display: grid; gap: var(--sp-2); justify-items: end; }
+
+.panel { background: var(--hud-ink); border: 1px solid var(--hud-hairline); border-radius: var(--r-m); box-shadow: 0 10px 30px rgba(4, 5, 12, 0.55), inset 0 1px 0 rgba(255, 244, 214, 0.06); }
+
+/* Component: PlayerFrame */
+.pframe {
+  display: grid; grid-template-columns: var(--portrait) minmax(0, 1fr); gap: var(--sp-3); align-items: center;
+  width: var(--frame-w); padding: var(--sp-3);
+}
+.pframe__pt { display: block; width: var(--portrait); height: var(--portrait); border-radius: var(--r-s); border: 1px solid var(--rt-brass); }
+.pframe__body { display: grid; gap: 6px; min-width: 0; }
+.pframe__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.pframe__name { display: block; font-family: var(--rt-font-display); font-weight: 700; font-size: var(--fs-l); color: var(--rt-brass-bright); letter-spacing: 0.02em; line-height: 1; }
+.pframe__hpnum { display: block; font-family: var(--rt-font-num); font-size: var(--fs-s); font-weight: 700; color: var(--hud-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pframe__foot { display: flex; align-items: center; gap: var(--sp-2); min-height: 22px; }
+.pframe__crit { display: flex; align-items: center; gap: 4px; color: var(--hud-critical); font-size: var(--fs-xs); font-weight: 800; --od-icon-size: 16px; }
+.is-critical .pframe__crit .od-icon { animation: beat var(--dur-beat) infinite; }
+
+/* Component: VitalBar (HP with ghost heal segment, stamina) */
+.bar { position: relative; display: block; height: var(--bar-h); border-radius: var(--r-xs); background: var(--hud-hp-track); overflow: hidden; }
+.bar__ghost, .bar__fill { position: absolute; inset: 0; display: block; transform-origin: left center; }
+.bar__fill { background: linear-gradient(180deg, var(--hud-hp-hi), var(--hud-hp)); transition: transform 120ms linear; }
+.bar__ghost { background: repeating-linear-gradient(135deg, var(--hud-hp-ghost) 0 6px, var(--hud-hp-ghost-2) 6px 12px); }
+.bar--hp::after { /* 10 % notches */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(10, 9, 14, 0.55) calc(10% - 1px) 10%);
+}
+.is-critical .bar--hp .bar__fill { animation: beat var(--dur-beat) infinite; }
+.bar--stam { height: calc(var(--bar-h) * 0.45); }
+.bar--stam .bar__fill { background: var(--hud-stamina); transition: transform 200ms var(--rt-ease-out); }
+
+/* Component: RegenChip — heal-over-time countdown */
+.regen {
+  display: flex; align-items: center; gap: 6px; padding: 1px var(--sp-2) 1px 4px; border-radius: var(--r-s);
+  background: rgba(65, 212, 209, 0.12); border: 1px solid rgba(65, 212, 209, 0.45); color: var(--hud-channel);
+  font-size: var(--fs-xs); font-weight: 800; --od-icon-size: 16px;
+}
+.regen__amt, .regen__t { display: block; font-family: var(--rt-font-num); white-space: nowrap; }
+.regen__t { color: var(--hud-text); font-weight: 500; }
+
+/* Component: SquadFrames */
+.squad { display: grid; gap: var(--sp-2); }
+.mate { display: grid; grid-template-columns: var(--mate-pt) minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; padding: var(--sp-2); }
+.mate__pt { display: block; width: var(--mate-pt); height: var(--mate-pt); border-radius: var(--r-s); border: 1px solid var(--hud-ally); }
+.mate__body { display: grid; gap: 4px; min-width: 0; }
+.mate__name { display: block; font-weight: 800; font-size: var(--fs-s); color: var(--hud-ally); line-height: 1.1; }
+.mate__class { display: block; font-size: var(--fs-micro); color: var(--hud-text-dim); line-height: 1.1; }
+.mate .bar { --bar-h: 6px; }
+.mate .bar__fill { background: var(--hud-ally); }
+.mate__state { display: block; font-size: var(--fs-micro); font-weight: 800; color: var(--hud-text-dim); white-space: nowrap; }
+.mate[data-state="coming"] .mate__state, .mate[data-state="reviving"] .mate__state { color: var(--hud-channel); }
+.mate[data-state="pinged"] { border-color: var(--hud-ally); }
+
+/* Component: BriefCard — First Raid Brief, collapsible corner card (never top-centre) */
+.brief { padding: var(--sp-2) var(--sp-3); }
+.brief__toggle {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  min-height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+  font-family: var(--rt-font-display); font-weight: 700; font-size: var(--fs-m); color: var(--rt-brass-bright);
+}
+.brief__toggle .od-icon { transition: transform var(--rt-dur-med) var(--rt-ease-out); }
+.brief[data-state="closed"] .brief__toggle .od-icon { transform: rotate(-90deg); }
+.brief__toggle:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 2px; }
+.brief__list { list-style: none; margin: var(--sp-2) 0 var(--sp-1); padding: 0; display: grid; gap: var(--sp-2); }
+.brief[data-state="closed"] .brief__list { display: none; }
+.brief__row { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--sp-2); align-items: start; font-size: var(--fs-xs); line-height: 1.4; color: var(--hud-text-dim); }
+.brief__keys { display: block; font-family: var(--rt-font-num); font-size: var(--fs-micro); color: var(--rt-brass); font-weight: 700; padding-top: 1px; }
+.brief__row b { display: block; color: var(--hud-text); font-weight: 700; }
+.brief.is-landing { animation: brief-land 320ms var(--rt-ease-out); }
+@keyframes brief-land { from { opacity: 0; transform: translate(40px, 60px) scale(0.92); } to { opacity: 1; transform: none; } }
+
+/* Component: RaidClock (time + haul) */
+.raidbar { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-2) var(--sp-4); }
+.stat { display: grid; gap: 0; justify-items: end; }
+.stat__label { display: block; font-size: var(--fs-micro); color: var(--hud-text-dim); letter-spacing: 0.06em; }
+.stat__num { display: flex; align-items: center; gap: 6px; font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-l); white-space: nowrap; font-variant-numeric: tabular-nums; --od-icon-size: 0.9em; }
+.stat__num .od-icon { color: var(--rt-brass); }
+.stat--haul .stat__num { color: var(--rt-brass-bright); }
+
+/* Component: ExtractStrip — portal charge state under the clock */
+.xstrip { width: 100%; display: grid; gap: 6px; padding: var(--sp-2) var(--sp-3); border-color: rgba(65, 212, 209, 0.5); }
+.xstrip__top { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); font-size: var(--fs-s); font-weight: 800; color: var(--hud-channel); --od-icon-size: 18px; }
+.xstrip__title { display: flex; align-items: center; gap: 6px; }
+.xstrip__t { display: block; font-family: var(--rt-font-num); color: var(--hud-text); white-space: nowrap; }
+.xstrip__sub { display: block; font-size: var(--fs-xs); color: var(--hud-text-dim); }
+.xstrip .bar { --bar-h: 6px; }
+.xstrip .bar__fill { background: var(--hud-channel); }
+
+/* Component: Minimap — layout + squad + pings only. No extraction markers. */
+.minimap { width: var(--map); padding: var(--sp-2); display: grid; gap: 4px; }
+.minimap__head { display: flex; justify-content: space-between; font-size: var(--fs-micro); color: var(--hud-text-dim); letter-spacing: 0.06em; }
+.minimap__svg { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; }
+
+/* Component: KillFeed */
+.feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; width: var(--map); justify-items: end; }
+.feed__row {
+  display: flex; align-items: center; gap: 6px; padding: 3px var(--sp-2); border-radius: var(--r-s);
+  background: var(--hud-ink); font-size: var(--fs-xs); white-space: nowrap; --od-icon-size: 14px;
+  animation: feed-in 240ms var(--rt-ease-out);
+}
+@keyframes feed-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+.feed__who { display: block; font-weight: 800; }
+.feed__who--ally { color: var(--hud-ally); }
+.feed__who--rival { color: var(--hud-enemy); }
+.feed__who--pve { color: var(--hud-text-dim); }
+.feed__row .od-icon { color: var(--hud-text-dim); }
+.feed__sys { display: block; color: var(--hud-channel); font-weight: 700; }
+
+/* Component: KitBar — LMB · RMB · Shift · Q · E · R */
+.kit { display: flex; gap: var(--sp-2); padding: var(--sp-2); }
+.ab {
+  position: relative; display: block; width: var(--kit); height: var(--kit); padding: 0; cursor: pointer;
+  border: 1px solid var(--hud-hairline); border-radius: var(--r-s); background: #0e0d13;
+  transition: transform var(--rt-dur-fast) var(--rt-ease-out), border-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.ab--gap { margin-left: var(--sp-3); }
+.ab--ult { border-color: var(--hud-hairline-hi); }
+@media (hover: hover) { .ab:hover { border-color: var(--rt-brass-bright); transform: translateY(-2px); } }
+.ab:active { transform: scale(0.97); }
+.ab:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 2px; }
+.ab__art { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: inherit; }
+.ab__art img { display: block; width: 100%; height: 100%; }
+.ab__veil { position: absolute; inset: 0; display: block; border-radius: inherit; background: conic-gradient(var(--hud-cd-veil) calc(var(--cd, 0) * 1turn), transparent 0); }
+.ab__cd { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-l); color: var(--hud-text); text-shadow: 0 1px 3px #000; }
+.ab__key {
+  position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); display: block;
+  padding: 0 5px; border-radius: 3px; background: var(--hud-ink-solid); border: 1px solid var(--hud-hairline);
+  font-family: var(--rt-font-num); font-size: var(--fs-micro); font-weight: 700; color: var(--rt-brass-bright); white-space: nowrap; line-height: 16px;
+}
+.ab__chain { position: absolute; top: 4px; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; }
+.ab__chain i { display: block; width: 6px; height: 6px; border-radius: 1px; transform: rotate(45deg); background: rgba(244, 234, 214, 0.25); }
+.ab__chain i.is-on { background: var(--rt-amber); }
+.ab.is-ready::after { content: ""; position: absolute; inset: -3px; border-radius: 6px; border: 2px solid var(--rt-brass-bright); animation: ready 420ms var(--rt-ease-out) forwards; }
+@keyframes ready { from { opacity: 1; } to { opacity: 0; } }
+.ab.is-cast .ab__art { animation: cast 220ms var(--rt-ease-out); }
+@keyframes cast { 50% { opacity: 0.55; } }
+.ab__tip {
+  position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); display: grid; gap: 0; justify-items: center;
+  padding: 4px var(--sp-2); border-radius: var(--r-s); background: var(--hud-ink-deep); border: 1px solid var(--hud-hairline);
+  white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--rt-dur-fast) var(--rt-ease-out);
+}
+.ab__tipname { display: block; font-weight: 800; font-size: var(--fs-xs); color: var(--hud-text); }
+.ab__tipmeta { display: block; font-family: var(--rt-font-num); font-size: var(--fs-micro); color: var(--hud-text-dim); }
+@media (hover: hover) { .ab:hover .ab__tip { opacity: 1; } }
+.ab:focus-visible .ab__tip { opacity: 1; }
+.ab.is-refused .ab__tip { opacity: 0; }
+.is-downed .kit, .is-downed .belt { opacity: 0.32; }
+
+/* Component: TacticalBelt — 4 quick-use slots */
+.belt { display: flex; gap: var(--sp-2); padding: var(--sp-2); }
+.slot {
+  position: relative; display: block; width: var(--slot); height: var(--slot); padding: 0; cursor: pointer;
+  border: 1px solid var(--hud-hairline); border-radius: var(--r-s); background: #0e0d13;
+  transition: transform var(--rt-dur-fast) var(--rt-ease-out), border-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+@media (hover: hover) { .slot:hover { border-color: var(--rt-brass-bright); transform: translateY(-2px); } }
+.slot:active { transform: scale(0.97); }
+.slot:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 2px; }
+.slot--empty { border-style: dashed; border-color: rgba(217, 174, 95, 0.22); background: rgba(14, 13, 19, 0.6); cursor: default; }
+.slot__art { position: absolute; inset: 4px; display: block; }
+.slot__art img { display: block; width: 100%; height: 100%; }
+.slot__fill { position: absolute; inset: 0; display: block; border-radius: inherit; background: conic-gradient(rgba(65, 212, 209, 0.5) calc(var(--fill, 0) * 1turn), transparent 0); }
+.slot__key { position: absolute; top: 3px; left: 4px; display: block; font-family: var(--rt-font-num); font-size: var(--fs-micro); font-weight: 700; color: var(--hud-text-dim); line-height: 1; }
+.slot__count { position: absolute; right: 4px; bottom: 3px; display: block; font-family: var(--rt-font-num); font-size: var(--fs-xs); font-weight: 700; color: var(--hud-text); text-shadow: 0 1px 2px #000; line-height: 1; }
+.belt__label { display: none; }
+
+/* Component: RefusalFeedback — red flash + shake + specific reason beside the slot */
+.is-refused { animation: shake 320ms var(--rt-ease-out); }
+.is-refused::before {
+  content: ""; position: absolute; inset: -2px; border-radius: 6px; pointer-events: none;
+  border: 2px solid var(--hud-critical); background: var(--hud-refuse-glow);
+  animation: refuse-flash var(--dur-flash) var(--rt-ease-out) forwards;
+}
+@keyframes refuse-flash { 0% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.refusal {
+  position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); z-index: 2;
+  display: block; padding: 4px var(--sp-3); border-radius: var(--r-s);
+  background: var(--hud-refuse-bg); border: 1px solid var(--hud-critical); color: var(--hud-text);
+  font-family: var(--rt-font-ui); font-size: var(--fs-s); font-weight: 700; white-space: nowrap; pointer-events: none;
+  animation: refusal-in 180ms var(--rt-ease-out);
+}
+.refusal::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--hud-critical); }
+.refusal.is-out { opacity: 0; transition: opacity var(--dur-exit) var(--ease-in); }
+@keyframes refusal-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Component: HintStrip (desktop bottom-right) */
+.hints { display: flex; gap: var(--sp-2); }
+.hint {
+  display: flex; align-items: center; gap: 6px; padding: 4px var(--sp-2) 4px 4px; border-radius: var(--r-s);
+  background: var(--hud-ink); border: 1px solid var(--hud-hairline); color: var(--hud-text);
+  font-size: var(--fs-xs); font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.hint:hover { border-color: var(--rt-brass-bright); }
+.hint:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 2px; }
+
+/* Component: DownedPanel — bleed-out, call for help, give up */
+.downed {
+  position: absolute; left: 50%; bottom: calc(var(--gut) + var(--kit) + var(--sp-6)); transform: translateX(-50%);
+  z-index: var(--z-downed); display: grid; justify-items: center; gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-5); border-color: rgba(234, 102, 93, 0.55); pointer-events: auto;
+}
+.downed__title { display: block; font-family: var(--rt-font-display); font-weight: 700; font-size: var(--fs-xl); color: var(--hud-critical); line-height: 1; }
+.downed__bleed { display: grid; justify-items: center; }
+.downed__num { display: block; font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-xl); white-space: nowrap; }
+.downed__cap { display: block; font-size: var(--fs-xs); color: var(--hud-text-dim); }
+.downed__actions { display: flex; gap: var(--sp-2); }
+.hbtn {
+  position: relative; display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-4) 0 var(--sp-2);
+  border-radius: var(--r-s); border: 1px solid var(--hud-hairline); background: var(--hud-ink-solid); color: var(--hud-text);
+  font-weight: 800; font-size: var(--fs-s); cursor: pointer; overflow: hidden; white-space: nowrap; --od-icon-size: 18px;
+  transition: border-color var(--rt-dur-fast) var(--rt-ease-out), background var(--rt-dur-fast) var(--rt-ease-out);
+}
+.hbtn:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 2px; }
+.hbtn:active { transform: translateY(1px); }
+.hbtn--help { border-color: var(--hud-channel); color: var(--hud-channel); }
+.hbtn--help:hover { background: #0f2423; }
+.hbtn--help[aria-pressed="true"] { background: rgba(65, 212, 209, 0.16); }
+.hbtn--quit:hover { border-color: var(--hud-critical); }
+.hbtn__hold { position: absolute; inset: 0; display: block; transform-origin: left; transform: scaleX(var(--hold, 0)); background: rgba(234, 102, 93, 0.3); }
+.hbtn > :not(.hbtn__hold) { position: relative; }
+.hbtn .keycap { background: var(--hud-hairline); color: var(--hud-text); }
+.stage[data-vp="touch"] .hbtn .keycap { display: none; }
+
+/* Component: PingWheel */
+.pingwheel {
+  position: absolute; z-index: var(--z-wheel); width: var(--wheel); height: var(--wheel); transform: translate(-50%, -50%);
+  border-radius: 50%; background: radial-gradient(circle, rgba(10, 9, 14, 0.4) 0 22%, rgba(10, 9, 14, 0.86) 23% 100%);
+  border: 1px solid var(--hud-hairline); pointer-events: auto;
+  animation: wheel-in 200ms var(--rt-ease-out);
+}
+@keyframes wheel-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.pw {
+  position: absolute; display: grid; justify-items: center; gap: 2px; min-width: 64px; min-height: 52px; padding: 4px;
+  border: 1px solid transparent; border-radius: var(--r-s); background: none; cursor: pointer; color: var(--hud-text);
+  font-weight: 800; font-size: var(--fs-xs); --od-icon-size: 22px;
+}
+.pw .od-icon { color: var(--pw-c); }
+.pw__name { display: block; }
+.pw--n { top: 6px; left: 50%; transform: translateX(-50%); --pw-c: var(--hud-enemy); }
+.pw--e { right: 6px; top: 50%; transform: translateY(-50%); --pw-c: var(--hud-loot); }
+.pw--s { bottom: 6px; left: 50%; transform: translateX(-50%); --pw-c: var(--hud-channel); }
+.pw--w { left: 6px; top: 50%; transform: translateY(-50%); --pw-c: var(--rt-amber); }
+.pw:hover, .pw.is-hot, .pw:focus-visible { border-color: var(--pw-c); background: rgba(255, 255, 255, 0.04); outline: none; }
+.pw__hub { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; }
+
+/* ==========================================================================
+   Full-stage moments: deploy veil, extracted, death recap
+   ========================================================================== */
+/* Component: DeployVeil */
+.veil { position: absolute; inset: 0; z-index: var(--z-veil); display: grid; place-items: center; background: var(--rt-obsidian-0); transition: opacity 320ms var(--ease-in); }
+.veil.is-out { opacity: 0; }
+.veil__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.28; filter: saturate(0.7); }
+.veil::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(10, 9, 14, 0.2), rgba(10, 9, 14, 0.92) 75%); }
+.veil__inner { position: relative; display: grid; gap: var(--sp-4); justify-items: center; width: min(1080px, 100% - 2 * var(--gut)); max-height: calc(100% - 2 * var(--gut)); text-align: center; }
+.kicker { display: block; margin: 0; font-size: var(--fs-s); color: var(--hud-text-dim); letter-spacing: 0.08em; }
+.veil__title { margin: 0; font-family: var(--rt-font-display); font-weight: 700; font-size: var(--fs-3xl); color: var(--rt-brass-bright); line-height: 1; letter-spacing: 0.01em; text-wrap: balance; }
+.veil__count { display: grid; justify-items: center; }
+.veil__num { display: block; font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-2xl); color: var(--hud-text); line-height: 1; }
+.veil__cap { display: block; font-size: var(--fs-xs); color: var(--hud-text-dim); }
+.veil__brief { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-3); width: 100%; text-align: left; }
+.veil__tile { display: grid; gap: 4px; align-content: start; padding: var(--sp-3); }
+.veil__tile .brief__keys { font-size: var(--fs-xs); }
+.veil__tile b { display: block; font-size: var(--fs-s); color: var(--hud-text); }
+.veil__tile span:last-child { display: block; font-size: var(--fs-xs); color: var(--hud-text-dim); line-height: 1.45; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-5);
+  border-radius: var(--r-s); border: 1px solid var(--hud-hairline-hi); background: var(--hud-ink-solid); color: var(--hud-text);
+  font-weight: 800; font-size: var(--fs-s); text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background var(--rt-dur-fast) var(--rt-ease-out), transform var(--rt-dur-fast) var(--rt-ease-out);
+}
+.btn:hover { background: #221c12; }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 3px; }
+.btn--primary { background: var(--rt-brass); border-color: var(--rt-brass-bright); color: #1a140a; }
+.btn--primary:hover { background: var(--rt-brass-bright); }
+
+/* Component: OutcomeModal (Extracted / Fallen) */
+.modal { position: absolute; inset: 0; z-index: var(--z-veil); display: grid; place-items: center; background: rgba(8, 7, 12, 0.82); animation: modal-in 320ms var(--rt-ease-out); }
+@keyframes modal-in { from { opacity: 0; } to { opacity: 1; } }
+.modal__card {
+  width: min(880px, 100% - 2 * var(--gut)); max-height: calc(100% - 2 * var(--gut));
+  display: grid; gap: var(--sp-4); padding: 0 0 var(--sp-5); background: var(--hud-ink-solid);
+  border: 1px solid var(--hud-hairline); border-radius: var(--r-m); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.modal__card > :not(.modal__banner) { margin-inline: var(--sp-5); }
+.modal__banner { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 440; border-radius: var(--r-m) var(--r-m) 0 0; }
+.modal__head { display: grid; gap: var(--sp-1); }
+.modal__card--plain { padding-top: var(--sp-5); }
+.modal__title { margin: 0; font-family: var(--rt-font-display); font-weight: 700; font-size: var(--fs-2xl); line-height: 1; color: var(--hud-channel); }
+.modal__title--fallen { color: var(--hud-critical); }
+.modal__foot { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.outstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.outstat { display: grid; gap: 2px; padding: var(--sp-3); border-radius: var(--r-s); background: rgba(244, 234, 214, 0.04); }
+.outstat__num { display: block; font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-l); white-space: nowrap; }
+.outstat__cap { display: block; font-size: var(--fs-xs); color: var(--hud-text-dim); }
+.sec-h { margin: 0; font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--hud-text-dim); font-weight: 700; }
+.recap__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); }
+.recap__col { display: grid; gap: var(--sp-3); align-content: start; }
+.killer { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--sp-3); align-items: center; padding: var(--sp-2); border-radius: var(--r-s); background: rgba(234, 102, 93, 0.08); border: 1px solid rgba(234, 102, 93, 0.35); }
+.killer img { display: block; width: 56px; height: 56px; border-radius: var(--r-s); border: 1px solid var(--hud-enemy); }
+.killer__info { display: grid; gap: 2px; min-width: 0; }
+.killer__name { display: block; font-weight: 800; font-size: var(--fs-l); color: var(--hud-enemy); }
+.killer__meta, .killer__blow { display: block; font-size: var(--fs-xs); color: var(--hud-text-dim); }
+.killer__blow b { color: var(--hud-text); }
+.dsrc { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.dsrc__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); align-items: center; }
+.dsrc__name { display: block; font-size: var(--fs-s); }
+.dsrc__num { display: block; font-family: var(--rt-font-num); font-weight: 700; font-size: var(--fs-s); white-space: nowrap; }
+.dsrc__bar { grid-column: 1 / -1; display: block; height: 6px; border-radius: 2px; background: var(--hud-hp-track); overflow: hidden; }
+.dsrc__bar i { display: block; height: 100%; transform-origin: left; transform: scaleX(var(--v)); background: var(--hud-hp); }
+.dsrc__row--pve .dsrc__bar i { background: var(--hud-text-dim); }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; padding: 4px var(--sp-2) 4px 4px; border-radius: var(--r-s); background: rgba(244, 234, 214, 0.03); border: 1px solid transparent; }
+.item img { display: block; width: 40px; height: 40px; border-radius: 3px; background: #0e0d13; border: 1px solid var(--tier-c, var(--rt-t1)); }
+.item__body { display: grid; gap: 0; min-width: 0; }
+.item__name { display: block; font-weight: 700; font-size: var(--fs-s); }
+.item__meta { display: block; font-size: var(--fs-xs); color: var(--hud-text-dim); }
+.item--lost .item__name { color: var(--hud-text-dim); text-decoration: line-through; text-decoration-color: rgba(234, 102, 93, 0.7); }
+.item--kept { border-color: rgba(65, 212, 209, 0.35); }
+.item[data-tier="1"] { --tier-c: var(--rt-t1); } .item[data-tier="2"] { --tier-c: var(--rt-t2); } .item[data-tier="3"] { --tier-c: var(--rt-t3); }
+.item[data-tier="4"] { --tier-c: var(--rt-t4); } .item[data-tier="5"] { --tier-c: var(--rt-t5); }
+/* Component: TierTag — colour + pip count (colour-blind safe) */
+.tier { display: flex; align-items: center; gap: 2px; padding: 2px 5px; border-radius: 2px; border: 1px solid var(--tier-c); font-family: var(--rt-font-num); font-size: var(--fs-micro); font-weight: 700; color: var(--tier-c); white-space: nowrap; }
+.tier i { display: block; width: 4px; height: 4px; transform: rotate(45deg); background: var(--tier-c); }
+.tag { display: block; padding: 1px 6px; border-radius: 2px; font-size: var(--fs-micro); font-weight: 800; white-space: nowrap; color: var(--hud-channel); border: 1px solid rgba(65, 212, 209, 0.5); }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ==========================================================================
+   Viewport overrides
+   ========================================================================== */
+.tr-buttons, .stick, .touch-act { display: none; }
+
+/* 1280×720 */
+.stage[data-vp="small"] .feed__row:nth-child(n+4) { display: none; }
+.stage[data-vp="small"] .veil__brief { gap: var(--sp-2); }
+
+/* 844×390 touch landscape */
+.stage[data-vp="touch"] .hud-tl { gap: var(--sp-1); }
+.stage[data-vp="touch"] .pframe { padding: var(--sp-2); gap: var(--sp-2); }
+.stage[data-vp="touch"] .pframe__name { font-size: var(--fs-m); }
+.stage[data-vp="touch"] .pframe__foot { min-height: 0; }
+.stage[data-vp="touch"] .pframe__foot:empty { display: none; }
+.stage[data-vp="touch"] .mate { padding: 4px var(--sp-2); grid-template-columns: var(--mate-pt) minmax(0, 1fr) auto; }
+.stage[data-vp="touch"] .mate__class { display: none; }
+.stage[data-vp="touch"] .brief { padding: 0 var(--sp-2); }
+.stage[data-vp="touch"] .brief__toggle { min-height: 32px; font-size: var(--fs-s); }
+.stage[data-vp="touch"] .brief__row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.stage[data-vp="touch"] .brief__keys { display: none; }
+.stage[data-vp="touch"] .raidbar { gap: var(--sp-3); padding: 4px var(--sp-2); }
+.stage[data-vp="touch"] .stat__label { display: none; }
+.stage[data-vp="touch"] .hud-tr { grid-template-columns: auto auto; align-items: start; }
+.stage[data-vp="touch"] .raidbar { grid-column: 1 / -1; justify-self: end; }
+.stage[data-vp="touch"] .xstrip { grid-column: 1 / -1; width: 260px; }
+.stage[data-vp="touch"] .tr-buttons { display: grid; gap: var(--sp-2); }
+.stage[data-vp="touch"] .feed { display: none; }
+.stage[data-vp="touch"] .xstrip__sub { display: none; }
+.stage[data-vp="touch"] .brief__list { max-height: 132px; overflow-y: auto; }
+.stage[data-vp="touch"] .hud-br { display: none; }
+.stage[data-vp="touch"] .hud-bl { top: var(--gut); bottom: auto; }
+.stage[data-vp="touch"] .hud-tl { top: calc(var(--gut) + 74px); }
+.stage[data-vp="touch"] .hud-bc { inset: 0; left: 0; transform: none; display: block; }
+.stage[data-vp="touch"] .belt { position: absolute; left: 50%; bottom: var(--gut); transform: translateX(-50%); padding: 4px; gap: var(--sp-2); }
+.stage[data-vp="touch"] .slot__key { display: none; }
+.stage[data-vp="touch"] .kit { position: absolute; right: var(--gut); bottom: var(--gut); width: 220px; height: 220px; padding: 0; background: none; border: 0; box-shadow: none; }
+.stage[data-vp="touch"] .ab { position: absolute; left: calc(182px + var(--ax, 0px) - 24px); top: calc(182px + var(--ay, 0px) - 24px); border-radius: 50%; margin: 0; background: rgba(14, 13, 19, 0.8); }
+.stage[data-vp="touch"] .ab[data-ability="lmb"] { width: 76px; height: 76px; left: 144px; top: 144px; }
+.stage[data-vp="touch"] .ab__key, .stage[data-vp="touch"] .ab__tip { display: none; }
+.stage[data-vp="touch"] .ab__cd { font-size: var(--fs-m); }
+.stage[data-vp="touch"] .refusal { left: auto; right: 0; transform: none; font-size: var(--fs-s); }
+.stage[data-vp="touch"] .refusal::after { left: auto; right: 16px; transform: none; }
+.stage[data-vp="touch"] .belt .refusal { left: 50%; right: auto; transform: translateX(-50%); }
+.stage[data-vp="touch"] .belt .refusal::after { left: 50%; right: auto; transform: translateX(-50%); }
+.stage[data-vp="touch"] .downed { bottom: calc(var(--gut) + var(--slot) + var(--sp-5)); padding: var(--sp-2) var(--sp-3); gap: 4px; }
+.stage[data-vp="touch"] .downed__title { font-size: var(--fs-l); }
+.stage[data-vp="touch"] .downed__num { font-size: var(--fs-l); }
+
+/* Component: TouchControls — virtual stick, thumb-arc abilities, context action */
+.stage[data-vp="touch"] .stick {
+  display: block; position: absolute; left: var(--gut); bottom: var(--gut); width: 116px; height: 116px; border-radius: 50%;
+  background: rgba(10, 9, 14, 0.45); border: 1px solid var(--hud-hairline); pointer-events: auto; touch-action: none;
+}
+.stick__knob {
+  position: absolute; left: 50%; top: 50%; display: block; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%;
+  background: rgba(217, 174, 95, 0.28); border: 2px solid var(--rt-brass); transition: transform 160ms var(--rt-ease-out);
+}
+.stick.is-drag .stick__knob { transition: none; }
+.tbtn {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: var(--r-m);
+  background: var(--hud-ink); border: 1px solid var(--hud-hairline); color: var(--hud-text); cursor: pointer; text-decoration: none; --od-icon-size: 22px;
+}
+.tbtn:focus-visible { outline: 2px solid var(--rt-brass-bright); outline-offset: 2px; }
+.stage[data-vp="touch"] .touch-act {
+  display: grid; place-items: center; position: absolute; right: calc(var(--gut) + 228px); bottom: var(--gut);
+  min-width: 64px; height: 52px; padding: 0 var(--sp-3); border-radius: var(--r-m); pointer-events: auto;
+  background: var(--rt-brass); color: #1a140a; border: 1px solid var(--rt-brass-bright); font-weight: 800; font-size: var(--fs-s); cursor: pointer; white-space: nowrap;
+}
+.stage[data-vp="touch"] .touch-act[hidden] { display: none; }
+.stage[data-vp="touch"] .veil__brief { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.stage[data-vp="touch"] .veil__tile { padding: 4px var(--sp-2); }
+.stage[data-vp="touch"] .veil__tile .brief__keys { display: none; }
+.stage[data-vp="touch"] .veil__tile span:last-child { display: none; }
+.stage[data-vp="touch"] .veil__inner { gap: var(--sp-2); }
+.stage[data-vp="touch"] .modal__banner { display: none; }
+.stage[data-vp="touch"] .modal__card { padding-top: var(--sp-3); gap: var(--sp-2); }
+.stage[data-vp="touch"] .modal__card > :not(.modal__banner) { margin-inline: var(--sp-3); }
+.stage[data-vp="touch"] .outstats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.stage[data-vp="touch"] .outstat { padding: 4px var(--sp-2); }
+.stage[data-vp="touch"] .recap__grid { gap: var(--sp-3); }
+.stage[data-vp="touch"] .killer { grid-template-columns: 36px minmax(0, 1fr); }
+.stage[data-vp="touch"] .killer img { width: 36px; height: 36px; }
+.stage[data-vp="touch"] .item { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.stage[data-vp="touch"] .item img { width: 28px; height: 28px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .is-critical .vignette { opacity: 0.8; }
+}
+</style>
+</head>
+<body>
+
+<!-- Component: PresenterBar (prototype chrome, not part of the game UI) -->
+<header class="presenter" aria-label="Prototype controls">
+  <div class="presenter__top">
+    <span class="presenter__tag">Prototype</span>
+    <span class="presenter__name">Riftide · In-raid HUD</span>
+    <nav class="presenter__rail od-rail" id="rail" aria-label="Journey steps"></nav>
+    <div class="presenter__ctrl">
+      <button class="pbtn" type="button" id="prev" aria-label="Previous step">← Prev</button>
+      <button class="pbtn" type="button" id="replay">Replay</button>
+      <button class="pbtn" type="button" id="next" aria-label="Next step">Next →</button>
+      <div class="presenter__seg" role="group" aria-label="Viewport">
+        <button class="pbtn" type="button" data-vp="desktop" aria-pressed="true">1920×1080</button>
+        <button class="pbtn" type="button" data-vp="small" aria-pressed="false">1280×720</button>
+        <button class="pbtn" type="button" data-vp="touch" aria-pressed="false">844×390 touch</button>
+      </div>
+    </div>
+  </div>
+  <p class="presenter__caption" id="caption"></p>
+</header>
+
+<main class="viewport" id="viewport">
+  <div class="stage-wrap" id="stage-wrap">
+    <div class="stage" id="stage" data-vp="desktop">
+
+      <!-- Component: WorldMock -->
+      <div class="world" id="world" aria-hidden="true">
+        <span class="room room--west"></span>
+        <span class="room room--north"></span>
+        <span class="room room--south"></span>
+        <span class="corridor corridor--w"></span>
+        <span class="corridor corridor--n"></span>
+        <span class="room room--hall"></span>
+        <span class="torch torch--a"></span>
+        <span class="torch torch--b"></span>
+        <span class="xcircle" id="xcircle" hidden></span>
+        <span class="prop--portal" id="a-portal" hidden></span>
+        <span class="prop--chest" id="a-chest"></span>
+        <span class="actor actor--enemy" id="a-thrall"></span>
+        <span class="actor actor--ally" id="a-sera"><span class="actor__name">Sera</span></span>
+        <span class="actor actor--ally" id="a-odile"><span class="actor__name">Odile</span></span>
+        <span class="actor actor--self" id="a-player"></span>
+      </div>
+
+      <div class="markers" id="markers"></div>
+      <div class="edges" id="edges"></div>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="hitflash" aria-hidden="true"></div>
+
+      <!-- ================= HUD ================= -->
+      <div class="hud" id="hud">
+
+        <!-- Top-left: squad + brief -->
+        <div class="hud-tl">
+          <!-- Component: SquadFrames -->
+          <div class="squad" aria-label="Squad">
+            <div class="mate panel" data-mate="sera" data-state="ok">
+              <img class="mate__pt" src="../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Sera, Ranger">
+              <div class="mate__body">
+                <span class="mate__name">Sera</span>
+                <span class="mate__class">Ranger</span>
+                <span class="bar"><i class="bar__fill" data-mate-fill></i></span>
+              </div>
+              <span class="mate__state" data-mate-state></span>
+            </div>
+            <div class="mate panel" data-mate="odile" data-state="ok">
+              <img class="mate__pt" src="../assets/heroes/wizard_portrait.webp" width="192" height="192" alt="Odile, Mage">
+              <div class="mate__body">
+                <span class="mate__name">Odile</span>
+                <span class="mate__class">Mage</span>
+                <span class="bar"><i class="bar__fill" data-mate-fill></i></span>
+              </div>
+              <span class="mate__state" data-mate-state></span>
+            </div>
+          </div>
+          <!-- Component: BriefCard -->
+          <section class="brief panel" id="brief" data-state="open" aria-label="First raid brief">
+            <button class="brief__toggle" type="button" id="brief-toggle" aria-expanded="true" aria-controls="brief-list">
+              <span>First raid brief</span><span data-ico="chevDown"></span>
+            </button>
+            <ul class="brief__list" id="brief-list"></ul>
+          </section>
+        </div>
+
+        <!-- Top-right: clock, extraction state, minimap, kill feed -->
+        <div class="hud-tr">
+          <!-- Component: RaidClock -->
+          <div class="raidbar panel">
+            <div class="stat">
+              <span class="stat__label">Time left</span>
+              <span class="stat__num"><span data-ico="clock"></span><span id="clock">12:41</span></span>
+            </div>
+            <div class="stat stat--haul">
+              <span class="stat__label">Haul</span>
+              <span class="stat__num"><span data-ico="coin"></span><span id="haul">500g</span></span>
+            </div>
+          </div>
+          <!-- Component: ExtractStrip -->
+          <div class="xstrip panel" id="xstrip" hidden role="status">
+            <div class="xstrip__top">
+              <span class="xstrip__title"><span data-ico="sound"></span><span id="xstrip-title">Rift tear charging</span></span>
+              <span class="xstrip__t" id="xstrip-t">60 s</span>
+            </div>
+            <span class="bar"><i class="bar__fill" id="xstrip-fill" style="transform:scaleX(0)"></i></span>
+            <span class="xstrip__sub" id="xstrip-sub">Loud — rivals within 40 m can hear it</span>
+          </div>
+          <!-- Component: TouchUtilityButtons (touch only) -->
+          <div class="tr-buttons">
+            <a class="tbtn" href="../inventory/index.html?from=hud" aria-label="Open pack"><span data-ico="bag"></span></a>
+            <button class="tbtn" type="button" id="touch-ping" aria-label="Ping"><span data-ico="ping"></span></button>
+          </div>
+          <!-- Component: Minimap -->
+          <div class="minimap panel" aria-label="Minimap: layout, squad and pings">
+            <div class="minimap__head"><span>Sunken Vault</span><span>N</span></div>
+            <svg class="minimap__svg" viewBox="0 0 200 200" role="img" aria-label="Minimap">
+              <rect x="0" y="0" width="200" height="200" fill="#0d1016"/>
+              <g fill="#252d3b" stroke="#4a5568" stroke-width="1.5">
+                <rect x="76" y="92" width="48" height="52"/>
+                <rect x="34" y="76" width="30" height="40"/>
+                <rect x="112" y="40" width="40" height="40"/>
+                <rect x="60" y="150" width="44" height="30"/>
+                <rect x="64" y="100" width="12" height="10"/>
+                <rect x="124" y="80" width="10" height="12"/>
+              </g>
+              <g fill="#161b24" stroke="#2c3442" stroke-width="1.5" stroke-dasharray="3 3">
+                <rect x="150" y="104" width="36" height="44"/>
+                <rect x="20" y="20" width="44" height="36"/>
+                <rect x="150" y="160" width="30" height="26"/>
+              </g>
+              <g id="mm-pings"></g>
+              <g id="mm-squad">
+                <circle cx="96" cy="128" r="4.5" fill="#41d4d1" stroke="#0a090e" stroke-width="1.5"/>
+                <circle cx="106" cy="132" r="4.5" fill="#41d4d1" stroke="#0a090e" stroke-width="1.5"/>
+                <path d="M100 113 l6 13 l-6 -3 l-6 3 z" fill="#f3af65" stroke="#0a090e" stroke-width="1.2"/>
+              </g>
+            </svg>
+          </div>
+          <!-- Component: KillFeed -->
+          <ul class="feed" id="feed" aria-label="Kill feed" aria-live="polite"></ul>
+        </div>
+
+        <!-- Bottom-left: player frame -->
+        <div class="hud-bl">
+          <!-- Component: PlayerFrame -->
+          <div class="pframe panel">
+            <img class="pframe__pt" src="../assets/heroes/sword_portrait.webp" width="192" height="192" alt="Swordmaster portrait">
+            <div class="pframe__body">
+              <div class="pframe__top">
+                <span class="pframe__name">Swordmaster</span>
+                <span class="pframe__hpnum" id="hpnum">1000 / 1000</span>
+              </div>
+              <span class="bar bar--hp" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="1000" id="hpbar">
+                <i class="bar__ghost" id="hpghost" hidden></i>
+                <i class="bar__fill" id="hpfill"></i>
+              </span>
+              <span class="bar bar--stam" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <i class="bar__fill" id="stamfill"></i>
+              </span>
+              <div class="pframe__foot" id="pfoot">
+                <span class="pframe__crit" id="crit" hidden><span data-ico="pulse"></span><span>Critical</span></span>
+                <span class="regen" id="regen" hidden><span data-ico="regen"></span><span class="regen__amt" id="regen-amt">+350</span><span class="regen__t" id="regen-t">5.0 s</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-centre: kit + belt -->
+        <div class="hud-bc">
+          <!-- Component: KitBar -->
+          <div class="kit panel" id="kit" role="toolbar" aria-label="Abilities"></div>
+          <!-- Component: TacticalBelt -->
+          <div class="belt panel" id="belt" role="toolbar" aria-label="Tactical belt"></div>
+          <!-- Component: TouchContextAction (touch only) -->
+          <button class="touch-act" type="button" id="touch-act" hidden>Open</button>
+          <!-- Component: VirtualStick (touch only) -->
+          <div class="stick" id="stick" aria-hidden="true"><span class="stick__knob" id="knob"></span></div>
+        </div>
+
+        <!-- Bottom-right: hints -->
+        <div class="hud-br">
+          <!-- Component: HintStrip -->
+          <div class="hints">
+            <button class="hint" type="button" id="hint-ping"><span class="keycap">G</span><span>Ping</span></button>
+            <a class="hint" href="../inventory/index.html?from=hud"><span class="keycap">Tab</span><span>Pack</span></a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Component: DownedPanel -->
+      <div class="downed panel" id="downed" hidden role="group" aria-label="Downed">
+        <span class="downed__title">Downed</span>
+        <div class="downed__bleed">
+          <span class="downed__num" id="bleed-num">30 s</span>
+          <span class="downed__cap" id="bleed-cap">Bleeding out</span>
+        </div>
+        <div class="downed__actions">
+          <button class="hbtn hbtn--help" type="button" id="btn-help" aria-pressed="false">
+            <span class="keycap">C</span><span data-ico="help"></span><span id="help-label">Call for help</span>
+          </button>
+          <button class="hbtn hbtn--quit" type="button" id="btn-giveup">
+            <i class="hbtn__hold" aria-hidden="true"></i>
+            <span class="keycap">X</span><span data-ico="giveup"></span><span>Hold to give up</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Component: PingWheel -->
+      <div class="pingwheel" id="pingwheel" hidden role="menu" aria-label="Ping wheel">
+        <button class="pw pw--n" type="button" role="menuitem" data-ping="enemy"><span data-ico="enemy"></span><span class="pw__name">Enemy</span></button>
+        <button class="pw pw--e" type="button" role="menuitem" data-ping="loot"><span data-ico="loot"></span><span class="pw__name">Loot</span></button>
+        <button class="pw pw--s" type="button" role="menuitem" data-ping="go"><span data-ico="go"></span><span class="pw__name">Go here</span></button>
+        <button class="pw pw--w" type="button" role="menuitem" data-ping="danger"><span data-ico="danger"></span><span class="pw__name">Danger</span></button>
+        <span class="pw__hub keycap">G</span>
+      </div>
+
+      <!-- Component: DeployVeil -->
+      <section class="veil" id="veil" hidden aria-labelledby="veil-title">
+        <img class="veil__bg" src="../assets/maps/sunken_vault.webp" width="768" height="432" alt="">
+        <div class="veil__inner od-scroll">
+          <p class="kicker">Deploying · Trio with Sera and Odile · 12 raiders</p>
+          <h1 class="veil__title" id="veil-title">The Sunken Vault</h1>
+          <div class="veil__count" aria-live="polite">
+            <span class="veil__num" id="veil-num">5</span>
+            <span class="veil__cap">Dropping in</span>
+          </div>
+          <ul class="veil__brief" id="veil-brief" aria-label="First raid brief"></ul>
+          <button class="btn" type="button" id="veil-skip">Drop now</button>
+        </div>
+      </section>
+
+      <!-- Component: OutcomeModal — Extracted -->
+      <section class="modal" id="outro" hidden role="dialog" aria-modal="true" aria-labelledby="out-title">
+        <div class="modal__card od-scroll">
+          <img class="modal__banner" src="../assets/bg/settle_extracted.webp" width="1200" height="440" alt="">
+          <div class="modal__head">
+            <p class="kicker">Sunken Vault · 3 of 3 squad out · 11:02 left on the clock</p>
+            <h2 class="modal__title" id="out-title">Extracted</h2>
+          </div>
+          <div class="outstats">
+            <div class="outstat"><span class="outstat__num">500g</span><span class="outstat__cap">Haul banked</span></div>
+            <div class="outstat"><span class="outstat__num">3:39</span><span class="outstat__cap">Time in raid</span></div>
+            <div class="outstat"><span class="outstat__num">2</span><span class="outstat__cap">Squad kills</span></div>
+            <div class="outstat"><span class="outstat__num">3/3</span><span class="outstat__cap">Gear lives kept</span></div>
+          </div>
+          <h3 class="sec-h">Now tagged Extracted · tradeable on the Market</h3>
+          <ul class="items">
+            <li class="item" data-tier="2"><img src="../assets/items/chalice.webp" width="160" height="160" alt=""><div class="item__body"><span class="item__name">Silver chalice</span><span class="item__meta">Valuable · 180g · 0.6 kg</span></div><span class="tag">Extracted</span></li>
+            <li class="item" data-tier="3"><img src="../assets/items/seal.webp" width="160" height="160" alt=""><div class="item__body"><span class="item__name">Gilded seal</span><span class="item__meta">Valuable · 240g · 0.2 kg</span></div><span class="tag">Extracted</span></li>
+            <li class="item" data-tier="1"><img src="../assets/items/potion.webp" width="160" height="160" alt=""><div class="item__body"><span class="item__name">Healing Potion ×2</span><span class="item__meta">Consumable · 40g each</span></div><span class="tag">Extracted</span></li>
+          </ul>
+          <div class="modal__foot">
+            <a class="btn btn--primary" id="out-continue" href="../lobby/index.html?step=settlement&amp;result=extracted">Continue</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Component: OutcomeModal — Death recap -->
+      <section class="modal" id="recap" hidden role="dialog" aria-modal="true" aria-labelledby="recap-title">
+        <div class="modal__card modal__card--plain od-scroll">
+          <div class="modal__head">
+            <p class="kicker">Sunken Vault · raid over at 11:48</p>
+            <h2 class="modal__title modal__title--fallen" id="recap-title">Fallen</h2>
+          </div>
+          <div class="recap__grid">
+            <section class="recap__col" aria-labelledby="rk-h">
+              <h3 class="sec-h" id="rk-h">Killed by</h3>
+              <div class="killer">
+                <img src="../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Kestrel, Ranger">
+                <div class="killer__info">
+                  <span class="killer__name">Kestrel</span>
+                  <span class="killer__meta">Ranger · rival trio</span>
+                  <span class="killer__blow" id="killer-blow">Finishing blow: <b>Piercing Arrow</b> from 22 m</span>
+                </div>
+              </div>
+              <h3 class="sec-h">Damage taken · last 14 s</h3>
+              <ul class="dsrc">
+                <li class="dsrc__row"><span class="dsrc__name">Piercing Arrow · Kestrel</span><span class="dsrc__num">412</span><span class="dsrc__bar"><i style="--v:1"></i></span></li>
+                <li class="dsrc__row"><span class="dsrc__name">Bramble Snare · Kestrel</span><span class="dsrc__num">236</span><span class="dsrc__bar"><i style="--v:.57"></i></span></li>
+                <li class="dsrc__row"><span class="dsrc__name">Arcane bolt · rival Mage</span><span class="dsrc__num">220</span><span class="dsrc__bar"><i style="--v:.53"></i></span></li>
+                <li class="dsrc__row dsrc__row--pve"><span class="dsrc__name">Drowned Thrall · claws</span><span class="dsrc__num">132</span><span class="dsrc__bar"><i style="--v:.32"></i></span></li>
+              </ul>
+            </section>
+            <section class="recap__col" aria-labelledby="rl-h">
+              <h3 class="sec-h" id="rl-h">Lost · dropped on your body</h3>
+              <ul class="items">
+                <li class="item item--lost" data-tier="1"><img src="../assets/items/sword.webp" width="160" height="160" alt=""><div class="item__body"><span class="item__name">Charter Longsword</span><span class="item__meta">Weapon · lives 3/3 → 2/3</span></div><span class="tier">T1<i></i></span></li>
+                <li class="item item--lost" data-tier="2"><img src="../assets/items/cuirass.webp" width="160" height="160" alt=""><div class="item__body"><span class="item__name">Scale hauberk</span><span class="item__meta">Chest-piece · lives 4/4 → 3/4</span></div><span class="tier">T2<i></i><i></i></span></li>
+                <li class="item item--lost" data-tier="2"><img src="../assets/items/chalice.webp" width="160" height="160" alt=""><div class="item__body"><span class="item__name">Silver chalice</span><span class="item__meta">Valuable · 180g</span></div><span class="tier">T2<i></i><i></i></span></li>
+              </ul>
+              <h3 class="sec-h">Kept · Safe Pocket</h3>
+              <ul class="items">
+                <li class="item item--kept" data-tier="3"><img src="../assets/items/seal.webp" width="160" height="160" alt=""><div class="item__body"><span class="item__name">Gilded seal</span><span class="item__meta">Kept, but loses its Extracted tag</span></div><span class="tier">T3<i></i><i></i><i></i></span></li>
+              </ul>
+            </section>
+          </div>
+          <div class="modal__foot">
+            <a class="btn btn--primary" id="recap-continue" href="../lobby/index.html?step=settlement&amp;result=fallen">Continue</a>
+          </div>
+        </div>
+      </section>
+
+      <p class="sr" id="sr" aria-live="assertive"></p>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------ utils */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const stage = $('#stage');
+const INV = '../inventory/index.html?from=hud';
+const VP = { desktop: { w: 1920, h: 1080 }, small: { w: 1280, h: 720 }, touch: { w: 844, h: 390 } };
+
+const ICON = {
+  skull: '<path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.2 3 5.3V19h8v-3.7c1.8-1.1 3-2.9 3-5.3a7 7 0 0 0-7-7z"/><circle cx="9.3" cy="10.5" r="1.4"/><circle cx="14.7" cy="10.5" r="1.4"/><path d="M10.5 19v2M13.5 19v2"/>',
+  pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  regen: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/>',
+  coin: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  enemy: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>',
+  loot: '<path d="M12 3l8 9-8 9-8-9z"/><path d="M4 12h16"/>',
+  go: '<path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/>',
+  danger: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.2"/>',
+  help: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  giveup: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  bag: '<path d="M5 9h14l-1 11H6z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/>',
+  sound: '<path d="M4 10v4h3l4 4V6l-4 4z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+  chev: '<path d="M4 4l17 8-17 8 4.5-8z"/>',
+  ping: '<circle cx="12" cy="10" r="2.6"/><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/>',
+  chevDown: '<path d="M6 9l6 6 6-6"/>'
+};
+const ico = (n) => `<svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ''}</svg>`;
+function paintIcons(root = document) { $$('[data-ico]', root).forEach((el) => { el.innerHTML = ico(el.dataset.ico); el.removeAttribute('data-ico'); }); }
+
+const say = (msg) => { const sr = $('#sr'); sr.textContent = ''; setTimeout(() => { sr.textContent = msg; }, 30); };
+
+/* ----------------------------------------------------- timeline + tweens */
+let timers = [];
+let tweens = [];
+function at(ms, fn) { const id = setTimeout(fn, ms); timers.push(id); return id; }
+function tween(dur, upd, done) { const t = { t0: performance.now(), dur, upd, done, dead: false }; tweens.push(t); return t; }
+function killAll() { timers.forEach(clearTimeout); timers = []; tweens.forEach((t) => { t.dead = true; }); tweens = []; }
+
+/* ------------------------------------------------------------------ data */
+const ACT0 = { player: [50, 58], sera: [44.5, 63], odile: [55.5, 65], thrall: [31, 42], chest: [60, 47], portal: [74, 30] };
+let ACT = JSON.parse(JSON.stringify(ACT0));
+
+const KIT = [
+  { key: 'lmb', cap: 'LMB', name: 'Light chain', img: '../assets/items/sword.webp', w: 160, cd: 0 },
+  { key: 'rmb', cap: 'RMB', name: 'Heavy Cleave', img: '../assets/skills/heavy_sword.webp', w: 192, cd: 4 },
+  { key: 'shift', cap: 'Shift', name: 'Leaping Strike', img: '../assets/skills/leaping_strike.webp', w: 192, cd: 8, gap: true },
+  { key: 'q', cap: 'Q', name: 'Whirling Blade', img: '../assets/skills/whirling_blade.webp', w: 192, cd: 10, gap: true },
+  { key: 'e', cap: 'E', name: 'Guard Break', img: '../assets/skills/guard_break.webp', w: 192, cd: 7 },
+  { key: 'r', cap: 'R', name: 'Sovereign Judgement', img: '../assets/skills/sovereign_judgement.webp', w: 192, cd: 48, ult: true }
+];
+/* thumb-arc offsets (px from the attack button centre) for the 844×390 touch layout */
+const ARC = { rmb: 172, shift: 199.5, q: 227, e: 254.5, r: 282 };
+const ARC_R = 132;
+
+const BRIEF = [
+  { keys: 'LMB RMB Shift Q E R', title: 'Your kit', text: 'Light chain, heavy, dodge-leap, two skills and an ultimate. Fixed per class.' },
+  { keys: '1 2 3 4', title: 'Tactical Belt', text: 'Potions, stims, flares and smoke. Drinking heals over 5 s.' },
+  { keys: 'F', title: 'Search & revive', text: 'Hold F to search chests or pick up a downed ally.' },
+  { keys: 'Tab', title: 'Pack & Safe Pocket', text: 'The pocket keeps valuables on death. No weapons or armour.' },
+  { keys: 'Listen', title: 'Extraction', text: 'Rift tears hum. Follow the sound; they are not on your map.' }
+];
+
+const FEED0 = [
+  { a: 'Odile', ak: 'ally', b: 'Hollow Warden', bk: 'pve' },
+  { a: 'Kestrel', ak: 'rival', b: 'Brannoch', bk: 'rival' }
+];
+
+const PING_SPOT = { enemy: [31, 40], loot: [60, 44], go: [64, 70], danger: [37, 50] };
+const PING_NAME = { enemy: 'Enemy', loot: 'Loot', go: 'Go here', danger: 'Danger', help: 'Help' };
+
+const S = {
+  vp: 'desktop', step: 0,
+  hp: 1000, max: 1000, ghost: null, stam: 100,
+  cds: {}, chain: 0,
+  belt: [{ name: 'Healing Potion', img: '../assets/items/potion.webp', n: 3 }, null, null, null],
+  drinking: false, downed: false, bleed: null, helpCalled: false, reviveTry: 0,
+  raidEnd: 0, haul: 500, act: null, veilLifting: false, riftOpen: false, lastClock: ''
+};
+
+/* ------------------------------------------------------- world helpers */
+function place(el, [x, y]) { el.style.left = x + '%'; el.style.top = y + '%'; }
+function placeActors() {
+  ACT = JSON.parse(JSON.stringify(ACT0));
+  const map = { player: '#a-player', sera: '#a-sera', odile: '#a-odile', thrall: '#a-thrall', chest: '#a-chest', portal: '#a-portal' };
+  Object.entries(map).forEach(([k, sel]) => {
+    const el = $(sel); place(el, ACT[k]);
+    el.style.transition = 'none'; el.style.transform = ''; void el.offsetWidth; el.style.transition = '';
+  });
+  place($('#xcircle'), ACT.portal);
+}
+function moveActor(k, to, ms) {
+  const el = $('#a-' + k); const { w, h } = VP[S.vp];
+  const dx = (to[0] - ACT0[k][0]) / 100 * w; const dy = (to[1] - ACT0[k][1]) / 100 * h;
+  el.style.transitionDuration = ms + 'ms';
+  el.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  ACT[k] = to.slice();
+}
+function addMarker(html, pos, cls) {
+  const el = document.createElement('div'); el.className = cls; el.innerHTML = html; place(el, pos);
+  $('#markers').append(el); paintIcons(el); return el;
+}
+function floatDmg(n) {
+  const [x, y] = ACT.player;
+  const el = addMarker('', [x + (Math.random() * 4 - 2), y - 6], 'dmg'); el.textContent = '−' + n;
+  setTimeout(() => el.remove(), 950);
+}
+
+/* Component: ChannelRing — controller */
+const CIRC = 188.5;
+function channel({ pos, who, verb, dur, onDone, tone = 'teal' }) {
+  const el = addMarker(
+    `<svg class="chan__svg" viewBox="0 0 72 72" aria-hidden="true"><circle class="chan__track" cx="36" cy="36" r="30"/><circle class="chan__arc" cx="36" cy="36" r="30"/></svg>
+     <span class="chan__time"></span>
+     <span class="chan__label"><span class="chan__who"></span><span class="chan__verb"></span></span>`, pos, 'chan');
+  el.dataset.tone = tone;
+  const arc = $('.chan__arc', el), time = $('.chan__time', el);
+  $('.chan__who', el).textContent = who; $('.chan__verb', el).textContent = verb;
+  let tw = null;
+  const ctl = {
+    el,
+    run() {
+      el.dataset.state = 'run';
+      tw = tween(dur, (p) => { arc.style.strokeDashoffset = CIRC * (1 - p); time.textContent = ((1 - p) * dur / 1000).toFixed(1); },
+        () => { el.dataset.state = 'done'; time.textContent = ''; setTimeout(() => el.remove(), 220); if (onDone) onDone(); });
+    },
+    interrupt(reason) { if (tw) tw.dead = true; el.dataset.state = 'interrupted'; $('.chan__verb', el).textContent = reason; time.textContent = ''; say(reason); },
+    setVerb(v) { $('.chan__verb', el).textContent = v; },
+    setProgress(p, label) { arc.style.strokeDashoffset = CIRC * (1 - p); time.textContent = label; },
+    remove() { if (tw) tw.dead = true; el.remove(); }
+  };
+  if (dur) ctl.run();
+  return ctl;
+}
+
+/* Component: EdgeArrow — placement on the screen edge, from the player toward an off-screen target */
+let edges = [];
+function addEdge({ target, tone = 'enemy', name, dist }) {
+  const el = document.createElement('div'); el.className = 'edge'; el.dataset.tone = tone;
+  el.innerHTML = `<span class="edge__chev">${ico('chev')}</span><span class="edge__label"><span class="edge__name"></span><span class="edge__dist"></span></span>`;
+  $('.edge__name', el).textContent = name; $('.edge__dist', el).textContent = dist;
+  $('#edges').append(el);
+  const e = { el, target }; edges.push(e); placeEdge(e); return e;
+}
+function placeEdge(e) {
+  const { w, h } = VP[S.vp];
+  const inX = S.vp === 'touch' ? 150 : S.vp === 'small' ? 150 : 200;
+  const inY = S.vp === 'touch' ? 60 : 110;
+  const ox = ACT.player[0] / 100 * w, oy = ACT.player[1] / 100 * h;
+  const dx = e.target[0] / 100 * w - ox, dy = e.target[1] / 100 * h - oy;
+  const ts = [];
+  if (dx > 0) ts.push((w - inX - ox) / dx); if (dx < 0) ts.push((inX - ox) / dx);
+  if (dy > 0) ts.push((h - inY - oy) / dy); if (dy < 0) ts.push((inY - oy) / dy);
+  const t = Math.min(...ts.filter((v) => v > 0));
+  e.el.style.left = (ox + dx * t) + 'px'; e.el.style.top = (oy + dy * t) + 'px';
+  e.el.style.setProperty('--ang', (Math.atan2(dy, dx) * 180 / Math.PI) + 'deg');
+}
+function pulseEdge(e) { e.el.classList.remove('is-hit'); void e.el.offsetWidth; e.el.classList.add('is-hit'); }
+
+/* Minimap ping (world % → map units around the player's room) */
+function mmPing(kind, [x, y]) {
+  const mx = Math.max(8, Math.min(192, 100 + (x - 50) * 0.9)), my = Math.max(8, Math.min(192, 120 + (y - 58) * 0.9));
+  const c = { enemy: '#ea665d', loot: '#f2cf83', go: '#41d4d1', danger: '#f3af65', help: '#41d4d1' }[kind];
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = `<circle cx="${mx}" cy="${my}" r="9" fill="none" stroke="${c}" stroke-width="2" opacity=".6"/><rect x="${mx - 4}" y="${my - 4}" width="8" height="8" transform="rotate(45 ${mx} ${my})" fill="${c}"/>`;
+  $('#mm-pings').append(g); return g;
+}
+
+/* ------------------------------------------------------------- vitals */
+function renderHP() {
+  const p = S.hp / S.max;
+  $('#hpfill').style.transform = `scaleX(${p})`;
+  const g = $('#hpghost');
+  g.hidden = S.ghost == null;
+  if (S.ghost != null) g.style.transform = `scaleX(${S.ghost / S.max})`;
+  $('#hpnum').textContent = `${Math.round(S.hp)} / ${S.max}`;
+  $('#hpbar').setAttribute('aria-valuenow', Math.round(S.hp));
+  const crit = p > 0 && p < 0.35;
+  if (crit !== stage.classList.contains('is-critical')) { stage.classList.toggle('is-critical', crit); if (crit) say('Health critical'); }
+  $('#crit').hidden = !crit;
+}
+function setHP(v) { S.hp = Math.max(0, Math.min(S.max, v)); renderHP(); }
+function renderStam() { $('#stamfill').style.transform = `scaleX(${S.stam / 100})`; }
+function damage(n) {
+  if (S.downed) return;
+  setHP(S.hp - n); floatDmg(n);
+  stage.classList.remove('is-hit'); void stage.offsetWidth; stage.classList.add('is-hit');
+  if (S.hp <= 0) goDown();
+}
+function showRegen(amt) { $('#regen').hidden = false; $('#regen-amt').textContent = '+' + amt; }
+function hideRegen() { $('#regen').hidden = true; }
+
+/* --------------------------------------------------------- kit + belt */
+function buildKit() {
+  $('#kit').innerHTML = KIT.map((k) => `
+    <button class="ab${k.gap ? ' ab--gap' : ''}${k.ult ? ' ab--ult' : ''}" type="button" data-ability="${k.key}"
+      aria-label="${k.cap}: ${k.name}" style="--ax:${k.key in ARC ? (ARC_R * Math.cos(ARC[k.key] * Math.PI / 180)).toFixed(1) : 0}px;--ay:${k.key in ARC ? (ARC_R * Math.sin(ARC[k.key] * Math.PI / 180)).toFixed(1) : 0}px">
+      <span class="ab__art"><img src="${k.img}" width="${k.w}" height="${k.w}" alt=""></span>
+      ${k.key === 'lmb' ? '<span class="ab__chain" aria-hidden="true"><i class="is-on"></i><i></i><i></i></span>' : ''}
+      <span class="ab__veil" aria-hidden="true"></span>
+      <span class="ab__cd" aria-hidden="true"></span>
+      <span class="ab__key">${k.cap}</span>
+      <span class="ab__tip" aria-hidden="true"><span class="ab__tipname">${k.name}</span><span class="ab__tipmeta">${k.cd ? 'Cooldown ' + k.cd + ' s' : '3-hit chain · no cooldown'}</span></span>
+    </button>`).join('');
+}
+function renderBelt() {
+  $('#belt').innerHTML = S.belt.map((it, i) => it && it.n > 0
+    ? `<button class="slot" type="button" data-belt="${i}" aria-label="Belt ${i + 1}: ${it.name}, ${it.n} left">
+        <span class="slot__art"><img src="${it.img}" width="160" height="160" alt=""></span>
+        <span class="slot__fill" aria-hidden="true"></span>
+        <span class="slot__key" aria-hidden="true">${i + 1}</span>
+        <span class="slot__count" aria-hidden="true">×${it.n}</span>
+      </button>`
+    : `<button class="slot slot--empty" type="button" data-belt="${i}" aria-label="Belt ${i + 1}: empty"><span class="slot__key" aria-hidden="true">${i + 1}</span></button>`).join('');
+}
+const abEl = (k) => $(`[data-ability="${k}"]`);
+const slotEl = (i) => $(`[data-belt="${i}"]`);
+
+/* Component: RefusalFeedback — flash + specific reason next to the control */
+function refuse(el, msg) {
+  if (!el) return;
+  el.classList.remove('is-refused'); void el.offsetWidth; el.classList.add('is-refused');
+  const old = $('.refusal', el); if (old) old.remove();
+  const b = document.createElement('span'); b.className = 'refusal'; b.setAttribute('role', 'status'); b.textContent = msg;
+  el.append(b); say(msg);
+  setTimeout(() => b.classList.add('is-out'), 1800);
+  setTimeout(() => { b.remove(); el.classList.remove('is-refused'); }, 2000);
+}
+
+function cast(key) {
+  const k = KIT.find((x) => x.key === key); const el = abEl(key);
+  if (!k || !el) return;
+  if (S.downed) { refuse(el, 'Can’t act while downed'); return; }
+  const cd = S.cds[key];
+  if (cd) { const rem = Math.max(0, (cd.end - performance.now()) / 1000); refuse(el, `${k.name} ready in ${rem.toFixed(1)} s`); return; }
+  if (key === 'shift' && S.stam < 25) { refuse(el, 'Not enough stamina'); return; }
+  el.classList.remove('is-cast'); void el.offsetWidth; el.classList.add('is-cast');
+  if (key === 'lmb') {
+    S.chain = (S.chain + 1) % 3;
+    $$('.ab__chain i', el).forEach((pip, i) => pip.classList.toggle('is-on', i <= S.chain));
+    return;
+  }
+  S.cds[key] = { end: performance.now() + k.cd * 1000, dur: k.cd * 1000 };
+  if (key === 'shift') {
+    const s0 = S.stam - 25; S.stam = s0; renderStam();
+    tween(2400, (p) => { S.stam = s0 + 25 * p; renderStam(); });
+  }
+}
+function renderCooldowns(now) {
+  KIT.forEach((k) => {
+    const el = abEl(k.key); if (!el) return;
+    const cd = S.cds[k.key]; const cdTxt = $('.ab__cd', el);
+    if (!cd) { el.style.setProperty('--cd', 0); cdTxt.textContent = ''; return; }
+    const rem = cd.end - now;
+    if (rem <= 0) {
+      delete S.cds[k.key]; el.style.setProperty('--cd', 0); cdTxt.textContent = '';
+      el.classList.remove('is-ready'); void el.offsetWidth; el.classList.add('is-ready');
+      return;
+    }
+    el.style.setProperty('--cd', (rem / cd.dur).toFixed(4));
+    cdTxt.textContent = rem < 3000 ? (rem / 1000).toFixed(1) : Math.ceil(rem / 1000);
+  });
+}
+
+function useBelt(i) {
+  const el = slotEl(i); const it = S.belt[i];
+  if (!it || it.n <= 0) { refuse(el, 'Empty slot — fill it from your Pack (Tab)'); return; }
+  if (S.downed) { refuse(el, 'Can’t drink while downed'); return; }
+  if (S.drinking) { refuse(el, 'Already drinking'); return; }
+  if (S.hp >= S.max) { refuse(el, 'Already at full health'); return; }
+  drinkPotion(i);
+}
+function drinkPotion(i) {
+  S.drinking = true; say('Drinking Healing Potion');
+  channel({ pos: ACT.player, who: 'You', verb: 'Drinking', dur: 1600 });
+  tween(1600, (p) => { const el = slotEl(i); if (el) el.style.setProperty('--fill', p); }, () => {
+    S.belt[i].n -= 1; renderBelt();
+    const from = S.hp, to = Math.min(S.max, S.hp + 350);
+    S.ghost = to; renderHP(); showRegen(to - from);
+    tween(5000, (p) => { setHP(from + (to - from) * p); $('#regen-t').textContent = ((1 - p) * 5).toFixed(1) + ' s'; },
+      () => { S.ghost = null; renderHP(); hideRegen(); S.drinking = false; say('Heal complete'); });
+  });
+}
+
+/* --------------------------------------------------------- squad + feed */
+function setMate(id, state, label) {
+  const el = $(`[data-mate="${id}"]`); el.dataset.state = state;
+  const txt = { ok: '', coming: 'Coming', reviving: 'Reviving you', pinged: 'Pinged', down: 'Downed' }[state];
+  $('[data-mate-state]', el).textContent = label || txt || '';
+}
+function setMateHP(id, p) { $(`[data-mate="${id}"] [data-mate-fill]`).style.transform = `scaleX(${p})`; }
+function pushFeed(r) {
+  const li = document.createElement('li'); li.className = 'feed__row';
+  if (r.sys) { li.innerHTML = `${ico('sound')}<span class="feed__sys"></span>`; $('.feed__sys', li).textContent = r.sys; }
+  else {
+    li.innerHTML = `<span class="feed__who feed__who--${r.ak}"></span>${ico('skull')}<span class="feed__who feed__who--${r.bk}"></span>`;
+    const w = $$('.feed__who', li); w[0].textContent = r.a; w[1].textContent = r.b;
+  }
+  const feed = $('#feed'); feed.prepend(li);
+  while (feed.children.length > 4) feed.lastElementChild.remove();
+}
+function resetFeed() { $('#feed').innerHTML = ''; FEED0.slice().reverse().forEach(pushFeed); }
+
+/* --------------------------------------------------------------- brief */
+function buildBrief() {
+  $('#brief-list').innerHTML = BRIEF.map((b) => `<li class="brief__row"><span class="brief__keys">${b.keys}</span><span><b>${b.title}</b>${b.text}</span></li>`).join('');
+  $('#veil-brief').innerHTML = BRIEF.map((b) => `<li class="veil__tile panel"><span class="brief__keys">${b.keys}</span><b>${b.title}</b><span>${b.text}</span></li>`).join('');
+}
+function setBrief(state, force = false) {
+  const el = $('#brief');
+  if (state === 'open' && S.vp === 'touch' && !force) state = 'closed'; /* touch: keep the corner card folded unless asked */
+  el.hidden = state === 'hidden';
+  if (state !== 'hidden') { el.dataset.state = state; $('#brief-toggle').setAttribute('aria-expanded', String(state === 'open')); }
+}
+
+/* ------------------------------------------------- context action (F) */
+function setAct(act) {
+  S.act = act;
+  const btn = $('#touch-act');
+  btn.hidden = !act; if (act) btn.textContent = act.short;
+  $$('.prompt').forEach((p) => p.remove());
+  if (!act) return;
+  const el = document.createElement(act.href ? 'a' : 'button');
+  el.className = 'prompt is-interactive';
+  if (act.href) el.href = act.href; else { el.type = 'button'; el.addEventListener('click', act.run); }
+  el.innerHTML = `<span class="keycap">F</span><span></span>`; el.lastElementChild.textContent = act.label;
+  place(el, act.pos); $('#markers').append(el);
+}
+const CHEST_ACT = { label: 'Search vault chest', short: 'Search', pos: ACT0.chest, href: INV, run: () => { location.href = INV; } };
+
+/* ----------------------------------------------------------- ping wheel */
+function openWheel(user = false) {
+  if (S.downed) return;
+  const w = $('#pingwheel'); place(w, ACT.player); w.hidden = false;
+  $$('.pw', w).forEach((b) => b.classList.remove('is-hot'));
+  if (user) { const first = $('.pw', w); if (first) first.focus({ preventScroll: true }); }
+}
+function closeWheel() { $('#pingwheel').hidden = true; }
+function choosePing(kind, by = 'You') {
+  closeWheel();
+  const pos = PING_SPOT[kind];
+  const m = addMarker(`<span class="ping__label"></span><span class="ping__pin">${ico(kind)}</span><span class="ping__stem"></span>`, pos, 'ping');
+  m.dataset.kind = kind; $('.ping__label', m).textContent = `${PING_NAME[kind]} · ${by}`;
+  const g = mmPing(kind, pos); say(`${PING_NAME[kind]} pinged`);
+  at(8000, () => { m.remove(); g.remove(); });
+}
+
+/* --------------------------------------------------- downed + revive */
+function goDown() {
+  if (S.downed) return;
+  S.downed = true; S.helpCalled = false; closeWheel(); setAct(null);
+  stage.classList.add('is-downed'); stage.classList.remove('is-critical');
+  setHP(0); $('#crit').hidden = true;
+  $('#downed').hidden = false; $('#btn-help').setAttribute('aria-pressed', 'false'); $('#help-label').textContent = 'Call for help';
+  const ring = channel({ pos: ACT.player, who: 'Bleeding out', verb: '30 s', dur: 0, tone: 'danger' });
+  ring.setProgress(1, '30');
+  S.bleed = { left: 30, total: 30, paused: false, ring };
+  say('Downed. Bleeding out in 30 seconds. Press C to call for help.');
+}
+function tickBleed(dt) {
+  const b = S.bleed; if (!b || b.paused) return;
+  b.left = Math.max(0, b.left - dt);
+  const s = Math.ceil(b.left);
+  b.ring.setProgress(b.left / b.total, String(s));
+  b.ring.setVerb(`${s} s`);
+  $('#bleed-num').textContent = `${s} s`;
+  if (b.left <= 0) die('bled');
+}
+function callHelp() {
+  if (!S.downed || S.helpCalled) return;
+  S.helpCalled = true;
+  $('#btn-help').setAttribute('aria-pressed', 'true'); $('#help-label').textContent = 'Help called';
+  const m = addMarker(`<span class="ping__label">Help · You</span><span class="ping__pin">${ico('help')}</span><span class="ping__stem"></span>`, [ACT.player[0], ACT.player[1] - 7], 'ping');
+  m.dataset.kind = 'help'; mmPing('help', ACT.player);
+  setMate('sera', 'coming');
+  say('Help called. Sera is coming.');
+  moveActor('sera', [ACT.player[0] - 3.2, ACT.player[1] + 1], 1300);
+  at(1400, () => { m.remove(); startRevive(); });
+}
+function startRevive() {
+  if (!S.downed) return;
+  S.reviveTry += 1;
+  S.bleed.paused = true; $('#bleed-cap').textContent = 'Paused — Sera is reviving you';
+  S.bleed.ring.el.style.opacity = '0.35';
+  setMate('sera', 'reviving');
+  const ring = channel({ pos: ACT.player, who: 'Sera', verb: 'Reviving you', dur: 4000, onDone: revived });
+  if (S.reviveTry === 1) {
+    at(1700, () => {
+      ring.interrupt('Interrupted · Sera was hit');
+      S.bleed.paused = false; S.bleed.ring.el.style.opacity = ''; $('#bleed-cap').textContent = 'Bleeding out';
+      setMate('sera', 'coming', 'Retrying');
+      at(1400, () => { ring.remove(); startRevive(); });
+    });
+  }
+}
+function revived() {
+  if (!S.downed) return;
+  S.downed = false; if (S.bleed) S.bleed.ring.remove(); S.bleed = null;
+  stage.classList.remove('is-downed'); $('#downed').hidden = true;
+  setHP(300); setMate('sera', 'ok'); say('Revived by Sera');
+}
+function die(cause) {
+  if (S.bleed) S.bleed.ring.remove(); S.bleed = null;
+  $('#downed').hidden = true;
+  $('#killer-blow').innerHTML = cause === 'gaveup'
+    ? 'You gave up while downed · last hit: <b>Piercing Arrow</b>'
+    : 'Finishing blow: <b>Piercing Arrow</b> from 22 m';
+  at(cause === 'gaveup' ? 200 : 500, showRecap);
+}
+function showRecap() { killEdges(); $('#recap').hidden = false; $('#recap-continue').focus({ preventScroll: true }); }
+function showOutro() { $('#outro').hidden = false; $('#out-continue').focus({ preventScroll: true }); }
+function killEdges() { $('#edges').innerHTML = ''; edges = []; }
+
+/* Give up: hold-to-confirm (pointer or X) */
+let hold = null;
+function holdStart() {
+  if (!S.downed || hold) return;
+  const btn = $('#btn-giveup');
+  hold = tween(1200, (p) => btn.style.setProperty('--hold', p), () => { hold = null; btn.style.setProperty('--hold', 0); S.downed = false; die('gaveup'); });
+}
+function holdEnd() { if (hold) { hold.dead = true; hold = null; } $('#btn-giveup').style.setProperty('--hold', 0); }
+
+/* ------------------------------------------------------------ deploy */
+function liftVeil() {
+  if (S.veilLifting) return; S.veilLifting = true;
+  const v = $('#veil'); v.classList.add('is-out');
+  at(320, () => {
+    v.hidden = true; v.classList.remove('is-out'); stage.classList.remove('is-deploying');
+    setBrief('open'); const b = $('#brief'); b.classList.remove('is-landing'); void b.offsetWidth; b.classList.add('is-landing');
+    setAct(CHEST_ACT); say('Deployed. First raid brief moved to the top-left corner.');
+  });
+}
+
+/* ----------------------------------------------------------- extract */
+function openRift() {
+  if (S.riftOpen) return; S.riftOpen = true; setAct(null);
+  $('#xstrip').hidden = false; $('#xstrip-title').textContent = 'Rift tear charging'; $('#xstrip-sub').textContent = 'Loud — rivals within 40 m can hear it';
+  pushFeed({ sys: 'Rift tear opened nearby' }); say('Rift tear charging, 60 seconds');
+  moveActor('player', [ACT0.portal[0] - 2.5, ACT0.portal[1] + 5], 2600);
+  at(500, () => moveActor('sera', [ACT0.portal[0] - 5, ACT0.portal[1] + 1], 2600));
+  at(900, () => moveActor('odile', [ACT0.portal[0] + 3, ACT0.portal[1] + 6], 2600));
+  tween(6000, (p) => {
+    $('#xstrip-fill').style.transform = `scaleX(${p})`;
+    $('#xstrip-t').textContent = Math.ceil(60 * (1 - p)) + ' s';
+  }, groupChannel);
+}
+function groupChannel() {
+  $('#xcircle').hidden = false;
+  $('#xstrip-title').textContent = 'Hold the circle'; $('#xstrip-t').textContent = '3/3';
+  $('#xstrip-sub').textContent = 'Everyone inside 3 m · leaving resets the channel';
+  $('#xstrip-fill').style.transform = 'scaleX(1)';
+  say('Group extraction channel, 5 seconds');
+  channel({ pos: ACT0.portal, who: 'Squad · 3/3 in circle', verb: 'Extracting', dur: 5000, onDone: () => at(350, showOutro) });
+}
+
+/* ================================================================ STEPS */
+const STEPS = [
+  { id: 'deploy', j: 'A', label: 'Deploy', cap: '<b>Deploy veil.</b> The First Raid Brief lives here, not over play. When the countdown ends (or Drop now), it folds into a collapsible corner card.', run() {
+      stage.classList.add('is-deploying'); setBrief('hidden'); S.veilLifting = false;
+      const v = $('#veil'); v.hidden = false; $('#veil-num').textContent = '5';
+      for (let i = 1; i <= 5; i++) at(i * 1000, () => { $('#veil-num').textContent = String(5 - i); if (i === 5) liftVeil(); });
+      at(100, () => $('#veil-skip').focus({ preventScroll: true }));
+    } },
+  { id: 'play', j: 'A', label: 'Settle in', cap: '<b>Normal play.</b> Kit LMB · RMB · Shift · Q · E · R with cooldown sweeps, 4-slot belt, minimap (layout, squad, pings — no extraction markers), squad, kill feed. Press <b>Tab</b> or <b>F</b> at the chest to open Loot/Pack.', run() {
+      setBrief('open'); setAct(CHEST_ACT);
+      at(1200, () => cast('q'));
+      at(2200, () => cast('e'));
+      at(3200, () => pushFeed({ a: 'Odile', ak: 'ally', b: 'Drowned Thrall', bk: 'pve' }));
+      at(4200, () => cast('shift'));
+      at(9000, () => setBrief('closed'));
+    } },
+  { id: 'refusal', j: 'A', label: 'Refusal', cap: '<b>Refusal feedback.</b> Belt 1 at full HP flashes red with “Already at full health” beside the slot. Click Belt 1, an empty belt slot, or Q while it cools down to see each specific reason.', run() {
+      setBrief('closed'); setAct(CHEST_ACT);
+      at(900, () => useBelt(0));
+      at(2600, () => cast('q'));
+      at(3600, () => cast('q'));
+    } },
+  { id: 'attack', j: 'B', label: 'Off-screen hit', cap: '<b>Damage direction + heartbeat.</b> An edge arrow points at the off-screen attacker and pulses on each hit. Below 35 % HP the vignette and HP bar beat.', run() {
+      setBrief('closed');
+      const e = addEdge({ target: [-14, 34], name: 'Kestrel', dist: '22 m' });
+      [[700, 190], [1500, 210], [2300, 190], [3100, 100]].forEach(([t, d]) => at(t, () => { damage(d); pulseEdge(e); }));
+    } },
+  { id: 'drink', j: 'B', label: 'Drink', cap: '<b>Heal over time.</b> Drinking fills the belt slot radially under a shared channel ring, then a ghost segment shows the incoming heal and the bar fills toward it over 5 s, with a regen chip and countdown. Click Belt 1 to drink again.', run() {
+      setBrief('closed'); setHP(310);
+      at(900, () => useBelt(0));
+    } },
+  { id: 'ping', j: 'B', label: 'Ping', cap: '<b>Contextual ping wheel.</b> Press <b>G</b> (or Ping on touch) to open it: Enemy · Loot · Go here · Danger. Markers land in the world and on the minimap; an ally’s off-screen ping gets a teal edge arrow.', run() {
+      setBrief('closed');
+      at(700, () => { openWheel(); $('.pw--w').classList.add('is-hot'); });
+      at(1700, () => choosePing('danger'));
+      at(3000, () => {
+        addEdge({ target: [112, 22], tone: 'ally', name: 'Enemy · Sera', dist: '24 m' });
+        mmPing('enemy', [112, 22]); setMate('sera', 'pinged'); say('Sera pinged an enemy');
+        at(2500, () => setMate('sera', 'ok'));
+      });
+    } },
+  { id: 'downed', j: 'C', label: 'Downed + revive', cap: '<b>Downed.</b> Bleed-out ring, Call for help (<b>C</b>) and hold-to-give-up (<b>X</b>). Sera revives you on the same shared channel ring — the first try is interrupted and shows why.', run() {
+      setBrief('closed'); setHP(260);
+      at(600, () => damage(260));
+      at(2200, () => callHelp());
+    } },
+  { id: 'extract', j: 'C', label: 'Extract', cap: '<b>Extraction.</b> Find the tear by its beacon (it is never on the map), open it, survive the loud charge (time-compressed ×10 here: 60 s → 6 s), then hold a 5 s group channel inside the 3 m circle.', run() {
+      setBrief('closed'); setHP(640);
+      $('#a-portal').hidden = false; $('#a-thrall').hidden = true; S.riftOpen = false;
+      setAct({ label: 'Open Rift tear', short: 'Open tear', pos: ACT0.portal, run: openRift });
+      at(1400, openRift);
+    } },
+  { id: 'fallen', j: 'C', label: 'Death recap', cap: '<b>Death recap.</b> Killer, damage by source, and what you lost vs. kept in the Safe Pocket. Continue returns to the lobby settlement.', run() {
+      setBrief('closed'); setHP(380);
+      const e1 = addEdge({ target: [-14, 30], name: 'Kestrel', dist: '22 m' });
+      const e2 = addEdge({ target: [42, 122], name: 'Rival Mage', dist: '9 m' });
+      at(500, () => { damage(160); pulseEdge(e1); });
+      at(1100, () => { damage(120); pulseEdge(e2); });
+      at(1700, () => { damage(100); pulseEdge(e1); });
+      at(3400, () => { S.downed = false; die('killed'); });
+    } }
+];
+
+function resetAll() {
+  killAll(); holdEnd();
+  Object.assign(S, { hp: 1000, ghost: null, stam: 100, cds: {}, chain: 0, drinking: false, downed: false, bleed: null, helpCalled: false, reviveTry: 0, riftOpen: false, act: null });
+  S.belt[0].n = 3;
+  S.cds.r = { end: performance.now() + 0.62 * 48000, dur: 48000 };
+  S.raidEnd = performance.now() + (12 * 60 + 41) * 1000;
+  closeWheel(); hideRegen(); setAct(null);
+  ['veil', 'outro', 'recap', 'downed', 'xstrip'].forEach((id) => { $('#' + id).hidden = true; });
+  $('#bleed-cap').textContent = 'Bleeding out'; $('#bleed-num').textContent = '30 s';
+  $('#xstrip-fill').style.transform = 'scaleX(0)';
+  $('#markers').innerHTML = ''; killEdges(); $('#mm-pings').innerHTML = '';
+  stage.classList.remove('is-downed', 'is-critical', 'is-deploying', 'is-hit');
+  placeActors(); $('#a-portal').hidden = true; $('#xcircle').hidden = true; $('#a-thrall').hidden = false;
+  setMate('sera', 'ok'); setMate('odile', 'ok'); setMateHP('sera', 0.78); setMateHP('odile', 0.52);
+  resetFeed(); buildKit(); renderBelt(); renderHP(); renderStam();
+  $('#haul').textContent = S.haul + 'g';
+}
+
+function go(i) {
+  i = Math.max(0, Math.min(STEPS.length - 1, i));
+  S.step = i; resetAll();
+  const st = STEPS[i]; st.run();
+  $('#caption').innerHTML = st.cap;
+  $$('#rail [data-step]').forEach((b) => { if (+b.dataset.step === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+  try { const u = new URL(location.href); u.searchParams.set('step', st.id); if (S.vp !== 'desktop') u.searchParams.set('vp', S.vp); else u.searchParams.delete('vp'); history.replaceState(null, '', u); } catch (_) { /* sandboxed preview: ignore */ }
+}
+
+/* ------------------------------------------------------- presenter */
+function buildRail() {
+  const groups = { A: 'A · Deploy & settle', B: 'B · Fight & recover', C: 'C · Crisis & end' };
+  $('#rail').innerHTML = Object.entries(groups).map(([j, name]) => `
+    <div class="presenter__group"><span class="presenter__j">${name}</span>
+      ${STEPS.map((s, i) => s.j === j ? `<button class="pbtn" type="button" data-step="${i}">${i + 1} ${s.label}</button>` : '').join('')}
+    </div>`).join('');
+}
+function setVP(vp, rerun = true) {
+  if (!VP[vp]) vp = 'desktop';
+  S.vp = vp; stage.dataset.vp = vp;
+  $$('.presenter__seg [data-vp]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vp === vp)));
+  fit();
+  if (rerun) go(S.step);
+}
+function fit() {
+  const vp = $('#viewport'); const { w, h } = VP[S.vp];
+  const aw = Math.max(200, vp.clientWidth - 32), ah = Math.max(120, vp.clientHeight - 32);
+  const s = Math.min(aw / w, ah / h, S.vp === 'touch' ? 1.6 : 1.25);
+  stage.style.transform = `scale(${s})`;
+  const wrap = $('#stage-wrap'); wrap.style.width = (w * s) + 'px'; wrap.style.height = (h * s) + 'px';
+}
+
+/* --------------------------------------------------------------- loop */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  for (const t of tweens.slice()) {
+    if (t.dead) continue;
+    const p = Math.min(1, (now - t.t0) / t.dur);
+    t.upd(p, now);
+    if (p >= 1 && !t.dead) { t.dead = true; if (t.done) t.done(); }
+  }
+  tweens = tweens.filter((t) => !t.dead);
+  renderCooldowns(now); tickBleed(dt);
+  const rem = Math.max(0, (S.raidEnd - now) / 1000);
+  const txt = `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, '0')}`;
+  if (txt !== S.lastClock) { S.lastClock = txt; $('#clock').textContent = txt; }
+  requestAnimationFrame(loop);
+}
+
+/* ------------------------------------------------------------- events */
+function bind() {
+  $('#rail').addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) go(+b.dataset.step); });
+  $('#prev').addEventListener('click', () => go(S.step - 1));
+  $('#next').addEventListener('click', () => go(S.step + 1));
+  $('#replay').addEventListener('click', () => go(S.step));
+  $$('.presenter__seg [data-vp]').forEach((b) => b.addEventListener('click', () => setVP(b.dataset.vp)));
+  window.addEventListener('resize', fit);
+
+  stage.addEventListener('click', (e) => {
+    const ab = e.target.closest('[data-ability]'); if (ab) { cast(ab.dataset.ability); return; }
+    const sl = e.target.closest('[data-belt]'); if (sl) { useBelt(+sl.dataset.belt); return; }
+    const pw = e.target.closest('[data-ping]'); if (pw) { choosePing(pw.dataset.ping); return; }
+  });
+  $('#world').addEventListener('click', () => { if (!S.downed) cast('lmb'); });
+  $('#world').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.downed) cast('rmb'); });
+  $('#brief-toggle').addEventListener('click', () => setBrief($('#brief').dataset.state === 'open' ? 'closed' : 'open', true));
+  $('#veil-skip').addEventListener('click', liftVeil);
+  $('#hint-ping').addEventListener('click', () => ($('#pingwheel').hidden ? openWheel(true) : closeWheel()));
+  $('#touch-ping').addEventListener('click', () => ($('#pingwheel').hidden ? openWheel(true) : closeWheel()));
+  $('#touch-act').addEventListener('click', () => { if (S.act) S.act.run(); });
+  $('#btn-help').addEventListener('click', callHelp);
+  const gu = $('#btn-giveup');
+  gu.addEventListener('pointerdown', (e) => { e.preventDefault(); holdStart(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => gu.addEventListener(ev, holdEnd));
+  gu.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } });
+  gu.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') holdEnd(); });
+
+  /* Virtual stick (touch) */
+  const stick = $('#stick'), knob = $('#knob'); let sid = null;
+  const moveKnob = (e) => {
+    const r = stick.getBoundingClientRect(); const s = r.width / 116;
+    let dx = (e.clientX - (r.left + r.width / 2)) / s, dy = (e.clientY - (r.top + r.height / 2)) / s;
+    const d = Math.hypot(dx, dy), m = 34; if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; stick.setPointerCapture(sid); stick.classList.add('is-drag'); moveKnob(e); });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === sid) moveKnob(e); });
+  const endStick = () => { sid = null; stick.classList.remove('is-drag'); knob.style.transform = ''; };
+  stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+
+  /* Keyboard */
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const modalOpen = !$('#outro').hidden || !$('#recap').hidden;
+    if (/^[1-9]$/.test(e.key)) { e.preventDefault(); go(+e.key - 1); return; }
+    if (e.key === 'ArrowRight') { go(S.step + 1); return; }
+    if (e.key === 'ArrowLeft') { go(S.step - 1); return; }
+    if (e.key === 'Tab' && !e.shiftKey) {
+      const a = document.activeElement;
+      const inGame = !a || a === document.body || (stage.contains(a) && !modalOpen && $('#veil').hidden);
+      if (inGame) { e.preventDefault(); location.href = INV; }
+      return;
+    }
+    if (modalOpen || e.repeat) return;
+    if (e.key === 'Shift') { cast('shift'); return; }
+    const k = e.key.toLowerCase();
+    if (k === 'q' || k === 'e' || k === 'r') cast(k);
+    else if (k === 'g') { if ($('#pingwheel').hidden) openWheel(true); else closeWheel(); }
+    else if (k === 'escape') closeWheel();
+    else if (k === 'f') { if (S.act) S.act.run(); }
+    else if (k === 'c') callHelp();
+    else if (k === 'x') holdStart();
+  });
+  document.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'x') holdEnd(); });
+}
+
+/* --------------------------------------------------------------- init */
+function init() {
+  paintIcons(); buildBrief(); buildRail(); bind();
+  let step = 0, vp = 'desktop';
+  try {
+    const q = new URLSearchParams(location.search);
+    const id = q.get('step'); const idx = STEPS.findIndex((s) => s.id === id); if (idx >= 0) step = idx;
+    if (VP[q.get('vp')]) vp = q.get('vp');
+  } catch (_) { /* ignore */ }
+  S.step = step;
+  setVP(vp, false);
+  go(step);
+  requestAnimationFrame(loop);
+}
+init();
+})();
+</script>
+</body>
+</html>

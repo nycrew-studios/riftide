@@ -8,6 +8,7 @@ import './ui/aaaThemeMenus.css';
 import './ui/artTheme.css';
 import './ui/artThemeLobby.css';
 import './ui/artThemeHud.css';
+import './ui/riftcut/index.css';
 import {
   CLASS_META,
   CMD,

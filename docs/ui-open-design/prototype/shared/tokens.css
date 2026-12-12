@@ -1,0 +1,42 @@
+/* Riftide shared design tokens — SEED for the hud/, lobby/ and inventory/ prototypes.
+ * Every prototype links this file first (../shared/tokens.css) so the three flows read as one product.
+ * Runs may ADD tokens in their own stylesheet; change a value here only if all three flows benefit,
+ * and note it in your DESIGN_NOTES.md. Values come from asset_pipeline/style_bible.md and the
+ * current game theme (web/src/ui/aaaTheme.css). */
+:root {
+  /* Surfaces */
+  --rt-obsidian-0: #0a090e;
+  --rt-panel: rgba(16, 15, 22, 0.94);
+  --rt-panel-soft: rgba(18, 20, 30, 0.72);
+  --rt-mist: #252d3b;
+
+  /* Frame & text */
+  --rt-brass: #d9ae5f;
+  --rt-brass-bright: #f2cf83;
+  --rt-brass-rim: rgba(217, 174, 95, 0.34);
+  --rt-parchment: #f4ead6;
+  --rt-parchment-dim: #b4a995;
+
+  /* Semantic */
+  --rt-amber: #f3af65;   /* self, ready, warm light */
+  --rt-teal: #41d4d1;    /* Rift, ally, safe, channels */
+  --rt-danger: #ea665d;  /* enemy telegraph, refusal, low HP */
+
+  /* Rarity (GDD §4.2) — always pair with --rt-rarity-shape-* so it is colour-blind safe */
+  --rt-t1: #9a9a9f; /* Common */
+  --rt-t2: #6fbf5a; /* Uncommon */
+  --rt-t3: #4f8fe8; /* Magic */
+  --rt-t4: #a66be0; /* Rare */
+  --rt-t5: #e0a43c; /* Mythic (gold; crimson accent #c8363f) */
+  --rt-t5-accent: #c8363f;
+
+  /* Type (proposal — runs may refine) */
+  --rt-font-display: 'Cormorant SC', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --rt-font-ui: 'Alegreya Sans', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --rt-font-num: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Motion */
+  --rt-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --rt-dur-fast: 120ms;
+  --rt-dur-med: 240ms;
+}

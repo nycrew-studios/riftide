@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · Guildhall (painted)</title>
+<meta name="description" content="Riftide Guildhall lobby and settlement in the painted rift-ink art direction: pick a hero, check your loadout, choose map and queue, dive; settle an extraction or a death and return.">
+<link rel="icon" href="../../assets/emblem.webp">
+<!-- v1 tokens first, then the painted kit (KIT_NOTES §1) -->
+<link rel="stylesheet" href="../../shared/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cormorant+SC:wght@600;700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="../shared/paint.css">
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+/* ============================================================
+   Lobby tokens (--lobby-*) — page-specific, on top of --pk-* / --rt-*
+   ============================================================ */
+:root {
+  --lobby-rail-w: clamp(200px, 15cqw, 240px);
+  --lobby-gap: var(--pk-space-4);
+  --lobby-pad: var(--pk-space-5);
+  --lobby-col-pad: 18px 20px;
+  --lobby-map-thumb: 104px;
+  --lobby-scrim: rgba(6, 7, 11, 0.74);
+  --lobby-rail-fill: linear-gradient(90deg, rgba(11, 13, 20, 0.97) 0%, rgba(11, 13, 20, 0.9) 70%, rgba(11, 13, 20, 0.82) 100%);
+  --lobby-vignette:
+    radial-gradient(120% 90% at 62% 38%, transparent 0%, rgba(11, 13, 20, 0.35) 52%, rgba(11, 13, 20, 0.88) 100%),
+    linear-gradient(180deg, rgba(11, 13, 20, 0.2) 0%, rgba(11, 13, 20, 0.62) 100%);
+  --lobby-glow-self: radial-gradient(50% 18% at 50% 92%, rgba(243, 175, 101, 0.42), transparent 70%);
+  --lobby-dur-xp: 520ms;
+  --lobby-z-scrim: 20;
+  --lobby-z-hub: 30;
+  --lobby-z-toast: 40;
+
+  /* Presenter chrome — cool graphite + mono, deliberately NOT the game palette */
+  --lobby-pres-bg: #14171c;
+  --lobby-pres-line: #2a3039;
+  --lobby-pres-text: #dde3ec;
+  --lobby-pres-dim: #a3adbb;
+  --lobby-pres-accent: #93b7ff;
+  --lobby-pres-font: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* ============================================================
+   Page base
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--pk-slate-0); color: var(--pk-text); font-family: var(--pk-font-ui); font-size: var(--pk-fs-m); line-height: 1.5; }
+img { max-width: 100%; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button { font: inherit; }
+.lobby-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Component: SkipLink */
+.lobby-skip { position: absolute; left: 8px; top: -80px; z-index: 99; padding: 8px 12px; background: var(--pk-amber); color: var(--pk-on-amber); font-weight: 700; }
+.lobby-skip:focus { top: 8px; }
+
+/* ============================================================
+   Component: Shell + PresenterRail (prototype chrome, not game UI)
+   ============================================================ */
+.lobby-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+.lobby-pres {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 8px 12px; background: var(--lobby-pres-bg); border-bottom: 1px solid var(--lobby-pres-line);
+  color: var(--lobby-pres-text); font: 500 12px/1.3 var(--lobby-pres-font);
+}
+.lobby-pres a { color: var(--lobby-pres-accent); }
+.lobby-pres__tag { padding: 2px 6px; border: 1px solid var(--lobby-pres-line); color: var(--lobby-pres-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.lobby-pres__steps { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; min-width: 0; flex: 1 1 320px; }
+.lobby-pres__btn, .lobby-pres__step {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
+  background: transparent; color: var(--lobby-pres-text); border: 1px solid var(--lobby-pres-line); border-radius: 3px;
+  font: inherit; white-space: nowrap; cursor: pointer;
+}
+.lobby-pres__step[aria-current="step"], .lobby-pres__btn[aria-pressed="true"] { border-color: var(--lobby-pres-accent); color: #fff; background: rgba(147, 183, 255, 0.14); }
+.lobby-pres__step .k { color: var(--lobby-pres-dim); }
+@media (hover: hover) { .lobby-pres__btn:hover, .lobby-pres__step:hover { border-color: var(--lobby-pres-accent); color: #fff; } }
+.lobby-pres__btn:focus-visible, .lobby-pres__step:focus-visible, .lobby-pres a:focus-visible { outline: 2px solid var(--lobby-pres-accent); outline-offset: 2px; }
+.lobby-pres__group { display: flex; gap: 4px; align-items: center; }
+.lobby-pres__caption { color: var(--lobby-pres-dim); min-width: 14ch; }
+
+/* ============================================================
+   Component: Stage + Device — device is the `app` container every
+   responsive rule queries. Fixed viewports are scaled to fit.
+   ============================================================ */
+.lobby-stage { position: relative; overflow: hidden; background: #07080c; }
+.lobby-device { position: absolute; inset: 0; container: app / size; }
+.lobby-device.is-fixed { inset: auto; top: 0; left: 0; transform-origin: 0 0; box-shadow: 0 0 0 1px var(--lobby-pres-line), 0 24px 60px rgba(0, 0, 0, 0.6); }
+
+/* Component: App frame + Backdrop */
+.lobby-app {
+  position: relative; isolation: isolate; height: 100%; overflow: hidden;
+  display: grid; grid-template-columns: var(--lobby-rail-w) minmax(0, 1fr);
+  background: var(--pk-slate-0);
+}
+.lobby-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.lobby-bg img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; } /* decorative backdrop: cropping allowed */
+.lobby-bg::after { content: ""; position: absolute; inset: 0; background: var(--lobby-vignette); }
+.lobby-app.is-settle .lobby-bg::after { background: var(--lobby-vignette), rgba(11, 13, 20, 0.5); }
+
+/* ============================================================
+   Component: NavRail — painted ink strip with .pk-rail-item
+   ============================================================ */
+.lobby-rail {
+  position: relative; display: flex; flex-direction: column; gap: var(--pk-space-3);
+  min-height: 0; padding: var(--pk-space-4) var(--pk-space-3);
+  background: var(--lobby-rail-fill);
+  box-shadow: inset -3px 0 0 var(--pk-bronze-mid), inset -5px 0 0 var(--pk-ink);
+}
+.lobby-brand { display: flex; align-items: center; gap: var(--pk-space-3); padding: 0 var(--pk-space-1); }
+.lobby-brand img { width: 44px; height: 44px; filter: var(--pk-ink-outline); }
+.lobby-brand__name { display: block; font: 700 var(--pk-fs-l)/1 var(--pk-font-display); letter-spacing: 0.08em; color: var(--pk-text); }
+.lobby-brand__sub { display: block; margin-top: 2px; }
+.lobby-nav { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.lobby-nav::-webkit-scrollbar { display: none; }
+.lobby-nav .od-icon { --od-icon-size: 22px; }
+.lobby-account { margin-top: auto; display: grid; gap: 2px; padding: var(--pk-space-3) var(--pk-space-2) 0; }
+.lobby-account__name { font-weight: 700; }
+.lobby-account__sub { color: var(--pk-text-dim); font-size: var(--pk-fs-label); }
+.lobby-gold { display: inline-flex; align-items: center; gap: 6px; color: var(--pk-gold); font-size: var(--pk-fs-l); --od-icon-size: 20px; }
+
+/* ============================================================
+   Component: Main + PrepareView (journey A) — the war-table
+   ============================================================ */
+.lobby-main { position: relative; min-width: 0; min-height: 0; padding: var(--lobby-pad); overflow: hidden; }
+.lobby-main:focus { outline: none; }
+.lobby-prepare {
+  height: 100%; display: grid; gap: var(--lobby-gap);
+  grid-template-columns: minmax(240px, 0.85fr) minmax(340px, 1.15fr) minmax(300px, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "heroes ready maps" "heroes ready dive";
+}
+.lobby-deck { display: contents; }
+.lobby-heroes { grid-area: heroes; }
+.lobby-ready { grid-area: ready; }
+.lobby-maps { grid-area: maps; }
+.lobby-dive { grid-area: dive; }
+
+/* A column = painted panel with a fixed head and a scrolling body.
+   The panel itself never scrolls (its painted ::before/::after would scroll away). */
+.lobby-col { --pk-pad: var(--lobby-col-pad); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.lobby-col > .pk-panel__head { margin-bottom: var(--pk-space-3); flex-wrap: wrap; }
+.lobby-col.is-spot { --pk-frame: var(--pk-paint-amber); }
+.lobby-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -10px; padding-right: 10px; scrollbar-width: thin; scrollbar-color: var(--pk-bronze-mid) transparent; }
+.lobby-head-text { display: grid; gap: 2px; min-width: 0; }
+.lobby-head-text .pk-eyebrow { display: block; }
+
+/* Component: HeroPicker — heading, then art, then info, then medallions (normal flow: no overlap) */
+.lobby-heroes { grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--pk-space-3); }
+.lobby-heroes > .pk-panel__head { margin-bottom: 0; }
+.lobby-hero-art { position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); place-items: end center; }
+.lobby-hero-art::before { content: ""; position: absolute; inset: 0; background: var(--lobby-glow-self); pointer-events: none; }
+.lobby-hero-art img { position: relative; display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.6)); }
+.lobby-hero-info { display: grid; gap: 4px; }
+.lobby-hero-name { font: 700 var(--pk-fs-xl)/1.05 var(--pk-font-display); letter-spacing: 0.04em; }
+.lobby-hero-role { color: var(--pk-text-dim); font-size: var(--pk-fs-s); }
+.lobby-hero-mastery { display: flex; justify-content: space-between; gap: 8px; font-size: var(--pk-fs-s); }
+.lobby-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pk-space-2); }
+.lobby-pick {
+  display: grid; justify-items: center; align-content: start; gap: 4px; min-height: var(--pk-hit);
+  padding: 6px 2px; background: none; border: 0; color: var(--pk-text-dim); cursor: pointer; text-align: center;
+  transition: transform var(--pk-dur-fast) var(--pk-ease-out);
+}
+.lobby-pick .pk-frame { --pk-size: 60px; }
+.lobby-pick__name { display: block; font-weight: 700; font-size: var(--pk-fs-s); line-height: 1.2; color: var(--pk-text); }
+.lobby-pick__sub { display: block; font-size: var(--pk-fs-label); }
+.lobby-pick[aria-pressed="true"] .lobby-pick__name { color: var(--pk-amber); }
+@media (hover: hover) { .lobby-pick:hover { transform: translateY(-2px); color: var(--pk-text); } }
+.lobby-pick:focus-visible { outline: 2px solid var(--pk-bronze-hi); outline-offset: 2px; }
+
+/* Component: ReadinessPanel */
+.lobby-ready-body { display: grid; gap: var(--pk-space-4); align-content: start; }
+.lobby-checks { display: grid; gap: 6px; }
+.lobby-check { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--pk-fs-s); line-height: 1.4; --od-icon-size: 18px; }
+.lobby-check .od-icon { margin-top: 1px; color: var(--pk-teal); }
+.lobby-check.is-warn .od-icon { color: var(--pk-amber); }
+.lobby-check.is-bad .od-icon { color: var(--pk-coral); }
+.lobby-sub { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: var(--pk-space-2); }
+.lobby-sub h3 { font: 800 var(--pk-fs-label)/1.2 var(--pk-font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--pk-text-bronze); }
+.lobby-sub .lobby-note { font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+.lobby-gear { display: grid; gap: 6px; }
+.lobby-gear .pk-slot--row { --pk-row-well: 56px; min-height: 68px; cursor: pointer; text-align: left; }
+.lobby-gear .pk-slot--row[aria-pressed="true"] { --pk-frame: var(--pk-paint-amber); }
+.lobby-gear .pk-slot__value small { white-space: nowrap; }
+.lobby-detail { font-size: var(--pk-fs-s); color: var(--pk-text-dim); min-height: 1.4em; }
+.lobby-detail b { color: var(--pk-text); }
+.lobby-kit { display: flex; flex-wrap: wrap; gap: var(--pk-space-4) var(--pk-space-5); }
+.lobby-cells { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+.lobby-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pk-space-3); padding-top: var(--pk-space-3); }
+.lobby-stat__num { font: 800 var(--pk-fs-l)/1.1 var(--pk-font-num); color: var(--pk-gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lobby-stat__num small { font-size: var(--pk-fs-label); color: var(--pk-text-dim); font-weight: 500; }
+.lobby-stat__cap { font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+.lobby-vault { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--pk-fs-s); }
+.lobby-vault .pk-btn { margin-left: auto; }
+.lobby-glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--pk-teal); --od-icon-size: 46%; }
+
+/* Component: ExpeditionMaps + MapCard (a raised panel used as a button) */
+.lobby-maps-body { display: grid; gap: var(--pk-space-4); align-content: start; }
+.lobby-maplist { display: grid; gap: 8px; }
+.lobby-map {
+  --pk-pad: 8px 12px 8px 8px; --pk-fw: 3px; --pk-cut-a: 12px; --pk-cut-b: 4px; --pk-cut-c: 12px; --pk-cut-d: 4px;
+  display: grid; grid-template-columns: var(--lobby-map-thumb) minmax(0, 1fr); align-items: center; gap: var(--pk-space-3);
+  width: 100%; min-height: 72px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer;
+  transition: transform var(--pk-dur-fast) var(--pk-ease-out);
+}
+.lobby-map__thumb { display: block; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.lobby-map__thumb img { display: block; width: 100%; height: auto; aspect-ratio: 768 / 432; }
+.lobby-map__text { display: grid; gap: 2px; min-width: 0; }
+.lobby-map__name { display: block; font: 700 var(--pk-fs-l)/1.1 var(--pk-font-display); letter-spacing: 0.03em; }
+.lobby-map__meta { display: block; font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+.lobby-map__flag { justify-self: start; margin-top: 2px; }
+.lobby-map[aria-pressed="true"] { --pk-frame: var(--pk-paint-amber); }
+.lobby-map[aria-pressed="true"] .lobby-map__name { color: var(--pk-amber); }
+.lobby-map:disabled { cursor: not-allowed; }
+.lobby-map:disabled .lobby-map__thumb { filter: grayscale(1) brightness(0.6); }
+.lobby-map:disabled .lobby-map__name { color: var(--pk-text-dim); }
+@media (hover: hover) { .lobby-map:hover:not(:disabled) { transform: translateY(-1px); } .lobby-map:hover:not(:disabled)::before { filter: brightness(1.2); } }
+.lobby-map:focus-visible { outline: 2px solid var(--pk-bronze-hi); outline-offset: 3px; }
+.lobby-tag-icon { --od-icon-size: 14px; }
+
+/* Component: DiveBox — queue + squad + the single primary action */
+.lobby-dive { --pk-pad: 14px 16px 16px; display: grid; gap: var(--pk-space-3); }
+.lobby-queue .pk-tab { flex: 1 1 0; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; padding: 4px 14px; min-height: 52px; }
+.lobby-queue .pk-tab .t { display: block; font-weight: 700; font-size: var(--pk-fs-m); line-height: 1.2; }
+.lobby-queue .pk-tab .s { display: block; font-size: var(--pk-fs-label); color: var(--pk-text-dim); font-weight: 500; }
+.lobby-squadrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.lobby-squad { display: flex; gap: 10px; }
+.lobby-squad li { display: grid; justify-items: center; gap: 2px; }
+.lobby-squad .pk-frame { --pk-size: 44px; --pk-fw: 3px; }
+.lobby-squad__cap { font-size: var(--pk-fs-label); color: var(--pk-text-dim); line-height: 1.2; white-space: nowrap; }
+.lobby-squad__open { display: grid; place-items: center; width: 44px; height: 44px; clip-path: var(--pk-shape-hex-portrait); background: repeating-conic-gradient(from 0deg, rgba(201, 152, 68, 0.5) 0 10deg, transparent 10deg 20deg); color: var(--pk-text-dim); font: 700 18px/1 var(--pk-font-num); }
+.lobby-dive .pk-btn--primary .pk-btn__sub { font-size: var(--pk-fs-s); }
+
+/* Component: Switch (Fill squad) — painted slanted track */
+.lobby-switch { display: inline-flex; align-items: center; gap: 10px; min-height: var(--pk-hit); padding: 0 4px; background: none; border: 0; color: var(--pk-text); font-size: var(--pk-fs-s); font-weight: 700; cursor: pointer; }
+.lobby-switch__track { position: relative; flex: none; width: 46px; height: 24px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: var(--pk-slate-3); box-shadow: inset 0 0 0 2px var(--pk-bronze-mid); transition: background var(--pk-dur-fast) var(--pk-ease-out); }
+.lobby-switch__track::after { content: ""; position: absolute; top: 4px; left: 8px; width: 14px; height: 16px; background: var(--pk-bronze-hi); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); transition: transform var(--pk-dur-fast) var(--pk-ease-out); }
+.lobby-switch[aria-checked="true"] .lobby-switch__track { background: var(--pk-teal-deep, #1d6f6d); }
+.lobby-switch[aria-checked="true"] .lobby-switch__track::after { transform: translateX(16px); background: var(--pk-teal-hi, #8ff0ee); }
+.lobby-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.lobby-switch:focus-visible { outline: 2px solid var(--pk-bronze-hi); outline-offset: 2px; }
+
+/* ============================================================
+   Component: SettlementView (journey B)
+   ============================================================ */
+.lobby-settle { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pk-bronze-mid) transparent; }
+.lobby-settle__in { display: grid; gap: var(--pk-space-5); padding-bottom: var(--pk-space-4); }
+.lobby-settle__top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--pk-space-5); align-items: stretch; }
+.lobby-banner { filter: var(--pk-ink-outline) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55)); align-self: center; }
+.lobby-banner img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 440; clip-path: polygon(18px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 6px 100%, 0 calc(100% - 6px), 0 18px); }
+.lobby-verdict { display: grid; align-content: center; gap: var(--pk-space-2); }
+.lobby-verdict__line { font-size: var(--pk-fs-m); }
+.lobby-verdict__killer { font-size: var(--pk-fs-s); color: var(--pk-text-dim); }
+.lobby-verdict__killer strong { color: var(--pk-coral); }
+.lobby-verdict__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pk-space-3); margin-top: var(--pk-space-2); }
+.lobby-verdict__stats .lobby-stat__num { font-size: var(--pk-fs-xl); }
+.lobby-settle__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lobby-gap); align-items: start; }
+.lobby-card { --pk-pad: 18px 18px 20px; display: grid; gap: var(--pk-space-3); align-content: start; }
+.lobby-rows { display: grid; gap: 6px; }
+.lobby-rows .pk-slot--row { --pk-row-well: 52px; min-height: 64px; }
+.lobby-row--lost .pk-slot__name { text-decoration: line-through; text-decoration-color: var(--pk-coral); color: var(--pk-text-dim); }
+.lobby-shatter { color: var(--pk-coral); font-weight: 700; }
+.lobby-xp { display: grid; gap: 6px; }
+.lobby-xp__line { display: flex; justify-content: space-between; gap: 8px; font-size: var(--pk-fs-s); }
+.lobby-levelup { justify-self: start; }
+.lobby-ticks { display: grid; gap: 6px; }
+.lobby-tick { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: var(--pk-fs-s); --od-icon-size: 18px; }
+.lobby-tick .od-icon { color: var(--pk-text-dim); }
+.lobby-tick.is-done .od-icon { color: var(--pk-emerald); }
+.lobby-settle__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-3) var(--pk-space-5); }
+
+/* ============================================================
+   Component: HubPanel (journey C) — painted slide-over inside the app
+   ============================================================ */
+.lobby-scrim { position: absolute; inset: 0; z-index: var(--lobby-z-scrim); background: var(--lobby-scrim); }
+.lobby-hub {
+  --pk-pad: 20px 22px;
+  position: absolute; z-index: var(--lobby-z-hub); top: 16px; right: 16px; bottom: 16px;
+  width: min(580px, calc(100% - 32px));
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+}
+.lobby-hub > .pk-panel__head { align-items: center; margin-bottom: var(--pk-space-3); }
+.lobby-hub-body { display: grid; gap: var(--pk-space-4); align-content: start; }
+.lobby-hub-note { font-size: var(--pk-fs-s); color: var(--pk-text-dim); }
+.lobby-contract { display: grid; gap: 4px; padding: 8px 0; }
+.lobby-contract + .lobby-contract { border-top: 1px solid rgba(201, 152, 68, 0.22); }
+.lobby-contract__top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lobby-contract__name { font-weight: 700; }
+.lobby-contract__prog { font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+.lobby-stations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pk-space-3); }
+.lobby-station { --pk-pad: 14px 14px 16px; display: grid; gap: 6px; align-content: start; }
+.lobby-station__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lobby-station__name { font: 700 var(--pk-fs-l)/1.1 var(--pk-font-display); letter-spacing: 0.03em; }
+.lobby-station__now { font-size: var(--pk-fs-s); }
+.lobby-station__next { font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+.lobby-station .pk-btn { justify-self: start; margin-top: 4px; }
+.lobby-need { font-size: var(--pk-fs-label); color: var(--pk-coral); }
+.lobby-pips { display: inline-flex; gap: 3px; }
+.lobby-pips i { width: 10px; height: 10px; clip-path: var(--pk-shape-diamond); background: var(--pk-slate-3); box-shadow: inset 0 0 0 2px var(--pk-bronze-mid); }
+.lobby-pips i.on { background: var(--pk-gold); }
+.lobby-gate { --pk-pad: 12px 14px; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; font-size: var(--pk-fs-s); --od-icon-size: 22px; }
+.lobby-gate .od-icon { color: var(--pk-teal); }
+.lobby-listing { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.lobby-listing .pk-slot--row { --pk-row-well: 52px; min-height: 64px; }
+.lobby-listing__buy { display: grid; justify-items: end; gap: 2px; }
+
+/* Component: Toast stack */
+.lobby-toasts { position: absolute; z-index: var(--lobby-z-toast); left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(460px, calc(100% - 32px)); pointer-events: none; }
+.lobby-toasts .pk-toast { width: 100%; }
+
+/* ============================================================
+   Compact / touch landscape (844×390, or any short or narrow app)
+   ============================================================ */
+@container app (max-width: 960px) or (max-height: 560px) {
+  .lobby-app { --lobby-rail-w: 84px; }
+  .lobby-rail { padding: 6px 6px; gap: 6px; box-shadow: inset -2px 0 0 var(--pk-bronze-mid), inset -4px 0 0 var(--pk-ink); }
+  .lobby-brand, .lobby-account { display: none; }
+  .lobby-nav { gap: 2px; align-items: center; }
+  .lobby-nav .pk-rail-item { flex-direction: column; justify-content: center; gap: 2px; width: 72px; min-height: 60px; padding: 6px 4px; font-size: var(--pk-fs-label); line-height: 1.15; text-align: center; }
+  .lobby-nav .pk-rail-item__badge { position: absolute; top: 2px; right: 2px; margin: 0; }
+  .lobby-main { padding: 8px; }
+  .lobby-prepare { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "deck" "dive"; gap: 8px; }
+  .lobby-deck { grid-area: deck; display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; min-height: 0; }
+  .lobby-deck::-webkit-scrollbar { display: none; }
+  .lobby-deck > * { flex: none; height: 100%; scroll-snap-align: start; }
+  .lobby-col { --lobby-col-pad: 12px 14px; }
+  .lobby-col > .pk-panel__head { margin-bottom: 8px; }
+  .lobby-col .pk-title { font-size: var(--pk-fs-l); }
+  .lobby-col .pk-panel__head .pk-eyebrow { display: none; }
+  .lobby-heroes { width: 360px; grid-template-columns: minmax(0, 1fr) 132px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head head" "art picks"; gap: 8px; }
+  .lobby-heroes > .pk-panel__head { grid-area: head; }
+  .lobby-hero-art { grid-area: art; }
+  .lobby-hero-info { display: none; }
+  .lobby-picks { grid-area: picks; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; }
+  .lobby-pick { grid-template-columns: 44px minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; column-gap: 8px; row-gap: 0; padding: 2px; }
+  .lobby-pick .pk-frame { --pk-size: 44px; --pk-fw: 3px; grid-row: span 2; }
+  .lobby-ready { width: 420px; }
+  .lobby-maps { width: 360px; }
+  .lobby-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lobby-dive { --pk-pad: 8px 10px; grid-template-columns: minmax(0, 260px) auto auto minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+  .lobby-queue .pk-tab { min-height: var(--pk-hit); padding: 2px 10px; }
+  .lobby-queue .pk-tab .t { font-size: var(--pk-fs-s); }
+  .lobby-squad { display: none; }
+  .lobby-dive .lobby-gold-mini { display: inline-flex; font-size: var(--pk-fs-s); }
+  .lobby-dive .pk-btn--lg { min-height: 52px; padding: 4px 20px; }
+  .lobby-dive .pk-btn--lg .pk-btn__label { font-size: var(--pk-fs-l); }
+  .lobby-dive .pk-btn__sub { font-size: var(--pk-fs-label); }
+  .lobby-settle__top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .lobby-settle__in { gap: 12px; }
+  .lobby-verdict { --pk-pad: 12px 14px; }
+  .lobby-verdict .pk-title--lg { font-size: var(--pk-fs-xl); }
+  .lobby-verdict__stats .lobby-stat__num { font-size: var(--pk-fs-l); }
+  .lobby-settle__grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 8px; }
+  .lobby-settle__grid > * { flex: none; width: 320px; scroll-snap-align: start; }
+  .lobby-hub { top: 8px; right: 8px; bottom: 8px; width: calc(100% - 16px); --pk-pad: 12px 14px; }
+  .lobby-toasts { bottom: 12px; }
+}
+.lobby-gold-mini { display: none; align-items: center; gap: 4px; color: var(--pk-gold); --od-icon-size: 16px; }
+@container app (max-width: 640px) {
+  .lobby-settle__top, .lobby-stations { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Motion: mastery bar fill + reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  .lobby-xp .pk-bar__fill { transition: transform var(--lobby-dur-xp) var(--pk-ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lobby-pick, .lobby-map, .lobby-switch__track, .lobby-switch__track::after { transition: none; }
+}
+</style>
+</head>
+<body>
+<a class="lobby-skip" href="#main">Skip to content</a>
+
+<!-- Icon family: 24px grid, 1.75 stroke, round caps, outline only -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-dive" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="18" rx="8" ry="3"/><path d="M12 3v11M8 10l4 4 4-4"/></g></symbol>
+    <symbol id="i-vault" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="M3 13h18M6 9V7a6 3 0 0 1 12 0v2M12 13v3"/></g></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h10a2 2 0 0 1 2 2v2h-4"/><path d="M16 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1h10"/><path d="M8 4a2 2 0 0 0-2 2v11M9 9h4M9 12h4"/></g></symbol>
+    <symbol id="i-hearth" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10l8-6 8 6v10M3 20h18"/><path d="M9 20v-4a3 3 0 0 1 6 0v4"/></g></symbol>
+    <symbol id="i-scales" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/></g></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M9.5 9.5h3.75a1.75 1.75 0 0 1 0 3.5h-2.5a1.75 1.75 0 0 0 0 3.5H14.5"/></g></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h6l-1.5 3h-3z"/><path d="M10.5 8C6 10 4 14 4 17a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3c0-3-2-7-6.5-9"/><path d="M10 14h4"/></g></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></symbol>
+    <symbol id="i-ring" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/></g></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></g></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.5"/></g></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></g></symbol>
+    <symbol id="i-storm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15a4 4 0 0 1 .6-8A5.5 5.5 0 0 1 17 8a3.5 3.5 0 0 1 1 7"/><path d="M12.5 12l-2 4h3l-2 4"/></g></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></g></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></g></symbol>
+    <symbol id="i-vial" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5M10.5 3v5.5L6.6 16.4A2.5 2.5 0 0 0 8.8 20h6.4a2.5 2.5 0 0 0 2.2-3.6L13.5 8.5V3"/><path d="M8 14h8"/></g></symbol>
+    <symbol id="i-flare" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></g></symbol>
+    <symbol id="i-smoke" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a4 4 0 0 1 4-4h1a4 4 0 0 1 7.5 1.5A3 3 0 0 1 16 18H7a3 3 0 0 1-3-3z"/><path d="M9 7.5a2.5 2.5 0 0 1 4-2M15 6.5a2 2 0 0 1 3 1"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="lobby-shell">
+  <!-- Component: PresenterRail (prototype chrome, not game UI) -->
+  <header class="lobby-pres" aria-label="Prototype controls (not part of the game UI)">
+    <a href="../index.html">← Painted set</a>
+    <span class="lobby-pres__tag">Prototype</span>
+    <ol class="lobby-pres__steps" id="presSteps" aria-label="Journey steps, keys 1 to 9"></ol>
+    <div class="lobby-pres__group">
+      <button class="lobby-pres__btn" type="button" data-action="step-prev" aria-label="Previous step">Prev</button>
+      <span class="lobby-pres__caption" id="presCaption" aria-live="polite"></span>
+      <button class="lobby-pres__btn" type="button" data-action="step-next" aria-label="Next step">Next</button>
+    </div>
+    <div class="lobby-pres__group" role="group" aria-label="Viewport">
+      <button class="lobby-pres__btn" type="button" data-action="viewport" data-vp="fit" aria-pressed="true">Fit</button>
+      <button class="lobby-pres__btn" type="button" data-action="viewport" data-vp="1920" aria-pressed="false">1920×1080</button>
+      <button class="lobby-pres__btn" type="button" data-action="viewport" data-vp="1280" aria-pressed="false">1280×720</button>
+      <button class="lobby-pres__btn" type="button" data-action="viewport" data-vp="touch" aria-pressed="false">844×390 touch</button>
+    </div>
+  </header>
+
+  <!-- Component: Stage + Device -->
+  <div class="lobby-stage" id="stage">
+    <div class="lobby-device" id="device">
+      <div class="lobby-app" id="app">
+        <div class="lobby-bg" aria-hidden="true"><img src="../../assets/bg/guildhall.webp" width="1600" height="900" alt=""></div>
+
+        <!-- Component: NavRail -->
+        <nav class="lobby-rail" aria-label="Guildhall">
+          <div class="lobby-brand">
+            <img src="../../assets/emblem.webp" width="256" height="256" alt="">
+            <div><span class="lobby-brand__name">Riftide</span><span class="pk-eyebrow lobby-brand__sub">Guildhall</span></div>
+          </div>
+          <ul class="lobby-nav" id="navList">
+            <li><button class="pk-rail-item" type="button" data-action="nav-dive" id="nav-dive" aria-current="page"><svg class="od-icon" aria-hidden="true"><use href="#i-dive"/></svg><span class="pk-rail-item__label">Dive</span></button></li>
+            <li><a class="pk-rail-item" id="nav-vault" href="../inventory/index.html?from=lobby"><svg class="od-icon" aria-hidden="true"><use href="#i-vault"/></svg><span class="pk-rail-item__label">Vault &amp; Kit</span><span class="pk-tag pk-tag--new pk-rail-item__badge" id="vaultBadge" hidden></span></a></li>
+            <li><button class="pk-rail-item" type="button" data-action="panel" data-panel="contracts" id="nav-contracts" aria-expanded="false" aria-controls="hub"><svg class="od-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span class="pk-rail-item__label">Contracts</span><span class="pk-tag pk-tag--extracted pk-rail-item__badge" id="contractBadge"></span></button></li>
+            <li><button class="pk-rail-item" type="button" data-action="panel" data-panel="sanctuary" id="nav-sanctuary" aria-expanded="false" aria-controls="hub"><svg class="od-icon" aria-hidden="true"><use href="#i-hearth"/></svg><span class="pk-rail-item__label">Sanctuary</span></button></li>
+            <li><button class="pk-rail-item" type="button" data-action="panel" data-panel="market" id="nav-market" aria-expanded="false" aria-controls="hub"><svg class="od-icon" aria-hidden="true"><use href="#i-scales"/></svg><span class="pk-rail-item__label">Market</span></button></li>
+            <li><button class="pk-rail-item" type="button" data-action="panel" data-panel="merchants" id="nav-merchants" aria-expanded="false" aria-controls="hub"><svg class="od-icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="pk-rail-item__label">Merchants</span></button></li>
+          </ul>
+          <!-- Component: AccountBlock -->
+          <div class="lobby-account">
+            <span class="lobby-account__name">delver_01</span>
+            <span class="lobby-account__sub">Offline · guest (sample)</span>
+            <span class="lobby-gold"><svg class="od-icon" aria-hidden="true"><use href="#i-coin"/></svg><span class="pk-num" id="goldNum">650g</span><span class="lobby-sr"> gold</span></span>
+          </div>
+        </nav>
+
+        <main class="lobby-main" id="main" tabindex="-1">
+          <!-- Component: PrepareView -->
+          <section class="lobby-prepare" id="viewPrepare" aria-label="Prepare and dive">
+            <div class="lobby-deck">
+              <section class="pk-panel lobby-col lobby-heroes" id="heroes" data-spot="heroes" aria-labelledby="heroesTitle">
+                <header class="pk-panel__head">
+                  <div class="lobby-head-text"><span class="pk-eyebrow">1 class = 1 hero · one shared vault</span><h2 class="pk-title pk-title--sm" id="heroesTitle">Choose your delver</h2></div>
+                </header>
+                <figure class="lobby-hero-art" id="heroArt"></figure>
+                <div class="lobby-hero-info" id="heroInfo" aria-live="polite"></div>
+                <div class="lobby-picks" id="heroPicks" role="group" aria-label="Heroes"></div>
+              </section>
+              <section class="pk-panel lobby-col lobby-ready" id="ready" data-spot="ready" aria-labelledby="readyTitle">
+                <header class="pk-panel__head">
+                  <div class="lobby-head-text"><span class="pk-eyebrow">What you carry in — and can lose</span><h2 class="pk-title pk-title--sm" id="readyTitle">Loadout</h2></div>
+                  <span id="readyStatus"></span>
+                </header>
+                <div class="lobby-scroll" id="readyScroll"><div class="lobby-ready-body" id="readyBody"></div></div>
+              </section>
+              <section class="pk-panel lobby-col lobby-maps" id="maps" data-spot="maps" aria-labelledby="mapsTitle">
+                <header class="pk-panel__head">
+                  <div class="lobby-head-text"><span class="pk-eyebrow">Where you dive decides the stakes</span><h2 class="pk-title pk-title--sm" id="mapsTitle">Expedition</h2></div>
+                </header>
+                <div class="lobby-scroll"><div class="lobby-maps-body" id="mapsBody"></div></div>
+              </section>
+            </div>
+            <section class="pk-panel pk-panel--raised lobby-dive" id="divebox" data-spot="dive" aria-label="Queue and dive"></section>
+          </section>
+
+          <!-- Component: SettlementView -->
+          <section class="lobby-settle" id="viewSettle" hidden aria-label="Settlement"></section>
+        </main>
+
+        <div class="lobby-scrim" id="scrim" hidden data-action="panel-close"></div>
+        <!-- Component: HubPanel -->
+        <aside class="pk-panel pk-panel--raised lobby-hub" id="hub" hidden role="dialog" aria-modal="true" aria-labelledby="hubTitle">
+          <header class="pk-panel__head">
+            <div class="lobby-head-text"><span class="pk-eyebrow" id="hubEyebrow"></span><h2 class="pk-title pk-title--sm" id="hubTitle"></h2></div>
+            <button class="pk-btn pk-btn--secondary pk-btn--icon" type="button" data-action="panel-close" id="hubClose" aria-label="Close panel"><svg class="od-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </header>
+          <div class="lobby-scroll"><div class="lobby-hub-body" id="hubBody"></div></div>
+        </aside>
+
+        <!-- Component: Toast stack -->
+        <div class="lobby-toasts" id="toasts" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------------- Data (sample content; GDD facts marked in comments) ---------------- */
+  const A = '../../assets/';
+  const XP_NEXT = [0, 200, 300, 380, 450, 600, 760, 920, 1100]; // sample curve
+  const TIER_NAME = { 1: 'Common', 2: 'Uncommon', 3: 'Magic', 4: 'Rare', 5: 'Mythic' };
+  const VAULT_CAP = [60, 100, 150, 220];       // GDD: Vault 60 → 100 → 150 → 220 slots
+  const POCKET_SLOTS = [1, 2, 3];               // GDD: Ward Shrine → Safe Pocket 1 → 3 slots
+  const BELT_SIZE = 4;                          // GDD: Tactical belt = 4 slots
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const HEROES = {
+    sword:  { id: 'sword',  name: 'Swordmaster', role: 'Two-handed greatsword · front line', art: 'heroes/sword.webp',  portrait: 'heroes/sword_portrait.webp',  alt: 'Swordmaster in a hooded cloak, greatsword lowered', mastery: 4, xp: 310, carry: 14.2,
+              weapon: { name: 'Charter greatsword', icon: 'items/sword.webp', tier: 2, lives: 3, max: 3, value: 180, ex: false } },
+    archer: { id: 'archer', name: 'Ranger',      role: 'Shortbow · skirmisher',             art: 'heroes/archer.webp', portrait: 'heroes/archer_portrait.webp', alt: 'Ranger drawing a shortbow',                         mastery: 2, xp: 120, carry: 9.8,
+              weapon: { name: "Delver's shortbow", icon: 'items/bow.webp', tier: 1, lives: 3, max: 3, value: 90, ex: false } },
+    wizard: { id: 'wizard', name: 'Mage',        role: 'Lampwood staff · control',          art: 'heroes/wizard.webp', portrait: 'heroes/wizard_portrait.webp', alt: 'Mage holding a lantern-topped staff',               mastery: 1, xp: 40,  carry: 8.6,
+              weapon: { name: 'Lampwood staff', icon: 'items/staff.webp', tier: 1, lives: 2, max: 3, value: 90, ex: true } }
+  };
+  const HERO_ORDER = ['sword', 'archer', 'wizard'];
+  const ARMOUR_SLOTS = [['helmet', 'Helmet'], ['chest', 'Chest-piece'], ['gloves', 'Gloves'], ['boots', 'Boots']];
+
+  const MAPS = [
+    { id: 'sunken_vault',    name: 'Sunken Vault',    img: 'maps/sunken_vault.webp',    risk: 'frontier', meta: 'T1–T3 loot · 3 Rifts' },
+    { id: 'citadel_grounds', name: 'Citadel Grounds', img: 'maps/citadel_grounds.webp', risk: 'frontier', meta: 'T1–T3 loot · 3 Rifts' },
+    { id: 'rupture_reaches', name: 'Rupture Reaches', img: 'maps/rupture_reaches.webp', risk: 'high',     meta: 'T3–T5 loot · 2 Rifts', storm: true },
+    { id: 'rupture_valley',  name: 'Rupture Valley',  img: 'maps/rupture_valley.webp',  risk: 'high',     meta: 'T3–T5 loot · 2 Rifts', storm: true, needMastery: 5 }
+  ];
+
+  const HAUL = [
+    { name: 'Silver chalice', icon: 'items/chalice.webp',  tier: 1, value: 120 },
+    { name: 'Hale pendant',   icon: 'items/necklace.webp', tier: 2, value: 340 },
+    { name: 'Marrow shard',   icon: 'items/gem.webp',      tier: 3, value: 610 },
+    { name: 'Gilded seal',    icon: 'items/seal.webp',     tier: 2, value: 280 }
+  ];
+
+  /* Belt consumables (GDD: Healing Potions, Stims, Vision Flares, Smoke Vials). Only the potion has art. */
+  const CONSUMABLES = {
+    heal:  { name: 'Healing potion', icon: 'items/potion.webp', tier: 1, price: 45 },
+    stim:  { name: 'Stim tonic',     glyph: 'vial',  tier: 1, price: 60 },
+    flare: { name: 'Vision flare',   glyph: 'flare', tier: 1, price: 50 },
+    smoke: { name: 'Smoke vial',     glyph: 'smoke', tier: 1, price: 55 }
+  };
+
+  const state = {
+    view: 'prepare', result: 'extracted', panel: null, spot: null, step: 0, vp: 'fit',
+    hero: 'sword', map: 'sunken_vault', queue: 'trios', fill: true, slot: 'weapon',
+    gold: 650, vaultCount: 12, newItems: [], settleToken: 0, appliedToken: -1,
+    armour: {
+      helmet: { name: 'Pot helm',             icon: 'items/helm.webp',    tier: 1, lives: 2, max: 3, value: 60,  ex: true },
+      chest:  { name: 'Scale hauberk',        icon: 'items/cuirass.webp', tier: 2, lives: 3, max: 3, value: 150, ex: true },
+      gloves: { name: 'Ward-stitched gloves', icon: 'items/gloves.webp',  tier: 3, lives: 4, max: 4, value: 210, ex: true },
+      boots:  { name: 'Worn trail boots',     icon: 'items/boots.webp',   tier: 1, lives: 1, max: 3, value: 40,  ex: false }
+    },
+    belt: [{ ...CONSUMABLES.heal, qty: 3 }, null, null, null],
+    pocket: [{ name: 'Rusted vault key', icon: 'items/key.webp', tier: 1, ex: true }, null, null],
+    contracts: [
+      { id: 'grunts',  name: 'Kill 6 grunts',          kind: 'Daily',  p: 0, n: 6, gold: 120 },
+      { id: 'bulwark', name: 'Kill a remnant bulwark', kind: 'Daily',  p: 0, n: 1, gold: 150 },
+      { id: 'lamp',    name: 'Kill 2 lamplighters',    kind: 'Daily',  p: 0, n: 2, gold: 140 },
+      { id: 'extract', name: 'Extract 5 times',        kind: 'Weekly', p: 2, n: 5, gold: 400 },
+      { id: 't4',      name: 'Extract with a T4 item', kind: 'Weekly', p: 0, n: 1, gold: 500 }
+    ],
+    /* Sanctuary (GDD): effects named per the brief. Where the GDD gives no number, the UI says "value TBD"
+       and shows a Placeholder tag instead of inventing one. Costs are sample values. */
+    stations: [
+      { id: 'vault',  name: 'Vault',        tier: 2, max: 4, cost: 2000, known: true },
+      { id: 'ward',   name: 'Ward Shrine',  tier: 1, max: 3, cost: 900,  known: true },
+      { id: 'armory', name: 'Armory Bench', tier: 1, max: 3, cost: 1200, known: false, effect: 'Better gold scrap return when gear shatters' },
+      { id: 'trade',  name: 'Trade Post',   tier: 1, max: 3, cost: 1500, known: false, effect: 'More Market listing slots · lower tax' },
+      { id: 'apoth',  name: 'Apothecary',   tier: 1, max: 3, cost: 1800, known: false, effect: 'Discounts on consumables' },
+      { id: 'scout',  name: 'Scout Roost',  tier: 0, max: 3, cost: 1100, known: false, effect: 'Passive scavengers bring back loot while you raid' }
+    ],
+    market: [
+      { id: 'm1', name: 'Hale band',         icon: 'items/ring.webp',   tier: 2, price: 410,  seller: 'listed 2 h ago' },
+      { id: 'm2', name: 'Bellwarden shield', icon: 'items/shield.webp', tier: 4, price: 1650, seller: 'listed 25 min ago', lives: [3, 4] },
+      { id: 'm3', name: 'Marrow shard',      icon: 'items/gem.webp',    tier: 3, price: 820,  seller: 'listed 6 h ago' },
+      { id: 'm4', name: 'Reliquary charm',   icon: 'items/relic.webp',  tier: 5, price: 4800, seller: 'listed 1 d ago' }
+    ],
+    bought: {},
+    storm: 41 * 60 + 12,
+    opener: null
+  };
+
+  const STEPS = [
+    { id: 'hero',      j: 'A', label: 'Pick a hero',            view: 'prepare', spot: 'heroes' },
+    { id: 'loadout',   j: 'A', label: 'Check loadout',          view: 'prepare', spot: 'ready' },
+    { id: 'map',       j: 'A', label: 'Map & queue',            view: 'prepare', spot: 'maps' },
+    { id: 'dive',      j: 'A', label: 'Dive',                   view: 'prepare', spot: 'dive' },
+    { id: 'extracted', j: 'B', label: 'Settlement · extracted', view: 'settlement', result: 'extracted' },
+    { id: 'fallen',    j: 'B', label: 'Settlement · fallen',    view: 'settlement', result: 'fallen' },
+    { id: 'contracts', j: 'C', label: 'Contracts',              view: 'prepare', panel: 'contracts' },
+    { id: 'sanctuary', j: 'C', label: 'Sanctuary',              view: 'prepare', panel: 'sanctuary' },
+    { id: 'market',    j: 'C', label: 'Market',                 view: 'prepare', panel: 'market' }
+  ];
+
+  /* ---------------- Helpers ---------------- */
+  const $ = (sel) => document.querySelector(sel);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icon = (id) => `<svg class="od-icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  const fmt = (n) => n.toLocaleString('en-US');
+  const hero = () => HEROES[state.hero];
+  const station = (id) => state.stations.find((s) => s.id === id);
+  const vaultCap = () => VAULT_CAP[station('vault').tier - 1];
+  const pocketOpen = () => POCKET_SLOTS[Math.max(1, station('ward').tier) - 1];
+
+  /* Component: ItemSlot well (pip TL · seal TR · lives BL · count BR — no text over the art) */
+  function lives(cur, max) {
+    let pips = '';
+    for (let i = 0; i < max; i++) pips += i < cur ? '<i></i>' : '<i class="is-lost"></i>';
+    return `<span class="pk-lives pk-slot__lives${cur <= 1 ? ' pk-lives--last' : ''}" aria-hidden="true">${pips}</span>`;
+  }
+  function well(it, opt = {}) {
+    if (!it) return '<span class="pk-slot__well"></span>';
+    const art = it.icon
+      ? `<img class="pk-slot__art" src="${A}${it.icon}" width="160" height="160" alt="">`
+      : `<span class="lobby-glyph">${icon(it.glyph)}</span>`;
+    const seal = it.ex === true ? '<span class="pk-slot__seal"></span>' : it.ex === false ? '<span class="pk-slot__seal pk-slot__seal--none"></span>' : '';
+    return `<span class="pk-slot__well">${art}<span class="pk-pip pk-slot__pip"></span>${opt.noSeal ? '' : seal}${it.max ? lives(opt.livesNow ?? it.lives, it.max) : ''}${opt.count ? `<span class="pk-slot__count">${opt.count}</span>` : ''}</span>`;
+  }
+  /* Component: ItemSlot --row (name wraps, never truncates) */
+  function row(it, o = {}) {
+    const tag = o.tag || 'span';
+    const l = o.livesNow ?? it.lives;
+    const livesTxt = it.max ? `<span class="pk-num">${l}/${it.max} lives</span>` : '';
+    const exTxt = o.exTag || (it.ex === true ? '<span class="pk-tag pk-tag--extracted">Extracted</span>' : '');
+    return `<${tag} class="pk-slot pk-slot--row ${o.cls || ''}" data-tier="${it.tier}" ${o.attrs || ''}>
+      ${well(it, o)}
+      <span class="pk-slot__text">
+        <span class="pk-slot__name">${esc(it.name)}</span>
+        <span class="pk-slot__meta"><span class="pk-slot__tier">T${it.tier} ${TIER_NAME[it.tier]}</span>${o.kind ? `<span>${o.kind}</span>` : ''}${o.livesTxt === false ? '' : livesTxt}${exTxt}${o.extra || ''}</span>
+      </span>
+      ${o.value !== undefined ? `<span class="pk-slot__value"><span>${o.value}</span>${o.small ? `<small>${o.small}</small>` : ''}</span>` : ''}
+    </${tag}>`;
+  }
+  /* Component: ProgressBar (kit .pk-bar) */
+  function bar(v, cls, label, now, max, id) {
+    const x = Math.max(0, Math.min(1, v)).toFixed(3);
+    return `<div class="pk-bar pk-bar--sm ${cls || ''}" style="--v:${x};--ghost:${x};--trail:${x};--n:0" role="meter" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${now}">
+      <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__trail"></i><i class="pk-bar__ghost"></i><i class="pk-bar__fill"${id ? ` id="${id}"` : ''}></i></div></div></div>`;
+  }
+
+  function equipped() {
+    const list = [['weapon', 'Weapon', hero().weapon]];
+    ARMOUR_SLOTS.forEach(([k, label]) => list.push([k, label, state.armour[k]]));
+    return list;
+  }
+  function goldAtRisk() { return equipped().reduce((s, [, , it]) => s + (it ? it.value : 0), 0); }
+  function gearScore() { return equipped().reduce((s, [, , it]) => s + (it ? it.tier * 28 + it.lives * 6 : 0), 0); } // sample formula
+  function xpPreview(h, add) {
+    let lvl = h.mastery, xp = h.xp + add, ups = 0;
+    while (xp >= XP_NEXT[lvl]) { xp -= XP_NEXT[lvl]; lvl++; ups++; }
+    return { lvl, xp, next: XP_NEXT[lvl], ups };
+  }
+
+  /* ---------------- Render: HeroPicker ---------------- */
+  function renderHeroes() {
+    const h = hero();
+    $('#heroArt').innerHTML = `<img src="${A}${h.art}" width="832" height="1248" alt="${esc(h.alt)}">`;
+    $('#heroInfo').innerHTML = `
+      <span class="lobby-hero-name">${h.name}</span>
+      <span class="lobby-hero-role">${h.role}</span>
+      <span class="lobby-hero-mastery"><span>Mastery ${h.mastery}</span><span class="pk-num">${h.xp}/${XP_NEXT[h.mastery]} XP</span></span>
+      ${bar(h.xp / XP_NEXT[h.mastery], 'pk-bar--stamina', `${h.name} mastery XP`, h.xp, XP_NEXT[h.mastery])}`;
+    $('#heroPicks').innerHTML = HERO_ORDER.map((id) => {
+      const x = HEROES[id];
+      const on = id === state.hero;
+      return `<button class="lobby-pick" type="button" data-action="hero" data-hero="${id}" aria-pressed="${on}">
+        <span class="pk-frame pk-frame--medallion${on ? ' pk-frame--self' : ''}"><img src="${A}${x.portrait}" width="192" height="192" alt=""><span class="pk-frame__badge" aria-hidden="true">${x.mastery}</span></span>
+        <span class="lobby-pick__name">${x.name}</span>
+        <span class="lobby-pick__sub">Mastery ${x.mastery}</span>
+      </button>`;
+    }).join('');
+  }
+
+  /* ---------------- Render: ReadinessPanel ---------------- */
+  function readinessChecks() {
+    const checks = [];
+    equipped().forEach(([, label, it]) => {
+      if (!it) checks.push({ lvl: 'bad', text: `No ${label.toLowerCase()} equipped. Pick one in Vault & Kit.` });
+      else if (it.lives === 1) checks.push({ lvl: 'warn', text: `${label} has 1 life left. It shatters to gold if you fall.` });
+    });
+    const emptyBelt = state.belt.filter((b) => !b).length;
+    if (emptyBelt) checks.push({ lvl: 'info', text: `${emptyBelt} of ${BELT_SIZE} belt slots empty. Merchants sell Stims, Flares and Smoke vials.` });
+    checks.push({ lvl: 'info', text: `Carry ${hero().carry.toFixed(1)} / 30 kg · light band, full speed (sample).` });
+    return checks;
+  }
+  function renderReady() {
+    const checks = readinessChecks();
+    const bad = checks.filter((c) => c.lvl === 'bad').length;
+    const warn = checks.filter((c) => c.lvl === 'warn').length;
+    $('#readyStatus').innerHTML = bad ? `<span class="pk-tag pk-tag--danger">${bad} missing</span>`
+      : warn ? `<span class="pk-tag pk-tag--new">Ready · ${warn} warning${warn > 1 ? 's' : ''}</span>`
+      : '<span class="pk-tag pk-tag--ally">Ready</span>';
+
+    const gear = equipped().map(([key, label, it]) => {
+      const pressed = state.slot === key;
+      const attrs = `type="button" data-action="slot" data-slot="${key}" aria-pressed="${pressed}"`;
+      if (!it) {
+        return `<button class="pk-slot pk-slot--row is-empty" ${attrs}><span class="pk-slot__well"></span><span class="pk-slot__text"><span class="pk-slot__name">${label}: empty</span><span class="pk-slot__meta"><span>Pick one in Vault &amp; Kit</span></span></span></button>`;
+      }
+      return row(it, { tag: 'button', attrs, kind: label, value: `${it.value}g`, small: 'at risk' });
+    }).join('');
+
+    const sel = equipped().find(([k]) => k === state.slot) || equipped()[0];
+    const si = sel[2];
+    const detail = si
+      ? `<b>${esc(si.name)}</b> · ${TIER_NAME[si.tier]} ${sel[1].toLowerCase()} · ${si.lives}/${si.max} lives · ${si.ex ? 'Extracted, can be listed on the Market' : 'not Extracted, can’t be listed'}`
+      : `<b>${sel[1]} slot is empty.</b> Raiding without it leaves that armour value at zero.`;
+
+    const belt = state.belt.map((b, i) => {
+      const slot = b
+        ? `<span class="pk-slot pk-slot--sm" data-tier="${b.tier}" role="img" aria-label="Belt slot ${i + 1}: ${esc(b.name)}, ${b.qty}">${well(b, { count: `×${b.qty}`, noSeal: true })}</span>`
+        : `<span class="pk-slot pk-slot--sm is-empty" role="img" aria-label="Belt slot ${i + 1}: empty"><span class="pk-slot__well"></span></span>`;
+      return `<span class="pk-slotcell">${slot}<span class="pk-key" aria-hidden="true">${i + 1}</span></span>`;
+    }).join('');
+    const filled = state.belt.filter(Boolean).length;
+
+    const open = pocketOpen();
+    const pocket = state.pocket.map((p, i) => {
+      if (i >= open) return `<span class="pk-slotcell"><span class="pk-slot pk-slot--sm is-locked" role="img" aria-label="Safe Pocket slot ${i + 1}: locked, needs Ward Shrine tier ${i + 1}"><span class="pk-slot__well"><span class="pk-slot__lock">${icon('lock')}</span></span></span><span class="pk-slotcell__cap">Ward ${i + 1}</span></span>`;
+      if (!p) return `<span class="pk-slotcell"><span class="pk-slot pk-slot--sm is-empty is-open" role="img" aria-label="Safe Pocket slot ${i + 1}: open"><span class="pk-slot__well"></span></span><span class="pk-slotcell__cap">Open</span></span>`;
+      return `<span class="pk-slotcell"><span class="pk-slot pk-slot--sm" data-tier="${p.tier}" role="img" aria-label="Safe Pocket slot ${i + 1}: ${esc(p.name)}">${well(p)}</span><span class="pk-slotcell__cap">Key</span></span>`;
+    }).join('');
+
+    const newTag = state.newItems.length ? `<span class="pk-tag pk-tag--new">${state.newItems.length} new</span>` : '';
+    $('#readyBody').innerHTML = `
+      <ul class="lobby-checks">${checks.map((c) => `<li class="lobby-check is-${c.lvl}">${icon(c.lvl === 'info' ? 'info' : 'warn')}<span>${c.text}</span></li>`).join('')}</ul>
+      <div>
+        <div class="lobby-sub"><h3>Weapon &amp; armour</h3><span class="lobby-note">Select to inspect</span></div>
+        <div class="lobby-gear" role="group" aria-label="Equipped weapon and armour">${gear}</div>
+        <p class="lobby-detail" aria-live="polite" style="margin-top:8px">${detail}</p>
+      </div>
+      <div class="lobby-kit">
+        <div><div class="lobby-sub"><h3>Tactical belt</h3><span class="lobby-note pk-num">${filled}/${BELT_SIZE}</span></div><div class="lobby-cells">${belt}</div></div>
+        <div><div class="lobby-sub"><h3>Safe Pocket</h3><span class="lobby-note pk-num">${open}/3 open</span></div><div class="lobby-cells">${pocket}</div></div>
+      </div>
+      <p class="lobby-hub-note">Safe Pocket holds keys, valuables, consumables and quest items. No weapons or armour. Items saved there on death lose the Extracted tag.</p>
+      <div class="lobby-stats">
+        <div class="od-stat"><span class="lobby-stat__num">${fmt(goldAtRisk())}<small>g</small></span><span class="lobby-stat__cap">Gold at risk</span></div>
+        <div class="od-stat"><span class="lobby-stat__num">${gearScore()}</span><span class="lobby-stat__cap">Gear score (sample)</span></div>
+        <div class="od-stat"><span class="lobby-stat__num">${hero().carry.toFixed(1)}<small> / 30 kg</small></span><span class="lobby-stat__cap">Carry · light</span></div>
+      </div>
+      <div class="pk-divider" aria-hidden="true"></div>
+      <div class="lobby-vault">
+        <span>Shared vault <span class="pk-num">${state.vaultCount}/${vaultCap()}</span></span>${newTag}
+        <a class="pk-btn pk-btn--secondary pk-btn--sm" href="../inventory/index.html?from=lobby"><span class="pk-btn__row"><span>Open Vault &amp; Kit</span>${icon('arrow')}</span></a>
+      </div>`;
+  }
+
+  /* ---------------- Render: ExpeditionMaps ---------------- */
+  function stormClock() {
+    const m = Math.floor(state.storm / 60), s = state.storm % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+  function renderMaps() {
+    const mapBtn = (m) => {
+      const locked = m.needMastery && hero().mastery < m.needMastery;
+      const flag = locked
+        ? `<span class="pk-tag pk-tag--muted lobby-map__flag"><svg class="od-icon lobby-tag-icon" aria-hidden="true"><use href="#i-lock"/></svg>Needs Mastery ${m.needMastery}</span>`
+        : m.storm ? `<span class="pk-tag pk-tag--danger lobby-map__flag"><svg class="od-icon lobby-tag-icon" aria-hidden="true"><use href="#i-storm"/></svg>Rift Storm path</span>` : '';
+      return `<button class="pk-panel pk-panel--raised lobby-map" type="button" data-action="map" data-map="${m.id}" aria-pressed="${state.map === m.id}" ${locked ? 'disabled' : ''}>
+        <span class="lobby-map__thumb"><img src="${A}${m.img}" width="768" height="432" alt=""></span>
+        <span class="lobby-map__text"><span class="lobby-map__name">${m.name}</span><span class="lobby-map__meta">${m.meta}</span>${flag}</span>
+      </button>`;
+    };
+    $('#mapsBody').innerHTML = `
+      <div>
+        <div class="lobby-sub"><h3>Frontier</h3><span class="lobby-note">Steadier fights · T1–T3 chests</span></div>
+        <div class="lobby-maplist">${MAPS.filter((m) => m.risk === 'frontier').map(mapBtn).join('')}</div>
+      </div>
+      <div>
+        <div class="lobby-sub"><h3>High-Risk</h3><span class="lobby-note">Rift Storm shifts in <span class="pk-num" id="stormClock">${stormClock()}</span></span></div>
+        <div class="lobby-maplist">${MAPS.filter((m) => m.risk === 'high').map(mapBtn).join('')}</div>
+      </div>
+      <p class="lobby-hub-note">Rift Storm path: loot one tier higher where it passes. Storm timer is sample.</p>`;
+  }
+
+  /* ---------------- Render: DiveBox ---------------- */
+  function renderDive() {
+    const m = MAPS.find((x) => x.id === state.map);
+    const trios = state.queue === 'trios';
+    const h = hero();
+    const squad = trios ? `<ul class="lobby-squad" aria-label="Squad">
+        <li><span class="pk-frame pk-frame--medallion pk-frame--self"><img src="${A}${h.portrait}" width="192" height="192" alt=""></span><span class="lobby-squad__cap">You</span></li>
+        <li><span class="pk-frame pk-frame--medallion pk-frame--ally"><img src="${A}heroes/archer_portrait.webp" width="192" height="192" alt=""></span><span class="lobby-squad__cap">Sera · bot</span></li>
+        <li><span class="lobby-squad__open" aria-hidden="true">${state.fill ? '+' : '–'}</span><span class="lobby-squad__cap">${state.fill ? 'Fills on dive' : 'Empty'}</span></li>
+      </ul>` : '<p class="lobby-hub-note">No squad in Solos.</p>';
+    $('#divebox').innerHTML = `
+      <div class="pk-tabs lobby-queue" role="group" aria-label="Queue">
+        <button class="pk-tab${!trios ? ' is-current' : ''}" type="button" data-action="queue" data-queue="solos" aria-pressed="${!trios}"><span class="t">Solos</span><span class="s">12 raiders</span></button>
+        <button class="pk-tab${trios ? ' is-current' : ''}" type="button" data-action="queue" data-queue="trios" aria-pressed="${trios}"><span class="t">Trios</span><span class="s">4–5 squads of 3</span></button>
+      </div>
+      <div class="lobby-squadrow">
+        <button class="lobby-switch" type="button" role="switch" data-action="fill" aria-checked="${trios && state.fill}" ${trios ? '' : 'disabled'}><span class="lobby-switch__track" aria-hidden="true"></span><span>Fill squad</span></button>
+        ${squad}
+      </div>
+      <span class="lobby-gold-mini">${icon('coin')}<span class="pk-num">${fmt(state.gold)}g</span><span class="lobby-sr"> gold</span></span>
+      <a class="pk-btn pk-btn--primary pk-btn--lg pk-btn--block" id="diveBtn" href="../hud/index.html?step=deploy">
+        <span class="pk-btn__label">Dive</span>
+        <span class="pk-btn__sub">${m.name} · ${trios ? 'Trios' : 'Solos'}${trios && state.fill ? ' · fill on' : ''}</span>
+      </a>`;
+  }
+
+  /* ---------------- Render: Nav badges + gold ---------------- */
+  function renderNav() {
+    $('#goldNum').textContent = `${fmt(state.gold)}g`;
+    const vb = $('#vaultBadge');
+    vb.hidden = state.newItems.length === 0;
+    vb.textContent = `${state.newItems.length} new`;
+    const open = state.contracts.filter((c) => c.p < c.n).length;
+    const cb = $('#contractBadge');
+    cb.textContent = String(open);
+    cb.hidden = open === 0;
+    cb.setAttribute('aria-label', `${open} open`);
+    ['contracts', 'sanctuary', 'market', 'merchants'].forEach((k) => {
+      const b = document.getElementById(`nav-${k}`);
+      if (b) b.setAttribute('aria-expanded', String(state.panel === k));
+    });
+    const dive = $('#nav-dive');
+    if (state.view === 'prepare' && !state.panel) dive.setAttribute('aria-current', 'page'); else dive.removeAttribute('aria-current');
+  }
+
+  function renderPrepare() { renderHeroes(); renderReady(); renderMaps(); renderDive(); renderNav(); spotlight(state.spot); }
+
+  /* ---------------- Render: SettlementView ---------------- */
+  function settleDeltas(ext) { return ext ? { grunts: 6, lamp: 2, extract: 1 } : { grunts: 4 }; }
+  function renderSettlement() {
+    const ext = state.result === 'extracted';
+    const h = hero();
+    const m = MAPS.find((x) => x.id === state.map) || MAPS[0];
+    const xpGain = ext ? 620 : 250;
+    const prev = xpPreview(h, xpGain);
+    const startP = h.xp / XP_NEXT[h.mastery];
+    const deltas = settleDeltas(ext);
+
+    const ticks = state.contracts.filter((c) => deltas[c.id]).map((c) => {
+      const after = Math.min(c.n, c.p + deltas[c.id]);
+      const done = after >= c.n;
+      return `<li class="lobby-tick${done ? ' is-done' : ''}">${icon(done ? 'check' : 'ring')}<span>${c.name}${done && c.p < c.n ? ` <span class="pk-num">+${c.gold}g</span>` : ''}</span><span class="pk-num">${after}/${c.n}</span></li>`;
+    }).join('');
+    const reward = state.contracts.reduce((s, c) => (deltas[c.id] && c.p < c.n && c.p + deltas[c.id] >= c.n ? s + c.gold : s), 0);
+
+    const progress = `
+      <section class="pk-panel lobby-card pk-anim-slam" style="--i:2" aria-labelledby="progTitle">
+        <h2 class="pk-title pk-title--sm" id="progTitle">Progress${ext ? '' : ' (partial)'}</h2>
+        <div class="lobby-xp">
+          <div class="lobby-xp__line"><span>${h.name} mastery</span><span class="pk-num" id="mLevel">${h.mastery}</span></div>
+          ${bar(startP, 'pk-bar--stamina', `${h.name} mastery XP`, h.xp, XP_NEXT[h.mastery], 'mBar')}
+          <div class="lobby-xp__line"><span class="pk-num">+${xpGain} XP${ext ? '' : ' · 40% on death (sample)'}</span><span class="pk-num" id="mText">${h.xp}/${XP_NEXT[h.mastery]}</span></div>
+          ${prev.ups ? `<span class="pk-tag pk-tag--new lobby-levelup">Mastery ${h.mastery} → ${prev.lvl}${prev.lvl >= 5 && h.mastery < 5 ? ' · Rupture Valley unlocked' : ''}</span>` : ''}
+        </div>
+        <div class="lobby-sub"><h3>Contracts</h3>${reward ? `<span class="lobby-note pk-num">+${reward}g</span>` : ''}</div>
+        <ul class="lobby-ticks">${ticks}</ul>
+      </section>`;
+
+    const gearRows = equipped().filter(([, , it]) => it).map(([, label, it], i) => {
+      if (ext) return `<li class="pk-anim-reveal" style="--i:${i}">${row(it, { kind: label })}</li>`;
+      const after = it.lives - 1;
+      const shard = Math.round(it.value * 0.45);
+      const extra = after === 0 ? `<span class="lobby-shatter">Shattered · +${shard}g</span>` : '<span>−1 life</span>';
+      return `<li class="pk-anim-reveal" style="--i:${i}">${row(it, { kind: label, livesNow: after, extra })}</li>`;
+    }).join('');
+
+    let cols;
+    if (ext) {
+      const total = HAUL.reduce((s, x) => s + x.value, 0);
+      cols = `
+        <section class="pk-panel pk-panel--rift lobby-card pk-anim-slam" style="--i:0" aria-labelledby="haulTitle">
+          <h2 class="pk-title pk-title--sm pk-title--rift" id="haulTitle">Haul · <span class="pk-num">${fmt(total)}g</span></h2>
+          <ul class="lobby-rows">${HAUL.map((it, i) => `<li class="pk-anim-reveal" style="--i:${i}">${row({ ...it, ex: true }, { value: `${it.value}g` })}</li>`).join('')}</ul>
+          <p class="lobby-hub-note">Extracted items can be listed on the Market.</p>
+        </section>
+        ${progress}
+        <section class="pk-panel lobby-card pk-anim-slam" style="--i:1" aria-labelledby="gearTitle">
+          <h2 class="pk-title pk-title--sm" id="gearTitle">Gear · no lives lost</h2>
+          <ul class="lobby-rows">${gearRows}</ul>
+        </section>`;
+    } else {
+      const kept = HAUL[2];
+      const lost = [HAUL[0], HAUL[1]];
+      const beltLost = state.belt.filter(Boolean);
+      cols = `
+        <section class="pk-panel pk-panel--danger lobby-card pk-anim-slam" style="--i:0" aria-labelledby="keptTitle">
+          <h2 class="pk-title pk-title--sm pk-title--coral" id="keptTitle">Kept vs lost</h2>
+          <div class="lobby-sub"><h3>Kept in your Safe Pocket</h3></div>
+          <ul class="lobby-rows"><li>${row({ ...kept, ex: null }, { value: `${kept.value}g`, exTag: '<span class="pk-tag pk-tag--lost">Extracted</span>', extra: '<span>Tag lost · can’t be sold on the Market</span>' })}</li></ul>
+          <div class="lobby-sub"><h3>Lost with your pack</h3></div>
+          <ul class="lobby-rows">
+            ${lost.map((it, i) => `<li class="pk-anim-reveal" style="--i:${i + 1}">${row(it, { cls: 'lobby-row--lost', value: `${it.value}g`, extra: '<span class="pk-tag pk-tag--danger">Lost</span>' })}</li>`).join('')}
+            ${beltLost.map((it, i) => `<li class="pk-anim-reveal" style="--i:${i + 3}">${row(it, { cls: 'lobby-row--lost', kind: 'Tactical belt', value: `×${it.qty}`, noSeal: true })}</li>`).join('')}
+          </ul>
+        </section>
+        <section class="pk-panel lobby-card pk-anim-slam" style="--i:1" aria-labelledby="gearTitle">
+          <h2 class="pk-title pk-title--sm" id="gearTitle">Gear · 1 life each</h2>
+          <ul class="lobby-rows">${gearRows}</ul>
+          <p class="lobby-hub-note">Gear at 0 lives shatters to gold (payout rate is sample).</p>
+        </section>
+        ${progress}`;
+    }
+
+    $('#viewSettle').innerHTML = `
+      <div class="lobby-settle__in">
+        <div class="lobby-settle__top">
+          <figure class="lobby-banner"><img src="${A}bg/settle_${ext ? 'extracted' : 'fallen'}.webp" width="1200" height="440" alt="${ext ? 'A Rift portal closing behind the squad as they escape' : 'A fallen delver in the dark of the vault'}"></figure>
+          <div class="pk-panel ${ext ? 'pk-panel--rift' : 'pk-panel--danger'} lobby-verdict pk-anim-slam">
+            <p class="pk-eyebrow">Settlement · ${m.name} · <span class="pk-num">${ext ? '13:42' : '09:18'}</span> raid time</p>
+            <h1 class="pk-title pk-title--lg ${ext ? 'pk-title--rift' : 'pk-title--coral'} pk-anim-brush">${ext ? 'Extracted' : 'Fallen'}</h1>
+            <p class="lobby-verdict__line">${ext ? `${h.name} made it out through a Rift with 4 items.` : `${h.name} fell before reaching a Rift.`}</p>
+            ${ext ? '' : '<p class="lobby-verdict__killer">Taken down by <strong>Vesk Marrowhand</strong> · Ranger, rival trio (sample)</p>'}
+            <div class="lobby-verdict__stats">
+              <div class="od-stat"><span class="lobby-stat__num">${ext ? '1,350' : '610'}<small>g</small></span><span class="lobby-stat__cap">${ext ? 'Haul value' : 'Kept value'}</span></div>
+              <div class="od-stat"><span class="lobby-stat__num">+${xpGain}</span><span class="lobby-stat__cap">Mastery XP</span></div>
+              <div class="od-stat"><span class="lobby-stat__num">${ext ? 0 : equipped().filter(([, , it]) => it).length}</span><span class="lobby-stat__cap">Lives lost</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="lobby-settle__grid">${cols}</div>
+        <div class="lobby-settle__actions">
+          <button class="pk-btn pk-btn--primary pk-btn--lg" type="button" data-action="return" id="returnBtn"><span class="pk-btn__label">Return to Guildhall</span></button>
+          <span class="lobby-hub-note">New items land in the shared vault, flagged New.</span>
+        </div>
+      </div>`;
+    $('#viewSettle').scrollTop = 0;
+
+    /* Component: MasteryMeter animation (transform only via --v) */
+    const fill = $('#mBar');
+    const meter = fill && fill.closest('.pk-bar');
+    if (!meter) return;
+    const setV = (p) => { const x = Math.max(0, Math.min(1, p)).toFixed(3); meter.style.setProperty('--v', x); meter.style.setProperty('--ghost', x); meter.style.setProperty('--trail', x); };
+    const finish = () => {
+      setV(prev.xp / prev.next);
+      $('#mLevel').textContent = String(prev.lvl);
+      $('#mText').textContent = `${prev.xp}/${prev.next}`;
+      meter.setAttribute('aria-valuenow', String(prev.xp));
+      meter.setAttribute('aria-valuemax', String(prev.next));
+    };
+    if (reduceMotion) { finish(); return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (prev.ups) {
+        setV(1);
+        setTimeout(() => { fill.style.transition = 'none'; setV(0); void fill.offsetWidth; fill.style.transition = ''; finish(); }, 560);
+      } else finish();
+    }));
+  }
+
+  /* Commit a settlement into the lobby state (Return to Guildhall) */
+  function applyResult() {
+    if (state.appliedToken === state.settleToken) return '';
+    state.appliedToken = state.settleToken;
+    const h = hero();
+    const ext = state.result === 'extracted';
+    const deltas = settleDeltas(ext);
+    state.contracts.forEach((c) => {
+      if (!deltas[c.id]) return;
+      const before = c.p;
+      c.p = Math.min(c.n, c.p + deltas[c.id]);
+      if (before < c.n && c.p >= c.n) state.gold += c.gold;
+    });
+    const p = xpPreview(h, ext ? 620 : 250);
+    h.mastery = p.lvl; h.xp = p.xp;
+    if (ext) {
+      state.newItems = HAUL.map((it) => ({ ...it, ex: true }));
+      state.vaultCount = Math.min(vaultCap(), state.vaultCount + HAUL.length);
+      return `${HAUL.length} new items are in the vault, flagged New.`;
+    }
+    state.newItems = [{ ...HAUL[2], ex: false }];
+    state.vaultCount = Math.min(vaultCap(), state.vaultCount + 1);
+    h.weapon.lives = Math.max(0, h.weapon.lives - 1);
+    let shardGold = 0;
+    ARMOUR_SLOTS.forEach(([k]) => {
+      const it = state.armour[k];
+      if (!it) return;
+      it.lives -= 1;
+      if (it.lives <= 0) { shardGold += Math.round(it.value * 0.45); state.armour[k] = null; }
+    });
+    state.gold += shardGold;
+    state.belt = [null, null, null, null];
+    return `Marrow shard is in the vault without its Extracted tag.${shardGold ? ` Shattered gear paid ${shardGold}g.` : ''}`;
+  }
+
+  /* ---------------- Render: HubPanel content ---------------- */
+  function stationText(s) {
+    if (s.id === 'vault') {
+      return { now: `${VAULT_CAP[s.tier - 1]} shared vault slots`, next: s.tier < s.max ? `Next tier: ${VAULT_CAP[s.tier]} slots` : '' , ph: false };
+    }
+    if (s.id === 'ward') {
+      return { now: `Safe Pocket: ${POCKET_SLOTS[Math.max(1, s.tier) - 1]} slot${s.tier > 1 ? 's' : ''}`, next: s.tier < s.max ? `Next tier: ${POCKET_SLOTS[s.tier]} slots` : '', ph: false };
+    }
+    return { now: s.tier === 0 ? `Not built · ${s.effect}` : s.effect, next: s.tier < s.max ? 'Next tier: stronger effect · value TBD' : '', ph: true };
+  }
+  const PANELS = {
+    contracts: () => ({
+      eyebrow: 'Resets in 7 h 12 min (sample)',
+      title: 'Contracts',
+      body: ['Daily', 'Weekly'].map((kind) => `
+        <section><div class="lobby-sub"><h3>${kind}</h3></div>
+          ${state.contracts.filter((c) => c.kind === kind).map((c) => `
+            <div class="lobby-contract">
+              <div class="lobby-contract__top"><span class="lobby-contract__name">${c.name}</span><span class="pk-num">+${c.gold}g</span></div>
+              ${bar(c.p / c.n, 'pk-bar--stamina', `${c.name} progress`, c.p, c.n)}
+              <span class="lobby-contract__prog">${c.p}/${c.n}${c.p >= c.n ? ' · complete' : ''}</span>
+            </div>`).join('')}
+        </section>`).join('') + '<p class="lobby-hub-note">Progress counts while you raid. Contract names, counts and rewards are sample.</p>'
+    }),
+    sanctuary: () => ({
+      eyebrow: 'Your hideout · 6 stations · costs are sample',
+      title: 'Sanctuary',
+      body: `<div class="lobby-stations">${state.stations.map((s) => {
+        const pips = Array.from({ length: s.max }, (_, i) => `<i class="${i < s.tier ? 'on' : ''}"></i>`).join('');
+        const maxed = s.tier >= s.max;
+        const short = s.cost - state.gold;
+        const t = stationText(s);
+        return `<article class="pk-panel pk-panel--quiet lobby-station">
+          <div class="lobby-station__head"><span class="lobby-station__name">${s.name}</span><span class="lobby-pips" role="img" aria-label="Tier ${s.tier} of ${s.max}">${pips}</span></div>
+          <span class="lobby-station__now">${t.now}</span>
+          <span class="lobby-station__next">${maxed ? 'Fully upgraded' : t.next}</span>
+          ${t.ph ? '<span class="pk-tag pk-tag--muted" style="justify-self:start">Placeholder values</span>' : ''}
+          ${maxed ? '' : `<button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="upgrade" data-station="${s.id}" ${short > 0 ? 'disabled' : ''}><span class="pk-btn__row"><span>${s.tier === 0 ? 'Build' : 'Upgrade'}</span><span class="pk-num">${fmt(s.cost)}g</span></span></button>${short > 0 ? `<span class="lobby-need">Need ${fmt(short)}g more</span>` : ''}`}
+        </article>`;
+      }).join('')}</div>
+      <p class="lobby-hub-note">Vault 60 → 100 → 150 → 220 slots and Safe Pocket 1 → 3 slots follow the design doc. Effects marked Placeholder have no numbers yet.</p>`
+    }),
+    market: () => ({
+      eyebrow: `Player market · Trade Post tier ${station('trade').tier}`,
+      title: 'Market',
+      body: `<div class="pk-panel pk-panel--rift lobby-gate">${icon('info')}<span><strong>Extracted items only.</strong> Gear you carried out through a Rift can be listed and bought. Safe Pocket saves from a death lose the tag and stay in your vault.</span></div>
+        <section><div class="lobby-sub"><h3>Listings (sample)</h3></div><div class="lobby-rows">
+        ${state.market.map((l) => {
+          const owned = state.bought[l.id];
+          const short = l.price - state.gold;
+          const item = { ...l, ex: true, lives: l.lives ? l.lives[0] : undefined, max: l.lives ? l.lives[1] : undefined };
+          return `<div class="lobby-listing">${row(item, { kind: l.seller, value: `${fmt(l.price)}g` })}
+            <span class="lobby-listing__buy">${owned ? '<span class="pk-tag pk-tag--ally">In vault</span>' : `<button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="buy-market" data-id="${l.id}" ${short > 0 ? 'disabled' : ''}>Buy</button>${short > 0 ? `<span class="lobby-need">Need ${fmt(short)}g</span>` : ''}`}</span>
+          </div>`;
+        }).join('')}</div></section>
+        <p class="lobby-hub-note">Listing slots and tax come from the Trade Post tier (values TBD).</p>`
+    }),
+    merchants: () => {
+      const full = state.belt.every((b) => b && b.qty >= 5);
+      return {
+        eyebrow: 'Guildhall traders · prices are sample',
+        title: 'Merchants',
+        body: `<section><div class="lobby-sub"><h3>Apothecary · fills your Tactical belt</h3></div><div class="lobby-rows">
+          ${Object.entries(CONSUMABLES).map(([id, c]) => `<div class="lobby-listing">${row(c, { kind: 'Belt consumable', value: `${c.price}g`, livesTxt: false })}
+            <span class="lobby-listing__buy"><button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" data-action="buy-merchant" data-id="${id}" ${state.gold < c.price || full ? 'disabled' : ''}>Buy</button></span></div>`).join('')}
+          </div></section>
+          <p class="lobby-hub-note">Apothecary tiers discount these (discount TBD). Belt holds ${BELT_SIZE} slots; stacks of up to 5 (sample).</p>`
+      };
+    }
+  };
+
+  function renderPanel() {
+    if (!state.panel) return;
+    const p = PANELS[state.panel]();
+    $('#hubEyebrow').textContent = p.eyebrow;
+    $('#hubTitle').textContent = p.title;
+    $('#hubBody').innerHTML = p.body;
+  }
+
+  /* ---------------- Panel open/close with focus management ---------------- */
+  let closeTimer = 0;
+  function openPanel(key, opener) {
+    clearTimeout(closeTimer);
+    state.panel = key;
+    state.opener = opener && opener.id ? opener.id : `nav-${key}`;
+    renderPanel();
+    const hub = $('#hub'), scrim = $('#scrim');
+    hub.classList.remove('pk-anim-exit'); scrim.classList.remove('pk-anim-exit');
+    hub.classList.remove('pk-anim-slide'); void hub.offsetWidth; hub.classList.add('pk-anim-slide');
+    hub.hidden = false; scrim.hidden = false;
+    renderNav();
+    requestAnimationFrame(() => $('#hubClose').focus());
+  }
+  function closePanel(restore = true) {
+    if (!state.panel) return;
+    state.panel = null;
+    renderNav();
+    const hub = $('#hub'), scrim = $('#scrim');
+    const done = () => { hub.hidden = true; scrim.hidden = true; hub.classList.remove('pk-anim-exit', 'pk-anim-slide'); scrim.classList.remove('pk-anim-exit'); };
+    if (reduceMotion) done();
+    else { hub.classList.add('pk-anim-exit'); scrim.classList.add('pk-anim-exit'); closeTimer = setTimeout(done, 200); }
+    if (restore) {
+      const back = state.opener && document.getElementById(state.opener);
+      (back && back.isConnected ? back : $('#nav-dive')).focus();
+    }
+  }
+
+  /* ---------------- Views ---------------- */
+  function showView(view) {
+    state.view = view;
+    $('#viewPrepare').hidden = view !== 'prepare';
+    $('#viewSettle').hidden = view !== 'settlement';
+    $('#app').classList.toggle('is-settle', view === 'settlement');
+    if (view === 'settlement') { state.settleToken += 1; renderSettlement(); }
+    else renderPrepare();
+    renderNav();
+  }
+  function spotlight(key) {
+    state.spot = key || null;
+    document.querySelectorAll('[data-spot]').forEach((el) => el.classList.toggle('is-spot', el.dataset.spot === state.spot));
+  }
+
+  /* Component: Toast (kit .pk-toast--success) */
+  function toast(title, body) {
+    if (!title) return;
+    const wrap = $('#toasts');
+    const t = document.createElement('div');
+    t.className = 'pk-toast pk-toast--success pk-anim-slide';
+    t.setAttribute('role', 'status');
+    t.innerHTML = `<span class="pk-toast__icon">${icon('check')}</span><span class="pk-toast__text"><span class="pk-toast__title"></span><span class="pk-toast__body"></span></span>`;
+    t.querySelector('.pk-toast__title').textContent = title;
+    const b = t.querySelector('.pk-toast__body');
+    if (body) b.textContent = body; else b.remove();
+    wrap.replaceChildren(t);
+    setTimeout(() => { t.classList.add('is-leaving'); setTimeout(() => t.remove(), reduceMotion ? 0 : 200); }, 3200);
+  }
+
+  /* ---------------- Presenter steps ---------------- */
+  function renderSteps() {
+    $('#presSteps').innerHTML = STEPS.map((s, i) => `<li><button class="lobby-pres__step" type="button" data-action="step" data-i="${i}" ${i === state.step ? 'aria-current="step"' : ''}><span class="k">${i + 1}</span><span>${s.j} · ${s.label}</span></button></li>`).join('');
+    const s = STEPS[state.step];
+    $('#presCaption').textContent = `${s.j} · ${s.label}`;
+  }
+  function goStep(i, fromUser = true) {
+    state.step = (i + STEPS.length) % STEPS.length;
+    const s = STEPS[state.step];
+    if (state.panel) closePanel(false);
+    if (s.view === 'settlement') { state.result = s.result; spotlight(null); showView('settlement'); }
+    else {
+      if (state.view !== 'prepare') showView('prepare');
+      spotlight(s.spot || null);
+      if (s.panel) openPanel(s.panel, document.getElementById(`nav-${s.panel}`));
+    }
+    renderSteps();
+    setURL();
+    if (fromUser && s.spot) {
+      const el = document.querySelector(`[data-spot="${s.spot}"]`);
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'start' });
+    }
+  }
+  function setURL() {
+    try {
+      const s = STEPS[state.step];
+      const q = new URLSearchParams();
+      if (state.panel === 'merchants') q.set('step', 'merchants');
+      else if (s.view === 'settlement') { q.set('step', 'settlement'); q.set('result', s.result); }
+      else q.set('step', s.id);
+      if (state.vp !== 'fit') q.set('vp', state.vp);
+      history.replaceState(null, '', `${location.pathname}?${q.toString()}`);
+    } catch (e) { /* sandboxed preview: URL metadata is optional */ }
+  }
+
+  /* ---------------- Viewport (presenter): fit, or a fixed resolution scaled to the stage ---------------- */
+  const VPS = { fit: null, 1920: [1920, 1080], 1280: [1280, 720], touch: [844, 390] };
+  function fitDevice() {
+    const dev = $('#device');
+    const size = VPS[state.vp];
+    if (!size) { dev.classList.remove('is-fixed'); dev.style.width = ''; dev.style.height = ''; dev.style.transform = ''; return; }
+    const r = $('#stage').getBoundingClientRect();
+    const [w, h] = size;
+    const k = Math.max(0.2, Math.min(1, (r.width - 24) / w, (r.height - 24) / h));
+    dev.classList.add('is-fixed');
+    dev.style.width = `${w}px`; dev.style.height = `${h}px`;
+    dev.style.transform = `translate(${Math.round((r.width - w * k) / 2)}px, ${Math.round((r.height - h * k) / 2)}px) scale(${k.toFixed(4)})`;
+  }
+  function setViewport(vp) {
+    state.vp = VPS[vp] !== undefined ? String(vp) : 'fit';
+    $('#app').classList.toggle('pk-touch', state.vp === 'touch');
+    document.querySelectorAll('[data-action="viewport"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vp === state.vp)));
+    fitDevice();
+    setURL();
+  }
+
+  /* ---------------- Events (delegated from a stable ancestor) ---------------- */
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action]');
+    if (!t || t.disabled) return;
+    const a = t.dataset.action;
+    switch (a) {
+      case 'hero':
+        state.hero = t.dataset.hero; state.slot = 'weapon';
+        { const mm = MAPS.find((x) => x.id === state.map); if (mm.needMastery && hero().mastery < mm.needMastery) state.map = 'sunken_vault'; }
+        renderPrepare();
+        { const b = document.querySelector(`.lobby-pick[data-hero="${state.hero}"]`); if (b) b.focus(); }
+        break;
+      case 'slot':
+        state.slot = t.dataset.slot; renderReady();
+        { const b = document.querySelector(`[data-action="slot"][data-slot="${state.slot}"]`); if (b) b.focus(); }
+        break;
+      case 'map':
+        state.map = t.dataset.map; renderMaps(); renderDive();
+        { const b = document.querySelector(`.lobby-map[data-map="${state.map}"]`); if (b) b.focus(); }
+        break;
+      case 'queue':
+        state.queue = t.dataset.queue; renderDive();
+        { const b = document.querySelector(`[data-queue="${state.queue}"]`); if (b) b.focus(); }
+        break;
+      case 'fill':
+        state.fill = !state.fill; renderDive();
+        { const b = document.querySelector('[data-action="fill"]'); if (b) b.focus(); }
+        break;
+      case 'nav-dive':
+        if (state.panel) closePanel(false);
+        state.step = 0; spotlight(null); showView('prepare'); renderSteps(); setURL();
+        break;
+      case 'panel':
+        if (state.view !== 'prepare') showView('prepare');
+        if (state.panel === t.dataset.panel) closePanel();
+        else { if (state.panel) closePanel(false); openPanel(t.dataset.panel, t); setURL(); }
+        break;
+      case 'panel-close':
+        closePanel(); setURL();
+        break;
+      case 'return': {
+        const msg = applyResult();
+        state.step = 1; spotlight('ready'); showView('prepare'); renderSteps(); setURL();
+        toast('Welcome back to the Guildhall', msg);
+        { const r = $('#readyScroll'); if (r) r.scrollTop = 0; }
+        $('#nav-dive').focus();
+        break;
+      }
+      case 'upgrade': {
+        const s = station(t.dataset.station);
+        if (!s || state.gold < s.cost || s.tier >= s.max) break;
+        state.gold -= s.cost; s.tier += 1; s.cost = Math.round(s.cost * 1.6);
+        renderPanel(); renderPrepare();
+        toast(`${s.name} is now tier ${s.tier}`, stationText(s).now);
+        $('#hubClose').focus();
+        break;
+      }
+      case 'buy-market': {
+        const l = state.market.find((x) => x.id === t.dataset.id);
+        if (!l || state.gold < l.price) break;
+        state.gold -= l.price; state.bought[l.id] = true;
+        state.newItems = [{ ...l, ex: true }, ...state.newItems]; state.vaultCount = Math.min(vaultCap(), state.vaultCount + 1);
+        renderPanel(); renderPrepare();
+        toast(`${l.name} bought`, 'It’s in your vault, flagged New.');
+        $('#hubClose').focus();
+        break;
+      }
+      case 'buy-merchant': {
+        const c = CONSUMABLES[t.dataset.id];
+        if (!c || state.gold < c.price) break;
+        const stack = state.belt.find((b) => b && b.name === c.name && b.qty < 5);
+        const free = state.belt.indexOf(null);
+        if (!stack && free < 0) { toast('Your Tactical belt is full', `All ${BELT_SIZE} slots hold other consumables.`); break; }
+        state.gold -= c.price;
+        if (stack) stack.qty += 1; else state.belt[free] = { ...c, qty: 1 };
+        renderPanel(); renderPrepare();
+        toast(`${c.name} added`, `Tactical belt slot ${stack ? state.belt.indexOf(stack) + 1 : free + 1}.`);
+        $('#hubClose').focus();
+        break;
+      }
+      case 'step': goStep(Number(t.dataset.i)); break;
+      case 'step-prev': goStep(state.step - 1); break;
+      case 'step-next': goStep(state.step + 1); break;
+      case 'viewport': setViewport(t.dataset.vp); break;
+      default: break;
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.key === 'Escape' && state.panel) { e.preventDefault(); closePanel(); setURL(); return; }
+    if (state.panel && e.key === 'Tab') {
+      const f = Array.from($('#hub').querySelectorAll('button:not([disabled]), a[href]'));
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (/^[1-9]$/.test(e.key)) goStep(Number(e.key) - 1);
+    else if (e.key === 'ArrowRight' && !state.panel) goStep(state.step + 1);
+    else if (e.key === 'ArrowLeft' && !state.panel) goStep(state.step - 1);
+  });
+
+  window.addEventListener('resize', fitDevice);
+
+  /* Rift Storm clock (sample) */
+  setInterval(() => {
+    state.storm = state.storm > 0 ? state.storm - 1 : 45 * 60;
+    const c = document.getElementById('stormClock');
+    if (c) c.textContent = stormClock();
+  }, 1000);
+
+  /* ---------------- Init from ?step=, ?result= and ?vp= ---------------- */
+  function init() {
+    let params;
+    try { params = new URLSearchParams(location.search); } catch (e) { params = new URLSearchParams(); }
+    const step = (params.get('step') || '').toLowerCase();
+    const result = (params.get('result') || '').toLowerCase();
+    const vpRaw = (params.get('vp') || 'fit').toLowerCase();
+    const vp = { small: '1280', phone: 'touch', desktop: 'fit' }[vpRaw] || vpRaw;
+    state.vp = VPS[vp] !== undefined ? vp : 'fit';
+    $('#app').classList.toggle('pk-touch', state.vp === 'touch');
+    document.querySelectorAll('[data-action="viewport"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vp === state.vp)));
+    fitDevice();
+    renderPrepare();
+    if (step === 'merchants') { state.step = 0; renderSteps(); openPanel('merchants', $('#nav-merchants')); setURL(); return; }
+    let idx = 0;
+    if (step === 'settlement') idx = result === 'fallen' ? 5 : 4;
+    else if (!step || step === 'prepare' || step === 'lobby') idx = -1;
+    else { const f = STEPS.findIndex((s) => s.id === step); idx = f >= 0 ? f : -1; }
+    if (idx < 0) { state.step = 0; showView('prepare'); renderSteps(); setURL(); return; }
+    goStep(idx, false);
+  }
+  init();
+})();
+</script>
+</body>
+</html>

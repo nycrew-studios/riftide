@@ -90,6 +90,7 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'asset_pipeline/style_bible.md' ||
     f === 'asset_pipeline/riftide_asset_moodboard.html' ||
     f.startsWith('art-study/') ||
+    f.startsWith('.claude/skills/') ||
     f.startsWith('docs/') ||
     f.startsWith('web/qa-screenshots/')
   ) {
@@ -351,8 +352,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.fullMap);
     pureTests.add(PURE_TESTS.hollow);
     pureTests.add(PURE_TESTS.playtestFixes);
-    pureTests.add(PURE_TESTS.presentationPose);
-    pureTests.add(PURE_TESTS.downedPresentation);
+    for (const t of [PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens]) pureTests.add(t);
     wasmTests.add(WASM_TESTS.epics1_2);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic11_hud);

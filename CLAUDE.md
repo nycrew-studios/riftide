@@ -2,6 +2,8 @@
 
 See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `combat_core` C++20 WASM sim, single-source `web/maps/*.map.json`, path-scoped verification via `make test-changed`, headless Vitest + Playwright across `1920x1080`, `1280x720`, and `844x390 ?touch=1` only when those areas are touched, and modular files `<600` lines).
 
+**Communication:** write to the user in ASD-STE100 Simplified Technical English. The rules are in [AGENTS.md](AGENTS.md) § Communication. **Split work:** test all the tasks together once at the end (AGENTS.md principle 10).
+
 ## Path-Scoped Testing & Impact Map
 
 - **Only Test What Was Touched:** Consult [docs/test-impact-map.md](docs/test-impact-map.md) and run `make test-plan` / `make test-changed` (`cd web && npm run test:changed`, backed by [web/tools/test_impact.ts](web/tools/test_impact.ts) and shared with [.github/workflows/ci.yml](.github/workflows/ci.yml)).
@@ -10,6 +12,7 @@ See [AGENTS.md](AGENTS.md) for the core engineering principles (deterministic `c
 ## Spec-Driven Development
 
 - **Spec first:** Gameplay interactions, player-visible tunables, feedback loops (anim/SFX/VFX/HUD), and cross-stack features start as a spec in [docs/specs/](docs/specs/README.md) from [TEMPLATE.md](docs/specs/TEMPLATE.md), reviewed as a docs-only PR (0 builds, 0 tests) before code.
+- **Suggest a spec by default:** For any other non-trivial request, suggest to define the spec with the person first: define, check it against the code, finalize, then implement. The person can skip it, and small changes and exploratory or research work skip it. See [AGENTS.md](AGENTS.md) § "Default workflow: spec first".
 - **Feel backlog:** [docs/gameplay-feel-review.md](docs/gameplay-feel-review.md) is the prioritised list of feel gaps that specs are drawn from.
 
 ## Canonical Game Design Document (GDD) & Change History

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide · Riftcut keystone · Sanctuary stations</title>
+<link rel="icon" href="../../assets/emblem.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&family=Spectral:ital@1&display=swap">
+<link rel="stylesheet" href="riftcut.css">
+<style>
+/* Keystone page styles (.ks-*). The reference structure every list+detail screen follows:
+   banner + tabs · state-coloured list on obsidian · cost chits · ledger pane on paper · scene visible · prompt footer. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #08090e; color: var(--rc-text); font: 500 var(--rc-fs-m)/1.45 var(--rc-font-ui); overflow: hidden; }
+.ks { position: fixed; inset: 0; display: grid; overflow: hidden;
+  grid-template-columns: minmax(0, min(46vw, 900px)) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "head purse" "list ledger" "costs ledger" "prompts prompts";
+  gap: 14px 36px; padding: clamp(14px, 2.2vh, 28px) clamp(16px, 2.4vw, 44px) clamp(10px, 1.6vh, 20px); }
+.ks-scene { position: absolute; inset: 0; z-index: -1; background: var(--rc-veil-left), var(--rc-veil-bottom), url("../../assets/bg/guildhall.webp") 62% 40% / cover no-repeat; }
+.ks-head { grid-area: head; display: grid; gap: 6px; align-content: start; }
+.ks-purse { grid-area: purse; justify-self: end; align-self: start; display: flex; gap: 10px; }
+.ks-purse .rc-plate { display: flex; align-items: center; gap: 10px; }
+.ks-purse .rc-num { font-size: 26px; color: var(--rc-brass); }
+.ks-rowtile { --rc-size: 62px; }
+.ks-list { grid-area: list; min-height: 0; overflow: auto; padding: 10px 14px 10px 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
+.ks-costs { grid-area: costs; display: grid; gap: 8px; }
+.ks-ledger { grid-area: ledger; align-self: end; justify-self: end; width: min(100%, 760px); max-height: 100%; overflow: auto; }
+.ks-prompts { grid-area: prompts; padding-top: 6px; border-top: 0; }
+.ks-row-aside { display: grid; justify-items: end; gap: 4px; }
+.ks-tiers { display: inline-flex; gap: 3px; }
+.ks-tiers i { width: 18px; height: 12px; background: var(--rc-ink); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); position: relative; }
+.ks-tiers i::after { content: ""; position: absolute; inset: 2px 3px; clip-path: inherit; background: #2a3044; }
+.ks-tiers i.on::after { background: var(--rc-brass); }
+.ks-tiers i.next::after { background: var(--rc-teal); }
+.ks-row-aside .rc-num { font-size: 18px; }
+.ks-costs__head { display: flex; align-items: baseline; gap: 12px; }
+.ks-ledger__grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; }
+.ks-ledger__tierline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 800 20px/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: .04em; }
+.ks-ledger__tierline .now { color: var(--rc-on-paper-dim); }
+.ks-ledger__tierline .next { color: var(--rc-paper-teal); }
+.ks-ledger__tierline .done { color: var(--rc-on-paper-dim); text-decoration: line-through; text-decoration-thickness: 2px; }
+.ks-act { display: grid; gap: 8px; justify-items: end; }
+.ks-toast { position: absolute; right: 0; bottom: calc(100% + 10px); width: max-content; max-width: 360px; }
+.ks-actwrap { position: relative; }
+.ks-sample { margin-left: auto; }
+
+/* compact: 1280×720 tighter, 844×390 two-column with costs under the ledger */
+@media (max-height: 820px) {
+  .ks { gap: 10px 28px; }
+  .rc-row { min-height: 62px; }
+  .ks-rowtile { --rc-size: 54px; }
+  .rc-list { gap: 6px; }
+  .rc-cost { width: 92px; } .rc-cost__art { width: 38px; height: 38px; } .rc-cost__need { font-size: 22px; }
+  .rc-ledger { --rc-pad: 16px 20px; }
+  .rc-ledger__body, .rc-ledger__flavour { font-size: 15px; }
+}
+@media (max-width: 960px), (max-height: 560px) {
+  .ks { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "head purse" "list ledger" "list costs" "prompts prompts"; gap: 6px 14px; padding: 8px 12px 6px; }
+  .ks-head .rc-tabs { display: none; }
+  .rc-banner { --rc-banner-h: 40px; --rc-banner-break: 26px; padding: 4px 36px 7px 22px; margin-right: 46px; }
+  .rc-banner__title { font-size: 24px; }
+  .rc-banner__sub { display: none; }
+  .rc-banner__shards { right: -48px; transform: scale(.65); transform-origin: left center; }
+  .ks-purse .rc-plate { padding: 4px 10px; } .ks-purse .rc-num { font-size: 20px; } .ks-purse .rc-label { display: none; }
+  .ks-list { padding: 4px 10px 4px 0; }
+  .rc-list--rail { padding-left: 18px; }
+  .rc-row { min-height: 52px; padding: 4px 18px 4px 4px; gap: 10px; }
+  .ks-rowtile { --rc-size: 44px; }
+  .rc-row__title { font-size: 17px; }
+  .rc-row__meta { display: none; }
+  .ks-row-aside .rc-num { font-size: 15px; }
+  .ks-ledger { width: 100%; align-self: stretch; }
+  .rc-ledger { --rc-pad: 10px 14px; }
+  .rc-ledger__stamp { width: 40px; height: 46px; }
+  .rc-ledger__title { font-size: 21px; }
+  .rc-ledger__body { font-size: 14px; line-height: 1.38; }
+  .rc-ledger__flavour { display: none; }
+  .rc-ledger__facts { font-size: 13px; }
+  .ks-ledger__tierline { font-size: 16px; }
+  .ks-costs__head { display: none; }
+  .rc-costs { flex-wrap: nowrap; gap: 6px; }
+  .rc-cost { width: auto; flex: 1 1 0; grid-template-columns: auto auto; grid-template-areas: "art need" "name have"; column-gap: 6px; padding: 4px 8px 6px; justify-items: start; }
+  .rc-cost__art { grid-area: art; width: 28px; height: 28px; } .rc-cost__need { grid-area: need; font-size: 19px; align-self: center; }
+  .rc-cost__art.rc-coin { width: 28px; height: 28px; margin: 0; }
+  .rc-cost__name { grid-area: name; font-size: 12px; } .rc-cost__have { grid-area: have; }
+  .rc-prompt { font-size: 17px; min-height: var(--rc-hit); }
+  .ks-prompts .rc-prompts__group { gap: 2px 12px; }
+  .ks-act .rc-btn { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="ks" id="ks">
+  <div class="ks-scene" aria-hidden="true"></div>
+
+  <header class="ks-head">
+    <div class="rc-banner is-slam">
+      <h1 class="rc-banner__title">Sanctuary</h1>
+      <span class="rc-banner__sub">Six stations · kept through every Rift Cycle</span>
+      <span class="rc-banner__shards" aria-hidden="true"><i class="rc-shard"></i><i class="rc-shard"></i><i class="rc-shard"></i></span>
+    </div>
+    <div class="rc-tabs" role="tablist" aria-label="Sanctuary views">
+      <button class="rc-tab is-current" role="tab" aria-selected="true">Stations <span class="rc-tab__count">6</span></button>
+      <button class="rc-tab" role="tab" aria-selected="false">Scavengers <span class="rc-tab__count">0</span></button>
+    </div>
+  </header>
+
+  <div class="ks-purse">
+    <div class="rc-plate"><span class="rc-coin" aria-hidden="true"></span><span class="rc-label">Gold</span><span class="rc-num" id="purse-gold">2,450</span></div>
+  </div>
+
+  <nav class="ks-list" aria-label="Stations">
+    <ul class="rc-list rc-list--rail" id="list" role="listbox" aria-label="Sanctuary stations"></ul>
+  </nav>
+
+  <section class="ks-costs" aria-label="Upgrade cost">
+    <div class="ks-costs__head"><span class="rc-eyebrow">Upgrade cost</span><span class="rc-label">Gold + Found-in-Raid valuables</span><span class="rc-tag rc-tag--muted ks-sample">Sample costs</span></div>
+    <div class="rc-costs" id="costs"></div>
+  </section>
+
+  <article class="rc-ledger ks-ledger" id="ledger" aria-live="polite"></article>
+
+  <footer class="rc-prompts ks-prompts">
+    <div class="rc-prompts__group">
+      <button class="rc-prompt rc-prompt--paper" id="p-prev" type="button"><span class="rc-key">Q</span>Previous</button>
+      <button class="rc-prompt rc-prompt--paper" id="p-next" type="button"><span class="rc-key">E</span>Next</button>
+    </div>
+    <div class="rc-prompts__group ks-actwrap">
+      <div class="ks-toast" id="toast" hidden></div>
+      <button class="rc-prompt rc-prompt--teal" id="p-up" type="button"><span class="rc-key rc-key--wide">Enter</span><span id="p-up-verb">Upgrade</span></button>
+      <a class="rc-prompt" href="#"><span class="rc-key">Esc</span>Guildhall</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+// Station data. Tiers and effects are GDD §6.2; costs are SAMPLE values (the GDD has none yet).
+const IMG = n => `../../assets/items/${n}.webp`;
+const VAL = { gold: { name: 'Gold', art: null }, chalice: { name: 'Drowned Chalice', art: 'chalice' }, seal: { name: 'Warden Seal', art: 'seal' }, gem: { name: 'Rift Shard', art: 'gem' }, relic: { name: 'Sunken Bell', art: 'relic' }, necklace: { name: 'Pearl Torc', art: 'necklace' } };
+const HAVE = { gold: 2450, chalice: 3, seal: 1, gem: 0, relic: 2, necklace: 1 };
+const S = [
+  { id: 'vault', name: 'The Vault', art: 'crate', tier: 2, max: 4, ladder: ['60', '100', '150', '220'], unit: 'slots',
+    body: 'Expands the <b>Shared Vault</b> every hero draws from. Tier III raises it from <b>100 to 150 slots</b>.',
+    facts: [['Ladder', '60 → 100 → 150 → 220 slots'], ['Kept', 'Station tier is permanent. Vault gear resets each Rift Cycle.']],
+    flavour: 'The Charter Warden counts every shelf twice and trusts neither count.',
+    cost: [['gold', 1800], ['chalice', 2], ['seal', 1]] },
+  { id: 'shrine', name: 'Ward Shrine', art: 'seal', tier: 1, max: 3, ladder: ['1', '2', '3'], unit: 'pocket slots',
+    body: 'Expands the <b>Safe Pocket</b> from 1 to <b>2 slots</b> and keeps more XP when you fall (40% → <b>48%</b>). The pocket holds keys, valuables, consumables and quest items, never weapons or armour.',
+    facts: [['Pocket', '1 → 2 → 3 slots'], ['Kept XP', '40% → 48% → 55%'], ['Catch', 'Items saved by the pocket lose the Extracted tag.']],
+    flavour: 'What the shrine keeps, the Market will not buy.',
+    cost: [['gold', 2900], ['relic', 1], ['gem', 1]] },
+  { id: 'armory', name: 'Armory Bench', art: 'shield', tier: 1, max: 3, ladder: ['I', 'II', 'III'], unit: '',
+    body: 'Raises the <b>gold scrap return</b> on gear you break down, and discounts Armory Merchant requisitions.',
+    facts: [['Effect', 'Better scrap return · requisition discount'], ['Numbers', 'Placeholder: the GDD has no values yet.']],
+    flavour: 'The Foundry Smith pays in coin for what the Rift left in pieces.',
+    cost: [['gold', 1200], ['necklace', 1]] },
+  { id: 'trade', name: 'Trade Post', art: 'necklace', tier: 1, max: 3, ladder: ['2', '5', '10'], unit: 'listings',
+    body: 'More concurrent <b>Player Market listings</b> (2 → <b>5</b>) and a lower Market tax (15% → <b>10%</b>). Only Extracted items can be listed.',
+    facts: [['Listings', '2 → 5 → 10'], ['Tax', '15% → 10% → 6%']],
+    flavour: 'The Broker keeps two ledgers. You will only ever see the first.',
+    cost: [['gold', 3200], ['chalice', 2], ['gem', 2]] },
+  { id: 'apoth', name: 'Apothecary', art: 'potion', tier: 1, max: 3, ladder: ['I', 'II', 'III'], unit: '',
+    body: 'Discounts <b>Healing Potions, Stims, Vision Flares and Smoke Vials</b>. All four are unlocked at level 1 for every player.',
+    facts: [['Effect', 'Belt-consumable discount'], ['Numbers', 'Placeholder: the GDD has no values yet.']],
+    flavour: 'The Rift Scholar labels every vial. Most labels are true.',
+    cost: [['gold', 950], ['relic', 1]] },
+  { id: 'roost', name: 'Scout Roost', art: 'quiver', tier: 0, max: 3, ladder: ['—', 'I', 'II', 'III'], unit: '',
+    body: 'Not built. Sends <b>NPC scavengers</b> out on real-time 2 h / 8 h runs; they return non-Market consumables and Sanctuary curios.',
+    facts: [['Runs', '2 h · 8 h timers'], ['Returns', 'Consumables · upgrade curios (not Market-listable)']],
+    flavour: 'Somebody has to walk the rim while you sleep.',
+    cost: [['gold', 1500], ['seal', 2]] },
+];
+const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
+const fmt = n => n.toLocaleString('en-US');
+const short = s => s.cost.some(([k, n]) => HAVE[k] < n);
+const maxed = s => s.tier >= s.max;
+let sel = 0;
+const $ = id => document.getElementById(id);
+
+function rowState(s) { return maxed(s) ? 'maxed' : short(s) ? 'short' : 'ok'; }
+function renderList() {
+  $('list').innerHTML = S.map((s, i) => {
+    const st = rowState(s);
+    const tiers = Array.from({ length: s.max }, (_, t) => `<i class="${t < s.tier ? 'on' : t === s.tier ? 'next' : ''}"></i>`).join('');
+    const badge = st === 'ok' ? '<span class="rc-tile__badge rc-tile__badge--up" aria-hidden="true">▲</span>' : st === 'short' ? '<span class="rc-tile__badge rc-tile__badge--short" aria-hidden="true">✕</span>' : '';
+    const meta = s.tier === 0 ? 'Not built' : `Tier ${ROMAN[s.tier]} of ${ROMAN[s.max]}`;
+    return `<li><button class="rc-row rc-row--${st}" role="option" aria-selected="${i === sel}" data-i="${i}">
+      <span class="rc-tile ks-rowtile"><img class="rc-tile__art" src="${IMG(s.art)}" alt="">${badge}</span>
+      <span class="rc-row__main"><span class="rc-row__title">${s.name}</span><span class="rc-row__meta">${meta} · ${st === 'short' ? 'missing valuables' : st === 'ok' ? (s.tier === 0 ? 'ready to build' : 'ready to upgrade') : 'complete'}</span></span>
+      <span class="ks-row-aside"><span class="ks-tiers" aria-label="${meta}">${tiers}</span><span class="rc-num ${st === 'short' ? 'rc-short' : 'rc-gold'}">${fmt(s.cost[0][1])} g</span></span>
+    </button></li>`;
+  }).join('') + '<span class="rc-list__knob" id="knob" aria-hidden="true"></span>';
+  $('list').querySelectorAll('.rc-row').forEach(b => b.addEventListener('click', () => select(+b.dataset.i)));
+  const cur = $('list').querySelector('[aria-selected="true"]');
+  $('knob').style.top = (cur.parentElement.offsetTop + cur.offsetHeight / 2 - 9) + 'px';
+}
+function renderCosts() {
+  const s = S[sel];
+  $('costs').innerHTML = s.cost.map(([k, n]) => {
+    const v = VAL[k], h = HAVE[k], sh = h < n;
+    return `<div class="rc-cost ${sh ? 'is-short' : ''}" data-k="${k}"><span class="rc-cost__name">${v.name}</span>${v.art ? `<img class="rc-cost__art" src="${IMG(v.art)}" alt="">` : '<span class="rc-cost__art rc-coin" aria-hidden="true"></span>'}<span class="rc-cost__need">${fmt(n)}</span><span class="rc-cost__have">have ${fmt(h)}${sh ? ' · short ' + fmt(n - h) : ''}</span></div>`;
+  }).join('');
+}
+function renderLedger() {
+  const s = S[sel], st = rowState(s);
+  $('ledger').classList.remove('is-swap'); void $('ledger').offsetWidth; $('ledger').classList.add('is-swap');
+  $('ledger').innerHTML = `
+    <div class="rc-ledger__head"><span class="rc-ledger__stamp"><img src="${IMG(s.art)}" alt=""></span>
+      <div><div class="rc-ledger__kicker">Station ${sel + 1} of 6 · ${s.tier === 0 ? 'not built' : 'tier ' + ROMAN[s.tier] + ' → ' + ROMAN[Math.min(s.tier + 1, s.max)]}</div><h2 class="rc-ledger__title">${s.name}</h2></div></div>
+    <p class="rc-ledger__body">${s.body}</p>
+    <hr class="rc-ledger__rule">
+    <dl class="rc-ledger__facts">${s.facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <p class="rc-ledger__flavour">${s.flavour}</p>`;
+  $('p-up-verb').textContent = s.tier === 0 ? 'Build' : 'Upgrade';
+  $('p-up').className = 'rc-prompt ' + (st === 'ok' ? 'rc-prompt--teal' : 'rc-prompt--coral');
+}
+function select(i) { sel = (i + S.length) % S.length; $('toast').hidden = true; renderList(); renderCosts(); renderLedger(); $('list').querySelector('[aria-selected="true"]').focus({ preventScroll: false }); }
+function upgrade() {
+  const s = S[sel];
+  if (short(s)) {
+    const miss = s.cost.filter(([k, n]) => HAVE[k] < n).map(([k, n]) => `${fmt(n - HAVE[k])} ${VAL[k].name}`).join(', ');
+    document.querySelectorAll('.rc-cost.is-short').forEach(c => { c.classList.remove('is-refused'); void c.offsetWidth; c.classList.add('is-refused'); });
+    $('toast').innerHTML = `<div class="rc-toast rc-toast--refusal is-in"><svg class="rc-toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="rc-toast__title">Not enough</span><span class="rc-toast__text">Missing ${miss}. Valuables must be Found-in-Raid.</span></div>`;
+    $('toast').hidden = false; return;
+  }
+  s.cost.forEach(([k, n]) => HAVE[k] -= n); s.tier++;
+  $('purse-gold').textContent = fmt(HAVE.gold);
+  $('toast').innerHTML = `<div class="rc-toast rc-toast--success is-in"><svg class="rc-toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 13l5 5L20 6"/></svg><span class="rc-toast__title">${s.name} · tier ${ROMAN[s.tier]}</span><span class="rc-toast__text">Recorded in the guild ledger.</span></div>`;
+  $('toast').hidden = false; renderList(); renderCosts(); renderLedger();
+}
+$('p-prev').onclick = () => select(sel - 1);
+$('p-next').onclick = () => select(sel + 1);
+$('p-up').onclick = upgrade;
+addEventListener('keydown', e => {
+  if (e.key === 'q' || e.key === 'Q' || e.key === 'ArrowUp') { e.preventDefault(); select(sel - 1); }
+  else if (e.key === 'e' || e.key === 'E' || e.key === 'ArrowDown') { e.preventDefault(); select(sel + 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); upgrade(); }
+});
+const q = new URLSearchParams(location.search);
+if (q.has('touch')) document.body.classList.add('rc-touch');
+sel = Math.max(0, S.findIndex(s => s.id === (q.get('station') || 'vault')));
+renderList(); renderCosts(); renderLedger();
+if (q.get('refuse')) upgrade();
+</script>
+</body>
+</html>

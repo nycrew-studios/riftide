@@ -1,0 +1,1680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riftide — In-Raid HUD (painted)</title>
+<meta name="description" content="Riftide in-raid HUD in the painted rift-ink direction: deploy, fight and recover, squad crisis, extraction and death recap, over real in-engine frames at 1920×1080, 1280×720 and 844×390 touch.">
+<link rel="icon" href="../../assets/emblem.webp">
+<!-- Shared system first (--rt-*), then the painted kit (--pk-*) -->
+<link rel="stylesheet" href="../../shared/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cormorant+SC:wght@600;700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="../shared/paint.css">
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+/* ==========================================================================
+   HUD tokens (--hud-*), on top of --rt-* and the painted kit --pk-*
+   ========================================================================== */
+:root {
+  /* scrims and world feedback */
+  --hud-scrim-veil: rgba(8, 10, 16, 0.9);          /* deploy veil: ≥85 % opaque (v1 fix) */
+  --hud-scrim-modal: rgba(6, 8, 12, 0.88);
+  --hud-vignette: rgba(255, 116, 92, 0.42);
+  --hud-hitflash: rgba(255, 116, 92, 0.5);
+  --hud-feed-bg: linear-gradient(270deg, rgba(11, 13, 20, 0.86) 0%, rgba(11, 13, 20, 0.7) 70%, rgba(11, 13, 20, 0) 100%);
+  --hud-drink-fill: rgba(243, 175, 101, 0.5);
+  --hud-ellipse: rgba(65, 212, 209, 0.8);
+
+  /* relationship colours (always paired with a shape or a word) */
+  --hud-self: var(--pk-amber);
+  --hud-ally: var(--pk-emerald);
+  --hud-enemy: var(--pk-coral);
+  --hud-loot: var(--pk-bronze-hi);
+  --hud-channel: var(--pk-teal);
+
+  /* motion */
+  --hud-dur-flash: 420ms;
+  --hud-dur-heal: 5000ms;
+  --hud-dur-beat: 860ms;
+
+  /* layers */
+  --hud-z-world: 0; --hud-z-plates: 8; --hud-z-markers: 10; --hud-z-edges: 15; --hud-z-vignette: 18;
+  --hud-z-hud: 20; --hud-z-downed: 24; --hud-z-wheel: 30; --hud-z-veil: 40;
+
+  /* presenter chrome (deliberately NOT the game palette) */
+  --hud-pr-bg: #18191c; --hud-pr-bg-2: #222428; --hud-pr-ink: #e3e4e7; --hud-pr-dim: #a3a7ae;
+  --hud-pr-line: #33363c; --hud-pr-on: #f2f2f4;
+  --hud-pr-font: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+/* ==========================================================================
+   Page + presenter chrome
+   ========================================================================== */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column; min-height: 100dvh;
+  background: #0b0c10; color: var(--hud-pr-ink);
+  font-family: var(--pk-font-ui); -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+
+/* Component: PresenterBar — prototype controls, visually separate from the game UI */
+.pr {
+  flex: none; display: grid; gap: 8px; padding: 10px 16px;
+  background: var(--hud-pr-bg); border-bottom: 1px dashed var(--hud-pr-line);
+  font-family: var(--hud-pr-font); font-size: 13px;
+}
+.pr__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pr__tag { display: block; padding: 2px 8px; border: 1px solid var(--hud-pr-line); border-radius: 3px; color: var(--hud-pr-dim); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }
+.pr__name { display: block; color: var(--hud-pr-on); font-weight: 700; }
+.pr__rail { --od-rail-pad: 0px; flex: 1 1 420px; min-width: 0; align-items: center; }
+.pr__group { display: flex; align-items: center; gap: 4px; padding-right: 8px; border-right: 1px solid var(--hud-pr-line); }
+.pr__group:last-child { border-right: 0; }
+.pr__j { display: block; color: var(--hud-pr-dim); padding: 0 4px; font-size: 12px; white-space: nowrap; }
+.pbtn {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px; border: 1px solid var(--hud-pr-line); border-radius: 4px;
+  background: var(--hud-pr-bg-2); color: var(--hud-pr-ink); cursor: pointer; font-family: var(--hud-pr-font); font-size: 12px;
+  text-decoration: none; white-space: nowrap;
+  transition: background 150ms ease-out, border-color 150ms ease-out;
+}
+.pbtn:hover { background: #2c2f34; border-color: #4a4e56; color: var(--hud-pr-on); }
+.pbtn:active { transform: translateY(1px); }
+.pbtn:focus-visible { outline: 2px solid var(--hud-pr-on); outline-offset: 2px; }
+.pbtn[aria-current="step"], .pbtn[aria-pressed="true"] { background: var(--hud-pr-on); color: #111; border-color: var(--hud-pr-on); }
+.pr__ctrl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pr__seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--hud-pr-line); border-radius: 5px; }
+.pr__seg .pbtn { border-color: transparent; }
+.pr__caption { margin: 0; color: var(--hud-pr-dim); line-height: 1.5; max-width: 120ch; }
+.pr__caption b { color: var(--hud-pr-ink); }
+
+/* Component: Viewport — scales the fixed-size stage to fit, never clips it */
+.viewport { flex: 1 1 auto; min-height: 260px; display: grid; place-items: center; padding: 16px; overflow: hidden; }
+.stage-wrap { position: relative; }
+.stage {
+  position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden;
+  width: 1920px; height: 1080px;
+  font-family: var(--pk-font-ui); font-size: var(--pk-fs-m); color: var(--pk-text); line-height: 1.35;
+  background: var(--pk-slate-0);
+  outline: 1px solid var(--hud-pr-line);
+  /* per-viewport sizes */
+  --hud-gut: 32px; --hud-gut-y: 28px;
+  --pk-ability-size: 72px; --hud-ult: 88px; --hud-belt: 60px;
+  --hud-medal: 112px; --hud-frame-w: 440px; --hud-mate-w: 300px; --hud-mate-pt: 56px;
+  --hud-map: 232px; --hud-ring: 108px; --hud-lift: 54px; --hud-wheel: 268px; --hud-kit-gap: 10px;
+}
+.stage[data-vp="small"] {
+  width: 1280px; height: 720px;
+  --hud-gut: 20px; --hud-gut-y: 18px;
+  --pk-ability-size: 56px; --hud-ult: 68px; --hud-belt: 52px;
+  --hud-medal: 76px; --hud-frame-w: 284px; --hud-mate-w: 252px; --hud-mate-pt: 44px;
+  --hud-map: 168px; --hud-ring: 88px; --hud-lift: 40px; --hud-wheel: 228px; --hud-kit-gap: 8px;
+}
+.stage[data-vp="touch"] {
+  width: 844px; height: 390px;
+  --hud-gut: 12px; --hud-gut-y: 10px;
+  --pk-ability-size: 48px; --hud-ult: 48px; --hud-belt: 48px;
+  --hud-medal: 48px; --hud-frame-w: 252px; --hud-mate-w: 210px; --hud-mate-pt: 36px;
+  --hud-map: 80px; --hud-ring: 68px; --hud-lift: 26px; --hud-wheel: 200px; --hud-kit-gap: 0px;
+}
+
+/* ==========================================================================
+   Component: WorldFrame — the real in-engine frame is the backdrop
+   ========================================================================== */
+.world { position: absolute; inset: 0; z-index: var(--hud-z-world); cursor: crosshair; }
+.world__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 400ms var(--pk-ease-out); }
+.is-downed .world__img { filter: saturate(0.2) brightness(0.6); }
+.is-deploying .world__img { filter: blur(2px) brightness(0.7); }
+
+/* World-space layers */
+.plates, .markers, .edges { position: absolute; inset: 0; pointer-events: none; }
+.plates { z-index: var(--hud-z-plates); }
+.markers { z-index: var(--hud-z-markers); }
+.edges { z-index: var(--hud-z-edges); }
+.is-interactive { pointer-events: auto; }
+
+/* Component: Nameplate — overhead tag; shape + colour + word encode relationship */
+.hud-plate {
+  position: absolute; display: grid; justify-items: center; gap: 3px; transform: translate(-50%, calc(-100% - var(--hud-lift) * 0.9));
+}
+.hud-plate__name { display: flex; align-items: center; gap: 5px; font-size: var(--pk-fs-label); font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; text-shadow: var(--pk-text-halo); }
+.hud-plate__name::before { content: ""; display: block; width: 9px; height: 9px; background: currentColor; box-shadow: 0 0 0 1.5px var(--pk-ink); }
+.hud-plate--ally .hud-plate__name { color: var(--hud-ally); }
+.hud-plate--ally .hud-plate__name::before { border-radius: 50%; }
+.hud-plate--enemy .hud-plate__name { color: var(--hud-enemy); }
+.hud-plate--enemy .hud-plate__name::before { transform: rotate(45deg); }
+.hud-plate .pk-bar { width: 64px; --pk-bar-h: 5px; --pk-bar-slant: 4px; }
+.stage[data-vp="touch"] .hud-plate .pk-bar { width: 44px; }
+
+/* Component: ChannelRing pin — the kit ring, lifted above the actor; label hangs above (kit gap) */
+.hud-ringpin { position: absolute; transform: translate(-50%, calc(-100% - var(--hud-lift) * 0.4)); }
+.hud-ringpin .pk-ring { --pk-size: var(--hud-ring); }
+.hud-ringpin .pk-ring__label { top: auto; bottom: calc(100% + 6px); }
+.stage[data-vp="touch"] .hud-ringpin .pk-ring__time { font-size: var(--pk-fs-s); }
+.stage[data-vp="touch"] .hud-ringpin .pk-ring__unit { display: none; }
+.hud-ringpin.is-dim { opacity: 0.35; }
+.hud-ringpin.is-done { opacity: 0; transition: opacity var(--pk-dur-exit) var(--pk-ease-in); }
+
+/* Component: GroupCircle — the 3 m extraction circle, drawn in perspective */
+.hud-xcircle {
+  position: absolute; width: calc(var(--hud-ring) * 2.6); height: calc(var(--hud-ring) * 1.5); transform: translate(-50%, -50%);
+  border-radius: 50%; border: 3px dashed var(--hud-ellipse); background: radial-gradient(closest-side, rgba(65, 212, 209, 0.16), rgba(65, 212, 209, 0.04));
+  box-shadow: 0 0 0 2px var(--pk-ink);
+}
+/* Component: RiftBeacon — audible beacon; it is never on the minimap */
+.hud-beacon { position: absolute; width: calc(var(--hud-ring) * 1.2); height: calc(var(--hud-ring) * 0.7); transform: translate(-50%, -50%); }
+.hud-beacon::before, .hud-beacon::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--hud-channel); box-shadow: 0 0 14px var(--hud-channel);
+}
+
+/* Component: PingMarker — faceted pin; kind = colour + glyph + word */
+.hud-ping { position: absolute; display: grid; justify-items: center; gap: 4px; transform: translate(-50%, -100%); --ping-c: var(--hud-loot); }
+.hud-ping[data-kind="enemy"] { --ping-c: var(--hud-enemy); }
+.hud-ping[data-kind="danger"] { --ping-c: var(--pk-amber); }
+.hud-ping[data-kind="go"], .hud-ping[data-kind="help"] { --ping-c: var(--hud-ally); }
+.hud-ping__pin { position: relative; display: grid; place-items: center; width: 34px; height: 34px; color: var(--pk-ink); filter: var(--pk-ink-outline) drop-shadow(0 0 8px var(--ping-c)); --od-icon-size: 18px; }
+.hud-ping__pin::before { content: ""; position: absolute; inset: 0; clip-path: var(--pk-shape-diamond); background: linear-gradient(160deg, color-mix(in srgb, var(--ping-c) 55%, white), var(--ping-c) 50%, color-mix(in srgb, var(--ping-c) 60%, black)); }
+.hud-ping__pin .od-icon { position: relative; }
+.hud-ping__stem { display: block; width: 3px; height: 18px; background: var(--ping-c); box-shadow: 0 0 0 1.5px var(--pk-ink); }
+.hud-ping__ground { display: block; width: 40px; height: 14px; margin-top: -7px; border-radius: 50%; border: 2px solid var(--ping-c); opacity: 0.75; }
+.stage[data-vp="touch"] .hud-ping__pin { width: 26px; height: 26px; --od-icon-size: 14px; }
+
+/* Component: InteractPrompt — the F prompt sits in the world over its object */
+.hud-prompt { position: absolute; transform: translate(-50%, calc(-100% - var(--hud-lift) * 0.5)); }
+.stage[data-vp="touch"] .hud-prompt .pk-key { display: none; }
+
+/* Component: FloatDamage */
+.hud-dmg { position: absolute; transform: translate(-50%, -50%); font-family: var(--pk-font-num); font-weight: 800; font-size: var(--pk-fs-l); color: var(--pk-coral); text-shadow: var(--pk-text-halo); }
+
+/* Component: EdgeArrow — off-screen attacker (coral) or ally ping (emerald) */
+.hud-edge { position: absolute; display: grid; justify-items: center; gap: 4px; transform: translate(-50%, -50%); --edge-c: var(--hud-enemy); }
+.hud-edge[data-tone="ally"] { --edge-c: var(--hud-ally); }
+.hud-edge__chev { display: grid; place-items: center; width: 44px; height: 44px; transform: rotate(var(--ang, 0deg)); color: var(--edge-c); filter: var(--pk-ink-outline) drop-shadow(0 0 8px var(--edge-c)); --od-icon-size: 100%; }
+.hud-edge .pk-tag { gap: 8px; }
+.stage[data-vp="touch"] .hud-edge__chev { width: 32px; height: 32px; }
+
+/* Component: HeartbeatVignette + HitFlash */
+.hud-vignette, .hud-hitflash { position: absolute; inset: 0; pointer-events: none; z-index: var(--hud-z-vignette); opacity: 0; }
+.hud-vignette { background: radial-gradient(ellipse at center, transparent 52%, var(--hud-vignette) 100%); transition: opacity 300ms var(--pk-ease-out); }
+.is-critical .hud-vignette { opacity: 0.85; }
+.hud-hitflash { background: radial-gradient(ellipse at center, transparent 58%, var(--hud-hitflash) 100%); }
+
+/* ==========================================================================
+   HUD regions — edges only; the centre of the frame stays clear
+   ========================================================================== */
+.hud { position: absolute; inset: 0; z-index: var(--hud-z-hud); pointer-events: none; }
+.hud a, .hud button, .hud .pk-panel { pointer-events: auto; }
+.hud-tl { position: absolute; top: var(--hud-gut-y); left: var(--hud-gut); display: grid; gap: 12px; width: var(--hud-mate-w); }
+.hud-tr { position: absolute; top: var(--hud-gut-y); right: var(--hud-gut); display: grid; gap: 8px; justify-items: end; }
+.hud-bl { position: absolute; bottom: var(--hud-gut-y); left: var(--hud-gut); }
+.hud-bc { position: absolute; bottom: var(--hud-gut-y); left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: calc(var(--hud-kit-gap) * 2.8); }
+.hud-br { position: absolute; bottom: var(--hud-gut-y); right: var(--hud-gut); display: flex; gap: 8px; }
+
+/* a positioned cell that holds one control plus its refusal / tooltip */
+.hud-cell { position: relative; display: inline-grid; justify-items: center; }
+
+/* Component: SquadFrames */
+.hud-squad { display: grid; gap: 10px; }
+.hud-mate { display: grid; grid-template-columns: var(--hud-mate-pt) minmax(0, 1fr); gap: 12px; align-items: center; }
+.hud-mate .pk-frame { --pk-size: var(--hud-mate-pt); --pk-fw: 3px; }
+.hud-mate__body { display: grid; gap: 2px; min-width: 0; }
+.hud-mate__name { color: var(--hud-ally); letter-spacing: 0.06em; }
+.hud-mate__class { display: block; font-size: var(--pk-fs-label); color: var(--pk-text-dim); text-shadow: var(--pk-text-halo); }
+.hud-mate .pk-bar__head { min-height: 24px; align-items: center; }
+.hud-mate .pk-tag { min-height: 22px; padding: 1px 8px; }
+
+/* Component: BriefCard — First Raid Brief, collapsible corner card (never top-centre) */
+.hud-brief { --pk-pad: 6px 14px 10px; }
+.hud-brief__toggle {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--pk-gold);
+  font-family: var(--pk-font-display); font-weight: 700; font-size: var(--pk-fs-l); letter-spacing: 0.04em; --od-icon-size: 18px;
+}
+.hud-brief__toggle .od-icon { transition: transform var(--pk-dur-med) var(--pk-ease-out); }
+.hud-brief[data-state="closed"] .hud-brief__toggle .od-icon { transform: rotate(-90deg); }
+.hud-brief__toggle:focus-visible { outline: 2px solid var(--pk-bronze-hi); outline-offset: 2px; }
+.hud-brief__list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.hud-brief[data-state="closed"] .hud-brief__list { display: none; }
+.hud-brief__row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: start; font-size: var(--pk-fs-label); line-height: 1.4; color: var(--pk-text-dim); }
+.hud-brief__keys { display: block; font-family: var(--pk-font-num); font-size: var(--pk-fs-label); font-weight: 700; color: var(--pk-gold); padding-top: 1px; }
+.hud-brief__row b { display: block; font-size: var(--pk-fs-s); color: var(--pk-text); font-weight: 800; }
+
+/* Component: RaidClock (time left + haul) */
+.hud-clock { display: flex; align-items: center; gap: 24px; --pk-pad: 8px 18px; }
+.hud-stat { display: grid; justify-items: end; }
+.hud-stat__label { display: block; font-size: var(--pk-fs-label); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pk-text-dim); }
+.hud-stat__num { display: flex; align-items: center; gap: 6px; font-family: var(--pk-font-num); font-weight: 800; font-size: var(--pk-fs-l); white-space: nowrap; font-variant-numeric: tabular-nums; --od-icon-size: 0.9em; }
+.hud-stat__num .od-icon { color: var(--pk-bronze); }
+.hud-stat--haul .hud-stat__num { color: var(--pk-gold); }
+
+/* Component: ExtractStrip — Rift charge state */
+.hud-xstrip { width: 100%; display: grid; gap: 6px; --pk-pad: 10px 16px; }
+.hud-xstrip__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: var(--pk-fs-s); font-weight: 800; color: var(--pk-teal); --od-icon-size: 18px; }
+.hud-xstrip__title { display: flex; align-items: center; gap: 6px; }
+.hud-xstrip__t { display: block; font-family: var(--pk-font-num); color: var(--pk-text); white-space: nowrap; }
+.hud-xstrip__sub { display: block; font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+.hud-xstrip .pk-bar { --pk-bar-fill: linear-gradient(180deg, #b8f5f3, var(--pk-teal) 50%, var(--pk-teal-deep)); }
+
+/* Component: Minimap — layout + squad + pings only. No extraction markers, ever. */
+.hud-map { width: var(--hud-map); display: grid; gap: 4px; --pk-pad: 8px 10px 10px; }
+.hud-map__head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--pk-fs-label); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pk-text-dim); }
+.hud-map__svg { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; }
+
+/* Component: KillFeed */
+.hud-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; width: var(--hud-map); justify-items: end; }
+.hud-feed__row {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 24px; background: var(--hud-feed-bg);
+  font-size: var(--pk-fs-s); white-space: nowrap; text-shadow: var(--pk-text-halo); --od-icon-size: 14px;
+}
+.hud-feed__who { display: block; font-weight: 800; }
+.hud-feed__who.is-ally { color: var(--hud-ally); }
+.hud-feed__who.is-rival { color: var(--hud-enemy); }
+.hud-feed__who.is-pve { color: var(--pk-text-dim); }
+.hud-feed__row .od-icon { color: var(--pk-text-dim); }
+.hud-feed__sys { display: block; color: var(--pk-teal); font-weight: 800; }
+
+/* Component: PlayerFrame */
+.hud-pframe { display: grid; grid-template-columns: var(--hud-medal) minmax(0, 1fr); gap: 14px; align-items: end; width: var(--hud-frame-w); }
+.hud-pframe .pk-frame { --pk-size: var(--hud-medal); }
+.hud-pframe__body { display: grid; gap: 6px; min-width: 0; padding-bottom: 4px; }
+.hud-pframe__top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; }
+.hud-pframe__name { margin: 0; font-size: var(--pk-fs-xl); line-height: 1; text-shadow: var(--pk-text-halo); }
+.hud-pframe .pk-tag { --od-icon-size: 14px; }
+.hud-pframe .pk-tag .pk-num { letter-spacing: 0; }
+
+/* Component: KitBar — LMB · RMB · Shift · Q · E · R */
+.hud-kit { display: flex; align-items: flex-end; gap: var(--hud-kit-gap); }
+.hud-kit .hud-cell--gap { margin-left: calc(var(--hud-kit-gap) * 1.2); }
+.stage .hud-kit .pk-ability--ult { --pk-size: var(--hud-ult); }
+.hud-chain { position: absolute; top: 7px; left: 0; right: 0; z-index: 1; display: flex; justify-content: center; gap: 4px; }
+.hud-chain i { display: block; width: 7px; height: 7px; transform: rotate(45deg); background: rgba(244, 234, 214, 0.3); box-shadow: 0 0 0 1.5px var(--pk-ink); }
+.hud-chain i.is-on { background: var(--pk-amber); }
+.pk-ability.hud-refused { --pk-frame: var(--pk-paint-coral); --pk-fill-extra: radial-gradient(circle, transparent 40%, rgba(255, 116, 92, 0.5) 100%); }
+.hud-tip {
+  position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 0; padding: 4px 10px; white-space: nowrap;
+  background: linear-gradient(180deg, #1c2233, #0d1019); box-shadow: 0 0 0 1.5px var(--pk-bronze-mid), 0 0 0 3px var(--pk-ink);
+  opacity: 0; pointer-events: none; transition: opacity var(--pk-dur-fast) var(--pk-ease-out);
+}
+.hud-tip__name { display: block; font-weight: 800; font-size: var(--pk-fs-s); }
+.hud-tip__meta { display: block; font-family: var(--pk-font-num); font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+@media (hover: hover) { .hud-cell:hover .hud-tip { opacity: 1; } }
+.hud-cell:focus-within .hud-tip { opacity: 1; }
+.hud-cell.has-refusal .hud-tip { opacity: 0; }
+.is-downed .hud-kit, .is-downed .hud-belt { opacity: 0.35; }
+
+/* Component: TacticalBelt — exactly 4 quick-use slots, keys 1–4 */
+.hud-belt { display: flex; align-items: flex-end; gap: 8px; }
+.stage .hud-belt .pk-slot { --pk-slot: var(--hud-belt); }
+.hud-slot-fill { position: absolute; inset: 0; z-index: 0; background: conic-gradient(var(--hud-drink-fill) calc(var(--fill, 0) * 1turn), transparent 0); pointer-events: none; }
+
+/* Component: RefusalFeedback — coral flash + shake + the specific reason, beside the control */
+.hud-refusal {
+  position: absolute; bottom: calc(100% + 18px); left: 50%; transform: translateX(-50%); z-index: 3;
+  grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px;
+  max-width: none; padding: 6px 14px 6px 10px; white-space: nowrap; pointer-events: none; --od-icon-size: 18px;
+}
+.hud-refusal .pk-toast__icon { width: 22px; height: 22px; }
+.hud-refusal .pk-toast__title { font-size: var(--pk-fs-s); }
+
+/* Component: Hints (desktop, bottom-right) */
+.hud-br .pk-btn__row { gap: 8px; }
+
+/* Component: DownedPanel — bleed-out, call for help, hold to give up */
+.hud-downed {
+  position: absolute; left: 50%; bottom: calc(var(--hud-gut-y) + var(--hud-ult) + 40px); transform: translateX(-50%);
+  z-index: var(--hud-z-downed); display: grid; justify-items: center; gap: 10px; text-align: center; --pk-pad: 14px 28px 18px; pointer-events: auto;
+}
+.hud-downed__head { display: flex; align-items: baseline; gap: 16px; }
+.hud-downed__num { display: block; font-family: var(--pk-font-num); font-weight: 800; font-size: var(--pk-fs-xl); white-space: nowrap; color: #ffc0b3; }
+.hud-downed__cap { display: block; font-size: var(--pk-fs-s); color: #f2c4ba; }
+.hud-downed__actions { display: flex; gap: 10px; }
+.hud-hold { position: absolute; inset: 3px; z-index: 0; transform-origin: left center; transform: scaleX(var(--hold, 0)); background: rgba(255, 116, 92, 0.42); pointer-events: none; }
+#btn-giveup .pk-btn__row { position: relative; z-index: 1; }
+.stage[data-vp="touch"] .hud-downed .pk-key { display: none; }
+
+/* Component: PingWheel — four painted choices around the player */
+.hud-wheel { position: absolute; z-index: var(--hud-z-wheel); width: var(--hud-wheel); height: var(--hud-wheel); transform: translate(-50%, -50%); pointer-events: auto; }
+.hud-wheel__bg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
+.hud-wheel .pk-btn { position: absolute; min-width: 96px; padding: 4px 10px; --od-icon-size: 18px; }
+.hud-wheel .pk-btn .od-icon { color: var(--pw-c); }
+.hud-wheel .pk-btn.is-hot { --pk-frame: var(--pk-paint-amber); }
+.pw--n { top: 4%; left: 50%; transform: translateX(-50%); --pw-c: var(--hud-enemy); }
+.pw--e { right: 0; top: 50%; transform: translateY(-50%); --pw-c: var(--hud-loot); }
+.pw--s { bottom: 4%; left: 50%; transform: translateX(-50%); --pw-c: var(--hud-ally); }
+.pw--w { left: 0; top: 50%; transform: translateY(-50%); --pw-c: var(--pk-amber); }
+.hud-wheel__hub { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.stage[data-vp="touch"] .hud-wheel .pk-btn { min-width: 0; min-height: 44px; padding: 2px 8px; font-size: var(--pk-fs-label); }
+.stage[data-vp="touch"] .hud-wheel__hub { display: none; }
+
+/* ==========================================================================
+   Full-stage moments: deploy veil, Extracted, death recap
+   ========================================================================== */
+/* Component: DeployVeil — scrim ≥85 % opaque so the brief reads cleanly (v1 fix) */
+.hud-veil { position: absolute; inset: 0; z-index: var(--hud-z-veil); display: grid; place-items: center; background: var(--pk-slate-0); transition: opacity 320ms var(--pk-ease-in); }
+.hud-veil.is-out { opacity: 0; }
+.hud-veil__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hud-veil__scrim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, var(--hud-scrim-veil), rgba(8, 10, 16, 0.97) 80%); }
+.hud-veil__inner { position: relative; display: grid; gap: 18px; justify-items: center; width: min(1120px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); padding: 8px; text-align: center; }
+.hud-veil__inner .pk-title { margin: 0; font-size: var(--pk-fs-hero); }
+.hud-veil__count { display: grid; justify-items: center; }
+.hud-veil__num { display: block; font-family: var(--pk-font-num); font-weight: 800; font-size: 48px; color: var(--pk-gold); line-height: 1; text-shadow: var(--pk-text-halo); }
+.hud-veil__cap { display: block; font-size: var(--pk-fs-s); color: var(--pk-text-dim); }
+.hud-veil__brief { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; width: 100%; text-align: left; }
+.hud-veil__tile { display: grid; gap: 4px; align-content: start; --pk-pad: 12px 14px 14px; }
+.hud-veil__tile b { display: block; font-size: var(--pk-fs-m); color: var(--pk-text); }
+.hud-veil__tile .hud-veil__text { display: block; font-size: var(--pk-fs-s); color: var(--pk-text-dim); line-height: 1.45; }
+
+/* Component: OutcomeModal (Extracted / Fallen) */
+.hud-modal { position: absolute; inset: 0; z-index: var(--hud-z-veil); display: grid; place-items: center; background: var(--hud-scrim-modal); }
+.hud-modal__card { width: min(920px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); display: grid; gap: 14px; align-content: start; --pk-pad: 0 0 22px; }
+.hud-modal__card > :not(.hud-modal__banner) { margin-inline: 26px; }
+.hud-modal__banner { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 440; }
+.hud-modal__card--plain { --pk-pad: 22px 0; }
+.hud-modal__head { display: grid; gap: 2px; }
+.hud-modal__head .pk-title { margin: 0; font-size: 48px; }
+.hud-modal__foot { display: flex; justify-content: flex-end; gap: 10px; }
+.hud-outstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.hud-outstat { display: grid; gap: 2px; --pk-pad: 10px 14px; }
+.hud-outstat__num { display: block; font-family: var(--pk-font-num); font-weight: 800; font-size: var(--pk-fs-l); color: var(--pk-gold); white-space: nowrap; }
+.hud-outstat__cap { display: block; font-size: var(--pk-fs-label); color: var(--pk-text-dim); }
+.hud-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hud-items .pk-slot--row { width: 100%; cursor: default; }
+.hud-recap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.hud-recap__col { display: grid; gap: 10px; align-content: start; }
+.hud-killer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; --pk-pad: 10px 14px; }
+.hud-killer .pk-frame { --pk-size: 64px; }
+.hud-killer__info { display: grid; gap: 2px; min-width: 0; }
+.hud-killer__name { display: block; font-family: var(--pk-font-display); font-weight: 700; font-size: var(--pk-fs-xl); line-height: 1; color: var(--pk-coral); }
+.hud-killer__meta { display: block; font-size: var(--pk-fs-s); color: var(--pk-text-dim); }
+.hud-killer__meta b { color: var(--pk-text); }
+.hud-dsrc { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hud-dsrc .pk-bar__label { text-transform: none; letter-spacing: 0.02em; font-size: var(--pk-fs-s); color: var(--pk-text); }
+.hud-dsrc .is-pve { --pk-bar-fill: linear-gradient(180deg, #d8d0c2, var(--pk-text-dim) 50%, #6f6758); }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ==========================================================================
+   Viewport overrides
+   ========================================================================== */
+.hud-tbtns, .hud-stick, .hud-touchact { display: none; }
+
+/* 1280×720 */
+.stage[data-vp="small"] .hud-feed__row:nth-child(n+4) { display: none; }
+.stage[data-vp="small"] .hud-veil__brief { gap: 8px; }
+.stage[data-vp="small"] .hud-veil__tile { --pk-pad: 10px 12px 12px; }
+.stage[data-vp="small"] .hud-veil__num { font-size: 40px; }
+.stage[data-vp="small"] .hud-pframe__name { font-size: var(--pk-fs-l); }
+.stage[data-vp="small"] .hud-stat__num { font-size: var(--pk-fs-m); }
+.stage[data-vp="small"] .hud-modal__head .pk-title { font-size: 40px; }
+.stage[data-vp="small"] .hud-modal__card { gap: 10px; }
+.stage[data-vp="small"] .hud-brief__row { grid-template-columns: 72px minmax(0, 1fr); }
+
+/* 844×390 touch landscape */
+.stage[data-vp="touch"] .hud-bl { top: var(--hud-gut-y); bottom: auto; }
+.stage[data-vp="touch"] .hud-pframe { align-items: center; gap: 10px; }
+.stage[data-vp="touch"] .hud-pframe__top { min-height: 0; }
+.stage[data-vp="touch"] .hud-pframe__name { display: none; }
+.stage[data-vp="touch"] .hud-pframe .pk-bar { --pk-bar-h: 10px; --pk-bar-slant: 7px; }
+.stage[data-vp="touch"] .hud-pframe .pk-bar--stamina { --pk-bar-h: 5px; --pk-bar-slant: 4px; }
+.stage[data-vp="touch"] .hud-pframe__body { gap: 2px; padding-bottom: 0; }
+.stage[data-vp="touch"] .hud-tl { top: 74px; gap: 8px; }
+.stage[data-vp="touch"] .hud-squad { gap: 6px; }
+.stage[data-vp="touch"] .hud-mate { gap: 8px; }
+.stage[data-vp="touch"] .hud-mate__class { display: none; }
+.stage[data-vp="touch"] .hud-brief { --pk-pad: 0 10px 4px; }
+.stage[data-vp="touch"] .hud-brief__toggle { font-size: var(--pk-fs-m); }
+.stage[data-vp="touch"] .hud-brief__list { max-height: 104px; overflow-y: auto; }
+.stage[data-vp="touch"] .hud-brief__row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.stage[data-vp="touch"] .hud-brief__keys { display: none; }
+.stage[data-vp="touch"] .hud-tr { grid-template-columns: auto auto; align-items: start; justify-items: end; gap: 6px 8px; }
+.stage[data-vp="touch"] .hud-clock { grid-column: 2; grid-row: 1; gap: 14px; --pk-pad: 4px 12px; }
+.stage[data-vp="touch"] .hud-stat__label { display: none; }
+.stage[data-vp="touch"] .hud-stat__num { font-size: var(--pk-fs-s); }
+.stage[data-vp="touch"] .hud-xstrip { grid-column: 1; grid-row: 1; width: 236px; --pk-pad: 6px 12px; gap: 4px; }
+.stage[data-vp="touch"] .hud-xstrip__sub { display: none; }
+.stage[data-vp="touch"] .hud-tbtns { grid-column: 1; grid-row: 2; display: grid; gap: 8px; }
+.stage[data-vp="touch"] .hud-map { grid-column: 2; grid-row: 2; --pk-pad: 4px 6px 6px; gap: 2px; }
+.stage[data-vp="touch"] .hud-map__head span:last-child { display: none; }
+.stage[data-vp="touch"] .hud-feed, .stage[data-vp="touch"] .hud-br { display: none; }
+.stage[data-vp="touch"] .hud-bc { inset: 0; left: 0; transform: none; display: block; }
+.stage[data-vp="touch"] .hud-belt { position: absolute; left: 50%; bottom: var(--hud-gut-y); transform: translateX(-50%); }
+.stage[data-vp="touch"] .hud-belt .pk-key,
+.stage[data-vp="touch"] .hud-kit .pk-key,
+.stage[data-vp="touch"] .hud-tip { display: none; }
+/* thumb arc: 76 px attack + RMB · Shift · Q · E · R on a 145 px arc (48 px each, ≥ 8 px apart) */
+.stage[data-vp="touch"] .hud-kit { position: absolute; right: var(--hud-gut); bottom: var(--hud-gut-y); width: 240px; height: 220px; display: block; }
+.stage[data-vp="touch"] .hud-kit .hud-cell { position: absolute; left: calc(192px + var(--ax, 0px)); top: calc(182px + var(--ay, 0px)); transform: translate(-50%, -50%); margin: 0; }
+.stage[data-vp="touch"] .hud-kit .pk-ability { margin: 0; --pk-cut-a: 10px; --pk-cut-b: 10px; --pk-cut-c: 10px; --pk-cut-d: 10px; }
+.stage[data-vp="touch"] .hud-kit [data-ability="lmb"] { --pk-size: 76px; --pk-cut-a: 16px; --pk-cut-b: 16px; --pk-cut-c: 16px; --pk-cut-d: 16px; }
+.stage[data-vp="touch"] .hud-kit .hud-refusal { left: auto; right: calc(100% + 10px); bottom: auto; top: 50%; transform: translateY(-50%); }
+.stage[data-vp="touch"] .hud-refusal { padding: 4px 12px 4px 8px; }
+.stage[data-vp="touch"] .hud-downed { bottom: calc(var(--hud-gut-y) + var(--hud-belt) + 18px); --pk-pad: 10px 18px 12px; gap: 6px; }
+.stage[data-vp="touch"] .hud-downed .pk-title { font-size: var(--pk-fs-l); }
+.stage[data-vp="touch"] .hud-downed__num { font-size: var(--pk-fs-l); }
+
+/* Component: TouchControls — virtual stick, context action */
+.stage[data-vp="touch"] .hud-stick {
+  display: block; position: absolute; left: var(--hud-gut); bottom: var(--hud-gut-y); width: 116px; height: 116px; pointer-events: auto; touch-action: none;
+  filter: var(--pk-ink-outline);
+}
+.hud-stick::before { content: ""; position: absolute; inset: 0; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: var(--pk-tex-grain), var(--pk-paint-quiet); opacity: 0.85; }
+.hud-stick::after { content: ""; position: absolute; inset: 3px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: rgba(11, 13, 20, 0.6); }
+.hud-stick__knob {
+  position: absolute; left: 50%; top: 50%; z-index: 1; display: block; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  clip-path: var(--pk-shape-hex); background: radial-gradient(circle at 40% 30%, var(--pk-bronze-hi), var(--pk-bronze) 45%, var(--pk-bronze-deep));
+  transition: transform 160ms var(--pk-ease-out);
+}
+.hud-stick.is-drag .hud-stick__knob { transition: none; }
+.stage[data-vp="touch"] .hud-touchact { display: inline-flex; position: absolute; left: 540px; bottom: var(--hud-gut-y); min-height: 48px; padding: 4px 12px; }
+.stage[data-vp="touch"] .hud-touchact[hidden] { display: none; }
+.stage[data-vp="touch"] .hud-veil__brief { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.stage[data-vp="touch"] .hud-veil__tile { --pk-pad: 6px 8px; }
+.stage[data-vp="touch"] .hud-veil__tile b { font-size: var(--pk-fs-label); }
+.stage[data-vp="touch"] .hud-veil__tile .hud-brief__keys,
+.stage[data-vp="touch"] .hud-veil__tile .hud-veil__text { display: none; }
+.stage[data-vp="touch"] .hud-veil__inner { gap: 8px; }
+.stage[data-vp="touch"] .hud-veil__inner .pk-title { font-size: 32px; }
+.stage[data-vp="touch"] .hud-veil__num { font-size: 28px; }
+.stage[data-vp="touch"] .hud-veil .pk-btn--lg { min-height: 48px; }
+.stage[data-vp="touch"] .hud-veil .pk-btn--lg .pk-btn__label { font-size: var(--pk-fs-l); }
+.stage[data-vp="touch"] .hud-modal__banner { display: none; }
+.stage[data-vp="touch"] .hud-modal__card { --pk-pad: 12px 0; gap: 8px; }
+.stage[data-vp="touch"] .hud-modal__card > :not(.hud-modal__banner) { margin-inline: 14px; }
+.stage[data-vp="touch"] .hud-modal__head .pk-title { font-size: 28px; }
+.stage[data-vp="touch"] .hud-outstat { --pk-pad: 4px 8px; }
+.stage[data-vp="touch"] .hud-outstat__num { font-size: var(--pk-fs-m); }
+.stage[data-vp="touch"] .hud-recap { gap: 12px; }
+.stage[data-vp="touch"] .hud-killer .pk-frame { --pk-size: 40px; }
+.stage[data-vp="touch"] .hud-killer__name { font-size: var(--pk-fs-l); }
+.stage[data-vp="touch"] .hud-items .pk-slot--row { --pk-row-well: 40px; }
+
+/* ==========================================================================
+   Motion — only when the player allows it
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  .hud-ringpin.is-new { animation: hud-pop var(--pk-dur-slam) var(--pk-ease-overshoot) both; }
+  .hud-ping { animation: hud-drop 260ms var(--pk-ease-out) both; }
+  .hud-dmg { animation: hud-float 900ms var(--pk-ease-out) forwards; }
+  .hud-edge.is-hit .hud-edge__chev { animation: hud-edge-hit 380ms var(--pk-ease-out); }
+  .is-critical .hud-vignette { animation: hud-beat var(--hud-dur-beat) infinite; }
+  .is-critical #hpbar .pk-bar__fill, .is-critical #crit .od-icon { animation: hud-beat var(--hud-dur-beat) infinite; }
+  .is-hit .hud-hitflash { animation: hud-flash 360ms var(--pk-ease-out); }
+  .hud-beacon::before { animation: hud-beacon 1600ms var(--pk-ease-out) infinite; }
+  .hud-beacon::after { animation: hud-beacon 1600ms 800ms var(--pk-ease-out) infinite; }
+  .hud-feed__row.is-new { animation: pk-slide-in var(--pk-dur-slam) var(--pk-ease-out) both; }
+  .pk-ability.is-cast .pk-ability__art { animation: hud-cast 220ms var(--pk-ease-out); }
+  .hud-wheel:not([hidden]) { animation: hud-wheel-in 200ms var(--pk-ease-out) both; }
+  .hud-modal:not([hidden]) { animation: hud-fade 320ms var(--pk-ease-out) both; }
+  .hud-brief.is-landing { animation: hud-land var(--pk-dur-slam) var(--pk-ease-overshoot) both; }
+  .hud-refusal { animation: hud-fade 160ms var(--pk-ease-out) both; }
+}
+.hud-refusal.is-leaving { opacity: 0; transition: opacity var(--pk-dur-exit) var(--pk-ease-in); }
+@keyframes hud-pop { from { opacity: 0; transform: translate(-50%, calc(-100% - var(--hud-lift) * 0.4)) scale(0.8); } to { opacity: 1; transform: translate(-50%, calc(-100% - var(--hud-lift) * 0.4)) scale(1); } }
+@keyframes hud-drop { from { opacity: 0; transform: translate(-50%, -130%); } to { opacity: 1; transform: translate(-50%, -100%); } }
+@keyframes hud-float { from { opacity: 1; transform: translate(-50%, -50%); } to { opacity: 0; transform: translate(-50%, -260%); } }
+@keyframes hud-edge-hit { 0% { opacity: 1; transform: rotate(var(--ang)) scale(1.25); } 100% { opacity: 1; transform: rotate(var(--ang)) scale(1); } }
+@keyframes hud-beat { 0%, 100% { opacity: 0.55; } 12% { opacity: 1; } 24% { opacity: 0.66; } 36% { opacity: 0.95; } }
+@keyframes hud-flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hud-beacon { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@keyframes hud-cast { 50% { opacity: 0.5; } }
+@keyframes hud-wheel-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes hud-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hud-land { from { opacity: 0; transform: translate(40px, 60px) scale(0.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hud-veil, .world__img, .hud-ringpin.is-done { transition: none; }
+  .hud-beacon::after { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Icon sprite: one stroked family, 24 px grid, 1.75 stroke -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-skull" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.2 3 5.3V19h8v-3.7c1.8-1.1 3-2.9 3-5.3a7 7 0 0 0-7-7z"/><circle cx="9.3" cy="10.5" r="1.4"/><circle cx="14.7" cy="10.5" r="1.4"/></g></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></g></symbol>
+    <symbol id="i-regen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/></g></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 9-8 9-8-9z"/><path d="M12 8.5l3 3.5-3 3.5-3-3.5z"/></g></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z"/><path d="M12 8v4.2l2.8 1.8"/></g></symbol>
+    <symbol id="i-enemy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></g></symbol>
+    <symbol id="i-loot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v9H4z"/><path d="M4 10l2-4h12l2 4M12 10v4"/></g></symbol>
+    <symbol id="i-go" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></g></symbol>
+    <symbol id="i-danger" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.2"/></g></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 9-8 9-8-9z"/><path d="M12 8.5v7M8.5 12h7"/></g></symbol>
+    <symbol id="i-giveup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 9-8 9-8-9z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></g></symbol>
+    <symbol id="i-pack" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 13h6"/></g></symbol>
+    <symbol id="i-ping" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21l-6-9a6 6 0 1 1 12 0z"/><path d="M12 7v4"/></g></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 4V6l-4 4z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/></g></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></g></symbol>
+    <symbol id="i-rift" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7-3 13-3-13z"/><path d="M5 9l4 1M19 9l-4 1"/></g></symbol>
+    <symbol id="i-chevdown" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></g></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M3 4l19 8-19 8 5-8z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<!-- Component: PresenterBar (prototype chrome, not part of the game UI) -->
+<header class="pr" aria-label="Prototype controls">
+  <div class="pr__top">
+    <a class="pbtn" href="../index.html">← Launcher</a>
+    <span class="pr__tag">Prototype</span>
+    <span class="pr__name">Riftide · In-raid HUD · painted</span>
+    <nav class="pr__rail od-rail" id="rail" aria-label="Journey steps"></nav>
+    <div class="pr__ctrl">
+      <button class="pbtn" type="button" id="prev" aria-label="Previous step">← Prev</button>
+      <button class="pbtn" type="button" id="replay">Replay</button>
+      <button class="pbtn" type="button" id="next" aria-label="Next step">Next →</button>
+      <div class="pr__seg" role="group" aria-label="Viewport">
+        <button class="pbtn" type="button" data-vp="desktop" aria-pressed="true">1920×1080</button>
+        <button class="pbtn" type="button" data-vp="small" aria-pressed="false">1280×720</button>
+        <button class="pbtn" type="button" data-vp="touch" aria-pressed="false">844×390 touch</button>
+      </div>
+      <div class="pr__seg" role="group" aria-label="Map frame">
+        <button class="pbtn" type="button" data-map="sunken" aria-pressed="true">Sunken Vault</button>
+        <button class="pbtn" type="button" data-map="citadel" aria-pressed="false">Citadel Grounds</button>
+      </div>
+      <a class="pbtn" href="../inventory/index.html?from=hud">Satchel (I / Tab)</a>
+    </div>
+  </div>
+  <p class="pr__caption" id="caption"></p>
+</header>
+
+<main class="viewport" id="viewport">
+  <div class="stage-wrap" id="stage-wrap">
+    <div class="stage" id="stage" data-vp="desktop">
+
+      <!-- Component: WorldFrame — real in-engine frame, HUD hidden -->
+      <div class="world" id="world">
+        <img class="world__img" id="world-img" src="../../context/style/raid-clean-sunken_vault-1920.jpg" width="1920" height="1080" alt="In-engine frame of the raid, top-down: the player's lit room in the centre, dark rooms around it">
+      </div>
+
+      <div class="plates" id="plates" aria-hidden="true"></div>
+      <div class="markers" id="markers"></div>
+      <div class="edges" id="edges"></div>
+      <div class="hud-vignette" aria-hidden="true"></div>
+      <div class="hud-hitflash" aria-hidden="true"></div>
+
+      <!-- ================= HUD ================= -->
+      <div class="hud" id="hud">
+
+        <!-- Top-left: squad + brief -->
+        <div class="hud-tl">
+          <!-- Component: SquadFrames -->
+          <div class="hud-squad" aria-label="Squad">
+            <div class="hud-mate" data-mate="sera" data-state="ok">
+              <span class="pk-frame pk-frame--medallion pk-frame--ally"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Sera, Ranger, ally"></span>
+              <div class="hud-mate__body">
+                <div class="pk-bar pk-bar--sm" style="--v:.78" data-mate-bar>
+                  <div class="pk-bar__head"><span class="pk-bar__label hud-mate__name">Sera</span><span data-mate-state></span></div>
+                  <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+                </div>
+                <span class="hud-mate__class">Ranger</span>
+              </div>
+            </div>
+            <div class="hud-mate" data-mate="odile" data-state="ok">
+              <span class="pk-frame pk-frame--medallion pk-frame--ally"><img src="../../assets/heroes/wizard_portrait.webp" width="192" height="192" alt="Odile, Mage, ally"></span>
+              <div class="hud-mate__body">
+                <div class="pk-bar pk-bar--sm" style="--v:.52" data-mate-bar>
+                  <div class="pk-bar__head"><span class="pk-bar__label hud-mate__name">Odile</span><span data-mate-state></span></div>
+                  <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+                </div>
+                <span class="hud-mate__class">Mage</span>
+              </div>
+            </div>
+          </div>
+          <!-- Component: BriefCard -->
+          <section class="pk-panel pk-panel--quiet hud-brief" id="brief" data-state="open" aria-label="First raid brief">
+            <button class="hud-brief__toggle" type="button" id="brief-toggle" aria-expanded="true" aria-controls="brief-list">
+              <span>First raid brief</span><svg class="od-icon" aria-hidden="true"><use href="#i-chevdown"/></svg>
+            </button>
+            <ul class="hud-brief__list" id="brief-list"></ul>
+          </section>
+        </div>
+
+        <!-- Top-right: clock, extraction state, minimap, kill feed -->
+        <div class="hud-tr">
+          <!-- Component: RaidClock -->
+          <div class="pk-panel pk-panel--quiet hud-clock">
+            <div class="hud-stat">
+              <span class="hud-stat__label">Time left</span>
+              <span class="hud-stat__num"><svg class="od-icon" aria-hidden="true"><use href="#i-clock"/></svg><span id="clock">12:41</span></span>
+            </div>
+            <div class="hud-stat hud-stat--haul">
+              <span class="hud-stat__label">Haul</span>
+              <span class="hud-stat__num"><svg class="od-icon" aria-hidden="true"><use href="#i-coin"/></svg><span id="haul">500g</span></span>
+            </div>
+          </div>
+          <!-- Component: ExtractStrip -->
+          <div class="pk-panel pk-panel--rift hud-xstrip" id="xstrip" hidden role="status">
+            <div class="hud-xstrip__top">
+              <span class="hud-xstrip__title"><svg class="od-icon" aria-hidden="true"><use href="#i-sound"/></svg><span id="xstrip-title">Rift tear charging</span></span>
+              <span class="hud-xstrip__t" id="xstrip-t">60 s</span>
+            </div>
+            <div class="pk-bar pk-bar--sm" id="xstrip-bar" style="--v:0"><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></div>
+            <span class="hud-xstrip__sub" id="xstrip-sub">Loud — can be heard up to 180 m</span>
+          </div>
+          <!-- Component: TouchUtilityButtons (touch only) -->
+          <div class="hud-tbtns">
+            <a class="pk-btn pk-btn--secondary pk-btn--icon" href="../inventory/index.html?from=hud" aria-label="Open satchel"><svg class="od-icon" aria-hidden="true"><use href="#i-pack"/></svg></a>
+            <button class="pk-btn pk-btn--secondary pk-btn--icon" type="button" id="touch-ping" aria-label="Ping"><svg class="od-icon" aria-hidden="true"><use href="#i-ping"/></svg></button>
+          </div>
+          <!-- Component: Minimap -->
+          <div class="pk-panel pk-panel--quiet hud-map" aria-label="Minimap: layout, squad and pings">
+            <div class="hud-map__head"><span id="map-name">Sunken Vault</span><span>N</span></div>
+            <svg class="hud-map__svg" viewBox="0 0 200 200" role="img" aria-label="Minimap showing rooms, your squad and pings. Extraction is not marked.">
+              <rect x="0" y="0" width="200" height="200" fill="#0b0d14"/>
+              <g fill="#2a3247" stroke="#8f6a2c" stroke-width="2">
+                <rect x="72" y="92" width="56" height="44"/>
+                <rect x="24" y="74" width="40" height="48"/>
+                <rect x="136" y="84" width="44" height="44"/>
+                <rect x="72" y="40" width="56" height="44"/>
+                <rect x="64" y="104" width="8" height="12"/>
+                <rect x="128" y="104" width="8" height="12"/>
+                <rect x="94" y="84" width="12" height="8"/>
+              </g>
+              <g fill="#131724" stroke="#4b5875" stroke-width="1.5" stroke-dasharray="4 3">
+                <rect x="20" y="18" width="44" height="40"/>
+                <rect x="140" y="20" width="40" height="44"/>
+                <rect x="68" y="150" width="64" height="32"/>
+              </g>
+              <g id="mm-pings"></g>
+              <g id="mm-squad">
+                <circle cx="88" cy="114" r="5" fill="#4ec28c" stroke="#06070b" stroke-width="2"/>
+                <circle cx="44" cy="100" r="5" fill="#4ec28c" stroke="#06070b" stroke-width="2"/>
+                <path d="M100 106 l7 15 l-7 -4 l-7 4 z" fill="#f3af65" stroke="#06070b" stroke-width="1.6"/>
+              </g>
+            </svg>
+          </div>
+          <!-- Component: KillFeed -->
+          <ul class="hud-feed" id="feed" aria-label="Kill feed" aria-live="polite"></ul>
+        </div>
+
+        <!-- Bottom-left: player frame -->
+        <div class="hud-bl">
+          <!-- Component: PlayerFrame -->
+          <div class="hud-pframe">
+            <span class="pk-frame pk-frame--medallion pk-frame--lg pk-frame--self"><img src="../../assets/heroes/sword_portrait.webp" width="192" height="192" alt="Swordmaster, you"></span>
+            <div class="hud-pframe__body">
+              <div class="hud-pframe__top">
+                <h2 class="pk-title pk-title--sm pk-title--plain hud-pframe__name">Swordmaster</h2>
+                <span class="pk-tag pk-tag--danger" id="crit" hidden><svg class="od-icon" aria-hidden="true"><use href="#i-pulse"/></svg>Critical</span>
+                <span class="pk-tag pk-tag--ally" id="regen" hidden><svg class="od-icon" aria-hidden="true"><use href="#i-regen"/></svg><span class="pk-num" id="regen-amt">+350</span><span class="pk-num" id="regen-t">5.0 s</span></span>
+              </div>
+              <div class="pk-bar" id="hpbar" style="--v:1;--trail:1;--ghost:0;--n:10" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="1000">
+                <div class="pk-bar__head"><span class="pk-bar__label">HP</span><span class="pk-bar__num" id="hpnum">1000 / 1000</span></div>
+                <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__trail"></i><i class="pk-bar__ghost"></i><i class="pk-bar__fill"></i></div></div>
+              </div>
+              <div class="pk-bar pk-bar--stamina" id="stambar" style="--v:1" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-centre: kit + belt -->
+        <div class="hud-bc">
+          <!-- Component: KitBar -->
+          <div class="hud-kit" id="kit" role="toolbar" aria-label="Abilities"></div>
+          <!-- Component: TacticalBelt -->
+          <div class="hud-belt" id="belt" role="toolbar" aria-label="Tactical belt"></div>
+          <!-- Component: TouchContextAction (touch only) -->
+          <button class="pk-btn pk-btn--primary pk-btn--sm hud-touchact" type="button" id="touch-act" hidden>Open</button>
+          <!-- Component: VirtualStick (touch only) -->
+          <div class="hud-stick" id="stick" aria-hidden="true"><span class="hud-stick__knob" id="knob"></span></div>
+        </div>
+
+        <!-- Bottom-right: hints -->
+        <div class="hud-br">
+          <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" id="hint-ping"><span class="pk-btn__row"><span class="pk-key">G</span><span>Ping</span></span></button>
+          <a class="pk-btn pk-btn--secondary pk-btn--sm" href="../inventory/index.html?from=hud"><span class="pk-btn__row"><span class="pk-key">Tab</span><span>Satchel</span></span></a>
+        </div>
+      </div>
+
+      <!-- Component: DownedPanel -->
+      <div class="pk-panel pk-panel--danger hud-downed" id="downed" hidden role="group" aria-label="Downed">
+        <div class="hud-downed__head">
+          <h2 class="pk-title pk-title--coral pk-title--sm" style="margin:0">Downed</h2>
+          <span class="hud-downed__num" id="bleed-num">30 s</span>
+        </div>
+        <span class="hud-downed__cap" id="bleed-cap">Bleeding out</span>
+        <div class="hud-downed__actions">
+          <button class="pk-btn pk-btn--secondary pk-btn--sm" type="button" id="btn-help" aria-pressed="false">
+            <span class="pk-btn__row"><span class="pk-key">C</span><svg class="od-icon" aria-hidden="true"><use href="#i-help"/></svg><span id="help-label">Call for help</span></span>
+          </button>
+          <button class="pk-btn pk-btn--danger pk-btn--sm" type="button" id="btn-giveup">
+            <i class="hud-hold" aria-hidden="true"></i>
+            <span class="pk-btn__row"><span class="pk-key">X</span><svg class="od-icon" aria-hidden="true"><use href="#i-giveup"/></svg><span>Hold to give up</span></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Component: PingWheel -->
+      <div class="hud-wheel" id="pingwheel" hidden role="menu" aria-label="Ping wheel">
+        <svg class="hud-wheel__bg" viewBox="0 0 100 100" aria-hidden="true">
+          <polygon points="50,2 84,16 98,50 84,84 50,98 16,84 2,50 16,16" fill="rgba(11,13,20,.86)" stroke="#06070b" stroke-width="5"/>
+          <polygon points="50,2 84,16 98,50 84,84 50,98 16,84 2,50 16,16" fill="none" stroke="#8f6a2c" stroke-width="2"/>
+          <polygon points="50,30 64,36 70,50 64,64 50,70 36,64 30,50 36,36" fill="rgba(6,7,11,.55)" stroke="#8f6a2c" stroke-width="1.2"/>
+        </svg>
+        <button class="pk-btn pk-btn--secondary pk-btn--sm pw--n" type="button" role="menuitem" data-ping="enemy"><span class="pk-btn__row"><svg class="od-icon" aria-hidden="true"><use href="#i-enemy"/></svg><span>Enemy</span></span></button>
+        <button class="pk-btn pk-btn--secondary pk-btn--sm pw--e" type="button" role="menuitem" data-ping="loot"><span class="pk-btn__row"><svg class="od-icon" aria-hidden="true"><use href="#i-loot"/></svg><span>Loot</span></span></button>
+        <button class="pk-btn pk-btn--secondary pk-btn--sm pw--s" type="button" role="menuitem" data-ping="go"><span class="pk-btn__row"><svg class="od-icon" aria-hidden="true"><use href="#i-go"/></svg><span>Go here</span></span></button>
+        <button class="pk-btn pk-btn--secondary pk-btn--sm pw--w" type="button" role="menuitem" data-ping="danger"><span class="pk-btn__row"><svg class="od-icon" aria-hidden="true"><use href="#i-danger"/></svg><span>Danger</span></span></button>
+        <span class="pk-key hud-wheel__hub">G</span>
+      </div>
+
+      <!-- Component: DeployVeil -->
+      <section class="hud-veil" id="veil" hidden aria-labelledby="veil-title">
+        <img class="hud-veil__art" id="veil-art" src="../../assets/maps/sunken_vault.webp" width="768" height="432" alt="">
+        <div class="hud-veil__scrim"></div>
+        <div class="hud-veil__inner od-scroll">
+          <p class="pk-eyebrow" style="margin:0">Deploying · Trio with Sera and Odile · 12 raiders</p>
+          <h1 class="pk-title pk-anim-brush" id="veil-title">The Sunken Vault</h1>
+          <div class="hud-veil__count" aria-live="polite">
+            <span class="hud-veil__num" id="veil-num">5</span>
+            <span class="hud-veil__cap">Dropping in</span>
+          </div>
+          <ul class="hud-veil__brief" id="veil-brief" aria-label="First raid brief"></ul>
+          <button class="pk-btn pk-btn--primary pk-btn--lg" type="button" id="veil-skip"><span class="pk-btn__label">Drop now</span></button>
+        </div>
+      </section>
+
+      <!-- Component: OutcomeModal — Extracted -->
+      <section class="hud-modal" id="outro" hidden role="dialog" aria-modal="true" aria-labelledby="out-title">
+        <div class="pk-panel pk-panel--raised hud-modal__card od-scroll pk-anim-slam">
+          <img class="hud-modal__banner" src="../../assets/bg/settle_extracted.webp" width="1200" height="440" alt="">
+          <div class="hud-modal__head">
+            <p class="pk-eyebrow" style="margin:0" id="out-kicker">Sunken Vault · 3 of 3 squad out · 11:02 left on the clock</p>
+            <h2 class="pk-title pk-title--rift" id="out-title">Extracted</h2>
+          </div>
+          <div class="hud-outstats">
+            <div class="pk-panel pk-panel--quiet hud-outstat"><span class="hud-outstat__num">500g</span><span class="hud-outstat__cap">Haul banked</span></div>
+            <div class="pk-panel pk-panel--quiet hud-outstat"><span class="hud-outstat__num">3:39</span><span class="hud-outstat__cap">Time in raid</span></div>
+            <div class="pk-panel pk-panel--quiet hud-outstat"><span class="hud-outstat__num">2</span><span class="hud-outstat__cap">Squad kills</span></div>
+            <div class="pk-panel pk-panel--quiet hud-outstat"><span class="hud-outstat__num">3/3</span><span class="hud-outstat__cap">Gear lives kept</span></div>
+          </div>
+          <h3 class="pk-eyebrow" style="margin:0">Now tagged Extracted · tradeable on the Market</h3>
+          <ul class="hud-items" id="out-items"></ul>
+          <div class="hud-modal__foot">
+            <a class="pk-btn pk-btn--primary" id="out-continue" href="../lobby/index.html?step=settlement&amp;result=extracted"><span class="pk-btn__label">Continue</span></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Component: OutcomeModal — Death recap -->
+      <section class="hud-modal" id="recap" hidden role="dialog" aria-modal="true" aria-labelledby="recap-title">
+        <div class="pk-panel pk-panel--raised hud-modal__card hud-modal__card--plain od-scroll pk-anim-slam">
+          <div class="hud-modal__head">
+            <p class="pk-eyebrow" style="margin:0" id="recap-kicker">Sunken Vault · raid over at 11:48</p>
+            <h2 class="pk-title pk-title--coral" id="recap-title">Fallen</h2>
+          </div>
+          <div class="hud-recap">
+            <section class="hud-recap__col" aria-labelledby="rk-h">
+              <h3 class="pk-eyebrow" style="margin:0" id="rk-h">Killed by</h3>
+              <div class="pk-panel pk-panel--danger hud-killer">
+                <span class="pk-frame pk-frame--medallion pk-frame--enemy"><img src="../../assets/heroes/archer_portrait.webp" width="192" height="192" alt="Kestrel, Ranger, rival"></span>
+                <div class="hud-killer__info">
+                  <span class="hud-killer__name">Kestrel</span>
+                  <span class="hud-killer__meta">Ranger · rival trio</span>
+                  <span class="hud-killer__meta" id="killer-blow">Finishing blow: <b>Piercing Arrow</b> from 22 m</span>
+                </div>
+              </div>
+              <h3 class="pk-eyebrow" style="margin:0">Damage taken · last 14 s</h3>
+              <ul class="hud-dsrc">
+                <li class="pk-bar pk-bar--enemy pk-bar--sm" style="--v:1"><div class="pk-bar__head"><span class="pk-bar__label">Piercing Arrow · Kestrel</span><span class="pk-bar__num">412</span></div><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></li>
+                <li class="pk-bar pk-bar--enemy pk-bar--sm" style="--v:.57"><div class="pk-bar__head"><span class="pk-bar__label">Bramble Snare · Kestrel</span><span class="pk-bar__num">236</span></div><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></li>
+                <li class="pk-bar pk-bar--enemy pk-bar--sm" style="--v:.53"><div class="pk-bar__head"><span class="pk-bar__label">Arcane bolt · rival Mage</span><span class="pk-bar__num">220</span></div><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></li>
+                <li class="pk-bar pk-bar--sm is-pve" style="--v:.32"><div class="pk-bar__head"><span class="pk-bar__label">Drowned Thrall · claws</span><span class="pk-bar__num">132</span></div><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></li>
+              </ul>
+            </section>
+            <section class="hud-recap__col" aria-labelledby="rl-h">
+              <h3 class="pk-eyebrow" style="margin:0" id="rl-h">Lost · dropped on your body</h3>
+              <ul class="hud-items" id="recap-lost"></ul>
+              <h3 class="pk-eyebrow" style="margin:0">Kept · Safe Pocket</h3>
+              <ul class="hud-items" id="recap-kept"></ul>
+            </section>
+          </div>
+          <div class="hud-modal__foot">
+            <a class="pk-btn pk-btn--primary" id="recap-continue" href="../lobby/index.html?step=settlement&amp;result=fallen"><span class="pk-btn__label">Continue</span></a>
+          </div>
+        </div>
+      </section>
+
+      <p class="sr" id="sr" aria-live="assertive"></p>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------ utils */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const stage = $('#stage');
+const INV = '../inventory/index.html?from=hud';
+const A = '../../assets/';
+const VP = { desktop: { w: 1920, h: 1080 }, small: { w: 1280, h: 720 }, touch: { w: 844, h: 390 } };
+const icon = (id) => `<svg class="od-icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const say = (msg) => { const sr = $('#sr'); sr.textContent = ''; setTimeout(() => { sr.textContent = msg; }, 30); };
+const restart = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+/* ----------------------------------------------------- timeline + tweens */
+let timers = [];
+let tweens = [];
+function at(ms, fn) { const id = setTimeout(fn, ms); timers.push(id); return id; }
+function tween(dur, upd, done) { const t = { t0: performance.now(), dur, upd, done, dead: false }; tweens.push(t); return t; }
+function killAll() { timers.forEach(clearTimeout); timers = []; tweens.forEach((t) => { t.dead = true; }); tweens = []; }
+
+/* ------------------------------------------------- map frames + anchors */
+/* Anchors are measured on each real frame, in % of that image. The 1280×720 view
+   covers the 844 frame, so its anchors are converted through the same cover crop. */
+const MAPS = {
+  sunken: {
+    name: 'Sunken Vault', title: 'The Sunken Vault', art: 'maps/sunken_vault.webp',
+    img: { 1920: '../../context/style/raid-clean-sunken_vault-1920.jpg', 844: '../../context/style/raid-clean-sunken_vault-844.jpg' },
+    a1920: { player: [50, 51], sera: [43.5, 46], chest: [50, 34.5], portal: [73, 45], thrall: [22, 32] },
+    a844: { player: [50.2, 50], sera: [43.2, 46], chest: [49.8, 30.5], portal: [72.9, 45], thrall: [22.5, 28] }
+  },
+  citadel: {
+    name: 'Citadel Grounds', title: 'The Citadel Grounds', art: 'maps/citadel_grounds.webp',
+    img: { 1920: '../../context/style/raid-clean-citadel_grounds-1920.jpg', 844: '../../context/style/raid-clean-citadel_grounds-844.jpg' },
+    a1920: { player: [50, 50.5], sera: [63, 45], chest: [32.3, 53.5], portal: [50, 25], thrall: [5, 40] },
+    a844: { player: [50.2, 50], sera: [63.7, 45], chest: [32.1, 54.5], portal: [49.9, 20], thrall: [4, 36] }
+  }
+};
+function anchor(k) {
+  const m = MAPS[S.map];
+  if (S.vp === 'desktop') return m.a1920[k].slice();
+  const [ix, iy] = m.a844[k];
+  if (S.vp === 'touch') return [ix, iy];
+  /* small: 844×390 frame covered into 1280×720 */
+  const { w, h } = VP.small; const s = Math.max(w / 844, h / 390);
+  const ox = (844 * s - w) / 2, oy = (390 * s - h) / 2;
+  return [((ix / 100) * 844 * s - ox) / w * 100, ((iy / 100) * 390 * s - oy) / h * 100];
+}
+
+/* ------------------------------------------------------------------ data */
+const KIT = [
+  { key: 'lmb', cap: 'LMB', name: 'Light chain', img: 'items/sword.webp', w: 160, cd: 0 },
+  { key: 'rmb', cap: 'RMB', name: 'Heavy Cleave', img: 'skills/heavy_sword.webp', w: 192, cd: 4 },
+  { key: 'shift', cap: 'Shift', name: 'Leaping Strike', img: 'skills/leaping_strike.webp', w: 192, cd: 8, gap: true },
+  { key: 'q', cap: 'Q', name: 'Whirling Blade', img: 'skills/whirling_blade.webp', w: 192, cd: 10, gap: true },
+  { key: 'e', cap: 'E', name: 'Guard Break', img: 'skills/guard_break.webp', w: 192, cd: 7 },
+  { key: 'r', cap: 'R', name: 'Sovereign Judgement', img: 'skills/sovereign_judgement.webp', w: 192, cd: 48, ult: true }
+];
+/* touch thumb arc: degrees around the attack button, radius 145 px */
+const ARC = { rmb: 180, shift: 202.5, q: 225, e: 247.5, r: 270 };
+const ARC_R = 145;
+
+const BRIEF = [
+  { keys: 'LMB RMB Shift Q E R', title: 'Your kit', text: 'Light chain, heavy, dodge-leap, two skills and an ultimate. Fixed per class.' },
+  { keys: '1 2 3 4', title: 'Tactical Belt', text: 'Potions, stims, flares and smoke. Drinking heals over 5 s.' },
+  { keys: 'F', title: 'Search & revive', text: 'Hold F to search chests or pick up a downed ally.' },
+  { keys: 'I · Tab', title: 'Satchel & Safe Pocket', text: 'The pocket keeps valuables on death. No weapons or armour.' },
+  { keys: 'Listen', title: 'Extraction', text: 'Rift tears hum. Follow the sound; they are not on your map.' }
+];
+
+const FEED0 = [
+  { a: 'Odile', ak: 'ally', b: 'Hollow Warden', bk: 'pve' },
+  { a: 'Kestrel', ak: 'rival', b: 'Brannoch', bk: 'rival' }
+];
+const PING_NAME = { enemy: 'Enemy', loot: 'Loot', go: 'Go here', danger: 'Danger', help: 'Help' };
+const PING_TAG = { enemy: 'pk-tag--danger', loot: 'pk-tag--new', go: 'pk-tag--ally', danger: 'pk-tag--new', help: 'pk-tag--ally' };
+const PING_MM = { enemy: '#ff745c', loot: '#f0cf86', go: '#4ec28c', danger: '#f3af65', help: '#4ec28c' };
+
+const TIER = { 1: 'Common', 2: 'Uncommon', 3: 'Magic', 4: 'Rare', 5: 'Mythic' };
+const OUT_ITEMS = [
+  { tier: 2, img: 'items/chalice.webp', name: 'Silver chalice', kind: 'Valuable', v: '180g', w: '0.6 kg', seal: true },
+  { tier: 3, img: 'items/seal.webp', name: 'Gilded seal', kind: 'Valuable', v: '240g', w: '0.2 kg', seal: true },
+  { tier: 1, img: 'items/potion.webp', name: 'Healing Potion', kind: 'Consumable', v: '40g each', w: '0.3 kg', seal: true, count: 2 }
+];
+const LOST_ITEMS = [
+  { tier: 1, img: 'items/sword.webp', name: 'Charter Longsword', kind: 'Weapon · lives 3/3 → 2/3', v: 'Dropped', lives: [2, 3], tag: '<span class="pk-tag pk-tag--danger">Lost</span>' },
+  { tier: 2, img: 'items/cuirass.webp', name: 'Scale hauberk', kind: 'Chest-piece · lives 4/4 → 3/4', v: 'Dropped', lives: [3, 4], tag: '<span class="pk-tag pk-tag--danger">Lost</span>' },
+  { tier: 2, img: 'items/chalice.webp', name: 'Silver chalice', kind: 'Valuable · 180g', v: 'Dropped', tag: '<span class="pk-tag pk-tag--danger">Lost</span>' }
+];
+const KEPT_ITEMS = [
+  { tier: 3, img: 'items/seal.webp', name: 'Gilded seal', kind: 'Kept, but loses its tag', v: '240g', seal: false, tag: '<span class="pk-tag pk-tag--lost">Extracted</span>' }
+];
+
+const S = {
+  vp: 'desktop', map: 'sunken', step: 0,
+  hp: 1000, max: 1000, ghost: null, stam: 100,
+  cds: {}, chain: 0,
+  belt: [{ name: 'Healing Potion', img: 'items/potion.webp', n: 3, tier: 1 }, null, null, null],
+  drinking: false, downed: false, bleed: null, helpCalled: false, reviveTry: 0,
+  raidEnd: 0, haul: 500, act: null, veilLifting: false, riftOpen: false, lastClock: ''
+};
+
+/* ------------------------------------------------------- world helpers */
+function place(el, [x, y]) { el.style.left = x + '%'; el.style.top = y + '%'; }
+function addMarker(html, pos, cls, layer = '#markers') {
+  const el = document.createElement('div'); el.className = cls; el.innerHTML = html; place(el, pos);
+  $(layer).append(el); return el;
+}
+function setFrame() {
+  const m = MAPS[S.map]; const big = S.vp === 'desktop';
+  const img = $('#world-img');
+  img.src = big ? m.img[1920] : m.img[844];
+  img.width = big ? 1920 : 844; img.height = big ? 1080 : 390;
+  $('#map-name').textContent = m.name;
+  $('#veil-title').textContent = m.title;
+  $('#veil-art').src = A + m.art;
+  $('#out-kicker').textContent = `${m.name} · 3 of 3 squad out · 11:02 left on the clock`;
+  $('#recap-kicker').textContent = `${m.name} · raid over at 11:48`;
+}
+/* Component: Nameplate */
+function buildPlates() {
+  $('#plates').innerHTML = '';
+  const sera = addMarker(`<span class="hud-plate__name">Sera</span><div class="pk-bar pk-bar--sm" style="--v:.78"><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></div>`, anchor('sera'), 'hud-plate hud-plate--ally', '#plates');
+  sera.id = 'plate-sera';
+  const th = anchor('thrall');
+  if (th[0] > 4 && th[0] < 96) {
+    const t = addMarker(`<span class="hud-plate__name">Drowned Thrall</span><div class="pk-bar pk-bar--sm pk-bar--enemy" style="--v:.6"><div class="pk-bar__track"><div class="pk-bar__well"><i class="pk-bar__fill"></i></div></div></div>`, th, 'hud-plate hud-plate--enemy', '#plates');
+    t.id = 'plate-thrall';
+  }
+}
+function floatDmg(n) {
+  const [x, y] = anchor('player');
+  const el = addMarker('', [x + (Math.random() * 4 - 2), y - 8], 'hud-dmg'); el.textContent = '−' + n;
+  setTimeout(() => el.remove(), 950);
+}
+
+/* Component: ChannelRing — controller around the kit's .pk-ring */
+const P42 = '50,8 71,13.63 86.37,29 92,50 86.37,71 71,86.37 50,92 29,86.37 13.63,71 8,50 13.63,29 29,13.63';
+const P47 = '50,3 73.5,9.3 90.7,26.5 97,50 90.7,73.5 73.5,90.7 50,97 26.5,90.7 9.3,73.5 3,50 9.3,26.5 26.5,9.3';
+const P37 = '50,13 68.5,17.96 82.04,31.5 87,50 82.04,68.5 68.5,82.04 50,87 31.5,82.04 17.96,68.5 13,50 17.96,31.5 31.5,17.96';
+const P36 = '50,14 68,18.82 81.18,32 86,50 81.18,68 68,81.18 50,86 32,81.18 18.82,68 14,50 18.82,32 32,18.82';
+const RING_TAG = { 'pk-ring--extract': 'pk-tag--extracted', 'pk-ring--revive': 'pk-tag--ally', 'pk-ring--drink': 'pk-tag--new', 'pk-ring--bleed': 'pk-tag--danger' };
+function channel({ pos, who, verb, dur, onDone, cls = 'pk-ring--extract' }) {
+  const label = `${who} · ${verb}`;
+  const pin = addMarker(`
+    <div class="pk-ring ${cls}" style="--p:0" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg class="pk-ring__svg" viewBox="0 0 100 100" aria-hidden="true">
+        <polygon class="pk-ring__disc" points="${P36}"/><polygon class="pk-ring__ink" points="${P42}"/>
+        <polygon class="pk-ring__bronze" points="${P42}"/><polygon class="pk-ring__facets" points="${P42}" pathLength="12"/>
+        <polygon class="pk-ring__rim" points="${P47}"/><polygon class="pk-ring__seam" points="${P37}"/>
+        <polygon class="pk-ring__prog" points="${P42}" pathLength="100"/>
+      </svg>
+      <span class="pk-ring__center"><span class="pk-ring__time"></span><span class="pk-ring__unit">sec</span></span>
+      <span class="pk-ring__label pk-tag ${RING_TAG[cls] || 'pk-tag--extracted'}"></span>
+    </div>`, pos, 'hud-ringpin is-new');
+  const ring = $('.pk-ring', pin), time = $('.pk-ring__time', pin), unit = $('.pk-ring__unit', pin), lab = $('.pk-ring__label', pin);
+  lab.textContent = label; ring.setAttribute('aria-label', label);
+  const setP = (p) => { ring.style.setProperty('--p', p.toFixed(4)); ring.setAttribute('aria-valuenow', String(Math.round(p * 100))); };
+  let tw = null;
+  const ctl = {
+    el: pin,
+    run() {
+      tw = tween(dur, (p) => { setP(p); time.textContent = ((1 - p) * dur / 1000).toFixed(1); },
+        () => { pin.classList.add('is-done'); setTimeout(() => pin.remove(), 220); if (onDone) onDone(); });
+    },
+    interrupt(reason) {
+      if (tw) tw.dead = true;
+      ring.classList.add('is-interrupted'); restart(ring, 'pk-anim-shake');
+      time.textContent = '✕'; unit.textContent = '';
+      lab.className = 'pk-ring__label pk-tag pk-tag--danger'; lab.textContent = reason; say(reason);
+    },
+    setLabel(t) { lab.textContent = t; },
+    setProgress(p, t, u = '') { setP(p); time.textContent = t; unit.textContent = u; },
+    remove() { if (tw) tw.dead = true; pin.remove(); }
+  };
+  if (dur) ctl.run();
+  return ctl;
+}
+
+/* Component: EdgeArrow — on the screen edge, from the player toward an off-screen target */
+let edges = [];
+function addEdge({ target, tone = 'enemy', name, dist }) {
+  const el = document.createElement('div'); el.className = 'hud-edge'; el.dataset.tone = tone;
+  el.innerHTML = `<span class="hud-edge__chev">${icon('chev')}</span><span class="pk-tag ${tone === 'ally' ? 'pk-tag--ally' : 'pk-tag--danger'}"><span class="hud-edge__name"></span><span class="pk-num"></span></span>`;
+  $('.hud-edge__name', el).textContent = name; $('.pk-num', el).textContent = dist;
+  $('#edges').append(el);
+  const e = { el, target }; edges.push(e); placeEdge(e); return e;
+}
+function placeEdge(e) {
+  const { w, h } = VP[S.vp];
+  const inX = S.vp === 'touch' ? 140 : S.vp === 'small' ? 170 : 220;
+  const inY = S.vp === 'touch' ? 70 : S.vp === 'small' ? 120 : 150;
+  const p = anchor('player');
+  const ox = p[0] / 100 * w, oy = p[1] / 100 * h;
+  const dx = e.target[0] / 100 * w - ox, dy = e.target[1] / 100 * h - oy;
+  const ts = [];
+  if (dx > 0) ts.push((w - inX - ox) / dx); if (dx < 0) ts.push((inX - ox) / dx);
+  if (dy > 0) ts.push((h - inY - oy) / dy); if (dy < 0) ts.push((inY - oy) / dy);
+  const t = Math.min(...ts.filter((v) => v > 0));
+  e.el.style.left = (ox + dx * t) + 'px'; e.el.style.top = (oy + dy * t) + 'px';
+  e.el.style.setProperty('--ang', (Math.atan2(dy, dx) * 180 / Math.PI) + 'deg');
+}
+function pulseEdge(e) { restart(e.el, 'is-hit'); }
+
+/* Minimap ping (stage % → map units around the player's room). Never used for extraction. */
+function mmPing(kind, [x, y]) {
+  const p = anchor('player');
+  const mx = Math.max(8, Math.min(192, 100 + (x - p[0]) * 1.1)), my = Math.max(8, Math.min(192, 114 + (y - p[1]) * 1.1));
+  const c = PING_MM[kind];
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = `<circle cx="${mx}" cy="${my}" r="10" fill="none" stroke="${c}" stroke-width="2" opacity=".65"/><rect x="${mx - 5}" y="${my - 5}" width="10" height="10" transform="rotate(45 ${mx} ${my})" fill="${c}" stroke="#06070b" stroke-width="1.5"/>`;
+  $('#mm-pings').append(g); return g;
+}
+
+/* ------------------------------------------------------------- vitals */
+function renderHP() {
+  const p = S.hp / S.max; const bar = $('#hpbar');
+  bar.style.setProperty('--v', p.toFixed(4));
+  bar.style.setProperty('--trail', p.toFixed(4));
+  bar.style.setProperty('--ghost', S.ghost == null ? 0 : (S.ghost / S.max).toFixed(4));
+  $('#hpnum').textContent = `${Math.round(S.hp)} / ${S.max}`;
+  bar.setAttribute('aria-valuenow', String(Math.round(S.hp)));
+  const crit = p > 0 && p < 0.35;
+  if (crit !== stage.classList.contains('is-critical')) { stage.classList.toggle('is-critical', crit); if (crit) say('Health critical'); }
+  bar.classList.toggle('is-critical', crit);
+  $('#crit').hidden = !crit;
+}
+function setHP(v) { S.hp = Math.max(0, Math.min(S.max, v)); renderHP(); }
+function renderStam() { const b = $('#stambar'); b.style.setProperty('--v', (S.stam / 100).toFixed(4)); b.setAttribute('aria-valuenow', String(Math.round(S.stam))); }
+function damage(n) {
+  if (S.downed) return;
+  setHP(S.hp - n); floatDmg(n); restart(stage, 'is-hit');
+  if (S.hp <= 0) goDown();
+}
+function showRegen(amt) { $('#regen').hidden = false; $('#regen-amt').textContent = '+' + amt; }
+function hideRegen() { $('#regen').hidden = true; }
+
+/* --------------------------------------------------------- kit + belt */
+function buildKit() {
+  $('#kit').innerHTML = KIT.map((k) => {
+    const a = k.key in ARC ? ARC[k.key] * Math.PI / 180 : 0;
+    const ax = k.key in ARC ? (ARC_R * Math.cos(a)).toFixed(1) : 0, ay = k.key in ARC ? (ARC_R * Math.sin(a)).toFixed(1) : 0;
+    return `<span class="hud-cell${k.gap ? ' hud-cell--gap' : ''}" style="--ax:${ax}px;--ay:${ay}px">
+      <button class="pk-ability${k.ult ? ' pk-ability--ult' : ''}" type="button" data-ability="${k.key}" aria-label="${k.cap}: ${esc(k.name)}">
+        <span class="pk-ability__fx pk-fx-embers"></span>
+        <img class="pk-ability__art" src="${A}${k.img}" width="${k.w}" height="${k.w}" alt="">
+        ${k.key === 'lmb' ? '<span class="hud-chain" aria-hidden="true"><i class="is-on"></i><i></i><i></i></span>' : ''}
+        <span class="pk-ability__cd" aria-hidden="true"></span>
+        <span class="pk-ability__time" aria-hidden="true"></span>
+        <span class="pk-key">${k.cap}</span>
+      </button>
+      <span class="hud-tip" aria-hidden="true"><span class="hud-tip__name">${esc(k.name)}</span><span class="hud-tip__meta">${k.cd ? 'Cooldown ' + k.cd + ' s' : '3-hit chain · no cooldown'}</span></span>
+    </span>`;
+  }).join('');
+}
+function renderBelt() {
+  $('#belt').innerHTML = S.belt.map((it, i) => it && it.n > 0
+    ? `<span class="pk-slotcell hud-cell">
+        <button class="pk-slot pk-slot--sm" data-tier="${it.tier}" type="button" data-belt="${i}" aria-label="Belt ${i + 1}: ${esc(it.name)}, ${TIER[it.tier]}, ${it.n} left">
+          <span class="pk-slot__well"><span class="hud-slot-fill" aria-hidden="true"></span><img class="pk-slot__art" src="${A}${it.img}" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip"></span><span class="pk-slot__count">×${it.n}</span></span>
+        </button>
+        <span class="pk-key" aria-hidden="true">${i + 1}</span>
+      </span>`
+    : `<span class="pk-slotcell hud-cell">
+        <button class="pk-slot pk-slot--sm is-empty" type="button" data-belt="${i}" aria-label="Belt ${i + 1}: empty"></button>
+        <span class="pk-key" aria-hidden="true">${i + 1}</span>
+      </span>`).join('');
+}
+const abEl = (k) => $(`[data-ability="${k}"]`);
+const slotEl = (i) => $(`[data-belt="${i}"]`);
+
+/* Component: RefusalFeedback — coral flash + shake + the specific reason beside the control */
+function refuse(el, msg) {
+  if (!el) return;
+  const cell = el.closest('.hud-cell') || el.parentElement;
+  const flag = el.classList.contains('pk-ability') ? 'hud-refused' : 'is-refused';
+  el.classList.add(flag); restart(el, 'pk-anim-shake');
+  const old = $('.hud-refusal', cell); if (old) old.remove();
+  const b = document.createElement('span');
+  b.className = 'pk-toast pk-toast--refusal hud-refusal'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span class="pk-toast__icon">${icon('hand')}</span><span class="pk-toast__text"><span class="pk-toast__title"></span></span>`;
+  $('.pk-toast__title', b).textContent = msg;
+  cell.classList.add('has-refusal'); cell.append(b); say(msg);
+  setTimeout(() => b.classList.add('is-leaving'), 1800);
+  setTimeout(() => { b.remove(); el.classList.remove(flag); cell.classList.remove('has-refusal'); }, 2000);
+}
+
+function cast(key) {
+  const k = KIT.find((x) => x.key === key); const el = abEl(key);
+  if (!k || !el) return;
+  if (S.downed) { refuse(el, 'Can’t act while downed'); return; }
+  const cd = S.cds[key];
+  if (cd) { const rem = Math.max(0, (cd.end - performance.now()) / 1000); refuse(el, `${k.name} ready in ${rem.toFixed(1)} s`); return; }
+  if (key === 'shift' && S.stam < 25) { refuse(el, 'Not enough stamina'); return; }
+  restart(el, 'is-cast');
+  if (key === 'lmb') {
+    S.chain = (S.chain + 1) % 3;
+    $$('.hud-chain i', el).forEach((pip, i) => pip.classList.toggle('is-on', i <= S.chain));
+    return;
+  }
+  S.cds[key] = { end: performance.now() + k.cd * 1000, dur: k.cd * 1000 };
+  if (key === 'shift') {
+    const s0 = S.stam - 25; S.stam = s0; renderStam();
+    tween(2400, (p) => { S.stam = s0 + 25 * p; renderStam(); });
+  }
+}
+function renderCooldowns(now) {
+  KIT.forEach((k) => {
+    const el = abEl(k.key); if (!el) return;
+    const cd = S.cds[k.key]; const t = $('.pk-ability__time', el);
+    if (!cd) { if (el.classList.contains('is-cooling')) { el.classList.remove('is-cooling'); el.style.setProperty('--pk-cd', 0); t.textContent = ''; } return; }
+    const rem = cd.end - now;
+    if (rem <= 0) {
+      delete S.cds[k.key]; el.style.setProperty('--pk-cd', 0); t.textContent = ''; el.classList.remove('is-cooling');
+      el.classList.add('is-ready'); restart($('.pk-fx-embers', el), 'is-on');
+      setTimeout(() => el.classList.remove('is-ready'), 700);
+      el.setAttribute('aria-label', `${k.cap}: ${k.name}, ready`);
+      return;
+    }
+    el.classList.add('is-cooling');
+    el.style.setProperty('--pk-cd', (rem / cd.dur).toFixed(4));
+    const txt = rem < 3000 ? (rem / 1000).toFixed(1) : String(Math.ceil(rem / 1000));
+    if (t.textContent !== txt) { t.textContent = txt; el.setAttribute('aria-label', `${k.cap}: ${k.name}, ready in ${txt} s`); }
+  });
+}
+
+function useBelt(i) {
+  const el = slotEl(i); const it = S.belt[i];
+  if (!it || it.n <= 0) { refuse(el, 'Empty slot — fill it from your satchel (I)'); return; }
+  if (S.downed) { refuse(el, 'Can’t drink while downed'); return; }
+  if (S.drinking) { refuse(el, 'Already drinking'); return; }
+  if (S.hp >= S.max) { refuse(el, 'Already at full health'); return; }
+  drinkPotion(i);
+}
+function drinkPotion(i) {
+  S.drinking = true; say('Drinking Healing Potion');
+  channel({ pos: anchor('player'), who: 'You', verb: 'Drinking', dur: 1600, cls: 'pk-ring--drink' });
+  tween(1600, (p) => { const el = slotEl(i); if (el) el.style.setProperty('--fill', p); }, () => {
+    S.belt[i].n -= 1; renderBelt();
+    const from = S.hp, to = Math.min(S.max, S.hp + 350);
+    S.ghost = to; renderHP(); showRegen(to - from);
+    tween(5000, (p) => { setHP(from + (to - from) * p); $('#regen-t').textContent = ((1 - p) * 5).toFixed(1) + ' s'; },
+      () => { S.ghost = null; renderHP(); hideRegen(); S.drinking = false; say('Heal complete'); });
+  });
+}
+
+/* --------------------------------------------------------- squad + feed */
+function setMate(id, state, label) {
+  const el = $(`[data-mate="${id}"]`); el.dataset.state = state;
+  const txt = { ok: '', coming: 'Coming', reviving: 'Reviving you', pinged: 'Pinged', down: 'Downed' }[state];
+  const slot = $('[data-mate-state]', el); const t = label || txt || '';
+  slot.innerHTML = t ? `<span class="pk-tag ${state === 'down' ? 'pk-tag--danger' : 'pk-tag--ally'}"></span>` : '';
+  if (t) slot.firstElementChild.textContent = t;
+}
+function setMateHP(id, p) { $(`[data-mate="${id}"] [data-mate-bar]`).style.setProperty('--v', p); }
+function pushFeed(r, fresh = true) {
+  const li = document.createElement('li'); li.className = 'hud-feed__row' + (fresh ? ' is-new' : '');
+  if (r.sys) { li.innerHTML = `${icon('sound')}<span class="hud-feed__sys"></span>`; $('.hud-feed__sys', li).textContent = r.sys; }
+  else {
+    li.innerHTML = `<span class="hud-feed__who is-${r.ak}"></span>${icon('skull')}<span class="hud-feed__who is-${r.bk}"></span>`;
+    const w = $$('.hud-feed__who', li); w[0].textContent = r.a; w[1].textContent = r.b;
+  }
+  const feed = $('#feed'); feed.prepend(li);
+  while (feed.children.length > 4) feed.lastElementChild.remove();
+}
+function resetFeed() { $('#feed').innerHTML = ''; FEED0.slice().reverse().forEach((r) => pushFeed(r, false)); }
+
+/* --------------------------------------------------------------- brief */
+function buildBrief() {
+  $('#brief-list').innerHTML = BRIEF.map((b) => `<li class="hud-brief__row"><span class="hud-brief__keys">${b.keys}</span><span><b>${b.title}</b>${b.text}</span></li>`).join('');
+  $('#veil-brief').innerHTML = BRIEF.map((b) => `<li class="pk-panel pk-panel--quiet hud-veil__tile"><span class="hud-brief__keys">${b.keys}</span><b>${b.title}</b><span class="hud-veil__text">${b.text}</span></li>`).join('');
+}
+function setBrief(state, force = false) {
+  const el = $('#brief');
+  if (state === 'open' && S.vp === 'touch' && !force) state = 'closed'; /* touch: folded unless asked */
+  el.hidden = state === 'hidden';
+  if (state !== 'hidden') { el.dataset.state = state; $('#brief-toggle').setAttribute('aria-expanded', String(state === 'open')); }
+}
+
+/* Component: Items (outcome lists) — kit ItemSlot row variant */
+function itemRow(o) {
+  const lives = o.lives ? `<span class="pk-lives pk-slot__lives${o.lives[0] === 1 ? ' pk-lives--last' : ''}">${Array.from({ length: o.lives[1] }, (_, i) => `<i${i >= o.lives[0] ? ' class="is-lost"' : ''}></i>`).join('')}</span>` : '';
+  const seal = o.seal === undefined ? '' : `<span class="pk-slot__seal${o.seal ? '' : ' pk-slot__seal--none'}"></span>`;
+  const tag = o.tag || (o.seal ? '<span class="pk-tag pk-tag--extracted">Extracted</span>' : '');
+  return `<li><div class="pk-slot pk-slot--row" data-tier="${o.tier}">
+    <span class="pk-slot__well"><img class="pk-slot__art" src="${A}${o.img}" width="160" height="160" alt=""><span class="pk-pip pk-slot__pip" role="img" aria-label="T${o.tier} ${TIER[o.tier]}"></span>${seal}${lives}${o.count ? `<span class="pk-slot__count">×${o.count}</span>` : ''}</span>
+    <span class="pk-slot__text"><span class="pk-slot__name">${esc(o.name)}</span><span class="pk-slot__meta"><span class="pk-slot__tier">T${o.tier} ${TIER[o.tier]}</span><span>${esc(o.kind)}</span>${tag}</span></span>
+    <span class="pk-slot__value"><span>${esc(o.v)}</span>${o.w ? `<small>${o.w}</small>` : ''}</span>
+  </div></li>`;
+}
+function buildItems() {
+  $('#out-items').innerHTML = OUT_ITEMS.map(itemRow).join('');
+  $('#recap-lost').innerHTML = LOST_ITEMS.map(itemRow).join('');
+  $('#recap-kept').innerHTML = KEPT_ITEMS.map(itemRow).join('');
+}
+
+/* ------------------------------------------------- context action (F) */
+function setAct(act) {
+  S.act = act;
+  const btn = $('#touch-act');
+  btn.hidden = !act; if (act) btn.textContent = act.short;
+  $$('.hud-prompt').forEach((p) => p.remove());
+  if (!act) return;
+  const el = document.createElement(act.href ? 'a' : 'button');
+  el.className = 'pk-btn pk-btn--secondary pk-btn--sm hud-prompt is-interactive';
+  if (act.href) el.href = act.href; else { el.type = 'button'; el.addEventListener('click', act.run); }
+  el.innerHTML = `<span class="pk-btn__row"><span class="pk-key">F</span><span></span></span>`;
+  el.querySelector('.pk-btn__row > span:last-child').textContent = act.label;
+  place(el, anchor(act.at)); $('#markers').append(el);
+}
+const CHEST_ACT = { label: 'Search vault chest', short: 'Search', at: 'chest', href: INV, run: () => { location.href = INV; } };
+
+/* ----------------------------------------------------------- ping wheel */
+function pingSpot(kind) {
+  const p = anchor('player');
+  return { enemy: anchor('thrall'), loot: anchor('chest'), go: [p[0] + 14, p[1] + 6], danger: [p[0] - 10, p[1] - 4] }[kind];
+}
+function openWheel(user = false) {
+  if (S.downed) return;
+  const w = $('#pingwheel'); place(w, anchor('player')); w.hidden = false;
+  $$('.pk-btn', w).forEach((b) => b.classList.remove('is-hot'));
+  if (user) { const first = $('.pk-btn', w); if (first) first.focus({ preventScroll: true }); }
+}
+function closeWheel() { $('#pingwheel').hidden = true; }
+function choosePing(kind, by = 'You') {
+  closeWheel();
+  const pos = pingSpot(kind);
+  const m = addMarker(`<span class="pk-tag ${PING_TAG[kind]}"></span><span class="hud-ping__pin">${icon(kind)}</span><span class="hud-ping__stem"></span><span class="hud-ping__ground"></span>`, pos, 'hud-ping');
+  m.dataset.kind = kind; $('.pk-tag', m).textContent = `${PING_NAME[kind]} · ${by}`;
+  const g = mmPing(kind, pos); say(`${PING_NAME[kind]} pinged`);
+  at(8000, () => { m.remove(); g.remove(); });
+}
+
+/* --------------------------------------------------- downed + revive */
+function goDown() {
+  if (S.downed) return;
+  S.downed = true; S.helpCalled = false; closeWheel(); setAct(null);
+  stage.classList.add('is-downed'); stage.classList.remove('is-critical');
+  setHP(0); $('#crit').hidden = true;
+  $('#downed').hidden = false; $('#btn-help').setAttribute('aria-pressed', 'false'); $('#help-label').textContent = 'Call for help';
+  const ring = channel({ pos: anchor('player'), who: 'You', verb: 'Bleeding out', dur: 0, cls: 'pk-ring--bleed' });
+  ring.setProgress(1, '30', 'sec');
+  S.bleed = { left: 30, total: 30, paused: false, ring };
+  say('Downed. Bleeding out in 30 seconds. Press C to call for help.');
+}
+function tickBleed(dt) {
+  const b = S.bleed; if (!b || b.paused) return;
+  b.left = Math.max(0, b.left - dt);
+  const s = Math.ceil(b.left);
+  b.ring.setProgress(b.left / b.total, String(s), 'sec');
+  $('#bleed-num').textContent = `${s} s`;
+  if (b.left <= 0) die('bled');
+}
+function callHelp() {
+  if (!S.downed || S.helpCalled) return;
+  S.helpCalled = true;
+  $('#btn-help').setAttribute('aria-pressed', 'true'); $('#help-label').textContent = 'Help called';
+  const p = anchor('player');
+  const m = addMarker(`<span class="pk-tag pk-tag--ally">Help · You</span><span class="hud-ping__pin">${icon('help')}</span><span class="hud-ping__stem"></span><span class="hud-ping__ground"></span>`, [p[0] + 7, p[1] - 4], 'hud-ping');
+  m.dataset.kind = 'help'; mmPing('help', p);
+  setMate('sera', 'coming');
+  say('Help called. Sera is coming.');
+  at(1400, () => { m.remove(); startRevive(); });
+}
+function startRevive() {
+  if (!S.downed) return;
+  S.reviveTry += 1;
+  S.bleed.paused = true; $('#bleed-cap').textContent = 'Paused — Sera is reviving you';
+  S.bleed.ring.el.classList.add('is-dim');
+  setMate('sera', 'reviving');
+  const ring = channel({ pos: anchor('sera'), who: 'Sera', verb: 'Reviving you', dur: 4000, onDone: revived, cls: 'pk-ring--revive' });
+  if (S.reviveTry === 1) {
+    at(1700, () => {
+      ring.interrupt('Interrupted · Sera was hit');
+      S.bleed.paused = false; S.bleed.ring.el.classList.remove('is-dim'); $('#bleed-cap').textContent = 'Bleeding out';
+      setMate('sera', 'coming', 'Retrying');
+      at(1400, () => { ring.remove(); startRevive(); });
+    });
+  }
+}
+function revived() {
+  if (!S.downed) return;
+  S.downed = false; if (S.bleed) S.bleed.ring.remove(); S.bleed = null;
+  stage.classList.remove('is-downed'); $('#downed').hidden = true;
+  setHP(300); setMate('sera', 'ok'); say('Revived by Sera');
+}
+function die(cause) {
+  if (S.bleed) S.bleed.ring.remove(); S.bleed = null;
+  $('#downed').hidden = true;
+  $('#killer-blow').innerHTML = cause === 'gaveup'
+    ? 'You gave up while downed · last hit: <b>Piercing Arrow</b>'
+    : 'Finishing blow: <b>Piercing Arrow</b> from 22 m';
+  at(cause === 'gaveup' ? 200 : 500, showRecap);
+}
+function showRecap() { killEdges(); $('#recap').hidden = false; $('#recap-continue').focus({ preventScroll: true }); }
+function showOutro() { $('#outro').hidden = false; $('#out-continue').focus({ preventScroll: true }); }
+function killEdges() { $('#edges').innerHTML = ''; edges = []; }
+
+/* Give up: hold-to-confirm (pointer or X) */
+let hold = null;
+function holdStart() {
+  if (!S.downed || hold) return;
+  const btn = $('#btn-giveup');
+  hold = tween(1200, (p) => btn.style.setProperty('--hold', p), () => { hold = null; btn.style.setProperty('--hold', 0); S.downed = false; die('gaveup'); });
+}
+function holdEnd() { if (hold) { hold.dead = true; hold = null; } $('#btn-giveup').style.setProperty('--hold', 0); }
+
+/* ------------------------------------------------------------ deploy */
+function liftVeil() {
+  if (S.veilLifting) return; S.veilLifting = true;
+  const v = $('#veil'); v.classList.add('is-out');
+  at(320, () => {
+    v.hidden = true; v.classList.remove('is-out'); stage.classList.remove('is-deploying');
+    setBrief('open'); restart($('#brief'), 'is-landing');
+    setAct(CHEST_ACT); say('Deployed. First raid brief moved to the top-left corner.');
+  });
+}
+
+/* ----------------------------------------------------------- extract */
+let beacon = null, xcircle = null;
+function showBeacon() { if (!beacon) beacon = addMarker('', anchor('portal'), 'hud-beacon', '#plates'); }
+function openRift() {
+  if (S.riftOpen) return; S.riftOpen = true; setAct(null);
+  $('#xstrip').hidden = false; $('#xstrip-title').textContent = 'Rift tear charging'; $('#xstrip-sub').textContent = 'Loud — can be heard up to 180 m';
+  pushFeed({ sys: 'Rift tear opened nearby' }); say('Rift tear charging, 60 seconds. Loud: it can be heard up to 180 metres.');
+  tween(6000, (p) => {
+    $('#xstrip-bar').style.setProperty('--v', p.toFixed(4));
+    $('#xstrip-t').textContent = Math.ceil(60 * (1 - p)) + ' s';
+  }, groupChannel);
+}
+function groupChannel() {
+  xcircle = addMarker('', anchor('portal'), 'hud-xcircle', '#plates');
+  $('#xstrip-title').textContent = 'Hold the circle'; $('#xstrip-t').textContent = '3/3';
+  $('#xstrip-sub').textContent = 'Everyone inside 3 m · leaving resets the channel';
+  $('#xstrip-bar').style.setProperty('--v', 1);
+  say('Group extraction channel, 5 seconds');
+  channel({ pos: anchor('portal'), who: 'Squad 3/3', verb: 'Extracting', dur: 5000, cls: 'pk-ring--extract', onDone: () => at(350, showOutro) });
+}
+
+/* ================================================================ STEPS */
+const STEPS = [
+  { id: 'deploy', j: 'A', label: 'Deploy', cap: '<b>Deploy veil.</b> The First Raid Brief lives here, behind a ≥85 % scrim, not over play. When the countdown ends (or Drop now), it folds into a collapsible corner card.', run() {
+      stage.classList.add('is-deploying'); setBrief('hidden'); S.veilLifting = false;
+      const v = $('#veil'); v.hidden = false; $('#veil-num').textContent = '5'; restart($('#veil-title'), 'pk-anim-brush');
+      for (let i = 1; i <= 5; i++) at(i * 1000, () => { $('#veil-num').textContent = String(5 - i); if (i === 5) liftVeil(); });
+      at(100, () => $('#veil-skip').focus({ preventScroll: true }));
+    } },
+  { id: 'play', j: 'A', label: 'Settle in', cap: '<b>Normal play.</b> Kit LMB · RMB · Shift · Q · E · R with cooldown sweeps and an ember burst when ready, the 4-slot belt (keys 1–4), minimap (layout, squad, pings — no extraction markers), squad, kill feed. <b>I</b> or <b>Tab</b> (or F at the chest) opens the satchel.', run() {
+      setBrief('open'); setAct(CHEST_ACT);
+      at(1200, () => cast('q'));
+      at(2200, () => cast('e'));
+      at(3200, () => pushFeed({ a: 'Odile', ak: 'ally', b: 'Drowned Thrall', bk: 'pve' }));
+      at(4200, () => cast('shift'));
+      at(9000, () => setBrief('closed'));
+    } },
+  { id: 'refusal', j: 'A', label: 'Refusal', cap: '<b>Refusal feedback.</b> Belt 1 at full HP flashes coral and shakes, with “Already at full health” right beside the slot. Click Belt 1, an empty slot, or Q while it cools down to see each specific reason.', run() {
+      setBrief('closed'); setAct(CHEST_ACT);
+      at(900, () => useBelt(0));
+      at(2600, () => cast('q'));
+      at(3600, () => cast('q'));
+    } },
+  { id: 'attack', j: 'B', label: 'Off-screen hit', cap: '<b>Damage direction + heartbeat.</b> A coral edge arrow points at the off-screen attacker and pulses on each hit; the HP bar keeps a coral damage trail. Below 35 % HP the vignette and HP bar beat and a Critical tag appears.', run() {
+      setBrief('closed');
+      const e = addEdge({ target: [-14, 34], name: 'Kestrel', dist: '22 m' });
+      [[700, 190], [1500, 210], [2300, 190], [3100, 100]].forEach(([t, d]) => at(t, () => { damage(d); pulseEdge(e); }));
+    } },
+  { id: 'drink', j: 'B', label: 'Drink', cap: '<b>Heal over time.</b> Drinking fills the belt slot radially under the shared bronze ring (amber), then a striped ghost segment shows the incoming heal and the bar fills toward it over 5 s, with a regen tag and countdown. Click Belt 1 to drink again.', run() {
+      setBrief('closed'); setHP(310);
+      at(900, () => useBelt(0));
+    } },
+  { id: 'ping', j: 'B', label: 'Ping', cap: '<b>Contextual ping wheel.</b> Press <b>G</b> (or Ping on touch): Enemy · Loot · Go here · Danger. Faceted pins land in the world and on the minimap; an ally’s off-screen ping gets an emerald edge arrow.', run() {
+      setBrief('closed');
+      at(700, () => { openWheel(); $('.pw--w').classList.add('is-hot'); });
+      at(1700, () => choosePing('danger'));
+      at(3000, () => {
+        addEdge({ target: [112, 22], tone: 'ally', name: 'Enemy · Sera', dist: '24 m' });
+        mmPing('enemy', [112, 22]); setMate('sera', 'pinged'); say('Sera pinged an enemy');
+        at(2500, () => setMate('sera', 'ok'));
+      });
+    } },
+  { id: 'downed', j: 'C', label: 'Downed + revive', cap: '<b>Downed.</b> Coral bleed-out ring, Call for help (<b>C</b>) and hold-to-give-up (<b>X</b>). Sera revives you on the same faceted ring in emerald — the first try is interrupted, shakes and says why.', run() {
+      setBrief('closed'); setHP(260);
+      at(600, () => damage(260));
+      at(2200, () => callHelp());
+    } },
+  { id: 'extract', j: 'C', label: 'Extract', cap: '<b>Extraction.</b> Find the tear by its beacon and its sound (never on the map), open it, survive the loud charge — heard up to 180 m (time-compressed ×10 here: 60 s → 6 s) — then hold a 5 s group channel inside the 3 m circle.', run() {
+      setBrief('closed'); setHP(640);
+      S.riftOpen = false; showBeacon();
+      const th = $('#plate-thrall'); if (th) th.remove();
+      setAct({ label: 'Open Rift tear', short: 'Open', at: 'portal', run: openRift });
+      at(1400, openRift);
+    } },
+  { id: 'fallen', j: 'C', label: 'Death recap', cap: '<b>Death recap.</b> Killer, damage by source, and what you lost vs. kept in the Safe Pocket. Continue returns to the lobby settlement.', run() {
+      setBrief('closed'); setHP(380);
+      const e1 = addEdge({ target: [-14, 30], name: 'Kestrel', dist: '22 m' });
+      const e2 = addEdge({ target: [42, 122], name: 'Rival Mage', dist: '9 m' });
+      at(500, () => { damage(160); pulseEdge(e1); });
+      at(1100, () => { damage(120); pulseEdge(e2); });
+      at(1700, () => { damage(100); pulseEdge(e1); });
+      at(3400, () => { S.downed = false; die('killed'); });
+    } }
+];
+
+function resetAll() {
+  killAll(); holdEnd();
+  Object.assign(S, { hp: 1000, ghost: null, stam: 100, cds: {}, chain: 0, drinking: false, downed: false, bleed: null, helpCalled: false, reviveTry: 0, riftOpen: false, act: null });
+  S.belt[0].n = 3;
+  S.cds.r = { end: performance.now() + 0.62 * 48000, dur: 48000 };
+  S.raidEnd = performance.now() + (12 * 60 + 41) * 1000;
+  closeWheel(); hideRegen(); setAct(null);
+  ['veil', 'outro', 'recap', 'downed', 'xstrip'].forEach((id) => { $('#' + id).hidden = true; });
+  $('#bleed-cap').textContent = 'Bleeding out'; $('#bleed-num').textContent = '30 s';
+  $('#xstrip-bar').style.setProperty('--v', 0);
+  $('#markers').innerHTML = ''; killEdges(); $('#mm-pings').innerHTML = '';
+  beacon = null; xcircle = null;
+  stage.classList.remove('is-downed', 'is-critical', 'is-deploying', 'is-hit');
+  setFrame(); buildPlates();
+  setMate('sera', 'ok'); setMate('odile', 'ok'); setMateHP('sera', 0.78); setMateHP('odile', 0.52);
+  resetFeed(); buildKit(); renderBelt(); renderHP(); renderStam();
+  $('#haul').textContent = S.haul + 'g';
+}
+
+function syncURL() {
+  try {
+    const u = new URL(location.href); u.searchParams.set('step', STEPS[S.step].id);
+    if (S.vp !== 'desktop') u.searchParams.set('vp', S.vp); else u.searchParams.delete('vp');
+    if (S.map !== 'sunken') u.searchParams.set('map', S.map); else u.searchParams.delete('map');
+    history.replaceState(null, '', u);
+  } catch (_) { /* sandboxed preview: ignore */ }
+}
+function go(i) {
+  i = Math.max(0, Math.min(STEPS.length - 1, i));
+  S.step = i; resetAll();
+  const st = STEPS[i]; st.run();
+  $('#caption').innerHTML = st.cap;
+  $$('#rail [data-step]').forEach((b) => { if (+b.dataset.step === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+  syncURL();
+}
+
+/* ------------------------------------------------------- presenter */
+function buildRail() {
+  const groups = { A: 'A · Deploy & settle', B: 'B · Fight & recover', C: 'C · Crisis & end' };
+  $('#rail').innerHTML = Object.entries(groups).map(([j, name]) => `
+    <div class="pr__group"><span class="pr__j">${name}</span>
+      ${STEPS.map((s, i) => s.j === j ? `<button class="pbtn" type="button" data-step="${i}">${i + 1} ${s.label}</button>` : '').join('')}
+    </div>`).join('');
+}
+function setVP(vp, rerun = true) {
+  if (!VP[vp]) vp = 'desktop';
+  S.vp = vp; stage.dataset.vp = vp; stage.classList.toggle('pk-touch', vp === 'touch');
+  $$('.pr__seg [data-vp]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vp === vp)));
+  fit();
+  if (rerun) go(S.step);
+}
+function setMap(m, rerun = true) {
+  if (!MAPS[m]) m = 'sunken';
+  S.map = m;
+  $$('.pr__seg [data-map]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.map === m)));
+  if (rerun) go(S.step);
+}
+/* Scale the fixed-resolution stage to the space left under the presenter bar — whole stage, never clipped */
+function fit() {
+  const vp = $('#viewport'); const { w, h } = VP[S.vp];
+  const cs = getComputedStyle(vp);
+  const aw = Math.max(160, vp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  const ah = Math.max(90, vp.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
+  const s = Math.min(aw / w, ah / h, S.vp === 'touch' ? 1.6 : 1.25);
+  stage.style.transform = `scale(${s})`;
+  const wrap = $('#stage-wrap'); wrap.style.width = Math.floor(w * s) + 'px'; wrap.style.height = Math.floor(h * s) + 'px';
+}
+
+/* --------------------------------------------------------------- loop */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  for (const t of tweens.slice()) {
+    if (t.dead) continue;
+    const p = Math.min(1, (now - t.t0) / t.dur);
+    t.upd(p, now);
+    if (p >= 1 && !t.dead) { t.dead = true; if (t.done) t.done(); }
+  }
+  tweens = tweens.filter((t) => !t.dead);
+  renderCooldowns(now); tickBleed(dt);
+  const rem = Math.max(0, (S.raidEnd - now) / 1000);
+  const txt = `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, '0')}`;
+  if (txt !== S.lastClock) { S.lastClock = txt; $('#clock').textContent = txt; }
+  requestAnimationFrame(loop);
+}
+
+/* ------------------------------------------------------------- events */
+function bind() {
+  $('#rail').addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) go(+b.dataset.step); });
+  $('#prev').addEventListener('click', () => go(S.step - 1));
+  $('#next').addEventListener('click', () => go(S.step + 1));
+  $('#replay').addEventListener('click', () => go(S.step));
+  $$('.pr__seg [data-vp]').forEach((b) => b.addEventListener('click', () => setVP(b.dataset.vp)));
+  $$('.pr__seg [data-map]').forEach((b) => b.addEventListener('click', () => setMap(b.dataset.map)));
+  window.addEventListener('resize', fit);
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe($('#viewport'));
+
+  stage.addEventListener('click', (e) => {
+    const ab = e.target.closest('[data-ability]'); if (ab) { cast(ab.dataset.ability); return; }
+    const sl = e.target.closest('[data-belt]'); if (sl) { useBelt(+sl.dataset.belt); return; }
+    const pw = e.target.closest('[data-ping]'); if (pw) { choosePing(pw.dataset.ping); return; }
+  });
+  $('#world').addEventListener('click', () => { if (!S.downed) cast('lmb'); });
+  $('#world').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.downed) cast('rmb'); });
+  $('#brief-toggle').addEventListener('click', () => setBrief($('#brief').dataset.state === 'open' ? 'closed' : 'open', true));
+  $('#veil-skip').addEventListener('click', liftVeil);
+  const toggleWheel = () => ($('#pingwheel').hidden ? openWheel(true) : closeWheel());
+  $('#hint-ping').addEventListener('click', toggleWheel);
+  $('#touch-ping').addEventListener('click', toggleWheel);
+  $('#touch-act').addEventListener('click', () => { if (S.act) S.act.run(); });
+  $('#btn-help').addEventListener('click', callHelp);
+  const gu = $('#btn-giveup');
+  gu.addEventListener('pointerdown', (e) => { e.preventDefault(); holdStart(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => gu.addEventListener(ev, holdEnd));
+  gu.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } });
+  gu.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') holdEnd(); });
+
+  /* Virtual stick (touch) */
+  const stick = $('#stick'), knob = $('#knob'); let sid = null;
+  const moveKnob = (e) => {
+    const r = stick.getBoundingClientRect(); const s = r.width / 116;
+    let dx = (e.clientX - (r.left + r.width / 2)) / s, dy = (e.clientY - (r.top + r.height / 2)) / s;
+    const d = Math.hypot(dx, dy), m = 34; if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; stick.setPointerCapture(sid); stick.classList.add('is-drag'); moveKnob(e); });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === sid) moveKnob(e); });
+  const endStick = () => { sid = null; stick.classList.remove('is-drag'); knob.style.transform = ''; };
+  stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+
+  /* Keyboard */
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const modalOpen = !$('#outro').hidden || !$('#recap').hidden;
+    if (/^[1-9]$/.test(e.key)) { e.preventDefault(); go(+e.key - 1); return; }
+    if (e.key === 'ArrowRight') { go(S.step + 1); return; }
+    if (e.key === 'ArrowLeft') { go(S.step - 1); return; }
+    const a = document.activeElement;
+    const inGame = !a || a === document.body || (stage.contains(a) && !modalOpen && $('#veil').hidden);
+    if (e.key === 'Tab' && !e.shiftKey) {
+      if (inGame) { e.preventDefault(); location.href = INV; }
+      return;
+    }
+    if (modalOpen || e.repeat) return;
+    if (e.key === 'Shift') { cast('shift'); return; }
+    const k = e.key.toLowerCase();
+    if (k === 'i') { if (inGame) location.href = INV; }
+    else if (k === 'q' || k === 'e' || k === 'r') cast(k);
+    else if (k === 'g') toggleWheel();
+    else if (k === 'escape') closeWheel();
+    else if (k === 'f') { if (S.act) S.act.run(); }
+    else if (k === 'c') callHelp();
+    else if (k === 'x') holdStart();
+  });
+  document.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'x') holdEnd(); });
+}
+
+/* --------------------------------------------------------------- init */
+function init() {
+  buildBrief(); buildItems(); buildRail(); bind();
+  let step = 0, vp = 'desktop', map = 'sunken';
+  try {
+    const q = new URLSearchParams(location.search);
+    const idx = STEPS.findIndex((s) => s.id === q.get('step')); if (idx >= 0) step = idx;
+    if (VP[q.get('vp')]) vp = q.get('vp');
+    if (MAPS[q.get('map')]) map = q.get('map');
+  } catch (_) { /* ignore */ }
+  S.step = step;
+  setMap(map, false);
+  setVP(vp, false);
+  go(step);
+  requestAnimationFrame(loop);
+}
+init();
+})();
+</script>
+</body>
+</html>

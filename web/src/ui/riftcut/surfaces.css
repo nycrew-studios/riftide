@@ -1,0 +1,238 @@
+/* Riftide Riftcut kit (SPEC-0011): banner, seam, panel, ledger, rarity (tier + pip), tile, row, cost chit, plate.
+   Ported from docs/ui-open-design/prototype/riftcut-d2/shared/riftcut.css. Raw hex lives in tokens.css only. */
+/* ---------- 4. Shard banner ---------- */
+.rc-banner {
+  --rc-banner: var(--rc-cobalt);
+  --rc-banner-hi: var(--rc-cobalt-lite);
+  --rc-banner-deep: var(--rc-cobalt-deep);
+  --rc-banner-crack: var(--rc-crack-h-teal);
+  --rc-banner-h: 64px;
+  --rc-banner-break: 44px;
+  position: relative; isolation: isolate;
+  display: flex; align-items: center; gap: var(--rc-space-4);
+  min-height: var(--rc-banner-h);
+  padding: 8px calc(var(--rc-banner-break) + 20px) 12px 34px;
+  margin-right: 72px;              /* room for the trailing shards */
+  filter: drop-shadow(var(--rc-drop));
+  color: var(--rc-text);
+}
+.rc-banner::before, .rc-banner::after {
+  content: ""; position: absolute; z-index: -2; pointer-events: none;
+  --rc-bpoly: polygon(0 0, calc(100% - var(--rc-banner-break)) 0, calc(100% - var(--rc-banner-break) * .4) 20%, calc(100% - var(--rc-banner-break) * .72) 38%, 100% 58%, calc(100% - var(--rc-banner-break) * .5) 78%, calc(100% - var(--rc-banner-break) * .86) 100%, 0 100%, 18px 50%);
+}
+.rc-banner::before { inset: 0; background: var(--rc-ink); clip-path: var(--rc-bpoly); }
+.rc-banner::after {
+  inset: 3px 4px 3px 5px; z-index: -1;
+  background:
+    var(--rc-banner-crack) left 0 bottom 3px / 220px 12px repeat-x,
+    linear-gradient(180deg, var(--rc-white-a14) 0 3px, transparent 3px),
+    linear-gradient(160deg, var(--rc-banner-hi) 0 22%, var(--rc-banner) 22% 70%, var(--rc-banner-deep) 70%);
+  clip-path: var(--rc-bpoly);
+}
+.rc-banner__title { margin: 0; font: 900 clamp(26px, 1.6vw + 12px, 40px)/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: .05em; color: var(--rc-paper-hi); text-shadow: 0 3px 0 var(--rc-ink), 0 -1px 0 var(--rc-ink), 2px 0 0 var(--rc-ink), -1px 0 0 var(--rc-ink); white-space: nowrap; }
+.rc-banner__sub { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-paper); text-shadow: 0 1px 0 var(--rc-ink); }
+.rc-banner__shards { position: absolute; top: 0; bottom: 0; right: -70px; width: 78px; pointer-events: none; }
+.rc-banner__shards > i { --rc-lw: 2px; --rc-fill: linear-gradient(160deg, var(--rc-banner-hi), var(--rc-banner) 55%, var(--rc-banner-deep)); position: absolute; display: block; }
+.rc-banner__shards > i:nth-child(1) { left: 4px; top: 14%; width: 26px; height: 22px; --rc-poly: polygon(0 20%, 100% 0, 70% 100%, 10% 75%); --rc-poly-in: polygon(6% 24%, 92% 8%, 66% 88%, 14% 70%); transform: rotate(-8deg); }
+.rc-banner__shards > i:nth-child(2) { left: 30px; top: 50%; width: 22px; height: 18px; --rc-poly: polygon(0 0, 100% 30%, 40% 100%); --rc-poly-in: polygon(10% 10%, 86% 32%, 40% 86%); transform: rotate(14deg); }
+.rc-banner__shards > i:nth-child(3) { left: 56px; top: 24%; width: 13px; height: 12px; --rc-poly: polygon(30% 0, 100% 50%, 0 100%); --rc-poly-in: polygon(34% 14%, 84% 50%, 14% 84%); transform: rotate(-20deg); }
+.rc-banner--teal { --rc-banner: var(--rc-teal-banner); --rc-banner-hi: var(--rc-teal-banner-hi); --rc-banner-deep: var(--rc-teal-deep); --rc-banner-crack: var(--rc-crack-h-teal); }
+.rc-banner--teal .rc-banner__title { color: var(--rc-teal-white); }
+.rc-banner:is(.rc-banner--teal, .rc-banner--coral, .rc-banner--brass) { color: var(--rc-ink); }   /* body text on the lighter banners (SPEC-0011 AC-4) */
+.rc-banner:is(.rc-banner--teal, .rc-banner--coral, .rc-banner--brass) .rc-banner__sub { color: var(--rc-ink); opacity: 1; text-shadow: none; }
+.rc-banner--coral { --rc-banner: var(--rc-coral-banner); --rc-banner-hi: var(--rc-coral); --rc-banner-deep: var(--rc-coral-banner-deep); --rc-banner-crack: var(--rc-crack-h-coral); }
+.rc-banner--brass { --rc-banner: var(--rc-brass-banner); --rc-banner-hi: var(--rc-brass); --rc-banner-deep: var(--rc-brass-banner-deep); }
+.rc-banner--sm { --rc-banner-h: 44px; --rc-banner-break: 30px; padding: 6px calc(var(--rc-banner-break) + 14px) 9px 26px; margin-right: 52px; }
+.rc-banner--sm .rc-banner__title { font-size: 22px; }
+.rc-banner--sm .rc-banner__shards { right: -50px; transform: scale(.72); transform-origin: left center; }
+.rc-banner.is-slam { animation: rc-slam var(--rc-dur-slam) var(--rc-ease-over) both; }
+.rc-banner.is-slam .rc-banner__shards > i { animation: rc-shard 360ms 80ms var(--rc-ease-out) both; }
+@keyframes rc-slam { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rc-shard { from { transform: translateX(-26px) rotate(0); opacity: 0; } }
+
+/* ---------- 5. Rift seam ---------- */
+.rc-seam { display: block; height: 12px; background: var(--rc-crack-h-teal) left center / 220px 12px repeat-x; filter: drop-shadow(0 0 4px var(--rc-glow-teal-a55)); border: 0; margin: var(--rc-space-2) 0; }
+.rc-seam--coral { background-image: var(--rc-crack-h-coral); filter: drop-shadow(0 0 4px var(--rc-glow-coral-a55)); }
+.rc-seam--v { width: 12px; height: auto; min-height: 40px; background: var(--rc-crack-v-teal) center top / 12px 100% no-repeat; margin: 0; }
+
+/* ---------- 6. Panels ---------- */
+.rc-panel {
+  --rc-c1: 10px; --rc-c2: 22px; --rc-c3: 10px; --rc-c4: 10px; --rc-lw: 3px;
+  --rc-pad: 18px 20px;
+  --rc-fill: linear-gradient(180deg, var(--rc-obs-panel-top), var(--rc-obs-panel-bot));
+  padding: var(--rc-pad);
+  filter: drop-shadow(var(--rc-drop));
+  color: var(--rc-text);
+}
+.rc-panel--flush { --rc-pad: 0; }
+.rc-panel--solid { --rc-fill: linear-gradient(180deg, var(--rc-row-hi), var(--rc-panel-lo)); }
+.rc-panel--danger { --rc-fill: linear-gradient(180deg, var(--rc-danger-fill-top), var(--rc-danger-fill-bot)); --rc-fill-x: var(--rc-crack-h-coral) left 0 top 4px / 220px 12px repeat-x; }
+.rc-panel--rift { --rc-fill: linear-gradient(180deg, var(--rc-rift-fill-top), var(--rc-rift-fill-bot)); --rc-fill-x: var(--rc-crack-h-teal) left 0 top 4px / 220px 12px repeat-x; }
+.rc-panel--cobalt { --rc-fill: linear-gradient(180deg, var(--rc-cobalt-fill-top), var(--rc-cobalt-fill-bot)); }
+.rc-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--rc-space-3); margin-bottom: var(--rc-space-3); }
+
+/* ---------- 7. Ledger pane (paper) ---------- */
+.rc-ledger, .rc-panel--paper {
+  --rc-c1: 6px; --rc-c2: 30px; --rc-c3: 14px; --rc-c4: 6px; --rc-lw: 3px;
+  --rc-pad: 22px 26px 22px;
+  --rc-fill: var(--rc-grid), radial-gradient(120% 90% at 30% 20%, var(--rc-paper-hi) 0%, var(--rc-paper) 55%, var(--rc-paper-shade) 100%);
+  --rc-fill-x: linear-gradient(45deg, var(--rc-paper-shade) 0 49%, var(--rc-paper-edge) 49% 52%, transparent 52%) top right / 27px 27px no-repeat;
+  --rc-facet-hi: var(--rc-white-a35);
+  --rc-facet-lo: var(--rc-facet-lo-ledger);
+  padding: var(--rc-pad);
+  color: var(--rc-on-paper);
+  filter: drop-shadow(var(--rc-drop));
+}
+.rc-ledger__head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--rc-space-3); align-items: center; margin-bottom: var(--rc-space-3); }
+.rc-ledger__stamp { --rc-c1: 0; display: grid; place-items: center; width: 56px; height: 64px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: var(--rc-ink); }
+.rc-ledger__stamp > * { width: calc(100% - 6px); height: calc(100% - 6px); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: radial-gradient(circle at 35% 30%, var(--rc-brass-hi), var(--rc-brass) 45%, var(--rc-brass-deep)); display: grid; place-items: center; object-fit: contain; }
+.rc-ledger__stamp img { padding: 6px; box-sizing: border-box; }
+.rc-ledger__title { margin: 0; font: 900 var(--rc-fs-xl)/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-on-paper); }
+.rc-ledger__kicker { font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .14em; text-transform: uppercase; color: var(--rc-on-paper-dim); }
+.rc-ledger__body { margin: 0; font: 500 var(--rc-fs-m)/1.5 var(--rc-font-ui); color: var(--rc-on-paper); }
+.rc-ledger__body b, .rc-ledger__body strong { font-weight: 700; }
+.rc-ledger__flavour { margin: var(--rc-space-3) 0 0; font: italic 400 var(--rc-fs-m)/1.45 var(--rc-font-flavour); color: var(--rc-flavour); }
+.rc-ledger__rule { height: 0; border: 0; border-top: 2px solid var(--rc-paper-ink-a22); margin: var(--rc-space-3) 0; }
+.rc-ledger__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font: 500 var(--rc-fs-s)/1.4 var(--rc-font-ui); }
+.rc-ledger__facts dt { font: 700 var(--rc-fs-label)/1.6 var(--rc-font-cond); letter-spacing: .1em; text-transform: uppercase; color: var(--rc-on-paper-dim); }
+.rc-ledger__facts dd { margin: 0; color: var(--rc-on-paper); }
+.rc-ledger .rc-short, .rc-panel--paper .rc-short { color: var(--rc-paper-coral); }
+.rc-ledger .rc-ok, .rc-panel--paper .rc-ok { color: var(--rc-paper-teal); }
+.rc-ledger.is-swap > * { animation: rc-fade 140ms ease-out both; }
+@keyframes rc-fade { from { opacity: 0; transform: translateY(3px); } }
+/* ---------- 8. Rarity: tier-N / data-tier, pips, lives (SPEC-0011 AC-2) ----------
+   One tier language: colour (--rt-tN) + shape (T1 circle, T2 triangle, T3 diamond, T4 hexagon, T5 star)
+   + weight (--rc-band-k grows with tier). Set `tier-N` or `data-tier="N"` on the tile / row / pip. */
+:is(.rc-tile, .rc-tilecell, .rc-row, .rc-cost, .rc-ledger, .rc-pip, .tier-pip, .rc-tiername):is(.tier-1, [data-tier="1"]) { --rc-tc: var(--rt-t1); --rc-tc-text: var(--rt-t1-text); --rc-band-k: .05; --rc-pip: circle(50% at 50% 50%); }
+:is(.rc-tile, .rc-tilecell, .rc-row, .rc-cost, .rc-ledger, .rc-pip, .tier-pip, .rc-tiername):is(.tier-2, [data-tier="2"]) { --rc-tc: var(--rt-t2); --rc-tc-text: var(--rt-t2-text); --rc-band-k: .06; --rc-pip: polygon(50% 0, 100% 100%, 0 100%); }
+:is(.rc-tile, .rc-tilecell, .rc-row, .rc-cost, .rc-ledger, .rc-pip, .tier-pip, .rc-tiername):is(.tier-3, [data-tier="3"]) { --rc-tc: var(--rt-t3); --rc-tc-text: var(--rt-t3-text); --rc-band-k: .07; --rc-pip: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+:is(.rc-tile, .rc-tilecell, .rc-row, .rc-cost, .rc-ledger, .rc-pip, .tier-pip, .rc-tiername):is(.tier-4, [data-tier="4"]) { --rc-tc: var(--rt-t4); --rc-tc-text: var(--rt-t4-text); --rc-band-k: .085; --rc-pip: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+:is(.rc-tile, .rc-tilecell, .rc-row, .rc-cost, .rc-ledger, .rc-pip, .tier-pip, .rc-tiername):is(.tier-5, [data-tier="5"]) { --rc-tc: var(--rt-t5); --rc-tc-text: var(--rt-t5-text); --rc-tc-accent: var(--rt-t5-accent); --rc-band-k: .10; --rc-pip: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.rc-tile:is(.tier-5, [data-tier="5"]) { --rc-fill-x: linear-gradient(to top, var(--rc-tc) 0 calc(var(--rc-size) * .06), var(--rc-tc-accent) calc(var(--rc-size) * .06) calc(var(--rc-size) * .10), var(--rc-ink) calc(var(--rc-size) * .10) calc(var(--rc-size) * .10 + 2px), transparent 0); }
+.rc-pip, .tier-pip { display: inline-block; width: 14px; height: 14px; background: var(--rc-ink); clip-path: var(--rc-pip, circle(50%)); position: relative; flex: none; vertical-align: -2px; }
+.rc-pip::after, .tier-pip::after { content: ""; position: absolute; inset: 2.5px; background: var(--rc-tc, var(--rt-t1)); clip-path: var(--rc-pip, circle(50%)); }
+:is(.tier-2, [data-tier="2"]):is(.rc-tile, .rc-tilecell, .rc-row, .rc-cost, .rc-ledger) :is(.rc-pip, .tier-pip)::after,
+:is(.rc-pip, .tier-pip):is(.tier-2, [data-tier="2"])::after { inset: 3.5px 3px 2px; }
+.rc-tiername { font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .1em; text-transform: uppercase; color: var(--rc-tc-text, var(--rc-tc)); }
+/* on light paper the tier colour cannot carry the name (it is for dark panels): shape and band carry the tier there */
+:is(.rc-ledger, .rc-panel--paper, .rc-cost, .rc-tile:not(.rc-tile--dark)) .rc-tiername { color: var(--rc-on-paper); }
+.rc-lives { display: inline-flex; gap: 2px; }
+.rc-lives > i { width: 8px; height: 8px; background: var(--rc-ink); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); position: relative; }
+.rc-lives > i::after { content: ""; position: absolute; inset: 1.5px; clip-path: inherit; background: var(--rc-paper); }
+.rc-lives > i.is-spent::after { background: transparent; box-shadow: none; }
+.rc-lives--last > i:not(.is-spent)::after { background: var(--rc-coral); }
+
+/* ---------- 9. Plate tile (light icon card) ---------- */
+.rc-tile {
+  --rc-size: var(--rc-tile);
+  --rc-c1: calc(var(--rc-size) * .14); --rc-c2: calc(var(--rc-size) * .14); --rc-c3: calc(var(--rc-size) * .14); --rc-c4: calc(var(--rc-size) * .14);
+  --rc-lw: var(--rc-lw-s);
+  --rc-fill: radial-gradient(90% 80% at 40% 30%, var(--rc-paper-hi), var(--rc-paper) 60%, var(--rc-paper-shade));
+  --rc-fill-x: linear-gradient(to top, var(--rc-tc, transparent) 0 calc(var(--rc-size) * var(--rc-band-k, .07)), var(--rc-ink) calc(var(--rc-size) * var(--rc-band-k, .07)) calc(var(--rc-size) * var(--rc-band-k, .07) + 2px), transparent 0);
+  --rc-facet-hi: var(--rc-white-a5);
+  --rc-facet-lo: var(--rc-facet-lo-tile);
+  display: inline-grid; place-items: center; flex: none;
+  width: var(--rc-size); height: var(--rc-size);
+  filter: drop-shadow(var(--rc-drop-s));
+  color: var(--rc-on-paper);
+  font: inherit; padding: 0; border: 0; background: none;
+}
+button.rc-tile { cursor: pointer; }
+.rc-tile__art { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 2px 0 var(--rc-paper-ink-a28)); pointer-events: none; }
+.rc-tile__art--bleed { width: calc(100% - 10px); height: calc(100% - 10px); clip-path: var(--rc-poly-in); }
+.rc-tile__glyph { width: 46%; height: 46%; color: var(--rc-paper-ink-a38); }
+.rc-tile > :is(.rc-pip, .tier-pip) { position: absolute; top: 4px; left: 4px; width: calc(var(--rc-size) * .2); height: calc(var(--rc-size) * .2); min-width: 12px; min-height: 12px; max-width: 18px; max-height: 18px; }
+.rc-tile__badge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 4px; display: grid; place-items: center; font: 800 13px/1 var(--rc-font-display); color: var(--rc-ink); background: var(--rc-teal); border: 2px solid var(--rc-ink); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.rc-tile__badge--new { background: var(--rc-amber); }
+.rc-tile__badge--up { background: var(--rc-teal); }
+.rc-tile__badge--lock { background: var(--rc-paper-shade); }
+.rc-tile__badge--short { background: var(--rc-coral); }
+.rc-tile__count { position: absolute; right: 5px; bottom: calc(var(--rc-size) * var(--rc-band-k, .07) + 3px); font: 800 15px/1 var(--rc-font-display); color: var(--rc-paper-hi); text-shadow: 0 2px 0 var(--rc-ink), 1px 0 0 var(--rc-ink), -1px 0 0 var(--rc-ink), 0 -1px 0 var(--rc-ink); }
+.rc-tile .rc-lives { position: absolute; left: 5px; bottom: calc(var(--rc-size) * var(--rc-band-k, .07) + 4px); }
+.rc-tile__seal { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--rc-teal); box-shadow: 0 0 0 2px var(--rc-ink); }
+.rc-tile__seal--none { background: transparent; box-shadow: inset 0 0 0 2px var(--rc-paper-ink-a45); outline: 1px dashed var(--rc-paper-ink-a5); outline-offset: -1px; }
+.rc-tile--sm { --rc-size: 52px; }
+.rc-tile--lg { --rc-size: 104px; }
+.rc-tile--xl { --rc-size: 140px; }
+.rc-tile--dark { --rc-fill: linear-gradient(180deg, var(--rc-chip-hi), var(--rc-row-solid)); --rc-facet-hi: var(--rc-white-a1); --rc-facet-lo: var(--rc-facet-lo-dark); color: var(--rc-text); }
+.rc-tile--dark .rc-tile__glyph { color: var(--rc-glyph-light); }
+.rc-tile.is-empty { --rc-fill: repeating-linear-gradient(135deg, var(--rc-paper-ink-a07) 0 6px, transparent 6px 12px), var(--rc-paper-shade); --rc-fill-x: linear-gradient(transparent, transparent); filter: none; opacity: .92; }
+.rc-tile--dark.is-empty { --rc-fill: repeating-linear-gradient(135deg, var(--rc-white-a035) 0 6px, transparent 6px 12px), var(--rc-obs-tile-empty); }
+.rc-tile.is-locked { --rc-fill: repeating-linear-gradient(135deg, var(--rc-paper-ink-a16) 0 4px, transparent 4px 9px), var(--rc-paper-shade); --rc-fill-x: linear-gradient(transparent, transparent); filter: saturate(.4); }
+.rc-tile.is-selected, .rc-tile[aria-pressed="true"], .rc-tile[aria-selected="true"] { --rc-line: var(--rc-cobalt-lite); --rc-lw: 3px; filter: drop-shadow(0 0 0 var(--rc-ink)) drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 8px var(--rc-glow-cobalt-a6)); }
+.rc-tile.is-refused { --rc-line: var(--rc-coral); animation: rc-shake 300ms ease-in-out; }
+.rc-tile.is-drop { --rc-line: var(--rc-teal); }
+.rc-tile:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 3px; }
+@media (hover: hover) { button.rc-tile:hover { transform: translateY(-2px); } }
+button.rc-tile { transition: transform var(--rc-dur-fast) var(--rc-ease-out); }
+.rc-tilecell { display: grid; justify-items: center; gap: 4px; }
+.rc-tilecell__cap { font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .08em; text-transform: uppercase; color: var(--rc-text-dim); text-align: center; }
+@keyframes rc-shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+/* ---------- 10. Ledger row (dark list row) ---------- */
+.rc-row {
+  --rc-c1: 0px; --rc-c2: 0px; --rc-c3: 18px; --rc-c4: 0px; --rc-lw: 3px;
+  --rc-fill: linear-gradient(180deg, var(--rc-obs-row-top), var(--rc-obs-panel-bot));
+  --rc-title: var(--rc-text);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  width: 100%; min-height: 72px; padding: 6px 26px 6px 6px; box-sizing: border-box;
+  text-align: left; font: inherit; color: var(--rc-text); border: 0; background: none; cursor: pointer;
+  filter: drop-shadow(var(--rc-drop-s));
+  transition: transform var(--rc-dur-fast) var(--rc-ease-out);
+}
+.rc-row__main { display: grid; gap: 3px; min-width: 0; }
+.rc-row__title { font: 800 clamp(18px, .7vw + 11px, 23px)/1.05 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-title); text-wrap: balance; }
+.rc-row__meta { font: 500 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-text-dim); }
+.rc-row__aside { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.rc-row--ok { --rc-title: var(--rc-teal-hi); }
+.rc-row--short { --rc-title: var(--rc-coral); }
+.rc-row--maxed { --rc-title: var(--rc-brass); }
+.rc-row--locked { --rc-title: var(--rc-text-mute); }
+.rc-row.is-selected, .rc-row[aria-selected="true"], .rc-row[aria-current="true"] {
+  --rc-line: var(--rc-ink);
+  --rc-fill: linear-gradient(90deg, var(--rc-cobalt-sel), var(--rc-obs-sel-end) 55%);
+  --rc-fill-x: var(--rc-crack-v-teal) left 2px center / 12px 100% no-repeat;
+  transform: translateX(8px);
+  filter: drop-shadow(var(--rc-drop-s)) drop-shadow(0 0 10px var(--rc-glow-cobalt-a35));
+}
+/* on the cobalt wash the coral and brass titles and the dim meta drop under 4.5:1 (SPEC-0011 AC-4): lighter variants while selected */
+.rc-row--short:is(.is-selected, [aria-selected="true"], [aria-current="true"]) { --rc-title: var(--rc-coral-pale); }
+.rc-row--maxed:is(.is-selected, [aria-selected="true"], [aria-current="true"]) { --rc-title: var(--rc-brass-hi); }
+.rc-row:is(.is-selected, [aria-selected="true"], [aria-current="true"]) .rc-row__meta { color: var(--rc-text); }
+.rc-row.is-selected .rc-tile, .rc-row[aria-selected="true"] .rc-tile { transform: scale(1.06); }
+.rc-row .rc-tile { transition: transform var(--rc-dur-fast) var(--rc-ease-over); }
+@media (hover: hover) { .rc-row:hover:not(.is-selected):not([aria-selected="true"]) { --rc-fill: linear-gradient(180deg, var(--rc-obs-hover-top), var(--rc-obs-hover-bot)); transform: translateX(3px); } }
+.rc-row:focus-visible { outline: 3px solid var(--rc-brass-hi); outline-offset: 2px; }
+.rc-list { display: grid; gap: 8px; margin: 0; padding: 0 8px 0 0; list-style: none; }
+.rc-list--rail { position: relative; padding-left: 22px; }
+.rc-list--rail::before { content: ""; position: absolute; left: 6px; top: 4px; bottom: 4px; width: 3px; background: linear-gradient(var(--rc-ink), var(--rc-ink)) center / 3px 100% no-repeat; opacity: .8; }
+.rc-list__knob { position: absolute; left: 1px; width: 13px; height: 18px; background: var(--rc-teal); clip-path: polygon(50% 0, 100% 30%, 100% 70%, 50% 100%, 0 70%, 0 30%); box-shadow: none; filter: drop-shadow(0 0 4px var(--rc-glow-teal-a8)); transition: top var(--rc-dur-med) var(--rc-ease-out); }
+
+/* ---------- 11. Cost chit ---------- */
+.rc-cost {
+  --rc-c1: 4px; --rc-c2: 4px; --rc-c3: 12px; --rc-c4: 4px; --rc-lw: 2.5px;
+  --rc-fill: linear-gradient(180deg, var(--rc-paper-hi), var(--rc-paper) 60%, var(--rc-paper-shade));
+  --rc-fill-x: linear-gradient(transparent, transparent);
+  --rc-facet-hi: var(--rc-white-a4); --rc-facet-lo: var(--rc-facet-lo-tile);
+  display: grid; justify-items: center; align-content: start; gap: 2px;
+  width: 104px; padding: 8px 8px 10px; box-sizing: border-box;
+  color: var(--rc-on-paper); filter: drop-shadow(var(--rc-drop-s));
+}
+.rc-cost__name { font: 700 var(--rc-fs-s)/1.1 var(--rc-font-cond); text-align: center; color: var(--rc-on-paper); }
+.rc-cost__art { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 0 var(--rc-paper-ink-a3)); }
+.rc-cost__need { font: 900 26px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-on-paper); }
+.rc-cost__have { font: 600 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .04em; color: var(--rc-on-paper-dim); }
+.rc-cost.is-short { --rc-line: var(--rc-coral-deep); --rc-fill-x: linear-gradient(315deg, var(--rc-coral) 0 14px, transparent 14px); }
+.rc-cost.is-short .rc-cost__need { color: var(--rc-paper-coral); }
+.rc-cost.is-refused { animation: rc-shake 300ms ease-in-out; }
+.rc-costs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.rc-cost__name { min-height: 2.2em; display: grid; align-items: end; }
+/* Gold coin: drawn, no raster (the gold-cost icon) */
+.rc-coin { display: inline-block; width: 30px; height: 30px; flex: none; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background:
+  radial-gradient(circle at 50% 50%, transparent 0 26%, var(--rc-ink) 26% 32%, transparent 32%),
+  linear-gradient(135deg, var(--rc-brass-hi) 0 30%, var(--rc-brass) 30% 62%, var(--rc-brass-deep) 62%); box-shadow: inset 0 0 0 2.5px var(--rc-ink); }
+.rc-cost__art.rc-coin { width: 40px; height: 40px; margin: 4px; }
+/* ---------- 22. Plate (generic HUD obsidian plate, for timers etc.) ---------- */
+.rc-plate { --rc-c1: 0px; --rc-c2: 12px; --rc-c3: 0px; --rc-c4: 12px; --rc-lw: 3px; --rc-fill: linear-gradient(180deg, var(--rc-obs-plate-top), var(--rc-obs-plate-bot)); padding: 8px 14px; color: var(--rc-text); filter: drop-shadow(var(--rc-drop-s)); }
+.rc-plate--teal { --rc-fill: linear-gradient(180deg, var(--rc-teal-plate), var(--rc-teal-deep)); color: var(--rc-teal-white); }
+.rc-plate--coral { --rc-fill: linear-gradient(180deg, var(--rc-coral-plate), var(--rc-coral-banner-deep)); color: var(--rc-paper-hi); }

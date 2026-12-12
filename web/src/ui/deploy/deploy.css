@@ -73,7 +73,7 @@
 .hud-veil.touch-mode .hud-veil__drop .rc-key { display: none; }
 
 /* ---------- Corner brief card (raid chrome, under the squad frames) ---------- */
-.hud-brief { --rc-pad: 4px 12px 10px; --rc-c2: 18px; width: 100%; box-sizing: border-box; pointer-events: auto; }
+.hud-brief { --rc-on-paper: var(--rc-ink); --rc-pad: 4px 12px 10px; --rc-c2: 18px; width: 100%; box-sizing: border-box; pointer-events: auto; }
 .hud-brief[hidden] { display: none; }
 #raid-hud.touch-mode:has(.rc-action--downed, .rc-action--revive) #raid-brief { visibility: hidden; } /* touch: the downed / revive stack may reach the brief (SPEC-0017 §8) */
 .hud-brief[data-state="closed"] { --rc-pad: 1px 10px 2px; --rc-c2: 13px; width: auto; }

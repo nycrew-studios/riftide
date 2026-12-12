@@ -1,6 +1,7 @@
 // Gear tiers and the armor rating (#1335, gear_tiers.h).
 #include "combat/gear_tiers.h"
 
+#include "combat/item_access.h"
 #include "combat/perks.h"
 #include "combat/raid.h"
 #include "combat/world.h"
@@ -362,6 +363,9 @@ bool load_gear_tiers(RaidData &data, std::string &err) {
 		if (!split && c != e.end()) {
 			err = where + ".armor_class: only a head, body, hands or feet armor piece has one";
 			return false;
+		}
+		if (universal_armor(e)) {
+			it.equipment_class = "any";
 		}
 		const json stats = e.contains("stats") && e["stats"].is_object() ? e["stats"] : json::object();
 		const auto pw = e.find("powers");

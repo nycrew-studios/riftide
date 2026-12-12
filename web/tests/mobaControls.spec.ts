@@ -7,6 +7,7 @@ import {
 import { buildConsumableBelt, CONSUMABLE_BELT_SIZE } from '../src/sim/consumables';
 import { createDefaultSettings, mergeSettings } from '../src/meta/settingsStore';
 import type { ActorSnapshot, HeroInventoryInfo, PlayerClassId } from '../src/sim/types';
+import { DEFAULT_KIT_BINDS, kitKeycaps } from '../src/ui/hud/kitModel';
 
 function makeActor(overrides: Partial<ActorSnapshot> = {}): ActorSnapshot {
   return {
@@ -351,5 +352,25 @@ describe('Consumables Belt (1–4 Hotkeys) & Settings Persistence', () => {
     expect(toggled.controlScheme).toBe('wasd');
     const back = mergeSettings(toggled, { controlScheme: 'moba' });
     expect(back.controlScheme).toBe('moba');
+  });
+});
+
+describe('#64 / SPEC-0013 AC-2: the Q, E and R keycaps show the key of each scheme', () => {
+  it('shows the MOBA keycaps A/LMB, W, Space, Q, E, R with the default binds', () => {
+    expect(kitKeycaps('moba', DEFAULT_KIT_BINDS)).toEqual({
+      light: 'A/LMB', heavy: 'W', mobility: 'Space', q: 'Q', e: 'E', r: 'R',
+    });
+  });
+
+  it('shows the WASD keycaps LMB, RMB, Shift, Q, E, R with the default binds', () => {
+    expect(kitKeycaps('wasd', DEFAULT_KIT_BINDS)).toEqual({
+      light: 'LMB', heavy: 'RMB', mobility: 'Shift', q: 'Q', e: 'E', r: 'R',
+    });
+  });
+
+  it('follows a rebound Q, E or R in each scheme', () => {
+    const rebound = { ...DEFAULT_KIT_BINDS, skillQ: 'KeyF', skillE: 'KeyG', skillR: 'KeyT' };
+    expect(kitKeycaps('moba', rebound)).toMatchObject({ q: 'F', e: 'G', r: 'T' });
+    expect(kitKeycaps('wasd', rebound)).toMatchObject({ q: 'F', e: 'G', r: 'T' });
   });
 });

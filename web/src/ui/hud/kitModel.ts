@@ -1,7 +1,7 @@
 // SPEC-0013 kit bar model: the pure parts (keycaps from the control scheme, cooldown text and sweep, the heavy charge fill).
 // Presentation only: the cooldown numbers, the charge and the dodge rule all come from combat_core through the bridge.
 import type { ControlScheme } from '../../meta/types';
-import type { RaidStatusInfo } from '../../sim/types';
+import { CLASS_META, type PlayerClassId, type RaidStatusInfo } from '../../sim/types';
 import { CONSUMABLE_BELT_SIZE } from '../../sim/consumables';
 
 /** Below this many seconds a cooldown reads one decimal ("1.4"); from it up it reads whole seconds ("26"). Bounds 0-10. */
@@ -19,6 +19,15 @@ export const KIT_ROLE_LABEL: Record<KitRole, string> = {
   e: 'Skill E',
   r: 'Ultimate',
 };
+
+/**
+ * The names of the fixed Q, E and R moves of a class (`CLASS_META`). They come from the class only: a saved skill bar
+ * never renames them, so an old bar with a retired active cannot show a move the sim does not run (#64).
+ */
+export function kitSkillNames(classId: PlayerClassId): Partial<Record<KitRole, string>> {
+  const { q, e, r } = CLASS_META[classId].skills;
+  return { q, e, r };
+}
 
 /** The part of `KeybindMap` the kit bar reads. */
 export interface KitBinds {

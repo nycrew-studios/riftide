@@ -34,6 +34,7 @@ import { HudSquad } from './hud/squad';
 import { HudStats } from './hud/stats';
 import { HudFeed, derivePrompt, showsBoss } from './hud/feed';
 import { KitBar } from './hud/kitBar';
+import { kitSkillNames } from './hud/kitModel';
 import { RaidActions } from './hud/raidActions';
 import { renderLegacyOutcome } from './hud/legacyOutcome';
 import type { ActionTuning } from './hud/actionModel';
@@ -511,28 +512,11 @@ export class RaidHud {
     this.feed.renderSpectator(spectating, s.spectateTarget);
     this.feed.renderBoss(showsBoss(s.bossAlive, s.roomName), s.roomName, s.bossHp, s.bossMaxHp);
 
-    // Kit bar: skill names follow the bound Skill Tree actives when set in the Meta Hub
-    let nameQ = meta.skills.q;
-    let nameE = meta.skills.e;
-    let nameR = meta.skills.r;
-    let boundBar: readonly string[] = ['', '', ''];
-    if (this.metaBackend) {
-      const snap = this.metaBackend.getSnapshot();
-      const srvCls = playerClassToServer(s.classId);
-      if (snap.save.classId === srvCls) {
-        const tree = this.metaBackend.catalog.skillTrees[srvCls];
-        const nameOf = (id: string, fallback: string) => (id && tree.nodes.find((n) => n.id === id)?.name) || fallback;
-        boundBar = snap.save.skillBar;
-        nameQ = nameOf(boundBar[0], nameQ);
-        nameE = nameOf(boundBar[1], nameE);
-        nameR = nameOf(boundBar[2], nameR);
-      }
-    }
+    // Kit bar: the Q, E and R names and icons are the class's fixed moves (GDD §3.2). A saved skill bar does not change them (#64).
     this.kit.setControls(scheme);
     this.kit.render({
       classId: s.classId,
-      names: { light: meta.weaponLabel, heavy: meta.heavyLabel, mobility: 'Dodge', q: nameQ, e: nameE, r: nameR },
-      boundArt: boundBar,
+      names: { light: meta.weaponLabel, heavy: meta.heavyLabel, mobility: 'Dodge', ...kitSkillNames(s.classId) },
       cooldowns: s.cooldowns,
       charge: heavyCharge(rs),
     });

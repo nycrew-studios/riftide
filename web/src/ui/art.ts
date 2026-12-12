@@ -34,7 +34,7 @@ export function heroPortraitUrl(classId: ServerClassId): string {
 
 export type SkillSlot = 'q' | 'w' | 'e' | 'r';
 
-/** Skill-tree active ids (plus the per-class `heavy_*` W attack) that have painted icons. */
+/** Skill-tree active ids (plus the per-class `heavy_*` W attack) that have painted icons. Used to warm the icon cache. */
 const SKILL_ART_IDS = new Set([
   'heavy_sword',
   'leaping_strike',
@@ -59,24 +59,18 @@ const SKILL_ART_IDS = new Set([
   'astral_step',
 ]);
 
-/** Icon shown for a slot when the player has not bound a Skill Tree active to it. */
+/**
+ * Icon for each HUD slot: the fixed move of the class (GDD §3.2). The ids match the active node of the same move in
+ * `poses/skills/*.json`, so the icon always shows the move that the sim runs. A saved skill bar does not change it.
+ */
 const DEFAULT_SLOT_SKILLS: Record<PlayerClassId, Record<SkillSlot, string>> = {
   player: { q: 'leaping_strike', w: 'heavy_sword', e: 'sovereign_judgement', r: 'whirling_blade' },
   z_archer: { q: 'piercing_arrow', w: 'heavy_archer', e: 'wind_leap', r: 'nature_barrage' },
   wizard: { q: 'starfall_cataclysm', w: 'heavy_wizard', e: 'astral_step', r: 'sanctuary_nova' },
 };
 
-export function hasSkillArt(skillId: string | null | undefined): boolean {
-  return Boolean(skillId) && SKILL_ART_IDS.has(skillId as string);
-}
-
-/** Resolves the art id for a HUD slot: the bound skill when it has art, else the class default. */
-export function slotSkillArtId(
-  classId: PlayerClassId,
-  slot: SkillSlot,
-  boundSkillId?: string | null
-): string {
-  if (slot !== 'w' && hasSkillArt(boundSkillId)) return boundSkillId as string;
+/** Resolves the art id for a HUD slot: the fixed move icon of the class. */
+export function slotSkillArtId(classId: PlayerClassId, slot: SkillSlot): string {
   return DEFAULT_SLOT_SKILLS[classId][slot];
 }
 

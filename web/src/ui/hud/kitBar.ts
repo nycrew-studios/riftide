@@ -52,10 +52,8 @@ interface Plate {
 
 export interface KitRender {
   classId: PlayerClassId;
-  /** Skill names per role (bound skill-tree names when set); roles without a name fall back to the role label. */
+  /** Fixed move names per role (`kitSkillNames`); roles without a name fall back to the role label. */
   names: Partial<Record<KitRole, string>>;
-  /** Bound skill-tree ids for q / e / r (`''` when none), so the art follows the bound skill. */
-  boundArt: readonly string[];
   /** Cooldown ticks left, from the bridge. */
   cooldowns: { q: number; e: number; r: number };
   charge: HeavyCharge;
@@ -240,7 +238,7 @@ export class KitBar {
   }
 
   render(s: KitRender): void {
-    const artSig = `${s.classId}|${s.boundArt.join('|')}`;
+    const artSig = s.classId;
     if (artSig !== this.lastArtSig) {
       this.lastArtSig = artSig;
       this.paintArt(s);
@@ -315,10 +313,9 @@ export class KitBar {
       const p = this.plates.get(role)!;
       const slot = SKILL_SLOT[role];
       if (slot) {
-        const bound = role === 'q' ? s.boundArt[0] : role === 'e' ? s.boundArt[1] : role === 'r' ? s.boundArt[2] : undefined;
         const img = document.createElement('img');
         img.className = 'rc-ability__art';
-        img.src = skillArtUrl(slotSkillArtId(s.classId, slot, bound));
+        img.src = skillArtUrl(slotSkillArtId(s.classId, slot));
         img.alt = '';
         img.draggable = false;
         p.art.replaceChildren(img);

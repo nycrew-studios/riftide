@@ -29,6 +29,43 @@ function attachErrorTracker(page: Page): ErrorTracker {
   return tracker;
 }
 
+/**
+ * SPEC-0017 AC-8 / SPEC-0013 AC-4 (Gate 6): with a downed + being-revived stack, the action bar sits directly above the kit bar (the
+ * belt, on touch): gap <= 24 px, centres within 4 px; at the desktop sizes it stays out of the middle 40 % x 40 % of the screen.
+ */
+async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<void> {
+  const m = await page.evaluate((touchMode) => {
+    const api = window.__riftide!;
+    api.setDebugRaidStatus!({ heroDowned: true, heroBeingRevivedProgress: 0.3, heroBleedRatio: 0.6, heroBleedSeconds: 36 });
+    api.renderNow();
+    const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    const bar = rect('#raid-actions');
+    const base = rect(touchMode ? '#consumable-belt' : '#kit-bar');
+    const kit = document.querySelector('#kit-bar')!;
+    const cards = [...document.querySelectorAll('#raid-actions .rc-action')].map((c) => (c as HTMLElement).dataset.action);
+    api.setDebugRaidStatus!(null);
+    api.renderNow();
+    return {
+      cards,
+      gap: base.top - bar.bottom,
+      dx: Math.abs(bar.left + bar.width / 2 - (base.left + base.width / 2)),
+      bar: { l: bar.left, t: bar.top, r: bar.right, b: bar.bottom },
+      kitInDom: Boolean(kit) && getComputedStyle(kit).display !== 'none',
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+    };
+  }, touch);
+  expect(m.cards, 'a downed + being-revived stack: Being revived above Downed').toEqual(['revived', 'downed']);
+  expect(m.gap, 'action bar bottom is above the kit (belt) top').toBeGreaterThanOrEqual(0);
+  expect(m.gap, 'gap to the kit (belt) <= 24 px').toBeLessThanOrEqual(24);
+  expect(m.dx, 'centre x within 4 px of the kit (belt)').toBeLessThanOrEqual(4);
+  expect(m.kitInDom).toBe(true);
+  if (!touch) {
+    const out = m.bar.r <= m.vw * 0.3 || m.bar.l >= m.vw * 0.7 || m.bar.b <= m.vh * 0.3 || m.bar.t >= m.vh * 0.7;
+    expect(out, `the action bar ${JSON.stringify(m.bar)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
+  }
+}
+
 async function waitForRiftide(page: Page): Promise<void> {
   await page.waitForFunction(() => Boolean((window as unknown as { __riftide?: { ready?: boolean } }).__riftide?.ready), {
     timeout: 20000,
@@ -219,6 +256,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
+    await expectActionStackAboveKit(page, false);
 
     // 2. 1920x1080 Full HD + Ranger + Chest loot & live 3D gear equip!
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -251,6 +289,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       return false;
     });
     expect(desktopOverlap).toBe(false);
+    await expectActionStackAboveKit(page, false);
 
     // 3. Mage class cast screenshot
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -297,6 +336,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(mobileCheck.missing).toEqual([]);
     expect(mobileCheck.overlaps).toEqual([]);
+    await expectActionStackAboveKit(page, true);
 
     // 5. Verify Pause / Restart / Main Menu reset flow cleanly
     await page.setViewportSize({ width: 1280, height: 720 });

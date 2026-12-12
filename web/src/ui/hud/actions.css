@@ -20,12 +20,21 @@
 .hud-act.is-sting { --rc-act: var(--rc-brass-hi); }
 .hud-hold { position: absolute; inset: var(--rc-lw); z-index: 0; clip-path: var(--rc-poly-in); transform-origin: left center; transform: scaleX(var(--hold, 0)); background: color-mix(in srgb, var(--rc-coral-hi) 45%, transparent); pointer-events: none; }
 .is-downed .hud-actions { opacity: 1; }
+/* The downed bar's only hint is the Give up button: where height is short (720p, touch) it shares the track's row, so the stack
+   stays out of the middle 40 % x 40 % at 720p (AC-8) and is as short as it can be on touch (§8: shorten the hint row). */
 @media (max-height: 820px) {
+  .hud-actions { bottom: calc(100% + 12px); }
+  .hud-act.rc-action--downed { grid-template-areas: "icon label time" "icon track hint"; }
+  .hud-act.rc-action--downed .rc-action__hint { grid-area: hint; grid-column: auto; margin-top: 0; }
+  .hud-act.rc-action--downed .rc-action__track { min-width: 96px; }
   .hud-act { padding: 5px 11px 6px 14px; }
   .hud-act .rc-action__label { font-size: 15px; }
   .hud-act .rc-action__time { font-size: 16px; }
   .hud-act .rc-action__icon { width: 25px; height: 25px; }
 }
+.touch-mode .hud-kitwrap { position: static; } /* the thumb arc is positioned against `.hud-bc`, as before the wrapper */
+.touch-mode .hud-act.rc-action--downed { grid-template-areas: "icon label time" "icon track hint"; }
+.touch-mode .hud-act.rc-action--downed .rc-action__hint { grid-area: hint; grid-column: auto; margin-top: 0; }
 .touch-mode .hud-act .rc-key { display: none; }
 .touch-mode .hud-act .rc-btn { min-height: var(--rc-hit); font-size: 13px; padding: 2px 9px; }
 .touch-mode .hud-act { padding: 4px 10px 6px 13px; }

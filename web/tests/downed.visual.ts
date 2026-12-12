@@ -94,7 +94,7 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
   expect(run.revivingProgress).toBeGreaterThan(0.3);
   expect(run.revivingProgress).toBeLessThan(0.7);
   // The HUD names the player being revived, rather than a generic "squadmate".
-  expect(prompt, 'the HUD prompt shows the revive').toMatch(/^REVIVING P1…/);
+  expect(prompt, 'the HUD prompt shows the revive').toMatch(/^HOLD F · REVIVE P1/); // SPEC-0017: the prompt keeps the verb; the % and time are in the action bar
   expect(promptVisible, 'the HUD prompt is on screen').toBe(true);
   // Actions sit above the skill bar (UI direction): the prompt must not overlap it.
   expect(promptBox && barBox, 'prompt and skill bar are laid out').toBeTruthy();

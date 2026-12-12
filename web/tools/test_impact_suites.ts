@@ -32,6 +32,9 @@ export const PURE_TESTS = {
   itemSlot: 'tests/itemSlot.spec.ts',
   // SPEC-0013: kit bar, 4-slot belt, raid-HUD split models (happy-dom); reads defs.h, input.ts and HUD CSS as text.
   kitBar: 'tests/kitBar.spec.ts',
+  // SPEC-0017: action bar model + DOM, pinned refusal toasts, the reason table (happy-dom); reads poses-bundle.json.
+  actionBar: 'tests/actionBar.spec.ts',
+  refusalReasons: 'tests/refusalReasons.spec.ts',
 } as const;
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

@@ -95,15 +95,18 @@ test('client trace: down, revive and drink are presented with their causing even
   // The premise of the crawl assertion: the downed hero really moved while crawling (the sim's crawl speed, 0.45 m/s).
   expect(run.crawlDist, why).toBeGreaterThan(0.2);
 
-  // EV DOWN on the hero: banner + hurt sound, the downed panel, and the hero's clip changes.
+  // EV DOWN on the hero: banner + hurt sound, the downed bar in the action bar (SPEC-0017), and the hero's clip changes.
   const down = causedBy(trace, 'DOWN');
   expect(down.every((e) => e.cause!.actor === run.a)).toBe(true);
   expect(ofKind(down, 'banner').map((e) => e.id)).toEqual(['DOWNED · CRAWL TO COVER OR CALL SQUAD FOR REVIVE']);
   expect(ofKind(down, 'sound').map((e) => e.id)).toEqual(['player_hurt']);
   expect(down.every((e) => e.tick === run.downTick || e.kind !== 'banner')).toBe(true);
-  const panel = ofKind(trace, 'hud', 'downed_panel');
-  const shown = panel.find((e) => e.data?.value === 'shown');
+  // The action bar's trace value is each bar as `id:state:fill:title`, joined by ' | ' (ui/hud/actionBar.ts); null when empty.
+  const stack = ofKind(trace, 'hud', 'action_bar');
+  const barValue = (e: { data?: Record<string, unknown> }) => String(e.data?.value ?? '');
+  const shown = stack.find((e) => barValue(e).includes('downed:running'));
   expect(shown?.tick, why).toBe(run.downTick);
+  expect(barValue(shown!)).toContain('Downed · bleeding out');
   // The hero's clip from the down to the revive: it falls once (Down_Fall, 48 ticks), lies on the idle loop, crawls
   // while it moves (Down_Crawl), lies still again when it stops, and is being revived. Its hit reaction is replaced
   // by the fall.
@@ -125,7 +128,8 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(ofKind(revived, 'sound').map((e) => e.id)).toEqual(['potion_drink']);
   expect(ofKind(revived, 'banner').map((e) => e.id)).toEqual(['BACK IN THE FIGHT!']);
   expect(revived[0].cause!.tick).toBe(run.reviveStart + 299);
-  expect(panel.at(-1)).toMatchObject({ tick: run.reviveStart + 299, data: { value: null } });
+  // The downed bar leaves with the revive: the first stack without it is the revive's last tick.
+  expect(stack.find((e) => e.tick > run.downTick && !barValue(e).includes('downed:'))?.tick, why).toBe(run.reviveStart + 299);
   // Get-up: the hero stands once, on Get_Up (36 ticks at 1.2 s, 72 ticks), before the drink.
   expect(heroClips.filter((e) => e.tick >= run.reviveStart + 299 && e.tick < run.drinkTick).map((e) => e.id)).toEqual(['Get_Up']);
 
@@ -155,6 +159,31 @@ test('client trace: down, revive and drink are presented with their causing even
   expect(drinkStart.length, why).toBeGreaterThan(0);
   const startTick = drinkStart[0].cause!.tick;
   expect(heal[0].cause!.tick - startTick).toBe(29); // frame 30
+  // SPEC-0017 AC-10: the action bar's drink entry appears on the drink's start tick and reaches fill 1 on the commit tick (± 1 frame).
+  const drinkBars = stack.filter((e) => barValue(e).includes('drink:'));
+  expect(drinkBars[0]?.tick, why).toBe(startTick);
+  expect(barValue(drinkBars[0])).toContain('Drinking · ');
+  const fullFill = drinkBars.find((e) => barValue(e).includes(':1.00:'));
+  expect(Math.abs((fullFill?.tick ?? -99) - heal[0].cause!.tick), why).toBeLessThanOrEqual(1);
   // Its start: a sound and a clip. The drink clip is a short cast (no drink clip exists), not an attack swing.
   expect(drinkStart.map((e) => `${e.kind}:${e.id}`).sort()).toEqual(['anim:Drink', 'sound:potion_drink']);
+
+  // SPEC-0017 AC-10: a drink cut short by an attack keeps the potion and logs "Drink cancelled · potion kept" on the cancel tick.
+  const cancel = await page.evaluate(
+    ({ CMD_LIGHT, CMD_TONIC }) => {
+      const api = window.__riftide!;
+      const tick = () => api.getTelemetry().tick;
+      api.stepTicks(1, { cmdMask: 1 << CMD_TONIC });
+      const startTick = tick();
+      for (let i = 0; i < 9; i++) api.stepTicks(1); // frame 10 of 30: before the commit
+      api.stepTicks(1, { cmdMask: 1 << CMD_LIGHT }); // the attack cancels the drink
+      const cancelTick = tick();
+      api.stepTicks(1);
+      return { startTick, cancelTick };
+    },
+    { CMD_LIGHT, CMD_TONIC }
+  );
+  const later = ofKind(await readTrace(page), 'hud', 'action_bar').filter((e) => e.tick >= cancel.startTick);
+  const cancelled = later.find((e) => barValue(e).includes('Drink cancelled · potion kept'));
+  expect(cancelled?.tick, describeTrace(await readTrace(page)).join('\n')).toBe(cancel.cancelTick);
 });

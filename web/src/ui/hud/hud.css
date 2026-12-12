@@ -29,7 +29,8 @@
 .hud-bl { position: fixed; bottom: var(--hud-gut-y); left: var(--hud-gut); }
 .hud-tr { position: fixed; top: var(--hud-gut-y); right: var(--hud-gut); display: grid; gap: 6px; justify-items: end; }
 .hud-bc { position: fixed; bottom: calc(var(--hud-gut-y) + 10px); left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: calc(var(--hud-kit-gap) * 2.6); pointer-events: none; }
-.hud-bc > :not(.hud-actions) { pointer-events: auto; }
+.hud-bc > * { pointer-events: auto; }
+.hud-kitwrap { position: relative; }
 .hud-br { position: fixed; bottom: var(--hud-gut-y); right: var(--hud-gut); max-width: 34vw; text-align: right; font: 600 var(--rc-fs-label)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
 .hud-br strong { color: var(--rc-brass-hi); font-weight: 700; }
 

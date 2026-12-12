@@ -270,7 +270,9 @@ export class RaidHud {
       onRefusalCue: () => this.actions.onRefusalCue?.(),
     });
     this.bottomCluster = el('div', 'hud-bc skill-bar-hold');
-    this.bottomCluster.append(this.actionsMount, this.kit.element, this.belt.element);
+    const kitWrap = el('div', 'hud-kitwrap'); // the action bar centres on the kit bar, not on the kit + belt cluster
+    kitWrap.append(this.actionsMount, this.kit.element);
+    this.bottomCluster.append(kitWrap, this.belt.element);
     this.hintEl = el('div', 'hud-br hud-hint');
 
     // Loot & Gear Drawer (Epic 5B upgraded shared grid component)
@@ -361,34 +363,22 @@ export class RaidHud {
   }
 
   /** The kit bar, for Phase 5 (pinned refusal toasts read `cellEl(role)`). */
-  get kitBar(): KitBar {
-    return this.kit;
-  }
+  get kitBar(): KitBar { return this.kit; }
 
   /** The Tactical Belt (pinned refusal toasts read `cellEl(i)`). */
-  get tacticalBelt(): TacticalBelt {
-    return this.belt;
-  }
+  get tacticalBelt(): TacticalBelt { return this.belt; }
 
   /** `#raid-actions`: the empty mount directly above the kit bar where SPEC-0017's action bar renders. */
-  get actionBarMount(): HTMLElement {
-    return this.actionsMount;
-  }
+  get actionBarMount(): HTMLElement { return this.actionsMount; }
 
   /** The action bar's stack model: the event router notes how an action ended (interrupted, done) so the bar can hold it. */
-  get actionStack(): RaidActions['stack'] {
-    return this.raidActions.stack;
-  }
+  get actionStack(): RaidActions['stack'] { return this.raidActions.stack; }
 
   /** The interact prompt (`.interact-prompt`): a refusal of F (reach, locked, tear) pins its toast above it. */
-  get promptEl(): HTMLElement {
-    return this.feed.promptEl;
-  }
+  get promptEl(): HTMLElement { return this.feed.promptEl; }
 
   /** The pinned refusal toasts (SPEC-0017 §3.2): `pin(controlEl, reason)` shakes the control and pins the reason above it. */
-  get refusals(): RaidActions['toasts'] {
-    return this.raidActions.toasts;
-  }
+  get refusals(): RaidActions['toasts'] { return this.raidActions.toasts; }
 
   /** The channel lengths for the action bar's time text (`parseActionTuning`); the bar stays empty until set. */
   setActionTuning(t: ActionTuning): void {

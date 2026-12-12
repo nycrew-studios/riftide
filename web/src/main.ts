@@ -139,6 +139,8 @@ interface RiftideDebugApi {
   /** Test-only (?trace=1): the lobby client, for scripted squads (tests/feel/multiplayer.feel.ts). */
   online?(): OnlineClient | null;
   openNearestChestAndEquip(): boolean;
+  /** Gate 6 / QA: overlay these fields on the raid status the HUD reads (a downed + being-revived stack), or null to clear. HUD only. */
+  setDebugRaidStatus?(patch: Partial<RaidStatusInfo> | null): void;
   openNearestChestDrawer?(): boolean;
   openMetaTab?(tab: MetaTabId): void;
   setHeroSkin?(skinId: string): boolean;
@@ -368,6 +370,7 @@ async function bootstrap(): Promise<void> {
   let spectateActorId: number | null = null;
   let lastSpectateActorId: number | null = null;
   let giveUpHoldTicks = 0;
+  let debugRaidStatus: Partial<RaidStatusInfo> | null = null;
   let giveUpPointerHeld = false; // the downed bar's Give up button is held (SPEC-0017)
   let warned3m = false;
   let warned1m = false;
@@ -2496,7 +2499,7 @@ async function bootstrap(): Promise<void> {
       kills,
       haulValue: cachedInventory?.haulValue ?? 0,
       elapsedSec: Math.max(0, elapsed - raidStartElapsed),
-      raidStatus: cachedRaidStatus,
+      raidStatus: debugRaidStatus && cachedRaidStatus ? { ...cachedRaidStatus, ...debugRaidStatus } : cachedRaidStatus,
       giveUpProgress,
       spectateTarget,
       spectating: spectateActorId !== null || isLocalHeroDead(),
@@ -2638,6 +2641,9 @@ async function bootstrap(): Promise<void> {
       manualStepMode = on;
     },
     renderNow: () => renderFrame(FIXED_DT),
+    setDebugRaidStatus: (patch) => {
+      debugRaidStatus = patch;
+    },
     scenario: () => (feelTrace.on && !onlineMode ? (sim.scenarioAbi?.() ?? null) : null),
     scriptInput: (next, press = 0) => {
       if (!feelTrace.on) return;

@@ -263,8 +263,8 @@ test('SPEC-0026 AC-2: a flare and smoke play at their landing points, a refused 
   const trace = await readTrace(page);
   await saveTrace(info, 'client-gadget-throws', trace);
   expect(events.map(e => e.type)).toEqual(['GADGET', 'ITEM_REFUSED', 'GADGET']);
-  const sounds = ofKind(trace, 'sound').filter(e => e.id.startsWith('gadget_'));
-  expect(sounds.map(e => e.id), describeTrace(trace).join('\n')).toEqual(['gadget_flare', 'gadget_smoke']);
+  const sounds = ofKind(trace, 'sound').filter(e => e.id.startsWith('deploy_'));
+  expect(sounds.map(e => e.id), describeTrace(trace).join('\n')).toEqual(['deploy_flare', 'deploy_smoke']);
   for (const [i, kind] of [GADGET_KIND.FLARE, GADGET_KIND.SMOKE].entries()) {
     const sound = sounds[i];
     expect(sound.cause).toMatchObject({ type: 'GADGET', value: kind, actor: hero.id });
@@ -319,8 +319,8 @@ test('SPEC-0026 AC-1: the private exit cadence follows a confirmed channel, rese
   await saveTrace(info, 'client-exit-retry', trace);
   const sounds = ofKind(trace, 'sound').filter(e => e.id.startsWith('exit_') || e.id === 'extract_success');
   expect(sounds.map(e => e.id), result + '\n' + describeTrace(trace).join('\n')).toEqual([
-    'exit_start', 'exit_pulse', 'exit_cancel',
-    'exit_start', 'exit_pulse', 'exit_pulse', 'exit_pulse', 'exit_pulse', 'extract_success',
+    'exit_latch', 'exit_tick', 'exit_cut',
+    'exit_latch', 'exit_tick', 'exit_tick', 'exit_tick', 'exit_tick', 'extract_success',
   ]);
   expect(sounds[0].cause?.type).toBe('SEAM_CHANNEL');
   expect(sounds[2].cause?.type).toBe('SEAM_CHANNEL_END');
@@ -459,7 +459,7 @@ test('client trace: down, revive and drink are presented with their causing even
       abi.act(b, RAID_OP_REVIVE, { index: a });
       const reviveStart = tick() + 1;
       for (let i = 0; i < 64; i++) {
-        if (i % 12 === 11) await new Promise(resolve => setTimeout(resolve, 1000));
+        if (i % 6 === 5) await new Promise(resolve => setTimeout(resolve, 500));
         step(5);
       }
       const revived = !abi.down(a).down;
@@ -511,10 +511,10 @@ test('client trace: down, revive and drink are presented with their causing even
   // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
   const start = causedBy(trace, 'REVIVE');
   expect(ofKind(start, 'vfx').map((e) => e.id).sort()).toEqual(['revive_ring', 'shockwave_ring']);
-  expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['revive_start']);
-  expect(ofKind(trace, 'sound', 'revive_pulse').map(e => e.tick - run.reviveStart)).toEqual([60, 120, 180, 240]);
-  expect(ofKind(trace, 'sound', 'revive_cancel')).toHaveLength(0);
-  for (const sound of ofKind(trace, 'sound').filter(e => e.id.startsWith('revive_'))) {
+  expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['rescue_start']);
+  expect(ofKind(trace, 'sound', 'rescue_breath').map(e => e.tick - run.reviveStart)).toEqual([29, 59, 89, 119, 149, 179, 209, 239, 269]);
+  expect(ofKind(trace, 'sound', 'rescue_cut')).toHaveLength(0);
+  for (const sound of ofKind(trace, 'sound').filter(e => e.id.startsWith('rescue_'))) {
     expect(sound.data?.played, sound.id).toBe(true);
   }
   // The reviver kneels in; the target is held on Down_Being_Revived.
@@ -523,7 +523,7 @@ test('client trace: down, revive and drink are presented with their causing even
   // EV REVIVED, 299 ticks after the start: float + sound + banner, the panel hides.
   const revived = causedBy(trace, 'REVIVED');
   expect(ofKind(revived, 'float').map((e) => e.id)).toEqual(['REVIVED!']);
-  expect(ofKind(revived, 'sound').map((e) => e.id)).toEqual(['revive_success']);
+  expect(ofKind(revived, 'sound').map((e) => e.id)).toEqual(['rescue_gasp']);
   expect(ofKind(revived, 'banner').map((e) => e.id)).toEqual(['BACK IN THE FIGHT!']);
   expect(revived[0].cause!.tick).toBe(run.reviveStart + 299);
   // The downed bar leaves with the revive: the first stack without it is the revive's last tick.

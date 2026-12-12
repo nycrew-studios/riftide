@@ -131,7 +131,7 @@ TEST_F(SquadRecovery, CarrierGetsTheOwnersItemWithOneDeathLoss) {
 	EXPECT_EQ(copies_in_saves(uid), 1u) << "no extra item";
 }
 
-TEST_F(SquadRecovery, SecondWearerDeathIsNotCountedToday) {
+TEST_F(SquadRecovery, SecondWearerDeathCostsAnotherLife) {
 	make("ana", json::array({3, 3}));
 	make("bea", json());
 	make("cy", json());
@@ -147,8 +147,8 @@ TEST_F(SquadRecovery, SecondWearerDeathIsNotCountedToday) {
 	const json &sword = cy["kit"]["worn"]["weapon"];
 	ASSERT_TRUE(sword.is_object());
 	EXPECT_EQ(sword["uid"], uid);
-	// TODO(#80): expect [1, 3]. Today the settle reads Ana's last_raid.lost_dur and restores a life.
-	EXPECT_EQ(sword["dur"], json::array({2, 3}));
+	// SPEC-0030 preserves the durability reported by the simulation.
+	EXPECT_EQ(sword["dur"], json::array({1, 3}));
 	EXPECT_EQ(copies_in_saves(uid), 1u);
 }
 

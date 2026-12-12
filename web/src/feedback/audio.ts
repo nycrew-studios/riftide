@@ -1,3 +1,4 @@
+import { isTacticalCue, synthesizeCue } from './tacticalSounds';
 import { SFX_CUE_IDS, SFX_MANIFEST, type SfxCueId } from './sfxManifest';
 import type { SampleRange } from './combatSfx';
 import { feelTrace, traceEmit } from '../trace/feelTrace';
@@ -38,6 +39,8 @@ export type LineClearFn = (
 
 export interface PlayOptions extends SampleRange {
   distant?: boolean;
+  channelKey?: string;
+  exhale?: boolean;
   /** Ground under the local hero, only for an explicit stride contact. */
   surface?: StepSurface;
   /** Base linear volume 0..1.5 (default 0.8). The cue's own trim from sfxMix.ts is applied on top. */
@@ -73,6 +76,8 @@ interface ActiveVoice {
   source: AudioBufferSourceNode;
   gain: GainNode;
   retriggerKey: string;
+  channelKey?: string;
+  tactical: boolean;
   isImpact: boolean;
   isPriority: boolean;
   /** Linear gain the voice started at. */
@@ -96,7 +101,7 @@ export class AudioEngine {
   private combatBus: GainNode | null = null;
   private priorityBus: GainNode | null = null;
 
-  private readonly buffers = new Map<MixedCue, AudioBuffer>();
+  private readonly buffers = new Map<MixedCue | 'rescue_exhale', AudioBuffer>();
   private readonly stepBuffers = new Map<StepSurface, AudioBuffer>();
   private readonly distantStarts = new Map<MixedCue, number>();
   private readonly activeVoices = new Set<ActiveVoice>();
@@ -148,7 +153,16 @@ export class AudioEngine {
     this.listenerZ = z;
   }
 
+  public stopTactical(key?: string): void {
+    if (!this.ctx) return;
+    for (const voice of this.activeVoices) {
+      if (voice.tactical && (key === undefined || voice.channelKey === key)) this.releaseVoice(voice, this.ctx.currentTime);
+    }
+    if (key === undefined) this.distantStarts.clear();
+  }
+
   public setMuted(muted: boolean): void {
+    if (muted) this.stopTactical();
     this.muted = muted;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.02);
@@ -161,6 +175,7 @@ export class AudioEngine {
 
   public setMasterVolume(vol: number): void {
     this.masterVolume = Math.max(0, Math.min(1, vol));
+    if (!this.masterVolume) this.stopTactical();
     if (this.masterGain && this.ctx && !this.muted) {
       this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.02);
     }
@@ -319,6 +334,9 @@ export class AudioEngine {
       priority: opts?.priority ?? priorityCue(keyOrCue),
       played,
       muted: this.muted,
+      channelKey: opts?.channelKey,
+      pitch: opts?.pitch ?? 1,
+      occluded: opts?.occluded,
       ...(opts?.surface !== undefined && { surface: opts.surface }),
       ...(opts?.sampleStartS !== undefined && { sampleStartS: opts.sampleStartS }),
       ...(opts?.sampleEndS !== undefined && { sampleEndS: opts.sampleEndS }),
@@ -333,7 +351,7 @@ export class AudioEngine {
   }
 
   private playCue(keyOrCue: string, opts?: PlayOptions): boolean {
-    if (this.muted) return false;
+    if (this.muted || !this.masterVolume) return false;
     const start = opts?.sampleStartS ?? 0;
     const duration = opts?.sampleEndS !== undefined ? opts.sampleEndS - start : undefined;
     if (!Number.isFinite(start) || start < 0 ||
@@ -346,7 +364,13 @@ export class AudioEngine {
     }
 
     const cueId = resolveMixedCue(keyOrCue);
-    let buffer = this.buffers.get(cueId);
+    const exhale = cueId === 'rescue_breath' && !!opts?.exhale;
+    const sampleId = exhale ? 'rescue_exhale' : cueId;
+    let buffer = this.buffers.get(sampleId);
+    if (!buffer && isTacticalCue(cueId)) {
+      buffer = synthesizeCue(ctx, cueId, exhale);
+      this.buffers.set(sampleId, buffer);
+    }
     if (!buffer && (isChannelCue(cueId) || isGadgetCue(cueId))) {
       buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.65), ctx.sampleRate);
       if (isChannelCue(cueId)) fillRescueSound(buffer.getChannelData(0), ctx.sampleRate, cueId);
@@ -476,6 +500,8 @@ export class AudioEngine {
       source,
       gain: gainNode,
       retriggerKey,
+      channelKey: opts?.channelKey,
+      tactical: isTacticalCue(cueId),
       isImpact,
       isPriority,
       level: finalVol,
@@ -508,10 +534,10 @@ export class AudioEngine {
     const dx = x - this.listenerX;
     const dz = z - this.listenerZ;
     const dist = Math.hypot(dx, dz);
-    const maxRange = opts?.maxDistM && opts.maxDistM > MAX_HEAR_DIST_M ? opts.maxDistM : MAX_HEAR_DIST_M;
+    const maxRange = opts?.maxDistM && opts.maxDistM > 0 ? opts.maxDistM : MAX_HEAR_DIST_M;
     if (dist >= maxRange) return feelTrace.on ? this.traceInaudible(keyOrCue, x, z, dist) : false;
 
-    const atten = maxRange > MAX_HEAR_DIST_M ? linearFalloff(dist, maxRange) : distanceGain(dist);
+    const atten = maxRange > MAX_HEAR_DIST_M ? linearFalloff(dist, maxRange) : distanceGain(dist, maxRange);
     if (atten <= 0.001) return feelTrace.on ? this.traceInaudible(keyOrCue, x, z, dist) : false;
     const pan = Math.max(-0.85, Math.min(0.85, dx / Math.max(12, maxRange * 0.25)));
     if (feelTrace.on) this.traceWorld = { x, z, listenerDist: dist, atten };

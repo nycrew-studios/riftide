@@ -7,7 +7,7 @@
 | Reviewers | Hiran (HUD, compass), Adil (maps, seams) |
 | Created | 2026-12-11 |
 | GDD sections | [§7.2](../gdd.md) "Staggered & Contested 2-Stage Extraction Portals", [§2](../gdd.md) (loop) |
-| Tracking | [#74](https://github.com/nycrew-studios/riftide/issues/74) · P2. Related: [#25](https://github.com/nycrew-studios/riftide/issues/25), sounds from [#67](https://github.com/nycrew-studios/riftide/issues/67) (SPEC-0027 draft), signals from [#69](https://github.com/nycrew-studios/riftide/issues/69) (SPEC-0021 draft), objective from [#73](https://github.com/nycrew-studios/riftide/issues/73) (SPEC-0024 draft) |
+| Tracking | [#74](https://github.com/nycrew-studios/riftide/issues/74) · P2. Related: [#25](https://github.com/nycrew-studios/riftide/issues/25), sounds from [#67](https://github.com/nycrew-studios/riftide/issues/67) (SPEC-0036 draft), signals from [#69](https://github.com/nycrew-studios/riftide/issues/69) (SPEC-0021 draft), objective from [#73](https://github.com/nycrew-studios/riftide/issues/73) (SPEC-0024 draft) |
 
 This plan changes no player behaviour. The current timings are the baseline and stay the default until the team decides. The code check used revision `8d15f1b`. Where the local review and the code differ, this plan follows the code.
 
@@ -70,7 +70,7 @@ Run the 2 experiments in **separate sessions**. Do not change discovery and char
 | **A1 direction** | No marker for a dormant seam | A direction chevron with no distance, and the phase | Exact distance. Discovery is: the seam is in the player's sight, or the player stood within 30 m of it, or a squadmate pinged it. |
 | **A2 beacon only** | No marker | No compass marker. The beacon sound, and its visual equivalent (below). | Exact distance after discovery, as A1 |
 
-**Visual equivalent for players without sound (A1 and A2).** At each beacon pulse, show a short arc at the screen edge in the direction of the portal. Use the same linear falloff as the sound for its opacity. Add a caption: "Portal charging · north-east". Use the cue pairs of SPEC-0027 and SPEC-0034. A muted player must get the same direction information at the same time as a player with sound.
+**Visual equivalent for players without sound (A1 and A2).** At each beacon pulse, show a short arc at the screen edge in the direction of the portal. Use the same linear falloff as the sound for its opacity. Add a caption: "Portal charging · north-east". Use the cue pairs of SPEC-0036 and SPEC-0034. A muted player must get the same direction information at the same time as a player with sound.
 
 **Teammate marking.** Use the existing full-map ping and the SPEC-0021 direct signals when they exist. A ping on a portal counts as discovery for the squad in A1 and A2.
 
@@ -132,7 +132,7 @@ Extend `web/tests/epic11_hud_queues.spec.ts` (kill feed) and `web/tests/playtest
 
 ### 5.3 Sounds
 
-Reuse the extraction sounds of #67 (SPEC-0027 draft): the accelerating beacon, `exit_latch`, `exit_tick` at 4, 3, 2 and 1 s left, `exit_close`, `exit_cut` and `extract_success`. This plan adds no sound.
+Reuse the extraction sounds of #67 (SPEC-0036 draft): the accelerating beacon, `exit_latch`, `exit_tick` at 4, 3, 2 and 1 s left, `exit_close`, `exit_cut` and `extract_success`. This plan adds no sound.
 
 ### 5.4 Human contested extraction test
 
@@ -158,7 +158,7 @@ The review proposes these sizes for a small pilot. The thresholds below are prop
 3. Add the 2 replays and the `full_map.spec.ts` coverage.
 4. Write the offline analysis for §4.
 
-Impact areas: `combat-core` (replays only), client HUD (3 Playwright viewports: `1920x1080`, `1280x720`, `844x390 ?touch=1`). Run 1 combined verification pass with SPEC-0027, SPEC-0021 and SPEC-0024 when they touch the same areas.
+Impact areas: `combat-core` (replays only), client HUD (3 Playwright viewports: `1920x1080`, `1280x720`, `844x390 ?touch=1`). Run 1 combined verification pass with SPEC-0036, SPEC-0021 and SPEC-0024 when they touch the same areas.
 
 ## 7. Out of scope
 

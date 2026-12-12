@@ -36,7 +36,6 @@ const HELPERS: Record<string, string> = {
   // The projectile callback dispatches the same release effect as close combat.
   'combat.projectile(': PRESENTATION_TS.match(/\n  projectile\([^]*?\n  \}/)?.[0].includes('this.release(actor, move)')
     ? MAIN_TS.match(/new CombatPresentation\(\s*\(actor, move\) => releaseEffect\(vfx,/)?.[0] ?? '' : '',
-  'playChannelEvent(': 'audio.play(',
   'triggerPortalChargeAlert(': 'vfx.spawnShockwaveRing( audio.playWorld( showBanner(',
   // SPEC-0021 AC-45. Only extraction plays the success cue inside the shared settlement helper.
   "finalizeRaidOutcome('extracted')": MAIN_TS.match(
@@ -45,7 +44,7 @@ const HELPERS: Record<string, string> = {
 };
 const CHANNEL_CALLS: Record<string, RegExp> = {
   banner: /showBanner\(/,
-  sound: /audio\.play(World|PortalBeacon)?\(/,
+  sound: /audio\.play(World|PortalBeacon)?\(|tactical\.(reviveStart|reviveEnd|revived|seamStart|seamEnd|extracted|gadget|warn)\(/,
   float: /floatText\.spawn\(/,
   vfx: /vfx\.|releaseEffect\(vfx,|groundEffect\(vfx,|reviveRings\.|actorView\.trigger/,
   state: /cachedInventory|finalizeRaidOutcome\(/,

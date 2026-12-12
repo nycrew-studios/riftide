@@ -1,3 +1,4 @@
+import { isTacticalCue, type TacticalCue } from './tacticalSounds';
 import { resolveFeedbackCueId, type SfxCueId } from './sfxManifest';
 
 export const CHANNEL_CUES = ['revive_stone', 'revive_stranger', 'revive_start', 'revive_success', 'revive_pulse', 'revive_cancel',
@@ -10,15 +11,15 @@ export type GadgetCue = 'gadget_flare' | 'gadget_smoke';
 export function isGadgetCue(key: string): key is GadgetCue {
   return key === 'gadget_flare' || key === 'gadget_smoke';
 }
-export type MixedCue = SfxCueId | RescueCue | GadgetCue;
+export type MixedCue = SfxCueId | RescueCue | GadgetCue | TacticalCue;
 
 export function resolveMixedCue(key: string): MixedCue {
-  return isChannelCue(key) || isGadgetCue(key) ? key : resolveFeedbackCueId(key);
+  return isTacticalCue(key) || isChannelCue(key) || isGadgetCue(key) ? key : resolveFeedbackCueId(key);
 }
 
 export function priorityCue(key: string): boolean {
   // A regular cast can use the same file as the exit channel. Only the exit gets priority.
-  if (key === 'tear_channel' || key === 'tear_open' || key === 'extract_success') return true;
+  if (isTacticalCue(key) || key === 'tear_channel' || key === 'tear_open' || key === 'extract_success') return true;
   const cue = resolveMixedCue(key);
   return cue === 'boss_roar' || cue === 'player_hurt' || cue === 'guard_break' ||
     isChannelCue(cue);
@@ -125,7 +126,7 @@ const tonal = (category: SfxCategory, trimDb = 0): CueMixSpec => ({ category, tr
 const hit = (trimDb = 0, jitter = JITTER_IMPACT): CueMixSpec => ({ category: 'impact', trimDb, jitter });
 
 /** Every cue in SFX_MANIFEST must be listed (enforced by the Record type). */
-const CUE_MIX_SPEC: Record<MixedCue, CueMixSpec> = {
+const CUE_MIX_SPEC: Record<Exclude<MixedCue, TacticalCue>, CueMixSpec> = {
   revive_stone: { category: 'world', jitter: 0 },
   revive_stranger: { category: 'world', jitter: 0 },
   revive_start: { category: 'world', jitter: 0 },
@@ -205,6 +206,7 @@ export function dbToGain(db: number): number {
 }
 
 export function cueMix(cue: MixedCue): CueMix {
+  if (isTacticalCue(cue)) return { category: 'world', gain: 1, jitter: 0, otherGain: 1 };
   const spec = CUE_MIX_SPEC[cue];
   return {
     category: spec.category,

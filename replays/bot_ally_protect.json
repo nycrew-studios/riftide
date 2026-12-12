@@ -5,7 +5,7 @@
   "xp_floor": "raid",
   "ticks": 116,
   "expect_checksum": "ae7ee8aba01e7391",
-  "expect_raid_checksum": "a259914ae12decd5",
+  "expect_raid_checksum": "7ee7e7f60a1e4809",
   "spawn": [
     {"kind":"player","team":1,"at":[-9,-1.5,180]},
     {"kind":"player","team":1,"at":[0,0,-90],"bot":"normal"},

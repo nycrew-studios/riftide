@@ -738,7 +738,7 @@ for (const stoneEncounter of [false, true]) test.describe(stoneEncounter ? 'SPEC
       // Clip changes are left out: their cause is the latest event on the actor, so the reviver stopping to walk
       // reads as caused by REVIVE. A retried revive repeats the pair, so compare the set of presented kinds.
       const startKinds = [...new Set(presented.get(n)!.filter((e) => e.cause!.type === 'REVIVE' && e.kind !== 'anim').map((e) => `${e.kind}:${e.id}`))].sort();
-      expect(startKinds, n).toEqual([stoneEncounter ? 'sound:revive_stone' : 'sound:revive_start', 'vfx:revive_ring', 'vfx:shockwave_ring']);
+      expect(startKinds, n).toEqual([stoneEncounter ? 'sound:revive_stone' : 'sound:rescue_start', 'vfx:revive_ring', 'vfx:shockwave_ring']);
       const ring = presented.get(n)!.find(e => e.kind === 'vfx' && e.id === 'revive_ring');
       expect(ring?.data, n).toMatchObject({ stone: stoneEncounter, channelTicks: stoneEncounter ? 180 : 300 });
       // Online, the ledger confirms an event before the client presents it: today 10-25 ticks after its sim tick.

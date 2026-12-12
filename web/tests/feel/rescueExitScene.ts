@@ -5,7 +5,7 @@ import { ofKind, readTrace, saveTrace, waitForRiftide } from './trace';
 test('SPEC-0026 AC-1: a downed player hears both rescue and exit progress', async ({ page }, info) => {
   await page.goto('/?map=sunken_vault&trace=1&allies=0&rivals=0');
   await waitForRiftide(page);
-  await page.evaluate(({ TEAR, REVIVE }) => {
+  await page.evaluate(async ({ TEAR, REVIVE }) => {
     const api = window.__riftide!;
     api.selectClass('player');
     api.setManualStep(true);
@@ -36,13 +36,16 @@ test('SPEC-0026 AC-1: a downed player hears both rescue and exit progress', asyn
     tear();
     api.stepTicks(10);
     abi.act(ally, REVIVE, { index: player });
-    api.stepTicks(65);
+    api.stepTicks(30);
+    // Allow the audio clock to advance between consecutive breaths.
+    await new Promise(resolve => setTimeout(resolve, 500));
+    api.stepTicks(35);
     // The patient moves. The rescuer stays still and within reach.
     api.stepTicks(1, { moveX: 1 });
   }, { TEAR: RAID_OP.TEAR, REVIVE: RAID_OP.REVIVE });
   const trace = await readTrace(page);
   await saveTrace(info, 'client-rescue-exit', trace);
-  const cues = ofKind(trace, 'sound').filter(e => /^(exit_|revive_)/.test(e.id));
-  expect(cues.map(e => e.id)).toEqual(['exit_start', 'revive_start', 'exit_pulse', 'revive_pulse', 'exit_cancel']);
+  const cues = ofKind(trace, 'sound').filter(e => /^(exit_|rescue_)/.test(e.id));
+  expect(cues.map(e => e.id)).toEqual(['exit_latch', 'rescue_start', 'rescue_breath', 'exit_tick', 'rescue_breath', 'exit_cut']);
   for (const cue of cues) expect(cue.data?.played, cue.id).toBe(true);
 });

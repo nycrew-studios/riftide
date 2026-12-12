@@ -69,7 +69,7 @@ import { isStructureActor } from './world/mapStructures';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
 import { LocalSteps } from './feedback/localSteps';
-import { CHANNEL_KINDS, ChannelAudio } from './feedback/channelAudio';
+import { TacticalAudio } from './feedback/tacticalAudio';
 import { gadgetSound } from './feedback/gadgetSound';
 import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { heroClassOf, FINISHER_CUE, pickHitCue, pickMoveStartCue, pickProjectileCue } from './feedback/combatSfx';
@@ -366,7 +366,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   const finisherWarning = new FinisherWarning(floatLayer);
 
   const audio = new AudioEngine('./');
-  const channelAudio = new ChannelAudio();
+  const tactical = new TacticalAudio(audio, id => {
+    const a = cachedActors.find(actor => actor.id === id && actor.active);
+    if (!a || a.team === heroTeam || effectVisible(a.x, a.z, 0.15, a.y + 1.25)) return a;
+    return undefined;
+  }, actionTuning);
   const cacheCues = new CacheCues();
   const drinkWatch = new DrinkWatcher(); // SPEC-0002: an interrupted drink keeps its potion
   audio.setLineClear((x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r));
@@ -724,7 +728,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     nova.clear();
     actorView.clearPresentation();
     reviveRings.clear();
-    channelAudio.clear();
+    tactical.reset();
     executeChannels.clear();
     void audio.unlock();
     onlineMode = false;
@@ -854,7 +858,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     nova.clear();
     actorView.clearPresentation();
     reviveRings.clear();
-    channelAudio.clear();
+    tactical.reset();
     executeChannels.clear();
     applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
@@ -1103,7 +1107,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     const current = metaBackend.getSnapshot().settings.audio;
     const muted = !current.muted;
     metaBackend.updateSettings({ audio: { ...current, muted } });
-    if (muted) channelAudio.clear();
+    if (muted) tactical.reset();
     if (!paused) showBanner(muted ? 'AUDIO · MUTED' : 'AUDIO · UNMUTED', 1.2);
   };
 
@@ -1436,7 +1440,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         onlineClient.connectLobby(serverUrl, callsign, joinCode, authToken);
       },
       onDisconnect: () => {
-        channelAudio.clear();
+        tactical.reset();
         onlineClient.disconnectAll();
       },
       onSetClass: (cid) => {
@@ -1636,11 +1640,6 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   const executeChannels = new ExecuteChannels(downedTuning.executeChannelTicks, REVIVE_STALE_MARGIN_TICKS);
   scene.add(reviveRings.group);
 
-  const playChannelEvent = (ev: SimEvent, listener: number) => {
-    if (spectateActorId !== null || audio.isMuted()) return;
-    const cue = channelAudio.event(ev, listener);
-    if (cue) audio.play(cue, { volume: 0.85 });
-  };
 
   const isBaseHero = (a: ActorSnapshot | undefined) =>
     !!a && a.team >= 1 && !!heroClassOf(a.kind) && actorView.getHeroModelPack() === 'base';
@@ -1684,7 +1683,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           const startCue = actor?.basicWindupLeft ? null : actor && pickProjectileCue(actor.kind, moveName, 'release')
             ? pickProjectileCue(actor.kind, moveName, 'draw')
             : pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHeroActor);
-          if (startCue) {
+          if (startCue && !tactical.warn(ev.actor, moveName, heroTeam)) {
             audio.playWorld(startCue.cue, ex, ez, { ...startCue, local: !actor || actor.id === heroId });
           }
           if (actor && mLow.includes('roar')) {
@@ -1858,7 +1857,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
         case EV.GADGET: {
           const sound = gadgetSound(ev, sim.getGadgets?.() ?? [], heroTeam, gadgetVisible);
-          if (sound) audio.playWorld(sound.cue, sound.x, sound.z, { volume: 0.85, local: ev.actor === heroId });
+          if (sound) audio.playWorld(sound.cue === "gadget_flare" ? "deploy_flare" : "deploy_smoke", sound.x, sound.z, { volume: 0.85, local: ev.actor === heroId });
           break;
         }
 
@@ -1911,11 +1910,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           break;
         }
         case EV.SEAM_CHANNEL: {
-          playChannelEvent(ev, heroId);
+          tactical.seamStart(ev, cachedSeams);
           break;
         }
         case EV.SEAM_CHANNEL_END: {
-          playChannelEvent(ev, heroId);
+          tactical.seamEnd(ev, cachedSeams);
           raidFeedback.seamChannelEnd(ev, heroId); // the action bar names the cause (SPEC-0017)
           break;
         }
@@ -1952,7 +1951,6 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.REVIVE: {
-          playChannelEvent(ev, heroId);
           // The reviver kneels into the channel; every client sees the ring on the downed ally and hears the cast start.
           actorView.startRevive(ev.actor, ev.other, ev.tick, ev.value);
           const stone = ev.value2 === 1;
@@ -1960,8 +1958,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           raidFeedback.reviveStart(ev);
           if (other) {
             combat.whenVisible(other, ev, () => vfx.spawnShockwaveRing(other.x, other.z, 1.2, '#ffd166', 0.45, 0.2));
-            const cue = !stone ? 'revive_start' : stranger ? 'revive_stranger' : 'revive_stone';
-            audio.playWorld(cue, other.x, other.z, { volume: 0.8, local: ev.actor === heroId });
+            if (stone) audio.playWorld(stranger ? 'revive_stranger' : 'revive_stone', other.x, other.z, { volume: 0.8, local: ev.actor === heroId });
+            tactical.reviveStart(ev, 1, stone);
             reviveRings.start(other.id, other.x, other.z, ev.tick, 'revive', ev.value, stone, stranger);
           }
           break;
@@ -1971,7 +1969,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           actorView.markGetUp(ev.actor, ev.tick);
           if (actor) {
             combat.whenVisible(actor, ev, () => floatText.spawn('REVIVED!', actor.x, 1.9, actor.z, 'heal'));
-            audio.playWorld('revive_success', actor.x, actor.z, { volume: 0.9 });
+            tactical.revived(ev);
             if (actor.id === heroId) {
               showBanner('BACK IN THE FIGHT!', 2.0);
             }
@@ -1980,7 +1978,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.REVIVE_END: {
-          playChannelEvent(ev, heroId);
+          tactical.reviveEnd(ev);
           actorView.endRevive(ev.actor, ev.tick);
           reviveRings.end(ev.other, ev.detail !== 0);
           raidFeedback.reviveEnd(ev); // the action bar's interrupted bar names the cause (SPEC-0017)
@@ -2049,6 +2047,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.EXTRACT: {
+          tactical.extracted(ev, cachedSeams, events.some(e => e.type === EV.EXTRACT && e.actor === heroId && e.tick === ev.tick));
           if (ev.actor === heroId) finalizeRaidOutcome('extracted');
           break;
         }
@@ -2075,7 +2074,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     if (onlineMode) {
       if (onlineClient.isReconnectingRaid()) {
         localSteps.clear();
-        channelAudio.clear();
+        tactical.reset();
         executeChannels.clear();
         finisherWarning.hide();
         if (pendingOnlineDeathResult !== null) {
@@ -2144,14 +2143,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     processEvents(events, cachedActors, previous);
 
 
-    if (phase !== 'playing' || spectateActorId !== null || audio.isMuted()) channelAudio.clear();
-    else {
-      const tick = sim.getTick();
-      for (const kind of CHANNEL_KINDS) {
-        const pulse = channelAudio.pulse(kind, tick, sim);
-        if (pulse) audio.play(pulse, { volume: 0.55 });
-      }
-    }
+    if (phase !== 'playing' || spectateActorId !== null || audio.isMuted()) tactical.reset();
+    else tactical.sync(sim.getPlayers(), sim.getSeams());
 
     invRefreshCounter++;
     if (invRefreshCounter >= 6 || events.length > 0) {

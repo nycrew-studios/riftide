@@ -169,7 +169,7 @@ Never use saved skill choices or a second cooldown table. Never publish ally rea
 
 ### Sound and trace
 
-Use [SPEC-0027](0027-rescue-extraction-and-danger-audio.md) for priority and suppression.
+Use [SPEC-0036](0036-rescue-extraction-and-danger-audio.md) for priority and suppression.
 Propose new private samples `ping_focus`, `ping_danger`, `ping_cover`, `ping_retreat`, `ping_help` and `ping_ack`.
 Play once on accepted delivery or receipt. No world falloff applies. No rival hears them.
 Preserve the existing map click. Keep cooldown updates silent.

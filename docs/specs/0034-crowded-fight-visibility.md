@@ -40,7 +40,7 @@ Keep the world rings from [SPEC-0001](0001-downed-and-revive-feel.md).
 
 ### Priority and overlap
 
-Use the urgency order in [SPEC-0027](0027-rescue-extraction-and-danger-audio.md).
+Use the urgency order in [SPEC-0036](0036-rescue-extraction-and-danger-audio.md).
 Apply it to visual cues even with sound off.
 
 1. Protect the local silhouette, foot ring, facing mark, hostile attack edges and endangered ally symbols.
@@ -79,7 +79,7 @@ Use the same layout for HTML labels and projected world markers.
 
 ### Direction and accessibility
 
-Use camera-relative sectors from SPEC-0027. Keep the sector icon and short text visible with sound on or off.
+Use camera-relative sectors from SPEC-0036. Keep the sector icon and short text visible with sound on or off.
 Use a static shape and progress marks in reduced-motion mode. Keep the symbol distinct in monochrome.
 A sector indicates direction only. Never show a range, path, target lock or exact hidden position.
 Use the nearest free screen edge outside the controls for an off-screen cue.
@@ -110,10 +110,10 @@ Use the followed ally's permitted view for spectators. Clear all cached cues on 
 | `EV_DOWN(actor=victim)` / `EV_EXECUTE(other=target)` | Replace brackets with a cross. Keep the execution ring separate. Clear that ring on `EV_EXECUTE_END` or invalid state. |
 | `EV_REVIVE(other=target)`, `reviveProgress`, `EV_REVIVE_END(detail)`, `EV_REVIVED(actor=target)` | Show the ring and pulse marks. Show a break for nonzero detail. Show success only on revival. Keep a downed cross after a failed rescue. |
 | `EV_DOWN_OUT`, `EV_KO`, `EV_EXTRACT`, `EV_DESPAWN` | Remove that actor's active warning, labels and totals. Reconcile against current roster and actor state before drawing. |
-| `EV_SEAM_CHARGE`, `EV_SEAM_OPEN`, `EV_SEAM_CHANNEL`, `EV_SEAM_CHANNEL_END` | Use `value` as seam index. Mirror the beacon cadence, open symbol, countdown marks and close or cut from SPEC-0027. A shut seam alone gives no success. |
+| `EV_SEAM_CHARGE`, `EV_SEAM_OPEN`, `EV_SEAM_CHANNEL`, `EV_SEAM_CHANNEL_END` | Use `value` as seam index. Mirror the beacon cadence, open symbol, countdown marks and close or cut from SPEC-0036. A shut seam alone gives no success. |
 | `EV_SEAM_SHUT`, `EV_SEAM_READY` | Clear the sector and countdown for `value=index`. Do not mark a dormant portal. |
 | `EV_GADGET(value=1/2,value2=slot)` | Use a star for flare and a cloud for smoke at the visible zone. Clear with the zone. Use only a permitted sector outside sight. |
-| Anonymous cue / squad message | Use SPEC-0027's phase and sector or SPEC-0021's validated point and expiry. Never derive an enemy coordinate from either. |
+| Anonymous cue / squad message | Use SPEC-0036's phase and sector or SPEC-0021's validated point and expiry. Never derive an enemy coordinate from either. |
 
 **Missing data.** `combat_core/src/hits.cpp` returns all hitboxes for a move.
 The bridge exports shape activity but omits a group's next active interval.
@@ -149,14 +149,14 @@ Do not log hidden source data in presentation entries.
 
 ## 5. Feel matrix
 
-| Phase | Animation, self / others | SFX from SPEC-0027 | VFX | HUD | Camera / haptics |
+| Phase | Animation, self / others | SFX from SPEC-0036 | VFX | HUD | Camera / haptics |
 |---|---|---|---|---|---|
 | Windup | Keep authored poses | Hostile control below 28 m | Outlined preview | Direction when permitted | No added motion |
 | Active / overlap | Keep strikes and dodges | Prioritize local impacts | Active strokes above effects | Compact names, grouped totals | Keep existing hit response |
 | Ally hit / down | Keep reaction / fall | Impact / priority down | Brackets / cross | Squad row and direction | No added motion |
 | Rescue / exit | Keep channel poses | Breaths at 18 m / clicks at 28 m | Ring / circle marks | Progress and permitted sector | Unchanged |
 | Gadget deployment | Keep throw | Flare / smoke below 28 m | Star / cloud | Sector if permitted | Unchanged |
-| Completion / cut | Keep result pose | Outcome / cut per §3 of SPEC-0027 | Check / broken ring | Clear expired marks | Unchanged |
+| Completion / cut | Keep result pose | Outcome / cut per §3 of SPEC-0036 | Check / broken ring | Clear expired marks | Unchanged |
 | Sight loss | Hide unseen actor | Only permitted anonymous cues | Remove actor effects | Clear inspection and exact arrows | Unchanged |
 
 ## 6. Acceptance criteria
@@ -194,7 +194,7 @@ Leave invalid prompts with #65. Leave class bindings, portal discovery, map desi
 
 - [x] **Coordinator trial decision, 2026-12-12.** Use a 1 s ally warning after damage. Give hostile warnings priority.
 - [x] **Coordinator trial decision, 2026-12-12.** Use compact labels on overlap. Group damage for 12 ticks from the same source to the same target.
-- [ ] **Pablo** — Approve the early sim preview and the sector policy from SPEC-0027.
+- [ ] **Pablo** — Approve the early sim preview and the sector policy from SPEC-0036.
 - [ ] **Rendering owner** — Confirm the contrast threshold and the measurement method on both surfaces.
 
 ## 9. Changelog

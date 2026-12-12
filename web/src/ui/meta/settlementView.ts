@@ -204,7 +204,9 @@ export class SettlementOverlay {
     stats.append(
       plate(`${report.goldValueKept} g`, ok ? 'Haul value' : 'Kept value'),
       plate(`+${report.xpEarned}`, 'XP'),
-      ok ? plate(String(report.kills), 'Slain') : plate(String(report.lostItems.length), 'Items lost', true)
+      ok ? plate(String(report.kills), 'Slain') : plate(String(report.lostItems.length), 'Items lost', true),
+      plate(String(report.playerKills), 'Rivals'),
+      plate(String(Math.round(report.damageDealt)), 'Damage')
     );
 
     // Actions

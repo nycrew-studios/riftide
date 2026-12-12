@@ -643,7 +643,7 @@ async function bootstrap(): Promise<void> {
     gadgetsView.sync(phase === 'playing' ? (sim.getGadgets?.() ?? []) : [], elapsed);
   };
 
-  const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig) => {
+  const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig, skipDeploy = false) => {
     vfx.clear();
     actorView.clearPresentation();
     reviveRings.clear();
@@ -742,8 +742,8 @@ async function bootstrap(): Promise<void> {
       lastHeroZ = hero.z;
       mapWorld.losOcclusion?.update(hero.x, hero.z, true);
     }
-    // SPEC-0014: the raid-start mode banner (class · map · bots) is gone from the top centre; the deploy veil and the
-    // top-right plate's mode line carry it.
+    // SPEC-0014: no raid-start banner at the top centre; the veil and the top-right mode line carry it. Holds the sim now.
+    hud.deployRaidStart(skipDeploy);
     audio.play('ui_click', { volume: 0.8 });
   };
 
@@ -810,7 +810,6 @@ async function bootstrap(): Promise<void> {
     }
     minimap.clearPings();
     input.setEnabled(true);
-    showBanner(`ONLINE RAID LIVE · ${mapWorld.activeMapTitle}`, 2.6);
     onlineClient.notifyFloorLoaded();
   };
 
@@ -1410,7 +1409,8 @@ async function bootstrap(): Promise<void> {
   const quickDive = async (
     cid: PlayerClassId,
     targetMapId?: MapId,
-    overrideBots?: BotRaidConfig
+    overrideBots?: BotRaidConfig,
+    skipDeploy = false
   ): Promise<void> => {
     metaBackend.setClass(playerClassToServer(cid));
     if (targetMapId && targetMapId !== mapWorld.activeMapId) {
@@ -1418,7 +1418,7 @@ async function bootstrap(): Promise<void> {
       await switchActiveMap(targetMapId);
     }
     hud.openMetaTab('dive');
-    startRaid(cid, overrideBots);
+    startRaid(cid, overrideBots, skipDeploy);
   };
 
   // Top-centre map drop-down: in a raid it restarts the raid on the picked map, otherwise it just loads it.
@@ -2514,12 +2514,10 @@ async function bootstrap(): Promise<void> {
   window.__riftide = {
     ready: true,
     selectClass: (cid, overrideBots, opts) => {
-      if (!opts?.deploy) hud.suppressNextDeploy();
-      startRaid(cid, overrideBots ?? { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+      startRaid(cid, overrideBots ?? { allyCount: 0, rivalCount: 0, difficulty: 'normal' }, !opts?.deploy);
     },
     quickDive: (cid, targetMapId, overrideBots, opts) => {
-      if (!opts?.deploy) hud.suppressNextDeploy();
-      return quickDive(cid, targetMapId, overrideBots);
+      return quickDive(cid, targetMapId, overrideBots, !opts?.deploy);
     },
     setBotConfig: (next) => {
       botConfig = { ...next };

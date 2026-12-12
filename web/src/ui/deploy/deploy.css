@@ -1,5 +1,5 @@
 /* Deploy veil and the corner First Raid Brief (SPEC-0014). Ported from docs/ui-open-design/prototype/riftcut-d2/hud/hud.css.
-   Tokens only (no raw colour); text >= 12 px; touch targets >= 44 px; no backdrop-filter, no ring, no transform: scale.
+   Tokens only (no raw colour); text >= 12 px; touch targets >= 44 px; no backdrop-filter, no ring, no scale on text (only the decorative banner shards scale on touch).
    The veil is a full-screen moment mounted on the HUD root, outside `.rc-raid`, so the kit's solid fills apply.
    The card lives inside `.hud-tl` (raid chrome): `.rc-raid` makes the paper alpha .86. */
 
@@ -115,3 +115,6 @@
 }
 @keyframes hud-fold { from { transform: translate(-12px, -8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hud-veil { transition: none; } }
+
+/* The pause menu sits above the veil (a local count is frozen while paused), SPEC-0014 §3. */
+#pause-screen { z-index: 70; }

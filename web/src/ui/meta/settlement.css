@@ -34,7 +34,7 @@
 .settle-contract { display: flex; justify-content: space-between; gap: 12px; font: 500 var(--rc-fs-s)/1.35 var(--rc-font-ui); color: var(--rc-on-paper-dim); }
 .settle-contract b { color: var(--rc-on-paper); }
 .settle-contract.is-done b { color: var(--rc-paper-teal); }
-.settle-stats { grid-area: stats; display: flex; align-self: end; justify-self: end; gap: 12px; }
+.settle-stats { grid-area: stats; display: flex; flex-wrap: wrap; justify-content: flex-end; align-self: end; justify-self: end; gap: 12px; }
 .settle-stat { display: grid; gap: 2px; min-width: 130px; padding: 10px 18px; }
 .settle-stat .rc-num { font-size: 34px; color: var(--rc-brass); }
 .settle-stat.rc-plate--coral .rc-num { color: var(--rc-paper-hi); }
@@ -74,7 +74,7 @@
   .settle-cap { font-size: 12px; }
   .settle-cap b { font-size: 13px; }
   .settle-ledger .rc-ledger__flavour { display: none; }
-  .settle-stats { flex-direction: column; gap: 6px; }
+  .settle-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .settle-stat { min-width: 0; padding: 4px 12px; }
   .settle-stat .rc-num { font-size: 20px; }
   .settle-hint { display: none; }

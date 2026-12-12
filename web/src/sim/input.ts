@@ -138,6 +138,12 @@ export class UnifiedInput {
     }
   }
 
+  /** Keys already down when input switched on (the deploy veil swallowed their keydown). Movement state only; no command fires. */
+  holdKeys(codes: Iterable<string>): void {
+    if (!this.enabled) return;
+    for (const code of codes) this.keys.add(code);
+  }
+
   isInteractHeld(): boolean {
     return this.interactHeld;
   }

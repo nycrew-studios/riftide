@@ -3,6 +3,8 @@
 // "field orders" on one ledger sheet, and Drop now. On hand-over the veil fades over WIPE_MS and the brief lands as a
 // card top-left under the squad frames. No countdown ring anywhere; the count is a number on the banner and on the chip.
 // Presentation only. A local raid is held by the caller while `held` is true; an online raid is never held.
+// A local raid starts the veil explicitly (`raidStarting`, called by `startRaid`), so the hold begins before the first
+// sim step. Only a first raid holds (SPEC-0014 §3); later local raids have no load time and hand over at once.
 import { readFirstRaidSeen, writeFirstRaidSeen } from '../meta/settingsStore';
 import type { PlayerRosterEntry } from '../sim/types';
 import { briefKeys, BriefCard } from './deploy/briefCard';
@@ -51,8 +53,8 @@ export interface DeployHudState {
 }
 
 export interface DeployVeilOptions {
-  /** Only `setEnabled` is used: a local veil switches the hero's input off until hand-over. */
-  input: { setEnabled(on: boolean): void };
+  /** A local veil switches the hero's input off until hand-over, then seeds the keys still held (movement). */
+  input: { setEnabled(on: boolean): void; holdKeys?(codes: Iterable<string>): void };
   touch: boolean;
   isDismissed: () => boolean;
   onDismiss: () => void;
@@ -90,10 +92,15 @@ export class DeployVeil {
   private model: DeployModel | null = null;
   private mode: DeployMode = 'local';
   private handedOver = false;
-  private suppress = false;
+  private raids = 0;
+  private shown = false;
   private prevPlaying = false;
   private prevPending = false;
-  private prevElapsed = 0;
+  /** Keys down now (capture phase), so hand-over can give them to `Input`, which never saw their keydown. */
+  private readonly downKeys = new Set<string>();
+  /** Local pause: the count freezes. `pausedMs` is the total time spent paused, `pauseStart` the open pause. */
+  private pausedMs = 0;
+  private pauseStart: number | null = null;
   private lastArt = '';
   private lastCountKind = '';
   private holdNow = false;
@@ -181,6 +188,8 @@ export class DeployVeil {
     });
 
     window.addEventListener('keydown', (e) => this.onKey(e), true);
+    window.addEventListener('keyup', (e) => this.downKeys.delete(e.code), true);
+    window.addEventListener('blur', () => this.downKeys.clear());
     window.addEventListener('pointerdown', (e) => this.onPointer(e), true);
   }
 
@@ -194,9 +203,31 @@ export class DeployVeil {
     return this.model !== null;
   }
 
-  /** QA entry points start raids without a veil (their gates screenshot the HUD at once). Consumed by the next raid start. */
-  suppressNext(): void {
-    this.suppress = true;
+  /** Local raids started so far (`raidStarting` calls). Tests and the gates read it to see a new raid. */
+  get raidCount(): number {
+    return this.raids;
+  }
+
+  /**
+   * `startRaid` calls this once per local raid, after the sim started and before its first step.
+   * `skip`: QA entry points start with no veil. A first raid holds from here on; a later raid has no load time and
+   * hands over at once (the brief card lands, no veil).
+   */
+  raidStarting(opts: { skip?: boolean } = {}): void {
+    this.raids++;
+    const now = this.clock();
+    if (!opts.skip && this.isFirstRaid()) {
+      this.begin('local', now);
+      return;
+    }
+    if (this.model) this.end();
+    this.landBrief(now);
+  }
+
+  /** The veil clock: real time, minus the time the raid spent paused (a local count does not run under the pause menu). */
+  private clock(): number {
+    const real = this.nowFn();
+    return (this.pauseStart ?? real) - this.pausedMs;
   }
 
   /** Squad word and map name for the top-right plate's mode line (kept after hand-over; SPEC-0014 §8 default). */
@@ -207,14 +238,14 @@ export class DeployVeil {
   /** Drop now: skip the count. Ignored while disabled (online, no start time yet). */
   drop(): boolean {
     if (!this.model) return false;
-    const ok = this.model.skip(this.nowFn());
+    const ok = this.model.skip(this.clock());
     if (ok && this.lastState) this.update(this.lastState);
     return ok;
   }
 
   /** F1 or a tap on the card title. */
   toggleBrief(): void {
-    this.briefModel.toggle(this.nowFn());
+    this.briefModel.toggle(this.clock());
     this.renderBrief(false);
   }
 
@@ -232,26 +263,27 @@ export class DeployVeil {
 
   update(s: DeployHudState): void {
     this.lastState = s;
-    const now = this.nowFn();
+    const mode = this.model ? this.mode : null;
+    const real = this.nowFn();
+    if (mode === 'local' && s.paused && this.pauseStart === null) this.pauseStart = real;
+    else if (this.pauseStart !== null && (!s.paused || mode !== 'local')) {
+      this.pausedMs += real - this.pauseStart;
+      this.pauseStart = null;
+    }
+    const now = this.clock();
     const playing = s.phase === 'playing';
     const online = s.lobbyStatus === 'in_raid' || s.lobbyStatus === 'reconnecting_raid';
     const pending = s.phase === 'pick' && s.lobbyStatus === 'in_raid' && !s.rejoining;
-    const raidEdge = playing && (!this.prevPlaying || s.elapsedSec + 0.5 < this.prevElapsed);
+    const playEdge = playing && !this.prevPlaying;
     const pendingEdge = pending && !this.prevPending;
     this.prevPlaying = playing;
     this.prevPending = pending;
-    this.prevElapsed = s.elapsedSec;
 
+    // A local raid starts through `raidStarting`; only an online raid is found here, from the lobby state.
     if (!this.model) {
-      if (pendingEdge && !this.suppress) this.begin('online', now);
-      else if (raidEdge) {
-        if (online) {
-          if (!s.rejoining) this.landBrief(now);
-        } else if (this.suppress) this.landBrief(now);
-        else this.begin('local', now);
-      }
+      if (pendingEdge) this.begin('online', now);
+      else if (playEdge && online && !s.rejoining) this.landBrief(now);
     }
-    if (playing || pending || s.phase !== 'pick') this.suppress = false;
 
     let landed = false;
     if (this.model) {
@@ -265,7 +297,10 @@ export class DeployVeil {
         this.renderVeil(f, s);
         if (f.inputEnabled && !this.handedOver) {
           this.handedOver = true;
-          if (this.mode === 'local') this.opts.input.setEnabled(!s.paused);
+          if (this.mode === 'local') {
+            this.opts.input.setEnabled(!s.paused);
+            if (!s.paused) this.opts.input.holdKeys?.(this.downKeys);
+          }
           if (this.opts.markFirstRaid) this.opts.markFirstRaid();
           else writeFirstRaidSeen();
           this.landBrief(now);
@@ -290,14 +325,20 @@ export class DeployVeil {
     this.model = new DeployModel({ mode, firstRaid: this.isFirstRaid(), startMs: now });
     this.holdNow = mode === 'local';
     this.lastCountKind = '';
+    this.shown = false; // shown by the first render, so the veil never flashes the last raid's map
     this.briefModel.hide();
-    this.element.hidden = false;
+    this.element.hidden = true;
     this.element.style.setProperty('--hud-wipe', `${WIPE_MS}ms`);
     this.element.classList.remove('is-out');
+    if (mode === 'local') this.opts.input.setEnabled(false);
+  }
+
+  private show(): void {
+    this.shown = true;
+    this.element.hidden = false;
     this.bannerEl.classList.remove('is-slam');
     void this.bannerEl.offsetWidth; // restart the slam
     this.bannerEl.classList.add('is-slam');
-    if (mode === 'local') this.opts.input.setEnabled(false);
     queueMicrotask(() => {
       if (this.model && !this.dropBtn.disabled) this.dropBtn.focus({ preventScroll: true });
     });
@@ -319,6 +360,7 @@ export class DeployVeil {
   }
 
   private renderVeil(f: DeployFrame, s: DeployHudState): void {
+    if (!this.shown) this.show();
     setText(this.titleEl, s.mapName);
     if (s.mapArt && s.mapArt !== this.lastArt) {
       this.lastArt = s.mapArt;
@@ -359,8 +401,10 @@ export class DeployVeil {
       return;
     }
     if (IGNORED_KEYS.has(e.code)) return;
+    this.downKeys.add(e.code);
     if (this.model && !this.handedOver) {
-      // Space is Drop now; on a first raid any key skips the veil. The key never reaches the game.
+      // Space is Drop now; on the first-raid hold any key skips it. The keydown never reaches the game; if the key is
+      // still down at hand-over, `Input` gets it then (`holdKeys`). After hand-over keys are never swallowed.
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) this.drop();

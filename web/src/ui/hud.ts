@@ -338,9 +338,9 @@ export class RaidHud {
     return this.deploy.held;
   }
 
-  /** QA entry points (`__riftide.selectClass`) start raids without the veil; the next raid start skips it. */
-  public suppressNextDeploy(): void {
-    this.deploy.suppressNext();
+  /** SPEC-0014: `startRaid` calls this once per local raid. `skip`: QA entry points start with no veil. */
+  public deployRaidStart(skip: boolean): void {
+    this.deploy.raidStarting({ skip });
   }
 
   /** True while the Sanctuary shell's opaque painted backdrop hides the whole 3D canvas. */

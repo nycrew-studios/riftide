@@ -3,7 +3,7 @@
 
 /** Minimum veil time on an account's first raid, ms (bounds 0-8000). Drop now or any key skips it. */
 export const FIRST_RAID_MIN_MS = 4000;
-/** Local-raid count, seconds (bounds 0-10). The banner and the Drop now chip show this number. */
+/** First-raid local count, seconds (bounds 0-10). The banner and the Drop now chip show this number. Later local raids have no count. */
 export const LOCAL_DROP_S = 5;
 /** Veil fade-out, ms (bounds 200-1000). Input is accepted from the first tick of the fade. */
 export const WIPE_MS = 320;
@@ -61,8 +61,9 @@ export class DeployModel {
     this.startMs = opts.startMs;
     this.startAtMs = opts.startAtMs ?? null;
     if (opts.mode === 'local') {
-      const minMs = opts.firstRaid ? FIRST_RAID_MIN_MS : 0;
-      this.releaseAtMs = opts.startMs + Math.max(LOCAL_DROP_S * 1000, minMs);
+      // SPEC-0014 §3: a local raid has no load time. Only a first raid holds; later raids hand over at once.
+      const holdMs = opts.firstRaid ? Math.max(LOCAL_DROP_S * 1000, FIRST_RAID_MIN_MS) : 0;
+      this.releaseAtMs = opts.startMs + holdMs;
     } else {
       this.releaseAtMs = this.startAtMs;
     }

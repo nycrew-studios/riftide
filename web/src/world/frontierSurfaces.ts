@@ -70,6 +70,12 @@ const bazaar = /* glsl */ `
   float shadow = (1. - smoothstep(.35,.83,cloud)) * .18;
   shadow += shelter * (.14 + .095*cos(slats.x*5.)) * (1.-smoothstep(.15,.32,aa));
   base *= mix(vec3(1.), vec3(.42,.57,.78), shadow*1.9);
+  // Large cool shadows moving slowly against the warm stone.
+  float cloudEdge = hNoise(p * .065 + vec2(-uSurfaceTime*.015,.7)) + .12*cloud;
+  float sun = smoothstep(.32,.65,cloudEdge);
+  base *= mix(vec3(.48,.63,.86),vec3(1.19,1.09,.94),sun);
+  float shafts = smoothstep(.74,.99,cos(dot(p,vec2(.37,-.62)) + cloud*.35));
+  base += vec3(.08,.043,.016)*shafts*sun;
 `;
 
 const frost = /* glsl */ `
@@ -78,7 +84,12 @@ const frost = /* glsl */ `
   base = mix(base, uMossColor*(.7+.36*wind), snow);
   float sheen = smoothstep(.72,.96, hNoise(p*vec2(.62,.055) + cloud*.56));
   base += vec3(.07,.16,.24)*sheen*(1.-snow);
-  base *= .86+.27*cloud;
+  base *= .76+.33*cloud;
+  // Wind carries narrow bands of powder across the bridge deck.
+  float gust = hNoise(p*vec2(.12,.58) - vec2(uSurfaceTime*.25,uSurfaceTime*.078));
+  float traces = hNoise(p*vec2(.28,2.)-vec2(uSurfaceTime*.55,0.)+gust*2.);
+  base += vec3(.09,.17,.22)*smoothstep(.49,.91,.74*gust+.26*traces);
+  base *= mix(vec3(.63,.74,1.05),vec3(1.12,1.11,1.),smoothstep(.2,.8,cloud));
 `;
 
 const iron = /* glsl */ `
@@ -92,7 +103,14 @@ const iron = /* glsl */ `
   base = mix(base,uMossColor,smoothstep(.64,.76,cloud+.17*shelter)*.75);
   base *= (.88+.18*hHash(floor(cell))-.38*seam*fade+.38*bolt*fade);
   float beam = smoothstep(.53,.98,cos((p.x + p.y*.51)*.62 + .45*cloud));
-  base *= vec3(.74,.81,.93) + beam*vec3(.19,.29,.34) + .14*polish;
+  // Skylight frames break up the cool light on damp metal panels.
+  float bar = abs(fract((p.y - .51*p.x)*.21)-.5);
+  float openPane = smoothstep(.028,.08,bar);
+  float reflection = hNoise(p*vec2(1.3,.19)+fine*.12);
+  base *= vec3(.61,.76,.94) + beam*openPane*vec3(.46,.68,.76) + .14*polish;
+  vec3 heat = texture2D(uLightField,uv + uStandRect.zw*vec2((fine-.5)*.84,-3.)).rgb;
+  totalEmissiveRadiance += heat*vec3(.36,.31,.18)*reflection*energy;
+  totalEmissiveRadiance += vec3(.027,.055,.077)*polish*openPane*beam;
 `;
 
 const solid = /* glsl */ `
@@ -126,17 +144,35 @@ export function frontierFinish(map: CompiledVisualManifest, field: DistanceField
       solid +
       (ice
         ? `
+      // Cold reflected light catches the outward face of the hanging standards.
+      float outer = smoothstep(12.,14.,abs(vWorldPos.x)) * smoothstep(-2.5,.3,y);
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(.19,.26,.4) * outer;
       if (y < -.2) {
         float fog = smoothstep(.2,6.,-y);
         float wave = hNoise(p*.09 + vec2(uSurfaceTime*.024,0.));
         float vapor = smoothstep(.18,.91,wave+.2*hNoise(p*.24 - vec2(uSurfaceTime*.04,0.)));
-        diffuseColor.rgb *= 1.-fog*.88;
-        totalEmissiveRadiance += mix(vec3(.012,.018,.064),vec3(.06,.18,.32),vapor)*fog;
+        diffuseColor.rgb *= 1.-fog*.91;
+        float curtain = p.x*.54 + sin(p.y*.19+uSurfaceTime*.21)*1.4 + wave*4.;
+        float aurora = smoothstep(.23,.98,sin(curtain)) * vapor;
+        // Fade the narrow bands into fog as the camera rises to the map overview.
+        aurora *= 1. - smoothstep(48., 120., cameraPosition.y);
+        totalEmissiveRadiance += mix(vec3(.07,.044,.29),vec3(.01,.42,.37),wave)*aurora*fog;
+        totalEmissiveRadiance += mix(vec3(.012,.018,.064),vec3(.048,.116,.25),vapor)*fog;
       }
     `
         : ''),
     glow: `
       float pulse = .94+.08*sin(uSurfaceTime*2.8 + vWorldPos.x*.73 + vWorldPos.z);
+      ${
+        kit === 'iron'
+          ? `
+        // Gold runs through the slag. The hottest streaks travel down the falling metal.
+        float heat = smoothstep(.38,.85,diffuseColor.r)*(1.-smoothstep(.26,.68,diffuseColor.b));
+        float flow = .5+.5*sin(vWorldPos.y*9. + uSurfaceTime*8. + sin(vWorldPos.x*16.) + vWorldPos.z*4.);
+        diffuseColor.gb *= mix(vec2(1.),vec2(.37,.11)+vec2(.53,.29)*flow,heat);
+      `
+          : ''
+      }
       diffuseColor.rgb *= pulse * ${kit === 'iron' ? '3.3' : '2.0'};
     `,
   };

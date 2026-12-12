@@ -64,6 +64,8 @@ No new simulation rules or events. Map Studio compiles each source in `web/maps`
 
 6. **AC-6** — In `web/tests/frontier.visual.ts`, capture the starting room, a landmark and the overview on each map. Check for shader errors. Check that the raid camera uses at most 60 draw calls and fewer than 400,000 triangles at each landmark.
 
+7. **AC-7** — Inspect the three Dive images and the nine raid views from `web/tests/frontier.visual.ts`. Keep the hero, route markings and attack warnings clear through the changing light. Apply the AC-6 limits with all effects active.
+
 ## 7. Test plan
 
 Use the combined impact plan for maps, rendering, catalog, network configuration and gateway.
@@ -78,6 +80,8 @@ Use the combined impact plan for maps, rendering, catalog, network configuration
 No blocking questions. Retain current progression, combat and extraction rules.
 
 ## 9. Changelog
+
+- 2026-12-12 — Add sunset light, polar haze and foundry skylights to the three raids.
 
 - 2026-12-12 — Add distinct surface, lighting and landmark checks. Retain the approved routes.
 

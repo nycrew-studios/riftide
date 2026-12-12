@@ -63,7 +63,16 @@ export function landmark(
       for (const sign of [-1, 1]) {
         solid.box(x - w * (0.19 + sign * 0.106), h + 0.131, z, 0.044, 0.012, d, paint.gold);
         for (const s of [-1, 1])
-          solid.box(x + sign * w * 0.4, h - 0.26, z + s * d * 0.445, 0.39, 0.42, 0.4, paint.brass, paint.gold);
+          solid.box(
+            x + sign * w * 0.4,
+            h - 0.26,
+            z + s * d * 0.445,
+            0.39,
+            0.42,
+            0.4,
+            paint.brass,
+            paint.gold
+          );
       }
     }
     if (iron) {
@@ -236,7 +245,15 @@ export function surroundings(map: CompiledVisualManifest, solid: GeoBuilder, lit
         if (gate) {
           const offset = -length / 2 + 5;
           for (let j = -4; j <= 4; j++) {
-            panel(offset + j * 0.58, 0, 0, 0.56, 4.7 - 0.055 * j * j, 0.28, j % 2 ? timber : shade(timber, 1.6));
+            panel(
+              offset + j * 0.58,
+              0,
+              0,
+              0.56,
+              4.7 - 0.055 * j * j,
+              0.28,
+              j % 2 ? timber : shade(timber, 1.6)
+            );
           }
           for (const y of [0.5, 2.1, 3.6]) {
             panel(offset, y, -0.08, 5.3, 0.24, 0.24, steel);

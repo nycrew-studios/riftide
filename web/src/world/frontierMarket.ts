@@ -104,7 +104,107 @@ export function stall(g: GeoBuilder, lit: GeoBuilder, p: CompiledPillar, rand: R
       g.prism(px, py - 0.42, pz, 0.027, 0.064, 0.12, 5, c.gold);
     }
   }
+  // Weave the border into the same faceted surface as the cloth.
+  const thread = (u: number, v: number) => {
+    const [px, py, pz] = point(u, v);
+    return [px, py + 0.032, pz];
+  };
+  for (let i = 0; i < 8; i++) {
+    for (const row of [0.32, 5.46]) {
+      g.quad(
+        thread(i, row),
+        thread(i + 1, row),
+        thread(i + 1, row + 0.22),
+        thread(i, row + 0.22),
+        c.gold,
+        x,
+        0,
+        z
+      );
+    }
+    const u = i + 0.5;
+    g.quad(
+      thread(u - 0.41, 3),
+      thread(u, 2.24),
+      thread(u + 0.41, 3),
+      thread(u, 3.76),
+      i % 2 ? c.gold : dye,
+      x,
+      0,
+      z
+    );
+  }
+
   lantern(g, lit, x + half, h * 0.62, z + half, 0.56);
+}
+
+// A pointed clerestory rises directly from the wall above a merchant's awning.
+// Its stepped stone returns stay within the wall cap, clear of the street.
+function arcade(g: GeoBuilder, lit: GeoBuilder, x: number, z: number, dye: RGB) {
+  const profile = [
+    [1, 0],
+    [1, 0.4],
+    [0.88, 0.68],
+    [0.58, 0.86],
+    [0, 1],
+  ];
+  const sill = 3.36;
+  g.box(x, sill, z, 5.1, 0.29, 0.98, c.brass, c.canvas);
+  for (const s of [-1, 1]) {
+    const point = (k: number, inset: number, depth: number) => [
+      x + s * profile[k][0] * (2.4 - inset),
+      sill + profile[k][1] * (3.15 - inset),
+      z + depth,
+    ];
+    for (let k = 0; k < profile.length - 1; k++) {
+      const a = point(k, 0, 0.43),
+        b = point(k + 1, 0, 0.43);
+      g.quad(a, b, point(k + 1, 0, -0.39), point(k, 0, -0.39), c.plaster, x, sill, z);
+      g.quad(a, b, point(k + 1, 0.37, 0.43), point(k, 0.37, 0.43), k % 2 ? c.canvas : c.gold, x, sill, z);
+      g.quad(
+        point(k, 0.37, 0.43),
+        point(k + 1, 0.37, 0.43),
+        point(k + 1, 0.57, 0.24),
+        point(k, 0.57, 0.24),
+        dye,
+        x,
+        sill,
+        z
+      );
+      // Close the recess on both sides for the rotating camera.
+      for (const rear of [false, true]) {
+        const depth = rear ? -0.39 : 0.24;
+        const [u, y] = point(k, rear ? 0 : 0.57, depth);
+        const [v, h] = point(k + 1, rear ? 0 : 0.57, depth);
+        g.tri(x, sill, z + depth, u, y, z + depth, v, h, z + depth, rear ? c.adobe : c.recess, x, sill, z);
+      }
+    }
+    // Glazed lancets flank a gilt diamond.
+    for (const i of [1, 2]) {
+      const u = x + s * (0.54 + 0.39 * i),
+        h = i === 1 ? 1.66 : 1.13;
+      const v = z + 0.26;
+      lit.quad(
+        [u - 0.11, sill, v],
+        [u - 0.11, sill + h - 0.27, v],
+        [u + 0.11, sill + h - 0.27, v],
+        [u + 0.11, sill, v],
+        c.lamp,
+        x,
+        sill,
+        z
+      );
+      lit.tri(u - 0.11, sill + h - 0.27, v, u, sill + h, v, u + 0.11, sill + h - 0.27, v, c.lamp, x, sill, z);
+    }
+    g.box(x + s * 2.4, sill, z, 0.52, 1.38, 0.92, c.adobe, c.canvas);
+    g.prism(x + s * 2.4, sill + 1.38, z, 0.32, 0, 0.58, 6, c.brass);
+  }
+  for (const r of [0.8, 0.56, 0.25]) {
+    const h = sill + 1.26,
+      v = z + 0.36 - r * 0.1;
+    g.quad([x - r, h, v], [x, h + r, v], [x + r, h, v], [x, h - r, v], r === 0.56 ? dye : c.gold, x, sill, z);
+  }
+  g.prism(x, sill + 3.01, z, 0.23, 0, 0.78, 6, c.gold);
 }
 
 function canopy(g: GeoBuilder, lit: GeoBuilder, x: number, z: number, span: number, dye: RGB) {
@@ -119,11 +219,22 @@ function canopy(g: GeoBuilder, lit: GeoBuilder, x: number, z: number, span: numb
     for (const t of [0, 0.5])
       g.quad(point(i, t), point(i + 1, t), point(i + 1, t + 0.5), point(i, t + 0.5), col, x, 0, z);
     const [u, y, v] = point(i + 0.5, 1);
-    g.box(u, y - 0.34, v, span / 11, 0.35, 0.06, col, col, { taper: 1.22 });
+    // Only the outer face is visible from the street.
+    const w = span / 18;
+    g.quad(
+      [u - w, y, v],
+      [u + w, y, v],
+      [u + w * 0.84, y - 0.34, v],
+      [u - w * 0.84, y - 0.34, v],
+      col,
+      x,
+      y,
+      z
+    );
   }
   for (const s of [-1, 1]) {
     const u = x + (s * span) / 2;
-    spar(g, [u, 1.48, z + 0.38], [u, 2.45, z + 2.62], 0.09, c.oak);
+    spar(g, [u, 1.48, z + 0.38], [u, 2.45, z + 2.62], 0.09, c.oak, 0.09, 4);
     lantern(g, lit, u, 2.08, z + 2.5, 0.56);
   }
 }
@@ -137,11 +248,18 @@ export function marketStreet(map: CompiledVisualManifest, g: GeoBuilder, lit: Ge
       left = Math.min(w.ax, w.bx);
     for (let i = 4; i < length - 3.6; i += 11) {
       const x = left + i;
-      if (!map.rooms.some((r) => x >= r.minX && x <= r.maxX && z === r.minZ)) continue;
-      canopy(g, lit, x, z, 6.1, rand() < 0.3 ? c.saffron : x > 0 ? c.wine : c.sea);
+      const room = map.rooms.find((r) => x >= r.minX && x <= r.maxX && z === r.minZ);
+      if (!room) continue;
+      const dye = rand() < 0.3 ? c.saffron : x > 0 ? c.wine : c.sea;
+      canopy(g, lit, x, z, 6.1, dye);
+      if (room.tag === 'court' || room.tag === 'node') arcade(g, lit, x, z, dye);
     }
   }
   for (const d of map.doorways) {
+    const grand = [d.fromRoom, d.toRoom].some((id) => {
+      const tag = map.rooms[id].tag;
+      return tag === 'court' || tag === 'node';
+    });
     const alongX = d.axis === 'z',
       reach = d.width / 2 + 0.46;
     const point = (t: number): [number, number, number] => [
@@ -151,9 +269,47 @@ export function marketStreet(map: CompiledVisualManifest, g: GeoBuilder, lit: Ge
     ];
     for (const s of [-1, 1]) {
       const [x, y, z] = point(s);
-      g.prism(x, 0, z, 0.55, 0.41, y, 8, c.plaster);
-      for (const h of [0.1, 2.8, 4.9]) g.prism(x, h, z, 0.62, 0.62, 0.23, 8, c.sea, c.gold);
-      g.prism(x, y, z, 0.48, 0, 0.86, 8, c.brass);
+      g.prism(x, 0, z, 0.55, 0.41, y, 6, c.plaster);
+      for (const h of [0.1, 2.8, 4.9]) g.prism(x, h, z, 0.62, 0.62, 0.23, 6, c.sea, c.gold);
+      g.prism(x, y, z, 0.48, 0, 0.86, 6, c.brass);
+      if (grand) {
+        // Dyed pennants on the posts mark the district from either approach.
+        const silk = d.x > 0 ? c.wine : c.sea;
+        for (const side of [-1, 1]) {
+          const v = z + side * 0.54;
+          const pt = (u: number, h: number) => [x + u, h, v + side * (4.9 - h) * 0.06];
+          g.quad(pt(-0.45, 4.91), pt(0.45, 4.91), pt(0.45, 2.13), pt(-0.45, 2.13), silk, x, 4, z);
+          g.tri(
+            x - 0.45,
+            2.13,
+            v + side * 0.1662,
+            x + 0.45,
+            2.13,
+            v + side * 0.1662,
+            x,
+            1.48,
+            v + side * 0.26,
+            silk,
+            x,
+            3,
+            z
+          );
+          const diamond = (u: number, h: number) => {
+            const [px, py, pz] = pt(u, h);
+            return [px, py, pz + side * 0.018];
+          };
+          g.quad(
+            diamond(0, 3.97),
+            diamond(0.38, 3.21),
+            diamond(0, 2.45),
+            diamond(-0.38, 3.21),
+            c.gold,
+            x,
+            3,
+            z
+          );
+        }
+      }
     }
     for (let i = 0; i < 10; i++) {
       const t = i / 5 - 1;

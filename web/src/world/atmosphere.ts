@@ -61,15 +61,18 @@ export function resolveAtmosphere(
   if (manifest.visualKit === 'hollow') return HOLLOW_ATMOSPHERE;
 
   if (manifest.visualKit) {
-    const [sky, ground, sun, shroud] = {
-      bazaar: ['#ffe2ad', '#c58562', '#ffebc8', '#815845'],
-      frost: ['#dff6ff', '#7a96c1', '#e1f0ff', '#40577f'],
-      iron: ['#76645a', '#a24829', '#ffbf86', '#402b30'],
-    }[manifest.visualKit];
+    const { sky, ground, sun, shroud, sunIntensity, hemiIntensity, exposure } = accents[manifest.visualKit].air;
     return {
       ...HOLLOW_ATMOSPHERE, background: sky, fogColor: sky, hemiGround: ground,
-      hemiSky: sky, sunColor: sun, losShroud: shroud, tiltShift: 0.8,
-      // The 268 m crossing needs 530 m of height in the overview at a 30 degree FOV.
+      hemiSky: sky, sunColor: sun, losShroud: shroud, tiltShift: 0.72,
+      sunIntensity, hemiIntensity, exposure, sunPos: [-28, 29, -15],
+      bloomThreshold: 0.94, bloomStrength: 0.34, vignette: 0.29,
+      cameraFar: 620,
+      heroLightScale: manifest.visualKit === 'iron' ? 0.6 : 0.12,
+    };
+  }
+
+    // The 268 m crossing needs 530 m of height in the overview at a 30 degree FOV.
       cameraFar: 620,
       heroLightScale: manifest.visualKit === 'iron' ? 0.6 : 0.12,
     };

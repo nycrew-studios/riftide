@@ -62,7 +62,7 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'CLAUDE.md' ||
     f === 'docs/gdd.md' ||
     f === 'docs/gdd-changes.md' ||
-    f === 'docs/gdd.html' ||
+    f.startsWith('docs/gdd-changes/') ||
     f === 'web/tools/build_gdd.ts' ||
     f === 'web/tests/gdd.spec.ts'
   ) {

@@ -35,3 +35,6 @@ asset_pipeline/runs/*/logs/
 
 # Raw full-resolution UI art renders (web-ready .webp outputs live in web/public/ui/)
 web/ui-art-raw/
+
+# Generated GDD viewer: built by `make gdd`, not committed (see docs/gdd-changes.md)
+docs/gdd.html

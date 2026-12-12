@@ -7,16 +7,16 @@
  * ============================================================================= */
 
 :root {
-  --aaa-glass: rgba(13, 14, 21, 0.86);
-  --aaa-glass-strong: rgba(11, 12, 18, 0.94);
-  --aaa-glass-soft: rgba(18, 20, 30, 0.72);
-  --aaa-rim: rgba(226, 188, 110, 0.28);
-  --aaa-rim-hi: rgba(247, 215, 140, 0.56);
-  --aaa-inner-hi: rgba(255, 244, 214, 0.1);
-  --aaa-shadow-lg: 0 16px 42px rgba(0, 0, 0, 0.65);
-  --aaa-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.52);
-  --aaa-teal: #3ce6b8;
-  --aaa-teal-dim: rgba(60, 230, 184, 0.22);
+  --aaa-glass: rgb(var(--rc-ink-rgb) / .86);
+  --aaa-glass-strong: rgb(var(--rc-ink-rgb) / .94);
+  --aaa-glass-soft: rgb(var(--rc-well-lo-rgb) / .72);
+  --aaa-rim: rgb(var(--hud-gilt-soft-rgb) / .28);
+  --aaa-rim-hi: rgb(var(--rc-brass-hi-rgb) / .56);
+  --aaa-inner-hi: rgb(var(--hud-ivory-warm-rgb) / .1);
+  --aaa-shadow-lg: 0 16px 42px rgb(var(--hud-black-rgb) / .65);
+  --aaa-shadow-md: 0 8px 24px rgb(var(--hud-black-rgb) / .52);
+  --aaa-teal: var(--hud-rift-mint);
+  --aaa-teal-dim: rgb(var(--hud-rift-mint-rgb) / .22);
 }
 
 /* Remove harsh browser default focus outlines on mouse clicks while keeping keyboard focus crisp */
@@ -37,13 +37,13 @@ input:focus-visible {
 .map-dropdown-select {
   appearance: none;
   -webkit-appearance: none;
-  background-color: rgba(18, 19, 28, 0.96) !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e8c474' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-color: rgb(var(--rc-well-lo-rgb) / .96) !important;
+  background-image: var(--hud-chevron);
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 12px 12px;
-  color: #f6eedc !important;
-  border: 1px solid rgba(226, 188, 110, 0.34) !important;
+  color: var(--rc-text) !important;
+  border: 1px solid rgb(var(--hud-gilt-soft-rgb) / .34) !important;
   border-radius: 7px;
   padding: 6px 30px 6px 11px;
   font-family: var(--font-ui);
@@ -55,12 +55,12 @@ input:focus-visible {
 
 .map-dropdown-select:hover {
   border-color: var(--aaa-rim-hi) !important;
-  background-color: rgba(26, 27, 40, 0.98) !important;
+  background-color: rgb(var(--rc-well-rgb) / .98) !important;
 }
 
 .map-dropdown-select option {
-  background-color: #13141e;
-  color: #f6eedc;
+  background-color: var(--rc-well-lo);
+  color: var(--rc-text);
 }
 
 /* Custom Obsidian & Burnished-Gold Range Sliders */
@@ -70,8 +70,8 @@ input[type='range'] {
   width: 100%;
   height: 6px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(230, 184, 92, 0.42), rgba(255, 255, 255, 0.14));
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(90deg, rgb(var(--rc-brass-rgb) / .42), rgb(var(--hud-white-rgb) / .14));
+  border: 1px solid rgb(var(--hud-white-rgb) / .08);
   cursor: pointer;
 }
 
@@ -81,9 +81,9 @@ input[type='range']::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff3d1, #d8a346 70%, #8f6321);
-  border: 1.5px solid #fff5dc;
-  box-shadow: 0 0 10px rgba(230, 184, 92, 0.55), 0 2px 5px rgba(0, 0, 0, 0.65);
+  background: radial-gradient(circle at 35% 35%, var(--hud-ivory-warm), var(--hud-gilt-deep) 70%, var(--rc-brass-deep));
+  border: 1.5px solid var(--rc-paper-hi);
+  box-shadow: 0 0 10px rgb(var(--rc-brass-rgb) / .55), 0 2px 5px rgb(var(--hud-black-rgb) / .65);
   transition: transform 120ms ease;
 }
 
@@ -99,7 +99,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--aaa-rim) !important;
-  box-shadow: inset 0 1px 0 var(--aaa-inner-hi), 0 6px 20px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: inset 0 1px 0 var(--aaa-inner-hi), 0 6px 20px rgb(var(--hud-black-rgb) / .5) !important;
   padding: 3px 6px 3px 12px !important;
   border-radius: 999px !important;
 }
@@ -128,7 +128,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   border-radius: 11px !important;
   box-shadow:
     inset 0 1px 0 var(--aaa-inner-hi),
-    0 10px 28px rgba(0, 0, 0, 0.52) !important;
+    0 10px 28px rgb(var(--hud-black-rgb) / .52) !important;
 }
 
 .pill-btn {
@@ -138,37 +138,37 @@ input[type='range']::-webkit-slider-thumb:hover {
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.05em;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #d8deea;
+  background: rgb(var(--hud-white-rgb) / .05);
+  border: 1px solid rgb(var(--hud-white-rgb) / .14);
+  color: var(--hud-mist-hi);
   transition: background 130ms ease, border-color 130ms ease, color 130ms ease, transform 110ms ease;
 }
 
 .pill-btn:hover {
-  background: rgba(255, 255, 255, 0.11);
-  border-color: rgba(242, 207, 131, 0.55);
-  color: #ffffff;
+  background: rgb(var(--hud-white-rgb) / .11);
+  border-color: rgb(var(--hud-gilt-hi-rgb) / .55);
+  color: var(--hud-white);
 }
 
 .pill-btn.active {
-  background: linear-gradient(180deg, rgba(224, 178, 86, 0.28) 0%, rgba(164, 118, 42, 0.24) 100%);
+  background: linear-gradient(180deg, rgb(var(--rc-brass-rgb) / .28) 0%, rgb(var(--hud-ochre-rgb) / .24) 100%);
   border-color: var(--brass-bright);
-  color: #fff6df;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.3);
+  color: var(--rc-paper-hi);
+  box-shadow: inset 0 1px 0 rgb(var(--hud-ivory-rgb) / .3);
 }
 
 #ctrl-scheme-btn {
-  background: linear-gradient(180deg, rgba(58, 224, 180, 0.22) 0%, rgba(28, 132, 112, 0.24) 100%);
-  border-color: rgba(76, 232, 192, 0.65);
-  color: #d8fff4;
+  background: linear-gradient(180deg, rgb(var(--hud-rift-mint-rgb) / .22) 0%, rgb(var(--hud-jade-deep-rgb) / .24) 100%);
+  border-color: rgb(var(--hud-rift-mint-rgb) / .65);
+  color: var(--hud-ice-mint);
   font-weight: 800;
   letter-spacing: 0.08em;
 }
 
 #ctrl-scheme-btn:not(.active) {
-  background: linear-gradient(180deg, rgba(224, 178, 86, 0.24) 0%, rgba(146, 102, 34, 0.24) 100%);
-  border-color: rgba(242, 207, 131, 0.65);
-  color: #fff4d6;
+  background: linear-gradient(180deg, rgb(var(--rc-brass-rgb) / .24) 0%, rgb(var(--rc-brass-deep-rgb) / .24) 100%);
+  border-color: rgb(var(--hud-gilt-hi-rgb) / .65);
+  color: var(--hud-ivory-warm);
 }
 
 @media (max-width: 1440px) and (min-width: 901px) {

@@ -21,7 +21,7 @@
   height: 60px;
   margin: -8px auto 2px;
   object-fit: contain;
-  filter: drop-shadow(0 0 16px rgba(60, 230, 184, 0.4));
+  filter: drop-shadow(0 0 16px rgb(var(--hud-rift-mint-rgb) / .4));
 }
 
 @media (max-height: 460px) {

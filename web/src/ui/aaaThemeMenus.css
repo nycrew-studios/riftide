@@ -6,7 +6,7 @@
 
 /* ─── AAA PAUSE COMMAND OVERLAY ─── */
 #pause-screen {
-  background: rgba(5, 6, 11, 0.68);
+  background: rgb(var(--rc-ink-rgb) / .68);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -47,14 +47,14 @@
   margin-top: 14px;
   padding: 11px 13px;
   border-radius: 10px;
-  background: rgba(7, 8, 13, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--rc-ink-rgb) / .72);
+  border: 1px solid rgb(var(--hud-white-rgb) / .08);
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 7px 14px;
   text-align: left;
   font-size: 11px;
-  color: #d6d0c4;
+  color: var(--hud-bone-dim);
 }
 
 .pause-key-item {
@@ -70,19 +70,19 @@
   min-width: 24px;
   padding: 2px 6px;
   border-radius: 4px;
-  background: rgba(230, 184, 92, 0.14);
-  border: 1px solid rgba(230, 184, 92, 0.42);
+  background: rgb(var(--rc-brass-rgb) / .14);
+  border: 1px solid rgb(var(--rc-brass-rgb) / .42);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 800;
-  color: #f6d586;
+  color: var(--rc-brass-hi);
 }
 
 /* ─── STEP 1 CLASS PICKER: CINEMATIC FROSTED BACKDROP + HERO CARDS ─── */
 .meta-shell-screen {
   background:
-    radial-gradient(ellipse 80% 55% at 50% 14%, rgba(62, 44, 24, 0.28), transparent 64%),
-    radial-gradient(circle at 50% 60%, rgba(12, 14, 22, 0.78), rgba(6, 7, 12, 0.92)) !important;
+    radial-gradient(ellipse 80% 55% at 50% 14%, rgb(var(--hud-umber-rgb) / .28), transparent 64%),
+    radial-gradient(circle at 50% 60%, rgb(var(--rc-ink-rgb) / .78), rgb(var(--rc-ink-rgb) / .92)) !important;
   backdrop-filter: blur(7px);
   -webkit-backdrop-filter: blur(7px);
 }
@@ -92,8 +92,8 @@
   padding: 28px 32px 22px !important;
   border-radius: 16px !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, 0.2),
-    0 24px 64px rgba(0, 0, 0, 0.75) !important;
+    inset 0 1px 0 rgb(var(--hud-ivory-rgb) / .2),
+    0 24px 64px rgb(var(--hud-black-rgb) / .75) !important;
 }
 
 .class-picker-card .brand-title {
@@ -103,7 +103,7 @@
 }
 
 .class-picker-card .subtitle {
-  color: #c8c0b0;
+  color: var(--hud-stone-text);
   font-size: 13px;
   max-width: 560px;
   margin: 0 auto 14px;
@@ -120,9 +120,9 @@
   padding: 18px 18px 16px !important;
   border-radius: 13px !important;
   background:
-    radial-gradient(ellipse 90% 55% at 24% 0%, color-mix(in srgb, var(--cls-color, #d4a656) 20%, transparent), transparent 70%),
-    linear-gradient(180deg, rgba(24, 23, 34, 0.94) 0%, rgba(13, 13, 20, 0.97) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    radial-gradient(ellipse 90% 55% at 24% 0%, color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 20%, transparent), transparent 70%),
+    linear-gradient(180deg, rgb(var(--rc-row-rgb) / .94) 0%, rgb(var(--rc-ink-rgb) / .97) 100%) !important;
+  border: 1px solid rgb(var(--hud-white-rgb) / .12) !important;
   transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease !important;
 }
 
@@ -131,8 +131,8 @@
   transform: translateY(-4px);
   border-color: var(--cls-color, var(--brass-bright)) !important;
   box-shadow:
-    0 14px 32px rgba(0, 0, 0, 0.58),
-    0 0 24px color-mix(in srgb, var(--cls-color, #d4a656) 22%, transparent) !important;
+    0 14px 32px rgb(var(--hud-black-rgb) / .58),
+    0 0 24px color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 22%, transparent) !important;
 }
 
 .class-role-tag {
@@ -143,9 +143,9 @@
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.12em;
-  color: var(--cls-color, #f2cf83);
-  background: color-mix(in srgb, var(--cls-color, #d4a656) 14%, rgba(0, 0, 0, 0.4));
-  border: 1px solid color-mix(in srgb, var(--cls-color, #d4a656) 42%, transparent);
+  color: var(--cls-color, var(--hud-gilt-hi));
+  background: color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 14%, rgb(var(--hud-black-rgb) / .4));
+  border: 1px solid color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 42%, transparent);
 }
 
 .class-name {
@@ -166,10 +166,10 @@
   gap: 5px;
   padding: 4px 6px;
   border-radius: 6px;
-  background: rgba(8, 9, 14, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--rc-ink-rgb) / .65);
+  border: 1px solid rgb(var(--hud-white-rgb) / .08);
   font-size: 10px;
-  color: #dfd8c8;
+  color: var(--hud-bone-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -178,7 +178,7 @@
 .cp-sk-chip b {
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: var(--cls-color, #f2cf83);
+  color: var(--cls-color, var(--hud-gilt-hi));
   flex-shrink: 0;
 }
 
@@ -191,13 +191,13 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  background: color-mix(in srgb, var(--cls-color, #d4a656) 18%, rgba(12, 13, 20, 0.9));
-  border: 1px solid color-mix(in srgb, var(--cls-color, #d4a656) 52%, transparent);
-  color: #fff6e0 !important;
+  background: color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 18%, rgb(var(--rc-ink-rgb) / .9));
+  border: 1px solid color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 52%, transparent);
+  color: var(--rc-paper-hi) !important;
 }
 
 .class-card:hover .cp-enter-hint {
-  background: color-mix(in srgb, var(--cls-color, #d4a656) 32%, rgba(16, 17, 26, 0.95));
+  background: color-mix(in srgb, var(--cls-color, var(--hud-gilt)) 32%, rgb(var(--rc-row-lo-rgb) / .95));
 }
 
 /* ─── SANCTUARY TOP NAV & DIVE LOBBY POLISH ─── */
@@ -205,7 +205,7 @@
 /* Rich volumetric spotlight behind the Dive Lobby Hero Pedestal & balanced vertical framing */
 .meta-dive-hall-page {
   background:
-    radial-gradient(ellipse 52% 62% at 50% 48%, rgba(217, 168, 72, 0.16), rgba(40, 32, 54, 0.1) 54%, transparent 76%);
+    radial-gradient(ellipse 52% 62% at 50% 48%, rgb(var(--hud-gilt-deep-rgb) / .16), rgb(var(--hud-plum-night-rgb) / .1) 54%, transparent 76%);
 }
 
 /* ─── INVENTORY & IN-RAID LOOT GRID: ZERO TEXT COLLISION ON TILES ─── */
@@ -218,5 +218,5 @@
 }
 
 .settings-row:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--hud-white-rgb) / .03);
 }

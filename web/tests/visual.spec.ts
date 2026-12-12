@@ -164,11 +164,11 @@ const forgetFirstRaid = (page: Page): Promise<void> => page.evaluate(() => local
 /**
  * SPEC-0014 AC-1: once the veil is gone, no brief element, raid-start banner or leftover veil node sits in the top-centre
  * band (x 30-70 %, y 0-25 %) or in the middle 40 % x 40 % (x 30-70 %, y 30-70 %). Sampled now and again after each
- * `laterTicks` step (ticks after hand-over). `.map-dropdown` is a pre-existing top-centre element (Phase 8 owns it), so
- * it is not part of this check.
+ * `laterTicks` step (ticks after hand-over). The debug map switcher sits top centre, so a raid hides it (the pause menu shows it).
  */
 async function expectBriefClear(page: Page, laterTicks: number[] = []): Promise<void> {
   await expect(page.locator('#deploy-veil')).toBeHidden();
+  await expect(page.locator('.map-dropdown')).toBeHidden();
   const sample = (): Promise<string[]> =>
     page.evaluate(() => {
       const w = window.innerWidth;
@@ -507,7 +507,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       window.__riftide!.stepTicks(6);
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
-    await expectRaidDensity(page, true); // before the overlap check below, which fails on main today (.hud-tl <-> .hud-bl at 844x390)
+    await expectRaidDensity(page, true);
     await expectBriefClear(page); // SPEC-0014 AC-1 at 844x390 (the card starts folded on touch)
     await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
 
@@ -529,6 +529,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // Open Menu via HUD button, screenshot Pause Menu, Restart Raid
     await page.click('#hud-menu-btn');
     await expect(page.locator('#pause-screen')).toHaveClass(/show/);
+    await expect(page.locator('.map-dropdown'), 'the map switcher is back while the raid is paused').toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-pause-menu.png') });
     await page.click('#pause-restart-btn');
     await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
@@ -1292,8 +1293,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await checkOverlaps([
         '.hud-tl',
         '.hud-tr',
-        // `.map-dropdown` (top centre) is left out: at 844x390 it starts 6 px inside the 226 px player plate (SPEC-0013 HUD, not this
-        // phase). Phase 8 owns the dropdown; recorded in the SPEC-0014 review report.
+        '.map-dropdown',
         '#tactical-minimap',
         '.hud-bl',
         '.stick-left',

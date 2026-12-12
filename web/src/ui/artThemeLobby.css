@@ -15,13 +15,13 @@
   gap: 0;
   overflow: hidden;
   border-radius: 11px;
-  background: linear-gradient(180deg, rgba(24, 23, 34, 0.96), rgba(13, 13, 20, 0.98));
+  background: linear-gradient(180deg, rgb(var(--rc-row-rgb) / .96), rgb(var(--rc-ink-rgb) / .98));
   transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .dive-map-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 26px rgb(var(--hud-black-rgb) / .55);
 }
 
 /* ─── Settlement banner ─── */

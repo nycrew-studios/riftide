@@ -123,8 +123,19 @@ const WIND_GLSL = /* glsl */ `
 }
 `;
 
-interface InjectOpts {
+/** Optional world-specific surface shading. The shared shader still controls sight and cutaways. */
+export interface SurfaceFinish {
   key: string;
+  floor: string;
+  solid: string;
+  glow: string;
+  light: THREE.DataTexture;
+}
+
+interface InjectOpts {
+  finish?: SurfaceFinish;
+  clock?: { value: number };
+  key: 'solid' | 'floor' | 'glow' | 'foliage';
   cutaway?: CutawayUniforms;
   /** The standing-distance field; its presence turns the flagstone pattern on. */
   floorPattern?: { stain: string; texture: THREE.Texture; field: DistanceField };
@@ -132,7 +143,7 @@ interface InjectOpts {
 }
 
 function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): void {
-  material.customProgramCacheKey = () => `riftide-hollow-${opts.key}-v1`;
+  material.customProgramCacheKey = () => `riftide-hollow-${opts.key}-${opts.finish?.key ?? "default"}-v1`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uLosTex = los.uLosTex;
     shader.uniforms.uLosBounds = los.uLosBounds;
@@ -156,6 +167,18 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
       shader.uniforms.uStandRect = { value: new THREE.Vector4(...distanceFieldRect(opts.floorPattern.field)) };
       shader.uniforms.uStandMaxDist = { value: opts.floorPattern.field.maxDist };
       fragmentPars += `\nuniform vec3 uMossColor;\nuniform sampler2D uStandTex;\nuniform vec4 uStandRect;\nuniform float uStandMaxDist;\n${NOISE_GLSL}`;
+    }
+    if (opts.finish && opts.key !== 'foliage') {
+      shader.uniforms.uSurfaceTime = opts.clock!;
+      fragmentPars += '\nuniform float uSurfaceTime;\n';
+      if (opts.key === 'floor') {
+        shader.uniforms.uLightField = { value: opts.finish.light };
+        fragmentPars += '\nuniform sampler2D uLightField;\n';
+      }
+      if (opts.key === 'solid') fragmentPars += NOISE_GLSL;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>', '#include <color_fragment>\n{\n' + opts.finish[opts.key] + '\n}\n'
+      );
     }
     if (opts.wind) {
       shader.uniforms.uHollowTime = opts.wind;
@@ -181,7 +204,7 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
         CUTAWAY_GLSL.fragmentCutaway
       );
     }
-    if (opts.floorPattern) {
+    if (opts.floorPattern && !opts.finish) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', FLOOR_PATTERN_GLSL);
     }
   };
@@ -207,7 +230,8 @@ export function createHollowMaterials(
   cutaway: CutawayUniforms,
   standing: DistanceField,
   losUniforms?: LosUniforms,
-  stain: string = HOLLOW.moss
+  stain: string = HOLLOW.moss,
+  finish?: SurfaceFinish
 ): HollowMaterials {
   const standIn = losUniforms ? null : standInLos();
   const los = losUniforms ?? standIn!.los;
@@ -215,17 +239,17 @@ export function createHollowMaterials(
 
   const floor = new THREE.MeshLambertMaterial({ vertexColors: true });
   const standingTexture = fieldTexture(standing);
-  inject(floor, los, { key: 'floor', floorPattern: { stain, texture: standingTexture, field: standing } });
+  inject(floor, los, { key: 'floor', finish, clock: time, floorPattern: { stain, texture: standingTexture, field: standing } });
 
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
-  inject(solid, los, { key: 'solid', cutaway });
+  inject(solid, los, { key: 'solid', cutaway, finish, clock: time });
 
   // Blades of grass and petals are single sheets.
   const foliage = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   inject(foliage, los, { key: 'foliage', cutaway, wind: time });
 
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-  inject(glow, los, { key: 'glow' });
+  inject(glow, los, { key: 'glow', cutaway: finish ? cutaway : undefined, finish, clock: time });
 
   return {
     floor,
@@ -240,6 +264,7 @@ export function createHollowMaterials(
       foliage.dispose();
       glow.dispose();
       standingTexture.dispose();
+      finish?.light.dispose();
       standIn?.texture.dispose();
     },
   };

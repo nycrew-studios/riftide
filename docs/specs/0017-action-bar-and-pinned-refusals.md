@@ -158,13 +158,27 @@ Sim and bridge changes:
 
 - [ ] The heavy-attack charge gauge (`RaidStatusInfo.charging`, `chargeLevel`, `chargeProgress`, today `hud.ts`'s "CHARGING HEAVY") is a combat input, not an action. Does it move into the action bar or stay a small gauge by the kit? **Haran decides.** (Note: the port plan lists `chargeProgress` as the portal charge; it is the heavy charge. The portal charge is `SeamInfo.chargeTicksLeft`.)
   - Default taken in Phase 4 (SPEC-0013 §9): the heavy charge is a small fill on the Heavy plate. It does not enter the action bar.
+  - Default taken in Phase 5 (UI): confirmed. The heavy charge stays on the Heavy plate. The action bar shows only the portal charge (`charge` card, lowest priority).
 - [ ] "Extracting · squad 3/3 in the circle" (prototype) needs a count of squadmates inside `extractRadiusM`. The client can derive it from roster positions; is that acceptable as display, or should the sim send it? **Haran decides.**
+  - Default taken: the client derives the count from roster positions against `extractRadiusM` (`squadInCircle` in `actionModel.ts`). It is display only. The sim does not send it.
 - [ ] Hold G "call for help" is specified in SPEC-0001 but not built yet; the downed bar shows the button only once it exists. **SPEC-0001 owner.**
+  - Default taken: Hold G does not exist in the code, so the UI slice builds only Hold F · Give up. The downed card gets a second button when Hold G lands.
 - [ ] `giveUpHoldTicks` is hard-coded to 90 in the bridge rather than read from `down.give_up_hold_ticks`. Fix in this spec's bridge PR or separately? **Pablo decides.** Default taken: fixed in the sim/bridge PR.
+  - Done in the sim/bridge slice. The UI reads the same tunable through the hold callback.
 - [ ] On touch (844×390) the downed + being-revived stack with its 44 px hold buttons reaches about y = 180 of 390 (prototype measurement), inside the middle 40 % × 40 % box (y 117–273). Accept it on touch, shorten the hint row there, or put the hold buttons beside the stick? **Pablo decides.**
+  - Default taken: the hint row is shortened. At 820 px height or less and on touch, the downed card puts the Give up button in the track row. The stack still reaches the centre box on touch only (bar top y = 205 of 390 at 844×390). On desktop the stack stays outside the middle 40 % × 40 % box.
 - The ping wheel still opens around the player while G is held (a momentary menu, not a progress circle). Moving it is out of scope.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the decided Riftcut design 2 and port plan phase 5. Amends SPEC-0001 §3.1 (the self-HUD bleed ring becomes the downed bar in the action bar; Hold G / Hold F unchanged).
 - 2026-12-11: sim/bridge slice. Default taken for §8 giveUpHoldTicks: fixed in this bridge change (reads `down.give_up_hold_ticks`).
+- 2026-12-11: UI slice (AC-1..4, 6..10; SPEC-0013 AC-3). Action bar, pinned refusal toasts and `COMMAND_DROPPED` presentation. Notes:
+  - Layout: a `.hud-kitwrap` wrapper centres the action bar on the kit bar, not on the kit + belt cluster.
+  - The interact prompt shows the verb only (`HOLD F · REVIVE NAME`, `[F] EXTRACT`). Seconds and digits moved into the bar, so the open-state rift countdown seconds are gone from the prompt.
+  - The client-gated "rift unlocks in N s" banner is now a toast pinned to the prompt (`ITEM_REFUSAL.EARLY` text).
+  - The downed card is compact (button in the track row) at 820 px height or less and on touch. On touch the first-raid brief hides while the downed or revived card shows.
+  - Silent event count in `tests/feel/coverage.spec.ts` is 14, not 15, because this slice also presents `SEARCH_CLOSE` (AC-6).
+  - Debug hook `window.__riftide.setDebugRaidStatus(patch|null)` is HUD-only. Gate 6 and screenshots use it.
+  - Gate 6 selectors: `#raid-actions`, `.rc-action[data-action]`, `#give-up-btn`. `#downed-panel` is removed.
+  - Open for Phase 6: the loot drawer still draws its own `.scan-progress-*` search bar (`itemSlot.spec.ts` tests it). The action bar already carries the search card.

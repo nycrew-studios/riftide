@@ -44,7 +44,7 @@
 .touch-mode .hud-act .rc-action__hint { font-size: var(--rc-fs-label); }
 
 /* ---------- Pinned refusal toast: one layer over the HUD, each toast placed above (or beside) the control it is about ---------- */
-.hud-toasts { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+.hud-toasts { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
 .hud-refusal { position: absolute; transform: translateX(-50%); pointer-events: none; }
 .hud-refusal.is-side { transform: translateY(-50%); }
 .hud-refusal .rc-toast { max-width: none; width: max-content; padding: 5px 13px 5px 15px; gap: 8px; }
@@ -54,3 +54,6 @@
 .hud-refusal.is-leaving { opacity: 0; transition: opacity 200ms ease-in; }
 .touch-mode .hud-refusal .rc-toast__title { font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .hud-refusal.is-leaving { transition: none; } }
+
+/* Touch: the first-raid brief shares the corner with the action stack. While the hero is down (Hold · Give up) or being revived, the brief hides so it never covers the button. */
+#raid-hud.touch-mode:has(.rc-action--downed, .rc-action--revive) #onboarding-strip { visibility: hidden; }

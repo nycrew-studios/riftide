@@ -31,7 +31,9 @@ async function enterParish(page: Page, url = PARISH): Promise<void> {
   // selectClass seats no bots unless told to
   await expect(page.locator('#dive-quick-btn')).toBeVisible();
   await page.click('#dive-quick-btn');
-  await page.click('#deploy-drop-btn'); // SPEC-0014: the deploy veil, as a player skips it
+  // SPEC-0014: the first raid shows the deploy veil, which a player skips; a later local raid hands over at once (no veil)
+  const drop = page.locator('#deploy-drop-btn');
+  if (await drop.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) await drop.click();
   await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
   await page.evaluate(() => {
     const api = window.__riftide!;

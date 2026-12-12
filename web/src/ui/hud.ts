@@ -50,7 +50,6 @@ export interface HudActions {
   onReturnToMenu: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
-  onToggleFog: () => void;
   onToggleControlScheme?: () => void;
   onUseConsumable?: (slotIndex: number) => void;
   onToggleCameraTuner?: () => void;
@@ -109,9 +108,7 @@ export interface HudState {
   spectating?: boolean;
   netStatus?: NetRaidStatus | null;
   onlineLobby?: OnlineLobbyState | null;
-  torchFog: boolean;
   controlScheme?: ControlScheme;
-  fogButtonLabel?: string;
   cameraTunerOpen?: boolean;
   cooldowns: { q: number; e: number; r: number; tonic: number };
   inventory: HeroInventoryInfo | null;
@@ -253,7 +250,6 @@ export class RaidHud {
     topLeft.append(this.squad.element, this.squad.netBadge, this.deploy.brief.element);
 
     this.stats = new HudStats({
-      onToggleFog: () => this.actions.onToggleFog(),
       onToggleControlScheme: () => this.actions.onToggleControlScheme?.(),
       onToggleCameraTuner: () => this.actions.onToggleCameraTuner?.(),
       onToggleBag: () => this.actions.onToggleBag(),
@@ -496,8 +492,6 @@ export class RaidHud {
       remainingSec,
       rivals: rivals.length > 0 ? { alive: rivals.filter((p) => p.alive && !p.extracted).length, total: rivals.length } : null,
       isMoba,
-      torchFog: s.torchFog,
-      fogLabel: s.fogButtonLabel ?? (s.torchFog ? 'Torch: ON' : 'Torch: OFF'),
       cameraTunerOpen: Boolean(s.cameraTunerOpen),
       mode: this.deploy.modeParts({ players, heroId, heroTeam, mapName }),
     });

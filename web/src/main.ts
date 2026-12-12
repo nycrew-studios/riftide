@@ -1033,17 +1033,6 @@ async function bootstrap(): Promise<void> {
     audio.play('ui_click', { volume: 0.65 });
   };
 
-  const toggleVisionOverlay = () => {
-    if (mapWorld.losOcclusion) {
-      const on = mapWorld.losOcclusion.toggle();
-      fog.setWallLosOcclusion(on);
-      showBanner(on ? 'FOG OF WAR · ENABLED' : 'FOG OF WAR · OPEN VISION', 1.2);
-    } else {
-      const on = fog.toggleTorchFog();
-      showBanner(on ? 'TORCH FOG · ENABLED' : 'TORCH FOG · OPEN VISION', 1.2);
-    }
-  };
-
   const setControlScheme = (scheme: ControlScheme, showToast = true) => {
     input.setControlScheme(scheme);
     if (metaBackend.getSnapshot().settings.controlScheme !== scheme) {
@@ -1083,7 +1072,6 @@ async function bootstrap(): Promise<void> {
     onInteract: handleInteract,
     onInteractRelease: handleInteractRelease,
     onSpectateCycle: cycleSpectator,
-    onToggleFog: toggleVisionOverlay,
     onUseConsumable: (slotIdx) => {
       if (phase === 'pick') {
         const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
@@ -1275,7 +1263,6 @@ async function bootstrap(): Promise<void> {
       const next = !audio.isMuted();
       audio.setMuted(next);
     },
-    onToggleFog: toggleVisionOverlay,
     onToggleControlScheme: toggleControlScheme,
     onUseConsumable: (slotIdx) => useConsumableSlot(slotIdx),
     onToggleCameraTuner: () => {
@@ -2522,13 +2509,7 @@ async function bootstrap(): Promise<void> {
       spectating: spectateActorId !== null || isLocalHeroDead(),
       netStatus: cachedNetStatus,
       onlineLobby: onlineLobbyState,
-      torchFog: activeLos ? activeLos.isEnabled() : fog.isTorchFogEnabled(),
       controlScheme: input.getControlScheme(),
-      fogButtonLabel: activeLos
-        ? activeLos.isEnabled()
-          ? 'FOW: ON'
-          : 'FOW: OFF'
-        : undefined,
       cameraTunerOpen: cameraTuner.isOpen(),
       cooldowns: cachedCooldowns,
       inventory: cachedInventory,

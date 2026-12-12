@@ -11,12 +11,10 @@ import './ui/artThemeHud.css';
 import './ui/riftcut/index.css';
 import {
   CLASS_META,
-  CMD,
   EV,
   RAID_OP,
   RAID_PLACE,
   SEAM_STATE,
-  WORN_SLOT,
   type ActorSnapshot,
   type BodyContainerInfo,
   type BotRaidConfig,
@@ -37,7 +35,7 @@ import { buildBotSpawns, parseBotConfigFromUrl } from './sim/botRoster';
 import { OnlineClient, type OnlineLobbyState } from './sim/onlineClient';
 import { ActorInterpolator } from './sim/actorInterpolator';
 import { UnifiedInput } from './sim/input';
-import { buildConsumableBelt } from './sim/consumables';
+import { resetBeltUse, useBeltSlot } from './sim/consumables';
 import type { MobaWorldContext } from './sim/mobaControls';
 import { sampleGroundHeight, type CompiledVisualManifest } from './world/mapTypes';
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
@@ -654,6 +652,7 @@ async function bootstrap(): Promise<void> {
   };
 
   const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig) => {
+    resetBeltUse();
     vfx.clear();
     actorView.clearPresentation();
     reviveRings.clear();
@@ -1052,27 +1051,12 @@ async function bootstrap(): Promise<void> {
     setControlScheme(input.getControlScheme() === 'moba' ? 'wasd' : 'moba', true);
   };
 
+  // One path for key 1-4 and a click (SPEC-0013): USE_UTILITY on worn utility_{i+1}, the sim decides what it does.
   const useConsumableSlot = (slotIndex: number): boolean => {
     if (phase !== 'playing' || heroId < 0) return false;
-    raidFeedback.noteBeltPress(slotIndex);
-    const belt = buildConsumableBelt(cachedInventory);
-    const slot = belt[slotIndex];
-    if (!slot || slot.kind === 'empty' || slot.count <= 0) {
-      audio.play('ui_click', { volume: 0.35 });
-      return false;
-    }
-    if (slot.kind === 'tonic' || slot.kind === 'consumable') {
-      input.queueCmd(CMD.TONIC);
-      return true;
-    }
+    if (useBeltSlot(slotIndex, cachedInventory, dispatchRaidAction)) return true;
+    audio.play('ui_click', { volume: 0.35 });
     return false;
-  };
-
-  /** A belt key or tap: the consumable on the belt, else the utility slot of the same number (its refusal pins above the tile). */
-  const pressBeltSlot = (slotIdx: number) => {
-    if (!useConsumableSlot(slotIdx) && phase === 'playing' && heroId >= 0 && slotIdx < 4) {
-      dispatchRaidAction(RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + slotIdx, -1, -1, 700);
-    }
   };
 
   const buildMobaContext = (hero: ActorSnapshot): MobaWorldContext => ({
@@ -1094,7 +1078,7 @@ async function bootstrap(): Promise<void> {
         if (classes[slotIdx]) startRaid(classes[slotIdx]);
         return;
       }
-      pressBeltSlot(slotIdx);
+      useConsumableSlot(slotIdx);
     },
     onToggleCameraTuner: () => {
       cameraTuner.toggleOpen();
@@ -1126,9 +1110,7 @@ async function bootstrap(): Promise<void> {
         if (classes[beltIdx]) startRaid(classes[beltIdx]);
         return;
       }
-      if (phase === 'playing' && heroId >= 0) {
-        dispatchRaidAction(RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + beltIdx, -1, -1, 700);
-      }
+      useConsumableSlot(beltIdx);
     },
     onZoomDelta: (delta) => {
       if (usesModernPolish || cameraTuner.isOpen()) {
@@ -1283,7 +1265,7 @@ async function bootstrap(): Promise<void> {
     },
     onToggleFog: toggleVisionOverlay,
     onToggleControlScheme: toggleControlScheme,
-    onUseConsumable: (slotIdx) => pressBeltSlot(slotIdx),
+    onUseConsumable: (slotIdx) => useConsumableSlot(slotIdx),
     onToggleCameraTuner: () => {
       cameraTuner.toggleOpen();
     },

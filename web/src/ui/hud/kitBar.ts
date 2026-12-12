@@ -37,6 +37,8 @@ interface Plate {
   btn: HTMLButtonElement;
   art: HTMLElement;
   sec: HTMLElement;
+  /** The conic cooldown sweep: the only element `--cd` is written on. */
+  cd: HTMLElement;
   key: HTMLElement;
   tipName: HTMLElement;
   tipMeta: HTMLElement;
@@ -106,7 +108,7 @@ export class KitBar {
 
   private buildPlate(role: KitRole): Plate {
     const cell = document.createElement('span');
-    cell.className = `hud-cell${role === 'mobility' || role === 'q' ? ' hud-cell--gap' : ''}`;
+    cell.className = `hud-cell${role === 'mobility' || role === 'q' ? ' hud-cell--gap' : ''}${role === 'r' ? ' hud-cell--ult' : ''}`;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `rc-ability is-ready${role === 'r' ? ' rc-ability--ult' : ''}`;
@@ -170,6 +172,7 @@ export class KitBar {
       btn,
       art,
       sec,
+      cd,
       key,
       tipName,
       tipMeta,
@@ -255,11 +258,12 @@ export class KitBar {
       this.renderCooldown(p, ticksByRole[role]);
       const name = s.names[role] ?? '';
       const cdTxt = cooldownText(ticksByRole[role]);
-      const label = plateLabel(role, name, p.key.textContent ?? '', cdTxt);
+      const cap = this.touch ? '' : (p.key.textContent ?? '');
+      const label = plateLabel(role, name, cap, cdTxt);
       if (p.btn.getAttribute('aria-label') !== label) p.btn.setAttribute('aria-label', label);
       const tipName = name || KIT_ROLE_LABEL[role];
       if (p.tipName.textContent !== tipName) p.tipName.textContent = tipName;
-      const meta = `${KIT_ROLE_LABEL[role]} · ${p.key.textContent ?? ''}${cdTxt ? ` · ${cdTxt} s` : ''}`;
+      const meta = `${KIT_ROLE_LABEL[role]}${cap ? ` · ${cap}` : ''}${cdTxt ? ` · ${cdTxt} s` : ''}`;
       if (p.tipMeta.textContent !== meta) p.tipMeta.textContent = meta;
     }
     this.renderCharge(s.charge);
@@ -275,7 +279,7 @@ export class KitBar {
     const step = Math.round(frac / SWEEP_STEP) * SWEEP_STEP;
     if (step !== p.lastCd) {
       p.lastCd = step;
-      p.btn.style.setProperty('--cd', step.toFixed(3));
+      p.cd.style.setProperty('--cd', step.toFixed(3)); // on the childless sweep element only
     }
     const txt = cooldownText(ticks);
     if (txt !== p.lastSec) {

@@ -63,18 +63,40 @@ export class HeroHpBar {
 
 export class DrinkSlotView {
   private flashUntilMs = 0;
+  private lastIdx = -1;
+  private lastDrink = '';
+  private lastFlash = false;
 
-  /** The drink slot's radial fill to the commit, and its amber flash when a drink is interrupted. */
+  /** The drink slot's radial fill to the commit, and its amber flash when a drink is interrupted. Writes only on a change, on the drinking cell. */
   render(buttons: readonly HTMLElement[], slotIdx: number, hero: ActorSnapshot | null): void {
     const now = performance.now();
-    for (let i = 0; i < buttons.length; i++) {
-      const btn = buttons[i];
-      const p = i === slotIdx ? drinkProgress(hero) : null;
-      btn.classList.toggle('drinking', p !== null);
-      btn.style.setProperty('--drink', p === null ? '0' : p.toFixed(3));
-      btn.classList.toggle('interrupted', i === slotIdx && now < this.flashUntilMs);
+    const p = slotIdx >= 0 && slotIdx < buttons.length ? drinkProgress(hero) : null;
+    const drink = p === null ? '' : p.toFixed(3);
+    if (this.lastIdx !== slotIdx && this.lastIdx >= 0 && this.lastIdx < buttons.length) {
+      this.clear(buttons[this.lastIdx]); // the drink moved to another cell
+      this.lastDrink = '';
+      this.lastFlash = false;
     }
-    if (feelTrace.on && now >= this.flashUntilMs) traceHud('drink_slot', null);
+    this.lastIdx = slotIdx;
+    if (slotIdx < 0 || slotIdx >= buttons.length) return;
+    const btn = buttons[slotIdx];
+    if (drink !== this.lastDrink) {
+      this.lastDrink = drink;
+      if (p === null) btn.style.removeProperty('--drink');
+      else btn.style.setProperty('--drink', drink);
+      btn.classList.toggle('drinking', p !== null);
+    }
+    const flash = now < this.flashUntilMs;
+    if (flash !== this.lastFlash) {
+      this.lastFlash = flash;
+      btn.classList.toggle('interrupted', flash);
+    }
+    if (feelTrace.on && !flash) traceHud('drink_slot', null);
+  }
+
+  private clear(btn: HTMLElement): void {
+    btn.classList.remove('drinking', 'interrupted');
+    btn.style.removeProperty('--drink');
   }
 
   /** The hero's drink ended before its commit; the potion was kept. */

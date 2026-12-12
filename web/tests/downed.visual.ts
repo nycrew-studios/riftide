@@ -82,7 +82,7 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
   const prompt = await promptEl.textContent();
   const promptVisible = await promptEl.isVisible();
   const promptBox = await promptEl.boundingBox();
-  const barBox = await page.locator('.skill-bar').boundingBox();
+  const barBox = await page.locator('.hud-kit').boundingBox();
   await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-downed-revive-1280x720.png') });
 
   expect(errors).toEqual([]);
@@ -96,7 +96,7 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
   // The HUD names the player being revived, rather than a generic "squadmate".
   expect(prompt, 'the HUD prompt shows the revive').toMatch(/^HOLD F · REVIVE P1/); // SPEC-0017: the prompt keeps the verb; the % and time are in the action bar
   expect(promptVisible, 'the HUD prompt is on screen').toBe(true);
-  // Actions sit above the skill bar (UI direction): the prompt must not overlap it.
-  expect(promptBox && barBox, 'prompt and skill bar are laid out').toBeTruthy();
-  expect(promptBox!.y + promptBox!.height, `prompt ${JSON.stringify(promptBox)} vs skill bar ${JSON.stringify(barBox)}`).toBeLessThanOrEqual(barBox!.y);
+  // Actions sit above the kit bar (UI direction): the prompt must not overlap it.
+  expect(promptBox && barBox, 'prompt and kit bar are laid out').toBeTruthy();
+  expect(promptBox!.y + promptBox!.height, `prompt ${JSON.stringify(promptBox)} vs kit bar ${JSON.stringify(barBox)}`).toBeLessThanOrEqual(barBox!.y);
 });

@@ -120,6 +120,7 @@ export class RaidFeedback {
       belt: target.belt,
       item: target.belt ? this.beltItem() : null,
       cooldownFrames: target.belt ? (this.d.utilityCooldown?.() ?? 0) : 0,
+      op: ev.value,
     });
     if (text) this.pin(target, text);
   }

@@ -304,6 +304,7 @@ export class DeployVeil {
           if (this.opts.markFirstRaid) this.opts.markFirstRaid();
           else writeFirstRaidSeen();
           this.landBrief(now);
+          if (this.downKeys.size > 0) this.noteMoveOrAttack(); // a key held through hand-over is a move: it folds the card (AC-6)
           landed = true;
           this.dropBtn.blur();
         }

@@ -19,41 +19,41 @@
 .raid-hud.is-looting.touch-mode .hud-act .rc-action__icon { width: 22px; height: 22px; }
 .raid-hud.is-looting.touch-mode .hud-act .rc-action__label { font-size: 14px; }
 .raid-hud.is-looting.touch-mode .hud-act .rc-action__what { display: none; }
-.raid-hud.is-looting.touch-mode .hud-act .rc-action__time { font-size: 15px; }
+.raid-hud.is-looting.touch-mode .hud-act .rc-action__time { font-size: 14px; }
 .raid-hud.is-looting.touch-mode .hud-act .rc-action__track { height: 8px; }
 
 /* coffer */
 .touch-mode .loot-coffer { gap: 5px; }
 .touch-mode .loot-banner { --rc-banner-h: 38px; --rc-banner-break: 24px; padding: 3px 34px 6px 20px; margin-right: 44px; }
-.touch-mode .loot-banner .rc-banner__title { font-size: 22px; }
+.touch-mode .loot-banner .rc-banner__title { font-size: 20px; }
 .touch-mode .loot-banner .rc-banner__sub { display: none; }
 .touch-mode .loot-banner .rc-banner__shards { right: -48px; transform: scale(.6); transform-origin: left center; }
 .touch-mode .loot-status { font-size: 14px; gap: 8px; margin: 0; }
 .touch-mode .loot-status__aside { font-size: 14px; }
 .touch-mode .loot-sting { padding: 4px 12px 5px 8px; gap: 6px; }
-.touch-mode .loot-sting b { font-size: 15px; }
+.touch-mode .loot-sting b { font-size: 14px; }
 .touch-mode .loot-list { padding: 2px 10px 4px 18px; gap: 5px; }
 .touch-mode .loot-list .rc-row--item, .touch-mode .loot-skel { min-height: var(--loot-row-h); padding: 3px 18px 3px 4px; gap: 8px; }
-.touch-mode .loot-list .rc-row__title { font-size: 16px; }
+.touch-mode .loot-list .rc-row__title { font-size: 14px; }
 .touch-mode .loot-list .rc-row__meta { font-size: 12px; }
-.touch-mode .loot-list .rc-row__aside .rc-num { font-size: 15px; }
+.touch-mode .loot-list .rc-row__aside .rc-num { font-size: 14px; }
 .touch-mode .loot-list .rc-row__aside .rc-num--ui { font-size: 12px; }
 .touch-mode .loot-takeall { min-height: var(--rc-hit); margin-right: 12px; }
-.touch-mode .loot-takeall .rc-btn__stack { font-size: 20px; gap: 1px; }
+.touch-mode .loot-takeall .rc-btn__stack { font-size: 18px; gap: 1px; }
 .touch-mode .loot-takeall__key { display: none; }
 .touch-mode .loot-guard { --rc-pad: 8px 10px; gap: 4px; margin-right: 12px; }
-.touch-mode .loot-guard__t { font-size: 15px; }
+.touch-mode .loot-guard__t { font-size: 14px; }
 .touch-mode .loot-guard__d { font-size: 12px; }
 
 /* satchel */
 .touch-mode .loot-satchel { --rc-pad: 8px 10px; gap: 6px; }
 .touch-mode .loot-sat__head .rc-medallion { --rc-size: 34px; }
-.touch-mode .loot-sat__title { font-size: 18px; }
+.touch-mode .loot-sat__title { font-size: 16px; }
 .touch-mode .loot-sat__who .rc-label { display: none; }
 .touch-mode .loot-close .rc-key { display: none; }
 .touch-mode .loot-carry { gap: 2px; }
 .touch-mode .loot-carry .rc-bar { --rc-bar-h: 12px; }
-.touch-mode .loot-carry__num .rc-num { font-size: 17px; }
+.touch-mode .loot-carry__num .rc-num { font-size: 15px; }
 .touch-mode .loot-carry__band { font-size: 12px; }
 .touch-mode .loot-tabs .rc-tab { font-size: 14px; padding: 2px 6px 4px; min-width: 0; }
 .touch-mode .loot-sat__body { gap: 6px; padding-top: 8px; margin-top: -6px; }

@@ -1,0 +1,18 @@
+/* The pause menu (Esc in a raid), on the Riftcut kit: a flat scrim, one solid panel, kit buttons and keycaps. No blur. */
+#pause-screen { background: var(--rc-scrim-settle); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#pause-screen .pause-card { width: min(520px, 92vw); max-height: 92vh; overflow: auto; box-sizing: border-box; display: grid; gap: var(--rc-space-4); --rc-pad: 20px 24px 18px; }
+.pause-head { display: flex; align-items: center; gap: var(--rc-space-3); }
+#pause-screen .pause-emblem { width: 52px; height: 52px; margin: 0; flex: none; }
+.pause-head__text { display: grid; gap: 4px; min-width: 0; }
+.pause-actions { display: grid; gap: var(--rc-space-2); }
+.pause-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--rc-space-2); }
+.pause-resume .rc-key { margin-right: 2px; }
+.pause-keys { list-style: none; margin: 0; padding: var(--rc-space-3) 0 0; border-top: 1px solid var(--rc-slate); display: grid; grid-template-columns: 1fr 1fr; gap: 6px var(--rc-space-4); }
+.pause-keys__row { display: flex; align-items: center; gap: var(--rc-space-2); min-width: 0; }
+.pause-keys__desc { font: 600 var(--rc-fs-s)/1.25 var(--rc-font-cond); color: var(--rc-text-dim); }
+.pause-foot { display: flex; justify-content: flex-end; }
+@media (max-height: 460px) {
+  #pause-screen .pause-card { --rc-pad: 12px 16px; gap: var(--rc-space-2); width: min(760px, 94vw); grid-template-columns: 1fr 1fr; align-items: start; }
+  .pause-head, .pause-foot { grid-column: 1 / -1; }
+  .pause-keys { border-top: 0; padding-top: 0; }
+}

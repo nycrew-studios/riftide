@@ -4,7 +4,7 @@
 .loot-satchel { --rc-pad: 16px 18px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: 100%; box-sizing: border-box; }
 .loot-sat__head { display: flex; align-items: center; gap: 12px; flex: none; }
 .loot-sat__who { display: grid; gap: 2px; min-width: 0; flex: 1; }
-.loot-sat__title { margin: 0; font: 900 24px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-paper-hi); text-shadow: 0 2px 0 var(--rc-ink); }
+.loot-sat__title { margin: 0; font: 900 22px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-paper-hi); text-shadow: 0 2px 0 var(--rc-ink); }
 .loot-sat__who .rc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .loot-close { gap: 8px; flex: none; min-height: var(--rc-hit); }
 
@@ -17,7 +17,7 @@
 .loot-carry[data-band="heavy"] .loot-carry__band { color: var(--rc-amber); }
 .loot-carry[data-band="overweight"] .loot-carry__band { color: var(--rc-coral); }
 .loot-carry__num { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; }
-.loot-carry__num .rc-num { font-size: 22px; color: var(--rc-text); }
+.loot-carry__num .rc-num { font-size: 20px; color: var(--rc-text); }
 .loot-overzone {
   position: absolute; top: 3px; bottom: 3px; right: 4px; left: calc(4px + (100% - 8px) * var(--at)); pointer-events: none;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rc-coral) 42%, transparent) 0 3px, transparent 3px 7px);
@@ -26,7 +26,7 @@
 
 /* ---------- Tabs: only where one screen cannot hold the gear and the pack (1280x720, touch) ---------- */
 .loot-tabs { display: none; flex: none; }
-.loot-tabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 15px; min-height: var(--rc-hit); }
+.loot-tabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 14px; min-height: var(--rc-hit); }
 .loot-sat__body { display: grid; gap: 14px; min-height: 0; overflow: auto; padding: 10px 6px 6px 2px; margin: -10px -6px 0 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; align-content: start; }
 .loot-pane { display: grid; gap: 14px; min-width: 0; align-content: start; }
 
@@ -57,7 +57,7 @@
 /* ---------- Where the screen is short: 1280x720 (max-height 820) and touch share the tabs ---------- */
 @media (max-height: 820px) {
   .loot-satchel { --rc-pad: 14px 16px; gap: 9px; }
-  .loot-sat__title { font-size: 21px; }
+  .loot-sat__title { font-size: 19px; }
   .loot-tabs { display: flex; }
   .loot-satchel[data-tab="gear"] .loot-pane--pack, .loot-satchel[data-tab="pack"] .loot-pane--gear { display: none; }
   .loot-worn { gap: 8px 10px; }

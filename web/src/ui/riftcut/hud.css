@@ -101,9 +101,9 @@
 }
 .rc-action__icon { grid-area: icon; display: grid; place-items: center; width: 36px; height: 36px; color: var(--rc-act); }
 .rc-action__icon img, .rc-action__icon svg { width: 100%; height: 100%; object-fit: contain; }
-.rc-action__label { grid-area: label; min-width: 0; font: 800 20px/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-act); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-action__label { grid-area: label; min-width: 0; font: 800 18px/1 var(--rc-font-display); text-transform: uppercase; letter-spacing: var(--rc-track); color: var(--rc-act); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-action__what { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); text-transform: none; letter-spacing: 0; color: var(--rc-text-dim); margin-left: 6px; }
-.rc-action__time { grid-area: time; font: 900 22px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-paper-hi); }
+.rc-action__time { grid-area: time; font: 900 20px/1 var(--rc-font-display); font-variant-numeric: tabular-nums; color: var(--rc-paper-hi); }
 .rc-action__track { grid-area: track; position: relative; height: 12px; background: var(--rc-ink); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 .rc-action__fill { position: absolute; top: 3px; bottom: 3px; left: 4px; width: calc((100% - 8px) * var(--p)); background: linear-gradient(180deg, var(--rc-white-a4) 0 2px, var(--rc-act) 2px 60%, var(--rc-act-deep)); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); transition: width 120ms linear; }
 .rc-action__hint { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; justify-content: flex-end; font: 600 var(--rc-fs-label)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); }
@@ -119,8 +119,8 @@
 @keyframes rc-action-in { from { transform: translateY(12px); opacity: 0; } }
 .rc-action--sm { width: min(340px, 100%); padding: 5px 12px 7px 16px; gap: 3px 8px; }
 .rc-action--sm .rc-action__icon { width: 26px; height: 26px; }
-.rc-action--sm .rc-action__label { font-size: 16px; }
-.rc-action--sm .rc-action__time { font-size: 17px; }
+.rc-action--sm .rc-action__label { font-size: 14px; }
+.rc-action--sm .rc-action__time { font-size: 15px; }
 .rc-action--sm .rc-action__track { height: 10px; }
 .rc-actions { display: grid; gap: 6px; justify-items: center; }   /* stack when two run at once (e.g. downed + being revived) */
 

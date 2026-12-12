@@ -6,9 +6,9 @@
 .hud-actions { gap: 6px; }
 .hud-act { width: 100%; padding: 6px 13px 8px 16px; gap: 3px 10px; filter: none; }
 .hud-act .rc-action__icon { width: 29px; height: 29px; }
-.hud-act .rc-action__label { font-size: 17px; }
+.hud-act .rc-action__label { font-size: 15px; }
 .hud-act .rc-action__what { margin-left: 0; }
-.hud-act .rc-action__time { font-size: 18px; }
+.hud-act .rc-action__time { font-size: 16px; }
 .hud-act .rc-action__track { height: 10px; }
 .hud-act .rc-action__fill { width: calc(100% - 8px); transform-origin: left center; transform: scaleX(0); transition: none; }
 .hud-act .rc-action__hint { gap: 6px; margin-top: 3px; }
@@ -28,8 +28,8 @@
   .hud-act.rc-action--downed .rc-action__hint { grid-area: hint; grid-column: auto; margin-top: 0; }
   .hud-act.rc-action--downed .rc-action__track { min-width: 96px; }
   .hud-act { padding: 5px 11px 6px 14px; }
-  .hud-act .rc-action__label { font-size: 15px; }
-  .hud-act .rc-action__time { font-size: 16px; }
+  .hud-act .rc-action__label { font-size: 14px; }
+  .hud-act .rc-action__time { font-size: 14px; }
   .hud-act .rc-action__icon { width: 25px; height: 25px; }
 }
 .touch-mode .hud-kitwrap { position: static; } /* the thumb arc is positioned against `.hud-bc`, as before the wrapper */
@@ -39,7 +39,7 @@
 .touch-mode .hud-act .rc-btn { min-height: var(--rc-hit); font-size: 13px; padding: 2px 9px; }
 .touch-mode .hud-act { padding: 4px 10px 6px 13px; }
 .touch-mode .hud-act .rc-action__label { font-size: 14px; }
-.touch-mode .hud-act .rc-action__time { font-size: 15px; }
+.touch-mode .hud-act .rc-action__time { font-size: 14px; }
 .touch-mode .hud-act .rc-action__icon { width: 22px; height: 22px; }
 .touch-mode .hud-act .rc-action__hint { font-size: var(--rc-fs-label); }
 
@@ -50,7 +50,7 @@
 .hud-refusal .rc-toast { max-width: none; width: max-content; padding: 5px 13px 5px 15px; gap: 8px; }
 .hud-refusal .rc-toast__icon { grid-row: auto; width: 17px; height: 17px; }
 .hud-refusal .rc-toast__icon svg { width: 100%; height: 100%; }
-.hud-refusal .rc-toast__title { font-size: 15px; white-space: nowrap; }
+.hud-refusal .rc-toast__title { font-size: 14px; white-space: nowrap; }
 .hud-refusal.is-leaving { opacity: 0; transition: opacity 200ms ease-in; }
-.touch-mode .hud-refusal .rc-toast__title { font-size: 15px; }
+.touch-mode .hud-refusal .rc-toast__title { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .hud-refusal.is-leaving { transition: none; } }

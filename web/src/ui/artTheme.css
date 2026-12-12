@@ -105,7 +105,7 @@
 }
 
 .class-picker-card .brand-title {
-  font-size: 44px;
+  font-size: 40px;
   margin: 0 0 2px;
   text-shadow: 0 0 34px rgb(var(--rc-brass-rgb) / .45), 0 2px 0 rgb(var(--hud-black-rgb) / .9);
 }
@@ -202,7 +202,7 @@
 }
 
 .class-card .class-name {
-  font-size: 25px !important;
+  font-size: 22px !important;
   margin: 6px 0 1px;
   text-shadow: 0 2px 12px rgb(var(--hud-black-rgb) / .9);
 }
@@ -254,7 +254,7 @@
   }
 
   .class-picker-card .brand-title {
-    font-size: 34px;
+    font-size: 31px;
   }
 
   .class-picker-card .subtitle {
@@ -284,7 +284,7 @@
   }
 
   .class-picker-card .brand-title {
-    font-size: 22px;
+    font-size: 20px;
     margin: 0;
   }
 
@@ -307,7 +307,7 @@
   }
 
   .class-card .class-name {
-    font-size: 17px !important;
+    font-size: 15px !important;
   }
 
   .class-card-body {

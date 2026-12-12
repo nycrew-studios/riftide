@@ -34,7 +34,7 @@
 .hud-tip { --rc-c1: 0px; --rc-c2: 10px; --rc-c3: 0px; --rc-c4: 0px; --rc-lw: 2px; --rc-fill: linear-gradient(180deg, var(--rc-paper-hi), var(--rc-paper)); --rc-facet-hi: var(--rc-white-a4);
   position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; padding: 6px 14px; white-space: nowrap; color: var(--rc-on-paper);
   filter: drop-shadow(var(--rc-drop-s)); opacity: 0; pointer-events: none; transition: opacity var(--rc-dur-fast) var(--rc-ease-out); z-index: 6; }
-.hud-tip__name { font: 800 17px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
+.hud-tip__name { font: 800 15px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
 .hud-tip__meta { font: 600 13px/1.2 var(--rc-font-cond); color: var(--rc-on-paper-dim); }
 @media (hover: hover) { .hud-cell:hover .hud-tip { opacity: 1; } }
 .hud-cell:focus-within .hud-tip { opacity: 1; }
@@ -77,7 +77,7 @@
 .touch-arc .hud-cell:nth-child(4) { --ax: -102.5px; --ay: -102.5px; }
 .touch-arc .hud-cell:nth-child(5) { --ax: -55.5px; --ay: -134px; }
 .touch-arc .hud-cell:nth-child(6) { --ax: 0px; --ay: -145px; }
-.touch-arc .rc-ability .rc-ability__sec { font-size: 18px; }
+.touch-arc .rc-ability .rc-ability__sec { font-size: 16px; }
 .touch-arc .rc-ability.pressed { transform: scale(.94); }
 .stick-right .stick-knob { position: absolute; z-index: 4; left: 50%; top: 50%; margin: -15px 0 0 -15px; width: 30px; height: 30px; background: transparent; border: 2px solid var(--rc-brass-hi); box-shadow: 0 0 0 1px var(--rc-ink); border-radius: 50%; pointer-events: none; transition: transform 160ms var(--rc-ease-out); }
 .stick-right.is-drag .stick-knob, .stick-left.is-drag .stick-knob { transition: none; }

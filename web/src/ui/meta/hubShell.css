@@ -26,7 +26,7 @@
 .hub-nav .rc-tag { cursor: pointer; border: 0; }
 .hub-gold { display: flex; align-items: center; gap: 8px; padding: 4px 14px; }
 .hub-gold .rc-coin { width: 22px; height: 22px; }
-.hub-gold .rc-num { font-size: 21px; color: var(--rc-brass); }
+.hub-gold .rc-num { font-size: 19px; color: var(--rc-brass); }
 .hub-friends { gap: 6px; white-space: nowrap; color: var(--rc-text); }
 .hub-friends svg { width: 18px; height: 18px; }
 .hub-friends.is-attention { color: var(--rc-amber); }
@@ -34,22 +34,22 @@
 /* Brand and end group take their natural width; the tabs take the rest and centre in it, so nothing overlaps (SPEC-0015 §3.1). */
 .hub-nav:not(.rc-topnav--compact) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
 .hub-nav:not(.rc-topnav--compact) .rc-topnav__tabs { justify-content: center; gap: 4px; }
-.hub-nav:not(.rc-topnav--compact) .rc-tab--nav { flex: none; padding: 4px 12px 8px; font-size: 17px; gap: 7px; }
+.hub-nav:not(.rc-topnav--compact) .rc-tab--nav { flex: none; padding: 4px 12px 8px; font-size: 15px; gap: 7px; }
 .hub-nav:not(.rc-topnav--compact) .rc-topnav__end { gap: 6px; }
 .hub-nav:not(.rc-topnav--compact) .hub-gold { padding: 3px 11px; }
 .hub-nav:not(.rc-topnav--compact) .hub-friends { padding: 4px 10px; }
 /* Below 1760 px the bar tightens (smaller tab padding, brand, gold, Friends) so all eight tabs keep full labels. */
 @media (max-width: 1760px) {
   .hub-nav:not(.rc-topnav--compact) { gap: 8px; }
-  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav { padding: 4px 6px 8px; font-size: 15px; gap: 4px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav { padding: 4px 6px 8px; font-size: 14px; gap: 4px; }
   .hub-nav:not(.rc-topnav--compact) .rc-topnav__tabs { gap: 2px; }
   .hub-nav:not(.rc-topnav--compact) .rc-tab--nav .rc-tab__icon { width: 16px; height: 16px; }
-  .hub-nav:not(.rc-topnav--compact) .rc-topnav__name { font-size: 18px; }
+  .hub-nav:not(.rc-topnav--compact) .rc-topnav__name { font-size: 16px; }
   .hub-nav:not(.rc-topnav--compact) .rc-topnav__brand { gap: 7px; }
   .hub-nav:not(.rc-topnav--compact) .rc-topnav__brand img { width: 28px; height: 28px; }
   .hub-nav:not(.rc-topnav--compact) .rc-topnav__end { gap: 5px; }
   .hub-nav:not(.rc-topnav--compact) .hub-gold { padding: 3px 6px; gap: 6px; }
-  .hub-nav:not(.rc-topnav--compact) .hub-gold .rc-num { font-size: 18px; }
+  .hub-nav:not(.rc-topnav--compact) .hub-gold .rc-num { font-size: 16px; }
   .hub-nav:not(.rc-topnav--compact) .hub-gold .rc-coin { width: 18px; height: 18px; }
   .hub-nav:not(.rc-topnav--compact) .hub-friends, .hub-nav:not(.rc-topnav--compact) .hub-debug { padding: 4px 6px; font-size: 14px; }
 }
@@ -74,7 +74,7 @@
 .hub-nav.rc-topnav--compact .hub-friends { min-width: var(--rc-hit); min-height: var(--rc-hit); padding: 0 8px; font-size: 14px; }
 .hub-nav.rc-topnav--compact .hub-friends__label { display: none; }
 .hub-nav.rc-topnav--compact .hub-gold { padding: 4px 8px; gap: 5px; }
-.hub-nav.rc-topnav--compact .hub-gold .rc-num { font-size: 16px; }
+.hub-nav.rc-topnav--compact .hub-gold .rc-num { font-size: 14px; }
 
 /* ---------- Frame: head · list | ledger · aux | ledger · prompts ---------- */
 .hub-frame {
@@ -102,7 +102,7 @@
 /* ---------- List rows and ledger text on paper ---------- */
 .hub-rowtile { --rc-size: 62px; }
 .hub-portrait .rc-tile__art { width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; clip-path: var(--rc-poly-in); }
-.hub-rows .rc-row__aside .rc-num { font-size: 20px; }
+.hub-rows .rc-row__aside .rc-num { font-size: 18px; }
 .hub-rows .rc-row__aside .rc-label { font-size: 13px; }
 .rc-ledger .rc-label, .rc-ledger .rc-tilecell__cap { color: var(--rc-on-paper-dim); }
 .rc-ledger .rc-num { color: var(--rc-on-paper); }
@@ -118,7 +118,7 @@
 .hub-ready { display: grid; gap: 2px; }
 .hub-paperstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--rc-paper-ink-a22); }
 .hub-paperstats span { display: grid; gap: 2px; font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .1em; text-transform: uppercase; color: var(--rc-on-paper-dim); }
-.hub-paperstats b { font-size: 24px; letter-spacing: .02em; color: var(--rc-on-paper); }
+.hub-paperstats b { font-size: 22px; letter-spacing: .02em; color: var(--rc-on-paper); }
 
 /* ---------- 1280×720: shorter screens tighten every row ---------- */
 @media (max-height: 820px) {
@@ -126,18 +126,18 @@
   .hub-nav .rc-tab--nav { min-height: 44px; }
   .hub-frame { grid-template-columns: minmax(0, min(46vw, 600px)) minmax(0, 1fr); gap: 10px 28px; padding: 14px 24px 8px; }
   .hub-head .rc-banner { --rc-banner-h: 54px; padding-top: 6px; padding-bottom: 10px; }
-  .hub-head .rc-banner__title { font-size: 30px; }
+  .hub-head .rc-banner__title { font-size: 27px; }
   .hub-head { gap: 6px; }
   .hub-rowtile { --rc-size: 52px; }
   .rc-row { min-height: 60px; gap: 12px; }
   .rc-list { gap: 6px; }
-  .rc-row__title { font-size: 19px; }
-  .hub-rows .rc-row__aside .rc-num { font-size: 17px; }
+  .rc-row__title { font-size: 17px; }
+  .hub-rows .rc-row__aside .rc-num { font-size: 15px; }
   .hub-side .rc-ledger { --rc-pad: 14px 18px; }
   .hub-side .rc-ledger__stamp { width: 46px; height: 52px; }
-  .hub-side .rc-ledger__title { font-size: 23px; }
-  .hub-side .rc-ledger__body, .hub-side .rc-ledger__flavour { font-size: 15px; line-height: 1.4; }
-  .hub-prompts .rc-prompt { font-size: 19px; min-height: 36px; }
+  .hub-side .rc-ledger__title { font-size: 21px; }
+  .hub-side .rc-ledger__body, .hub-side .rc-ledger__flavour { font-size: 14px; line-height: 1.4; }
+  .hub-prompts .rc-prompt { font-size: 17px; min-height: 36px; }
   .hub-prompts .rc-prompts__group { gap: 4px 20px; }
 }
 
@@ -150,32 +150,32 @@
   }
   .hub-head { flex-wrap: nowrap; gap: 10px; }
   .hub-head .rc-banner { --rc-banner-h: 40px; --rc-banner-break: 24px; padding: 4px 34px 7px 22px; margin-right: 40px; }
-  .hub-head .rc-banner__title { font-size: 23px; }
+  .hub-head .rc-banner__title { font-size: 21px; }
   .hub-head .rc-banner__sub { display: none; }
   .hub-head .rc-banner__shards { right: -44px; transform: scale(.6); transform-origin: left center; }
   .hub-list { padding: 4px 10px 4px 0; }
   .rc-list--rail { padding-left: 18px; }
   .rc-row { min-height: 52px; padding: 4px 18px 4px 4px; gap: 10px; }
   .hub-rowtile { --rc-size: 44px; }
-  .rc-row__title { font-size: 16px; }
+  .rc-row__title { font-size: 14px; }
   .rc-row__meta { display: none; }
-  .hub-rows .rc-row__aside .rc-num { font-size: 15px; }
+  .hub-rows .rc-row__aside .rc-num { font-size: 14px; }
   .hub-rows .rc-row__aside .rc-label { display: none; }
   .hub-side { width: 100%; align-self: stretch; gap: 6px; }
   .hub-side > .online-panel { max-height: 44px; min-height: var(--rc-hit); padding: 0 8px; }
   .hub-side .rc-ledger { --rc-pad: 10px 14px; --rc-c2: 22px; }
   .hub-side .rc-ledger__stamp { width: 36px; height: 42px; }
   .hub-side .rc-ledger__head { gap: 10px; margin-bottom: 6px; }
-  .hub-side .rc-ledger__title { font-size: 20px; }
+  .hub-side .rc-ledger__title { font-size: 18px; }
   .hub-side .rc-ledger__body { font-size: 14px; line-height: 1.38; }
   .hub-side .rc-ledger__flavour { display: none; }
   .hub-side .rc-ledger__facts { font-size: 13px; }
   .hub-side .rc-ledger__rule { margin: 8px 0; }
   /* Touch ledger keeps the head and the blurb; facts, XP and the online summary live a tap away. */
   .hub-ledger__in > .hub-xp, .hub-ledger__in > .rc-bar, .hub-ledger__in > .rc-ledger__rule, .hub-ledger__in > .rc-ledger__facts { display: none; }
-  .hub-paperstats b { font-size: 18px; }
+  .hub-paperstats b { font-size: 16px; }
   .hub-prompts { gap: 4px 12px; flex-wrap: nowrap; }
   .hub-prompts .rc-prompts__group { gap: 2px 10px; flex-wrap: nowrap; }
-  .hub-prompts .rc-prompt { font-size: 16px; min-height: var(--rc-hit); }
+  .hub-prompts .rc-prompt { font-size: 14px; min-height: var(--rc-hit); }
   .hub-prompts .rc-key { min-width: 26px; height: 26px; font-size: 12px; }
 }

@@ -110,11 +110,11 @@
   --rt-fs-display: clamp(24px, calc(24px + (100vw - 844px) * .01115), 36px);
   --rc-fs-label: 12px;
   --rc-fs-s: 14px;
-  --rc-fs-m: 16px;
-  --rc-fs-l: 20px;
-  --rc-fs-xl: 26px;
-  --rc-fs-title: clamp(26px, 2.2vw + 8px, 40px);
-  --rc-fs-hero: clamp(40px, 4vw + 10px, 76px);
+  --rc-fs-m: 15px;
+  --rc-fs-l: 18px;
+  --rc-fs-xl: 23px;
+  --rc-fs-title: clamp(24px, 1.9vw + 8px, 34px);
+  --rc-fs-hero: clamp(36px, 3.4vw + 8px, 64px);
   --rc-track: 0.04em;
 
   /* geometry */

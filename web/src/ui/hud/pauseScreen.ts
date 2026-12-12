@@ -1,9 +1,11 @@
 // The pause menu (Esc or the HUD Menu button): resume, restart, return to the Sanctuary, control scheme, audio, feedback, and
-// the key list for the active scheme. Moved out of `hud.ts`; the markup and ids are unchanged.
+// the key list for the active scheme. Riftcut kit markup; the button ids are unchanged (the gates use them).
 import { UI_ART } from '../art';
 import { mountFeedbackModal, type FeedbackModalController, type FeedbackModalOptions } from '../feedbackModal';
 import type { HudActions } from '../hud';
 import { el, setText } from './dom';
+import { getMapTitle, type MapId } from '../../world/mapSwitcher';
+import './pause.css';
 
 type FeedbackContext = NonNullable<FeedbackModalOptions['getContext']>;
 
@@ -40,63 +42,61 @@ export class PauseScreen {
   private readonly ctrlBtn: HTMLButtonElement;
   private readonly keyGrid: HTMLElement;
   private lastScheme = '';
+  private readonly whereEl: HTMLElement;
+  private readonly getContext: FeedbackContext;
+  private shown = false;
   private muteKeyLabel = 'N';
 
   constructor(root: HTMLElement, actions: HudActions, getContext: FeedbackContext) {
-    // 2. Pause / Reset Menu Screen (Esc or Menu button)
+    // The pause menu (Esc or the HUD Menu button), drawn with the Riftcut kit: one solid panel, kit buttons and keycaps.
     this.element = el('div', 'screen');
     this.element.id = 'pause-screen';
-    const pauseCard = el('div', 'modal-card pause-card');
-    const pauseEmblem = el('img', 'pause-emblem');
-    pauseEmblem.src = UI_ART.emblem;
-    pauseEmblem.alt = '';
-    pauseEmblem.draggable = false;
-    pauseCard.append(
-      pauseEmblem,
-      el('div', 'eyebrow', 'THE SUNKEN VAULT · PAUSED'),
-      el('h1', 'brand-title', 'MENU'),
-      el('p', 'subtitle', 'Resume your delve, restart fresh with the same class, or return to the main menu to switch classes.'),
+    const card = el('section', 'rc-panel rc-panel--solid pause-card');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'pause-title');
+    const emblem = el('img', 'pause-emblem');
+    emblem.src = UI_ART.emblem;
+    emblem.alt = '';
+    emblem.draggable = false;
+    this.whereEl = el('div', 'rc-eyebrow pause-where', 'Raid paused');
+    const title = el('h1', 'rc-title pause-title', 'Menu');
+    title.id = 'pause-title';
+    const head = el('header', 'pause-head');
+    head.append(emblem, el('div', 'pause-head__text'));
+    (head.lastElementChild as HTMLElement).append(this.whereEl, title);
+    this.getContext = getContext;
+
+    const button = (cls: string, id: string | null, text: string, onClick: () => void): HTMLButtonElement => {
+      const b = el('button', `rc-btn ${cls}`, text);
+      b.type = 'button';
+      if (id) b.id = id;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const resumeBtn = button('rc-btn--primary rc-btn--lg rc-btn--block pause-resume', 'pause-resume-btn', '', () => actions.onTogglePause());
+    resumeBtn.append(el('span', 'rc-key', 'Esc'), document.createTextNode('Resume raid'));
+    const row = el('div', 'pause-row');
+    row.append(
+      button('rc-btn--block', 'pause-restart-btn', 'Restart raid', () => actions.onRestartRaid()),
+      button('rc-btn--block', 'pause-mainmenu-btn', 'Return to Sanctuary', () => actions.onReturnToMenu()),
     );
-    const pauseBtns = el('div', 'pause-actions');
-    const resumeBtn = el('button', 'action-btn', 'Resume Raid (Esc)');
-    resumeBtn.type = 'button';
-    resumeBtn.id = 'pause-resume-btn';
-    resumeBtn.addEventListener('click', () => actions.onTogglePause());
-
-    const secondaryRow = el('div', 'pause-secondary-row');
-    const restartBtn = el('button', 'action-btn secondary', 'Restart Raid');
-    restartBtn.type = 'button';
-    restartBtn.id = 'pause-restart-btn';
-    restartBtn.addEventListener('click', () => actions.onRestartRaid());
-
-    const menuBtn = el('button', 'action-btn secondary', 'Return to Sanctuary');
-    menuBtn.type = 'button';
-    menuBtn.id = 'pause-mainmenu-btn';
-    menuBtn.addEventListener('click', () => actions.onReturnToMenu());
-    secondaryRow.append(restartBtn, menuBtn);
-
-    const togglesRow = el('div', 'pause-toggles-row');
-    this.ctrlBtn = el('button', 'pill-btn pause-mute-btn active', 'Controls: MOBA');
-    this.ctrlBtn.type = 'button';
-    this.ctrlBtn.id = 'pause-ctrl-btn';
-    this.ctrlBtn.addEventListener('click', () => actions.onToggleControlScheme?.());
-
-    this.muteBtn = el('button', 'pill-btn pause-mute-btn', 'Audio: ON (N)');
-    this.muteBtn.type = 'button';
-    this.muteBtn.addEventListener('click', () => actions.onToggleMute());
-    togglesRow.append(this.ctrlBtn, this.muteBtn);
+    const toggles = el('div', 'pause-row');
+    this.ctrlBtn = button('rc-btn--sm rc-btn--block pause-toggle', 'pause-ctrl-btn', 'Controls: MOBA', () => actions.onToggleControlScheme?.());
+    this.muteBtn = button('rc-btn--sm rc-btn--block pause-toggle', null, 'Audio: on', () => actions.onToggleMute());
+    toggles.append(this.ctrlBtn, this.muteBtn);
 
     this.feedbackModal = mountFeedbackModal(root, { getContext });
-    const feedbackBtn = el('button', 'pill-btn pause-feedback-btn', 'Report Bug / Feedback');
-    feedbackBtn.type = 'button';
-    feedbackBtn.id = 'pause-feedback-btn';
-    feedbackBtn.addEventListener('click', () => this.feedbackModal.open());
+    const feedbackBtn = button('rc-btn--sm rc-btn--paper pause-feedback', 'pause-feedback-btn', 'Report a bug / feedback', () => this.feedbackModal.open());
 
-    this.keyGrid = el('div', 'pause-key-grid');
-
-    pauseBtns.append(resumeBtn, secondaryRow, togglesRow, feedbackBtn);
-    pauseCard.append(pauseBtns, this.keyGrid);
-    this.element.append(pauseCard);
+    const actionsEl = el('div', 'pause-actions');
+    actionsEl.append(resumeBtn, row, toggles);
+    this.keyGrid = el('ul', 'pause-keys');
+    this.keyGrid.setAttribute('aria-label', 'Controls');
+    const foot = el('div', 'pause-foot');
+    foot.append(feedbackBtn);
+    card.append(head, actionsEl, this.keyGrid, foot);
+    this.element.append(card);
   }
 
   /** The pause menu's mute label follows the player's bind. */
@@ -106,15 +106,24 @@ export class PauseScreen {
 
   render(show: boolean, muted: boolean, isMoba: boolean): void {
     this.element.classList.toggle('show', show);
-    setText(this.muteBtn, muted ? `Audio: MUTED (${this.muteKeyLabel})` : `Audio: ON (${this.muteKeyLabel})`);
+    if (show && !this.shown) {
+      const mapId = this.getContext().mapId;
+      setText(this.whereEl, mapId ? `Raid paused · ${getMapTitle(mapId as MapId)}` : 'Raid paused');
+    }
+    this.shown = show;
+    setText(this.muteBtn, muted ? `Audio: muted (${this.muteKeyLabel})` : `Audio: on (${this.muteKeyLabel})`);
     this.muteBtn.classList.toggle('active', !muted);
     setText(this.ctrlBtn, isMoba ? 'Controls: MOBA' : 'Controls: WASD');
     this.ctrlBtn.classList.toggle('active', isMoba);
     const scheme = isMoba ? 'moba' : 'wasd';
     if (this.lastScheme === scheme) return;
     this.lastScheme = scheme;
-    this.keyGrid.innerHTML = pauseKeyRows(isMoba)
-      .map(([k, desc]) => `<div class="pause-key-item"><span class="pause-kbd">${k}</span><span>${desc}</span></div>`)
-      .join('');
+    this.keyGrid.replaceChildren(
+      ...pauseKeyRows(isMoba).map(([k, desc]) => {
+        const li = el('li', 'pause-keys__row');
+        li.append(el('span', 'rc-key rc-key--sm', k), el('span', 'pause-keys__desc', desc));
+        return li;
+      }),
+    );
   }
 }

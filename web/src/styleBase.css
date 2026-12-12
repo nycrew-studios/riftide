@@ -147,7 +147,7 @@ canvas {
 
 .brand-title {
   margin: 4px 0 8px;
-  font-size: 38px;
+  font-size: 34px;
   letter-spacing: 0.16em;
   color: var(--fg);
 }
@@ -204,7 +204,7 @@ canvas {
 }
 
 .class-name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--cls-color, var(--fg));
   margin-bottom: 3px;
@@ -263,7 +263,7 @@ canvas {
 }
 
 .outcome-stats strong {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--gold);
 }
 
@@ -319,23 +319,6 @@ canvas {
 .action-btn.secondary:hover {
   border-color: var(--gold);
   background: rgb(var(--hud-gilt-rgb) / .2);
-}
-
-.pause-card {
-  width: min(480px, 92vw);
-}
-
-.pause-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 14px auto 16px;
-  max-width: 320px;
-}
-
-.pause-mute-btn {
-  padding: 8px 12px;
-  font-size: 12px;
 }
 
 /* Interactive Camera Tuner Panel */
@@ -429,7 +412,7 @@ canvas {
     padding: 12px 16px;
   }
   .brand-title {
-    font-size: 24px;
+    font-size: 22px;
     margin: 2px 0 4px;
   }
   .subtitle {

@@ -4,79 +4,6 @@
  * class picker, Sanctuary nav + Dive lobby, inventory / loot grids, Settings tab.
  * ============================================================================= */
 
-/* ─── AAA PAUSE COMMAND OVERLAY ─── */
-#pause-screen {
-  background: rgb(var(--hud-void-rgb) / .68);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.pause-card {
-  width: min(500px, 92vw);
-  padding: 26px 28px 22px;
-  border-radius: 15px !important;
-}
-
-.pause-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  margin-top: 14px;
-}
-
-.pause-secondary-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
-}
-
-.pause-secondary-row .action-btn {
-  white-space: nowrap;
-  font-size: 12px;
-  padding: 10px 10px;
-}
-
-.pause-toggles-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
-  margin-top: 4px;
-}
-
-.pause-key-grid {
-  margin-top: 14px;
-  padding: 11px 13px;
-  border-radius: 10px;
-  background: rgb(var(--hud-void-rgb) / .72);
-  border: 1px solid rgb(var(--hud-white-rgb) / .08);
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 7px 14px;
-  text-align: left;
-  font-size: 12px;
-  color: var(--hud-parchment-text);
-}
-
-.pause-key-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.pause-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgb(var(--rc-brass-rgb) / .14);
-  border: 1px solid rgb(var(--rc-brass-rgb) / .42);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--rc-brass-hi);
-}
 
 /* ─── STEP 1 CLASS PICKER: CINEMATIC FROSTED BACKDROP + HERO CARDS ─── */
 .meta-shell-screen {
@@ -97,7 +24,7 @@
 }
 
 .class-picker-card .brand-title {
-  font-size: 38px;
+  font-size: 34px;
   letter-spacing: 0.2em;
   margin: 4px 0 8px;
 }
@@ -149,7 +76,7 @@
 }
 
 .class-name {
-  font-size: 20px !important;
+  font-size: 18px !important;
   margin-top: 8px;
 }
 

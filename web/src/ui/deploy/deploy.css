@@ -18,7 +18,7 @@
 .hud-veil__scrim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, var(--hud-scrim-veil), var(--hud-scrim-veil-edge) 78%); }
 .hud-veil__inner { position: relative; display: grid; gap: 22px; justify-items: center; width: min(1240px, 100% - 2 * var(--hud-gut)); max-height: calc(100% - 2 * var(--hud-gut-y)); }
 .hud-veil__banner { --rc-banner-h: 92px; --rc-banner-break: 56px; margin-left: 72px; padding-left: 44px; }
-.hud-veil__banner .rc-banner__title { font-size: 64px; }
+.hud-veil__banner .rc-banner__title { font-size: 58px; }
 .hud-veil__count b { font: 900 1.2em/1 var(--rc-font-display); color: var(--rc-teal-white); font-variant-numeric: tabular-nums; }
 .hud-veil__drop { gap: 14px; }
 .hud-veil__btnnum { display: inline-grid; place-items: center; min-width: 1.4em; margin-left: 4px; padding: 0 6px; font: 900 1em/1.2 var(--rc-font-display); font-variant-numeric: tabular-nums; background: var(--rc-ink-a22); }
@@ -33,8 +33,8 @@
 .hud-orders__cols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1.35fr repeat(4, minmax(0, 1fr)); gap: 0; }
 .hud-orders__col { display: grid; gap: 6px; align-content: start; padding: 2px 18px; border-left: 2px solid var(--rc-paper-ink-a22); }
 .hud-orders__col:first-child { border-left: 0; padding-left: 0; }
-.hud-orders__col b { font: 900 20px/1.05 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-on-paper); }
-.hud-orders__col span.hud-orders__text { font: 500 15px/1.42 var(--rc-font-ui); color: var(--rc-on-paper); } /* full ink: the facet shading darkens the paper to ~4.3:1 under the dim ink (AC-5 sample) */
+.hud-orders__col b { font: 900 18px/1.05 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-on-paper); }
+.hud-orders__col span.hud-orders__text { font: 500 14px/1.42 var(--rc-font-ui); color: var(--rc-on-paper); } /* full ink: the facet shading darkens the paper to ~4.3:1 under the dim ink (AC-5 sample) */
 .hud-keys { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .hud-keys .rc-tag { height: 24px; }
 .hud-orders__dismiss, .hud-brief__dismiss {
@@ -48,10 +48,10 @@
   .hud-veil { --hud-gut: 20px; --hud-gut-y: 20px; }
   .hud-veil__inner { gap: 14px; }
   .hud-veil__banner { --rc-banner-h: 72px; }
-  .hud-veil__banner .rc-banner__title { font-size: 46px; }
+  .hud-veil__banner .rc-banner__title { font-size: 41px; }
   .hud-orders { --rc-pad: 14px 20px 16px; }
   .hud-orders__col { padding: 2px 12px; }
-  .hud-orders__col b { font-size: 17px; }
+  .hud-orders__col b { font-size: 15px; }
   .hud-orders__col span.hud-orders__text { font-size: 13px; }
 }
 
@@ -59,7 +59,7 @@
 .hud-veil.touch-mode { --hud-gut: 12px; --hud-gut-y: 10px; }
 .hud-veil.touch-mode .hud-veil__inner { gap: 8px; }
 .hud-veil.touch-mode .hud-veil__banner { --rc-banner-h: 48px; --rc-banner-break: 30px; margin-right: 52px; padding: 4px 40px 8px 26px; }
-.hud-veil.touch-mode .hud-veil__banner .rc-banner__title { font-size: 30px; }
+.hud-veil.touch-mode .hud-veil__banner .rc-banner__title { font-size: 27px; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__sub { display: none; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__shards { right: -50px; transform: scale(.65); transform-origin: left center; }
 .hud-veil.touch-mode .hud-orders { --rc-pad: 8px 14px 10px; --rc-c2: 14px; --rc-fill-x: linear-gradient(transparent, transparent); }
@@ -69,7 +69,7 @@
 .hud-veil.touch-mode .hud-orders__col b { font-size: 14px; }
 .hud-veil.touch-mode .hud-orders__col .hud-keys { display: none; }
 .hud-veil.touch-mode .hud-orders__col span.hud-orders__text { font-size: 12px; line-height: 1.3; }
-.hud-veil.touch-mode .hud-veil__drop { min-height: 48px; font-size: 22px; }
+.hud-veil.touch-mode .hud-veil__drop { min-height: 48px; font-size: 20px; }
 .hud-veil.touch-mode .hud-veil__drop .rc-key { display: none; }
 
 /* ---------- Corner brief card (raid chrome, under the squad frames) ---------- */
@@ -79,11 +79,11 @@
 .hud-brief[data-state="closed"] { --rc-pad: 1px 10px 2px; --rc-c2: 13px; width: auto; }
 .hud-brief__toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; padding: 0 16px 0 0; border: 0; background: none; cursor: pointer; color: var(--rc-on-paper); text-align: left; }
 .hud-brief__heading { display: grid; gap: 1px; }
-.hud-brief__title { font: 900 18px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
+.hud-brief__title { font: 900 16px/1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; }
 .hud-brief__chev { width: 18px; height: 18px; flex: none; color: var(--rc-paper-teal); transition: transform var(--rc-dur-med) var(--rc-ease-out); }
 .hud-brief[data-state="closed"] .hud-brief__chev { transform: rotate(-90deg); }
 .hud-brief[data-state="closed"] .rc-ledger__kicker { display: none; }
-.hud-brief[data-state="closed"] .hud-brief__title { font-size: 15px; }
+.hud-brief[data-state="closed"] .hud-brief__title { font-size: 14px; }
 .hud-brief__list { list-style: none; margin: 2px 0 0; padding: 7px 0 0; display: grid; gap: 7px; border-top: 2px solid var(--rc-paper-ink-a22); }
 .hud-brief[data-state="closed"] .hud-brief__list { display: none; }
 .hud-brief__row { display: grid; gap: 2px; font: 500 12px/1.3 var(--rc-font-ui); color: var(--rc-on-paper); } /* full ink: paper .86 over the lit world samples ~3.2:1 under the dim ink (AC-5) */
@@ -92,7 +92,7 @@
 .hud-brief .hud-keys .rc-key { min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; }
 .hud-brief__foot { display: flex; justify-content: flex-end; }
 @media (max-height: 820px) {
-  .hud-brief__title { font-size: 16px; }
+  .hud-brief__title { font-size: 14px; }
   .hud-brief__list { gap: 6px; padding-top: 6px; }
   .hud-brief .rc-ledger__kicker { display: none; }
   .hud-brief__row { grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-items: center; }
@@ -107,7 +107,7 @@
 .touch-mode .hud-brief__dismiss { min-height: 44px; }
 
 /* ---------- Mode line in the top-right plate (the squad word and the map, kept after hand-over) ---------- */
-.hud-stat--mode .hud-stat__num { font-size: 15px; font-family: var(--rc-font-cond); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--rc-text); }
+.hud-stat--mode .hud-stat__num { font-size: 14px; font-family: var(--rc-font-cond); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--rc-text); }
 .touch-mode .hud-stat--mode { display: none; }
 
 /* ---------- Motion ---------- */

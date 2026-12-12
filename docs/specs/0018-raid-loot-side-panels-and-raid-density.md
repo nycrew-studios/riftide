@@ -132,13 +132,20 @@ No new sim rules. Take, split, merge, equip and the safe slot are `combat_core`'
 ## 8. Out of scope / open questions
 
 - [ ] At 1280×720 the prototype's satchel (386 px, 400 px in pack view) crosses the 70 % line by 18 / 32 px. This spec narrows it to 368 px. Accept the narrower satchel, or relax the centre box at 1280? **Pablo decides.**
+  - *Default taken: the satchel is 368 px at 1280×720 (with the coffer and in pack view). Its left edge sits on the 70 % line (896 px), so the gate reads "at or right of the line".*
 - [ ] On touch the loot screen covers the centre (full-width split). Accept as the one exception, or keep a centre gap at 844 px? **Pablo decides.**
+  - *Default taken: accepted. The touch loot screen is the one raid screen that covers the centre. The HUD behind it is hidden while it is open, except the search action bar in the footer gap.*
 - [ ] The ledger floats toward the centre and, at 1280×720, reaches into the middle 40 % (coffer 336 + 16 + 300 px ≈ 668 px). It is exempt as a transient pane. Should it also avoid the hero (middle 20 %), for example by docking above the column instead? **Pablo decides.**
+  - *Default taken: the ledger is exempt as a transient pane and floats beside the hovered item, away from its panel. No docking above the column.*
 - [ ] Should there be an in-game "Solid HUD" setting for players who don't set `prefers-contrast` in their OS? **Pablo decides.**
+  - *Default taken: no setting now. `prefers-contrast: more` is the only switch.*
 - [ ] The sim has one safe slot (bag 0); GDD §4.1 says 1 → 3. The locked pocket slots in the prototype are display only until the sim has them. **Pablo decides when.**
+  - *Default taken: pocket slots 2 and 3 are drawn locked and display only, with the caption "Locked". Only bag slot 0 (`safeSlot`) takes items.*
 - [ ] The prototype's "Take what fits" picks items in slot order. Should it prefer value per kilogram instead? **Pablo decides.**
+  - *Default taken: slot order. A slot too heavy for the room left is skipped and a lighter later slot may still fit.*
 - Hub Vault & Kit (non-raid) is SPEC-0012 / port plan phase 2, not this spec.
 
 ## 9. Changelog
 
 - 2026-12-11: Draft, from the decided Riftcut design 2 and port plan phases 4 and 6.
+- 2026-12-11: Phase 6 build (loot panels). `lootDrawer.ts` / `lootDrawerParts.ts` are replaced by `web/src/ui/loot/` (`lootPanels.ts` facade, `cofferPanel.ts`, `satchelPanel.ts`, `lootLedger.ts`, `takeAll.ts`, `lootTiles.ts`, CSS split in `loot.css`, `lootCoffer.css`, `lootSatchel.css`, `lootTouch.css`). Legacy `.loot-*`, `.scan-progress-*`, `.weight-*` and `#safe-pocket-reject-banner` rules are removed from `style.css`, `meta/meta.css` and `meta/themeRevamp.css`. Open questions 1–6 in §8 took their defaults. Kit change: `.rc-raid` under `prefers-contrast: more` is now .94 (was .9) to meet §3.2. Known gaps: the extraction compass and the first-raid onboarding strip still draw text at 9–10 px (AC-7); the gates skip them (`LEGACY_SMALL_TEXT` in `web/tests/lootGates.ts`).

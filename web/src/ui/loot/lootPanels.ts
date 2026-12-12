@@ -396,6 +396,7 @@ export class LootDrawer {
       select: (loc) => {
         this.selectedLoc = loc;
         applySelection(this.element, loc);
+        if (loc === null) this.ledger.unpin(); // a finished move drops the pinned ledger
       },
       drop: (from, to) => this.handleDropInRaid(from, to),
       canDrop: (from, to) => this.canDropLoc(from, to),

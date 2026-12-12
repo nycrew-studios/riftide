@@ -67,3 +67,6 @@
 .touch-mode .loot-note { display: none; }
 .touch-mode .loot-pack { grid-template-columns: repeat(auto-fill, 46px); gap: 6px; }
 .touch-mode .loot-pack .rc-tile { --rc-size: 46px; }
+
+/* the map picker (a debug dropdown at the top centre) sits over the coffer banner while the loot screen covers the width */
+body:has(.raid-hud.is-looting.touch-mode) .map-dropdown { display: none; }

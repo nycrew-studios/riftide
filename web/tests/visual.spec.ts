@@ -2,10 +2,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { centreIntrusions, floorProblems, panelEdgeProblems, raidAlpha, type CentreBox } from './lootGates';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SHOT_DIR = path.resolve(THIS_DIR, '../qa-screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
+
+/** SPEC-0018 AC-1: the middle 40 % x 40 % of the viewport. No persistent HUD or loot panel rect may enter it in a raid. */
+const CENTRE_BOX: CentreBox = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.7 };
+
+/** SPEC-0018 AC-1, AC-5, AC-7 for the raid HUD in normal play: centre clear, alpha .58 / >= .94 (prefers-contrast) / hot >= .9, no text under 12 px. */
+async function expectRaidDensity(page: Page, touch: boolean): Promise<void> {
+  expect(await centreIntrusions(page, CENTRE_BOX), 'HUD chrome in the middle 40 % x 40 %').toEqual([]);
+  const a = await raidAlpha(page, '.hud-clock');
+  expect(a.rest, 'chrome fill alpha').toBeCloseTo(0.58, 2);
+  expect(a.hot, 'hovered chrome alpha').toBeGreaterThanOrEqual(0.9);
+  expect(a.backdrop, 'backdrop-filter in the raid HUD').toEqual([]);
+  await page.emulateMedia({ contrast: 'more' });
+  expect((await raidAlpha(page, '.hud-clock')).rest, 'prefers-contrast: more').toBeGreaterThanOrEqual(0.94);
+  await page.emulateMedia({ contrast: null });
+  expect(await floorProblems(page, false), `raid text under 12 px${touch ? ' (touch)' : ''}`).toEqual([]);
+}
 
 interface ErrorTracker {
   errors: string[];
@@ -257,6 +274,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
     await expectActionStackAboveKit(page, false);
+    await expectRaidDensity(page, false);
 
     // 2. 1920x1080 Full HD + Ranger + Chest loot & live 3D gear equip!
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -272,6 +290,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(rangerWeapons.left).toMatch(/^weapon_(shortbow|huntress_bow|belfry_warbow)$/);
     expect(rangerWeapons.right).toBe('weapon_huntress_arrow');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
+    await expectRaidDensity(page, false);
 
     // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
     const desktopOverlap = await page.evaluate(() => {
@@ -337,6 +356,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(mobileCheck.missing).toEqual([]);
     expect(mobileCheck.overlaps).toEqual([]);
     await expectActionStackAboveKit(page, true);
+    await expectRaidDensity(page, true);
 
     // 5. Verify Pause / Restart / Main Menu reset flow cleanly
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -509,6 +529,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
     });
     expect(drawerMinimapOverlap).toBe(false);
+    // SPEC-0018 AC-1 / AC-2: the pack-only view is a satchel at the right edge, no coffer, the centre clear.
+    expect(await centreIntrusions(page, CENTRE_BOX), 'pack view in the middle 40 % x 40 %').toEqual([]);
+    expect(await panelEdgeProblems(page, false)).toEqual([]);
 
     // Escape must close the open pack drawer without triggering pause menu
     await page.keyboard.press('Escape');
@@ -529,13 +552,16 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(openedTouchChest).toBe(true);
     await expect(page.locator('#loot-drawer')).not.toHaveClass(/hidden/);
-    const smallTiles = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('#loot-drawer .rc-tile')]
-        .map((n) => ({ loc: n.dataset.loc, r: n.getBoundingClientRect() }))
-        .filter((t) => t.r.width > 0 && t.r.height > 0 && (t.r.width < 44 || t.r.height < 44))
-        .map((t) => `${t.loc} ${Math.round(t.r.width)}x${Math.round(t.r.height)}`)
-    );
-    expect(smallTiles, 'touch tile tap targets under 44 px').toEqual([]);
+    // SPEC-0018 AC-7: every loot control (rows, tabs, buttons, tiles) is >= 44 px, no raid text is under 12 px. Rows are the control
+    // for a coffer item (its tile is art). The search action bar lives in the footer gap, never under the panels.
+    expect(await floorProblems(page, true), 'touch loot controls under 44 px or text under 12 px').toEqual([]);
+    const footer = await page.evaluate(() => {
+      const bottom = Math.max(...['.loot-coffer', '.loot-satchel'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0));
+      const bar = document.querySelector('#raid-actions')?.getBoundingClientRect();
+      return { bottom, vh: window.innerHeight, barTop: bar && bar.height > 0 ? bar.top : null };
+    });
+    expect(footer.bottom, 'the panels leave a footer gap for the action bar').toBeLessThanOrEqual(footer.vh - 44);
+    if (footer.barTop !== null) expect(footer.barTop).toBeGreaterThanOrEqual(footer.bottom);
     // The worn weapon is always filled (the hero spawns armed), so the long-press target is guaranteed.
     const wornWeapon = page.locator('#loot-drawer [data-loc="worn:weapon"]');
     await expect(wornWeapon).toHaveCount(1);
@@ -651,8 +677,13 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       return api.openNearestChestDrawer!();
     });
     expect(openedChest1280).toBe(true);
-    await expect(page.locator('#loot-drawer')).toHaveClass(/side-by-side/);
+    await expect(page.locator('#loot-drawer .loot-coffer')).toBeVisible();
+    await expect(page.locator('#loot-drawer .loot-satchel')).toBeVisible();
     await expect(page.locator('#loot-take-all-btn')).toBeVisible();
+    // SPEC-0018 AC-1 / AC-2 at 1280x720: coffer left of the 30 % line, satchel (368 px) at the 70 % line, the centre clear.
+    expect(await centreIntrusions(page, CENTRE_BOX), 'loot panels in the middle 40 % x 40 % at 1280x720').toEqual([]);
+    expect(await panelEdgeProblems(page, true)).toEqual([]);
+    expect(await floorProblems(page, false), 'raid text under 12 px with the loot panels open').toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-inraid-chest-grid-1280x720.png') });
 
     const chestOverlap1280 = await page.evaluate(() => {
@@ -684,9 +715,19 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(openedChest1920).toBe(true);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-inraid-chest-grid-1920x1080.png') });
+    expect(await centreIntrusions(page, CENTRE_BOX), 'loot panels in the middle 40 % x 40 % at 1920x1080').toEqual([]);
+    expect(await panelEdgeProblems(page, true)).toEqual([]);
+    expect(await floorProblems(page, false), 'raid text under 12 px with the loot panels open').toEqual([]);
+    // SPEC-0018 AC-5: the loot panels use the raid knobs (.58 chrome, .64 satchel, hot >= .9), and never a backdrop-filter.
+    const chestAlpha = await raidAlpha(page, '.loot-coffer .rc-banner');
+    expect(chestAlpha.backdrop).toEqual([]);
+    expect((await raidAlpha(page, '.loot-satchel')).rest).toBeCloseTo(0.64, 2);
+    await page.emulateMedia({ contrast: 'more' });
+    expect((await raidAlpha(page, '.loot-satchel')).rest, 'satchel under prefers-contrast: more').toBeGreaterThanOrEqual(0.94);
+    await page.emulateMedia({ contrast: null });
     await page.evaluate(() => window.__riftide!.setManualStep(false));
 
-    // Verify zero overlap between side-by-side loot drawer and minimap at 1920x1080
+    // Verify zero overlap between the loot panels and the minimap at 1920x1080
     const chestOverlap = await page.evaluate(() => {
       const a = document.querySelector('#loot-drawer')?.getBoundingClientRect();
       const b = document.querySelector('#tactical-minimap')?.getBoundingClientRect();
@@ -811,14 +852,37 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     ).toEqual([]);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-obsidian-1280x720.png') });
 
-    // Open Pack ([Tab]) -> verify Phase 1 (1W + 4A + 4B) + click Weapon then Safe Pocket (bag:0) -> triggers explicit rejection banner!
+    // Open Pack ([Tab]): the satchel shows Weapon + 4 armour, the 4-slot belt and the Safe Pocket. SPEC-0018 AC-4: the client no longer blocks
+    // a weapon dropped on the Safe Pocket; the sim refuses it (REFUSE_SAFE_SLOT) and the toast is pinned beside the pocket slot.
     await page.keyboard.press('Tab');
     await expect(page.locator('#loot-drawer')).toBeVisible();
-    await expect(page.locator('#loot-drawer .paper-doll.phase1-layout')).toBeVisible();
-    await page.click('#loot-drawer [data-loc="worn:weapon"]');
-    await page.click('#loot-drawer [data-loc="bag:0"]');
-    await expect(page.locator('#safe-pocket-reject-banner')).toBeVisible();
-    await expect(page.locator('#safe-pocket-reject-banner')).toContainText(/Weapons & Armor cannot be pocketed/i);
+    await expect(page.locator('#loot-satchel .loot-worn')).toBeVisible();
+    await expect(page.locator('#loot-satchel .loot-belt .rc-tile')).toHaveCount(4);
+    await page.click('#loot-satchel [data-loc="worn:weapon"]'); // select the worn weapon
+    await page.click('#loot-satchel .loot-tabs [data-tab="pack"]');
+    await page.locator('#loot-satchel .loot-pack .rc-tile.is-empty').first().click(); // equip's reverse: it goes to the pack
+    const weaponBagSlot = await page.evaluate(() => {
+      window.__riftide!.stepTicks(3);
+      window.__riftide!.renderNow();
+      return window.__riftide!.getTelemetry().inventory?.bag.find((b) => b.kind === 'weapon')?.slot ?? -1;
+    });
+    expect(weaponBagSlot, 'the unequipped weapon is in the pack').toBeGreaterThan(0);
+    await page.click(`#loot-satchel [data-loc="bag:${weaponBagSlot}"]`); // select the sword in the pack
+    await page.click('#loot-satchel .loot-tabs [data-tab="gear"]');
+    await page.click('#loot-satchel [data-loc="bag:0"]'); // drop it on the Safe Pocket
+    await page.evaluate(() => {
+      window.__riftide!.stepTicks(2);
+      window.__riftide!.renderNow();
+    });
+    const toast = page.locator('.rc-toast', { hasText: /Weapons and armour can't go in the Safe Pocket/i });
+    await expect(toast).toBeVisible();
+    await expect(page.locator('#safe-pocket-reject-banner')).toHaveCount(0);
+    const beside = await page.evaluate(() => {
+      const pocket = document.querySelector('#loot-satchel [data-loc="bag:0"]')!.getBoundingClientRect();
+      const t = [...document.querySelectorAll('.rc-toast')].find((n) => /Safe Pocket/i.test(n.textContent ?? ''))!.getBoundingClientRect();
+      return Math.hypot(t.left + t.width / 2 - (pocket.left + pocket.width / 2), t.top + t.height / 2 - (pocket.top + pocket.height / 2));
+    });
+    expect(beside, 'the toast is pinned beside the pocket slot (within 220 px)').toBeLessThan(220);
     await page.screenshot({ path: path.join(SHOT_DIR, 'epic11-loot-safe-reject.png') });
     await page.keyboard.press('Escape');
 

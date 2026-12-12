@@ -127,3 +127,67 @@ describe('SPEC-0020 AC-1: Frontier routes', () => {
     });
   }
 });
+
+describe('SPEC-0020 AC-5: Distinct Frontier routes', () => {
+  function layout(id: string) {
+    const map: MapSource = JSON.parse(fs.readFileSync(path.join(WEB_ROOT, 'maps', id + '.map.json'), 'utf8'));
+    const room = (name: string) => {
+      const found = map.rooms.find(r => r.name === name);
+      if (!found) throw new Error('Missing landmark ' + name);
+      return found;
+    };
+    const neighbors = (id: number) => map.doorways
+      .filter(d => d.fromRoom === id || d.toRoom === id)
+      .map(d => d.fromRoom === id ? d.toRoom : d.fromRoom);
+    const route = (...names: string[]) => {
+      for (let i = 1; i < names.length; i++) {
+        expect(neighbors(room(names[i - 1]).id), names[i]).toContain(room(names[i]).id);
+      }
+    };
+    return { map, room, neighbors, route };
+  }
+
+  it('gives each market two approaches and separates the long road from the short arcade', () => {
+    const { room, route, map } = layout('sunken_bazaar');
+    route('Brass Doors', 'East Bend', 'Long Road', 'Saffron Court');
+    route('Market Rise', 'Well of Coins', 'Short Arcade', 'Blue Steps', 'Dyers Balcony', 'Saffron Court');
+    route('Indigo Hall', 'Upper Passage', 'Spice Cellar', 'West Tunnel', 'Salt Market');
+    route('Spice Cellar', 'Lower Passage', 'Well of Coins', 'Copper Gate', 'Caravan Exchange', 'Salt Market');
+    expect(room('Long Road').gd).toBeGreaterThanOrEqual(room('Long Road').gw * 4);
+    for (const name of ['Salt Market', 'Saffron Court']) {
+      expect(map.seams.some(s => s.roomId === room(name).id && s.tier === 'early')).toBe(true);
+    }
+  });
+
+  it('keeps every crossing on one continuous bridge between the keeps', () => {
+    const { room, route, map, neighbors } = layout('frostfall_crossing');
+    const deck = ['South Watchtower', 'South Frostspan', 'North Watchtower', 'North Frostspan'];
+    for (const name of deck) {
+      const r = room(name);
+      expect(r.gx * 2 + r.gw).toBe(0);
+      expect(r.gw * map.tileSize).toBe(24);
+      expect(neighbors(r.id)).toHaveLength(2);
+      for (const d of map.doorways.filter(d => d.fromRoom === r.id || d.toRoom === r.id)) {
+        expect(d.gw).toBe(r.gw);
+      }
+    }
+    for (const side of ['North', 'South']) {
+      route(side + ' Ice Gate', side + ' Crown Bastion', side + ' Frostspan', side + ' Watchtower', 'Crown of Winter');
+    }
+    const blocked = room('Crown of Winter').id;
+    const reachable = new Set([room('North Ice Gate').id]);
+    for (const id of reachable) for (const next of neighbors(id)) if (next !== blocked) reachable.add(next);
+    expect(reachable.has(room('South Ice Gate').id)).toBe(false);
+    expect(map.soloStarts?.filter(p => reachable.has(p.roomId!))).toHaveLength(6);
+  });
+
+  it('connects the four silos in one hall to the office, boiler, turbine and service routes', () => {
+    const { room, map, route } = layout('ironworks');
+    const hall = room('The Crucible');
+    expect(map.pillars.filter(p => p.roomId === hall.id && p.kind === 'fountain')).toHaveLength(4);
+    expect(hall.gw * hall.gd).toBeGreaterThan(2 * Math.max(...map.rooms.filter(r => r !== hall).map(r => r.gw * r.gd)));
+    route('Foreman Office', 'Machine Gallery', hall.name, 'Service Duct', 'Slag Bend', 'Turbine Hall');
+    route('Boiler Room', hall.name, 'Turbine Hall', 'Freight Gate');
+    route('Valve Alley', 'Boiler Room', 'West Loading Gate');
+  });
+});

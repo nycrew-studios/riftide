@@ -68,6 +68,8 @@ export function resolveAtmosphere(
     return {
       ...HOLLOW_ATMOSPHERE, background: sky, fogColor: sky, hemiGround: ground,
       hemiSky: sky, sunColor: sun, losShroud: shroud, tiltShift: 0.8,
+      // The 268 m crossing needs 530 m of height in the overview at a 30 degree FOV.
+      cameraFar: 620,
       heroLightScale: manifest.visualKit === 'iron' ? 0.6 : 0.12,
     };
   }

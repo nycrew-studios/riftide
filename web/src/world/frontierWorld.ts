@@ -207,6 +207,7 @@ export function buildFrontierWorld(
   }
 
   const mats = createHollowMaterials(cutaway, buildStandingField(map), los?.uniforms, { stain: p.stain });
+  mats.glow.fog = true;
   const objects = buildInteractables(map, theme, los?.uniforms);
   const meshes = [new THREE.Mesh(ground.build(), mats.floor), new THREE.Mesh(stone.build(), mats.solid),
     new THREE.Mesh(lit.build(), mats.glow)];

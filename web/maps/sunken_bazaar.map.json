@@ -3,698 +3,398 @@
   "version": 1,
   "biome": "obsidian_citadel",
   "tileSize": 2,
-  "wallHeight": 2.8,
+  "wallHeight": 3.4,
   "wallThickness": 0.8,
   "gravityMps2": 9.81,
   "ringRadius": 0,
   "raidPreset": "macro_12m",
   "playerStart": {
-    "x": 56,
-    "z": 103.5,
-    "roomId": 56,
-    "yawDeg": -149
+    "x": 70,
+    "z": 79.5,
+    "roomId": 31,
+    "yawDeg": -136
   },
   "rooms": [
     {
       "id": 0,
-      "name": "Caravan Gate 1",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": -35,
-      "gz": -55,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 1,
-      "name": "Caravan Gate 2",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": -5,
-      "gz": -55,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 2,
-      "name": "Caravan Gate 3",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": 25,
-      "gz": -55,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 3,
-      "name": "Saffron Court",
-      "role": "fight",
-      "zoneType": "combat",
-      "zoneColor": "#ef4444",
-      "gx": -45,
-      "gz": -45,
-      "gw": 20,
-      "gd": 20,
-      "tag": "court"
-    },
-    {
-      "id": 4,
-      "name": "Blue Arcade 1",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -25,
-      "gz": -43,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 5,
-      "name": "Gatehouse 1",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -15,
-      "gz": -45,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 6,
-      "name": "Gatehouse 2",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -5,
-      "gz": -45,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 7,
-      "name": "Gatehouse 3",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": 5,
-      "gz": -45,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 8,
-      "name": "Blue Arcade 2",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 15,
-      "gz": -43,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 9,
-      "name": "Carpet Exchange",
-      "role": "fight",
-      "zoneType": "combat",
-      "zoneColor": "#ef4444",
-      "gx": 25,
-      "gz": -45,
-      "gw": 20,
-      "gd": 20,
-      "tag": "court"
-    },
-    {
-      "id": 10,
-      "name": "Caravan Gate 4",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": -55,
-      "gz": -35,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 11,
-      "name": "Mint 1",
-      "role": "side",
-      "zoneType": "loot_side",
-      "zoneColor": "#a855f7",
-      "gx": -15,
-      "gz": -35,
-      "gw": 10,
-      "gd": 10,
-      "tag": "pocket"
-    },
-    {
-      "id": 12,
-      "name": "Mint 2",
-      "role": "side",
-      "zoneType": "loot_side",
-      "zoneColor": "#a855f7",
-      "gx": 5,
-      "gz": -35,
-      "gw": 10,
-      "gd": 10,
-      "tag": "pocket"
-    },
-    {
-      "id": 13,
-      "name": "Caravan Gate 5",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": 45,
-      "gz": -35,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 14,
-      "name": "Lantern Walk 1",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -43,
-      "gz": -25,
-      "gw": 6,
-      "gd": 10,
-      "tag": "bridge"
-    },
-    {
-      "id": 15,
-      "name": "Lantern Walk 2",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -13,
-      "gz": -25,
-      "gw": 6,
-      "gd": 10,
-      "tag": "bridge"
-    },
-    {
-      "id": 16,
-      "name": "Gatehouse 4",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -5,
-      "gz": -25,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 17,
-      "name": "Gatehouse 5",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": 5,
-      "gz": -25,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 18,
-      "name": "Lantern Walk 3",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 37,
-      "gz": -25,
-      "gw": 6,
-      "gd": 10,
-      "tag": "bridge"
-    },
-    {
-      "id": 19,
-      "name": "Caravan Gate 6",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": -55,
-      "gz": -15,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 20,
-      "name": "Gatehouse 6",
-      "role": "fight",
-      "zoneType": "combat",
-      "zoneColor": "#ef4444",
-      "gx": -45,
-      "gz": -15,
-      "gw": 10,
-      "gd": 10,
-      "tag": "court"
-    },
-    {
-      "id": 21,
-      "name": "Blue Arcade 3",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -35,
-      "gz": -13,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 22,
-      "name": "The Cistern",
-      "role": "fight",
-      "zoneType": "combat",
-      "zoneColor": "#ef4444",
-      "gx": -25,
-      "gz": -15,
-      "gw": 20,
-      "gd": 20,
-      "tag": "court"
-    },
-    {
-      "id": 23,
-      "name": "Gatehouse 7",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -5,
-      "gz": -15,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 24,
-      "name": "Blue Arcade 4",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 5,
-      "gz": -13,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 25,
-      "name": "Gatehouse 8",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": 15,
-      "gz": -15,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 26,
-      "name": "Blue Arcade 5",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 25,
-      "gz": -13,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 27,
-      "name": "Mint 3",
-      "role": "side",
-      "zoneType": "loot_side",
-      "zoneColor": "#a855f7",
-      "gx": 35,
-      "gz": -15,
-      "gw": 10,
-      "gd": 10,
-      "tag": "pocket"
-    },
-    {
-      "id": 28,
-      "name": "Lantern Walk 4",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -43,
-      "gz": -5,
-      "gw": 6,
-      "gd": 10,
-      "tag": "bridge"
-    },
-    {
-      "id": 29,
-      "name": "Well of Coins",
-      "role": "exit",
-      "zoneType": "boss_exit",
-      "zoneColor": "#ec4899",
-      "gx": -5,
-      "gz": -5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "node"
-    },
-    {
-      "id": 30,
-      "name": "Blue Arcade 6",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 5,
-      "gz": -3,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 31,
-      "name": "Gatehouse 9",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": 15,
-      "gz": -5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 32,
-      "name": "Gatehouse 10",
-      "role": "fight",
-      "zoneType": "combat",
-      "zoneColor": "#ef4444",
-      "gx": 35,
-      "gz": -5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "court"
-    },
-    {
-      "id": 33,
-      "name": "Mint 4",
-      "role": "side",
-      "zoneType": "loot_side",
-      "zoneColor": "#a855f7",
-      "gx": -45,
-      "gz": 5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "pocket"
-    },
-    {
-      "id": 34,
-      "name": "Gatehouse 11",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -25,
-      "gz": 5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 35,
-      "name": "Gatehouse 12",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -15,
-      "gz": 5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 36,
-      "name": "Blue Arcade 7",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -5,
-      "gz": 7,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 37,
-      "name": "Dyers Court",
-      "role": "fight",
-      "zoneType": "combat",
-      "zoneColor": "#ef4444",
-      "gx": 5,
-      "gz": 5,
-      "gw": 20,
-      "gd": 20,
-      "tag": "court"
-    },
-    {
-      "id": 38,
-      "name": "Blue Arcade 8",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 25,
-      "gz": 7,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 39,
-      "name": "Gatehouse 13",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": 35,
-      "gz": 5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 40,
-      "name": "Caravan Gate 7",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": 45,
-      "gz": 5,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 41,
-      "name": "Lantern Walk 5",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -43,
-      "gz": 15,
-      "gw": 6,
-      "gd": 10,
-      "tag": "bridge"
-    },
-    {
-      "id": 42,
-      "name": "Mint 5",
-      "role": "side",
-      "zoneType": "loot_side",
-      "zoneColor": "#a855f7",
-      "gx": -15,
-      "gz": 15,
-      "gw": 10,
-      "gd": 10,
-      "tag": "pocket"
-    },
-    {
-      "id": 43,
-      "name": "Lantern Walk 6",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 37,
-      "gz": 15,
-      "gw": 6,
-      "gd": 10,
-      "tag": "bridge"
-    },
-    {
-      "id": 44,
-      "name": "Caravan Gate 8",
-      "role": "start",
-      "zoneType": "start",
-      "zoneColor": "#38bdf8",
-      "gx": -55,
-      "gz": 25,
-      "gw": 10,
-      "gd": 10,
-      "tag": "camp"
-    },
-    {
-      "id": 45,
       "name": "Salt Market",
       "role": "fight",
       "zoneType": "combat",
       "zoneColor": "#ef4444",
       "gx": -45,
-      "gz": 25,
-      "gw": 20,
-      "gd": 20,
+      "gz": -43,
+      "gw": 25,
+      "gd": 24,
       "tag": "court"
     },
     {
-      "id": 46,
-      "name": "Blue Arcade 9",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -25,
-      "gz": 27,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 47,
-      "name": "Gatehouse 14",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -15,
-      "gz": 25,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 48,
-      "name": "Gatehouse 15",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": -5,
-      "gz": 25,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 49,
-      "name": "Gatehouse 16",
-      "role": "side",
-      "zoneType": "open_space",
-      "zoneColor": "#22c55e",
-      "gx": 5,
-      "gz": 25,
-      "gw": 10,
-      "gd": 10,
-      "tag": "yard"
-    },
-    {
-      "id": 50,
-      "name": "Blue Arcade 10",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": 15,
-      "gz": 27,
-      "gw": 10,
-      "gd": 6,
-      "tag": "bridge"
-    },
-    {
-      "id": 51,
-      "name": "Toll Gate",
+      "id": 1,
+      "name": "Saffron Court",
       "role": "fight",
       "zoneType": "combat",
       "zoneColor": "#ef4444",
-      "gx": 25,
-      "gz": 25,
-      "gw": 20,
+      "gx": 21,
+      "gz": -45,
+      "gw": 26,
       "gd": 20,
       "tag": "court"
     },
     {
-      "id": 52,
+      "id": 2,
+      "name": "Caravan Exchange",
+      "role": "side",
+      "zoneType": "open_space",
+      "zoneColor": "#22c55e",
+      "gx": -20,
+      "gz": -38,
+      "gw": 41,
+      "gd": 11,
+      "tag": "yard"
+    },
+    {
+      "id": 3,
+      "name": "Copper Gate",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -5,
+      "gz": -27,
+      "gw": 10,
+      "gd": 19,
+      "tag": "causeway"
+    },
+    {
+      "id": 4,
+      "name": "Well of Coins",
+      "role": "exit",
+      "zoneType": "boss_exit",
+      "zoneColor": "#ec4899",
+      "gx": -9,
+      "gz": -8,
+      "gw": 16,
+      "gd": 16,
+      "tag": "node"
+    },
+    {
+      "id": 5,
+      "name": "Short Arcade",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 7,
+      "gz": -6,
+      "gw": 18,
+      "gd": 7,
+      "tag": "bridge"
+    },
+    {
+      "id": 6,
+      "name": "Blue Steps",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 17,
+      "gz": -18,
+      "gw": 8,
+      "gd": 12,
+      "tag": "causeway"
+    },
+    {
+      "id": 7,
+      "name": "Dyers Balcony",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 17,
+      "gz": -25,
+      "gw": 17,
+      "gd": 7,
+      "tag": "bridge"
+    },
+    {
+      "id": 8,
+      "name": "Long Road",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 38,
+      "gz": -25,
+      "gw": 9,
+      "gd": 46,
+      "tag": "causeway"
+    },
+    {
+      "id": 9,
+      "name": "East Bend",
+      "role": "side",
+      "zoneType": "open_space",
+      "zoneColor": "#22c55e",
+      "gx": 30,
+      "gz": 21,
+      "gw": 17,
+      "gd": 12,
+      "tag": "yard"
+    },
+    {
+      "id": 10,
+      "name": "Brass Doors",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 20,
+      "gz": 23,
+      "gw": 10,
+      "gd": 7,
+      "tag": "bridge"
+    },
+    {
+      "id": 11,
+      "name": "Carpet Exchange",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": 3,
+      "gz": 17,
+      "gw": 17,
+      "gd": 19,
+      "tag": "court"
+    },
+    {
+      "id": 12,
+      "name": "Market Rise",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -6,
+      "gz": 8,
+      "gw": 9,
+      "gd": 28,
+      "tag": "causeway"
+    },
+    {
+      "id": 13,
+      "name": "West Tunnel",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -39,
+      "gz": -19,
+      "gw": 8,
+      "gd": 18,
+      "tag": "bridge"
+    },
+    {
+      "id": 14,
+      "name": "Spice Cellar",
+      "role": "side",
+      "zoneType": "loot_side",
+      "zoneColor": "#a855f7",
+      "gx": -44,
+      "gz": -1,
+      "gw": 20,
+      "gd": 12,
+      "tag": "pocket"
+    },
+    {
+      "id": 15,
+      "name": "Lower Passage",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -24,
+      "gz": -1,
+      "gw": 15,
+      "gd": 6,
+      "tag": "bridge"
+    },
+    {
+      "id": 16,
+      "name": "Upper Passage",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -33,
+      "gz": 11,
+      "gw": 8,
+      "gd": 13,
+      "tag": "bridge"
+    },
+    {
+      "id": 17,
+      "name": "Indigo Hall",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": -40,
+      "gz": 24,
+      "gw": 20,
+      "gd": 16,
+      "tag": "court"
+    },
+    {
+      "id": 18,
+      "name": "Silk Row",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -20,
+      "gz": 25,
+      "gw": 14,
+      "gd": 9,
+      "tag": "causeway"
+    },
+    {
+      "id": 19,
+      "name": "Camel Square",
+      "role": "side",
+      "zoneType": "open_space",
+      "zoneColor": "#22c55e",
+      "gx": -18,
+      "gz": 36,
+      "gw": 45,
+      "gd": 9,
+      "tag": "yard"
+    },
+    {
+      "id": 20,
+      "name": "Caravan Gate 1",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -55,
+      "gz": -40,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 21,
+      "name": "Caravan Gate 2",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -42,
+      "gz": -53,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 22,
+      "name": "Caravan Gate 3",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -15,
+      "gz": -48,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 23,
+      "name": "Caravan Gate 4",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 7,
+      "gz": -48,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 24,
+      "name": "Caravan Gate 5",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 29,
+      "gz": -55,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 25,
+      "name": "Caravan Gate 6",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 47,
+      "gz": -41,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 26,
+      "name": "Caravan Gate 7",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -54,
+      "gz": 0,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 27,
+      "name": "Caravan Gate 8",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -50,
+      "gz": 28,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 28,
       "name": "Caravan Gate 9",
       "role": "start",
       "zoneType": "start",
       "zoneColor": "#38bdf8",
-      "gx": 45,
-      "gz": 25,
+      "gx": -35,
+      "gz": 40,
       "gw": 10,
       "gd": 10,
       "tag": "camp"
     },
     {
-      "id": 53,
-      "name": "Lantern Walk 7",
-      "role": "tunnel",
-      "zoneType": "corridor",
-      "zoneColor": "#f59e0b",
-      "gx": -3,
-      "gz": 35,
-      "gw": 6,
-      "gd": 10,
-      "tag": "bridge"
-    },
-    {
-      "id": 54,
+      "id": 29,
       "name": "Caravan Gate 10",
       "role": "start",
       "zoneType": "start",
       "zoneColor": "#38bdf8",
-      "gx": -35,
+      "gx": -14,
       "gz": 45,
       "gw": 10,
       "gd": 10,
       "tag": "camp"
     },
     {
-      "id": 55,
+      "id": 30,
       "name": "Caravan Gate 11",
       "role": "start",
       "zoneType": "start",
       "zoneColor": "#38bdf8",
-      "gx": -5,
+      "gx": 7,
       "gz": 45,
       "gw": 10,
       "gd": 10,
       "tag": "camp"
     },
     {
-      "id": 56,
+      "id": 31,
       "name": "Caravan Gate 12",
       "role": "start",
       "zoneType": "start",
       "zoneColor": "#38bdf8",
-      "gx": 25,
-      "gz": 45,
+      "gx": 32,
+      "gz": 33,
       "gw": 10,
       "gd": 10,
       "tag": "camp"
@@ -702,31 +402,121 @@
   ],
   "doorways": [
     {
-      "id": "d_0_3",
+      "id": "d_0_2",
       "fromRoom": 0,
-      "toRoom": 3,
-      "gx": -32,
-      "gz": -46,
+      "toRoom": 2,
+      "gx": -21,
+      "gz": -35,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_0_13",
+      "fromRoom": 0,
+      "toRoom": 13,
+      "gx": -37,
+      "gz": -20,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_0_20",
+      "fromRoom": 0,
+      "toRoom": 20,
+      "gx": -46,
+      "gz": -37,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_0_21",
+      "fromRoom": 0,
+      "toRoom": 21,
+      "gx": -39,
+      "gz": -44,
       "gw": 3,
       "gd": 2,
       "axis": "z"
     },
     {
-      "id": "d_1_6",
+      "id": "d_1_2",
       "fromRoom": 1,
-      "toRoom": 6,
-      "gx": -2,
+      "toRoom": 2,
+      "gx": 20,
+      "gz": -35,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_1_7",
+      "fromRoom": 1,
+      "toRoom": 7,
+      "gx": 25,
+      "gz": -26,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_1_8",
+      "fromRoom": 1,
+      "toRoom": 8,
+      "gx": 38,
+      "gz": -26,
+      "gw": 8,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_1_24",
+      "fromRoom": 1,
+      "toRoom": 24,
+      "gx": 32,
       "gz": -46,
       "gw": 3,
       "gd": 2,
       "axis": "z"
     },
     {
-      "id": "d_2_9",
+      "id": "d_1_25",
+      "fromRoom": 1,
+      "toRoom": 25,
+      "gx": 46,
+      "gz": -38,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_2_3",
       "fromRoom": 2,
-      "toRoom": 9,
-      "gx": 28,
-      "gz": -46,
+      "toRoom": 3,
+      "gx": -2,
+      "gz": -28,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_2_22",
+      "fromRoom": 2,
+      "toRoom": 22,
+      "gx": -12,
+      "gz": -39,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_2_23",
+      "fromRoom": 2,
+      "toRoom": 23,
+      "gx": 10,
+      "gz": -39,
       "gw": 3,
       "gd": 2,
       "axis": "z"
@@ -735,28 +525,8 @@
       "id": "d_3_4",
       "fromRoom": 3,
       "toRoom": 4,
-      "gx": -26,
-      "gz": -42,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_3_10",
-      "fromRoom": 3,
-      "toRoom": 10,
-      "gx": -46,
-      "gz": -32,
-      "gw": 2,
-      "gd": 3,
-      "axis": "x"
-    },
-    {
-      "id": "d_3_14",
-      "fromRoom": 3,
-      "toRoom": 14,
-      "gx": -42,
-      "gz": -26,
+      "gx": -2,
+      "gz": -9,
       "gw": 4,
       "gd": 2,
       "axis": "z"
@@ -765,8 +535,28 @@
       "id": "d_4_5",
       "fromRoom": 4,
       "toRoom": 5,
-      "gx": -16,
-      "gz": -42,
+      "gx": 6,
+      "gz": -5,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_4_12",
+      "fromRoom": 4,
+      "toRoom": 12,
+      "gx": -4,
+      "gz": 7,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_4_15",
+      "fromRoom": 4,
+      "toRoom": 15,
+      "gx": -10,
+      "gz": 0,
       "gw": 2,
       "gd": 4,
       "axis": "x"
@@ -775,18 +565,8 @@
       "id": "d_5_6",
       "fromRoom": 5,
       "toRoom": 6,
-      "gx": -6,
-      "gz": -42,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_5_11",
-      "fromRoom": 5,
-      "toRoom": 11,
-      "gx": -12,
-      "gz": -36,
+      "gx": 19,
+      "gz": -7,
       "gw": 4,
       "gd": 2,
       "axis": "z"
@@ -795,28 +575,8 @@
       "id": "d_6_7",
       "fromRoom": 6,
       "toRoom": 7,
-      "gx": 4,
-      "gz": -42,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_7_8",
-      "fromRoom": 7,
-      "toRoom": 8,
-      "gx": 14,
-      "gz": -42,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_7_12",
-      "fromRoom": 7,
-      "toRoom": 12,
-      "gx": 8,
-      "gz": -36,
+      "gx": 19,
+      "gz": -19,
       "gw": 4,
       "gd": 2,
       "axis": "z"
@@ -825,547 +585,167 @@
       "id": "d_8_9",
       "fromRoom": 8,
       "toRoom": 9,
-      "gx": 24,
-      "gz": -42,
+      "gx": 38,
+      "gz": 20,
+      "gw": 8,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_9_10",
+      "fromRoom": 9,
+      "toRoom": 10,
+      "gx": 29,
+      "gz": 24,
       "gw": 2,
       "gd": 4,
       "axis": "x"
     },
     {
-      "id": "d_9_13",
+      "id": "d_9_31",
       "fromRoom": 9,
-      "toRoom": 13,
-      "gx": 44,
-      "gz": -32,
+      "toRoom": 31,
+      "gx": 35,
+      "gz": 32,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_10_11",
+      "fromRoom": 10,
+      "toRoom": 11,
+      "gx": 19,
+      "gz": 24,
       "gw": 2,
-      "gd": 3,
+      "gd": 4,
       "axis": "x"
     },
     {
-      "id": "d_9_18",
-      "fromRoom": 9,
-      "toRoom": 18,
-      "gx": 38,
-      "gz": -26,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_11_15",
+      "id": "d_11_19",
       "fromRoom": 11,
-      "toRoom": 15,
-      "gx": -12,
-      "gz": -26,
+      "toRoom": 19,
+      "gx": 9,
+      "gz": 35,
       "gw": 4,
       "gd": 2,
       "axis": "z"
     },
     {
-      "id": "d_12_17",
+      "id": "d_12_18",
       "fromRoom": 12,
-      "toRoom": 17,
-      "gx": 8,
-      "gz": -26,
+      "toRoom": 18,
+      "gx": -7,
+      "gz": 27,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_12_19",
+      "fromRoom": 12,
+      "toRoom": 19,
+      "gx": -4,
+      "gz": 35,
       "gw": 4,
       "gd": 2,
       "axis": "z"
     },
     {
-      "id": "d_14_20",
+      "id": "d_13_14",
+      "fromRoom": 13,
+      "toRoom": 14,
+      "gx": -37,
+      "gz": -2,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_14_15",
       "fromRoom": 14,
-      "toRoom": 20,
-      "gx": -42,
-      "gz": -16,
+      "toRoom": 15,
+      "gx": -25,
+      "gz": 0,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_14_16",
+      "fromRoom": 14,
+      "toRoom": 16,
+      "gx": -31,
+      "gz": 10,
       "gw": 4,
       "gd": 2,
       "axis": "z"
     },
     {
-      "id": "d_15_22",
-      "fromRoom": 15,
-      "toRoom": 22,
-      "gx": -12,
-      "gz": -16,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
+      "id": "d_14_26",
+      "fromRoom": 14,
+      "toRoom": 26,
+      "gx": -45,
+      "gz": 3,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
     },
     {
       "id": "d_16_17",
       "fromRoom": 16,
       "toRoom": 17,
-      "gx": 4,
-      "gz": -22,
+      "gx": -31,
+      "gz": 23,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_17_18",
+      "fromRoom": 17,
+      "toRoom": 18,
+      "gx": -21,
+      "gz": 27,
       "gw": 2,
       "gd": 4,
       "axis": "x"
     },
     {
-      "id": "d_16_23",
-      "fromRoom": 16,
-      "toRoom": 23,
-      "gx": -2,
-      "gz": -16,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_18_27",
-      "fromRoom": 18,
+      "id": "d_17_27",
+      "fromRoom": 17,
       "toRoom": 27,
-      "gx": 38,
-      "gz": -16,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_19_20",
-      "fromRoom": 19,
-      "toRoom": 20,
-      "gx": -46,
-      "gz": -12,
+      "gx": -41,
+      "gz": 31,
       "gw": 2,
       "gd": 3,
       "axis": "x"
     },
     {
-      "id": "d_20_21",
-      "fromRoom": 20,
-      "toRoom": 21,
-      "gx": -36,
-      "gz": -12,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_20_28",
-      "fromRoom": 20,
+      "id": "d_17_28",
+      "fromRoom": 17,
       "toRoom": 28,
-      "gx": -42,
-      "gz": -6,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_21_22",
-      "fromRoom": 21,
-      "toRoom": 22,
-      "gx": -26,
-      "gz": -12,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_22_23",
-      "fromRoom": 22,
-      "toRoom": 23,
-      "gx": -6,
-      "gz": -12,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_22_29",
-      "fromRoom": 22,
-      "toRoom": 29,
-      "gx": -6,
-      "gz": -2,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_22_34",
-      "fromRoom": 22,
-      "toRoom": 34,
-      "gx": -22,
-      "gz": 4,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_22_35",
-      "fromRoom": 22,
-      "toRoom": 35,
-      "gx": -12,
-      "gz": 4,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_23_24",
-      "fromRoom": 23,
-      "toRoom": 24,
-      "gx": 4,
-      "gz": -12,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_23_29",
-      "fromRoom": 23,
-      "toRoom": 29,
-      "gx": -2,
-      "gz": -6,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_24_25",
-      "fromRoom": 24,
-      "toRoom": 25,
-      "gx": 14,
-      "gz": -12,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_25_26",
-      "fromRoom": 25,
-      "toRoom": 26,
-      "gx": 24,
-      "gz": -12,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_25_31",
-      "fromRoom": 25,
-      "toRoom": 31,
-      "gx": 18,
-      "gz": -6,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_26_27",
-      "fromRoom": 26,
-      "toRoom": 27,
-      "gx": 34,
-      "gz": -12,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_27_32",
-      "fromRoom": 27,
-      "toRoom": 32,
-      "gx": 38,
-      "gz": -6,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_28_33",
-      "fromRoom": 28,
-      "toRoom": 33,
-      "gx": -42,
-      "gz": 4,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_29_30",
-      "fromRoom": 29,
-      "toRoom": 30,
-      "gx": 4,
-      "gz": -2,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_30_31",
-      "fromRoom": 30,
-      "toRoom": 31,
-      "gx": 14,
-      "gz": -2,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_31_37",
-      "fromRoom": 31,
-      "toRoom": 37,
-      "gx": 18,
-      "gz": 4,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_32_39",
-      "fromRoom": 32,
-      "toRoom": 39,
-      "gx": 38,
-      "gz": 4,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_33_41",
-      "fromRoom": 33,
-      "toRoom": 41,
-      "gx": -42,
-      "gz": 14,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_34_35",
-      "fromRoom": 34,
-      "toRoom": 35,
-      "gx": -16,
-      "gz": 8,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_35_36",
-      "fromRoom": 35,
-      "toRoom": 36,
-      "gx": -6,
-      "gz": 8,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_35_42",
-      "fromRoom": 35,
-      "toRoom": 42,
-      "gx": -12,
-      "gz": 14,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_36_37",
-      "fromRoom": 36,
-      "toRoom": 37,
-      "gx": 4,
-      "gz": 8,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_37_38",
-      "fromRoom": 37,
-      "toRoom": 38,
-      "gx": 24,
-      "gz": 8,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_37_49",
-      "fromRoom": 37,
-      "toRoom": 49,
-      "gx": 8,
-      "gz": 24,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_38_39",
-      "fromRoom": 38,
-      "toRoom": 39,
-      "gx": 34,
-      "gz": 8,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_39_40",
-      "fromRoom": 39,
-      "toRoom": 40,
-      "gx": 44,
-      "gz": 8,
-      "gw": 2,
-      "gd": 3,
-      "axis": "x"
-    },
-    {
-      "id": "d_39_43",
-      "fromRoom": 39,
-      "toRoom": 43,
-      "gx": 38,
-      "gz": 14,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_41_45",
-      "fromRoom": 41,
-      "toRoom": 45,
-      "gx": -42,
-      "gz": 24,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_42_47",
-      "fromRoom": 42,
-      "toRoom": 47,
-      "gx": -12,
-      "gz": 24,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_43_51",
-      "fromRoom": 43,
-      "toRoom": 51,
-      "gx": 38,
-      "gz": 24,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_44_45",
-      "fromRoom": 44,
-      "toRoom": 45,
-      "gx": -46,
-      "gz": 28,
-      "gw": 2,
-      "gd": 3,
-      "axis": "x"
-    },
-    {
-      "id": "d_45_46",
-      "fromRoom": 45,
-      "toRoom": 46,
-      "gx": -26,
-      "gz": 28,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_45_54",
-      "fromRoom": 45,
-      "toRoom": 54,
       "gx": -32,
+      "gz": 39,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_19_29",
+      "fromRoom": 19,
+      "toRoom": 29,
+      "gx": -11,
       "gz": 44,
       "gw": 3,
       "gd": 2,
       "axis": "z"
     },
     {
-      "id": "d_46_47",
-      "fromRoom": 46,
-      "toRoom": 47,
-      "gx": -16,
-      "gz": 28,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_47_48",
-      "fromRoom": 47,
-      "toRoom": 48,
-      "gx": -6,
-      "gz": 28,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_48_49",
-      "fromRoom": 48,
-      "toRoom": 49,
-      "gx": 4,
-      "gz": 28,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_48_53",
-      "fromRoom": 48,
-      "toRoom": 53,
-      "gx": -2,
-      "gz": 34,
-      "gw": 4,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_49_50",
-      "fromRoom": 49,
-      "toRoom": 50,
-      "gx": 14,
-      "gz": 28,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_50_51",
-      "fromRoom": 50,
-      "toRoom": 51,
-      "gx": 24,
-      "gz": 28,
-      "gw": 2,
-      "gd": 4,
-      "axis": "x"
-    },
-    {
-      "id": "d_51_52",
-      "fromRoom": 51,
-      "toRoom": 52,
-      "gx": 44,
-      "gz": 28,
-      "gw": 2,
-      "gd": 3,
-      "axis": "x"
-    },
-    {
-      "id": "d_51_56",
-      "fromRoom": 51,
-      "toRoom": 56,
-      "gx": 28,
-      "gz": 44,
-      "gw": 3,
-      "gd": 2,
-      "axis": "z"
-    },
-    {
-      "id": "d_53_55",
-      "fromRoom": 53,
-      "toRoom": 55,
-      "gx": -2,
+      "id": "d_19_30",
+      "fromRoom": 19,
+      "toRoom": 30,
+      "gx": 10,
       "gz": 44,
       "gw": 3,
       "gd": 2,
@@ -1374,1886 +754,1016 @@
   ],
   "pillars": [
     {
-      "x": -65,
-      "z": -104,
+      "x": -81,
+      "z": -76,
       "roomId": 0,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
+      "radius": 3,
+      "kind": "grave",
+      "height": 3
     },
     {
       "x": -55,
-      "z": -96,
+      "z": -78,
       "roomId": 0,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
+      "radius": 2,
+      "kind": "tree",
+      "height": 5
     },
     {
-      "x": -5,
-      "z": -104,
-      "roomId": 1,
-      "radius": 1.35,
+      "x": -50,
+      "z": -52,
+      "roomId": 0,
+      "radius": 3,
       "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": 5,
-      "z": -96,
-      "roomId": 1,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 55,
-      "z": -104,
-      "roomId": 2,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": 65,
-      "z": -96,
-      "roomId": 2,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -84,
-      "z": -76,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -76,
-      "z": -83,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -84,
-      "z": -64,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -76,
-      "z": -57,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -56,
-      "z": -76,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -64,
-      "z": -83,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -56,
-      "z": -64,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -64,
-      "z": -57,
-      "roomId": 3,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -75,
-      "z": -75,
-      "roomId": 3,
-      "radius": 1.35,
-      "kind": "column",
       "height": 3
     },
     {
-      "x": -65,
+      "x": -73,
+      "z": -50,
+      "roomId": 0,
+      "radius": 2.1,
+      "kind": "grave",
+      "height": 2
+    },
+    {
+      "x": -60,
+      "z": -58,
+      "roomId": 0,
+      "radius": 2.6,
+      "kind": "grave",
+      "height": 3.5
+    },
+    {
+      "x": -81,
+      "z": -66,
+      "roomId": 0,
+      "radius": 2,
+      "kind": "statue",
+      "height": 3
+    },
+    {
+      "x": 51,
+      "z": -81,
+      "roomId": 1,
+      "radius": 2.7,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 82,
+      "z": -80,
+      "roomId": 1,
+      "radius": 2.3,
+      "kind": "tree",
+      "height": 5
+    },
+    {
+      "x": 58,
+      "z": -61,
+      "roomId": 1,
+      "radius": 3,
+      "kind": "grave",
+      "height": 3.6
+    },
+    {
+      "x": 73,
       "z": -65,
-      "roomId": 3,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -25,
-      "z": -85,
-      "roomId": 5,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -15,
-      "z": -75,
-      "roomId": 5,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -5,
-      "z": -85,
-      "roomId": 6,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 5,
-      "z": -75,
-      "roomId": 6,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 15,
-      "z": -85,
-      "roomId": 7,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 25,
-      "z": -75,
-      "roomId": 7,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 56,
-      "z": -76,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 64,
-      "z": -83,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 56,
-      "z": -64,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 64,
-      "z": -57,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "column",
+      "roomId": 1,
+      "radius": 2.6,
+      "kind": "grave",
       "height": 2.8
     },
     {
       "x": 84,
-      "z": -76,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 76,
-      "z": -83,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 84,
-      "z": -64,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 76,
-      "z": -57,
-      "roomId": 9,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 65,
-      "z": -75,
-      "roomId": 9,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 75,
       "z": -65,
-      "roomId": 9,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
+      "roomId": 1,
+      "radius": 2,
+      "kind": "grave",
+      "height": 2
     },
     {
-      "x": -105,
-      "z": -64,
-      "roomId": 10,
-      "radius": 1.35,
+      "x": -27,
+      "z": -69,
+      "roomId": 2,
+      "radius": 2.2,
       "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": -95,
-      "z": -56,
-      "roomId": 10,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -25,
-      "z": -65,
-      "roomId": 11,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": -15,
-      "z": -55,
-      "roomId": 11,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": 15,
-      "z": -65,
-      "roomId": 12,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": 25,
-      "z": -55,
-      "roomId": 12,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": 95,
-      "z": -64,
-      "roomId": 13,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": 105,
-      "z": -56,
-      "roomId": 13,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -77,
-      "z": -40,
-      "roomId": 14,
-      "radius": 1,
-      "kind": "urn",
-      "height": 1.6
-    },
-    {
-      "x": -23,
-      "z": -40,
-      "roomId": 15,
-      "radius": 1,
-      "kind": "urn",
-      "height": 1.6
-    },
-    {
-      "x": -5,
-      "z": -45,
-      "roomId": 16,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 5,
-      "z": -35,
-      "roomId": 16,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 15,
-      "z": -45,
-      "roomId": 17,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 25,
-      "z": -35,
-      "roomId": 17,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 83,
-      "z": -40,
-      "roomId": 18,
-      "radius": 1,
-      "kind": "urn",
-      "height": 1.6
-    },
-    {
-      "x": -105,
-      "z": -24,
-      "roomId": 19,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": -95,
-      "z": -16,
-      "roomId": 19,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -85,
-      "z": -25,
-      "roomId": 20,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -75,
-      "z": -15,
-      "roomId": 20,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -44,
-      "z": -16,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -36,
-      "z": -23,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -44,
-      "z": -4,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -36,
-      "z": 3,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -16,
-      "z": -16,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -24,
-      "z": -23,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -16,
-      "z": -4,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -24,
-      "z": 3,
-      "roomId": 22,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -35,
-      "z": -15,
-      "roomId": 22,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -25,
-      "z": -5,
-      "roomId": 22,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -5,
-      "z": -25,
-      "roomId": 23,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 5,
-      "z": -15,
-      "roomId": 23,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 35,
-      "z": -25,
-      "roomId": 25,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 45,
-      "z": -15,
-      "roomId": 25,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 75,
-      "z": -25,
-      "roomId": 27,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": 85,
-      "z": -15,
-      "roomId": 27,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": -77,
-      "z": 0,
-      "roomId": 28,
-      "radius": 1,
-      "kind": "urn",
-      "height": 1.6
-    },
-    {
-      "x": -5,
-      "z": -5,
-      "roomId": 29,
-      "radius": 1.8,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 5,
-      "z": -5,
-      "roomId": 29,
-      "radius": 1.15,
-      "kind": "urn",
-      "height": 1.7
-    },
-    {
-      "x": 5,
-      "z": 5,
-      "roomId": 29,
-      "radius": 1.8,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -5,
-      "z": 5,
-      "roomId": 29,
-      "radius": 1.15,
-      "kind": "urn",
-      "height": 1.7
-    },
-    {
-      "x": 35,
-      "z": -5,
-      "roomId": 31,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 45,
-      "z": 5,
-      "roomId": 31,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 75,
-      "z": -5,
-      "roomId": 32,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 85,
-      "z": 5,
-      "roomId": 32,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -85,
-      "z": 15,
-      "roomId": 33,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": -75,
-      "z": 25,
-      "roomId": 33,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": -45,
-      "z": 15,
-      "roomId": 34,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -35,
-      "z": 25,
-      "roomId": 34,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -25,
-      "z": 15,
-      "roomId": 35,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -15,
-      "z": 25,
-      "roomId": 35,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 16,
-      "z": 24,
-      "roomId": 37,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
+      "height": 3.4
     },
     {
       "x": 24,
-      "z": 17,
-      "roomId": 37,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
+      "z": -60,
+      "roomId": 2,
+      "radius": 2,
+      "kind": "grave",
+      "height": 2.6
     },
     {
-      "x": 16,
-      "z": 36,
-      "roomId": 37,
-      "radius": 1.6,
+      "x": 8,
+      "z": -69,
+      "roomId": 2,
+      "radius": 2.2,
+      "kind": "tree",
+      "height": 5
+    },
+    {
+      "x": -6,
+      "z": -27,
+      "roomId": 3,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.6
+    },
+    {
+      "x": 6,
+      "z": -45,
+      "roomId": 3,
+      "radius": 1.5,
+      "kind": "grave",
+      "height": 2.4
+    },
+    {
+      "x": -12,
+      "z": -9,
+      "roomId": 4,
+      "radius": 2.3,
       "kind": "statue",
-      "height": 3.2
+      "height": 3
     },
     {
-      "x": 24,
+      "x": 8,
+      "z": 6,
+      "roomId": 4,
+      "radius": 2,
+      "kind": "grave",
+      "height": 2.6
+    },
+    {
+      "x": 6,
+      "z": -6,
+      "roomId": 4,
+      "radius": 1.9,
+      "kind": "grave",
+      "height": 3
+    },
+    {
+      "x": 40,
+      "z": -2,
+      "roomId": 5,
+      "radius": 1.2,
+      "kind": "urn",
+      "height": 1.6
+    },
+    {
+      "x": 61,
+      "z": -46,
+      "roomId": 7,
+      "radius": 1.2,
+      "kind": "grave",
+      "height": 2
+    },
+    {
+      "x": 90,
+      "z": -32,
+      "roomId": 8,
+      "radius": 1.65,
+      "kind": "grave",
+      "height": 2.4
+    },
+    {
+      "x": 81,
+      "z": 20,
+      "roomId": 8,
+      "radius": 2,
+      "kind": "grave",
+      "height": 2.6
+    },
+    {
+      "x": 90,
+      "z": 11,
+      "roomId": 8,
+      "radius": 1.7,
+      "kind": "tree",
+      "height": 5
+    },
+    {
+      "x": 87,
+      "z": 60,
+      "roomId": 9,
+      "radius": 2.3,
+      "kind": "grave",
+      "height": 3.1
+    },
+    {
+      "x": 69,
+      "z": 49,
+      "roomId": 9,
+      "radius": 2,
+      "kind": "grave",
+      "height": 2
+    },
+    {
+      "x": 33,
       "z": 43,
-      "roomId": 37,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 44,
-      "z": 24,
-      "roomId": 37,
-      "radius": 1.6,
+      "roomId": 11,
+      "radius": 2,
       "kind": "statue",
-      "height": 3.2
+      "height": 3
     },
     {
-      "x": 36,
-      "z": 17,
-      "roomId": 37,
+      "x": 12,
+      "z": 59,
+      "roomId": 11,
+      "radius": 2,
+      "kind": "grave",
+      "height": 2
+    },
+    {
+      "x": 31,
+      "z": 62,
+      "roomId": 11,
+      "radius": 2.4,
+      "kind": "tree",
+      "height": 5
+    },
+    {
+      "x": -8,
+      "z": 33,
+      "roomId": 12,
+      "radius": 1.7,
+      "kind": "grave",
+      "height": 2
+    },
+    {
+      "x": 2,
+      "z": 54,
+      "roomId": 12,
       "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
+      "kind": "urn",
+      "height": 2.4
     },
     {
-      "x": 44,
-      "z": 36,
-      "roomId": 37,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 36,
-      "z": 43,
-      "roomId": 37,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 25,
-      "z": 25,
-      "roomId": 37,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 35,
-      "z": 35,
-      "roomId": 37,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 75,
-      "z": 15,
-      "roomId": 39,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 85,
-      "z": 25,
-      "roomId": 39,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 95,
+      "x": -78,
       "z": 16,
-      "roomId": 40,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": 105,
-      "z": 24,
-      "roomId": 40,
-      "radius": 1.3,
+      "roomId": 14,
+      "radius": 2,
       "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -83,
-      "z": 40,
-      "roomId": 41,
-      "radius": 1,
-      "kind": "urn",
-      "height": 1.6
-    },
-    {
-      "x": -25,
-      "z": 35,
-      "roomId": 42,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": -15,
-      "z": 45,
-      "roomId": 42,
-      "radius": 1.35,
-      "kind": "urn",
-      "height": 1.9
-    },
-    {
-      "x": 77,
-      "z": 40,
-      "roomId": 43,
-      "radius": 1,
-      "kind": "urn",
-      "height": 1.6
-    },
-    {
-      "x": -105,
-      "z": 56,
-      "roomId": 44,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": -95,
-      "z": 64,
-      "roomId": 44,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -84,
-      "z": 64,
-      "roomId": 45,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -76,
-      "z": 57,
-      "roomId": 45,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -84,
-      "z": 76,
-      "roomId": 45,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": -76,
-      "z": 83,
-      "roomId": 45,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
+      "height": 3
     },
     {
       "x": -56,
-      "z": 64,
-      "roomId": 45,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
+      "z": 5,
+      "roomId": 14,
+      "radius": 2,
+      "kind": "grave",
+      "height": 3
     },
     {
-      "x": -64,
-      "z": 57,
-      "roomId": 45,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
+      "x": -72,
+      "z": 71,
+      "roomId": 17,
+      "radius": 2.4,
+      "kind": "tree",
+      "height": 5
+    },
+    {
+      "x": -50,
+      "z": 72,
+      "roomId": 17,
+      "radius": 2,
+      "kind": "statue",
+      "height": 3
     },
     {
       "x": -56,
-      "z": 76,
-      "roomId": 45,
-      "radius": 1.6,
+      "z": 56,
+      "roomId": 17,
+      "radius": 2.4,
+      "kind": "grave",
+      "height": 2
+    },
+    {
+      "x": -21,
+      "z": 77,
+      "roomId": 19,
+      "radius": 2,
+      "kind": "tree",
+      "height": 5
+    },
+    {
+      "x": -4,
+      "z": 85,
+      "roomId": 19,
+      "radius": 1.7,
       "kind": "statue",
-      "height": 3.2
+      "height": 3
+    },
+    {
+      "x": 19,
+      "z": 77,
+      "roomId": 19,
+      "radius": 2,
+      "kind": "statue",
+      "height": 3
+    },
+    {
+      "x": 39,
+      "z": 85,
+      "roomId": 19,
+      "radius": 2,
+      "kind": "tree",
+      "height": 5
+    },
+    {
+      "x": -104,
+      "z": -74,
+      "roomId": 20,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": -96,
+      "z": -66,
+      "roomId": 20,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": -78,
+      "z": -100,
+      "roomId": 21,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": -70,
+      "z": -92,
+      "roomId": 21,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": -24,
+      "z": -90,
+      "roomId": 22,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": -16,
+      "z": -82,
+      "roomId": 22,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": 20,
+      "z": -90,
+      "roomId": 23,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": 28,
+      "z": -82,
+      "roomId": 23,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": 64,
+      "z": -104,
+      "roomId": 24,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": 72,
+      "z": -96,
+      "roomId": 24,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": 100,
+      "z": -76,
+      "roomId": 25,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": 108,
+      "z": -68,
+      "roomId": 25,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": -102,
+      "z": 6,
+      "roomId": 26,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": -94,
+      "z": 14,
+      "roomId": 26,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": -94,
+      "z": 62,
+      "roomId": 27,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": -86,
+      "z": 70,
+      "roomId": 27,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
     },
     {
       "x": -64,
-      "z": 83,
-      "roomId": 45,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -75,
-      "z": 65,
-      "roomId": 45,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -65,
-      "z": 75,
-      "roomId": 45,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -25,
-      "z": 55,
-      "roomId": 47,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -15,
-      "z": 65,
-      "roomId": 47,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": -5,
-      "z": 55,
-      "roomId": 48,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 5,
-      "z": 65,
-      "roomId": 48,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 15,
-      "z": 55,
-      "roomId": 49,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 25,
-      "z": 65,
-      "roomId": 49,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 56,
-      "z": 64,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 64,
-      "z": 57,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 56,
-      "z": 76,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 64,
-      "z": 83,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 84,
-      "z": 64,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 76,
-      "z": 57,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 84,
-      "z": 76,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "statue",
-      "height": 3.2
-    },
-    {
-      "x": 76,
-      "z": 83,
-      "roomId": 51,
-      "radius": 1.6,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 65,
-      "z": 65,
-      "roomId": 51,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 75,
-      "z": 75,
-      "roomId": 51,
-      "radius": 1.35,
-      "kind": "column",
-      "height": 3
-    },
-    {
-      "x": 95,
-      "z": 56,
-      "roomId": 52,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": 105,
-      "z": 64,
-      "roomId": 52,
+      "z": 86,
+      "roomId": 28,
       "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
+      "kind": "statue",
+      "height": 2.9
     },
     {
-      "x": -3,
+      "x": -56,
+      "z": 94,
+      "roomId": 28,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": -22,
+      "z": 96,
+      "roomId": 29,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": -14,
+      "z": 104,
+      "roomId": 29,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": 20,
+      "z": 96,
+      "roomId": 30,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": 28,
+      "z": 104,
+      "roomId": 30,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
+    },
+    {
+      "x": 70,
+      "z": 72,
+      "roomId": 31,
+      "radius": 1.3,
+      "kind": "statue",
+      "height": 2.9
+    },
+    {
+      "x": 78,
       "z": 80,
-      "roomId": 53,
-      "radius": 1,
-      "kind": "urn",
-      "height": 1.6
-    },
-    {
-      "x": -65,
-      "z": 96,
-      "roomId": 54,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": -55,
-      "z": 104,
-      "roomId": 54,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": -5,
-      "z": 96,
-      "roomId": 55,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": 5,
-      "z": 104,
-      "roomId": 55,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
-    },
-    {
-      "x": 55,
-      "z": 96,
-      "roomId": 56,
-      "radius": 1.35,
-      "kind": "statue",
-      "height": 2.8
-    },
-    {
-      "x": 65,
-      "z": 104,
-      "roomId": 56,
-      "radius": 1.3,
-      "kind": "column",
-      "height": 2.8
+      "roomId": 31,
+      "radius": 1.4,
+      "kind": "grave",
+      "height": 2.3
     }
   ],
   "braziers": [
     {
-      "x": -63.5,
-      "z": -104,
+      "x": -88.2,
+      "z": -84.2,
       "roomId": 0
     },
     {
-      "x": -56.5,
-      "z": -96,
+      "x": -41.8,
+      "z": -39.8,
       "roomId": 0
     },
     {
-      "x": -3.5,
-      "z": -104,
+      "x": 43.8,
+      "z": -88.2,
       "roomId": 1
     },
     {
-      "x": 3.5,
-      "z": -96,
+      "x": 92.2,
+      "z": -51.8,
       "roomId": 1
     },
     {
-      "x": 56.5,
-      "z": -104,
+      "x": -38.2,
+      "z": -74.2,
       "roomId": 2
     },
     {
-      "x": 63.5,
-      "z": -96,
+      "x": 40.2,
+      "z": -55.8,
       "roomId": 2
     },
     {
-      "x": -63,
-      "z": -77,
+      "x": -8.2,
+      "z": -52.2,
       "roomId": 3
     },
     {
-      "x": -77,
-      "z": -63,
+      "x": 8.2,
+      "z": -17.8,
       "roomId": 3
     },
     {
-      "x": -46,
-      "z": -85.3,
+      "x": -16.2,
+      "z": -14.2,
       "roomId": 4
     },
     {
-      "x": -34,
-      "z": -74.7,
+      "x": 12.2,
+      "z": 14.2,
       "roomId": 4
     },
     {
-      "x": -13,
-      "z": -87,
+      "x": 15.8,
+      "z": -10.2,
       "roomId": 5
     },
     {
-      "x": -27,
-      "z": -73,
+      "x": 48.2,
+      "z": 0.20000000000000018,
       "roomId": 5
     },
     {
-      "x": 7,
-      "z": -87,
+      "x": 35.8,
+      "z": -34.2,
       "roomId": 6
     },
     {
-      "x": -7,
-      "z": -73,
+      "x": 48.2,
+      "z": -13.8,
       "roomId": 6
     },
     {
-      "x": 27,
-      "z": -87,
+      "x": 35.8,
+      "z": -48.2,
       "roomId": 7
     },
     {
-      "x": 13,
-      "z": -73,
+      "x": 66.2,
+      "z": -37.8,
       "roomId": 7
     },
     {
-      "x": 34,
-      "z": -85.3,
+      "x": 77.8,
+      "z": -48.2,
       "roomId": 8
     },
     {
-      "x": 46,
-      "z": -74.7,
+      "x": 92.2,
+      "z": 40.2,
       "roomId": 8
     },
     {
-      "x": 77,
+      "x": 61.8,
+      "z": 43.8,
+      "roomId": 9
+    },
+    {
+      "x": 92.2,
+      "z": 64.2,
+      "roomId": 9
+    },
+    {
+      "x": 41.8,
+      "z": 47.8,
+      "roomId": 10
+    },
+    {
+      "x": 58.2,
+      "z": 58.2,
+      "roomId": 10
+    },
+    {
+      "x": 7.800000000000001,
+      "z": 35.8,
+      "roomId": 11
+    },
+    {
+      "x": 38.2,
+      "z": 70.2,
+      "roomId": 11
+    },
+    {
+      "x": -10.2,
+      "z": 17.8,
+      "roomId": 12
+    },
+    {
+      "x": 4.2,
+      "z": 70.2,
+      "roomId": 12
+    },
+    {
+      "x": -76.2,
+      "z": -36.2,
+      "roomId": 13
+    },
+    {
+      "x": -63.8,
+      "z": -3.8000000000000007,
+      "roomId": 13
+    },
+    {
+      "x": -86.2,
+      "z": -0.1999999999999993,
+      "roomId": 14
+    },
+    {
+      "x": -49.8,
+      "z": 20.2,
+      "roomId": 14
+    },
+    {
+      "x": -46.2,
+      "z": -0.20000000000000018,
+      "roomId": 15
+    },
+    {
+      "x": -19.8,
+      "z": 8.2,
+      "roomId": 15
+    },
+    {
+      "x": -64.2,
+      "z": 23.8,
+      "roomId": 16
+    },
+    {
+      "x": -51.8,
+      "z": 46.2,
+      "roomId": 16
+    },
+    {
+      "x": -78.2,
+      "z": 49.8,
+      "roomId": 17
+    },
+    {
+      "x": -41.8,
+      "z": 78.2,
+      "roomId": 17
+    },
+    {
+      "x": -38.2,
+      "z": 51.8,
+      "roomId": 18
+    },
+    {
+      "x": -13.8,
+      "z": 66.2,
+      "roomId": 18
+    },
+    {
+      "x": -34.2,
+      "z": 73.8,
+      "roomId": 19
+    },
+    {
+      "x": 52.2,
+      "z": 88.2,
+      "roomId": 19
+    },
+    {
+      "x": -102,
+      "z": -75,
+      "roomId": 20
+    },
+    {
+      "x": -95,
+      "z": -69,
+      "roomId": 20
+    },
+    {
+      "x": -76,
+      "z": -101,
+      "roomId": 21
+    },
+    {
+      "x": -69,
+      "z": -95,
+      "roomId": 21
+    },
+    {
+      "x": -22,
+      "z": -91,
+      "roomId": 22
+    },
+    {
+      "x": -15,
+      "z": -85,
+      "roomId": 22
+    },
+    {
+      "x": 22,
+      "z": -91,
+      "roomId": 23
+    },
+    {
+      "x": 29,
+      "z": -85,
+      "roomId": 23
+    },
+    {
+      "x": 66,
+      "z": -105,
+      "roomId": 24
+    },
+    {
+      "x": 73,
+      "z": -99,
+      "roomId": 24
+    },
+    {
+      "x": 102,
       "z": -77,
-      "roomId": 9
-    },
-    {
-      "x": 63,
-      "z": -63,
-      "roomId": 9
-    },
-    {
-      "x": -103.5,
-      "z": -64,
-      "roomId": 10
-    },
-    {
-      "x": -96.5,
-      "z": -56,
-      "roomId": 10
-    },
-    {
-      "x": -13,
-      "z": -67,
-      "roomId": 11
-    },
-    {
-      "x": -27,
-      "z": -53,
-      "roomId": 11
-    },
-    {
-      "x": 27,
-      "z": -67,
-      "roomId": 12
-    },
-    {
-      "x": 13,
-      "z": -53,
-      "roomId": 12
-    },
-    {
-      "x": 96.5,
-      "z": -64,
-      "roomId": 13
-    },
-    {
-      "x": 103.5,
-      "z": -56,
-      "roomId": 13
-    },
-    {
-      "x": -85.3,
-      "z": -46,
-      "roomId": 14
-    },
-    {
-      "x": -74.7,
-      "z": -34,
-      "roomId": 14
-    },
-    {
-      "x": -25.3,
-      "z": -46,
-      "roomId": 15
-    },
-    {
-      "x": -14.7,
-      "z": -34,
-      "roomId": 15
-    },
-    {
-      "x": 7,
-      "z": -47,
-      "roomId": 16
-    },
-    {
-      "x": -7,
-      "z": -33,
-      "roomId": 16
-    },
-    {
-      "x": 27,
-      "z": -47,
-      "roomId": 17
-    },
-    {
-      "x": 13,
-      "z": -33,
-      "roomId": 17
-    },
-    {
-      "x": 74.7,
-      "z": -46,
-      "roomId": 18
-    },
-    {
-      "x": 85.3,
-      "z": -34,
-      "roomId": 18
-    },
-    {
-      "x": -103.5,
-      "z": -24,
-      "roomId": 19
-    },
-    {
-      "x": -96.5,
-      "z": -16,
-      "roomId": 19
-    },
-    {
-      "x": -73,
-      "z": -27,
-      "roomId": 20
-    },
-    {
-      "x": -87,
-      "z": -13,
-      "roomId": 20
-    },
-    {
-      "x": -66,
-      "z": -25.3,
-      "roomId": 21
-    },
-    {
-      "x": -54,
-      "z": -14.7,
-      "roomId": 21
-    },
-    {
-      "x": -23,
-      "z": -17,
-      "roomId": 22
-    },
-    {
-      "x": -37,
-      "z": -3,
-      "roomId": 22
-    },
-    {
-      "x": 7,
-      "z": -27,
-      "roomId": 23
-    },
-    {
-      "x": -7,
-      "z": -13,
-      "roomId": 23
-    },
-    {
-      "x": 14,
-      "z": -25.3,
-      "roomId": 24
-    },
-    {
-      "x": 26,
-      "z": -14.7,
-      "roomId": 24
-    },
-    {
-      "x": 47,
-      "z": -27,
       "roomId": 25
     },
     {
-      "x": 33,
-      "z": -13,
+      "x": 109,
+      "z": -71,
       "roomId": 25
     },
     {
-      "x": 54,
-      "z": -25.3,
+      "x": -100,
+      "z": 5,
       "roomId": 26
     },
     {
-      "x": 66,
-      "z": -14.7,
+      "x": -93,
+      "z": 11,
       "roomId": 26
     },
     {
-      "x": 87,
-      "z": -27,
+      "x": -92,
+      "z": 61,
       "roomId": 27
     },
     {
-      "x": 73,
-      "z": -13,
+      "x": -85,
+      "z": 67,
       "roomId": 27
     },
     {
-      "x": -85.3,
-      "z": -6,
+      "x": -62,
+      "z": 85,
       "roomId": 28
     },
     {
-      "x": -74.7,
-      "z": 6,
+      "x": -55,
+      "z": 91,
       "roomId": 28
     },
     {
-      "x": 7,
-      "z": -7,
+      "x": -20,
+      "z": 95,
       "roomId": 29
     },
     {
-      "x": -7,
-      "z": 7,
+      "x": -13,
+      "z": 101,
       "roomId": 29
     },
     {
-      "x": 14,
-      "z": -5.3,
+      "x": 22,
+      "z": 95,
       "roomId": 30
     },
     {
-      "x": 26,
-      "z": 5.3,
+      "x": 29,
+      "z": 101,
       "roomId": 30
     },
     {
-      "x": 47,
-      "z": -7,
+      "x": 72,
+      "z": 71,
       "roomId": 31
     },
     {
-      "x": 33,
-      "z": 7,
+      "x": 79,
+      "z": 77,
       "roomId": 31
-    },
-    {
-      "x": 87,
-      "z": -7,
-      "roomId": 32
-    },
-    {
-      "x": 73,
-      "z": 7,
-      "roomId": 32
-    },
-    {
-      "x": -73,
-      "z": 13,
-      "roomId": 33
-    },
-    {
-      "x": -87,
-      "z": 27,
-      "roomId": 33
-    },
-    {
-      "x": -33,
-      "z": 13,
-      "roomId": 34
-    },
-    {
-      "x": -47,
-      "z": 27,
-      "roomId": 34
-    },
-    {
-      "x": -13,
-      "z": 13,
-      "roomId": 35
-    },
-    {
-      "x": -27,
-      "z": 27,
-      "roomId": 35
-    },
-    {
-      "x": -6,
-      "z": 14.7,
-      "roomId": 36
-    },
-    {
-      "x": 6,
-      "z": 25.3,
-      "roomId": 36
-    },
-    {
-      "x": 37,
-      "z": 23,
-      "roomId": 37
-    },
-    {
-      "x": 23,
-      "z": 37,
-      "roomId": 37
-    },
-    {
-      "x": 54,
-      "z": 14.7,
-      "roomId": 38
-    },
-    {
-      "x": 66,
-      "z": 25.3,
-      "roomId": 38
-    },
-    {
-      "x": 87,
-      "z": 13,
-      "roomId": 39
-    },
-    {
-      "x": 73,
-      "z": 27,
-      "roomId": 39
-    },
-    {
-      "x": 96.5,
-      "z": 16,
-      "roomId": 40
-    },
-    {
-      "x": 103.5,
-      "z": 24,
-      "roomId": 40
-    },
-    {
-      "x": -85.3,
-      "z": 34,
-      "roomId": 41
-    },
-    {
-      "x": -74.7,
-      "z": 46,
-      "roomId": 41
-    },
-    {
-      "x": -13,
-      "z": 33,
-      "roomId": 42
-    },
-    {
-      "x": -27,
-      "z": 47,
-      "roomId": 42
-    },
-    {
-      "x": 74.7,
-      "z": 34,
-      "roomId": 43
-    },
-    {
-      "x": 85.3,
-      "z": 46,
-      "roomId": 43
-    },
-    {
-      "x": -103.5,
-      "z": 56,
-      "roomId": 44
-    },
-    {
-      "x": -96.5,
-      "z": 64,
-      "roomId": 44
-    },
-    {
-      "x": -63,
-      "z": 63,
-      "roomId": 45
-    },
-    {
-      "x": -77,
-      "z": 77,
-      "roomId": 45
-    },
-    {
-      "x": -46,
-      "z": 54.7,
-      "roomId": 46
-    },
-    {
-      "x": -34,
-      "z": 65.3,
-      "roomId": 46
-    },
-    {
-      "x": -13,
-      "z": 53,
-      "roomId": 47
-    },
-    {
-      "x": -27,
-      "z": 67,
-      "roomId": 47
-    },
-    {
-      "x": 7,
-      "z": 53,
-      "roomId": 48
-    },
-    {
-      "x": -7,
-      "z": 67,
-      "roomId": 48
-    },
-    {
-      "x": 27,
-      "z": 53,
-      "roomId": 49
-    },
-    {
-      "x": 13,
-      "z": 67,
-      "roomId": 49
-    },
-    {
-      "x": 34,
-      "z": 54.7,
-      "roomId": 50
-    },
-    {
-      "x": 46,
-      "z": 65.3,
-      "roomId": 50
-    },
-    {
-      "x": 77,
-      "z": 63,
-      "roomId": 51
-    },
-    {
-      "x": 63,
-      "z": 77,
-      "roomId": 51
-    },
-    {
-      "x": 96.5,
-      "z": 56,
-      "roomId": 52
-    },
-    {
-      "x": 103.5,
-      "z": 64,
-      "roomId": 52
-    },
-    {
-      "x": -5.3,
-      "z": 74,
-      "roomId": 53
-    },
-    {
-      "x": 5.3,
-      "z": 86,
-      "roomId": 53
-    },
-    {
-      "x": -63.5,
-      "z": 96,
-      "roomId": 54
-    },
-    {
-      "x": -56.5,
-      "z": 104,
-      "roomId": 54
-    },
-    {
-      "x": -3.5,
-      "z": 96,
-      "roomId": 55
-    },
-    {
-      "x": 3.5,
-      "z": 104,
-      "roomId": 55
-    },
-    {
-      "x": 56.5,
-      "z": 96,
-      "roomId": 56
-    },
-    {
-      "x": 63.5,
-      "z": 104,
-      "roomId": 56
     }
   ],
   "chests": [
     {
-      "x": -56,
-      "z": -104,
+      "x": -77,
+      "z": -73,
       "roomId": 0,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 1 Cache"
-    },
-    {
-      "x": 4,
-      "z": -104,
-      "roomId": 1,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 2 Cache"
-    },
-    {
-      "x": 64,
-      "z": -104,
-      "roomId": 2,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 3 Cache"
-    },
-    {
-      "x": -70,
-      "z": -66,
-      "roomId": 3,
-      "yawDeg": 180,
-      "rarity": "rare",
-      "table": "chest_rich",
-      "label": "Saffron Court Cache"
-    },
-    {
-      "x": 70,
-      "z": -66,
-      "roomId": 9,
-      "yawDeg": 180,
-      "rarity": "rare",
-      "table": "chest_rich",
-      "label": "Carpet Exchange Cache"
-    },
-    {
-      "x": -96,
-      "z": -64,
-      "roomId": 10,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 4 Cache"
-    },
-    {
-      "x": -20,
-      "z": -56,
-      "roomId": 11,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Mint 1 Cache"
-    },
-    {
-      "x": 20,
-      "z": -56,
-      "roomId": 12,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Mint 2 Cache"
-    },
-    {
-      "x": 104,
-      "z": -64,
-      "roomId": 13,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 5 Cache"
-    },
-    {
-      "x": -96,
-      "z": -24,
-      "roomId": 19,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 6 Cache"
-    },
-    {
-      "x": -30,
-      "z": -6,
-      "roomId": 22,
-      "yawDeg": 180,
-      "rarity": "rare",
-      "table": "chest_rich",
-      "label": "The Cistern Cache"
-    },
-    {
-      "x": 80,
-      "z": -16,
-      "roomId": 27,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Mint 3 Cache"
-    },
-    {
-      "x": 0,
-      "z": -6,
-      "roomId": 29,
-      "yawDeg": 180,
-      "rarity": "vault",
-      "table": "chest_vault",
-      "label": "Well of Coins Cache"
-    },
-    {
-      "x": -80,
-      "z": 24,
-      "roomId": 33,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Mint 4 Cache"
-    },
-    {
-      "x": 30,
-      "z": 34,
-      "roomId": 37,
-      "yawDeg": 180,
-      "rarity": "rare",
-      "table": "chest_rich",
-      "label": "Dyers Court Cache"
-    },
-    {
-      "x": 104,
-      "z": 16,
-      "roomId": 40,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 7 Cache"
-    },
-    {
-      "x": -20,
-      "z": 44,
-      "roomId": 42,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Mint 5 Cache"
-    },
-    {
-      "x": -96,
-      "z": 56,
-      "roomId": 44,
-      "yawDeg": 180,
-      "rarity": "common",
-      "table": "chest_common",
-      "label": "Caravan Gate 8 Cache"
-    },
-    {
-      "x": -70,
-      "z": 74,
-      "roomId": 45,
       "yawDeg": 180,
       "rarity": "rare",
       "table": "chest_rich",
       "label": "Salt Market Cache"
     },
     {
-      "x": 70,
-      "z": 74,
-      "roomId": 51,
+      "x": 55,
+      "z": -79,
+      "roomId": 1,
       "yawDeg": 180,
       "rarity": "rare",
       "table": "chest_rich",
-      "label": "Toll Gate Cache"
+      "label": "Saffron Court Cache"
     },
     {
-      "x": 104,
+      "x": -19,
+      "z": -70,
+      "roomId": 2,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "Caravan Exchange Cache"
+    },
+    {
+      "x": -2,
+      "z": -7,
+      "roomId": 4,
+      "yawDeg": 180,
+      "rarity": "vault",
+      "table": "chest_vault",
+      "label": "Well of Coins Cache"
+    },
+    {
+      "x": 80,
+      "z": -25,
+      "roomId": 8,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "Long Road Cache"
+    },
+    {
+      "x": -74,
+      "z": -28,
+      "roomId": 13,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "West Tunnel Cache"
+    },
+    {
+      "x": -78,
+      "z": 4,
+      "roomId": 14,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Spice Cellar Cache"
+    },
+    {
+      "x": -70,
       "z": 56,
-      "roomId": 52,
+      "roomId": 17,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "Indigo Hall Cache"
+    },
+    {
+      "x": -97,
+      "z": -74,
+      "roomId": 20,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 1 Cache"
+    },
+    {
+      "x": -71,
+      "z": -100,
+      "roomId": 21,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 2 Cache"
+    },
+    {
+      "x": -17,
+      "z": -90,
+      "roomId": 22,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 3 Cache"
+    },
+    {
+      "x": 27,
+      "z": -90,
+      "roomId": 23,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 4 Cache"
+    },
+    {
+      "x": 71,
+      "z": -104,
+      "roomId": 24,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 5 Cache"
+    },
+    {
+      "x": 107,
+      "z": -76,
+      "roomId": 25,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 6 Cache"
+    },
+    {
+      "x": -95,
+      "z": 6,
+      "roomId": 26,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 7 Cache"
+    },
+    {
+      "x": -87,
+      "z": 62,
+      "roomId": 27,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Caravan Gate 8 Cache"
+    },
+    {
+      "x": -57,
+      "z": 86,
+      "roomId": 28,
       "yawDeg": 180,
       "rarity": "common",
       "table": "chest_common",
       "label": "Caravan Gate 9 Cache"
     },
     {
-      "x": -56,
+      "x": -15,
       "z": 96,
-      "roomId": 54,
+      "roomId": 29,
       "yawDeg": 180,
       "rarity": "common",
       "table": "chest_common",
       "label": "Caravan Gate 10 Cache"
     },
     {
-      "x": 4,
+      "x": 27,
       "z": 96,
-      "roomId": 55,
+      "roomId": 30,
       "yawDeg": 180,
       "rarity": "common",
       "table": "chest_common",
       "label": "Caravan Gate 11 Cache"
     },
     {
-      "x": 64,
-      "z": 96,
-      "roomId": 56,
+      "x": 77,
+      "z": 72,
+      "roomId": 31,
       "yawDeg": 180,
       "rarity": "common",
       "table": "chest_common",
@@ -3262,582 +1772,366 @@
   ],
   "spawns": [
     {
-      "x": -73,
-      "z": -72,
-      "roomId": 3,
+      "x": -56,
+      "z": -73,
+      "roomId": 0,
       "kind": "grunt",
       "yawDeg": 180,
-      "group": "guard_3"
+      "group": "guard_0"
     },
     {
-      "x": -67,
-      "z": -69,
-      "roomId": 3,
+      "x": -76,
+      "z": -54,
+      "roomId": 0,
       "kind": "lamplighter",
       "yawDeg": 180,
-      "group": "guard_3"
+      "group": "guard_0"
     },
     {
-      "x": -60,
-      "z": -70,
-      "roomId": 3,
+      "x": -58,
+      "z": -51,
+      "roomId": 0,
       "kind": "grunt_elite",
       "yawDeg": 180,
-      "group": "guard_3"
+      "group": "guard_0"
     },
     {
-      "x": -80,
-      "z": -68,
-      "roomId": 3,
+      "x": 77,
+      "z": -79,
+      "roomId": 1,
       "kind": "wretch",
       "yawDeg": 180,
-      "group": "guard_3"
+      "group": "guard_1"
     },
     {
-      "x": -23,
-      "z": -82,
-      "roomId": 5,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_5"
-    },
-    {
-      "x": -17,
-      "z": -79,
-      "roomId": 5,
+      "x": 55,
+      "z": -65,
+      "roomId": 1,
       "kind": "lamplighter",
       "yawDeg": 180,
-      "group": "guard_5"
+      "group": "guard_1"
     },
     {
-      "x": -3,
-      "z": -82,
-      "roomId": 6,
-      "kind": "wretch",
+      "x": 75,
+      "z": -61,
+      "roomId": 1,
+      "kind": "grunt_elite",
       "yawDeg": 180,
-      "group": "guard_6"
+      "group": "guard_1"
+    },
+    {
+      "x": 16,
+      "z": -70,
+      "roomId": 2,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_2"
+    },
+    {
+      "x": -15,
+      "z": -60,
+      "roomId": 2,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_2"
+    },
+    {
+      "x": 12,
+      "z": -60,
+      "roomId": 2,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_2"
     },
     {
       "x": 3,
-      "z": -79,
-      "roomId": 6,
+      "z": -44,
+      "roomId": 3,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_3"
+    },
+    {
+      "x": -3,
+      "z": -28,
+      "roomId": 3,
       "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_3"
+    },
+    {
+      "x": -2,
+      "z": 0,
+      "roomId": 4,
+      "kind": "bellwarden",
+      "yawDeg": 180,
+      "group": "guard_4",
+      "isKeeper": true
+    },
+    {
+      "x": 3,
+      "z": -8,
+      "roomId": 4,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_4"
+    },
+    {
+      "x": -8,
+      "z": 7,
+      "roomId": 4,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_4"
+    },
+    {
+      "x": 2,
+      "z": 7,
+      "roomId": 4,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_4"
+    },
+    {
+      "x": 38,
+      "z": -8,
+      "roomId": 5,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_5"
+    },
+    {
+      "x": 25,
+      "z": -2,
+      "roomId": 5,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_5"
+    },
+    {
+      "x": 45,
+      "z": -29,
+      "roomId": 6,
+      "kind": "grunt",
       "yawDeg": 180,
       "group": "guard_6"
     },
     {
-      "x": 17,
-      "z": -82,
+      "x": 57,
+      "z": -46,
       "roomId": 7,
-      "kind": "grunt",
+      "kind": "wretch",
       "yawDeg": 180,
       "group": "guard_7"
     },
     {
-      "x": 23,
-      "z": -79,
-      "roomId": 7,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_7"
-    },
-    {
-      "x": 67,
-      "z": -72,
-      "roomId": 9,
+      "x": 88,
+      "z": -24,
+      "roomId": 8,
       "kind": "grunt",
       "yawDeg": 180,
-      "group": "guard_9"
+      "group": "guard_8"
     },
     {
-      "x": 73,
-      "z": -69,
-      "roomId": 9,
+      "x": 82,
+      "z": 15,
+      "roomId": 8,
       "kind": "lamplighter",
       "yawDeg": 180,
-      "group": "guard_9"
+      "group": "guard_8"
     },
     {
-      "x": 80,
-      "z": -70,
-      "roomId": 9,
+      "x": 88,
+      "z": 16,
+      "roomId": 8,
       "kind": "grunt_elite",
       "yawDeg": 180,
-      "group": "guard_9"
+      "group": "guard_8"
     },
     {
-      "x": 60,
-      "z": -68,
+      "x": 83,
+      "z": 49,
       "roomId": 9,
       "kind": "wretch",
       "yawDeg": 180,
       "group": "guard_9"
     },
     {
-      "x": -23,
-      "z": -62,
-      "roomId": 11,
+      "x": 71,
+      "z": 59,
+      "roomId": 9,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_9"
+    },
+    {
+      "x": 54,
+      "z": 50,
+      "roomId": 10,
       "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_10"
+    },
+    {
+      "x": 29,
+      "z": 45,
+      "roomId": 11,
+      "kind": "wretch",
       "yawDeg": 180,
       "group": "guard_11"
     },
     {
       "x": 17,
-      "z": -62,
+      "z": 61,
+      "roomId": 11,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_11"
+    },
+    {
+      "x": 0,
+      "z": 32,
       "roomId": 12,
-      "kind": "wretch",
+      "kind": "grunt",
       "yawDeg": 180,
       "group": "guard_12"
     },
     {
-      "x": -20,
-      "z": -36,
+      "x": -6,
+      "z": 56,
+      "roomId": 12,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_12"
+    },
+    {
+      "x": -67,
+      "z": -28,
+      "roomId": 13,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_13"
+    },
+    {
+      "x": -73,
+      "z": -12,
+      "roomId": 13,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_13"
+    },
+    {
+      "x": -68,
+      "z": -12,
+      "roomId": 13,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_13"
+    },
+    {
+      "x": -61,
+      "z": 5,
+      "roomId": 14,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_14"
+    },
+    {
+      "x": -28,
+      "z": 1,
       "roomId": 15,
       "kind": "wretch",
       "yawDeg": 180,
       "group": "guard_15"
     },
     {
-      "x": -3,
-      "z": -42,
+      "x": -55,
+      "z": 29,
       "roomId": 16,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_16"
-    },
-    {
-      "x": 3,
-      "z": -39,
-      "roomId": 16,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_16"
-    },
-    {
-      "x": 17,
-      "z": -42,
-      "roomId": 17,
       "kind": "grunt",
       "yawDeg": 180,
+      "group": "guard_16"
+    },
+    {
+      "x": -52,
+      "z": 57,
+      "roomId": 17,
+      "kind": "wretch",
+      "yawDeg": 180,
       "group": "guard_17"
     },
     {
-      "x": 23,
-      "z": -39,
+      "x": -68,
+      "z": 70,
       "roomId": 17,
       "kind": "lamplighter",
       "yawDeg": 180,
       "group": "guard_17"
     },
     {
-      "x": 80,
-      "z": -36,
+      "x": -54,
+      "z": 71,
+      "roomId": 17,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_17"
+    },
+    {
+      "x": -21,
+      "z": 55,
       "roomId": 18,
-      "kind": "wretch",
+      "kind": "grunt",
       "yawDeg": 180,
       "group": "guard_18"
     },
     {
-      "x": -83,
-      "z": -22,
-      "roomId": 20,
+      "x": -31,
+      "z": 63,
+      "roomId": 18,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_18"
+    },
+    {
+      "x": 25,
+      "z": 77,
+      "roomId": 19,
       "kind": "wretch",
       "yawDeg": 180,
-      "group": "guard_20"
+      "group": "guard_19"
     },
     {
-      "x": -77,
-      "z": -19,
-      "roomId": 20,
+      "x": -8,
+      "z": 85,
+      "roomId": 19,
       "kind": "lamplighter",
       "yawDeg": 180,
-      "group": "guard_20"
-    },
-    {
-      "x": -56,
-      "z": -20,
-      "roomId": 21,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_21"
-    },
-    {
-      "x": -33,
-      "z": -12,
-      "roomId": 22,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_22"
-    },
-    {
-      "x": -27,
-      "z": -9,
-      "roomId": 22,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_22"
-    },
-    {
-      "x": -20,
-      "z": -10,
-      "roomId": 22,
-      "kind": "grunt_elite",
-      "yawDeg": 180,
-      "group": "guard_22"
-    },
-    {
-      "x": -40,
-      "z": -8,
-      "roomId": 22,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_22"
-    },
-    {
-      "x": -3,
-      "z": -22,
-      "roomId": 23,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_23"
-    },
-    {
-      "x": 3,
-      "z": -19,
-      "roomId": 23,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_23"
-    },
-    {
-      "x": 24,
-      "z": -20,
-      "roomId": 24,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_24"
-    },
-    {
-      "x": 37,
-      "z": -22,
-      "roomId": 25,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_25"
-    },
-    {
-      "x": 43,
-      "z": -19,
-      "roomId": 25,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_25"
-    },
-    {
-      "x": 77,
-      "z": -22,
-      "roomId": 27,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_27"
-    },
-    {
-      "x": 0,
-      "z": 0,
-      "roomId": 29,
-      "kind": "bellwarden",
-      "yawDeg": 180,
-      "group": "guard_29",
-      "isKeeper": true
-    },
-    {
-      "x": 3,
-      "z": 1,
-      "roomId": 29,
-      "kind": "remnant_bulwark",
-      "yawDeg": 180,
-      "group": "guard_29"
-    },
-    {
-      "x": 24,
-      "z": 0,
-      "roomId": 30,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_30"
-    },
-    {
-      "x": 37,
-      "z": -2,
-      "roomId": 31,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_31"
-    },
-    {
-      "x": 43,
-      "z": 1,
-      "roomId": 31,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_31"
-    },
-    {
-      "x": 77,
-      "z": -2,
-      "roomId": 32,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_32"
-    },
-    {
-      "x": 83,
-      "z": 1,
-      "roomId": 32,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_32"
-    },
-    {
-      "x": -83,
-      "z": 18,
-      "roomId": 33,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_33"
-    },
-    {
-      "x": -43,
-      "z": 18,
-      "roomId": 34,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_34"
-    },
-    {
-      "x": -37,
-      "z": 21,
-      "roomId": 34,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_34"
-    },
-    {
-      "x": -23,
-      "z": 18,
-      "roomId": 35,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_35"
-    },
-    {
-      "x": -17,
-      "z": 21,
-      "roomId": 35,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_35"
-    },
-    {
-      "x": 4,
-      "z": 20,
-      "roomId": 36,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_36"
-    },
-    {
-      "x": 27,
-      "z": 28,
-      "roomId": 37,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_37"
-    },
-    {
-      "x": 33,
-      "z": 31,
-      "roomId": 37,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_37"
-    },
-    {
-      "x": 40,
-      "z": 30,
-      "roomId": 37,
-      "kind": "grunt_elite",
-      "yawDeg": 180,
-      "group": "guard_37"
-    },
-    {
-      "x": 20,
-      "z": 32,
-      "roomId": 37,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_37"
-    },
-    {
-      "x": 77,
-      "z": 18,
-      "roomId": 39,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_39"
-    },
-    {
-      "x": 83,
-      "z": 21,
-      "roomId": 39,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_39"
-    },
-    {
-      "x": -23,
-      "z": 38,
-      "roomId": 42,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_42"
-    },
-    {
-      "x": -73,
-      "z": 68,
-      "roomId": 45,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_45"
-    },
-    {
-      "x": -67,
-      "z": 71,
-      "roomId": 45,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_45"
-    },
-    {
-      "x": -60,
-      "z": 70,
-      "roomId": 45,
-      "kind": "grunt_elite",
-      "yawDeg": 180,
-      "group": "guard_45"
-    },
-    {
-      "x": -80,
-      "z": 72,
-      "roomId": 45,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_45"
-    },
-    {
-      "x": -23,
-      "z": 58,
-      "roomId": 47,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_47"
-    },
-    {
-      "x": -17,
-      "z": 61,
-      "roomId": 47,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_47"
-    },
-    {
-      "x": -3,
-      "z": 58,
-      "roomId": 48,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_48"
-    },
-    {
-      "x": 3,
-      "z": 61,
-      "roomId": 48,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_48"
-    },
-    {
-      "x": 17,
-      "z": 58,
-      "roomId": 49,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_49"
-    },
-    {
-      "x": 23,
-      "z": 61,
-      "roomId": 49,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_49"
-    },
-    {
-      "x": 67,
-      "z": 68,
-      "roomId": 51,
-      "kind": "grunt",
-      "yawDeg": 180,
-      "group": "guard_51"
-    },
-    {
-      "x": 73,
-      "z": 71,
-      "roomId": 51,
-      "kind": "lamplighter",
-      "yawDeg": 180,
-      "group": "guard_51"
-    },
-    {
-      "x": 80,
-      "z": 70,
-      "roomId": 51,
-      "kind": "grunt_elite",
-      "yawDeg": 180,
-      "group": "guard_51"
-    },
-    {
-      "x": 60,
-      "z": 72,
-      "roomId": 51,
-      "kind": "wretch",
-      "yawDeg": 180,
-      "group": "guard_51"
+      "group": "guard_19"
     }
   ],
   "seams": [
     {
-      "x": -80,
-      "z": -20,
-      "roomId": 20,
+      "x": -65,
+      "z": -62,
+      "roomId": 0,
       "yawDeg": 180,
-      "label": "Gatehouse 6 Rift",
+      "label": "Salt Market Rift",
       "tier": "early",
       "unlockSec": 120
     },
     {
-      "x": 80,
-      "z": 0,
-      "roomId": 32,
+      "x": 68,
+      "z": -70,
+      "roomId": 1,
       "yawDeg": 180,
-      "label": "Gatehouse 10 Rift",
+      "label": "Saffron Court Rift",
       "tier": "early",
       "unlockSec": 120
     },
     {
-      "x": 0,
-      "z": 6,
-      "roomId": 29,
+      "x": -2,
+      "z": 7,
+      "roomId": 4,
       "yawDeg": 180,
       "label": "Well of Coins Rift",
       "tier": "late",
@@ -3863,286 +2157,286 @@
   },
   "soloStarts": [
     {
-      "x": 56,
-      "z": 103.5,
-      "roomId": 56,
-      "yawDeg": -149
+      "x": 70,
+      "z": 79.5,
+      "roomId": 31,
+      "yawDeg": -136
     },
     {
-      "x": -4,
+      "x": 20,
       "z": 103.5,
-      "roomId": 55,
-      "yawDeg": -180
+      "roomId": 30,
+      "yawDeg": -167
+    },
+    {
+      "x": -22,
+      "z": 103.5,
+      "roomId": 29,
+      "yawDeg": 170
     },
     {
       "x": -64,
-      "z": 103.5,
-      "roomId": 54,
-      "yawDeg": 149
+      "z": 93.5,
+      "roomId": 28,
+      "yawDeg": 146
     },
     {
-      "x": 96,
-      "z": 63.5,
-      "roomId": 52,
-      "yawDeg": -121
+      "x": -94,
+      "z": 69.5,
+      "roomId": 27,
+      "yawDeg": 126
+    },
+    {
+      "x": -102,
+      "z": 13.5,
+      "roomId": 26,
+      "yawDeg": 96
+    },
+    {
+      "x": 100,
+      "z": -68.5,
+      "roomId": 25,
+      "yawDeg": -55
+    },
+    {
+      "x": 64,
+      "z": -96.5,
+      "roomId": 24,
+      "yawDeg": -34
+    },
+    {
+      "x": 20,
+      "z": -82.5,
+      "roomId": 23,
+      "yawDeg": -16
+    },
+    {
+      "x": -24,
+      "z": -82.5,
+      "roomId": 22,
+      "yawDeg": 13
+    },
+    {
+      "x": -78,
+      "z": -92.5,
+      "roomId": 21,
+      "yawDeg": 38
     },
     {
       "x": -104,
-      "z": 63.5,
-      "roomId": 44,
-      "yawDeg": 121
-    },
-    {
-      "x": 96,
-      "z": 23.5,
-      "roomId": 40,
-      "yawDeg": -101
-    },
-    {
-      "x": -104,
-      "z": -16.5,
-      "roomId": 19,
-      "yawDeg": 79
-    },
-    {
-      "x": 96,
-      "z": -56.5,
-      "roomId": 13,
-      "yawDeg": -59
-    },
-    {
-      "x": -104,
-      "z": -56.5,
-      "roomId": 10,
-      "yawDeg": 59
-    },
-    {
-      "x": 56,
-      "z": -96.5,
-      "roomId": 2,
-      "yawDeg": -31
-    },
-    {
-      "x": -4,
-      "z": -96.5,
-      "roomId": 1,
-      "yawDeg": 0
-    },
-    {
-      "x": -64,
-      "z": -96.5,
-      "roomId": 0,
-      "yawDeg": 31
+      "z": -66.5,
+      "roomId": 20,
+      "yawDeg": 55
     }
   ],
   "squadStarts": [
     [
       {
-        "x": 56,
-        "z": 103.5,
-        "roomId": 56,
-        "yawDeg": -149
+        "x": 70,
+        "z": 79.5,
+        "roomId": 31,
+        "yawDeg": -136
       },
       {
-        "x": 57.5,
-        "z": 103.5,
-        "roomId": 56,
-        "yawDeg": -149
+        "x": 71.5,
+        "z": 79.5,
+        "roomId": 31,
+        "yawDeg": -136
       },
       {
-        "x": 56,
-        "z": 102,
-        "roomId": 56,
-        "yawDeg": -149
+        "x": 70,
+        "z": 78,
+        "roomId": 31,
+        "yawDeg": -136
       },
       {
-        "x": 57.5,
-        "z": 102,
-        "roomId": 56,
-        "yawDeg": -149
+        "x": 71.5,
+        "z": 78,
+        "roomId": 31,
+        "yawDeg": -136
       }
     ],
     [
       {
-        "x": -64,
+        "x": -22,
         "z": 103.5,
-        "roomId": 54,
-        "yawDeg": 149
+        "roomId": 29,
+        "yawDeg": 170
       },
       {
-        "x": -62.5,
+        "x": -20.5,
         "z": 103.5,
-        "roomId": 54,
-        "yawDeg": 149
+        "roomId": 29,
+        "yawDeg": 170
       },
       {
-        "x": -64,
+        "x": -22,
         "z": 102,
-        "roomId": 54,
-        "yawDeg": 149
+        "roomId": 29,
+        "yawDeg": 170
       },
       {
-        "x": -62.5,
+        "x": -20.5,
         "z": 102,
-        "roomId": 54,
-        "yawDeg": 149
+        "roomId": 29,
+        "yawDeg": 170
       }
     ],
     [
       {
-        "x": 96,
-        "z": 23.5,
-        "roomId": 40,
-        "yawDeg": -101
+        "x": -102,
+        "z": 13.5,
+        "roomId": 26,
+        "yawDeg": 96
       },
       {
-        "x": 97.5,
-        "z": 23.5,
-        "roomId": 40,
-        "yawDeg": -101
+        "x": -100.5,
+        "z": 13.5,
+        "roomId": 26,
+        "yawDeg": 96
       },
       {
-        "x": 96,
-        "z": 22,
-        "roomId": 40,
-        "yawDeg": -101
+        "x": -102,
+        "z": 12,
+        "roomId": 26,
+        "yawDeg": 96
       },
       {
-        "x": 97.5,
-        "z": 22,
-        "roomId": 40,
-        "yawDeg": -101
+        "x": -100.5,
+        "z": 12,
+        "roomId": 26,
+        "yawDeg": 96
       }
     ],
     [
       {
-        "x": -104,
-        "z": -56.5,
-        "roomId": 10,
-        "yawDeg": 59
+        "x": 20,
+        "z": -82.5,
+        "roomId": 23,
+        "yawDeg": -16
       },
       {
-        "x": -102.5,
-        "z": -56.5,
-        "roomId": 10,
-        "yawDeg": 59
+        "x": 21.5,
+        "z": -82.5,
+        "roomId": 23,
+        "yawDeg": -16
       },
       {
-        "x": -104,
-        "z": -58,
-        "roomId": 10,
-        "yawDeg": 59
+        "x": 20,
+        "z": -84,
+        "roomId": 23,
+        "yawDeg": -16
       },
       {
-        "x": -102.5,
-        "z": -58,
-        "roomId": 10,
-        "yawDeg": 59
+        "x": 21.5,
+        "z": -84,
+        "roomId": 23,
+        "yawDeg": -16
       }
     ],
     [
       {
-        "x": -4,
-        "z": -96.5,
-        "roomId": 1,
-        "yawDeg": 0
+        "x": -78,
+        "z": -92.5,
+        "roomId": 21,
+        "yawDeg": 38
       },
       {
-        "x": -2.5,
-        "z": -96.5,
-        "roomId": 1,
-        "yawDeg": 0
+        "x": -76.5,
+        "z": -92.5,
+        "roomId": 21,
+        "yawDeg": 38
       },
       {
-        "x": -4,
-        "z": -98,
-        "roomId": 1,
-        "yawDeg": 0
+        "x": -78,
+        "z": -94,
+        "roomId": 21,
+        "yawDeg": 38
       },
       {
-        "x": -2.5,
-        "z": -98,
-        "roomId": 1,
-        "yawDeg": 0
+        "x": -76.5,
+        "z": -94,
+        "roomId": 21,
+        "yawDeg": 38
       }
     ]
   ],
   "pois": [
     {
-      "id": "site_3",
+      "id": "site_0",
+      "name": "Salt Market",
+      "category": "extraction",
+      "roomIds": [
+        0
+      ],
+      "x": -65,
+      "z": -62,
+      "lootTierHint": "magic"
+    },
+    {
+      "id": "site_1",
       "name": "Saffron Court",
-      "category": "flank_lane",
+      "category": "extraction",
       "roomIds": [
-        3
+        1
       ],
-      "x": -70,
+      "x": 68,
       "z": -70,
       "lootTierHint": "magic"
     },
     {
-      "id": "site_9",
-      "name": "Carpet Exchange",
+      "id": "site_2",
+      "name": "Caravan Exchange",
       "category": "flank_lane",
       "roomIds": [
-        9
+        2
       ],
-      "x": 70,
-      "z": -70,
+      "x": 1,
+      "z": -65,
       "lootTierHint": "magic"
     },
     {
-      "id": "site_22",
-      "name": "The Cistern",
-      "category": "flank_lane",
-      "roomIds": [
-        22
-      ],
-      "x": -30,
-      "z": -10,
-      "lootTierHint": "magic"
-    },
-    {
-      "id": "site_29",
+      "id": "site_4",
       "name": "Well of Coins",
       "category": "boss_sanctum",
       "roomIds": [
-        29
+        4
       ],
-      "x": 0,
+      "x": -2,
       "z": 0,
       "lootTierHint": "rare"
     },
     {
-      "id": "site_37",
-      "name": "Dyers Court",
+      "id": "site_8",
+      "name": "Long Road",
       "category": "flank_lane",
       "roomIds": [
-        37
+        8
       ],
-      "x": 30,
-      "z": 30,
+      "x": 85,
+      "z": -4,
       "lootTierHint": "magic"
     },
     {
-      "id": "site_45",
-      "name": "Salt Market",
-      "category": "contested_vault",
+      "id": "site_13",
+      "name": "West Tunnel",
+      "category": "flank_lane",
       "roomIds": [
-        45
+        13
       ],
       "x": -70,
-      "z": 70,
+      "z": -20,
       "lootTierHint": "magic"
     },
     {
-      "id": "site_51",
-      "name": "Toll Gate",
-      "category": "flank_lane",
+      "id": "site_17",
+      "name": "Indigo Hall",
+      "category": "contested_vault",
       "roomIds": [
-        51
+        17
       ],
-      "x": 70,
-      "z": 70,
+      "x": -60,
+      "z": 64,
       "lootTierHint": "magic"
     }
   ]

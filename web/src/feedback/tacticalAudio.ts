@@ -1,4 +1,4 @@
-// SPEC-0027. Events own the onsets and outcomes. Snapshots own the intervening beats.
+// SPEC-0036. Events own the onsets and outcomes. Snapshots own the intervening beats.
 // No audio clock can outlive a paused, replaced or interrupted simulation channel.
 import { GADGET_KIND, SEAM_STATE, type ActorSnapshot, type GadgetSnapshot, type PlayerRosterEntry, type SeamInfo, type SimEvent } from '../sim/types';
 import type { AudioEngine } from './audio';

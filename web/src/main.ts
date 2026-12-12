@@ -64,9 +64,11 @@ import { TacticalAudio } from './feedback/tacticalAudio';
 import { DRINK_MOVE, DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { heroClassOf, pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
 import { downOutBanner, executeEndBanner, REVIVE_STALE_MARGIN_TICKS } from './feedback/downedText';
-import { ExecuteChannels, executePrompt, findNearestDownedRival } from './feedback/executeTarget';
-import { parseDownedTuning, strangerReviveAllowed } from './feedback/downedTuning';
-import { ReviveRings } from './feedback/reviveRing';
+import { ExecuteChannels } from './feedback/executeTarget';
+import { parseDownedTuning } from './feedback/downedTuning';
+import { ReviveControls } from './feedback/reviveTargets';
+import { ReviveRings, reviveLook } from './feedback/reviveRing';
+import { formatKeyCode } from './meta/settingsStore';
 import { RaidHud } from './ui/hud';
 import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
@@ -394,13 +396,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let giveUpHoldTicks = 0;
   let debugRaidStatus: Partial<RaidStatusInfo> | null = null;
   let giveUpPointerHeld = false; // the downed bar's Give up button is held (SPEC-0017)
-  /** F started a revive or an execute channel: release sends revive_stop even before the sim reports the channel. */
-  let channelHeld = false;
   let warned3m = false;
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
   const actorVisMap = new Map<number, boolean>();
-  // SPEC-0027: use the same allies and visible rivals as the current view. Never use a
+  // SPEC-0036: use the same allies and visible rivals as the current view. Never use a
   // roster position or an event's fallback coordinates for an actor lost to fog.
   const audibleRivals = new Set<number>();
   const actionTuning = parseActionTuning(posesBundleText);
@@ -529,26 +529,27 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     return best;
   };
 
-  /** Item names the hero carries (worn and in the bag), for the stranger-revive item check. */
-  const carriedItemNames = (): string[] =>
-    cachedInventory ? [...Object.values(cachedInventory.worn), ...cachedInventory.bag.map((i) => i.name)] : [];
-
-  /** A downed, living squadmate within revive reach; a stranger only while the hero carries the stranger-revive item. */
-  const findNearestDownedAlly = (hero: ActorSnapshot): PlayerRosterEntry | null => {
-    let best: PlayerRosterEntry | null = null;
-    let bestDist = downedTuning.reviveReachM;
-    const strangersOk = strangerReviveAllowed(carriedItemNames());
-    for (const p of cachedPlayers) {
-      if (p.actorId === heroId || !p.downed || !p.alive) continue;
-      if (p.team !== heroTeam && !strangersOk) continue;
-      const d = Math.hypot(hero.x - p.x, hero.z - p.z);
-      if (d <= bestDist) {
-        bestDist = d;
-        best = p;
-      }
-    }
-    return best;
-  };
+  // F and V on a downed player (SPEC-0001 §3.3, SPEC-0003 §3.3): a squadmate revive, a finisher, a stranger revive.
+  const reviveControls: ReviveControls = new ReviveControls({
+    hero: () => {
+      if (phase !== 'playing' || heroId < 0 || spectateActorId !== null || cachedRaidStatus?.heroDowned || isLocalHeroDead()) return null;
+      return cachedActors.find((a) => a.id === heroId) ?? null;
+    },
+    heroId: () => heroId,
+    heroTeam: () => heroTeam,
+    players: () => cachedPlayers,
+    inventory: () => cachedInventory,
+    raid: () => cachedRaidStatus,
+    reachM: downedTuning.reviveReachM,
+    strangerItem: downedTuning.strangerReviveItem,
+    send: (op, target) => dispatchRaidAction(op, -1, Math.max(0, target), -1, -1, 0),
+    banner: (text, seconds, targetId) => {
+      showBanner(text, seconds);
+      bannerReviveTargetId = targetId;
+    },
+    keyHeld: (key) => (key === 'interact' ? input.isInteractHeld() : input.isReviveStrangerHeld()),
+    strangerKeyLabel: () => formatKeyCode(metaBackend.getSnapshot().settings.keybinds.reviveStranger),
+  });
 
   const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => promptSeam(hero, cachedSeams); // the prompt's seam (feed.ts)
 
@@ -606,22 +607,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       return; // Otherwise Hold-F handled per tick for Give Up
     }
 
-    const downedAlly = findNearestDownedAlly(hero);
-    if (downedAlly) {
-      dispatchRaidAction(RAID_OP.REVIVE, -1, downedAlly.actorId, -1, -1, 0);
-      channelHeld = true;
-      showBanner(`REVIVING ${downedAlly.name} · HOLD F`, 2.0);
-      bannerReviveTargetId = downedAlly.actorId;
-      return;
-    }
-
-    // SPEC-0001 AC-7: a downed rival in reach is finished by holding F (the sim channels down.execute_ticks).
-    const rival = findNearestDownedRival(cachedPlayers, hero, heroId, heroTeam, downedTuning.reviveReachM);
-    if (rival) {
-      dispatchRaidAction(RAID_OP.EXECUTE, -1, rival.actorId, -1, -1, 0);
-      channelHeld = true;
-      return;
-    }
+    if (reviveControls.pressInteract()) return;
 
     const pile = findNearestPile(hero);
     if (pile) {
@@ -660,17 +646,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   const handleInteractRelease = () => {
     giveUpHoldTicks = 0;
     if (phase !== 'playing' || heroId < 0) return;
-    // F released: revive_stop ends the hero's revive or execute channel (SPEC-0001 AC-7). It is sent also when the sim
-    // has not reported the channel yet (a tap shorter than the action's trip): the sim ignores a stop with nothing to
-    // stop, and a tap must never finish a rival.
-    const held = channelHeld;
-    channelHeld = false;
-    if (
-      held ||
-      (cachedRaidStatus && (cachedRaidStatus.heroRevivingSlot >= 0 || (cachedRaidStatus.heroExecutingSlot ?? -1) >= 0))
-    ) {
-      dispatchRaidAction(RAID_OP.REVIVE_STOP, -1, 0, -1, -1, 0);
-    }
+    reviveControls.release('interact'); // revive_stop for F's own channel (a squadmate revive or a finisher)
   };
 
   const refreshPlayerMeta = () => {
@@ -681,7 +657,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       bannerTimer = 0;
       bannerReviveTargetId = null;
     }
-    actorView.setRosterState(cachedPlayers, sim.getTick(), downedTuning.reviveChannelTicks);
+    actorView.setRosterState(cachedPlayers, sim.getTick());
     const downedIds = new Set(cachedPlayers.filter((p) => p.downed && p.alive).map((p) => p.actorId));
     reviveRings.retain(actorView.revivalTargets(), executeChannels.refresh(downedIds, sim.getTick()));
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
@@ -1131,6 +1107,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     groundHeight,
     onInteract: handleInteract,
     onInteractRelease: handleInteractRelease,
+    onReviveStranger: () => reviveControls.pressStranger(),
+    onReviveStrangerRelease: () => reviveControls.release('stranger'),
     onSpectateCycle: cycleSpectator,
     onUseConsumable: (slotIdx) => {
       if (phase === 'pick') {
@@ -1597,7 +1575,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   });
 
   // Process discrete combat_core events
-  const reviveRings = new ReviveRings(downedTuning.reviveChannelTicks, downedTuning.executeChannelTicks);
+  const reviveRings = new ReviveRings(downedTuning.executeChannelTicks);
   const executeChannels = new ExecuteChannels(downedTuning.executeChannelTicks, REVIVE_STALE_MARGIN_TICKS);
   scene.add(reviveRings.group);
 
@@ -1892,12 +1870,14 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
         case EV.REVIVE: {
           // The reviver kneels into the channel; every client sees the ring on the downed ally and hears the cast start.
-          actorView.startRevive(ev.actor, ev.other, ev.tick);
+          // SPEC-0003: the event carries the channel's length, and a healing stone's colour and pitch.
+          const look = reviveLook(ev, cachedPlayers, downedTuning.reviveChannelTicks);
+          actorView.startRevive(ev.actor, ev.other, ev.tick, look.ticks);
           raidFeedback.reviveStart(ev);
           if (other) {
-            vfx.spawnShockwaveRing(other.x, other.z, 1.2, '#ffd166', 0.45, 0.2);
-            tactical.reviveStart(ev);
-            reviveRings.start(other.id, other.x, other.z, ev.tick);
+            vfx.spawnShockwaveRing(other.x, other.z, 1.2, look.hex, 0.45, 0.2);
+            tactical.reviveStart(ev, look.pitch);
+            reviveRings.startRevive(other.id, other.x, other.z, ev.tick, look);
           }
           break;
         }
@@ -1926,7 +1906,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           // SPEC-0001 AC-7: the finisher's violet ring under the downed rival for every client in view, and its sound.
           if (other) {
             executeChannels.start(ev.actor, other.id, ev.tick);
-            reviveRings.start(other.id, other.x, other.z, ev.tick, 'execute');
+            reviveRings.startExecute(other.id, other.x, other.z, ev.tick);
             audio.playWorld('slash_heavy', other.x, other.z, { volume: 0.85, local: ev.actor === heroId });
           }
           break;
@@ -2551,15 +2531,10 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       openPileIdx !== null ? cachedPiles.find((p) => p.index === openPileIdx) ?? null : null;
 
     let interactPrompt: string | null = null;
-    // #65: an eliminated hero (out, not downed) has no loot, search or revive action to name.
+    const downedPrompts = reviveControls.prompts();
     if (hero && phase === 'playing' && spectateActorId === null && !cachedRaidStatus?.heroDowned && !isLocalHeroDead()) {
-      const da = findNearestDownedAlly(hero);
-      const rv = da ? null : findNearestDownedRival(cachedPlayers, hero, heroId, heroTeam, downedTuning.reviveReachM);
-      if (da) {
-        const stranger = da.team !== heroTeam;
-        interactPrompt = `[HOLD F] Revive ${da.name}${stranger ? ' (stranger)' : ''}`;
-      } else if (rv) {
-        interactPrompt = executePrompt(rv.name); // SPEC-0001 AC-7
+      if (downedPrompts.interact) {
+        interactPrompt = downedPrompts.interact;
       } else {
         const np = findNearestPile(hero);
         if (np && openPileIdx === null) {
@@ -2636,6 +2611,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       activePile,
       bagOpen,
       interactPrompt,
+      strangerPrompt: downedPrompts.stranger,
       searchPlace:
         activeChest && openChestIdx !== null
           ? (activeManifest.chests[openChestIdx]?.label ?? 'Chest')

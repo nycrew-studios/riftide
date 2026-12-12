@@ -117,7 +117,7 @@ test('client trace: down, revive and drink are presented with their causing even
   // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
   const start = causedBy(trace, 'REVIVE');
   expect(ofKind(start, 'vfx').map((e) => e.id).sort()).toEqual(['revive_ring', 'shockwave_ring']);
-  // SPEC-0027 AC-1. The nine breaths belong to the active channel, not to the source event.
+  // SPEC-0036 AC-1. The nine breaths belong to the active channel, not to the source event.
   expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['rescue_start']);
   const breaths = ofKind(trace, 'sound', 'rescue_breath');
   expect(breaths, why).toHaveLength(9);
@@ -198,4 +198,65 @@ test('client trace: down, revive and drink are presented with their causing even
   const later = ofKind(await readTrace(page), 'hud', 'action_bar').filter((e) => e.tick >= cancel.startTick);
   const cancelled = later.find((e) => barValue(e).includes('Drink cancelled · potion kept'));
   expect(cancelled?.tick, describeTrace(await readTrace(page)).join('\n')).toBe(cancel.cancelTick);
+});
+
+test('AC-13 (SPEC-0003): a stone revive shows the stone start cue, the stone ring and "Healing stone used"', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?map=citadel_grounds&trace=1');
+  await waitForRiftide(page);
+
+  const run = await page.evaluate(
+    ({ CMD_LIGHT, RAID_OP_REVIVE }) => {
+      const api = window.__riftide!;
+      const tr = window.__riftideTrace!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.stepTicks(1);
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      const step = (n = 1) => {
+        for (let i = 0; i < n; i++) api.stepTicks(1);
+      };
+
+      const hero = api.getTelemetry().hero!;
+      const ally = abi.spawnPlayer('player', 1, hero.x + 1.2, hero.z, 180, true);
+      const rival = abi.spawnPlayer('player', 2, hero.x + 2.7, hero.z, 90, true);
+      step(1);
+      abi.setHp(ally, 1);
+      for (let i = 0; i < 180 && !abi.down(ally).down; i++) {
+        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 << CMD_LIGHT : 0 });
+        step(1);
+      }
+      step(60);
+      abi.place(rival, hero.x + 20, hero.z);
+      const given = abi.giveItem(hero.id, 'healing_stone');
+      tr.clear();
+
+      api.raidAction!(RAID_OP_REVIVE, -1, ally);
+      step(200); // 180 ticks, and a little more
+      return { given, hero: hero.id, ally, revived: !abi.down(ally).down, stones: abi.items(hero.id) };
+    },
+    { CMD_LIGHT, RAID_OP_REVIVE }
+  );
+
+  const trace = await readTrace(page);
+  await saveTrace(info, 'client-stone-revive', trace);
+  const why = describeTrace(trace).join('\n');
+  expect(errors).toEqual([]);
+  expect(run.given, why).toBe(true);
+  expect(run.revived, why).toBe(true);
+
+  const start = causedBy(trace, 'REVIVE');
+  const ring = ofKind(start, 'vfx', 'revive_ring');
+  expect(ring.map((e) => e.data), why).toMatchObject([{ channelTicks: 180, stone: true, color: '#4cc9f0', dim: false }]);
+  // SPEC-0036 preserves the higher pitch and the shorter channel of a stone rescue.
+  expect(ofKind(start, 'sound').map((e) => [e.id, e.data?.pitch]), why).toEqual([['rescue_start', 1.3]]);
+  expect(ofKind(trace, 'sound', 'rescue_breath'), why).toHaveLength(5);
+
+  const end = causedBy(trace, 'REVIVE_END');
+  expect(ofKind(end, 'hud', 'notice_toast').map((e) => e.data?.value), why).toEqual(['Healing stone used']);
+  expect(JSON.stringify(run.stones)).not.toContain('healing_stone'); // the one stone was used
 });

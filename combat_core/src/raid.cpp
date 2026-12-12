@@ -23,7 +23,7 @@ constexpr int kRaidPlaceSize[PLACE_COUNT] = {kMaxChests, kMaxPiles, kMaxBagSlots
 const char *const kWornSlotNames[kWornSlots] = {"weapon", "head", "body", "hands", "feet", "utility_1", "utility_2", "utility_3", "utility_4"};
 const char *const kRaidOutcomeNames[] = {"running", "extracted", "died", "timed_out"};
 const char *const kSeamPhaseNames[] = {"dormant", "open", "shut", "charging"};
-const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot", "squadmate", "full_health"};
+const char *const kItemRefusalNames[] = {"reach", "full", "empty", "wrong_slot", "dead", "over", "early", "busy", "shut", "downed", "not_down", "unrevealed", "locked", "key", "open", "one_sigil", "stack", "wrong_class", "safe_slot", "squadmate", "full_health", "no_revive_item"};
 const char *const kChannelEndNames[] = {"done", "hit", "moved", "command", "reach", "ko"};
 
 } // namespace
@@ -109,7 +109,7 @@ const char *seam_phase_name(int phase) {
 }
 
 const char *item_refusal_name(int refusal) {
-	return (refusal >= REFUSE_REACH && refusal <= REFUSE_FULL_HEALTH) ? kItemRefusalNames[refusal] : "";
+	return (refusal >= REFUSE_REACH && refusal <= REFUSE_NO_REVIVE_ITEM) ? kItemRefusalNames[refusal] : "";
 }
 
 const char *channel_end_name(int end) {
@@ -444,7 +444,7 @@ bool World::raid_result(int player_slot, ItemRef (&home)[kHeldSlots]) const {
 
 uint64_t World::raid_checksum() const {
 	// RaidState has no padding (raid.h), so hashing the bytes is well defined. Its player_body (#874) joins once a
-	// player is not BODY_FEMALE, DownState (#836) once a player has gone down, DropsState (#928) once a monster
+	// player is not BODY_FEMALE, DownState (#836) once a player has gone down (its revive channels, SPEC-0003, once a revive item served one), DropsState (#928) once a monster
 	// body has held an item, BotsState (#1014) once a bot has been set, SearchState (#1010) once a place has been
 	// opened, ObjectivesState (#1209) on a level with objectives, and ProgressionState (#1020) once a floor
 	// turned XP counting on, so a raid without any of them keeps the checksum it had before them.
@@ -464,7 +464,10 @@ uint64_t World::raid_checksum() const {
 	if (raid_.gadgets_ever != 0) {
 		h = fnv1a(raid_.gadgets, sizeof(raid_.gadgets) + sizeof(raid_.gadgets_ever) + sizeof(raid_.gadgets_reserved), h);
 	}
-	h = down_.ever != 0 ? fnv1a(&down_, sizeof(DownState), h) : h;
+	h = down_.ever != 0 ? fnv1a(&down_, kDownPlayersBytes, h) : h;
+	if (down_.stone_ever != 0) { // SPEC-0003: the revive channels' lengths and stones, once a revive item served one
+		h = fnv1a(reinterpret_cast<const unsigned char *>(&down_) + kDownPlayersBytes, sizeof(DownState) - kDownPlayersBytes, h);
+	}
 	h = drops_.ever != 0 ? fnv1a(&drops_, sizeof(DropsState), h) : h;
 	h = bots_.ever != 0 ? fnv1a(&bots_, kBotsRaidOffset, h) : h; // #1014: once a bot has been set
 	if (bots_.raid_ever != 0) { // #1015: the raid loop's tail, once a bot has run it

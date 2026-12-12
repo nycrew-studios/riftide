@@ -571,6 +571,12 @@ void parse_item_display_names(const std::string &items_text) {
 	}
 }
 
+// SPEC-0003: the length of reviver slot's revive channel (its stone's, or down.revive_ticks), never 0.
+int32_t revive_channel_ticks(const combat::DownState &down, const combat::DownDef &dd, int slot) {
+	const int32_t ticks = down.channels[slot].ticks > 0 ? down.channels[slot].ticks : dd.revive_ticks;
+	return std::max<int32_t>(ticks, 1);
+}
+
 } // namespace
 
 namespace cc_wasm {
@@ -1442,10 +1448,10 @@ CC_EXPORT const char *cc_players_json() {
 				const combat::DownPlayer &dp = down.players[rm.player_slot];
 				const float max_pool = static_cast<float>(ddef.hp) * static_cast<float>(ddef.bleed_ticks);
 				bleed_ratio = max_pool > 0.0f ? std::clamp(static_cast<float>(dp.pool) / max_pool, 0.0f, 1.0f) : 0.0f;
-				if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers && ddef.revive_ticks > 0) {
+				if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers) {
+					const int32_t ticks = revive_channel_ticks(down, ddef, dp.reviver); // SPEC-0003: the channel's own
 					revive_progress = std::clamp(
-						static_cast<float>(down.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
-						0.0f, 1.0f);
+						static_cast<float>(down.players[dp.reviver].channel_ticks) / static_cast<float>(ticks), 0.0f, 1.0f);
 				}
 				for (int k = 0; k < combat::kMaxPlayers && ddef.execute_ticks > 0; ++k) {
 					if (down.players[k].executing == rm.player_slot) {
@@ -1674,10 +1680,10 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 			const float max_pool = static_cast<float>(ddef.hp) * static_cast<float>(ddef.bleed_ticks);
 			bleed_ratio = max_pool > 0.0f ? std::clamp(static_cast<float>(dp.pool) / max_pool, 0.0f, 1.0f) : 0.0f;
 			bleed_secs = static_cast<float>(dp.pool) / (static_cast<float>(ddef.hp) * static_cast<float>(combat::kTickRate));
-			if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers && ddef.revive_ticks > 0) {
-				being_revived_progress = std::clamp(
-					static_cast<float>(ds.players[dp.reviver].channel_ticks) / static_cast<float>(ddef.revive_ticks),
-					0.0f, 1.0f);
+			if (dp.reviver >= 0 && dp.reviver < combat::kMaxPlayers) {
+				being_revived_progress = std::clamp(static_cast<float>(ds.players[dp.reviver].channel_ticks) /
+								static_cast<float>(revive_channel_ticks(ds, ddef, dp.reviver)),
+						0.0f, 1.0f);
 			}
 		}
 		if (dp.executing >= 0 && dp.executing < combat::kMaxPlayers && ddef.execute_ticks > 0) {
@@ -1685,10 +1691,10 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 			executing_progress = std::clamp(
 				static_cast<float>(dp.channel_ticks) / static_cast<float>(ddef.execute_ticks), 0.0f, 1.0f);
 		}
-		if (dp.reviving >= 0 && dp.reviving < combat::kMaxPlayers && ddef.revive_ticks > 0) {
+		if (dp.reviving >= 0 && dp.reviving < combat::kMaxPlayers) {
 			reviving_slot = dp.reviving;
 			reviving_progress = std::clamp(
-				static_cast<float>(dp.channel_ticks) / static_cast<float>(ddef.revive_ticks),
+				static_cast<float>(dp.channel_ticks) / static_cast<float>(revive_channel_ticks(ds, ddef, hero_slot)),
 				0.0f, 1.0f);
 		}
 	}
@@ -1761,7 +1767,10 @@ CC_EXPORT const char *cc_raid_status_json(int hero_id) {
 	return g_json_buf.c_str();
 }
 
-CC_EXPORT const char *cc_run_replay(const char *script_json) {
+// A replay script on the level text its "level" names (SPEC-0003 AC-14: the WASM build reads no files, so
+// wasm/verify_determinism.mjs reads the level file and passes its text, as combat_replay's load_script_level loads it).
+// level_json null or empty: no level, as cc_run_replay. On a raid level the result carries raid_checksum too.
+CC_EXPORT const char *cc_run_replay_level(const char *script_json, const char *level_json) {
 	if (!g_base_world) {
 		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", "poses not initialized"}}.dump();
 		return g_json_buf.c_str();
@@ -1779,6 +1788,10 @@ CC_EXPORT const char *cc_run_replay(const char *script_json) {
 	}
 
 	auto w = std::make_unique<combat::World>(*g_base_world);
+	if (level_json != nullptr && level_json[0] != '\0' && !combat::load_level(*w, level_json, err)) {
+		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", "level " + script.level + ": " + err}}.dump();
+		return g_json_buf.c_str();
+	}
 	if (!combat::spawn_script(*w, script, err)) {
 		g_json_buf = json{{"tick", 0}, {"checksum", ""}, {"ok", false}, {"error", err}}.dump();
 		return g_json_buf.c_str();
@@ -1800,13 +1813,21 @@ CC_EXPORT const char *cc_run_replay(const char *script_json) {
 
 	const std::string hex = combat::checksum_hex(w->checksum());
 	const bool ok = combat::verify_script_checksums(*w, script, err);
-	g_json_buf = json{
+	json out{
 		{"tick", static_cast<uint64_t>(w->tick())},
 		{"checksum", hex},
 		{"ok", ok},
 		{"error", err},
-	}.dump();
+	};
+	if (w->raid_data().level.has_raid) {
+		out["raid_checksum"] = combat::checksum_hex(w->raid_checksum());
+	}
+	g_json_buf = out.dump();
 	return g_json_buf.c_str();
+}
+
+CC_EXPORT const char *cc_run_replay(const char *script_json) {
+	return cc_run_replay_level(script_json, nullptr);
 }
 
 } // extern "C"

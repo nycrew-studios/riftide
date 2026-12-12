@@ -100,7 +100,7 @@ function channels() {
   return { tactical, sources, stopTactical, progress, calls, ids: () => calls.map((call) => call.cue) };
 }
 
-describe('SPEC-0027 channel audio', () => {
+describe('SPEC-0036 channel audio', () => {
   it.each([
     { value: undefined, duration: 300, pitch: undefined, count: 9 },
     { value: 0, duration: 300, pitch: 1, count: 9 },
@@ -219,7 +219,7 @@ function audioGraph() {
   return { audio, tactical, clock, sources };
 }
 
-describe('SPEC-0027 Web Audio', () => {
+describe('SPEC-0036 Web Audio', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     feelTrace.on = false;
@@ -240,7 +240,7 @@ describe('SPEC-0027 Web Audio', () => {
     expect(signatures.size).toBe(11);
   });
 
-  it('alternates cached breaths by beat even after a skipped update (SPEC-0027 AC-8)', () => {
+  it('alternates cached breaths by beat even after a skipped update (SPEC-0036 AC-8)', () => {
     const { tactical, clock, sources } = audioGraph();
     tactical.reviveStart(startEvent);
     const breath = (beat: number) => {

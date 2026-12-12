@@ -170,3 +170,87 @@ test('Gate 11b: the revive prompt and banner end when the downed squadmate is el
   expect(prompt ?? '', 'no revive prompt for an eliminated squadmate').not.toMatch(/REVIVE/i);
   expect(banner ?? '', 'no revive banner for an eliminated squadmate').not.toMatch(/REVIVE/i);
 });
+
+const VIEWPORTS = [
+  { name: '1920x1080', width: 1920, height: 1080, touch: false },
+  { name: '1280x720', width: 1280, height: 720, touch: false },
+  { name: '844x390-touch', width: 844, height: 390, touch: true },
+];
+
+for (const vp of VIEWPORTS) {
+  test(`AC-15 (SPEC-0003): the stone ring and the downed state stay readable at ${vp.name}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(`console.error: ${m.text()}`);
+    });
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto(`/?map=citadel_grounds&trace=1${vp.touch ? '&touch=1' : ''}`);
+    await page.waitForFunction(() => Boolean((window as unknown as { __riftide?: { ready?: boolean } }).__riftide?.ready), undefined, {
+      timeout: 20_000,
+    });
+
+    // A downed stranger beside a hero who carries a stone: the second prompt (desktop) or the Revive button (touch).
+    const run = await page.evaluate((CMD_LIGHT) => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.stepTicks(1);
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      const step = (n = 1) => {
+        for (let i = 0; i < n; i++) api.stepTicks(1);
+      };
+
+      const hero = api.getTelemetry().hero!;
+      const stranger = abi.spawnPlayer('player', 2, hero.x + 1.2, hero.z, 180, true);
+      abi.spawnPlayer('player', 2, hero.x + 8, hero.z, 90, true); // the stranger's squadmate stands: it goes down
+      const striker = abi.spawnPlayer('player', 1, hero.x + 2.7, hero.z, 90, true);
+      step(1);
+      abi.setHp(stranger, 1);
+      for (let i = 0; i < 180 && !abi.down(stranger).down; i++) {
+        abi.queueInput(striker, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 << CMD_LIGHT : 0 });
+        step(1);
+      }
+      step(60);
+      abi.place(striker, hero.x + 20, hero.z);
+      abi.giveItem(hero.id, 'healing_stone');
+      step(12); // the client reads its inventory again
+      return { stranger, hero: hero.id, downed: Boolean(abi.down(stranger).down) };
+    }, CMD_LIGHT);
+    expect(run.downed, 'the stranger was knocked down').toBe(true);
+    await page.waitForTimeout(600);
+
+    const offer = page.locator(vp.touch ? '.hud-revive-btn' : '.stranger-prompt:not(.hidden)');
+    await expect(offer).toBeVisible();
+    await expect(offer).toContainText('Revive');
+    const under = await page.locator(vp.touch ? '.hud-belt' : '.hud-kit').boundingBox();
+    const offerBox = await offer.boundingBox();
+    expect(offerBox && under, 'the offer and the bar under it are laid out').toBeTruthy();
+    expect(offerBox!.y + offerBox!.height, `offer ${JSON.stringify(offerBox)} vs ${JSON.stringify(under)}`).toBeLessThanOrEqual(under!.y);
+    await page.screenshot({ path: path.join(SHOT_DIR, `gate11-stone-offer-${vp.name}.png`) });
+
+    // The stranger stone revive: the dim stone ring about half full.
+    const channel = await page.evaluate(
+      ({ RAID_OP_REVIVE, stranger }) => {
+        const api = window.__riftide!;
+        api.raidAction!(RAID_OP_REVIVE, -1, stranger);
+        for (let i = 0; i < 150; i++) api.stepTicks(1);
+        const t = api.getTelemetry();
+        const rings = (window.__riftideTrace!.entries() as Array<{ id: string; data?: Record<string, unknown> }>)
+          .filter((e) => e.id === 'revive_ring')
+          .map((e) => e.data);
+        return { progress: t.raidStatus?.heroRevivingProgress ?? -1, rings };
+      },
+      { RAID_OP_REVIVE: RAID_OP_REVIVE, stranger: run.stranger }
+    );
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(SHOT_DIR, `gate11-stone-ring-${vp.name}.png`) });
+    expect(channel.rings).toMatchObject([{ stone: true, dim: true, channelTicks: 300, color: '#4cc9f0' }]);
+    expect(channel.progress).toBeGreaterThan(0.3);
+    expect(channel.progress).toBeLessThan(0.7);
+    expect(errors).toEqual([]);
+  });
+}

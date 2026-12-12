@@ -1,4 +1,5 @@
 import { xpProgressInLevel } from '../../meta/catalog';
+import { isItemExtracted } from '../../meta/rules';
 import {
   MAP_DEFS,
   type MetaCatalog,
@@ -146,7 +147,16 @@ export class SettlementOverlay {
     const rule = () => el('hr', 'rc-ledger__rule');
 
     if (ok) {
-      ledger.append(section('Came home', report.keptItems, 'Escaped safely with starter gear', (it) => `${qty(it)}${gold(it)}Extracted`, 'kept'));
+      // GitHub #76: the caption follows the item state. Only an Extracted item can be listed on the Market.
+      ledger.append(
+        section(
+          'Came home',
+          report.keptItems,
+          'Escaped safely with starter gear',
+          (it) => `${qty(it)}${gold(it)}${isItemExtracted(it) ? 'Extracted · Market-listable' : 'Returned · not Market-listable'}`,
+          'kept'
+        )
+      );
       ledger.append(el('p', 'settle-note', 'No durability wear on survival and extraction: worn gear keeps every life.'));
     } else {
       ledger.append(section('Kept · Safe Pocket', report.safePocketItems, 'Nothing in the Safe Pocket', (it) => `${qty(it)}${gold(it)}not extracted`, 'safe'));
@@ -202,7 +212,8 @@ export class SettlementOverlay {
       return p;
     };
     stats.append(
-      plate(`${report.goldValueKept} g`, ok ? 'Haul value' : 'Kept value'),
+      // GitHub #76: on extraction the value is the bag only. Worn gear is shown per item in the ledger.
+      plate(`${report.goldValueKept} g`, ok ? 'Bag value' : 'Kept value'),
       plate(`+${report.xpEarned}`, 'XP'),
       ok ? plate(String(report.kills), 'Slain') : plate(String(report.lostItems.length), 'Items lost', true),
       plate(String(report.playerKills), 'Rivals'),

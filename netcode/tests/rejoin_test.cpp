@@ -232,6 +232,13 @@ TEST(Rejoin, ACutClientBackAtTick900MatchesTheHostAndKeepsItsActor) {
 	EXPECT_GT(rig.compared, 0u);
 	EXPECT_EQ(rig.differ, 0u);
 	EXPECT_EQ(rig.host.counters().rejoins, 1u);
+	const std::vector<RaidNote> notes = rig.host.take_notes(); // the pilot's log: her drop, then her rejoin
+	ASSERT_EQ(notes.size(), 2u);
+	EXPECT_EQ(notes[0].kind, RaidNote::Kind::kDrop);
+	EXPECT_EQ(notes[0].name, "ana");
+	EXPECT_EQ(notes[1].kind, RaidNote::Kind::kRejoin);
+	EXPECT_EQ(notes[1].name, "ana");
+	EXPECT_LT(notes[0].tick, notes[1].tick);
 	EXPECT_EQ(rig.host.world().state().actor_count, actors); // nothing was spawned for her
 	EXPECT_EQ(rig.host.world().raid_state().players[0].outcome, combat::RAID_RUNNING);
 	expect_recording_replays(rig.host);

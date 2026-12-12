@@ -48,6 +48,7 @@ Inputs:
 | `act(id, RAID_OP.X, {place, index, slot, seam, count})` | A raid action for the next tick |
 | `revive`, `reviveStop`, `execute`, `giveUp`, `drinkTonic`, `useUtility(id, beltSlot)` | Shorthands for the above (`reviveStop` also ends an `execute`) |
 | `place(id, x, z)`, `setHp(id, hp)` | Direct set-up |
+| `giveItem(id, itemId, count?, beltSlot?)` | Puts items in the raid inventory: the first free bag slot, or utility slot `beltSlot` (0 to 3) (SPEC-0003) |
 | `knockDown(victim, attacker)` | Sets the victim to 1 HP, puts the attacker 1.5 m away, and swings until `down` |
 
 Reading the result:
@@ -58,7 +59,8 @@ Reading the result:
 | `stepUntil(pred, max)` | The tick the predicate became true on; throws on timeout |
 | `waitFor(type, filter?, max)` | The first matching event from now on; throws with the recent timeline on timeout |
 | `events(type?, filter?)`, `first(type, filter?)` | Search the whole timeline |
-| `down(id)` | `DownInfo`: down state plus the rules (`bleedTicks`, `crawlSpeedMps`, `reviveTicks`, `reviveReachM`, `executeTicks`, `crawlBleedPermille`, …) |
+| `down(id)` | `DownInfo`: down state, a reviver's `reviveChannelTicks` and `reviveStone` (SPEC-0003), plus the rules (`bleedTicks`, `crawlSpeedMps`, `reviveTicks`, `reviveReachM`, `executeTicks`, `crawlBleedPermille`, `strangerReviveItem`, …) |
+| `items(id)`, `itemCount(id, itemId)` | The raid inventory (bag and worn slots in use), and the count of 1 item (SPEC-0003) |
 | `describe(fromTick, types?)` | Readable lines for failure messages |
 
 **Adding a SPEC acceptance criterion.** Reuse the fixtures in `downed.spec.ts` (`downedSquad()`) or `heal.spec.ts`, and each AC becomes one `it` with one or two expectations. Pin values against `s.down(a).rules` rather than literals when the AC is "per balance.json". Put a test that pins *today's* behaviour that the spec will change behind `// TODO(SPEC-000N)`, so the PR that changes it flips the expectation.

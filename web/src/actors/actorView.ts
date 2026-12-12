@@ -135,7 +135,7 @@ export class ActorViewManager {
   /** A downed player's anchor position and the tick it was taken: movement is measured over a window of ticks. */
   private readonly lastPos = new Map<number, { x: number; z: number; tick: number }>();
   private readonly movedTick = new Map<number, number>();
-  private readonly revives = new Map<number, { targetId: number; startTick: number }>();
+  private readonly revives = new Map<number, { targetId: number; startTick: number; channelTicks: number }>();
   private readonly kneelOutSince = new Map<number, number>();
   private readonly getUpSince = new Map<number, number>();
   /** The sim tick, set by the frame loop (setSimTick): every state's age is counted in these. */
@@ -485,8 +485,7 @@ export class ActorViewManager {
    *  downed or whose channel has run out. */
   public setRosterState(
     players: ReadonlyArray<{ actorId: number; downed: boolean; alive: boolean }>,
-    tick: number,
-    reviveChannelTicks: number
+    tick: number
   ): void {
     this.downedIds.clear();
     for (const p of players) if (p.downed && p.alive) this.downedIds.add(p.actorId);
@@ -497,7 +496,7 @@ export class ActorViewManager {
       this.lastPos.delete(id);
     }
     for (const [reviver, r] of this.revives) {
-      if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick, reviveChannelTicks)) this.revives.delete(reviver);
+      if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick, r.channelTicks)) this.revives.delete(reviver);
     }
   }
 
@@ -542,9 +541,10 @@ export class ActorViewManager {
     return new Set([...this.revives.values()].map((r) => r.targetId));
   }
 
-  /** The reviver starts kneeling into the channel on `targetId` (EV.REVIVE, at the sim tick it started). */
-  public startRevive(reviverId: number, targetId: number, startTick: number): void {
-    this.revives.set(reviverId, { targetId, startTick });
+  /** The reviver starts kneeling into the channel on `targetId` (EV.REVIVE, at the sim tick it started), for the
+   *  channel length the event carries. */
+  public startRevive(reviverId: number, targetId: number, startTick: number, channelTicks: number): void {
+    this.revives.set(reviverId, { targetId, startTick, channelTicks });
     this.kneelOutSince.delete(reviverId);
   }
 

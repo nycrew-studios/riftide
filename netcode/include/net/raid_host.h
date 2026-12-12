@@ -175,6 +175,25 @@ struct RaidFact {
 	std::string error;
 };
 
+// A fact that only the raid log keeps (pilot logging, docs/playtests/squad-return-pilot): never printed for the
+// lobby, never in a world, a hash or a recording. kPing: a team ping the host relayed (x_dm, z_dm as sent). kWatchStart
+// and kWatchEnd: a dead player's peer stays to watch (#927) after its result, and that peer is let go or drops.
+// kDrop: a running player's connection is lost (RaidHost::drop). kRejoin: a player joins again with a reissued ticket.
+struct RaidNote {
+	enum class Kind : uint8_t { kPing,
+		kWatchStart,
+		kWatchEnd,
+		kDrop,
+		kRejoin };
+	Kind kind = Kind::kPing;
+	uint64_t tick = 0; // the world's tick when it happened
+	int player = -1;   // an index into the roster's players
+	std::string name;
+	int32_t team = 0;
+	int32_t x_dm = 0; // kPing only
+	int32_t z_dm = 0;
+};
+
 class RaidHost {
 public:
 	// `config` as parse_raid_config leaves it.
@@ -213,6 +232,8 @@ public:
 	void set_recording_dir(std::string dir) { recording_dir_ = std::move(dir); }
 	// The facts since the last call, oldest first.
 	std::vector<RaidFact> take_facts();
+	// The notes since the last call, oldest first: for the raid log only.
+	std::vector<RaidNote> take_notes();
 	// The raid so far as a replay script (poses/README.md): seed, level, the players' spawn entries (team, loadout,
 	// at), every applied record as an input, world or raid entry, the tick count and both checksums. combat_replay
 	// runs it to the host's checksum. False, with err, for a roster the script format cannot hold: no level_file, a
@@ -251,6 +272,7 @@ private:
 		std::array<uint8_t, combat::kSeams> last_seam_phase{};
 		bool has_seam_phase = false;
 		int64_t team_ping_us = -1; // its last team ping relayed
+		bool watching = false;     // a dead player's peer that stays after its result (kWatchStart noted)
 	};
 	struct CulledSnapshotScratch;
 	// A roster player's raid, beside its actor (the same index).
@@ -280,6 +302,8 @@ private:
 	int32_t margin(const Peer &peer) const;
 	// The process (#681).
 	void drop(int player);
+	void note(RaidNote::Kind kind, int player, int32_t x_dm = 0, int32_t z_dm = 0);
+	void note_watch_end(const Peer &peer);
 	void quit(int player);
 	void forget_early(int player);
 	void drop_silent(int64_t now_us);
@@ -311,6 +335,7 @@ private:
 	bool ended_ = false;
 	std::string recording_dir_;
 	std::vector<RaidFact> facts_;
+	std::vector<RaidNote> notes_;
 	RaidCounter counter_; // #1902: fed each step's events; reads the world, writes nothing
 	bool timing_ = false;
 	std::vector<StepCost> step_costs_;

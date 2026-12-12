@@ -1,4 +1,4 @@
-// SPEC-0027. Each cue uses one cached mono buffer, one spatial filter and one voice.
+// SPEC-0036. Each cue uses one cached mono buffer, one spatial filter and one voice.
 // Durations and offsets are in seconds. All noise comes from a local, repeatable seed.
 class Foley {
   private seed = 0x14273;

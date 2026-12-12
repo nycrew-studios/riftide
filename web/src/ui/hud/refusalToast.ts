@@ -1,7 +1,8 @@
 // SPEC-0017 §3.2 pinned refusal toasts. A refused input does three things: the control gets `.is-refused` (coral outline and a
 // 2×4 px shake), the "nope" cue plays, and a `.rc-toast--refusal` with the reason is pinned above the control. One toast per
 // control (a repeat replaces it); it lifts above the action bar when one shows; it lasts `REFUSAL_MS`, then fades over
-// `REFUSAL_FADE_MS`. No centre banner. Phase 6 (loot panels) pins slot refusals through `pin()`.
+// `REFUSAL_FADE_MS`. No centre banner. Phase 6 (loot panels) pins slot refusals through `pin()`. A `notice` is the same
+// pinned toast for news that is not a refusal (SPEC-0003: "Healing stone used"): no shake and no cue.
 import { feelTrace, traceEmit } from '../../trace/feelTrace';
 import { flashRefusedClass } from './kitBar';
 
@@ -11,13 +12,17 @@ export const REFUSAL_FADE_MS = 200;
 const GAP_PX = 14;
 const EDGE_PX = 8;
 
-const HAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
+const icon = (body: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const HAND = icon('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>');
+const TICK = icon('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>');
 
 export interface PinOptions {
   /** The element that shakes. Defaults to the control. A kit plate shakes its button but the toast sits above its cell. */
   flash?: HTMLElement | null;
   /** Place the toast beside the control (to its left) instead of above it: the touch thumb arc. */
   side?: boolean;
+  /** Not a refusal: a success-toned toast, with no shake and no cue. */
+  notice?: boolean;
 }
 
 interface Pinned {
@@ -76,14 +81,17 @@ export class RefusalToasts {
       return had.el;
     }
     this.drop(control);
-    flashRefusedClass(opts.flash ?? control);
-    this.onRefuse();
-    if (feelTrace.on) traceEmit('hud', 'refusal_toast', undefined, { value: reason });
+    if (!opts.notice) {
+      flashRefusedClass(opts.flash ?? control);
+      this.onRefuse();
+    }
+    if (feelTrace.on) traceEmit('hud', opts.notice ? 'notice_toast' : 'refusal_toast', undefined, { value: reason });
 
     const el = document.createElement('span');
     el.className = `hud-refusal${opts.side ? ' is-side' : ''}`;
     el.setAttribute('role', 'status');
-    el.innerHTML = `<span class="rc-toast rc-toast--refusal is-in"><span class="rc-toast__icon">${HAND}</span><span class="rc-toast__title"></span></span>`;
+    const tone = opts.notice ? 'success' : 'refusal';
+    el.innerHTML = `<span class="rc-toast rc-toast--${tone} is-in"><span class="rc-toast__icon">${opts.notice ? TICK : HAND}</span><span class="rc-toast__title"></span></span>`;
     (el.querySelector('.rc-toast__title') as HTMLElement).textContent = reason;
     this.layer.append(el);
     this.place(el, control, Boolean(opts.side));

@@ -1,4 +1,4 @@
-// SPEC-0027 AC-1/2/3. Capture the actual browser mix from the same raids that check the event trace.
+// SPEC-0036 AC-1/2/3. Capture the actual browser mix from the same raids that check the event trace.
 // Use small batches so a software renderer can keep up. The sim still processes every tick.
 import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -85,7 +85,7 @@ async function advance(page: Page, ticks: number) {
   }, ticks);
 }
 
-test('SPEC-0027: a released rescue stops breathing and a new rescue completes', async ({ page }, info) => {
+test('SPEC-0036: a released rescue stops breathing and a new rescue completes', async ({ page }, info) => {
   await openRaid(page);
   const target = await page.evaluate(() => {
     const api = window.__riftide!;
@@ -121,7 +121,7 @@ test('SPEC-0027: a released rescue stops breathing and a new rescue completes', 
   expect(cues.filter((e) => !e.data?.played)).toEqual([]);
 });
 
-test('SPEC-0027: a refused tear stays silent, movement cuts the countdown and the retry extracts', async ({ page }, info) => {
+test('SPEC-0036: a refused tear stays silent, movement cuts the countdown and the retry extracts', async ({ page }, info) => {
   await openRaid(page);
   const tear = () => page.evaluate((op) => {
     const api = window.__riftide!;

@@ -79,7 +79,7 @@ void World::raid_stack(int actor, const RaidAction &a, uint64_t t) {
 	const auto refuse = [&](int why, int def) {
 		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, a.op, def, -1, why));
 	};
-	if (const int why = raid_refusal(actor); why >= 0) {
+	if (const int why = raid_transfer_refusal(actor); why >= 0) {
 		refuse(why, -1);
 		return;
 	}

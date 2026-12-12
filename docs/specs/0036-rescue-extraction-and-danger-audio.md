@@ -1,4 +1,4 @@
-# SPEC-0027 — Rescue, extraction and danger sounds
+# SPEC-0036 — Rescue, extraction and danger sounds
 
 | Field | Value |
 |---|---|
@@ -52,7 +52,7 @@ Implement the following subset against `ccbf8ed`.
 3. Use 18 m for rescue and 28 m for the final channel. Play breaths every 30 ticks (0.5 s) and clicks every 60 ticks (1 s).
 4. Stop active channel sounds on interruption or reset. During mute, advance progress silently. Never replay missed beats.
 5. Use the priority bus, the existing voice limits and a 0.2 s repeat limit for distant combat during urgent cues.
-6. Add smoke, flare and a warning for selected visible hostile casts. Keep new visual signals with #68.
+6. Add smoke, flare and a warning for selected visible hostile casts. Leave new visual signals in the SPEC-0034 draft.
 7. Support the SPEC-0003 integration. Use a positive `REVIVE.value` as the channel duration in ticks. Otherwise use the current tuning.
 8. Accept the presentation pitch on `reviveStart`. Default to 1. Trace the requested pitch in `data.pitch`.
 
@@ -105,7 +105,7 @@ Use the same opaque ID across both forms. Refresh hidden cues on each beat witho
 Use the same permitted information offline. Never infer hidden positions from cached actors.
 Spectators use only the authorized view of the followed ally. Clear cues on a view change.
 
-The [visibility proposal](https://github.com/nycrew-studios/riftide/issues/68) shows the same phases and directions even when sound is disabled.
+[**SPEC-0034**](0034-crowded-fight-visibility.md) shows the same phases and directions even when sound is disabled.
 Apply visibility before audio settings or voice limits. Never create an automatic map pin.
 
 ### Target mix order, highest first
@@ -244,10 +244,11 @@ Keep healing stone eligibility with SPEC-0003. Keep prompts with #65. Leave port
 - [x] **Integration owner** — Approve the first pass in §3. Keep the remaining design reversible.
 - [ ] **Pablo** — Decide whether to authorize anonymous cues for hidden sources in a later network change.
 - [ ] **Audio owner** — Conduct the deferred listening study before accepting the full mix.
-- [ ] **Pablo** — Review the remaining priority rules and accessibility changes with #68.
+- [ ] **Pablo** — Review the remaining priority rules and accessibility changes with SPEC-0034.
 
 ## 9. Changelog
 
 - 2026-12-11 — Draft from #67, the local stereo measurements and the code audit.
-- 2026-12-12 — Use SPEC-0027 for audio. Record the first playable scope before implementation.
+- 2026-12-12 — Record the first playable scope before implementation.
 - 2026-12-12 — Replace electronic tones with cloth, breath, mechanical sounds, sparks and drum strikes.
+- 2026-12-12 — Assign SPEC-0036 to audio. Keep the squad signals number in PR #90.

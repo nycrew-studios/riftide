@@ -290,7 +290,7 @@ describe('SFX runtime mix table', () => {
   });
 });
 
-describe('SPEC-0027 gadget and control cues', () => {
+describe('SPEC-0036 gadget and control cues', () => {
   const tuning = { reviveTicks: 300, seamChannelTicks: 300 };
 
   it('uses the active zone, including at the origin, and ignores stims and reused slots', () => {

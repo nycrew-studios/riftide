@@ -95,7 +95,7 @@ describe('feel harness · event presentation coverage', () => {
       'PASSIVE',
       'ITEM_SHATTER',
     ]);
-    expect(silent.length).toBe(12); // SPEC-0027 presents SEAM_CHANNEL and GADGET.
+    expect(silent.length).toBe(12); // SPEC-0036 presents SEAM_CHANNEL and GADGET.
   });
 
   it("SPEC-0017: the client's refusal codes mirror events.h's ItemRefusal and DropDetail in order", () => {

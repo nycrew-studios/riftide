@@ -47,7 +47,7 @@ export const RETRIGGER_WINDOW_S = 0.045;
 /** A retrigger inside the window still wins if it is this much louder than the playing one. */
 export const RETRIGGER_OVERRIDE_RATIO = 1.3;
 
-// SPEC-0027: combine repeated distant combat samples while an urgent voice is playing.
+// SPEC-0036: combine repeated distant combat samples while an urgent voice is playing.
 export const DISTANT_REPEAT_S = 0.2;
 export const MAX_VOICES = 12;
 export const MAX_IMPACT_VOICES = 3;

@@ -120,6 +120,12 @@ export interface ActionInputs {
   search: SearchInput | null;
   /** Who is reviving the hero ("Sera"), from EV_REVIVE. */
   reviverName: string | null;
+  /** The hero's own revive channel and the one on the hero, in ticks (EV_REVIVE value; SPEC-0003: 180 with a stone on
+   *  a squadmate). Null before any event: the normal `tuning.reviveTicks`. */
+  revivingTicks?: number | null;
+  beingRevivedTicks?: number | null;
+  /** The label of the stranger-revive key ("V"), for the hint of a stranger revive. */
+  strangerKey?: string;
   tuning: ActionTuning;
   heroTeam: number;
 }
@@ -165,13 +171,15 @@ export function deriveActions(i: ActionInputs): ActionBarSpec[] {
   }
 
   if (rs && rs.heroRevivingSlot >= 0) {
-    const left = (1 - clamp01(rs.heroRevivingProgress)) * i.tuning.reviveTicks;
-    out.push(bar('reviving', 'Reviving', nameOf(rs.heroRevivingSlot), rs.heroRevivingProgress, secText(left), 'Hold F' + SEP + 'moving or a hit cancels it'));
+    const left = (1 - clamp01(rs.heroRevivingProgress)) * (i.revivingTicks ?? i.tuning.reviveTicks);
+    const stranger = i.roster.find((p) => p.playerSlot === rs.heroRevivingSlot);
+    const key = stranger && stranger.team !== i.heroTeam ? (i.strangerKey ?? 'V') : 'F';
+    out.push(bar('reviving', 'Reviving', nameOf(rs.heroRevivingSlot), rs.heroRevivingProgress, secText(left), `Hold ${key}${SEP}moving or a hit cancels it`));
   }
 
   const beingRevived = Boolean(rs?.heroDowned) && (rs?.heroBeingRevivedProgress ?? 0) > 0;
   if (rs && beingRevived) {
-    const left = (1 - clamp01(rs.heroBeingRevivedProgress)) * i.tuning.reviveTicks;
+    const left = (1 - clamp01(rs.heroBeingRevivedProgress)) * (i.beingRevivedTicks ?? i.tuning.reviveTicks);
     out.push(bar('revived', 'Being revived', i.reviverName ? `by ${i.reviverName}` : '', rs.heroBeingRevivedProgress, secText(left), null));
   }
   if (rs?.heroDowned) {
@@ -222,6 +230,9 @@ export class ActionTracker {
   private stingUntil = 0;
   /** Who is reviving the hero, set from EV_REVIVE. */
   reviverName: string | null = null;
+  /** The revive channels' lengths in ticks, set from EV_REVIVE: the hero's own, and the one on the hero. */
+  revivingTicks: number | null = null;
+  beingRevivedTicks: number | null = null;
 
   /** A source ended: an interrupted or done bar built from the last bar the source showed, or a silent clear. */
   noteEnd(id: ActionId, end: ActionEnd): void {
@@ -229,7 +240,12 @@ export class ActionTracker {
   }
 
   update(inputs: ActionInputs, now: number): ActionBarSpec[] {
-    const running = deriveActions({ ...inputs, reviverName: inputs.reviverName ?? this.reviverName });
+    const running = deriveActions({
+      ...inputs,
+      reviverName: inputs.reviverName ?? this.reviverName,
+      revivingTicks: inputs.revivingTicks ?? this.revivingTicks,
+      beingRevivedTicks: inputs.beingRevivedTicks ?? this.beingRevivedTicks,
+    });
     const runningIds = new Set(running.map((b) => b.id));
 
     for (const [id, end] of this.pending) {

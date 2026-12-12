@@ -5,8 +5,18 @@
 .hud-kit { display: flex; align-items: flex-end; gap: var(--hud-kit-gap); transition: opacity 200ms ease; }
 .hud-cell { position: relative; display: inline-grid; justify-items: center; }
 .hud-kit .hud-cell--gap { margin-left: calc(var(--hud-kit-gap) * 1.4); }
-.hud-kit .rc-ability { --rc-size: var(--hud-ab); }
-.hud-kit .rc-ability--ult { --rc-size: var(--hud-ult); }
+.hud-kit .hud-cell { --hud-sz: var(--hud-ab); isolation: isolate; }
+.hud-kit .hud-cell--ult { --hud-sz: var(--hud-ult); }
+.hud-kit .rc-ability { --rc-size: var(--hud-sz); }
+/* Port plan §3: a plate's subtree changes every frame (the sweep, the Heavy charge, the aim knob), so the plate carries no
+   `filter`. The hard ink shadow and the ready glow sit on the static cell: two childless pseudo-elements under the plate. */
+.hud-kit .rc-ability, .hud-kit .rc-ability.is-ready { filter: none; }
+.hud-kit .hud-cell::before, .hud-kit .hud-cell::after { content: ""; position: absolute; left: 0; top: 0; width: var(--hud-sz); height: var(--hud-sz); z-index: -1; pointer-events: none;
+  --hud-cut: calc(var(--hud-sz) * .22);
+  clip-path: polygon(var(--hud-cut) 0, calc(100% - var(--hud-cut)) 0, 100% var(--hud-cut), 100% calc(100% - var(--hud-cut)), calc(100% - var(--hud-cut)) 100%, var(--hud-cut) 100%, 0 calc(100% - var(--hud-cut)), 0 var(--hud-cut)); }
+.hud-kit .hud-cell::before { background: var(--rc-ink-a7); transform: translate(2px, 2px); }
+.hud-kit .hud-cell::after { z-index: -2; background: var(--rc-glow-amber-a55); filter: blur(7px); opacity: 0; transition: opacity var(--rc-dur-fast) var(--rc-ease-out); }
+.hud-kit .hud-cell:has(> .is-ready)::after { opacity: 1; }
 .hud-kit .rc-ability:not(.is-ready) { --rc-line: var(--rc-slate); }   /* cooling: a steel rim keeps the cut silhouette on a dark frame */
 .hud-kit .rc-ability > .rc-key, .hud-belt .hud-cell > .rc-key { white-space: nowrap; }
 .hud-belt .hud-cell > .rc-key { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); z-index: 3; }
@@ -61,7 +71,7 @@
 .touch-mode .hud-belt .rc-key, .touch-mode .hud-kit .rc-key, .touch-mode .hud-tip { display: none; }
 .hud-kit.touch-arc { position: absolute; right: var(--hud-gut); bottom: var(--hud-gut-y); width: 217px; height: 207px; display: block; }
 .touch-arc .hud-cell { position: absolute; left: calc(169px + var(--ax, 0px)); top: calc(169px + var(--ay, 0px)); transform: translate(-50%, -50%); margin: 0; }
-.touch-arc .hud-cell:nth-child(1) .rc-ability { --rc-size: 76px; }
+.touch-arc .hud-cell:nth-child(1) { --hud-sz: 76px; }
 .touch-arc .hud-cell:nth-child(2) { --ax: -145px; --ay: 0px; }
 .touch-arc .hud-cell:nth-child(3) { --ax: -134px; --ay: -55.5px; }
 .touch-arc .hud-cell:nth-child(4) { --ax: -102.5px; --ay: -102.5px; }
@@ -73,7 +83,7 @@
 .stick-right.is-drag .stick-knob, .stick-left.is-drag .stick-knob { transition: none; }
 
 .stick-pad { pointer-events: auto; }
-.stick-left { position: absolute; left: var(--hud-gut); bottom: var(--hud-gut-y); width: 116px; height: 116px; display: grid; place-items: center; border-radius: 50%; background: rgb(var(--rc-obs-lo-rgb) / .5); border: 3px solid var(--rc-ink); filter: drop-shadow(var(--rc-drop-s)); }
+.stick-left { position: absolute; left: var(--hud-gut); bottom: var(--hud-gut-y); width: 116px; height: 116px; display: grid; place-items: center; border-radius: 50%; background: rgb(var(--rc-obs-lo-rgb) / .5); border: 3px solid var(--rc-ink); box-shadow: 2px 2px 0 var(--rc-ink-a7); }
 .stick-left .stick-knob { width: 52px; height: 56px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(135deg, var(--rc-brass-hi) 0 30%, var(--rc-brass) 30% 62%, var(--rc-brass-deep) 62%); transition: transform 160ms var(--rc-ease-out); }
 .hud-touchact { position: absolute; right: calc(var(--hud-gut) + 217px + 8px); bottom: var(--hud-gut-y); min-height: 46px; min-width: var(--rc-hit); pointer-events: auto; }
 .hud-touchact.pressed { transform: scale(.94); }

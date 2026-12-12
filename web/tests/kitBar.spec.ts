@@ -4,13 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildConsumableBelt, CONSUMABLE_BELT_SIZE } from '../src/sim/consumables';
+import { RAID_OP, RAID_PLACE, WORN_SLOT } from '../src/sim/types';
+import { buildConsumableBelt, CONSUMABLE_BELT_SIZE, lastBeltUseIndex, resetBeltUse, useBeltSlot } from '../src/sim/consumables';
 import type { UnifiedInput } from '../src/sim/input';
 import type { HeroInventoryInfo, ItemSlotInfo, PlayerRosterEntry, RaidStatusInfo } from '../src/sim/types';
 import { TacticalBelt } from '../src/ui/hud/belt';
 import { derivePrompt, showsBoss } from '../src/ui/hud/feed';
 import { statusChips } from '../src/ui/hud/frame';
 import { KitBar } from '../src/ui/hud/kitBar';
+import { RaidHud } from '../src/ui/hud';
+import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
 import {
   beltKeycaps,
   CD_DECIMALS_UNDER,
@@ -38,8 +41,8 @@ function item(name: string, kind: string, count: number, tier = 1): ItemSlotInfo
   return { name, kind, count, tier } as unknown as ItemSlotInfo;
 }
 
-function inventory(bag: ItemSlotInfo[]): HeroInventoryInfo {
-  return { worn: {}, bag, potions: 0, damagePermille: 0, armourPermille: 0, haulValue: 0 } as HeroInventoryInfo;
+function inventory(bag: ItemSlotInfo[], worn: Record<string, ItemSlotInfo> = {}): HeroInventoryInfo {
+  return { worn: {}, wornItems: worn, bag, potions: 0, damagePermille: 0, armourPermille: 0, haulValue: 0 } as HeroInventoryInfo;
 }
 
 describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
@@ -51,16 +54,54 @@ describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
     expect(CONSUMABLE_BELT_SIZE).toBe(4);
   });
 
-  it('builds exactly 4 belt slots, even for 5 distinct consumables', () => {
+  it('builds exactly 4 belt slots from worn utility_1..4, one each, no grouping or reordering', () => {
     expect(buildConsumableBelt(null)).toHaveLength(4);
-    const many = inventory([
-      item('Healing Potion', 'potion', 3),
-      item('Bandage', 'consumable', 2),
-      item('Ember Flask', 'consumable', 2),
-      item('Smoke Bomb', 'consumable', 1),
-      item('Whetstone', 'consumable', 1),
-    ]);
-    expect(buildConsumableBelt(many)).toHaveLength(4);
+    const inv = inventory([], {
+      utility_1: item('Healing Potion', 'potion', 3),
+      utility_2: item('Healing Potion', 'potion', 1),
+      utility_4: item('Smoke Bomb', 'consumable', 1),
+    });
+    const belt = buildConsumableBelt(inv);
+    expect(belt).toHaveLength(4);
+    expect(belt.map((b) => b.kind)).toEqual(['tonic', 'tonic', 'empty', 'consumable']);
+    expect(belt.map((b) => b.count)).toEqual([3, 1, 0, 1]);
+  });
+
+  it('shows a gadget on utility_3 at belt index 2, and a bag potion does not show on the belt', () => {
+    const inv = inventory([item('Healing Potion', 'potion', 5)], { utility_3: item('vision_flare', 'consumable', 2) });
+    const belt = buildConsumableBelt(inv);
+    expect(belt[2].itemName).toBe('vision_flare');
+    expect(belt[2].kind).toBe('consumable');
+    expect(belt[0].kind).toBe('empty');
+    expect(belt.every((b, i) => i === 2 || b.kind === 'empty')).toBe(true);
+    const tb = new TacticalBelt(() => {});
+    tb.render(inv, 0, null);
+    expect(tb.cellEl(2).classList.contains('is-empty')).toBe(false);
+    for (const i of [0, 1, 3]) expect(tb.cellEl(i).classList.contains('is-empty')).toBe(true);
+  });
+
+  it('sends USE_UTILITY on worn utility_{i+1} for a filled slot, nothing for an empty one, and remembers the index', () => {
+    const sent: number[][] = [];
+    const send = (op: number, place: number, index: number, slot: number, seam: number, count = 0) =>
+      void sent.push([op, place, index, slot, seam, count]);
+    const inv = inventory([item('Healing Potion', 'potion', 5)], { utility_3: item('vision_flare', 'consumable', 2) });
+    resetBeltUse();
+    expect(lastBeltUseIndex()).toBe(-1);
+    expect(useBeltSlot(0, inv, send)).toBe(false); // the bag potion is not on the belt
+    expect(sent).toHaveLength(0);
+    expect(lastBeltUseIndex()).toBe(-1);
+    expect(useBeltSlot(2, inv, send)).toBe(true);
+    expect(sent).toEqual([[RAID_OP.USE_UTILITY, RAID_PLACE.WORN, WORN_SLOT.UTILITY_1 + 2, -1, -1, 700]]);
+    expect(lastBeltUseIndex()).toBe(2);
+    expect(useBeltSlot(4, inv, send)).toBe(false);
+    resetBeltUse();
+  });
+
+  it('routes the key path and the click path through the same useConsumableSlot', () => {
+    const main = read('../src/main.ts');
+    expect(main).not.toMatch(/buildConsumableBelt/);
+    expect(main).not.toMatch(/WORN_SLOT\.UTILITY_1/);
+    expect(main).not.toMatch(/queueCmd\(CMD\.TONIC\)/);
   });
 
   it('renders 4 keycaps 1-4 and no key 5', () => {
@@ -117,6 +158,43 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     kit.setControls('moba');
     expect(kit.keycaps()).toEqual(['A/LMB', 'W', 'Space', 'Q', 'E', 'R']);
     expect(kit.element.querySelector('[data-ability="r"]')!.classList.contains('rc-ability--ult')).toBe(true);
+  });
+
+  it('RaidHud.syncKeybinds(KeybindMap) rewrites the plate keycaps for a rebound key, in both schemes', () => {
+    const scheme = { v: 'moba' as 'moba' | 'wasd' };
+    const input = { ...stubInput(), getControlScheme: () => scheme.v } as unknown as UnifiedInput;
+    const root = document.createElement('div');
+    document.body.append(root);
+    const actions = {
+      onSelectClass() {}, onDiveAgain() {}, onRestartRaid() {}, onReturnToMenu() {}, onTogglePause() {}, onToggleMute() {},
+      onToggleFog() {}, onToggleBag() {}, onInteract() {}, onTakeChestItem() {}, onEquipBagSlot() {}, onCloseChest() {},
+    };
+    const hud = new RaidHud(root, input, actions);
+    const caps = () => [...root.querySelectorAll('#kit-bar .rc-key')].map((k) => k.textContent);
+    hud.syncKeybinds({ ...DEFAULT_KEYBINDS, skillQ: 'KeyZ', skillR: 'KeyV', skillW: 'KeyX', attackMove: 'KeyG', dodge: 'KeyB' });
+    expect(caps()).toEqual(['G/LMB', 'X', 'B', 'Z', 'E', 'V']);
+    scheme.v = 'wasd';
+    hud.syncKeybinds({ ...DEFAULT_KEYBINDS, skillQ: 'KeyZ', skillR: 'KeyV', dodge: 'KeyB' });
+    expect(caps()).toEqual(['LMB', 'RMB', 'B', 'Z', 'E', 'V']);
+    root.remove();
+  });
+
+  it('on touch the plates name no keyboard key in aria-label or tooltip', () => {
+    const kit = new KitBar(stubInput(true));
+    kit.render({
+      classId: 'player',
+      names: { light: 'Sunder Strike', q: 'Rift Slam' },
+      boundArt: ['', '', ''],
+      cooldowns: { q: 120, e: 0, r: 0 },
+      charge: heavyCharge(null),
+    });
+    for (const role of KIT_ROLES) {
+      const label = kit.plateEl(role).getAttribute('aria-label') ?? '';
+      const mobaCaps = ['A/LMB', 'W', 'Space', 'Q', 'E', 'R'];
+      expect(label.split(', ').filter((part) => mobaCaps.includes(part)), label).toEqual([]);
+      const meta = (kit.cellEl(role).querySelector('.hud-tip__meta')?.textContent ?? '').split(' · ');
+      expect(meta.filter((part) => mobaCaps.includes(part)), role).toEqual([]);
+    }
   });
 
   it('keeps the skill name out of the visible plate (tooltip and aria only)', () => {
@@ -198,6 +276,25 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     belt.render(inventory([item('Healing Potion', 'potion', 2)]), 0, null);
     belt.flashRefused(0);
     expect(belt.tileEl(0)!.classList.contains('is-refused')).toBe(true);
+  });
+});
+
+describe('port plan §3: no filter on an element whose subtree changes every frame', () => {
+  it('keeps the plates, the left stick and the regen ghost free of `filter`, and writes --cd on the sweep', () => {
+    const kit = read('../src/ui/hud/kit.css');
+    expect(kit).toMatch(/\.hud-kit \.rc-ability, \.hud-kit \.rc-ability\.is-ready \{ filter: none; \}/);
+    expect(/\.stick-left \{[^}]*filter:/.test(kit)).toBe(false);
+    const regen = read('../src/ui/regenHud.css');
+    expect(/@keyframes regen-shimmer \{[^}]*filter/.test(regen)).toBe(false);
+    const bar = read('../src/ui/hud/kitBar.ts');
+    expect(bar).toMatch(/p\.cd\.style\.setProperty\('--cd'/);
+    expect(bar).not.toMatch(/btn\.style\.setProperty\('--cd'/);
+  });
+
+  it('puts the belt plates in the raid density list (.58, .94 on hover)', () => {
+    const css = read('../src/ui/riftcut/hud.css');
+    expect(css).toMatch(/\.rc-raid :is\([^)]*\.rc-ability\)\):not\(\.rc-panel--paper\)|\.rc-raid :is\([^)]*\.rc-ability\):not\(\.rc-panel--paper\)/);
+    expect(css).toMatch(/\.rc-raid :is\([^)]*\.rc-ability\):is\(:hover/);
   });
 });
 

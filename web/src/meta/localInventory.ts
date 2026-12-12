@@ -105,7 +105,7 @@ export function buildInitialLocalBlob(catalog: MetaCatalog, savedCallsign: strin
   worn.weapon = { id: 'charter_longsword', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 1 };
   worn.head = { id: 'pot_helm', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 2 };
   worn.body = { id: 'scale_hauberk', count: 1, fir: false, extracted: false, origin: 'charter', livesRemaining: 3, maxLives: 3, dur: [3, 3], uid: 3 };
-  bag[1] = { id: 'healing_potion', count: 2, fir: false, extracted: false, uid: 4 };
+  worn.utility_1 = { id: 'healing_potion', count: 2, fir: false, extracted: false, uid: 4 }; // the starter potion rides the belt, key 1
 
   const starterStash: MetaItemInstance[] = [
     { id: 'healing_potion', count: 5, fir: false, extracted: false, uid: 10 },
@@ -431,11 +431,14 @@ export function localEnsureCharterKit(ctx: LocalInvContext): MetaActionResult {
     const cid = save.classId === 'archer' ? 'delvers_jack' : save.classId === 'wizard' ? 'wayfarer_mage_body' : 'charter_jack';
     grantWorn('body', cid);
   }
-  const hasPot = save.bag.some((it) => it && it.id === 'healing_potion');
+  // The starter potion goes on the belt (utility_1, key 1), so a new player has a filled belt. Any potion already carried counts.
+  const hasPot = [...save.bag, ...WORN_SLOT_ORDER.filter((w) => w.startsWith('utility_')).map((w) => save.worn[w])].some(
+    (it) => it && it.id === 'healing_potion',
+  );
   if (!hasPot && ctx.catalog.items.has('healing_potion')) {
-    const freeBag = firstFreeBagSlot(ctx, true);
-    if (freeBag >= 0) {
-      save.bag[freeBag] = { ...ctx.makeItem('healing_potion', 2, false), extracted: false, origin: 'charter' };
+    const beltSlot = (['utility_1', 'utility_2', 'utility_3', 'utility_4'] as const).find((w) => !save.worn[w]);
+    if (beltSlot) {
+      save.worn[beltSlot] = { ...ctx.makeItem('healing_potion', 2, false), extracted: false, origin: 'charter' };
       granted += 1;
     }
   }

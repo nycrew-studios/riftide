@@ -353,7 +353,7 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
       const startLobby = async () => {
         const proc = spawn(
           SERVER_BIN,
-          ['lobby', '--transport', 'ws', '--bind', '127.0.0.1', '--port', String(lobbyPort), '--saves', path.join(tmpDir, 'saves'), '--poses', path.join(REPO_ROOT, 'poses'), '--queue-wait', '1'],
+          ['lobby', '--transport', 'ws', '--bind', '127.0.0.1', '--port', String(lobbyPort), '--saves', path.join(tmpDir, 'saves'), '--poses', path.join(REPO_ROOT, 'poses'), '--queue-wait', '1', '--raid-ports', '27140:27155'], // own raid ports: the online specs run in parallel
           { cwd: tmpDir, stdio: ['ignore', 'pipe', 'pipe'] }
         );
         let ready = false;
@@ -379,7 +379,7 @@ describe('Epic 9 (GDD v1.1): Schema/RLS, Supabase Store, Economy & 2-Account Onl
 
         lobbyProc = await startLobby();
         const gw = createGatewayServer({
-          lobbyHost: '127.0.0.1', lobbyPort, raidPortMin: 27016, raidPortMax: 27055,
+          lobbyHost: '127.0.0.1', lobbyPort, raidPortMin: 27140, raidPortMax: 27155,
           distDir: path.join(WEB_ROOT, 'dist'), supabaseUrl: sbOrigin, supabaseAnonKey: 'anon',
           supabaseJwksUrl: jwksUrl, supabaseServiceRoleKey: 'srv', gameTokenSecret: 'e9-secret',
           dataDir: tmpDir, enableSyncWorker: true,

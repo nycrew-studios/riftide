@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FEEL_MP_FILES, PURE_TESTS, WASM_TESTS } from './test_impact_suites.ts';
+import { FEEL_MP_FILES, PURE_TESTS, SPEC_0015_PURE, WASM_TESTS } from './test_impact_suites.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const WEB_ROOT = path.resolve(__dirname, '..');
@@ -334,7 +334,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.phase1Contract);
     pureTests.add(PURE_TESTS.fullMap);
     pureTests.add(PURE_TESTS.mobaControls);
-    pureTests.add(PURE_TESTS.playtestFixes);
+    for (const t of [PURE_TESTS.playtestFixes, ...SPEC_0015_PURE]) pureTests.add(t);
     wasmTests.add(WASM_TESTS.epic5_meta);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic9_roster);
@@ -353,6 +353,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     pureTests.add(PURE_TESTS.hollow);
     pureTests.add(PURE_TESTS.playtestFixes);
     for (const t of [PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot]) pureTests.add(t);
+    for (const t of SPEC_0015_PURE) pureTests.add(t);
     wasmTests.add(WASM_TESTS.epics1_2);
     wasmTests.add(WASM_TESTS.epic7_skins);
     wasmTests.add(WASM_TESTS.epic11_hud);
@@ -368,7 +369,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     plan.needsWasmBinary = true;
     plan.needsCombatServerBinary = true;
     pureTests.add(PURE_TESTS.phase1Contract);
-    pureTests.add(PURE_TESTS.onlineClientSession);
+    for (const t of [PURE_TESTS.onlineClientSession, ...SPEC_0015_PURE]) pureTests.add(t);
     wasmTests.add(WASM_TESTS.epic10Gateway);
     wasmTests.add(WASM_TESTS.epics3_4);
     wasmTests.add(WASM_TESTS.supabaseAuth);
@@ -402,7 +403,7 @@ export function resolveImpactPlan(rawFiles: string[]): ImpactPlan {
     // web/package.json and vitest.config.ts changes from skipping them.
     const SIM_AND_CONFIG_PURE = [
       PURE_TESTS.actorInterpolator, PURE_TESTS.animBlend, PURE_TESTS.combatSfx, PURE_TESTS.drinkFeedback, PURE_TESTS.fullMap,
-      PURE_TESTS.hollow,
+      PURE_TESTS.hollow, ...SPEC_0015_PURE,
       PURE_TESTS.mobaControls, PURE_TESTS.onlineClientSession, PURE_TESTS.playtestFixes, PURE_TESTS.spectate,
     ];
     for (const t of SIM_AND_CONFIG_PURE) pureTests.add(t);

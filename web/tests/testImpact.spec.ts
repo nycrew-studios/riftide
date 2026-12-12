@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classifyFile, resolveImpactPlan, WEB_ROOT } from '../tools/test_impact';
-import { PURE_TESTS, WASM_TESTS } from '../tools/test_impact_suites';
+import { PURE_TESTS, SPEC_0015_PURE, WASM_TESTS } from '../tools/test_impact_suites';
 
 // Vitest specs deliberately outside the impact map. Keys are paths relative to web/, values say why.
 const NOT_IMPACT_MAPPED: Record<string, string> = {
@@ -91,6 +91,12 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(plan.pureVitestFiles).toEqual(['tests/weaponGltf.spec.ts']);
     expect(plan.wasmVitestFiles).toEqual([]);
     expect(plan.runNetcodeCtest).toBe(false);
+  });
+
+  it('runs the SPEC-0015 suites for poses, web-meta, wasm-bridge and online-client changes (they read those files)', () => {
+    for (const f of ['poses/items.json', 'web/src/meta/localBackend.ts', 'web/src/sim/onlineClient.ts', 'web/src/sim/wasmBridge.ts']) {
+      expect(resolveImpactPlan([f]).pureVitestFiles, f).toEqual(expect.arrayContaining([...SPEC_0015_PURE]));
+    }
   });
 
   it('keeps poses/feedback.json scoped to audio.spec.ts without rebuilding combat_core', () => {

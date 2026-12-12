@@ -28,7 +28,7 @@
   pointer-events: none;
 }
 
-/* ─── Cinematic backdrops (title key art ↔ Guildhall interior) ─── */
+/* ─── Cinematic backdrops (title key art ↔ Sanctuary painting) ─── */
 .meta-shell-screen {
   overflow: hidden;
   backdrop-filter: none;
@@ -57,14 +57,11 @@
   opacity: 1;
 }
 
-.meta-shell-screen[data-scene='hall'] .scene-guildhall {
+/* Every hub tab shows the Sanctuary painting at full opacity (SPEC-0015 §3.5); dense tabs get a veil, not a wash.
+ * No blur filters here: a full-screen blur (or backdrop-filter panels over painted art) stalls software /
+ * integrated-GPU compositing. */
+.meta-shell-screen[data-scene='sanctuary'] .scene-sanctuary {
   opacity: 1;
-}
-
-/* Dense tabs keep the hall as a faint wash. No blur filters here: a full-screen blur (or
- * backdrop-filter panels over painted art) stalls software / integrated-GPU compositing. */
-.meta-shell-screen[data-scene='hub'] .scene-guildhall {
-  opacity: 0.34;
 }
 
 .meta-backdrop-vignette {
@@ -80,10 +77,6 @@
   background:
     linear-gradient(180deg, rgba(7, 7, 12, 0.7) 0%, rgba(7, 7, 12, 0.5) 34%, rgba(7, 7, 12, 0.78) 100%),
     radial-gradient(ellipse 80% 80% at 50% 45%, transparent 20%, rgba(5, 5, 9, 0.78) 100%);
-}
-
-.meta-shell-screen[data-scene='hub'] .meta-backdrop-vignette {
-  background: linear-gradient(180deg, rgba(7, 7, 12, 0.78), rgba(7, 7, 12, 0.86));
 }
 
 .meta-shell-screen > .class-picker-stage,

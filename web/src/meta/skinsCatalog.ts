@@ -42,7 +42,7 @@ export const COSMETIC_SKINS: CosmeticSkinDef[] = [
     title: 'Standard Issue Plate',
     rarity: 'standard',
     unlockGold: 0,
-    lore: 'Oiled gunmetal steel and Charter brass worn by sworn delvers of the Guildhall.',
+    lore: 'Oiled gunmetal steel and Charter brass worn by sworn raiders of the Sanctuary.',
     bodyTintHex: '#ffffff',
     weaponTintHex: '#ffffff',
     emissiveHex: '#e6b868',

@@ -24,7 +24,7 @@ import type { OnlineLobbyState } from '../sim/onlineClient';
 import type {
   ControlScheme,
   MetaBackend,
-  MetaTabId,
+  MetaTabTarget,
   RaidSettlementReport,
   UserSettings,
 } from '../meta/types';
@@ -90,7 +90,7 @@ export interface HudActions {
   metaBackend?: MetaBackend;
   onQuickDive?: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
   onToggleColliders?: () => void;
-  onOpenMetaTab?: (tab: MetaTabId) => void;
+  onOpenMetaTab?: (tab: MetaTabTarget) => void;
   onTestAudio?: () => void;
 }
 
@@ -479,7 +479,7 @@ export class RaidHud {
     restartBtn.id = 'pause-restart-btn';
     restartBtn.addEventListener('click', () => this.actions.onRestartRaid());
 
-    const menuBtn = el('button', 'action-btn secondary', 'Guildhall / Class');
+    const menuBtn = el('button', 'action-btn secondary', 'Return to Sanctuary');
     menuBtn.type = 'button';
     menuBtn.id = 'pause-mainmenu-btn';
     menuBtn.addEventListener('click', () => this.actions.onReturnToMenu());
@@ -805,7 +805,7 @@ export class RaidHud {
     }
   }
 
-  public openMetaTab(tab: MetaTabId): void {
+  public openMetaTab(tab: MetaTabTarget): void {
     this.metaShell?.enterHub(tab);
   }
 
@@ -817,7 +817,7 @@ export class RaidHud {
     return this.metaShell?.isClassPickerOpen() ?? false;
   }
 
-  /** True while the Guildhall shell's opaque painted backdrop hides the whole 3D canvas. */
+  /** True while the Sanctuary shell's opaque painted backdrop hides the whole 3D canvas. */
   public isWorldCovered(): boolean {
     return this.metaShell?.isVisible() ?? false;
   }

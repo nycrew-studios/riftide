@@ -32,7 +32,8 @@ function squadSlots(ctx: DiveCtx): string {
   const others = snap.squad.filter((m) => m.name !== snap.save.callsign);
   const squadQueued = isOnline && isSquadActivelyQueued(snap.squad, snap.connectionStatus);
   const self = `<div class="hub-slot"><span class="rc-medallion rc-medallion--sm rc-medallion--self"><img src="${heroPortraitUrl(snap.save.classId)}" alt=""></span><span class="hub-slot__txt"><b>You</b><small>${esc(backend.catalog.classes[snap.save.classId].label)}${queueMode === 'solos' ? ' · solo' : ''}</small></span></div>`;
-  if (queueMode === 'solos') return `${self}<p class="hub-note">Solos: 12 raiders, no squad. Switch to Trios to bring allies.</p>`;
+  if (queueMode === 'solos') return `${self}<p class="hub-note">You enter alone. Switch to Trios to bring allies.</p>`;
+  const fill = isOnline && snap.fillSquad && ctx.mapDef.allowBotFill !== false;
   const slot = (idx: number, mate?: SquadMemberView): string => {
     if (mate) {
       const st = isOnline ? resolvePartyMemberStatus(mate.ready, squadQueued, snap.connectionStatus) : null;
@@ -42,7 +43,7 @@ function squadSlots(ctx: DiveCtx): string {
     if (snap.mode === 'offline' && idx <= snap.botConfig.allyCount) {
       return `<div class="hub-slot"><span class="rc-medallion rc-medallion--sm rc-medallion--ally"><span class="hub-slot__bot">${UI_ICONS.botAlly(26)}</span></span><span class="hub-slot__txt"><b>Slot ${idx + 1}</b><small>Bot ally · ${snap.botConfig.difficulty}</small></span></div>`;
     }
-    return `<div class="hub-slot is-open"><span class="rc-medallion rc-medallion--sm rc-medallion--open"><span class="hub-open">${snap.fillSquad ? '+' : '–'}</span></span><span class="hub-slot__txt"><b>Slot ${idx + 1} · open</b><small>${snap.fillSquad ? 'Fills on dive' : 'Stays empty'}</small></span></div>`;
+    return `<div class="hub-slot is-open"><span class="rc-medallion rc-medallion--sm rc-medallion--open"><span class="hub-open">${fill ? '+' : '–'}</span></span><span class="hub-slot__txt"><b>Slot ${idx + 1} · open</b><small>${fill ? 'Fills on dive' : 'Stays empty'}</small></span></div>`;
   };
   return self + slot(1, others[0]) + slot(2, others[1]);
 }
@@ -72,15 +73,15 @@ export function buildParty(ctx: DiveCtx): StepView {
   }).join('');
 
   const isTrios = queueMode === 'trios';
-  const allowFill = isTrios && mapDef.allowBotFill !== false;
+  const allowFill = snap.mode === 'online' && isTrios && mapDef.allowBotFill !== false;
   const fillOn = allowFill && snap.fillSquad;
   const dis = lockedByLeader ? ' disabled' : '';
   const isOnline = snap.mode === 'online';
   const aux = `<div class="hub-party">
     <div class="hub-party__q"><div class="rc-tabs" role="group" aria-label="Queue">
-      <button class="rc-tab${!isTrios ? ' is-current' : ''}" type="button" data-queue="solos" aria-pressed="${!isTrios}"${dis}><span class="hub-tab2"><b>Solos</b><small>12 raiders</small></span></button>
-      <button class="rc-tab${isTrios ? ' is-current' : ''}" type="button" data-queue="trios" aria-pressed="${isTrios}"${dis}><span class="hub-tab2"><b>Trios</b><small>4–5 squads of 3</small></span></button></div>
-      <button class="hub-switch" type="button" role="switch" data-fill aria-checked="${fillOn}"${allowFill && !lockedByLeader ? '' : ' disabled'} title="${mapDef.allowBotFill === false ? 'High-risk map: no bot fill' : ''}"><span class="hub-switch__track" aria-hidden="true"></span>Fill squad</button></div>
+      <button class="rc-tab${!isTrios ? ' is-current' : ''}" type="button" data-queue="solos" aria-pressed="${!isTrios}"${dis}><span class="hub-tab2"><b>Solos</b><small>No allies</small></span></button>
+      <button class="rc-tab${isTrios ? ' is-current' : ''}" type="button" data-queue="trios" aria-pressed="${isTrios}"${dis}><span class="hub-tab2"><b>Trios</b><small>Up to 3 per squad</small></span></button></div>
+      <button class="hub-switch" type="button" role="switch" data-fill aria-checked="${fillOn}"${allowFill && !lockedByLeader ? '' : ' disabled'} title="${!isOnline ? 'Choose bot allies on the Map tab.' : mapDef.allowBotFill === false ? 'High-risk map: no bot fill' : ''}"><span class="hub-switch__track" aria-hidden="true"></span>Fill squad</button></div>
     <div class="hub-squad" aria-label="Squad">${squadSlots(ctx)}</div>
     <div class="hub-kitstrip"><span class="rc-eyebrow">Worn kit</span><div class="hub-cells">${strip}</div>
       <button class="rc-btn rc-btn--sm" type="button" data-dive-sub="kit" id="dive-check-kit-btn">Check kit</button>
@@ -97,7 +98,7 @@ export function buildParty(ctx: DiveCtx): StepView {
     facts: [
       ['Weapon', esc(weapon?.name ?? 'Free Charter Kit (0 g)')],
       ['Skin', esc(skin?.name ?? 'Charter Vanguard')],
-      ['At risk', `${snap.stats.riskGold.toLocaleString('en-US')} g of worn gear · Safe Pocket keeps ${Math.max(1, snap.save.safePocketSlots || 1)}`],
+      ['At risk', `Items worth ${snap.stats.riskGold.toLocaleString('en-US')} g · Only Safe Pocket slot 1 protects items.`],
       ['Switch', 'One click. Carried pack loot drops into the shared vault.'],
     ],
     flavour: esc(cls.blurb),

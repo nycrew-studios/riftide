@@ -100,9 +100,112 @@ TEST(TeamPing, PingsCloserTogetherThanTheGapAreDropped) {
 	ASSERT_TRUE(ana.session->send_team_ping(2, 2)); // the same frame: under kTeamPingMinGapUs
 	rig.run_until_host_at(90, 40000);
 	rig.run_until_confirmed(90);
-	EXPECT_EQ(cy.session->take_team_pings().size(), 1u);
+	const auto first = cy.session->take_team_pings();
+	ASSERT_EQ(first.size(), 1u);
+	EXPECT_EQ(first[0].x_dm, 1);
 	EXPECT_EQ(rig.host.counters().team_pings, 1u);
 	EXPECT_EQ(rig.host.take_notes().size(), 1u); // a dropped ping is not logged
+
+	ASSERT_TRUE(ana.session->send_team_ping(3, 3)); // 30 ticks later, past the 250 ms gap
+	rig.run_until_host_at(120, 40000);
+	rig.run_until_confirmed(120);
+	const auto retry = cy.session->take_team_pings();
+	ASSERT_EQ(retry.size(), 1u);
+	EXPECT_EQ(retry[0].x_dm, 3);
+	EXPECT_EQ(rig.host.counters().team_pings, 2u);
+}
+
+TEST(TeamPing, SimultaneousSquadmatesHaveIndependentRateLimits) {
+	Rig rig("80", [](Roster &r) {
+		ping_roster(r);
+		r.players.push_back({"dee", 1, 404, {}, combat::SpawnSpot{-4, 0, 0}});
+	});
+	Player &ana = rig.add(101, stand, 0);
+	Player &cy = rig.add(202, stand, 3000);
+	Player &bo = rig.add(303, stand, 7000);
+	Player &dee = rig.add(404, stand, 9000);
+	rig.run_until_host_at(60, 40000);
+	rig.run_until_confirmed(60);
+
+	ASSERT_TRUE(ana.session->send_team_ping(10, 20));
+	ASSERT_TRUE(cy.session->send_team_ping(-10, -20));
+	rig.run_until_host_at(90, 40000);
+	rig.run_until_confirmed(90);
+
+	const auto ana_got = ana.session->take_team_pings();
+	const auto cy_got = cy.session->take_team_pings();
+	const auto dee_got = dee.session->take_team_pings();
+	ASSERT_EQ(ana_got.size(), 1u);
+	ASSERT_EQ(cy_got.size(), 1u);
+	EXPECT_EQ(ana_got[0].actor, 1);
+	EXPECT_EQ(cy_got[0].actor, 0);
+	ASSERT_EQ(dee_got.size(), 2u);
+	EXPECT_NE(dee_got[0].actor, dee_got[1].actor);
+	for (const auto &ping : dee_got) {
+		ASSERT_TRUE(ping.actor == 0 || ping.actor == 1);
+		EXPECT_EQ(ping.x_dm, ping.actor == 0 ? 10 : -10);
+		EXPECT_EQ(ping.z_dm, ping.actor == 0 ? 20 : -20);
+	}
+	EXPECT_TRUE(bo.session->take_team_pings().empty());
+	EXPECT_EQ(rig.host.counters().team_pings, 2u);
+}
+
+// SPEC-0027 AC-2/3: positions sent during a disconnect must not become fresh markers on rejoin.
+TEST(TeamPing, RejoiningAllyReceivesOnlyNewSquadPositions) {
+	Rig rig("80", [](Roster &r) {
+		ping_roster(r);
+		r.players.push_back({"dee", 1, 404, {}, combat::SpawnSpot{-4, 0, 0}});
+	});
+	Player &ana = rig.add(101, stand, 0);
+	rig.add(202, stand, 3000);
+	Player &bo = rig.add(303, stand, 7000);
+	Player &dee = rig.add(404, stand, 9000);
+	rig.run_until_host_at(60, 40000);
+	rig.run_until_confirmed(60);
+	rig.cut(1);
+	rig.run_until_confirmed(90);
+	ASSERT_TRUE(ana.session->send_team_ping(10, 20));
+	rig.run_until_confirmed(120);
+	const auto during = dee.session->take_team_pings();
+	ASSERT_EQ(during.size(), 1u);
+	EXPECT_EQ(during.front().x_dm, 10);
+
+	std::string err;
+	ASSERT_TRUE(rig.host.reissue("cy", 505, err)) << err;
+	Player &back = rig.add(505, stand, rig.clock.now_us());
+	rig.run_until_confirmed(150);
+	ASSERT_TRUE(back.session->ready());
+	ASSERT_EQ(back.session->local_actor(), 1);
+	EXPECT_TRUE(back.session->take_team_pings().empty());
+	ASSERT_TRUE(ana.session->send_team_ping(30, 40));
+	rig.run_until_confirmed(180);
+	for (Player *ally : {&back, &dee}) {
+		const auto received = ally->session->take_team_pings();
+		ASSERT_EQ(received.size(), 1u);
+		EXPECT_EQ(received.front().actor, 0);
+		EXPECT_EQ(received.front().x_dm, 30);
+		EXPECT_EQ(received.front().z_dm, 40);
+	}
+	EXPECT_TRUE(bo.session->take_team_pings().empty());
+	EXPECT_TRUE(ana.session->take_team_pings().empty());
+	EXPECT_EQ(rig.host.counters().team_pings, 2u);
+}
+
+TEST(TeamPing, SoloModeDropsPingsEvenWhenRosterTeamsMatch) {
+	Rig rig("80", ping_roster);
+	auto config = rig.host.los_culling_config();
+	config.solo_ffa = true;
+	rig.host.set_los_culling_config(config);
+	Player &ana = rig.add(101, stand, 0);
+	Player &cy = rig.add(202, stand, 3000);
+	rig.run_until_host_at(60, 40000);
+	rig.run_until_confirmed(60);
+	ASSERT_TRUE(ana.session->send_team_ping(10, 20));
+	rig.run_until_host_at(90, 40000);
+	rig.run_until_confirmed(90);
+	EXPECT_TRUE(cy.session->take_team_pings().empty());
+	EXPECT_EQ(rig.host.counters().team_pings, 0u);
+	EXPECT_EQ(rig.host.counters().bad_packets, 0u);
 }
 
 // The pilot's raid log lines (docs/playtests/squad-return-pilot): a note's line, coordinates on a ping only.

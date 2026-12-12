@@ -1,6 +1,6 @@
 // Event → presentation declarations (docs/testing/feel-harness.md). Every sim event the client receives (EV in
 // sim/types.ts) is declared here: the channels main.ts's processEvents presents it on, or an explicit `silent`
-// mark with the reason and the spec that will give it feedback. web/tests/feel/coverage.spec.ts checks this table
+// mark with the reason and the spec that will give it feedback. web/tests/feelCoverage.spec.ts checks this table
 // against EV, against processEvents' `case EV.X` list, and against the bridge's forwarded set, so a new event
 // cannot ship silently and a silent one cannot hide. Seeded from the client as of 2026-12-11.
 import type { EV } from '../sim/types';
@@ -15,6 +15,7 @@ export type Presentation =
   | { silent: string };
 
 export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
+  INTERACT_END: { channels: ['hud'], heroOnly: true },
   MOVE_START: { channels: ['sound', 'vfx'] },
   HIT: { channels: ['vfx', 'float', 'sound'] },
   EVADE: { silent: 'TODO(SPEC-0003): no dodge whiff cue or i-frame flash' },
@@ -33,14 +34,14 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   BODY: { silent: 'TODO(SPEC-0003): a body settling has no cue; bodies render from the body list' },
   ITEM: { channels: ['state'], heroOnly: true },
   ITEM_REFUSED: { channels: ['hud'], heroOnly: true },
-  SEAM_CHANNEL: { channels: ['sound'] }, // SPEC-0036: the accepted final channel starts the latch.
-  SEAM_CHANNEL_END: { channels: ['hud', 'sound'] }, // the action bar's interrupted bar names the cause (SPEC-0017)
+  SEAM_CHANNEL: { channels: ['sound'] },
+  SEAM_CHANNEL_END: { channels: ['sound', 'hud'] },
   SEAM_OPEN: { channels: ['vfx', 'sound', 'banner'] },
   SEAM_SHUT: { channels: ['banner'] },
   SEAM_READY: { channels: ['banner'] },
   EXTRACT: { channels: ['sound', 'state'] },
   RAID_END: { silent: 'TODO(SPEC-0003): the outcome screen comes from raid status, not this event' },
-  PROJECTILE: { silent: 'projectiles render from the projectile list each frame; launch cue rides MOVE_START' },
+  PROJECTILE: { channels: ['vfx', 'sound'] }, // SPEC-0021 AC-60: one release per launch group.
   PROJECTILE_END: { silent: 'TODO(SPEC-0003): no impact cue when a projectile ends on rock or ground' },
   DOWN: { channels: ['banner', 'sound'] },
   // The reviver kneels (anim), everyone sees the ring on the downed ally and hears the cast start (SPEC-0001).
@@ -50,11 +51,10 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
   SEARCH_CLOSE: { channels: ['hud'] }, // SPEC-0017: "Search stopped · cause" on the action bar (the lid cue is still SPEC-0007's)
-  // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero
-  // only), and pins "Healing stone used" when the hero's stone channel completes (SPEC-0003).
+  // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero only).
   REVIVE_END: { channels: ['hud', 'anim', 'vfx', 'sound'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
-  GADGET: { channels: ['sound'] }, // SPEC-0036: only the active flare or smoke zone.
+  GADGET: { channels: ['sound'] }, // SPEC-0026 AC-2: a visible flare or smoke placement.
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
   SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
   REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero
@@ -64,6 +64,8 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   EXECUTE_END: { channels: ['vfx', 'sound', 'banner'] },
   // SPEC-0017: the hero's refused press (empty slot, full health, downed, busy) pins a toast above its control.
   COMMAND_DROPPED: { channels: ['hud'], heroOnly: true },
+  MARK: { silent: 'SPEC-0022 AC-11 will show a signal only after the viewer sight check. Raw marks are offline diagnostics.' },
+  MARK_END: { silent: 'SPEC-0022 AC-11 will clear the signal from viewer state. Raw end events are offline diagnostics.' },
 };
 
 /**
@@ -91,13 +93,12 @@ export const UNFORWARDED_EVENTS: Record<string, string> = {
   SPAWN_REFUSED: 'world-command diagnostics',
   CHECKPOINT: 'traversal checkpoints are opt-in and unused in raids',
   STOREY: 'storey handoff is a camera concern',
-  TOLL: 'TODO(SPEC-0003): the great bell is unused on current maps',
-  INTERACT: 'TODO(SPEC-0003): interact channel start has no cue',
-  INTERACT_END: 'TODO(SPEC-0003): interact channel end has no cue',
+  TOLL: 'SPEC-0034: the latest public chest toll and its expiry travel in the objective snapshot',
+  INTERACT: 'SPEC-0034: the action bar uses confirmed progress, including after reconnect.',
   WARDED: 'TODO(SPEC-0003): a warded hit has no deflect cue',
   WAKE: 'TODO(SPEC-0003): boss wake has no sting',
   HOLD_DONE: 'bell hold, unused on current maps',
-  SIGIL_RETURN: 'sigils, unused on current maps',
+  SIGIL_RETURN: 'SPEC-0034: the inventory and world snapshots supply the new item state',
   SIGIL_PULSE: 'sigils, unused on current maps',
   DOOR: 'TODO(SPEC-0003): doors have no open/close cue',
   GROUND_RESCUE: 'a fall rescue needs no cue',

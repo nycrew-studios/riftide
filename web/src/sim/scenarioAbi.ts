@@ -32,8 +32,6 @@ export interface DownRules {
   executeTicks: number;
   /** SPEC-0001 AC-8: the bleed a tick while crawling, per mille of hp. */
   crawlBleedPermille: number;
-  /** SPEC-0003: the item a stranger revive needs carried (raid.json down.stranger_revive_item); null = no gate. */
-  strangerReviveItem?: string | null;
 }
 
 /** An actor's DownState entry (combat/downed.h). */
@@ -49,28 +47,12 @@ export interface DownInfo {
   channelTicks?: number;
   downer?: number;
   downTick?: number;
-  /** SPEC-0003, as a reviver: its channel's length, fixed on the start tick (0 = no revive). */
-  reviveChannelTicks?: number;
-  /** SPEC-0003, as a reviver: the item def its revive uses up when it completes (-1 = none). */
-  reviveStone?: number;
   rules?: DownRules;
-}
-
-/** SPEC-0003: one slot in use of an actor's raid inventory. Worn slots are combat::WornSlot (utility_1 is 5). */
-export interface ItemSlotInfo {
-  slot: number;
-  id: string;
-  count: number;
-}
-
-export interface ItemsInfo {
-  bag?: ItemSlotInfo[];
-  worn?: ItemSlotInfo[];
 }
 
 export interface ScenarioAbi {
   /** A player driven only by queueInput (no bot brain); -1 when refused. */
-  spawnPlayer(kind: string, team: number, x: number, z: number, yawDeg?: number, withKit?: boolean): number;
+  spawnPlayer(kind: string, team: number, x: number, z: number, yawDeg?: number, withKit?: boolean, stones?: 'bag' | 'belt' | 'both'): number;
   /** Input for `actor` on the next tick; step with setInputAndStep(-1, ...). */
   queueInput(actor: number, input: FrameInput): boolean;
   setHp(actor: number, hp: number): boolean;
@@ -81,10 +63,6 @@ export interface ScenarioAbi {
   /** Every event of the last offline step, with combat_core's names. */
   rawEvents(): RawSimEvent[];
   down(actor: number): DownInfo;
-  /** SPEC-0003 setup: `count` of `itemId` into the first free bag slot (beltSlot undefined) or utility slot 0..3. */
-  giveItem(actor: number, itemId: string, count?: number, beltSlot?: number): boolean;
-  /** SPEC-0003: the actor's raid inventory, the slots in use. */
-  items(actor: number): ItemsInfo;
 }
 
 export interface ScenarioModule {
@@ -93,7 +71,7 @@ export interface ScenarioModule {
   lengthBytesUTF8(str: string): number;
   _malloc(size: number): number;
   _free(ptr: number): void;
-  _cc_scn_spawn_player?(kindPtr: number, team: number, x: number, z: number, yawDeg: number, withKit: number): number;
+  _cc_scn_spawn_player?(kindPtr: number, team: number, x: number, z: number, yawDeg: number, withKit: number, stoneSlots: number): number;
   _cc_scn_queue_input?(actor: number, moveX: number, moveZ: number, aimYaw: number, cmdMask: number): number;
   _cc_scn_set_hp?(actor: number, hp: number): number;
   _cc_teleport_actor(actorId: number, x: number, z: number): number;
@@ -108,8 +86,6 @@ export interface ScenarioModule {
   ): number;
   _cc_scn_events_json?(): number;
   _cc_scn_down_json?(actor: number): number;
-  _cc_scn_give_item?(actor: number, itemIdPtr: number, count: number, slot: number): number;
-  _cc_scn_items_json?(actor: number): number;
 }
 
 /** The ABI over a loaded combat_core module, or null when the binary predates it. */
@@ -119,18 +95,16 @@ export function createScenarioAbi(mod: ScenarioModule): ScenarioAbi | null {
   const setHp = mod._cc_scn_set_hp;
   const events = mod._cc_scn_events_json;
   const down = mod._cc_scn_down_json;
-  const give = mod._cc_scn_give_item;
-  const items = mod._cc_scn_items_json;
-  if (!spawn || !queue || !setHp || !events || !down || !give || !items) {
+  if (!spawn || !queue || !setHp || !events || !down) {
     return null;
   }
   return {
-    spawnPlayer(kind, team, x, z, yawDeg = 0, withKit = true) {
+    spawnPlayer(kind, team, x, z, yawDeg = 0, withKit = true, stones) {
       const len = mod.lengthBytesUTF8(kind) + 1;
       const ptr = mod._malloc(len);
       try {
         mod.stringToUTF8(kind, ptr, len);
-        return spawn.call(mod, ptr, team | 0, x, z, yawDeg, withKit ? 1 : 0);
+        return spawn.call(mod, ptr, team | 0, x, z, yawDeg, withKit ? 1 : 0, stones === 'both' ? 3 : stones === 'belt' ? 2 : stones ? 1 : 0);
       } finally {
         mod._free(ptr);
       }
@@ -162,19 +136,6 @@ export function createScenarioAbi(mod: ScenarioModule): ScenarioAbi | null {
     },
     down(actor) {
       return JSON.parse(mod.UTF8ToString(down.call(mod, actor | 0))) as DownInfo;
-    },
-    giveItem(actor, itemId, count = 1, beltSlot) {
-      const len = mod.lengthBytesUTF8(itemId) + 1;
-      const ptr = mod._malloc(len);
-      try {
-        mod.stringToUTF8(itemId, ptr, len);
-        return give.call(mod, actor | 0, ptr, count | 0, beltSlot === undefined ? -1 : beltSlot | 0) !== 0;
-      } finally {
-        mod._free(ptr);
-      }
-    },
-    items(actor) {
-      return JSON.parse(mod.UTF8ToString(items.call(mod, actor | 0))) as ItemsInfo;
     },
   };
 }

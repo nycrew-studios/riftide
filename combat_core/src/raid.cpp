@@ -312,6 +312,7 @@ void World::raid_ko(int i, uint64_t t, int killer) {
 		b = BufferedCommand{};
 	}
 	clear_hazards_of(i);
+	update_target_marks(i, EV_KO, t);
 	emit(make_event(t, EV_KO, i, killer));
 	const int reaction = data_.kinds[s.kind].death_reaction;
 	if (reaction >= 0 && s.react_phase != RP_AIR && s.react_phase != RP_KD_AIR && s.react_phase != RP_DOWN) {
@@ -444,7 +445,7 @@ bool World::raid_result(int player_slot, ItemRef (&home)[kHeldSlots]) const {
 
 uint64_t World::raid_checksum() const {
 	// RaidState has no padding (raid.h), so hashing the bytes is well defined. Its player_body (#874) joins once a
-	// player is not BODY_FEMALE, DownState (#836) once a player has gone down (its revive channels, SPEC-0003, once a revive item served one), DropsState (#928) once a monster
+	// player is not BODY_FEMALE, DownState (#836) once a player has gone down, DropsState (#928) once a monster
 	// body has held an item, BotsState (#1014) once a bot has been set, SearchState (#1010) once a place has been
 	// opened, ObjectivesState (#1209) on a level with objectives, and ProgressionState (#1020) once a floor
 	// turned XP counting on, so a raid without any of them keeps the checksum it had before them.
@@ -464,9 +465,12 @@ uint64_t World::raid_checksum() const {
 	if (raid_.gadgets_ever != 0) {
 		h = fnv1a(raid_.gadgets, sizeof(raid_.gadgets) + sizeof(raid_.gadgets_ever) + sizeof(raid_.gadgets_reserved), h);
 	}
-	h = down_.ever != 0 ? fnv1a(&down_, kDownPlayersBytes, h) : h;
-	if (down_.stone_ever != 0) { // SPEC-0003: the revive channels' lengths and stones, once a revive item served one
-		h = fnv1a(reinterpret_cast<const unsigned char *>(&down_) + kDownPlayersBytes, sizeof(DownState) - kDownPlayersBytes, h);
+	if (down_.ever != 0) {
+		// SPEC-0003: keep the original checksum for raids with no active stone channel.
+		h = fnv1a(&down_, offsetof(DownState, stone_ticks), h);
+		if (std::any_of(std::begin(down_.stone_ticks), std::end(down_.stone_ticks), [](int32_t n) { return n != 0; })) {
+			h = fnv1a(down_.stone_ticks, sizeof(down_.stone_ticks), h);
+		}
 	}
 	h = drops_.ever != 0 ? fnv1a(&drops_, sizeof(DropsState), h) : h;
 	h = bots_.ever != 0 ? fnv1a(&bots_, kBotsRaidOffset, h) : h; // #1014: once a bot has been set

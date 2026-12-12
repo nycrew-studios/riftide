@@ -42,6 +42,7 @@ import {
   type LocalInvContext,
 } from './localInventory';
 import { applyLocalSettlement, type PersistedMetaBlob } from './localSettlement';
+import { allocateLocalUid, browserStorage, readableLocalSave, repairLocalRaidUids, type LocalSaveStatus } from './localSave';
 import { createDefaultSettings, mergeSettings } from './settingsStore';
 import {
   DEFAULT_EQUIPPED_SKINS,
@@ -77,6 +78,8 @@ const STORAGE_KEY = 'riftide_meta_save_v1';
 export class LocalMetaBackend implements MetaBackend {
   readonly catalog: MetaCatalog;
   private readonly storage: SimpleStorage | null;
+  private status: LocalSaveStatus;
+  get saveStatus(): LocalSaveStatus { return this.status; }
   private readonly listeners = new Set<(snap: MetaSnapshot) => void>();
   private state: PersistedMetaBlob;
   private lastError = '';
@@ -84,17 +87,17 @@ export class LocalMetaBackend implements MetaBackend {
   private lastSettlement: RaidSettlementReport | null = null;
   private queueReady = false;
 
-  constructor(catalog: MetaCatalog, storage?: SimpleStorage | null) {
+  constructor(catalog: MetaCatalog, storage: SimpleStorage | null = browserStorage()) {
     this.catalog = catalog;
-    this.storage =
-      storage !== undefined ? storage : typeof localStorage !== 'undefined' ? localStorage : null;
+    this.storage = storage;
+    this.status = storage ? 'available' : 'unavailable';
     this.state = this.loadOrCreate();
+    repairLocalRaidUids(this.state);
     this.ensureContractWindow();
   }
 
   private allocUid(): number {
-    this.state.nextUid += 1;
-    return this.state.nextUid;
+    return allocateLocalUid(this.state);
   }
 
   private makeItem(id: string, count = 1, fir = false): MetaItemInstance {
@@ -116,72 +119,91 @@ export class LocalMetaBackend implements MetaBackend {
   }
 
   private loadOrCreate(): PersistedMetaBlob {
-    const savedCallsign = (this.storage && this.storage.getItem('riftide_callsign')) || 'delver_01';
-    const base = buildInitialLocalBlob(this.catalog, savedCallsign);
-    if (this.storage) {
-      try {
-        const raw = this.storage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<PersistedMetaBlob>;
-          if (parsed.save && typeof parsed.save.gold === 'number') {
-            const hideoutStations = { ...DEFAULT_HIDEOUT_STATIONS, ...(parsed.save.hideoutStations ?? {}) };
-            const activeCls = parsed.save.activeClassId ?? parsed.save.classId ?? base.save.classId;
-            const classes = {
-              ...buildDefaultHeroClasses(this.catalog, parsed.save.worn ?? base.save.worn),
-              ...(parsed.save.classes ?? {}),
-            };
-            if (!parsed.save.classes?.[activeCls] && classes[activeCls]) {
-              const savedXp = Math.max(0, parsed.save.xp ?? classes[activeCls].xp);
-              const savedLv = Math.max(1, parsed.save.level ?? classes[activeCls].level);
-              classes[activeCls] = {
-                ...classes[activeCls],
-                level: savedLv,
-                xp: savedXp,
-                masteryXp: Math.max(savedXp, classes[activeCls].masteryXp),
-              };
-            }
-            return {
-              ...base,
-              ...parsed,
-              save: {
-                ...base.save,
-                ...parsed.save,
-                activeClassId: parsed.save.activeClassId ?? parsed.save.classId ?? base.save.classId,
-                verifiedRaider: Boolean(parsed.save.verifiedRaider),
-                safePocketSlots: Math.max(1, Math.min(3, parsed.save.safePocketSlots ?? hideoutStations.ward_shrine ?? 1)),
-                hideoutStations,
-                classes,
-                prestigeRank: parsed.save.prestigeRank ?? 0,
-                seasonId: parsed.save.seasonId ?? 's1_sunscar',
-                bag: Array.isArray(parsed.save.bag) ? parsed.save.bag : base.save.bag,
-                stash: Array.isArray(parsed.save.stash) ? parsed.save.stash : base.save.stash,
-                spent: { ...base.save.spent, ...(parsed.save.spent ?? {}) },
-                rep: { ...base.save.rep, ...(parsed.save.rep ?? {}) },
-                equippedSkins: { ...DEFAULT_EQUIPPED_SKINS, ...(parsed.save.equippedSkins ?? {}) },
-                unlockedSkins: Array.isArray(parsed.save.unlockedSkins)
-                  ? Array.from(new Set([...DEFAULT_UNLOCKED_SKINS, ...parsed.save.unlockedSkins]))
-                  : [...DEFAULT_UNLOCKED_SKINS],
-              },
-              // The tonic stays on H with the belt's slot 1 drinking it too (MOBA controls), so no KeyH -> Digit1
-              // migration any more.
-              settings: mergeSettings(base.settings, parsed.settings ?? {}),
-            };
-          }
-        }
-      } catch {
-        // fall through to fresh save
-      }
+    let savedCallsign = 'delver_01';
+    let raw: string | null;
+    try {
+      savedCallsign = this.storage?.getItem('riftide_callsign') || savedCallsign;
+      raw = this.storage?.getItem(STORAGE_KEY) ?? null;
+    } catch {
+      this.status = 'unavailable';
+      return buildInitialLocalBlob(this.catalog, savedCallsign);
     }
+    const base = buildInitialLocalBlob(this.catalog, savedCallsign);
+    if (raw === null) return base;
+    try {
+      const parsed = JSON.parse(raw) as Partial<PersistedMetaBlob>;
+      if (readableLocalSave(parsed)) {
+        const hideoutStations = { ...DEFAULT_HIDEOUT_STATIONS, ...(parsed.save.hideoutStations ?? {}) };
+        const activeCls = parsed.save.activeClassId ?? parsed.save.classId ?? base.save.classId;
+        const classes = {
+          ...buildDefaultHeroClasses(this.catalog, parsed.save.worn ?? base.save.worn),
+          ...(parsed.save.classes ?? {}),
+        };
+        // SPEC-0021 AC-75. A saved selection grants no ownership. Older profiles may
+        // carry the selected skin only on the hero, before equippedSkins existed.
+        const unlockedSkins = Array.from(new Set([...DEFAULT_UNLOCKED_SKINS, ...(parsed.save.unlockedSkins ?? [])]));
+        const equippedSkins = { ...DEFAULT_EQUIPPED_SKINS };
+        for (const id of Object.keys(equippedSkins) as ServerClassId[]) {
+          const skin = getSkinById(parsed.save.equippedSkins?.[id] ?? classes[id].skinId);
+          if (skin?.classId === id && unlockedSkins.includes(skin.id)) equippedSkins[id] = skin.id;
+          classes[id].skinId = equippedSkins[id];
+        }
+        if (!parsed.save.classes?.[activeCls] && classes[activeCls]) {
+          const savedXp = Math.max(0, parsed.save.xp ?? classes[activeCls].xp);
+          const savedLv = Math.max(1, parsed.save.level ?? classes[activeCls].level);
+          classes[activeCls] = {
+            ...classes[activeCls],
+            level: savedLv,
+            xp: savedXp,
+            masteryXp: Math.max(savedXp, classes[activeCls].masteryXp),
+          };
+        }
+        return {
+          ...base,
+          ...parsed,
+          save: {
+            ...base.save,
+            ...parsed.save,
+            activeClassId: parsed.save.activeClassId ?? parsed.save.classId ?? base.save.classId,
+            verifiedRaider: Boolean(parsed.save.verifiedRaider),
+            safePocketSlots: Math.max(1, Math.min(3, parsed.save.safePocketSlots ?? hideoutStations.ward_shrine ?? 1)),
+            hideoutStations,
+            classes,
+            prestigeRank: parsed.save.prestigeRank ?? 0,
+            seasonId: parsed.save.seasonId ?? 's1_sunscar',
+            bag: Array.isArray(parsed.save.bag) ? parsed.save.bag : base.save.bag,
+            stash: Array.isArray(parsed.save.stash) ? parsed.save.stash : base.save.stash,
+            spent: { ...base.save.spent, ...(parsed.save.spent ?? {}) },
+            rep: { ...base.save.rep, ...(parsed.save.rep ?? {}) },
+            equippedSkins,
+            unlockedSkins,
+          },
+          // The tonic stays on H with the belt's slot 1 drinking it too (MOBA controls), so no KeyH -> Digit1
+          // migration any more.
+          settings: mergeSettings(base.settings, parsed.settings ?? {}),
+        };
+      }
+    } catch {
+      // The original must survive both invalid JSON and a failed migration.
+    }
+    this.status = 'unreadable';
     return base;
   }
 
   private persist(): void {
-    if (!this.storage) return;
+    // Startup selects a map immediately. Never let that write replace an unreadable profile.
+    if (!this.storage || this.status === 'unavailable' || this.status === 'unreadable') return;
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      this.status = 'available';
+    } catch {
+      this.status = 'write-failed';
+      return;
+    }
+    try {
       this.storage.setItem('riftide_callsign', this.state.save.callsign);
     } catch {
-      // ignore storage quota errors
+      // This optional shortcut is also part of the saved profile.
     }
   }
 
@@ -296,6 +318,7 @@ export class LocalMetaBackend implements MetaBackend {
     const stats = computeGearStats(this.catalog, this.state.save);
     return {
       mode: 'offline',
+      localSaveStatus: this.saveStatus,
       connectionStatus: 'disconnected',
       serverUrl: '',
       save: {
@@ -419,6 +442,7 @@ export class LocalMetaBackend implements MetaBackend {
       return this.fail(`${def.name} is not yours yet. ${skinAcquireHint(def.source)}`);
     }
     this.state.save.equippedSkins[def.classId] = def.id;
+    this.state.save.classes[def.classId].skinId = def.id;
     return this.ok(`Equipped ${def.name} · looks only, zero stats.`);
   }
 

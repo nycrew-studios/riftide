@@ -188,9 +188,13 @@
   .hub-kit .hub-note, .hub-kit .rc-key--sm, .hub-kit .rc-tilecell__cap { display: none; }
   .hub-kit__head { margin-bottom: 3px; }
   .hub-edit { display: none; }
-  .hub-dive { min-height: 46px; min-width: 0; padding: 2px 18px; }
+  /* SPEC-0021 AC-44. Keep the destination on the button even when the step labels collapse. */
+  .hub-dive { min-height: 46px; min-width: 176px; padding: 4px 14px 6px; }
+  .hub-dive .rc-btn__stack { gap: 1px; }
   .hub-dive .hub-dive__verb { font-size: 20px; }
-  .hub-dive .rc-btn__sub { display: none; }
+  .hub-dive .rc-btn__sub { font-size: 13px; line-height: 1.1; letter-spacing: .02em; white-space: nowrap; }
+  body:has(.raid-hud.touch-mode) .hub-frame .rc-prompts .rc-key { display: none; }
+  body:has(.raid-hud.touch-mode) .hub-frame .rc-prompts .rc-prompt { min-width: var(--rc-hit); justify-content: center; }
   .hub-dive__why { max-width: 160px; text-align: right; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

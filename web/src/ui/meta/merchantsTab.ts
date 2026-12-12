@@ -26,6 +26,13 @@ export class MerchantsTabView extends LedgerTab<MerchantAction> {
     this.subTab = 'buy';
   }
 
+  selectTask(vendor: string, id: string): void {
+    this.tab = vendor;
+    this.subTab = 'tasks';
+    this.rebuild();
+    this.selectRow(id);
+  }
+
   protected build(snap: MetaSnapshot): ListLedgerModel<MerchantAction> {
     if (this.armed && (this.armed.tab !== this.tab || this.subTab !== 'sell')) this.disarm();
     return buildMerchantsModel(snap, this.backend.catalog, this.tab, this.subTab as MerchantMode, this.armed !== null);

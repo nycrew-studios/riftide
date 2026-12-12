@@ -50,18 +50,24 @@ export function tabOfTarget(target: MetaTabTarget): MetaTabId {
 export type HubBadges = Record<MetaTabId, number>;
 
 /** Subset of `MetaSnapshot` that badges read; keeps the function easy to test. */
-export type HubBadgeSnapshot = Pick<MetaSnapshot, 'contracts' | 'market'> & {
+export type HubBadgeSnapshot = Pick<MetaSnapshot, 'contracts' | 'tasks' | 'market'> & {
+  mode?: MetaSnapshot['mode'];
   save: Pick<MetaSnapshot['save'], 'scoutDispatch'>;
 };
 
 /**
  * Count badges per tab, all derived from the snapshot. A tab with no pending item gets 0 and shows no badge.
- * Dive: contracts completed and not claimed. Sanctuary: a finished Scout Roost mission. Market: mailbox entries.
+ * Dive counts contracts. Merchants counts vendor tasks. Sanctuary counts a finished Scout Roost mission.
  * (The Friends badge is not a tab badge; the shell computes it from invites and requests.)
  */
 export function hubBadges(snap: HubBadgeSnapshot, now: number): HubBadges {
   const badges = Object.fromEntries(HUB_TABS.map((t) => [t.id, 0])) as HubBadges;
-  badges.dive = snap.contracts.filter((c) => c.completed && !c.claimed).length;
+  if (snap.mode !== 'online') {
+    badges.dive = snap.contracts.filter((c) => c.completed && !c.claimed).length;
+    for (const chain of Object.values(snap.tasks)) {
+      badges.merchants += chain.filter((task) => task.completed && !task.claimed).length;
+    }
+  }
   const scout = snap.save.scoutDispatch;
   badges.sanctuary = scout?.active && now >= scout.completesAtMs ? 1 : 0;
   badges.market = snap.market.mailbox.length;
@@ -84,8 +90,15 @@ export function connectionLabel(status: MetaSnapshot['connectionStatus']): strin
 }
 
 /** The hub notice bar: a backend error wins over a toast; null hides the bar. */
-export function noticeOf(snap: Pick<MetaSnapshot, 'lastError' | 'lastToast'>): { text: string; tone: 'err' | 'ok' } | null {
+export function noticeOf(snap: Pick<MetaSnapshot, 'lastError' | 'lastToast' | 'localSaveStatus'> & Partial<Pick<MetaSnapshot, 'mode'>>): { text: string; tone: 'err' | 'ok' } | null {
   if (snap.lastError) return { text: `⚠ ${snap.lastError}`, tone: 'err' };
+  if (snap.mode === 'offline') {
+    switch (snap.localSaveStatus) {
+      case 'unreadable': return { text: 'Cannot read your save. It is unchanged. New progress lasts only this session.', tone: 'err' };
+      case 'unavailable': return { text: 'Storage unavailable. New progress lasts only this session.', tone: 'err' };
+      case 'write-failed': return { text: 'Progress not saved. Check available browser storage before leaving.', tone: 'err' };
+    }
+  }
   if (snap.lastToast) return { text: `✓ ${snap.lastToast}`, tone: 'ok' };
   return null;
 }

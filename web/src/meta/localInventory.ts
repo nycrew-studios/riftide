@@ -232,19 +232,24 @@ export function addItemToLocalStash(ctx: LocalInvContext, item: MetaItemInstance
   let remaining = item.count;
   const extracted = item.extracted ?? Boolean(item.fir);
   const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
-  if (maxStack > 1) {
-    for (let i = 0; i < cap && remaining > 0; i++) {
-      const cur = ctx.state.save.stash[i];
-      if (cur && cur.id === item.id && Boolean(cur.extracted ?? cur.fir) === extracted && cur.count < maxStack) {
-        const add = Math.min(remaining, maxStack - cur.count);
-        cur.count += add;
-        remaining -= add;
-      }
+  // Callers retain the entire stack on failure. Find room before changing counts or allocating IDs.
+  const empty: number[] = [];
+  const merges: Array<{ stack: MetaItemInstance; count: number }> = [];
+  for (let i = 0; i < cap && remaining > 0; i++) {
+    const cur = ctx.state.save.stash[i];
+    if (!cur) {
+      if (empty.length * maxStack < remaining) empty.push(i);
+      if (maxStack === 1 && empty.length >= remaining) break;
+    } else if (maxStack > 1 && cur.id === item.id && Boolean(cur.extracted ?? cur.fir) === extracted && cur.count < maxStack) {
+      const count = Math.min(remaining, maxStack - cur.count);
+      merges.push({ stack: cur, count });
+      remaining -= count;
     }
   }
-  while (remaining > 0) {
-    const free = firstFreeStashSlot(ctx);
-    if (free < 0) return false;
+  if (remaining > empty.length * maxStack) return false;
+  for (const { stack, count } of merges) stack.count += count;
+  for (const free of empty) {
+    if (remaining <= 0) break;
     const take = Math.min(remaining, maxStack);
     ctx.state.save.stash[free] = normalizeItemLives({ ...item, count: take, extracted, uid: ctx.allocUid() }, ctx.catalog);
     remaining -= take;
@@ -433,6 +438,26 @@ export function localEnsureCharterKit(ctx: LocalInvContext): MetaActionResult {
 export function localSwitchHeroClass(ctx: LocalInvContext, targetClassId: ServerClassId): MetaActionResult {
   const save = ctx.state.save;
   const oldClassId = save.activeClassId || save.classId;
+  const safeSlots = Math.max(1, Math.min(3, save.safePocketSlots || 1));
+  if (oldClassId !== targetClassId && save.bag.slice(safeSlots).some(Boolean)) {
+    // SPEC-0021 AC-38: merges mutate item counts, and allocUid closes over the live backend.
+    // Stage the entire pack on copies before changing either hero or reserving any IDs.
+    const stash = save.stash.map(item => item && { ...item });
+    const staged = { ...ctx, state: { ...ctx.state, save: { ...save, stash } }, allocUid: () => 0 };
+    for (let i = safeSlots; i < save.bag.length; i++) {
+      const item = save.bag[i];
+      if (item && !addItemToLocalStash(staged, item)) {
+        return ctx.fail('Shared Vault is full — make space before switching Hero Class.');
+      }
+    }
+    // The stash fills empty slots in ascending order. Merged stacks retain their IDs.
+    stash.forEach((item, i) => {
+      if (item && !save.stash[i]) item.uid = ctx.allocUid();
+    });
+    save.stash = stash;
+    save.bag.fill(null, safeSlots);
+  }
+
   save.classes[oldClassId] = {
     classId: oldClassId,
     level: save.level,
@@ -445,17 +470,6 @@ export function localSwitchHeroClass(ctx: LocalInvContext, targetClassId: Server
     save.classId = targetClassId;
     save.activeClassId = targetClassId;
     return ctx.ok();
-  }
-
-  // Deposit class_bag into Shared Vault (keep Safe Pocket slots 0..safePocketSlots-1 intact).
-  const safeSlots = Math.max(1, Math.min(3, save.safePocketSlots || 1));
-  for (let i = safeSlots; i < save.bag.length; i++) {
-    const item = save.bag[i];
-    if (!item) continue;
-    if (!addItemToLocalStash(ctx, item)) {
-      return ctx.fail('Shared Vault is full — make space before switching Hero Class.');
-    }
-    save.bag[i] = null;
   }
 
   const target = save.classes[targetClassId] ?? buildDefaultHeroClasses(ctx.catalog, {})[targetClassId];

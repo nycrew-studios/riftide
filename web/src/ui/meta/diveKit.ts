@@ -23,7 +23,7 @@ export function kitReadiness(snap: MetaSnapshot, backend: MetaBackend): ReadyChe
   const worn = snap.save.worn;
   const weapon = worn.weapon ? backend.catalog.items.get(worn.weapon.id) : null;
   if (!worn.weapon || !worn.body) {
-    checks.push({ tone: 'warn', text: `${worn.weapon ? 'No body armour' : 'No weapon'} worn. The Charter Starter Kit (0 g) equips when you dive.` });
+    checks.push({ tone: 'warn', text: 'The free Charter Kit fills empty weapon and chest slots when you dive.' });
   } else {
     checks.push({ tone: 'ok', text: `Weapon: ${esc(weapon?.name ?? worn.weapon.id)}` });
   }
@@ -83,7 +83,9 @@ export function buildKitCheck(snap: MetaSnapshot, backend: MetaBackend, selected
       }
       const inst = snap.save.bag[i] ?? null;
       const def = inst ? items.get(inst.id) : null;
-      return `<span class="rc-tilecell">${tileHtml(def, inst, { cls: 'rc-tile--sm', label: `Pocket ${i + 1}: ${inst ? (def?.name ?? inst.id) : 'open'}` })}<span class="rc-tilecell__cap">${inst ? 'Held' : 'Open'}</span></span>`;
+      const cap = i > 0 || def?.kind === 'key' ? 'At risk' : inst ? 'Held' : 'Open';
+      const label = `Pocket ${i + 1}, ${inst ? (def?.name ?? inst.id) : 'empty'}, ${cap}`;
+      return `<span class="rc-tilecell">${tileHtml(def, inst, { cls: 'rc-tile--sm', label })}<span class="rc-tilecell__cap">${cap}</span></span>`;
     })
     .join('');
   const beltUsed = BELT_SLOTS.filter((s) => snap.save.worn[s]).length;
@@ -92,7 +94,7 @@ export function buildKitCheck(snap: MetaSnapshot, backend: MetaBackend, selected
   const selDef = selInst ? items.get(selInst.id) : null;
   const l = selInst ? livesOf(selInst) : null;
   const readiness = `<hr class="rc-ledger__rule"><div class="hub-ready"><span class="rc-ledger__kicker">Readiness</span>${checksHtml(kitReadiness(snap, backend))}</div>
-    <div class="hub-paperstats"><span><b class="rc-num">${snap.stats.riskGold.toLocaleString('en-US')} g</b>gold at risk</span><span><b class="rc-num">${snap.stats.gearScore}</b>gear score</span><span><b class="rc-num">${(snap.stats.carriedGrams / 1000).toFixed(1)} kg</b>carry · ${snap.stats.encumbrance}</span></div>`;
+    <div class="hub-paperstats"><span><b class="rc-num">${snap.stats.riskGold.toLocaleString('en-US')} g</b>value at risk</span><span><b class="rc-num">${snap.stats.gearScore}</b>gear score</span><span><b class="rc-num">${(snap.stats.carriedGrams / 1000).toFixed(1)} kg</b>carry · ${snap.stats.encumbrance}</span></div>`;
   const ledger = selInst
     ? ledgerHtml({
         stamp: itemArtUrl(itemArtKey(selDef)),
@@ -111,8 +113,8 @@ export function buildKitCheck(snap: MetaSnapshot, backend: MetaBackend, selected
   return {
     list: listHtml('Worn weapon and armour', rows),
     aux: `<div class="hub-kit"><div><div class="hub-kit__head"><span class="rc-eyebrow">Tactical belt</span><span class="rc-label">${beltUsed}/4</span></div><div class="hub-cells">${belt}</div></div>
-      <div><div class="hub-kit__head"><span class="rc-eyebrow">Safe Pocket</span><span class="rc-label">${open}/3 open</span></div><div class="hub-cells">${pocket}</div></div>
-      <p class="hub-note">Pocket: keys, valuables, consumables, quest items. No weapons or armour. A death save strips the Extracted tag.</p></div>`,
+      <div><div class="hub-kit__head"><span class="rc-eyebrow">Safe Pocket</span><span class="rc-label">Slot 1 only</span></div><div class="hub-cells">${pocket}</div></div>
+      <p class="hub-note">Slot 1 protects valuables and consumables. If you fall, they lose the Extracted tag and you drop all keys.</p></div>`,
     ledger,
     backVerb: 'Back to party',
   };

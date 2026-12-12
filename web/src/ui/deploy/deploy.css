@@ -88,7 +88,6 @@
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__sub { display: none; }
 .hud-veil.touch-mode .hud-veil__banner .rc-banner__shards { right: -50px; transform: scale(.65); transform-origin: left center; }
 .hud-veil.touch-mode .hud-orders { --rc-pad: 8px 14px 10px; --rc-c2: 14px; --rc-fill-x: linear-gradient(transparent, transparent); }
-.hud-veil.touch-mode .hud-orders .rc-ledger__head { display: none; }
 .hud-veil.touch-mode .hud-orders__cols { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .hud-veil.touch-mode .hud-orders__col { padding: 0 8px; gap: 3px; }
 .hud-veil.touch-mode .hud-orders__col b { font-size: 14px; }
@@ -96,6 +95,35 @@
 .hud-veil.touch-mode .hud-orders__col span.hud-orders__text { font-size: 12px; line-height: 1.3; }
 .hud-veil.touch-mode .hud-veil__drop { min-height: 48px; font-size: 20px; }
 .hud-veil.touch-mode .hud-veil__drop .rc-key { display: none; }
+
+/* Painted references on the field orders match the hero and items in the live HUD. */
+.hud-orders .rc-ledger__stamp img { padding: 0; object-fit: cover; }
+.hud-orders__col { min-width: 0; grid-template-rows: 64px auto minmax(32px, auto) auto; }
+.hud-orders__art { width: 62px; height: 62px; object-fit: contain; filter: drop-shadow(0 2px 1px var(--rc-paper-ink-a22)); }
+.hud-orders__col .hud-keys { grid-row: 3; align-self: center; }
+.hud-orders__col b { grid-row: 2; }
+.hud-orders__col .hud-orders__text { grid-row: 4; }
+.hud-orders__col .rc-key { font-size: 13px; min-width: 26px; padding: 0 7px; }
+@media (max-height: 820px) {
+  .hud-orders__col { grid-template-rows: 50px auto minmax(32px, auto) auto; }
+  .hud-orders__art { width: 48px; height: 48px; }
+}
+.hud-veil.touch-mode .hud-orders .rc-ledger__head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; margin-bottom: 8px;
+}
+.hud-veil.touch-mode .hud-orders__dismiss { display: none; }
+.hud-veil.touch-mode .rc-ledger__stamp { width: 40px; height: 46px; }
+.hud-veil.touch-mode .rc-ledger__kicker { font-size: 12px; }
+.hud-veil.touch-mode .rc-ledger__title { font-size: 19px; }
+.hud-veil.touch-mode .hud-orders__art { width: 35px; height: 35px; }
+.hud-veil.touch-mode .hud-orders__col { grid-template-rows: 35px auto auto; }
+.hud-veil.touch-mode .hud-orders__col .hud-orders__text { grid-row: 3; }
+@media (max-height: 360px), (max-width: 760px) {
+  .hud-veil.touch-mode .hud-orders__art { display: none; }
+  .hud-veil.touch-mode .hud-orders__col { grid-template-rows: auto auto; }
+  .hud-veil.touch-mode .hud-orders__col b { grid-row: 1; }
+  .hud-veil.touch-mode .hud-orders__col .hud-orders__text { grid-row: 2; }
+}
 
 /* ---------- Corner brief card (raid chrome, under the squad frames) ---------- */
 .hud-brief { --rc-on-paper: var(--rc-ink); --rc-pad: 4px 12px 10px; --rc-c2: 18px; width: 100%; box-sizing: border-box; pointer-events: auto; }
@@ -111,8 +139,8 @@
 .hud-brief[data-state="closed"] .hud-brief__title { font-size: 14px; }
 .hud-brief__list { list-style: none; margin: 2px 0 0; padding: 7px 0 0; display: grid; gap: 7px; border-top: 2px solid var(--rc-paper-ink-a22); }
 .hud-brief[data-state="closed"] .hud-brief__list { display: none; }
-.hud-brief__row { display: grid; gap: 2px; font: 500 12px/1.3 var(--rc-font-ui); color: var(--rc-on-paper); } /* full ink: paper .86 over the lit world samples ~3.2:1 under the dim ink (AC-5) */
-.hud-brief__row b { font: 800 13px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-on-paper); }
+.hud-brief__row { display: grid; gap: 2px; font: 500 12px/1.3 var(--rc-font-ui); color: var(--rc-ink); }
+.hud-brief__row b { font: 800 13px/1.1 var(--rc-font-display); letter-spacing: var(--rc-track); text-transform: uppercase; color: var(--rc-ink); }
 .hud-brief .hud-keys .rc-tag { height: 22px; }
 .hud-brief .hud-keys .rc-key { min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; }
 .hud-brief__foot { display: flex; justify-content: flex-end; }
@@ -127,7 +155,17 @@
 }
 .touch-mode .hud-brief__title { font-size: 14px; }
 .touch-mode .hud-brief__toggle { min-height: 44px; }
-.touch-mode .hud-brief__list { max-height: 104px; overflow-y: auto; }
+/* Reserve the movement stick even with a second ally. Only the list scrolls. */
+.touch-mode .hud-tl:has(.hud-brief[data-state="open"]:not([hidden])) {
+  display: flex; flex-direction: column;
+  max-height: 100%;
+}
+.touch-mode .hud-tl > :not(.hud-brief) { flex-shrink: 0; }
+.touch-mode .hud-brief[data-state="open"]:not([hidden]) {
+  display: flex; flex-direction: column; min-height: 0;
+}
+.touch-mode .hud-brief__list { max-height: 104px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.touch-mode .hud-brief__row { grid-template-columns: minmax(0, 1fr); }
 .touch-mode .hud-brief__row .hud-keys { display: none; }
 .touch-mode .hud-brief__dismiss { min-height: 44px; }
 

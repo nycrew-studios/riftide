@@ -73,3 +73,41 @@ export async function assertHudLayout(page: Page, vp: HudViewport): Promise<void
     }
   }
 }
+
+export const checkOverlaps = async (page: Page, selectors: string[]): Promise<string[]> => {
+  return page.evaluate((sels) => {
+    const elems: Array<{ sel: string; el: HTMLElement }> = [];
+    for (const sel of sels) {
+      document.querySelectorAll(sel).forEach((node, idx) => {
+        elems.push({ sel: idx === 0 ? sel : `${sel}[${idx}]`, el: node as HTMLElement });
+      });
+    }
+    const rects = elems
+      .map(({ sel, el }) => {
+        if (el.classList.contains('hidden')) return null;
+        const st = getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') return null;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 ? { sel, r } : null;
+      })
+      .filter((x): x is { sel: string; r: DOMRect } => Boolean(x));
+    const overlaps: string[] = [];
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i].r;
+        const b = rects[j].r;
+        const ov = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+        if (ov) overlaps.push(`${rects[i].sel} <-> ${rects[j].sel}`);
+      }
+    }
+    return overlaps;
+  }, selectors);
+};
+
+/** At 844x390 the thumb arc and two squad members leave less space for the Rift labels. */
+export async function expectTouchCompassClear(page: Page): Promise<void> {
+  await expect(page.locator('.compass-pip:not(.hidden)')).toHaveCount(3);
+  expect(await checkOverlaps(page, [
+    '.compass-pip:not(.hidden)', '.hud-tl', '.hud-tr', '#tactical-minimap', '.stick-left', '.touch-arc', '#consumable-belt',
+  ])).toEqual([]);
+}

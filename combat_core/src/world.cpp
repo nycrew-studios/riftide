@@ -35,7 +35,7 @@ void reset_move_hits_and_charge(ActorState &s, const MoveDef &md) {
 	s.charge_released = (md.charge.enabled && (s.held & hold_bits)) ? 0 : 1;
 }
 
-void trigger_phase1_on_move_start(ActorState &s, const ActorKindDef &kd, const MoveDef &md, int move) {
+void trigger_phase1_on_move_start(ActorState &s, const ActorKindDef &kd, const MoveDef &md, int move, const InnateDef &innate) {
 	const bool is_mobility = md.kind == MoveKind::Dodge || md.name == "arcane_step" ||
 			md.name == "backstep" || md.name == "quick_step";
 	const bool is_ability = is_mobility || md.mana_cost > 0 || md.cooldown_frames >= 60 ||
@@ -55,8 +55,8 @@ void trigger_phase1_on_move_start(ActorState &s, const ActorKindDef &kd, const M
 		}
 		if (kd.equipment_class == "wizard" && (md.mana_cost > 0 || md.scales_with == POWER_ARCANE) &&
 				!detail::binds_move(kd, CMD_LIGHT, move)) {
-			s.innate_stacks = std::min(kInnateMaxStacks, s.innate_stacks + 1);
-			s.innate_window_ticks = kInnateWindowTicks;
+			s.innate_stacks = std::min(innate.max_stacks, s.innate_stacks + 1);
+			s.innate_window_ticks = innate.window_ticks;
 		}
 	}
 }
@@ -189,7 +189,8 @@ bool World::load_arena(std::string_view json, std::string &err) {
 }
 
 bool World::load_rules(std::string_view json, std::string &err) {
-	const bool ok = load_rules_json(data_, json, err);
+	std::string text;
+	const bool ok = with_balance(balance_, "dungeon/rules.json", json, text, err) && load_rules_json(data_, text, err);
 	if (!ok) {
 		last_error_ = err;
 	}
@@ -431,6 +432,7 @@ bool World::despawn_actor(int actor, uint64_t t) {
 // The slot goes inactive, keeping only its generation; whatever pointed at it lets go now, so an actor spawned
 // into it later starts with no target, leash, hit or evade against it.
 void World::despawn_at(int i, uint64_t t) {
+	update_target_marks(i, EV_DESPAWN, t);
 	const int32_t generation = state_.actors[i].generation;
 	const int32_t pslot = state_.actors[i].player_slot;
 	clear_hazards_of(i);
@@ -1723,7 +1725,7 @@ void World::start_move(int i, int move, const CommandBinding &binding, MoveMask 
 		enter_combat(i, t); // the combat stance (#497): an attack or a block, not a dodge or a jump
 	}
 	s.heal_lost = 0;
-	trigger_phase1_on_move_start(s, data_.kinds[s.kind], md, move);
+	trigger_phase1_on_move_start(s, data_.kinds[s.kind], md, move, data_.rules.innate);
 
 	emit(make_event(t, EV_MOVE_START, i, -1, move));
 }
@@ -1766,7 +1768,7 @@ void World::upgrade_move(int i, int move, const CommandBinding &binding, uint64_
 	s.pos.x = p.x;
 	s.pos.z = p.z;
 	reset_move_hits_and_charge(s, md);
-	trigger_phase1_on_move_start(s, data_.kinds[s.kind], md, move);
+	trigger_phase1_on_move_start(s, data_.kinds[s.kind], md, move, data_.rules.innate);
 
 	emit(make_event(t, EV_MOVE_UPGRADE, i, -1, move, old));
 }
@@ -2275,6 +2277,9 @@ std::vector<Event> World::drain_events() {
 }
 
 void World::emit(const Event &e) {
+	if (e.type == EV_HIT && bots_def_.ally.enabled && bots_.ever) {
+		bot_note_squad_hit(e);
+	}
 	note_event(e); // #1020's XP, then skills_v2 step 7's passive triggers (H1), in emit order; neither emits
 	if (events_.size() >= kMaxQueuedEvents) {
 		events_.erase(events_.begin(), events_.begin() + static_cast<long>(kMaxQueuedEvents / 2));

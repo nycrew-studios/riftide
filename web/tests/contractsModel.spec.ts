@@ -19,6 +19,49 @@ const newBackend = (): LocalMetaBackend => new LocalMetaBackend(catalog, memoryS
 const withContracts = (snap: MetaSnapshot, contracts: ContractStateEntry[], rerollUsedToday = snap.rerollUsedToday): MetaSnapshot => ({ ...snap, contracts, rerollUsedToday });
 
 describe('Contracts model', () => {
+  it('shows server payments without local actions and rerolls only unfinished online daily slots (SPEC-0021 AC-28)', () => {
+    const snap = newBackend().getSnapshot();
+    const base = snap.contracts.find(c => c.def.cadence === 'daily')!;
+    const active = { ...base, slot: 2, accepted: true, completed: false, claimed: false, progress: 0 };
+    const pending = { ...active, def: { ...base.def, id: 'pending' }, completed: true, progress: base.def.n };
+    const paid = { ...pending, def: { ...base.def, id: 'paid' }, claimed: true };
+    const online: MetaSnapshot = {
+      ...snap, mode: 'online', connectionStatus: 'connected', rerollUsedToday: false, contracts: [active, pending, paid],
+    };
+    const model = buildContractsModel(online, catalog);
+    expect(model.rows.map(r => r.verb?.label)).toEqual(['Active', 'Pending', 'Paid']);
+    for (const row of model.rows) {
+      expect(row.verb?.action).toBeUndefined();
+      expect(verbPrompt(row).enabled).toBe(false);
+      expect(row.ledger.body).toMatch(/server/i);
+      expect(row.chits?.some(c => c.note === 'on claim')).toBe(false);
+    }
+    expect(model.rows[1].tile.badge).toBeNull();
+    expect(model.rows[2].chits).toEqual([]);
+    expect(model.extraPrompts?.[0].id).toBe('reroll');
+    const slots: number[] = [];
+    const backend = { rerollDailyContract: (slot: number) => { slots.push(slot); return { ok: true }; } };
+    for (const row of model.rows) runReroll(backend as never, online, row.id);
+    expect(slots).toEqual([2]);
+    expect(buildContractsModel({ ...online, contracts: [pending, paid] }, catalog).extraPrompts).toBeUndefined();
+    expect(buildContractsModel({ ...online, rerollUsedToday: true }, catalog).extraPrompts).toBeUndefined();
+    expect(buildContractsModel({ ...online, contracts: [] }, catalog).rows).toEqual([]);
+  });
+
+  it('uses the issuing vendor’s painted symbol on the row and stamp (SPEC-0021 AC-23)', () => {
+    const snap = newBackend().getSnapshot();
+    const daily = snap.contracts.find(c => c.def.cadence === 'daily')!;
+    const symbols = { garran_flint: 'sword', seren_vey: 'staff', mara_thorn: 'bow', hob_tallow: 'potion' };
+    const contracts = Object.keys(symbols).map(vendor => ({ ...daily, def: { ...daily.def, id: vendor, vendor } }));
+    const model = buildContractsModel(withContracts(snap, contracts), catalog);
+    for (const [id, art] of Object.entries(symbols)) {
+      const row = model.rows.find(r => r.id === id)!;
+      expect(row.tile.art).toBe(art);
+      expect(row.ledger.stamp.art).toBe(art);
+      expect(fs.existsSync(path.join(WEB_ROOT, 'public/ui/items', `${art}.webp`))).toBe(true);
+    }
+  });
+
   it('splits Daily and Weekly by def.cadence and counts them', () => {
     const snap = newBackend().getSnapshot();
     const daily = buildContractsModel(snap, catalog, 'daily');

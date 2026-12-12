@@ -234,6 +234,7 @@ int main(int argc, char **argv) {
 							: e.type == combat::EV_REVIVE_END || e.type == combat::EV_EXECUTE_END    ? combat::revive_end_name(e.detail)
 							: e.type == combat::EV_DOWN_OUT                                          ? combat::down_out_name(e.detail)
 							: e.type == combat::EV_SEARCH_CLOSE                                      ? combat::search_end_name(e.detail)
+							: e.type == combat::EV_MARK_END                                          ? combat::mark_end_name(e.detail)
 							: e.type == combat::EV_REGEN_END                                         ? combat::regen_end_name(e.detail)
 							: e.type == combat::EV_SEARCH_REVEAL || e.type == combat::EV_SEARCH_OPEN ? "-"
 																									 : combat::hit_detail_name(e.detail));

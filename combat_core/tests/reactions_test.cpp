@@ -57,6 +57,76 @@ Trace run_forced(World &w, int a, const char *reaction, int limit = 400) {
 
 } // namespace
 
+// SPEC-0022 AC-11. Observe the real end instead of reproducing the phase lengths in the test.
+TEST(Reactions, RemainingTicksPredictTheSameEndThroughFreezeFlightBounceAndGetUp) {
+	for (const char *name : {"stagger", "knockdown", "launch"}) {
+		SCOPED_TRACE(name);
+		World w = make_world();
+		place(w, P, 0, 6);
+		place(w, D, 0, 0, 0, 1);
+		force(w, D, name);
+		step1(w);
+		ASSERT_GT(w.reaction_ticks_left(D), 0);
+
+		// A forced reaction has no hit-stop. Add it after the first tick and check the revised prediction.
+		const int unfrozen = w.reaction_ticks_left(D);
+		auto state = w.snapshot();
+		state.actors[D].freeze = 5;
+		w.restore(state);
+		EXPECT_EQ(w.reaction_ticks_left(D), unfrozen + 5);
+
+		const uint64_t start = w.tick();
+		uint64_t end = 0;
+		std::vector<int> remaining;
+		bool bounced = false;
+		bool getting_up = false;
+		for (int n = 0; n < 400 && !end; ++n) {
+			const uint64_t before = w.checksum();
+			remaining.push_back(w.reaction_ticks_left(D));
+			EXPECT_EQ(w.checksum(), before);
+			EXPECT_TRUE(w.events().empty());
+			getting_up |= actor(w, D).react_phase == RP_GETUP;
+			const auto ev = step1(w);
+			bounced |= first(ev, EV_BOUNCE, D) != nullptr;
+			if (const Event *e = first(ev, EV_REACTION_END, D)) {
+				end = e->tick;
+			}
+		}
+		ASSERT_GT(end, start);
+		for (size_t i = 0; i < remaining.size(); ++i) {
+			EXPECT_EQ(remaining[i], static_cast<int>(end - start - i)) << "at tick " << start + i;
+		}
+		EXPECT_EQ(w.reaction_ticks_left(D), 0);
+		if (std::string(name) == "knockdown") {
+			EXPECT_TRUE(bounced);
+			EXPECT_TRUE(getting_up);
+		}
+	}
+}
+
+TEST(Reactions, RemainingTicksExcludeMissingIdleDownedAndKnockedOutActors) {
+	World w = make_player_stagger_world();
+	EXPECT_EQ(w.reaction_ticks_left(-1), 0);
+	EXPECT_EQ(w.reaction_ticks_left(w.state().actor_count), 0);
+	EXPECT_EQ(w.reaction_ticks_left(P), 0);
+	force(w, P, "knockdown");
+	step1(w);
+	ASSERT_GT(w.reaction_ticks_left(P), 0);
+	const int slot = actor(w, P).player_slot;
+	ASSERT_GE(slot, 0);
+	auto down = w.down_snapshot();
+	down.players[slot].down = 1;
+	w.down_restore(down);
+	EXPECT_EQ(w.reaction_ticks_left(P), 0);
+	down.players[slot].down = 0;
+	w.down_restore(down);
+	ASSERT_GT(w.reaction_ticks_left(P), 0);
+	auto state = w.snapshot();
+	state.actors[P].ko = 1;
+	w.restore(state);
+	EXPECT_EQ(w.reaction_ticks_left(P), 0);
+}
+
 TEST(Reactions, SlideReactionsMatchTheTableOnTheDummy) {
 	for (const char *name : {"flinch", "heavy_flinch", "stagger"}) {
 		SCOPED_TRACE(name);
@@ -237,13 +307,14 @@ TEST(Reactions, ControlReturnsAndTheBufferFiresOnTheFirstFreeTick) {
 
 // #296 (Pablo, 2026-11-04, #290 Q4): a flinch push is front-loaded: the whole
 // push lands in the first knockback_frames ticks, then the target stands still
-// until control returns (after 12 frames). 0.1 m since the sword moveset (#1056).
+// until control returns. The distance and control time come from poses/balance.json.
 TEST(Reactions, FlinchPushIsFrontLoadedThenStill) {
 	World w = make_world();
 	place(w, P, 0, 6);
 	place(w, D, 0, -4, 0, 1);
 	const ReactionDef &rd = reaction_def(w, "flinch");
-	EXPECT_FLOAT_EQ(rd.knockback_m, 0.1f);
+	EXPECT_FLOAT_EQ(rd.knockback_m, 0.65f);
+	EXPECT_EQ(rd.control_lost, 16);
 	EXPECT_EQ(rd.knockback_frames, 5);
 	force(w, D, "flinch");
 	std::vector<Real> z; // the target's z after each tick from the forcing tick
@@ -341,29 +412,26 @@ TEST(Reactions, ALoneGruntStaysLockedFromLightOneIntoLightTwo) {
 	EXPECT_TRUE(end_ticks.empty()) << "grunt control returned " << end_ticks.size() << " time(s); hits at" << hits_text;
 }
 
-// #297 (Pablo, 2026-11-04, #290 Q5/Q9): push_stagger is the player's reaction to an
-// overhead: 1 m, control lost for 33 frames (#584: the table's, no player scale), no
-// knockdown.
-TEST(Reactions, PushStaggerOnThePlayerPushesAboutAMetreThenFrees) {
+// #297: force push_stagger separately from the grunt's current overhead reaction.
+TEST(Reactions, PushStaggerOnThePlayerUsesTheFullTableDistanceThenFrees) {
 	World w = make_player_stagger_world(); // the reaction on a player (players_stagger)
 	place(w, P, 0, 0, 0, -1);
 	place(w, D, 0, -8, 0, 1);
 	const ReactionDef &rd = reaction_def(w, "push_stagger");
-	EXPECT_FLOAT_EQ(rd.knockback_m, 1.0f);
+	EXPECT_FLOAT_EQ(rd.knockback_m, 1.35f);
 	EXPECT_EQ(rd.knockback_frames, 8);
 	EXPECT_EQ(rd.control_lost, 33);
 	Trace tr = run_forced(w, P, "push_stagger");
 	EXPECT_EQ(tr.end_tick, static_cast<uint64_t>(rd.control_lost + 1));
-	EXPECT_NEAR(tr.end_pos.z, 1.0f, 0.02f) << "pushed back about 1 m, away from the grunt";
+	EXPECT_NEAR(tr.end_pos.z, rd.knockback_m, 0.02f) << "pushed away from the grunt";
 	EXPECT_EQ(tr.land_tick, 0u) << "a slide: no fall, no down";
 }
 
-// #297: a grunt's overhead on a standing player: the hit-stop, then 33 frames
-// of push_stagger and no knockdown; the player ends 1 m back.
-TEST(Reactions, AnOverheadOnThePlayerStaggersWithoutAKnockdown) {
+// grunt_overhead uses heavy_flinch. Allow the reaction on the player in this fixture.
+TEST(Reactions, AnOverheadOnThePlayerCausesHeavyFlinchWithoutAKnockdown) {
 	World w = make_custom_world({}, [](json &a) {
 		a["kinds"]["grunt"].erase("brain");
-		players_stagger(a); }, {"player", "grunt"}); // the push_stagger on a player
+		players_stagger(a); }, {"player", "grunt"});
 	face_off(w, 1.8f);
 	press(w, D, CMD_SKILL_E);
 	std::vector<Event> ev;
@@ -373,15 +441,18 @@ TEST(Reactions, AnOverheadOnThePlayerStaggersWithoutAKnockdown) {
 		ev.insert(ev.end(), e.begin(), e.end());
 		down = down || actor(w, P).react_phase == RP_DOWN;
 	}
-	const ReactionDef &rd = reaction_def(w, "push_stagger");
+	const ReactionDef &rd = reaction_def(w, "heavy_flinch");
+	EXPECT_FLOAT_EQ(rd.knockback_m, 1.15f);
+	EXPECT_EQ(rd.hitstop, 4);
+	EXPECT_EQ(rd.control_lost, 26);
 	const Event *hit = first(ev, EV_HIT, D);
 	ASSERT_NE(hit, nullptr) << "the overhead never hit";
 	EXPECT_EQ(hit->other, P);
-	EXPECT_EQ(hit->reaction, reaction_id(w, "push_stagger"));
+	EXPECT_EQ(hit->reaction, reaction_id(w, "heavy_flinch"));
 	EXPECT_EQ(hit->value2, rd.hitstop);
 	EXPECT_FALSE(down) << "no knockdown on the player";
 	const Event *end = first(ev, EV_REACTION_END, P);
 	ASSERT_NE(end, nullptr);
 	EXPECT_EQ(end->tick, hit->tick + static_cast<uint64_t>(rd.hitstop + rd.control_lost + 1));
-	EXPECT_NEAR(actor(w, P).pos.z, 1.0f, 0.02f) << "the push is radial: from the grunt to the player";
+	EXPECT_NEAR(actor(w, P).pos.z, rd.knockback_m, 0.02f) << "the push is radial: from the grunt to the player";
 }

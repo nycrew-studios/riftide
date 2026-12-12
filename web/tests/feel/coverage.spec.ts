@@ -10,6 +10,7 @@ import { EVENT_PRESENTATION, UNFORWARDED_EVENTS, type EvKey } from '../../src/tr
 import { forwardedEvents, unforwardedEvents } from './eventCatalog';
 
 const MAIN_TS = fs.readFileSync(path.resolve(__dirname, '../../src/main.ts'), 'utf8');
+const PRESENTATION_TS = fs.readFileSync(path.resolve(__dirname, '../../src/feedback/combatPresentation.ts'), 'utf8');
 const EVENTS_H = fs.readFileSync(path.resolve(__dirname, '../../../combat_core/include/combat/events.h'), 'utf8');
 
 /** An events.h enum's names in order, without `prefix` (each value implicit or `= 0`, as the refusal enums are). */
@@ -32,14 +33,20 @@ function processEventsCases(): Map<string, string> {
 
 // What a case body must call for each declared channel (helpers that present are expanded first).
 const HELPERS: Record<string, string> = {
+  // The projectile callback dispatches the same release effect as close combat.
+  'combat.projectile(': PRESENTATION_TS.match(/\n  projectile\([^]*?\n  \}/)?.[0].includes('this.release(actor, move)')
+    ? MAIN_TS.match(/new CombatPresentation\(\s*\(actor, move\) => releaseEffect\(vfx,/)?.[0] ?? '' : '',
   'triggerPortalChargeAlert(': 'vfx.spawnShockwaveRing( audio.playWorld( showBanner(',
-  'finalizeRaidOutcome(': 'cachedInventory',
+  // SPEC-0021 AC-45. Only extraction plays the success cue inside the shared settlement helper.
+  "finalizeRaidOutcome('extracted')": MAIN_TS.match(
+    /const finalizeRaidOutcome = [^]*?\n  \};/
+  )?.[0].match(/if \(outcome === 'extracted'\)\s*audio\.play\('extract_success'/)?.[0] ?? '',
 };
 const CHANNEL_CALLS: Record<string, RegExp> = {
   banner: /showBanner\(/,
   sound: /audio\.play(World|PortalBeacon)?\(|tactical\.(reviveStart|reviveEnd|revived|seamStart|seamEnd|extracted|gadget|warn)\(/,
   float: /floatText\.spawn\(/,
-  vfx: /vfx\.|reviveRings\.|actorView\.trigger/,
+  vfx: /vfx\.|releaseEffect\(vfx,|groundEffect\(vfx,|reviveRings\.|actorView\.trigger/,
   state: /cachedInventory|finalizeRaidOutcome\(/,
   anim: /actorView\.(startRevive|endRevive|markGetUp)\(/,
   hud: /raidFeedback\./, // SPEC-0017: refusal toasts and the action bar's end notes (ui/hud/raidFeedback.ts)
@@ -95,7 +102,9 @@ describe('feel harness · event presentation coverage', () => {
       'PASSIVE',
       'ITEM_SHATTER',
     ]);
-    expect(silent.length).toBe(12); // SPEC-0036 presents SEAM_CHANNEL and GADGET.
+    expect(silent).toContain('MARK');
+    expect(silent).toContain('MARK_END');
+    expect(silent.length).toBe(13);
   });
 
   it("SPEC-0017: the client's refusal codes mirror events.h's ItemRefusal and DropDetail in order", () => {

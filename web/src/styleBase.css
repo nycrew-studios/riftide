@@ -473,14 +473,21 @@ canvas {
   left: 0;
   pointer-events: none;
   padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  border-radius: 3px;
+  font: 700 14px/16px var(--rc-font-cond);
+  letter-spacing: 0.015em;
   white-space: nowrap;
   text-shadow: 0 1px 3px rgb(var(--hud-black-rgb) / .9);
   will-change: transform;
   z-index: 6;
+}
+
+@media (max-width: 900px) {
+  .bot-nameplate {
+    padding-inline: 4px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
 }
 
 .bot-nameplate.ally {

@@ -229,6 +229,9 @@ void World::step_phase1_passives(uint64_t t) {
 		if (s.innate_window_ticks > 0) {
 			--s.innate_window_ticks;
 			if (s.innate_window_ticks == 0) {
+				if (s.mark_target >= 0 && !is_down(s.mark_target)) {
+					emit(detail::make_event(t, EV_MARK_END, i, s.mark_target, -1, 0, 0, -1, MARK_EXPIRED));
+				}
 				s.innate_stacks = 0;
 				s.mark_target = -1;
 			}
@@ -279,7 +282,7 @@ int32_t World::phase1_attack_damage_permille(
 		bonus += sa.innate_stacks * 50; // Relentless Poise & Pressure: up to +15%
 	} else if (kd.equipment_class == "archer" && valid_actor(target) && sa.mark_target == target &&
 			sa.innate_window_ticks > 0) {
-		bonus += 100; // Hunter's Mark: +10% on marked target
+		bonus += data_.rules.innate.mark_bonus_permille;
 	} else if (kd.equipment_class == "wizard" && md.scales_with == POWER_ARCANE) {
 		bonus += sa.innate_stacks * 60; // Arcane Resonance: up to +18%
 	}
@@ -314,7 +317,31 @@ int32_t World::phase1_taken_permille(int target) const {
 	return 1000;
 }
 
-void World::phase1_on_hit_landed(int attacker, int target, int move, bool is_melee, bool is_heavy_or_charge) {
+// SPEC-0022 AC-2. Down hides the signal without changing the Ranger's damage window.
+// Clear references before a slot can be reused. The stacks and their timer belong to the owner.
+void World::update_target_marks(int target, int transition, uint64_t t) {
+	for (int i = 0; i < state_.actor_count; ++i) {
+		ActorState &owner = state_.actors[i];
+		if (!owner.active || owner.mark_target != target) {
+			continue;
+		}
+		if (transition == EV_REVIVED) {
+			if (!owner.ko) {
+				emit(detail::make_event(t, EV_MARK, i, target, -1, owner.innate_window_ticks));
+			}
+			continue;
+		}
+		if (!owner.ko && (transition == EV_DOWN || !is_down(target))) {
+			const int cause = transition == EV_DOWN ? MARK_TARGET_DOWN : MARK_TARGET_OUT;
+			emit(detail::make_event(t, EV_MARK_END, i, target, -1, 0, 0, -1, cause));
+		}
+		if (transition != EV_DOWN) {
+			owner.mark_target = -1;
+		}
+	}
+}
+
+void World::phase1_on_hit_landed(int attacker, int target, int move, bool is_melee, bool is_heavy_or_charge, uint64_t t) {
 	if (!valid_actor(attacker) || !valid_actor(target) || move < 0 || move >= static_cast<int>(data_.moves.size())) {
 		return;
 	}
@@ -324,8 +351,8 @@ void World::phase1_on_hit_landed(int attacker, int target, int move, bool is_mel
 	const MoveDef &md = data_.moves[move];
 
 	if (kd.equipment_class == "sword") {
-		sa.innate_stacks = std::min(kInnateMaxStacks, sa.innate_stacks + 1);
-		sa.innate_window_ticks = kInnateWindowTicks;
+		sa.innate_stacks = std::min(data_.rules.innate.max_stacks, sa.innate_stacks + 1);
+		sa.innate_window_ticks = data_.rules.innate.window_ticks;
 		// Heavy / Charged / Finisher / Skills apply Swordmaster bleed pressure.
 		if (is_melee && (is_heavy_or_charge || detail::binds_move(kd, CMD_GUARD, move) ||
 								   detail::binds_move(kd, CMD_SKILL_Q, move) ||
@@ -335,9 +362,15 @@ void World::phase1_on_hit_landed(int attacker, int target, int move, bool is_mel
 			st.bleed_actor = attacker;
 		}
 	} else if (kd.equipment_class == "archer") {
+		if (sa.mark_target >= 0 && sa.mark_target != target && !is_down(sa.mark_target)) {
+			emit(detail::make_event(t, EV_MARK_END, attacker, sa.mark_target, -1, 0, 0, -1, MARK_REPLACED));
+		}
 		sa.mark_target = target;
-		sa.innate_stacks = std::min(kInnateMaxStacks, sa.innate_stacks + 1);
-		sa.innate_window_ticks = kInnateWindowTicks;
+		sa.innate_stacks = std::min(data_.rules.innate.max_stacks, sa.innate_stacks + 1);
+		sa.innate_window_ticks = data_.rules.innate.window_ticks;
+		if (!is_down(target)) {
+			emit(detail::make_event(t, EV_MARK, attacker, target, -1, sa.innate_window_ticks));
+		}
 	} else if (kd.equipment_class == "wizard") {
 		if (detail::binds_move(kd, CMD_LIGHT, move) && sa.innate_stacks > 0) {
 			sa.mana = std::min(mana_max_of(attacker), sa.mana + Real(2));

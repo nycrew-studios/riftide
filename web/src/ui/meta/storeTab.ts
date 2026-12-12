@@ -17,14 +17,20 @@ export class StoreTabView extends LedgerTab<StoreAction> {
   }
 
   protected run(action: StoreAction | undefined, _row: ListRowSpec<StoreAction>): ActionOutcome {
-    return runStoreAction(this.backend, action);
+    const outcome = runStoreAction(this.backend, action);
+    // A purchase moves the row into the owned section on the synchronous snapshot.
+    if (outcome.ok && action?.kind === 'buy') this.view.focusSelectedRow();
+    return outcome;
   }
 
   /** Deep link from Class: show the Hero skins tab with that skin selected. */
   focusOn(skinId: string | undefined): void {
     if (!skinId) return;
-    this.tab = 'hero';
-    this.rebuild();
+    if (this.tab !== 'hero') {
+      this.tab = 'hero';
+      this.rebuild();
+    }
     this.selectRow(skinId);
+    this.view.focusSelectedRow();
   }
 }

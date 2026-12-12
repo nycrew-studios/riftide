@@ -1,0 +1,17 @@
+{
+  "notes": "SPEC-0023 AC-7 and AC-9. A hit leaves the bot with 13 of 55 HP. Its standing teammate is north of the attacker.",
+  "level": "netcode/tests/fixtures/levels/raid_down.json",
+  "seed": 72,
+  "xp_floor": "raid",
+  "ticks": 95,
+  "expect_checksum": "95f6a76e93bfd0b4",
+  "expect_raid_checksum": "477d930b1b058277",
+  "spawn": [
+    {"kind":"player","team":1,"at":[0,-13,180]},
+    {"kind":"player","team":1,"at":[0,-1.5,0],"bot":"normal","loadout":{"max_hp":55}},
+    {"kind":"player","team":2,"at":[0,0,0],"loadout":{"max_hp":40}}
+  ],
+  "inputs": [
+    {"tick":1,"actor":2,"commands":["LIGHT"]}
+  ]
+}

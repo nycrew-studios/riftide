@@ -5,6 +5,7 @@
 
 #include "combat/balance.h"
 #include "combat/item_access.h"
+#include "combat/loadout_meta.h"
 #include "combat/raid.h"
 #include "combat/replay.h"
 
@@ -568,24 +569,96 @@ bool check_save(const SaveRules &rules, const std::string &name, json &save, std
 	return true;
 }
 
-SavedKit to_kit(const SaveField &f, const json &kit) {
-	const auto item = [](const json &v) -> std::optional<SavedItem> {
-		if (v.is_null()) {
-			return std::nullopt;
-		}
-		return SavedItem{v["id"].get<std::string>(), v["fir"].get<bool>(), v.value("count", 1), v.value("uid", 0u)};
+// #23. Dive requests Charter gear for a missing weapon or tunic. Issue its potions only to the
+// departing raid. Neither a cancelled queue nor a failed launch can put free stacks in the Vault.
+void add_charter_potions(const SaveField &f, const json &worn, SavedKit &out) {
+	const auto charter = [&](const char *slot) {
+		return worn.contains(slot) && worn[slot].is_object() && worn[slot].value("origin", "") == "charter";
 	};
-	SavedKit out;
+	const auto limit = f.stack_of.find("healing_potion");
+	if ((!charter("weapon") && !charter("body")) || limit == f.stack_of.end() || limit->second < 2) {
+		return;
+	}
+	const auto potion = [](const std::optional<SavedItem> &item) { return item && item->id == "healing_potion"; };
+	if (std::any_of(out.bag.begin(), out.bag.end(), potion) || std::any_of(out.worn.begin(), out.worn.end(), potion)) {
+		return;
+	}
+	for (size_t i = 0; i < f.worn.size(); ++i) {
+		if (!out.worn[i] && combat::worn_fits(combat::WORN_UTILITY, combat::worn_slot_from_name(f.worn[i]))) {
+			out.worn[i] = SavedItem{"healing_potion", false, 2};
+			return;
+		}
+	}
+}
+
+// SPEC-0030 AC-1. Validate the saved attributes before escrow moves any item.
+// Only a 3- or 4-life dur pair supplies lives. Older point totals stay in the account.
+bool saved_attributes(const json &v, SavedItem &item) {
+	json fields = json::object();
+	for (const char *key : {"rarity", "perks", "lives_remaining", "max_lives", "extracted"}) {
+		if (v.contains(key)) {
+			fields[key] = v[key];
+		}
+	}
+	if (v.contains("mythic_passive_id") && !v["mythic_passive_id"].is_null()) {
+		fields["mythic_passive_id"] = v["mythic_passive_id"];
+	}
+	if (const auto d = v.find("dur"); d != v.end()) {
+		if ((*d)[0] == 0 || (*d)[1] < combat::phase1::kMinDurabilityLives) {
+			return false;
+		}
+		if ((*d)[1] <= combat::phase1::kMaxDurabilityLives) {
+			if ((fields.contains("lives_remaining") && fields["lives_remaining"] != (*d)[0]) ||
+					(fields.contains("max_lives") && fields["max_lives"] != (*d)[1])) {
+				return false;
+			}
+			fields["lives_remaining"] = (*d)[0];
+			fields["max_lives"] = (*d)[1];
+		}
+	}
+	combat::ItemMetaOverride meta{};
+	if (!combat::parse_loadout_meta(fields, meta)) {
+		return false;
+	}
+	item.rarity = meta.rarity;
+	item.lives_remaining = meta.lives_remaining;
+	item.max_lives = meta.max_lives;
+	item.mythic_passive_id = meta.mythic_passive_id;
+	std::copy_n(meta.perks, item.perks.size(), item.perks.begin());
+	item.has_extracted = v.contains("extracted");
+	item.extracted = item.has_extracted ? meta.extracted != 0 : item.fir;
+	return true;
+}
+
+bool to_kit(const SaveField &f, const json &kit, SavedKit &out, std::string &err) {
+	const auto append = [&err](auto &slots, const json &v) {
+		if (v.is_null()) {
+			slots.emplace_back(std::nullopt);
+			return true;
+		}
+		SavedItem item{v["id"].get<std::string>(), v["fir"].get<bool>(), v.value("count", 1), v.value("uid", 0u)};
+		if (!saved_attributes(v, item)) {
+			err = "invalid raid attributes for " + item.id;
+			return false;
+		}
+		slots.emplace_back(std::move(item));
+		return true;
+	};
 	for (const std::string &slot : f.worn) {
-		out.worn.push_back(item(kit["worn"][slot]));
+		if (!append(out.worn, kit["worn"][slot])) {
+			return false;
+		}
 	}
 	for (const json &v : kit["bag"]) {
-		out.bag.push_back(item(v));
+		if (!append(out.bag, v)) {
+			return false;
+		}
 	}
 	for (const json &count : kit["belt"]) {
 		out.belt.push_back(count.get<int64_t>());
 	}
-	return out;
+	add_charter_potions(f, kit["worn"], out);
+	return true;
 }
 
 std::string compact_time(int64_t unix_s) {
@@ -1043,19 +1116,41 @@ std::string FileSaveStore::open(std::string_view name_view) {
 bool FileSaveStore::escrow(const std::string &name, uint32_t raid_id, SavedKit &kit, std::string &err) {
 	const int64_t now_s = unix_now_();
 	json save;
-	if (load(*this, name, now_s, save) != Loaded::kOk) {
+	const Loaded loaded = load(*this, name, now_s, save);
+	if (loaded == Loaded::kBad) {
+		err = name + ": invalid save at raid entry";
+		return false;
+	}
+	if (loaded == Loaded::kMissing) {
 		save = starting_save(rules_, developer_, name, now_s);
 	}
 	if (!save["escrow"].is_null()) {
 		err = name + ": already in escrow for raid " + save["escrow"]["raid_id"].dump();
 		return false;
 	}
+	// SPEC-0031 AC-1. Capture the purchased tier before any kit or UID changes.
+	SavedKit departing;
+	const json ward = save.value(save_rows::kHideoutWardShrine, json(1));
+	if (!ward.is_number_integer() || (ward.is_number_unsigned() && ward.get<uint64_t>() > INT64_MAX) ||
+			!combat::valid_ward_tier(ward.get<int64_t>())) {
+		err = name + ": invalid Ward Shrine tier";
+		return false;
+	}
+	departing.ward_tier = ward.get<int32_t>();
 	fit_class(rules_, save, true);
 	const SaveField &f = kit_field(rules_);
-	kit = to_kit(f, save[f.name]);
+	// Give unstamped legacy items and any class fallback the same UID in the roster and escrow.
+	stamp_uids(*this, rules_, save);
+	if (!to_kit(f, save[f.name], departing, err)) {
+		return false;
+	}
 	save["escrow"] = json{{"raid_id", raid_id}, {"kit", save[f.name]}};
 	save[f.name] = empty_kit(f);
-	return write(*this, save, err, kit_row("escrow", raid_id, f, save["escrow"]["kit"], -1, "escrow"));
+	if (!write(*this, save, err, kit_row("escrow", raid_id, f, save["escrow"]["kit"], -1, "escrow"))) {
+		return false;
+	}
+	kit = std::move(departing);
+	return true;
 }
 
 bool FileSaveStore::give_back(const std::string &name, uint32_t raid_id, std::string &err) {

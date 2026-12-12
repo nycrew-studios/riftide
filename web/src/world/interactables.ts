@@ -14,6 +14,7 @@ export type LooterRelation = 'none' | 'self' | 'ally' | 'rival';
 export interface ChestVisualState {
   index: number;
   opened: boolean;
+  locked?: boolean;
   scanning?: boolean;
   /** Highlights chest & swings lid open when self, an ally, or a visible rival is actively looting it */
   lootingBy?: LooterRelation;
@@ -176,7 +177,7 @@ export function buildInteractables(
         const st = chestStates[i];
         const looter = st?.lootingBy ?? 'none';
         const isBeingLooted = looter !== 'none';
-        const targetOpen = (st && st.opened) || isBeingLooted ? 1 : 0;
+        const targetOpen = !st?.locked && (st?.opened || isBeingLooted) ? 1 : 0;
         const prev = chestOpenAnim[i];
         if (Math.abs(targetOpen - prev) > 0.001) {
           chestOpenAnim[i] = prev + (targetOpen - prev) * step;
@@ -193,7 +194,13 @@ export function buildInteractables(
         dummy.updateMatrix();
         chestLidMesh.setMatrixAt(i, dummy.matrix);
 
-        if (isBeingLooted) {
+        if (st?.locked) {
+          if (chestLootDirty[i]) chestBaseMesh.setColorAt(i, chestBaseColors[i]);
+          tmpChestColor.copy(chestLidColors[i]).lerp(lootSelfColor, 0.32 + 0.28 * pulse);
+          chestLidMesh.setColorAt(i, tmpChestColor);
+          chestLootDirty[i] = 1;
+          colorDirty = true;
+        } else if (isBeingLooted) {
           const tint =
             looter === 'ally' ? lootAllyColor : looter === 'rival' ? lootRivalColor : lootSelfColor;
           const mixAmt = 0.58 + 0.32 * pulse;

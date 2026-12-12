@@ -135,11 +135,16 @@ export class ActorViewManager {
   /** A downed player's anchor position and the tick it was taken: movement is measured over a window of ticks. */
   private readonly lastPos = new Map<number, { x: number; z: number; tick: number }>();
   private readonly movedTick = new Map<number, number>();
-  private readonly revives = new Map<number, { targetId: number; startTick: number; channelTicks: number }>();
+  private readonly revives = new Map<number, { targetId: number; startTick: number; duration?: number }>();
   private readonly kneelOutSince = new Map<number, number>();
   private readonly getUpSince = new Map<number, number>();
   /** The sim tick, set by the frame loop (setSimTick): every state's age is counted in these. */
   private simTick = 0;
+  private cacheChannel: import('../sim/types').ReliquaryInfo | null = null;
+
+  public setCacheChannel(cache: import('../sim/types').ReliquaryInfo | null): void {
+    this.cacheChannel = cache;
+  }
   private readonly gearBatches = new Map<string, GearBatch>();
   private readonly gearMat: THREE.MeshStandardMaterial;
   private readonly gltfWeaponMat: THREE.MeshStandardMaterial;
@@ -286,6 +291,13 @@ export class ActorViewManager {
       side: THREE.DoubleSide,
       depthTest: false,
     });
+    // SPEC-0021 AC-70. Opaque draws always precede transparent ones in Three.
+    // Keep the live fill in the same sorted pass as the backing and ghost.
+    for (const layer of [barBackMat, barGhostMat, barFillMat]) {
+      layer.transparent = true;
+      layer.depthWrite = false;
+      layer.forceSinglePass = true;
+    }
     this.hpBackMesh = new THREE.InstancedMesh(barGeo, barBackMat, maxActors);
     // Two per actor (SPEC-0002): the white drain ghost and the green regen segment, so neither crowds the other out
     this.hpGhostMesh = new THREE.InstancedMesh(barGeo, barGhostMat, maxActors * 2);
@@ -396,6 +408,7 @@ export class ActorViewManager {
         const isHero = rec.id === this.heroId;
         const inst = this.gltfLib.instantiate(rec.archetype, isHero || rec.kind === 'player' || rec.kind === 'z_archer' || rec.kind === 'wizard', scale, isHero);
         if (inst) {
+          inst.root.visible = false; // Wait for sync to apply this frame's visibility and pose.
           this.gltfGroup.add(inst.root);
           rec.gltf = inst;
         }
@@ -485,7 +498,8 @@ export class ActorViewManager {
    *  downed or whose channel has run out. */
   public setRosterState(
     players: ReadonlyArray<{ actorId: number; downed: boolean; alive: boolean }>,
-    tick: number
+    tick: number,
+    reviveChannelTicks: number
   ): void {
     this.downedIds.clear();
     for (const p of players) if (p.downed && p.alive) this.downedIds.add(p.actorId);
@@ -496,7 +510,7 @@ export class ActorViewManager {
       this.lastPos.delete(id);
     }
     for (const [reviver, r] of this.revives) {
-      if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick, r.channelTicks)) this.revives.delete(reviver);
+      if (!this.downedIds.has(r.targetId) || !reviveLive(r.startTick, tick, r.duration || reviveChannelTicks)) this.revives.delete(reviver);
     }
   }
 
@@ -518,14 +532,16 @@ export class ActorViewManager {
       return t === undefined ? null : Math.max(0, this.simTick - t);
     };
     const reviveStart = this.revives.get(actor.id)?.startTick;
+    // Reuse the kneeling interaction pose only. Never create a revival target or a ring.
+    const unlocking = this.cacheChannel?.channeller === actor.id ? this.cacheChannel : null;
     const moved = this.movedTick.get(actor.id);
     return {
       downed,
       ticksDowned: age(this.downedSince) ?? 0,
       crawling: downed && moved !== undefined && this.simTick - moved <= CRAWL_HOLD_TICKS,
       beingRevived: downed && this.isBeingRevived(actor.id),
-      reviving: reviveStart !== undefined,
-      ticksReviving: reviveStart === undefined ? 0 : Math.max(0, this.simTick - reviveStart),
+      reviving: reviveStart !== undefined || Boolean(unlocking),
+      ticksReviving: unlocking?.progressTicks ?? (reviveStart === undefined ? 0 : Math.max(0, this.simTick - reviveStart)),
       ticksKneelingOut: age(this.kneelOutSince),
       ticksGetUp: age(this.getUpSince),
     };
@@ -541,10 +557,9 @@ export class ActorViewManager {
     return new Set([...this.revives.values()].map((r) => r.targetId));
   }
 
-  /** The reviver starts kneeling into the channel on `targetId` (EV.REVIVE, at the sim tick it started), for the
-   *  channel length the event carries. */
-  public startRevive(reviverId: number, targetId: number, startTick: number, channelTicks: number): void {
-    this.revives.set(reviverId, { targetId, startTick, channelTicks });
+  /** The reviver starts kneeling into the channel on `targetId` (EV.REVIVE, at the sim tick it started). */
+  public startRevive(reviverId: number, targetId: number, startTick: number, duration?: number): void {
+    this.revives.set(reviverId, { targetId, startTick, duration });
     this.kneelOutSince.delete(reviverId);
   }
 
@@ -578,6 +593,17 @@ export class ActorViewManager {
     rec.alpha = visible ? Math.max(0, Math.min(1, alpha)) : 0;
   }
 
+  private hideActor(rec: ActorViewRecord): void {
+    rec.motion?.reset();
+    if (rec.gltf?.root.visible) {
+      rec.gltf.root.visible = false;
+      resetGltfActorSmoothing(rec.gltf);
+    }
+    // A reveal must not replay an old impact or freeze the actor in a previous pose.
+    rec.hitFlashFrames = rec.hitstopLeft = rec.recoilPitch = rec.impactSquash = 0;
+    rec.frozenPose = null;
+  }
+
   public triggerHitFlash(actorId: number, frames = 2, recoilStrength = -0.35): void {
     const rec = this.records.get(actorId);
     if (!rec) return;
@@ -595,6 +621,16 @@ export class ActorViewManager {
     if (!rec) return;
     if (feelTrace.on) traceEmit('vfx', `hitstop:${tier}`, actorId);
     rec.hitstopLeft = Math.max(rec.hitstopLeft, HITSTOP_SECONDS[tier]);
+  }
+
+  /** Read the active action after sync. Only the standard rigs share contact markers. */
+  public heroStride(): THREE.AnimationAction | 'fallback' | null {
+    if (this.downedIds.has(this.heroId)) return null;
+    const instance = this.records.get(this.heroId)?.gltf;
+    if (!instance) return 'fallback';
+    if (!instance.root.visible) return null;
+    if (!instance.standardRig) return 'fallback';
+    return instance.actions.get(instance.activeClipName) ?? null;
   }
 
   public getActorRig(actorId: number): ActorRig | undefined {
@@ -760,7 +796,9 @@ export class ActorViewManager {
     elapsedTime: number,
     heroInventory?: HeroInventoryInfo | null,
     camera?: THREE.Camera | null,
-    playerWeapons?: Map<number, string>
+    playerWeapons?: Map<number, string>,
+    visibility?: ReadonlyMap<number, number>,
+    viewer?: Pick<ActorSnapshot, 'x' | 'z'> | null
   ): void {
     this.syncFrame++;
     if (this.heroId >= 0) {
@@ -800,11 +838,8 @@ export class ActorViewManager {
 
       const isHero = this.heroId >= 0 ? actor.id === this.heroId : actor.team === 1;
       const isPlayerActor = actor.team >= 1;
-      if (isHero && heroInventory) {
-        this.syncPlayerWeapon(rec, actor, heroInventory.worn.weapon ?? '', true);
-      } else if (isPlayerActor && playerWeapons?.has(actor.id)) {
-        this.syncPlayerWeapon(rec, actor, playerWeapons.get(actor.id) ?? '', false);
-      }
+      // SPEC-0021 AC-8: use the current view even on the first frame of a new or replaced record.
+      const alpha = visibility ? (visibility.get(actor.id) ?? 0) : isHero ? 1.0 : rec.visible ? rec.alpha : 0;
 
       // Decay misprediction rollback smoothing offsets linearly over 0.10s (poses/net.json blend_ticks = 6)
       if (rec.corrOx !== 0 || rec.corrOy !== 0 || rec.corrOz !== 0 || rec.corrOyaw !== 0) {
@@ -842,20 +877,20 @@ export class ActorViewManager {
       }
 
       // Early LOS occlusion + camera frustum culling BEFORE pose/rig math for offscreen/unseen actors
-      const alpha = isHero ? 1.0 : rec.visible ? rec.alpha : 0;
       let offscreen = false;
       if (hasFrustum && !isHero) {
         this.cullSphere.set(this.tmpPos.set(rx, ry + 1.0, rz), 1.35 * rec.rig.scale);
         offscreen = !this.frustum.intersectsSphere(this.cullSphere);
       }
-      // A get-up mark must not outlive the reaction, even on an actor drawn off-screen (it would taint a later knockdown).
       const hidden = alpha < 0.05 || offscreen || (actor.ko && rec.koElapsed > 2.2);
+      // Track hidden equipment changes silently so a reveal does not replay the swap.
+      if (isHero && heroInventory) {
+        this.syncPlayerWeapon(rec, actor, heroInventory.worn.weapon ?? '', !hidden);
+      } else if (isPlayerActor && playerWeapons?.has(actor.id)) {
+        this.syncPlayerWeapon(rec, actor, playerWeapons.get(actor.id) ?? '', false);
+      }
       if (hidden) {
-        rec.motion?.reset();
-        if (rec.gltf) {
-          rec.gltf.root.visible = false;
-          resetGltfActorSmoothing(rec.gltf); // re-shown actors snap to the sim facing instead of sweeping
-        }
+        this.hideActor(rec);
         rec.lastHp = actor.hp;
         rec.ghostHp = actor.hp;
         continue;
@@ -957,7 +992,7 @@ export class ActorViewManager {
 
       // Prefer real rigged CC0 KayKit GLB character whenever loaded!
       if (rec.archetype && !rec.gltf) {
-        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale, isHero, elfRole);
+        const inst = this.gltfLib.instantiate(rec.archetype, isPlayerActor, rec.rig.scale, isHero, elfRole, actor.kind);
         if (inst) {
           applyGltfActorSkin(inst, rec.skinId);
           this.gltfGroup.add(inst.root);
@@ -1086,11 +1121,11 @@ export class ActorViewManager {
           itemId: eqWeapon,
           actorKind: actor.kind,
         });
-        const distSqToCam = camera
-          ? (rx - camera.position.x) ** 2 + (rz - camera.position.z) ** 2
-          : 0;
-        const showNameplatePip =
-          !isHero && (isRivalBot || isBoss || isElitePve) && (!camera || distSqToCam <= 44 * 44);
+        // AC-69. The camera offset changes with the aspect ratio and zoom.
+        // A visible actor must keep its badge at the same range on every screen.
+        const eye = viewer ?? camera?.position;
+        const inRange = !eye || (rx - eye.x) ** 2 + (rz - eye.z) ** 2 <= 44 * 44;
+        const showNameplatePip = !isHero && (isRivalBot || isBoss || isElitePve) && inRange;
         this.gearTierCue.pushActor({
           actorId: actor.id,
           x: rx,
@@ -1179,8 +1214,9 @@ export class ActorViewManager {
       }
     }
 
-    // Prune despawned actors
+    // Inactive and omitted actors leave the scene now. Keep the short record reuse window.
     for (const [id, rec] of this.records) {
+      if (rec.lastSeenFrame !== this.syncFrame) this.hideActor(rec);
       if (rec.lastSeenFrame < this.syncFrame - 2) {
         if (rec.gltf) disposeGltfActorInstance(rec.gltf);
         this.records.delete(id);

@@ -182,8 +182,7 @@ void downed_the_loader_refuses_a_bad_down_block() {
 	fraction["down"]["bleed_ticks"] = 10.5;
 	refused(fraction, "raid.down.bleed_ticks");
 
-	// An override tunes it like any raid number (#623), and its own mistake is named as the override's. revive_ticks
-	// stays at or above the healing stone's revive_ticks_squadmate (180, SPEC-0003), which the load checks.
+	// An override tunes it like any raid number (#623), and its own mistake is named as the override's.
 	World w = down_world({1}, R"({"raid": {"down": {"hp": 100, "revive_ticks": 240}}})");
 	EXPECT_EQ(down_def(w).hp, 100);
 	EXPECT_EQ(down_def(w).revive_ticks, 240);
@@ -463,9 +462,6 @@ SCRIPT_CHECK(Downed, MonsterScript, "raid_down_monster.json") {
 }
 
 // #1501 (Pablo, 2026-11-17: "someone random can technically revive them"): a stranger within reach revives a solo player.
-// TODO(SPEC-0003): a stranger revive now needs a carried healing stone (down.stranger_revive_item), or it is refused
-// REFUSE_NO_REVIVE_ITEM. This suite is not built (COMBAT_TESTS=OFF) and raid_down_stranger.json does not exist; when
-// both return, give P1 a healing_stone in the script. The live cases are in web/tests/feel/downed.spec.ts (AC-3, AC-4).
 SCRIPT_CHECK(Downed, StrangerScript, "raid_down_stranger.json") {
 	r.run_to_end();
 	const Event *down = first(r.ev, EV_DOWN, P);

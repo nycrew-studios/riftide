@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
@@ -17,6 +18,10 @@ import {
   type ClipMarkers,
 } from '../src/actors/animBlendMath';
 import { ActorAnimBlender, type ClipChoice } from '../src/actors/animBlend';
+import { pickCombatClipName, resetGltfActorSmoothing, syncGltfActor, type GltfActorInstance } from '../src/actors/gltfActors';
+import { sampleMovePose } from '../src/actors/animTracks';
+import { configureEnemyMotion } from '../src/actors/enemyMotion';
+import { KnockdownPose } from '../src/actors/knockdownPose';
 import { crawlTimeScale, DOWN_CRAWL_STRIDE_M } from '../src/actors/presentationPose';
 import { listBaseClipMarkers, resolveClipMarkers } from '../src/actors/animClipMarkers';
 import type { ActorSnapshot } from '../src/sim/types';
@@ -343,7 +348,7 @@ describe('smoothed facing', () => {
 // Integration: the three.js driver on a tiny rig (AnimationMixer runs fine without WebGL)
 // ---------------------------------------------------------------------------------------------
 
-function makeRig() {
+function makeRig(markedAttacks: string[] = []) {
   const root = new THREE.Group();
   const arm = new THREE.Bone();
   arm.name = 'arm';
@@ -362,6 +367,10 @@ function makeRig() {
     clip('Running_A', 0.6, [[0, 20], [0.5, -20], [1, 20]]),
     clip('Walking_A', 0.8, [[0, 10], [0.5, -10], [1, 10]]),
     clip('Attack', 0.72, [[0, 0], [0.3, -70], [0.46, 40], [0.62, 95], [1, 0]]),
+    ...markedAttacks.map(name => {
+      const { tStrike, tFollow } = resolveClipMarkers('knight', name)!;
+      return clip(name, 0.72, [[0, 0], [0.25, -70], [tStrike, 40], [tFollow, 95], [1, 0]]);
+    }),
     clip('Hit_A', 0.5, [[0, 0], [0.2, -30], [1, 0]]),
     clip('Down_Crawl', 40 / 30, [[0, -10], [0.75, 10], [1, -10]]), // the shipped cycle: 40 frames at 30 fps
   ];
@@ -386,6 +395,142 @@ function makeActor(over: Partial<ActorSnapshot> = {}): ActorSnapshot {
 const IDLE: ClipChoice = { name: 'Idle', tickLocked: false, loop: true };
 const RUN: ClipChoice = { name: 'Running_A', tickLocked: false, loop: true };
 const ATTACK: ClipChoice = { name: 'Attack', tickLocked: true, loop: false };
+
+describe('SPEC-0021 AC-33 standard GLB reactions', () => {
+  it.each(['knight', 'ranger', 'mage', 'skeleton_minion', 'skeleton_mage', 'skeleton_warrior', 'barbarian'])(
+    'holds %s in flight, lands, rises and gives the mixer its original pose back', archetype => {
+      // Read the shipped bind transforms without decoding textures or starting WebGL.
+      const bytes = readFileSync(new URL(`../public/models/actors/${archetype}_heroic.glb`, import.meta.url));
+      const { nodes } = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+      const rig = makeRig();
+      for (const node of nodes) {
+        if (!node.name) continue;
+        const bone = new THREE.Bone();
+        bone.name = THREE.PropertyBinding.sanitizeNodeName(node.name);
+        if (node.translation) bone.position.fromArray(node.translation);
+        if (node.rotation) bone.quaternion.fromArray(node.rotation);
+        rig.root.add(bone);
+      }
+      const hips = rig.root.getObjectByName('hips')!;
+      const height = hips.position.y;
+      const rest = hips.quaternion.clone();
+      const inst = {
+        ...rig, archetype, model: rig.root, materials: [], activeClipName: 'Idle',
+        knockdown: new KnockdownPose(rig.root),
+      } as unknown as GltfActorInstance;
+      const step = (reactPhase: number, reactFrame: number, freeze = false, ko = false, y = 0.4) =>
+        syncGltfActor(inst, makeActor({ reactPhase, reactFrame, ko, x: 2, y, z: -3 }), DT, freeze, 0, 0, false, { xz: 1, y: 1 });
+      step(1, 4);
+      expect(hips.position.y).toBe(height);
+      step(2, 8);
+      expect(hips.quaternion.angleTo(rest)).toBeGreaterThan(0.9);
+      expect(inst.root.position.toArray()).toEqual([2, 0.4, -3]);
+      step(3, 8);
+      const air = hips.position.y;
+      step(4, 0, true);
+      expect(hips.position.y).toBe(air);
+      step(3, 11, false, false, 0.15);
+      const falling = hips.position.y;
+      expect(falling).toBeLessThan(air);
+      step(3, 12, false, false, 0);
+      const contact = hips.position.y;
+      expect(contact).toBeLessThan(falling);
+      step(4, 0);
+      expect(hips.position.y).toBeCloseTo(contact);
+      const down = hips.position.y;
+      expect(down).toBeLessThan(0.3 * height);
+      expect(hips.quaternion.angleTo(rest)).toBeGreaterThan(1.4);
+      step(4, 12);
+      expect(hips.position.y).toBeCloseTo(down);
+      step(5, 12);
+      expect(hips.position.y).toBeGreaterThan(down);
+      expect(hips.position.y).toBeLessThan(height);
+      step(0, 0);
+      expect(hips.position.y).toBe(height);
+      expect(hips.quaternion.equals(rest)).toBe(true);
+      step(4, 5);
+      resetGltfActorSmoothing(inst);
+      expect(hips.position.y).toBe(height);
+      step(4, 5);
+      step(4, 6, true, true);
+      expect(hips.position.y).toBe(height);
+    }
+  );
+});
+
+describe('SPEC-0021 AC-67 enemy gestures', () => {
+  const data = readFileSync(new URL('../public/poses-bundle.json', import.meta.url), 'utf8');
+  configureEnemyMotion(data);
+  const moves = JSON.parse(data).moves;
+  const pose = (name: string, frame: number) => {
+    const { startup, active, recovery } = JSON.parse(moves[name + '.json']).phases;
+    return sampleMovePose(name, frame, startup + active + recovery, startup + 1, startup + active, 0, 0, 0, 0, 0);
+  };
+
+  it.each([
+    ['barbarian', 'bell_slam', '2H_Melee_Attack_Chop'],
+    ['barbarian', 'bell_cleave', '2H_Melee_Attack_Slice'],
+    ['barbarian', 'marrow_fall', '2H_Melee_Attack_Chop'],
+    ['skeleton_mage', 'lamp_swipe', '1H_Melee_Attack_Slice_Diagonal'],
+    ['skeleton_mage', 'flare_cast', 'Spellcast_Shoot'],
+  ] as const)('selects the shipped %s gesture for %s', (kind, moveName, clip) => {
+    const bytes = readFileSync(new URL(`../public/models/actors/${kind}_heroic.glb`, import.meta.url));
+    const { animations } = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    const { actions, mixer } = makeRig();
+    for (const { name } of animations) actions.set(name, mixer.clipAction(new THREE.AnimationClip(name, 1, [])));
+    expect(pickCombatClipName(kind, makeActor({ moveName }), actions)).toEqual({ ...ATTACK, name: clip });
+    const startup = JSON.parse(moves[moveName + '.json']).phases.startup;
+    expect(pose(moveName, startup).isWindup).toBe(true);
+    expect(pose(moveName, startup + 1).isWindup).toBe(false);
+  });
+
+  it('shows the armor highlight only during the armored overhead', () => {
+    expect(pose('grunt_overhead', 30).isPoiseWindow).toBe(false);
+    expect(pose('grunt_elite_overhead', 30).isPoiseWindow).toBe(true);
+    expect(pose('grunt_elite_overhead', 37).isPoiseWindow).toBe(false);
+  });
+
+  it('holds the Warden above its head, then returns to guard without a strike', () => {
+    const name = '2H_Melee_Attack_Chop';
+    const rig = makeRig([name]);
+    const blender = new ActorAnimBlender(rig.mixer, rig.actions, 'barbarian', 'Idle');
+    const actor = makeActor({ moveName: 'bell_roar', moveDuration: 90 });
+    const choice = pickCombatClipName('barbarian', actor, rig.actions);
+    expect(choice.name).toBe(name);
+    const times = [0];
+    for (let f = 1; f <= actor.moveDuration; f++) {
+      actor.moveFrame = f;
+      blender.update(choice, actor, DT, false);
+      const action = rig.actions.get(name)!;
+      times.push(action.time / action.getClip().duration);
+    }
+    expect(times[30]).toBeGreaterThan(times[16]);
+    expect(times[62]).toBeCloseTo(times[30]);
+    expect(Math.max(...times)).toBeLessThan(resolveClipMarkers('barbarian', name)!.tStrike);
+    expect(times[90]).toBeCloseTo(0);
+    expect(pose('bell_roar', 45).isWindup).toBe(false);
+  });
+
+  it('repeats windup, contact and follow-through for each Wretch rake', () => {
+    const name = '1H_Melee_Attack_Slice_Diagonal';
+    const rig = makeRig([name]);
+    const blender = new ActorAnimBlender(rig.mixer, rig.actions, 'skeleton_minion', 'Idle');
+    const actor = makeActor({ moveName: 'wretch_rake', moveDuration: 68, moveActiveStart: 13, moveActiveEnd: 42 });
+    const choice = pickCombatClipName('skeleton_minion', actor, rig.actions);
+    expect(choice.name).toBe(name);
+    const contacts = [13, 27, 40];
+    for (let f = 1; f <= actor.moveDuration; f++) {
+      actor.moveFrame = f;
+      blender.update(choice, actor, DT, contacts.includes(f));
+      if (contacts.includes(f)) {
+        expect(pose('wretch_rake', f - 1).isWindup).toBe(true);
+        expect(pose('wretch_rake', f).isWindup).toBe(false);
+        expect(rig.angleDeg()).toBeCloseTo(40, 3);
+      }
+      if (contacts.includes(f - 2)) expect(rig.angleDeg()).toBeCloseTo(95, 3);
+    }
+  });
+});
 
 describe('ActorAnimBlender (three.js driver)', () => {
   it('blends run -> attack -> attack (same clip) -> run with weights summing to 1 and no pose pop', () => {
@@ -423,12 +568,43 @@ describe('ActorAnimBlender (three.js driver)', () => {
     expect(maxStep).toBeLessThan(45);
   });
 
-  it('shows the strike pose at full weight exactly on the first active frame', () => {
+  it.each([30, 60, 120])('SPEC-0021 AC-59 holds the Swordmaster chain at contact at %i fps', fps => {
+    const chain = ['Base_Knight_Light1', 'Base_Knight_Light2', 'Base_Knight_HeavyCleave'];
+    const rig = makeRig(chain);
+    const blender = new ActorAnimBlender(rig.mixer, rig.actions, 'knight', 'Idle');
+    const dt = 1 / fps;
+    for (const [i, name] of chain.entries()) {
+      const start = i === 2 ? 10 : 7;
+      const move = makeActor({
+        moveId: i + 1, moveName: `light_${i + 1}`, moveDuration: i === 2 ? 32 : 26,
+        moveActiveStart: start, moveActiveEnd: i === 2 ? 14 : 10,
+      });
+      const step = (frame: number, frozen: boolean) => {
+        move.moveFrame = Math.floor(frame);
+        return blender.update({ ...ATTACK, name }, move, dt, frozen);
+      };
+      let frame = 1;
+      for (; frame < start; frame += 60 / fps) step(frame, false);
+      // At 30 fps the last swing can pass frame 10 between two renders.
+      const contact = step(frame, true);
+      expect(contact.pastActiveStart).toBe(true);
+      expect(contact.moveProgress).toBeCloseTo(start / move.moveDuration, 6);
+      expect(rig.angleDeg()).toBeCloseTo(40, 3);
+      step(frame, true);
+      expect(rig.angleDeg()).toBeCloseTo(40, 3);
+      step(start + 2, false);
+      const follow = rig.angleDeg();
+      expect(follow).toBeGreaterThan(40);
+      step(start + 3, true);
+      expect(rig.angleDeg()).toBeCloseTo(follow, 5);
+    }
+  });
+
+  it('uses linear clip time at full weight for an unmarked attack', () => {
     const rig = makeRig();
     const blender = new ActorAnimBlender(rig.mixer, rig.actions, 'test', 'Idle');
     for (let i = 0; i < 5; i++) blender.update(IDLE, makeActor(), DT, false);
-    // Give the test clip markers by borrowing a Base clip name is not possible here, so the clip
-    // has none: linear map. Frame 13 of 26 -> clip 0.5 -> between the 40 and 95 degree keys.
+    // Frame 13 of 26 -> clip 0.5 -> between the 40 and 95 degree keys.
     for (let f = 1; f <= 13; f++) {
       blender.update(ATTACK, makeActor({ moveId: 5, moveName: 'light_1', moveFrame: f, moveDuration: 26, moveActiveStart: 7, moveActiveEnd: 10 }), DT, false);
     }

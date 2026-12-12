@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft |
+| Status | Draft from [PR #82](https://github.com/nycrew-studios/riftide/pull/82). Local tests enable the prototype. |
 | Owner | Pablo |
 | Reviewers | (none yet) |
 | Created | 2026-12-11 |
@@ -130,7 +130,7 @@ All new keys go in a new `ally` object inside `poses/raid.json` `bots`. Unknown 
 
 Rules the sim enforces:
 
-1. New goals in `BotGoal` ([bots.h](../../combat_core/include/combat/bots.h)): `BOT_GOAL_RETREAT`, `BOT_GOAL_REVIVE`, `BOT_GOAL_PROTECT`, `BOT_GOAL_REGROUP`, `BOT_GOAL_FOLLOW`. `BOT_GOAL_CRAWL` gets a squadmate target (§3.8). `BotRaid` keeps the previous goal and target for §3.6.
+1. [BotGoal](../../combat_core/include/combat/bots.h) adds retreat, revive, protect, regroup and follow. A downed bot can crawl to a squadmate. The previous goal uses a spare field in `BotPlayer`. The original target and the remaining delay stay in `BotRaid`.
 2. A bot sends only the actions a person can send: move input, commands, `revive`, `revive_stop`. The revive rules in [downed.cpp](../../combat_core/src/downed.cpp) decide the result.
 3. The decision reads only last tick's state, the bot's perception and the squad data in §3.7. It draws only from the bot's own rng, and only where today's rules draw.
 4. The new `BotRaid` fields join `raid_checksum()` as the raid tail does today. With `ally.enabled` `false`, every checksum is unchanged.
@@ -154,7 +154,7 @@ Bots use the existing animations, sounds and HUD of a person who does the same a
 Test harness at `8d15f1b`: the `combat_core` GoogleTest suite is not built by `make` or CI (`-DCOMBAT_TESTS=OFF`), and `game/tests/scripts/` does not exist. Pablo decided to keep sim tests in the Vitest feel harness (Q7, 2026-12-12). So:
 
 - **Named scenarios** are replay scripts `replays/bot_ally_<case>.json`, with bots (`"bot": "normal"`) and `expect_raid_checksum`. `node wasm/verify_determinism.mjs` compares the native and WASM checksums.
-- **Behaviour checks** go in a new `web/tests/feel/allyBots.spec.ts` over `Scenario`. It needs 1 new test-only export, `cc_scn_set_bot` in [scenario_wasm.cpp](../../wasm/scenario_wasm.cpp), so a scenario can give a spawned player a bot brain.
+- **Behaviour checks** use [allyBots.spec.ts](../../web/tests/feel/allyBots.spec.ts). The existing raid launcher creates a real bot. The scenario supplies the test arena and settings.
 
 1. **AC-1 (off is today):** Given `bots.ally.enabled` `false`, when the existing replays and bot suites run, then every checksum and count is unchanged → `node wasm/verify_determinism.mjs`, `web/tests/wasm.spec.ts`.
 2. **AC-2 (safe rescue):** Given a downed squadmate 15 m away and no opponent perceived, then the bot sends `revive` within 600 ticks and the revive ends `done` → `allyBots.spec.ts`, `replays/bot_ally_safe_rescue.json`.
@@ -174,7 +174,7 @@ Test harness at `8d15f1b`: the `combat_core` GoogleTest suite is not built by `m
 ## 7. Test plan
 
 - **Impact areas** (`make test-plan`): `combat_core` (bots, raid checksum), `poses/raid.json`, `wasm` (test-only scenario export). No HUD change in this spec.
-- **New tests:** `web/tests/feel/allyBots.spec.ts`, the `replays/bot_ally_*.json` files, and `cc_scn_set_bot`.
+- **New tests** include `web/tests/feel/allyBots.spec.ts`, `web/tests/feel/allyConfig.spec.ts` and the `replays/bot_ally_*.json` files.
 - **Combined pass:** run once with the #66 roster change, because both touch local bot raids.
 - **Manual playtest (4 steps):**
   1. Start a Frontier practice raid with 2 ally bots.
@@ -191,6 +191,8 @@ Nothing here changes player behaviour before Pablo agrees.
 - [x] **Q3:** Rival bot squads get the same logic in a second step, after the ally bots pass the playtest (`rival_squads`, AC-14). Pablo, 2026-12-12.
 - [x] **Q4:** A downed bot crawls toward a standing squadmate within `revive_seek_m`, else to the nearest seam (§3.8, AC-13). Pablo, 2026-12-12.
 - [ ] **Q5 (#69 owner):** The rally ping must become a deterministic raid action of the team. AC-11 waits for it.
+- [ ] **Local play (project owner)**. Confirm activation before changing the default from disabled to enabled.
+- [ ] **Map access (project owner)**. Confirm whether the offline launcher must disable practice bots in Obsidian Citadel. The current local roster tests use this map.
 - [x] **Q6:** Bot difficulty levels do not change the ally logic. Only today's fight values change with the level. Pablo, 2026-12-12.
 - [x] **Q7:** Sim tests stay in the Vitest feel harness. The `combat_core` GoogleTest suite is not restored for this work. Pablo, 2026-12-12.
 

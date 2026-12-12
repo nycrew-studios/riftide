@@ -1,0 +1,1 @@
+build,seed,run_id,scenario,squad_id,attempt,toll,raid_s,planned_rooms,observed_rooms_before,observed_rooms_after,map_before,map_after,first_different_doorway,route_changed,reason,starting_distance_m,first_turn_s,approach,entry_s,exit_s,player_positions,hold_s,defense_result,hoard_open_s,pursued_after_track,evidence

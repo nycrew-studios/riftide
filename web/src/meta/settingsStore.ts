@@ -84,7 +84,7 @@ export const KEYBIND_LABELS: Array<{ key: keyof KeybindMap; label: string }> = [
   { key: 'tonic', label: 'Quick Tonic (also 1–4 Belt)' },
   { key: 'dodge', label: 'Dodge / Dash' },
   { key: 'interact', label: 'Interact / Loot / Rift' },
-  { key: 'reviveStranger', label: 'Revive a Stranger (Hold)' },
+  { key: 'reviveStranger', label: 'Revive a stranger (hold)' },
   { key: 'bag', label: 'Toggle Gear & Pack' },
   { key: 'camera', label: 'Camera Tuner' },
   { key: 'map', label: 'Full Map / Ping' },
@@ -131,13 +131,6 @@ export function createDefaultSettings(): Epic11UserSettings {
 function migrateKeybinds(merged: KeybindMap, saved: Partial<KeybindMap> | undefined): KeybindMap {
   if (saved && saved.map === undefined && merged.mute === merged.map) {
     merged.mute = DEFAULT_KEYBINDS.mute;
-  }
-  // SPEC-0003: a saved set from before that already uses V keeps it, and the stranger revive takes a free key.
-  if (saved && saved.reviveStranger === undefined) {
-    const used = new Set(Object.entries(merged).filter(([k]) => k !== 'reviveStranger' && k !== 'fog').map(([, v]) => v));
-    if (used.has(merged.reviveStranger)) {
-      merged.reviveStranger = ['KeyG', 'KeyX', 'KeyZ', 'KeyB'].find((c) => !used.has(c)) ?? merged.reviveStranger;
-    }
   }
   // The fog-of-war toggle on V is gone (Pablo, 2026-12-12; SPEC-0003 Q10): a saved set drops it, and V is free.
   delete (merged as KeybindMap & { fog?: string }).fog;

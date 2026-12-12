@@ -16,8 +16,8 @@ Gameplay review, 2026-12-11, `8d15f1b`: *"The Ranger marks a target, but the cur
 Code audit at `8d15f1b`:
 
 - **Ranger, Hunter's Mark.** Each Ranger hit sets `mark_target` on the Ranger ([perks.cpp](../../combat_core/src/perks.cpp), `phase1_on_hit_landed`). The mark lasts `kInnateWindowTicks` = 240 ticks (4 s) after the last Ranger hit. Only the Ranger's own hits on that target get +10% (`phase1_damage_permille`, 100 ‰). Only the Ranger's own raid status shows `markTarget` ([combat_wasm.cpp](../../wasm/combat_wasm.cpp)). The window, the stack cap and the +10% are C++ constants in [perks.h](../../combat_core/include/combat/perks.h), not data.
-- **Swordmaster, E (`zzz_sw_judgement`).** The startup is 16 ticks. A 2.3 m stagger burst lands at frame 18. A ring of 4 knockdown bursts (2.6–3.0 m, 1.75 m radius) lands at frame 34. The cooldown is 600 ticks (10 s). A stagger removes control for 40 ticks plus 5 ticks of hit-stop. A knockdown takes 12 + 20 + 24 ticks, and its get-up cannot be hit. Crowd-control diminishing returns apply: in an 8 s window, the second control lasts half as long, and the third is refused. No ally sees how long the target stays open.
-- **Mage, R (`wz_nova`).** The startup is 13 ticks. A 3.8 m launch burst for 135 damage lands at frame 14 (a fuse of 2 ticks). It heals the Mage only (150 HP). The cooldown is 2400 ticks (40 s). The client draws windup telegraphs only from hitbox arcs ([hitFeedback.ts](../../web/src/feedback/hitFeedback.ts)), and Nova has no hitbox. So the 3.8 m boundary appears only when the hazard spawns, 2 ticks before the burst.
+- **Swordmaster, E (`zzz_sw_judgement`).** The startup is 16 ticks. A 2.3 m stagger burst lands at frame 18. A ring of 4 knockdown bursts (2.6–3.0 m, 1.75 m radius) lands at frame 34. The cooldown is 600 ticks (10 s). A stagger removes control for 30 ticks plus 5 ticks of hit-stop. A knockdown takes 12 + 20 + 24 ticks, and its get-up cannot be hit. Crowd-control diminishing returns apply: in an 8 s window, the second control lasts half as long, and the third is refused. No ally sees how long the target stays open.
+- **Mage, R (`wz_nova`).** The startup is 13 ticks. A 4.5 m launch burst for 135 damage lands at frame 14 (a fuse of 2 ticks). It heals the Mage only (150 HP). The cooldown is 2400 ticks (40 s). The client draws windup telegraphs only from hitbox arcs ([hitFeedback.ts](../../web/src/feedback/hitFeedback.ts)), and Nova has no hitbox. So the 4.5 m boundary appears only when the hazard spawns, 2 ticks before the burst.
 - **All 3 innate passives are personal.** Swordmaster pressure, Ranger mark and Mage resonance change only the owner's damage or mana.
 - **Concentrated attacks are already fast.** In the review, 3 Swordmasters downed an idle 1,000 HP target in 65 ticks (1.08 s). 1 attacker took 211 ticks (3.52 s). An extra team damage multiplier would make this window shorter.
 
@@ -60,8 +60,8 @@ The ability-name mismatch in the HUD (R tooltips from the retired skill trees) i
 ### 3.4 Mage: Nova that covers a revive
 
 - **Choice to teach:** use Nova at a doorway to push rivals away from a revive, not only for damage.
-- **Signal:** from the first frame of the cast to the burst, all players who can see the Mage see the 3.8 m boundary on the ground. Rivals see it too, because it is a warning they can answer.
-- **Demonstration:** a squadmate revives an ally behind a doorway. The Mage stands in the doorway. A rival enters the 3.8 m circle. Nova launches the rival. The revive completes.
+- **Signal:** from the first frame of the cast to the burst, all players who can see the Mage see the 4.5 m boundary on the ground. Rivals see it too, because it is a warning they can answer.
+- **Demonstration:** a squadmate revives an ally behind a doorway. The Mage stands in the doorway. A rival enters the 4.5 m circle. Nova launches the rival. The revive completes.
 - **Opponent response:** the rival can wait outside the circle until Nova is spent, bait Nova with a feint, or use a second route. Nova has a 40 s cooldown, so a rival who waits gets a window.
 
 ### 3.5 What other players see
@@ -81,22 +81,56 @@ The rules below change no combat outcome. They move 3 constants to data and add 
 
 | Tunable | File · key | Default | Bounds | Notes |
 |---|---|---|---|---|
-| Innate window | `poses/balance.json` · `passives.innate.window_ticks` (new) | 240 (4 s) | 60–600 | Today `kInnateWindowTicks` in `perks.h`. Move it to data with no change in value. |
-| Innate stack cap | `poses/balance.json` · `passives.innate.max_stacks` (new) | 3 | 1–5 | Today `kInnateMaxStacks`. No change in value. |
-| Mark bonus | `poses/balance.json` · `passives.ranger_mark.bonus_permille` (new) | 100 | 0–200 | Today a literal in `phase1_damage_permille`. Owner's hits only. |
+| Innate window | `poses/balance.json` · `passives.innate.window_ticks` | 240 (4 s) | 60–600 | Use the same duration for all three classes. |
+| Innate stack cap | `poses/balance.json` · `passives.innate.max_stacks` | 3 | 1–5 | Limit pressure, tempo and resonance. |
+| Mark bonus | `poses/balance.json` · `passives.ranger_mark.bonus_permille` | 100 | 0–200 | Apply the bonus only to hits by the Ranger who owns the mark. |
 
 Rules the sim enforces:
 
 1. **Mark state is readable.** For each Ranger, the sim exposes the mark target and the ticks left. This is a read-only query. It changes no state and no checksum.
 2. **Sight for a signal.** The sim exposes a read-only query: does team T have sight of actor A now? It uses the same tests as the bots: `line_clear`, smoke clouds (`sight_clear_with_gadgets`) and team flares (`actor_revealed_by_flare`). The client uses only this query to show a signal. The client does not compute sight.
-3. **Control time is readable.** The client gets the lost-control ticks from the existing `EV_HIT` reaction and the reaction data. No new rule.
-4. **Nova telegraph.** The client starts the boundary from the existing move start of `wz_nova`. No new rule.
+   Check each viewer separately. Use the viewer's team for flare ownership. A teammate's clear sight cannot reveal a target to another viewer.
+   For the anonymous tag, use the Ranger as the viewer. Hearing and past visibility never count as sight.
+3. **Control time is readable.** Use the simulation's remaining control time. The hit event and reaction name alone cannot give this value.
+   Count hit-stop and the actual reaction phases. `World::shorten_reaction` changes the slide duration or the time down, not the entire knockdown.
+   Compare the predicted end tick with `EV_REACTION_END`. Recalculate when hit-stop or the reaction changes.
+   Use only successful control from `zzz_sw_judgement`. Its melee strike and hazard hits belong to one cast.
+   A refused reaction can deal damage and cause hit-stop. It cannot start a ring.
+   Replace the signal on a new reaction. Clear it on reaction end, down, knockout, departure or sight loss.
+   A viewer who regains sight gets the remaining time. The host sends only the visible target slot and timing.
+   Check the first, reduced and refused casts in `teamCombatSword.spec.ts`. Verify squad filtering in a native session and `multiplayer.feel.ts`.
+4. **Nova telegraph.** Show one boundary from the first visible cast frame of `wz_nova` until the burst.
+   The move data sets the base radius to 4.5 m. The first hazard starts at frame 14 and has a 2-tick fuse.
+   Use the effective radius from `World::hazard_radius`, including reach changes. Do not copy these values into the client.
+   Before spawn, a read-only simulation query supplies the preview. Cancel it if the cast stops before spawn.
+   At spawn, use the actual hazard centre and radius. Remove the preview in the same frame.
+   Apply the viewer table to both phases. Team membership or overlap with the circle alone cannot reveal the Mage.
+   For spectators, use the followed player as the viewer. Remove the boundary on sight loss or when the viewer leaves.
+   Check interruption and the radius in `teamCombatMage.spec.ts`. Check first frame, handover and sight loss in `client_trace.feel.ts`.
 
 Events:
 
 - `EV_MARK` (new): owner, target, ticks. Emitted when a Ranger hit sets or refreshes a mark.
 - `EV_MARK_END` (new): owner, target, cause (`expired`, `replaced`, `target_down`, `target_out`). The client hides the glyph.
-- Online play: the host sends `EV_MARK` and `EV_MARK_END` only to peers whose team has sight of the target, through the existing visibility filter in [raid_host.cpp](../../netcode/src/raid_host.cpp). Confirm that the filter can gate an event by its target before implementation (§8, Q4).
+- A down ends the signal once. The personal bonus keeps its existing timer. A hit on a downed target gives no signal.
+  If a revive finishes before expiry, restore the signal with the remaining ticks. Leaving the raid clears the target reference.
+  These events are offline diagnostics until the host can filter them. The online bridge must discard both raw events.
+- Online play needs a separate signal route. The host checks each viewer's current sight of the target.
+  A teammate receives the target and remaining time only while the target is in sight.
+  The target receives an anonymous flag only while the Ranger sees that target. Never include the Ranger identifier in that flag.
+  Clear the signal on sight loss. Restore the remaining time when sight returns before expiry. A hidden target needs no end event.
+  Use a reliable replacement message when the visible set changes. Clear it on departure and reconnect.
+  The message contains the host tick, the anonymous flag and a list of visible rival player slots with expiry ticks.
+  It contains no Ranger name, owner slot, position or count of owners. Combine marks on one rival using the latest expiry.
+  For each player, check the current sight of that player. For the anonymous flag, check the current sight of each owner.
+  Only living, standing viewers can receive signals. Exclude monsters pending Q5. Solos cannot receive another Ranger's squad signals.
+  Use only the anonymous flag for the "Marked" status beside the player's health. Do not reuse the dead player's flag for the spectator.
+  The spectator needs the followed player's view. Protocol 41 does not transmit that view yet.
+  Protocol 41 adds a separate list for Judgement. Each entry contains the rival slot, hit tick and predicted reaction end tick.
+  Send the list to the caster and squad members who can see the rival. Omit the caster identity and position.
+  Replace the prediction if hit-stop changes. Clear the entry when sight or control ends.
+  The reaction end includes recovery. Q7 determines when the ring should disappear.
+  Keep the ally glyph and ring pending Q6. Verify delivery and withdrawal in the native session tests and multiplayer trace.
 
 ## 5. Feel matrix
 
@@ -109,7 +143,7 @@ Sound and tactical cues for these signals belong to #67 (sound) and #69 (pings).
 | Mark ends | None | None | Glyph fades over 6 ticks | Glyph removed | None |
 | Interrupt lands | Existing stagger or knockdown | Existing hit sounds | "Open" ring on the rival for squadmates with sight | Ring empties over the control ticks left | Existing hit-stop |
 | Interrupt ends | Rival recovers | None: the recovery animation shows it | Ring gone | Ring removed | None |
-| Nova cast start | Existing `wz_nova` cast | Existing cast sound | 3.8 m boundary on the ground, with a dark edge on pale floors (#68) | None | None |
+| Nova cast start | Existing `wz_nova` cast | Existing cast sound | 4.5 m boundary on the ground, with a dark edge on pale floors (#68) | None | None |
 | Nova burst | Existing launch | Existing burst | Boundary closes into the burst | None | Existing hit-stop |
 
 ## 6. Acceptance criteria
@@ -119,7 +153,8 @@ Test harness at `8d15f1b`: the `combat_core` GoogleTest suite is not built by `m
 - **Behaviour:** a new `web/tests/feel/teamCombat.spec.ts` over `Scenario` (`web/tests/feel/scenario.ts`).
 - **Determinism:** a named replay `replays/team_combat_<case>.json` for each case. `node wasm/verify_determinism.mjs` compares the native and WASM checksums.
 
-1. **AC-1 (data, no change):** Given the new `passives.*` keys at their defaults, when the 4 existing replays run, then every checksum is unchanged → `node wasm/verify_determinism.mjs`, `web/tests/wasm.spec.ts`.
+1. **AC-1 (data, no change):** Given the new `passives.*` keys at their defaults, all 20 existing replays must keep their checksums. Verify with `node wasm/verify_determinism.mjs` and `web/tests/wasm.spec.ts`.
+   Test custom values, bounds and invalid input in `web/tests/feel/teamCombat.spec.ts`. Test expiry for all three classes.
 2. **AC-2 (mark event):** Given a Ranger who hits a rival, then `EV_MARK` carries the owner, the target and 240 ticks, and `EV_MARK_END expired` follows 240 ticks after the last Ranger hit → `teamCombat.spec.ts`, `replays/team_combat_ranger_mark.json`.
 3. **AC-3 (sight):** Given a squadmate with rock between it and the marked target, then the team-sight query is false. With a clear line it is true. Inside a smoke cloud it is false. With a team flare on the target it is true → `teamCombat.spec.ts`.
 4. **AC-4 (no team multiplier):** Given a marked target, then a Ranger hit scales by 1100 ‰ and a squadmate hit scales by 1000 ‰ → `teamCombat.spec.ts`.
@@ -127,12 +162,12 @@ Test harness at `8d15f1b`: the `combat_core` GoogleTest suite is not built by `m
 6. **AC-6 (Solo and repeated classes):** Given a Solo Ranger, then the damage and the mark are the same as today. Given 2 Rangers on 1 target, then each bonus counts only on its owner's hits → `teamCombat.spec.ts`.
 7. **AC-7 (Swordmaster interrupt):** Given a rival who chases a retreating squadmate at run speed, when the Swordmaster's E lands a stagger, then the rival has no control for at least 45 ticks and the gap between rival and squadmate grows by at least the distance of 40 ticks at run speed → `teamCombat.spec.ts`, `replays/team_combat_sword_interrupt.json`.
 8. **AC-8 (Swordmaster counter):** Given the same chase, when the rival dodges inside the E startup, then `EV_EVADE` fires, no stagger lands, and the chase continues → `teamCombat.spec.ts`, `replays/team_combat_sword_interrupt_dodged.json`.
-9. **AC-9 (Mage Nova covers a revive):** Given a revive channel behind a doorway and a Mage in the doorway, when a rival enters 3.8 m and the Mage uses Nova, then the rival is launched and the revive ends `done` → `teamCombat.spec.ts`, `replays/team_combat_mage_nova_revive.json`.
-10. **AC-10 (Mage counter):** Given the same scene, when the rival waits outside 3.8 m until the Nova burst and then attacks the reviver, then the revive ends `hit` → `teamCombat.spec.ts`, `replays/team_combat_mage_nova_waited.json`.
+9. **AC-9 (Mage Nova covers a revive):** Given a revive channel behind a doorway and a Mage in the doorway, when a rival enters 4.5 m and the Mage uses Nova, then the rival is launched and the revive ends `done` → `teamCombat.spec.ts`, `replays/team_combat_mage_nova_revive.json`.
+10. **AC-10 (Mage counter):** Given the same scene, when the rival waits outside 4.5 m until the Nova burst and then attacks the reviver, then the revive ends `hit` → `teamCombat.spec.ts`, `replays/team_combat_mage_nova_waited.json`.
 11. **AC-11 (signals on the client):** Given AC-2, AC-7 and AC-9, the client trace shows the mark glyph only while the team-sight query is true, the open ring for the control ticks, and the Nova boundary from the cast start → `web/tests/feel/client_trace.feel.ts`.
 12. **AC-12 (online filter):** Given 2 squads online, when a Ranger marks a rival that the other squad cannot see, then no peer of that squad gets `EV_MARK` → `web/tests/feel/multiplayer.feel.ts`.
 13. **AC-13 (human playtest):** A 3v3 session follows §7. Record rounds with voice chat and rounds without voice chat.
-14. **AC-14 (marked player):** Given a marked player and a Ranger with sight, the marked player's HUD shows "Marked" with no owner name. When the Ranger loses sight, the tag goes out → `web/tests/feel/client_trace.feel.ts`
+14. **AC-14 (marked player):** Given a marked player and a Ranger with sight, the marked player's HUD shows "Marked" with no owner name. When the Ranger loses sight, the tag goes out. It returns if sight returns before expiry. Verify `web/tests/feel/client_trace.feel.ts`, `web/tests/feel/multiplayer.feel.ts`, `web/tests/marked.visual.ts` and `web/tests/kitBar.spec.ts`.
 
 ## 7. Test plan
 
@@ -153,13 +188,22 @@ Proposals in this spec are not agreed. Nothing here changes player behaviour bef
 - [x] **Q1:** Allies see the mark. Ally hits do not extend it. There is no extension variant. Pablo, 2026-12-12. Issue #70 asked to compare a signal alone with one ally extension. This decision replaces that comparison.
 - [x] **Q2:** Players must coordinate easily without voice chat, through pings. Voice chat may be faster. The playtest compares both (§7). Pablo, 2026-12-12.
 - [x] **Q3:** The marked player sees "Marked". It gives a counter (break sight). Pablo, 2026-12-12.
-- [ ] **Q4 (netcode):** Can the host filter an event by the sight of its target, not of its actor? If not, the glyph sends a target id that is culled, and this needs a small netcode change.
+- [x] **Q4 (netcode):** Protocol 40 sends a separate mark list to each viewer. The host sends a replacement only when the list or flag changes.
+  Hearing and recent sight cannot grant a mark. Snapshot filtering removes references to culled targets.
 - [ ] **Q5 (Pablo):** Does a squadmate see the Swordmaster ring and the Ranger glyph on monsters too, or only on rival players? Proposed: on both.
 - [ ] **Q6 (art, #68):** One glyph shape for the mark and one ring shape for the opening, with a dark edge on pale stone.
+- [ ] **Q7 (gameplay):** How should the ring distinguish invulnerable recovery from a period when allies can still hit the rival?
 
 Out of scope: new moves, damage or cooldown changes, sound cues (#67), pings and ally ultimate readiness (#69), HUD ability names, bot use of these signals ([SPEC-0023](0023-practice-ally-bots.md)).
 
 ## 9. Changelog
+
+- 2026-12-12 — AC-11 uses the actual reaction duration. The second knockdown shortens only the time down. Q7 tracks invulnerable recovery.
+- 2026-12-12 — AC-14 uses the personal status area. AC-11 specifies the Nova preview and the transition to the live hazard.
+
+- 2026-12-12 — AC-12 and AC-14 use protocol 40 for visible player marks and the anonymous target flag.
+
+- 2026-12-12 — AC-1 uses the balance file and covers all 20 replays. The default values remain unchanged.
 
 - 2026-12-11 — Draft from issue #70 and the 2026-12-11 gameplay review. Code audit at `8d15f1b`.
 - 2026-12-12 — Q3 decided by Pablo: the marked player sees "Marked" (AC-14). "Voice" now reads "voice chat" (players who talk to each other). Q1 and Q2 stay open.

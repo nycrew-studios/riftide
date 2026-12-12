@@ -102,6 +102,10 @@ void sync_online_world_binding() {
 
 } // namespace
 
+combat::MarkView cc_wasm::online_marks() {
+	return g_session ? g_session->mark_view() : combat::MarkView{};
+}
+
 extern "C" {
 
 // ---- BridgeTransport host hooks ----

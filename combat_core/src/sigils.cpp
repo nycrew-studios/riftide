@@ -99,13 +99,17 @@ int World::carried_sigil(int slot) const {
 	return -1;
 }
 
-int World::return_sigil(int chest_index, int def, bool initial) {
+int World::return_sigil(int chest_index, int def) {
 	ContainerState &chest = raid_.chests[chest_index];
 	const int slots = raid_data_.rules.container_slots;
-	const ItemRef key{static_cast<int16_t>(def), 0, -1};
+	const auto key = [&]() {
+		ItemRef r{static_cast<int16_t>(def), 0, -1};
+		r.uid = mint_uid();
+		return r;
+	};
 	for (int i = 0; i < slots; ++i) {
-		if (chest.items[i].def < 0 || (initial && i == slots - 1)) {
-			chest.items[i] = key;
+		if (chest.items[i].def < 0) {
+			chest.items[i] = key();
 			return SIGIL_CHEST;
 		}
 	}
@@ -113,7 +117,7 @@ int World::return_sigil(int chest_index, int def, bool initial) {
 		if (pile.active && pile.x == chest.x && pile.z == chest.z) {
 			for (int i = 0; i < slots; ++i) {
 				if (pile.items[i].def < 0) {
-					pile.items[i] = key;
+					pile.items[i] = key();
 					return SIGIL_GROUND;
 				}
 			}
@@ -125,7 +129,7 @@ int World::return_sigil(int chest_index, int def, bool initial) {
 			pile.active = 1;
 			pile.x = chest.x;
 			pile.z = chest.z;
-			pile.items[0] = key;
+			pile.items[0] = key();
 			return SIGIL_GROUND;
 		}
 	}
@@ -136,7 +140,7 @@ void World::place_sigils() {
 	for (const ObjectiveSigilDef &s : objectives_level_.sigils) {
 		const int def = raid_data_.items.find(s.item);
 		if (def >= 0) {
-			return_sigil(s.chest, def, true);
+			return_sigil(s.chest, def);
 		}
 	}
 }
@@ -157,6 +161,10 @@ void World::step_sigils(uint64_t t) {
 			continue;
 		}
 		const Location found = locate(raid_, state_, objectives_level_, def);
+		// A filtered client cannot infer a loss or schedule a replacement from missing inventory.
+		if (s.holder_slot == kHiddenSigilHolder && !found.item && !open) {
+			continue;
+		}
 		const int previous = s.where;
 		s.where = open ? SIGIL_CRUMBLED : found.where;
 		s.holder_slot = open ? -1 : found.holder;
@@ -174,7 +182,7 @@ void World::step_sigils(uint64_t t) {
 				s.return_tick = static_cast<int32_t>(std::min<uint64_t>(t + objectives_def_.sigil_return_ticks, INT32_MAX));
 			}
 			if (static_cast<int64_t>(t) >= s.return_tick) {
-				s.where = return_sigil(origin.chest, def, false);
+				s.where = return_sigil(origin.chest, def);
 				if (s.where != SIGIL_GONE) {
 					s.return_tick = 0;
 					const ContainerState &chest = raid_.chests[origin.chest];

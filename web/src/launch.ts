@@ -2,7 +2,7 @@ import './ui/launch.css';
 import { mapArtUrl } from './ui/art';
 import { getMapTitle, isBuiltInMap, normalizeMapId } from './world/mapId';
 
-// The entry stays independent of Three and the simulation.
+// SPEC-0021 AC-49. The entry stays independent of Three and the simulation.
 // An unavailable game chunk must leave the same way back as a failed map.
 const screen = document.getElementById('launch')!;
 const status = screen.querySelector('[role=status]')!;

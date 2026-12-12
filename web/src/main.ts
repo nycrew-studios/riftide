@@ -1,4 +1,3 @@
-import { frontierKind } from './world/frontierTerrain';
 import * as THREE from 'three';
 import './style.css';
 import './ui/meta/hub.css';
@@ -18,8 +17,10 @@ import {
   EV,
   RAID_OP,
   RAID_PLACE,
+  GADGET_KIND,
   SEAM_STATE,
   type ActorSnapshot,
+  type NovaCircle,
   type BodyContainerInfo,
   type BotRaidConfig,
   type ChestContainerInfo,
@@ -31,11 +32,13 @@ import {
   type PlayerClassId,
   type PlayerRosterEntry,
   type RaidStatusInfo,
+  type ReliquaryInfo,
   type SeamInfo,
   type SimEvent,
 } from './sim/types';
 import { createWasmSimBridge } from './sim/wasmBridge';
 import { buildBotSpawns, parseBotConfigFromUrl } from './sim/botRoster';
+import { OnlineClock } from './sim/onlineClock';
 import { OnlineClient, type OnlineLobbyState } from './sim/onlineClient';
 import { ActorInterpolator } from './sim/actorInterpolator';
 import { UnifiedInput } from './sim/input';
@@ -43,36 +46,45 @@ import { resetBeltUse, useBeltSlot } from './sim/consumables';
 import type { MobaWorldContext } from './sim/mobaControls';
 import { sampleGroundHeight, type CompiledVisualManifest } from './world/mapTypes';
 import { getArtTheme, resolveArtStyle } from './world/artTheme';
+import { frontierKind } from './world/frontierTerrain';
 import { resolveAtmosphere } from './world/atmosphere';
 import { createSkyEnvironment, type SkyEnvironment } from './world/skyEnvironment';
 import { createCutawayUniforms, updateCutawayUniforms } from './world/cutaway';
 import { createFogOfWar } from './world/fogOfWar';
-import { normalizeMapId, WorldMapController, type MapId } from './world/mapSwitcher';
-import { createPostProcessing, type PostProcessingPipeline } from './world/postProcessing';
+import { getMapTitle, MapSelection, normalizeMapId, WorldMapController, type MapId } from './world/mapSwitcher';
+import { createPostProcessing, setSunShadowResolution, type PostProcessingPipeline } from './world/postProcessing';
 import { LootWorldMarkers } from './world/lootPilesView';
 import { GadgetsWorldView } from './world/gadgetsView';
 import { isDebugCollidersEnabledFromUrl } from './ui/debugOverlay';
 import { createCameraTuner, type CameraPreset } from './ui/cameraTuner';
 import { ActorViewManager } from './actors/actorView';
+import { configureEnemyMotion } from './actors/enemyMotion';
 import { resolveHeroModelPack, type HeroModelPack } from './actors/gltfActors';
 import { HitFeedbackSystem } from './feedback/hitFeedback';
+import { NovaBoundaries } from './feedback/novaBoundary';
+import { actorOpacity, canShowCue, CombatPresentation, isGroundSkill } from './feedback/combatPresentation';
+import { groundEffect, releaseEffect } from './feedback/classEffects';
 import { MobaGroundMarkers } from './feedback/mobaMarkers';
 import { isStructureActor } from './world/mapStructures';
 import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
+import { LocalSteps } from './feedback/localSteps';
 import { TacticalAudio } from './feedback/tacticalAudio';
-import { DRINK_MOVE, DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
-import { heroClassOf, pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
+import { gadgetSound } from './feedback/gadgetSound';
+import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
+import { heroClassOf, FINISHER_CUE, pickHitCue, pickMoveStartCue, pickProjectileCue } from './feedback/combatSfx';
 import { downOutBanner, executeEndBanner, REVIVE_STALE_MARGIN_TICKS } from './feedback/downedText';
-import { ExecuteChannels } from './feedback/executeTarget';
+import { ExecuteChannels, executePrompt, rescueChoices } from './feedback/executeTarget';
 import { parseDownedTuning } from './feedback/downedTuning';
-import { ReviveControls } from './feedback/reviveTargets';
-import { ReviveRings, reviveLook } from './feedback/reviveRing';
-import { formatKeyCode } from './meta/settingsStore';
+import { ReviveRings } from './feedback/reviveRing';
 import { RaidHud } from './ui/hud';
+import { visibleBossRoom } from './ui/hud/feed';
 import { preloadUiArt } from './ui/art';
 import { BotNameplateLayer } from './ui/botOverlay';
+import { FinisherWarning } from './ui/finisherWarning';
 import { TacticalMinimap } from './ui/minimap';
+import { helpShortcutAvailable, SquadPingSender } from './ui/squadSignals';
+import { cachePrompt, CacheCues } from './feedback/reliquary';
 import { FullTacticalMap } from './ui/fullMap';
 import { parseMetaCatalog, playerClassToServer, serverClassToPlayer } from './meta/catalog';
 import { nextSpectateTarget } from './sim/spectate';
@@ -80,13 +92,16 @@ import { mountMapDropdown } from './ui/mapDropdown';
 import { resolveEquippedSkinId } from './meta/skinsCatalog';
 import { LocalMetaBackend } from './meta/localBackend';
 import { HybridMetaBackend } from './meta/onlineBackend';
+import { isRaidEnd, readRaidReturns, recoveredAfterDisconnect, withRaidReturns } from './meta/onlineReturns';
 import { readInjectedServerAuth } from './sim/supabaseAuth';
 import type { ScenarioAbi } from './sim/scenarioAbi';
 import { RaidFeedback } from './ui/hud/raidFeedback';
-import { promptSeam } from './ui/hud/feed';
+import { portalChargeLabel, promptSeam, seamPrompt } from './ui/hud/feed';
+import { openedByHero, raidValues } from './ui/raidValues';
 import { itemRefusalText } from './ui/hud/refusalReasons';
 import { ITEM_REFUSAL } from './sim/refusalCodes';
 import { parseActionTuning } from './ui/hud/actionModel';
+import { GiveUpHold } from './ui/hud/giveUpHold';
 import { buildMoveRoles } from './ui/hud/moveRoles';
 import type { KitRole } from './ui/hud/kitModel';
 import {
@@ -103,8 +118,8 @@ import {
   type MetaItemInstance,
   type MetaTabTarget,
   type RaidSettlementReport,
-  type WornSlotName,
 } from './meta/types';
+import { settlementInventory } from './meta/raidInventory';
 
 const FIXED_DT = 1 / 60;
 // Default camera FOV; live pitch/yaw/distance/FOV/lookY are driven by CameraTuner (default ~42° in Death's Door!)
@@ -141,6 +156,8 @@ interface RiftideDebugApi {
   renderNow(): void;
   /** Test-only scenario ABI (spawn scripted players, queue their input, set health); null unless ?trace=1. */
   scenario?(): ScenarioAbi | null;
+  /** Current player's view only, for the feel harness. */
+  cacheView?(): { cache: ReliquaryInfo; source: ChestContainerInfo; reward: ChestContainerInfo } | null;
   /** Test-only (?trace=1): the hero's input for live ticks, offline or online, until null; `press` rides one tick. */
   scriptInput?(input: Partial<FrameInput> | null, press?: number): void;
   /** Test-only (?trace=1): a raid action for the hero, sent as the game sends it (online: queued to the host). */
@@ -155,6 +172,8 @@ interface RiftideDebugApi {
   setHeroSkin?(skinId: string): boolean;
   triggerSettlement?(outcome: 'extracted' | 'fallen'): RaidSettlementReport | null;
   getTelemetry(): {
+    raidSession?: { elapsedSec: number; kills: number; damageDealt: number; seamsTorn: number };
+    heroSkinId: string;
     lighting?: { sky: string; fill: number; sun: number; sight: number; torch: boolean };
     drawCalls: number;
     triangles: number;
@@ -197,7 +216,6 @@ async function loadRequired(path: string): Promise<Response> {
 export async function bootstrap(setStage: (text: string) => void): Promise<void> {
   const uiRoot = document.getElementById('ui-root')!;
   const floatLayer = document.getElementById('float-layer')!;
-  preloadUiArt();
 
   // Resolve the map and the active art style ('chiaroscuro' | 'vaultbreakers' | 'deaths_door')
   const urlParams = new URLSearchParams(window.location.search);
@@ -212,6 +230,21 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
   // 1. Renderer, Scene, Camera, Lighting (driven by active ArtThemeConfig)
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  setStage('Loading the raid');
+  // Start the coupled files before UI icons, audio and rigs compete for bandwidth.
+  const core = Promise.all([
+    loadRequired('./poses-bundle.json').then((r) => r.text()),
+    loadRequired(`./maps/${initialMapId}.arena.json`).then((r) => r.text()),
+    loadRequired(`./maps/${initialMapId}.visual.json`).then((r) => r.json() as Promise<CompiledVisualManifest>),
+    createWasmSimBridge({ wasmUrl: './wasm/combat_core.js' }),
+  ]);
+
+  // Keep scene order unchanged. The rigs can load while the map and simulation initialize.
+  const initialModelPack = resolveHeroModelPack(urlParams.get('models'));
+  const actorView = new ActorViewManager(undefined, 128, theme, initialModelPack);
+  const modelsReady = actorView.preloadCharacters().catch(() => {});
+  preloadUiArt();
+
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -249,13 +282,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
   const isDeathsDoor = theme.id === 'deaths_door';
   const isVaultbreakers = theme.id === 'vaultbreakers';
-  const usesModernPolish = true; // Enable 2048 soft shadows, HDR selective bloom, League-style Fog-of-War & 46° Camera Tuner across all styles!
+  const usesModernPolish = true;
 
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.position.set(theme.sunPos[0], theme.sunPos[1], theme.sunPos[2]);
   sun.castShadow = true;
-  const shadowRes = 1024;
-  sun.shadow.mapSize.set(shadowRes, shadowRes);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = usesModernPolish ? 0.04 : 0.0;
   sun.shadow.radius = usesModernPolish ? 2.0 : 1.0;
@@ -275,18 +306,13 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     postFx = createPostProcessing(renderer, scene, camera, window.innerWidth, window.innerHeight, true);
   }
 
-  // 2. Load compiled map assets, poses bundle & combat_core.wasm
-  setStage('Loading the raid');
-  const [posesBundleText, arenaJsonText, initialManifest, sim] = await Promise.all([
-    loadRequired('./poses-bundle.json').then((r) => r.text()),
-    loadRequired(`./maps/${initialMapId}.arena.json`).then((r) => r.text()),
-    loadRequired(`./maps/${initialMapId}.visual.json`).then((r) => r.json() as Promise<CompiledVisualManifest>),
-    createWasmSimBridge({ wasmUrl: './wasm/combat_core.js' }),
-  ]);
-
+  const [posesBundleText, arenaJsonText, initialManifest, sim] = await core;
   setStage('Building the world');
   sim.init(posesBundleText);
+  configureEnemyMotion(posesBundleText);
   const downedTuning = parseDownedTuning(posesBundleText);
+  const actionTuning = parseActionTuning(posesBundleText);
+  sim.loadLevel(arenaJsonText);
   const metaCatalog = parseMetaCatalog(posesBundleText);
   const localMetaBackend = new LocalMetaBackend(metaCatalog);
   localMetaBackend.setActiveMap(initialMapId);
@@ -316,9 +342,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   scene.add(fog.group);
   mapWorld.attachFog(fog);
 
-  const initialModelPack = resolveHeroModelPack(urlParams.get('models'));
-  // Match combat_core's kMaxActors, including raids with large PvE rosters.
-  const actorView = new ActorViewManager(scene, 128, theme, initialModelPack);
+  scene.add(actorView.group);
   const hasIceElves = (manifest: CompiledVisualManifest) =>
     manifest.visualKit === 'frostveil' || manifest.biome === 'frostveil';
 
@@ -330,14 +354,24 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
   const vfx = new HitFeedbackSystem();
   scene.add(vfx.group);
+  const nova = new NovaBoundaries((x, z) => sampleGroundHeight(mapWorld.visualManifest, x, z));
+  scene.add(nova.group);
 
   const gadgetsView = new GadgetsWorldView();
   scene.add(gadgetsView.group);
 
   const floatText = new FloatTextPool(floatLayer);
+  let showDamageNumbers = true;
   const botNameplates = new BotNameplateLayer(floatLayer);
+  const finisherWarning = new FinisherWarning(floatLayer);
 
   const audio = new AudioEngine('./');
+  const tactical = new TacticalAudio(audio, id => {
+    const a = cachedActors.find(actor => actor.id === id && actor.active);
+    if (!a || a.team === heroTeam || effectVisible(a.x, a.z, 0.15, a.y + 1.25)) return a;
+    return undefined;
+  }, actionTuning);
+  const cacheCues = new CacheCues();
   const drinkWatch = new DrinkWatcher(); // SPEC-0002: an interrupted drink keeps its potion
   audio.setLineClear((x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r));
   void audio.preloadAll();
@@ -347,6 +381,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let paused = false;
   let onlineMode = false;
   let currentClass: PlayerClassId = 'player';
+  // The hub stores bot preferences separately from the selected Solos or Trios queue.
+  let lastOfflineRoster: BotRaidConfig | undefined;
   // A map with squad landings fills them by default: the hero's squad of three and four rival squads of three.
   let botConfig: BotRaidConfig =
     parseBotConfigFromUrl(window.location.search) ??
@@ -380,6 +416,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let cachedInventory: HeroInventoryInfo | null = null;
   let cachedSeams: SeamInfo[] = [];
   let cachedActors: ActorSnapshot[] = [];
+  let cachedNova: NovaCircle[] = [];
   let cachedPlayers: PlayerRosterEntry[] = [];
   let cachedBodies: BodyContainerInfo[] = [];
   let cachedPiles: FloorPileInfo[] = [];
@@ -390,42 +427,29 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let onlineLobbyState: OnlineLobbyState | null = null;
   let onlineOutcomeConfirmed = false;
   let pendingOnlineDeathResult: Record<string, unknown> | null = null;
+  let raidReturns: ReturnType<typeof readRaidReturns> = null;
   let lastCapturedSimTick = -1;
   let spectateActorId: number | null = null;
   let lastSpectateActorId: number | null = null;
-  let giveUpHoldTicks = 0;
+  const giveUp = new GiveUpHold();
   let debugRaidStatus: Partial<RaidStatusInfo> | null = null;
-  let giveUpPointerHeld = false; // the downed bar's Give up button is held (SPEC-0017)
+  /** Only the control that started a channel can release it, even before server confirmation. */
+  let channelHeld: 'interact' | 'stranger' | null = null;
   let warned3m = false;
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
   const actorVisMap = new Map<number, boolean>();
-  // SPEC-0036: use the same allies and visible rivals as the current view. Never use a
-  // roster position or an event's fallback coordinates for an actor lost to fog.
-  const audibleRivals = new Set<number>();
-  const actionTuning = parseActionTuning(posesBundleText);
-  const tactical = new TacticalAudio(audio, (id) => {
-    const actor = cachedActors.find((a) => a.id === id && a.active);
-    if (!actor || actor.id === heroId || actor.team === heroTeam) return actor;
-    // A wall or smoke can cut sight between two rendered frames.
-    if (!audibleRivals.has(id)) return undefined;
-    const viewer = cachedActors.find((a) => a.id === (spectateActorId ?? heroId) && a.active);
-    if (!viewer) return undefined;
-    if (sim.isActorRevealedByFlare?.(id, viewer.team)) return actor;
-    return sim.sightClearWithGadgets?.(
-      viewer.x, viewer.y + 1.25, viewer.z, actor.x, actor.y + 1.25, actor.z, 0.15
-    ) ? actor : undefined;
-  }, actionTuning);
-  const resetTacticalAudio = () => {
-    audibleRivals.clear();
-    tactical.reset();
-  };
+  const opacityByActor = new Map<number, number>();
+  const combat = new CombatPresentation(
+    (actor, move) => releaseEffect(vfx, actor, move, actor.team === heroTeam),
+    (actor) => actor.id === heroId || actor.team === heroTeam
+  );
   const prevSeamStates = new Map<number, number>();
   const seamPulseTimers = new Map<number, number>();
-  const seamRingTimers = new Map<number, number>();
 
   const triggerPortalChargeAlert = (x: number, z: number, seamIndex: number | null): void => {
-    vfx.spawnShockwaveRing(x, z, 6.0, '#ff9f43');
+    const seam = cachedSeams.find(s => s.index === seamIndex);
+    vfx.spawnShockwaveRing(x, z, (seam?.extractRadiusM ?? 1.5) * 0.5, '#ff9f43');
     audio.playWorld('seam_charge_alert', x, z, {
       volume: 1.0,
       maxDistM: 180,
@@ -433,18 +457,15 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       priority: true,
     });
     audio.playPortalBeacon(x, z, { mode: 'activate', maxDistM: 180 });
-    showBanner('EXTRACTION PORTAL CHARGING · 60s TO STABILIZE — NEARBY RAIDERS ALERTED!', 4.0);
+    showBanner(`EXTRACTION PORTAL CHARGING${portalChargeLabel(seam?.chargeTicksLeft || seam?.chargeTicksTotal)} · NEARBY RAIDERS ALERTED!`, 4.0);
     if (seamIndex !== null) {
       seamPulseTimers.set(seamIndex, elapsed);
-      seamRingTimers.set(seamIndex, elapsed);
     }
   };
   const actorInterpolator = new ActorInterpolator();
   let cachedShapes: DebugShape[] = [];
   let invRefreshCounter = 0;
-  let heroStepDist = 0;
-  let lastHeroX = mapWorld.visualManifest.playerStart.x;
-  let lastHeroZ = mapWorld.visualManifest.playerStart.z;
+  const localSteps = new LocalSteps();
 
   const camLook = new THREE.Vector3(mapWorld.visualManifest.playerStart.x, 0, mapWorld.visualManifest.playerStart.z);
   const camAimPan = { x: 0, z: 0 };
@@ -466,7 +487,6 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
   actorView.setOnGearSwap((x, y, z, colorHex, _slot, itemId) => {
     vfx.spawnGearSwapBurst(x, y, z, colorHex);
-    floatText.spawn(`EQUIPPED ${itemId.replace(/_/g, ' ').toUpperCase()}`, x, y + 0.9, z, 'equip');
     audio.play('loot_equip', { volume: 0.95 });
     showBanner(`EQUIPPED · ${itemId.replace(/_/g, ' ').toUpperCase()}`, 1.8);
   });
@@ -480,8 +500,9 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     count = 0
   ) => {
     if (heroId < 0) return;
+    if (onlineMode && (!onlineClient.isInRaid() || onlineClient.isReconnectingRaid())) return;
     raidFeedback.noteRaidOp(op, place, index, slot); // a refusal pins above the control this came from (SPEC-0017)
-    if (onlineMode && onlineClient.isInRaid()) {
+    if (onlineMode) {
       onlineClient.queueRaidAction(op, place, index, slot, seam, count);
     } else {
       sim.pushRaidAction(heroId, op, place, index, slot, seam, count);
@@ -529,29 +550,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     return best;
   };
 
-  // F and V on a downed player (SPEC-0001 §3.3, SPEC-0003 §3.3): a squadmate revive, a finisher, a stranger revive.
-  const reviveControls: ReviveControls = new ReviveControls({
-    hero: () => {
-      if (phase !== 'playing' || heroId < 0 || spectateActorId !== null || cachedRaidStatus?.heroDowned || isLocalHeroDead()) return null;
-      return cachedActors.find((a) => a.id === heroId) ?? null;
-    },
-    heroId: () => heroId,
-    heroTeam: () => heroTeam,
-    players: () => cachedPlayers,
-    inventory: () => cachedInventory,
-    raid: () => cachedRaidStatus,
-    reachM: downedTuning.reviveReachM,
-    strangerItem: downedTuning.strangerReviveItem,
-    send: (op, target) => dispatchRaidAction(op, -1, Math.max(0, target), -1, -1, 0),
-    banner: (text, seconds, targetId) => {
-      showBanner(text, seconds);
-      bannerReviveTargetId = targetId;
-    },
-    keyHeld: (key) => (key === 'interact' ? input.isInteractHeld() : input.isReviveStrangerHeld()),
-    strangerKeyLabel: () => formatKeyCode(metaBackend.getSnapshot().settings.keybinds.reviveStranger),
-  });
+  const nearbyRescues = (hero: ActorSnapshot) => rescueChoices(
+    cachedPlayers, hero, heroId, heroTeam, downedTuning.reviveReachM,
+    (target, op) => sim.canStartDownAction?.(heroId, target, op) ?? false,
+  );
 
-  const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => promptSeam(hero, cachedSeams); // the prompt's seam (feed.ts)
+  const findNearestSeam = (hero: ActorSnapshot): SeamInfo | null => promptSeam(hero, cachedSeams, actionTuning.seamReachM);
 
   const getLivingSquadmates = (): PlayerRosterEntry[] =>
     cachedPlayers.filter((p) => p.team === heroTeam && p.actorId !== heroId && p.alive && !p.extracted);
@@ -570,8 +574,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     );
   };
 
-  const handleInteract = () => {
-    if (phase !== 'playing' || heroId < 0 || spectateActorId !== null) return;
+  const handleInteract = (control: 'interact' | 'stranger' = 'interact') => {
+    if (phase !== 'playing' || paused || heroId < 0 || spectateActorId !== null || channelHeld) return;
     const hero = cachedActors.find((a) => a.id === heroId);
     if (!hero) return;
 
@@ -585,17 +589,15 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
         showBanner(
           seam.twoStage
-            ? 'ACTIVATING PORTAL · 60s CHARGE STARTED!'
+            ? `ACTIVATING PORTAL${portalChargeLabel(seam.chargeTicksTotal)}`
             : 'TEARING EXTRACTION RIFT · STAND STILL',
           2.4
         );
-        audio.play(seam.twoStage ? 'ui_click' : 'tear_channel', { volume: 0.9 });
+        if (seam.twoStage) audio.play('ui_click', { volume: 0.9 });
         return true;
       }
       if (seam.state === SEAM_STATE.OPEN && seam.twoStage) {
         dispatchRaidAction(RAID_OP.TEAR, -1, 0, -1, seam.index, 0);
-        showBanner('PORTING OUT · HOLD POSITION FOR 5s!', 2.8);
-        // SEAM_CHANNEL starts the countdown only after the sim accepts this request.
         return true;
       }
       return false;
@@ -603,11 +605,17 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
     const nearSeam = findNearestSeam(hero);
     if (cachedRaidStatus?.heroDowned) {
-      if (nearSeam) triggerSeamInteract(nearSeam);
-      return; // Otherwise Hold-F handled per tick for Give Up
+      if (control === 'interact' && nearSeam) triggerSeamInteract(nearSeam);
+      return; // A tap starts the rift. Give up requires a full hold after knockdown.
     }
 
-    if (reviveControls.pressInteract()) return;
+    const action = nearbyRescues(hero)[control];
+    if (action) {
+      dispatchRaidAction(action.op, -1, action.target.actorId, -1, -1, 0);
+      channelHeld = control;
+      return;
+    }
+    if (control === 'stranger') return;
 
     const pile = findNearestPile(hero);
     if (pile) {
@@ -632,6 +640,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     if (chestIdx !== null) {
       openBodyIdx = null;
       openPileIdx = null;
+      const cache = sim.reliquary(heroId);
+      if (cache && cache.chest === chestIdx && !cache.done) {
+        openChestIdx = null;
+        dispatchRaidAction(RAID_OP.INTERACT, -1, cache.place, -1, -1);
+        return;
+      }
       openChestIdx = chestIdx;
       dispatchRaidAction(RAID_OP.OPEN, RAID_PLACE.CHEST, chestIdx, -1, -1, 0);
       audio.play('chest_open', { volume: 0.85 });
@@ -643,10 +657,13 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     }
   };
 
-  const handleInteractRelease = () => {
-    giveUpHoldTicks = 0;
-    if (phase !== 'playing' || heroId < 0) return;
-    reviveControls.release('interact'); // revive_stop for F's own channel (a squadmate revive or a finisher)
+  const handleInteractRelease = (control: 'interact' | 'stranger' = 'interact') => {
+    if (control === 'interact') giveUp.release('interact');
+    if (channelHeld !== control) return;
+    channelHeld = null;
+    if (phase === 'playing' && heroId >= 0) {
+      dispatchRaidAction(RAID_OP.REVIVE_STOP, -1, 0, -1, -1, 0);
+    }
   };
 
   const refreshPlayerMeta = () => {
@@ -657,7 +674,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       bannerTimer = 0;
       bannerReviveTargetId = null;
     }
-    actorView.setRosterState(cachedPlayers, sim.getTick());
+    actorView.setRosterState(cachedPlayers, sim.getTick(), downedTuning.reviveChannelTicks);
     const downedIds = new Set(cachedPlayers.filter((p) => p.downed && p.alive).map((p) => p.actorId));
     reviveRings.retain(actorView.revivalTargets(), executeChannels.refresh(downedIds, sim.getTick()));
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
@@ -674,6 +691,16 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     }
   };
 
+  const effectVisible = (x: number, z: number, radius: number, height?: number) => {
+    const viewer = cachedActors.find(a => a.id === (spectateActorId ?? heroId));
+    return !!viewer && fog.effectVisible(sim, viewer, x, z, radius, height);
+  };
+
+  const gadgetVisible = (x: number, z: number, radius: number, kind: number) => {
+    const viewer = cachedActors.find(a => a.id === (spectateActorId ?? heroId));
+    return !!viewer && fog.effectVisible(sim, viewer, x, z, radius, undefined, kind === GADGET_KIND.SMOKE);
+  };
+
   const refreshRenderSnapshots = () => {
     if (heroId < 0) return;
     cachedActors = sim.getActors();
@@ -682,29 +709,32 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     cachedCooldowns = sim.getCooldowns(heroId);
     cachedInventory = sim.getHeroInventory(heroId);
     refreshPlayerMeta();
-    if (phase === 'playing' && !cachedRaidStatus?.raidOver) tactical.sync(cachedPlayers, cachedSeams);
-    else resetTacticalAudio();
-    vfx.syncProjectiles(sim.getProjectiles(), heroTeam);
-    vfx.syncHazards(sim.getHazards(), groundHeight, heroTeam);
-    vfx.syncCombatShapes(cachedShapes, cachedActors);
-    gadgetsView.sync(phase === 'playing' ? (sim.getGadgets?.() ?? []) : [], elapsed);
+    vfx.syncProjectiles(sim.getProjectiles().filter(p =>
+      p.team === heroTeam || effectVisible(p.x, p.z, p.radius, p.y)), heroTeam);
+    cachedNova = sim.getNovaCircles();
+    vfx.syncHazards(sim.getHazards().filter(h =>
+      !h.nova && (h.team === heroTeam || effectVisible(h.x, h.z, h.radius))), groundHeight, heroTeam);
+    gadgetsView.sync(phase === 'playing' ? (sim.getGadgets?.() ?? []).filter(g =>
+      g.team === heroTeam || gadgetVisible(g.x, g.z, g.radius, g.kind)) : [], elapsed);
   };
 
-  const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig, skipDeploy = false) => {
+  const startRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig, skipDeploy = false) =>
+    mapSelection.select(metaBackend.getSnapshot().activeMap, () => launchLocalRaid(cid, overrideBots, skipDeploy));
+
+  const launchLocalRaid = (cid: PlayerClassId, overrideBots?: BotRaidConfig, skipDeploy = false) => {
     resetBeltUse();
+    combat.clear();
     vfx.clear();
+    nova.clear();
     actorView.clearPresentation();
     reviveRings.clear();
-    resetTacticalAudio();
+    tactical.reset();
     executeChannels.clear();
     void audio.unlock();
     onlineMode = false;
     onlineOutcomeConfirmed = false;
     pendingOnlineDeathResult = null;
     cachedNetStatus = null;
-    if (mapWorld.activeMapId !== mapWorld.defaultMapId) {
-      mapWorld.switchToCachedMap(mapWorld.defaultMapId, { reloadSimLevel: true });
-    }
     currentClass = cid;
     const targetServerClass = playerClassToServer(cid);
     if (metaBackend.getSnapshot().save.classId !== targetServerClass) {
@@ -735,10 +765,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       if (serialized) wornObj[sName] = serialized;
     }
     const loadoutJson = JSON.stringify({
+      ward_tier: saveSnap.hideoutStations?.ward_shrine ?? 1,
       worn: wornObj,
       bag: saveSnap.bag.map((b) => serializeMetaItem(b)),
     });
     const activeBotCfg = overrideBots ?? botConfig;
+    lastOfflineRoster = { ...activeBotCfg };
     const botSpecs = buildBotSpawns(mapWorld.visualManifest, activeBotCfg, 1337);
     heroId = sim.startRaidWithLoadout
       ? sim.startRaidWithLoadout(cid, 1337, botSpecs, loadoutJson)
@@ -746,6 +778,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     heroTeam = 1;
     actorView.setHeroId(heroId);
     actorView.clearCorrections();
+    localSteps.clear();
     phase = 'playing';
     paused = false;
     kills = 0;
@@ -761,21 +794,18 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     bagOpen = false;
     spectateActorId = null;
     lastSpectateActorId = null;
-    giveUpHoldTicks = 0;
+    giveUp.reset();
     warned3m = false;
     warned1m = false;
     prevSeamStates.clear();
     seamPulseTimers.clear();
-    seamRingTimers.clear();
     raidStartElapsed = elapsed;
     invRefreshCounter = 0;
     refreshRenderSnapshots();
     actorInterpolator.capture(cachedActors);
     lastCapturedSimTick = sim.getTick();
     actorVisMap.clear();
-    for (const a of cachedActors) {
-      actorVisMap.set(a.id, true);
-    }
+    opacityByActor.clear();
     cachedSeams = sim.getSeams();
     cachedInventory = sim.getHeroInventory(heroId);
     cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : emptyCooldowns;
@@ -783,13 +813,13 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     floatText.clear();
     botNameplates.clear();
     minimap.clearPings();
+    squadPings.reset();
+    cacheCues.reset();
     input.setEnabled(true);
 
     const hero = cachedActors.find((a) => a.id === heroId);
     if (hero) {
       camLook.set(hero.x, 0, hero.z);
-      lastHeroX = hero.x;
-      lastHeroZ = hero.z;
       mapWorld.losOcclusion?.update(hero.x, hero.z, true);
     }
     // SPEC-0014: no raid-start banner at the top centre; the veil and the top-right mode line carry it. Holds the sim now.
@@ -797,36 +827,65 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     audio.play('ui_click', { volume: 0.8 });
   };
 
-  const enterOnlineRaid = async (info: { localActor: number; floor: string }) => {
+  const clearInterruptedInput = () => {
+    input.setEnabled(false);
+    input.neutralFrame();
+    giveUp.reset();
+    resetBeltUse();
+    scriptedInput = null;
+    scriptedPress = 0;
+    localSteps.clear();
+    openChestIdx = openBodyIdx = openPileIdx = null;
+    bagOpen = false;
+  };
+
+  const enterOnlineRaid = async (info: { localActor: number; floor: string; resumed: boolean }) => {
+    mapSelection.cancel();
     void audio.unlock();
     const sessionSeq = onlineClient.getRaidSessionSeq();
     const targetMapId = normalizeMapId(info.floor || mapWorld.defaultMapId);
-    await mapWorld.switchToMap(targetMapId, { reloadSimLevel: false });
+    await mapWorld.switchToMap(targetMapId, {
+      reloadSimLevel: false,
+      isCurrent: () => onlineClient.getRaidSessionSeq() === sessionSeq && onlineClient.isInRaid(),
+    });
     // The map load awaited: a raid that dropped or was replaced meanwhile is not this one (desync review L3).
     if (onlineClient.getRaidSessionSeq() !== sessionSeq) return;
     if (localMetaBackend.getSnapshot().activeMap !== targetMapId) {
       localMetaBackend.setActiveMap(targetMapId);
     }
+    combat.clear();
+    vfx.clear();
+    nova.clear();
     actorView.clearPresentation();
     reviveRings.clear();
-    resetTacticalAudio();
+    tactical.reset();
     executeChannels.clear();
     applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
 
+    const resume = info.resumed && onlineMode && phase === 'playing' && heroId === info.localActor;
     onlineMode = true;
+    squadPings.reset();
+    minimap.clearPings();
+    raidReturns = null;
     onlineOutcomeConfirmed = false;
     pendingOnlineDeathResult = null;
     heroId = info.localActor;
     actorView.setHeroId(heroId);
     actorView.clearCorrections();
+    localSteps.clear();
     phase = 'playing';
-    paused = false;
-    kills = 0;
-    playerKills = 0;
-    damageDealt = 0;
-    seamsTorn = 0;
-    monsterKillsByKind = {};
+    if (!resume) {
+      paused = false;
+      kills = 0;
+      playerKills = 0;
+      damageDealt = 0;
+      seamsTorn = 0;
+      monsterKillsByKind = {};
+      warned3m = false;
+      warned1m = false;
+      raidStartElapsed = elapsed;
+    }
     settledThisRaid = false;
     lastSettlement = null;
     openChestIdx = null;
@@ -835,13 +894,9 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     bagOpen = false;
     spectateActorId = null;
     lastSpectateActorId = null;
-    giveUpHoldTicks = 0;
-    warned3m = false;
-    warned1m = false;
+    giveUp.reset();
     prevSeamStates.clear();
     seamPulseTimers.clear();
-    seamRingTimers.clear();
-    raidStartElapsed = elapsed;
     refreshRenderSnapshots();
     const hero = cachedActors.find((a) => a.id === heroId);
     if (hero) {
@@ -850,26 +905,21 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         currentClass = hero.kind;
       }
       camLook.set(hero.x, 0, hero.z);
-      lastHeroX = hero.x;
-      lastHeroZ = hero.z;
       mapWorld.losOcclusion?.update(hero.x, hero.z, true);
     }
     actorInterpolator.capture(cachedActors);
     lastCapturedSimTick = sim.getTick();
     actorVisMap.clear();
-    for (const a of cachedActors) {
-      actorVisMap.set(a.id, true);
-    }
+    opacityByActor.clear();
     minimap.clearPings();
-    input.setEnabled(true);
-    onlineClient.notifyFloorLoaded();
+    cacheCues.reset();
+    clearInterruptedInput();
+    if (!onlineClient.isReconnectingRaid()) input.setEnabled(!paused && !document.hidden);
   };
 
   let metaBackend!: HybridMetaBackend;
 
   const finalizeRaidOutcome = (outcome: 'extracted' | 'fallen'): RaidSettlementReport => {
-    resetTacticalAudio();
-    if (outcome === 'extracted' && !settledThisRaid) audio.play('extract_success', { volume: 1, priority: true });
     phase = outcome;
     input.setEnabled(false);
     openChestIdx = null;
@@ -878,56 +928,9 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     bagOpen = false;
     if (!settledThisRaid) {
       settledThisRaid = true;
-      const inv = heroId >= 0 ? sim.getHeroInventory(heroId) : cachedInventory;
-      const wornAfter: Partial<Record<WornSlotName, MetaItemInstance | null>> = {};
-      if (inv?.wornItems) {
-        for (const slot of WORN_SLOT_ORDER) {
-          const wi = inv.wornItems[slot];
-          if (wi) {
-            wornAfter[slot] = {
-              id: wi.name,
-              count: wi.count,
-              fir: wi.extracted ?? wi.foundInRaid,
-              extracted: wi.extracted ?? wi.foundInRaid,
-              livesRemaining: wi.livesRemaining,
-              maxLives: wi.maxLives,
-              rarity: wi.rarity,
-              perks: wi.perks,
-              mythicPassiveId: wi.mythicPassiveId,
-              dur:
-                typeof wi.livesRemaining === 'number' && typeof wi.maxLives === 'number'
-                  ? [wi.livesRemaining, wi.maxLives]
-                  : undefined,
-            };
-          }
-        }
-      }
-      const bagAfter: Array<MetaItemInstance | null> = Array.from(
-        { length: inv?.bagSlots ?? 50 },
-        () => null
-      );
-      if (inv?.bag) {
-        for (const b of inv.bag) {
-          if (b.slot >= 0 && b.slot < bagAfter.length) {
-            bagAfter[b.slot] = {
-              id: b.name,
-              count: b.count,
-              fir: b.extracted ?? b.foundInRaid,
-              extracted: b.extracted ?? b.foundInRaid,
-              livesRemaining: b.livesRemaining,
-              maxLives: b.maxLives,
-              rarity: b.rarity,
-              perks: b.perks,
-              mythicPassiveId: b.mythicPassiveId,
-              dur:
-                typeof b.livesRemaining === 'number' && typeof b.maxLives === 'number'
-                  ? [b.livesRemaining, b.maxLives]
-                  : undefined,
-              uid: b.uid,
-            };
-          }
-        }
-      }
+      // SPEC-0021 AC-45: either the raid event or the lobby result can arrive first.
+      if (outcome === 'extracted') audio.play('extract_success', { volume: 1.0 });
+      const inv = heroId >= 0 && !onlineClient.isReconnectingRaid() ? sim.getHeroInventory(heroId) : cachedInventory;
       lastSettlement = metaBackend.settleRaid({
         outcome,
         mapId: mapWorld.activeMapId,
@@ -938,22 +941,27 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         monsterKillsByKind,
         damageDealt,
         seamsTorn,
-        wornAfter,
-        bagAfter,
-        haulValue: inv?.haulValue ?? 0,
-      });
+        ...settlementInventory(inv, outcome, onlineMode),
+      }, onlineMode);
+      if (!onlineMode && lastSettlement && inv) lastSettlement = { ...lastSettlement, itemValues: raidValues(inv) };
+      if (onlineMode) lastSettlement = withRaidReturns(lastSettlement, raidReturns);
     }
     return lastSettlement!;
   };
 
+  let syncOnlineClock: (() => void) | undefined;
   const onlineClient = new OnlineClient(sim, {
     onLobbyChange: (st) => {
+      if (st.rejoining && !onlineLobbyState?.rejoining && onlineMode) clearInterruptedInput();
+      if (onlineLobbyState?.rejoining && !st.rejoining && st.status === 'in_raid' && phase === 'playing') {
+        input.setEnabled(!paused && !document.hidden);
+      }
       onlineLobbyState = st;
+      syncOnlineClock?.();
       metaBackend?.onOnlineLobbyUpdate(st);
     },
     onRaidReady: (info) => enterOnlineRaid(info),
-    onRaidDropped: (reason) => {
-      resetTacticalAudio();
+    onRaidDropped: () => {
       if (onlineMode && phase === 'playing') {
         if (pendingOnlineDeathResult !== null) {
           // Spectating after death: the lobby cleared this raid when it settled ours, so no rejoin can
@@ -963,20 +971,44 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           finalizeRaidOutcome('fallen');
           return;
         }
-        showBanner(`ONLINE DISCONNECTED · ${reason} (RECONNECT TO REJOIN)`, 3.5);
+        returnToMainMenu();
       }
     },
     onRaidResult: (res) => {
-      const out = String(res.outcome ?? '');
+      if (!onlineMode || raidReturns?.serverResult === 'confirmed') return;
+      const items = readRaidReturns(res, heroId, metaBackend.catalog);
+      if (!items) {
+        // The lobby forwards an end marker to unresolved players after a server failure.
+        // A login summary or another actor's report must never settle the active raid.
+        if (recoveredAfterDisconnect(res, onlineClient.isInRaid() && !onlineClient.isReconnectingRaid())) {
+          onlineOutcomeConfirmed = true;
+          returnToMainMenu();
+          showBanner('RAID SAVED · CHECK YOUR ONLINE VAULT', 4);
+        } else if (isRaidEnd(res)) {
+          onlineOutcomeConfirmed = true;
+          if (lastSettlement) lastSettlement = { ...lastSettlement, serverResult: 'unconfirmed' };
+          else {
+            returnToMainMenu();
+            showBanner('RAID ENDED · CHECK YOUR ONLINE VAULT', 4);
+          }
+        } else return false;
+        return true;
+      }
+      if (lastSettlement && items.outcome !== lastSettlement.outcome) return false;
+      raidReturns = items;
+      if (items.serverResult === 'confirmed' && items.xpAfter !== undefined && items.levelAfter !== undefined) {
+        metaBackend.applyServerRaidResult(playerClassToServer(currentClass), items.xpAfter, items.levelAfter);
+      }
+      if (lastSettlement) lastSettlement = withRaidReturns(lastSettlement, items);
       onlineOutcomeConfirmed = true;
-      if (onlineMode && phase === 'playing') {
-        if (out === 'extracted') {
+      if (phase === 'playing') {
+        if (items.outcome === 'extracted') {
           pendingOnlineDeathResult = null;
           spectateActorId = null;
           finalizeRaidOutcome('extracted');
         } else {
           const livingSquad = getLivingSquadmates();
-          if (livingSquad.length > 0 && !(cachedRaidStatus?.raidOver)) {
+          if (onlineClient.isInRaid() && !onlineClient.isReconnectingRaid() && livingSquad.length > 0 && !(cachedRaidStatus?.raidOver)) {
             pendingOnlineDeathResult = res;
             if (spectateActorId === null || !livingSquad.some((p) => p.actorId === spectateActorId)) {
               spectateActorId = livingSquad[0].actorId;
@@ -999,8 +1031,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   metaBackend = new HybridMetaBackend(localMetaBackend, onlineClient);
   // Playtest: no opening class picker. Boot with the last class played (a fresh save's default is the
   // Swordmaster) and follow hub class switches while no raid is running.
-  currentClass = serverClassToPlayer(metaBackend.getSnapshot().save.classId);
+  const initialSave = metaBackend.getSnapshot().save;
+  currentClass = serverClassToPlayer(initialSave.classId);
+  // A full account snapshot also rebuilds stats, market rows and tasks. Keep it out of the draw loop.
+  let heroSkins = initialSave.equippedSkins;
   metaBackend.subscribe((snap) => {
+    heroSkins = snap.save.equippedSkins;
     if (phase === 'pick') currentClass = serverClassToPlayer(snap.save.classId);
   });
   if (
@@ -1015,7 +1051,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   }
 
   const returnToMainMenu = () => {
-    resetTacticalAudio();
+    mapSelection.cancel();
     if (onlineMode && (onlineClient.isInRaid() || onlineClient.isReconnectingRaid())) {
       if (
         onlineOutcomeConfirmed ||
@@ -1045,23 +1081,34 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     bagOpen = false;
     spectateActorId = null;
     lastSpectateActorId = null;
-    giveUpHoldTicks = 0;
+    giveUp.reset();
     prevSeamStates.clear();
     seamPulseTimers.clear();
-    seamRingTimers.clear();
     actorView.clearCorrections();
+    localSteps.clear();
     input.setEnabled(false);
     floatText.clear();
     botNameplates.clear();
     minimap.clearPings();
+    cacheCues.reset();
     audio.play('ui_click', { volume: 0.75 });
   };
 
   const setPaused = (next: boolean) => {
     if (phase !== 'playing') return;
     paused = next;
-    input.setEnabled(!paused);
+    if (paused) giveUp.reset();
+    input.setEnabled(!paused && !(onlineMode && document.hidden) && !onlineClient.isReconnectingRaid());
     audio.play('ui_click', { volume: 0.65 });
+  };
+
+  // SPEC-0021 AC-31. The settings subscription applies the saved value to the mixer.
+  const toggleMute = () => {
+    const current = metaBackend.getSnapshot().settings.audio;
+    const muted = !current.muted;
+    metaBackend.updateSettings({ audio: { ...current, muted } });
+    if (muted) tactical.reset();
+    if (!paused) showBanner(muted ? 'AUDIO · MUTED' : 'AUDIO · UNMUTED', 1.2);
   };
 
   const setControlScheme = (scheme: ControlScheme, showToast = true) => {
@@ -1103,12 +1150,15 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     lineClear: (x0, y0, z0, x1, y1, z1, r) => sim.lineClear(x0, y0, z0, x1, y1, z1, r),
   });
 
+  const canStartGiveUp = () => phase === 'playing' && !paused && spectateActorId === null && Boolean(cachedRaidStatus?.heroDowned);
   const input = new UnifiedInput(renderer.domElement, {
     groundHeight,
-    onInteract: handleInteract,
+    onInteract: () => {
+      giveUp.press('interact', canStartGiveUp());
+      handleInteract();
+    },
     onInteractRelease: handleInteractRelease,
-    onReviveStranger: () => reviveControls.pressStranger(),
-    onReviveStrangerRelease: () => reviveControls.release('stranger'),
+    onReviveStranger: (held) => held ? handleInteract('stranger') : handleInteractRelease('stranger'),
     onSpectateCycle: cycleSpectator,
     onUseConsumable: (slotIdx) => {
       if (phase === 'pick') {
@@ -1133,11 +1183,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     onPause: () => {
       setPaused(!paused);
     },
-    onToggleMute: () => {
-      const next = !audio.isMuted();
-      audio.setMuted(next);
-      showBanner(next ? 'AUDIO · MUTED' : 'AUDIO · UNMUTED', 1.2);
-    },
+    onToggleMute: toggleMute,
     onQuickSwapClass: (idx) => {
       const classes: PlayerClassId[] = ['player', 'z_archer', 'wizard'];
       if (phase === 'pick' && classes[idx]) startRaid(classes[idx]);
@@ -1162,12 +1208,25 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   const minimap = new TacticalMinimap(uiRoot, mapWorld.visualManifest, input.isTouchMode);
   mapWorld.attachMinimap(minimap);
   // Playtest item 9: the full map (M); a click marks the spot on every squadmate's maps (the raid host relays it).
+  const squadPings = new SquadPingSender((x, z) => onlineClient.sendTeamPing(x, z));
   const sendSquadPing = (x: number, z: number) => {
+    if (onlineMode && squadPings.submit(x, z) !== 'sent') return;
     minimap.addPing(x, z, 'team');
-    if (onlineClient.isInRaid()) onlineClient.sendTeamPing(x, z);
     audio.play('ui_click', { volume: 0.8 });
   };
   const fullMap = new FullTacticalMap(uiRoot, sendSquadPing);
+  // SPEC-0027 AC-1: one ordinary squad ping at the downed player's current position.
+  const requestHelp = () => {
+    if (phase !== 'playing' || paused || fullMap.isOpen() || spectateActorId !== null ||
+        !cachedRaidStatus?.heroDowned || !getLivingSquadmates().length) return;
+    const hero = cachedActors.find(a => a.id === heroId);
+    if (!hero) return;
+    const result = squadPings.submitHelp(hero.x, hero.z, onlineMode);
+    if (result === 'early') showBanner('PING TOO SOON · RETRY HELP', 1.2);
+    if (result !== 'sent') return;
+    minimap.addPing(hero.x, hero.z, 'help');
+    showBanner('HELP · POSITION MARKED', 1.2);
+  };
   const setFullMapOpen = (on: boolean) => {
     if (on) fullMap.setManifest(mapWorld.visualManifest);
     fullMap.setOpen(on && phase === 'playing');
@@ -1176,30 +1235,23 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     minimap.element.addEventListener('click', () => setFullMapOpen(true));
   }
 
-  let switchingMap = false;
   let syncMapDropdown: () => void = () => {}; // the top map drop-down, once mounted
-  const switchActiveMap = async (nextMap: MapId): Promise<void> => {
-    if (nextMap === mapWorld.activeMapId || switchingMap) return;
-    switchingMap = true;
-    resetTacticalAudio();
-    try {
-      await mapWorld.switchToMap(nextMap, { reloadSimLevel: true });
-      mapWorld.defaultMapId = mapWorld.activeMapId; // local raids now start on the picked map
+  const mapSelection = new MapSelection(mapWorld, (map, state) => {
+    const message = state === 'failed' ? `Could not load ${getMapTitle(map)}. Select the map or Dive to retry.`
+      : state === 'loading' ? `Loading ${getMapTitle(map)}…` : '';
+    hudRef?.setMapNotice(message, state === 'failed');
+    if (message && phase !== 'pick') showBanner(message, 2.5);
+    if (state === 'ready') {
       const manifest = mapWorld.visualManifest;
       applyMapAtmosphere(manifest);
       const sy = sampleGroundHeight(manifest, manifest.playerStart.x, manifest.playerStart.z);
       camLook.set(manifest.playerStart.x, sy, manifest.playerStart.z);
-      lastHeroX = manifest.playerStart.x;
-      lastHeroZ = manifest.playerStart.z;
       renderFrame(FIXED_DT);
       showBanner(`MAP LOADED · ${mapWorld.activeMapTitle}`, 1.8);
-    } catch (err) {
-      showBanner(`FAILED TO LOAD MAP ${nextMap}: ${String(err)}`, 2.5);
-    } finally {
-      switchingMap = false;
-      syncMapDropdown(); // a pick from the Dive tab must show on the drop-down too
     }
-  };
+    syncMapDropdown();
+  });
+  const switchActiveMap = (nextMap: MapId) => mapSelection.select(nextMap);
 
   // Apply persisted UserSettings (Control Scheme, Keybinds, Audio, Graphics, Accessibility) live
   let hudRef: RaidHud | null = null;
@@ -1212,6 +1264,9 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     hudRef?.syncKeybinds(st.keybinds);
     audio.setMuted(st.audio.muted);
     audio.setMasterVolume((st.audio.masterVolume / 100) * (st.audio.sfxVolume / 100));
+    setSunShadowResolution(sun, st.graphics.shadows);
+    postFx?.setBloomEnabled(st.graphics.bloom);
+    showDamageNumbers = st.accessibility.showDamageNumbers;
     if (!urlParams.has('style')) {
       document.documentElement.dataset.theme = st.graphics.theme;
     }
@@ -1277,6 +1332,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
   const hud = new RaidHud(uiRoot, input, {
     initialMapId,
+    heroLibrary: actorView.gltfLib,
     initialModelPack,
     onMapChange: (nextMap) => {
       void switchActiveMap(nextMap);
@@ -1284,7 +1340,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     onModelPackChange: (nextPack) => {
       void actorView.setHeroModelPack(nextPack).then(() => renderFrame(FIXED_DT));
     },
-    onSelectClass: (cid) => startRaid(cid),
+    onSelectClass: (cid, bots) => startRaid(cid, bots),
     onBotConfigChange: (next) => {
       botConfig = { ...next };
     },
@@ -1293,15 +1349,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       if (onlineMode) {
         returnToMainMenu();
       } else {
-        startRaid(currentClass);
+        startRaid(currentClass, lastOfflineRoster);
       }
     },
     onReturnToMenu: () => returnToMainMenu(),
     onTogglePause: () => setPaused(!paused),
-    onToggleMute: () => {
-      const next = !audio.isMuted();
-      audio.setMuted(next);
-    },
+    onToggleMute: toggleMute,
     onToggleControlScheme: toggleControlScheme,
     onUseConsumable: (slotIdx) => useConsumableSlot(slotIdx),
     onToggleCameraTuner: () => {
@@ -1316,8 +1369,10 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       }
     },
     onInteract: handleInteract,
+    onHelp: requestHelp,
     onGiveUpHold: (held) => {
-      giveUpPointerHeld = held && phase === 'playing' && Boolean(cachedRaidStatus?.heroDowned);
+      if (held) giveUp.press('button', canStartGiveUp());
+      else giveUp.release('button');
     },
     onRefusalCue: () => audio.play('ui_error', { volume: 0.5 }),
     onSpectateCycle: (delta) => cycleSpectator(delta),
@@ -1385,6 +1440,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         onlineClient.connectLobby(serverUrl, callsign, joinCode, authToken);
       },
       onDisconnect: () => {
+        tactical.reset();
         onlineClient.disconnectAll();
       },
       onSetClass: (cid) => {
@@ -1465,12 +1521,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     skipDeploy = false
   ): Promise<void> => {
     metaBackend.setClass(playerClassToServer(cid));
-    if (targetMapId && targetMapId !== mapWorld.activeMapId) {
+    if (targetMapId && targetMapId !== metaBackend.getSnapshot().activeMap) {
       metaBackend.setActiveMap(targetMapId);
-      await switchActiveMap(targetMapId);
     }
     hud.openMetaTab('dive');
-    startRaid(cid, overrideBots, skipDeploy);
+    await startRaid(cid, overrideBots, skipDeploy);
   };
 
   // Top-centre map drop-down: in a raid it restarts the raid on the picked map, otherwise it just loads it.
@@ -1503,7 +1558,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     const me = snap.squad.find((m) => m.name === snap.save.callsign);
     const lockedByLeader = snap.mode === 'online' && snap.squad.length > 1 && Boolean(me && !me.leader);
     mapDropdown.setDisabled(lockedByLeader, 'Only the party leader can change the map');
-    if (snap.mode === 'online' && lockedByLeader && snap.activeMap && mapWorld.activeMapId !== snap.activeMap && phase === 'pick') {
+    if (snap.mode === 'online' && !onlineClient.isInRaid() && lockedByLeader && snap.activeMap && mapWorld.activeMapId !== snap.activeMap && phase === 'pick') {
       void switchActiveMap(snap.activeMap);
     }
     mapDropdown.sync();
@@ -1512,7 +1567,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   syncMapDropdownAccess();
   metaBackend.subscribe((snap) => syncMapDropdownAccess(snap));
 
-  // Single authoritative keyboard handler for Esc, F3 Debug Quick-Dive, M Mute, and Step-1 Class Picker keys
+  // Handle Escape, debug, map, mute and class picker shortcuts once per press.
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'F3') {
@@ -1547,15 +1602,20 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const keybinds = metaBackend.getSnapshot().settings.keybinds;
+    if (e.code === 'KeyG' && cachedRaidStatus?.heroDowned && helpShortcutAvailable(keybinds) &&
+        !(e.target as HTMLElement | null)?.isContentEditable) {
+      e.preventDefault();
+      requestHelp();
+      return;
+    }
     if (e.code === keybinds.map && phase === 'playing' && !e.repeat) {
       e.preventDefault();
       setFullMapOpen(!fullMap.isOpen());
       return;
     }
     if (e.code === keybinds.mute && phase === 'playing') {
-      const next = !audio.isMuted();
-      audio.setMuted(next);
-      showBanner(next ? 'AUDIO · MUTED' : 'AUDIO · UNMUTED', 1.2);
+      e.preventDefault();
+      toggleMute();
       return;
     }
     if (phase === 'pick' && hud.isClassPickerOpen()) {
@@ -1570,14 +1630,16 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         hud.openMetaTab('dive');
       }
     } else if ((phase === 'extracted' || phase === 'fallen') && (e.code === 'Space' || e.code === 'Enter')) {
+      if ((e.target as HTMLElement | null)?.closest('#outcome-screen button')) return;
       returnToMainMenu();
     }
   });
 
   // Process discrete combat_core events
-  const reviveRings = new ReviveRings(downedTuning.executeChannelTicks);
+  const reviveRings = new ReviveRings(downedTuning.reviveChannelTicks, downedTuning.executeChannelTicks);
   const executeChannels = new ExecuteChannels(downedTuning.executeChannelTicks, REVIVE_STALE_MARGIN_TICKS);
   scene.add(reviveRings.group);
+
 
   const isBaseHero = (a: ActorSnapshot | undefined) =>
     !!a && a.team >= 1 && !!heroClassOf(a.kind) && actorView.getHeroModelPack() === 'base';
@@ -1590,12 +1652,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       if (!a.active || a.moveFrame !== a.moveActiveStart || a.moveId < 0 || !a.basicRecovery) continue;
       const prev = previous.find(p => p.id === a.id);
       if (!prev?.basicWindupLeft || prev.moveId !== a.moveId) continue;
+      if (pickProjectileCue(a.kind, a.moveName, 'release')) continue;
       const cue = pickMoveStartCue(a.kind, a.team, a.moveName, isBaseHero(a));
       if (cue) audio.playWorld(cue.cue, a.x, a.z, { ...cue, local: a.id === heroId });
     }
-    let kicked = false;
-    const listener = byId.get(spectateActorId ?? heroId);
-    if (listener) audio.setListenerPos(listener.x, 1.1, listener.z);
+
 
     for (const ev of events) {
       if (feelTrace.on) setTraceCause(ev);
@@ -1608,26 +1669,31 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         case EV.MOVE_START: {
           const moveName = sim.getMoveName(ev.move);
           const mLow = moveName.toLowerCase();
-          if (ev.actor === heroId && moveName === DRINK_MOVE) {
-            // An earlier auto-attack must not cancel the drink on the next frame.
-            // Leave plain movement alone; a new attack order can still interrupt it.
-            const orders = input.getMobaController();
-            if (orders.getOrderKind() === 'attack_target' || orders.getOrderKind() === 'attack_move') orders.stop();
+          const isHeroActor =
+            Boolean(actor) &&
+            actor!.team >= 1 &&
+            (actor!.kind === 'player' || actor!.kind === 'z_archer' || actor!.kind === 'wizard');
+          const isBaseHeroActor = isHeroActor && actorView.getHeroModelPack() === 'base';
+
+          if (isHeroActor && actor) {
+            combat.start(actor, ev, mLow);
           }
 
           // Per-class / per-move cue selection lives in feedback/combatSfx.ts (unit tested).
-          const startCue = pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHero(actor));
-          if (startCue && !actor?.basicWindupLeft && !tactical.warn(ev.actor, moveName, heroTeam)) {
+          const startCue = actor?.basicWindupLeft ? null : actor && pickProjectileCue(actor.kind, moveName, 'release')
+            ? pickProjectileCue(actor.kind, moveName, 'draw')
+            : pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHeroActor);
+          if (startCue && !tactical.warn(ev.actor, moveName, heroTeam)) {
             audio.playWorld(startCue.cue, ex, ez, { ...startCue, local: !actor || actor.id === heroId });
           }
-          if (mLow.includes('roar')) {
-            vfx.spawnShockwaveRing(ex, ez, 4.5, '#ff4d6d');
+          if (actor && mLow.includes('roar')) {
+            combat.whenVisible(actor, ev, () => vfx.spawnShockwaveRing(ex, ez, 4.5, '#ff4d6d'));
           }
           break;
         }
 
         case EV.HIT: {
-          const target = other ?? actor;
+          const target = other;
           const attacker = actor;
           const tx = target ? target.x : ev.x;
           const tz = target ? target.z : ev.z;
@@ -1635,9 +1701,6 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           const heavy = dmg >= 140 || ev.reaction >= 2;
           const isPlayerHit = target?.id === heroId;
           const moveName = sim.getMoveName(ev.move);
-
-          const hitDx = attacker ? tx - attacker.x : 0;
-          const hitDz = attacker ? tz - attacker.z : 1;
 
           if (target) {
             actorView.triggerHitFlash(target.id, heavy ? 3 : 2, heavy ? -0.45 : -0.3);
@@ -1647,51 +1710,55 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
             if (attacker.id === heroId && !isPlayerHit) {
               damageDealt += dmg;
             }
-            // Delayed impacts cannot freeze an unrelated cast or stack
-            // camera impulses for every victim of the same area effect.
-            if (!kicked && (isPlayerHit || (attacker.id === heroId && heavy))) {
-              kicked = true;
-              vfx.triggerCameraKick(hitDx, hitDz, heavy ? 0.1 : 0.03);
-            }
+            actorView.triggerHitstop(attacker.id, heavy ? 'heavy' : 'light');
           }
 
-          const ground = target?.y ?? groundHeight(tx, tz);
-          vfx.spawnImpactBurst(tx, ground + 1.15, tz, hitDx, hitDz, heavy ? 'heavy' : 'light');
-          floatText.spawn(
-            heavy && !isPlayerHit ? `${dmg}!` : `${dmg}`,
-            tx,
-            ground + 1.75,
-            tz,
-            isPlayerHit ? 'stagger' : heavy ? 'crit' : 'normal',
-            hitDx,
-            hitDz
-          );
+          // Show contact only at a visible target. Hit accounting and sound remain independent.
+          combat.contact(ev, byId, (_, hitDx, hitDz) => {
+            if ((attacker?.id === heroId || isPlayerHit) && (hitDx !== 0 || hitDz !== 0)) {
+              vfx.triggerCameraKick(hitDx, hitDz, heavy ? 0.34 : 0.16);
+            }
+            vfx.spawnImpactBurst(tx, 1.15, tz, hitDx, hitDz, heavy ? 'heavy' : 'light');
+            if (showDamageNumbers) {
+              floatText.spawn(
+                dmg,
+                tx,
+                1.75,
+                tz,
+                isPlayerHit ? 'stagger' : heavy ? 'crit' : 'normal',
+                hitDx,
+                hitDz,
+                attacker && other ? ev : undefined,
+                heavy
+              );
+            }
+          });
           const hitCue = pickHitCue(moveName, heavy, isPlayerHit, target?.kind ?? '');
           audio.playWorld(hitCue.cue, tx, tz, { ...hitCue, local: isPlayerHit || !attacker || attacker.id === heroId });
           break;
         }
 
         case EV.BLOCKED: {
-          const target = other ?? actor;
+          const target = actor;
           if (target) {
-            const bdx = actor ? target.x - actor.x : 0;
-            const bdz = actor ? target.z - actor.z : 1;
-            vfx.spawnImpactBurst(target.x, target.y + 1.15, target.z, bdx, bdz, 'blocked');
-            floatText.spawn('BLOCKED', target.x, target.y + 1.8, target.z, 'blocked', bdx, bdz);
+            combat.contact(ev, byId, (target, bdx, bdz) => {
+              vfx.spawnImpactBurst(target.x, 1.15, target.z, bdx, bdz, 'blocked');
+              floatText.spawn('BLOCKED', target.x, 1.8, target.z, 'blocked', bdx, bdz);
+            });
             audio.playWorld('block_clang', target.x, target.z, { volume: 0.9 });
           }
           break;
         }
 
         case EV.GUARD_BREAK: {
-          const target = other ?? actor;
+          const target = actor;
           if (target) {
-            const gdx = actor ? target.x - actor.x : 0;
-            const gdz = actor ? target.z - actor.z : 1;
             actorView.triggerHitFlash(target.id, 3, -0.52);
             actorView.triggerHitstop(target.id, 'break');
-            vfx.spawnImpactBurst(target.x, target.y + 1.2, target.z, gdx, gdz, 'break');
-            floatText.spawn('GUARD BREAK!', target.x, target.y + 1.95, target.z, 'guard_break', gdx, gdz);
+            combat.contact(ev, byId, (target, gdx, gdz) => {
+              vfx.spawnImpactBurst(target.x, 1.2, target.z, gdx, gdz, 'break');
+              floatText.spawn('GUARD BREAK!', target.x, 1.95, target.z, 'guard_break', gdx, gdz);
+            });
             audio.playWorld('guard_break', target.x, target.z, { volume: 1.0, priority: true });
           }
           break;
@@ -1724,20 +1791,22 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
                 monsterKillsByKind[victim.kind] = (monsterKillsByKind[victim.kind] ?? 0) + 1;
               }
             }
-            actorView.triggerHitstop(victim.id, 'break');
-            vfx.spawnShockwaveRing(victim.x, victim.z, 2.2, '#e63946');
             const isRivalRaider = victim.team >= 1 && victim.team !== heroTeam;
-            floatText.spawn(
-              victim.kind === 'bellwarden'
-                ? 'BOSS SLAIN!'
-                : isRivalRaider
-                  ? 'RAIDER SLAIN!'
-                  : 'SLAIN',
-              victim.x,
-              victim.y + 1.9,
-              victim.z,
-              'stagger'
-            );
+            actorView.triggerHitstop(victim.id, 'break');
+            combat.whenVisible(victim, ev, () => {
+              vfx.spawnShockwaveRing(victim.x, victim.z, 2.2, '#e63946');
+              floatText.spawn(
+                victim.kind === 'bellwarden'
+                  ? 'BOSS SLAIN!'
+                  : isRivalRaider
+                    ? 'RAIDER SLAIN!'
+                    : 'SLAIN',
+                victim.x,
+                1.9,
+                victim.z,
+                'stagger'
+              );
+            });
             audio.playWorld('enemy_ko', victim.x, victim.z, { volume: 0.95 });
             if (victim.kind === 'bellwarden') {
               const name = hasIceElves(mapWorld.visualManifest) ? 'FROSTVEIL KEEPER' : 'BELLWARDEN';
@@ -1755,12 +1824,10 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
             // SPEC-0002: a drink's commit floats the dose it committed (the bar's ghost shows it coming in) and gets
             // the glow chime, green motes from the feet and, on touch, a light rumble; an instant heal floats its gain.
             const heal = healPresentation(ev);
-            // A full-health instant heal can also report zero gain and a nonzero nominal dose.
-            if (heal.amount <= 0 || (heal.regen && sim.getMoveName(ev.move) !== DRINK_MOVE)) break;
-            floatText.spawn(`+${heal.amount}`, actor.x, actor.y + 1.8, actor.z, 'heal');
+            combat.whenVisible(actor, ev, () => floatText.spawn(`+${heal.amount}`, actor.x, 1.8, actor.z, 'heal'));
             if (heal.regen) {
               audio.playWorld('potion_glow', actor.x, actor.z, { volume: 0.85 });
-              vfx.spawnGearSwapBurst(actor.x, actor.y + 0.25, actor.z, REGEN_GREEN);
+              combat.whenVisible(actor, ev, () => vfx.spawnGearSwapBurst(actor.x, 0.25, actor.z, REGEN_GREEN));
               if (actor.id === heroId) {
                 drinkWatch.noteCommit();
                 drinkRumble(input.isTouchMode);
@@ -1774,21 +1841,34 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
         case EV.REGEN_TICK: {
           // SPEC-0002: once a second of regen, a faint green ring at the drinker's feet; the hero hears a quiet shimmer.
-          if (actor && actorVisMap.get(actor.id) !== false) {
-            vfx.spawnShockwaveRing(actor.x, actor.z, 0.95, REGEN_GREEN, 0.6, 0.35);
+          if (actor) {
+            combat.whenVisible(actor, ev, () => vfx.spawnShockwaveRing(actor.x, actor.z, 0.95, REGEN_GREEN, 0.6, 0.35));
             if (actor.id === heroId) audio.play('regen_shimmer', { volume: 0.55 });
           }
           break;
         }
 
+        case EV.PROJECTILE: {
+          if (!actor) break;
+          const cue = combat.projectile(actor, ev, sim.getMoveName(ev.move));
+          if (cue) audio.playWorld(cue.cue, ev.x, ev.z, { ...cue, local: actor.id === heroId });
+          break;
+        }
+
         case EV.GADGET: {
-          tactical.gadget(ev, sim.getGadgets?.() ?? []);
+          const sound = gadgetSound(ev, sim.getGadgets?.() ?? [], heroTeam, gadgetVisible);
+          if (sound) audio.playWorld(sound.cue === "gadget_flare" ? "deploy_flare" : "deploy_smoke", sound.x, sound.z, { volume: 0.85, local: ev.actor === heroId });
           break;
         }
 
         case EV.HAZARD_BURST: {
-          const y = groundHeight(ev.x, ev.z);
-          vfx.spawnHazardBurst(ev, sim.getMoveName(ev.move), y, actor?.team === heroTeam);
+          const move = sim.getMoveName(ev.move);
+          const friendly = actor?.team === heroTeam;
+          const radius = ev.detail / 1000;
+          if (friendly || effectVisible(ev.x, ev.z, radius)) {
+            if (isGroundSkill(move)) groundEffect(vfx, ev, move, friendly);
+            else vfx.spawnShockwaveRing(ev.x, ev.z, radius, friendly ? '#ffb744' : '#ff634c');
+          }
           audio.playWorld('spell_nova', ev.x, ev.z, { volume: 0.95 });
           break;
         }
@@ -1801,13 +1881,13 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.SEAM_OPEN: {
-          seamsTorn++;
+          if (openedByHero(ev, heroId)) seamsTorn++;
           const sm = cachedSeams.find((s) => Math.hypot(s.x - ev.x, s.z - ev.z) < 4.0);
           if (sm) {
             prevSeamStates.set(sm.index, SEAM_STATE.OPEN);
             seamPulseTimers.delete(sm.index);
           }
-          vfx.spawnShockwaveRing(ev.x, ev.z, sm?.extractRadiusM ?? 3.8, '#4ec28c');
+          vfx.spawnShockwaveRing(ev.x, ev.z, (sm?.extractRadiusM ?? 1.5) * 0.5, '#4ec28c');
           audio.playWorld('tear_open', ev.x, ev.z, {
             volume: 1.0,
             maxDistM: sm?.twoStage ? 180 : undefined,
@@ -1815,22 +1895,24 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           });
           if (sm?.twoStage) {
             audio.playPortalBeacon(ev.x, ev.z, { mode: 'stabilized', maxDistM: 180 });
-            seamRingTimers.set(sm.index, elapsed);
           }
           showBanner(
             sm?.twoStage
-              ? 'EXTRACTION PORTAL STABILIZED · TOUCH [F] FOR 5s TO PORT OUT!'
+              ? `RIFT OPEN · TAP ${hud.interactControl} ONCE NEAR THE CRYSTAL`
               : 'EXTRACTION RIFT OPEN · STEP INSIDE TO ESCAPE!',
             3.2
           );
           break;
         }
 
+        case EV.INTERACT_END: {
+          raidFeedback.cacheEnd(ev, heroId);
+          break;
+        }
         case EV.SEAM_CHANNEL: {
           tactical.seamStart(ev, cachedSeams);
           break;
         }
-
         case EV.SEAM_CHANNEL_END: {
           tactical.seamEnd(ev, cachedSeams);
           raidFeedback.seamChannelEnd(ev, heroId); // the action bar names the cause (SPEC-0017)
@@ -1843,7 +1925,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.SEAM_READY: {
-          showBanner('EXTRACTION RIFTS UNLOCKED · SEEK GREEN MARKERS', 2.6);
+          showBanner('EXTRACTION RIFT READY · FOLLOW THE MARKER', 2.6);
           break;
         }
 
@@ -1856,12 +1938,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
               audio.play('player_hurt', { volume: 1.0, priority: true });
             } else if (victim.team === heroTeam) {
               const allyEntry = cachedPlayers.find((p) => p.actorId === victim.id);
-              showBanner(`${allyEntry?.name ?? 'SQUADMATE'} DOWNED · HOLD [F] TO REVIVE!`, 2.8);
-              bannerReviveTargetId = victim.id;
+              showBanner(`${allyEntry?.name ?? 'SQUADMATE'} DOWNED · HOLD [${hud.interactControl}] TO REVIVE!`, 2.8);
+              bannerReviveTargetId = ev.actor;
             }
             if (victim.id !== heroId) {
               // Allies and rivals hear the vocal and the floor thud where the body is (heard within range).
-              audio.playWorld('player_hurt', victim.x, victim.z, { volume: 0.9, priority: victim.team === heroTeam });
+              audio.playWorld('player_hurt', victim.x, victim.z, { volume: 0.9, priority: false });
               audio.playWorld('knockdown', victim.x, victim.z, { volume: 0.7 });
             }
           }
@@ -1870,14 +1952,15 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
         case EV.REVIVE: {
           // The reviver kneels into the channel; every client sees the ring on the downed ally and hears the cast start.
-          // SPEC-0003: the event carries the channel's length, and a healing stone's colour and pitch.
-          const look = reviveLook(ev, cachedPlayers, downedTuning.reviveChannelTicks);
-          actorView.startRevive(ev.actor, ev.other, ev.tick, look.ticks);
+          actorView.startRevive(ev.actor, ev.other, ev.tick, ev.value);
+          const stone = ev.value2 === 1;
+          const stranger = !!actor && !!other && actor.team !== other.team;
           raidFeedback.reviveStart(ev);
           if (other) {
-            vfx.spawnShockwaveRing(other.x, other.z, 1.2, look.hex, 0.45, 0.2);
-            tactical.reviveStart(ev, look.pitch);
-            reviveRings.startRevive(other.id, other.x, other.z, ev.tick, look);
+            combat.whenVisible(other, ev, () => vfx.spawnShockwaveRing(other.x, other.z, 1.2, '#ffd166', 0.45, 0.2));
+            if (stone) audio.playWorld(stranger ? 'revive_stranger' : 'revive_stone', other.x, other.z, { volume: 0.8, local: ev.actor === heroId });
+            tactical.reviveStart(ev, 1, stone);
+            reviveRings.start(other.id, other.x, other.z, ev.tick, 'revive', ev.value, stone, stranger);
           }
           break;
         }
@@ -1885,7 +1968,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         case EV.REVIVED: {
           actorView.markGetUp(ev.actor, ev.tick);
           if (actor) {
-            floatText.spawn('REVIVED!', actor.x, actor.y + 1.9, actor.z, 'heal');
+            combat.whenVisible(actor, ev, () => floatText.spawn('REVIVED!', actor.x, 1.9, actor.z, 'heal'));
             tactical.revived(ev);
             if (actor.id === heroId) {
               showBanner('BACK IN THE FIGHT!', 2.0);
@@ -1906,8 +1989,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           // SPEC-0001 AC-7: the finisher's violet ring under the downed rival for every client in view, and its sound.
           if (other) {
             executeChannels.start(ev.actor, other.id, ev.tick);
-            reviveRings.startExecute(other.id, other.x, other.z, ev.tick);
-            audio.playWorld('slash_heavy', other.x, other.z, { volume: 0.85, local: ev.actor === heroId });
+            reviveRings.start(other.id, other.x, other.z, ev.tick, 'execute');
+            audio.playWorld(FINISHER_CUE.cue, other.x, other.z, { ...FINISHER_CUE, local: ev.actor === heroId });
           }
           break;
         }
@@ -1964,10 +2047,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         }
 
         case EV.EXTRACT: {
-          const includesSelf = events.some((e) =>
-            e.type === EV.EXTRACT && e.actor === heroId && e.value === ev.value && e.tick === ev.tick
-          );
-          tactical.extracted(ev, cachedSeams, includesSelf);
+          tactical.extracted(ev, cachedSeams, events.some(e => e.type === EV.EXTRACT && e.actor === heroId && e.tick === ev.tick));
           if (ev.actor === heroId) finalizeRaidOutcome('extracted');
           break;
         }
@@ -1986,13 +2066,17 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       }
     }
     if (feelTrace.on) setTraceCause(null);
+    combat.tick(byId);
   };
 
   const stepOneTick = (overrideInput?: FrameInput) => {
     if (phase !== 'playing' || heroId < 0) return;
     if (onlineMode) {
       if (onlineClient.isReconnectingRaid()) {
-        resetTacticalAudio();
+        localSteps.clear();
+        tactical.reset();
+        executeChannels.clear();
+        finisherWarning.hide();
         if (pendingOnlineDeathResult !== null) {
           // Our result is already settled and the lobby closed this raid for us: a rejoin cannot succeed.
           pendingOnlineDeathResult = null;
@@ -2001,11 +2085,11 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           finalizeRaidOutcome('fallen');
           return;
         }
-        showBanner('RECONNECTING TO RAID…', 0.5);
+        // Only the replacement transport advances until the session binds its floor.
+        if (onlineClient.isInRaid()) cachedNetStatus = onlineClient.stepRaidTick(input.neutralFrame());
         return;
       }
       if (!onlineClient.isInRaid()) {
-        resetTacticalAudio();
         return;
       }
     }
@@ -2039,17 +2123,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
             prevHero ? buildMobaContext(prevHero) : undefined
           ));
 
-    // Hold [F] while downed to Give Up immediately
-    if (cachedRaidStatus?.heroDowned && (input.isInteractHeld() || giveUpPointerHeld)) {
-      giveUpHoldTicks++;
-      const needTicks = cachedRaidStatus.giveUpHoldTicks || 90;
-      if (giveUpHoldTicks >= needTicks) {
-        giveUpHoldTicks = 0;
-        dispatchRaidAction(RAID_OP.GIVE_UP, -1, 0, -1, -1, 0);
-      }
-    } else {
-      giveUpHoldTicks = 0;
-      giveUpPointerHeld = false;
+    if (giveUp.tick(cachedRaidStatus)) {
+      dispatchRaidAction(RAID_OP.GIVE_UP, -1, 0, -1, -1, 0);
     }
 
     if (onlineMode) {
@@ -2066,8 +2141,10 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     const events = sim.getEvents();
     if (feelTrace.on) setTraceTick(sim.getTick());
     processEvents(events, cachedActors, previous);
-    // Release frames can fall between render snapshots when several sim ticks run together.
-    vfx.syncClassReleases(cachedActors, heroTeam);
+
+
+    if (phase !== 'playing' || spectateActorId !== null || audio.isMuted()) tactical.reset();
+    else tactical.sync(sim.getPlayers(), sim.getSeams());
 
     invRefreshCounter++;
     if (invRefreshCounter >= 6 || events.length > 0) {
@@ -2090,15 +2167,9 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     }
 
     const hero = cachedActors.find((a) => a.id === heroId);
+    if (onlineMode && cachedNetStatus?.corrections.some(c => c.actor === heroId)) localSteps.clear();
+    else localSteps.advance(prevHero, hero, frameInput, FIXED_DT);
     if (hero) {
-      const moved = Math.hypot(hero.x - lastHeroX, hero.z - lastHeroZ);
-      lastHeroX = hero.x;
-      lastHeroZ = hero.z;
-      heroStepDist += moved;
-      if (heroStepDist > 1.85) {
-        heroStepDist = 0;
-        audio.play('footstep_stone', { volume: 0.28, pitchJitter: 0.14 });
-      }
       if (openChestIdx !== null) {
         const ch = mapWorld.visualManifest.chests[openChestIdx];
         if (ch && Math.hypot(hero.x - ch.x, hero.z - ch.z) > 2.9) {
@@ -2145,6 +2216,9 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   };
 
   // Visual frame update + render (interpolates smoothly between 60 Hz sim ticks for 120/144Hz monitors!)
+  // During recovery keep the last authoritative view, including fog and party visibility.
+  // WASM exposes a different world until the new session receives its snapshot.
+  let lastRaidHud: Parameters<typeof hud.render>[0] | null = null;
   const renderFrame = (dt: number, interpAlpha = 1.0, skipWorldDraw = false) => {
     elapsed += dt;
     if (bannerTimer > 0) {
@@ -2152,6 +2226,15 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       if (bannerTimer <= 0) bannerText = null;
     }
 
+    if (phase === 'playing' && onlineMode && onlineClient.isReconnectingRaid() && lastRaidHud) {
+      if (postFx) postFx.render();
+      else renderer.render(scene, camera);
+      hud.render({
+        ...lastRaidHud, paused, muted: audio.isMuted(), onlineLobby: onlineLobbyState, bannerText: null,
+        giveUpProgress: 0, bagOpen: false, activeChest: null, activeBody: null, activePile: null, interactPrompt: null,
+      });
+      return;
+    }
     const renderActors = actorInterpolator.interpolate(cachedActors, interpAlpha);
 
     const hero = renderActors.find((a) => a.id === heroId) ?? null;
@@ -2165,6 +2248,36 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     const activeManifest = mapWorld.visualManifest;
     const activeLos = mapWorld.losOcclusion;
     if (activeManifest !== airManifest) applyMapAtmosphere(activeManifest);
+
+    // Update fog of war + LOS cloaking
+    actorVisMap.clear();
+    if (camActor && phase === 'playing') {
+      const fogRes = fog.updateVisibility(
+        dt,
+        elapsed,
+        sim,
+        camActor,
+        spectateActorId !== null ? Math.atan2(-camActor.faceX, -camActor.faceZ) : input.getAimYaw(),
+        cachedActors,
+        activeManifest.chests,
+        (nx, nz) => {
+          // The listener can hear a muffled step without seeing its exact origin.
+          audio.playWorld('footstep_stone', nx, nz, { volume: 0.45, occluded: true });
+        }
+      );
+      const usesSight = fog.isTorchFogEnabled() || fog.isWallLosOcclusionEnabled();
+      opacityByActor.clear();
+      for (const a of cachedActors) {
+        const alpha = actorOpacity(a, heroId, heroTeam, fogRes, usesSight);
+        if (alpha > 0) opacityByActor.set(a.id, alpha);
+        actorVisMap.set(a.id, canShowCue(a, heroTeam, alpha, fogRes, usesSight));
+      }
+      nova.sync(cachedNova, camActor, cachedActors, fogRes.inSight, sim);
+    } else {
+      nova.clear();
+    }
+    combat.flush(actorVisMap);
+    vfx.syncCombatShapes(cachedShapes, cachedActors, heroTeam, actorVisMap);
 
     // Camera positioning (either top-down overview for Gate 2 or smooth hero/spectator follow)
     vfx.update(dt);
@@ -2210,7 +2323,6 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           : sampleGroundHeight(activeManifest, activeManifest.playerStart.x, activeManifest.playerStart.z);
       const targetZ = camActor ? camActor.z : holdView ? camLook.z : activeManifest.playerStart.z;
       if (spectateActorId !== lastSpectateActorId) {
-        resetTacticalAudio();
         if (camActor) {
           camLook.set(targetX, targetY, targetZ);
           lastSpectateActorId = spectateActorId;
@@ -2289,36 +2401,6 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       );
     }
 
-    // Update fog of war + LOS cloaking
-    audibleRivals.clear();
-    if (camActor && phase === 'playing') {
-      const fogRes = fog.updateVisibility(
-        dt,
-        elapsed,
-        sim,
-        camActor,
-        spectateActorId !== null ? Math.atan2(-camActor.faceX, -camActor.faceZ) : input.getAimYaw(),
-        cachedActors,
-        activeManifest.chests,
-        (nx, nz) => {
-          vfx.spawnSoundRipple(nx, nz, '#e63946');
-          audio.playWorld('footstep_stone', nx, nz, { volume: 0.45, occluded: true });
-        }
-      );
-      for (const a of cachedActors) {
-        if (a.id === heroId || a.team === heroTeam) {
-          actorView.setActorVisibility(a.id, true, 1.0);
-          actorVisMap.set(a.id, true);
-        } else {
-          const alpha = fogRes.actorVisibility.get(a.id) ?? 1.0;
-          const vis = alpha > 0.08;
-          actorView.setActorVisibility(a.id, vis, alpha);
-          actorVisMap.set(a.id, vis);
-          if (vis && fogRes.actorLos.get(a.id)) audibleRivals.add(a.id);
-        }
-      }
-    }
-
     // Compute active chest & body looting states (teammates, local hero, and visible rivals)
     type LooterInfo = { who: 'self' | 'ally' | 'rival'; name: string };
     const chestLooters = new Map<number, LooterInfo>();
@@ -2362,6 +2444,9 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
 
     // Update dungeon (braziers, chests, seams) & world loot pile/body markers
     const activeChestHalos: Array<{ x: number; z: number; who: 'self' | 'ally' | 'rival' }> = [];
+    const reliquary = phase === 'playing' && heroId >= 0 ? sim.reliquary(heroId) : null;
+    const cacheMarker = reliquary && reliquary.markerTicks > 0 ? reliquary : null;
+    cacheCues.update(reliquary, heroId, audio, showBanner);
     const chestVisuals = activeManifest.chests.map((c) => {
       const looter = chestLooters.get(c.index);
       if (looter) {
@@ -2370,6 +2455,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       return {
         index: c.index,
         opened: openChestIdx === c.index || Boolean(looter),
+        locked: reliquary?.chest === c.index && !reliquary.done,
         scanning: Boolean(looter),
         lootingBy: looter ? looter.who : ('none' as const),
       };
@@ -2402,34 +2488,21 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
                 maxDistM: 180,
               });
             }
-            const lastRing = seamRingTimers.get(seam.index) ?? -999;
-            if (elapsed - lastRing >= 2.2) {
-              seamRingTimers.set(seam.index, elapsed);
-              vfx.spawnShockwaveRing(seam.x, seam.z, 5.2, '#ff9f43');
-            }
           }
         } else if (seam.state === SEAM_STATE.OPEN && seam.twoStage) {
           if (prev === SEAM_STATE.CHARGING) {
             seamPulseTimers.delete(seam.index);
-            seamRingTimers.set(seam.index, elapsed);
-            vfx.spawnShockwaveRing(seam.x, seam.z, seam.extractRadiusM ?? 3.8, '#4ec28c');
+            vfx.spawnShockwaveRing(seam.x, seam.z, (seam.extractRadiusM ?? 1.5) * 0.5, '#4ec28c');
             audio.playWorld('tear_open', seam.x, seam.z, {
               volume: 1.0,
               maxDistM: 180,
               occluded: false,
             });
             audio.playPortalBeacon(seam.x, seam.z, { mode: 'stabilized', maxDistM: 180 });
-            showBanner('EXTRACTION PORTAL STABILIZED · TOUCH [F] FOR 5s TO PORT OUT!', 3.2);
-          } else {
-            const lastRing = seamRingTimers.get(seam.index) ?? -999;
-            if (elapsed - lastRing >= 2.6) {
-              seamRingTimers.set(seam.index, elapsed);
-              vfx.spawnShockwaveRing(seam.x, seam.z, seam.extractRadiusM ?? 3.8, '#4ec28c');
-            }
+            showBanner(`RIFT OPEN · TAP ${hud.interactControl} ONCE NEAR THE CRYSTAL`, 3.2);
           }
         } else if (seam.state === SEAM_STATE.SHUT || seam.state === SEAM_STATE.DORMANT) {
           seamPulseTimers.delete(seam.index);
-          seamRingTimers.delete(seam.index);
         }
         prevSeamStates.set(seam.index, seam.state);
       }
@@ -2438,18 +2511,26 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     for (const [bIdx, info] of bodyLooters) {
       bodyLootWho.set(bIdx, info.who);
     }
-    lootMarkers.sync(cachedPiles, cachedBodies, elapsed, bodyLootWho, activeChestHalos);
+    lootMarkers.sync(cachedPiles, cachedBodies, elapsed, bodyLootWho, activeChestHalos, effectVisible);
 
     // Sync interpolated actors & debug overlay
     actorView.setSimTick(sim.getTick());
     const iceElves = hasIceElves(activeManifest);
     actorView.setFrostveil(iceElves);
     const characters = mapWorld.syncStructures(renderActors, actorVisMap);
-    actorView.sync(characters, dt, elapsed, cachedInventory, camera, playerWeapons);
-    reviveRings.update(sim.getTick());
+    actorView.setCacheChannel(reliquary);
+    actorView.sync(characters, dt, elapsed, cachedInventory, camera, playerWeapons, opacityByActor, camActor);
+    if (phase !== 'playing' || !hero || paused || spectateActorId !== null ||
+        audio.isMuted() || document.hidden || (!onlineMode && hud.isDeployHeld())) {
+      localSteps.clear();
+    } else if (localSteps.contact(actorView.heroStride())) {
+      const surface = mapWorld.dungeon.surfaceAt?.(hero.x, hero.z) ?? 'stone';
+      audio.play('footstep_stone', { volume: 0.28, pitchJitter: 0.14, surface });
+    }
+    reviveRings.update(sim.getTick(), actorVisMap);
     if (heroId >= 0) {
       const srvCls = playerClassToServer(currentClass);
-      const wantSkin = resolveEquippedSkinId(srvCls, metaBackend.getSnapshot().save.equippedSkins);
+      const wantSkin = resolveEquippedSkinId(srvCls, heroSkins);
       if (actorView.getActorSkin(heroId) !== wantSkin) {
         actorView.setActorSkin(heroId, wantSkin);
       }
@@ -2464,7 +2545,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       timeSec: elapsed,
       hero,
       heroClass: currentClass,
-      actors: renderActors,
+      actors: input.isMobaActive() ? renderActors.filter((a) => actorVisMap.get(a.id)) : renderActors,
       lastPulse: mobaCtrl.getLastPulse(),
       lockedTargetId: mobaCtrl.getLockedTargetId(),
       hoveredHostileId: mobaCtrl.getHoveredHostileId(),
@@ -2481,29 +2562,15 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       }
     }
 
-    // Update floating combat text & projected bot nameplates
+    // Update floating combat text
     floatText.update(dt, camera, window.innerWidth, window.innerHeight);
-    if (phase === 'playing') {
-      botNameplates.update(
-        cachedPlayers,
-        renderActors,
-        heroId,
-        camera,
-        window.innerWidth,
-        window.innerHeight,
-        (id) => actorVisMap.get(id) ?? true,
-        heroTeam
-      );
-    } else {
-      botNameplates.clear();
-    }
-
     // Teammates' pings (relayed by the raid host), then the maps.
     for (const p of onlineClient.takeTeamPings()) {
       minimap.addPing(p.x, p.z, 'team');
     }
     if (phase !== 'playing' && fullMap.isOpen()) setFullMapOpen(false);
     fullMap.update(dt, elapsed, {
+      cache: cacheMarker,
       hero,
       heroTeam,
       aimYaw: input.getAimYaw(),
@@ -2512,6 +2579,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     });
     // Update tactical minimap
     minimap.update(dt, elapsed, {
+      cache: cacheMarker,
       visible: phase === 'playing',
       hero,
       heroTeam,
@@ -2531,37 +2599,38 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       openPileIdx !== null ? cachedPiles.find((p) => p.index === openPileIdx) ?? null : null;
 
     let interactPrompt: string | null = null;
-    const downedPrompts = reviveControls.prompts();
-    if (hero && phase === 'playing' && spectateActorId === null && !cachedRaidStatus?.heroDowned && !isLocalHeroDead()) {
-      if (downedPrompts.interact) {
-        interactPrompt = downedPrompts.interact;
+    let strangerName: string | null = null;
+    if (hero && phase === 'playing' && spectateActorId === null && cachedRaidStatus?.heroDowned) {
+      // Match handleInteract: a downed hero can tap a rift, but cannot loot or revive.
+      interactPrompt = seamPrompt(findNearestSeam(hero), cachedRaidStatus, hud.interactControl);
+    } else if (hero && phase === 'playing' && spectateActorId === null) {
+      const { interact, stranger } = nearbyRescues(hero);
+      strangerName = stranger?.target.name ?? null;
+      if (interact) {
+        interactPrompt = interact.op === RAID_OP.REVIVE
+          ? `[HOLD ${hud.interactControl}] Revive ${interact.target.name}`
+          : executePrompt(interact.target.name, hud.interactControl);
       } else {
         const np = findNearestPile(hero);
         if (np && openPileIdx === null) {
-          interactPrompt = '[F] Loot Floor Pile';
+          interactPrompt = `[${hud.interactControl}] Loot Floor Pile`;
         } else {
           const nb = findNearestBody(hero);
           if (nb && openBodyIdx === null) {
             const bl = bodyLooters.get(nb.index);
             const tag = bl && bl.who === 'ally' ? ` · LOOTED BY ${bl.name}` : '';
-            interactPrompt = `[F] Search ${nb.ownerName}${tag}`;
+            interactPrompt = `[${hud.interactControl}] Search ${nb.ownerName}${tag}`;
           } else {
             const nc = findNearestChest(hero);
             if (nc !== null && openChestIdx === null) {
               const cl = chestLooters.get(nc);
               const tag = cl && cl.who === 'ally' ? ` · LOOTED BY ${cl.name}` : '';
-              interactPrompt = `[F] Search ${activeManifest.chests[nc].label}${tag}`;
-            } else {
-              const ns = findNearestSeam(hero);
-              if (ns) {
-                if (ns.state === SEAM_STATE.DORMANT) {
-                  interactPrompt = ns.twoStage
-                    ? `[F] Activate Extraction Portal`
-                    : `[F] Tear Extraction Rift`;
-                } else if (ns.state === SEAM_STATE.OPEN && ns.twoStage) {
-                  interactPrompt = `[F] Extract`; // the charge and the channel show in the action bar
-                }
-              }
+              interactPrompt = reliquary?.chest === nc && !reliquary.done
+                ? cachePrompt(reliquary, heroId, hero.x, hero.z, hud.interactControl)
+                : `[${hud.interactControl}] Search ${activeManifest.chests[nc].label}${tag}`;
+            } else if (!np && !nb && nc === null) {
+              // An open container still takes priority in handleInteract.
+              interactPrompt = seamPrompt(findNearestSeam(hero), cachedRaidStatus, hud.interactControl);
             }
           }
         }
@@ -2572,15 +2641,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       spectateActorId !== null
         ? cachedPlayers.find((p) => p.actorId === spectateActorId) ?? null
         : null;
-    const giveUpProgress =
-      cachedRaidStatus?.heroDowned && giveUpHoldTicks > 0
-        ? Math.min(1, giveUpHoldTicks / Math.max(1, cachedRaidStatus.giveUpHoldTicks || 90))
-        : 0;
+    const giveUpProgress = giveUp.progress;
 
     const boss = cachedActors.find((a) => a.kind === 'bellwarden');
     const roomName = camActor ? mapWorld.getRoomName(camActor.x, camActor.z) : 'Entry Vestibule';
     const keeperCourt = iceElves && camActor && boss && Math.hypot(camActor.x - boss.x, camActor.z - boss.z) < 14;
-    hud.render({
+    const hudState: Parameters<typeof hud.render>[0] = {
       phase,
       paused,
       muted: audio.isMuted(),
@@ -2603,15 +2669,16 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       netStatus: cachedNetStatus,
       onlineLobby: onlineLobbyState,
       controlScheme: input.getControlScheme(),
+      strangerName,
       cameraTunerOpen: cameraTuner.isOpen(),
       cooldowns: cachedCooldowns,
       inventory: cachedInventory,
+      reliquary,
       activeChest,
       activeBody,
       activePile,
       bagOpen,
       interactPrompt,
-      strangerPrompt: downedPrompts.stranger,
       searchPlace:
         activeChest && openChestIdx !== null
           ? (activeManifest.chests[openChestIdx]?.label ?? 'Chest')
@@ -2620,10 +2687,31 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       seams: cachedSeams,
       bossAlive: Boolean(boss && !boss.ko),
       bossTitle: keeperCourt ? `FROSTVEIL KEEPER · ${roomName.toUpperCase()}` : undefined,
+      bossBarRoom: phase === 'playing' ? visibleBossRoom(activeManifest, camActor, boss, actorVisMap) : null,
       bossHp: boss?.hp ?? 0,
       bossMaxHp: boss?.maxHp ?? 6000,
       settlement: lastSettlement,
-    });
+    };
+    lastRaidHud = phase === 'playing' && onlineMode ? hudState : null;
+    hud.render(hudState);
+    if (phase === 'playing') {
+      const executor = camActor ? executeChannels.visibleExecutor(camActor.id, sim.getTick(), actorVisMap) : undefined;
+      if (camActor && executor !== undefined) finisherWarning.update(camActor, renderActors.find(a => a.id === executor), camera);
+      else finisherWarning.hide();
+      botNameplates.update(
+        cachedPlayers,
+        renderActors,
+        heroId,
+        camera,
+        window.innerWidth,
+        window.innerHeight,
+        (id) => actorVisMap.get(id) ?? false,
+        heroTeam
+      );
+    } else {
+      finisherWarning.hide();
+      botNameplates.clear();
+    }
   };
 
   // Resize handler
@@ -2634,9 +2722,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     postFx?.setSize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
   });
 
-  // Preload optimized CC0 rigged KayKit GLB characters so the first rendered frame shows real models
   setStage('Preparing raiders and equipment');
-  await actorView.preloadCharacters().catch(() => {});
+  await modelsReady;
 
   // Expose QA & Telemetry API for Playwright gates
   window.__riftide = {
@@ -2660,6 +2747,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
       hud.toggleDebugQuickDive();
     },
     setMap: async (targetMapId) => {
+      metaBackend.setActiveMap(targetMapId);
       await switchActiveMap(targetMapId);
     },
     setHeroModelPack: async (pack) => {
@@ -2680,6 +2768,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     teleportHero: (x, z) => {
       if (onlineMode) return;
       if (heroId >= 0 && sim.teleportActor) {
+        localSteps.clear();
         sim.teleportActor(heroId, x, z);
         cachedActors = sim.getActors();
         actorInterpolator.capture(cachedActors);
@@ -2738,12 +2827,21 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     getCameraPreset: () => cameraTuner.getPreset(),
     setManualStep: (on) => {
       manualStepMode = on;
+      syncOnlineClock?.();
     },
     renderNow: () => renderFrame(FIXED_DT),
     setDebugRaidStatus: (patch) => {
       if (feelTrace.on) debugRaidStatus = patch; // a test hook: only with ?trace=1, like scriptInput and raidAction
     },
     scenario: () => (feelTrace.on && !onlineMode ? (sim.scenarioAbi?.() ?? null) : null),
+    cacheView: () => {
+      if (!feelTrace.on || heroId < 0) return null;
+      const cache = sim.reliquary(heroId);
+      const source = mapWorld.visualManifest.chests.find(c => c.reliquaryRole === 'sigil');
+      return cache && source ? {
+        cache, source: sim.getChestInfo(heroId, source.index), reward: sim.getChestInfo(heroId, cache.chest),
+      } : null;
+    },
     scriptInput: (next, press = 0) => {
       if (!feelTrace.on) return;
       scriptedInput = next;
@@ -2838,6 +2936,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
           )
         : cachedBodies;
       return {
+        raidSession: feelTrace.on ? { elapsedSec: Math.max(0, elapsed - raidStartElapsed), kills, damageDealt, seamsTorn } : undefined,
+        heroSkinId: actorView.getActorSkin(heroId),
         lighting: feelTrace.on ? {
           sky: hemi.color.getHexString(), fill: hemi.intensity, sun: sun.intensity, sight: air.sightRadius, torch: air.torchFog,
         } : undefined,
@@ -2871,81 +2971,80 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let accumulator = 0;
   let deploymentHeld = false;
 
-  const neutralFrameInput = (): FrameInput => ({ moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 });
+  // Keep the host session responsive when the GPU delays animation frames.
+  // Every tick samples input and drains its own events. Only a paint needs the full world copy.
+  let onlineFramePending = false;
+  const onlineClock = new OnlineClock(hidden => {
+    if (onlineMode && phase === 'playing') {
+      stepOneTick(paused || hidden ? input.neutralFrame() : undefined);
+      onlineFramePending = onlineMode && phase === 'playing' && !onlineClient.isReconnectingRaid();
+    } else if (phase !== 'playing' && onlineClient.isInRaid()) {
+      // Initial handshake and post-outcome acknowledgments.
+      onlineClient.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
+    }
+  });
+  syncOnlineClock = () => {
+    const active = !manualStepMode && (onlineClient.isInRaid() || onlineClient.isReconnectingRaid());
+    if (!active || onlineClient.isReconnectingRaid()) onlineFramePending = false;
+    onlineClock.sync(active ? onlineClient.getRaidSessionSeq() : null, document.hidden);
+  };
+  syncOnlineClock();
 
-  // Advance the fixed 60 Hz step by dt seconds. Online, the raid keeps ticking while the pause menu is open (the host
-  // drops a peer silent for 5 s: desync review C5); the hero just gets neutral input. Load and outcome phases pump
-  // the raid session on the same 60 Hz clock rather than once per display frame (C6). Returns true if a tick stepped.
-  const advanceFixed = (dt: number, maxSteps: number): boolean => {
-    // SPEC-0014: a local raid waits out the deploy veil (the hero is not attackable while the count runs).
+
+  const advanceLocal = (dt: number) => {
     const wasHeld = deploymentHeld;
     deploymentHeld = phase === 'playing' && !onlineMode && hud.isDeployHeld();
-    if (deploymentHeld) {
+    if (phase !== 'playing' || onlineMode || paused || manualStepMode || deploymentHeld) {
       accumulator = 0;
-      return false;
+      return;
     }
-    if (phase === 'playing' && (!paused || onlineMode) && !manualStepMode) {
-      // SPEC-0014 AC-2. Start on the first playable frame even at 240 Hz.
-      // Keep the clock at zero during the hold. Never carry its time into the raid.
-      accumulator += wasHeld && !onlineMode ? Math.max(dt, FIXED_DT) : dt;
-      let steps = 0;
-      while (accumulator >= FIXED_DT && steps < maxSteps) {
-        stepOneTick(paused ? neutralFrameInput() : undefined);
-        accumulator -= FIXED_DT;
-        steps++;
-      }
-      if (steps > 0) refreshRenderSnapshots(); // M5: only when the sim moved
-      return steps > 0;
+    // SPEC-0014 AC-2. Start on the first playable frame even at 240 Hz.
+    // Keep the clock at zero during the hold. Never carry its time into the raid.
+    accumulator += wasHeld ? Math.max(dt, FIXED_DT) : dt;
+    let steps = 0;
+    while (accumulator >= FIXED_DT && steps < 4) {
+      stepOneTick();
+      accumulator -= FIXED_DT;
+      steps++;
     }
-    if (onlineClient.isInRaid() && (phase === 'pick' || phase === 'extracted' || phase === 'fallen')) {
-      // Handshake (kJoined -> kSnapshot) and post-outcome acks, without a combat step.
-      accumulator += dt;
-      let steps = 0;
-      while (accumulator >= FIXED_DT && steps < maxSteps) {
-        onlineClient.stepRaidTick({ moveX: 0, moveZ: 0, aimYaw: 0, cmdMask: 0 });
-        accumulator -= FIXED_DT;
-        steps++;
-      }
-      return false;
-    }
-    accumulator = 0;
-    return false;
+    if (steps > 0) refreshRenderSnapshots();
   };
 
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     const frameDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
-    advanceFixed(frameDt, 4);
+    const onlineAlpha = onlineClock.pump();
+    if (onlineFramePending) {
+      if (onlineMode && phase === 'playing' && !onlineClient.isReconnectingRaid()) refreshRenderSnapshots();
+      onlineFramePending = false;
+    }
+    advanceLocal(frameDt);
     if (!manualStepMode) {
       // Online raids keep stepping while paused (desync review C5), so they keep interpolating too.
       const ticking = phase === 'playing' && (!paused || onlineMode) && !(!onlineMode && hud.isDeployHeld());
-      const alpha = ticking ? Math.min(1, accumulator / FIXED_DT) : 1.0;
+      const alpha = onlineMode ? onlineAlpha : ticking ? Math.min(1, accumulator / FIXED_DT) : 1.0;
       // The Sanctuary's painted backdrop is opaque, so drawing the 3D world underneath it only
       // burns GPU time. Explicit renders (renderNow / stepTicks / map switches) still always draw.
-      renderFrame(frameDt, alpha, phase === 'pick' && hud.isWorldCovered());
+      // The first frame back from an online raid precedes the Sanctuary DOM update.
+      // Drawing the unloaded raid here can block the error message on shader compilation.
+      const enteringHub = phase === 'pick' && lastRaidHud !== null;
+      renderFrame(frameDt, alpha, enteringHub || (phase === 'pick' && hud.isWorldCovered()));
     }
   };
 
-  // A hidden tab gets no animation frames, which silenced the raid link until the host dropped us. While hidden,
-  // a timer (throttled by the browser to about 1 Hz at worst) catches the online session up instead.
-  let hiddenPumpTimer: ReturnType<typeof setInterval> | null = null;
-  let hiddenPumpLast = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      hiddenPumpLast = performance.now();
-      hiddenPumpTimer ??= setInterval(() => {
-        if (!onlineMode && !onlineClient.isInRaid()) return;
-        const t = performance.now();
-        const dt = Math.min(2, Math.max(0, (t - hiddenPumpLast) / 1000));
-        hiddenPumpLast = t;
-        advanceFixed(dt, 150);
-      }, 200);
+      localSteps.clear();
+      if (onlineMode) giveUp.reset();
     } else {
-      if (hiddenPumpTimer !== null) clearInterval(hiddenPumpTimer);
-      hiddenPumpTimer = null;
       lastTime = performance.now();
     }
+    if (onlineMode && phase === 'playing') {
+      // Visibility can change without blur. Clear touch holds and orders, preserving one release.
+      input.setEnabled(!document.hidden && !paused && !onlineClient.isReconnectingRaid());
+    }
+    syncOnlineClock?.();
   });
 
   // Optional debug shortcut URL param: ?quickdive=player|z_archer|wizard (or sword/archer/mage)

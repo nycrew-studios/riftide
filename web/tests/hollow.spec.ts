@@ -1,10 +1,20 @@
-import './hollowSceneryChecks';
+import { fieldAt } from './hollowSceneryChecks';
+import { ProjectileTrails } from '../src/feedback/projectileTrails';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildBotSpawns } from '../src/sim/botRoster';
+import { actorOpacity, canShowCue, CombatPresentation } from '../src/feedback/combatPresentation';
+import { HitFeedbackSystem } from '../src/feedback/hitFeedback';
+import { createFogOfWar } from '../src/world/fogOfWar';
+import { EV, type ActorSnapshot, type DebugShape, type SimEvent } from '../src/sim/types';
 import { getArtTheme } from '../src/world/artTheme';
+import { SEAM_STATE } from '../src/sim/types';
+import { buildInteractables } from '../src/world/interactables';
+import { LootWorldMarkers } from '../src/world/lootPilesView';
+import { campBoulders } from '../src/world/campTerrain';
+import { buildTears } from '../src/world/tearArt';
 import { resolveAtmosphere } from '../src/world/atmosphere';
 import { createCutawayUniforms } from '../src/world/cutaway';
 import { buildHollowGrid, classifyWallRuns } from '../src/world/hollow/hollowGrid';
@@ -12,6 +22,7 @@ import { HOLLOW_ATMOSPHERE } from '../src/world/hollow/hollowPalette';
 import { buildStandingField, createShoreMask } from '../src/world/hollow/hollowShore';
 import { buildHollowWorld } from '../src/world/hollow/hollowWorld';
 import type { CompiledVisualManifest } from '../src/world/mapTypes';
+import { createPostProcessing, setSunShadowResolution } from '../src/world/postProcessing';
 
 const WEB_ROOT = path.resolve(__dirname, '..');
 const load = (name: string): CompiledVisualManifest =>
@@ -19,18 +30,374 @@ const load = (name: string): CompiledVisualManifest =>
 
 const parish = load('citadel_grounds_2');
 
+describe('SPEC-0021 AC-35–37, AC-40 · field loot and ground', () => {
+  it('keeps one satchel batch and hides every marker behind cover without removing the pile', () => {
+    const markers = new LootWorldMarkers();
+    const [satchel, ring, body, halo] = markers.group.children as THREE.InstancedMesh[];
+    const item = { index: 3, x: 5, z: 8, slots: [{}] } as Parameters<LootWorldMarkers['sync']>[0][number];
+    const fallen = { ...item, ownerSlot: 2, ownerName: 'A', team: 1, opened: false, scanning: false };
+    const sync = (visible: boolean) => markers.sync([item], [fallen], 0, undefined, [{ x: 5, z: 8, who: 'ally' }],
+      (x, z) => visible && x === 5 && z === 8);
+    sync(true);
+    const meshCounts = () => [satchel, ring, body, halo].map(m => m.count);
+    expect(meshCounts()).toEqual([1, 1, 1, 1]);
+    expect(satchel.geometry.getAttribute('color').count).toBe(satchel.geometry.getAttribute('position').count);
+    expect(satchel.geometry.boundingBox!.min.y).toBeCloseTo(0);
+    const matrix = new THREE.Matrix4();
+    satchel.getMatrixAt(0, matrix);
+    expect(new THREE.Vector3().setFromMatrixPosition(matrix).toArray()).toEqual([5, 0, 8]);
+    sync(false);
+    expect(meshCounts()).toEqual([0, 0, 0, 0]);
+    sync(true);
+    expect(meshCounts()).toEqual([1, 1, 1, 1]);
+  });
+
+  it('preserves the rear hinge and restores the original tint after a search', () => {
+    const manifest = load('sunken_vault');
+    const props = buildInteractables({ ...manifest, seams: [] }, getArtTheme('chiaroscuro'));
+    expect(props.drawCalls).toBe(2);
+    const base = props.chestBaseMesh!, lid = props.chestLidMesh!;
+    const home = new THREE.Matrix4(), raised = new THREE.Matrix4();
+    const tone = new THREE.Color(), during = new THREE.Color(), reset = new THREE.Color();
+    base.getColorAt(0, tone);
+    lid.getMatrixAt(0, home);
+    expect(lid.geometry.hasAttribute('color')).toBe(true);
+    // A ray down the middle must reach the recessed lining.
+    const probe = new THREE.Raycaster(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0));
+    const interior = probe.intersectObject(new THREE.Mesh(base.geometry, base.material))[0];
+    expect(interior.point.y).toBeLessThan(0.2);
+    props.update(1, 1, [], [{ index: 0, opened: true, lootingBy: 'ally' }]);
+    lid.getMatrixAt(0, raised);
+    base.getColorAt(0, during);
+    expect(during.equals(tone)).toBe(false);
+    expect(new THREE.Vector3().setFromMatrixPosition(raised)).toEqual(new THREE.Vector3().setFromMatrixPosition(home));
+    expect(new THREE.Vector3(0, 0, 0.6).applyMatrix4(raised).y).toBeGreaterThan(0.9);
+    props.update(1, 2, [], [{ index: 0, opened: true, locked: true }]);
+    base.getColorAt(0, reset);
+    expect(reset.equals(tone)).toBe(true);
+    lid.getMatrixAt(0, raised);
+    expect(raised.equals(home)).toBe(true);
+    props.dispose();
+  });
+
+  it('anchors the seven ground patches to yard rocks only', () => {
+    const camp = load('rupture_camp');
+    const rocks = campBoulders(camp);
+    expect(rocks).toHaveLength(7);
+    for (const rock of rocks) {
+      expect(camp.pillars.some(p => p.x === rock.x && p.z === rock.y && 1 / p.radius === rock.z)).toBe(true);
+    }
+    expect(campBoulders(load('sunken_vault'))).toHaveLength(0);
+  });
+});
+
+describe('SPEC-0021 AC-15 · rift boundary', () => {
+  it('keeps the reported radius through each state and lights progress inside it', () => {
+    const tears = buildTears(parish.seams, undefined, () => 4)!;
+    expect(tears.meshes).toHaveLength(3);
+    const ring = tears.meshes.find(m => m.name === 'dungeon_seam_rings')!;
+    const p = ring.geometry.getAttribute('position');
+    const matrix = new THREE.Matrix4(), v = new THREE.Vector3();
+    const { x, z } = parish.seams[0];
+    for (const state of Object.values(SEAM_STATE)) {
+      for (const radius of [1.5, 3]) {
+        const info = { index: 0, x, z, state, channelProgress: 0.75, channeler: 1,
+          openTicksLeft: 300, chargeTicksLeft: 90, chargeTicksTotal: 120, extractRadiusM: radius };
+        for (const elapsed of [0, 0.27, 12.8]) {
+          tears.update(elapsed, [info]);
+          ring.getMatrixAt(0, matrix);
+          let edge = 0;
+          for (let i = 0; i < p.count; i++) {
+            v.fromBufferAttribute(p, i).applyMatrix4(matrix);
+            edge = Math.max(edge, Math.hypot(v.x - x, v.z - z));
+          }
+          expect(edge).toBeCloseTo(radius, 4);
+          expect(v.y).toBeCloseTo(4.06);
+          expect(matrix.elements[2]).toBe(0);
+          const fill = ring.geometry.getAttribute('riftFill').getX(0);
+          expect(fill).toBe(state === SEAM_STATE.CHARGING ? 0.25 : state === SEAM_STATE.CHANNELING ? 0.75
+            : state === SEAM_STATE.OPEN ? 1 : 0);
+        }
+      }
+    }
+    tears.dispose();
+  });
+});
+
+describe('SPEC-0021 AC-7/8 combat presentation', () => {
+  const attack = {
+    id: 12, team: 1, active: true, ko: false, moveId: 30, moveName: 'light_1',
+    moveFrame: 1, moveActiveStart: 7, moveActiveEnd: 10, faceX: 0, faceZ: -1,
+  } as ActorSnapshot;
+  const start = { actor: 12, move: 30 } as SimEvent;
+
+  it.each([EV.HIT, EV.BLOCKED, EV.GUARD_BREAK])('SPEC-0026 AC-7: contact event %i checks both actors after fog updates', type => {
+    const view = new CombatPresentation(() => {}, a => a.team === 1);
+    const victim = { ...attack, id: 7, x: 2, z: 4 };
+    const left = { ...attack, team: 2, id: 10, x: -1, z: 4 };
+    const right = { ...left, id: 11, x: 5 };
+    const actors = new Map([victim, left, right].map(a => [a.id, a]));
+    const sight = new Map([[7, true], [10, true], [11, true]]);
+    const contacts: number[][] = [];
+    const queue = () => {
+      for (const id of [10, 11]) {
+        const [actor, other] = type === EV.HIT ? [id, 7] : [7, id];
+        view.contact({ ...start, type, actor, other }, actors, (target, dx, dz) => contacts.push([target.id, dx, dz]));
+      }
+    };
+    queue();
+    expect(contacts).toEqual([]);
+    sight.set(10, false);
+    sight.delete(11);
+    view.flush(sight);
+    expect(contacts.splice(0)).toEqual([[7, 0, 0], [7, 0, 0]]);
+    sight.set(10, true).set(11, true).set(7, false);
+    queue();
+    view.flush(sight);
+    sight.set(7, true);
+    view.flush(sight);
+    expect(contacts).toEqual([]);
+    queue();
+    view.flush(sight);
+    expect(contacts.splice(0)).toEqual([[7, 3, 0], [7, -3, 0]]);
+    actors.delete(10);
+    queue();
+    view.flush(sight);
+    expect(contacts.splice(0)).toEqual([[7, 0, 0], [7, -3, 0]]);
+    actors.delete(7);
+    queue();
+    view.flush(sight);
+    expect(contacts).toEqual([]);
+  });
+
+  it('SPEC-0021 AC-60: groups simultaneous bolts but keeps separate volleys, actors and moves', () => {
+    const draws: number[] = [];
+    const view = new CombatPresentation(a => draws.push(a.id), a => a.team === 1);
+    const mage = { ...attack, kind: 'wizard', moveName: 'staff_3', moveFrame: 9 };
+    const rival = { ...mage, id: 22, team: 2 };
+    view.start(mage, start, mage.moveName);
+    view.tick(new Map([[12, mage]]));
+    // The active frame alone cannot launch a shot. Interrupting before PROJECTILE stays quiet.
+    view.tick(new Map());
+    expect(draws).toEqual([]);
+    const fire = (actor: ActorSnapshot, tick: number, move = 30) =>
+      view.projectile(actor, { ...start, tick, actor: actor.id, move }, actor.moveName);
+    expect(fire(mage, 14)?.cue).toBe('cast_3');
+    expect(fire(rival, 14)?.cue).toBe('cast_3');
+    expect(fire(mage, 14)).toBeNull();
+    expect(fire(mage, 15)?.cue).toBe('cast_3');
+    expect(fire(mage, 15, 31)?.cue).toBe('cast_3');
+    expect(draws).toEqual([12, 12, 12]);
+    view.flush(new Map([[22, false]]));
+    view.flush(new Map([[22, true]]));
+    expect(draws).toEqual([12, 12, 12]);
+    view.clear();
+    expect(fire(mage, 14)?.cue).toBe('cast_3');
+    expect(fire({ ...mage, moveName: 'wz_nova' }, 18)).toBeNull();
+  });
+
+  it('SPEC-0021 AC-64: grows one visible flight, then clears the trail on disappearance and slot reuse', () => {
+    const trails = new ProjectileTrails();
+    const p = { id: 3, owner: 1, team: 1, kind: 0, x: 4, y: 1.25, z: 7, vx: 24, vz: 0, radius: 0.18 };
+    const geometry = trails.mesh.geometry;
+    const span = () => {
+      const xs = Array.from({ length: geometry.drawRange.count }, (_, i) => geometry.getAttribute('position').getX(i));
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    trails.sync([p], 1);
+    const head = span();
+    const arrow = geometry.drawRange.count;
+    trails.sync([{ ...p, x: 5.3 }], 1);
+    expect(span()).toBeGreaterThan(head + 0.7);
+    trails.sync([{ ...p, owner: 2, x: 6.1 }], 1);
+    expect(span()).toBeCloseTo(head);
+    trails.sync([], 1);
+    expect(trails.mesh.visible).toBe(false);
+    expect(geometry.drawRange.count).toBe(0);
+    trails.sync([p], 1);
+    expect(span()).toBeCloseTo(head);
+    trails.sync([{ ...p, kind: 1 }], 1);
+    expect(geometry.drawRange.count).toBeGreaterThan(arrow);
+    for (const x of [4, 5.3]) {
+      trails.sync(Array.from({ length: 48 }, (_, id) => ({ ...p, x, id, kind: 1 })), 1);
+    }
+    expect(geometry.drawRange.count).toBeLessThanOrEqual(geometry.getAttribute('position').count);
+    expect(geometry.drawRange.count).toBeGreaterThan(48 * arrow);
+    trails.clear();
+    expect(trails.mesh.visible).toBe(false);
+    geometry.dispose();
+    trails.mesh.material.dispose();
+  });
+
+  it('releases once per cast across a hold, repeat, missing frame, cancellation and reset', () => {
+    const frames: number[] = [];
+    const view = new CombatPresentation(a => frames.push(a.moveFrame), () => true);
+    const tick = (moveFrame: number, moveId = 30) => view.tick(new Map([[12, { ...attack, moveId, moveFrame }]]));
+    const cast = () => view.start(attack, start, attack.moveName);
+    cast();
+    for (const frame of [1, 6, 7, 7, 8, 10]) tick(frame);
+    cast();
+    tick(6);
+    tick(8);
+    cast();
+    tick(2, -1);
+    tick(7);
+    cast();
+    view.clear();
+    tick(7);
+    expect(frames).toEqual([7, 8]);
+  });
+
+  it('hides a heard rival immediately, keeps squadmates, and discards unseen cues before a reveal', () => {
+    const fog = {
+      actorVisibility: new Map([[12, 0.7]]), actorLos: new Map([[12, false]]), chestVisibility: new Map(), inSight: new Set<number>(),
+    };
+    expect(actorOpacity(attack, 7, 4, fog, true)).toBe(0);
+    expect(actorOpacity(attack, 7, 1, fog, true)).toBe(1);
+    expect(actorOpacity({ ...attack, active: false }, 7, 1, fog, true)).toBe(0);
+    let draws = 0;
+    const view = new CombatPresentation(() => draws++, () => false);
+    view.start(attack, start, attack.moveName);
+    view.tick(new Map([[12, { ...attack, moveFrame: 7 }]]));
+    view.flush(new Map([[12, false]]));
+    fog.actorLos.set(12, true);
+    expect(actorOpacity(attack, 7, 4, fog, true)).toBe(0.7);
+    expect(canShowCue(attack, 4, 0.7, fog, true)).toBe(false);
+    expect(canShowCue(attack, 1, 1, fog, true)).toBe(true);
+    expect(canShowCue(attack, 4, 0.7, fog, false)).toBe(true);
+    fog.inSight.add(12);
+    expect(canShowCue(attack, 4, 0.7, fog, true)).toBe(true);
+    expect(canShowCue(attack, 4, 0, fog, true)).toBe(false);
+    view.flush(new Map([[12, true]]));
+    expect(draws).toBe(0);
+    view.whenVisible(attack, start, () => draws++);
+    view.flush(new Map([[12, true]]));
+    expect(draws).toBe(1);
+  });
+
+  it('checks the projectile or hazard position independently of the caster and preserves nearby threats', () => {
+    const fog = createFogOfWar(false, undefined, true);
+    const viewer = { ...attack, x: 0, z: 0, y: 0 };
+    const sim = { lineClear: () => true, sightClearWithGadgets: () => false };
+    try {
+      fog.setSightRadius(14);
+      expect(fog.effectVisible(sim, viewer, 7, 0, 2)).toBe(false);
+      expect(fog.effectVisible(sim, viewer, 1, 0, 2)).toBe(true);
+      sim.sightClearWithGadgets = () => true;
+      expect(fog.effectVisible(sim, viewer, 7, 0, 0.1, 1.5)).toBe(true);
+      expect(fog.effectVisible(sim, viewer, 23, 0, 0.1)).toBe(false);
+    } finally {
+      fog.dispose();
+    }
+  });
+
+  it('SPEC-0021 AC-68: keeps every hazard and the last hostile fuse when all 36 cosmetic rings are busy', () => {
+    const vfx = new HitFeedbackSystem();
+    const rings = vfx.group.getObjectByName('Ground rings') as THREE.Mesh;
+    const hazards = Array.from({ length: 16 }, (_, id) => ({
+      id, owner: id, team: id === 15 ? 0 : 1, x: id + 1, z: 3,
+      radius: 2, active: true, progress: 0.75, nova: false,
+    }));
+    try {
+      for (let i = 0; i < 36; i++) vfx.spawnShockwaveRing(-1 - i, 0);
+      vfx.syncHazards(hazards, () => 0, 1);
+      vfx.update(1 / 60);
+      expect(rings.visible).toBe(true);
+      const { geometry } = rings;
+      const pos = geometry.getAttribute('position');
+      const color = geometry.getAttribute('color');
+      expect(geometry.drawRange.count).toBe((36 + 2 * hazards.length) * 48 * 6);
+      for (const h of hazards) {
+        const rim = h.id * 2 * 98 + 1;
+        const radius = (i: number) => Math.hypot(pos.getX(i) - h.x, pos.getZ(i) - h.z);
+        expect(radius(rim)).toBeCloseTo(h.radius);
+        expect(radius(rim + 98)).toBeCloseTo(h.radius * (1 - h.progress) * 0.91);
+        expect(color.getX(rim) > color.getZ(rim)).toBe(!h.team);
+        expect(color.getX(rim + 98) > color.getZ(rim + 98)).toBe(!h.team);
+      }
+      vfx.syncHazards([], () => 0, 1);
+      vfx.update(1 / 60);
+      expect(geometry.drawRange.count).toBe(36 * 48 * 6);
+      vfx.clear();
+      expect(rings.visible).toBe(false);
+    } finally {
+      vfx.dispose();
+    }
+  });
+
+  it('SPEC-0026 AC-6: keeps the contrast bands inside the simulated arc and drops stale or guessed warnings', () => {
+    const vfx = new HitFeedbackSystem();
+    const mesh = vfx.group.getObjectByName('Enemy windups') as THREE.Mesh;
+    const arc = {
+      actorId: 12, kind: 2, ax: 5, az: -3, radius: 0.55, inner: 0.2,
+      angleFrom: -30, angleTo: 60, isHurtbox: false, active: false,
+    } as DebugShape;
+    const rival = { ...attack, y: 2, moveFrame: 4 };
+    const sight = new Map([[12, true]]);
+    try {
+      vfx.syncCombatShapes([arc], [rival], 2, sight);
+      expect(mesh.visible).toBe(true);
+      const geo = mesh.geometry;
+      const pos = geo.getAttribute('position');
+      expect(geo.drawRange.count).toBe(2 * 28 * 6);
+      for (let i = 0; i < 116; i++) {
+        const dx = pos.getX(i) - arc.ax, dz = pos.getZ(i) - arc.az;
+        const outer = i < 58 ? arc.radius : arc.inner + (arc.radius - arc.inner) * 4 / 7;
+        expect(Math.hypot(dx, dz)).toBeCloseTo(i % 2 ? outer : arc.inner, 5);
+        expect(pos.getY(i)).toBeCloseTo(0.06);
+        const angle = THREE.MathUtils.radToDeg(Math.atan2(dx, -dz));
+        expect(angle).toBeGreaterThanOrEqual(arc.angleFrom - 0.001);
+        expect(angle).toBeLessThanOrEqual(arc.angleTo + 0.001);
+      }
+      vfx.syncCombatShapes([arc], [rival], 2, new Map([[12, false]]));
+      expect(mesh.visible).toBe(false);
+      expect(geo.drawRange.count).toBe(0);
+      vfx.syncCombatShapes([], [rival], 2, sight);
+      expect(mesh.visible).toBe(false);
+      vfx.syncCombatShapes([arc], [{ ...rival, moveFrame: rival.moveActiveStart }], 2, sight);
+      expect(mesh.visible).toBe(false);
+      vfx.syncCombatShapes([{ ...arc, angleFrom: -180, angleTo: 180, inner: 0 }], [rival], 2, sight);
+      expect(mesh.visible).toBe(true);
+      expect(pos.getX(1)).toBeCloseTo(pos.getX(57));
+      expect(pos.getZ(1)).toBeCloseTo(pos.getZ(57));
+      expect(pos.getX(0)).toBeCloseTo(arc.ax);
+    } finally {
+      vfx.dispose();
+    }
+  });
+
+  it('shows a warning against team 1 only for a visible rival and emits one ribbon per active window', () => {
+    const vfx = new HitFeedbackSystem();
+    const shape = {
+      actorId: 12, kind: 2, ax: 0, ay: 0.4, az: 0, by: 1.7, radius: 2.25,
+      inner: 0, angleFrom: -70, angleTo: 70, isHurtbox: false, active: false,
+    } as DebugShape;
+    function draw(team: number, visible: boolean, frame: number, active = false) {
+      vfx.syncCombatShapes([{ ...shape, active }], [{ ...attack, y: 0, moveFrame: frame }], team, new Map([[12, visible]]));
+      vfx.update(1 / 60);
+      return vfx.group.children.filter(m => m.visible && m instanceof THREE.Mesh && !(m instanceof THREE.InstancedMesh))
+        .reduce((n, m) => n + (m as THREE.Mesh).geometry.drawRange.count, 0);
+    }
+    try {
+      expect(draw(4, false, 5)).toBe(0);
+      expect(draw(1, true, 6)).toBe(0);
+      expect(draw(4, true, 6)).toBeGreaterThan(0);
+      const first = draw(4, true, 7, true);
+      expect(first).toBeGreaterThan(0);
+      expect(draw(4, true, 8, true)).toBe(first);
+      draw(4, true, 11);
+      expect(draw(4, true, 12, true)).toBe(first * 2);
+    } finally {
+      vfx.dispose();
+    }
+  });
+});
+
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax, dz = bz - az;
   const len2 = dx * dx + dz * dz;
   const t = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
   return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
-}
-
-/** Reads a baked distance field back in metres. */
-function fieldAt(f: ReturnType<typeof buildStandingField>, x: number, z: number): number {
-  const ix = Math.floor((x - f.originX) / f.cell);
-  const iz = Math.floor((z - f.originZ) / f.cell);
-  return (f.data[iz * f.width + ix] / 255) * f.maxDist;
 }
 
 describe('The Drowned Parish: map', () => {
@@ -107,10 +474,9 @@ describe('The Drowned Parish: five squads of three', () => {
     expect(over).toHaveLength(4);
   });
 
-  it('leaves maps without authored landings on the old planner', () => {
+  it('keeps both rivals together in duos on maps without authored landings', () => {
     const old = load('citadel_grounds');
     expect(old.squadLandings).toBeUndefined();
-    // Issue #66: the rival squad takes the selected size (Duo here: 1 squadmate + the hero), so 2 rivals share team 2.
     const plan = buildBotSpawns(old, { allyCount: 1, rivalCount: 2, difficulty: 'normal' }, 1337);
     expect(plan.map((s) => s.team)).toEqual([1, 2, 2]);
   });
@@ -250,6 +616,47 @@ describe('Hollow kit: world', () => {
 });
 
 describe('Map atmosphere', () => {
+  it('matches the sun shadow target to the selected quality before and after the first render', () => {
+    const sun = new THREE.DirectionalLight();
+    setSunShadowResolution(sun, 'high');
+    expect(sun.shadow.mapSize.toArray()).toEqual([2048, 2048]);
+    const target = new THREE.WebGLRenderTarget(2048, 2048);
+    sun.shadow.map = target;
+    for (const [quality, size] of [['low', 512], ['medium', 1024], ['high', 2048]] as const) {
+      setSunShadowResolution(sun, quality);
+      expect([target.width, target.height]).toEqual([size, size]);
+      expect(sun.shadow.mapSize.toArray()).toEqual([size, size]);
+    }
+    target.dispose();
+  });
+
+  it('skips the bloom passes while disabled, then restores the current map glow', () => {
+    const targets: Array<THREE.WebGLRenderTarget | null> = [];
+    const strengths: number[] = [];
+    const renderer = {
+      getPixelRatio: () => 1,
+      toneMappingExposure: 1,
+      setRenderTarget: (target: THREE.WebGLRenderTarget | null) => targets.push(target),
+      render(scene: THREE.Scene) {
+        const quad = scene.children[0] as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | undefined;
+        const strength = quad?.material.uniforms.uBloomStrength;
+        if (strength) strengths.push(strength.value);
+      },
+    } as unknown as THREE.WebGLRenderer;
+    const post = createPostProcessing(renderer, new THREE.Scene(), new THREE.Camera(), 844, 390);
+    post.setBloomEnabled(false);
+    post.setLook(HOLLOW_ATMOSPHERE);
+    post.render();
+    expect(targets).toHaveLength(2); // World and final grade.
+    expect(strengths).toEqual([0]);
+    targets.length = 0;
+    post.setBloomEnabled(true);
+    post.render();
+    expect(targets).toHaveLength(5); // Bright areas and two blur passes return.
+    expect(strengths).toEqual([0, HOLLOW_ATMOSPHERE.bloomStrength]);
+    post.dispose();
+  });
+
   it('gives the hollow kit its own daylight whatever the art theme', () => {
     for (const style of ['chiaroscuro', 'vaultbreakers', 'deaths_door'] as const) {
       expect(resolveAtmosphere(parish, getArtTheme(style))).toBe(HOLLOW_ATMOSPHERE);

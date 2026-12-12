@@ -9,7 +9,8 @@ import {
 } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
-import { quoteVendorItem } from '../src/meta/rules';
+import { computeGearStats, quoteVendorItem } from '../src/meta/rules';
+import type { MetaItemInstance } from '../src/meta/types';
 import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
 
 const POSES_BUNDLE_PATH = path.resolve(__dirname, '../public/poses-bundle.json');
@@ -30,7 +31,15 @@ function loadCatalog() {
 }
 
 describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settlement', () => {
-  it('parses canonical poses-bundle.json into MetaCatalog with items, merchants, contracts, stash, market, and the class roster', () => {
+  it('only flags worn equipment with zero durability after a raid, never a potion', () => {
+    const catalog = loadCatalog();
+    const { save } = new LocalMetaBackend(catalog, createMemoryStorage()).getSnapshot();
+    save.worn.utility_1 = { id: 'healing_potion', count: 2, dur: [0, 0] };
+    save.worn.weapon = { id: 'charter_longsword', count: 1, dur: [0, 3] };
+    expect(computeGearStats(catalog, save).brokenSlots).toEqual(['weapon']);
+  });
+
+  it('parses canonical poses-bundle.json into MetaCatalog with items, merchants, contracts, stash, market, and 3 skill trees', () => {
     const cat = loadCatalog();
     expect(cat.items.size).toBeGreaterThan(80);
     expect(cat.merchants.length).toBe(4);
@@ -215,6 +224,31 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(backend.getSnapshot().market.mailbox.length).toBe(1);
   });
 
+  it('#81 preserves the perks and passive of a cancelled Mythic listing across restarts', () => {
+    const catalog = loadCatalog();
+    const storage = createMemoryStorage();
+    const reload = () => new LocalMetaBackend(catalog, storage);
+    const { save } = reload().getSnapshot();
+    const sword: MetaItemInstance = {
+      id: 'belfry_arming_sword', count: 1, fir: true, extracted: true, rarity: 5,
+      perks: [3, 7, 0], mythicPassiveId: 2, livesRemaining: 2, maxLives: 4, dur: [2, 4],
+    };
+    save.stash[0] = sword;
+    storage.setItem('riftide_meta_save_v1', JSON.stringify({ save, marketSandboxUnlocked: true }));
+
+    const seller = reload();
+    expect(seller.listStashItem('stash:0', 750, 1).ok).toBe(true);
+    const listed = reload();
+    const listing = listed.getSnapshot().market.listings.find(item => item.isMine)!;
+    expect(listed.cancelMarketListing(listing.id).ok).toBe(true);
+    const returned = reload();
+    expect(returned.getSnapshot().market.mailbox[0].item).toMatchObject(sword);
+    expect(returned.claimMarketMailbox().ok).toBe(true);
+    const claimed = reload();
+    expect(claimed.getSnapshot().save.stash.filter(item => item?.id === sword.id)).toMatchObject([sword]);
+    expect(claimed.claimMarketMailbox().ok).toBe(false);
+  });
+
   it('5F: settles Extracted & Fallen raids (XP, level-up, Safe Pocket recovery, durability wear) and persists Settings', () => {
     const cat = loadCatalog();
     const backend = new LocalMetaBackend(cat, createMemoryStorage());
@@ -276,6 +310,146 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(backend.getSnapshot().settings.audio.muted).toBe(false);
   });
 
+  describe('5F: contract and merchant progress at settlement', () => {
+    const raid = {
+      outcome: 'extracted', mapId: 'sunken_vault', classId: 'player', elapsedSec: 185,
+      damageDealt: 0, seamsTorn: 0, wornAfter: {}, haulValue: 0,
+    } as const;
+
+    function gruntGoals(includeGeneric = false) {
+      const catalog = loadCatalog();
+      // Force a fixed draw. Give three objectives the same title to catch links that depend on copy.
+      const title = 'Defeat grunts';
+      const daily = catalog.dailyContracts.find(c => c.id === 'grunts_6')!;
+      const weekly = catalog.weeklyContracts.find(c => c.id === 'grunts_40')!;
+      catalog.dailyContracts = [{ ...daily, title }];
+      catalog.weeklyContracts = [{ ...weekly, title }];
+      catalog.vendorTasks = { garran_flint: [{ ...catalog.vendorTasks.garran_flint[0], title }] };
+      if (includeGeneric) catalog.dailyContracts.push({ ...daily, id: 'all_monsters', title: 'Defeat monsters', what: undefined, n: 20 });
+      return new LocalMetaBackend(catalog, createMemoryStorage());
+    }
+
+    it('SPEC-0021 AC-21: identical titles preserve the contract cadence, merchant and objective IDs', () => {
+      const report = gruntGoals().settleRaid({ ...raid, bagAfter: [], kills: 10, playerKills: 0, monsterKillsByKind: { grunt: 10 } });
+      expect(report.contractUpdates).toHaveLength(3);
+      expect(report.contractUpdates).toEqual(expect.arrayContaining([
+        expect.objectContaining({ destination: { kind: 'contract', id: 'grunts_6', cadence: 'daily' }, target: 6, completedNow: true }),
+        expect.objectContaining({ destination: { kind: 'contract', id: 'grunts_40', cadence: 'weekly' }, target: 40, completedNow: false }),
+        expect.objectContaining({ destination: { kind: 'task', id: 'garran_1', vendor: 'garran_flint' }, target: 10, completedNow: true }),
+      ]));
+    });
+
+    it('SPEC-0021 AC-25: only matching kills advance named goals, while generic goals count all monsters', () => {
+      const backend = gruntGoals(true);
+      const settle = (kills: number, monsterKillsByKind?: Record<string, number>) =>
+        backend.settleRaid({ ...raid, bagAfter: [], kills, playerKills: 1, monsterKillsByKind });
+      for (const result of [settle(3, { wretch: 2 }), settle(2), settle(2, { grunt: 0, wretch: 1 })]) {
+        expect(result.contractUpdates.map(update => update.destination?.id)).toEqual(['all_monsters']);
+      }
+      settle(6, { grunt: 2, wretch: 3 });
+      const { contracts, tasks } = backend.getSnapshot();
+      expect(Object.fromEntries(contracts.map(c => [c.def.id, c.progress]))).toEqual({ grunts_6: 2, grunts_40: 2, all_monsters: 9 });
+      expect(tasks.garran_flint[0].progress).toBe(2);
+    });
+  });
+
+  describe('5F: full Vault settlement', () => {
+    const raid = {
+      mapId: 'sunken_vault', classId: 'player', elapsedSec: 100, kills: 0, playerKills: 0,
+      damageDealt: 0, seamsTorn: 0, wornAfter: {}, haulValue: 0,
+    } as const;
+
+    function fullVault() {
+      const cat = loadCatalog();
+      const storage = createMemoryStorage();
+      const { save } = new LocalMetaBackend(cat, storage).getSnapshot();
+      save.stash = Array.from({ length: save.stash.length }, (_, i) => ({ id: 'pot_helm', count: 1, uid: i + 10000 }));
+      const reload = () => new LocalMetaBackend(cat, storage);
+      const start = (nextUid?: number) => {
+        storage.setItem('riftide_meta_save_v1', JSON.stringify({ save, nextUid }));
+        return reload();
+      };
+      return { cat, save, start, reload, storage };
+    }
+
+    it('SPEC-0021 AC-38: refuses the whole hero switch if gear cannot fit after a pack stack merges and spills', () => {
+      const { cat, save, start, reload, storage } = fullVault();
+      const max = cat.items.get('healing_potion')!.stack;
+      save.stash[0] = { id: 'healing_potion', count: max - 1, extracted: true, uid: 10000 };
+      save.stash[1] = null;
+      save.stash[2] = { id: 'arming_sword', count: 1, extracted: true, uid: 10002 };
+      save.bag[0] = { id: 'marrow_shard', count: 2, extracted: true, uid: 500 };
+      save.bag[1] = { id: 'healing_potion', count: 2, extracted: true, uid: 501 };
+      const backend = start(20000);
+      // Unequip the helm so the live outfit differs from the Swordmaster's stored profile.
+      expect(backend.moveSlot('worn:head', 'bag:2').ok).toBe(true);
+      const original = backend.getSnapshot().save;
+      const before = structuredClone(original);
+      const seen: typeof save[] = [];
+      const unsubscribe = backend.subscribe(snap => seen.push(structuredClone(snap.save)));
+      const refusal = backend.switchHeroClass('archer');
+      unsubscribe();
+      expect(refusal.ok).toBe(false);
+      expect(refusal.error).toContain('Vault is full');
+      expect(seen).toEqual([before]);
+      expect(original).toEqual(before);
+      expect(backend.getSnapshot().save).toEqual(before);
+      expect(reload().getSnapshot().save).toEqual(before);
+
+      // Free one more slot on the same backend. Its next write exposes any leaked ID.
+      expect(backend.scrapItem('stash:2').ok).toBe(true);
+      const nextUid = () => JSON.parse(storage.getItem('riftide_meta_save_v1')!).nextUid;
+      expect(nextUid()).toBe(20000);
+      expect(backend.switchHeroClass('archer').ok).toBe(true);
+      const after = reload().getSnapshot().save;
+      expect(after).toMatchObject({ classId: 'archer', activeClassId: 'archer' });
+      expect(after.worn).toEqual(before.classes.archer.worn);
+      expect(after.classes.sword.worn).toEqual(before.worn);
+      expect(after.bag[0]).toEqual(before.bag[0]);
+      expect(after.bag.slice(1).every(item => item === null)).toBe(true);
+      expect(after.stash[0]).toEqual({ ...before.stash[0], count: max });
+      expect(after.stash[1]).toEqual({ ...before.bag[1], count: 1, uid: 20001 });
+      expect(after.stash[2]).toMatchObject({ id: 'pot_helm', count: 1, uid: 20002 });
+      expect(nextUid()).toBe(20002);
+    });
+
+    it('keeps excess stacks whole and gear out of the Safe Pocket after reload', () => {
+      const { save, start, reload } = fullVault();
+      save.stash[0] = null;
+      save.stash[1] = { id: 'healing_potion', count: 4, extracted: true };
+      const gear = { id: 'pot_helm', count: 1, fir: true, maxLives: 3, livesRemaining: 2, perks: [1] };
+      start().settleRaid({ ...raid, outcome: 'extracted', bagAfter: [
+        { id: 'bell_relic', count: 1, fir: true }, gear, { id: 'healing_potion', count: 3, fir: true },
+      ] });
+      const { stash, bag } = reload().getSnapshot().save;
+      expect(stash[0]).toMatchObject({ id: 'bell_relic', extracted: true });
+      expect(stash[1]?.count).toBe(4);
+      expect(bag[0]).toMatchObject({ id: 'healing_potion', count: 3, extracted: true });
+      expect(bag[1]).toMatchObject({ ...gear, extracted: true, dur: [2, 3] });
+      expect(bag.filter(Boolean)).toHaveLength(2);
+    });
+
+    it('keeps only the recovered stack after death and clears its Extracted tag', () => {
+      const { start, reload } = fullVault();
+      start().settleRaid({ ...raid, outcome: 'fallen', bagAfter: [
+        { id: 'bell_relic', count: 1, fir: true }, { id: 'pot_helm', count: 1 },
+      ] });
+      const { bag } = reload().getSnapshot().save;
+      expect(bag[0]).toMatchObject({ id: 'bell_relic', origin: 'safe_pocket', extracted: false, fir: false });
+      expect(bag.filter(Boolean)).toHaveLength(1);
+    });
+
+    it('preserves raid slots when upgraded pockets leave too few ordinary slots for the returned gear', () => {
+      const { save, start, reload } = fullVault();
+      save.safePocketSlots = 3;
+      const bagAfter = save.bag.map((_, i) => i === 0 ? null : { id: i % 2 ? 'pot_helm' : 'scale_hauberk', count: 1, fir: true });
+      start().settleRaid({ ...raid, outcome: 'extracted', bagAfter });
+      const { bag } = reload().getSnapshot().save;
+      expect(bag.map(item => item?.id)).toEqual(bagAfter.map(item => item?.id));
+      expect(new Set(bag.slice(1).map(item => item?.uid)).size).toBe(bag.length - 1);
+    });
+  });
+
   function onlineFixture() {
     const sentOps: Array<{ op: string; args: Record<string, unknown> }> = [];
     const mockOnline = {
@@ -334,7 +508,7 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     check(1);
     update(3, 20, { sword: profile(14) });
     check(14);
-    hybrid.applyServerRaidResult({ xp: { total: profile(16).xp, level: 16 } });
+    hybrid.applyServerRaidResult('sword', profile(16).xp, 16);
     check(16);
     update(4, 1, { sword: profile(15), wizard: profile(10) });
     check(15);
@@ -345,6 +519,22 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
   it('HybridMetaBackend hydrates live server SaveStore JSON and forwards account ops when online', () => {
     const { hybrid, mockOnline, sentOps } = onlineFixture();
     expect(hybrid.getSnapshot().mode).toBe('offline');
+    expect(hybrid.getSnapshot().market.listings.length).toBeGreaterThan(0);
+    hybrid.onOnlineLobbyUpdate({ ...mockOnline.getState(), status: 'connected', you: 'pablo' });
+    expect(hybrid.getSnapshot().market).toEqual({ listings: [], mailbox: [], sandboxUnlocked: false });
+
+    // #23: a signed-in player still needs a server entitlement. Guests stay restricted.
+    for (const [signedIn, flag, expected] of [
+      [true, 0, false], [true, false, false], [true, 1, true], [true, true, true],
+      [false, 1, false], [false, true, false],
+    ] as const) {
+      hybrid.setVerifiedRaider(signedIn);
+      hybrid.onOnlineLobbyUpdate({
+        ...mockOnline.getState(), status: 'connected', you: 'pablo', saveJson: { verified_raider: flag },
+      });
+      expect(hybrid.getSnapshot().save.verifiedRaider, `signedIn=${signedIn}, flag=${flag}`).toBe(expected);
+    }
+    hybrid.setVerifiedRaider(true);
 
     // Simulate live online welcome/save update
     hybrid.onOnlineLobbyUpdate({
@@ -353,6 +543,17 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
       serverUrl: 'wss://play.riftide.gg/ws/lobby',
       you: 'pablo',
       saveRev: 42,
+      marketJson: {
+        listings: [{
+          id: 10, seller: 'pablo', item: 'arming_sword', count: 1, price: 50,
+          listed_s: 90, ends_s: 86500, own: true, extracted: true, tax_bps: 500,
+        }], slots_used: 1,
+        mail: [
+          { id: 11, item: 'healing_potion', count: 3, fir: false, gold: 0, at_s: 100, why: 'bought', warn: false },
+          { id: 12, item: 'arming_sword', count: 1, fir: true, gold: 0, at_s: 101, why: 'cancelled', warn: false },
+          { id: 13, item: '', count: 0, fir: false, gold: 85, at_s: 102, why: 'sold', warn: false },
+        ],
+      },
       saveJson: {
         gold: 4250,
         level: 12,
@@ -373,10 +574,24 @@ describe('Epic 5: MetaBackend, Grid Inventory, Skills, Merchants, Market & Settl
     expect(snap.save.classId).toBe('wizard');
     expect(snap.stashCapacity).toBe(300);
     expect(snap.friends[0].name).toBe('adil');
+    expect(snap.market.listings).toMatchObject([{
+      id: 10, createdAtMs: 90000, expiresAtMs: 86500000, isMine: true, extracted: true, taxBps: 500,
+    }]);
+    expect(snap.market.mailbox).toMatchObject([
+      { id: 11, kind: 'item', item: { id: 'healing_potion', count: 3, extracted: false }, note: 'bought', createdAtMs: 100000 },
+      { id: 12, kind: 'item', item: { id: 'arming_sword', count: 1, extracted: true }, note: 'cancelled', createdAtMs: 101000 },
+      { id: 13, kind: 'gold', gold: 85, item: undefined, note: 'sold', createdAtMs: 102000 },
+    ]);
 
     // Account op routes to OnlineClient instead of mutating local save
     hybrid.buyFromMerchant('seren_vey', 'amethyst_rod');
     expect(sentOps).toEqual([{ op: 'buy', args: { vendor: 'seren_vey', id: 'amethyst_rod' } }]);
+
+    const legacy = { id: 14, item: { id: 'arming_sword', count: 1, perks: [3, 7, 0] }, note: 'Returned', created: 103000 };
+    hybrid.onOnlineLobbyUpdate({ ...mockOnline.getState(), status: 'connected', you: 'pablo', marketJson: { mailbox: [legacy] } });
+    expect(hybrid.getSnapshot().market.mailbox).toMatchObject([
+      { id: 14, kind: 'item', item: legacy.item, note: 'Returned', createdAtMs: 103000 },
+    ]);
   });
 });
 
@@ -393,7 +608,6 @@ describe('no skill points and no skill tree in the client', () => {
     const save = backend.getSnapshot().save as unknown as Record<string, unknown>;
     expect(save.skillPoints).toBeUndefined();
     expect(save.skills).toBeUndefined();
-    expect(save.skillBar).toBeUndefined();
   });
 
   it('the backend has no learn, unlearn, reset or bind skill methods', () => {

@@ -6,7 +6,7 @@ The feel harness checks *what happens* and *what the player is shown* without an
 |---|---|---|---|
 | **Sim scenarios** | The rules: ticks, damage, credits, interrupts | `web/tests/feel/*.spec.ts` over `Scenario` (`web/tests/feel/scenario.ts`) | `cd web && npx vitest run tests/feel/` |
 | **Client feedback trace** | What one client presents for each sim event: clips, sounds, VFX, HUD, prompts, banners, float texts | `web/src/trace/*`, `web/tests/feel/client_trace.feel.ts` | `cd web && npm run build && npm run test:feel` |
-| **Multiplayer harness** | That every client of a real online raid sees the same event timeline, and what each one presents | `web/tests/feel/multiplayer.feel.ts`, `web/tests/feel/onlineServer.ts` | `make net-build && cd web && npm run build && npm run test:feel:mp` |
+| **Multiplayer harness** | Compare raid events across clients. Verify Market delivery, tax and guest access in separate browser sessions. | `web/tests/feel/multiplayer.feel.ts` and `web/tests/feel/multiplayer_market.feel.ts`, `web/tests/feel/onlineServer.ts` | `make net-build && cd web && npm run build && npm run test:feel:mp` |
 
 [test-impact-map.md](../test-impact-map.md) lists when each layer runs on its own (`make test-changed`). Both Playwright layers run locally only, like the visual suite.
 
@@ -68,6 +68,11 @@ Reading the result:
 ---
 
 ## 2. Reading a client trace
+
+Each `HIT` cause includes the move ID in `move` and the collision source in `hitSource` (hitbox, projectile or hazard).
+The multiplayer test writes `web/test-results/feel/mp-rescue-window.json` for [issue #71](rescue-window.md).
+Each client records its own hits, down, revive attempts, interruptions and completion.
+A missing hit has a null value. The first response measures the actual start of a revive.
 
 Load the client with **`?trace=1`** and it records everything it presents in `window.__riftideTrace`. Without the flag, every hook is a single `if (feelTrace.on)` and costs nothing in production.
 
@@ -131,7 +136,12 @@ npm run test:feel:mp
 
 Set `FEEL_KEEP_SERVER=1` to keep the dir for inspection.
 
-The test opens four browser contexts:
+The Bell Cache test uses two opposing players on a temporary Citadel Grounds map.
+The fixture places the encounter near the cache and gives the Bellwarden 1 HP.
+The rival defeats the boss. The key carrier unlocks the cache.
+Both clients must receive the marker and both bell cues. The rival must take a revealed item.
+
+The revive test opens four browser contexts:
 
 - **alpha, bravo and charlie** are one squad;
 - **delta** is a rival.
@@ -144,6 +154,10 @@ Delta walks to alpha (steering over the map's walk grid) and downs it. Bravo wal
 
 Outputs go to `web/test-results/feel/`: `mp-summary.txt` and per-client `mp-<name>.{json,txt}`.
 
-`FEEL_DEBUG=1` prints the steering trail. `PLAYWRIGHT_CHROMIUM=/path/to/chrome` overrides the browser. Otherwise it uses `/usr/bin/chromium`, then the newest Playwright download.
+`FEEL_DEBUG=1` prints the steering trail. Repeated ticks mean the test read the same frame more than once.
+The driver reduces movement input near the target. It checks the distance again at least 12 ticks after requesting a stop.
+The browser contexts use half the normal pixel density to reduce rendering work. The CSS viewport stays at 640 × 360.
+
+`PLAYWRIGHT_CHROMIUM=/path/to/chrome` overrides the browser. Otherwise it uses `/usr/bin/chromium`, then the newest Playwright download.
 
 To add a multiplayer AC, add steps after the revive (or a new `test` that reuses `openPeer`, `walkTo` and `until`). Compare `__riftideTrace.events()` across peers for the "same truth" part and `entries()` for the "what each saw" part.

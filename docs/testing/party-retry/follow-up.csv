@@ -1,0 +1,9 @@
+lobby,trio,prior_group,assigned_voice,offer_utc,seat_1_yes,seat_2_yes,seat_3_yes,intact_accept,all_three_ready_utc,fifth_start_utc,fifth_raid_id,fifth_build,queue_or_decline_reason,session_end_utc,deadline_utc,checked_utc,window_complete,regroup_utc,regroup_intact,later_raid_start_utc,evidence,notes
+L1,T01,friends,yes,,,,,,,,,,,,,,,,,,,
+L1,T02,friends,no,,,,,,,,,,,,,,,,,,,
+L1,T03,new,yes,,,,,,,,,,,,,,,,,,,
+L1,T04,new,no,,,,,,,,,,,,,,,,,,,
+L2,T05,friends,yes,,,,,,,,,,,,,,,,,,,
+L2,T06,friends,no,,,,,,,,,,,,,,,,,,,
+L2,T07,new,yes,,,,,,,,,,,,,,,,,,,
+L2,T08,new,no,,,,,,,,,,,,,,,,,,,

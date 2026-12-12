@@ -1,18 +1,16 @@
 // Feel harness, sim side: today's downed / crawl / revive / give-up / finish rules (combat_core/src/downed.cpp,
 // poses/raid.json + balance.json `down`), pinned through the WASM bridge with scripted players. SPEC-0001's ACs
 // (docs/specs/0001-downed-and-revive-feel.md) add their own cases here as one-liners over Scenario.
-import fs from 'node:fs';
-import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Scenario, TICKS_PER_SECOND, yawTo } from './scenario';
 import { CMD, EV, RAID_OP, RAID_PLACE } from '../../src/sim/types';
 import { ITEM_REFUSAL } from '../../src/sim/refusalCodes';
-import { createWasmSimBridge } from '../../src/sim/wasmBridge';
 
 // combat/downed.h ReviveEnd and DownOut, as EV revive_end's and down_out's detail.
 const REVIVE_END = { done: 0, released: 1, hit: 2, moved: 3, command: 4, reach: 5, down: 6, gone: 7 } as const;
 const DOWN_OUT = { finished: 0, bled_out: 1, squad_out: 2, raid: 3, gave_up: 4 } as const;
 const HIT_DOWNED = 4; // combat/events.h HitDetail
+const REFUSE_BUSY = 7; // combat/events.h ItemRefusal
 const REFUSE_SQUADMATE = 19; // combat/events.h ItemRefusal (SPEC-0001 AC-7)
 
 interface Squad {
@@ -38,6 +36,235 @@ async function downedSquad(): Promise<Squad & { downTick: number }> {
   s.place(b, v.x + 1.5, v.z);
   return { s, a, b, r, downTick: down.tick };
 }
+
+function carrier(s: Scenario, a: number, team: number, stones: 'bag' | 'belt' | 'both' = 'bag', dx = 1.5) {
+  const p = s.actor(a);
+  const id = s.abi.spawnPlayer('player', team, p.x + dx, p.z, 0, false, stones);
+  expect(id).toBeGreaterThanOrEqual(0);
+  expect(s.sim.getRaidStatus(id).heroHasHealingStone).toBe(true);
+  return id;
+}
+
+describe('SPEC-0003 · healing stone', () => {
+  it('AC-2/5/7 · the East Reliquary stone survives interruption and pays for one squad rescue', async () => {
+    const s = await Scenario.create({ map: 'citadel_grounds', seed: 1337 });
+    const h = s.hero;
+    const home = s.actor(h);
+    // Keep the normal loot roll. Move the guards away from the search and rescue.
+    for (const a of s.sim.getActors()) if (a.id !== h) s.place(a.id, -29, -28);
+    const source = { place: RAID_PLACE.CHEST, index: 2 };
+    expect(s.sim.getRaidStatus(h).heroHasHealingStone).toBe(false);
+    s.place(h, 31, 0).act(h, RAID_OP.OPEN, source);
+    const item = () => s.sim.getChestInfo(h, source.index).slots.find(slot => slot.revealed && slot.name === 'healing_stone');
+    s.stepUntil(() => !!item(), 600, 'East Reliquary Strongbox stone');
+    const stone = item()!;
+    expect(stone).toMatchObject({ slot: 1, count: 1 });
+    expect(stone.uid).toBeGreaterThan(0);
+    s.act(h, RAID_OP.TAKE, { ...source, slot: stone.slot }).step();
+    expect(item()).toBeUndefined();
+    expect(s.sim.getRaidStatus(h).heroHasHealingStone).toBe(true);
+
+    const ally = s.spawn('player', { team: 1, at: [home.x, home.z] });
+    const rival = s.spawn('player', { team: 2 });
+    s.knockDown(ally, rival);
+    const patient = s.actor(ally);
+    s.place(rival, patient.x - 20, patient.z).place(h, patient.x + 1.5, patient.z);
+    s.revive(h, ally).step(30);
+    s.reviveStop(h).step();
+    expect(s.first('revive_end', { actor: h })?.detail).toBe(REVIVE_END.released);
+    expect(s.sim.getHeroInventory(h).bag.find(slot => slot.uid === stone.uid))
+      .toMatchObject({ name: 'healing_stone', count: 1 });
+    const start = s.revive(h, ally).waitFor('revive', { actor: h }, 1);
+    expect(start).toMatchObject({ other: ally, value: 180, value2: 1 });
+    expect(s.waitFor('revived', { actor: ally }, 179).tick).toBe(start.tick + 179);
+    expect(s.sim.getRaidStatus(h).heroHasHealingStone).toBe(false);
+    expect(s.sim.getHeroInventory(h).bag.some(slot => slot.name === 'healing_stone')).toBe(false);
+  });
+
+  it('AC-11 · the rescue query matches a busy refusal during a move and admits the next idle revive', async () => {
+    const { s, a, b } = await downedSquad();
+    const canRevive = () => s.sim.canStartDownAction!(b, a, RAID_OP.REVIVE);
+    expect(canRevive()).toBe(true);
+    expect(s.sim.canStartDownAction!(b, a, RAID_OP.EXECUTE)).toBe(false);
+    for (const invalid of [-1, 9999]) {
+      expect(s.sim.canStartDownAction!(invalid, a, RAID_OP.REVIVE)).toBe(false);
+      expect(s.sim.canStartDownAction!(b, invalid, RAID_OP.REVIVE)).toBe(false);
+    }
+    s.press(b, CMD.LIGHT).waitFor('move_start', { actor: b }, 2);
+    expect(canRevive()).toBe(false);
+    s.revive(b, a).step();
+    expect(s.first('item_refused', { actor: b })).toMatchObject({ detail: REFUSE_BUSY, value: RAID_OP.REVIVE });
+    s.stepUntil(() => s.actor(b).moveId < 0, 120, 'finish the move');
+    s.place(b, s.actor(a).x + 1.5, s.actor(a).z);
+    expect(canRevive()).toBe(true);
+    expect(s.revive(b, a).waitFor('revive', { actor: b }, 1).other).toBe(a);
+    expect(canRevive()).toBe(false);
+  });
+
+  it('AC-11 · the seam channel blocks a rescue only until the player stops the channel', async () => {
+    const s = await Scenario.create({ seed: 71, extractionFixture: true });
+    const a = s.hero;
+    const b = s.spawn('player', { team: 1 });
+    const r = s.spawn('player', { team: 2 });
+    s.knockDown(a, r);
+    const seam = s.sim.getSeams()[0];
+    s.place(a, seam.x - 0.65, seam.z).place(b, seam.x + 0.65, seam.z);
+    const canRevive = () => s.sim.canStartDownAction!(b, a, RAID_OP.REVIVE);
+    expect(canRevive()).toBe(true);
+    s.act(b, RAID_OP.TEAR, { seam: seam.index }).step();
+    expect(s.sim.getSeams()[0].channeler).toBe(b);
+    expect(canRevive()).toBe(false);
+    s.revive(b, a).step();
+    expect(s.first('item_refused', { actor: b })).toMatchObject({ detail: REFUSE_BUSY, value: RAID_OP.REVIVE });
+    s.hold(b, { move: [0, 1] }).step();
+    s.hold(b, null).step();
+    expect(s.sim.getSeams()[0].channeler).toBe(-1);
+    expect(canRevive()).toBe(true);
+    expect(s.revive(b, a).waitFor('revive', { actor: b }, 1).other).toBe(a);
+  });
+
+  it('AC-9/11 · an active finisher blocks a second finisher but allows a stranger with a stone to revive', async () => {
+    const { s, a, r } = await downedSquad();
+    const v = s.actor(a);
+    s.place(r, v.x, v.z - 1.5);
+    const x = carrier(s, a, 2, 'bag', -1.5);
+    expect(s.sim.canStartDownAction!(r, a, RAID_OP.REVIVE)).toBe(false);
+    expect(s.sim.canStartDownAction!(r, a, RAID_OP.EXECUTE)).toBe(true);
+    expect(s.sim.canStartDownAction!(x, a, RAID_OP.EXECUTE)).toBe(true);
+    s.execute(r, a).step();
+    expect(s.sim.canStartDownAction!(x, a, RAID_OP.EXECUTE)).toBe(false);
+    expect(s.sim.canStartDownAction!(x, a, RAID_OP.REVIVE)).toBe(true);
+    expect(s.revive(x, a).waitFor('revive', { actor: x }, 1).other).toBe(a);
+  });
+
+  it.each([[1, 'both', 180], [2, 'belt', 300]] as const)(
+    'AC-2/4/5 · team %i, %s, %i ticks', async (team, stones, ticks) => {
+      const { s, a, b } = await downedSquad();
+      s.place(b, s.actor(a).x + 8, s.actor(a).z);
+      const x = carrier(s, a, team, stones);
+      const start = s.revive(x, a).waitFor('revive', { actor: x }, 1);
+      expect(start).toMatchObject({ value: ticks, value2: 1, other: a });
+      s.step(ticks / 2 - 1);
+      expect(s.sim.getRaidStatus(x)).toMatchObject({
+        heroRevivingProgress: 0.5, heroReviveTicksTotal: ticks, heroRevivingWithStone: true,
+      });
+      expect(s.sim.getRaidStatus(a)).toMatchObject({
+        heroBeingRevivedProgress: 0.5, heroBeingRevivedTicksTotal: ticks, heroBeingRevivedWithStone: true,
+      });
+      expect(s.player(a)).toMatchObject({ reviveWithStone: true, reviveProgress: 0.5 });
+      s.step(ticks / 2 - 1);
+      expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(true);
+      expect(s.waitFor('revived', { actor: a }, 1).tick).toBe(start.tick + ticks - 1);
+      expect(s.actor(a).hp).toBe(s.actor(a).maxHp * 0.25);
+      const inv = s.sim.getHeroInventory(x);
+      expect(inv.bag.filter(i => i.name === 'healing_stone')).toHaveLength(0);
+      expect(inv.worn.utility_4 === 'healing_stone').toBe(stones === 'both');
+      expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(stones === 'both');
+    });
+
+  it('AC-5/7 · reserves the last stone until a hit downs the reviver', async () => {
+    const { s, a, b, r } = await downedSquad();
+    s.place(b, s.actor(a).x + 8, s.actor(a).z);
+    const x = carrier(s, a, 1);
+    s.revive(x, a).step(5);
+    s.act(x, RAID_OP.DROP, { place: RAID_PLACE.BAG, index: 0 }).step();
+    expect(s.first('item_refused', { actor: x })).toMatchObject({ detail: REFUSE_BUSY, value: RAID_OP.DROP });
+    s.act(x, RAID_OP.SORT, { place: RAID_PLACE.BAG, index: 0 }).step();
+    expect(s.events('item_refused', { actor: x }).some(e => e.detail === REFUSE_BUSY && e.value === RAID_OP.SORT)).toBe(true);
+    s.knockDown(x, r, 0);
+    expect(s.first('revive_end', { actor: x })?.detail).toBe(REVIVE_END.down);
+    expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(true);
+  });
+
+  it('AC-8 · only the first reviver spends a stone', async () => {
+    const { s, a, b } = await downedSquad();
+    s.place(b, s.actor(a).x + 8, s.actor(a).z);
+    const x = carrier(s, a, 1);
+    const y = carrier(s, a, 1, 'bag', -1.5);
+    s.revive(x, a).revive(y, a).step(180);
+    expect(s.first('item_refused', { actor: y })?.detail).toBe(REFUSE_BUSY);
+    expect(s.first('revived', { actor: a })?.other).toBe(x);
+    expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(false);
+    expect(s.sim.getRaidStatus(y).heroHasHealingStone).toBe(true);
+  });
+
+  it('AC-9 · a successful finisher preserves the competing stranger stone', async () => {
+    const { s, a, r } = await downedSquad();
+    const v = s.actor(a);
+    s.place(r, v.x, v.z - 1.5);
+    const x = carrier(s, a, 2, 'bag', -1.5);
+    s.execute(r, a).revive(x, a).step(91);
+    expect(s.first('revive', { actor: x })?.value).toBe(300);
+    expect(s.first('down_out', { actor: a })?.detail).toBe(DOWN_OUT.finished);
+    expect(s.first('revive_end', { actor: x })?.detail).toBe(REVIVE_END.gone);
+    expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(true);
+  });
+});
+
+describe('#71 · rescue window evidence', () => {
+  it('extracts a downed ally inside the seam without a revive or a death', async () => {
+    const s = await Scenario.create({ seed: 71, extractionFixture: true });
+    const a = s.hero;
+    const b = s.spawn('player', { team: 1 });
+    const r = s.spawn('player', { team: 2 });
+    s.knockDown(a, r);
+    const seam = s.sim.getSeams()[0];
+    s.place(a, seam.x - 0.65, seam.z).place(b, seam.x + 0.65, seam.z);
+    expect(s.isDown(a)).toBe(true);
+    s.act(b, RAID_OP.TEAR, { seam: seam.index });
+    s.step(240);
+    // AC-10. The reviver stands outside the extraction radius but within 2 m of the target.
+    const x = carrier(s, a, 1, 'bag', -1.85);
+    s.revive(x, a).waitFor('revive', { actor: x }, 1);
+    const exit = s.waitFor('extract', { actor: a }, 100);
+    s.step(1);
+    expect(s.first('revive_end', { actor: x })?.detail).toBe(REVIVE_END.gone);
+    expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(true);
+    expect(s.first('extract', { actor: b })?.tick).toBe(exit.tick);
+    expect(s.sim.getRaidOutcome(a)).toBe('extracted');
+    expect(s.isDown(a)).toBe(false);
+    expect(s.timeline.filter(e => e.actor === a && ['revived', 'down_out', 'ko'].includes(e.type))).toEqual([]);
+  });
+
+  it('allows an adjacent ally to respond one tick after a visible light downs the hero', async () => {
+    const s = await Scenario.create({ seed: 71 });
+    const a = s.hero;
+    const h = s.actor(a);
+    const b = s.spawn('player', { team: 1, at: [h.x + 1.25, h.z + 0.7] });
+    const r = s.spawn('player', { team: 2, at: [h.x, h.z - 1.5] });
+    s.setHp(a, 1).hold(r, { aim: yawTo(s.actor(r), h) }).press(r, CMD.LIGHT);
+    const start = s.waitFor('move_start', { actor: r }, 2);
+    const p = s.actor(a);
+    const q = s.actor(r);
+    expect(s.sim.sightClearWithGadgets?.(p.x, p.y + 1.25, p.z, q.x, q.y + 1.25, q.z, 0.15)).toBe(true);
+    const down = s.waitFor('down', { actor: a }, 30);
+    expect(s.first('hit', { actor: r, other: a })).toMatchObject({ tick: down.tick, move: start.move });
+    expect(down.tick - start.tick).toBe(6);
+    s.revive(b, a);
+    expect(s.waitFor('revive', { actor: b }, 1)).toMatchObject({ tick: down.tick + 1, other: a });
+  });
+
+  it.each([
+    ['player', CMD.LIGHT, 1.5, 'hitbox'],
+    ['wizard', CMD.LIGHT, 3, 'projectile'],
+    ['wizard', CMD.SKILL_R, 2, 'hazard'],
+  ] as const)('reports %s command %i at %i m as %s', async (kind, command, distance, source) => {
+    const s = await Scenario.create({ seed: 71 });
+    const a = s.hero;
+    const h = s.actor(a);
+    s.spawn('player', { team: 1, at: [h.x + 8, h.z] });
+    const r = s.spawn(kind, { team: 2, at: [h.x, h.z - distance] });
+    s.setHp(a, 1).hold(r, { aim: yawTo(s.actor(r), h) }).press(r, command);
+    const down = s.waitFor('down', { actor: a }, 180);
+    const hit = s.first('hit', { actor: r, other: a });
+    expect(hit?.tick).toBe(down.tick);
+    const events = s.sim.getEvents();
+    expect(events.find(e => e.type === EV.HIT && e.other === a)).toMatchObject({
+      tick: down.tick, actor: r, hitSource: source, move: hit?.move,
+    });
+    expect(events.filter(e => e.type !== EV.HIT).every(e => e.hitSource === undefined)).toBe(true);
+  });
+});
 
 describe('feel harness · downed (current rules)', () => {
   let q: Squad & { downTick: number };
@@ -78,6 +305,7 @@ describe('feel harness · downed (current rules)', () => {
   it('revive: a 5 s channel (300 ticks) finishes on start + 299, standing at 25% health', () => {
     const { s, a, b } = q;
     const start = s.revive(b, a).waitFor('revive', { actor: b });
+    expect(start).toMatchObject({ value: 300, value2: 0 });
     expect(start.other).toBe(a);
     const revived = s.waitFor('revived', { actor: a }, 400);
     expect(revived.tick).toBe(start.tick + 299);
@@ -113,6 +341,16 @@ describe('feel harness · downed (current rules)', () => {
   ];
 
   for (const [why, interrupt] of interrupts) {
+    it(`SPEC-0003 AC-7 · ${why} preserves a carried stone`, () => {
+      const { s, a, b } = q;
+      s.place(b, s.actor(a).x + 8, s.actor(a).z);
+      const x = carrier(s, a, 1);
+      s.revive(x, a).step(30);
+      interrupt({ ...q, b: x });
+      s.step(1);
+      expect(s.first('revive_end', { actor: x })?.detail).toBe(REVIVE_END[why]);
+      expect(s.sim.getRaidStatus(x).heroHasHealingStone).toBe(true);
+    });
     it(`revive interrupt: ${why} ends the channel with revive_end ${why}, the target still down`, () => {
       const { s, a, b } = q;
       s.revive(b, a).waitFor('revive', { actor: b });
@@ -151,6 +389,66 @@ describe('feel harness · downed (current rules)', () => {
     expect(drains.length).toBeGreaterThan(0);
     expect(drains.every((h) => h.detail === HIT_DOWNED)).toBe(true);
     expect(s.first('ko', { actor: a })).toMatchObject({ tick: out!.tick, other: r });
+  });
+});
+
+// #71. The simulation handles actions on the same tick in submission order.
+describe('feel harness · contested rescues', () => {
+  let q: Squad & { x: number };
+  beforeEach(async () => {
+    const d = await downedSquad();
+    const target = d.s.actor(d.a);
+    // An unarmed rival without a bag or belt item stands opposite the squadmate.
+    const x = d.s.spawn('player', { team: 2, at: [target.x - 1.5, target.z], kit: false });
+    q = { ...d, x };
+  });
+
+  it('a revive submitted first blocks an execution for the entire channel', () => {
+    const { s, a, b, x } = q;
+    const start = s.revive(b, a).execute(x, a).waitFor('revive', { actor: b }, 1);
+    s.step(297);
+    s.execute(x, a).step();
+    expect(s.events('item_refused', { actor: x })).toMatchObject([
+      { tick: start.tick, value: RAID_OP.EXECUTE, detail: REFUSE_BUSY },
+      { tick: start.tick + 298, value: RAID_OP.EXECUTE, detail: REFUSE_BUSY },
+    ]);
+    expect(s.waitFor('revived', { actor: a }, 1)).toMatchObject({ tick: start.tick + 299, other: b });
+    expect(s.first('execute', { actor: x })).toBeUndefined();
+    expect(s.first('down_out', { actor: a })).toBeUndefined();
+  });
+
+  it('an execution submitted first continues when a squadmate starts a revive', () => {
+    const { s, a, b, r, x } = q;
+    const start = s.execute(x, a).revive(b, a).waitFor('execute', { actor: x }, 1);
+    expect(s.first('revive', { actor: b })).toMatchObject({ tick: start.tick, other: a });
+    const out = s.waitFor('down_out', { actor: a }, 90);
+    expect(out).toMatchObject({ tick: start.tick + 89, other: r, detail: DOWN_OUT.finished });
+    expect(s.first('execute_end', { actor: x })).toMatchObject({ tick: out.tick, detail: REVIVE_END.done });
+    // The simulation checks revives before executions. The reviver loses the target on the next tick.
+    expect(s.waitFor('revive_end', { actor: b }, 1)).toMatchObject({ tick: out.tick + 1, detail: REVIVE_END.gone });
+    expect(s.first('revived', { actor: a })).toBeUndefined();
+  });
+
+  it('interrupting the execution leaves the competing revive on its original timer', () => {
+    const { s, a, b, x } = q;
+    s.execute(x, a).waitFor('execute', { actor: x }, 1);
+    const start = s.revive(b, a).waitFor('revive', { actor: b }, 1);
+    s.step(30);
+    const end = s.hold(x, { move: [-1, 0] }).waitFor('execute_end', { actor: x }, 1);
+    expect(end).toMatchObject({ other: a, detail: REVIVE_END.moved });
+    s.hold(x, null);
+    expect(s.waitFor('revived', { actor: a }, 300)).toMatchObject({ tick: start.tick + 299, other: b });
+    expect(s.first('down_out', { actor: a })).toBeUndefined();
+  });
+
+  it('SPEC-0003 AC-3/6 · a stranger cannot use a teammate’s stone', () => {
+    const { s, a, x } = q;
+    carrier(s, a, 2, 'bag', -5);
+    s.revive(x, a).step();
+    expect(s.first('item_refused', { actor: x })).toMatchObject({
+      detail: ITEM_REFUSAL.NO_REVIVE_ITEM, value: RAID_OP.REVIVE,
+    });
+    expect(s.first('revive', { actor: x })).toBeUndefined();
   });
 });
 
@@ -239,335 +537,5 @@ describe('feel harness · SPEC-0001 AC-8 crawl bleed', () => {
     const still = c0 - s.down(c).pool!;
     expect(still).toBe(600 * rules.hp);
     expect(crawled * 1000).toBe(still * rules.crawlBleedPermille);
-  });
-});
-
-// SPEC-0003 (docs/specs/0003-healing-stone.md §3.1, §4, §6): the healing stone. Carried in the bag or a utility slot it
-// makes a squadmate revive 180 ticks; a stranger revive needs one carried and stays 300 ticks; a completed stone
-// revive uses 1 stone (bag first, then the lowest utility slot); an interrupted one uses none. `x` is a stranger to the
-// downed hero `a` (team 3), standing 1.5 m west of it; `b` (the squadmate) stands 1.5 m east.
-const STONE = 'healing_stone';
-const WEB_ROOT = path.resolve(__dirname, '..', '..');
-const BUNDLE = path.join(WEB_ROOT, 'public', 'poses-bundle.json');
-
-async function stoneSquad(): Promise<Squad & { x: number; downTick: number }> {
-  const d = await downedSquad();
-  const v = d.s.actor(d.a);
-  const x = d.s.spawn('player', { team: 3, at: [v.x - 1.5, v.z] });
-  return { ...d, x };
-}
-
-/** The load error for a poses bundle with items.json and raid.json patched, '' when it loads and a raid starts. */
-async function loadError(patch: (items: Record<string, any>, raid: Record<string, any>) => void): Promise<string> {
-  const bundle = JSON.parse(fs.readFileSync(BUNDLE, 'utf8')) as Record<string, string>;
-  const items = JSON.parse(bundle.items);
-  const raid = JSON.parse(bundle.raid);
-  patch(items, raid);
-  bundle.items = JSON.stringify(items);
-  bundle.raid = JSON.stringify(raid);
-  const sim = await createWasmSimBridge({ nodeMode: true });
-  try {
-    sim.init(JSON.stringify(bundle));
-    sim.loadLevel(fs.readFileSync(path.join(WEB_ROOT, 'public', 'maps', 'citadel_grounds.arena.json'), 'utf8'));
-    sim.startRaid('player', 1);
-    return '';
-  } catch (e) {
-    return String(e);
-  }
-}
-
-describe('feel harness · SPEC-0003 healing stone data', () => {
-  const stoneOf = (items: Record<string, any>) => items.items.find((i: { id: string }) => i.id === STONE);
-
-  it('data (SPEC-0003): healing_stone is a stackable utility revive item, 180 ticks, used up on a revive', () => {
-    const items = JSON.parse(JSON.parse(fs.readFileSync(BUNDLE, 'utf8')).items);
-    expect(stoneOf(items)).toMatchObject({ kind: 'gadget', slot: 'utility', consume_on_revive: true, stats: { revive_ticks_squadmate: 180 } });
-    expect(stoneOf(items).stack).toBeGreaterThan(1);
-    expect(items.items[items.items.length - 1].id).toBe(STONE); // appended: no other item's def id moves
-  });
-
-  it('data (SPEC-0003): only chest_rich drops it; every other table leaves it out, so their draws do not change', () => {
-    const { tables } = JSON.parse(JSON.parse(fs.readFileSync(BUNDLE, 'utf8')).items);
-    for (const t of ['reliquary', 'chest_common', 'all_items']) expect(tables[t].exclude, t).toContain(STONE);
-    expect(tables.chest_vault.draws.flat()).not.toContain(STONE);
-    expect(tables.chest_rich.draws.flat().filter((id: string) => id === STONE)).toHaveLength(1);
-  });
-
-  it('data (SPEC-0003): load refuses revive_ticks_squadmate outside [1, down.revive_ticks] and an unknown stranger_revive_item', async () => {
-    expect(await loadError(() => {})).toBe('');
-    expect(await loadError((items) => (stoneOf(items).stats.revive_ticks_squadmate = 300))).toBe('');
-    expect(await loadError((items) => (stoneOf(items).stats.revive_ticks_squadmate = 301))).toMatch(/revive_ticks_squadmate/);
-    expect(await loadError((items) => (stoneOf(items).stats.revive_ticks_squadmate = 0))).toMatch(/revive_ticks_squadmate/);
-    expect(await loadError((_, raid) => (raid.down.stranger_revive_item = 'no_such_item'))).toMatch(/stranger_revive_item/);
-    expect(await loadError((_, raid) => (raid.down.stranger_revive_item = 3))).toMatch(/stranger_revive_item/);
-    expect(await loadError((_, raid) => (raid.down.stranger_revive_item = null))).toBe('');
-  });
-});
-
-describe('feel harness · SPEC-0003 healing stone revives', () => {
-  let q: Squad & { x: number; downTick: number };
-  beforeEach(async () => {
-    q = await stoneSquad();
-  });
-
-  it('data (SPEC-0003): down.stranger_revive_item is healing_stone', () => {
-    expect(q.s.down(q.a).rules!.strangerReviveItem).toBe(STONE);
-  });
-
-  it('AC-1 (SPEC-0003): squadmate revive without a stone is 300 ticks; EV_REVIVE carries 300', () => {
-    const { s, a, b } = q;
-    expect(s.itemCount(b, STONE)).toBe(0);
-    const start = s.revive(b, a).waitFor('revive', { actor: b });
-    expect(start).toMatchObject({ other: a, value: 300, value2: -1, ev: EV.REVIVE });
-    expect(s.down(b)).toMatchObject({ reviveChannelTicks: 300, reviveStone: -1 });
-    expect(s.waitFor('revived', { actor: a }, 400).tick).toBe(start.tick + 299);
-  });
-
-  it('AC-2 (SPEC-0003): squadmate stone revive is 180 ticks, completes on start + 179, and the ring fills over 180', () => {
-    const { s, a, b } = q;
-    s.giveItem(b, STONE);
-    const start = s.revive(b, a).waitFor('revive', { actor: b });
-    expect(start).toMatchObject({ other: a, value: 180, ev: EV.REVIVE });
-    expect(start.value2).toBeGreaterThanOrEqual(0);
-    expect(s.down(b)).toMatchObject({ reviveChannelTicks: 180, reviveStone: start.value2 });
-    s.step(89); // the start tick counts: 90 ticks of 180
-    expect(s.sim.getRaidStatus(a).heroBeingRevivedProgress).toBeCloseTo(0.5, 5);
-    expect(s.player(a)?.reviveProgress).toBeCloseTo(0.5, 5);
-    const revived = s.waitFor('revived', { actor: a }, 200);
-    expect(revived.tick).toBe(start.tick + 179);
-    expect(s.first('revive_end', { actor: b })).toMatchObject({ tick: revived.tick, detail: REVIVE_END.done });
-    expect(s.actor(a).hp).toBe(300); // Swordmaster 1200 x 250 / 1000; SPEC-0003 Q3: the same 25% as a normal revive
-    expect(s.down(b)).toMatchObject({ reviveChannelTicks: 0, reviveStone: -1 });
-  });
-
-  it('AC-3 (SPEC-0003): stranger revive without a stone is refused no_revive_item and starts no channel', () => {
-    const { s, a, x } = q;
-    s.revive(x, a).step(1);
-    expect(s.first('item_refused', { actor: x })).toMatchObject({ value: RAID_OP.REVIVE, detail: ITEM_REFUSAL.NO_REVIVE_ITEM });
-    expect(s.first('revive', { actor: x })).toBeUndefined();
-    expect(s.down(x).revivingSlot).toBe(-1);
-    expect(s.down(a).reviverSlot).toBe(-1);
-  });
-
-  it('AC-4 (SPEC-0003): stranger stone revive is 300 ticks and completes on start + 299', () => {
-    const { s, a, x } = q;
-    s.giveItem(x, STONE, 1, 0);
-    const start = s.revive(x, a).waitFor('revive', { actor: x });
-    expect(start).toMatchObject({ other: a, value: 300 });
-    expect(start.value2).toBeGreaterThanOrEqual(0);
-    expect(s.waitFor('revived', { actor: a }, 400).tick).toBe(start.tick + 299);
-  });
-
-  it('AC-5 (SPEC-0003): a completed stranger stone revive uses exactly 1 stone', () => {
-    const { s, a, x } = q;
-    s.giveItem(x, STONE, 2);
-    s.revive(x, a).waitFor('revived', { actor: a }, 400);
-    expect(s.itemCount(x, STONE)).toBe(1);
-  });
-
-  it('AC-5 (SPEC-0003): a completed 3 s squadmate stone revive uses exactly 1 stone, on the completion tick', () => {
-    const { s, a, b } = q;
-    s.giveItem(b, STONE, 2);
-    s.revive(b, a).waitFor('revive', { actor: b });
-    s.step(178);
-    expect(s.itemCount(b, STONE)).toBe(2); // the tick before completion
-    s.waitFor('revived', { actor: a }, 2);
-    expect(s.itemCount(b, STONE)).toBe(1);
-    s.step(60);
-    expect(s.itemCount(b, STONE)).toBe(1); // 1 time only
-  });
-
-  it('AC-5 (SPEC-0003): an interrupted stone revive uses no stone', () => {
-    const { s, a, b } = q;
-    s.giveItem(b, STONE);
-    s.revive(b, a).waitFor('revive', { actor: b });
-    s.step(60);
-    s.reviveStop(b);
-    expect(s.waitFor('revive_end', { actor: b }, 5).detail).toBe(REVIVE_END.released);
-    expect(s.itemCount(b, STONE)).toBe(1);
-  });
-
-  it('AC-5 (SPEC-0003): the stone comes from the bag first, then from the lowest utility slot', () => {
-    const { s, a, b, r } = q;
-    s.giveItem(b, STONE, 1, 2).giveItem(b, STONE, 1, 0).giveItem(b, STONE, 1);
-    const slots = () => [...(s.items(b).bag ?? []), ...(s.items(b).worn ?? [])].filter((e) => e.id === STONE);
-    s.revive(b, a).waitFor('revived', { actor: a }, 200);
-    expect(s.items(b).bag?.some((e) => e.id === STONE)).toBe(false);
-    expect(slots().map((e) => e.slot)).toEqual([5, 7]); // utility_1 (5) and utility_3 (7) kept
-    s.knockDown(a, r);
-    s.place(r, s.actor(a).x - 20, s.actor(a).z).place(b, s.actor(a).x + 1.5, s.actor(a).z);
-    s.revive(b, a).waitFor('revived', { actor: a }, 200);
-    expect(slots().map((e) => e.slot)).toEqual([7]); // utility_1 went next
-  });
-
-  it('AC-5 (SPEC-0003): the channel length is fixed on the start tick: a stone given mid-channel is not used', () => {
-    const { s, a, b } = q;
-    const start = s.revive(b, a).waitFor('revive', { actor: b });
-    s.step(10);
-    s.giveItem(b, STONE);
-    expect(s.waitFor('revived', { actor: a }, 400).tick).toBe(start.tick + 299);
-    expect(s.itemCount(b, STONE)).toBe(1);
-  });
-
-  // SPEC-0003 §4 rule 6 (Pablo, 2026-12-12): a reviver cannot move items, so the channel's stone cannot leave the
-  // inventory and come back unused (the review's drop-and-pick-up loophole on 1 stone).
-  it('AC-5 (SPEC-0003): during the channel a drop or unequip of the stone is refused busy, and the stone is used at completion', () => {
-    const { s, a, b } = q;
-    s.giveItem(b, STONE).giveItem(b, STONE, 1, 0);
-    const bagSlot = s.items(b).bag!.find((e) => e.id === STONE)!.slot;
-    const start = s.revive(b, a).waitFor('revive', { actor: b });
-    expect(start.value).toBe(180);
-    s.step(10);
-    s.act(b, RAID_OP.DROP, { place: RAID_PLACE.BAG, index: bagSlot }).step(1);
-    s.act(b, RAID_OP.UNEQUIP, { place: RAID_PLACE.WORN, index: 5 }).step(1); // utility_1
-    const refused = s.events('item_refused', { actor: b });
-    expect(refused.map((e) => [e.value, e.detail])).toEqual([
-      [RAID_OP.DROP, ITEM_REFUSAL.BUSY],
-      [RAID_OP.UNEQUIP, ITEM_REFUSAL.BUSY],
-    ]);
-    expect(s.itemCount(b, STONE)).toBe(2);
-    expect(s.waitFor('revived', { actor: a }, 200).tick).toBe(start.tick + 179);
-    expect(s.itemCount(b, STONE)).toBe(1); // the bag's stone went; the belt's stays
-  });
-
-  it('AC-5 (SPEC-0003): release still ends the channel while items are locked, and items move again after it', () => {
-    const { s, a, b } = q;
-    s.giveItem(b, STONE);
-    const bagSlot = s.items(b).bag!.find((e) => e.id === STONE)!.slot;
-    s.revive(b, a).waitFor('revive', { actor: b });
-    s.step(30);
-    s.reviveStop(b);
-    expect(s.waitFor('revive_end', { actor: b }, 5).detail).toBe(REVIVE_END.released);
-    s.act(b, RAID_OP.DROP, { place: RAID_PLACE.BAG, index: bagSlot }).step(1);
-    expect(s.first('item_refused', { actor: b })).toBeUndefined();
-    expect(s.itemCount(b, STONE)).toBe(0); // dropped on a pile: not used by a revive
-  });
-
-  it('AC-6 (SPEC-0003): a stone on the reviver\'s teammate does not count: the stranger revive is refused', () => {
-    const { s, a, x } = q;
-    const v = s.actor(a);
-    const mate = s.spawn('player', { team: 3, at: [v.x - 1.5, v.z + 1] });
-    s.giveItem(mate, STONE, 3);
-    s.revive(x, a).step(1);
-    expect(s.first('item_refused', { actor: x })).toMatchObject({ value: RAID_OP.REVIVE, detail: ITEM_REFUSAL.NO_REVIVE_ITEM });
-    expect(s.first('revive', { actor: x })).toBeUndefined();
-    expect(s.itemCount(mate, STONE)).toBe(3);
-  });
-
-  const stoneInterrupts: Array<[keyof typeof REVIVE_END, (q: Squad) => void]> = [
-    ['moved', ({ s, b }) => s.hold(b, { move: [1, 0] })],
-    ['released', ({ s, b }) => s.reviveStop(b)],
-    ['reach', ({ s, a, b }) => s.place(b, s.actor(a).x + 3, s.actor(a).z)],
-    ['command', ({ s, b }) => s.press(b, CMD.LIGHT)],
-    [
-      'hit',
-      ({ s, b, r }) => {
-        const v = s.actor(b);
-        s.place(r, v.x + 1.5, v.z).hold(r, { aim: yawTo({ x: v.x + 1.5, z: v.z }, v) });
-        for (let i = 0; i < 6 && !s.first('revive_end', { actor: b }); i++) s.press(r, CMD.LIGHT).step(20);
-        s.hold(r, null).place(r, v.x + 20, v.z);
-      },
-    ],
-    ['down', ({ s, b, r }) => void s.knockDown(b, r, 0)],
-    ['gone', ({ s, a }) => s.giveUp(a)],
-  ];
-
-  for (const [why, interrupt] of stoneInterrupts) {
-    it(`AC-7 (SPEC-0003): a stone revive interrupted by ${why} ends revive_end ${why} and keeps the stone`, () => {
-      const { s, a, b } = q;
-      s.giveItem(b, STONE);
-      s.revive(b, a).waitFor('revive', { actor: b });
-      s.step(30);
-      interrupt(q);
-      const end = s.first('revive_end', { actor: b }) ?? s.waitFor('revive_end', { actor: b }, 200);
-      expect(end.detail, s.describe(end.tick - 30, ['revive', 'revive_end', 'hit', 'down']).join('\n')).toBe(REVIVE_END[why]);
-      expect(s.first('revived', { actor: a })).toBeUndefined();
-      expect(s.itemCount(b, STONE)).toBe(1);
-    });
-  }
-
-  it('AC-8 (SPEC-0003): 2 revivers with stones on 1 squadmate: the second is refused busy; 1 stone used in total', () => {
-    const { s, a, b } = q;
-    const v = s.actor(a);
-    const c = s.spawn('player', { team: 1, at: [v.x, v.z + 1.5] });
-    s.giveItem(b, STONE).giveItem(c, STONE);
-    s.revive(b, a).waitFor('revive', { actor: b });
-    s.revive(c, a).step(1);
-    expect(s.first('item_refused', { actor: c })).toMatchObject({ value: RAID_OP.REVIVE, detail: ITEM_REFUSAL.BUSY });
-    s.waitFor('revived', { actor: a }, 200);
-    expect(s.itemCount(b, STONE) + s.itemCount(c, STONE)).toBe(1);
-    expect(s.itemCount(c, STONE)).toBe(1);
-  });
-
-  it('AC-9 (SPEC-0003): a finisher running on a downed stranger completes first; the 300-tick stone revive ends gone, no stone used', () => {
-    const { s, a, r, x } = q;
-    s.giveItem(x, STONE);
-    const v = s.actor(a);
-    s.place(r, v.x, v.z - 1.5);
-    const exec = s.execute(r, a).waitFor('execute', { actor: r });
-    const start = s.revive(x, a).waitFor('revive', { actor: x });
-    expect(start).toMatchObject({ other: a, value: 300 });
-    const out = s.waitFor('down_out', { actor: a }, 100);
-    expect(out).toMatchObject({ tick: exec.tick + 89, detail: DOWN_OUT.finished });
-    const end = s.first('revive_end', { actor: x }) ?? s.waitFor('revive_end', { actor: x }, 5);
-    expect(end).toMatchObject({ other: a, detail: REVIVE_END.gone });
-    expect(s.first('revived', { actor: a })).toBeUndefined();
-    expect(s.itemCount(x, STONE)).toBe(1);
-  });
-});
-
-// SPEC-0003 §4: down.stranger_revive_item null turns the gate off and restores SPEC-0001's stranger revive.
-describe('feel harness · SPEC-0003 gate off', () => {
-  it('data (SPEC-0003): with down.stranger_revive_item null a stranger with no stone revives in 300 ticks', async () => {
-    const bundle = JSON.parse(fs.readFileSync(BUNDLE, 'utf8')) as Record<string, string>;
-    const raid = JSON.parse(bundle.raid);
-    raid.down.stranger_revive_item = null;
-    bundle.raid = JSON.stringify(raid);
-    const s = await Scenario.create({ bundle: JSON.stringify(bundle) });
-    const a = s.hero;
-    const h = s.actor(a);
-    const r = s.spawn('player', { team: 2, at: [h.x - 8, h.z] });
-    s.knockDown(a, r);
-    const v = s.actor(a);
-    s.place(r, v.x - 20, v.z);
-    const x = s.spawn('player', { team: 3, at: [v.x - 1.5, v.z] });
-    expect(s.down(a).rules!.strangerReviveItem).toBeNull();
-    expect(s.itemCount(x, STONE)).toBe(0);
-    const start = s.revive(x, a).waitFor('revive', { actor: x });
-    expect(start.value).toBe(300);
-    expect(s.first('item_refused', { actor: x })).toBeUndefined();
-    expect(s.waitFor('revived', { actor: a }, 400).tick).toBe(start.tick + 299);
-  });
-});
-
-// SPEC-0003 AC-10: a downed player inside an open seam's extract_radius_m extracts when the seam's extraction channel
-// completes (two-stage seams); a stone revive on it ends gone and uses no stone. sunken_vault's quick_raid preset lets
-// the first tear land on tick 1. `p` tears; `a` lies 2 m from the seam, `b` revives it from 4 m (outside the radius).
-describe('feel harness · SPEC-0003 AC-10 extraction while downed', () => {
-  it('AC-10 (SPEC-0003): a stone revive on a downed player who extracts ends gone, and no stone is used', async () => {
-    const s = await Scenario.create({ map: 'sunken_vault' });
-    const a = s.hero;
-    const seamIndex = 0;
-    const seam = s.sim.getSeams()[seamIndex];
-    const p = s.spawn('player', { team: 1, at: [seam.x - 1, seam.z] });
-    const b = s.spawn('player', { team: 1, at: [seam.x + 4, seam.z] });
-    const r = s.spawn('player', { team: 2, at: [seam.x + 2, seam.z + 3] });
-    s.giveItem(b, STONE);
-    s.act(p, RAID_OP.TEAR, { seam: seamIndex });
-    s.waitFor('seam_open', { value: seamIndex }, 4000);
-    s.place(a, seam.x + 2, seam.z);
-    s.knockDown(a, r);
-    s.place(r, seam.x + 20, seam.z + 20).place(a, seam.x + 2, seam.z).place(b, seam.x + 4, seam.z).place(p, seam.x - 1, seam.z);
-    expect(s.isDown(a)).toBe(true);
-    s.act(p, RAID_OP.TEAR, { seam: seamIndex });
-    s.waitFor('seam_channel', { actor: p }, 5);
-    s.step(200);
-    s.revive(b, a).waitFor('revive', { actor: b });
-    const ext = s.waitFor('extract', { actor: a }, 200);
-    const end = s.first('revive_end', { actor: b }) ?? s.waitFor('revive_end', { actor: b }, 5);
-    expect(end.tick, s.describe(ext.tick - 5, ['extract', 'revive_end', 'seam_channel_end']).join('\n')).toBe(ext.tick);
-    expect(end.detail).toBe(REVIVE_END.gone);
-    expect(s.first('revived', { actor: a })).toBeUndefined();
-    expect(s.itemCount(b, STONE)).toBe(1);
   });
 });

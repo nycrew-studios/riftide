@@ -43,7 +43,39 @@ namespace {
 
 const char *const kItemKindNames[ITEM_KIND_COUNT] = {"weapon", "armour", "potion", "valuable", "key", "gadget"};
 
+// Preserve the order for consumption, including when the player moves a stone during a revive.
+template <class Player>
+auto find_revive_item(Player &player, int def, const ItemRef *skip = nullptr) -> decltype(&player.bag[0]) {
+	if (def < 0) {
+		return nullptr;
+	}
+	for (auto &item : player.bag) {
+		if (&item != skip && item.def == def) {
+			return &item;
+		}
+	}
+	for (int i = WORN_UTILITY; i < kWornSlots; ++i) {
+		auto &item = player.worn[i];
+		if (&item != skip && item.def == def) {
+			return &item;
+		}
+	}
+	return nullptr;
+}
+
 } // namespace
+
+bool carries_revive_item(const RaidPlayerState &player, int def) {
+	return find_revive_item(player, def) != nullptr;
+}
+
+bool consume_revive_item(RaidPlayerState &player, int def) {
+	if (ItemRef *item = find_revive_item(player, def)) {
+		take_one(*item);
+		return true;
+	}
+	return false;
+}
 
 int item_kind_from_name(std::string_view name) {
 	for (int k = 0; k < ITEM_KIND_COUNT; ++k) {
@@ -204,6 +236,10 @@ void fill_from_table(ContainerState &c, const LootTableDef &table, const ItemsDe
 // The loadout's items (World::spawn)
 
 bool World::check_loadout_items(const Loadout &loadout, const std::string &actor_class) {
+	if (loadout.ward_tier != 0 && !valid_ward_tier(loadout.ward_tier)) {
+		last_error_ = "spawn: invalid Ward Shrine tier";
+		return false;
+	}
 	// #603: in a raid level a potion is the belt's tonic, so every potion heals what a heal move on its belt slot heals.
 	if (raid_data_.ready && raid_data_.level.has_raid) {
 		for (const MoveDef &m : data_.moves) {
@@ -278,6 +314,7 @@ bool World::check_loadout_items(const Loadout &loadout, const std::string &actor
 // Brought in: never marked found in raid (decisions.md, 2026-11-10), owned by the player slot that carried it.
 void World::give_loadout_items(int player_slot, const Loadout &loadout) {
 	RaidPlayerState &p = raid_.players[player_slot];
+	p.ward_tier = loadout.ward_tier;
 	raid_.hp_bonus[player_slot] = 0; // #1337
 	const int8_t owner = static_cast<int8_t>(player_slot);
 	const auto apply_meta = [&](ItemRef &ref, const ItemMetaOverride &meta) {
@@ -362,8 +399,15 @@ void World::fill_chests() {
 		c.x = def.spot.x;
 		c.z = def.spot.z;
 		raid_.rng = rng_seed(seed_, kMaxActors + i);
+		// Reserve key slots before rolling. Placing a sigil must never overwrite a rolled item.
+		int loot_slots = slots;
+		for (const auto &origin : objectives_level_.sigils) {
+			if (origin.chest == i && loot_slots > 0) {
+				--loot_slots;
+			}
+		}
 		if (def.table_id >= 0 && def.table_id < static_cast<int>(raid_data_.items.tables.size())) {
-			fill_from_table(c, raid_data_.items.tables[def.table_id], raid_data_.items, slots, raid_.rng);
+			fill_from_table(c, raid_data_.items.tables[def.table_id], raid_data_.items, loot_slots, raid_.rng);
 		}
 		for (ItemRef &r : c.items) {
 			r.uid = r.def >= 0 ? mint_uid() : 0; // #1994: in chest order, then slot order
@@ -556,6 +600,7 @@ void World::raid_drop(int actor, const RaidAction &a, uint64_t t) {
 		refuse(REFUSE_EMPTY, -1);
 		return;
 	}
+	// A drop moves the entire slot. Keep one stone available for payment on the completion tick.
 	const int slots = raid_data_.rules.container_slots;
 	const Real merge = raid_number(raid_data_, "raid.pile_merge_m");
 	int pile = -1;

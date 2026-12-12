@@ -1,0 +1,9 @@
+lobby,round,planned_build,actual_build_hash,raid_id,map_revision,seed,start_utc,portal_charge_s,portal_channel_s,portal_radius_m,scenario_changes,deviations,evidence
+L1,1,A,,,,,,,,,,,
+L1,2,B,,,,,,,,,,,
+L1,3,B,,,,,,,,,,,
+L1,4,A,,,,,,,,,,,
+L2,1,B,,,,,,,,,,,
+L2,2,A,,,,,,,,,,,
+L2,3,A,,,,,,,,,,,
+L2,4,B,,,,,,,,,,,

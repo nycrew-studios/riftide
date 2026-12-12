@@ -7,7 +7,7 @@
 // sim does, and the tests read it back.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DownInfo, ItemsInfo, RawSimEvent, ScenarioAbi } from '../../src/sim/scenarioAbi';
+import type { DownInfo, RawSimEvent, ScenarioAbi } from '../../src/sim/scenarioAbi';
 import { createWasmSimBridge } from '../../src/sim/wasmBridge';
 import {
   CMD,
@@ -15,6 +15,7 @@ import {
   RAID_PLACE,
   WORN_SLOT,
   type ActorSnapshot,
+  type BotSpawnSpec,
   type FrameInput,
   type PlayerClassId,
   type PlayerRosterEntry,
@@ -44,8 +45,12 @@ export interface ScenarioOptions {
   map?: string;
   hero?: PlayerClassId;
   seed?: number;
-  /** A poses bundle (JSON text) in place of web/public/poses-bundle.json, e.g. with one rule patched. */
-  bundle?: string;
+  /** Optional isolated test data. Only startRaid drives the bots. */
+  bots?: BotSpawnSpec[];
+  levelJson?: string;
+  bundleJson?: string;
+  /** Use an unlocked seam without monsters or boss objectives for extraction checks. */
+  extractionFixture?: boolean;
 }
 
 export interface SpawnOptions {
@@ -108,10 +113,18 @@ export class Scenario {
 
   static async create(opts: ScenarioOptions = {}): Promise<Scenario> {
     const sim = await createWasmSimBridge({ nodeMode: true });
-    sim.init(opts.bundle ?? fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8'));
+    sim.init(opts.bundleJson ?? fs.readFileSync(path.join(WEB_ROOT, 'public', 'poses-bundle.json'), 'utf8'));
     const map = opts.map ?? 'citadel_grounds';
-    sim.loadLevel(fs.readFileSync(path.join(WEB_ROOT, 'public', 'maps', `${map}.arena.json`), 'utf8'));
-    const hero = sim.startRaid(opts.hero ?? 'player', opts.seed ?? 1337);
+    let level = opts.levelJson ?? fs.readFileSync(path.join(WEB_ROOT, 'public', 'maps', `${map}.arena.json`), 'utf8');
+    if (opts.extractionFixture) {
+      const arena = JSON.parse(level);
+      arena.spawns = [];
+      delete arena.raid.objectives;
+      arena.raid.preset = 'test';
+      level = JSON.stringify(arena);
+    }
+    sim.loadLevel(level);
+    const hero = sim.startRaid(opts.hero ?? 'player', opts.seed ?? 1337, opts.bots);
     const abi = sim.scenarioAbi?.();
     if (!abi) {
       throw new Error('combat_core.wasm has no scenario ABI: run `make wasm`');
@@ -159,23 +172,6 @@ export class Scenario {
   setHp(id: number, hp: number): this {
     this.abi.setHp(id, hp);
     return this;
-  }
-
-  /** SPEC-0003 setup: `count` of `itemId` into `id`'s first free bag slot, or utility slot `beltSlot` (0..3). */
-  giveItem(id: number, itemId: string, count = 1, beltSlot?: number): this {
-    if (!this.abi.giveItem(id, itemId, count, beltSlot)) throw new Error(`giveItem ${itemId} x${count} to ${id} refused`);
-    return this;
-  }
-
-  /** SPEC-0003: `id`'s raid inventory (the slots in use). */
-  items(id: number): ItemsInfo {
-    return this.abi.items(id);
-  }
-
-  /** SPEC-0003: how many of `itemId` `id` carries, bag and worn slots together. */
-  itemCount(id: number, itemId: string): number {
-    const inv = this.items(id);
-    return [...(inv.bag ?? []), ...(inv.worn ?? [])].filter((e) => e.id === itemId).reduce((n, e) => n + e.count, 0);
   }
 
   distance(a: number, b: number): number {

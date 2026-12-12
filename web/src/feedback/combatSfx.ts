@@ -10,7 +10,13 @@ import type { SfxCueId } from './sfxManifest';
  * three hero classes can start).
  */
 
-export interface CombatCue {
+/** Seconds in the decoded recording, before pitch and jitter. */
+export interface SampleRange {
+  sampleStartS?: number;
+  sampleEndS?: number;
+}
+
+export interface CombatCue extends SampleRange {
   cue: SfxCueId;
   /** Relative volume (1 = the cue's mastered level; per-cue trims live in sfxMix.ts). */
   volume: number;
@@ -20,6 +26,9 @@ export interface CombatCue {
   pitchJitter?: number;
   priority?: boolean;
 }
+
+// SPEC-0026 AC-2. Only the confirmed finisher gets priority when a routine attack uses the same recording.
+export const FINISHER_CUE: CombatCue = { cue: 'slash_heavy', volume: 0.85, priority: true };
 
 export type HeroClass = 'knight' | 'ranger' | 'mage';
 
@@ -120,6 +129,38 @@ function pickMageCue(m: string): CombatCue {
   if (has(m, 'fan')) return cue('cast_3');
   const step = stepAfter(m, /staff_(\d+)/, 1);
   return STAFF_CHAIN[(step - 1) % STAFF_CHAIN.length];
+}
+
+/**
+ * SPEC-0021 AC-60. Only split recordings that include a draw before the shot.
+ * The offsets are the pluck/chime times in tools/combat_sfx_cues.py. The
+ * encoder's 2 ms lead pad leaves room to fade in before the transient.
+ */
+export function pickProjectileCue(
+  actorKind: string,
+  moveName: string,
+  phase: 'draw' | 'release',
+): CombatCue | null {
+  const move = moveName.trim().toLowerCase();
+  let sound: CombatCue;
+  let split: number;
+  switch (heroClassOf(actorKind)) {
+    case 'ranger':
+      if (move === 'zz_bow_barrage' || /^zz_bow_[1-5]$/.test(move)) return phase === 'release' ? pickRangerCue(move) : null;
+      if (move !== 'zz_bow_pierce' && move !== 'zz_bow_heavy') return null;
+      split = move === 'zz_bow_pierce' ? 0.100 : 0.215;
+      sound = pickRangerCue(move);
+      break;
+    case 'mage':
+      if (/^(staff_[1-3]|z_staff_[4-6])$/.test(move)) return phase === 'release' ? pickMageCue(move) : null;
+      if (move !== 'staff_heavy') return null;
+      split = 0.150;
+      sound = pickMageCue(move);
+      break;
+    default:
+      return null;
+  }
+  return phase === 'draw' ? { ...sound, sampleEndS: split } : { ...sound, sampleStartS: split };
 }
 
 const HEAVY_WORDS = [

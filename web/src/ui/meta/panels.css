@@ -130,6 +130,50 @@ html.high-contrast .hud-panel,
 html.high-contrast .meta-card {
   border-color: rgb(var(--hud-queued-text-rgb) / .85);
 }
+/* SPEC-0021 AC-32. Riftcut draws the rim behind an inset fill. Change the
+   paint inside the existing cuts so neither layout nor hit areas move. */
+html.high-contrast .raid-hud {
+  --rc-raid-a: .96;
+  --rc-raid-a-read: .97;
+  --rc-raid-a-hot: 1;
+  --rc-text-dim: var(--rc-text);
+}
+html.high-contrast .raid-hud .hud-map { --rc-raid-a: .96; }
+html.high-contrast .raid-hud :is(.rc-plate, .hud-map, .hud-feed__row, .hud-trbtn, .hud-touchact) {
+  --rc-line: var(--rc-paper-hi);
+}
+html.high-contrast .raid-hud :is(.rc-plate, .hud-map, .rc-action) { --rc-lw: 4px; }
+/* The crimson countdown needs a darker plate than the other readouts. */
+html.high-contrast .raid-hud .hud-clock:has(.timer-crit) {
+  --rc-fill: linear-gradient(180deg, var(--rc-well-lo), var(--rc-ink));
+}
+html.high-contrast .raid-hud :is(.hud-trbtn.is-on, .hud-touchact) { --rc-line: var(--rc-brass-hi); }
+html.high-contrast .raid-hud .interact-prompt { --rc-line: var(--rc-teal-hi); }
+html.high-contrast .raid-hud .stick-left {
+  border-color: var(--rc-paper-hi);
+  background: rgb(var(--rc-obs-lo-rgb) / var(--rc-raid-a));
+}
+html.high-contrast .raid-hud .rc-action {
+  --rc-line: var(--rc-act);
+  --rc-fill: linear-gradient(180deg, var(--rc-obs-action-top), var(--rc-obs-action-bot));
+}
+html.high-contrast .raid-hud .rc-action--downed {
+  --rc-fill: linear-gradient(180deg, var(--rc-danger-action-top), var(--rc-danger-action-bot));
+}
+html.high-contrast .raid-hud .rc-action .rc-btn { --rc-line: var(--rc-paper-hi); }
+html.high-contrast .raid-hud .rc-ability.is-ready::before { background: var(--rc-brass-hi); }
+html.high-contrast .raid-hud .rc-ability:not(.is-ready, .is-refused) { --rc-line: var(--rc-text-mute); }
+html.high-contrast .raid-hud .rc-ability.is-refused::before { background: var(--rc-coral); }
+html.high-contrast .meta-settings-page .settings-row.is-selected {
+  --rc-line: var(--rc-brass-hi);
+  --rc-lw: 4px;
+  --rc-title: var(--rc-paper-hi);
+  --rc-fill: linear-gradient(90deg, var(--rc-obs-sel-end), var(--rc-ink));
+}
+html.high-contrast .meta-settings-page .settings-ctl {
+  border-color: var(--rc-paper-hi);
+  accent-color: var(--rc-teal-hi);
+}
 html.reduced-motion * {
   transition: none !important;
   animation: none !important;

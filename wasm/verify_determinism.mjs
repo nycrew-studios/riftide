@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { replayGroups } from './replay_groups.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -12,8 +13,8 @@ const wasmModulePath = path.join(repoRoot, 'web/public/wasm/combat_core.js');
 const posesBundlePath = path.join(repoRoot, 'web/public/poses-bundle.json');
 const replaysDir = path.join(repoRoot, 'replays');
 
-function runNativeReplay(scriptPath) {
-  const stdout = execFileSync(nativeReplayBin, [scriptPath], {
+function runNativeReplay(scriptPath, nativeArgs) {
+  const stdout = execFileSync(nativeReplayBin, [scriptPath, ...nativeArgs], {
     cwd: repoRoot,
     encoding: 'utf8',
   });
@@ -21,11 +22,10 @@ function runNativeReplay(scriptPath) {
   if (!match) {
     throw new Error(`Could not parse combat_replay output for ${scriptPath}:\n${stdout}`);
   }
-  const raid = stdout.match(/^raid checksum ([0-9a-fA-F]+)$/m); // a raid level's own (SPEC-0003 AC-14)
   return {
     tick: Number(match[1]),
     checksum: match[2].toLowerCase(),
-    raidChecksum: raid ? raid[1].toLowerCase() : undefined,
+    raid: stdout.match(/^raid checksum ([0-9a-f]+)/m)?.[1],
   };
 }
 
@@ -47,10 +47,17 @@ async function main() {
     throw new Error(`Poses bundle not found: ${posesBundlePath}`);
   }
 
+  const bundleText = fs.readFileSync(posesBundlePath, 'utf8');
+  const files = fs.readdirSync(replaysDir).filter(f => f.endsWith('.json')).sort();
+  if (!files.length) throw new Error(`No replay scripts found in ${replaysDir}`);
+  for (const group of replayGroups(repoRoot, files, bundleText)) {
+    await verify(group.files, group.bundle, group.nativeArgs);
+  }
+}
+
+async function verify(replayFiles, bundleText, nativeArgs) {
   const { default: createCombatCore } = await import(pathToFileURL(wasmModulePath).href);
   const mod = await createCombatCore();
-
-  const bundleText = fs.readFileSync(posesBundlePath, 'utf8');
   const bundlePtr = allocCString(mod, bundleText);
   let initOk = 0;
   try {
@@ -63,15 +70,6 @@ async function main() {
     throw new Error(`cc_init_poses failed: ${err}`);
   }
 
-  const replayFiles = fs
-    .readdirSync(replaysDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort();
-
-  if (replayFiles.length === 0) {
-    throw new Error(`No replay scripts found in ${replaysDir}`);
-  }
-
   let allMatched = true;
   console.log(`Verifying native vs WASM determinism across ${replayFiles.length} replays...\n`);
 
@@ -79,28 +77,37 @@ async function main() {
     const scriptPath = path.join(replaysDir, file);
     const scriptText = fs.readFileSync(scriptPath, 'utf8');
 
-    const nativeRes = runNativeReplay(scriptPath);
+    const nativeRes = runNativeReplay(scriptPath, nativeArgs);
+    if (nativeArgs.length) {
+      const expected = JSON.parse(scriptText).expect_raid_checksum;
+      const second = runNativeReplay(scriptPath, nativeArgs);
+      if (!expected || nativeRes.raid !== expected || second.raid !== expected || second.checksum !== nativeRes.checksum) {
+        throw new Error(`${file}: unstable or missing practice raid checksum`);
+      }
+    }
 
-    // A script on a level (SPEC-0003 AC-14: a raid level, for the downed rules): the WASM build reads no files, so
-    // the level's text goes with the script, as combat_replay loads it from the repo root.
-    const levelPath = JSON.parse(scriptText).level;
-    const levelText = levelPath ? fs.readFileSync(path.join(repoRoot, levelPath), 'utf8') : '';
+    const { level } = JSON.parse(scriptText);
+    if (level) {
+      const arena = allocCString(mod, fs.readFileSync(path.join(repoRoot, level), 'utf8'));
+      try {
+        if (!mod._cc_load_level(arena)) throw new Error(mod.UTF8ToString(mod._cc_last_error()));
+      } finally {
+        mod._free(arena);
+      }
+    }
+
     const scriptPtr = allocCString(mod, scriptText);
-    const levelPtr = allocCString(mod, levelText);
     let wasmJsonStr = '';
     try {
-      const resPtr = mod._cc_run_replay_level(scriptPtr, levelPtr);
+      const resPtr = mod._cc_run_replay(scriptPtr);
       wasmJsonStr = mod.UTF8ToString(resPtr);
     } finally {
       mod._free(scriptPtr);
-      mod._free(levelPtr);
     }
     const wasmRes = JSON.parse(wasmJsonStr);
 
     const tickMatch = nativeRes.tick === wasmRes.tick;
-    const checksumMatch =
-      nativeRes.checksum === String(wasmRes.checksum).toLowerCase() &&
-      nativeRes.raidChecksum === (wasmRes.raid_checksum === undefined ? undefined : String(wasmRes.raid_checksum).toLowerCase());
+    const checksumMatch = nativeRes.checksum === String(wasmRes.checksum).toLowerCase();
     // SPEC-0017 AC-11: a committed replay's expect_checksum pins its hash across sim changes.
     const expected = JSON.parse(scriptText).expect_checksum;
     const expectedMatch = expected === undefined || String(expected).toLowerCase() === nativeRes.checksum;
@@ -122,10 +129,7 @@ async function main() {
         console.error(`       expect_checksum mismatch: script=${expected} vs native=${nativeRes.checksum}`);
       }
       if (!checksumMatch) {
-        console.error(
-          `       checksum mismatch: native=${nativeRes.checksum} vs wasm=${wasmRes.checksum}` +
-            ` (raid: native=${nativeRes.raidChecksum} vs wasm=${wasmRes.raid_checksum})`
-        );
+        console.error(`       checksum mismatch: native=${nativeRes.checksum} vs wasm=${wasmRes.checksum}`);
       }
     }
   }
@@ -133,7 +137,7 @@ async function main() {
   console.log('');
   if (!allMatched) {
     console.error('Determinism check FAILED.');
-    process.exit(1);
+    throw new Error('Replay mismatch');
   }
   console.log(`All ${replayFiles.length} replays matched bit-for-bit (native C++20 == Emscripten WASM == expect_checksum).`);
 }

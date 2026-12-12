@@ -50,9 +50,8 @@ export function wardShrineSafePocketSlots(tierRaw: number): number {
   return tier;
 }
 
-export function wardShrineDeathXpPermille(tierRaw: number): number {
-  const tier = Math.max(1, Math.min(3, Math.floor(tierRaw || 1)));
-  return tier === 3 ? 550 : tier === 2 ? 480 : 400;
+export function wardShrineDeathXpPermille(progression: ProgressionRulesDef, tierRaw: number): number {
+  return progression.wardDeathPermille[wardShrineSafePocketSlots(tierRaw) - 1] ?? progression.xpKeptOnDeathPermille;
 }
 
 export function armoryBenchScrapBps(tierRaw: number): number {
@@ -226,7 +225,8 @@ export function computeGearStats(catalog: MetaCatalog, save: MetaSaveState): Gea
     carriedGrams += def.massG * inst.count;
     riskGold += def.value * inst.count;
     gearScore += def.tier * 25 + Math.round(def.value * 0.25);
-    if (inst.dur && inst.dur[0] <= 0) brokenSlots.push(slot);
+    // Returned consumables may carry [0, 0]. Only equipment that wears out can shatter.
+    if (catalog.durability.kinds.includes(def.kind) && inst.dur && inst.dur[0] <= 0) brokenSlots.push(slot);
     if (slot === 'weapon' && def.stats.damage) damagePermille = def.stats.damage;
     if (def.stats.armor) armorRating += def.stats.armor;
     if (slot === 'body') {

@@ -373,12 +373,14 @@ TEST(RaidEnd, OneExtractsTheOtherDiesThenTheRaidEnds) {
 	const RaidFact &b = rig.facts[1];
 	EXPECT_EQ(a.name, "ana");
 	EXPECT_EQ(a.result.outcome, combat::RAID_EXTRACTED);
+	EXPECT_FALSE(a.scrap_gold.has_value());
 	EXPECT_GE(a.result.tick, 390u);
 	EXPECT_LE(a.result.tick, 420u);
 	EXPECT_EQ(a.result.home[combat::WORN_WEAPON].def, item("arming_sword"));
 	EXPECT_EQ(a.result.home[combat::kWornSlots].def, item("healing_potion"));
 	EXPECT_EQ(b.name, "bo");
 	EXPECT_EQ(b.result.outcome, combat::RAID_DIED);
+	EXPECT_EQ(b.scrap_gold, 0); // A death without shattering still overrides the legacy kit estimate.
 	EXPECT_GT(b.result.tick, a.result.tick); // the raid stepped on after Ana left
 	EXPECT_EQ(b.result.home[combat::WORN_WEAPON].def, -1); // nothing comes home from a death
 	EXPECT_EQ(rig.facts[2].kind, RaidFact::Kind::kEnd);

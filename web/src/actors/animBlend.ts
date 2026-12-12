@@ -15,6 +15,7 @@ import {
   type YawSpringState,
 } from './animBlendMath';
 import { resolveClipMarkers } from './animClipMarkers';
+import { rakeCut, roarLift } from './enemyMotion';
 import { crawlTimeScale, DOWN_CRAWL } from './presentationPose';
 import type { HeroMotion } from './heroMotion';
 
@@ -285,15 +286,23 @@ export class ActorAnimBlender {
       } else if (this.subFrameFresh) {
         this.subFrame = actor.moveFrame; // first frame of a move shows exactly the sim frame
       } else {
-        this.subFrame = advanceSubTick(this.subFrame, actor.moveFrame, dt, hitstopActive);
+        const contact = rakeCut(actor.moveName, actor.moveFrame);
+        const strike = contact ? contact.strike :
+          now.markers && hasActiveWindow(actor.moveDuration, actor.moveActiveStart, actor.moveActiveEnd) && actor.moveFrame <= actor.moveActiveEnd ? actor.moveActiveStart : 0;
+        this.subFrame = advanceSubTick(this.subFrame, actor.moveFrame, dt, hitstopActive, strike);
       }
-      const norm = warpMoveToClipNorm(
-        this.subFrame,
-        actor.moveDuration,
-        actor.moveActiveStart,
-        actor.moveActiveEnd,
-        now.markers
-      );
+      // SPEC-0021 AC-67. Each rake contact has a full swing. Keep overall progress on the sim clock.
+      const cut = rakeCut(actor.moveName, this.subFrame);
+      let norm: number;
+      if (actor.moveName === 'bell_roar') {
+        // The Greatbell Warden's raised hand peaks at 37% of the shipped two-handed chop.
+        norm = roarLift(this.subFrame) * 0.37;
+      } else if (cut) {
+        norm = warpMoveToClipNorm(this.subFrame - cut.start, cut.end - cut.start,
+          cut.strike - cut.start, cut.follow - cut.start, now.markers);
+      } else {
+        norm = warpMoveToClipNorm(this.subFrame, actor.moveDuration, actor.moveActiveStart, actor.moveActiveEnd, now.markers);
+      }
       act.paused = true;
       act.time = norm * act.getClip().duration;
       moveProgress = Math.max(0, Math.min(1, this.subFrame / actor.moveDuration));

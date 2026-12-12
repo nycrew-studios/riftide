@@ -99,10 +99,12 @@ export function diffRaidEvents(
     if (!old || old.state === s.state) continue;
     const label = `Rift #${s.index + 1}`;
     if (s.state === SEAM_STATE.CHARGING) {
+      const ticks = s.chargeTicksLeft || s.chargeTicksTotal;
+      const duration = ticks && ticks > 0 ? ` · ${Math.ceil(ticks / 60)}s` : '';
       out.push({
         id: `seam-chg-${s.index}-${t.toFixed(2)}-${seq++}`,
         kind: 'rift',
-        text: `${label} Charging · Alert Sent (60s)`,
+        text: `${label} Charging${duration}`,
         createdAtSec: t,
         important: true,
       });
@@ -110,14 +112,15 @@ export function diffRaidEvents(
       out.push({
         id: `seam-chan-${s.index}-${t.toFixed(2)}-${seq++}`,
         kind: 'rift',
-        text: `${label} Tearing Open`,
+        text: s.twoStage ? `${label} Extracting` : `${label} Tearing Open`,
         createdAtSec: t,
       });
     } else if (s.state === SEAM_STATE.OPEN) {
+      const reset = s.twoStage && old.state === SEAM_STATE.CHANNELING;
       out.push({
         id: `seam-open-${s.index}-${t.toFixed(2)}-${seq++}`,
         kind: 'rift',
-        text: `${label} OPEN FOR EXTRACTION`,
+        text: reset ? `${label} Extraction reset` : `${label} OPEN FOR EXTRACTION`,
         createdAtSec: t,
         important: true,
       });

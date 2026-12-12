@@ -59,7 +59,7 @@ export function stationBenefit(id: HideoutStationId, tier: number, catalog: Meta
     case 'vault':
       return `Shared Vault holds ${stashCapacityFor(catalog, stashUpgrades, tier)} slots, shared by every hero.`;
     case 'ward_shrine':
-      return `Safe Pocket ${wardShrineSafePocketSlots(tier)} slot(s). You keep ${Math.round(wardShrineDeathXpPermille(tier) / 10)}% of your XP when you fall.`;
+      return `Safe Pocket · ${wardShrineSafePocketSlots(tier)} of 3 slots open in the hub. Only slot 1 protects items in raids. You keep ${wardShrineDeathXpPermille(catalog.progression, tier) / 10}% of earned XP on death.`;
     case 'armory_bench':
       return `Scrap returns ${Math.round(armoryBenchScrapBps(tier) / 100)}% gold. Weapon requisitions cost ${Math.round(armoryBenchDiscountBps(tier) / 100)}% less.`;
     case 'trade_post': {
@@ -69,7 +69,7 @@ export function stationBenefit(id: HideoutStationId, tier: number, catalog: Meta
     case 'apothecary':
       return `Potions, Vision Flares and Smoke Vials cost ${Math.round(apothecaryDiscountBps(tier) / 100)}% less.`;
     case 'scout_roost':
-      return 'Sends scavengers out for 2 h or 8 h. They return consumables and curios that the Market does not list.';
+      return `2 h · ${scoutReturns(2, tier, catalog)}. 8 h · ${scoutReturns(8, tier, catalog)}.`;
   }
 }
 
@@ -84,7 +84,8 @@ function nextTierText(id: HideoutStationId, tier: number, catalog: MetaCatalog, 
   const text = stationBenefit(id, next, catalog, stashUpgrades);
   if (id !== 'vault' || stashCapacityFor(catalog, stashUpgrades, next) !== stashCapacityFor(catalog, stashUpgrades, tier)) return text;
   const floor = catalog.stash.vaultTiers?.find((v) => v.tier === next)?.slots;
-  return floor === undefined ? text : `Tier ${roman(next)} sets a floor of ${floor} slots. The Vault already holds more, so its size stays the same.`;
+  return `No extra slots. The Vault keeps ${stashCapacityFor(catalog, stashUpgrades, tier)} slots.`
+    + (floor === undefined ? '' : ` The tier minimum is ${floor}.`);
 }
 
 function stationRow(id: HideoutStationId, i: number, snap: MetaSnapshot, catalog: MetaCatalog): ListRowSpec<SanctuaryAction> {
@@ -95,7 +96,7 @@ function stationRow(id: HideoutStationId, i: number, snap: MetaSnapshot, catalog
   const cost = maxed ? 0 : hideoutStationUpgradeCost(id, tier + 1);
   const state = stationRowState(tier, gold, cost);
   const chits: ChitSpec[] = maxed ? [] : [goldChit(cost, gold)];
-  const upgraded = nextTierText(id, tier, catalog, snap.save.stashUpgrades);
+  const current = stationBenefit(id, tier, catalog, snap.save.stashUpgrades);
   const word = state === 'ok' ? 'ready to upgrade' : state === 'short' ? 'missing gold' : 'complete';
   return {
     id,
@@ -112,10 +113,10 @@ function stationRow(id: HideoutStationId, i: number, snap: MetaSnapshot, catalog
       stamp: { art: m.art },
       kicker: `Station ${i + 1} of ${HIDEOUT_STATION_ORDER.length} · ${maxed ? `tier ${roman(tier)} (max)` : `tier ${roman(tier)} → ${roman(tier + 1)}`}`,
       title: m.name,
-      body: stationBenefit(id, tier, catalog, snap.save.stashUpgrades),
+      // SPEC-0021 AC-23. Put the effect of the purchase before any scrollable facts.
+      body: maxed ? current : `Tier ${roman(tier + 1)} · ${nextTierText(id, tier, catalog, snap.save.stashUpgrades)}`,
       facts: [
-        ['Now', `Tier ${roman(tier)}`],
-        ['Next tier', maxed ? 'Done. This station is at its top tier.' : upgraded],
+        ['Now', maxed ? 'This station is at its top tier.' : `Tier ${roman(tier)} · ${current}`],
         ['Cost', maxed ? 'None' : `${cost.toLocaleString('en-US')} gold`],
         ['Kept', 'Station tiers stay through every Rift Cycle.'],
       ],

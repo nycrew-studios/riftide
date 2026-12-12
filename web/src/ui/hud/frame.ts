@@ -28,9 +28,20 @@ function makeBar(kind: 'hp' | 'stam' | 'mana'): BarParts {
 }
 
 /** Buff / debuff chips for the active statuses: a pure function of the raid status, so it is easy to test. */
-export function statusChips(rs: Pick<RaidStatusInfo, 'precisionStacks' | 'camoTicks' | 'statuses'> | null | undefined): Array<{ tone: 'buff' | 'debuff'; text: string }> {
+interface StatusChip {
+  tone: 'buff' | 'debuff';
+  text: string;
+  id?: string;
+}
+
+export function statusChips(
+  rs: Pick<RaidStatusInfo, 'precisionStacks' | 'camoTicks' | 'statuses' | 'marks'> | null | undefined,
+  spectating = false,
+): StatusChip[] {
   if (!rs) return [];
-  const out: Array<{ tone: 'buff' | 'debuff'; text: string }> = [];
+  const out: StatusChip[] = [];
+  // SPEC-0022 AC-14. Only the viewer's anonymous flag can enable this tag.
+  if (!spectating && rs.marks?.marked) out.push({ id: 'marked-status', tone: 'debuff', text: 'Marked' });
   if (rs.precisionStacks > 0) out.push({ tone: 'buff', text: `PRECISION ×${rs.precisionStacks}` });
   if (rs.camoTicks > 0) out.push({ tone: 'buff', text: `CAMO ${(rs.camoTicks / 60).toFixed(1)}s` });
   for (const st of rs.statuses) {
@@ -40,6 +51,7 @@ export function statusChips(rs: Pick<RaidStatusInfo, 'precisionStacks' | 'camoTi
 }
 
 export interface FrameRender {
+  spectating: boolean;
   classId: PlayerClassId;
   roomName: string;
   hero: ActorSnapshot | null;
@@ -119,7 +131,7 @@ export class HudFrame {
     }
 
     this.renderGear(s);
-    this.renderStatus(s.raidStatus);
+    this.renderStatus(s.raidStatus, s.spectating);
   }
 
   /** Weapon, tonics and the carry line. Rebuilt only when its text changes. */
@@ -138,14 +150,18 @@ export class HudFrame {
   }
 
   /** Active class passives and statuses by the HP bar (the innate passive stays here, not in the kit bar: SPEC-0013 §8). */
-  private renderStatus(rs: RaidStatusInfo | null | undefined): void {
-    const chips = statusChips(rs);
+  private renderStatus(rs: RaidStatusInfo | null | undefined, spectating: boolean): void {
+    const chips = statusChips(rs, spectating);
     // Rebuild only when the SET of statuses changes; a ticking countdown rewrites its text in place (10 times a second).
     const sig = chips.map((c) => `${c.tone}${c.text.replace(/ [\d.]+s$/, '')}`).join('|');
     if (sig !== this.lastStatusSig) {
       this.lastStatusSig = sig;
       this.statusPills.replaceChildren(
-        ...chips.map((c) => el('span', `status-pill rc-tag ${c.tone === 'buff' ? 'rc-tag--emerald' : 'rc-tag--coral'}`, c.text)),
+        ...chips.map((c) => {
+          const chip = el('span', `status-pill rc-tag ${c.tone === 'buff' ? 'rc-tag--emerald' : 'rc-tag--coral'}`, c.text);
+          if (c.id) chip.id = c.id;
+          return chip;
+        }),
       );
     } else {
       chips.forEach((c, i) => setText(this.statusPills.children[i] as HTMLElement, c.text));

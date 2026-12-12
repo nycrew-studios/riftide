@@ -140,12 +140,17 @@ export function localClaimScoutMission(ctx: LocalEconomyOpsContext): MetaActionR
   if (!cur?.active) return ctx.fail('No Scout mission in progress.');
   if (Date.now() < cur.completesAtMs) return ctx.fail('Scout team has not returned yet.');
   const tier = ctx.state.save.hideoutStations?.scout_roost ?? 1;
-  const rewards: MetaItemInstance[] = scoutMissionRewards(cur.durationHours, tier).map((r) => ({
-    ...ctx.makeItem(r.itemId, r.count, false),
-    extracted: false,
-  }));
-  for (const r of rewards) {
-    if (!ctx.addItemToStash(r)) return ctx.fail('Vault full — make room to claim Scout Roost haul.');
+  // A haul can merge into existing stacks before another reward runs out of space.
+  // Stage the whole claim on copies so a refusal also leaves earlier snapshots intact.
+  const { save, nextUid } = ctx.state;
+  const stash = save.stash;
+  save.stash = stash.map(item => item && { ...item });
+  for (const reward of scoutMissionRewards(cur.durationHours, tier)) {
+    if (!ctx.addItemToStash(ctx.makeItem(reward.itemId, reward.count, false))) {
+      save.stash = stash;
+      ctx.state.nextUid = nextUid;
+      return ctx.fail('Vault full — make room to claim Scout Roost haul.');
+    }
   }
   ctx.state.save.scoutDispatch = { active: false, durationHours: 2, completesAtMs: 0 };
   return ctx.ok('Claimed Scout Roost non-Market supplies!');
@@ -319,6 +324,8 @@ export function localCancelMarketListing(ctx: LocalEconomyOpsContext, listingId:
       maxLives: removed.maxLives,
       dur: removed.dur,
       rarity: removed.rarity,
+      perks: removed.perks,
+      mythicPassiveId: removed.mythicPassiveId,
       uid: ctx.allocUid(),
     },
     note: 'Cancelled market listing returned (Extracted preserved)',

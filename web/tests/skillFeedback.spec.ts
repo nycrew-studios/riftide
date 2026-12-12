@@ -179,7 +179,7 @@ describe('ground and contact cues', () => {
   it('draws one enemy windup per arc set and conforms rings and wedge edges to slopes', () => {
     vfx = new HitFeedbackSystem();
     const a = { ...actor(spin), team: 1, moveFrame: 5 };
-    vfx.syncHazards([{ id: 0, active: true, owner: a.id, x: a.x, z: a.z, radius: 3.8, progress: 0.5, team: 1 }], slope, team);
+    vfx.syncHazards([{ id: 0, active: true, nova: false, owner: a.id, x: a.x, z: a.z, radius: 3.8, progress: 0.5, team: 1 }], slope, team);
     for (let i = 0; i < 50; i++) vfx.spawnSoundRipple(i, 10);
     vfx.syncCombatShapes(shapes(a, spin), [a]);
     vfx.update(dt);

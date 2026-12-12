@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseMetaCatalog } from '../src/meta/catalog';
 import { LocalMetaBackend, type SimpleStorage } from '../src/meta/localBackend';
 import { HybridMetaBackend } from '../src/meta/onlineBackend';
-import { DEFAULT_KEYBINDS, KEYBIND_LABELS, createDefaultSettings, mergeSettings } from '../src/meta/settingsStore';
-import { ReviveControls, type ReviveControlDeps } from '../src/feedback/reviveTargets';
-import { UnifiedInput } from '../src/sim/input';
+import { DEFAULT_KEYBINDS } from '../src/meta/settingsStore';
+import { rescueChoices } from '../src/feedback/executeTarget';
 import { AudioEngine } from '../src/feedback/audio';
+import { SFX_CUE_IDS, SFX_MANIFEST } from '../src/feedback/sfxManifest';
 import type { OnlineClient, OnlineLobbyState } from '../src/sim/onlineClient';
-import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, WORN_SLOT, type HeroInventoryInfo, type PlayerRosterEntry, type RaidStatusInfo, type SeamInfo, type SimEvent } from '../src/sim/types';
+import { CMD, EV, RAID_OP, RAID_PLACE, SEAM_STATE, WORN_SLOT, type PlayerRosterEntry, type SeamInfo, type SimEvent } from '../src/sim/types';
 import { DROP_DETAIL, ITEM_REFUSAL } from '../src/sim/refusalCodes';
 import { resetBeltUse, useBeltSlot } from '../src/sim/consumables';
 import { OP_MEMO_MS, RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
@@ -34,6 +34,21 @@ function loadCatalog() {
 }
 
 describe('Playtest fixes regression suite', () => {
+  it('SPEC-0003 AC-17 keeps F on finish and reserves V for a stone revive of a stranger', () => {
+    const hero = { x: 0, z: 0 };
+    const target = { actorId: 1, name: 'Sera', team: 2, x: 1, z: 0, downed: true, alive: true };
+    expect(DEFAULT_KEYBINDS.interact).toBe('KeyF');
+    expect(DEFAULT_KEYBINDS.reviveStranger).toBe('KeyV');
+    for (const stone of [false, true]) {
+      const rival = rescueChoices([target], hero, 0, 1, 2, (_, op) => op === RAID_OP.EXECUTE || stone);
+      expect(rival.interact).toEqual({ op: RAID_OP.EXECUTE, target });
+      expect(rival.stranger).toEqual(stone ? { op: RAID_OP.REVIVE, target } : null);
+      const ally = rescueChoices([target], hero, 0, 2, 2, () => true);
+      expect(ally.interact).toEqual({ op: RAID_OP.REVIVE, target });
+      expect(ally.stranger).toBeNull();
+    }
+  });
+
   it('keeps the quick tonic on H, moves a saved mute off M (the full map) and keeps explicit rebinds', () => {
     // MOBA controls: H is the quick tonic and the belt's slot 1 drinks it too, so 1 needs no tonic bind of its own.
     expect(DEFAULT_KEYBINDS.tonic).toBe('KeyH');
@@ -207,7 +222,7 @@ describe('Playtest fixes regression suite', () => {
     expect(computeDangerIntensity({ hp: 1, maxHp: 1, downed: false, bleedRatio: 1 })).toBe(0);
   });
 
-  it('synthesizes spatial portal beacon audio cues across the map and respects mute and range', () => {
+  function mockAudio() {
     interface RecordedOsc {
       type: OscillatorType;
       freqStart: number;
@@ -221,17 +236,29 @@ describe('Playtest fixes regression suite', () => {
       },
       linearRampToValueAtTime() {},
       exponentialRampToValueAtTime() {},
+      cancelScheduledValues() {},
       setTargetAtTime(v: number) {
         this.value = v;
       },
     });
+    const gains: ReturnType<typeof makeParam>[] = [];
+    const startBuffer = vi.fn();
     class MockAudioContext {
       currentTime = 1.0;
       state: AudioContextState = 'running';
       destination = {};
       resume = async () => {};
       createGain() {
-        return { gain: makeParam(1), connect() {}, disconnect() {} };
+        const gain = makeParam(1);
+        gains.push(gain);
+        return { gain, connect() {}, disconnect() {} };
+      }
+      async decodeAudioData(bytes: ArrayBuffer) {
+        if (!bytes.byteLength) throw new Error('Bad audio data');
+        return {};
+      }
+      createBufferSource() {
+        return { playbackRate: makeParam(1), start: startBuffer, connect() {} };
       }
       createBiquadFilter() {
         return { type: 'lowpass', frequency: makeParam(1000), Q: makeParam(1), gain: makeParam(0), connect() {}, disconnect() {} };
@@ -270,6 +297,56 @@ describe('Playtest fixes regression suite', () => {
       }
     }
 
+    return { MockAudioContext, oscs, gains, startBuffer };
+  }
+
+  it.each(['HTTP', 'network', 'decode'])('SPEC-0021 AC-34: retries a %s failure only at unlock without replaying old hits', async failure => {
+    const { MockAudioContext, gains, startBuffer } = mockAudio();
+    const hurt = '/' + SFX_MANIFEST.player_hurt;
+    const requests = new Map<string, number>();
+    vi.stubGlobal('window', { AudioContext: MockAudioContext });
+    vi.stubGlobal('fetch', async (url: string) => {
+      const count = (requests.get(url) ?? 0) + 1;
+      requests.set(url, count);
+      if (url === hurt && count === 1) {
+        if (failure === 'network') throw new TypeError('Connection lost');
+        if (failure === 'HTTP') return { ok: false, status: 503 };
+        return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
+      }
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) };
+    });
+    try {
+      const audio = new AudioEngine('/');
+      audio.setMasterVolume(0.36);
+      await Promise.all([audio.preloadAll(), audio.unlock()]);
+      expect(audio.getLoadedCount()).toBe(SFX_CUE_IDS.length - 1);
+      for (let i = 0; i < 5; i++) expect(audio.play('player_hurt')).toBe(false);
+      expect(requests.get(hurt)).toBe(1);
+      const muted = failure === 'network';
+      audio.setMuted(muted);
+      await Promise.all([audio.unlock(), audio.unlock()]);
+      expect(audio.getLoadedCount()).toBe(SFX_CUE_IDS.length);
+      expect(audio.isMuted()).toBe(muted);
+      if (muted) {
+        expect(audio.play('player_hurt')).toBe(false);
+        expect(gains[0].value).toBe(0);
+        audio.setMuted(false);
+      }
+      expect(gains[0].value).toBe(0.36);
+      expect(startBuffer).not.toHaveBeenCalled();
+      expect(audio.play('player_hurt')).toBe(true);
+      expect(startBuffer).toHaveBeenCalledTimes(1);
+      await audio.unlock();
+      for (const id of SFX_CUE_IDS) {
+        expect(requests.get('/' + SFX_MANIFEST[id])).toBe(id === 'player_hurt' ? 2 : 1);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('synthesizes spatial portal beacon audio cues across the map and respects mute and range', () => {
+    const { MockAudioContext, oscs } = mockAudio();
     const g = globalThis as unknown as { window?: { AudioContext?: unknown } };
     const hadWindow = Object.prototype.hasOwnProperty.call(g, 'window');
     const prevWindow = g.window;
@@ -415,169 +492,5 @@ describe('SPEC-0017 AC-3 / SPEC-0013 AC-3: a belt refusal pins a toast above the
       const body = main.slice(at, main.indexOf('break;', at));
       expect(body, `EV.${k}`).not.toMatch(/showBanner\(/);
     }
-  });
-});
-
-describe('SPEC-0003 AC-17 / AC-11: F and V on a downed player', () => {
-  const downed = (actorId: number, team: number, x: number, over: Partial<PlayerRosterEntry> = {}) =>
-    ({ actorId, playerSlot: actorId, name: `P${actorId}`, team, downed: true, alive: true, x, z: 0, ...over }) as PlayerRosterEntry;
-  const MATE = downed(2, 1, 1);
-  const RIVAL = downed(3, 2, 1);
-  const stoneBag = { bag: [{ name: 'healing_stone', count: 1 }] } as unknown as HeroInventoryInfo;
-
-  const rig = (players: PlayerRosterEntry[], inventory: HeroInventoryInfo | null) => {
-    const sent: number[][] = [];
-    const held = { interact: false, stranger: false };
-    const state = { raid: null as RaidStatusInfo | null, hero: { x: 0, z: 0 } as { x: number; z: number } | null };
-    const deps: ReviveControlDeps = {
-      hero: () => state.hero,
-      heroId: () => 1,
-      heroTeam: () => 1,
-      players: () => players,
-      inventory: () => inventory,
-      raid: () => state.raid,
-      reachM: 2,
-      strangerItem: 'healing_stone',
-      send: (op, id) => void sent.push([op, id]),
-      banner: () => {},
-      keyHeld: (k) => held[k],
-      strangerKeyLabel: () => 'V',
-    };
-    const controls = new ReviveControls(deps);
-    const down = (k: 'interact' | 'stranger') => {
-      held[k] = true;
-      if (k === 'interact') controls.pressInteract();
-      else controls.pressStranger();
-    };
-    const up = (k: 'interact' | 'stranger') => {
-      held[k] = false;
-      controls.release(k);
-    };
-    return { controls, sent, state, down, up };
-  };
-
-  it('AC-17 (SPEC-0003): F on a stranger sends execute, with and without a stone, and never revives', () => {
-    for (const inventory of [null, stoneBag]) {
-      const r = rig([RIVAL], inventory);
-      r.down('interact');
-      expect(r.sent).toEqual([[RAID_OP.EXECUTE, 3]]);
-      expect(r.controls.prompts().interact).toBe('[HOLD F] Finish P3');
-    }
-  });
-
-  it('AC-17 (SPEC-0003): V revives a stranger only with a stone; without one it prompts and sends nothing', () => {
-    const without = rig([RIVAL], null);
-    expect(without.controls.prompts().stranger).toBeNull();
-    without.down('stranger');
-    without.up('stranger');
-    expect(without.sent).toEqual([]);
-
-    const withStone = rig([RIVAL], stoneBag);
-    expect(withStone.controls.prompts().stranger).toEqual({ name: 'P3', text: '[Hold V] Revive P3 (stranger)' });
-    withStone.down('stranger');
-    withStone.up('stranger');
-    expect(withStone.sent).toEqual([[RAID_OP.REVIVE, 3], [RAID_OP.REVIVE_STOP, -1]]);
-  });
-
-  it('AC-17 (SPEC-0003): F on a squadmate sends revive, stone or not, and V leaves a squadmate alone', () => {
-    for (const inventory of [null, stoneBag]) {
-      const r = rig([MATE], inventory);
-      expect(r.controls.prompts()).toEqual({ interact: '[HOLD F] Revive P2', stranger: null });
-      r.down('stranger');
-      r.up('stranger');
-      expect(r.sent).toEqual([]);
-      r.down('interact');
-      r.up('interact');
-      expect(r.sent).toEqual([[RAID_OP.REVIVE, 2], [RAID_OP.REVIVE_STOP, -1]]);
-    }
-  });
-
-  it("AC-17 (SPEC-0003): each key stops only its own channel; the other key's press sends nothing meanwhile", () => {
-    const r = rig([RIVAL], stoneBag);
-    r.down('stranger');
-    r.down('interact'); // busy: the sim would refuse a finisher under the hero's own revive
-    r.up('interact');
-    expect(r.sent).toEqual([[RAID_OP.REVIVE, 3]]);
-    r.up('stranger');
-    expect(r.sent.at(-1)).toEqual([RAID_OP.REVIVE_STOP, -1]);
-
-    r.sent.length = 0;
-    r.down('interact');
-    r.down('stranger');
-    r.up('stranger');
-    expect(r.sent).toEqual([[RAID_OP.EXECUTE, 3]]);
-    r.up('interact');
-    expect(r.sent.at(-1)).toEqual([RAID_OP.REVIVE_STOP, -1]);
-  });
-
-  it('AC-17 (SPEC-0003): a release with no press of its own stops only the channel the sim reports for that key', () => {
-    const r = rig([downed(3, 2, 1, { reviveProgress: 0.5 })], stoneBag);
-    r.state.raid = { heroRevivingSlot: 3 } as RaidStatusInfo; // a stranger revive: V's
-    r.up('interact');
-    expect(r.sent).toEqual([]);
-    r.up('stranger');
-    expect(r.sent).toEqual([[RAID_OP.REVIVE_STOP, -1]]);
-  });
-
-  it('AC-11 (SPEC-0003): no prompt under a running revive, out of reach, or while the hero cannot channel', () => {
-    const r = rig([downed(3, 2, 1, { reviveProgress: 0.2 }), downed(2, 1, 2.5)], stoneBag);
-    expect(r.controls.prompts()).toEqual({ interact: null, stranger: null });
-    r.down('stranger');
-    r.down('interact');
-    expect(r.sent).toEqual([]);
-    const gone = rig([RIVAL], stoneBag);
-    gone.state.hero = null; // downed, spectating or not in a raid
-    expect(gone.controls.prompts()).toEqual({ interact: null, stranger: null });
-    gone.down('stranger');
-    expect(gone.sent).toEqual([]);
-  });
-
-  it('AC-17 (SPEC-0003): V is a rebindable key in both schemes, held and released as F is', () => {
-    expect(DEFAULT_KEYBINDS.reviveStranger).toBe('KeyV');
-    expect(KEYBIND_LABELS.map((l) => l.key)).toContain('reviveStranger');
-    for (const scheme of ['wasd', 'moba'] as const) {
-      const on: Record<string, (e: unknown) => void> = {};
-      vi.stubGlobal('window', {
-        location: { search: `?controls=${scheme}` },
-        matchMedia: () => ({ matches: false }),
-        addEventListener: (type: string, fn: (e: unknown) => void) => void (on[type] = fn),
-      });
-      vi.stubGlobal('document', { activeElement: null });
-      vi.stubGlobal('HTMLElement', class {});
-      try {
-        const log: string[] = [];
-        const input = new UnifiedInput({ addEventListener() {}, style: {} } as unknown as HTMLCanvasElement, {
-          onInteract: () => log.push('F down'),
-          onInteractRelease: () => log.push('F up'),
-          onReviveStranger: () => log.push('V down'),
-          onReviveStrangerRelease: () => log.push('V up'),
-        });
-        input.setEnabled(true);
-        const key = (type: 'keydown' | 'keyup', code: string, repeat = false) => on[type]({ code, repeat, target: null, preventDefault() {} });
-        key('keydown', 'KeyV');
-        key('keydown', 'KeyV', true); // auto-repeat
-        expect(input.isReviveStrangerHeld()).toBe(true);
-        key('keyup', 'KeyV');
-        key('keydown', 'KeyF');
-        key('keyup', 'KeyF');
-        key('keydown', 'KeyV');
-        on.blur({}); // focus lost: the hold ends
-        input.setKeybinds({ ...DEFAULT_KEYBINDS, reviveStranger: 'KeyG' });
-        key('keydown', 'KeyG');
-        key('keyup', 'KeyG');
-        expect(log, scheme).toEqual(['V down', 'V up', 'F down', 'F up', 'V down', 'V up', 'V down', 'V up']);
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    }
-  });
-
-  it('AC-17 (SPEC-0003): a saved set that already uses V keeps it, and the stranger revive takes a free key', () => {
-    const { reviveStranger: _new, ...old } = { ...DEFAULT_KEYBINDS, tonic: 'KeyV' };
-    const merged = mergeSettings(createDefaultSettings(), { keybinds: old as typeof DEFAULT_KEYBINDS });
-    expect(merged.keybinds.tonic).toBe('KeyV');
-    expect(merged.keybinds.reviveStranger).toBe('KeyG');
-    const fresh = mergeSettings(createDefaultSettings(), { keybinds: (({ reviveStranger: _r, ...rest }) => rest)(DEFAULT_KEYBINDS) as typeof DEFAULT_KEYBINDS });
-    expect(fresh.keybinds.reviveStranger).toBe('KeyV');
   });
 });

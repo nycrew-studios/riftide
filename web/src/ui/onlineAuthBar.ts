@@ -84,8 +84,6 @@ export class OnlineAuthBar {
 
   refresh(): void {
     this.element.classList.remove('hidden');
-    const verified = this.auth.isVerifiedRaider();
-    this.callbacks.onVerifiedChange?.(verified);
     if (!this.visible) {
       this.actionsEl.innerHTML = '';
       this.emailRow.classList.add('hidden');
@@ -94,6 +92,8 @@ export class OnlineAuthBar {
       return;
     }
 
+    // Local-token lobbies supply verification in the save. Only an active Supabase session provider may override it.
+    this.callbacks.onVerifiedChange?.(this.auth.isVerifiedRaider());
     const session = this.auth.getSession();
     this.actionsEl.innerHTML = '';
 

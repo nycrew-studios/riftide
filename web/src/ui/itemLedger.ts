@@ -124,13 +124,20 @@ export function buildItemLedgerHtml(item: TooltipItemInput, opts: LedgerOptions 
   const art = itemArtUrl(itemArtKey(def, item.kind, item.slot));
   const massKg = ((item.massG * item.count) / 1000).toFixed(1);
   const totalValue = item.value * item.count;
-  const pocketOk = isSafePocketAllowedKind(item.kind);
+  const raidKey = item.kind === 'key';
+  const pocketNote = raidKey
+    ? 'You drop this key if you fall. It disappears when you extract.'
+    : isSafePocketAllowedKind(item.kind)
+      ? 'Only Safe Pocket slot 1 protects this item. It loses the Extracted tag if you fall.'
+      : 'Weapons and armour cannot go in the Safe Pocket.';
   const hub = opts.context !== 'raid';
-  const extractedTag = item.fir
-    ? '<span class="rc-tag rc-tag--teal">Extracted · Market-listable</span>'
-    : item.foundInRaid && !hub
-      ? '<span class="rc-tag rc-tag--muted">Found in raid · extract to list</span>'
-      : `<span class="rc-tag rc-tag--muted">Not extracted${hub ? " · can't be listed" : ' · extract to list'}</span>`;
+  const extractedTag = raidKey
+    ? '<span class="rc-tag rc-tag--muted">Raid only</span>'
+    : item.fir
+      ? '<span class="rc-tag rc-tag--teal">Extracted · Market-listable</span>'
+      : item.foundInRaid && !hub
+        ? '<span class="rc-tag rc-tag--muted">Found in raid · extract to list</span>'
+        : `<span class="rc-tag rc-tag--muted">Not extracted${hub ? " · can't be listed" : ' · extract to list'}</span>`;
   const livesLine = lives
     ? `<span class="rc-ledger__lives${last ? ' is-last' : ''}"><span class="rc-lives${last ? ' rc-lives--last' : ''}" aria-hidden="true">${Array.from({ length: lives.max }, (_, i) => `<i${i >= lives.left ? ' class="is-spent"' : ''}></i>`).join('')}</span>${lives.left}/${lives.max} lives</span>`
     : '';
@@ -162,7 +169,7 @@ export function buildItemLedgerHtml(item: TooltipItemInput, opts: LedgerOptions 
     ${perks.length ? `<ul class="rc-ledger__perks">${perks.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
     ${def?.text ? `<p class="rc-ledger__body rc-ledger__use">${esc(def.text)}</p>` : ''}
     <hr class="rc-ledger__rule">
-    <p class="rc-ledger__rulel">${pocketOk ? 'Safe Pocket keeps it, but it loses the Extracted tag.' : 'Never fits the Safe Pocket: weapons and armour stay at risk.'}</p>
+    <p class="rc-ledger__rulel">${pocketNote}</p>
     <dl class="rc-ledger__facts"><dt>Weight</dt><dd><b>${massKg} kg</b></dd><dt>Value</dt><dd><b>${totalValue.toLocaleString('en-US')} g</b></dd>${item.maxStack > 1 ? `<dt>Stack</dt><dd><b>${item.count}/${item.maxStack}</b></dd>` : ''}</dl>
     ${item.hint ? `<p class="rc-ledger__hint">${esc(item.hint)}</p>` : ''}`;
 }

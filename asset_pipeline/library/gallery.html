@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riftide | Environment library</title>
+<style>
+@font-face{font-family:Barlow;src:url(data:font/woff2;base64,FONT(barlow-latin-500-normal))}
+@font-face{font-family:Shoulders;src:url(data:font/woff2;base64,FONT(big-shoulders-display-latin-800-normal))}
+:root{color-scheme:dark;--bg:#101116;--bone:#f1e8d6;--gold:#ebbb73;--mist:#abaebc;--line:#383942}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--bone);font:16px Barlow,sans-serif}
+header,main{width:min(1540px,93%);margin:auto}
+header,nav,.top,.foot,.tools,.head,.facts,.actions,.left{display:flex;align-items:center;gap:16px}
+header,.top,.head,.foot,.actions{justify-content:space-between}
+header{height:78px;border-bottom:1px solid var(--line)}
+.brand,h1,h2,h3{font-family:Shoulders,sans-serif;margin:0;text-transform:uppercase}
+.brand{font-size:30px;letter-spacing:.08em}
+.brand img{width:40px;height:44px;object-fit:contain}
+.small,.chip,.index,.count,label,dt{font:12px/1.4 Consolas,monospace;text-transform:uppercase;letter-spacing:.08em}
+.small,dt,.index,.count{color:var(--mist)}
+.tag{color:var(--gold)}
+button,a,input{font:inherit;color:inherit;border:0;background:none}
+a,button{cursor:pointer;transition:background .15s,color .15s;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn,.icon{padding:11px 17px;display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid #4c4e59;font-size:15px}
+.btn:hover,.icon:hover{background:#31333d}
+.primary{background:var(--gold);color:#211b19;border-color:var(--gold)}
+.primary:hover{background:#ffe3a8}
+.top{margin:36px 0 25px;align-items:flex-end}
+h1{font-size:clamp(40px,4.6vw,70px);line-height:1.06;letter-spacing:.005em;margin-top:6px}
+h2{font-size:42px}
+h3{font-size:23px;letter-spacing:.015em}
+input{width:244px;padding:12px 14px 12px 40px;background:#1c1d24;border:1px solid var(--line)}
+.search{position:relative}
+.search svg{position:absolute;left:13px;top:13px;color:var(--mist)}
+nav{gap:26px;border-bottom:1px solid var(--line);overflow:auto}
+nav button{white-space:nowrap;color:var(--mist);padding:12px 0 15px;border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+nav button:hover{color:var(--bone)}
+nav span{font-size:13px;color:#9496a1;margin-left:7px}
+.head{margin:20px 0 13px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,258px),1fr));gap:16px;padding-bottom:42px}
+.card{display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--line);background:#191a21;position:relative;overflow:hidden}
+.card:hover{border-color:#cfa66a;background:#23232a}
+.image,.stage{background:radial-gradient(ellipse at 50% 45%,#383b47 0%,#23252f 58%,#1b1c23 100%)}
+.image{width:100%;aspect-ratio:1.45;display:grid;place-items:center;overflow:hidden}
+.image img{width:100%;display:block;transition:transform .24s}
+.card:hover img{transform:scale(1.045)}
+.index,.expand{position:absolute;top:12px;left:14px}
+.expand{left:auto;right:14px;color:var(--gold);font-size:19px}
+.foot{width:100%;padding:15px 16px;border-top:1px solid #34353d}
+.foot .small{font-size:11px;margin-top:4px;letter-spacing:.04em}
+.chip{font-size:10px;color:#c1b7a7;border:1px solid #4a4542;padding:3px 6px}
+dialog{padding:0;background:#1a1b22;border:1px solid #575561;width:min(1060px,94vw);color:inherit;max-height:94dvh}
+dialog::backdrop{background:#06070bd9}
+.inspect{display:grid;grid-template-columns:1.7fr 1fr}
+.stage{position:relative;min-height:390px;display:grid;place-items:center;overflow:hidden}
+canvas{width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.hint{position:absolute;bottom:20px;pointer-events:none;text-align:center}
+aside{padding:24px 28px}
+aside .head{margin:0 0 22px}
+.icon{padding:4px 10px;font-size:24px}
+.facts{justify-content:space-between;border-bottom:1px solid var(--line);padding:13px 0;gap:6px}
+dd{margin:0;text-align:right}
+.actions{margin-top:22px;flex-wrap:wrap;gap:8px}
+.actions>*{flex:1;white-space:nowrap}
+[hidden]{display:none!important}
+#status{color:var(--mist);margin:35px auto}
+@media(max-width:780px){
+  .top{align-items:stretch;flex-direction:column;margin:20px 0 10px}
+  input{width:100%} .brand{font-size:24px;gap:7px} .brand img{width:31px}
+  .btn{padding:9px 11px} .tools{gap:8px} .wide{display:none}
+  header{height:62px} nav{gap:0 13px;flex-wrap:wrap} nav button{font-size:14px;padding:7px 0} #grid{grid-template-columns:1fr 1fr;gap:10px}
+  .foot{padding:10px}h3{font-size:19px}.index{left:7px;top:6px;font-size:10px}
+  .expand{top:2px;right:7px}.chip{display:none}
+  .inspect{grid-template-columns:1fr}.stage{min-height:260px}
+  aside{padding:16px}.facts{padding:7px 0}aside .head{margin-bottom:8px}h2{font-size:30px}
+}
+</style>
+<header><div class="brand left"><img src="data:image/webp;base64,MARKWEBP" alt="">Riftide</div>
+<div class="tools"><span class="small wide" id="fileSize"></span>
+<a class="btn primary" id="pack" download="Riftide-Torch-Ink.zip"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download all</a></div></header>
+<main>
+<div class="top"><div><div class="small tag">Torch-Ink &nbsp; / &nbsp; 01</div><h1>Environment library</h1></div>
+<div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search assets" aria-label="Search assets"></div></div>
+<nav aria-label="Asset categories"></nav>
+<div class="head"><span class="count"></span><span class="small">GLB &nbsp; / &nbsp; 2 m grid</span></div>
+<div id="status" role="status">Preparing models…</div><div id="grid"></div>
+</main>
+<dialog aria-labelledby="title">
+<div class="inspect"><div class="stage"><div class="hint small">Drag to rotate · Scroll to zoom</div></div>
+<aside>
+<div class="head"><span class="small tag" id="category"></span><button class="icon" aria-label="Close" id="close">×</button></div>
+<h2 id="title"></h2><dl id="details"></dl>
+<div class="actions"><button id="repeat" class="btn">Repeat</button><button id="face" class="btn">Top</button><button id="reset" class="btn">Reset view</button></div>
+<div class="actions"><a id="single" class="btn primary">Download GLB</a></div>
+</aside></div>
+</dialog>
+<script id="data" type="application/octet-stream">B64ZIP</script>
+<script>/*BUNDLE*/</script>
+</html>

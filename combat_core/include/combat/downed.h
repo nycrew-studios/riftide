@@ -2,8 +2,8 @@
 // data, state and names.
 //
 // In a raid level every player at 0 health goes down instead of dying, solo too. Down, it bleeds a pool of health
-// empty, may crawl, monsters leave it alone, and any hit still on its way drains the pool; any standing player
-// within reach holding F (the raid action `revive`) channels it back up at a quarter health; inside an open seam it
+// empty, may crawl, monsters leave it alone, and any hit still on its way drains the pool. A standing ally or a
+// stranger with a stone can channel a revive to a quarter health (SPEC-0003). Inside an open seam it
 // extracts; the raid action `give_up` (#1501) ends it at once. The rules are downed.cpp's; every number is poses/raid.json's `down` block.
 //
 // DownState is its own module state beside RaidState (as the raid's is beside State): one entry per player slot,
@@ -13,15 +13,11 @@
 
 #include "combat/types.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <type_traits>
 
 namespace combat {
-
-// The bound on every `down.*_ticks` value and on an item's revive_ticks_squadmate: four hours of ticks.
-constexpr int32_t kMaxDownTicks = 60 * 60 * 60 * 4;
 
 // poses/raid.json's `down` block. Ticks are wall-clock at 60 Hz, never tempo-scaled, like the rest of raid.json.
 struct DownDef {
@@ -29,12 +25,12 @@ struct DownDef {
 	int32_t hp = 0;                   // the pool's health: each hit drains its damage from it
 	Real crawl_speed_mps = 0;         // a down player's crawl
 	int32_t revive_ticks = 0;         // the revive's channel
+	int32_t stranger_revive_item = -1; // SPEC-0003: item definition index, -1 restores unrestricted revives
 	Real revive_reach_m = 0;          // how close the reviver stands
 	int32_t revive_hp_permille = 0;   // the revived player's health, per mille of its max_hp
 	int32_t give_up_hold_ticks = 90;  // #1501: the game's hold on F to give up; the sim never reads it (SPEC-0017 bridge)
 	int32_t execute_ticks = 0;        // SPEC-0001 AC-7: the execute finisher's channel on a down rival
 	int32_t crawl_bleed_permille = 1000; // SPEC-0001 AC-8: the bleed per tick while crawling, per mille of hp
-	int32_t stranger_revive_item = -1; // SPEC-0003: the item def a stranger revive needs carried (down.stranger_revive_item), -1 = null: no gate
 };
 
 // Per player slot (ActorState::player_slot). The pool is in points: hp x bleed_ticks when it goes down, minus hp a
@@ -51,31 +47,18 @@ struct DownPlayer {
 							   // (channel_ticks counts it: a player revives or executes, never both)
 };
 
-// SPEC-0003 (revive_item.cpp), per reviver slot: its revive's channel, fixed on the start tick. It never changes while
-// the channel runs. The stone cannot leave the reviver's inventory meanwhile: World::raid_transfer_refusal refuses
-// every take, drop, equip, unequip, sort and stack move of a reviver `busy`.
-struct ReviveChannel {
-	int32_t ticks = 0;  // the channel's length: down.revive_ticks, or a carried stone's revive_ticks_squadmate; 0 = none
-	int32_t stone = -1; // the item def the revive uses up when it completes (consume_on_revive), -1 = none
-};
-
 struct DownState {
 	DownPlayer players[kMaxPlayers];
-	int32_t ever = 0; // 1 once a player has gone down: from then on players and ever are in raid_checksum()
-	ReviveChannel channels[kMaxPlayers]; // SPEC-0003: by the reviver's slot, set while DownPlayer::reviving >= 0
-	int32_t stone_ever = 0; // SPEC-0003: 1 once a revive started with a stone: from then on channels too
+	int32_t ever = 0; // 1 once a player has gone down: from then on the state is in raid_checksum()
+	// SPEC-0003: fixed duration by reviver slot. Zero for an ordinary revive or an inactive slot.
+	int32_t stone_ticks[kMaxPlayers] = {};
 };
 
 static_assert(std::is_trivially_copyable_v<DownState>, "DownState must stay POD");
 static_assert(sizeof(DownPlayer) == 32 && alignof(DownPlayer) == 4);
-static_assert(sizeof(ReviveChannel) == 8 && alignof(ReviveChannel) == 4);
-// 1288: 32 players of 32 and the flag (1028, the part raid_checksum() folds in once a player went down; 900 with
-// 28-byte players before SPEC-0001's execute), then SPEC-0003's 32 channels of 8 and their flag. Without a stone revive
-// raid_checksum() reads only the first 1028 bytes, so no earlier raid script's checksum moves.
-constexpr size_t kDownStateSize = 1288;
-constexpr size_t kDownPlayersBytes = 1028;
+// 32 players of 32 bytes, the flag, then 32 stone channel durations.
+constexpr size_t kDownStateSize = 1156;
 static_assert(sizeof(DownState) == kDownStateSize, "DownState's layout changed: update kDownStateSize deliberately");
-static_assert(offsetof(DownState, channels) == kDownPlayersBytes, "players and ever stay DownState's first 1028 bytes");
 
 // How a revive's channel ended: EV_REVIVE_END's detail, and the execute's (EV_EXECUTE_END, SPEC-0001 AC-7): done
 // there is the target finished.

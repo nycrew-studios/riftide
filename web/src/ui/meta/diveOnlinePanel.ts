@@ -82,10 +82,11 @@ export function buildDiveOnlinePanel(opts: DiveOnlinePanelOptions): HTMLElement 
   const toggleBtn = el(
     'button',
     'pill-btn online-toggle-btn',
-    opts.onlineExpanded ? 'Online Squad & Auth ▲' : 'Play Online (Auth & Squad) ▼'
+    opts.onlineExpanded ? 'Close online panel ▲' : 'Play online ▼'
   );
   toggleBtn.type = 'button';
   toggleBtn.id = 'online-toggle-btn';
+  toggleBtn.setAttribute('aria-expanded', String(opts.onlineExpanded));
   toggleBtn.addEventListener('click', () => opts.onToggleExpanded());
   header.append(toggleBtn);
 

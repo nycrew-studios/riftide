@@ -93,6 +93,13 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(plan.runNetcodeCtest).toBe(false);
   });
 
+  it('provides the server for the two-account roster test on a clean local profile build', () => {
+    const plan = resolveImpactPlan(['web/src/meta/localBackend.ts']);
+    expect(plan.wasmVitestFiles).toContain('tests/epic9_economy_roster.spec.ts');
+    expect(plan.needsCombatServerBinary).toBe(true);
+    expect(plan.runNetcodeCtest).toBe(false);
+  });
+
   it('runs the SPEC-0015 suites for poses, web-meta, wasm-bridge and online-client changes (they read those files)', () => {
     for (const f of ['poses/items.json', 'web/src/meta/localBackend.ts', 'web/src/sim/onlineClient.ts', 'web/src/sim/wasmBridge.ts']) {
       expect(resolveImpactPlan([f]).pureVitestFiles, f).toEqual(expect.arrayContaining([...SPEC_0015_PURE]));
@@ -210,7 +217,11 @@ describe('Path-scoped test impact map (what touches what)', () => {
     const scenario = resolveImpactPlan(['web/tests/feel/scenario.ts']);
     expect(scenario.areas).toEqual(['feel-harness']);
     expect(scenario.pureVitestFiles).toEqual(['tests/feel/coverage.spec.ts', 'tests/playtest_fixes.spec.ts']);
-    expect(scenario.wasmVitestFiles).toEqual(['tests/feel/downed.spec.ts', 'tests/feel/heal.spec.ts']);
+    expect(scenario.wasmVitestFiles).toEqual([
+      'tests/feel/allyBots.spec.ts', 'tests/feel/allyConfig.spec.ts', 'tests/feel/downed.spec.ts',
+      'tests/feel/heal.spec.ts', 'tests/feel/reliquary.spec.ts',
+      'tests/feel/teamCombat.spec.ts', 'tests/feel/teamCombatMage.spec.ts', 'tests/feel/teamCombatSword.spec.ts',
+    ]);
     expect(scenario.runFeelClient).toBe(true);
     expect(scenario.runFeelMultiplayer).toBe(false);
     expect(scenario.runNetcodeCtest).toBe(false);

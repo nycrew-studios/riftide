@@ -23,6 +23,7 @@ add_library(combat_core STATIC
 	src/bots.cpp
 	src/bots_cast.cpp
 	src/bots_raid.cpp
+	src/bots_ally.cpp
 	src/bots_external.cpp
 	src/brain.cpp
 	src/cast_walk.cpp
@@ -55,7 +56,6 @@ add_library(combat_core STATIC
 	src/recording.cpp
 	src/regen.cpp
 	src/execute.cpp
-	src/revive_item.cpp
 	src/pose_texts.cpp
 	src/reactions.cpp
 	src/replay.cpp

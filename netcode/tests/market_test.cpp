@@ -8,7 +8,11 @@
 // row and the market's write, before the save's, loses and doubles nothing.
 #include "net/journal.h"
 #include "net/market.h"
+#include "net/roster_players.h"
 #include "net/saves.h"
+
+#include "combat/perks.h"
+#include "combat/replay.h"
 #include "repo_dir.h"
 
 #include <gtest/gtest.h>
@@ -66,9 +70,10 @@ struct Market : ::testing::Test {
 		}
 		return v;
 	}
-	json read(const std::string &name) const {
-		return no_uids(json::parse(std::ifstream(dir / "saves" / (name + ".json")), nullptr, false));
+	json read_with_uids(const std::string &name) const {
+		return json::parse(std::ifstream(dir / "saves" / (name + ".json")), nullptr, false);
 	}
+	json read(const std::string &name) const { return no_uids(read_with_uids(name)); }
 	void write(const std::string &name, const json &save) const {
 		std::ofstream(dir / "saves" / (name + ".json")) << save.dump();
 	}
@@ -182,6 +187,141 @@ TEST_F(Market, ARepeatedRequestRunsOnce) {
 	EXPECT_EQ(store->account("ana", rev, 1, listing), "stale");
 	EXPECT_EQ(market().listings.size(), 1u);
 	EXPECT_EQ(gold("ana"), 1000);
+}
+
+// #81: check the stash after a restart with an active listing and another with pending mail.
+json rolled_gear(uint32_t uid, int rarity) {
+	json gear{{"id", "arming_sword"}, {"fir", true}, {"extracted", true}, {"uid", uid}, {"rarity", rarity},
+			{"perks", json::array({3, 7, 0})}, {"dur", json::array({2, 3})}, {"lives_remaining", 2}, {"max_lives", 3}};
+	if (rarity == 5) {
+		gear["mythic_passive_id"] = 2;
+	}
+	return gear;
+}
+
+TEST_F(Market, CancelReturnsTheListedGearWithAllRolls) {
+	const json gear = rolled_gear(4242, 3);
+	make("ana", 10, 1000, json::array({gear}));
+	ASSERT_EQ(list("ana", "stash:0", 200), "");
+	open_store();
+	ASSERT_EQ(op("ana", "market_cancel", {{"listing", last_listing()}}), "");
+	open_store();
+	ASSERT_EQ(op("ana", "market_claim", json::object()), "");
+	EXPECT_EQ(read_with_uids("ana")["stash"], json::array({gear}));
+}
+
+TEST_F(Market, PurchasePreservesRollsAndClearsBothMarketMarks) {
+	json rare = rolled_gear(4242, 3);
+	json mythic = rolled_gear(4243, 5);
+	mythic["perks"] = {3, 7, 1};
+	mythic["dur"] = {2, 4};
+	mythic["max_lives"] = 4;
+	make("ana", 10, 1000, json::array({rare, mythic}));
+	make("bea", 10, 1000, json::array());
+	ASSERT_EQ(list("ana", "stash:0", 200), "");
+	ASSERT_EQ(list("ana", "stash:1", 200), "");
+	open_store();
+	ASSERT_EQ(market().listings.size(), 2u);
+	for (int i = 0; i < 2; ++i) {
+		ASSERT_EQ(op("bea", "market_buy", {{"listing", market().listings.front().id}, {"count", 1}, {"price_seen", 200}}), "");
+	}
+	open_store();
+	ASSERT_EQ(op("bea", "market_claim", json::object()), "");
+	rare["fir"] = rare["extracted"] = false;
+	mythic["fir"] = mythic["extracted"] = false;
+	EXPECT_EQ(read_with_uids("bea")["stash"], json::array({rare, mythic}));
+	EXPECT_EQ(list("bea", "stash:1", 200), "Only Extracted (Found-in-Raid) items can be listed on Player Market.");
+
+	// #81: equip the purchase through the account API and follow its UID into the next raid.
+	ASSERT_EQ(op("bea", "move", {{"from", "stash:1"}, {"to", "worn:weapon"}}), "");
+	SavedKit kit;
+	std::string err, level;
+	ASSERT_TRUE(store->escrow("bea", 7, kit, err)) << err;
+	auto world = std::make_unique<combat::World>();
+	ASSERT_TRUE(combat::load_pose_dir(*world, repo_dir::poses(), err)) << err;
+	ASSERT_TRUE(combat::read_text_file(repo_dir::repo() + "/netcode/tests/fixtures/levels/raid_test.json", level, err)) << err;
+	ASSERT_TRUE(world->load_arena(level, err)) << err;
+	const auto players = json::array({json{{"name", "bea"}, {"ticket", 1u}, {"team", 1}, {"at", {0, -16, 0}},
+			{"loadout", roster_loadout(kit, rules.fields[rules.kit].worn)}}});
+	Roster roster;
+	ASSERT_TRUE(read_roster_players(players, *world, roster, err)) << err;
+	ASSERT_EQ(roster.players.size(), 1u);
+	const auto &p = roster.players.front();
+	ASSERT_EQ(world->spawn(p.kind, p.team, p.loadout, p.spot), 0) << world->last_error();
+	ASSERT_TRUE(world->step()) << world->last_error();
+	const auto &weapon = world->raid_state().players[0].worn[combat::WORN_WEAPON];
+	EXPECT_EQ(weapon.uid, 4243u);
+	EXPECT_EQ(weapon.def, world->raid_data().items.find("arming_sword"));
+	EXPECT_EQ(weapon.rarity, 5);
+	EXPECT_EQ(weapon.perks[0], 3);
+	EXPECT_EQ(weapon.perks[1], 7);
+	EXPECT_EQ(weapon.perks[2], 1);
+	EXPECT_EQ(weapon.lives_remaining, 2);
+	EXPECT_EQ(weapon.max_lives, 4);
+	EXPECT_FALSE(combat::item_extracted(weapon));
+	EXPECT_EQ(weapon.flags & combat::ITEM_FOUND_IN_RAID, 0);
+	EXPECT_EQ(weapon.mythic_passive_id, combat::phase1::MYTHIC_PHANTOM_STEP);
+	EXPECT_TRUE(combat::has_mythic(world->state().actors[0], combat::phase1::MYTHIC_PHANTOM_STEP));
+}
+
+TEST_F(Market, ExpiredGearRetainsItsMythicPassive) {
+	const json gear = rolled_gear(4242, 5);
+	make("ana", 10, 1000, json::array({gear}));
+	ASSERT_EQ(list("ana", "stash:0", 200), "");
+	now += rules.account.market.listing_hours * kHour;
+	std::string view;
+	ASSERT_EQ(store->market_view("ana", view), "");
+	open_store();
+	ASSERT_EQ(market().mail.at("ana").front().why, "expired");
+	ASSERT_EQ(op("ana", "market_claim", json::object()), "");
+	EXPECT_EQ(read_with_uids("ana")["stash"], json::array({gear}));
+}
+
+TEST_F(Market, PartialPurchaseLeavesOnlyTheRemainingUnitsOnTheOriginalUid) {
+	json stack = item("healing_potion", true, 5);
+	stack["uid"] = 4242;
+	make("ana", 10, 1000, json::array({stack}));
+	make("bea", 10, 1000, json::array());
+	ASSERT_EQ(list("ana", "stash:0", 40), "");
+	const uint64_t id = last_listing();
+	ASSERT_EQ(op("bea", "market_buy", {{"listing", id}, {"count", 4}, {"price_seen", 40}}), "");
+	ASSERT_EQ(op("ana", "market_cancel", {{"listing", id}}), "");
+	open_store();
+	ASSERT_EQ(op("bea", "market_claim", json::object()), "");
+	const json bought = read_with_uids("bea")["stash"][0];
+	EXPECT_NE(bought.at("uid"), 4242);
+	EXPECT_EQ(bought.at("count"), 4);
+	ASSERT_EQ(op("ana", "market_claim", json::object()), "");
+	const json returned = read_with_uids("ana")["stash"][0];
+	EXPECT_EQ(returned.at("uid"), 4242);
+	EXPECT_FALSE(returned.contains("count"));
+}
+
+TEST_F(Market, LegacyMailboxStillRestoresDurability) {
+	make("ana", 10, 1000, json::array());
+	MarketState legacy;
+	legacy.mail["ana"].push_back({legacy.next_id++, "arming_sword", true, 1, 0, now, "cancelled", 4242});
+	legacy.durability[4242] = json::array({2, 3});
+	fs::create_directories(dir / "state");
+	std::ofstream(dir / "state" / "market.json") << market_json(legacy).dump();
+	open_store();
+	ASSERT_EQ(op("ana", "market_claim", json::object()), "");
+	const json returned = read_with_uids("ana")["stash"][0];
+	EXPECT_EQ(returned.at("uid"), 4242);
+	EXPECT_EQ(returned.at("dur"), json::array({2, 3}));
+	EXPECT_TRUE(market().durability.empty());
+}
+
+TEST_F(Market, MarketRejectsAMismatchedItemSnapshot) {
+	make("ana", 10, 1000, json::array({rolled_gear(4242, 5)}));
+	ASSERT_EQ(list("ana", "stash:0", 200), "");
+	json doc = market_json(market());
+	MarketState restored;
+	ASSERT_TRUE(read_market(doc, restored));
+	EXPECT_EQ(restored, market());
+	doc["listings"][0]["snapshot"]["uid"] = 4243u;
+	EXPECT_FALSE(read_market(doc, restored));
+	EXPECT_EQ(restored, market());
 }
 
 TEST_F(Market, APartialBuyLeavesTheRestListedAndThePriceMustBeTheOneSeen) {

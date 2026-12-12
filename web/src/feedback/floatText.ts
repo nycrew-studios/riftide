@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SimEvent } from '../sim/types';
 import { feelTrace, traceEmit } from '../trace/feelTrace';
 
 export type FloatTextKind =
@@ -26,6 +27,12 @@ interface FloatSlot {
   age: number;
   life: number;
   baseScale: number;
+  damageKind?: FloatTextKind;
+  source: number;
+  target: number;
+  firstTick: number;
+  critical: boolean;
+  total: number;
 }
 
 interface FloatStyle {
@@ -169,6 +176,11 @@ function buildOutlineShadow(stroke: string, glow?: string): string {
 }
 
 const POOL_SIZE = 24;
+const DAMAGE_WINDOW_TICKS = 12; // SPEC-0026 AC-3, measured from the first hit.
+
+function formatFloat(value: string | number, kind: FloatTextKind): string {
+  return typeof value === 'number' && kind === 'crit' ? `${value}!` : String(value);
+}
 
 /**
  * Zero-GC pooled DOM 3D-projected floating combat & loot text layer.
@@ -215,19 +227,49 @@ export class FloatTextPool {
         age: 0,
         life: 0.8,
         baseScale: 1,
+        source: -1,
+        target: -1,
+        firstTick: 0,
+        critical: false,
+        total: 0,
       });
     }
   }
 
   public spawn(
-    text: string,
+    value: string | number,
     x: number,
     y: number,
     z: number,
     kind: FloatTextKind = 'normal',
     dirX?: number,
-    dirZ?: number
+    dirZ?: number,
+    hit?: Pick<SimEvent, 'actor' | 'other' | 'tick'>,
+    critical = kind === 'crit'
   ): void {
+    // SPEC-0026 AC-7. A zero vector means no bearing. Omitted directions keep the usual drift.
+    const neutral = dirX === 0 && dirZ === 0;
+    // Numeric hits only. Text such as "SLAIN" shares the incoming hit style.
+    const isDamage = kind === 'normal' || kind === 'crit' || kind === 'stagger' || kind === 'heavy';
+    const damage = typeof value === 'number' && isDamage && hit && hit.actor >= 0 && hit.other >= 0 ? hit : undefined;
+    if (damage) {
+      for (const s of this.slots) {
+        if (!s.active || s.damageKind !== kind || s.critical !== critical ||
+          s.source !== damage.actor || s.target !== damage.other) continue;
+        const elapsed = damage.tick - s.firstTick;
+        if (elapsed < 0 || elapsed >= DAMAGE_WINDOW_TICKS) continue;
+        if (neutral) {
+          s.vx = 0;
+          s.vz = 0;
+        }
+        s.total += Number(value);
+        const combined = formatFloat(s.total, kind);
+        if (s.el) s.el.textContent = combined;
+        if (feelTrace.on) traceEmit('float', combined, undefined, { kind, x, z, merged: true });
+        return;
+      }
+    }
+    const text = formatFloat(value, kind);
     if (feelTrace.on) traceEmit('float', text, undefined, { kind, x, z });
     // Pick an inactive slot if available, otherwise overwrite oldest via ring cursor
     let slot: FloatSlot | null = null;
@@ -250,7 +292,10 @@ export class FloatTextPool {
     let nz: number;
     const hasDir = dirX !== undefined || dirZ !== undefined;
     const rawLen = hasDir ? Math.hypot(dirX ?? 0, dirZ ?? 0) : 0;
-    if (rawLen > 1e-4) {
+    if (neutral) {
+      nx = 0;
+      nz = 0;
+    } else if (rawLen > 1e-4) {
       const baseAngle = Math.atan2(dirZ ?? 0, dirX ?? 0);
       const fanAngle = baseAngle + (Math.random() - 0.5) * 0.82;
       nx = Math.cos(fanAngle);
@@ -265,6 +310,12 @@ export class FloatTextPool {
       : st.launchHoriz * (0.35 + Math.random() * 0.45);
 
     slot.active = true;
+    slot.damageKind = damage ? kind : undefined;
+    slot.source = damage?.actor ?? -1;
+    slot.target = damage?.other ?? -1;
+    slot.firstTick = damage?.tick ?? 0;
+    slot.critical = critical;
+    slot.total = damage ? Number(value) : 0;
     slot.x = x + (Math.random() - 0.5) * 0.24;
     slot.y = y;
     slot.z = z + (Math.random() - 0.5) * 0.24;
@@ -277,6 +328,9 @@ export class FloatTextPool {
     slot.baseScale = st.scale;
 
     if (slot.el) {
+      slot.el.className = 'raid-float';
+      slot.el.toggleAttribute('data-damage', !!damage);
+      slot.el.toggleAttribute('data-heal', kind === 'heal');
       slot.el.textContent = text;
       slot.el.style.color = st.color;
       slot.el.style.fontSize = `${st.fontSizePx}px`;
@@ -297,7 +351,10 @@ export class FloatTextPool {
       s.age += clampedDt;
       if (s.age >= s.life) {
         s.active = false;
-        if (s.el) s.el.style.display = 'none';
+        if (s.el) {
+          s.el.style.display = 'none';
+          s.el.className = '';
+        }
         continue;
       }
 
@@ -342,6 +399,8 @@ export class FloatTextPool {
 
       s.el.style.display = 'block';
       s.el.style.opacity = alpha.toFixed(3);
+      // The nameplate pass can lift a number above a fighter for this frame only.
+      s.el.style.translate = '';
       s.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
     }
   }
@@ -349,7 +408,10 @@ export class FloatTextPool {
   public clear(): void {
     for (const s of this.slots) {
       s.active = false;
-      if (s.el) s.el.style.display = 'none';
+      if (s.el) {
+        s.el.style.display = 'none';
+        s.el.className = '';
+      }
     }
   }
 

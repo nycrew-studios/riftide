@@ -3,6 +3,7 @@ import type { OnlineClient, OnlineLobbyState } from '../sim/onlineClient';
 import { computeGearStats, levelFromXp, playerClassToServer, stashCapacityFor, toCanonicalClassId } from './catalog';
 import { normalizeMapId } from '../world/mapSwitcher';
 import { LocalMetaBackend } from './localBackend';
+import { readOnlineGoals } from './onlineGoals';
 import { DEFAULT_EQUIPPED_SKINS, DEFAULT_UNLOCKED_SKINS, getSkinById, skinAcquireHint } from './skinsCatalog';
 import {
   WORN_SLOT_ORDER,
@@ -37,7 +38,7 @@ function onlineSkinOwnership(save: MetaSaveState): MetaSaveState {
   return { ...save, unlockedSkins: save.unlockedSkins.filter((id) => starters.has(id)), equippedSkins };
 }
 
-function parseServerItem(raw: unknown): MetaItemInstance | null {
+export function parseServerItem(raw: unknown): MetaItemInstance | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const id = String(obj.id ?? obj.def_id ?? '');
@@ -75,7 +76,7 @@ export class HybridMetaBackend implements MetaBackend {
   private readonly online: OnlineClient | null;
   private readonly listeners = new Set<(snap: MetaSnapshot) => void>();
   private lobbyState: OnlineLobbyState | null = null;
-  private authVerifiedOverride: boolean | null = null;
+  private guestSession = false;
   private pendingSyncClassId: ServerClassId | null = null;
   private optimisticClassId: ServerClassId | null = null;
   private syncedInitialClass = false;
@@ -150,21 +151,9 @@ export class HybridMetaBackend implements MetaBackend {
     }
   }
 
-  applyServerRaidResult(res: Record<string, unknown>): void {
-    const xpObj = res.xp && typeof res.xp === 'object' ? (res.xp as Record<string, unknown>) : null;
-    if (!xpObj) return;
-    const total = Number(xpObj.total ?? NaN);
-    if (!Number.isFinite(total)) return;
-    const snap = this.getSnapshot();
-    const cid = snap.save.classId;
-    const level = Math.max(
-      levelFromXp(total, this.catalog.progression),
-      Number(xpObj.level ?? 1) || 1
-    );
+  applyServerRaidResult(classId: ServerClassId, xp: number, level: number): void {
     this.pendingResultXp = {
-      classId: cid,
-      xp: total,
-      level,
+      classId, xp, level,
       revAtResult: this.lobbyState?.saveRev ?? 0,
     };
     this.emit();
@@ -274,8 +263,7 @@ export class HybridMetaBackend implements MetaBackend {
     }
 
     const verifiedRaider =
-      this.authVerifiedOverride ??
-      (raw.verified_raider === 0 || raw.verified_raider === false ? false : Boolean(raw.verified_raider ?? base.verifiedRaider));
+      !this.guestSession && (raw.verified_raider == null ? base.verifiedRaider : raw.verified_raider === 1 || raw.verified_raider === true);
 
     return {
       callsign: this.lobbyState?.you || base.callsign,
@@ -315,18 +303,22 @@ export class HybridMetaBackend implements MetaBackend {
       count: Math.max(1, Number(l.count ?? 1)),
       unitPrice: Number(l.price ?? l.unitPrice ?? 1),
       dur: Array.isArray(l.dur) && l.dur.length === 2 ? [Number(l.dur[0]), Number(l.dur[1])] : undefined,
-      createdAtMs: Number(l.created ?? Date.now()),
-      expiresAtMs: Number(l.expires ?? Date.now() + 86400_000),
-      isMine: String(l.seller ?? '') === you,
+      createdAtMs: typeof l.listed_s === 'number' ? l.listed_s * 1000 : Number(l.created ?? Date.now()),
+      expiresAtMs: typeof l.ends_s === 'number' ? l.ends_s * 1000 : Number(l.expires ?? Date.now() + 86400_000),
+      isMine: typeof l.own === 'boolean' ? l.own : String(l.seller ?? '') === you,
+      extracted: typeof l.extracted === 'boolean' ? l.extracted : undefined,
+      taxBps: typeof l.tax_bps === 'number' ? l.tax_bps : undefined,
     }));
-    const rawMail = Array.isArray(raw.mailbox) ? (raw.mailbox as Array<Record<string, unknown>>) : [];
+    // Native market_view sends a flat item ID and Unix seconds. Older clients use nested items and milliseconds.
+    const mail = Array.isArray(raw.mail) ? raw.mail : raw.mailbox;
+    const rawMail = Array.isArray(mail) ? (mail as Array<Record<string, unknown>>) : [];
     const mailbox: MarketMailboxEntry[] = rawMail.map((m, idx) => ({
       id: Number(m.id ?? idx + 1),
       kind: typeof m.gold === 'number' && m.gold > 0 ? 'gold' : 'item',
       gold: typeof m.gold === 'number' ? m.gold : undefined,
-      item: m.item ? parseServerItem(m.item) ?? undefined : undefined,
-      note: String(m.note ?? 'Market delivery'),
-      createdAtMs: Number(m.created ?? Date.now()),
+      item: parseServerItem(typeof m.item === 'string' ? { id: m.item, count: m.count, fir: m.fir } : m.item) ?? undefined,
+      note: String(m.why ?? m.note ?? 'Market delivery'),
+      createdAtMs: typeof m.at_s === 'number' ? m.at_s * 1000 : Number(m.created ?? Date.now()),
     }));
     return { listings, mailbox };
   }
@@ -344,7 +336,8 @@ export class HybridMetaBackend implements MetaBackend {
 
     const st = this.lobbyState;
     const hydrated = st.saveJson ? this.hydrateServerSave(snap.save, st.saveJson) : snap.save;
-    const save = this.isOnlineConnected() ? onlineSkinOwnership(hydrated) : hydrated;
+    const online = this.isOnlineConnected();
+    const save = online ? onlineSkinOwnership(hydrated) : hydrated;
     const stashCap = stashCapacityFor(this.catalog, save.stashUpgrades, save.hideoutStations.vault);
     const stats = computeGearStats(this.catalog, save);
     const serverMarket = st.marketJson ? this.hydrateServerMarket(st.marketJson, st.you) : null;
@@ -354,7 +347,8 @@ export class HybridMetaBackend implements MetaBackend {
 
     return {
       ...snap,
-      mode: this.isOnlineConnected() ? 'online' : 'offline',
+      ...(online ? readOnlineGoals(st.saveJson?.contracts, this.catalog) : {}),
+      mode: online ? 'online' : 'offline',
       connectionStatus: st.status,
       serverUrl: st.serverUrl,
       save,
@@ -381,7 +375,7 @@ export class HybridMetaBackend implements MetaBackend {
       queueSecondsLeft: st.queueSecondsLeft,
       market: serverMarket
         ? { listings: serverMarket.listings, mailbox: serverMarket.mailbox, sandboxUnlocked: false }
-        : snap.market,
+        : online ? { listings: [], mailbox: [], sandboxUnlocked: false } : snap.market,
       lastError: st.lastError || snap.lastError,
     };
   }
@@ -579,7 +573,10 @@ export class HybridMetaBackend implements MetaBackend {
 
   dispatchScoutMission(durationHours: 2 | 8): MetaActionResult { return this.local.dispatchScoutMission(durationHours); }
   claimScoutMission(): MetaActionResult { return this.local.claimScoutMission(); }
-  setVerifiedRaider(verified: boolean): void { this.authVerifiedOverride = verified; this.local.setVerifiedRaider(verified); }
+  setVerifiedRaider(verified: boolean): void {
+    this.guestSession = !verified;
+    this.local.setVerifiedRaider(verified);
+  }
 
   buyFromMerchant(vendorId: string, itemId: string): MetaActionResult {
     if (this.isOnlineConnected()) {
@@ -610,6 +607,7 @@ export class HybridMetaBackend implements MetaBackend {
   }
 
   acceptContract(contractId: string): MetaActionResult {
+    if (this.isOnlineConnected()) return { ok: false, error: 'Online contracts start automatically.' };
     return this.local.acceptContract(contractId);
   }
 
@@ -621,14 +619,17 @@ export class HybridMetaBackend implements MetaBackend {
   }
 
   claimContract(contractId: string): MetaActionResult {
+    if (this.isOnlineConnected()) return { ok: false, error: 'The server pays contracts after the raid.' };
     return this.local.claimContract(contractId);
   }
 
   acceptVendorTask(taskId: string): MetaActionResult {
+    if (this.isOnlineConnected()) return { ok: false, error: 'Online merchant tasks start automatically.' };
     return this.local.acceptVendorTask(taskId);
   }
 
   claimVendorTask(taskId: string): MetaActionResult {
+    if (this.isOnlineConnected()) return { ok: false, error: 'The server pays merchant rewards after the raid.' };
     return this.local.claimVendorTask(taskId);
   }
 
@@ -644,49 +645,55 @@ export class HybridMetaBackend implements MetaBackend {
     }
   }
 
+  // The lobby replies to a trade with a save only. Queue a view request behind it on the same ordered socket.
+  private sendMarketOp(op: string, args: Record<string, unknown>): MetaActionResult {
+    const ok = this.online!.sendAccountOp(op, args);
+    if (ok) this.online!.sendMarketQuery();
+    return { ok };
+  }
+
   buyMarketListing(listingId: number, count: number): MetaActionResult {
     if (this.isOnlineConnected()) {
       const listing = this.getSnapshot().market.listings.find((l) => l.id === listingId);
-      return {
-        ok: this.online!.sendAccountOp('market_buy', {
-          listing: listingId,
-          count,
-          price_seen: listing?.unitPrice ?? 0,
-        }),
-      };
+      return this.sendMarketOp('market_buy', { listing: listingId, count, price_seen: listing?.unitPrice ?? 0 });
     }
     return this.local.buyMarketListing(listingId, count);
   }
 
   listStashItem(fromLoc: string, unitPrice: number, count: number): MetaActionResult {
     if (this.isOnlineConnected()) {
-      return {
-        ok: this.online!.sendAccountOp('market_list', {
-          from: fromLoc,
-          price: unitPrice,
-          count,
-        }),
-      };
+      return this.sendMarketOp('market_list', { from: fromLoc, price: unitPrice, count });
     }
     return this.local.listStashItem(fromLoc, unitPrice, count);
   }
 
   cancelMarketListing(listingId: number): MetaActionResult {
     if (this.isOnlineConnected()) {
-      return { ok: this.online!.sendAccountOp('market_cancel', { listing: listingId }) };
+      return this.sendMarketOp('market_cancel', { listing: listingId });
     }
     return this.local.cancelMarketListing(listingId);
   }
 
   claimMarketMailbox(): MetaActionResult {
     if (this.isOnlineConnected()) {
-      return { ok: this.online!.sendAccountOp('market_claim', {}) };
+      return this.sendMarketOp('market_claim', {});
     }
     return this.local.claimMarketMailbox();
   }
 
-  settleRaid(input: RaidSettlementInput): RaidSettlementReport {
+  settleRaid(input: RaidSettlementInput, onlineRaid = this.isOnlineConnected()): RaidSettlementReport {
     const serverClass = playerClassToServer(input.classId);
+    // The raid retains its source even if the socket has dropped. An online
+    // result is presentation only. The lobby alone updates the online account.
+    if (onlineRaid) {
+      const { outcome, mapId, elapsedSec, kills, playerKills, damageDealt } = input;
+      return {
+        outcome, mapId, classId: serverClass, elapsedSec, kills, playerKills, damageDealt,
+        serverResult: 'pending', xpEarned: 0, xpBefore: 0, xpAfter: 0, levelBefore: 1, levelAfter: 1,
+        durabilityWorn: false, contractUpdates: [], goldValueKept: 0,
+        keptItems: [], safePocketItems: [], lostItems: [],
+      };
+    }
     if (this.local.getSnapshot().save.classId !== serverClass) {
       this.syncLocalClassQuietly(serverClass);
     }

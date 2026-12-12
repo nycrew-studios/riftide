@@ -1,7 +1,11 @@
 // The raid host (#677): see net/raid_host.h.
 #include "net/raid_host.h"
 #include "net/team_ping.h"
+#include "net/mark_view.h"
 #include "net/view_hash.h"
+#ifndef __EMSCRIPTEN__
+#include "raid_host_objectives.h"
+#endif
 
 #include "combat/command.h"
 #include "combat/defs.h"
@@ -226,6 +230,7 @@ LosCullingConfig effective_los_config(const combat::World &world, const LosCulli
 } // namespace
 
 struct RaidHost::CulledSnapshotScratch {
+	combat::ObjectivesState previous_objectives;
 	combat::State state;
 	combat::RaidState raid;
 	combat::DownState down;
@@ -424,6 +429,7 @@ bool RaidHost::start(const Roster &roster, std::string &err) {
 	world->set_bots_external(config_.los_culling); // culled: the bots' brains run here only (push_bot_inputs)
 #endif
 	world_ = std::move(world);
+	openings_ = {};
 	director_ = std::move(director);
 	ticket_used_.assign(roster.players.size(), false);
 	runs_.assign(roster.players.size(), Run{});
@@ -847,6 +853,7 @@ void RaidHost::step_one() {
 		}
 	}
 	// Outcomes are read from the raid state (send_results), not from events; the counter only counts them (#1902).
+	openings_.observe(*world_, world_->events());
 	counter_.observe(*world_, world_->drain_events());
 	const Steady::time_point stepped = timing_ ? Steady::now() : Steady::time_point{};
 	log.hash = state_hash(*world_);
@@ -872,6 +879,14 @@ std::vector<StepCost> RaidHost::take_step_costs() {
 
 void RaidHost::send_ticks() {
 	const uint64_t confirmed = world_->tick();
+#ifndef __EMSCRIPTEN__
+	bool objectives_changed = false;
+	if (config_.los_culling && cull_scratch_ && active_objectives(*world_)) {
+		auto &previous = cull_scratch_->previous_objectives;
+		objectives_changed = detail::objective_transition(previous, world_->objectives_state());
+		previous = world_->objectives_state();
+	}
+#endif
 	std::vector<InputRecord> early;
 	for (const auto &[tick, slots] : early_) {
 		for (const auto &[actor, slot] : slots) {
@@ -889,6 +904,20 @@ void RaidHost::send_ticks() {
 		PeerVisibility vis;
 		bool use_culling = config_.los_culling;
 		const LosCullingConfig eff_los = use_culling ? effective_los_config(*world_, los_config_) : LosCullingConfig{};
+		// Absolute expiry makes an unchanged mark cost no packets between hits.
+		if (peer.close_us < 0) {
+			const auto marks = combat::mark_view_for(*world_, peer.player, los_config_.solo_ffa,
+					[&](int viewer, int target) {
+						return !use_culling || mark_visible(*world_, viewer, target, eff_los);
+					}, &openings_);
+			if (marks != peer.marks) {
+				ByteWriter message;
+				if (encode_mark_view(confirmed, marks, message) &&
+						transport_.send(id, kChannelReliable, message.data())) {
+					peer.marks = marks;
+				}
+			}
+		}
 		if (use_culling) {
 			const int viewer_team = roster_.players[static_cast<size_t>(peer.player)].team;
 			compute_peer_visibility(*world_, peer.player, eff_los, vis, viewer_team);
@@ -914,7 +943,7 @@ void RaidHost::send_ticks() {
 			// The hash is off in culled mode, so this cadence is what bounds any drift (desync review C4).
 			const bool cadence_due = peer.snapshot_tick < 0 ||
 					confirmed >= static_cast<uint64_t>(peer.snapshot_tick) + kCulledResyncTicks;
-			if (urgent || seam_phase_changed || coalesced_due || cadence_due ||
+			if (urgent || seam_phase_changed || objectives_changed || coalesced_due || cadence_due ||
 					confirmed - peer.base > config_.resync_after_ticks) {
 				if (peer.view_change_pending && peer.has_visibility) {
 					++counters_.reveal_snapshots;
@@ -1051,8 +1080,13 @@ void RaidHost::send_snapshot(PeerId id, Peer &peer, const PeerVisibility *precom
 		redact_snapshot_for_peer(*world_, vis, eff_los, sc.state, sc.raid, sc.down, sc.drops, sc.search,
 				st_ptr ? &sc.storeys : nullptr, bt_ptr ? &sc.bots : nullptr, ar_ptr ? &sc.archer : nullptr,
 				wa_ptr ? &sc.wander : nullptr, su_ptr ? &sc.statuses : nullptr);
+		const auto *objectives = active_objectives(*world_);
+		combat::ObjectivesState redacted;
+		if (objectives) {
+			redacted = detail::peer_objectives(*objectives, world_->state(), vis);
+		}
 		encode_snapshot(sc.state, sc.raid, sc.down, sc.drops, sc.search, w,
-				st_ptr ? &sc.storeys : nullptr, active_objectives(*world_), active_skill_bar(*world_),
+				st_ptr ? &sc.storeys : nullptr, objectives ? &redacted : nullptr, active_skill_bar(*world_),
 				bt_ptr ? &sc.bots : nullptr, ar_ptr ? &sc.archer : nullptr, wa_ptr ? &sc.wander : nullptr,
 				active_passives(*world_), su_ptr ? &sc.statuses : nullptr);
 		sent_vis = vis;
@@ -1256,6 +1290,9 @@ void RaidHost::send_results() {
 		fact.player = static_cast<int>(p);
 		fact.name = roster_.players[p].name;
 		fact.result.outcome = rp.outcome;
+		if (rp.outcome != combat::RAID_EXTRACTED) {
+			fact.scrap_gold = rp.scrap_gold;
+		}
 		fact.result.tick = static_cast<uint64_t>(std::max(rp.outcome_tick, 0));
 		world_->raid_result(run.slot, fact.result.home);
 		fact.counts = counter_.counts(run.slot);

@@ -71,6 +71,7 @@ inline constexpr MessageInfo kMessages[] = {
 		{MessageId::kResult, "result", Route::kFromRaid, Codec::kRaid, true},
 		{MessageId::kQuit, "quit", Route::kToRaid, Codec::kRaid, false},
 		{MessageId::kTeamPing, "team_ping", Route::kToRaid, Codec::kRaid, false}, // either side sends it
+		{MessageId::kMarkView, "mark_view", Route::kFromRaid, Codec::kRaid, false},
 };
 
 // What NetClient's poll() hands the game beside the messages: its own news, never on the wire.

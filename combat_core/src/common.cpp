@@ -134,6 +134,8 @@ const char *const kEventNames[EV_COUNT] = {
 		"regen_end",
 		"execute",
 		"execute_end",
+		"mark",
+		"mark_end",
 };
 
 const char *const kHitDetailNames[] = {"normal", "juggle", "armor", "down", "downed"};
@@ -200,6 +202,11 @@ const char *phase_name(int phase) {
 
 const char *event_name(int type) {
 	return (type >= 0 && type < EV_COUNT) ? kEventNames[type] : "";
+}
+
+const char *mark_end_name(int detail) {
+	static constexpr const char *names[] = {"expired", "replaced", "target_down", "target_out"};
+	return detail >= MARK_EXPIRED && detail <= MARK_TARGET_OUT ? names[detail] : "";
 }
 
 const char *hit_detail_name(int detail) {

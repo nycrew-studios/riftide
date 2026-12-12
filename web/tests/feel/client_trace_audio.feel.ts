@@ -96,7 +96,7 @@ test('SPEC-0036: a released rescue stops breathing and a new rescue completes', 
     api.stepTicks(1);
     abi.setHp(ally, 1);
     for (let i = 0; i < 180 && !abi.down(ally).down; i++) {
-      abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 : 0 });
+      abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: 1, targetId: ally });
       api.stepTicks(1);
     }
     if (!abi.down(ally).down) throw new Error('The ally must be down before the rescue');

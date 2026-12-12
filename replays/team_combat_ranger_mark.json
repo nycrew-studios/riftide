@@ -1,0 +1,20 @@
+{
+  "notes": "SPEC-0022 AC-4/5/6. Two Rangers mark one rival. The first Ranger shoots after expiry. The second shoots before expiry.",
+  "level": "netcode/tests/fixtures/levels/raid_down.json",
+  "seed": 70,
+  "xp_floor": "raid",
+  "ticks": 560,
+  "expect_checksum": "ddc9a3d9faf8b086",
+  "expect_raid_checksum": "3685a31898749cba",
+  "spawn": [
+    {"kind": "z_archer", "team": 1, "at": [0, 3, 0]},
+    {"kind": "z_archer", "team": 1, "at": [0, -3, 180]},
+    {"kind": "player", "team": 2, "at": [0, 0, 0]}
+  ],
+  "inputs": [
+    {"tick": 1, "actor": 0, "commands": ["LIGHT"]},
+    {"tick": 86, "actor": 1, "commands": ["LIGHT"]},
+    {"tick": 250, "actor": 0, "commands": ["LIGHT"]},
+    {"tick": 295, "actor": 1, "commands": ["LIGHT"]}
+  ]
+}

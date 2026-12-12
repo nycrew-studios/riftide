@@ -3,7 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectTextFloor } from './helpers/textFloor';
-import { assertHudLayout } from './hudGeometry';
+import { expectEquipmentBanner } from './helpers/equipmentBanner';
+import { expectRuptureYard, observeYard } from './helpers/ruptureYard';
+import { checkClassRelease } from './helpers/classRelease';
+import { assertHudLayout, checkOverlaps, expectTouchCompassClear } from './hudGeometry';
 import { centreIntrusions, floorProblems, panelEdgeProblems, raidAlpha, type CentreBox } from './lootGates';
 import {
   expectHubNavFits,
@@ -21,6 +24,19 @@ fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 /** SPEC-0018 AC-1: the middle 40 % x 40 % of the viewport. No persistent HUD or loot panel rect may enter it in a raid. */
 const CENTRE_BOX: CentreBox = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.7 };
+
+async function expectSettlementArt(page: Page, outcome: 'extracted' | 'fallen'): Promise<void> {
+  const img = page.locator('.settle-painting');
+  await expect(img).toHaveAttribute('src', new RegExp(`settle_${outcome}\\.webp$`));
+  await img.evaluate((el: HTMLImageElement) => el.decode());
+  const banner = page.locator('.settle-banner');
+  await expect(banner).toHaveCSS('opacity', '1');
+  // The title can have a visible box but still sit behind the painting.
+  expect(await banner.evaluate(el => {
+    const r = el.querySelector('.rc-banner__title')!.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  })).toBe(true);
+}
 
 /** SPEC-0018 AC-1, AC-5, AC-7 for the raid HUD in normal play: centre clear, alpha .58 / >= .94 (prefers-contrast) / hot >= .9, no text under 12 px. */
 async function expectRaidDensity(page: Page, touch: boolean): Promise<void> {
@@ -305,14 +321,186 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(tracker.errors).toEqual([]);
   });
 
+  test('SPEC-0021 AC-7: base class effects follow all twelve releases', async ({ page }) => {
+    const tracker = attachErrorTracker(page);
+    await page.goto('/?map=sunken_vault&models=base&trace=1');
+    await waitForRiftide(page);
+    await checkClassRelease(page);
+    expect(tracker.errors).toEqual([]);
+  });
+
+  for (const [width, height] of [[1920, 1080], [1280, 720], [844, 390]] as const) {
+    test(`SPEC-0021 AC-32: HUD contrast, warnings and reset at ${width}x${height}`, async ({ page }) => {
+      const tracker = attachErrorTracker(page);
+      await page.setViewportSize({ width, height });
+      await page.goto('/?map=sunken_vault&trace=1' + (width === 844 ? '&touch=1' : ''));
+      await waitForRiftide(page);
+      const shot = (name: string) => page.screenshot({
+        path: path.join(SHOT_DIR, `contrast-${width}x${height}-${name}.png`), animations: 'disabled',
+      });
+      const raid = async (mode: 'off' | 'on' | 'reset') => {
+        await page.mouse.move(2, 2);
+        await page.evaluate(async () => {
+          const api = window.__riftide!;
+          api.setManualStep(true);
+          api.selectClass('player');
+          api.setDebugRaidStatus!({ raidTickEnd: 54000, raidTicksLeft: 600, heroDowned: true, heroBleedRatio: 0.6, heroBleedSeconds: 36 });
+          api.renderNow();
+          await document.fonts.ready;
+        });
+        await expect(page.locator('.hud-clock .timer-crit')).toBeVisible();
+        await expect(page.locator('.rc-action--downed')).toBeVisible();
+        if (mode !== 'reset') await shot(mode);
+        return page.evaluate(() => {
+          const find = (q: string) => document.querySelector<HTMLElement>('#raid-hud ' + q)!;
+          const edge = (q: string) => getComputedStyle(find(q), '::before').backgroundColor;
+          const inset = (q: string) => parseFloat(getComputedStyle(find(q), '::after').top);
+          const box = (q: string) => {
+            const n = find(q);
+            return [n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight];
+          };
+          // Sample the actual fill stops behind each warning over the brightest possible scene.
+          const warning = (plate: string, label: string) => {
+            const color = getComputedStyle(find(label)).color;
+            const fill = getComputedStyle(find(plate), '::after').backgroundImage;
+            const stops = fill.match(/rgba?\([^)]+\)/g)!.slice(-2);
+            const luminance = (rgb: string) => {
+              const [r, g, b, a = 1] = rgb.match(/[\d.]+/g)!.map(Number);
+              const [red, green, blue] = [r, g, b].map(v => {
+                const c = v * a / 255 + 1 - a;
+                return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+              });
+              return red * .2126 + green * .7152 + blue * .0722;
+            };
+            return { color, ratio: (luminance(color) + .05) / (Math.max(...stops.map(luminance)) + .05) };
+          };
+          return {
+            boxes: ['.hud-clock', '#hud-menu-btn', '.rc-action--downed', '.hud-kit'].map(box),
+            edges: ['.hud-clock', '#hud-menu-btn', '.interact-prompt', '.rc-action--downed'].map(edge),
+            inset: inset('.hud-clock'),
+            clock: warning('.hud-clock', '.timer-crit'),
+            downed: warning('.rc-action--downed', '.rc-action--downed .rc-action__label'),
+          };
+        });
+      };
+      const toggle = page.getByLabel('High-contrast HUD borders');
+      const settings = async () => {
+        await openLedgerScreen(page, 'settings');
+        await page.getByRole('tab', { name: 'Accessibility' }).click();
+        await toggle.focus();
+      };
+      const selection = () => page.locator('.settings-row.is-selected[data-row-id="contrast"]').evaluate(n => ({
+        edge: getComputedStyle(n, '::before').backgroundColor,
+        inset: parseFloat(getComputedStyle(n, '::after').top),
+      }));
+      const off = await raid('off');
+      await settings();
+      await expect(toggle).not.toBeChecked();
+      const base = await selection();
+      await toggle.check();
+      await expect(toggle).toBeChecked();
+      const selected = await selection();
+      expect(selected.edge).not.toBe(base.edge);
+      expect(selected.inset).toBeGreaterThan(base.inset);
+      await shot('settings');
+      if (width === 1280) {
+        await page.reload();
+        await waitForRiftide(page);
+      }
+      const on = await raid('on');
+      expect(on.boxes).toEqual(off.boxes);
+      expect(on.inset).toBeGreaterThan(off.inset);
+      on.edges.forEach((edge, i) => expect(edge).not.toBe(off.edges[i]));
+      for (const key of ['clock', 'downed'] as const) {
+        expect(on[key].color).toBe(off[key].color);
+        expect(on[key].ratio).toBeGreaterThan(off[key].ratio);
+        expect(on[key].ratio).toBeGreaterThanOrEqual(4.5);
+      }
+      await settings();
+      await toggle.uncheck();
+      await expect(toggle).not.toBeChecked();
+      expect(await selection()).toEqual(base);
+      expect(await raid('reset')).toEqual(off);
+      expect(tracker.errors).toEqual([]);
+    });
+  }
+
+  test('SPEC-0021 AC-8: distant fights in the Vault do not reveal actors through fog', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=sunken_vault&trace=1');
+    await waitForRiftide(page);
+    const runs = await page.evaluate(() => {
+      const api = window.__riftide!;
+      const trace = window.__riftideTrace!;
+      api.setManualStep(true);
+      return [false, true].map(fog => {
+        api.selectClass('player', { allyCount: 0, rivalCount: 9, difficulty: 'hard' });
+        api.setTorchFog(false);
+        api.setLosOcclusion(fog);
+        trace.clear();
+        for (let i = 0; i < 6; i++) api.stepTicks(5);
+        const tel = api.getTelemetry();
+        const hero = tel.hero!;
+        const distant = new Set(tel.actors.filter(a => Math.hypot(a.x - hero.x, a.z - hero.z) > 20).map(a => a.id));
+        const effects = trace.entries().filter(e => e.kind === 'vfx' && e.id.startsWith('class_skill:'));
+        return {
+          moves: trace.events().filter(e => e.type === 'MOVE_START').map(e => e.actor),
+          distant: effects.filter(e => distant.has(e.actor!)).length,
+          nearby: effects.filter(e => !distant.has(e.actor!)).length,
+        };
+      });
+    });
+    expect(runs[0].moves).toEqual(runs[1].moves);
+    expect(runs[0].distant).toBeGreaterThan(0);
+    expect(runs[1].distant).toBe(0);
+    expect(runs[1].nearby).toBeGreaterThan(0);
+    // SPEC-0021 AC-10. Keep all three visible names clear of the exit labels and top controls.
+    for (const [width, height] of [[1280, 720], [1920, 1080], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      if (width === 844) {
+        await page.goto('/?map=sunken_vault&trace=1&touch=1');
+        await waitForRiftide(page);
+      }
+      const result = await page.evaluate(async (fresh) => {
+        const api = window.__riftide!;
+        if (fresh) {
+          api.setManualStep(true);
+          api.selectClass('player', { allyCount: 0, rivalCount: 9, difficulty: 'hard' });
+          api.setTorchFog(false);
+          api.setLosOcclusion(true);
+          for (let i = 0; i < 6; i++) api.stepTicks(5);
+        }
+        await document.fonts.ready;
+        api.renderNow();
+        const boxes = [...document.querySelectorAll('.bot-nameplate, .compass-pip, .hud-tr, .hud-bl')]
+          .filter(e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility === 'visible');
+        const names = boxes.filter(e => e.matches('.bot-nameplate'));
+        const overlaps: string[] = [];
+        for (const name of names) {
+          const a = name.getBoundingClientRect();
+          for (const other of boxes) {
+            if (name === other) continue;
+            const b = other.getBoundingClientRect();
+            if (a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top) {
+              overlaps.push(name.textContent + ' / ' + other.textContent);
+            }
+          }
+        }
+        return { names: names.length, overlaps };
+      }, width === 844);
+      await page.screenshot({ path: path.join(SHOT_DIR, `combat-fog-${width}x${height}.png`) });
+      expect(result, `${width} × ${height}`).toEqual({ names: 3, overlaps: [] });
+    }
+  });
+
   test('Gate 4: 4-frame combat impact strip (startup, active-1, active, active+2)', async ({ page }) => {
     const tracker = attachErrorTracker(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?map=sunken_vault&debug=colliders');
+    await page.goto('/?map=sunken_vault&debug=colliders&trace=1');
     await waitForRiftide(page);
 
     // Position hero right next to Entry Vestibule dummy and strike it
-    const stripMeta = await page.evaluate(() => {
+    const beginStrike = () => page.evaluate(() => {
       const api = window.__riftide!;
       api.selectClass('player');
       api.setManualStep(true);
@@ -339,6 +527,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       };
     });
 
+    const stripMeta = await beginStrike();
     expect(stripMeta.activeStart).toBeGreaterThan(2);
 
     // Frame 1: startup
@@ -398,6 +587,24 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(activeInfo.activeArcCount).toBeGreaterThan(0);
     expect(activeInfo.weaponTip).not.toBeNull();
     expect(activeInfo.floatActive + postInfo.floatActive).toBeGreaterThan(0);
+
+    // The dummy has infinite HP. Check its actual HIT event when numbers are disabled.
+    await openLedgerScreen(page, 'settings');
+    await page.getByRole('tab', { name: 'Accessibility' }).click();
+    await page.getByLabel('Floating damage numbers').uncheck();
+    const repeat = await beginStrike();
+    const hidden = await page.evaluate(({ activeStart, curFrame, dummyId }) => {
+      const api = window.__riftide!;
+      const trace = window.__riftideTrace!;
+      trace.clear();
+      api.stepLiveInputTicks((api.getTelemetry().hero!.basicWindupLeft || activeStart - curFrame) + 2);
+      return {
+        hit: trace.events().some((e) => e.type === 'HIT' && e.other === dummyId),
+        count: api.getTelemetry().floatTextActive,
+      };
+    }, repeat);
+    expect(hidden.hit).toBe(true);
+    expect(hidden.count).toBe(0);
     expect(tracker.errors).toEqual([]);
   });
 
@@ -508,6 +715,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(mageWeapons.right).toMatch(/^weapon_(lampwood_staff|arcane_staff|belfry_staff)$/);
     expect(mageWeapons.left).toBeNull();
+    await expectEquipmentBanner(page);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mage-1280x720.png') });
 
     // 4. Mobile Landscape 844x390 (?touch=1)
@@ -523,6 +731,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.evaluate(() => {
       window.__riftide!.stepTicks(6);
     });
+    await expectEquipmentBanner(page);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
     await expectRaidDensity(page, true);
     await expectBriefClear(page); // SPEC-0014 AC-1 at 844x390 (the card starts folded on touch)
@@ -554,6 +763,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(switcherOnTop, 'nothing covers the map switcher in the pause menu').toBe(true);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-pause-menu.png') });
+    await expect(page.locator('#pause-where')).toContainText('Raid paused');
+    await expect(page.locator('#pause-restart-btn')).toBeEnabled();
     await page.click('#pause-restart-btn');
     await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
     const tickAfterRestart = await page.evaluate(() => window.__riftide!.getTelemetry().tick);
@@ -667,9 +878,11 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
         api.renderNow();
       });
       await page.screenshot({ path: path.join(SHOT_DIR, `compare-${app.slug}-mobile-844x390.png`) });
+      await expectTouchCompassClear(page);
     }
 
     // Epic 6: Verify draw-call (<= 50) & triangle (<= 150k) budgets across Rupture Camp on Desktop + Mobile
+    await observeYard(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/?map=rupture_camp');
     await waitForRiftide(page);
@@ -682,20 +895,26 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       return api.getTelemetry();
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate7-rupture-camp-1280x720.png') });
+    await expectRuptureYard(page);
     expect(ruptureTel.drawCalls, `[rupture_camp] drawCalls=${ruptureTel.drawCalls}`).toBeLessThanOrEqual(50);
     expect(ruptureTel.triangles, `[rupture_camp] triangles=${ruptureTel.triangles}`).toBeLessThanOrEqual(150000);
 
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/?map=rupture_camp&touch=1');
     await waitForRiftide(page);
-    await page.evaluate(() => {
+    const touchBudget = await page.evaluate(() => {
       const api = window.__riftide!;
       api.selectClass('player');
       api.teleportHero(0.0, 2.0);
       api.stepTicks(4);
       api.renderNow();
+      const { drawCalls, triangles } = api.getTelemetry();
+      return { drawCalls, triangles };
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate7-rupture-camp-mobile-844x390.png') });
+    await expectRuptureYard(page);
+    expect(touchBudget.drawCalls).toBeLessThanOrEqual(50);
+    expect(touchBudget.triangles).toBeLessThanOrEqual(150000);
 
     expect(tracker.errors).toEqual([]);
   });
@@ -833,6 +1052,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('#dive-quick-btn')).toBeVisible();
     await expect(page.locator('#friends-modal')).toHaveClass(/hidden/);
     // SPEC-0015 AC-6 at 1280x720 and 1920x1080: eight tabs with full labels, the debug button reachable at 1920
+    await expect(page.locator('.kit-stage strong')).toHaveText('Swordmaster');
+    await page.locator('.kit-stage img').evaluate((el: HTMLImageElement) => el.decode());
+    expect(await checkOverlaps(page, ['.kit-stage', '.hub-list', '.hub-side', '.hub-aux'])).toEqual([]);
     await expectHubNavFits(page);
     await expect(page.locator('#top-debug-btn')).toBeVisible();
     await expect(page.locator('.hub-nav__mode')).toBeHidden(); // 1280: only the pill (and the callsign) drop
@@ -843,6 +1065,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await expect(page.locator(sel), `${sel} at 1920`).toBeVisible();
     }
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-nav-1920x1080.png'), clip: { x: 0, y: 0, width: 1920, height: 120 } });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-kit-1920x1080.png') });
     // A mouse window between the compact row (<= 900 px) and 1280 px: short labels, then icons only, and no overlap
     for (const width of [1100, 901]) {
       await page.setViewportSize({ width, height: 700 });
@@ -894,7 +1117,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       if (tab !== 'inventory') await expectLedgerLayout(page, `${tab} 1280x720`, false);
       await expectSharpBackdrop(page, tab);
       await expectTextFloor(page, `${tab} tab 1280x720`);
-      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`) });
+      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`), animations: 'disabled' });
     }
 
     // Pressing Escape on Settings tab returns to Dive tab (never opens pause menu)
@@ -991,7 +1214,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await openLedgerScreen(page, screen);
       await expectLedgerLayout(page, `${screen} 1920x1080`, false);
       if (screen === 'contracts') await expectOnlyDivePrimary(page, 'Contracts 1920x1080');
-      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${screen}-1920x1080.png`) });
+      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${screen}-1920x1080.png`), animations: 'disabled' });
     }
     await page.evaluate(() => window.__riftide!.openMetaTab!('inventory'));
 
@@ -1029,10 +1252,18 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 3. Post-Raid Settlement Summary (Extracted)
     await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.locator('.hud-stat--haul .hud-stat__label')).toHaveText('Pack');
+    const packBeforeExit = await page.locator('.hud-stat--haul .hud-stat__num').innerText();
     await page.evaluate(() => {
       window.__riftide!.triggerSettlement!('extracted');
     });
     await expect(page.locator('#outcome-screen')).toHaveClass(/show/);
+    await expect(page.locator('.settle-ledger')).toContainText('Pack value excludes your equipped kit');
+    await expect(page.locator('.settle-ledger')).toContainText('Found this raid across kit and pack');
+    await expect(page.locator('.settle-stat').filter({ hasText: 'Pack value' }).locator('.rc-num'))
+      .toHaveText(packBeforeExit.replace(/g$/i, ' g'));
+    await expect(page.locator('.settle-cell.is-kept .settle-cap').first()).toContainText('Kept');
+    await expectSettlementArt(page, 'extracted');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-settlement-extracted-1280x720.png') });
     await page.click('#settle-hall-btn');
     await expect(page.locator('#picker-screen')).toHaveClass(/show/);
@@ -1062,6 +1293,19 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     // All eight short labels fit at 844 px: no tab is cut off or hidden past the strip's edge
     const strip = await page.locator('.hub-nav .rc-topnav__tabs').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     expect(strip.sw, 'the touch tab strip does not scroll').toBeLessThanOrEqual(strip.cw + 1);
+    await expect(page.locator('.kit-stage')).toBeVisible();
+    await expect(page.locator('.hub-ready')).not.toContainText('Shattered (0 lives): Belt');
+    expect(await checkOverlaps(page, ['.kit-stage', '.hub-list', '.hub-side', '.hub-aux'])).toEqual([]);
+    // SPEC-0021 AC-44. Show the live destination and queue on the first touch Dive.
+    const touchDive = page.locator('#dive-quick-btn');
+    const destination = touchDive.locator('.rc-btn__sub');
+    await expect(destination).toHaveText('Sunken Vault · Trios');
+    await expect(destination).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.hub-paperstats')).toContainText('value at risk');
+    expect(await touchDive.evaluate(el => {
+      const { width, height } = el.getBoundingClientRect();
+      return Math.min(width, height);
+    })).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
@@ -1070,46 +1314,72 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await openLedgerScreen(page, screen);
       await expectLedgerLayout(page, `${screen} 844x390 touch`, true);
       if (screen === 'contracts') await expectOnlyDivePrimary(page, 'Contracts 844x390 touch');
-      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${screen}-mobile-844x390.png`) });
+      await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${screen}-mobile-844x390.png`), animations: 'disabled' });
+      if (screen === 'market') {
+        const paper = page.locator('.rc-ll__ledger:visible');
+        const details = paper.locator('.rc-ll__details');
+        await details.evaluate(el => { el.scrollTop = el.scrollHeight; });
+        expect(await details.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        expect(await paper.evaluate(el => el.scrollTop)).toBe(0);
+        const delivery = details.locator('dd').last();
+        await expect(delivery).toBeInViewport();
+        // Scroll offsets round to CSS pixels. Text line boxes can have fractional edges.
+        const frame = (await details.boundingBox())!;
+        const line = (await delivery.boundingBox())!;
+        expect(line.y).toBeGreaterThanOrEqual(frame.y - 1);
+        expect(line.y + line.height).toBeLessThanOrEqual(frame.y + frame.height + 1);
+        expect(await details.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-market-bottom-844x390.png'), animations: 'disabled' });
+      }
     }
 
+    await page.click('.meta-nav-btn[data-meta-tab="dive"]');
+    await page.click('.hub-step[data-dive-step="party"]');
+    await page.click('[data-queue="solos"]');
+    await expect(destination).toHaveText('Sunken Vault · Solos');
+    await page.click('.hub-step[data-dive-step="map"]');
+    await page.click('.dive-map-card[data-map="rupture_camp"]');
+    await expect(page.locator('.map-dropdown-select')).toHaveValue('rupture_camp');
+    await expect(destination).toHaveText('Rupture Camp · Solos');
+    await expect(destination).toBeInViewport({ ratio: 1 });
+    await touchDive.click();
+    await dropIn(page);
+    await expect.poll(() => page.evaluate(() => window.__riftide!.getTelemetry().phase)).toBe('playing');
+
     expect(tracker.errors).toEqual([]);
+  });
+
+  test('SPEC-0021 AC-6: Dive Again keeps a solo player alone even when the bot preferences include allies', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=sunken_vault');
+    await waitForRiftide(page);
+    await page.click('[data-dive-step="party"]');
+    await expect(page.locator('[data-queue="trios"]')).toContainText('Up to 3 per squad');
+    await page.click('[data-queue="solos"]');
+    await expect(page.locator('[data-queue="solos"]')).toContainText('No allies');
+    await page.click('[data-dive-step="map"]');
+    await page.click('[data-rivals="0"]');
+    await page.click('[data-dive-step="dive"]');
+    await expect(page.locator('.rc-row[data-dive-step="party"]')).toContainText('No allies · 0 rival bots');
+    await page.click('#dive-quick-btn');
+    const roster = () => page.evaluate(() => {
+      const tel = window.__riftide!.getTelemetry();
+      return tel.players.filter(p => p.team === tel.hero!.team).map(p => p.isBot);
+    });
+    await dropIn(page);
+    expect(await roster()).toEqual([false]);
+    await page.evaluate(() => window.__riftide!.triggerSettlement!('fallen'));
+    await expectSettlementArt(page, 'fallen');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-settlement-fallen-1280x720.png') });
+    await page.click('#dive-again-btn');
+    await dropIn(page);
+    expect(await roster()).toEqual([false]);
   });
 
   test('Gate 12 (Epic 11, SPEC-0014): Macro Open-Entry Maps, Compass, Deploy Veil and Brief Card, Safe Pocket Reject & 3-Viewport Non-Overlap', async ({
     page,
   }) => {
     const tracker = attachErrorTracker(page);
-
-    const checkOverlaps = async (selectors: string[]): Promise<string[]> => {
-      return page.evaluate((sels) => {
-        const elems: Array<{ sel: string; el: HTMLElement }> = [];
-        for (const sel of sels) {
-          document.querySelectorAll(sel).forEach((node, idx) => {
-            elems.push({ sel: idx === 0 ? sel : `${sel}[${idx}]`, el: node as HTMLElement });
-          });
-        }
-        const rects = elems
-          .map(({ sel, el }) => {
-            if (el.classList.contains('hidden')) return null;
-            const st = getComputedStyle(el);
-            if (st.display === 'none' || st.visibility === 'hidden') return null;
-            const r = el.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 ? { sel, r } : null;
-          })
-          .filter((x): x is { sel: string; r: DOMRect } => Boolean(x));
-        const overlaps: string[] = [];
-        for (let i = 0; i < rects.length; i++) {
-          for (let j = i + 1; j < rects.length; j++) {
-            const a = rects[i].r;
-            const b = rects[j].r;
-            const ov = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-            if (ov) overlaps.push(`${rects[i].sel} <-> ${rects[j].sel}`);
-          }
-        }
-        return overlaps;
-      }, selectors);
-    };
 
     // 0. SPEC-0014 deploy veil on a fresh account (QA start with `{ deploy: true }`): the sim is held under the veil, five
     // field orders, one count on the banner and the Drop now chip, no ring, real contrast >= 4.5:1 under the brief text
@@ -1161,9 +1431,14 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const heroZ = (): Promise<number> => page.evaluate(() => window.__riftide!.getTelemetry().hero!.z);
     const z0 = await heroZ();
     await page.keyboard.down('KeyW');
-    await afterFrames(page, 2);
-    const z1 = await heroZ();
-    expect(z1, `hero z ${z0} -> ${z1}: a key held through hand-over must move the hero within 2 frames`).toBeLessThan(z0 - 0.001);
+    // Two display frames can finish before one 60 Hz simulation tick.
+    // Sample the first advancing tick, independently of whether movement worked.
+    const first = await page.waitForFunction(t => {
+      const { tick, hero } = window.__riftide!.getTelemetry();
+      return tick > t ? { tick, z: hero!.z } : null;
+    }, held.t1, { timeout: 3000 });
+    const sample = (await first.jsonValue())!;
+    expect(sample.z, `held W at tick ${sample.tick}: hero z ${z0} -> ${sample.z}`).toBeLessThan(z0 - 0.001);
     await page.keyboard.up('KeyW');
     await expect(page.locator('#deploy-veil')).toBeHidden({ timeout: 3000 });
     await page.evaluate(() => window.__riftide!.stepTicks(6));
@@ -1199,7 +1474,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     expect(second.veilAtStart).toBe(true);
     expect(second.veilHidden).toBe(true);
-    expect(second.tick, 'a later raid runs ticks within 2 frames').toBeGreaterThan(0);
+    if (!second.tick) await page.waitForFunction(() => window.__riftide!.getTelemetry().tick > 0, undefined, { timeout: 3000 });
 
     // 1. 1920x1080 Rupture Valley (Frontier macro map) + Brief Card + Extraction Compass + Zero Overlap
     await page.goto('/?map=rupture_valley');
@@ -1216,7 +1491,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('#raid-brief')).toBeVisible();
     expect(await page.locator('#extraction-compass .compass-pip:not(.hidden)').count()).toBeGreaterThan(0);
     expect(
-      await checkOverlaps([
+      await checkOverlaps(page, [
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
@@ -1249,7 +1524,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.keyboard.press('F1');
     await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
     expect(
-      await checkOverlaps([
+      await checkOverlaps(page, [
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
@@ -1339,7 +1614,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     });
     await expect(page.locator('#raid-brief')).toHaveAttribute('data-state', 'closed');
     expect(
-      await checkOverlaps([
+      await checkOverlaps(page, [
         '.hud-tl',
         '.hud-tr',
         '.map-dropdown',
@@ -1347,6 +1622,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
         '.hud-bl',
         '.stick-left',
         '.touch-arc',
+        '.compass-pip:not(.hidden)',
         '#consumable-belt',
       ])
     ).toEqual([]);

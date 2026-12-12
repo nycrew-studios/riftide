@@ -2,6 +2,7 @@
 #include "net/client_session.h"
 
 #include "combat/command.h"
+#include "net/mark_view.h"
 #include "net/view_hash.h"
 
 #include <algorithm>
@@ -25,6 +26,76 @@ bool read_client_field(const nlohmann::json &client, const char *key, uint32_t l
 	}
 	out = static_cast<uint32_t>(it->get<uint64_t>());
 	return true;
+}
+
+// SPEC-0021 AC-30. A mid-raid snapshot can replace a whole run of tick packets.
+// A down that is still active carries its original tick and source. Recover
+// that notification from the final snapshot of this poll, never from prediction.
+void recover_active_rescues(const combat::World &world, uint64_t previous, std::vector<combat::Event> &out) {
+	const auto &state = world.state();
+	const auto &down = world.down_state();
+	for (int i = 0; i < state.actor_count; ++i) {
+		const auto &actor = state.actors[i];
+		if (!actor.active || actor.player_slot < 0 || actor.player_slot >= combat::kMaxPlayers) {
+			continue;
+		}
+		const auto &player = down.players[actor.player_slot];
+		if (!player.down || player.down_tick <= 0) {
+			continue;
+		}
+		const auto tick = static_cast<uint64_t>(player.down_tick);
+		if (tick <= previous || tick > state.tick) {
+			continue;
+		}
+		combat::Event event;
+		event.tick = tick;
+		event.type = combat::EV_DOWN;
+		event.actor = i;
+		event.other = world.valid_actor(player.downer) ? player.downer : -1;
+		event.value = world.raid_data().rules.down.bleed_ticks;
+		out.push_back(event);
+	}
+	// SPEC-0021 AC-53. The simulation counts the first tick on the same
+	// step that emits EV_REVIVE. Only restore an active, reciprocal pair.
+	// Never infer an interrupted or completed action from a later health value.
+	for (int i = 0; i < state.actor_count; ++i) {
+		const auto &actor = state.actors[i];
+		const int slot = actor.player_slot;
+		if (!actor.active || slot < 0 || slot >= combat::kMaxPlayers) {
+			continue;
+		}
+		const auto &source = down.players[slot];
+		const int target = source.reviving;
+		if (target < 0 || target >= combat::kMaxPlayers || !down.players[target].down ||
+				down.players[target].reviver != slot || source.channel_ticks <= 0) {
+			continue;
+		}
+		const int duration = world.revive_duration_ticks(slot);
+		const auto elapsed = static_cast<uint64_t>(source.channel_ticks);
+		if (source.channel_ticks >= duration || elapsed > state.tick) {
+			continue;
+		}
+		const auto start = state.tick - elapsed + 1;
+		if (start <= previous) {
+			continue;
+		}
+		for (int j = 0; j < state.actor_count; ++j) {
+			if (!state.actors[j].active || state.actors[j].player_slot != target) {
+				continue;
+			}
+			combat::Event event;
+			event.tick = start;
+			event.type = combat::EV_REVIVE;
+			event.actor = i;
+			event.other = j;
+			event.value = duration;
+			event.value2 = down.stone_ticks[slot] > 0 ? 1 : 0;
+			out.push_back(event);
+			break;
+		}
+	}
+	// Preserve actor order on simultaneous downs and present them before revive starts.
+	std::stable_sort(out.begin(), out.end(), [](const auto &a, const auto &b) { return a.tick < b.tick; });
 }
 
 // The view's yaw of a facing (gdextension's actor_facing): 0 faces -Z. Presentation only, so libm is fine.
@@ -87,6 +158,7 @@ bool ClientSession::quit() {
 	}
 	transport_.disconnect(host_); // after the quit: the transport delivers what was sent first
 	dropped_ = true;
+	mark_view_ = {};
 	return true;
 }
 
@@ -102,6 +174,27 @@ std::vector<TeamPing> ClientSession::take_team_pings() {
 	std::vector<TeamPing> out;
 	out.swap(team_pings_);
 	return out;
+}
+
+combat::MarkView ClientSession::mark_view() const {
+	const int slot = hello_.player_slot;
+	if (!ready_ || dropped_ || slot < 0 || slot >= combat::kMaxPlayers ||
+			confirmed_->raid_state().players[slot].outcome != combat::RAID_RUNNING ||
+			confirmed_->down_state().players[slot].down) {
+		return {};
+	}
+	combat::MarkView view = mark_view_;
+	for (uint64_t &expiry : view.expires) {
+		if (expiry <= confirmed_tick()) {
+			expiry = 0;
+		}
+	}
+	for (auto &window : view.openings) {
+		if (window.expires <= confirmed_tick()) {
+			window = {};
+		}
+	}
+	return view;
 }
 
 bool ClientSession::loaded() {
@@ -123,12 +216,17 @@ int ClientSession::advance(const LocalInput &input) {
 	++advances_;
 	corrections_.clear();
 	roll_rates();
+	const bool was_ready = ready_;
+	const uint64_t previous = confirmed_tick();
 	read_packets();
 	if (!ready_ || dropped_) {
 		return 0;
 	}
 	// 2. The confirmed world, through every tick the host has covered.
 	std::vector<combat::Event> final_events;
+	if (was_ready && snapshot_skipped_through_ > previous) {
+		recover_active_rescues(*confirmed_, previous, final_events);
+	}
 	step_confirmed(final_events);
 	// 3. The present, and this frame's input on each tick it stepped.
 	const int steps = steer();
@@ -315,6 +413,7 @@ void ClientSession::read_packets() {
 			send(kChannelReliable, w.data());
 		} else if (e.kind == NetEvent::Kind::kDisconnected) {
 			dropped_ = true;
+			mark_view_ = {};
 		} else {
 			++rates_.packets_in;
 			rates_.bytes_in += e.bytes.size();
@@ -345,6 +444,16 @@ void ClientSession::on_packet(const NetEvent &event) {
 		on_snapshot(r);
 	} else if (id == MessageId::kResult && joined_) {
 		// Server result packets arrive on lobby/close; ignore cleanly if also seen on raid WS.
+	} else if (id == MessageId::kMarkView && event.channel == kChannelReliable && joined_ && !dropped_) {
+		uint64_t tick = 0;
+		combat::MarkView view;
+		if (!decode_mark_view(r, tick, view)) {
+			++counters_.bad_packets;
+		} else if (tick >= mark_view_tick_) {
+			// The reliable stream orders replacements within one host tick. An empty view clears all signals.
+			mark_view_tick_ = tick;
+			mark_view_ = view;
+		}
 	} else if (id == MessageId::kTeamPing && joined_) {
 		TeamPing ping;
 		if (!decode_team_ping_relay(r, ping)) {

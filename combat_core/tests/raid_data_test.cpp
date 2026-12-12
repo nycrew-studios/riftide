@@ -69,7 +69,7 @@ TEST(RaidData, TheItemCatalog) {
 	const RaidData &rd = w.raid_data();
 	ASSERT_TRUE(rd.ready);
 	const ItemsDef &items = rd.items;
-	ASSERT_EQ(items.items.size(), 210u); // 209 and SPEC-0003's healing_stone at the end
+	ASSERT_EQ(items.items.size(), 210u);
 
 	struct Check {
 		const char *id;
@@ -95,10 +95,10 @@ TEST(RaidData, TheItemCatalog) {
 			{"vision_flare", ITEM_GADGET, WORN_UTILITY, RARITY_COMMON, 1000, 0, 0, 30},
 			{"smoke_vial", ITEM_GADGET, WORN_UTILITY, RARITY_COMMON, 1000, 0, 0, 35},
 			{"haste_stim", ITEM_GADGET, WORN_UTILITY, RARITY_UNCOMMON, 1000, 0, 0, 45},
+			{"healing_stone", ITEM_GADGET, WORN_UTILITY, RARITY_RARE, 1000, 0, 0, 120},
 			{"mythic_spellblade_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
 			{"mythic_phantom_bow", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
 			{"mythic_executioner_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
-			{"healing_stone", ITEM_GADGET, WORN_UTILITY, RARITY_RARE, 1000, 0, 0, 120},
 			{"foundry_shield", ITEM_VALUABLE, WORN_NONE, RARITY_RARE, 1000, 0, 0, 400},
 			{"test_ring", ITEM_VALUABLE, WORN_NONE, RARITY_COMMON, 1000, 0, 0, 0},
 	};
@@ -121,6 +121,70 @@ TEST(RaidData, TheItemCatalog) {
 	EXPECT_EQ(rating, 899);
 	const double edge = items.items[items.find("foundry_blade")].damage_permille / 1000.0 * (1 + rating / 10000.0);
 	EXPECT_NEAR(edge, 1.232, 0.002) << "compressed Phase 1 power budget";
+}
+
+TEST(RaidData, HealingStoneIsSingleUseAndSpeedsUpRevives) {
+	World w = raid_world();
+	const int def = w.raid_data().items.find("healing_stone");
+	ASSERT_GE(def, 0);
+	EXPECT_EQ(w.raid_data().rules.down.stranger_revive_item, def);
+	EXPECT_EQ(w.raid_data().items.items[def].revive_ticks_squadmate, 180);
+	json items = json::parse(w.raid_data().items_text);
+	auto &stone = items["items"][def];
+	std::string err;
+	stone["consume_on_revive"] = false;
+	EXPECT_FALSE(w.load_items(items.dump(), err));
+	stone["consume_on_revive"] = true;
+	for (const int ticks : {0, 300, 301}) {
+		stone["stats"]["revive_ticks_squadmate"] = ticks;
+		EXPECT_FALSE(w.load_items(items.dump(), err)) << ticks;
+	}
+	stone["stats"]["revive_ticks_squadmate"] = 299;
+	ASSERT_TRUE(w.load_items(items.dump(), err)) << err;
+	EXPECT_EQ(w.raid_data().items.items[def].revive_ticks_squadmate, 299);
+}
+
+TEST(RaidData, HealingStonePaymentPrefersTheBagThenTheLowestBeltSlot) {
+	const World w = raid_world();
+	const int def = w.raid_data().items.find("healing_stone");
+	ASSERT_GE(def, 0);
+	RaidPlayerState player;
+	const ItemRef stone{static_cast<int16_t>(def)};
+	player.worn[WORN_WEAPON] = stone;
+	EXPECT_FALSE(carries_revive_item(player, def));
+	player.worn[WORN_UTILITY_4] = stone;
+	player.worn[WORN_UTILITY_2] = stone;
+	player.bag[3] = stone;
+	EXPECT_TRUE(consume_revive_item(player, def));
+	EXPECT_EQ(player.bag[3].def, -1);
+	EXPECT_TRUE(consume_revive_item(player, def));
+	EXPECT_EQ(player.worn[WORN_UTILITY_2].def, -1);
+	EXPECT_EQ(player.worn[WORN_UTILITY_4].def, def);
+	EXPECT_TRUE(consume_revive_item(player, def));
+	EXPECT_FALSE(consume_revive_item(player, def));
+	EXPECT_EQ(player.worn[WORN_WEAPON].def, def);
+}
+
+TEST(RaidData, HealingStoneOnlyDropsFromTheSecondRichDraw) {
+	const World w = raid_world();
+	const ItemsDef &items = w.raid_data().items;
+	const int def = items.find("healing_stone");
+	ASSERT_GE(def, 0);
+	ASSERT_GE(items.find_table("chest_rich"), 0);
+	for (const auto &table : items.tables) {
+		if (table.draws.empty()) {
+			EXPECT_FALSE(table.eligible(items.items, def)) << table.name;
+			continue;
+		}
+		if (table.name == "chest_rich") {
+			ASSERT_EQ(table.draws.size(), 2u);
+			EXPECT_EQ(table.draws[1].size(), 6u);
+		}
+		for (size_t i = 0; i < table.draws.size(); ++i) {
+			const auto &draw = table.draws[i];
+			EXPECT_EQ(std::count(draw.begin(), draw.end(), def), table.name == "chest_rich" && i == 1 ? 1 : 0);
+		}
+	}
 }
 
 TEST(RaidData, TablesAndTheTrader) {
@@ -431,7 +495,7 @@ TEST(RaidState, EventNames) {
 	}
 	EXPECT_STREQ(item_refusal_name(-1), "");
 	EXPECT_STREQ(item_refusal_name(REFUSE_FULL_HEALTH), "full_health"); // SPEC-0017
-	EXPECT_STREQ(item_refusal_name(REFUSE_NO_REVIVE_ITEM), "no_revive_item"); // SPEC-0003
+	EXPECT_STREQ(item_refusal_name(REFUSE_NO_REVIVE_ITEM), "no_revive_item");
 	EXPECT_STREQ(item_refusal_name(REFUSE_NO_REVIVE_ITEM + 1), "");
 	EXPECT_STREQ(channel_end_name(CHANNEL_KO), "ko");
 	EXPECT_EQ(raid_item_detail(PLACE_CHEST, 2, PLACE_BAG, 5), (PLACE_CHEST << 24) | (2 << 16) | (PLACE_BAG << 8) | 5);

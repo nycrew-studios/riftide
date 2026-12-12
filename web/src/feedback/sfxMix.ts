@@ -1,4 +1,29 @@
-import type { SfxCueId } from './sfxManifest';
+import { isTacticalCue, type TacticalCue } from './tacticalSounds';
+import { resolveFeedbackCueId, type SfxCueId } from './sfxManifest';
+
+export const CHANNEL_CUES = ['revive_stone', 'revive_stranger', 'revive_start', 'revive_success', 'revive_pulse', 'revive_cancel',
+  'exit_start', 'exit_pulse', 'exit_cancel'] as const;
+export type RescueCue = typeof CHANNEL_CUES[number];
+export function isChannelCue(key: string): key is RescueCue {
+  return (CHANNEL_CUES as readonly string[]).includes(key);
+}
+export type GadgetCue = 'gadget_flare' | 'gadget_smoke';
+export function isGadgetCue(key: string): key is GadgetCue {
+  return key === 'gadget_flare' || key === 'gadget_smoke';
+}
+export type MixedCue = SfxCueId | RescueCue | GadgetCue | TacticalCue;
+
+export function resolveMixedCue(key: string): MixedCue {
+  return isTacticalCue(key) || isChannelCue(key) || isGadgetCue(key) ? key : resolveFeedbackCueId(key);
+}
+
+export function priorityCue(key: string): boolean {
+  // A regular cast can use the same file as the exit channel. Only the exit gets priority.
+  if (isTacticalCue(key) || key === 'tear_channel' || key === 'tear_open' || key === 'extract_success') return true;
+  const cue = resolveMixedCue(key);
+  return cue === 'boss_roar' || cue === 'player_hurt' || cue === 'guard_break' ||
+    isChannelCue(cue);
+}
 
 /**
  * Runtime mix data for the SFX engine: per-cue trims, pitch-jitter defaults,
@@ -43,12 +68,21 @@ export const MASTER_TRIM_DB = 0;
 export const DEFAULT_PLAY_VOLUME = 0.8;
 
 /** The same cue cannot start twice within this window (seconds). */
+export const DISTANT_REPEAT_S = 0.2;
 export const RETRIGGER_WINDOW_S = 0.045;
 /** A retrigger inside the window still wins if it is this much louder than the playing one. */
 export const RETRIGGER_OVERRIDE_RATIO = 1.3;
 
-// SPEC-0036: combine repeated distant combat samples while an urgent voice is playing.
-export const DISTANT_REPEAT_S = 0.2;
+/** Only rapid repeats of the same cue need a louder replacement at equal priority. */
+export function canReplaceVoice(
+  current: { isPriority: boolean; level: number },
+  priority: boolean,
+  retriggerLevel?: number
+): boolean {
+  if (priority !== current.isPriority) return priority;
+  return retriggerLevel === undefined || retriggerLevel > current.level * RETRIGGER_OVERRIDE_RATIO;
+}
+
 export const MAX_VOICES = 12;
 export const MAX_IMPACT_VOICES = 3;
 
@@ -92,7 +126,18 @@ const tonal = (category: SfxCategory, trimDb = 0): CueMixSpec => ({ category, tr
 const hit = (trimDb = 0, jitter = JITTER_IMPACT): CueMixSpec => ({ category: 'impact', trimDb, jitter });
 
 /** Every cue in SFX_MANIFEST must be listed (enforced by the Record type). */
-const CUE_MIX_SPEC: Record<SfxCueId, CueMixSpec> = {
+const CUE_MIX_SPEC: Record<Exclude<MixedCue, TacticalCue>, CueMixSpec> = {
+  revive_stone: { category: 'world', jitter: 0 },
+  revive_stranger: { category: 'world', jitter: 0 },
+  revive_start: { category: 'world', jitter: 0 },
+  revive_success: { category: 'world', jitter: 0 },
+  revive_pulse: { category: 'ui', jitter: 0 },
+  revive_cancel: { category: 'ui', jitter: 0 },
+  exit_start: { category: 'ui', jitter: 0 },
+  exit_pulse: { category: 'ui', jitter: 0 },
+  exit_cancel: { category: 'ui', jitter: 0 },
+  gadget_flare: { category: 'world', jitter: 0 },
+  gadget_smoke: { category: 'world', jitter: 0 },
   // Knight
   sword_swing_1: air('swing'),
   sword_swing_2: air('swing'),
@@ -160,7 +205,8 @@ export function dbToGain(db: number): number {
   return Math.pow(10, db / 20);
 }
 
-export function cueMix(cue: SfxCueId): CueMix {
+export function cueMix(cue: MixedCue): CueMix {
+  if (isTacticalCue(cue)) return { category: 'world', gain: 1, jitter: 0, otherGain: 1 };
   const spec = CUE_MIX_SPEC[cue];
   return {
     category: spec.category,

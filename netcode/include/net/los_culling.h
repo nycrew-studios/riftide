@@ -83,6 +83,9 @@ bool segment_hits_smoke_cylinder(const combat::Vec3 &a, const combat::Vec3 &b, c
 // True when an active non-KO actor is emitting audible actions (moving, attacking/casting, or channeling).
 bool actor_is_audible(const combat::World &world, int actor);
 
+// Additional presentation limit for a current mark. No hearing, spectator union or visibility linger.
+bool mark_visible(const combat::World &world, int viewer, int target, const LosCullingConfig &cfg);
+
 // Computes exact server-authoritative visibility for `viewer_actor`.
 // When `!cfg.solo_ffa` and `viewer_actor` is KO'd or despawned, spectators inherit the union visibility of all living teammates.
 void compute_peer_visibility(const combat::World &world, int viewer_actor, const LosCullingConfig &cfg,

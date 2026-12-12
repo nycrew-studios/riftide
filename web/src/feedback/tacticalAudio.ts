@@ -61,20 +61,20 @@ export class TacticalAudio {
     this.channels.delete(channel.key);
   }
 
-  private start(kind: Channel['kind'], target: number, ev: StartEvent, point: Point, duration: number, pitch = 1): void {
+  private start(kind: Channel['kind'], target: number, ev: StartEvent, point: Point, duration: number, pitch = 1, customStart = false): void {
     const key = kind + ':' + target;
     const previous = this.channels.get(key);
     if (previous && previous.start >= ev.tick) return;
     if (previous) this.stop(previous);
     this.channels.set(key, { kind, key, target, owner: ev.actor, start: ev.tick, duration, beat: 0 });
-    this.play(kind === 'rescue' ? 'rescue_start' : 'exit_latch', point, key, pitch);
+    if (!customStart) this.play(kind === 'rescue' ? 'rescue_start' : 'exit_latch', point, key, pitch);
   }
 
-  reviveStart(ev: ReviveStart, pitch = 1): void {
+  reviveStart(ev: ReviveStart, pitch = 1, customStart = false): void {
     const target = this.source(ev.other);
     if (!target || target.ko || !this.source(ev.actor)) return;
     const duration = ev.value !== undefined && ev.value > 0 ? ev.value : this.tuning.reviveTicks;
-    this.start('rescue', ev.other, ev, target, duration, pitch);
+    this.start('rescue', ev.other, ev, target, duration, pitch, customStart);
   }
 
   reviveEnd(ev: ChannelEvent): void {

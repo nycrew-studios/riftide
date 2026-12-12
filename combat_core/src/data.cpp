@@ -2019,16 +2019,49 @@ bool load_arena_json(GameData &data, std::string_view text, std::string &err) {
 	return true;
 }
 
+static bool read_innate(const json &passives, InnateDef &out, const Reader &r) {
+	if (!check_keys(passives, {"innate", "ranger_mark"}, r)) {
+		return false;
+	}
+	const json *innate = member(passives, "innate");
+	const json *mark = member(passives, "ranger_mark");
+	if (!innate || !mark) {
+		return r.fail("expected innate and ranger_mark");
+	}
+	const Reader ri = r.at("innate");
+	const Reader rm = r.at("ranger_mark");
+	if (!check_keys(*innate, {"window_ticks", "max_stacks"}, ri) ||
+			!req_int(*innate, "window_ticks", out.window_ticks, ri) ||
+			!req_int(*innate, "max_stacks", out.max_stacks, ri) ||
+			!check_keys(*mark, {"bonus_permille"}, rm) ||
+			!req_int(*mark, "bonus_permille", out.mark_bonus_permille, rm)) {
+		return false;
+	}
+	if (out.window_ticks < 60 || out.window_ticks > 600) {
+		return ri.fail("window_ticks must be in 60..600");
+	}
+	if (out.max_stacks < 1 || out.max_stacks > 5) {
+		return ri.fail("max_stacks must be in 1..5");
+	}
+	if (out.mark_bonus_permille < 0 || out.mark_bonus_permille > 200) {
+		return rm.fail("bonus_permille must be in 0..200");
+	}
+	return true;
+}
+
 bool load_rules_json(GameData &data, std::string_view text, std::string &err) {
 	json root;
 	if (!parse_text(text, root, "rules", err)) {
 		return false;
 	}
 	const Reader r{&err, "rules"};
-	if (!check_keys(root, {"schema", "leash", "paths", "haul", "index_cell_m", "wander", "pack_steer", "pack_group", "aggro", "notes"}, r) || !check_schema(root, r)) {
+	if (!check_keys(root, {"schema", "leash", "paths", "haul", "index_cell_m", "wander", "pack_steer", "pack_group", "aggro", "notes", "passives"}, r) || !check_schema(root, r)) {
 		return false;
 	}
 	RulesDef rules;
+	if (const json *p = member(root, "passives"); p && !read_innate(*p, rules.innate, r.at("passives"))) {
+		return false;
+	}
 	const json *leash = member(root, "leash");
 	const Reader rl = r.at("leash");
 	if (leash == nullptr) {
@@ -2931,8 +2964,7 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 			!opt_int(e, "gadget_radius_cm", it.gadget_radius_cm, 0, r) ||
 			!opt_int(e, "cooldown_ticks", it.cooldown_ticks, 0, r) ||
 			!opt_int(e, "default_lives", parsed_lives, -1, r) ||
-			!opt_bool(e, "is_charter", it.is_charter, false, r) ||
-			!opt_bool(e, "consume_on_revive", it.consume_on_revive, false, r)) {
+			!opt_bool(e, "is_charter", it.is_charter, false, r)) {
 		return false;
 	}
 	if (it.id.empty() || it.id.find('.') != std::string::npos) {
@@ -3007,12 +3039,21 @@ bool parse_item(const json &e, ItemDef &out, const Reader &r) {
 		return r.fail("missing \"stats\" ({} for a valuable, key or gadget)");
 	}
 	const Reader rs = r.at("stats");
-	if (stat == nullptr) {
-		// SPEC-0003: a gadget may be a revive item; its bound above is down.revive_ticks (load_down_rules).
-		const bool gadget = it.kind == ITEM_GADGET;
-		if (!(gadget ? check_keys(*stats, {"revive_ticks_squadmate"}, rs) : check_keys(*stats, {}, rs)) ||
-				(member(*stats, "revive_ticks_squadmate") != nullptr &&
-						!int_in(*stats, "revive_ticks_squadmate", it.revive_ticks_squadmate, 1, kMaxDownTicks, rs))) {
+	if (it.id == "healing_stone" || member(e, "consume_on_revive") != nullptr) {
+		if (it.kind != ITEM_GADGET || it.gadget_kind != GADGET_NONE) {
+			return r.fail("a revive item must be a passive utility gadget");
+		}
+		bool consumed = false;
+		if (!req_bool(e, "consume_on_revive", consumed, r) ||
+				!check_keys(*stats, {"revive_ticks_squadmate"}, rs) ||
+				!int_in(*stats, "revive_ticks_squadmate", it.revive_ticks_squadmate, 1, kMaxRaidTicks, rs)) {
+			return false;
+		}
+		if (!consumed) {
+			return r.at("consume_on_revive").fail("must be true");
+		}
+	} else if (stat == nullptr) {
+		if (!check_keys(*stats, {}, rs)) {
 			return false;
 		}
 	} else if (!check_keys(*stats, {stat, it.kind == ITEM_POTION ? "heal_ticks" : stat, "max_hp_permille", "max_stamina", "stamina_regen_centi", "max_mana_permille", "mana_regen_permille"}, rs)) {
@@ -3390,6 +3431,14 @@ bool build_raid_data(RaidData &data, std::string &err) {
 	next.tunables = std::move(tunables);
 	if (!load_down_rules(next, err) || !load_channel_interrupts(next, err) || !check_item_stacks(next, err) || !load_weight_rules(next, err) || !load_bulk_rules(next, err) || !load_gear_tiers(next, err) || !load_run_through(next, err)) {
 		return false; // #836: raid.json's down block (downed.cpp), in effect; #660 (seams.cpp); #1353 (stacks.cpp); #1333, #1334 (weight.cpp); #1335 (gear_tiers.cpp); #1796 (run_through.cpp)
+	}
+	if (next.ready) {
+		for (const ItemDef &item : next.items.items) {
+			if (item.revive_ticks_squadmate > 0 && item.revive_ticks_squadmate >= next.rules.down.revive_ticks) {
+				err = "items." + item.id + ".stats.revive_ticks_squadmate must be shorter than down.revive_ticks";
+				return false;
+			}
+		}
 	}
 	data = std::move(next);
 	return true;

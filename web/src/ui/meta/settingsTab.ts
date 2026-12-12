@@ -95,17 +95,21 @@ export class SettingsTabView {
   render(snap: MetaSnapshot): void {
     const sig = `${JSON.stringify(snap.settings)}|${this.listeningKey ?? ''}|${this.section}|${this.selectedId}`;
     if (sig === this.lastSig) return;
-    // Dragging a slider fires many updates: keep the element under the finger and refresh on the next change.
-    const active = document.activeElement;
-    if (active instanceof HTMLInputElement && active.type === 'range' && this.element.contains(active)) {
-      this.lastSig = sig;
-      return;
-    }
     this.lastSig = sig;
     const rows = this.rows(snap.settings);
     const picked = rows.find((r) => r.id === this.selectedId) ?? rows[0];
     this.selectedId = picked?.id ?? '';
     this.current = rows;
+
+    // Keep the live slider under the pointer while updating both percentage readouts.
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && active.type === 'range' && this.element.contains(active) && picked) {
+      const value = active.closest('.settings-row')?.querySelector('.rc-row__meta');
+      const now = this.ledgerEl?.querySelector('dd');
+      if (value) value.textContent = picked.value;
+      if (now) now.textContent = picked.value;
+      return;
+    }
 
     const frame = el('div', 'rc-ll rc-ll--settings');
     this.ledgerEl = this.ledger(picked);
@@ -195,12 +199,14 @@ export class SettingsTabView {
     const titles = el('div');
     titles.append(el('div', 'rc-ledger__kicker', `Settings · ${label}`), el('h2', 'rc-ledger__title', row?.title ?? label));
     head.append(titles);
-    art.append(head);
+    const details = el('div', 'rc-ll__details');
+    art.append(details);
+    details.append(head);
     if (row) {
-      art.append(el('p', 'rc-ledger__body', row.help), el('hr', 'rc-ledger__rule'));
+      details.append(el('p', 'rc-ledger__body', row.help), el('hr', 'rc-ledger__rule'));
       const dl = el('dl', 'rc-ledger__facts');
       dl.append(el('dt', undefined, 'Now'), el('dd', undefined, row.value));
-      art.append(dl);
+      details.append(dl);
     }
     return art;
   }
@@ -264,14 +270,17 @@ export class SettingsTabView {
 
   private rows(s: UserSettings): SettingRow[] {
     const up = (patch: Partial<UserSettings>): void => this.backend.updateSettings(patch);
+    // Slider callbacks survive a drag. Merge the next change with the latest saved levels.
+    const audio = (patch: Partial<UserSettings['audio']>) =>
+      up({ audio: { ...this.backend.getSnapshot().settings.audio, ...patch } });
     switch (this.section) {
       case 'keybinds':
         return this.keybindRows(s, up);
       case 'audio':
         return [
-          { id: 'master', title: 'Master volume', help: 'Overall loudness. Footstep and Rift-portal cues stay audible: portals are found by sound.', value: `${s.audio.masterVolume}%`, control: () => this.slider(s.audio.masterVolume, (v) => up({ audio: { ...s.audio, masterVolume: v } })) },
-          { id: 'sfx', title: 'Combat & UI SFX', help: 'Loudness of combat and menu sounds.', value: `${s.audio.sfxVolume}%`, control: () => this.slider(s.audio.sfxVolume, (v) => up({ audio: { ...s.audio, sfxVolume: v } })) },
-          { id: 'mute', title: 'Mute all audio', help: 'Silence everything. Your volume levels are kept.', value: s.audio.muted ? 'Muted' : 'On', control: () => this.toggle('Mute all audio', s.audio.muted, (v) => up({ audio: { ...s.audio, muted: v } })) },
+          { id: 'master', title: 'Master volume', help: 'Adjust all game sounds, including footsteps and rift signals.', value: `${s.audio.masterVolume}%`, control: () => this.slider(s.audio.masterVolume, (v) => audio({ masterVolume: v })) },
+          { id: 'sfx', title: 'Combat & UI SFX', help: 'Adjust combat, world and menu sounds. At 0%, rift signals are silent.', value: `${s.audio.sfxVolume}%`, control: () => this.slider(s.audio.sfxVolume, (v) => audio({ sfxVolume: v })) },
+          { id: 'mute', title: 'Mute all audio', help: 'Silence everything. Your volume levels are kept.', value: s.audio.muted ? 'Muted' : 'On', control: () => this.toggle('Mute all audio', s.audio.muted, (v) => audio({ muted: v })) },
           { id: 'test', title: 'Test sound', help: 'Plays one confirm sound at the current levels.', value: 'Press to play', control: () => this.button('Test sound', () => this.cb.onTestAudio?.()) },
         ];
       case 'graphics':

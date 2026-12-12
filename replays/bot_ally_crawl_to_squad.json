@@ -1,0 +1,17 @@
+{
+  "notes": "SPEC-0023 AC-13 and AC-9. The downed bot must crawl east to its standing teammate, then stop in revive reach.",
+  "level": "netcode/tests/fixtures/levels/raid_down.json",
+  "seed": 72,
+  "xp_floor": "raid",
+  "ticks": 1450,
+  "expect_checksum": "76e3f0d406485e7e",
+  "expect_raid_checksum": "21a2c7fd791d310e",
+  "spawn": [
+    {"kind":"player","team":1,"at":[10,-3.15,90]},
+    {"kind":"player","team":1,"at":[0,-1.5,0],"bot":"normal","loadout":{"max_hp":40}},
+    {"kind":"player","team":2,"at":[0,0,0],"loadout":{"max_hp":40}}
+  ],
+  "inputs": [
+    {"tick":1,"actor":2,"commands":["LIGHT"]}
+  ]
+}

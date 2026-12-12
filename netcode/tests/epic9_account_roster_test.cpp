@@ -17,6 +17,7 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <unistd.h>
+#include <vector>
 
 namespace net {
 namespace {
@@ -154,17 +155,8 @@ TEST_F(Epic9Roster, RangerKeepsUniversalArmorFromMerchantThroughRaidSpawn) {
 	ASSERT_TRUE(combat::load_pose_dir(*world, repo_dir::poses(), err)) << err;
 	ASSERT_TRUE(combat::read_text_file(repo_dir::repo() + "/netcode/tests/fixtures/levels/raid_test.json", level, err)) << err;
 	ASSERT_TRUE(world->load_arena(level, err)) << err;
-	// Use the server roster format for the equipped weapon and four armor slots.
-	json loadout;
-	loadout["items"]["worn"]["weapon"] = kit.worn[combat::WORN_WEAPON]->id;
-	for (const auto &piece : pieces) {
-		const auto &equipped = *kit.worn[piece.slot];
-		const char *slot = combat::worn_slot_name(piece.slot);
-		loadout["items"]["worn"][slot] = equipped.id;
-		loadout["items"]["uids"]["worn"][slot] = equipped.uid;
-	}
 	const auto players = json::array({json{{"name", "lyra"}, {"kind", kind}, {"ticket", 1u}, {"team", 1}, {"at", {0, -16, 0}},
-			{"loadout", loadout}}});
+			{"loadout", roster_loadout(kit, rules.fields[rules.kit].worn)}}});
 	Roster roster;
 	ASSERT_TRUE(read_roster_players(players, *world, roster, err)) << err;
 	ASSERT_EQ(roster.players.size(), 1u);
@@ -198,6 +190,11 @@ TEST_F(Epic9Roster, SafePocketStripsExtractedOnDeathAndCharterKitArmsEmptySlots)
 	SavedKit kit;
 	std::string err;
 	ASSERT_TRUE(store->escrow("lyra", 12, kit, err)) << err;
+	ASSERT_TRUE(kit.worn[combat::WORN_UTILITY]);
+	EXPECT_EQ(kit.worn[combat::WORN_UTILITY]->id, "healing_potion");
+	EXPECT_EQ(kit.worn[combat::WORN_UTILITY]->count, 2);
+	EXPECT_FALSE(kit.worn[combat::WORN_UTILITY]->fir);
+	EXPECT_FALSE(kit.worn[combat::WORN_UTILITY]->extracted);
 	const uint32_t seal_uid = read("lyra")["escrow"]["kit"]["bag"][0].value("uid", 0u);
 	SettledXp xp;
 	ASSERT_TRUE(store->settle(12,
@@ -220,6 +217,213 @@ TEST_F(Epic9Roster, SafePocketStripsExtractedOnDeathAndCharterKitArmsEmptySlots)
 	ASSERT_TRUE(found);
 	EXPECT_EQ(op("lyra", "market_list", {{"from", "stash:" + std::to_string(recovered_slot)}, {"price", 300}}),
 			"Only Extracted (Found-in-Raid) items can be listed on Player Market.");
+}
+
+TEST_F(Epic9Roster, CharterPotionsUseTheFirstFreeBeltSlotOnlyAtLaunch) {
+	store->open("luna");
+	ASSERT_EQ(op("luna", "switch_hero", {{"class", "wizard"}}), "");
+	json save = read("luna");
+	save["kit"]["worn"]["utility_1"] = json{{"id", "vision_flare"}, {"fir", false}};
+	write("luna", save);
+	ASSERT_EQ(op("luna", "charter_kit", json::object()), "");
+	const json ready = read("luna");
+	EXPECT_EQ(ready["gold"], save["gold"]);
+	EXPECT_TRUE(ready["kit"]["worn"]["utility_2"].is_null());
+	EXPECT_FALSE(op("luna", "charter_kit", json::object()).empty());
+
+	SavedKit kit;
+	std::string err;
+	for (uint32_t raid : {31u, 32u}) {
+		ASSERT_TRUE(store->escrow("luna", raid, kit, err)) << err;
+		ASSERT_TRUE(kit.worn[combat::WORN_UTILITY]);
+		EXPECT_EQ(kit.worn[combat::WORN_UTILITY]->id, "vision_flare");
+		ASSERT_TRUE(kit.worn[combat::WORN_UTILITY_2]);
+		EXPECT_EQ(kit.worn[combat::WORN_UTILITY_2]->id, "healing_potion");
+		EXPECT_EQ(kit.worn[combat::WORN_UTILITY_2]->count, 2);
+		EXPECT_FALSE(kit.worn[combat::WORN_UTILITY_3]);
+		EXPECT_EQ(read("luna")["escrow"]["kit"], ready["kit"]);
+		ASSERT_TRUE(store->give_back("luna", raid, err)) << err;
+		EXPECT_EQ(read("luna")["kit"], ready["kit"]);
+	}
+}
+
+TEST_F(Epic9Roster, CharterPotionsRespectCarriedSuppliesAndFullBelts) {
+	for (const std::string name : {"bag", "belt", "full"}) {
+		SCOPED_TRACE(name);
+		store->open(name);
+		json save = read(name);
+		json &worn = save["kit"]["worn"];
+		const json potion{{"id", "healing_potion"}, {"fir", true}};
+		if (name == "bag") {
+			save["kit"]["bag"] = json::array({nullptr, potion});
+		} else if (name == "belt") {
+			worn["utility_4"] = potion;
+		} else {
+			for (int i = combat::WORN_UTILITY; i <= combat::WORN_UTILITY_4; ++i) {
+				worn[combat::worn_slot_name(i)] = json{{"id", "smoke_vial"}, {"fir", false}};
+			}
+		}
+		write(name, save);
+		ASSERT_EQ(op(name, "charter_kit", json::object()), "");
+		SavedKit kit;
+		std::string err;
+		ASSERT_TRUE(store->escrow(name, 34, kit, err)) << err;
+		for (int i = combat::WORN_UTILITY; i <= combat::WORN_UTILITY_4; ++i) {
+			if (name == "full") {
+				ASSERT_TRUE(kit.worn[i]);
+				EXPECT_EQ(kit.worn[i]->id, "smoke_vial");
+			} else if (name == "belt" && i == combat::WORN_UTILITY_4) {
+				ASSERT_TRUE(kit.worn[i]);
+				EXPECT_EQ(kit.worn[i]->id, "healing_potion");
+				EXPECT_EQ(kit.worn[i]->count, 1);
+				EXPECT_TRUE(kit.worn[i]->fir);
+			} else {
+				EXPECT_FALSE(kit.worn[i]);
+			}
+		}
+		if (name == "bag") {
+			ASSERT_EQ(kit.bag.size(), 2u);
+			ASSERT_TRUE(kit.bag[1]);
+			EXPECT_EQ(kit.bag[1]->count, 1);
+			EXPECT_TRUE(kit.bag[1]->fir);
+		}
+	}
+}
+
+// SPEC-0030 AC-1/4. The outgoing kit and the durable escrow must describe the same items.
+TEST_F(Epic9Roster, RolledGearSurvivesEscrowRetryAndOneSettlement) {
+	store->open("mira");
+	json save = read("mira");
+	save["stash"] = json::array();
+	save["kit"]["worn"]["weapon"] = json{{"id", "arming_sword"}, {"fir", true}, {"extracted", false},
+			{"rarity", 5}, {"lives_remaining", 1}, {"max_lives", 3}, {"perks", {1, 2, 7}}, {"mythic_passive_id", 2}};
+	save["kit"]["bag"] = json::array({nullptr, json{{"id", "ringmail_coif"}, {"fir", false}, {"extracted", true},
+			{"rarity", 4}, {"dur", {2, 4}}, {"perks", {3, 5, 0}}}});
+	write("mira", save);
+	SavedKit kit;
+	std::string err;
+	ASSERT_TRUE(store->escrow("mira", 40, kit, err)) << err;
+	const json held = read("mira")["escrow"]["kit"];
+	ASSERT_TRUE(kit.worn[combat::WORN_WEAPON]);
+	const SavedItem sword = *kit.worn[combat::WORN_WEAPON];
+	EXPECT_NE(sword.uid, 0u);
+	EXPECT_EQ(sword.uid, held["worn"]["weapon"]["uid"]);
+	EXPECT_EQ(sword.rarity, 5);
+	EXPECT_EQ(sword.lives_remaining, 1);
+	EXPECT_EQ(sword.max_lives, 3);
+	EXPECT_EQ(sword.perks, (std::array<uint8_t, 3>{1, 2, 7}));
+	EXPECT_EQ(sword.mythic_passive_id, 2);
+	EXPECT_TRUE(sword.has_extracted);
+	EXPECT_FALSE(sword.extracted);
+	ASSERT_EQ(kit.bag.size(), 2u);
+	EXPECT_FALSE(kit.bag[0]);
+	ASSERT_TRUE(kit.bag[1]);
+	const SavedItem cap = *kit.bag[1];
+	EXPECT_EQ(cap.uid, held["bag"][1]["uid"]);
+	EXPECT_NE(cap.uid, sword.uid);
+	EXPECT_EQ(cap.rarity, 4);
+	EXPECT_EQ(cap.lives_remaining, 2);
+	EXPECT_EQ(cap.max_lives, 4);
+	EXPECT_EQ(cap.perks, (std::array<uint8_t, 3>{3, 5, 0}));
+	EXPECT_TRUE(cap.extracted);
+	ASSERT_TRUE(store->give_back("mira", 40, err)) << err;
+	EXPECT_EQ(read("mira")["kit"], held);
+	ASSERT_TRUE(store->escrow("mira", 41, kit, err)) << err;
+	ASSERT_TRUE(kit.worn[combat::WORN_WEAPON]);
+	ASSERT_EQ(kit.bag.size(), 2u);
+	ASSERT_TRUE(kit.bag[1]);
+	EXPECT_EQ(kit.worn[combat::WORN_WEAPON]->uid, sword.uid);
+	EXPECT_EQ(kit.bag[1]->uid, cap.uid);
+	const ResultLine result{"mira", "extracted", 700,
+			{{combat::WORN_WEAPON, *kit.worn[combat::WORN_WEAPON]}, {combat::kWornSlots + 1, *kit.bag[1]}}, 0, "", {}};
+	SettledXp xp;
+	ASSERT_TRUE(store->settle(41, result, xp, err)) << err;
+	const json returned = read("mira");
+	EXPECT_EQ(returned["kit"]["worn"]["weapon"], held["worn"]["weapon"]);
+	ASSERT_EQ(returned["stash"].size(), 1u);
+	EXPECT_EQ(returned["stash"][0]["uid"], cap.uid);
+	EXPECT_EQ(returned["stash"][0]["perks"], held["bag"][1]["perks"]);
+	EXPECT_EQ(returned["stash"][0]["dur"], held["bag"][1]["dur"]);
+	EXPECT_FALSE(store->settle(41, result, xp, err));
+	EXPECT_EQ(read("mira"), returned);
+}
+
+TEST_F(Epic9Roster, LegacyPointsStayInTheSaveAndFirRemainsTheFallback) {
+	store->open("iona");
+	json save = read("iona");
+	save["kit"]["worn"]["weapon"] = json{{"id", "arming_sword"}, {"fir", true}, {"dur", {38, 100}}};
+	write("iona", save);
+	SavedKit kit;
+	std::string err;
+	ASSERT_TRUE(store->escrow("iona", 42, kit, err)) << err;
+	ASSERT_TRUE(kit.worn[combat::WORN_WEAPON]);
+	const SavedItem &item = *kit.worn[combat::WORN_WEAPON];
+	EXPECT_FALSE(item.has_extracted);
+	EXPECT_TRUE(item.extracted);
+	EXPECT_EQ(item.max_lives, 0);
+	EXPECT_EQ(item.lives_remaining, 0);
+	ASSERT_TRUE(store->give_back("iona", 42, err)) << err;
+	EXPECT_EQ(read("iona")["kit"]["worn"]["weapon"]["dur"], json::array({38, 100}));
+}
+
+TEST_F(Epic9Roster, RefusesMalformedOrShatteredGearBeforeEscrow) {
+	store->open("tess");
+	json save = read("tess");
+	for (const json &extra : std::vector<json>{
+			{{"perks", {1, 2, 257}}}, {{"perks", {1, 2}}}, {{"mythic_passive_id", -1}},
+			{{"max_lives", 3}}, {{"lives_remaining", 4}, {"max_lives", 3}},
+			{{"lives_remaining", 0}, {"max_lives", 3}}, {{"dur", {0, 4}}},
+			{{"dur", {0, 0}}}, {{"dur", {1, 2}}},
+			{{"dur", {1, 3}}, {"lives_remaining", 3}, {"max_lives", 3}}}) {
+		SCOPED_TRACE(extra.dump());
+		json item{{"id", "arming_sword"}, {"fir", false}};
+		item.update(extra);
+		save["kit"]["bag"] = json::array({nullptr, item});
+		write("tess", save);
+		SavedKit kit;
+		std::string err;
+		EXPECT_FALSE(store->escrow("tess", 43, kit, err));
+		EXPECT_FALSE(err.empty());
+		EXPECT_TRUE(kit.worn.empty());
+		EXPECT_EQ(read("tess"), save);
+	}
+}
+
+TEST_F(Epic9Roster, RaidEntryUsesTheSavedWardTier) {
+	const auto &slots = rules.fields[rules.kit].worn;
+	EXPECT_FALSE(roster_loadout(SavedKit{}, slots).contains("ward_tier"));
+	store->open("nyx");
+	json save = read("nyx");
+	save.erase(save_rows::kHideoutWardShrine);
+	save["gold"] = 2000;
+	write("nyx", save);
+	std::string err;
+	for (int tier = 1; tier <= 3; ++tier) {
+		if (tier > 1) {
+			ASSERT_EQ(op("nyx", "upgrade_station", {{"station", "ward_shrine"}}), "");
+		}
+		SavedKit kit;
+		ASSERT_TRUE(store->escrow("nyx", 50 + tier, kit, err)) << err;
+		EXPECT_EQ(kit.ward_tier, tier);
+		EXPECT_EQ(roster_loadout(kit, slots)["ward_tier"], tier);
+		ASSERT_TRUE(store->give_back("nyx", 50 + tier, err)) << err;
+	}
+}
+
+TEST_F(Epic9Roster, RefusesInvalidWardTierBeforeEscrow) {
+	store->open("nyx");
+	json save = read("nyx");
+	for (const auto &tier : std::vector<json>{-1, 0, 4, 4294967297ULL, UINT64_MAX}) {
+		SCOPED_TRACE(tier.dump());
+		save[save_rows::kHideoutWardShrine] = tier;
+		write("nyx", save);
+		SavedKit kit;
+		std::string err;
+		EXPECT_FALSE(store->escrow("nyx", 54, kit, err));
+		EXPECT_FALSE(err.empty());
+		EXPECT_EQ(kit.ward_tier, 0);
+		EXPECT_EQ(read("nyx"), save);
+	}
 }
 
 TEST_F(Epic9Roster, HideoutUpgradesExpandSafePocketAndScrapReturn) {

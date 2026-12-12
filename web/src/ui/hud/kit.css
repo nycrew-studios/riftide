@@ -87,8 +87,8 @@
 .stick-pad { pointer-events: auto; }
 .stick-left { position: absolute; left: var(--hud-gut); bottom: var(--hud-gut-y); width: 116px; height: 116px; display: grid; place-items: center; border-radius: 50%; background: rgb(var(--rc-obs-lo-rgb) / .5); border: 3px solid var(--rc-ink); box-shadow: 2px 2px 0 var(--rc-ink-a7); }
 .stick-left .stick-knob { width: 52px; height: 56px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(135deg, var(--rc-brass-hi) 0 30%, var(--rc-brass) 30% 62%, var(--rc-brass-deep) 62%); transition: transform 160ms var(--rc-ease-out); }
-.hud-touchact { position: absolute; right: calc(var(--hud-gut) + 217px + 8px); bottom: var(--hud-gut-y); min-height: 46px; min-width: var(--rc-hit); pointer-events: auto; }
-.hud-touchact.pressed { transform: scale(.94); }
+.hud-touchact, .tb-revive { position: absolute; right: calc(var(--hud-gut) + 217px + 8px); bottom: var(--hud-gut-y); min-height: 46px; min-width: var(--rc-hit); pointer-events: auto; touch-action: none; }
+.hud-touchact.pressed, .tb-revive.pressed { transform: scale(.94); }
 
 @media (prefers-reduced-motion: reduce) {
   .hud-kit, .hud-belt, .hud-ab__charge, .hud-tip { transition: none; }

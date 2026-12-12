@@ -6,10 +6,36 @@ import { PALETTE } from './palette';
 // Sight lines start at eye height above each actor's world-space feet, as the server's LOS culling does
 // (net/los_culling.h eye_height_m), so client fog agrees with what the host sends on ramps and upper storeys.
 const EYE_HEIGHT_M = 1.25;
+const SIGHT_RADIUS_M = 0.15;
+type Sight = Pick<SimBridge, 'lineClear' | 'sightClearWithGadgets'>;
+
+function clearSight(sim: Sight, from: ActorSnapshot, x: number, y: number, z: number): boolean {
+  const eye = from.y + EYE_HEIGHT_M;
+  return sim.sightClearWithGadgets
+    ? sim.sightClearWithGadgets(from.x, eye, from.z, x, y, z, SIGHT_RADIUS_M)
+    : sim.lineClear(from.x, eye, from.z, x, y, z, SIGHT_RADIUS_M);
+}
+
+/** Ask the sim about the wall to the centre and other smoke before the visible surface. */
+export function smokeVisible(
+  sim: Sight, from: Pick<ActorSnapshot, 'x' | 'y' | 'z'>, x: number, z: number, radius: number, range: number
+): boolean {
+  const dx = x - from.x, dz = z - from.z;
+  const distance = Math.hypot(dx, dz);
+  const eye = from.y + EYE_HEIGHT_M;
+  if (distance > range + radius || !sim.lineClear(from.x, eye, from.z, x, eye, z, SIGHT_RADIUS_M)) return false;
+  // Stop 1 cm outside the expanded cloud so the query does not hit the cloud itself.
+  const reach = distance - radius - SIGHT_RADIUS_M - 0.01;
+  if (reach <= 0 || !sim.sightClearWithGadgets) return true;
+  return sim.sightClearWithGadgets(from.x, eye, from.z,
+    from.x + dx * reach / distance, eye, from.z + dz * reach / distance, SIGHT_RADIUS_M);
+}
 
 export type OccludedNoiseCallback = (x: number, z: number, intensity: number) => void;
 
 export interface FogVisibilityResult {
+  /** Direct view this frame, before opacity smoothing and ally display overrides. */
+  inSight: ReadonlySet<number>;
   /** Per actorId smooth visibility opacity in [0, 1] */
   actorVisibility: Map<number, number>;
   /** Per actorId exact line-of-sight boolean from combat_core sim.lineClear */
@@ -30,6 +56,7 @@ export interface FogOfWarController {
   setHeroLightScale(scale: number): void;
   /** How far the hero sees with nothing in the way, in metres. Matches the map's sight mask. */
   setSightRadius(radius: number): void;
+  effectVisible(sim: Sight, from: ActorSnapshot, x: number, z: number, radius: number, height?: number, smoke?: boolean): boolean;
   updateVisibility(
     dt: number,
     elapsed: number,
@@ -150,6 +177,7 @@ export function createFogOfWar(
 
   const actorVisibility = new Map<number, number>();
   const actorLos = new Map<number, boolean>();
+  const inSight = new Set<number>();
   const chestVisibility = new Map<number, number>();
   const discoveredChests = new Set<number>();
   const trackStates = new Map<number, ActorTrackState>();
@@ -206,6 +234,7 @@ export function createFogOfWar(
     const fwdZ = -Math.cos(aimYaw);
 
     const activeIds = new Set<number>();
+    inSight.clear();
     const heroJumped =
       Number.isFinite(lastHeroX) &&
       Math.hypot(hero.x - lastHeroX, hero.z - lastHeroZ) > 2.5;
@@ -215,6 +244,7 @@ export function createFogOfWar(
     for (const actor of actors) {
       activeIds.add(actor.id);
       if (actor.id === hero.id) {
+        inSight.add(actor.id);
         actorVisibility.set(actor.id, 1.0);
         actorLos.set(actor.id, true);
         continue;
@@ -228,9 +258,7 @@ export function createFogOfWar(
       const los =
         dist < 0.6 ||
         flareRevealed ||
-        (sim.sightClearWithGadgets
-          ? sim.sightClearWithGadgets(hero.x, hero.y + EYE_HEIGHT_M, hero.z, actor.x, actor.y + EYE_HEIGHT_M, actor.z, 0.15)
-          : sim.lineClear(hero.x, hero.y + EYE_HEIGHT_M, hero.z, actor.x, actor.y + EYE_HEIGHT_M, actor.z, 0.15));
+        clearSight(sim, hero, actor.x, actor.y + EYE_HEIGHT_M, actor.z);
       actorLos.set(actor.id, los);
 
       let targetVis = 1.0;
@@ -261,6 +289,7 @@ export function createFogOfWar(
         targetVis = los && dist <= sightRadius ? 1.0 : 0.0;
       }
 
+      if (actor.active && los && targetVis > 0.08) inSight.add(actor.id);
       const prevVis = actorVisibility.get(actor.id) ?? targetVis;
       // League-of-Legends vision: snap hidden immediately on LOS loss or teleport (no ghost enemies behind walls!)
       if (wallLosOcclusion && !torchFog && (targetVis <= 0.01 || heroJumped)) {
@@ -271,7 +300,7 @@ export function createFogOfWar(
         actorVisibility.set(actor.id, nextVis < 0.01 ? 0 : nextVis > 0.99 ? 1 : nextVis);
       }
 
-      // Occluded movement / attack sound ripples
+      // Occluded movement and attack audio
       const prevTrack = trackStates.get(actor.id);
       if (prevTrack) {
         prevTrack.noiseCooldown = Math.max(0, prevTrack.noiseCooldown - safeDt);
@@ -330,7 +359,7 @@ export function createFogOfWar(
       }
     }
 
-    return { actorVisibility, actorLos, chestVisibility };
+    return { actorVisibility, actorLos, chestVisibility, inSight };
   }
 
   function dispose(): void {
@@ -352,6 +381,16 @@ export function createFogOfWar(
     },
     setSightRadius(radius: number) {
       sightRadius = Math.max(1, radius);
+    },
+    // A spell can reach the camera actor even when its centre or owner is beyond sight.
+    effectVisible(sim, from, x, z, radius, height, smoke) {
+      if (!torchFog && !wallLosOcclusion) return true;
+      const range = torchFog ? torchRange + 3 : sightRadius;
+      if (smoke) return smokeVisible(sim, from, x, z, radius, range);
+      const distance = Math.hypot(x - from.x, z - from.z);
+      if (distance <= radius) return true;
+      if (distance > range + radius) return false;
+      return clearSight(sim, from, x, height ?? from.y + EYE_HEIGHT_M, z);
     },
     updateVisibility,
     dispose,

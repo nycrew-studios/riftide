@@ -78,6 +78,8 @@ struct ObjectivePlaceDef {
 	int door = -1;  // the operated door: an index in doors
 	int side = 0;   // a lever's side of its door, 0 or 1
 	int chest = -1; // a reliquary's chest: an index in the level's raid.chests
+	int boss_spawn = -1; // optional ordinary boss spawn, independent of the ward
+	int channel_ticks = 0; // 0 uses the shared reliquary duration
 };
 
 struct ObjectiveSigilDef {
@@ -140,6 +142,8 @@ struct ObjectivePlaceState {
 	int32_t pause_ticks = 0;    // a pause-on-hit channel's pause left
 	int32_t done = 0;           // 1 once the reliquary is unsealed (a lever never stays done)
 	int32_t last_toll_tick = 0; // the raid tick of its last toll, 0 = none yet (raid ticks start at 1)
+	int32_t boss_defeated = 0; // shared by the whole raid, survives the corpse's removal
+	int32_t completion_tick = 0; // reconstruct the unseal marker without replaying its sound
 };
 
 // The Sanctuary bell hold (#1215): one shared meter.
@@ -158,10 +162,13 @@ struct ObjectiveWardState {
 	int32_t dead = 0;      // 1 once it was KO'd
 };
 
+// The authority uses this sentinel in a filtered snapshot when a peer cannot locate a sigil.
+constexpr int32_t kHiddenSigilHolder = -2;
+
 // A Bell sigil (#1221).
 struct ObjectiveSigilState {
 	int32_t where = SIGIL_CHEST; // a SigilWhere
-	int32_t holder_slot = -1;    // the carrier's player slot while SIGIL_CARRIED, else -1
+	int32_t holder_slot = -1;    // carrier slot, -1 for none, kHiddenSigilHolder in a filtered view
 	int32_t return_tick = 0;     // while SIGIL_GONE: the tick it returns
 	int32_t last_pulse_tick = 0; // its carrier's last compass pulse, 0 = none yet
 };
@@ -194,13 +201,13 @@ struct ObjectivesState {
 };
 
 static_assert(std::is_trivially_copyable_v<ObjectivesState>, "ObjectivesState must stay POD");
-static_assert(sizeof(ObjectivePlaceState) == 20 && alignof(ObjectivePlaceState) == 4);
+static_assert(sizeof(ObjectivePlaceState) == 28 && alignof(ObjectivePlaceState) == 4);
 static_assert(sizeof(ObjectiveHoldState) == 16 && sizeof(ObjectiveWardState) == 16);
 static_assert(sizeof(ObjectiveSigilState) == 16 && sizeof(ObjectiveDoorState) == 16);
 static_assert(sizeof(ObjectiveCarryState) == 16);
-// 488: 16 places of 20, the hold, the ward, 3 sigils, 4 doors and the carry of 16 each, the flag and its pad. A
+// 616: 16 places of 28, the hold, the ward, 3 sigils, 4 doors and the carry of 16 each, the flag and its pad. A
 // layout change moves only the checksums of raid scripts on a level with objectives.
-constexpr size_t kObjectivesStateSize = 488;
+constexpr size_t kObjectivesStateSize = 616;
 static_assert(sizeof(ObjectivesState) == kObjectivesStateSize,
 		"ObjectivesState's layout changed: update kObjectivesStateSize deliberately");
 static_assert(kObjectivesStateSize % 8 == 0, "a whole number of 8-byte words");

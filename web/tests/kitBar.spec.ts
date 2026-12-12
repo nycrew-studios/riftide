@@ -6,14 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { RAID_OP, RAID_PLACE, WORN_SLOT } from '../src/sim/types';
 import { buildConsumableBelt, CONSUMABLE_BELT_SIZE, lastBeltUseIndex, resetBeltUse, useBeltSlot } from '../src/sim/consumables';
-import type { UnifiedInput } from '../src/sim/input';
+import { UnifiedInput } from '../src/sim/input';
 import { EV, type SimEvent } from '../src/sim/types';
 import { ITEM_REFUSAL } from '../src/sim/refusalCodes';
 import { RaidFeedback, type FeedbackHud } from '../src/ui/hud/raidFeedback';
 import { RefusalToasts } from '../src/ui/hud/refusalToast';
 import type { HeroInventoryInfo, ItemSlotInfo, PlayerRosterEntry, RaidStatusInfo } from '../src/sim/types';
 import { TacticalBelt } from '../src/ui/hud/belt';
-import { derivePrompt, showsBoss } from '../src/ui/hud/feed';
+import { derivePrompt, HudFeed, visibleBossRoom } from '../src/ui/hud/feed';
+import type { CompiledVisualManifest } from '../src/world/mapTypes';
 import { statusChips } from '../src/ui/hud/frame';
 import { KitBar } from '../src/ui/hud/kitBar';
 import { RaidHud } from '../src/ui/hud';
@@ -126,6 +127,17 @@ describe('SPEC-0013 AC-1: the belt has 4 slots, key 5 is unbound', () => {
     expect(src).not.toMatch(/Digit5/);
   });
 
+  it('SPEC-0021 AC-48 lists the live bindings and the touch controls in Pause', () => {
+    const binds = { ...DEFAULT_KEYBINDS, bag: 'KeyI', skillQ: 'KeyZ', interact: 'KeyJ', dodge: 'KeyB' };
+    const rows = pauseKeyRows(true, binds);
+    expect(rows).toEqual(expect.arrayContaining([
+      ['I', 'Gear & Pack'], ['Z W E R', 'Combat Skills'], ['J', 'Loot / Revive / Finish'], ['B', 'Dodge'],
+    ]));
+    const touch = pauseKeyRows(true, binds, true);
+    expect(touch).toContainEqual(['Use', 'Search or extract']);
+    expect(touch).toContainEqual(['Gear', 'Open pack']);
+  });
+
   it('lists 1-4 on the pause key rows for both schemes', () => {
     for (const moba of [true, false]) {
       const rows = pauseKeyRows(moba);
@@ -186,6 +198,41 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
     hud.syncKeybinds({ ...DEFAULT_KEYBINDS, skillQ: 'KeyZ', skillR: 'KeyV', dodge: 'KeyB' });
     expect(caps()).toEqual(['LMB', 'RMB', 'B', 'Z', 'E', 'V']);
     root.remove();
+  });
+
+  it.each(['wasd', 'moba'] as const)('SPEC-0003 AC-17 separates F and V holds in %s', scheme => {
+    const events: string[] = [];
+    const input = new UnifiedInput(document.createElement('canvas'), {
+      onInteract: () => events.push('F'),
+      onInteractRelease: () => events.push('F up'),
+      onReviveStranger: held => events.push(held ? 'V' : 'V up'),
+    });
+    input.setEnabled(true);
+    input.setControlScheme(scheme);
+    const key = (code: string, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code }));
+    key('KeyF');
+    key('KeyV');
+    key('KeyF', 'keyup');
+    key('KeyV', 'keyup');
+    input.setKeybinds({ ...DEFAULT_KEYBINDS, reviveStranger: 'KeyJ' });
+    key('KeyV');
+    key('KeyJ');
+    window.dispatchEvent(new Event('blur'));
+    input.setEnabled(false);
+    expect(events).toEqual(['F', 'V', 'F up', 'V up', 'V', 'V up']);
+  });
+
+  it('SPEC-0003 touch offers a separate Revive button and cancels on pointer loss', () => {
+    const held = vi.fn();
+    const feed = new HudFeed({ touch: true, onInteract: vi.fn(), onStrangerHeld: held });
+    feed.renderStranger(null, 'REVIVE', true);
+    expect(feed.strangerEl.classList.contains('hidden')).toBe(true);
+    feed.renderStranger('Sera', 'REVIVE', true);
+    expect(feed.strangerEl.textContent).toBe('Revive');
+    expect(feed.strangerEl.classList.contains('hidden')).toBe(false);
+    feed.strangerEl.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, button: 0 }));
+    feed.strangerEl.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 3 }));
+    expect(held.mock.calls).toEqual([[true], [false]]);
   });
 
   it('the raid HUD has no fog-of-war switch (SPEC-0003 Q10)', () => {
@@ -375,8 +422,46 @@ describe('HUD split: pure models', () => {
     expect(derivePrompt('Press F', rs({ heroRevivingSlot: -1 }), [], players)).toBe('Press F');
   });
 
-  it('shows the boss bar by room name', () => {
-    expect(showsBoss(false, 'Throne')).toBe(false);
+  it.each([
+    ['sunken_vault', 'VAULT KEEPER'],
+    ['citadel_grounds', 'DRAGONVAULT SANCTUM'],
+    ['citadel_grounds_2', 'BELL COURT'],
+    ['rupture_camp', 'THE RUPTURE SANCTUM'],
+    ['rupture_valley', 'RUPTURE HEART'],
+    ['rupture_reaches', 'RUPTURE HEART'],
+    ['obsidian_citadel', 'OBSIDIAN PINNACLE'],
+  ])('SPEC-0021 AC-71 shows only the visible Bellwarden in its authored %s room', (map, title) => {
+    const manifest: CompiledVisualManifest = JSON.parse(read(`../public/maps/${map}.visual.json`));
+    const spawn = manifest.spawns.find(s => s.kind === 'bellwarden')!;
+    const room = manifest.rooms.find(r => r.id === spawn.roomId)!;
+    const boss = { id: 42, active: true, ko: false, hp: 2760 };
+    const sight = new Map([[boss.id, true]]);
+    const feed = new HudFeed({ onInteract: vi.fn() });
+    const encounter = visibleBossRoom(manifest, spawn, boss, sight);
+    expect(encounter).toBe(room.name);
+    feed.renderBoss(encounter, boss.hp, 6000);
+    expect(feed.bossBar.classList.contains('hidden')).toBe(false);
+    expect(feed.bossBar.querySelector('.boss-name')?.textContent).toBe('BELLWARDEN · ' + title);
+    expect(feed.bossBar.querySelector('.boss-hp')?.textContent).toBe('2760 / 6000');
+    expect(visibleBossRoom(manifest, { x: room.maxX + 1, z: spawn.z }, boss, sight)).toBeNull();
+    expect(visibleBossRoom(manifest, spawn, { ...boss, ko: true }, sight)).toBeNull();
+    expect(visibleBossRoom(manifest, spawn, { ...boss, active: false }, sight)).toBeNull();
+    expect(visibleBossRoom(manifest, spawn, boss, new Map())).toBeNull();
+    expect(visibleBossRoom({ ...manifest, spawns: [] }, spawn, boss, sight)).toBeNull();
+    sight.set(boss.id, false);
+    feed.renderBoss(visibleBossRoom(manifest, spawn, boss, sight), 1200, 6000);
+    expect(feed.bossBar.classList.contains('hidden')).toBe(true);
+    expect(feed.bossBar.querySelector('.boss-hp')?.textContent).toBe('2760 / 6000');
+  });
+
+  it('SPEC-0022 AC-14 shows only a personal mark, never a squad target or a spectator tag', () => {
+    const base = { precisionStacks: 0, camoTicks: 0, statuses: [] };
+    const targets = [{ slot: 7, expires: 250 }];
+    const marked = { ...base, marks: { marked: true, targets } };
+    expect(statusChips(marked)).toEqual([{ id: 'marked-status', tone: 'debuff', text: 'Marked' }]);
+    expect(statusChips(marked, true)).toEqual([]);
+    expect(statusChips({ ...base, marks: { marked: false, targets } })).toEqual([]);
+    expect(statusChips(base)).toEqual([]);
   });
 
   it('lists status chips', () => {

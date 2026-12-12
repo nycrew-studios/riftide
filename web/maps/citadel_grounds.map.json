@@ -298,7 +298,8 @@
       "table": "chest_rich",
       "roomId": 4,
       "label": "West Shrine Coffer",
-      "rarity": "rare"
+      "rarity": "rare",
+      "reliquaryRole": "sigil"
     },
     {
       "x": 31.0,
@@ -362,6 +363,17 @@
       "roomId": 8,
       "label": "Armory Rack Chest",
       "rarity": "common"
+    },
+    {
+      "x": 0,
+      "z": 6,
+      "yawDeg": 180,
+      "table": "chest_vault",
+      "roomId": 1,
+      "label": "Bell Cache",
+      "rarity": "vault",
+      "reliquaryRole": "cache",
+      "channelTicks": 900
     }
   ],
   "spawns": [
@@ -374,7 +386,7 @@
     { "kind": "lamplighter", "x": 22.5, "z": 0.0, "yawDeg": -90, "roomId": 7, "group": "east_ruins" },
     { "kind": "grunt", "x": 21.5, "z": 21.0, "yawDeg": -45, "roomId": 6, "group": "se_barracks" },
     { "kind": "wretch", "x": 29.5, "z": -21.0, "yawDeg": -135, "roomId": 8, "group": "ne_armory" },
-    { "kind": "bellwarden", "x": 0.0, "z": -25.0, "yawDeg": 180, "roomId": 2, "group": "sanctum_boss", "isKeeper": true }
+    { "kind": "bellwarden", "x": 0.0, "z": -25.0, "yawDeg": 180, "roomId": 2, "group": "sanctum_boss", "isKeeper": true, "reliquaryBoss": true }
   ],
   "seams": [
     { "x": -31.0, "z": 9.0, "yawDeg": 45, "roomId": 4, "label": "West Shrine Rift" },

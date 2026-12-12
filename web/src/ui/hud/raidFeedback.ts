@@ -18,7 +18,7 @@ export interface FeedbackHud {
   readonly tacticalBelt: { element: HTMLElement; cellEl(i: number): HTMLElement; tileEl(i: number): HTMLElement | null };
   readonly promptEl: HTMLElement;
   readonly refusals: Pick<RefusalToasts, 'pin'>;
-  readonly actionStack: Pick<ActionTracker, 'noteEnd'> & { reviverName: string | null; revivingTicks?: number | null; beingRevivedTicks?: number | null };
+  readonly actionStack: Pick<ActionTracker, 'noteEnd'> & { reviverName: string | null };
   /** A refused take of a loot Take all batch: true when the loot panel collects it into its one summary (SPEC-0018). */
   absorbTakeRefusal?(detail: number, slot: number): boolean;
 }
@@ -50,10 +50,6 @@ interface RaidOpMemo {
   at: number;
 }
 
-/** SPEC-0003 §5: the reviver's toast when a stone channel completes, and its mark on an interrupted one. */
-export const STONE_USED_TEXT = 'Healing stone used';
-export const STONE_KEPT_TEXT = 'Stone kept';
-
 /** A sent op is matched to its refusal for this long (online a refusal arrives a round trip later). */
 export const OP_MEMO_MS = 2000;
 /** Ops the client sends that never take a pinned refusal: they are not remembered. */
@@ -75,10 +71,9 @@ interface Target {
 }
 
 export class RaidFeedback {
+  private usingStone = false;
   /** Sent ops by (op, place, index, slot), newest last; entries older than `OP_MEMO_MS` expire. */
   private ops: RaidOpMemo[] = [];
-  /** The hero's running revive channel uses up a healing stone (EV_REVIVE value2 >= 0). */
-  private stoneChannel = false;
 
   constructor(private readonly d: RaidFeedbackDeps) {}
 
@@ -116,11 +111,11 @@ export class RaidFeedback {
       return;
     }
     const text = itemRefusalText(ev.detail, {
+      op: ev.value,
       className: this.d.className(),
       belt: target.belt,
       item: target.belt ? this.beltItem() : null,
       cooldownFrames: target.belt ? (this.d.utilityCooldown?.() ?? 0) : 0,
-      op: ev.value,
     });
     if (text) this.pin(target, text);
   }
@@ -194,11 +189,7 @@ export class RaidFeedback {
       const i = lastBeltUseIndex();
       return i >= 0 ? this.beltTarget(i) : this.fallbackTarget();
     }
-    if (PROMPT_OPS.has(op)) {
-      // A stranger revive can be refused with no F prompt up (SPEC-0003): a hidden control has no place to pin to.
-      if (op === RAID_OP.REVIVE && this.d.hud.promptEl.classList?.contains('hidden')) return this.fallbackTarget();
-      return { anchor: this.d.hud.promptEl, belt: false, side: false };
-    }
+    if (PROMPT_OPS.has(op)) return { anchor: this.d.hud.promptEl, belt: false, side: false };
     if (!m) return this.fallbackTarget();
     const loc = this.opLoc(m);
     const el = loc ? this.d.root.querySelector<HTMLElement>(`[data-loc="${loc}"]`) : null;
@@ -227,21 +218,10 @@ export class RaidFeedback {
 
   // ---- ends: how an action ended, for the action bar --------------------------------------------------------------------
 
-  /**
-   * `EV_REVIVE`: the channel's length (value) for the bar's seconds. Hero revived: remember who, for "Being revived · by
-   * Sera". Hero reviving: remember whether the channel uses a healing stone (value2).
-   */
+  /** `EV_REVIVE` where the hero is the one being revived: remember who, for "Being revived · by Sera". */
   reviveStart(ev: SimEvent): void {
-    const hero = this.d.heroId();
-    const stack = this.d.hud.actionStack;
-    const ticks = ev.value > 0 ? ev.value : null;
-    if (ev.other === hero) {
-      stack.reviverName = this.nameOf(ev.actor);
-      stack.beingRevivedTicks = ticks;
-    } else if (ev.actor === hero) {
-      stack.revivingTicks = ticks;
-      this.stoneChannel = ev.value2 >= 0;
-    }
+    if (ev.actor === this.d.heroId()) this.usingStone = ev.value2 === 1;
+    if (ev.other === this.d.heroId()) this.d.hud.actionStack.reviverName = this.nameOf(ev.actor);
   }
 
   /** `EV_REVIVE_END`: the reviver's bar or the downed side's bar, interrupted with its cause, done, or cleared. */
@@ -249,15 +229,17 @@ export class RaidFeedback {
     const hero = this.d.heroId();
     const stack = this.d.hud.actionStack;
     if (ev.actor === hero) {
-      const stone = this.stoneChannel;
-      this.stoneChannel = false;
       const cause = reviveCause(ev.detail);
-      if (ev.detail === 0) {
-        stack.noteEnd('reviving', { kind: 'done' });
-        if (stone) this.d.hud.refusals.pin(this.fallbackTarget().anchor, STONE_USED_TEXT, { notice: true });
-      } else if (cause) {
-        stack.noteEnd('reviving', { kind: 'interrupted', label: 'Interrupted', what: stone ? `${cause} · ${STONE_KEPT_TEXT}` : cause });
-      } else stack.noteEnd('reviving', { kind: 'clear' });
+      const stone = this.usingStone;
+      this.usingStone = false;
+      if (stone && ev.detail === 0) stack.noteEnd('reviving', { kind: 'done', label: 'Revived', what: 'Stone used' });
+      else if (stone) {
+        const reason = cause ?? (ev.detail === 1 ? 'Released' : ev.detail === 6 ? 'Downed' : 'Target gone');
+        stack.noteEnd('reviving', { kind: 'interrupted', label: reason, what: 'Stone kept' });
+      }
+      else if (ev.detail === 0) stack.noteEnd('reviving', { kind: 'done' });
+      else if (cause) stack.noteEnd('reviving', { kind: 'interrupted', label: 'Interrupted', what: cause });
+      else stack.noteEnd('reviving', { kind: 'clear' });
     } else if (ev.other === hero) {
       const cause = reviveCauseDowned(ev.detail, this.nameOf(ev.actor));
       if (ev.detail === 0) stack.noteEnd('revived', { kind: 'done' });
@@ -271,6 +253,14 @@ export class RaidFeedback {
     if (ev.actor !== heroId) return;
     const cause = searchCause(ev.detail);
     this.d.hud.actionStack.noteEnd('search', cause ? { kind: 'interrupted', label: 'Search stopped', what: cause } : { kind: 'clear' });
+  }
+
+  /** SPEC-0034. The cache retains progress when the carrier stops. */
+  cacheEnd(ev: SimEvent, heroId: number): void {
+    if (ev.actor !== heroId) return;
+    this.d.hud.actionStack.noteEnd('reliquary', ev.detail === 0
+      ? { kind: 'done', label: 'Unlocked', what: 'Bell Cache' }
+      : { kind: 'interrupted', label: channelCause(ev.detail) ?? 'Stopped', what: 'Progress saved' });
   }
 
   /** `EV_SEAM_CHANNEL_END`: the tear or the group extract was reset (hit, moved, cancelled, stepped out), finished, or cleared. */

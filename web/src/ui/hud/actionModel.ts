@@ -8,6 +8,7 @@ import {
   type BodyContainerInfo,
   type ChestContainerInfo,
   type PlayerRosterEntry,
+  type ReliquaryInfo,
   type RaidStatusInfo,
   type SeamInfo,
 } from '../../sim/types';
@@ -22,15 +23,15 @@ export const SEARCH_DONE_HOLD_MS = 1400; // bounds 300-2000
 /** How long a T4 / T5 reveal pulses the search bar (`is-sting`). */
 export const STING_MS = 900;
 
-export type ActionId = 'revived' | 'downed' | 'reviving' | 'extract' | 'search' | 'drink' | 'charge';
+export type ActionId = 'revived' | 'downed' | 'reviving' | 'extract' | 'search' | 'drink' | 'charge' | 'reliquary';
 /** The kit's `.rc-action--{tone}` colour. */
 export type ActionTone = 'drink' | 'revive' | 'search' | 'extract' | 'downed';
 export type ActionState = 'running' | 'interrupted' | 'done';
 
 /** Highest first: downed / being revived > reviving > extracting > search > drink > tear charging (§3.1). */
-export const ACTION_PRIORITY: Record<ActionId, number> = { revived: 7, downed: 6, reviving: 5, extract: 4, search: 3, drink: 2, charge: 1 };
+export const ACTION_PRIORITY: Record<ActionId, number> = { revived: 7, downed: 6, reviving: 5, extract: 4, reliquary: 4, search: 3, drink: 2, charge: 1 };
 
-const TONE: Record<ActionId, ActionTone> = { revived: 'revive', downed: 'downed', reviving: 'revive', extract: 'extract', search: 'search', drink: 'drink', charge: 'extract' };
+const TONE: Record<ActionId, ActionTone> = { revived: 'revive', downed: 'downed', reviving: 'revive', extract: 'extract', reliquary: 'search', search: 'search', drink: 'drink', charge: 'extract' };
 const SEP = ' · ';
 
 export interface ActionBarSpec {
@@ -64,6 +65,8 @@ export interface ActionTuning {
   reviveTicks: number;
   /** `seam.channel_ticks` (balance.json). */
   seamChannelTicks: number;
+  /** `seam.reach_m` (raid.json). This is smaller than the group extraction circle. */
+  seamReachM: number;
 }
 
 /** One document of the poses bundle: the bundle stores each file as JSON text or as an object. */
@@ -74,7 +77,7 @@ export function bundleDoc(bundleJson: string, name: string): Record<string, unkn
   return doc;
 }
 
-/** Reads the two channel lengths out of the poses bundle text the sim also reads; a missing key throws, never a fallback number. */
+/** Read channel lengths and interaction reach from the same bundle as the simulation. */
 export function parseActionTuning(bundleJson: string): ActionTuning {
   const raid = bundleDoc(bundleJson, 'balance').raid as Record<string, unknown> | undefined ?? {};
   const pick = (key: string): number => {
@@ -82,7 +85,14 @@ export function parseActionTuning(bundleJson: string): ActionTuning {
     if (typeof v !== 'number' || !(v > 0)) throw new Error(`poses bundle: balance.raid.${key} must be a positive number`);
     return v;
   };
-  return { reviveTicks: pick('down.revive_ticks'), seamChannelTicks: pick('seam.channel_ticks') };
+  const reviveTicks = pick('down.revive_ticks');
+  const seamChannelTicks = pick('seam.channel_ticks');
+  const seam = bundleDoc(bundleJson, 'raid').seam as Record<string, unknown> | undefined;
+  const seamReachM = seam?.reach_m;
+  if (typeof seamReachM !== 'number' || !(seamReachM > 0)) {
+    throw new Error('poses bundle: raid.seam.reach_m must be a positive number');
+  }
+  return { reviveTicks, seamChannelTicks, seamReachM };
 }
 
 export interface SearchInput {
@@ -110,6 +120,8 @@ export function searchInput(place: string, c: ChestContainerInfo | BodyContainer
 }
 
 export interface ActionInputs {
+  reviveControl?: string;
+  reliquary?: ReliquaryInfo | null;
   heroId: number;
   hero: ActorSnapshot | null;
   /** The potion's name on the belt ("Healing Potion"). */
@@ -120,12 +132,6 @@ export interface ActionInputs {
   search: SearchInput | null;
   /** Who is reviving the hero ("Sera"), from EV_REVIVE. */
   reviverName: string | null;
-  /** The hero's own revive channel and the one on the hero, in ticks (EV_REVIVE value; SPEC-0003: 180 with a stone on
-   *  a squadmate). Null before any event: the normal `tuning.reviveTicks`. */
-  revivingTicks?: number | null;
-  beingRevivedTicks?: number | null;
-  /** The label of the stranger-revive key ("V"), for the hint of a stranger revive. */
-  strangerKey?: string;
   tuning: ActionTuning;
   heroTeam: number;
 }
@@ -164,6 +170,14 @@ export function deriveActions(i: ActionInputs): ActionBarSpec[] {
     out.push(bar('drink', 'Drinking', i.drinkItem ?? 'Potion', drink, `${Math.max(0, left).toFixed(1)} s`, 'Walking at 50 %' + SEP + 'a hit, attack or dodge cancels it'));
   }
 
+  const cache = i.reliquary;
+  if (cache && !cache.done && i.heroId >= 0 && cache.channeller === i.heroId) {
+    const paused = cache.pauseTicks > 0;
+    out.push(bar('reliquary', paused ? 'Paused' : 'Unlocking', 'Bell Cache',
+      cache.progressTicks / cache.durationTicks, secText(cache.durationTicks - cache.progressTicks),
+      paused ? 'Hit · Progress saved' : 'Stand still · Moving saves progress', { paused }));
+  }
+
   if (i.search?.scanning) {
     const s = i.search;
     const fill = s.total > 0 ? (s.revealed + s.progress) / s.total : s.progress;
@@ -171,15 +185,14 @@ export function deriveActions(i: ActionInputs): ActionBarSpec[] {
   }
 
   if (rs && rs.heroRevivingSlot >= 0) {
-    const left = (1 - clamp01(rs.heroRevivingProgress)) * (i.revivingTicks ?? i.tuning.reviveTicks);
-    const stranger = i.roster.find((p) => p.playerSlot === rs.heroRevivingSlot);
-    const key = stranger && stranger.team !== i.heroTeam ? (i.strangerKey ?? 'V') : 'F';
-    out.push(bar('reviving', 'Reviving', nameOf(rs.heroRevivingSlot), rs.heroRevivingProgress, secText(left), `Hold ${key}${SEP}moving or a hit cancels it`));
+    const left = (1 - clamp01(rs.heroRevivingProgress)) * (rs.heroReviveTicksTotal || i.tuning.reviveTicks);
+    out.push(bar('reviving', 'Reviving', nameOf(rs.heroRevivingSlot), rs.heroRevivingProgress, secText(left),
+      'Hold ' + (i.reviveControl ?? 'F') + SEP + 'moving or a hit cancels it'));
   }
 
   const beingRevived = Boolean(rs?.heroDowned) && (rs?.heroBeingRevivedProgress ?? 0) > 0;
   if (rs && beingRevived) {
-    const left = (1 - clamp01(rs.heroBeingRevivedProgress)) * (i.beingRevivedTicks ?? i.tuning.reviveTicks);
+    const left = (1 - clamp01(rs.heroBeingRevivedProgress)) * (rs.heroBeingRevivedTicksTotal || i.tuning.reviveTicks);
     out.push(bar('revived', 'Being revived', i.reviverName ? `by ${i.reviverName}` : '', rs.heroBeingRevivedProgress, secText(left), null));
   }
   if (rs?.heroDowned) {
@@ -187,7 +200,7 @@ export function deriveActions(i: ActionInputs): ActionBarSpec[] {
   }
 
   // The tear charge of the seam the interact prompt picks, only while the hero is at it (not any seam charging on the map).
-  const near = promptSeam(i.hero, i.seams);
+  const near = promptSeam(i.hero, i.seams, i.tuning.seamReachM);
   const charging = near && near.state === SEAM_STATE.CHARGING ? near : null;
   if (charging && (charging.chargeTicksTotal ?? 0) > 0) {
     const left = charging.chargeTicksLeft ?? 0;
@@ -198,8 +211,8 @@ export function deriveActions(i: ActionInputs): ActionBarSpec[] {
   if (channel) {
     const left = (1 - clamp01(channel.channelProgress)) * i.tuning.seamChannelTicks;
     const squad = channel.twoStage ? squadInCircle(channel, i.hero, i.roster, i.heroTeam, i.heroId) : null;
-    const what = channel.twoStage ? (squad ? `squad ${squad.inside}/${squad.total} in the circle` : 'stay inside the circle') : 'stay still';
-    out.push(bar('extract', channel.twoStage ? 'Extracting' : 'Tearing the rift', what, channel.channelProgress, secText(left), 'Stepping out resets it'));
+    const what = squad ? `squad ${squad.inside}/${squad.total} in the circle` : 'stay still';
+    out.push(bar('extract', channel.twoStage ? 'Extracting' : 'Tearing the rift', what, channel.channelProgress, secText(left), 'Moving or a hit cancels it'));
   }
   return out;
 }
@@ -230,9 +243,6 @@ export class ActionTracker {
   private stingUntil = 0;
   /** Who is reviving the hero, set from EV_REVIVE. */
   reviverName: string | null = null;
-  /** The revive channels' lengths in ticks, set from EV_REVIVE: the hero's own, and the one on the hero. */
-  revivingTicks: number | null = null;
-  beingRevivedTicks: number | null = null;
 
   /** A source ended: an interrupted or done bar built from the last bar the source showed, or a silent clear. */
   noteEnd(id: ActionId, end: ActionEnd): void {
@@ -240,12 +250,7 @@ export class ActionTracker {
   }
 
   update(inputs: ActionInputs, now: number): ActionBarSpec[] {
-    const running = deriveActions({
-      ...inputs,
-      reviverName: inputs.reviverName ?? this.reviverName,
-      revivingTicks: inputs.revivingTicks ?? this.revivingTicks,
-      beingRevivedTicks: inputs.beingRevivedTicks ?? this.beingRevivedTicks,
-    });
+    const running = deriveActions({ ...inputs, reviverName: inputs.reviverName ?? this.reviverName });
     const runningIds = new Set(running.map((b) => b.id));
 
     for (const [id, end] of this.pending) {

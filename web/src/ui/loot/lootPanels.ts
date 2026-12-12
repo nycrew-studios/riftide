@@ -140,6 +140,10 @@ export class LootDrawer {
     }
   }
 
+  private interactCode(): string {
+    return this.actions.interactCode?.() ?? 'KeyF';
+  }
+
   private resetSigs(): void {
     this.cofferSig = '';
     this.satchelSig = '';
@@ -185,8 +189,9 @@ export class LootDrawer {
       ? `${c.kind}:${c.index}:${c.scanning}:${c.scanningSlot}:${c.place}:${this.guardOpen}:${this.sting?.name ?? ''}:${c.slots.map((x) => `${x.slot}-${x.itemId}-${x.count}-${x.revealed}`).join(',')}:${inv?.carriedGrams ?? 0}`
       : 'none';
     const sSig = `${this.classId}|${Boolean(c)}|${invSig(inv)}`;
-    if (`${cSig}|${this.classId}` !== this.cofferSig) {
-      this.cofferSig = `${cSig}|${this.classId}`;
+    const cofferSig = `${cSig}|${this.classId}|${c ? this.interactCode() : ''}`;
+    if (cofferSig !== this.cofferSig) {
+      this.cofferSig = cofferSig;
       this.rebuildCoffer();
     }
     if (sSig !== this.satchelSig) {
@@ -252,6 +257,7 @@ export class LootDrawer {
     const m: CofferModel = { kind: c.kind, index: c.index, place: c.place, sub: c.sub, slots: c.slots, scanning: c.scanning, scanningSlot: c.scanningSlot, emptyText: c.emptyText };
     this.cofferMount.append(
       buildCofferPanel(m, {
+        interactCode: this.interactCode(),
         ctx: this.ctx,
         tooltip: this.ledger,
         onTake: (slot) => this.takeSlot(slot),
@@ -403,7 +409,7 @@ export class LootDrawer {
       }
       return;
     }
-    if (!this.container || !isTakeAllKey(ev, this.actions.interactCode?.() ?? 'KeyF')) return;
+    if (!this.container || !isTakeAllKey(ev, this.interactCode())) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
     this.requestTakeAll();

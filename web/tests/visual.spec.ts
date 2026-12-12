@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { expectTextFloor } from './helpers/textFloor';
 import { assertHudLayout } from './hudGeometry';
 import { centreIntrusions, floorProblems, panelEdgeProblems, raidAlpha, type CentreBox } from './lootGates';
 import {
@@ -40,8 +41,11 @@ interface ErrorTracker {
 
 function attachErrorTracker(page: Page): ErrorTracker {
   const tracker: ErrorTracker = { errors: [] };
+  // The lobby asks its origin which sign-in it uses (supabaseAuth.ts `discoverServerAuth`). The netcode server answers;
+  // `vite preview` has no such route, and the client falls back quietly. The browser still logs the 404, so skip that URL only.
+  const optional = (url: string): boolean => new URL(url, 'http://local').pathname === '/api/server-info';
   page.on('console', (msg) => {
-    if (msg.type() === 'error') {
+    if (msg.type() === 'error' && !optional(msg.location().url)) {
       tracker.errors.push(`console.error: ${msg.text()}`);
     }
   });
@@ -49,7 +53,7 @@ function attachErrorTracker(page: Page): ErrorTracker {
     tracker.errors.push(`pageerror: ${err.message}`);
   });
   page.on('response', (res) => {
-    if (res.status() >= 400) {
+    if (res.status() >= 400 && !(res.status() === 404 && optional(res.url()))) {
       tracker.errors.push(`HTTP ${res.status()}: ${res.url()}`);
     }
   });
@@ -454,6 +458,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
+    await expectTextFloor(page, 'raid HUD 1280x720');
     await expectBriefClear(page); // SPEC-0014 AC-1 at 1280x720
     // SPEC-0013 AC-5 at 1280x720: the hint (`.hud-br`) must clear the belt
     await assertHudLayout(page, 'compact');
@@ -829,6 +834,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       await page.click(`[data-dive-step="${step}"]`);
       await expectOnlyDivePrimary(page, step);
     }
+    await expectTextFloor(page, 'dive tab 1280x720');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-1280x720.png') });
 
     // Friends & Invites opens on demand with zero mock players, and Escape closes it cleanly
@@ -864,6 +870,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       }
       if (tab !== 'inventory') await expectLedgerLayout(page, `${tab} 1280x720`, false);
       await expectSharpBackdrop(page, tab);
+      await expectTextFloor(page, `${tab} tab 1280x720`);
       await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`) });
     }
 
@@ -935,6 +942,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(await centreIntrusions(page, CENTRE_BOX), 'loot panels in the middle 40 % x 40 % at 1280x720').toEqual([]);
     expect(await panelEdgeProblems(page, true)).toEqual([]);
     expect(await floorProblems(page, false), 'raid text under 12 px with the loot panels open').toEqual([]);
+    await expectTextFloor(page, 'loot screen 1280x720');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-inraid-chest-grid-1280x720.png') });
 
     const chestOverlap1280 = await page.evaluate(() => {

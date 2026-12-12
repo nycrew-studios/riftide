@@ -54,6 +54,3 @@
 .hud-refusal.is-leaving { opacity: 0; transition: opacity 200ms ease-in; }
 .touch-mode .hud-refusal .rc-toast__title { font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .hud-refusal.is-leaving { transition: none; } }
-
-/* Touch: the first-raid brief shares the corner with the action stack. While the hero is down (Hold · Give up) or being revived, the brief hides so it never covers the button. */
-#raid-hud.touch-mode:has(.rc-action--downed, .rc-action--revive) #onboarding-strip { visibility: hidden; }

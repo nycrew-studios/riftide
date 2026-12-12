@@ -66,9 +66,9 @@ Events: none.
 
 ## 6. Acceptance criteria
 
-1. **AC-1:** Given the built client, when any UI stylesheet is grepped, then there are no raw colours (hex, `rgb()`/`rgba()`/`hsl()` with numbers, named colours) outside `web/src/ui/riftcut/tokens.css` and the art/skin files. Phase 0 enforces this on the kit files `web/src/ui/riftcut/*.css`; the legacy sheets join in Phase 8. → `web/tests/uiTokens.spec.ts` (new, Vitest, reads the CSS files)
+1. **AC-1:** Given the built client, when any UI stylesheet is grepped, then there are no raw colours (hex, `rgb()`/`rgba()`/`hsl()` with numbers, named colours) outside `web/src/ui/riftcut/tokens.css` and the art/skin files. Phase 0 enforced this on the kit files `web/src/ui/riftcut/*.css`; Phase 8 extends it to every UI stylesheet under `web/src` (exempt list in §9). → `web/tests/uiTokens.spec.ts` (new, Vitest, reads the CSS files)
 2. **AC-2:** Given an item tile of tier N (1..5), when it renders, then it has class `tier-N`, a `--rt-tN` frame colour and a `.tier-pip` with the N-specific shape. → `web/tests/uiTokens.spec.ts`
-3. **AC-3:** Given the 1280×720 viewport, when the raid HUD, loot drawer and hub render, then no text node has a computed `font-size` under 12 px. → `web/tests/visual.spec.ts` (Gate 6 extension)
+3. **AC-3:** Given the 1280×720 viewport, when the raid HUD, loot drawer and hub render, then no text node has a computed `font-size` under 12 px. → `web/tests/visual.spec.ts` (Gate 6: raid HUD; Gate 11: every hub tab and the loot screen; helper `web/tests/helpers/textFloor.ts`) and `web/tests/uiTokens.spec.ts` (no declared size under 12 px in any UI stylesheet)
 4. **AC-4:** Given the token colour pairs, when contrast is computed, then every text/fill pair of every kit component is ≥ 4.5:1 (≥ 3:1 for large display text: ≥ 24 px, or ≥ 18.66 px bold). → `web/tests/uiTokens.spec.ts`
 5. **AC-5:** Given any UI stylesheet, when it is grepped, then there is no `feTurbulence` or raster frame image (`border-image: url(…png|webp)`) on UI chrome. Painted surfaces use the facet classes from `web/src/ui/riftcut/*.css`. → `web/tests/uiTokens.spec.ts`
 
@@ -93,3 +93,9 @@ Events: none.
 - 2026-12-11: Riftcut design 2 is the **decided** design. Kit paths now point at `riftcut-d2`. Added `.rc-topnav`, `.rc-action` and `.rc-raid` (smaller, see-through raid chrome that turns solid on hover; `prefers-contrast: more` makes it near-opaque). Port order is in [ui-riftcut-port-plan.md](../ui-riftcut-port-plan.md).
 - 2026-12-11: Fonts decided (Big Shoulders Display, Barlow, Spectral). Phase 0 of the port plan delivers AC-2, AC-4, AC-5 and AC-1 for the new kit files; AC-1 and AC-3 across all UI land in Phase 8.
 - 2026-12-11: Phase 0: paths (`web/src/ui/riftcut/tokens.css`, `web/src/ui/riftcut/*.css`); contrast fixes (AC-4 now tests every component text/fill pair; banners, coloured plates, tier-name text variants `--rt-t3-text` / `--rt-t4-text`, `--rc-text-mute`); every kit `rgba()` moved to a token (AC-1).
+- 2026-12-11: Phase 8 (cleanup). AC-1 and AC-3 now hold for all UI.
+  - **Exempt from AC-1:** `web/src/ui/riftcut/tokens.css` (the token file) and `web/src/editor/editor.css` (Map Studio, a desktop dev tool, not game UI). **No art or skin stylesheet is exempt**: `artTheme*.css` use tokens too. Colours that TypeScript computes (SVG art, floating combat text, gear-tier data) are not stylesheets and are out of scope.
+  - **Tokens:** colours of the sheets that are not on the kit yet are `--hud-*` tokens, one per base colour; a translucent use keeps its own alpha (`rgb(var(--hud-x-rgb) / .22)`). Near-equal colours share a token (CIE76 ΔE ≤ 5 among themselves, ≤ 4 to an existing `--rc-*` token).
+  - **AC-3:** every declared size under 12 px in the legacy sheets is now 12 px.
+  - **Deleted:** 501 CSS rules that nothing uses, including the `.inv-tile*`, `.cm-*` (old hall), `.tt-*` (old tooltip), old settlement, merchant, market and skill-tree rules, the paper-doll header rules (only a test still calls `createPaperDoll()`) and the `#onboarding-strip` rule.
+  - **Files:** `meta/meta.css` (2141 lines) is replaced by `meta/hub.css`, `meta/dive.css`, `meta/modals.css` and `meta/panels.css`. The styles that `feedbackModal.ts` injected are now `feedbackModal.css`.

@@ -58,6 +58,18 @@
 @media (max-width: 1440px) {
   .hub-nav:not(.rc-topnav--compact) .hub-nav__mode, .hub-nav:not(.rc-topnav--compact) .hub-nav__who { display: none; }
 }
+/* A mouse window from 901 px to 1260 px cannot hold eight full labels beside the brand and the account controls:
+   the tabs take their short labels and the brand keeps only the emblem. Every control stays. (900 px and below is compact.) */
+@media (max-width: 1260px) {
+  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav .rc-tab__full { display: none; }
+  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav .rc-tab__short { display: inline; }
+  .hub-nav:not(.rc-topnav--compact) .rc-topnav__name, .hub-nav:not(.rc-topnav--compact) .rc-topnav__where { display: none; }
+}
+@media (max-width: 1040px) {
+  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav .rc-tab__short { display: none; } /* icons only; the button keeps its title and aria-label */
+  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav { min-width: var(--rc-hit); justify-content: center; }
+  .hub-nav:not(.rc-topnav--compact) .rc-tab--nav .rc-tab__icon { width: 20px; height: 20px; }
+}
 /* Compact (touch / narrow): short labels, 44 px targets, scroll-snap. Structure rules live in riftcut/controls.css. */
 .hub-nav.rc-topnav--compact .hub-friends { min-width: var(--rc-hit); min-height: var(--rc-hit); padding: 0 8px; font-size: 14px; }
 .hub-nav.rc-topnav--compact .hub-friends__label { display: none; }
@@ -107,9 +119,6 @@
 .hub-paperstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--rc-paper-ink-a22); }
 .hub-paperstats span { display: grid; gap: 2px; font: 700 var(--rc-fs-label)/1.2 var(--rc-font-cond); letter-spacing: .1em; text-transform: uppercase; color: var(--rc-on-paper-dim); }
 .hub-paperstats b { font-size: 24px; letter-spacing: .02em; color: var(--rc-on-paper); }
-
-/* ---------- Placeholder tab (Store, until SPEC-0016) ---------- */
-.hub-placeholder__in { display: grid; gap: 18px; justify-items: start; max-width: 720px; }
 
 /* ---------- 1280×720: shorter screens tighten every row ---------- */
 @media (max-height: 820px) {

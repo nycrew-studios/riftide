@@ -182,10 +182,11 @@ void downed_the_loader_refuses_a_bad_down_block() {
 	fraction["down"]["bleed_ticks"] = 10.5;
 	refused(fraction, "raid.down.bleed_ticks");
 
-	// An override tunes it like any raid number (#623), and its own mistake is named as the override's.
-	World w = down_world({1}, R"({"raid": {"down": {"hp": 100, "revive_ticks": 120}}})");
+	// An override tunes it like any raid number (#623), and its own mistake is named as the override's. revive_ticks
+	// stays at or above the healing stone's revive_ticks_squadmate (180, SPEC-0003), which the load checks.
+	World w = down_world({1}, R"({"raid": {"down": {"hp": 100, "revive_ticks": 240}}})");
 	EXPECT_EQ(down_def(w).hp, 100);
-	EXPECT_EQ(down_def(w).revive_ticks, 120);
+	EXPECT_EQ(down_def(w).revive_ticks, 240);
 	std::string err;
 	EXPECT_FALSE(w.load_raid_overrides(R"({"raid": {"down": {"hp": 0}}})", err));
 	EXPECT_EQ(err.rfind("raid overrides", 0), 0u) << err;

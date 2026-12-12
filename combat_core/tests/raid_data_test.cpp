@@ -69,7 +69,7 @@ TEST(RaidData, TheItemCatalog) {
 	const RaidData &rd = w.raid_data();
 	ASSERT_TRUE(rd.ready);
 	const ItemsDef &items = rd.items;
-	ASSERT_EQ(items.items.size(), 209u);
+	ASSERT_EQ(items.items.size(), 210u); // 209 and SPEC-0003's healing_stone at the end
 
 	struct Check {
 		const char *id;
@@ -98,6 +98,7 @@ TEST(RaidData, TheItemCatalog) {
 			{"mythic_spellblade_greatsword", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
 			{"mythic_phantom_bow", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
 			{"mythic_executioner_staff", ITEM_WEAPON, WORN_WEAPON, RARITY_MYTHIC, 1280, 0, 0, 750},
+			{"healing_stone", ITEM_GADGET, WORN_UTILITY, RARITY_RARE, 1000, 0, 0, 120},
 			{"foundry_shield", ITEM_VALUABLE, WORN_NONE, RARITY_RARE, 1000, 0, 0, 400},
 			{"test_ring", ITEM_VALUABLE, WORN_NONE, RARITY_COMMON, 1000, 0, 0, 0},
 	};

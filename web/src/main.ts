@@ -382,7 +382,8 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let cachedPiles: FloorPileInfo[] = [];
   let cachedRaidStatus: RaidStatusInfo | null = null;
   let cachedNetStatus: NetRaidStatus | null = null;
-  let cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
+  const emptyCooldowns: ReturnType<typeof sim.getCooldowns> = { q: 0, w: 0, e: 0, r: 0, tonic: 0 };
+  let cachedCooldowns = emptyCooldowns;
   let onlineLobbyState: OnlineLobbyState | null = null;
   let onlineOutcomeConfirmed = false;
   let pendingOnlineDeathResult: Record<string, unknown> | null = null;
@@ -777,7 +778,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     }
     cachedSeams = sim.getSeams();
     cachedInventory = sim.getHeroInventory(heroId);
-    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : { q: 0, e: 0, r: 0, tonic: 0 };
+    cachedCooldowns = heroId >= 0 ? sim.getCooldowns(heroId) : emptyCooldowns;
     cachedShapes = sim.getDebugShapes();
     floatText.clear();
     botNameplates.clear();
@@ -1027,7 +1028,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     pendingOnlineDeathResult = null;
     lastCapturedSimTick = -1;
     cachedNetStatus = null;
-    cachedCooldowns = { q: 0, e: 0, r: 0, tonic: 0 };
+    cachedCooldowns = emptyCooldowns;
     if (mapWorld.activeMapId !== mapWorld.defaultMapId) {
       mapWorld.switchToCachedMap(mapWorld.defaultMapId, { reloadSimLevel: true });
     }
@@ -1429,7 +1430,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     className: () => CLASS_META[currentClass].title,
     touch: input.isTouchMode,
     inventory: () => cachedInventory,
-    utilityCooldown: () => (cachedCooldowns as { utility?: number }).utility ?? 0,
+    utilityCooldown: () => cachedCooldowns.utility ?? 0,
   });
 
   const closeInRaidDrawers = (): boolean => {

@@ -632,6 +632,26 @@ describe('Sampled user input', () => {
     expect(pool.interpolate([hero], 0)[0].basicWindupLeft).toBe(0);
   });
 
+  it('keeps hover and lock rings on downed enemies until KO even with a stale target ID', () => {
+    const scene = new Scene();
+    const markers = new MobaGroundMarkers(scene);
+    const hero = makeActor({ id: 1 });
+    const enemy = makeActor({ id: 2, team: 1, hp: 0, ko: false });
+    const visible = (lockedTargetId: number | null) => {
+      markers.update({
+        enabled: true, dtSec: 1 / 60, timeSec: 1, hero, heroClass: 'player', actors: [hero, enemy],
+        lockedTargetId, hoveredHostileId: enemy.id, lastPulse: null, attackMoveArmed: false,
+      });
+      return scene.getObjectByName('moba-ground-markers')!.children.filter(item => item.visible);
+    };
+    expect(visible(null)).toHaveLength(1);
+    expect(visible(enemy.id)).toHaveLength(1);
+    enemy.ko = true;
+    expect(visible(null)).toHaveLength(0);
+    expect(visible(enemy.id)).toHaveLength(0);
+    markers.dispose();
+  });
+
   it('cancels the marker pulse and reticle as soon as a lock is lost', () => {
     const { tick, pointer, ctx, ctrl, hero } = inputHarness();
     const scene = new Scene();

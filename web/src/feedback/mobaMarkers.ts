@@ -192,8 +192,9 @@ export class MobaGroundMarkers {
       this.attackClock.material.opacity = basicWindupLeft > 0 ? 0.94 : 0.68;
     }
 
+    // A downed target has zero HP but remains targetable until KO.
     const locked = params.lockedTargetId == null ? null : params.actors.find(
-      (a) => a.id === params.lockedTargetId && a.active && !a.ko && a.hp > 0
+      (a) => a.id === params.lockedTargetId && a.active && !a.ko
     );
     // Trigger fresh click pulse when seq increments
     const pulse = params.lastPulse;
@@ -249,7 +250,7 @@ export class MobaGroundMarkers {
     // Hover ring (only if different from active locked target)
     const hovered =
       params.hoveredHostileId != null && params.hoveredHostileId !== params.lockedTargetId
-        ? params.actors.find((a) => a.id === params.hoveredHostileId && a.active && !a.ko && a.hp > 0)
+        ? params.actors.find((a) => a.id === params.hoveredHostileId && a.active && !a.ko)
         : null;
     if (hovered) {
       const gy = this.groundHeightFn(hovered.x, hovered.z);

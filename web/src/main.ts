@@ -2785,6 +2785,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   // Start fixed 60 Hz animation loop
   let lastTime = performance.now();
   let accumulator = 0;
+  let deploymentHeld = false;
 
   const neutralFrameInput = (): FrameInput => ({ moveX: 0, moveZ: 0, aimYaw: input.getAimYaw(), cmdMask: 0 });
 
@@ -2793,12 +2794,16 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   // the raid session on the same 60 Hz clock rather than once per display frame (C6). Returns true if a tick stepped.
   const advanceFixed = (dt: number, maxSteps: number): boolean => {
     // SPEC-0014: a local raid waits out the deploy veil (the hero is not attackable while the count runs).
-    if (phase === 'playing' && !onlineMode && hud.isDeployHeld()) {
+    const wasHeld = deploymentHeld;
+    deploymentHeld = phase === 'playing' && !onlineMode && hud.isDeployHeld();
+    if (deploymentHeld) {
       accumulator = 0;
       return false;
     }
     if (phase === 'playing' && (!paused || onlineMode) && !manualStepMode) {
-      accumulator += dt;
+      // SPEC-0014 AC-2. Start on the first playable frame even at 240 Hz.
+      // Keep the clock at zero during the hold. Never carry its time into the raid.
+      accumulator += wasHeld && !onlineMode ? Math.max(dt, FIXED_DT) : dt;
       let steps = 0;
       while (accumulator >= FIXED_DT && steps < maxSteps) {
         stepOneTick(paused ? neutralFrameInput() : undefined);

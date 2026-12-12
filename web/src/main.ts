@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import './style.css';
 import './ui/meta/meta.css';
 import './ui/meta/themeRevamp.css';
-import './ui/meta/skinsLocker.css';
 import './ui/aaaTheme.css';
 import './ui/aaaThemeMenus.css';
 import './ui/artTheme.css';

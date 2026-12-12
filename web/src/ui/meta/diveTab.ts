@@ -12,14 +12,14 @@ import {
 import { type ServerAuthInfo, SupabaseAuthController } from '../../sim/supabaseAuth';
 import type { PlayerClassId } from '../../sim/types';
 import { OnlineAuthBar } from '../onlineAuthBar';
-import { bannerHtml, chipsHtml, promptsHtml } from './diveChrome';
-import { buildContracts, selectedContract } from './diveContracts';
+import { bannerHtml, chipsHtml, diveButtonHtml, promptsHtml } from './diveChrome';
+import { ContractsTabView } from './diveContracts';
 import { back, canBack, goStep, nextStep, openSub, prevStep, type DiveFlow, type DiveStep } from './diveFlow';
 import { buildKitCheck } from './diveKit';
 import { buildMapStep } from './diveMap';
 import { buildDiveOnlinePanel } from './diveOnlinePanel';
 import { buildParty } from './diveParty';
-import { el, type DiveCtx, type StepView } from './diveParts';
+import { el, promptHtml, type DiveCtx, type StepView } from './diveParts';
 import { buildRecap } from './diveRecap';
 
 export interface DiveTabCallbacks {
@@ -36,10 +36,12 @@ export interface DiveTabCallbacks {
   onChangeClassStep: () => void;
   /** The flow is view state owned by `MetaHubShell`; the tab asks it to change. */
   onFlowChange: (flow: DiveFlow) => void;
+  /** True while a hub modal is open: the Contracts keys do nothing. */
+  isBlocked?: () => boolean;
 }
 
 /** Data hooks that identify a control, so focus survives the innerHTML rebuild. */
-const FOCUS_KEYS = ['data-dive-step', 'data-dive-sub', 'data-hero', 'data-queue', 'data-map', 'data-kit-slot', 'data-contract', 'data-act', 'data-allies', 'data-rivals', 'data-skill', 'data-fill'];
+const FOCUS_KEYS = ['data-dive-step', 'data-dive-sub', 'data-hero', 'data-queue', 'data-map', 'data-kit-slot', 'data-act', 'data-allies', 'data-rivals', 'data-skill', 'data-fill'];
 
 export class DiveTabView {
   readonly element: HTMLElement;
@@ -58,7 +60,11 @@ export class DiveTabView {
   private invitedTargets = new Set<string>();
   private queueMode: QueueModeId = 'trios';
   private kitSlot: WornSlotName = 'weapon';
-  private contractId: string | null = null;
+  /** The Contracts sub-view (list + ledger), built the first time C opens it. */
+  private contractsView: ContractsTabView | null = null;
+  /** The Dive frame around the Contracts view: banner and step chips on top, the view below, V and the Dive button in its footer. */
+  private contractsFrame: { frame: HTMLElement; head: HTMLElement; foot: HTMLElement } | null = null;
+  private shown = false;
   private lastDiscoveredUrl = '';
   private lastSig = '';
   private flow: DiveFlow = { step: 'party', sub: 'kit' };
@@ -150,6 +156,48 @@ export class DiveTabView {
     this.lastSig = '';
   }
 
+  /** The shell shows or hides the Dive tab: the Contracts sub-view listens for keys only while it is on screen. */
+  setActive(on: boolean): void {
+    this.shown = on;
+    this.contractsView?.setActive(on && this.flow.sub === 'contracts');
+  }
+
+  /**
+   * Contracts sub-view: the ListLedgerView sits inside the Dive frame. The banner and step chips stay on top;
+   * the footer keeps V and the one amber Dive button (SPEC-0015 AC-7). Esc goes back to the step you came from.
+   */
+  private renderContracts(snap: MetaSnapshot, flow: DiveFlow): void {
+    if (!this.contractsView) {
+      this.contractsView = new ContractsTabView(this.backend, {
+        open: (target) => this.cb.onSwitchTab(typeof target === 'string' ? (target as MetaTabId) : (target.tab as MetaTabId)),
+        back: () => this.cb.onFlowChange(back(this.flow)),
+        isBlocked: () => this.cb.isBlocked?.() ?? false,
+      });
+    }
+    const view = this.contractsView;
+    if (!this.contractsFrame) {
+      const frame = el('div', 'hub-frame');
+      const head = el('header', 'hub-head');
+      const body = el('div', 'hub-body');
+      const foot = el('div', 'hub-contracts-foot');
+      body.append(view.element);
+      frame.append(head, body);
+      view.setFooterExtra(foot);
+      this.contractsFrame = { frame, head, foot };
+    }
+    const { frame, head, foot } = this.contractsFrame;
+    const ctx = this.buildCtx(snap);
+    frame.dataset.step = flow.step;
+    frame.dataset.sub = 'contracts';
+    head.innerHTML = bannerHtml(false) + chipsHtml(flow, ctx);
+    foot.innerHTML = promptHtml('V', 'Vault &amp; Kit', 'data-act="vault"', 'paper') + diveButtonHtml(flow, ctx);
+    view.setBackLabel(`Back to ${{ party: 'party', map: 'map', dive: 'the recap' }[flow.step]}`);
+    if (this.element.firstElementChild !== frame) this.element.replaceChildren(frame);
+    view.setActive(this.shown);
+    view.render(snap);
+    this.lastSig = '';
+  }
+
   private async maybeDiscoverAuth(url: string, sameHostOnly = false): Promise<void> {
     const clean = url.trim();
     if (!clean || clean === this.lastDiscoveredUrl) return;
@@ -194,6 +242,8 @@ export class DiveTabView {
 
   render(snap: MetaSnapshot, flow: DiveFlow): void {
     this.flow = flow;
+    if (flow.sub === 'contracts') return this.renderContracts(snap, flow);
+    this.contractsView?.setActive(false);
     const connected = snap.connectionStatus === 'connected' || snap.connectionStatus === 'in_raid' || snap.connectionStatus === 'reconnecting_raid';
     if (snap.mode === 'online' && snap.squadPreset) {
       const meSync = snap.squad.find((m) => m.name === snap.save.callsign);
@@ -214,7 +264,7 @@ export class DiveTabView {
     }
 
     const sig = JSON.stringify({
-      f: [flow.step, flow.sub, this.kitSlot, this.contractId],
+      f: [flow.step, flow.sub, this.kitSlot],
       m: snap.mode,
       cs: snap.connectionStatus,
       rev: snap.save.rev,
@@ -260,7 +310,7 @@ export class DiveTabView {
     frame.dataset.step = flow.step;
     frame.dataset.sub = sub ?? '';
     frame.innerHTML = `<header class="hub-head">${bannerHtml(intro)}${chipsHtml(flow, ctx)}</header>
-      <section class="hub-list" aria-label="${sub === 'contracts' ? 'Contracts' : flow.step}">${view.list}</section>
+      <section class="hub-list" aria-label="${flow.step}">${view.list}</section>
       <section class="hub-aux"${view.aux ? '' : ' hidden'}>${view.aux ?? ''}</section>
       <div class="hub-side"><article class="rc-ledger hub-ledger" aria-live="polite">${view.ledger}</article></div>
       <footer class="rc-prompts hub-prompts">${promptsHtml(flow, ctx, canBack(flow), backVerb)}</footer>`;
@@ -271,10 +321,6 @@ export class DiveTabView {
   }
 
   private buildView(ctx: DiveCtx, flow: DiveFlow): StepView {
-    if (flow.sub === 'contracts') {
-      const stepName = { party: 'party', map: 'map', dive: 'the recap' }[flow.step];
-      return buildContracts(ctx.snap, this.backend, this.contractId, `Back to ${stepName}`);
-    }
     if (flow.sub === 'kit') {
       const kit = buildKitCheck(ctx.snap, this.backend, this.kitSlot);
       kit.side = this.buildOnlinePanel(ctx.snap);
@@ -374,28 +420,6 @@ export class DiveTabView {
     const skill = hit('[data-skill]')?.dataset.skill;
     if (skill) return this.backend.setBotConfig({ ...cfg, difficulty: skill as typeof cfg.difficulty });
 
-    const contract = hit('[data-contract]')?.dataset.contract;
-    if (contract) {
-      this.contractId = contract;
-      return this.refresh();
-    }
-    const claim = hit('[data-claim]')?.dataset.claim;
-    if (claim) {
-      this.backend.claimContract(claim);
-      return;
-    }
-    const accept = hit('[data-accept]')?.dataset.accept;
-    if (accept) {
-      this.backend.acceptContract(accept);
-      return;
-    }
-    const reroll = hit('[data-reroll]')?.dataset.reroll;
-    if (reroll !== undefined) this.backend.rerollDailyContract(Number(reroll));
-  }
-
-  /** The contract the ledger shows, for callers that need to act on it. */
-  selectedContractId(snap: MetaSnapshot): string | null {
-    return selectedContract(snap, this.contractId)?.def.id ?? null;
   }
 
   private buildOnlinePanel(snap: MetaSnapshot): HTMLElement {

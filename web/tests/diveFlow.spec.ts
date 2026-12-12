@@ -95,6 +95,13 @@ describe('SPEC-0015 §3.3: Dive keys', () => {
     expect(diveKeyAction({ code: 'KeyV' }, at('party'))).toBe('vault');
   });
 
+  it('inside Contracts only V is a Dive key (Q, E, C and Enter belong to the list)', () => {
+    const c = at('map', 'contracts');
+    expect(diveKeyAction({ code: 'KeyV' }, c)).toBe('vault');
+    for (const code of ['KeyQ', 'KeyE', 'KeyC', 'Enter']) expect(diveKeyAction({ code }, c), code).toBeNull();
+    expect(diveKeyAction({ code: 'KeyV', targetTag: 'INPUT' }, c)).toBeNull();
+  });
+
   it('dives on Enter only on step 3, with no sub-view open and no button focused', () => {
     expect(diveKeyAction({ code: 'Enter' }, at('dive'))).toBe('dive');
     expect(diveKeyAction({ code: 'Enter' }, at('map'))).toBeNull();

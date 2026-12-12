@@ -38,6 +38,10 @@ export const PURE_TESTS = {
   listLedger: 'tests/listLedger.spec.ts', // also reads web/public/poses-bundle.json (the meta catalog)
   listLedgerView: 'tests/listLedgerView.spec.ts', // happy-dom (devDependency): the view's key routing
   storeModel: 'tests/storeModel.spec.ts', // also reads web/public/poses-bundle.json
+  merchantsModel: 'tests/merchantsModel.spec.ts', // Merchants, Market and Contracts models: pure TS, also read the meta catalog
+  marketModel: 'tests/marketModel.spec.ts',
+  contractsModel: 'tests/contractsModel.spec.ts',
+  hubLedgerTabs: 'tests/hubLedgerTabs.spec.ts', // happy-dom: Merchants scrap confirm, Class skin focus, Market search
 } as const;
 
 // SPEC-0015 pure suites. `noGuildCopy` reads web/src (all .ts) and poses/*.json; `hubNav` reads `MetaSnapshot`.
@@ -49,6 +53,7 @@ export const WEB_UI_PURE_TESTS: readonly string[] = [
   PURE_TESTS.presentationPose, PURE_TESTS.downedPresentation, PURE_TESTS.uiTokens, PURE_TESTS.itemSlot,
   ...SPEC_0015_PURE,
   PURE_TESTS.listLedger, PURE_TESTS.listLedgerView, PURE_TESTS.storeModel,
+  PURE_TESTS.merchantsModel, PURE_TESTS.marketModel, PURE_TESTS.contractsModel, PURE_TESTS.hubLedgerTabs,
 ];
 
 /** Vitest suites that load the WASM bridge, or spawn combat_server / gateway. */

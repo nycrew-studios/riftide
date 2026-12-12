@@ -14,6 +14,7 @@ import {
   tradePostTaxGold,
   wardShrineSafePocketSlots,
 } from './rules';
+import { quoteSellStack, stashCountOf } from './merchantRules';
 import type { PersistedMetaBlob } from './localSettlement';
 import type {
   ContractStateEntry,
@@ -57,9 +58,8 @@ export function localSellToMerchant(ctx: LocalEconomyOpsContext, vendorId: strin
   }
   const inst = ctx.getSlot(fromLoc);
   if (!inst) return ctx.fail('Empty slot.');
-  const q = quoteVendorItem(ctx.catalog, ctx.state.save, vendorId, inst.id);
-  if (!q.canSell) return ctx.fail('This merchant does not buy that item.');
-  const payout = q.sell * inst.count;
+  const { canSell, payout } = quoteSellStack(ctx.catalog, ctx.state.save, vendorId, inst);
+  if (!canSell) return ctx.fail('This merchant does not buy that item.');
   ctx.setSlot(fromLoc, null);
   ctx.state.save.gold += payout;
   const name = ctx.catalog.items.get(inst.id)?.name ?? inst.id;
@@ -85,8 +85,7 @@ export function localBarterWithMerchant(ctx: LocalEconomyOpsContext, vendorId: s
   if (loyalty.level < barter.loyalty) return ctx.fail(`Requires Loyalty ${barter.loyalty} with ${vendor.name}.`);
   const cap = stashCapacityFor(ctx.catalog, ctx.state.save.stashUpgrades, ctx.state.save.hideoutStations?.vault ?? 1);
   for (const req of barter.takes) {
-    let have = 0;
-    for (let i = 0; i < cap; i++) if (ctx.state.save.stash[i]?.id === req.id) have += ctx.state.save.stash[i]!.count;
+    const have = stashCountOf(ctx.catalog, ctx.state.save, req.id);
     if (have < req.count) return ctx.fail(`Need ${req.count}× ${ctx.catalog.items.get(req.id)?.name ?? req.id} in Stash (have ${have}).`);
   }
   for (const req of barter.takes) {

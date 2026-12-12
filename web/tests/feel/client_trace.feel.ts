@@ -117,7 +117,7 @@ test('client trace: down, revive and drink are presented with their causing even
   // EV REVIVE (start): the reviver kneels, every client sees the ring on the downed hero and hears the cast start.
   const start = causedBy(trace, 'REVIVE');
   expect(ofKind(start, 'vfx').map((e) => e.id).sort()).toEqual(['revive_ring', 'shockwave_ring']);
-  // SPEC-0027 AC-1. The nine breaths belong to the active channel, not to the source event.
+  // SPEC-0036 AC-1. The nine breaths belong to the active channel, not to the source event.
   expect(ofKind(start, 'sound').map((e) => e.id)).toEqual(['rescue_start']);
   const breaths = ofKind(trace, 'sound', 'rescue_breath');
   expect(breaths, why).toHaveLength(9);
@@ -252,7 +252,7 @@ test('AC-13 (SPEC-0003): a stone revive shows the stone start cue, the stone rin
   const start = causedBy(trace, 'REVIVE');
   const ring = ofKind(start, 'vfx', 'revive_ring');
   expect(ring.map((e) => e.data), why).toMatchObject([{ channelTicks: 180, stone: true, color: '#4cc9f0', dim: false }]);
-  // SPEC-0027 preserves the higher pitch and the shorter channel of a stone rescue.
+  // SPEC-0036 preserves the higher pitch and the shorter channel of a stone rescue.
   expect(ofKind(start, 'sound').map((e) => [e.id, e.data?.pitch]), why).toEqual([['rescue_start', 1.3]]);
   expect(ofKind(trace, 'sound', 'rescue_breath'), why).toHaveLength(5);
 

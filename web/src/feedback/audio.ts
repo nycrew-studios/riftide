@@ -49,6 +49,8 @@ export interface PlayOptions {
   local?: boolean;
   /** Only sustained actions get a key. Stop their last beat on cancellation. */
   channelKey?: string;
+  /** Alternate the two breath samples without changing the trace ID. */
+  exhale?: boolean;
   /** A remote combat sound beyond half the normal range. */
   distant?: boolean;
   maxDistM?: number;
@@ -85,7 +87,7 @@ export class AudioEngine {
   private combatBus: GainNode | null = null;
   private priorityBus: GainNode | null = null;
 
-  private readonly buffers = new Map<Cue, AudioBuffer>();
+  private readonly buffers = new Map<Cue | 'rescue_exhale', AudioBuffer>();
   private readonly activeVoices = new Set<ActiveVoice>();
   private readonly lastVoiceByCue = new Map<Cue, ActiveVoice>();
   private readonly distantStarts = new Map<Cue, number>();
@@ -320,10 +322,12 @@ export class AudioEngine {
 
     const cueId = resolveCue(keyOrCue);
     const tactical = isTacticalCue(cueId);
-    let buffer = this.buffers.get(cueId);
+    const exhale = cueId === 'rescue_breath' && !!opts?.exhale;
+    const sampleId = exhale ? 'rescue_exhale' : cueId;
+    let buffer = this.buffers.get(sampleId);
     if (!buffer && tactical) {
-      buffer = synthesizeCue(ctx, cueId);
-      this.buffers.set(cueId, buffer);
+      buffer = synthesizeCue(ctx, cueId, exhale);
+      this.buffers.set(sampleId, buffer);
     }
     if (!buffer) {
       // Kick off lazy load if not yet started

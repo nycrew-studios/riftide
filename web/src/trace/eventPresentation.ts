@@ -33,7 +33,7 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   BODY: { silent: 'TODO(SPEC-0003): a body settling has no cue; bodies render from the body list' },
   ITEM: { channels: ['state'], heroOnly: true },
   ITEM_REFUSED: { channels: ['hud'], heroOnly: true },
-  SEAM_CHANNEL: { channels: ['sound'] }, // SPEC-0027: the accepted final channel starts the latch.
+  SEAM_CHANNEL: { channels: ['sound'] }, // SPEC-0036: the accepted final channel starts the latch.
   SEAM_CHANNEL_END: { channels: ['hud', 'sound'] }, // the action bar's interrupted bar names the cause (SPEC-0017)
   SEAM_OPEN: { channels: ['vfx', 'sound', 'banner'] },
   SEAM_SHUT: { channels: ['banner'] },
@@ -54,7 +54,7 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   // only), and pins "Healing stone used" when the hero's stone channel completes (SPEC-0003).
   REVIVE_END: { channels: ['hud', 'anim', 'vfx', 'sound'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
-  GADGET: { channels: ['sound'] }, // SPEC-0027: only the active flare or smoke zone.
+  GADGET: { channels: ['sound'] }, // SPEC-0036: only the active flare or smoke zone.
   ITEM_SHATTER: { silent: 'TODO(SPEC-0003): an item breaking has no cue or banner' },
   SEAM_CHARGE: { channels: ['vfx', 'sound', 'banner'] },
   REGEN_TICK: { channels: ['vfx', 'sound'] }, // SPEC-0002: the faint green ring for all, the shimmer for the hero

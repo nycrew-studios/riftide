@@ -400,7 +400,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
   const actorVisMap = new Map<number, boolean>();
-  // SPEC-0027: use the same allies and visible rivals as the current view. Never use a
+  // SPEC-0036: use the same allies and visible rivals as the current view. Never use a
   // roster position or an event's fallback coordinates for an actor lost to fog.
   const audibleRivals = new Set<number>();
   const actionTuning = parseActionTuning(posesBundleText);

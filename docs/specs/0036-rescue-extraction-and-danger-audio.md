@@ -1,4 +1,4 @@
-# SPEC-0027 — Rescue, extraction and danger sounds
+# SPEC-0036 — Rescue, extraction and danger sounds
 
 | Field | Value |
 |---|---|
@@ -61,8 +61,17 @@ Keep item checks and channel rules in SPEC-0003. Do not infer stone use from the
 
 Defer anonymous through-wall messages, the full mix ranking and the human listening study.
 The deferred design below does not authorize new information or network work.
-A rescue has a cloth sound, a regular breathing rhythm and a rising chime with a gasp.
-An extraction has a metal latch, descending clicks and a closing chord.
+
+### Sound design
+
+Use original samples of friction, air and resonant impacts. Remove the electronic pitch sweeps and sustained chords.
+Preserve the cue names, playback ranges, timing and priority.
+
+- Start a rescue with cloth movement. Alternate an inhale and an exhale every 0.5 s. End with a gasp or a short cloth snap.
+- Start extraction with a sliding bolt. Use a descending series of dry clicks. End with a heavy door sound or a loose catch.
+- Give smoke a low pop and a long hiss. Give the flare a sharp strike and an irregular crackle.
+- Use two fast drum strikes for danger. Make the second strike louder.
+
 A cut ends either rhythm immediately. Each action has a different cut sound.
 
 ### Who hears each cue
@@ -157,7 +166,7 @@ Generate the samples in `web/src/feedback/tacticalSounds.ts`. Cache them in the 
 | `EV_SEAM_CHARGE` / `EV_SEAM_OPEN` with `value=index` | Keep activation and stabilization once per phase. During charging keep the pulse interval of `2.35 − 1.6 × progress` s. |
 | `EV_SEAM_CHANNEL(actor=owner, value=index)` | Read `SeamInfo.twoStage`. For the final channel, play `exit_latch` at the seam. Use `channelProgress` for `exit_tick` at 4, 3, 2 and 1 s remaining. Remove speculative playback. Preserve the single-stage tear. |
 | `EV_SEAM_CHANNEL_END(actor=owner, value=index, detail)` | Stop. For 0, wait for a confirmed extraction before playing `exit_close` for observers. Play `exit_cut` for 1 hit, 2 movement, 3 command, 4 reach or expiry, 5 KO. Apply these samples only to two-stage portals. |
-| `EV_EXTRACT(actor=beneficiary, value=index)` | Play existing `extract_success` once for self. Replace the closing chord for that listener. Never infer success from `SEAM_SHUT`. |
+| `EV_EXTRACT(actor=beneficiary, value=index)` | Play existing `extract_success` once for self. Replace the door sound for that listener. Never infer success from `SEAM_SHUT`. |
 | `EV_GADGET(actor, value, value2=zone slot, detail=duration, x,z)` | Play `deploy_flare` for 1 and `deploy_smoke` for 2 at the zone. Ignore stim 3. Use zone state if the bridge substitutes actor coordinates at the origin. |
 | `EV_MOVE_START(actor, move)` | Use `control_warn` for visible rival casts of `wz_nova`, `wz_meteor` and `zzz_sw_judgement`. Replace their ordinary onset. |
 | `EV_HAZARD(actor, move, value=fuse, value2=slot, detail=radius in mm, x,z)` | Deferred. Warn on first visible hazard if the cast lacked a warning. Use the hazard position. |
@@ -175,7 +184,7 @@ Key each channel by raid, type, participant, target or seam, and start tick.
 Merge event and snapshot changes. Process terminal events before scheduling audio for the same tick.
 `poses/net.json` confirms revival and extraction but defaults to prediction for channel ends.
 Stop predicted beats immediately. Require a confirmed result before playing success online.
-Use the confirmed `EXTRACT` group for each seam and tick. Give each listener either the chord or the personal result.
+Use the confirmed `EXTRACT` group for each seam and tick. Give each listener either the door sound or the personal result.
 Use `reviveProgress` or `SeamInfo.channeler` and `channelProgress` to reconcile each update.
 Resume at the current phase after a late snapshot. Skip missed beats.
 Stop pending sources on the first update with an end, invalid state, death, despawn, extraction, seam closure, raid end, disconnect or scene change.
@@ -191,23 +200,24 @@ Do not use the 2-tick cause fallback for channel beats. Anonymous cues remain de
 |---|---|---|---|---|---|
 | Rescue starts | Keep kneel / held pose | Cloth, 18 m | Ring starts | Reviving / Being revived | Unchanged |
 | Rescue continues | Keep loop / held pose | Breath, 18 m | Ring fills | Progress and breath marks | Unchanged |
-| Rescue ends | Stand / Get_Up | Gasp and chime, 18 m | Ring completes | Check mark | Unchanged |
+| Rescue ends | Stand / Get_Up | Gasp, 18 m | Ring completes | Check mark | Unchanged |
 | Rescue stops | Leave kneel / remain down if alive | Cloth cut, 18 m | Ring breaks | Cut icon and permitted cause | Unchanged |
 | Charge / open | Keep current poses | Accelerating beacon / stable tone, 180 m | Beacon / circle | Pulse / open symbol | Unchanged |
 | Final channel | Keep stationary pose | Latch / clicks, 28 m | Circle marks | Countdown | Unchanged |
-| Exit / interruption | Extract / retain current pose | Chord or cut, 28 m | Close / break | Result or cut icon | Unchanged |
+| Exit / interruption | Extract / retain current pose | Door or catch, 28 m | Close / break | Result or cut icon | Unchanged |
 | Gadget lands | Keep throw | Hiss or rising crackle, 28 m | Cloud or flare | Distinct symbol | Unchanged |
-| Control begins / ends | Keep windup / strike | Two sharp notes / impact, 28 m | Boundary / clear | Direction / clear | No added motion |
+| Control begins / ends | Keep windup / strike | Two drum strikes / impact, 28 m | Boundary / clear | Direction / clear | No added motion |
 
 ## 6. Acceptance criteria
 
 1. **AC-1** — Given a 300-tick revive, when it completes, then hear 1 start, 9 breaths and 1 gasp. A drink keeps its own sound. Extend `web/tests/audio.spec.ts` and `web/tests/feel/client_trace.feel.ts`.
-2. **AC-2** — Given either channel, when each nonzero end reason occurs, then hear 1 cut and no later beat or success. Verify silent cleanup on every §4 lifetime exit. Extend `web/tests/feel/client_trace.feel.ts`.
-3. **AC-3** — Given a public charge, when 2 players extract, then preserve acceleration and play 4 countdown clicks. Each beneficiary hears 1 personal result. A refused press starts nothing. Extend `web/tests/feel/multiplayer.feel.ts`.
+2. **AC-2** — Given either channel, when each nonzero end reason occurs, then hear 1 cut and no later beat or success. Verify silent cleanup on every §4 lifetime exit. Extend `web/tests/feel/client_trace_audio.feel.ts`.
+3. **AC-3** — Given a public charge, when 2 players extract, then preserve acceleration and play 4 countdown clicks. Each beneficiary hears 1 personal result. A refused press starts nothing. Extend `web/tests/feel/client_trace_audio.feel.ts` and `web/tests/feel/multiplayer.feel.ts`.
 4. **AC-4** — Given overlapping casts, when smoke, flare and hostile Nova occur, then distinguish all 3 onsets. Verify rank, caps, repeat suppression and friendly exclusions. Extend `web/tests/combatSfx.spec.ts` and `web/tests/audio.spec.ts`.
 5. **AC-5 (partial, anonymous delivery and new visuals deferred)** — Given listeners across a wall, when range or visibility changes, then enforce §3 in audio, muted HUD and delivered data. Extend `netcode/tests/los_culling_test.cpp` and `web/tests/feel/multiplayer.feel.ts`.
 6. **AC-6 (deferred human study)** — Given the stereo captures, when listeners perform §7, then record each incorrect action, side or distance judgement. Require correct identification on both teams before acceptance.
 7. **AC-7** — Given a 180-tick rescue and pitch 1.3, when the channel completes, then hear 5 breaths. Check the onset pitch in `web/tests/audio.spec.ts`.
+8. **AC-8** — Alternate the breath samples by simulation beat. Verify the cache and the 0.5 s limit in `web/tests/audio.spec.ts`.
 
 ## 7. Test plan
 
@@ -239,4 +249,6 @@ Keep healing stone eligibility with SPEC-0003. Keep prompts with #65. Leave port
 ## 9. Changelog
 
 - 2026-12-11 — Draft from #67, the local stereo measurements and the code audit.
-- 2026-12-12 — Use SPEC-0027 for audio. Record the first playable scope before implementation.
+- 2026-12-12 — Record the first playable scope before implementation.
+- 2026-12-12 — Replace electronic tones with cloth, breath, mechanical sounds, sparks and drum strikes.
+- 2026-12-12 — Assign SPEC-0036 to audio. Keep the squad signals number in PR #90.

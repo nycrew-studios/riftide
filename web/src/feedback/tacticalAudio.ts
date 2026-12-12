@@ -1,4 +1,4 @@
-// SPEC-0027. Events own the onsets and outcomes. Snapshots own the intervening beats.
+// SPEC-0036. Events own the onsets and outcomes. Snapshots own the intervening beats.
 // No audio clock can outlive a paused, replaced or interrupted simulation channel.
 import { GADGET_KIND, SEAM_STATE, type ActorSnapshot, type GadgetSnapshot, type PlayerRosterEntry, type SeamInfo, type SimEvent } from '../sim/types';
 import type { AudioEngine } from './audio';
@@ -45,10 +45,11 @@ export class TacticalAudio {
     this.audio.stopTactical();
   }
 
-  private play(cue: TacticalCue, point: Point, channelKey?: string, pitch = 1): void {
+  private play(cue: TacticalCue, point: Point, channelKey?: string, pitch = 1, exhale = false): void {
     this.audio.playWorld(cue, point.x, point.z, {
       channelKey,
       pitch,
+      exhale,
       maxDistM: cue.startsWith('rescue_') ? RESCUE_RANGE_M : MAX_HEAR_DIST_M,
       priority: true,
       volume: 1,
@@ -111,7 +112,7 @@ export class TacticalAudio {
     else if (this.source(ev.actor)) this.play('exit_cut', seam);
   }
 
-  // EXTRACT is confirmed online. A group gets one chord, with a private result instead for beneficiaries.
+  // EXTRACT is confirmed online. A group gets one door sound, with a private result instead for beneficiaries.
   extracted(ev: ChannelEvent, seams: readonly SeamInfo[], includesSelf: boolean): void {
     if (this.completedSeams.get(ev.value) !== ev.tick) return;
     this.completedSeams.delete(ev.value);
@@ -171,7 +172,7 @@ export class TacticalAudio {
     const beat = Math.floor(elapsed / interval);
     if (beat <= c.beat) return;
     c.beat = beat; // A late update or unmute never replays the backlog.
-    if (c.kind === 'rescue') this.play('rescue_breath', point, c.key);
+    if (c.kind === 'rescue') this.play('rescue_breath', point, c.key, 1, beat % 2 === 0);
     else this.play('exit_tick', point, c.key, 2 ** ((1 - beat) * 2 / 12));
   }
 }

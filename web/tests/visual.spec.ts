@@ -332,6 +332,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       window.__riftide!.stepTicks(6);
     });
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
+    await expectRaidDensity(page, true); // before the overlap check below, which fails on main today (.hud-tl <-> .hud-bl at 844x390)
 
     // Verify touch controls + minimap visible & zero overlapping rects at 844x390
     const mobileCheck = await page.evaluate(() => {
@@ -356,7 +357,6 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(mobileCheck.missing).toEqual([]);
     expect(mobileCheck.overlaps).toEqual([]);
     await expectActionStackAboveKit(page, true);
-    await expectRaidDensity(page, true);
 
     // 5. Verify Pause / Restart / Main Menu reset flow cleanly
     await page.setViewportSize({ width: 1280, height: 720 });

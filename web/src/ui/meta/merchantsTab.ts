@@ -13,7 +13,7 @@ import {
   type MetaSnapshot,
   type ServerClassId,
 } from '../../meta/types';
-import { createItemTile, type GridTileData } from '../inventoryGrid';
+import { createItemSlot, type GridTileData } from '../itemSlot';
 import { buildTooltipFromInstance, itemGlyph, type ItemTooltipHost, type TooltipItemInput } from '../itemTooltip';
 
 type MerchantSubMode = 'buy' | 'sell' | 'barter' | 'scrap' | 'contracts';
@@ -244,12 +244,13 @@ export class MerchantsTabView {
         def,
         revealed: true,
         dimmed: !q.canSell,
-        badgeText: q.canSell ? `${payout}g` : undefined,
         hint: q.canSell ? `Click to sell for ${payout}g` : `${vendor.name} does not buy this item`,
         activeClassId: snap.save.classId,
       };
-      grid.append(
-        createItemTile(tile, {
+      // The payout is a caption under the plate (no text over the art, SPEC-0012 AC-1).
+      const cell = el('div', 'rc-tilecell');
+      cell.append(
+        createItemSlot(tile, {
           tooltip: this.tooltip,
           onClick: () => {
             if (q.canSell) this.backend.sellToMerchant(vendorId, loc);
@@ -257,8 +258,10 @@ export class MerchantsTabView {
           onQuickAction: () => {
             if (q.canSell) this.backend.sellToMerchant(vendorId, loc);
           },
-        })
+        }),
+        el('span', 'rc-tilecell__cap', q.canSell ? `${payout}g` : 'Not bought')
       );
+      grid.append(cell);
     }
     card.append(grid);
     this.element.append(card);

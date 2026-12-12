@@ -36,10 +36,10 @@ import { UI_ICONS } from './icons';
 import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
 import { OnboardingStrip } from './onboardingStrip';
+import { createItemSlot } from './itemSlot';
 import { mountFeedbackModal, type FeedbackModalController } from './feedbackModal';
 import {
   heroPortraitUrl,
-  itemArtImg,
   skillArtImg,
   slotSkillArtId,
   UI_ART,
@@ -680,7 +680,8 @@ export class RaidHud {
       btn.dataset.slot = String(i);
       const key = el('span', 'cb-key', String(i + 1));
       const ico = el('span', 'cb-ico');
-      ico.innerHTML = itemArtImg(null, 'potion', '', 30);
+      // The belt art is the shared ItemSlot (SPEC-0012): obsidian plate, inert because the button is the control.
+      ico.append(createItemSlot({ loc: `belt:${i}`, empty: false, kind: 'potion', name: 'Belt item' }, {}, { dark: true, inert: true }));
       const name = el('span', 'cb-name', '—');
       const count = el('span', 'cb-count', '');
       const cd = el('span', 'cb-cd', '');

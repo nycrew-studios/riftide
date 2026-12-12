@@ -1,11 +1,11 @@
-import { classifyItemEquippability, xpProgressInLevel } from '../../meta/catalog';
+import { xpProgressInLevel } from '../../meta/catalog';
 import {
   MAP_DEFS,
   type MetaCatalog,
   type MetaItemInstance,
   type RaidSettlementReport,
 } from '../../meta/types';
-import { itemGlyph } from '../itemTooltip';
+import { createItemSlot } from '../itemSlot';
 import { UI_ART } from '../art';
 import { UI_ICONS } from '../icons';
 
@@ -119,14 +119,30 @@ export class SettlementOverlay {
         const chips = el('div', 'settle-chips');
         for (const it of items) {
           const def = catalog.items.get(it.id);
-          const eq = def
-            ? classifyItemEquippability(
-                { kind: def.kind, slot: def.slot, ownerClass: def.ownerClass, armorClass: def.armorClass },
-                report.classId
-              )
-            : null;
-          const chip = el('span', `haul-chip ${cls} ${eq?.cssClass ?? ''}`);
-          chip.innerHTML = `${itemGlyph(def, '', '', 22)} ${eq ? `<span class="tile-equip-tag inline ${eq.cssClass}">${eq.badgeText}</span>` : ''} <span>${def?.name ?? it.id}${it.count > 1 ? ` ×${it.count}` : ''}</span>`;
+          const chip = el('span', `haul-chip ${cls}`);
+          // The haul uses the shared ItemSlot (SPEC-0012); the item name sits beside the plate, never over the art.
+          chip.append(
+            createItemSlot(
+              {
+                loc: `haul:${it.id}`,
+                empty: false,
+                itemId: it.id,
+                name: def?.name ?? it.id,
+                kind: def?.kind,
+                slot: def?.slot,
+                rarity: def?.rarity,
+                tier: def?.tier,
+                count: it.count,
+                fir: it.fir,
+                dur: it.dur,
+                def,
+                activeClassId: report.classId,
+              },
+              {},
+              { size: 'sm', inert: true, badges: false }
+            ),
+            el('span', 'haul-chip__name', def?.name ?? it.id)
+          );
           chips.append(chip);
         }
         box.append(chips);

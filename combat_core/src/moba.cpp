@@ -156,14 +156,23 @@ void World::apply_order(int i, PendingInput &p, uint64_t t) {
 
 void World::ordered_basic(int i, const PendingInput &p, uint64_t t) {
 	ActorState &s = state_.actors[i];
-	if (!p.basic_ready || p.order_target < 0 || (s.move >= 0 && !in_follow_through(s)) ||
+	// A belt action has its own attack-cancel window. Let try_command check it
+	// so an explicit target order can interrupt a drink before it commits.
+	if (!p.basic_ready || p.order_target < 0 ||
+			(s.move >= 0 && data_.moves[s.move].belt_slot < 0 && !in_follow_through(s)) ||
 			s.basic_recovery || s.buffer[0].cmd >= 0) return;
 	const ActorState &o = state_.actors[p.order_target];
 	bool started = false;
+	const CastAim old = s.cast_aim;
+	const Real yaw = s.in_aim_yaw;
 	s.in_aim_yaw = bearing(s, o.pos.x, o.pos.z, p.aim_yaw);
 	s.cast_aim = CastAim{1, s.in_aim_yaw, 0, 0};
 	try_command(i, CMD_LIGHT, started, t);
-	if (!started) return;
+	if (!started) {
+		s.cast_aim = old;
+		s.in_aim_yaw = yaw;
+		return;
+	}
 	s.basic_target = p.order_target + 1;
 	s.basic_generation = o.generation;
 	s.basic_recovery = basic_profile(data_.kinds[s.kind].name).interval;

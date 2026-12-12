@@ -1597,6 +1597,12 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
         case EV.MOVE_START: {
           const moveName = sim.getMoveName(ev.move);
           const mLow = moveName.toLowerCase();
+          if (ev.actor === heroId && moveName === DRINK_MOVE) {
+            // An earlier auto-attack must not cancel the drink on the next frame.
+            // Leave plain movement alone; a new attack order can still interrupt it.
+            const orders = input.getMobaController();
+            if (orders.getOrderKind() === 'attack_target' || orders.getOrderKind() === 'attack_move') orders.stop();
+          }
 
           // Per-class / per-move cue selection lives in feedback/combatSfx.ts (unit tested).
           const startCue = pickMoveStartCue(actor?.kind ?? '', actor?.team ?? 0, moveName, isBaseHero(actor));

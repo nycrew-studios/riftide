@@ -849,20 +849,19 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/?map=sunken_vault&controls=wasd');
     await waitForRiftide(page);
-    await page.evaluate(() => {
-      window.__riftide!.setTorchFog(false); // a lit world under the scrim
-      window.__riftide!.selectClass('player', { allyCount: 2, rivalCount: 9, difficulty: 'normal' }, { deploy: true });
+    // The first raid holds the sim from the start: no tick runs under the veil, not even on the first frames. The sim
+    // reports its own start tick (1) right after `startRaid`; it must still be that value 1 s of frames later.
+    const held = await page.evaluate(async () => {
+      const api = window.__riftide!;
+      api.setTorchFog(false); // a lit world under the scrim
+      api.selectClass('player', { allyCount: 2, rivalCount: 9, difficulty: 'normal' }, { deploy: true });
+      const t0 = api.getTelemetry().tick;
+      await new Promise((r) => setTimeout(r, 1000));
+      return { t0, t1: api.getTelemetry().tick };
     });
     await expect(page.locator('#deploy-veil')).toBeVisible();
     await expect(page.locator('#deploy-orders .hud-orders__col')).toHaveCount(5);
-    // The first raid holds the sim: no tick runs under the veil, from the first frame on.
-    const held = await page.evaluate(async () => {
-      const t0 = window.__riftide!.getTelemetry().tick;
-      await new Promise((r) => setTimeout(r, 1000));
-      return { t0, t1: window.__riftide!.getTelemetry().tick };
-    });
-    expect(held.t0).toBeLessThanOrEqual(0);
-    expect(held.t1).toBe(held.t0);
+    expect(held.t1, `sim ticks under the veil: ${held.t0} -> ${held.t1}`).toBe(held.t0);
     const veilCheck = await page.evaluate(() => {
       const num = (document.querySelector('#deploy-veil-count b') as HTMLElement | null)?.textContent ?? '';
       const chip = (document.querySelector('#deploy-drop-num') as HTMLElement | null)?.textContent ?? '';

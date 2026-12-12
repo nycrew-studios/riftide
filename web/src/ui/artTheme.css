@@ -86,23 +86,6 @@
 }
 
 /* Lobby panels read as smoked glass over the painted hall instead of opaque slabs */
-.cm-hall-layout .meta-card,
-.meta-dive-hall-page .dive-bottom-strip {
-  background: linear-gradient(180deg, rgba(20, 18, 27, 0.88) 0%, rgba(11, 10, 16, 0.93) 100%);
-}
-
-.meta-brand {
-  align-items: center;
-  gap: 7px;
-}
-
-.meta-brand-emblem {
-  width: 30px;
-  height: 30px;
-  margin: -4px 0;
-  object-fit: contain;
-  filter: drop-shadow(0 0 8px rgba(60, 230, 184, 0.35));
-}
 
 /* ─── Step 1 · Champion select: full-bleed key art + hero splash cards ─── */
 .class-picker-card {

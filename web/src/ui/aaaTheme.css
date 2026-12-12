@@ -34,9 +34,7 @@ input:focus-visible {
 }
 
 /* ─── CUSTOM AAA FORM CONTROLS (No more harsh white selects or Chrome-blue inputs!) ─── */
-.meta-select,
-.map-dropdown-select,
-.sk-select {
+.map-dropdown-select {
   appearance: none;
   -webkit-appearance: none;
   background-color: rgba(18, 19, 28, 0.96) !important;
@@ -55,16 +53,12 @@ input:focus-visible {
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
-.meta-select:hover,
-.map-dropdown-select:hover,
-.sk-select:hover {
+.map-dropdown-select:hover {
   border-color: var(--aaa-rim-hi) !important;
   background-color: rgba(26, 27, 40, 0.98) !important;
 }
 
-.meta-select option,
-.map-dropdown-select option,
-.sk-select option {
+.map-dropdown-select option {
   background-color: #13141e;
   color: #f6eedc;
 }
@@ -98,52 +92,6 @@ input[type='range']::-webkit-slider-thumb:hover {
 }
 
 /* Custom Pill Toggle Switches replacing native blue checkboxes */
-.dive-toggle-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 0;
-  font-size: 12px;
-  color: #e9e0ce;
-  cursor: pointer;
-}
-
-.dive-toggle-row input[type='checkbox'] {
-  -webkit-appearance: none;
-  appearance: none;
-  position: relative;
-  width: 36px;
-  height: 20px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease;
-}
-
-.dive-toggle-row input[type='checkbox']::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #b9b1a1;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-  transition: transform 160ms ease, background 160ms ease;
-}
-
-.dive-toggle-row input[type='checkbox']:checked {
-  background: linear-gradient(90deg, rgba(217, 168, 72, 0.55), rgba(242, 207, 131, 0.72));
-  border-color: var(--brass-bright);
-}
-
-.dive-toggle-row input[type='checkbox']:checked::after {
-  transform: translateX(16px);
-  background: #fff9ea;
-}
 
 /* ─── TOP-CENTER MAP SWITCHER ─── */
 .map-dropdown {

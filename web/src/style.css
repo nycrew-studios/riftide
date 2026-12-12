@@ -57,19 +57,6 @@ canvas {
   z-index: 4;
 }
 
-.dmg-num {
-  position: absolute;
-  left: 0;
-  top: 0;
-  font-weight: 900;
-  font-size: 17px;
-  letter-spacing: 0.03em;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 3px rgba(0, 0, 0, 0.95);
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
-  display: none;
-}
-
 .hidden {
   display: none !important;
 }
@@ -653,32 +640,6 @@ canvas {
   background: rgba(224, 75, 94, 0.25);
 }
 
-.safe-btn {
-  border-color: rgba(66, 217, 146, 0.55);
-  color: #a9f7d2;
-}
-
-.slot-tag,
-.dur-tag,
-.fir-tag {
-  font-size: 8px;
-  font-weight: 800;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--dim);
-}
-
-.dur-tag.dur-low {
-  background: rgba(224, 75, 94, 0.25);
-  color: #ff9ea9;
-}
-
-.fir-tag {
-  background: rgba(240, 184, 72, 0.22);
-  color: #ffe094;
-}
-
 /* Epic 4C: Online Multiplayer Lobby Panel */
 .online-panel {
   margin-top: 10px;
@@ -1120,92 +1081,7 @@ body:has(.meta-shell-screen.show .meta-shell-frame:not(.hidden)) .map-dropdown {
 }
 
 /* Canonical 5-Rarity Borders, Extracted Badges, Durability Lives & Phase 1 Paper-Doll */
-.tile-dur-pips {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 2px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.dur-pip {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.dur-pip.alive {
-  background: #4ec28c;
-}
-
-.tile-dur-pips.low .dur-pip.alive {
-  background: #ff5c66;
-}
-
-.dur-frac {
-  font-size: 8px;
-  font-weight: 800;
-  color: #c7d0dd;
-  margin-left: 2px;
-}
 
 /* Phase 1 <2s Readable Paper-Doll (1 Weapon + 4 Armor + 4 Belt) */
-.paper-doll.phase1-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.phase1-doll-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.phase1-gear-row {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-}
-
-.phase1-belt-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.phase1-belt-title {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #9aa3b2;
-}
-
-.phase1-belt-slots {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-}
 
 /* Safe Pocket Explicit Rejection Banner + Shake Feedback */
-@keyframes safeRejectShake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(4px); }
-}
-
-.inv-tooltip .tt-pill.safe-ok {
-  color: #8bf3c4;
-  border-color: rgba(78, 194, 140, 0.45);
-}
-
-.inv-tooltip .tt-pill.safe-no {
-  color: #ffa6b0;
-  border-color: rgba(255, 76, 88, 0.45);
-}
-

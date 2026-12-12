@@ -201,14 +201,6 @@
 }
 
 /* ─── SANCTUARY TOP NAV & DIVE LOBBY POLISH ─── */
-.meta-top-bar {
-  padding: 8px 16px !important;
-  border-radius: 12px !important;
-}
-
-.meta-nav {
-  gap: 5px !important;
-}
 
 /* Rich volumetric spotlight behind the Dive Lobby Hero Pedestal & balanced vertical framing */
 .meta-dive-hall-page {
@@ -216,80 +208,9 @@
     radial-gradient(ellipse 52% 62% at 50% 48%, rgba(217, 168, 72, 0.16), rgba(40, 32, 54, 0.1) 54%, transparent 76%);
 }
 
-.cm-hall-left,
-.cm-hall-lineup {
-  justify-content: center !important;
-}
-
-.cm-hero-card {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, 0.24),
-    0 18px 46px rgba(0, 0, 0, 0.65),
-    0 0 36px rgba(217, 174, 95, 0.14) !important;
-}
-
 /* ─── INVENTORY & IN-RAID LOOT GRID: ZERO TEXT COLLISION ON TILES ─── */
-.inv-tile {
-  border-radius: 7px !important;
-  background: linear-gradient(180deg, rgba(22, 24, 34, 0.92), rgba(13, 14, 21, 0.96)) !important;
-  transition: border-color 120ms ease, transform 110ms ease, background 120ms ease;
-}
-
-.inv-tile:hover:not(.empty) {
-  border-color: var(--brass-bright) !important;
-  transform: translateY(-1px);
-}
-
-.inv-tile .tile-name {
-  font-size: 8.5px !important;
-  line-height: 1.1;
-  padding: 0 2px;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  z-index: 1;
-}
-
-.inv-tile .tile-qty {
-  top: 2px !important;
-  bottom: auto !important;
-  right: 2px !important;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: rgba(7, 8, 13, 0.88);
-  border: 1px solid rgba(94, 242, 194, 0.35);
-  font-size: 8.5px !important;
-  color: #6df5c7 !important;
-  z-index: 2;
-}
-
-.inv-tile .tile-tier {
-  top: 2px !important;
-  left: 2px !important;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: rgba(7, 8, 13, 0.82);
-  font-size: 8px !important;
-  z-index: 2;
-}
 
 /* ─── SETTINGS TAB: CLEAN GROUPED SECTIONS ─── */
-.settings-group-lbl {
-  margin-top: 10px;
-  margin-bottom: 4px;
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgba(230, 184, 92, 0.18);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--brass-bright);
-}
-
-.settings-group-lbl:first-child {
-  margin-top: 2px;
-}
 
 .settings-row {
   padding: 5px 4px;
@@ -298,8 +219,4 @@
 
 .settings-row:hover {
   background: rgba(255, 255, 255, 0.03);
-}
-
-.settings-row.dimmed {
-  opacity: 0.45;
 }

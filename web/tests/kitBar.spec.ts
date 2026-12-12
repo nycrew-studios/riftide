@@ -279,6 +279,25 @@ describe('SPEC-0013 AC-2: six plates with scheme-following keycaps', () => {
   });
 });
 
+describe('port plan §3: no filter on an element whose subtree changes every frame', () => {
+  it('keeps the plates, the left stick and the regen ghost free of `filter`, and writes --cd on the sweep', () => {
+    const kit = read('../src/ui/hud/kit.css');
+    expect(kit).toMatch(/\.hud-kit \.rc-ability, \.hud-kit \.rc-ability\.is-ready \{ filter: none; \}/);
+    expect(/\.stick-left \{[^}]*filter:/.test(kit)).toBe(false);
+    const regen = read('../src/ui/regenHud.css');
+    expect(/@keyframes regen-shimmer \{[^}]*filter/.test(regen)).toBe(false);
+    const bar = read('../src/ui/hud/kitBar.ts');
+    expect(bar).toMatch(/p\.cd\.style\.setProperty\('--cd'/);
+    expect(bar).not.toMatch(/btn\.style\.setProperty\('--cd'/);
+  });
+
+  it('puts the belt plates in the raid density list (.58, .94 on hover)', () => {
+    const css = read('../src/ui/riftcut/hud.css');
+    expect(css).toMatch(/\.rc-raid :is\([^)]*\.rc-ability\)\):not\(\.rc-panel--paper\)|\.rc-raid :is\([^)]*\.rc-ability\):not\(\.rc-panel--paper\)/);
+    expect(css).toMatch(/\.rc-raid :is\([^)]*\.rc-ability\):is\(:hover/);
+  });
+});
+
 describe('SPEC-0013 AC-4: downed dims kit and belt, keeps them in the DOM', () => {
   it('toggles is-downed and aria-disabled on both', () => {
     const root = document.createElement('div');

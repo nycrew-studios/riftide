@@ -56,7 +56,15 @@ export class ActionBarView {
     return this.cards.get(id)?.el ?? null;
   }
 
-  render(bars: readonly ActionBarSpec[], giveUpProgress: number): void {
+  private extra: HTMLElement | null = null;
+
+  /** `extra` (the touch Revive button, SPEC-0003) sits under the bars, nearest the kit. */
+  render(bars: readonly ActionBarSpec[], giveUpProgress: number, extra: HTMLElement | null = null): void {
+    if (extra !== this.extra) {
+      this.extra?.remove();
+      this.extra = extra;
+      if (extra) this.mount.append(extra);
+    }
     const keep = new Set<ActionId>();
     bars.forEach((b, idx) => {
       keep.add(b.id);
@@ -69,10 +77,10 @@ export class ActionBarView {
       card.el.remove();
       this.cards.delete(id);
     }
-    const sig = bars.map((b) => `${b.id}:${b.state}`).join('|');
+    const sig = bars.map((b) => `${b.id}:${b.state}`).join('|') + (extra ? '|+' : '');
     if (sig !== this.layoutSig) {
       this.layoutSig = sig;
-      this.opts.onLayout?.(bars.length ? this.mount.offsetHeight : 0);
+      this.opts.onLayout?.(bars.length || extra ? this.mount.offsetHeight : 0);
     }
     if (feelTrace.on) {
       // One entry per frame the stack changes: `drink:running:0.40`. A test reads the first entry and the fill-1 one.

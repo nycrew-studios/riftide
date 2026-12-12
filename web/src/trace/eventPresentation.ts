@@ -50,7 +50,8 @@ export const EVENT_PRESENTATION: Record<EvKey, Presentation> = {
   SEARCH_OPEN: { silent: 'TODO(SPEC-0007): no search animation or lid cue' },
   SEARCH_REVEAL: { channels: ['sound'], heroOnly: true },
   SEARCH_CLOSE: { channels: ['hud'] }, // SPEC-0017: "Search stopped · cause" on the action bar (the lid cue is still SPEC-0007's)
-  // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero only).
+  // The anim ends the kneel for every reviver; the vfx cuts the ring; the hud names the cause on the action bar (hero
+  // only), and pins "Healing stone used" when the hero's stone channel completes (SPEC-0003).
   REVIVE_END: { channels: ['hud', 'anim', 'vfx'] },
   PASSIVE: { silent: 'TODO(SPEC-0003): passive procs have no cue' },
   GADGET: { silent: 'TODO(SPEC-0003): flare/smoke render from the gadget list; no throw/pop cue' },

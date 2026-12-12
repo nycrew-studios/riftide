@@ -45,7 +45,7 @@ describe('full tactical map (playtest item 9)', () => {
   it('has no fog-of-war switch: no key, no Settings value, and a saved one is dropped (SPEC-0003 Q10)', () => {
     // Pablo, 2026-12-12: players cannot turn the shroud off; V is the stranger-revive key (SPEC-0003 Q9).
     expect('fog' in DEFAULT_KEYBINDS).toBe(false);
-    expect(Object.values(DEFAULT_KEYBINDS)).not.toContain('KeyV');
+    expect(Object.entries(DEFAULT_KEYBINDS).filter(([, code]) => code === 'KeyV')).toEqual([['reviveStranger', 'KeyV']]);
     const def = createDefaultSettings();
     expect('fogOfWar' in def.graphics).toBe(false);
     const saved = {
@@ -55,6 +55,6 @@ describe('full tactical map (playtest item 9)', () => {
     const merged = mergeSettings(def, saved);
     expect('fog' in merged.keybinds).toBe(false);
     expect('fogOfWar' in merged.graphics).toBe(false);
-    expect(Object.values(merged.keybinds)).not.toContain('KeyV');
+    expect(merged.keybinds.reviveStranger).toBe('KeyV');
   });
 });

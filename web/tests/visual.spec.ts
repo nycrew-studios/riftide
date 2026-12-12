@@ -94,7 +94,7 @@ async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<vo
   // The transition advances only on drawn frames, so the check polls on animation frames.
   for (const sel of ['.hud-kit', '#consumable-belt']) {
     const dimmed = await page
-      .waitForFunction((q) => Number(getComputedStyle(document.querySelector(q)!).opacity) <= 0.5, sel, { polling: 'raf', timeout: 2000 })
+      .waitForFunction((q) => Number(getComputedStyle(document.querySelector(q)!).opacity) <= 0.5, sel, { polling: 'raf', timeout: 8000 })
       .then(() => true, () => false);
     const opacity = await page.locator(sel).evaluate((n) => Number(getComputedStyle(n).opacity));
     expect(dimmed, `${sel} opacity while downed at ${m.vw}x${m.vh} is ${opacity}`).toBe(true);

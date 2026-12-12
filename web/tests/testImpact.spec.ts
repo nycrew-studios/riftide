@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classifyFile, resolveImpactPlan, WEB_ROOT } from '../tools/test_impact';
-import { PURE_TESTS, WASM_TESTS } from '../tools/test_impact_suites';
+import { PURE_TESTS, SPEC_0015_PURE, WASM_TESTS } from '../tools/test_impact_suites';
 
 // Vitest specs deliberately outside the impact map. Keys are paths relative to web/, values say why.
 const NOT_IMPACT_MAPPED: Record<string, string> = {
@@ -90,6 +90,12 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(plan.pureVitestFiles).toEqual(['tests/weaponGltf.spec.ts']);
     expect(plan.wasmVitestFiles).toEqual([]);
     expect(plan.runNetcodeCtest).toBe(false);
+  });
+
+  it('runs the SPEC-0015 suites for poses, web-meta, wasm-bridge and online-client changes (they read those files)', () => {
+    for (const f of ['poses/items.json', 'web/src/meta/localBackend.ts', 'web/src/sim/onlineClient.ts', 'web/src/sim/wasmBridge.ts']) {
+      expect(resolveImpactPlan([f]).pureVitestFiles, f).toEqual(expect.arrayContaining([...SPEC_0015_PURE]));
+    }
   });
 
   it('keeps poses/feedback.json scoped to audio.spec.ts without rebuilding combat_core', () => {
@@ -183,6 +189,17 @@ describe('Path-scoped test impact map (what touches what)', () => {
     expect(webCfgPlan.runNetcodeCtest).toBe(false);
     expect(webCfgPlan.verifyAssetMeasurements).toBe(false);
     expect(webCfgPlan.viteBuildWeb).toBe(true);
+  });
+
+  it('selects the SPEC-0016 suites when the poses bundle or poses/** changes (listLedger and storeModel read the bundle)', () => {
+    for (const file of ['web/public/poses-bundle.json', 'poses/combat.json']) {
+      const plan = resolveImpactPlan([file]);
+      for (const t of [PURE_TESTS.listLedger, PURE_TESTS.storeModel, PURE_TESTS.listLedgerView]) {
+        expect(plan.pureVitestFiles, `${file} -> ${t}`).toContain(t);
+      }
+    }
+    // happy-dom lives in package.json: the view spec rides with web-config changes.
+    expect(resolveImpactPlan(['web/package.json']).pureVitestFiles).toContain(PURE_TESTS.listLedgerView);
   });
 
   it('scopes the feel harness: scenario specs, EV coverage, and the local-only client / multiplayer runs', () => {

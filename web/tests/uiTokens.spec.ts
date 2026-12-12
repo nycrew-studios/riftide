@@ -107,7 +107,7 @@ const tokens = parseTokens(stripComments(tokenCss));
 
 describe('SPEC-0011 kit layout', () => {
   it('splits the kit by concern, each file under 600 lines, and imports it after the legacy sheets', () => {
-    expect(kitFiles).toEqual(['controls.css', 'facet.css', 'fonts.css', 'hud.css', 'index.css', 'surfaces.css', 'tokens.css']);
+    expect(kitFiles).toEqual(['controls.css', 'facet.css', 'fonts.css', 'hud.css', 'index.css', 'listLedger.css', 'surfaces.css', 'tokens.css']);
     for (const f of kitFiles) {
       expect(read(path.join(KIT_DIR, f)).split('\n').length, f).toBeLessThan(600);
     }

@@ -75,6 +75,7 @@
 /* ---------- Corner brief card (raid chrome, under the squad frames) ---------- */
 .hud-brief { --rc-pad: 4px 12px 10px; --rc-c2: 18px; width: 100%; box-sizing: border-box; pointer-events: auto; }
 .hud-brief[hidden] { display: none; }
+#raid-hud.touch-mode:has(.rc-action--downed, .rc-action--revive) #raid-brief { visibility: hidden; } /* touch: the downed / revive stack may reach the brief (SPEC-0017 §8) */
 .hud-brief[data-state="closed"] { --rc-pad: 1px 10px 2px; --rc-c2: 13px; width: auto; }
 .hud-brief__toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; padding: 0 16px 0 0; border: 0; background: none; cursor: pointer; color: var(--rc-on-paper); text-align: left; }
 .hud-brief__heading { display: grid; gap: 1px; }

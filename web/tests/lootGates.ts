@@ -85,15 +85,9 @@ export async function raidAlpha(page: Page, selector: string): Promise<{ rest: n
   return { rest, hot, backdrop };
 }
 
-/**
- * Legacy raid text that is still under the 12 px floor and is not part of the loot slice: the extraction compass and the first-raid
- * onboarding strip (9-10 px, from before the Riftcut port). They are skipped here and listed in the SPEC-0018 §9 changelog.
- */
-export const LEGACY_SMALL_TEXT = '.compass-pip, #onboarding-strip';
-
 /** AC-7: text nodes under 12 px, and (touch) loot controls under 44 px, inside the raid HUD and the loot panels. */
 export async function floorProblems(page: Page, touch: boolean): Promise<string[]> {
-  return page.evaluate(({ touch, legacy }) => {
+  return page.evaluate(({ touch }) => {
     const out: string[] = [];
     const roots = [...document.querySelectorAll<HTMLElement>('#raid-hud, #loot-drawer, .rc-ledger--item')].filter((r) => r.getBoundingClientRect().width > 0);
     const seen = new Set<Element>();
@@ -106,7 +100,7 @@ export async function floorProblems(page: Page, touch: boolean): Promise<string[
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
         if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none' || cs.opacity === '0') continue;
-        if (el.closest('[hidden], .hidden, [aria-hidden="true"]') || el.closest(legacy)) continue;
+        if (el.closest('[hidden], .hidden, [aria-hidden="true"]')) continue;
         const fs = parseFloat(cs.fontSize);
         if (fs < 12) out.push(`${fs}px "${t.textContent.trim().slice(0, 24)}" in ${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`);
       }
@@ -121,5 +115,5 @@ export async function floorProblems(page: Page, touch: boolean): Promise<string[
       }
     }
     return out;
-  }, { touch, legacy: LEGACY_SMALL_TEXT });
+  }, { touch });
 }

@@ -2140,8 +2140,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
     const events = sim.getEvents();
     if (feelTrace.on) setTraceTick(sim.getTick());
     processEvents(events, cachedActors, previous);
-    // Release frames can fall between render snapshots when several sim ticks run together.
-    vfx.syncClassReleases(cachedActors, heroTeam);
+
 
     if (phase !== 'playing' || spectateActorId !== null || audio.isMuted()) channelAudio.clear();
     else {

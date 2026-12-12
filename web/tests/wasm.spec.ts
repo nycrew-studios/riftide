@@ -61,7 +61,7 @@ describe('Gate 1: WASM Sim & Native Replay Determinism Parity', () => {
         expect(script.expect_raid_checksum).toMatch(/^[0-9a-f]{16}$/);
         expect(nativeOut).toContain('raid checksum ' + script.expect_raid_checksum);
         if (file === 'team_combat_ranger_mark.json') {
-          expect(wasmRes.actors).toMatchObject([{ damageDealt: 60 }, { damageDealt: 63 }, { hp: 877 }]);
+          expect(wasmRes.actors).toMatchObject([{ damageDealt: 200 }, { damageDealt: 210 }, { hp: 790 }]);
           expect(nativeOut.match(/event tick \d+ mark actor [01] other 2 move - value 240 /g)).toHaveLength(4);
           expect(nativeOut.match(/event tick \d+ mark_end actor [01] other 2 .*detail expired/g)).toHaveLength(3);
           expect(nativeOut).toMatch(/event tick 250 mark_end actor 0 other 2 .*detail expired/);

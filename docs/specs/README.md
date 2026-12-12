@@ -45,6 +45,7 @@ Draft ──► Review ──► Accepted ──► Implementing ──► Shipp
 |---|---|---|
 | [0001](0001-downed-and-revive-feel.md) | Downed, revive & finisher feel | Accepted |
 | [0002](0002-heal-over-time-consumables.md) | Heal-over-time consumables | Accepted |
+| [0003](0003-healing-stone.md) | Healing stone (revive item) | Draft |
 | [0011](0011-ui-tokens-and-rarity-language.md) | UI tokens, type scale, rarity language (Riftcut kit) | Draft |
 | [0012](0012-item-slot-component.md) | Item slot component | Draft |
 | [0013](0013-kit-bar-and-tactical-belt.md) | Kit bar and tactical belt | Draft |

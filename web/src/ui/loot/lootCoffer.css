@@ -2,6 +2,7 @@
 .loot-coffer { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 100%; }
 .loot-banner { align-self: flex-start; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; flex: none; }
 .loot-banner .rc-banner__sub { white-space: nowrap; }
+.rc-raid .loot-banner:is(:hover, :focus-within) { --rc-raid-a: var(--rc-raid-a-hot); } /* SPEC-0018 AC-5: the coffer banner is chrome: hot >= .9 */
 .loot-status { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; font: 600 15px/1.2 var(--rc-font-cond); color: var(--rc-text); flex: none; }
 .loot-status b { color: var(--rc-brass); font-weight: 700; }
 .loot-status__aside { margin-left: auto; font-size: 17px; }

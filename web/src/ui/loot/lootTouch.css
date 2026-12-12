@@ -65,6 +65,8 @@
 .touch-mode .loot-sec__t { margin-bottom: 3px; }
 .touch-mode .loot-tilecell, .touch-mode .rc-tilecell { gap: 2px; }
 .touch-mode .loot-note { display: none; }
+/* the belt and pocket captions (Belt 1-4, Kept, Locked) give way to the section titles: 16 px back for the tiles */
+.touch-mode .loot-slotrow .rc-tilecell__cap { display: none; }
 .touch-mode .loot-pack { grid-template-columns: repeat(auto-fill, 46px); gap: 6px; }
 .touch-mode .loot-pack .rc-tile { --rc-size: 46px; }
 

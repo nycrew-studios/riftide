@@ -1,9 +1,4 @@
-import {
-  resolveFeedbackCueId,
-  SFX_CUE_IDS,
-  SFX_MANIFEST,
-  type SfxCueId,
-} from './sfxManifest';
+import { resolveFeedbackCueId, SFX_CUE_IDS, SFX_MANIFEST, type SfxCueId } from './sfxManifest';
 import { isTacticalCue, synthesizeCue, type TacticalCue } from './tacticalSounds';
 import { feelTrace, traceEmit } from '../trace/feelTrace';
 import {

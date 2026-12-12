@@ -78,7 +78,8 @@ enum EventType : int32_t {
 	EV_CHECKPOINT,      // actor, value index into the opt-in traversal checkpoint definitions; no healing
 	// Downed and revive (#836, downed.h).
 	EV_DOWN,            // actor: a player goes down, other: the attacker, value: the pool in ticks (down.bleed_ticks)
-	EV_REVIVE,          // actor: the reviver starts, other: the down player
+	EV_REVIVE,          // actor: the reviver starts, other: the down player, value: the channel in ticks (SPEC-0003),
+						// value2: the item def the revive uses up when it completes (a healing stone), -1 none
 	EV_REVIVE_END,      // actor: the reviver, other: the down player, detail ReviveEnd
 	EV_REVIVED,         // actor: the revived player stands, other: the reviver, value: its health
 	EV_DOWN_OUT,        // actor: a down player dies, other: its downer (#981; -1 for raid), detail DownOut; ko follows
@@ -152,6 +153,7 @@ enum ItemRefusal : int32_t {
 	REFUSE_SAFE_SLOT, // split (#1999): only a valuable or a key goes into the safe slot, bag 0
 	REFUSE_SQUADMATE, // execute (SPEC-0001 AC-7): the down player is on the actor's own team
 	REFUSE_FULL_HEALTH, // SPEC-0017: a healing potion used from a utility slot at full health; nothing is used
+	REFUSE_NO_REVIVE_ITEM, // SPEC-0003: revive on a stranger, and the reviver carries no down.stranger_revive_item
 };
 
 // How a tear's channel ended (#601): EV_SEAM_CHANNEL_END's detail.

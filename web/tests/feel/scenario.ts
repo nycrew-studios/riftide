@@ -7,7 +7,7 @@
 // sim does, and the tests read it back.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DownInfo, RawSimEvent, ScenarioAbi } from '../../src/sim/scenarioAbi';
+import type { DownInfo, ItemsInfo, RawSimEvent, ScenarioAbi } from '../../src/sim/scenarioAbi';
 import { createWasmSimBridge } from '../../src/sim/wasmBridge';
 import {
   CMD,
@@ -157,6 +157,23 @@ export class Scenario {
   setHp(id: number, hp: number): this {
     this.abi.setHp(id, hp);
     return this;
+  }
+
+  /** SPEC-0003 setup: `count` of `itemId` into `id`'s first free bag slot, or utility slot `beltSlot` (0..3). */
+  giveItem(id: number, itemId: string, count = 1, beltSlot?: number): this {
+    if (!this.abi.giveItem(id, itemId, count, beltSlot)) throw new Error(`giveItem ${itemId} x${count} to ${id} refused`);
+    return this;
+  }
+
+  /** SPEC-0003: `id`'s raid inventory (the slots in use). */
+  items(id: number): ItemsInfo {
+    return this.abi.items(id);
+  }
+
+  /** SPEC-0003: how many of `itemId` `id` carries, bag and worn slots together. */
+  itemCount(id: number, itemId: string): number {
+    const inv = this.items(id);
+    return [...(inv.bag ?? []), ...(inv.worn ?? [])].filter((e) => e.id === itemId).reduce((n, e) => n + e.count, 0);
   }
 
   distance(a: number, b: number): number {

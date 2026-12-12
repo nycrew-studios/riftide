@@ -31,6 +31,7 @@ export const ITEM_REFUSAL_TEXT: Record<ItemRefusalName, ReasonText> = {
   SAFE_SLOT: "Weapons and armour can't go in the Safe Pocket",
   SQUADMATE: SILENT, // SPEC-0001 AC-7: the client only aims execute at a rival (executeTarget.ts)
   FULL_HEALTH: 'Already at full health',
+  NO_REVIVE_ITEM: 'A healing stone is needed to revive a stranger', // SPEC-0003 §5
 };
 
 /** `EV.COMMAND_DROPPED` detail → text, for the four presented details (`PRESENTED_DROP_DETAILS`). */

@@ -75,11 +75,13 @@ namespace net {
 // (an older host cannot apply it, as v17's give_up and v20's sort).
 // 37: a belt-heal press while a drink runs is dropped at once (DROP_BUSY, SPEC-0017) instead of buffered, and a
 // full-HP utility potion is refused with REFUSE_FULL_HEALTH: the same inputs give a different sim result.
-constexpr uint32_t kProtocolVersion = 37;
+// 38: SPEC-0003, the healing stone: DownState grows to 1288 bytes (each reviver's channel length and stone), a revive
+// on a stranger without a stone is refused with REFUSE_NO_REVIVE_ITEM, and a stone makes a squadmate revive 180 ticks.
+constexpr uint32_t kProtocolVersion = 38;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.
-constexpr size_t kProtocolDownStateBytes = 1028; // 676 to version 32 (24 player slots), 900 to version 35
+constexpr size_t kProtocolDownStateBytes = 1288; // 676 to version 32 (24 player slots), 900 to version 35, 1028 to 37
 static_assert(sizeof(combat::DownState) == kProtocolDownStateBytes, "DownState changed: bump kProtocolVersion");
 // The DropsState layout version 6 carries, likewise.
 constexpr size_t kProtocolDropsStateBytes = 17416; // 9224 to version 32 (8-byte ItemRef)

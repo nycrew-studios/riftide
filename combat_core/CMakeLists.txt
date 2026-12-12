@@ -54,6 +54,7 @@ add_library(combat_core STATIC
 	src/recording.cpp
 	src/regen.cpp
 	src/execute.cpp
+	src/revive_item.cpp
 	src/pose_texts.cpp
 	src/reactions.cpp
 	src/replay.cpp

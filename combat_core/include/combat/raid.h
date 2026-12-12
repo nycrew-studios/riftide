@@ -141,6 +141,11 @@ struct ItemDef {
 	int32_t gadget_radius_cm = 0;   // radius in centimetres (metres * 100)
 	int32_t cooldown_ticks = 0;     // internal cooldown when used from Tactical Belt
 	bool is_charter = false;        // true for infinite 0g Common Charter Starter Kit items
+	// SPEC-0003 (revive_item.cpp), a gadget's: carried in the bag or a utility slot, it makes a squadmate revive this
+	// many ticks (stats.revive_ticks_squadmate; 0 = not a revive item), and consume_on_revive uses one up on each
+	// revive it served that completes.
+	int32_t revive_ticks_squadmate = 0;
+	bool consume_on_revive = false;
 };
 
 // A chest's loot table: every_item (one of each item in file order: the test chest), `rolls` items, each drawn

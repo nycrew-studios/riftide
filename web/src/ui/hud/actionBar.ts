@@ -49,7 +49,6 @@ export class ActionBarView {
     private readonly opts: ActionBarOptions,
   ) {
     mount.classList.add('rc-actions');
-    mount.setAttribute('aria-live', 'polite');
   }
 
   /** The `.rc-action` of a bar, for tests and for the toast lift. */
@@ -87,8 +86,9 @@ export class ActionBarView {
     el.dataset.action = b.id;
     el.innerHTML =
       `<span class="rc-action__icon">${ICONS[b.id]}</span>` +
-      `<span class="rc-action__label"><span class="hud-act__lab"></span><span class="rc-action__what"></span></span>` +
-      `<span class="rc-action__time"></span><span class="rc-action__track"><span class="rc-action__fill"></span></span>` +
+      // Screen readers hear the label when it changes (start, interrupted, done), not the time text that changes every frame.
+      `<span class="rc-action__label" aria-live="polite"><span class="hud-act__lab"></span><span class="rc-action__what"></span></span>` +
+      `<span class="rc-action__time" aria-hidden="true"></span><span class="rc-action__track"><span class="rc-action__fill"></span></span>` +
       `<span class="rc-action__hint"></span>`;
     const q = <T extends HTMLElement>(sel: string) => el.querySelector(sel) as T;
     const card: Card = {
@@ -121,9 +121,10 @@ export class ActionBarView {
     const hold = (held: boolean) => this.opts.onGiveUpHold(held);
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      btn.setPointerCapture?.(e.pointerId); // a thumb that slides off the button keeps the hold (touch)
       hold(true);
     });
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(ev, () => hold(false));
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, () => hold(false));
     btn.addEventListener('keydown', (e) => {
       if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) hold(true);
     });

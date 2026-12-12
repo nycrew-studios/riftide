@@ -11,6 +11,7 @@ import {
   type RaidStatusInfo,
   type SeamInfo,
 } from '../../sim/types';
+import { promptSeam } from './feed';
 import { TICKS_PER_SECOND } from './kitModel';
 
 /** Client tunables (SPEC-0017 §4). */
@@ -18,6 +19,8 @@ export const MAX_STACK = 2; // bounds 1-3
 export const INTERRUPT_HOLD_MS = 1200; // bounds 600-2500
 export const DONE_HOLD_MS = 600; // bounds 300-2000
 export const SEARCH_DONE_HOLD_MS = 1400; // bounds 300-2000
+/** How long a T4 / T5 reveal pulses the search bar (`is-sting`). */
+export const STING_MS = 900;
 
 export type ActionId = 'revived' | 'downed' | 'reviving' | 'extract' | 'search' | 'drink' | 'charge';
 /** The kit's `.rc-action--{tone}` colour. */
@@ -92,14 +95,18 @@ export interface SearchInput {
   total: number;
   /** Every slot is revealed and the place is still open: the search is over (done). */
   allRevealed: boolean;
+  /** The highest tier revealed so far (0 when none): a rise to T4 / T5 is a sting. */
+  topTier?: number;
 }
 
 /** The hero's open chest or body as the search source; null when none is open. */
 export function searchInput(place: string, c: ChestContainerInfo | BodyContainerInfo | null): SearchInput | null {
   if (!c) return null;
   const total = c.slots.length;
-  const revealed = c.slots.filter((s) => s.revealed).length;
-  return { place, scanning: c.scanning, progress: c.scanProgress ?? 0, revealed, total, allRevealed: total > 0 && revealed >= total && !c.scanning };
+  const shown = c.slots.filter((s) => s.revealed);
+  const revealed = shown.length;
+  const topTier = shown.reduce((t, s) => Math.max(t, s.tier ?? 0), 0);
+  return { place, scanning: c.scanning, progress: c.scanProgress ?? 0, revealed, total, allRevealed: total > 0 && revealed >= total && !c.scanning, topTier };
 }
 
 export interface ActionInputs {
@@ -171,7 +178,9 @@ export function deriveActions(i: ActionInputs): ActionBarSpec[] {
     out.push(bar('downed', 'Downed', beingRevived ? 'bleed-out paused' : 'bleeding out', rs.heroBleedRatio, `${Math.ceil(rs.heroBleedSeconds)} s`, null, { giveUp: true, paused: beingRevived }));
   }
 
-  const charging = i.seams.find((s) => s.state === SEAM_STATE.CHARGING);
+  // The tear charge of the seam the interact prompt picks, only while the hero is at it (not any seam charging on the map).
+  const near = promptSeam(i.hero, i.seams);
+  const charging = near && near.state === SEAM_STATE.CHARGING ? near : null;
   if (charging && (charging.chargeTicksTotal ?? 0) > 0) {
     const left = charging.chargeTicksLeft ?? 0;
     out.push(bar('charge', 'Rift tear charging', 'loud', 1 - left / (charging.chargeTicksTotal ?? 1), secText(left), null));
@@ -209,6 +218,8 @@ export class ActionTracker {
   private readonly held = new Map<ActionId, Held>();
   private readonly pending = new Map<ActionId, ActionEnd>();
   private prevRunning = new Set<ActionId>();
+  private prevTopTier = 0;
+  private stingUntil = 0;
   /** Who is reviving the hero, set from EV_REVIVE. */
   reviverName: string | null = null;
 
@@ -245,6 +256,13 @@ export class ActionTracker {
       const base = this.last.get('drink');
       if (base) this.held.set('drink', { until: now + DONE_HOLD_MS, spec: { ...base, state: 'done', time: '✓', hint: null, fill: 1 } });
     }
+
+    // A reveal of T4 / T5 during the search pulses its bar for `STING_MS`.
+    const topTier = inputs.search?.topTier ?? 0;
+    if (runningIds.has('search') && topTier >= 4 && topTier > this.prevTopTier) this.stingUntil = now + STING_MS;
+    this.prevTopTier = inputs.search ? topTier : 0;
+    const search = running.find((b) => b.id === 'search');
+    if (search) search.sting = now < this.stingUntil;
 
     for (const b of running) {
       if (!this.prevRunning.has(b.id)) this.held.delete(b.id); // a retry replaces the held bar; a held bar wins while its source lingers

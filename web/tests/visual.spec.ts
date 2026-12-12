@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { assertHudLayout } from './hudGeometry';
 import { centreIntrusions, floorProblems, panelEdgeProblems, raidAlpha, type CentreBox } from './lootGates';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -60,8 +61,6 @@ async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<vo
     const base = rect(touchMode ? '#consumable-belt' : '#kit-bar');
     const kit = document.querySelector('#kit-bar')!;
     const cards = [...document.querySelectorAll('#raid-actions .rc-action')].map((c) => (c as HTMLElement).dataset.action);
-    api.setDebugRaidStatus!(null);
-    api.renderNow();
     return {
       cards,
       gap: base.top - bar.bottom,
@@ -77,10 +76,45 @@ async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<vo
   expect(m.gap, 'gap to the kit (belt) <= 24 px').toBeLessThanOrEqual(24);
   expect(m.dx, 'centre x within 4 px of the kit (belt)').toBeLessThanOrEqual(4);
   expect(m.kitInDom).toBe(true);
+  const outOfCentre = (r: { l: number; t: number; r: number; b: number }) =>
+    r.r <= m.vw * 0.3 || r.l >= m.vw * 0.7 || r.b <= m.vh * 0.3 || r.t >= m.vh * 0.7;
   if (!touch) {
-    const out = m.bar.r <= m.vw * 0.3 || m.bar.l >= m.vw * 0.7 || m.bar.b <= m.vh * 0.3 || m.bar.t >= m.vh * 0.7;
-    expect(out, `the action bar ${JSON.stringify(m.bar)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
+    expect(outOfCentre(m.bar), `the action bar ${JSON.stringify(m.bar)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
   }
+  // SPEC-0013 AC-4 on the live page (as Gate 6b): downed dims the kit and the belt to <= .5 once their 200 ms transition ends.
+  // The transition advances only on drawn frames, so the check polls on animation frames.
+  for (const sel of ['.hud-kit', '#consumable-belt']) {
+    const dimmed = await page
+      .waitForFunction((q) => Number(getComputedStyle(document.querySelector(q)!).opacity) <= 0.5, sel, { polling: 'raf', timeout: 2000 })
+      .then(() => true, () => false);
+    const opacity = await page.locator(sel).evaluate((n) => Number(getComputedStyle(n).opacity));
+    expect(dimmed, `${sel} opacity while downed at ${m.vw}x${m.vh} is ${opacity}`).toBe(true);
+  }
+  if (touch) {
+    await page.evaluate(() => {
+      window.__riftide!.setDebugRaidStatus!(null);
+      window.__riftide!.renderNow();
+    });
+    return;
+  }
+  // SPEC-0017 AC-8: a revive puts a bar in the stack and the prompt lifts above it, still out of the middle 40 % x 40 %.
+  const p = await page.evaluate(() => {
+    const api = window.__riftide!;
+    api.setDebugRaidStatus!({ heroDowned: false, heroBeingRevivedProgress: 0, heroRevivingSlot: 0, heroRevivingProgress: 0.4 });
+    api.renderNow();
+    const box = (sel: string) => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    };
+    const prompt = document.querySelector('.interact-prompt')!;
+    const out = { prompt: box('.interact-prompt'), bar: box('#raid-actions'), shown: !prompt.classList.contains('hidden') };
+    api.setDebugRaidStatus!(null);
+    api.renderNow();
+    return out;
+  });
+  expect(p.shown, 'the revive prompt shows').toBe(true);
+  expect(p.prompt.b, 'the prompt lifts above the action bar').toBeLessThanOrEqual(p.bar.t);
+  expect(outOfCentre(p.prompt), `the lifted prompt ${JSON.stringify(p.prompt)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
 }
 
 async function waitForRiftide(page: Page): Promise<void> {
@@ -260,7 +294,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 1. 1280x720 Class Picker + In-Raid Two-Handed Swordmaster (no shield!)
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/?map=sunken_vault');
+    await page.goto('/?map=sunken_vault&trace=1'); // trace=1: `setDebugRaidStatus` is a trace-gated test hook
     await waitForRiftide(page);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-picker-1280x720.png') });
 
@@ -273,6 +307,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(swordmasterWeapons.right).toMatch(/^weapon_(charter_sword|crimson_runeblade|belfry_greatsword)$/);
     expect(swordmasterWeapons.left).toBeNull();
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1280x720.png') });
+    // SPEC-0013 AC-5 at 1280x720: the hint (`.hud-br`) must clear the belt
+    await assertHudLayout(page, 'compact');
     await expectActionStackAboveKit(page, false);
     await expectRaidDensity(page, false);
 
@@ -292,22 +328,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-raid-1920x1080.png') });
     await expectRaidDensity(page, false);
 
-    // Verify zero overlap between top-left HUD, top-right HUD, bottom skill bar, and tactical minimap at 1920x1080
-    const desktopOverlap = await page.evaluate(() => {
-      const rects = ['.hud-tl', '.hud-tr', '.hud-bl', '.hud-kit', '#consumable-belt', '#raid-actions', '#tactical-minimap']
-        .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
-        .filter((r): r is DOMRect => Boolean(r && r.width > 0 && r.height > 0));
-      for (let i = 0; i < rects.length; i++) {
-        for (let j = i + 1; j < rects.length; j++) {
-          const a = rects[i];
-          const b = rects[j];
-          const overlap = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-          if (overlap) return true;
-        }
-      }
-      return false;
-    });
-    expect(desktopOverlap).toBe(false);
+    // SPEC-0013 AC-5: zero overlap, §4 sizes and the belt at 1920x1080
+    await assertHudLayout(page, 'desktop');
     await expectActionStackAboveKit(page, false);
 
     // 3. Mage class cast screenshot
@@ -324,7 +346,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // 4. Mobile Landscape 844x390 (?touch=1)
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?map=sunken_vault&touch=1');
+    await page.goto('/?map=sunken_vault&touch=1&trace=1');
     await waitForRiftide(page);
     // Playtest item 1: no class picker on start; the hub opens on Dive with the last class (Swordmaster at first).
     await page.click('#dive-quick-btn');
@@ -334,28 +356,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate6-mobile-844x390.png') });
     await expectRaidDensity(page, true); // before the overlap check below, which fails on main today (.hud-tl <-> .hud-bl at 844x390)
 
-    // Verify touch controls + minimap visible & zero overlapping rects at 844x390
-    const mobileCheck = await page.evaluate(() => {
-      const selectors = ['.hud-tl', '.hud-tr', '.hud-bl', '#tactical-minimap', '.stick-left', '.touch-arc', '#consumable-belt'];
-      const rects = selectors.map((sel) => {
-        const r = document.querySelector(sel)?.getBoundingClientRect();
-        return { sel, r };
-      });
-      const missing = rects.filter((x) => !x.r || x.r.width === 0).map((x) => x.sel);
-      const overlaps: string[] = [];
-      for (let i = 0; i < rects.length; i++) {
-        for (let j = i + 1; j < rects.length; j++) {
-          const a = rects[i].r;
-          const b = rects[j].r;
-          if (!a || !b) continue;
-          const ov = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-          if (ov) overlaps.push(`${rects[i].sel} <-> ${rects[j].sel}`);
-        }
-      }
-      return { missing, overlaps };
-    });
-    expect(mobileCheck.missing).toEqual([]);
-    expect(mobileCheck.overlaps).toEqual([]);
+    // Touch controls + minimap visible, zero overlap, §4 sizes, targets >= 44 px at 844x390
+    await assertHudLayout(page, 'touch');
     await expectActionStackAboveKit(page, true);
 
     // 5. Verify Pause / Restart / Main Menu reset flow cleanly
@@ -389,6 +391,49 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     expect(afterClassSwitch.phase).toBe('playing');
     expect(afterClassSwitch.hero?.kind).toBe('z_archer');
 
+    expect(tracker.errors).toEqual([]);
+  });
+
+  test('Gate 6b: downed dims the kit bar and the belt but keeps them in the DOM (SPEC-0013 AC-4)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const tracker = attachErrorTracker(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?map=citadel_grounds&trace=1');
+    await waitForRiftide(page);
+    const downed = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player');
+      api.setManualStep(true);
+      api.setTorchFog(false);
+      api.stepTicks(1);
+      const abi = api.scenario?.();
+      if (!abi) throw new Error('scenario ABI unavailable');
+      const hero = api.getTelemetry().hero!;
+      abi.spawnPlayer('player', 1, hero.x - 4, hero.z, 0, true); // a living squadmate, so the hero is downed, not dead
+      const rival = abi.spawnPlayer('player', 2, hero.x + 1.2, hero.z, 90, true);
+      api.stepTicks(1);
+      abi.setHp(hero.id, 1);
+      let isDown = false;
+      for (let i = 0; i < 240 && !isDown; i++) {
+        abi.queueInput(rival, { moveX: 0, moveZ: 0, aimYaw: Math.PI / 2, cmdMask: i % 20 === 0 ? 1 : 0 });
+        api.stepTicks(1);
+        isDown = Boolean(abi.down(hero.id).down);
+      }
+      api.stepTicks(30);
+      api.renderNow();
+      return isDown;
+    });
+    expect(downed, 'the hero was knocked down').toBe(true);
+    await page.waitForTimeout(600); // the HUD catches up, and its 200 ms opacity transition ends
+    for (const sel of ['.hud-kit', '#consumable-belt']) {
+      const el = page.locator(sel);
+      await expect(el, `${sel} stays in the DOM`).toHaveCount(1);
+      await expect(el).toBeVisible();
+      const opacity = await el.evaluate((n) => Number(getComputedStyle(n).opacity));
+      expect(opacity, `${sel} opacity while downed`).toBeLessThanOrEqual(0.5);
+      expect(opacity, `${sel} is dimmed, not hidden`).toBeGreaterThan(0.2);
+    }
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate6b-downed-1280x720.png') });
     expect(tracker.errors).toEqual([]);
   });
 
@@ -1348,16 +1393,24 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     const afterW = await page.evaluate(() => window.__riftide!.getTelemetry().hero!.moveName);
     expect(afterW).not.toBe('idle');
 
-    // Verify consumable belt slot 1 has starter Healing Potions and triggers cleanly via hotkey 1
+    // The belt is 1:1 with the sim's worn utility_1..4: tile 1 shows utility_1 (the starter potions) and nothing else
     await page.evaluate(() => window.__riftide!.stepLiveInputTicks(50));
     const potsBefore = await page.evaluate(
-      () => window.__riftide!.getTelemetry().inventory?.potions ?? 0
+      () => window.__riftide!.getTelemetry().inventory?.wornItems?.utility_1?.count ?? 0
     );
     expect(potsBefore).toBeGreaterThan(0);
     await expect(page.locator('#consumable-belt .hud-cell').first()).not.toHaveClass(/is-empty/);
     await expect(page.locator('#consumable-belt .hud-cell .rc-tile__count').first()).toHaveText(
       `×${potsBefore}`
     );
+    const emptyTiles = await page
+      .locator('#consumable-belt .hud-cell')
+      .evaluateAll((cells) => cells.map((c) => c.classList.contains('is-empty')));
+    const wornFilled = await page.evaluate(() => {
+      const w = window.__riftide!.getTelemetry().inventory?.wornItems ?? {};
+      return [1, 2, 3, 4].map((n) => !!w[`utility_${n}`] && (w[`utility_${n}`].count ?? 0) > 0);
+    });
+    expect(emptyTiles).toEqual(wornFilled.map((f) => !f));
     expect(await page.evaluate(() => window.__riftide!.useConsumable(0))).toBe(true);
     expect(await page.evaluate(() => window.__riftide!.useConsumable(4))).toBe(false);
     await page.keyboard.press('Digit1');

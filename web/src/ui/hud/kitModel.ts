@@ -124,5 +124,6 @@ export function heavyCharge(rs: Pick<RaidStatusInfo, 'charging' | 'chargeProgres
 /** Screen-reader name of a plate: "Light: Sunder Strike, LMB, ready" / "..., 4.2 seconds". */
 export function plateLabel(role: KitRole, skillName: string, keycap: string, cdText: string): string {
   const what = skillName || KIT_ROLE_LABEL[role];
-  return `${KIT_ROLE_LABEL[role]}: ${what}, ${keycap}, ${cdText ? `${cdText} seconds` : 'ready'}`;
+  const key = keycap ? `${keycap}, ` : ''; // touch has no keys: never name a MOBA key there
+  return `${KIT_ROLE_LABEL[role]}: ${what}, ${key}${cdText ? `${cdText} seconds` : 'ready'}`;
 }

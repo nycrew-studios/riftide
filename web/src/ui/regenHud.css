@@ -8,7 +8,8 @@
   background: repeating-linear-gradient(135deg, var(--rc-emerald) 0 4px, var(--rc-emerald-deep) 4px 8px);
 }
 .hp-regen-ghost.active { opacity: .9; animation: regen-shimmer 1.2s ease-in-out infinite; }
-@keyframes regen-shimmer { 0%, 100% { filter: brightness(.85); } 50% { filter: brightness(1.35); } }
+/* opacity only: its width changes every frame, so no `filter` here (port plan §3) */
+@keyframes regen-shimmer { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .hp-regen-ghost.active { animation: none; } }
 
 .regen-pill {

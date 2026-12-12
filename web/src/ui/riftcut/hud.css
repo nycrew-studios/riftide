@@ -131,7 +131,7 @@
    a panel goes solid while you point at it or it holds focus. Text gets an ink halo on the thinner fills.
    Knobs: --rc-raid-a (chrome alpha), --rc-raid-a-read (paper / panes you read), --rc-raid-a-hot (hover/focus). */
 .rc-raid { --rc-raid-a: .58; --rc-raid-a-read: .86; --rc-raid-a-hot: .94; --rc-drop: 3px 4px 0 var(--rc-ink-a7); --rc-drop-s: 2px 2px 0 var(--rc-ink-a7); }
-.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-toast, .rc-rail__item):not(.rc-panel--paper) {
+.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-toast, .rc-rail__item, .rc-ability):not(.rc-panel--paper) {
   --rc-fill: linear-gradient(180deg, rgb(var(--rc-obs-hi-rgb) / var(--rc-raid-a)), rgb(var(--rc-obs-lo-rgb) / var(--rc-raid-a)));
   text-shadow: 0 1px 0 var(--rc-ink), 0 0 6px var(--rc-text-shadow-soft);
 }
@@ -146,7 +146,7 @@
 .rc-raid .rc-tile.is-empty:not(.rc-tile--dark) { --rc-fill: repeating-linear-gradient(135deg, var(--rc-paper-ink-a07) 0 6px, transparent 6px 12px), var(--rc-paper-shade-a5); }
 .rc-raid .rc-bar::after { background: var(--rc-obs-bar-raid); }
 /* solid while in use */
-.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-ledger):is(:hover, :focus-within) { --rc-raid-a: var(--rc-raid-a-hot); --rc-raid-a-read: .97; }
+.rc-raid :is(.rc-panel, .rc-plate, .rc-row, .rc-ledger, .rc-ability):is(:hover, :focus-visible, :focus-within) { --rc-raid-a: var(--rc-raid-a-hot); --rc-raid-a-read: .97; }
 .rc-raid .rc-panel:is(:hover, :focus-within) .rc-row { --rc-raid-a: .8; }
 @media (prefers-contrast: more) { .rc-raid { --rc-raid-a: .94; --rc-raid-a-read: .97; } }   /* SPEC-0018 §3.2: every fill goes back to >= .94 */
 

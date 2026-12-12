@@ -1,6 +1,6 @@
 // SPEC-0013 Tactical Belt: exactly CONSUMABLE_BELT_SIZE (4) dark `ItemSlot` tiles with a keycap each (keys 1-4), a count, a
 // radial fill while the hero drinks (SPEC-0002 `drinkProgress()`), and `flashRefused(i)` for the refusal look (SPEC-0017).
-import { buildConsumableBelt, CONSUMABLE_BELT_SIZE, type ConsumableSlot } from '../../sim/consumables';
+import { buildConsumableBelt, CONSUMABLE_BELT_SIZE, lastBeltUseIndex, type ConsumableSlot } from '../../sim/consumables';
 import type { ActorSnapshot, HeroInventoryInfo } from '../../sim/types';
 import { beltSlotLabel, createItemSlot, type GridTileData } from '../itemSlot';
 import { DrinkSlotView } from '../hpBar';
@@ -108,10 +108,9 @@ export class TacticalBelt {
       c.cell.classList.toggle('is-empty', empty);
       c.cell.classList.toggle('is-cooling', !empty && slot.kind === 'tonic' && tonicOnCd);
     }
-    this.drink.render(
-      this.cells.map((c) => c.cell),
-      belt.findIndex((b) => b && (b.kind === 'tonic' || b.kind === 'consumable')),
-      hero,
-    );
+    // The drink fills the tile that started it (the last belt use if it holds a potion, else the first potion: the H key).
+    const used = lastBeltUseIndex();
+    const drinkIdx = belt[used]?.kind === 'tonic' ? used : belt.findIndex((b) => b.kind === 'tonic');
+    this.drink.render(this.cells.map((c) => c.cell), drinkIdx, hero);
   }
 }

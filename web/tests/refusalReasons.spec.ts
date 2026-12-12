@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DROP_DETAIL, DROP_DETAIL_NAMES, ITEM_REFUSAL, ITEM_REFUSAL_NAMES, PRESENTED_DROP_DETAILS } from '../src/sim/refusalCodes';
 import { commandRole, buildMoveRoles } from '../src/ui/hud/moveRoles';
 import {
+  BELT_NOT_READY_TEXT,
   BELT_WRONG_SLOT_TEXT,
   cooldownReasonText,
   DROP_TEXT,
@@ -37,10 +38,8 @@ describe('SPEC-0017 AC-4: the reason table is complete', () => {
     }
   });
 
-  it('would fail on a new enum value with no entry', () => {
-    const withNew = [...ITEM_REFUSAL_NAMES, 'BRAND_NEW'];
-    expect(Object.keys(ITEM_REFUSAL_TEXT).sort()).not.toEqual([...withNew].sort());
-    expect(itemRefusalText(withNew.length - 1)).toBeNull(); // an unknown code shows nothing rather than a wrong reason
+  it('shows nothing for an unknown code rather than a wrong reason', () => {
+    expect(itemRefusalText(ITEM_REFUSAL_NAMES.length)).toBeNull();
   });
 
   it('words the §4 table', () => {
@@ -50,6 +49,11 @@ describe('SPEC-0017 AC-4: the reason table is complete', () => {
     expect(itemRefusalText(ITEM_REFUSAL.WRONG_CLASS, { className: 'Ranger' })).toBe("Ranger can't use this");
     expect(itemRefusalText(ITEM_REFUSAL.DOWNED)).toBe("Can't do that while downed");
     expect(itemRefusalText(ITEM_REFUSAL.WRONG_SLOT, { belt: true })).toBe(BELT_WRONG_SLOT_TEXT);
+    // A busy utility on a belt tile is a wait, not "Someone is already tearing it" (review finding 5).
+    expect(itemRefusalText(ITEM_REFUSAL.BUSY)).toBe('Someone is already tearing it');
+    expect(itemRefusalText(ITEM_REFUSAL.BUSY, { belt: true })).toBe(BELT_NOT_READY_TEXT);
+    expect(itemRefusalText(ITEM_REFUSAL.BUSY, { belt: true, item: 'Vision Flare', cooldownFrames: 150 })).toBe('Vision Flare ready in 2.5 s');
+    expect(itemRefusalText(ITEM_REFUSAL.EMPTY, { belt: true })).toBe('Empty slot · fill it from your satchel (I)');
     expect(DROP_TEXT.EMPTY).toBe('Empty slot · fill it from your satchel (I)');
     expect(DROP_TEXT.BUSY).toBe('Already drinking');
     expect(DROP_TEXT.DOWNED).toBe("Can't act while downed");

@@ -29,6 +29,22 @@ export function commandRole(cmd: number): KitRole | null {
   return CMD_ROLE[cmd] ?? null;
 }
 
+/** Held and released inputs: sent every tick (a hold) or after the press, so a drop of one is never a press the player made. */
+const HOLD_OR_RELEASE: ReadonlySet<number> = new Set([
+  CMD.HEAVY_RELEASE,
+  CMD.LIGHT_HOLD,
+  CMD.LIGHT_RELEASE,
+  CMD.SPRINT_HOLD,
+  CMD.SPRINT_RELEASE,
+  CMD.SKILL_RELEASE,
+  CMD.JUMP_RELEASE,
+]);
+
+/** A press (an edge), not a hold or a release: only these refusals are presented (SPEC-0017 §3.2). */
+export function isEdgeCommand(cmd: number): boolean {
+  return !HOLD_OR_RELEASE.has(cmd);
+}
+
 /** actors.json command name (`SKILL_Q`) → plate. */
 const NAME_ROLE: Record<string, KitRole> = {
   LIGHT: 'light',

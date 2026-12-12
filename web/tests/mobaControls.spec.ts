@@ -300,47 +300,26 @@ describe('MOBA Point-and-Click Controls (League-style)', () => {
 });
 
 describe('Consumables Belt (1–4 Hotkeys) & Settings Persistence', () => {
-  it('builds a 4-slot belt with Healing Potion in slot 1 and additional consumables in 2–4', () => {
+  it('builds a 4-slot belt 1:1 from the worn utility_1..4 slots, ignoring the bag', () => {
+    const slotItem = (name: string, displayName: string, kind: string, count: number, slot: number) => ({
+      slot,
+      itemId: 10 + slot,
+      name,
+      displayName,
+      kind,
+      wornSlot: 'utility',
+      tier: 1,
+      value: 15,
+      count,
+      revealed: true,
+    });
     const inv: HeroInventoryInfo = {
       worn: {},
-      bag: [
-        {
-          slot: 0,
-          itemId: 10,
-          name: 'healing_potion',
-          displayName: 'Healing Potion',
-          kind: 'potion',
-          wornSlot: 'utility',
-          tier: 1,
-          value: 15,
-          count: 3,
-          revealed: true,
-        },
-        {
-          slot: 1,
-          itemId: 11,
-          name: 'mana_elixir',
-          displayName: 'Mana Elixir',
-          kind: 'consumable',
-          wornSlot: 'utility',
-          tier: 1,
-          value: 20,
-          count: 2,
-          revealed: true,
-        },
-        {
-          slot: 2,
-          itemId: 12,
-          name: 'iron_sword',
-          displayName: 'Iron Sword',
-          kind: 'weapon',
-          wornSlot: 'weapon',
-          tier: 1,
-          value: 40,
-          count: 1,
-          revealed: true,
-        },
-      ],
+      wornItems: {
+        utility_1: slotItem('healing_potion', 'Healing Potion', 'potion', 3, 0),
+        utility_2: slotItem('mana_elixir', 'Mana Elixir', 'consumable', 2, 1),
+      },
+      bag: [slotItem('healing_potion', 'Healing Potion', 'potion', 9, 0)],
       bagSlots: 12,
       potions: 3,
       damagePermille: 1000,

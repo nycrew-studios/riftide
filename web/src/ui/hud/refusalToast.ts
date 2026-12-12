@@ -22,6 +22,9 @@ export interface PinOptions {
 
 interface Pinned {
   el: HTMLElement;
+  reason: string;
+  control: HTMLElement;
+  side: boolean;
   fade: number;
   remove: number;
   cell: HTMLElement | null;
@@ -51,8 +54,19 @@ export class RefusalToasts {
     return this.pinned.get(control)?.el ?? null;
   }
 
-  /** Pin `reason` above `control` and shake it. A second press on the same control replaces the toast. */
+  /**
+   * Pin `reason` above `control` and shake it. A second refusal with the same text on the same control only keeps the toast
+   * up longer: no second cue and no new shake (a held input refused every tick stays one toast). New text replaces it.
+   */
   pin(control: HTMLElement, reason: string, opts: PinOptions = {}): HTMLElement {
+    const had = this.pinned.get(control);
+    if (had && had.reason === reason && !had.el.classList.contains('is-leaving')) {
+      window.clearTimeout(had.fade);
+      window.clearTimeout(had.remove);
+      had.fade = window.setTimeout(() => had.el.classList.add('is-leaving'), REFUSAL_MS);
+      had.remove = window.setTimeout(() => this.drop(control), REFUSAL_MS + REFUSAL_FADE_MS);
+      return had.el;
+    }
     this.drop(control);
     flashRefusedClass(opts.flash ?? control);
     this.onRefuse();
@@ -70,7 +84,7 @@ export class RefusalToasts {
     cell?.classList.add('has-refusal'); // hides the control's own tooltip while the toast shows
     const fade = window.setTimeout(() => el.classList.add('is-leaving'), REFUSAL_MS);
     const remove = window.setTimeout(() => this.drop(control), REFUSAL_MS + REFUSAL_FADE_MS);
-    this.pinned.set(control, { el, fade, remove, cell });
+    this.pinned.set(control, { el, reason, control, side: Boolean(opts.side), fade, remove, cell });
     return el;
   }
 
@@ -82,6 +96,11 @@ export class RefusalToasts {
     p.el.remove();
     p.cell?.classList.remove('has-refusal');
     this.pinned.delete(control);
+  }
+
+  /** The action bar appeared, left or changed height: every pinned toast takes its place again (the lift rule). */
+  relayout(): void {
+    for (const p of this.pinned.values()) this.place(p.el, p.control, p.side);
   }
 
   /** Removes every toast (a new raid, a screen change). */

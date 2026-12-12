@@ -186,6 +186,9 @@ void World::raid_use_utility(int actor, const RaidAction &a, uint64_t t) {
 	RaidPlayerState &ps = raid_.players[pslot];
 	ItemRef &slot = ps.worn[worn_idx];
 	if (slot.def < 0 || static_cast<size_t>(slot.def) >= raid_data_.items.items.size()) {
+		// SPEC-0017 §4: an empty belt slot is refused EMPTY (value2 -1: no item); an event only, no state change.
+		// The client pins it to the belt tile it pressed (its own press memo).
+		emit(make_event(t, EV_ITEM_REFUSED, actor, -1, -1, RAID_USE_UTILITY, -1, -1, REFUSE_EMPTY));
 		return;
 	}
 	const ItemDef &def = raid_data_.items.items[slot.def];

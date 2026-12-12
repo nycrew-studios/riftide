@@ -149,3 +149,22 @@ TEST(Refusal, AC5_AUtilityPotionWhileDrinkingIsDroppedBusy) {
 	EXPECT_EQ(count(ev, EV_ITEM_REFUSED, P), 0);
 	EXPECT_EQ(actor(w, P).belt[0], 3) << "the busy use takes no potion";
 }
+
+// SPEC-0017 §4 (review finding 5): an empty utility slot is refused with REFUSE_EMPTY and its belt index, not silence.
+// An event only: the state checksum is the same as a world that got no action at all.
+TEST(Refusal, AnEmptyUtilitySlotIsRefusedEmpty) {
+	World w = refusal_world(2);
+	World quiet = refusal_world(2);
+	RaidAction use;
+	use.op = RAID_USE_UTILITY;
+	use.index = 2; // utility_3 is empty
+	ASSERT_TRUE(w.push_raid_action(w.tick() + 1, P, use));
+	const std::vector<Event> ev = steps(w, 2);
+	steps(quiet, 2);
+	ASSERT_EQ(count(ev, EV_ITEM_REFUSED, P), 1);
+	const Event *r = first(ev, EV_ITEM_REFUSED, P);
+	EXPECT_EQ(r->detail, REFUSE_EMPTY) << item_refusal_name(r->detail);
+	EXPECT_EQ(r->value, RAID_USE_UTILITY);
+	EXPECT_EQ(r->value2, -1) << "no item";
+	EXPECT_EQ(w.checksum(), quiet.checksum()) << "no state change";
+}

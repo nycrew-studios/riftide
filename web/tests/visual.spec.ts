@@ -35,6 +35,53 @@ async function waitForRiftide(page: Page): Promise<void> {
   });
 }
 
+const HUB_TAB_LABELS = ['Dive', 'Vault & Kit', 'Class', 'Sanctuary', 'Merchants', 'Market', 'Store', 'Settings'];
+
+/** SPEC-0015 AC-6: all eight tabs present, on one line, none overlapping each other, the brand plate or the end group. */
+async function expectHubNavFits(page: Page): Promise<void> {
+  const nav = await page.evaluate(() => {
+    const box = (e: Element | null) => {
+      const r = e?.getBoundingClientRect();
+      return r ? { l: r.left, r: r.right, t: r.top } : null;
+    };
+    return {
+      tabs: [...document.querySelectorAll('.hub-nav .meta-nav-btn[data-meta-tab]')].map(box),
+      brand: box(document.querySelector('.hub-nav .rc-topnav__brand')),
+      end: box(document.querySelector('.hub-nav .rc-topnav__end')),
+      width: window.innerWidth,
+    };
+  });
+  expect(nav.tabs).toHaveLength(8);
+  expect(nav.brand).not.toBeNull();
+  expect(nav.end).not.toBeNull();
+  const tabs = nav.tabs as Array<{ l: number; r: number; t: number }>;
+  for (let i = 1; i < tabs.length; i += 1) {
+    expect(tabs[i].l).toBeGreaterThanOrEqual(tabs[i - 1].r - 1);
+    expect(Math.abs(tabs[i].t - tabs[0].t)).toBeLessThan(10);
+  }
+  expect(tabs[0].l).toBeGreaterThanOrEqual(nav.brand!.r - 1);
+  expect(tabs[7].r).toBeLessThanOrEqual(nav.end!.l + 1);
+  expect(nav.end!.r).toBeLessThanOrEqual(nav.width + 1);
+  for (let i = 0; i < 8; i += 1) {
+    expect(await page.locator('.hub-nav .meta-nav-btn[data-meta-tab] .rc-tab__full').nth(i).textContent()).toBe(HUB_TAB_LABELS[i]);
+  }
+}
+
+/** SPEC-0015 AC-9: the Sanctuary backdrop is sharp (no blur filter) and fully opaque. */
+async function expectSharpBackdrop(page: Page, tab: string): Promise<void> {
+  const style = await page.evaluate(() => {
+    const cs = getComputedStyle(document.querySelector('.meta-backdrop-layer.scene-sanctuary')!);
+    return { filter: cs.filter, backdrop: cs.getPropertyValue('backdrop-filter') || 'none', opacity: cs.opacity };
+  });
+  expect(style, `backdrop on ${tab}`).toEqual({ filter: 'none', backdrop: 'none', opacity: '1' });
+}
+
+/** SPEC-0015 AC-7: exactly one visible amber primary button, and it is the Dive button. */
+async function expectOnlyDivePrimary(page: Page, where: string): Promise<void> {
+  const ids = await page.locator('.rc-btn--primary:visible').evaluateAll((els) => els.map((e) => e.id));
+  expect(ids, `primary buttons on ${where}`).toEqual(['dive-quick-btn']);
+}
+
 test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
   test.describe.configure({ timeout: 120_000 });
 
@@ -322,6 +369,8 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('#pause-screen')).toHaveClass(/show/);
     await page.click('#pause-mainmenu-btn');
     await expect(page.locator('#picker-screen')).toHaveClass(/show/);
+    // SPEC-0015 AC-5: the return lands on the kit check; close it (Back) to reach the Party step's class button
+    await page.click('.hub-prompts [data-act="back"]');
     await page.click('#dive-change-class-btn');
     await page.click('.class-card[data-class-id="z_archer"]');
     await page.click('#dive-quick-btn');
@@ -474,6 +523,52 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#loot-drawer')).toHaveClass(/hidden/);
     await expect(page.locator('#pause-screen')).not.toHaveClass(/show/);
+
+    // SPEC-0012 AC-7: 844x390 ?touch=1 with the loot panels open. No tile tap target is under 44 px, and a 350 ms
+    // long-press on a filled tile opens the ledger sheet (the tap that follows is swallowed).
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?map=sunken_vault&touch=1');
+    await waitForRiftide(page);
+    const openedTouchChest = await page.evaluate(() => {
+      const api = window.__riftide!;
+      api.selectClass('player', { allyCount: 0, rivalCount: 0, difficulty: 'normal' });
+      api.setManualStep(true);
+      api.teleportHero(1.0, 1.4);
+      return api.openNearestChestDrawer!();
+    });
+    expect(openedTouchChest).toBe(true);
+    await expect(page.locator('#loot-drawer')).not.toHaveClass(/hidden/);
+    const smallTiles = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#loot-drawer .rc-tile')]
+        .map((n) => ({ loc: n.dataset.loc, r: n.getBoundingClientRect() }))
+        .filter((t) => t.r.width > 0 && t.r.height > 0 && (t.r.width < 44 || t.r.height < 44))
+        .map((t) => `${t.loc} ${Math.round(t.r.width)}x${Math.round(t.r.height)}`)
+    );
+    expect(smallTiles, 'touch tile tap targets under 44 px').toEqual([]);
+    // The worn weapon is always filled (the hero spawns armed), so the long-press target is guaranteed.
+    const wornWeapon = page.locator('#loot-drawer [data-loc="worn:weapon"]');
+    await expect(wornWeapon).toHaveCount(1);
+    await expect(wornWeapon).not.toHaveClass(/is-empty/);
+    await wornWeapon.evaluate((tile) => {
+      const r = tile.getBoundingClientRect();
+      const opts = { pointerType: 'touch', isPrimary: true, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      tile.dispatchEvent(new PointerEvent('pointerdown', opts));
+    });
+    await page.waitForTimeout(400);
+    await expect(page.locator('.rc-ledger.is-sheet')).toBeVisible();
+    // Lift the finger: the click that follows the long press is swallowed, so no unequip / move / take happens.
+    const before = await page.locator('#loot-drawer [data-loc="worn:weapon"]').getAttribute('aria-label');
+    await wornWeapon.evaluate((tile) => {
+      const r = tile.getBoundingClientRect();
+      const opts = { pointerType: 'touch', isPrimary: true, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      tile.dispatchEvent(new PointerEvent('pointerup', opts));
+      tile.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: opts.clientX, clientY: opts.clientY }));
+    });
+    await page.waitForTimeout(100);
+    await expect(page.locator('#loot-drawer [data-loc="worn:weapon"]')).not.toHaveClass(/is-selected/);
+    expect(await page.locator('#loot-drawer [data-loc="worn:weapon"]').getAttribute('aria-label')).toBe(before);
+    await expect(page.locator('#loot-drawer [data-loc="worn:weapon"]')).not.toHaveClass(/is-empty/);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate10-touch-ledger-sheet-844x390.png') });
     expect(tracker.errors).toEqual([]);
   });
 
@@ -493,6 +588,26 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await expect(page.locator('.meta-dive-hall-page .class-card')).toHaveCount(0);
     await expect(page.locator('#dive-quick-btn')).toBeVisible();
     await expect(page.locator('#friends-modal')).toHaveClass(/hidden/);
+    // SPEC-0015 AC-6 at 1280x720 and 1920x1080: eight tabs with full labels, the debug button reachable at 1920
+    await expectHubNavFits(page);
+    await expect(page.locator('#top-debug-btn')).toBeVisible();
+    await expect(page.locator('.hub-nav__mode')).toBeHidden(); // 1280: only the pill (and the callsign) drop
+    await expect(page.locator('.hub-nav .rc-topnav__where')).toBeVisible();
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expectHubNavFits(page);
+    for (const sel of ['.hub-nav__mode', '.hub-nav__who', '#top-auth-btn', '#top-friends-btn', '#top-debug-btn', '.hub-gold']) {
+      await expect(page.locator(sel), `${sel} at 1920`).toBeVisible();
+    }
+    await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-nav-1920x1080.png'), clip: { x: 0, y: 0, width: 1920, height: 120 } });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
+    // SPEC-0015 AC-7: one primary action, the Dive button, on Party (kit check), Party, Map and Dive
+    await expectOnlyDivePrimary(page, 'Party · Kit check');
+    await expectSharpBackdrop(page, 'dive');
+    for (const step of ['party', 'map', 'dive'] as const) {
+      await page.click(`[data-dive-step="${step}"]`);
+      await expectOnlyDivePrimary(page, step);
+    }
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-1280x720.png') });
 
     // Friends & Invites opens on demand with zero mock players, and Escape closes it cleanly
@@ -511,9 +626,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#debug-quickdive-modal')).toHaveClass(/hidden/);
 
-    for (const tab of ['inventory', 'skills', 'skins', 'merchants', 'market', 'settings'] as const) {
+    for (const tab of ['inventory', 'class', 'sanctuary', 'merchants', 'market', 'store', 'settings'] as const) {
       await page.click(`.meta-nav-btn[data-meta-tab="${tab}"]`);
-      if (tab === 'skins') {
+      if (tab === 'class') {
         // Equip Crimson Oathbreaker cosmetic skin (free artisan variant) and verify live preview updates!
         await page.click('.skin-card[data-skin-id="sword:crimson_oath"]');
         await page.click('#skins-primary-action-btn');
@@ -525,17 +640,31 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
           await unlock.click();
         }
       }
+      await expectSharpBackdrop(page, tab);
       await page.screenshot({ path: path.join(SHOT_DIR, `gate11-hub-${tab}-1280x720.png`) });
     }
 
     // Pressing Escape on Settings tab returns to Dive tab (never opens pause menu)
     await page.keyboard.press('Escape');
-    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveClass(/active/);
+    await expect(page.locator('.meta-nav-btn[data-meta-tab="dive"]')).toHaveAttribute('aria-current', 'page');
 
-    // Also capture Contracts Ledger inside Merchants tab
-    await page.click('.meta-nav-btn[data-meta-tab="merchants"]');
-    await page.click('#merchants-contracts-btn');
+    // Contracts is a Dive sub-view (SPEC-0015 §3.3): C opens it on the step you came from, Esc returns there.
+    await page.click('[data-dive-step="map"]');
+    await page.keyboard.press('c');
+    await expect(page.locator('.hub-frame[data-sub="contracts"]')).toBeVisible();
+    await expect(page.locator('.hub-frame[data-step="map"]')).toBeVisible();
+    await expectOnlyDivePrimary(page, 'Contracts');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-contracts-1280x720.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.hub-frame[data-step="map"][data-sub=""]')).toBeVisible();
+    // Esc from Contracts opened on Kit check returns to Party
+    await page.click('[data-dive-step="party"]');
+    await page.click('#dive-check-kit-btn');
+    await expect(page.locator('.hub-frame[data-sub="kit"]')).toBeVisible();
+    await page.keyboard.press('c');
+    await expect(page.locator('.hub-frame[data-sub="contracts"][data-step="party"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.hub-frame[data-step="party"][data-sub=""]')).toBeVisible();
 
     // Verify Debug Quick-Dive launches straight into a raid with Mage via F3 modal!
     await page.keyboard.press('F3');
@@ -618,12 +747,29 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-settlement-extracted-1280x720.png') });
     await page.click('#settle-hall-btn');
     await expect(page.locator('#picker-screen')).toHaveClass(/show/);
+    // SPEC-0015 AC-5: returning from a raid lands on Dive step 1 with the kit check open
+    await expect(page.locator('.hub-kit')).toBeVisible();
 
     // 4. Mobile Landscape 844x390 (?touch=1): Class Picker -> Merged Dive & Inventory responsive layout
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/?map=sunken_vault&touch=1');
     await waitForRiftide(page);
     await expect(page.locator('#dive-quick-btn')).toBeVisible();
+    // SPEC-0015 AC-6 (touch): short labels, every tab target at least 44 px
+    const touchTabs = await page.locator('.hub-nav .meta-nav-btn[data-meta-tab]').evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { w: r.width, h: r.height, aria: e.getAttribute('aria-label') ?? '', short: getComputedStyle(e.querySelector('.rc-tab__short')!).display, full: getComputedStyle(e.querySelector('.rc-tab__full')!).display };
+      })
+    );
+    expect(touchTabs).toHaveLength(8);
+    touchTabs.forEach((t, i) => expect(t.aria.startsWith(HUB_TAB_LABELS[i]), `aria-label of tab ${i}: ${t.aria}`).toBe(true));
+    for (const t of touchTabs) {
+      expect(t.h).toBeGreaterThanOrEqual(43.5);
+      expect(t.w).toBeGreaterThanOrEqual(43.5);
+      expect(t.full).toBe('none');
+      expect(t.short).not.toBe('none');
+    }
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });
@@ -1126,7 +1272,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
 
     // Switch map to Citadel Grounds via the Dive tab's destination picker (the top dropdown hides while the hub is up)
     // & Hero Model Pack to Base Heroes, then launch into dungeon
-    await page.click('#dive-select-map-btn');
+    await page.click('[data-dive-step="map"]');
     await page.click('.dive-map-card[data-map-id="citadel_grounds"]');
     await expect(page.locator('.map-dropdown-select')).toHaveValue('citadel_grounds');
     await page.evaluate(() => window.__riftide!.setHeroModelPack('base'));

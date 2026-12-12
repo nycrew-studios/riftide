@@ -1,0 +1,126 @@
+/* Vault & Kit hub screen (Riftcut design 2, SPEC-0012 + port plan phase 2). Page classes are .vk-*; kit classes are .rc-*.
+   Ported from docs/ui-open-design/prototype/riftcut-d2/inventory/inventory.css (journey C). */
+.meta-page.vk-page { height: 100%; min-height: 0; overflow: visible; gap: 0; }
+.vk-layout {
+  height: 100%; min-height: 0; display: grid; align-items: start; gap: 12px 26px;
+  grid-template-columns: minmax(0, 540px) minmax(0, 600px) minmax(300px, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head kit plate" "vault kit dock" "prompts prompts prompts";
+}
+.vk-head { display: contents; }
+.vk-banner { grid-area: head; align-self: start; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+.vk-banner .rc-banner__sub { white-space: nowrap; }
+.vk-vaultplate { grid-area: plate; justify-self: end; align-self: start; display: flex; align-items: center; gap: 10px; }
+.vk-vaultplate .rc-num { font-size: 26px; }
+.vk-sec { margin: 0 0 8px; }
+.vk-note { margin: 10px 0 0; font: 500 var(--rc-fs-s)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); }
+.vk-none { grid-column: 1 / -1; }
+.vk-split { margin: 0; padding: 5px 10px; font: 700 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-brass-hi); background: var(--rc-obs-plate-top); }
+
+/* ---------- Vault column ---------- */
+.vk-vault { grid-area: vault; display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: 100%; }
+.vk-vault__bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.vk-vaulttabs { flex-wrap: wrap; }
+.vk-vaulttabs .rc-tab { padding: 4px 13px 6px; }
+.vk-vault__actions { display: flex; gap: 8px; align-items: center; }
+.vk-vaultgrid {
+  flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; padding: 14px 8px 8px 2px;
+  grid-template-columns: repeat(auto-fill, var(--rc-tile)); gap: 16px 12px;
+  scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent;
+}
+.vk-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font: 600 var(--rc-fs-label)/1.3 var(--rc-font-cond); letter-spacing: .04em; color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.vk-legend > div { display: flex; align-items: center; gap: 6px; }
+.vk-legend dt { display: flex; align-items: center; gap: 3px; }
+.vk-legend dd { margin: 0; }
+.vk-legend .rc-pip { width: 12px; height: 12px; }
+.vk-seal { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: var(--rc-teal); box-shadow: 0 0 0 2px var(--rc-ink); }
+.vk-seal--none { background: var(--rc-paper-shade); box-shadow: inset 0 0 0 2px var(--rc-paper-ink-a45); outline: 1px dashed var(--rc-paper-ink-a5); outline-offset: -1px; }
+.vk-lbadge { display: inline-grid; place-items: center; width: 18px; height: 18px; font: 800 12px/1 var(--rc-font-display); color: var(--rc-ink); background: var(--rc-teal); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.vk-lbadge::before { content: "\25B2"; }
+.vk-upgrade { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.vk-upgrade__info { display: grid; gap: 2px; font: 600 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
+.vk-upgrade__info strong { color: var(--rc-text); font-weight: 700; }
+
+/* ---------- Kit column ---------- */
+.vk-kitcol { grid-area: kit; display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: 100%; padding-top: 6px; }
+.vk-kitcol .hero-switch-bar { flex: none; }
+.vk-risk { --rc-pad: 12px 18px; display: grid; gap: 6px; flex: none; }
+.vk-risk__main { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.vk-risk__num { font-size: 44px; line-height: .95; color: var(--rc-brass); text-shadow: 0 3px 0 var(--rc-ink); }
+.vk-kit { --rc-pad: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 0 1 auto; }
+.vk-kit__head { display: flex; align-items: center; gap: 12px; }
+.vk-kit__who { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.vk-kit__who .rc-title { font-size: 24px; }
+.vk-kit__who .rc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vk-kit__tabs { display: none; }
+.vk-kit__tabs .rc-tab { flex: 1 1 0; padding: 4px 10px 6px; font-size: 15px; }
+.vk-kit__body { display: grid; gap: 16px; min-height: 0; overflow: auto; padding: 10px 6px 6px 2px; margin: -10px -6px 0 0; scrollbar-width: thin; scrollbar-color: var(--rc-slate) transparent; }
+.vk-worn { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.vk-worn .doll-slot, .vk-slotrow .doll-slot { width: auto; min-width: 0; }
+.vk-beltsafe { display: flex; flex-wrap: wrap; gap: 12px 30px; }
+.vk-slotrow { display: flex; gap: 10px; align-items: flex-start; }
+.vk-slotrow .rc-tilecell { gap: 6px; }
+.vk-slotrow .rc-tilecell__cap { white-space: nowrap; max-width: none; }
+.vk-packhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vk-pack { display: grid; grid-template-columns: repeat(auto-fill, 52px); gap: 10px 8px; }
+.vk-stats { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 12px 0 0; font: 500 var(--rc-fs-s)/1.3 var(--rc-font-cond); color: var(--rc-text-dim); }
+.vk-stats > div { display: flex; gap: 6px; }
+.vk-stats dt { font-weight: 600; }
+.vk-stats dd { margin: 0; font-weight: 700; color: var(--rc-text); }
+.vk-carry { display: grid; gap: 4px; }
+.vk-carry__lab { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.vk-band { font: 600 var(--rc-fs-s)/1.2 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; }
+.vk-carry[data-band="light"] .vk-band { color: var(--rc-emerald); }
+.vk-carry[data-band="heavy"] .vk-band { color: var(--rc-amber); }
+.vk-carry[data-band="overweight"] .vk-band { color: var(--rc-coral); }
+.vk-carry__num { font: 600 var(--rc-fs-s)/1 var(--rc-font-cond); color: var(--rc-text-dim); white-space: nowrap; }
+.vk-carry__num .rc-num { font-size: 22px; color: var(--rc-text); }
+
+/* ---------- Dock (the ledger) + prompts ---------- */
+.vk-dock { grid-area: dock; align-self: end; justify-self: end; width: min(100%, 470px); max-height: 100%; display: flex; }
+.vk-dock .rc-ledger--dock { overflow: auto; max-height: 100%; }
+.vk-prompts { grid-area: prompts; }
+
+/* ---------- Compact desktop (1280x720): the kit sections become tabs, tiles shrink ---------- */
+@media (max-height: 820px) {
+  .vk-layout { gap: 10px 22px; grid-template-columns: minmax(0, 450px) minmax(0, 410px) minmax(300px, 1fr); }
+  .vk-vaultgrid { --rc-tile: 64px; gap: 14px 10px; }
+  .vk-kit { --rc-pad: 14px 18px; gap: 10px; }
+  .vk-kit__tabs { display: flex; }
+  .vk-pane:not(.is-active) { display: none; }
+  .vk-worn .rc-tile { --rc-size: 64px; }
+  .vk-slotrow .rc-tile { --rc-size: 58px; }
+  .vk-risk__num { font-size: 36px; }
+  .vk-kitcol .hero-switch-bar { display: none; }
+  .vk-legend > div:nth-child(5) { display: none; }
+  .vk-prompts .rc-prompt { font-size: 19px; }
+}
+
+/* ---------- Touch landscape 844x390 (and any very short screen) ---------- */
+@media (max-height: 560px) {
+  .vk-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "vault kit" "prompts prompts"; gap: 6px 12px; }
+  .vk-head, .vk-banner, .vk-vaultplate, .vk-legend { display: none; }
+  .vk-vault { gap: 4px; }
+  .vk-vaulttabs { flex-wrap: nowrap; gap: 3px; }
+  .vk-vaulttabs .rc-tab { flex: 1 1 auto; min-width: 0; padding: 2px 5px 4px; font-size: 13px; gap: 3px; }
+  .vk-vaultgrid { --rc-tile: 48px; gap: 12px 8px; padding: 12px 4px 4px 2px; }
+  .vk-kitcol { gap: 6px; padding-top: 0; }
+  .vk-risk { --rc-pad: 5px 12px; gap: 0; }
+  .vk-risk__num { font-size: 22px; }
+  .vk-kit { --rc-pad: 8px 10px; gap: 6px; }
+  .vk-kit__head .rc-medallion { --rc-size: 34px; }
+  .vk-kit__who .rc-title { font-size: 18px; }
+  .vk-kit__who .rc-label { display: none; }
+  .vk-kit__tabs .rc-tab { font-size: 13px; padding: 2px 6px 4px; min-width: 0; min-height: var(--rc-hit); }
+  .vk-worn .rc-tile, .vk-slotrow .rc-tile { --rc-size: 48px; }
+  .vk-worn, .vk-slotrow { gap: 6px 8px; }
+  .vk-beltsafe { gap: 6px 14px; flex-wrap: nowrap; }
+  .vk-pack { grid-template-columns: repeat(auto-fill, 46px); gap: 6px; }
+  .vk-pack .rc-tile { --rc-size: 46px; }
+  .vk-note, .vk-stats { display: none; }
+  .vk-dock { display: contents; }
+  .vk-dock .rc-ledger--dock:not(.is-sheet) { display: none; }
+  .vk-prompts .rc-prompt { font-size: 17px; min-height: var(--rc-hit); }
+  .vk-prompts .rc-key { display: none; }
+  .vk-upgrade { display: none; }
+}

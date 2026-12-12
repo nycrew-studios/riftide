@@ -24,7 +24,7 @@ import type { OnlineLobbyState } from '../sim/onlineClient';
 import type {
   ControlScheme,
   MetaBackend,
-  MetaTabId,
+  MetaTabTarget,
   RaidSettlementReport,
   UserSettings,
 } from '../meta/types';
@@ -36,10 +36,10 @@ import { UI_ICONS } from './icons';
 import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
 import { OnboardingStrip } from './onboardingStrip';
+import { createItemSlot } from './itemSlot';
 import { mountFeedbackModal, type FeedbackModalController } from './feedbackModal';
 import {
   heroPortraitUrl,
-  itemArtImg,
   skillArtImg,
   slotSkillArtId,
   UI_ART,
@@ -89,7 +89,7 @@ export interface HudActions {
   metaBackend?: MetaBackend;
   onQuickDive?: (cid: PlayerClassId, mapId: MapId, bots: BotRaidConfig) => void;
   onToggleColliders?: () => void;
-  onOpenMetaTab?: (tab: MetaTabId) => void;
+  onOpenMetaTab?: (tab: MetaTabTarget) => void;
   onTestAudio?: () => void;
 }
 
@@ -478,7 +478,7 @@ export class RaidHud {
     restartBtn.id = 'pause-restart-btn';
     restartBtn.addEventListener('click', () => this.actions.onRestartRaid());
 
-    const menuBtn = el('button', 'action-btn secondary', 'Guildhall / Class');
+    const menuBtn = el('button', 'action-btn secondary', 'Return to Sanctuary');
     menuBtn.type = 'button';
     menuBtn.id = 'pause-mainmenu-btn';
     menuBtn.addEventListener('click', () => this.actions.onReturnToMenu());
@@ -679,7 +679,8 @@ export class RaidHud {
       btn.dataset.slot = String(i);
       const key = el('span', 'cb-key', String(i + 1));
       const ico = el('span', 'cb-ico');
-      ico.innerHTML = itemArtImg(null, 'potion', '', 30);
+      // The belt art is the shared ItemSlot (SPEC-0012): obsidian plate, inert because the button is the control.
+      ico.append(createItemSlot({ loc: `belt:${i}`, empty: false, kind: 'potion', name: 'Belt item' }, {}, { dark: true, inert: true }));
       const name = el('span', 'cb-name', '—');
       const count = el('span', 'cb-count', '');
       const cd = el('span', 'cb-cd', '');
@@ -803,7 +804,7 @@ export class RaidHud {
     }
   }
 
-  public openMetaTab(tab: MetaTabId): void {
+  public openMetaTab(tab: MetaTabTarget): void {
     this.metaShell?.enterHub(tab);
   }
 
@@ -815,7 +816,7 @@ export class RaidHud {
     return this.metaShell?.isClassPickerOpen() ?? false;
   }
 
-  /** True while the Guildhall shell's opaque painted backdrop hides the whole 3D canvas. */
+  /** True while the Sanctuary shell's opaque painted backdrop hides the whole 3D canvas. */
   public isWorldCovered(): boolean {
     return this.metaShell?.isVisible() ?? false;
   }

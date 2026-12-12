@@ -87,7 +87,7 @@ import {
   WORN_SLOT_ORDER,
   type ControlScheme,
   type MetaItemInstance,
-  type MetaTabId,
+  type MetaTabTarget,
   type RaidSettlementReport,
   type WornSlotName,
 } from './meta/types';
@@ -134,7 +134,7 @@ interface RiftideDebugApi {
   online?(): OnlineClient | null;
   openNearestChestAndEquip(): boolean;
   openNearestChestDrawer?(): boolean;
-  openMetaTab?(tab: MetaTabId): void;
+  openMetaTab?(tab: MetaTabTarget): void;
   setHeroSkin?(skinId: string): boolean;
   triggerSettlement?(outcome: 'extracted' | 'fallen'): RaidSettlementReport | null;
   getTelemetry(): {
@@ -2765,7 +2765,7 @@ async function bootstrap(): Promise<void> {
       // Online raids keep stepping while paused (desync review C5), so they keep interpolating too.
       const ticking = phase === 'playing' && (!paused || onlineMode);
       const alpha = ticking ? Math.min(1, accumulator / FIXED_DT) : 1.0;
-      // The Guildhall's painted backdrop is opaque, so drawing the 3D world underneath it only
+      // The Sanctuary's painted backdrop is opaque, so drawing the 3D world underneath it only
       // burns GPU time. Explicit renders (renderNow / stepTicks / map switches) still always draw.
       renderFrame(frameDt, alpha, phase === 'pick' && hud.isWorldCovered());
     }

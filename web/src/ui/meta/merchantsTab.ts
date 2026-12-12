@@ -13,10 +13,10 @@ import {
   type MetaSnapshot,
   type ServerClassId,
 } from '../../meta/types';
-import { createItemTile, type GridTileData } from '../inventoryGrid';
+import { createItemSlot, type GridTileData } from '../itemSlot';
 import { buildTooltipFromInstance, itemGlyph, type ItemTooltipHost, type TooltipItemInput } from '../itemTooltip';
 
-type MerchantSubMode = 'buy' | 'sell' | 'barter' | 'scrap' | 'contracts';
+type MerchantSubMode = 'buy' | 'sell' | 'barter' | 'scrap' | 'tasks';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -45,17 +45,17 @@ export class MerchantsTabView {
   }
 
   render(snap: MetaSnapshot): void {
-    const sig = `${snap.save.rev}|${snap.save.classId}|${this.activeVendorId}|${this.mode}|${snap.rerollUsedToday}|${snap.contracts.map((c) => `${c.def.id}:${c.progress}:${c.claimed}`).join(',')}`;
+    const sig = `${snap.save.rev}|${snap.save.classId}|${this.activeVendorId}|${this.mode}|${snap.rerollUsedToday}|${Object.values(snap.tasks).flat().map((t) => `${t.def.id}:${t.progress}:${t.accepted}:${t.claimed}`).join(',')}`;
     if (sig === this.lastSig) return;
     this.lastSig = sig;
     this.tooltip.hide();
     this.element.innerHTML = '';
 
-    // Top row: Merchant selector strip + Contracts Ledger toggle
+    // Top row: Merchant selector strip + Vendor Tasks toggle (daily and weekly contracts moved to the Dive tab, SPEC-0015)
     const vendorStrip = el('div', 'merchant-strip');
     for (const m of this.backend.catalog.merchants) {
       const loy = computeVendorLoyalty(this.backend.catalog, snap.save, m.id);
-      const isSelected = this.activeVendorId === m.id && this.mode !== 'contracts';
+      const isSelected = this.activeVendorId === m.id && this.mode !== 'tasks';
       const btn = el('button', `merchant-pill${isSelected ? ' active' : ''}`);
       btn.type = 'button';
       btn.dataset.vendorId = m.id;
@@ -65,34 +65,31 @@ export class MerchantsTabView {
       `;
       btn.addEventListener('click', () => {
         this.activeVendorId = m.id;
-        if (this.mode === 'contracts') this.mode = 'buy';
+        if (this.mode === 'tasks') this.mode = 'buy';
         this.lastSig = '';
         this.render(this.backend.getSnapshot());
       });
       vendorStrip.append(btn);
     }
 
-    const contractsBtn = el(
-      'button',
-      `merchant-pill contracts-pill${this.mode === 'contracts' ? ' active' : ''}`
-    );
-    contractsBtn.type = 'button';
-    contractsBtn.id = 'merchants-contracts-btn';
-    const readyCount = snap.contracts.filter((c) => c.completed && !c.claimed).length;
-    contractsBtn.innerHTML = `
-      <div class="mp-name">Contracts Ledger${readyCount > 0 ? ` (${readyCount} Ready)` : ''}</div>
-      <div class="mp-sub">Daily · Weekly · Vendor Tasks</div>
+    const tasksBtn = el('button', `merchant-pill contracts-pill${this.mode === 'tasks' ? ' active' : ''}`);
+    tasksBtn.type = 'button';
+    tasksBtn.id = 'merchants-tasks-btn';
+    const readyTasks = Object.values(snap.tasks).filter((chain) => chain.some((t) => t.completed && !t.claimed)).length;
+    tasksBtn.innerHTML = `
+      <div class="mp-name">Vendor Tasks${readyTasks > 0 ? ` (${readyTasks} Ready)` : ''}</div>
+      <div class="mp-sub">Season task chains</div>
     `;
-    contractsBtn.addEventListener('click', () => {
-      this.mode = 'contracts';
+    tasksBtn.addEventListener('click', () => {
+      this.mode = 'tasks';
       this.lastSig = '';
       this.render(this.backend.getSnapshot());
     });
-    vendorStrip.append(contractsBtn);
+    vendorStrip.append(tasksBtn);
     this.element.append(vendorStrip);
 
-    if (this.mode === 'contracts') {
-      this.renderContractsLedger(snap);
+    if (this.mode === 'tasks') {
+      this.renderVendorTasks(snap);
       return;
     }
 
@@ -244,12 +241,13 @@ export class MerchantsTabView {
         def,
         revealed: true,
         dimmed: !q.canSell,
-        badgeText: q.canSell ? `${payout}g` : undefined,
         hint: q.canSell ? `Click to sell for ${payout}g` : `${vendor.name} does not buy this item`,
         activeClassId: snap.save.classId,
       };
-      grid.append(
-        createItemTile(tile, {
+      // The payout is a caption under the plate (no text over the art, SPEC-0012 AC-1).
+      const cell = el('div', 'rc-tilecell');
+      cell.append(
+        createItemSlot(tile, {
           tooltip: this.tooltip,
           onClick: () => {
             if (q.canSell) this.backend.sellToMerchant(vendorId, loc);
@@ -257,8 +255,10 @@ export class MerchantsTabView {
           onQuickAction: () => {
             if (q.canSell) this.backend.sellToMerchant(vendorId, loc);
           },
-        })
+        }),
+        el('span', 'rc-tilecell__cap', q.canSell ? `${payout}g` : 'Not bought')
       );
+      grid.append(cell);
     }
     card.append(grid);
     this.element.append(card);
@@ -410,57 +410,8 @@ export class MerchantsTabView {
     elNode.addEventListener('pointerleave', () => this.tooltip.hide());
   }
 
-  private renderContractsLedger(snap: MetaSnapshot): void {
+  private renderVendorTasks(snap: MetaSnapshot): void {
     const grid = el('div', 'contracts-ledger-grid');
-
-    // Daily & Weekly Contracts
-    const dwCard = el('div', 'meta-card');
-    dwCard.append(
-      el('div', 'meta-card-head', 'DAILY & WEEKLY CONTRACTS'),
-      el('div', 'meta-card-sub', `Progress advances automatically on raid settlement. Reroll one unfinished daily per day (${this.backend.catalog.dailyRerollGold}g).`)
-    );
-
-    const list = el('div', 'contracts-list');
-    for (const c of snap.contracts) {
-      const vName = this.backend.catalog.merchantById.get(c.def.vendor)?.name ?? c.def.vendor;
-      const pct = Math.min(100, Math.round((c.progress / Math.max(1, c.def.n)) * 100));
-      const row = el('div', `contract-card${c.completed ? ' completed' : ''}${c.claimed ? ' claimed' : ''}`);
-      row.innerHTML = `
-        <div class="cc-top">
-          <span class="cc-cadence">${c.def.cadence.toUpperCase()}</span>
-          <span class="cc-vendor">${vName}</span>
-          <span class="cc-reward">+${c.def.gold}g · +${c.def.rep} Rep</span>
-        </div>
-        <div class="cc-title">${c.def.title}</div>
-        <div class="hc-bar"><div style="width:${pct}%"></div></div>
-        <div class="cc-foot"><span>Progress: <strong>${c.progress} / ${c.def.n}</strong></span></div>
-      `;
-      const btns = el('div', 'loot-btn-row');
-      if (c.claimed) {
-        btns.append(el('span', 'cc-claimed-tag', 'CLAIMED'));
-      } else if (c.completed) {
-        const claimBtn = el('button', 'pill-btn active', 'Claim Reward');
-        claimBtn.type = 'button';
-        claimBtn.addEventListener('click', () => this.backend.claimContract(c.def.id));
-        btns.append(claimBtn);
-      } else {
-        if (!c.accepted) {
-          const accBtn = el('button', 'pill-btn active', 'Accept');
-          accBtn.type = 'button';
-          accBtn.addEventListener('click', () => this.backend.acceptContract(c.def.id));
-          btns.append(accBtn);
-        }
-        if (c.def.cadence === 'daily' && !snap.rerollUsedToday) {
-          const rrBtn = el('button', 'pill-btn', `Reroll (${this.backend.catalog.dailyRerollGold}g)`);
-          rrBtn.type = 'button';
-          rrBtn.addEventListener('click', () => this.backend.rerollDailyContract(c.slot));
-          btns.append(rrBtn);
-        }
-      }
-      row.querySelector('.cc-foot')!.append(btns);
-      list.append(row);
-    }
-    dwCard.append(list);
 
     // Vendor Task Chains
     const tasksCard = el('div', 'meta-card');
@@ -506,7 +457,7 @@ export class MerchantsTabView {
     }
     tasksCard.append(taskList);
 
-    grid.append(dwCard, tasksCard);
+    grid.append(tasksCard);
     this.element.append(grid);
   }
 }

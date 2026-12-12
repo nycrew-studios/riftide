@@ -19,7 +19,7 @@ import { MetaHubShell } from './meta/metaShell';
 import { SettlementOverlay } from './meta/settlementView';
 import { ExtractionCompass } from './extractionCompass';
 import { KillFeedController } from './killFeed';
-import { DeployVeil } from './deployVeil';
+import { DeployVeil, allyEntries } from './deployVeil';
 import { mapArtUrl } from './art';
 import type { HeroModelPack } from '../actors/gltfActors';
 import type { MapId } from '../world/mapSwitcher';
@@ -98,6 +98,8 @@ export interface HudState {
   botConfig?: BotRaidConfig;
   players?: PlayerRosterEntry[];
   hero: ActorSnapshot | null;
+  /** The local player's actor id, kept while the hero is downed, eliminated or spectating (#65). */
+  localActorId?: number;
   heroTeam?: number;
   roomName: string;
   kills: number;
@@ -409,7 +411,7 @@ export class RaidHud {
     this.lastClassId = s.classId;
     const mapName = MAP_DEFS.find((m) => m.id === s.mapId)?.name ?? s.roomName;
     const heroTeam = s.heroTeam ?? 1;
-    const heroId = s.hero?.id ?? -1;
+    const heroId = s.localActorId !== undefined && s.localActorId >= 0 ? s.localActorId : (s.hero?.id ?? -1);
     const players = s.players ?? [];
     const lobby = s.onlineLobby ?? null;
     this.deploy.update({
@@ -484,7 +486,7 @@ export class RaidHud {
     });
 
     // Allied squadmates + the rival raiders alive counter (offline bots and online human squadmates alike)
-    const allies = players.filter((p) => p.team === heroTeam && p.actorId !== heroId);
+    const allies = allyEntries(players, heroId, heroTeam);
     const rivals = players.filter((p) => p.team !== heroTeam);
     this.squad.render(allies);
     this.squad.renderNet(s.netStatus);
@@ -540,8 +542,11 @@ export class RaidHud {
 
     // Banner, and the interact / channel prompt (an active revive or seam channel overrides the plain prompt)
     this.feed.renderBanner(s.bannerText);
-    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, s.hero?.id ?? -1);
+    // #65: a downed, eliminated or spectating player gets no action instruction (prompt or hint).
+    const canAct = Boolean(s.hero) && !rs?.heroDowned && !spectating;
+    const prompt = derivePrompt(s.interactPrompt, rs, s.seams, s.players, heroId, canAct);
     this.feed.renderPrompt(prompt, isDowned || spectating);
+    this.hintEl.classList.toggle('is-off', s.phase === 'playing' && !canAct);
 
     // Loot / Bag / Pile / Body drawer
     this.lootDrawer.setClassId(s.classId);

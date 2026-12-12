@@ -35,6 +35,7 @@
 .raid-hud { --hud-bc-w: calc(var(--hud-ab) * 5 + var(--hud-ult) + var(--hud-kit-gap) * 10.4 + var(--hud-belt) * 4 + 24px); }
 .hud-br { position: fixed; bottom: var(--hud-gut-y); right: var(--hud-gut); max-width: min(34vw, calc(50vw - var(--hud-bc-w) / 2 - var(--hud-gut) - 16px)); text-align: right; font: 600 var(--rc-fs-label)/1.4 var(--rc-font-cond); color: var(--rc-text-dim); text-shadow: var(--rc-halo); }
 .hud-br strong { color: var(--rc-brass-hi); font-weight: 700; }
+.hud-br.is-off { display: none; } /* #65: no action hint while downed, eliminated or spectating */
 
 /* ---------- Player frame ---------- */
 .hud-pframe { display: grid; grid-template-columns: var(--hud-medal) minmax(0, 1fr); gap: 12px; align-items: end; width: var(--hud-frame-w); pointer-events: auto; }

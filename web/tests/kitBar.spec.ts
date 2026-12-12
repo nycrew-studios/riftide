@@ -354,7 +354,7 @@ describe('HUD split: pure models', () => {
   const rs = (over: Partial<RaidStatusInfo>) => over as RaidStatusInfo;
 
   it('derives the prompt from a revive channel', () => {
-    const players = [{ playerSlot: 2, name: 'Mira' }] as PlayerRosterEntry[];
+    const players = [{ playerSlot: 2, name: 'Mira', alive: true, downed: true }] as PlayerRosterEntry[];
     expect(derivePrompt(null, rs({ heroRevivingSlot: 2, heroRevivingProgress: 0.5 }), [], players)).toBe(
       'HOLD F · REVIVE MIRA'
     );

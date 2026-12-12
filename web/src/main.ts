@@ -348,6 +348,8 @@ async function bootstrap(): Promise<void> {
   let raidStartElapsed = 0;
   let bannerText: string | null = null;
   let bannerTimer = 0;
+  /** The downed player a revive banner asks for; the banner ends when that player is no longer down (#65). */
+  let bannerReviveTargetId: number | null = null;
   let openChestIdx: number | null = null;
   let openBodyIdx: number | null = null;
   let openPileIdx: number | null = null;
@@ -422,6 +424,7 @@ async function bootstrap(): Promise<void> {
     if (feelTrace.on) traceEmit('banner', text, undefined, { duration });
     bannerText = text;
     bannerTimer = duration;
+    bannerReviveTargetId = null;
   };
 
   actorView.setOnGearSwap((x, y, z, colorHex, _slot, itemId) => {
@@ -571,6 +574,7 @@ async function bootstrap(): Promise<void> {
       dispatchRaidAction(RAID_OP.REVIVE, -1, downedAlly.actorId, -1, -1, 0);
       channelHeld = true;
       showBanner(`REVIVING ${downedAlly.name} · HOLD F`, 2.0);
+      bannerReviveTargetId = downedAlly.actorId;
       return;
     }
 
@@ -634,6 +638,12 @@ async function bootstrap(): Promise<void> {
 
   const refreshPlayerMeta = () => {
     cachedPlayers = sim.getPlayers();
+    // #65: a revive banner ends when its target is dead, recovered or gone (the prompt follows the same rule).
+    if (bannerReviveTargetId !== null && !cachedPlayers.some((p) => p.actorId === bannerReviveTargetId && p.alive && p.downed)) {
+      bannerText = null;
+      bannerTimer = 0;
+      bannerReviveTargetId = null;
+    }
     actorView.setRosterState(cachedPlayers, sim.getTick(), downedTuning.reviveChannelTicks);
     const downedIds = new Set(cachedPlayers.filter((p) => p.downed && p.alive).map((p) => p.actorId));
     reviveRings.retain(actorView.revivalTargets(), executeChannels.refresh(downedIds, sim.getTick()));
@@ -1794,6 +1804,7 @@ async function bootstrap(): Promise<void> {
             } else if (victim.team === heroTeam) {
               const allyEntry = cachedPlayers.find((p) => p.actorId === victim.id);
               showBanner(`${allyEntry?.name ?? 'SQUADMATE'} DOWNED · HOLD [F] TO REVIVE!`, 2.8);
+              bannerReviveTargetId = victim.id;
             }
             if (victim.id !== heroId) {
               // Allies and rivals hear the vocal and the floor thud where the body is (heard within range).
@@ -2450,7 +2461,8 @@ async function bootstrap(): Promise<void> {
       openPileIdx !== null ? cachedPiles.find((p) => p.index === openPileIdx) ?? null : null;
 
     let interactPrompt: string | null = null;
-    if (hero && phase === 'playing' && spectateActorId === null && !cachedRaidStatus?.heroDowned) {
+    // #65: an eliminated hero (out, not downed) has no loot, search or revive action to name.
+    if (hero && phase === 'playing' && spectateActorId === null && !cachedRaidStatus?.heroDowned && !isLocalHeroDead()) {
       const da = findNearestDownedAlly(hero);
       const rv = da ? null : findNearestDownedRival(cachedPlayers, hero, heroId, heroTeam, downedTuning.reviveReachM);
       if (da) {
@@ -2511,6 +2523,7 @@ async function bootstrap(): Promise<void> {
       botConfig,
       players: cachedPlayers,
       hero,
+      localActorId: heroId,
       heroTeam,
       roomName: camActor ? mapWorld.getRoomName(camActor.x, camActor.z) : 'Entry Vestibule',
       kills,

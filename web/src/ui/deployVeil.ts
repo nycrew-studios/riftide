@@ -64,8 +64,23 @@ export interface DeployVeilOptions {
 }
 
 /** Allies of the hero's team (names). Pure, for the banner. */
+/**
+ * The squadmates of the local hero: every other player on its team, each counted once (#65). The hero is left out by
+ * `heroId`, which the HUD takes from the local actor, so the count holds while the hero is downed or spectating.
+ */
+export function allyEntries(players: readonly PlayerRosterEntry[], heroId: number, heroTeam: number): PlayerRosterEntry[] {
+  const seen = new Set<number>();
+  const out: PlayerRosterEntry[] = [];
+  for (const p of players) {
+    if (p.team !== heroTeam || p.actorId === heroId || seen.has(p.actorId)) continue;
+    seen.add(p.actorId);
+    out.push(p);
+  }
+  return out;
+}
+
 export function allyNames(players: readonly PlayerRosterEntry[], heroId: number, heroTeam: number): string[] {
-  return players.filter((p) => p.team === heroTeam && p.actorId !== heroId).map((p) => p.name.replace(/^\[BOT\]\s*/i, ''));
+  return allyEntries(players, heroId, heroTeam).map((p) => p.name.replace(/^\[BOT\]\s*/i, ''));
 }
 
 /** Keys that never count as "any key" for Drop now or as move/attack input. */

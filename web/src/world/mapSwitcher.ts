@@ -13,6 +13,9 @@ import { createDebugOverlay, type DebugColliderOverlay } from '../ui/debugOverla
 import type { TacticalMinimap } from '../ui/minimap';
 
 export type MapId =
+  | 'sunken_bazaar'
+  | 'frostfall_crossing'
+  | 'ironworks'
   | 'summoners_rift'
   | 'citadel_grounds'
   | 'citadel_grounds_2'
@@ -47,6 +50,8 @@ export function getMapTitle(mapId: MapId): string {
   if (mapId === 'obsidian_citadel') return 'OBSIDIAN CITADEL';
   if (mapId === 'citadel_grounds_2') return 'THE DROWNED PARISH';
   if (mapId === 'citadel_grounds') return 'CITADEL GROUNDS';
+  if (mapId === 'sunken_bazaar') return 'THE SUNKEN BAZAAR';
+  if (mapId === 'ironworks') return 'THE IRONWORKS';
   if (mapId === 'summoners_rift') return "SUMMONER'S RIFT";
   return mapId.replace(/[_-]+/g, ' ').toUpperCase();
 }

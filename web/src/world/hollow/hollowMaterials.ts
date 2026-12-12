@@ -127,7 +127,7 @@ interface InjectOpts {
   key: string;
   cutaway?: CutawayUniforms;
   /** The standing-distance field; its presence turns the flagstone pattern on. */
-  floorPattern?: { texture: THREE.Texture; field: DistanceField };
+  floorPattern?: { stain: string; texture: THREE.Texture; field: DistanceField };
   wind?: { value: number };
 }
 
@@ -151,7 +151,7 @@ function inject(material: THREE.Material, los: LosUniforms, opts: InjectOpts): v
       fragmentPars = `${CUTAWAY_GLSL.fragmentPars}\n${HOLLOW_VEIL_GLSL}`;
     }
     if (opts.floorPattern) {
-      shader.uniforms.uMossColor = { value: new THREE.Color(HOLLOW.moss) };
+      shader.uniforms.uMossColor = { value: new THREE.Color(opts.floorPattern.stain) };
       shader.uniforms.uStandTex = { value: opts.floorPattern.texture };
       shader.uniforms.uStandRect = { value: new THREE.Vector4(...distanceFieldRect(opts.floorPattern.field)) };
       shader.uniforms.uStandMaxDist = { value: opts.floorPattern.field.maxDist };
@@ -206,7 +206,8 @@ function standInLos(): { los: LosUniforms; texture: THREE.Texture } {
 export function createHollowMaterials(
   cutaway: CutawayUniforms,
   standing: DistanceField,
-  losUniforms?: LosUniforms
+  losUniforms?: LosUniforms,
+  stain: string = HOLLOW.moss
 ): HollowMaterials {
   const standIn = losUniforms ? null : standInLos();
   const los = losUniforms ?? standIn!.los;
@@ -214,7 +215,7 @@ export function createHollowMaterials(
 
   const floor = new THREE.MeshLambertMaterial({ vertexColors: true });
   const standingTexture = fieldTexture(standing);
-  inject(floor, los, { key: 'floor', floorPattern: { texture: standingTexture, field: standing } });
+  inject(floor, los, { key: 'floor', floorPattern: { stain, texture: standingTexture, field: standing } });
 
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
   inject(solid, los, { key: 'solid', cutaway });

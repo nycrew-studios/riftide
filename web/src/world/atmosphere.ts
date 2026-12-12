@@ -58,6 +58,19 @@ export function resolveAtmosphere(
 ): MapAtmosphere {
   if (manifest.visualKit === 'hollow') return HOLLOW_ATMOSPHERE;
 
+  if (manifest.visualKit) {
+    const [sky, ground, sun, shroud] = {
+      bazaar: ['#ffe2ad', '#c58562', '#ffebc8', '#815845'],
+      frost: ['#dff6ff', '#7a96c1', '#e1f0ff', '#40577f'],
+      iron: ['#76645a', '#a24829', '#ffbf86', '#402b30'],
+    }[manifest.visualKit];
+    return {
+      ...HOLLOW_ATMOSPHERE, background: sky, fogColor: sky, hemiGround: ground,
+      hemiSky: sky, sunColor: sun, losShroud: shroud, tiltShift: 0.8,
+      heroLightScale: manifest.visualKit === 'iron' ? 0.6 : 0.12,
+    };
+  }
+
   const isGlb = Boolean(manifest.glbMapUrl);
   const losShroud =
     theme.id === 'vaultbreakers' ? '#15101d' : theme.id === 'deaths_door' ? '#0e131d' : '#101428';

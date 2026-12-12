@@ -1,0 +1,3100 @@
+{
+  "name": "frostfall_crossing",
+  "version": 1,
+  "biome": "obsidian_citadel",
+  "tileSize": 2,
+  "wallHeight": 2.8,
+  "wallThickness": 0.8,
+  "gravityMps2": 9.81,
+  "ringRadius": 0,
+  "raidPreset": "macro_12m",
+  "playerStart": {
+    "x": 76,
+    "z": 103.5,
+    "roomId": 48,
+    "yawDeg": -141
+  },
+  "rooms": [
+    {
+      "id": 0,
+      "name": "Rimewatch 1",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -45,
+      "gz": -55,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 1,
+      "name": "Rimewatch 2",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -5,
+      "gz": -55,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 2,
+      "name": "Rimewatch 3",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 35,
+      "gz": -55,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 3,
+      "name": "White Bastion",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": -45,
+      "gz": -45,
+      "gw": 20,
+      "gd": 20,
+      "tag": "court"
+    },
+    {
+      "id": 4,
+      "name": "Frostspan 1",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -4,
+      "gz": -45,
+      "gw": 8,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 5,
+      "name": "Aurora Fort",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": 25,
+      "gz": -45,
+      "gw": 20,
+      "gd": 20,
+      "tag": "court"
+    },
+    {
+      "id": 6,
+      "name": "Rimewatch 4",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -55,
+      "gz": -35,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 7,
+      "name": "Snow Road 1",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -25,
+      "gz": -32,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 8,
+      "name": "Snow Road 2",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -15,
+      "gz": -32,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 9,
+      "name": "Ice Cellar 1",
+      "role": "side",
+      "zoneType": "loot_side",
+      "zoneColor": "#a855f7",
+      "gx": -5,
+      "gz": -35,
+      "gw": 10,
+      "gd": 10,
+      "tag": "pocket"
+    },
+    {
+      "id": 10,
+      "name": "Snow Road 3",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 5,
+      "gz": -32,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 11,
+      "name": "Snow Road 4",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 15,
+      "gz": -32,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 12,
+      "name": "Rimewatch 5",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 45,
+      "gz": -35,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 13,
+      "name": "Frostspan 2",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -32,
+      "gz": -25,
+      "gw": 4,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 14,
+      "name": "Frostspan 3",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -4,
+      "gz": -25,
+      "gw": 8,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 15,
+      "name": "Frostspan 4",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 28,
+      "gz": -25,
+      "gw": 4,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 16,
+      "name": "Windbreak 1",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": -35,
+      "gz": -15,
+      "gw": 10,
+      "gd": 10,
+      "tag": "court"
+    },
+    {
+      "id": 17,
+      "name": "Frostspan 5",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -4,
+      "gz": -15,
+      "gw": 8,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 18,
+      "name": "Ice Cellar 2",
+      "role": "side",
+      "zoneType": "loot_side",
+      "zoneColor": "#a855f7",
+      "gx": 25,
+      "gz": -15,
+      "gw": 10,
+      "gd": 10,
+      "tag": "pocket"
+    },
+    {
+      "id": 19,
+      "name": "Rimewatch 6",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -55,
+      "gz": -5,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 20,
+      "name": "Snow Road 5",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -45,
+      "gz": -2,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 21,
+      "name": "Windbreak 2",
+      "role": "side",
+      "zoneType": "open_space",
+      "zoneColor": "#22c55e",
+      "gx": -35,
+      "gz": -5,
+      "gw": 10,
+      "gd": 10,
+      "tag": "yard"
+    },
+    {
+      "id": 22,
+      "name": "Snow Road 6",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -25,
+      "gz": -2,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 23,
+      "name": "Snow Road 7",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -15,
+      "gz": -2,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 24,
+      "name": "Crown of Winter",
+      "role": "exit",
+      "zoneType": "boss_exit",
+      "zoneColor": "#ec4899",
+      "gx": -5,
+      "gz": -5,
+      "gw": 10,
+      "gd": 10,
+      "tag": "node"
+    },
+    {
+      "id": 25,
+      "name": "Snow Road 8",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 5,
+      "gz": -2,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 26,
+      "name": "Snow Road 9",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 15,
+      "gz": -2,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 27,
+      "name": "Windbreak 3",
+      "role": "side",
+      "zoneType": "open_space",
+      "zoneColor": "#22c55e",
+      "gx": 25,
+      "gz": -5,
+      "gw": 10,
+      "gd": 10,
+      "tag": "yard"
+    },
+    {
+      "id": 28,
+      "name": "Snow Road 10",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 35,
+      "gz": -2,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 29,
+      "name": "Rimewatch 7",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 45,
+      "gz": -5,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 30,
+      "name": "Ice Cellar 3",
+      "role": "side",
+      "zoneType": "loot_side",
+      "zoneColor": "#a855f7",
+      "gx": -35,
+      "gz": 5,
+      "gw": 10,
+      "gd": 10,
+      "tag": "pocket"
+    },
+    {
+      "id": 31,
+      "name": "Frostspan 6",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -4,
+      "gz": 5,
+      "gw": 8,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 32,
+      "name": "Windbreak 4",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": 25,
+      "gz": 5,
+      "gw": 10,
+      "gd": 10,
+      "tag": "court"
+    },
+    {
+      "id": 33,
+      "name": "Frostspan 7",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -32,
+      "gz": 15,
+      "gw": 4,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 34,
+      "name": "Frostspan 8",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -4,
+      "gz": 15,
+      "gw": 8,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 35,
+      "name": "Frostspan 9",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 28,
+      "gz": 15,
+      "gw": 4,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 36,
+      "name": "Rimewatch 8",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -55,
+      "gz": 25,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 37,
+      "name": "Glacier Hold",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": -45,
+      "gz": 25,
+      "gw": 20,
+      "gd": 20,
+      "tag": "court"
+    },
+    {
+      "id": 38,
+      "name": "Snow Road 11",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -25,
+      "gz": 28,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 39,
+      "name": "Snow Road 12",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -15,
+      "gz": 28,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 40,
+      "name": "Ice Cellar 4",
+      "role": "side",
+      "zoneType": "loot_side",
+      "zoneColor": "#a855f7",
+      "gx": -5,
+      "gz": 25,
+      "gw": 10,
+      "gd": 10,
+      "tag": "pocket"
+    },
+    {
+      "id": 41,
+      "name": "Snow Road 13",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 5,
+      "gz": 28,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 42,
+      "name": "Snow Road 14",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": 15,
+      "gz": 28,
+      "gw": 10,
+      "gd": 4,
+      "tag": "bridge"
+    },
+    {
+      "id": 43,
+      "name": "Fell Keep",
+      "role": "fight",
+      "zoneType": "combat",
+      "zoneColor": "#ef4444",
+      "gx": 25,
+      "gz": 25,
+      "gw": 20,
+      "gd": 20,
+      "tag": "court"
+    },
+    {
+      "id": 44,
+      "name": "Rimewatch 9",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 45,
+      "gz": 25,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 45,
+      "name": "Frostspan 10",
+      "role": "tunnel",
+      "zoneType": "corridor",
+      "zoneColor": "#f59e0b",
+      "gx": -4,
+      "gz": 35,
+      "gw": 8,
+      "gd": 10,
+      "tag": "bridge"
+    },
+    {
+      "id": 46,
+      "name": "Rimewatch 10",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -45,
+      "gz": 45,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 47,
+      "name": "Rimewatch 11",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": -5,
+      "gz": 45,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    },
+    {
+      "id": 48,
+      "name": "Rimewatch 12",
+      "role": "start",
+      "zoneType": "start",
+      "zoneColor": "#38bdf8",
+      "gx": 35,
+      "gz": 45,
+      "gw": 10,
+      "gd": 10,
+      "tag": "camp"
+    }
+  ],
+  "doorways": [
+    {
+      "id": "d_0_3",
+      "fromRoom": 0,
+      "toRoom": 3,
+      "gx": -42,
+      "gz": -46,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_1_4",
+      "fromRoom": 1,
+      "toRoom": 4,
+      "gx": -2,
+      "gz": -46,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_2_5",
+      "fromRoom": 2,
+      "toRoom": 5,
+      "gx": 38,
+      "gz": -46,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_3_6",
+      "fromRoom": 3,
+      "toRoom": 6,
+      "gx": -46,
+      "gz": -32,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_3_7",
+      "fromRoom": 3,
+      "toRoom": 7,
+      "gx": -26,
+      "gz": -32,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_3_13",
+      "fromRoom": 3,
+      "toRoom": 13,
+      "gx": -32,
+      "gz": -26,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_4_9",
+      "fromRoom": 4,
+      "toRoom": 9,
+      "gx": -2,
+      "gz": -36,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_5_11",
+      "fromRoom": 5,
+      "toRoom": 11,
+      "gx": 24,
+      "gz": -32,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_5_12",
+      "fromRoom": 5,
+      "toRoom": 12,
+      "gx": 44,
+      "gz": -32,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_5_15",
+      "fromRoom": 5,
+      "toRoom": 15,
+      "gx": 28,
+      "gz": -26,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_7_8",
+      "fromRoom": 7,
+      "toRoom": 8,
+      "gx": -16,
+      "gz": -32,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_8_9",
+      "fromRoom": 8,
+      "toRoom": 9,
+      "gx": -6,
+      "gz": -32,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_9_10",
+      "fromRoom": 9,
+      "toRoom": 10,
+      "gx": 4,
+      "gz": -32,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_9_14",
+      "fromRoom": 9,
+      "toRoom": 14,
+      "gx": -2,
+      "gz": -26,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_10_11",
+      "fromRoom": 10,
+      "toRoom": 11,
+      "gx": 14,
+      "gz": -32,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_13_16",
+      "fromRoom": 13,
+      "toRoom": 16,
+      "gx": -32,
+      "gz": -16,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_14_17",
+      "fromRoom": 14,
+      "toRoom": 17,
+      "gx": -2,
+      "gz": -16,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_15_18",
+      "fromRoom": 15,
+      "toRoom": 18,
+      "gx": 28,
+      "gz": -16,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_16_21",
+      "fromRoom": 16,
+      "toRoom": 21,
+      "gx": -32,
+      "gz": -6,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_17_24",
+      "fromRoom": 17,
+      "toRoom": 24,
+      "gx": -2,
+      "gz": -6,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_18_27",
+      "fromRoom": 18,
+      "toRoom": 27,
+      "gx": 28,
+      "gz": -6,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_19_20",
+      "fromRoom": 19,
+      "toRoom": 20,
+      "gx": -46,
+      "gz": -2,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_20_21",
+      "fromRoom": 20,
+      "toRoom": 21,
+      "gx": -36,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_21_22",
+      "fromRoom": 21,
+      "toRoom": 22,
+      "gx": -26,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_21_30",
+      "fromRoom": 21,
+      "toRoom": 30,
+      "gx": -32,
+      "gz": 4,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_22_23",
+      "fromRoom": 22,
+      "toRoom": 23,
+      "gx": -16,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_23_24",
+      "fromRoom": 23,
+      "toRoom": 24,
+      "gx": -6,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_24_25",
+      "fromRoom": 24,
+      "toRoom": 25,
+      "gx": 4,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_24_31",
+      "fromRoom": 24,
+      "toRoom": 31,
+      "gx": -2,
+      "gz": 4,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_25_26",
+      "fromRoom": 25,
+      "toRoom": 26,
+      "gx": 14,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_26_27",
+      "fromRoom": 26,
+      "toRoom": 27,
+      "gx": 24,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_27_28",
+      "fromRoom": 27,
+      "toRoom": 28,
+      "gx": 34,
+      "gz": -2,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_27_32",
+      "fromRoom": 27,
+      "toRoom": 32,
+      "gx": 28,
+      "gz": 4,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_28_29",
+      "fromRoom": 28,
+      "toRoom": 29,
+      "gx": 44,
+      "gz": -2,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_30_33",
+      "fromRoom": 30,
+      "toRoom": 33,
+      "gx": -32,
+      "gz": 14,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_31_34",
+      "fromRoom": 31,
+      "toRoom": 34,
+      "gx": -2,
+      "gz": 14,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_32_35",
+      "fromRoom": 32,
+      "toRoom": 35,
+      "gx": 28,
+      "gz": 14,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_33_37",
+      "fromRoom": 33,
+      "toRoom": 37,
+      "gx": -32,
+      "gz": 24,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_34_40",
+      "fromRoom": 34,
+      "toRoom": 40,
+      "gx": -2,
+      "gz": 24,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_35_43",
+      "fromRoom": 35,
+      "toRoom": 43,
+      "gx": 28,
+      "gz": 24,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_36_37",
+      "fromRoom": 36,
+      "toRoom": 37,
+      "gx": -46,
+      "gz": 28,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_37_38",
+      "fromRoom": 37,
+      "toRoom": 38,
+      "gx": -26,
+      "gz": 28,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_37_46",
+      "fromRoom": 37,
+      "toRoom": 46,
+      "gx": -42,
+      "gz": 44,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_38_39",
+      "fromRoom": 38,
+      "toRoom": 39,
+      "gx": -16,
+      "gz": 28,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_39_40",
+      "fromRoom": 39,
+      "toRoom": 40,
+      "gx": -6,
+      "gz": 28,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_40_41",
+      "fromRoom": 40,
+      "toRoom": 41,
+      "gx": 4,
+      "gz": 28,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_40_45",
+      "fromRoom": 40,
+      "toRoom": 45,
+      "gx": -2,
+      "gz": 34,
+      "gw": 4,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_41_42",
+      "fromRoom": 41,
+      "toRoom": 42,
+      "gx": 14,
+      "gz": 28,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_42_43",
+      "fromRoom": 42,
+      "toRoom": 43,
+      "gx": 24,
+      "gz": 28,
+      "gw": 2,
+      "gd": 4,
+      "axis": "x"
+    },
+    {
+      "id": "d_43_44",
+      "fromRoom": 43,
+      "toRoom": 44,
+      "gx": 44,
+      "gz": 28,
+      "gw": 2,
+      "gd": 3,
+      "axis": "x"
+    },
+    {
+      "id": "d_43_48",
+      "fromRoom": 43,
+      "toRoom": 48,
+      "gx": 38,
+      "gz": 44,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    },
+    {
+      "id": "d_45_47",
+      "fromRoom": 45,
+      "toRoom": 47,
+      "gx": -2,
+      "gz": 44,
+      "gw": 3,
+      "gd": 2,
+      "axis": "z"
+    }
+  ],
+  "pillars": [
+    {
+      "x": -85,
+      "z": -104,
+      "roomId": 0,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": -75,
+      "z": -96,
+      "roomId": 0,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -5,
+      "z": -104,
+      "roomId": 1,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": 5,
+      "z": -96,
+      "roomId": 1,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 75,
+      "z": -104,
+      "roomId": 2,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": 85,
+      "z": -96,
+      "roomId": 2,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -84,
+      "z": -76,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -76,
+      "z": -83,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -84,
+      "z": -64,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -76,
+      "z": -57,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -56,
+      "z": -76,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -64,
+      "z": -83,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -56,
+      "z": -64,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -64,
+      "z": -57,
+      "roomId": 3,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -75,
+      "z": -75,
+      "roomId": 3,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -65,
+      "z": -65,
+      "roomId": 3,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 56,
+      "z": -76,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 64,
+      "z": -83,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 56,
+      "z": -64,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 64,
+      "z": -57,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 84,
+      "z": -76,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 76,
+      "z": -83,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 84,
+      "z": -64,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 76,
+      "z": -57,
+      "roomId": 5,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 65,
+      "z": -75,
+      "roomId": 5,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 75,
+      "z": -65,
+      "roomId": 5,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -105,
+      "z": -64,
+      "roomId": 6,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": -95,
+      "z": -56,
+      "roomId": 6,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -5,
+      "z": -65,
+      "roomId": 9,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": 5,
+      "z": -55,
+      "roomId": 9,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": 95,
+      "z": -64,
+      "roomId": 12,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": 105,
+      "z": -56,
+      "roomId": 12,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -65,
+      "z": -25,
+      "roomId": 16,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -55,
+      "z": -15,
+      "roomId": 16,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 55,
+      "z": -25,
+      "roomId": 18,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": 65,
+      "z": -15,
+      "roomId": 18,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": -105,
+      "z": -4,
+      "roomId": 19,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": -95,
+      "z": 4,
+      "roomId": 19,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -65,
+      "z": -5,
+      "roomId": 21,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -55,
+      "z": 5,
+      "roomId": 21,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -5,
+      "z": -5,
+      "roomId": 24,
+      "radius": 1.8,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 5,
+      "z": -5,
+      "roomId": 24,
+      "radius": 1.15,
+      "kind": "urn",
+      "height": 1.7
+    },
+    {
+      "x": 5,
+      "z": 5,
+      "roomId": 24,
+      "radius": 1.8,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -5,
+      "z": 5,
+      "roomId": 24,
+      "radius": 1.15,
+      "kind": "urn",
+      "height": 1.7
+    },
+    {
+      "x": 55,
+      "z": -5,
+      "roomId": 27,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 65,
+      "z": 5,
+      "roomId": 27,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 95,
+      "z": -4,
+      "roomId": 29,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": 105,
+      "z": 4,
+      "roomId": 29,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -65,
+      "z": 15,
+      "roomId": 30,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": -55,
+      "z": 25,
+      "roomId": 30,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": 55,
+      "z": 15,
+      "roomId": 32,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 65,
+      "z": 25,
+      "roomId": 32,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -105,
+      "z": 56,
+      "roomId": 36,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": -95,
+      "z": 64,
+      "roomId": 36,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -84,
+      "z": 64,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -76,
+      "z": 57,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -84,
+      "z": 76,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -76,
+      "z": 83,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -56,
+      "z": 64,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -64,
+      "z": 57,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -56,
+      "z": 76,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": -64,
+      "z": 83,
+      "roomId": 37,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -75,
+      "z": 65,
+      "roomId": 37,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -65,
+      "z": 75,
+      "roomId": 37,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": -5,
+      "z": 55,
+      "roomId": 40,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": 5,
+      "z": 65,
+      "roomId": 40,
+      "radius": 1.35,
+      "kind": "urn",
+      "height": 1.9
+    },
+    {
+      "x": 56,
+      "z": 64,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 64,
+      "z": 57,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 56,
+      "z": 76,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 64,
+      "z": 83,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 84,
+      "z": 64,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 76,
+      "z": 57,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 84,
+      "z": 76,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "statue",
+      "height": 3.2
+    },
+    {
+      "x": 76,
+      "z": 83,
+      "roomId": 43,
+      "radius": 1.6,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 65,
+      "z": 65,
+      "roomId": 43,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 75,
+      "z": 75,
+      "roomId": 43,
+      "radius": 1.35,
+      "kind": "column",
+      "height": 3
+    },
+    {
+      "x": 95,
+      "z": 56,
+      "roomId": 44,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": 105,
+      "z": 64,
+      "roomId": 44,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -85,
+      "z": 96,
+      "roomId": 46,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": -75,
+      "z": 104,
+      "roomId": 46,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": -5,
+      "z": 96,
+      "roomId": 47,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": 5,
+      "z": 104,
+      "roomId": 47,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    },
+    {
+      "x": 75,
+      "z": 96,
+      "roomId": 48,
+      "radius": 1.35,
+      "kind": "statue",
+      "height": 2.8
+    },
+    {
+      "x": 85,
+      "z": 104,
+      "roomId": 48,
+      "radius": 1.3,
+      "kind": "column",
+      "height": 2.8
+    }
+  ],
+  "braziers": [
+    {
+      "x": -83.5,
+      "z": -104,
+      "roomId": 0
+    },
+    {
+      "x": -76.5,
+      "z": -96,
+      "roomId": 0
+    },
+    {
+      "x": -3.5,
+      "z": -104,
+      "roomId": 1
+    },
+    {
+      "x": 3.5,
+      "z": -96,
+      "roomId": 1
+    },
+    {
+      "x": 76.5,
+      "z": -104,
+      "roomId": 2
+    },
+    {
+      "x": 83.5,
+      "z": -96,
+      "roomId": 2
+    },
+    {
+      "x": -63,
+      "z": -77,
+      "roomId": 3
+    },
+    {
+      "x": -77,
+      "z": -63,
+      "roomId": 3
+    },
+    {
+      "x": -7.3,
+      "z": -86,
+      "roomId": 4
+    },
+    {
+      "x": 7.3,
+      "z": -74,
+      "roomId": 4
+    },
+    {
+      "x": 77,
+      "z": -77,
+      "roomId": 5
+    },
+    {
+      "x": 63,
+      "z": -63,
+      "roomId": 5
+    },
+    {
+      "x": -103.5,
+      "z": -64,
+      "roomId": 6
+    },
+    {
+      "x": -96.5,
+      "z": -56,
+      "roomId": 6
+    },
+    {
+      "x": -46,
+      "z": -63.3,
+      "roomId": 7
+    },
+    {
+      "x": -34,
+      "z": -56.7,
+      "roomId": 7
+    },
+    {
+      "x": -26,
+      "z": -63.3,
+      "roomId": 8
+    },
+    {
+      "x": -14,
+      "z": -56.7,
+      "roomId": 8
+    },
+    {
+      "x": 7,
+      "z": -67,
+      "roomId": 9
+    },
+    {
+      "x": -7,
+      "z": -53,
+      "roomId": 9
+    },
+    {
+      "x": 14,
+      "z": -63.3,
+      "roomId": 10
+    },
+    {
+      "x": 26,
+      "z": -56.7,
+      "roomId": 10
+    },
+    {
+      "x": 34,
+      "z": -63.3,
+      "roomId": 11
+    },
+    {
+      "x": 46,
+      "z": -56.7,
+      "roomId": 11
+    },
+    {
+      "x": 96.5,
+      "z": -64,
+      "roomId": 12
+    },
+    {
+      "x": 103.5,
+      "z": -56,
+      "roomId": 12
+    },
+    {
+      "x": -63.3,
+      "z": -46,
+      "roomId": 13
+    },
+    {
+      "x": -56.7,
+      "z": -34,
+      "roomId": 13
+    },
+    {
+      "x": -7.3,
+      "z": -46,
+      "roomId": 14
+    },
+    {
+      "x": 7.3,
+      "z": -34,
+      "roomId": 14
+    },
+    {
+      "x": 56.7,
+      "z": -46,
+      "roomId": 15
+    },
+    {
+      "x": 63.3,
+      "z": -34,
+      "roomId": 15
+    },
+    {
+      "x": -53,
+      "z": -27,
+      "roomId": 16
+    },
+    {
+      "x": -67,
+      "z": -13,
+      "roomId": 16
+    },
+    {
+      "x": -7.3,
+      "z": -26,
+      "roomId": 17
+    },
+    {
+      "x": 7.3,
+      "z": -14,
+      "roomId": 17
+    },
+    {
+      "x": 67,
+      "z": -27,
+      "roomId": 18
+    },
+    {
+      "x": 53,
+      "z": -13,
+      "roomId": 18
+    },
+    {
+      "x": -103.5,
+      "z": -4,
+      "roomId": 19
+    },
+    {
+      "x": -96.5,
+      "z": 4,
+      "roomId": 19
+    },
+    {
+      "x": -86,
+      "z": -3.3,
+      "roomId": 20
+    },
+    {
+      "x": -74,
+      "z": 3.3,
+      "roomId": 20
+    },
+    {
+      "x": -53,
+      "z": -7,
+      "roomId": 21
+    },
+    {
+      "x": -67,
+      "z": 7,
+      "roomId": 21
+    },
+    {
+      "x": -46,
+      "z": -3.3,
+      "roomId": 22
+    },
+    {
+      "x": -34,
+      "z": 3.3,
+      "roomId": 22
+    },
+    {
+      "x": -26,
+      "z": -3.3,
+      "roomId": 23
+    },
+    {
+      "x": -14,
+      "z": 3.3,
+      "roomId": 23
+    },
+    {
+      "x": 7,
+      "z": -7,
+      "roomId": 24
+    },
+    {
+      "x": -7,
+      "z": 7,
+      "roomId": 24
+    },
+    {
+      "x": 14,
+      "z": -3.3,
+      "roomId": 25
+    },
+    {
+      "x": 26,
+      "z": 3.3,
+      "roomId": 25
+    },
+    {
+      "x": 34,
+      "z": -3.3,
+      "roomId": 26
+    },
+    {
+      "x": 46,
+      "z": 3.3,
+      "roomId": 26
+    },
+    {
+      "x": 67,
+      "z": -7,
+      "roomId": 27
+    },
+    {
+      "x": 53,
+      "z": 7,
+      "roomId": 27
+    },
+    {
+      "x": 74,
+      "z": -3.3,
+      "roomId": 28
+    },
+    {
+      "x": 86,
+      "z": 3.3,
+      "roomId": 28
+    },
+    {
+      "x": 96.5,
+      "z": -4,
+      "roomId": 29
+    },
+    {
+      "x": 103.5,
+      "z": 4,
+      "roomId": 29
+    },
+    {
+      "x": -53,
+      "z": 13,
+      "roomId": 30
+    },
+    {
+      "x": -67,
+      "z": 27,
+      "roomId": 30
+    },
+    {
+      "x": -7.3,
+      "z": 14,
+      "roomId": 31
+    },
+    {
+      "x": 7.3,
+      "z": 26,
+      "roomId": 31
+    },
+    {
+      "x": 67,
+      "z": 13,
+      "roomId": 32
+    },
+    {
+      "x": 53,
+      "z": 27,
+      "roomId": 32
+    },
+    {
+      "x": -63.3,
+      "z": 34,
+      "roomId": 33
+    },
+    {
+      "x": -56.7,
+      "z": 46,
+      "roomId": 33
+    },
+    {
+      "x": -7.3,
+      "z": 34,
+      "roomId": 34
+    },
+    {
+      "x": 7.3,
+      "z": 46,
+      "roomId": 34
+    },
+    {
+      "x": 56.7,
+      "z": 34,
+      "roomId": 35
+    },
+    {
+      "x": 63.3,
+      "z": 46,
+      "roomId": 35
+    },
+    {
+      "x": -103.5,
+      "z": 56,
+      "roomId": 36
+    },
+    {
+      "x": -96.5,
+      "z": 64,
+      "roomId": 36
+    },
+    {
+      "x": -63,
+      "z": 63,
+      "roomId": 37
+    },
+    {
+      "x": -77,
+      "z": 77,
+      "roomId": 37
+    },
+    {
+      "x": -46,
+      "z": 56.7,
+      "roomId": 38
+    },
+    {
+      "x": -34,
+      "z": 63.3,
+      "roomId": 38
+    },
+    {
+      "x": -26,
+      "z": 56.7,
+      "roomId": 39
+    },
+    {
+      "x": -14,
+      "z": 63.3,
+      "roomId": 39
+    },
+    {
+      "x": 7,
+      "z": 53,
+      "roomId": 40
+    },
+    {
+      "x": -7,
+      "z": 67,
+      "roomId": 40
+    },
+    {
+      "x": 14,
+      "z": 56.7,
+      "roomId": 41
+    },
+    {
+      "x": 26,
+      "z": 63.3,
+      "roomId": 41
+    },
+    {
+      "x": 34,
+      "z": 56.7,
+      "roomId": 42
+    },
+    {
+      "x": 46,
+      "z": 63.3,
+      "roomId": 42
+    },
+    {
+      "x": 77,
+      "z": 63,
+      "roomId": 43
+    },
+    {
+      "x": 63,
+      "z": 77,
+      "roomId": 43
+    },
+    {
+      "x": 96.5,
+      "z": 56,
+      "roomId": 44
+    },
+    {
+      "x": 103.5,
+      "z": 64,
+      "roomId": 44
+    },
+    {
+      "x": -7.3,
+      "z": 74,
+      "roomId": 45
+    },
+    {
+      "x": 7.3,
+      "z": 86,
+      "roomId": 45
+    },
+    {
+      "x": -83.5,
+      "z": 96,
+      "roomId": 46
+    },
+    {
+      "x": -76.5,
+      "z": 104,
+      "roomId": 46
+    },
+    {
+      "x": -3.5,
+      "z": 96,
+      "roomId": 47
+    },
+    {
+      "x": 3.5,
+      "z": 104,
+      "roomId": 47
+    },
+    {
+      "x": 76.5,
+      "z": 96,
+      "roomId": 48
+    },
+    {
+      "x": 83.5,
+      "z": 104,
+      "roomId": 48
+    }
+  ],
+  "chests": [
+    {
+      "x": -76,
+      "z": -104,
+      "roomId": 0,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 1 Cache"
+    },
+    {
+      "x": 4,
+      "z": -104,
+      "roomId": 1,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 2 Cache"
+    },
+    {
+      "x": 84,
+      "z": -104,
+      "roomId": 2,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 3 Cache"
+    },
+    {
+      "x": -70,
+      "z": -66,
+      "roomId": 3,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "White Bastion Cache"
+    },
+    {
+      "x": 70,
+      "z": -66,
+      "roomId": 5,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "Aurora Fort Cache"
+    },
+    {
+      "x": -96,
+      "z": -64,
+      "roomId": 6,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 4 Cache"
+    },
+    {
+      "x": 0,
+      "z": -56,
+      "roomId": 9,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Ice Cellar 1 Cache"
+    },
+    {
+      "x": 104,
+      "z": -64,
+      "roomId": 12,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 5 Cache"
+    },
+    {
+      "x": 60,
+      "z": -16,
+      "roomId": 18,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Ice Cellar 2 Cache"
+    },
+    {
+      "x": -96,
+      "z": -4,
+      "roomId": 19,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 6 Cache"
+    },
+    {
+      "x": 0,
+      "z": -6,
+      "roomId": 24,
+      "yawDeg": 180,
+      "rarity": "vault",
+      "table": "chest_vault",
+      "label": "Crown of Winter Cache"
+    },
+    {
+      "x": 104,
+      "z": -4,
+      "roomId": 29,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 7 Cache"
+    },
+    {
+      "x": -60,
+      "z": 24,
+      "roomId": 30,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Ice Cellar 3 Cache"
+    },
+    {
+      "x": -96,
+      "z": 56,
+      "roomId": 36,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 8 Cache"
+    },
+    {
+      "x": -70,
+      "z": 74,
+      "roomId": 37,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "Glacier Hold Cache"
+    },
+    {
+      "x": 0,
+      "z": 64,
+      "roomId": 40,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Ice Cellar 4 Cache"
+    },
+    {
+      "x": 70,
+      "z": 74,
+      "roomId": 43,
+      "yawDeg": 180,
+      "rarity": "rare",
+      "table": "chest_rich",
+      "label": "Fell Keep Cache"
+    },
+    {
+      "x": 104,
+      "z": 56,
+      "roomId": 44,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 9 Cache"
+    },
+    {
+      "x": -76,
+      "z": 96,
+      "roomId": 46,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 10 Cache"
+    },
+    {
+      "x": 4,
+      "z": 96,
+      "roomId": 47,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 11 Cache"
+    },
+    {
+      "x": 84,
+      "z": 96,
+      "roomId": 48,
+      "yawDeg": 180,
+      "rarity": "common",
+      "table": "chest_common",
+      "label": "Rimewatch 12 Cache"
+    }
+  ],
+  "spawns": [
+    {
+      "x": -73,
+      "z": -72,
+      "roomId": 3,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_3"
+    },
+    {
+      "x": -67,
+      "z": -69,
+      "roomId": 3,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_3"
+    },
+    {
+      "x": -60,
+      "z": -70,
+      "roomId": 3,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_3"
+    },
+    {
+      "x": -80,
+      "z": -68,
+      "roomId": 3,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_3"
+    },
+    {
+      "x": 67,
+      "z": -72,
+      "roomId": 5,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_5"
+    },
+    {
+      "x": 73,
+      "z": -69,
+      "roomId": 5,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_5"
+    },
+    {
+      "x": 80,
+      "z": -70,
+      "roomId": 5,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_5"
+    },
+    {
+      "x": 60,
+      "z": -68,
+      "roomId": 5,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_5"
+    },
+    {
+      "x": -3,
+      "z": -62,
+      "roomId": 9,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_9"
+    },
+    {
+      "x": 60,
+      "z": -36,
+      "roomId": 15,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_15"
+    },
+    {
+      "x": -63,
+      "z": -22,
+      "roomId": 16,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_16"
+    },
+    {
+      "x": -57,
+      "z": -19,
+      "roomId": 16,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_16"
+    },
+    {
+      "x": 57,
+      "z": -22,
+      "roomId": 18,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_18"
+    },
+    {
+      "x": -63,
+      "z": -2,
+      "roomId": 21,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_21"
+    },
+    {
+      "x": -57,
+      "z": 1,
+      "roomId": 21,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_21"
+    },
+    {
+      "x": 0,
+      "z": 0,
+      "roomId": 24,
+      "kind": "bellwarden",
+      "yawDeg": 180,
+      "group": "guard_24",
+      "isKeeper": true
+    },
+    {
+      "x": 3,
+      "z": 1,
+      "roomId": 24,
+      "kind": "remnant_bulwark",
+      "yawDeg": 180,
+      "group": "guard_24"
+    },
+    {
+      "x": 57,
+      "z": -2,
+      "roomId": 27,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_27"
+    },
+    {
+      "x": 63,
+      "z": 1,
+      "roomId": 27,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_27"
+    },
+    {
+      "x": -63,
+      "z": 18,
+      "roomId": 30,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_30"
+    },
+    {
+      "x": 57,
+      "z": 18,
+      "roomId": 32,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_32"
+    },
+    {
+      "x": 63,
+      "z": 21,
+      "roomId": 32,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_32"
+    },
+    {
+      "x": -60,
+      "z": 44,
+      "roomId": 33,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_33"
+    },
+    {
+      "x": -73,
+      "z": 68,
+      "roomId": 37,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_37"
+    },
+    {
+      "x": -67,
+      "z": 71,
+      "roomId": 37,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_37"
+    },
+    {
+      "x": -60,
+      "z": 70,
+      "roomId": 37,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_37"
+    },
+    {
+      "x": -80,
+      "z": 72,
+      "roomId": 37,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_37"
+    },
+    {
+      "x": -16,
+      "z": 60,
+      "roomId": 39,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_39"
+    },
+    {
+      "x": -3,
+      "z": 58,
+      "roomId": 40,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_40"
+    },
+    {
+      "x": 44,
+      "z": 60,
+      "roomId": 42,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_42"
+    },
+    {
+      "x": 67,
+      "z": 68,
+      "roomId": 43,
+      "kind": "grunt",
+      "yawDeg": 180,
+      "group": "guard_43"
+    },
+    {
+      "x": 73,
+      "z": 71,
+      "roomId": 43,
+      "kind": "lamplighter",
+      "yawDeg": 180,
+      "group": "guard_43"
+    },
+    {
+      "x": 80,
+      "z": 70,
+      "roomId": 43,
+      "kind": "grunt_elite",
+      "yawDeg": 180,
+      "group": "guard_43"
+    },
+    {
+      "x": 60,
+      "z": 72,
+      "roomId": 43,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_43"
+    },
+    {
+      "x": 0,
+      "z": 84,
+      "roomId": 45,
+      "kind": "wretch",
+      "yawDeg": 180,
+      "group": "guard_45"
+    }
+  ],
+  "seams": [
+    {
+      "x": -60,
+      "z": -20,
+      "roomId": 16,
+      "yawDeg": 180,
+      "label": "Windbreak 1 Rift",
+      "tier": "early",
+      "unlockSec": 120
+    },
+    {
+      "x": 60,
+      "z": 20,
+      "roomId": 32,
+      "yawDeg": 180,
+      "label": "Windbreak 4 Rift",
+      "tier": "early",
+      "unlockSec": 120
+    },
+    {
+      "x": 0,
+      "z": 6,
+      "roomId": 24,
+      "yawDeg": 180,
+      "label": "Crown of Winter Rift",
+      "tier": "late",
+      "unlockSec": 420
+    }
+  ],
+  "title": "Frostfall Crossing",
+  "visualKit": "frost",
+  "metadata": {
+    "tier": "frontier",
+    "verifiedRaiderRequired": false,
+    "allowBotFill": true,
+    "openGearEntry": true,
+    "targetPlayersSolos": 12,
+    "targetSquadsTrios": [
+      4,
+      5
+    ],
+    "targetDurationSec": [
+      720,
+      900
+    ]
+  },
+  "soloStarts": [
+    {
+      "x": 76,
+      "z": 103.5,
+      "roomId": 48,
+      "yawDeg": -141
+    },
+    {
+      "x": -4,
+      "z": 103.5,
+      "roomId": 47,
+      "yawDeg": -180
+    },
+    {
+      "x": -84,
+      "z": 103.5,
+      "roomId": 46,
+      "yawDeg": 141
+    },
+    {
+      "x": 96,
+      "z": 63.5,
+      "roomId": 44,
+      "yawDeg": -121
+    },
+    {
+      "x": -104,
+      "z": 63.5,
+      "roomId": 36,
+      "yawDeg": 121
+    },
+    {
+      "x": 96,
+      "z": 3.5,
+      "roomId": 29,
+      "yawDeg": -90
+    },
+    {
+      "x": -104,
+      "z": 3.5,
+      "roomId": 19,
+      "yawDeg": 90
+    },
+    {
+      "x": 96,
+      "z": -56.5,
+      "roomId": 12,
+      "yawDeg": -59
+    },
+    {
+      "x": -104,
+      "z": -56.5,
+      "roomId": 6,
+      "yawDeg": 59
+    },
+    {
+      "x": 76,
+      "z": -96.5,
+      "roomId": 2,
+      "yawDeg": -39
+    },
+    {
+      "x": -4,
+      "z": -96.5,
+      "roomId": 1,
+      "yawDeg": 0
+    },
+    {
+      "x": -84,
+      "z": -96.5,
+      "roomId": 0,
+      "yawDeg": 39
+    }
+  ],
+  "squadStarts": [
+    [
+      {
+        "x": 76,
+        "z": 103.5,
+        "roomId": 48,
+        "yawDeg": -141
+      },
+      {
+        "x": 77.5,
+        "z": 103.5,
+        "roomId": 48,
+        "yawDeg": -141
+      },
+      {
+        "x": 76,
+        "z": 102,
+        "roomId": 48,
+        "yawDeg": -141
+      },
+      {
+        "x": 77.5,
+        "z": 102,
+        "roomId": 48,
+        "yawDeg": -141
+      }
+    ],
+    [
+      {
+        "x": -84,
+        "z": 103.5,
+        "roomId": 46,
+        "yawDeg": 141
+      },
+      {
+        "x": -82.5,
+        "z": 103.5,
+        "roomId": 46,
+        "yawDeg": 141
+      },
+      {
+        "x": -84,
+        "z": 102,
+        "roomId": 46,
+        "yawDeg": 141
+      },
+      {
+        "x": -82.5,
+        "z": 102,
+        "roomId": 46,
+        "yawDeg": 141
+      }
+    ],
+    [
+      {
+        "x": 96,
+        "z": 3.5,
+        "roomId": 29,
+        "yawDeg": -90
+      },
+      {
+        "x": 97.5,
+        "z": 3.5,
+        "roomId": 29,
+        "yawDeg": -90
+      },
+      {
+        "x": 96,
+        "z": 2,
+        "roomId": 29,
+        "yawDeg": -90
+      },
+      {
+        "x": 97.5,
+        "z": 2,
+        "roomId": 29,
+        "yawDeg": -90
+      }
+    ],
+    [
+      {
+        "x": -104,
+        "z": -56.5,
+        "roomId": 6,
+        "yawDeg": 59
+      },
+      {
+        "x": -102.5,
+        "z": -56.5,
+        "roomId": 6,
+        "yawDeg": 59
+      },
+      {
+        "x": -104,
+        "z": -58,
+        "roomId": 6,
+        "yawDeg": 59
+      },
+      {
+        "x": -102.5,
+        "z": -58,
+        "roomId": 6,
+        "yawDeg": 59
+      }
+    ],
+    [
+      {
+        "x": -4,
+        "z": -96.5,
+        "roomId": 1,
+        "yawDeg": 0
+      },
+      {
+        "x": -2.5,
+        "z": -96.5,
+        "roomId": 1,
+        "yawDeg": 0
+      },
+      {
+        "x": -4,
+        "z": -98,
+        "roomId": 1,
+        "yawDeg": 0
+      },
+      {
+        "x": -2.5,
+        "z": -98,
+        "roomId": 1,
+        "yawDeg": 0
+      }
+    ]
+  ],
+  "pois": [
+    {
+      "id": "site_3",
+      "name": "White Bastion",
+      "category": "flank_lane",
+      "roomIds": [
+        3
+      ],
+      "x": -70,
+      "z": -70,
+      "lootTierHint": "magic"
+    },
+    {
+      "id": "site_5",
+      "name": "Aurora Fort",
+      "category": "flank_lane",
+      "roomIds": [
+        5
+      ],
+      "x": 70,
+      "z": -70,
+      "lootTierHint": "magic"
+    },
+    {
+      "id": "site_16",
+      "name": "Windbreak 1",
+      "category": "extraction",
+      "roomIds": [
+        16
+      ],
+      "x": -60,
+      "z": -20,
+      "lootTierHint": "magic"
+    },
+    {
+      "id": "site_24",
+      "name": "Crown of Winter",
+      "category": "boss_sanctum",
+      "roomIds": [
+        24
+      ],
+      "x": 0,
+      "z": 0,
+      "lootTierHint": "rare"
+    },
+    {
+      "id": "site_32",
+      "name": "Windbreak 4",
+      "category": "extraction",
+      "roomIds": [
+        32
+      ],
+      "x": 60,
+      "z": 20,
+      "lootTierHint": "magic"
+    },
+    {
+      "id": "site_37",
+      "name": "Glacier Hold",
+      "category": "contested_vault",
+      "roomIds": [
+        37
+      ],
+      "x": -70,
+      "z": 70,
+      "lootTierHint": "magic"
+    },
+    {
+      "id": "site_43",
+      "name": "Fell Keep",
+      "category": "flank_lane",
+      "roomIds": [
+        43
+      ],
+      "x": 70,
+      "z": 70,
+      "lootTierHint": "magic"
+    }
+  ]
+}

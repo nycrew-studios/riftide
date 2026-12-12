@@ -82,6 +82,9 @@ export class LegacyPicker {
     mapWrap.append(el('span', 'bot-group-lbl', 'Map'));
     const mapRow = el('div', 'bot-pill-row');
     const MAP_OPTIONS: Array<{ id: MapId; text: string }> = [
+      { id: 'sunken_bazaar', text: 'The Sunken Bazaar' },
+      { id: 'frostfall_crossing', text: 'Frostfall Crossing' },
+      { id: 'ironworks', text: 'The Ironworks' },
       { id: 'summoners_rift', text: "Summoner's Rift" },
       { id: 'citadel_grounds', text: 'Citadel Grounds' },
       { id: 'citadel_grounds_2', text: 'The Drowned Parish' },

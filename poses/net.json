@@ -224,6 +224,78 @@
         "verified_raider_required": true,
         "open_gear_entry": true,
         "floor": "obsidian_citadel"
+      },
+      "sunken_bazaar": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "sunken_bazaar"
+      },
+      "sunken_bazaar_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "sunken_bazaar"
+      },
+      "sunken_bazaar_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "sunken_bazaar"
+      },
+      "frostfall_crossing": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "frostfall_crossing"
+      },
+      "frostfall_crossing_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "frostfall_crossing"
+      },
+      "frostfall_crossing_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "frostfall_crossing"
+      },
+      "ironworks": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "ironworks"
+      },
+      "ironworks_solos": {
+        "tier": "frontier",
+        "queue": "macro_solos",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "ironworks"
+      },
+      "ironworks_trios": {
+        "tier": "frontier",
+        "queue": "macro_trios",
+        "allow_bot_fill": true,
+        "verified_raider_required": false,
+        "open_gear_entry": true,
+        "floor": "ironworks"
       }
     }
   },
@@ -252,7 +324,16 @@
     "summoners_rift_trios",
     "obsidian_citadel",
     "obsidian_citadel_solos",
-    "obsidian_citadel_trios"
+    "obsidian_citadel_trios",
+    "sunken_bazaar",
+    "sunken_bazaar_solos",
+    "sunken_bazaar_trios",
+    "frostfall_crossing",
+    "frostfall_crossing_solos",
+    "frostfall_crossing_trios",
+    "ironworks",
+    "ironworks_solos",
+    "ironworks_trios"
   ],
   "levels": {
     "sunken_vault": "web/public/maps/sunken_vault.arena.json",
@@ -278,7 +359,16 @@
     "summoners_rift_trios": "web/public/maps/summoners_rift.arena.json",
     "obsidian_citadel": "web/public/maps/obsidian_citadel.arena.json",
     "obsidian_citadel_solos": "web/public/maps/obsidian_citadel.arena.json",
-    "obsidian_citadel_trios": "web/public/maps/obsidian_citadel.arena.json"
+    "obsidian_citadel_trios": "web/public/maps/obsidian_citadel.arena.json",
+    "sunken_bazaar": "web/public/maps/sunken_bazaar.arena.json",
+    "sunken_bazaar_solos": "web/public/maps/sunken_bazaar.arena.json",
+    "sunken_bazaar_trios": "web/public/maps/sunken_bazaar.arena.json",
+    "frostfall_crossing": "web/public/maps/frostfall_crossing.arena.json",
+    "frostfall_crossing_solos": "web/public/maps/frostfall_crossing.arena.json",
+    "frostfall_crossing_trios": "web/public/maps/frostfall_crossing.arena.json",
+    "ironworks": "web/public/maps/ironworks.arena.json",
+    "ironworks_solos": "web/public/maps/ironworks.arena.json",
+    "ironworks_trios": "web/public/maps/ironworks.arena.json"
   },
   "raid_ports": [27016, 27031],
   "client": {"max_span_ticks": 24, "input_delay_ticks": 0},

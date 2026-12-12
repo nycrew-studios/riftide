@@ -31,6 +31,9 @@ export type MetaTabTarget =
 export type ServerClassId = 'sword' | 'archer' | 'wizard';
 export type QueueModeId = 'solos' | 'trios';
 export type MapId =
+  | 'sunken_bazaar'
+  | 'frostfall_crossing'
+  | 'ironworks'
   | 'summoners_rift'
   | 'citadel_grounds'
   | 'citadel_grounds_2'

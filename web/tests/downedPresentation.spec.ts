@@ -145,6 +145,17 @@ describe('SPEC-0003 AC-11: the client and the sim agree on each row of the §3.1
     });
   }
 
+  it("AC-11 (SPEC-0003): the sim's own utility slots count, as they do for the sim", async () => {
+    const s = await Scenario.create();
+    for (let belt = 0; belt < 4; belt++) {
+      const h = s.actor(s.hero);
+      const id = s.spawn('player', { team: 1, at: [h.x + 2 + belt, h.z], kit: false });
+      expect(carriesItem(s.sim.getHeroInventory(id), STONE)).toBe(false);
+      s.giveItem(id, STONE, 1, belt);
+      expect(carriesItem(s.sim.getHeroInventory(id), STONE), `utility_${belt + 1}`).toBe(true);
+    }
+  });
+
   it('AC-11 (SPEC-0003): a refused stranger revive (a race) pins the reason, above the kit bar when no prompt is up', () => {
     const pins: Array<[unknown, string]> = [];
     let hidden = false;

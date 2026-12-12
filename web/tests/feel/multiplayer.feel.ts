@@ -134,98 +134,110 @@ async function openPeer(browser: Browser, srv: OnlineServer, name: Name): Promis
 
 const lobby = (p: Peer) => p.page.evaluate(() => window.__riftide!.online!()!.getState());
 
+/** Forms the squad (alpha, bravo, charlie) against delta, and has delta put alpha down. */
+async function squadWithAlphaDown(browser: Browser, srv: OnlineServer) {
+  const peers = await Promise.all(NAMES.map((n) => openPeer(browser, srv, n)));
+  const [alpha, bravo, charlie, delta] = peers;
+
+  // Squad: alpha invites bravo and charlie; delta queues alone as the rival team.
+  for (const p of [bravo, charlie]) {
+    await alpha.page.evaluate((n) => window.__riftide!.online!()!.invite(n), p.name);
+    await until(`${p.name} invited`, 10_000, async () => (await lobby(p)).invites.includes('alpha'));
+    await p.page.evaluate(() => window.__riftide!.online!()!.acceptInvite('alpha'));
+  }
+  await until('squad of three', 10_000, async () => (await lobby(alpha)).squad.length === 3);
+  for (const p of peers) await p.page.evaluate(() => window.__riftide!.online!()!.setReady(true, false, ''));
+  for (const p of peers) {
+    await until(`${p.name} in the raid`, 60_000, async () => {
+      const v = await view(p);
+      return v.phase === 'playing' && v.hero !== null && v;
+    });
+  }
+  for (const p of peers) await p.page.evaluate(() => window.__riftideTrace!.clear());
+
+  const a = (await view(alpha)).hero!;
+  const d = (await view(delta)).hero!;
+  expect(d.team).not.toBe(a.team);
+
+  // bravo and charlie step away from alpha, out of delta's swings.
+  const away = [a.x - d.x, a.z - d.z];
+  const al = Math.hypot(away[0], away[1]) || 1;
+  for (const p of [bravo, charlie]) await script(p, { moveX: away[0] / al, moveZ: away[1] / al });
+  await sleep(1200);
+  for (const p of [bravo, charlie]) await script(p, { moveX: 0, moveZ: 0 });
+
+  // 1. delta walks to alpha and swings until alpha is down.
+  await until('alpha down', 90_000, async () => {
+    if ((await view(alpha)).downed) return true;
+    const aim = await walkTo(delta, a.id, 1.6);
+    await script(delta, { aimYaw: aim }, 1 << CMD_LIGHT);
+    await sleep(250);
+    return false;
+  });
+  await script(delta, { moveX: -1, moveZ: 0 }); // leave the body alone
+  await sleep(1500);
+  await script(delta, null);
+  return { peers, alpha, bravo, charlie, delta, a };
+}
+
+/** bravo walks to alpha and holds the revive until alpha stands; the interrupts that made it try again. */
+async function bravoRevivesAlpha(bravo: Peer, alpha: Peer, a: { id: number }): Promise<string[]> {
+  // 2. bravo walks to alpha and holds the revive (5 s), charlie watches.
+  // A roaming monster or a nudge can interrupt it (revive_end detail != 0): walk back and hold again.
+  const interrupts: string[] = [];
+  for (let attempt = 0; attempt < 4 && (await view(alpha)).downed; attempt++) {
+    await walkTo(bravo, a.id, 1.5); // inside the sim's 2.0 m revive reach
+    await script(bravo, { moveX: 0, moveZ: 0 });
+    await sleep(300); // let the server see bravo stopped inside reach before the channel starts
+    await bravo.page.evaluate(([op, target]) => window.__riftide!.raidAction!(op, -1, target), [RAID_OP_REVIVE, a.id] as const);
+    let diag = '';
+    await until(
+      'revive settles',
+      20_000, // a 5 s channel on a slow headless client can run well past 9 s of wall time
+      async () => {
+        const evs: TraceCause[] = await bravo.page.evaluate(() => window.__riftideTrace!.events());
+        const v = await view(bravo);
+        const t = v.actors.find((x) => x.id === a.id);
+        diag =
+          `bravo ${JSON.stringify(v.hero)} alpha ${JSON.stringify(t)}\n` +
+          evs
+            .filter((e) => ['REVIVE', 'REVIVE_END', 'ITEM_REFUSED', 'REVIVED'].includes(e.type))
+            .map((e) => `${e.tick} ${e.type} ${e.actor}>${e.other} d${e.detail} v${e.value}`)
+            .join('\n');
+        return !(await view(alpha)).downed || (await bravoInterrupted());
+      },
+      () => diag
+    );
+  }
+  async function bravoInterrupted(): Promise<boolean> {
+    const evs: TraceCause[] = await bravo.page.evaluate(() => window.__riftideTrace!.events());
+    // an interrupted channel, or the action refused (ITEM_REFUSED value = RAID_OP_REVIVE, e.g. out of reach)
+    const ends = evs.filter(
+      (e) =>
+        (e.type === 'REVIVE_END' && e.other === a.id && e.detail !== 0) ||
+        (e.type === 'ITEM_REFUSED' && e.actor !== a.id && e.value === RAID_OP_REVIVE)
+    );
+    if (ends.length > interrupts.length) {
+      interrupts.push(...ends.slice(interrupts.length).map((e) => `${e.tick} ${e.type} d${e.detail}`));
+      return true;
+    }
+    return false;
+  }
+  return interrupts;
+}
+
 test.describe('multiplayer feel harness', () => {
   let srv: OnlineServer | null = null;
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await srv?.stop();
+    srv = null;
   });
 
   test('a squad sees the same down → revive timeline; each client records what it presented', async ({ browser }, info) => {
     test.setTimeout(240_000);
     srv = await startOnlineServer();
-    const peers = await Promise.all(NAMES.map((n) => openPeer(browser, srv!, n)));
-    const [alpha, bravo, charlie, delta] = peers;
-
-    // Squad: alpha invites bravo and charlie; delta queues alone as the rival team.
-    for (const p of [bravo, charlie]) {
-      await alpha.page.evaluate((n) => window.__riftide!.online!()!.invite(n), p.name);
-      await until(`${p.name} invited`, 10_000, async () => (await lobby(p)).invites.includes('alpha'));
-      await p.page.evaluate(() => window.__riftide!.online!()!.acceptInvite('alpha'));
-    }
-    await until('squad of three', 10_000, async () => (await lobby(alpha)).squad.length === 3);
-    for (const p of peers) await p.page.evaluate(() => window.__riftide!.online!()!.setReady(true, false, ''));
-    for (const p of peers) {
-      await until(`${p.name} in the raid`, 60_000, async () => {
-        const v = await view(p);
-        return v.phase === 'playing' && v.hero !== null && v;
-      });
-    }
-    for (const p of peers) await p.page.evaluate(() => window.__riftideTrace!.clear());
-
-    const a = (await view(alpha)).hero!;
-    const d = (await view(delta)).hero!;
-    expect(d.team).not.toBe(a.team);
-
-    // bravo and charlie step away from alpha, out of delta's swings.
-    const away = [a.x - d.x, a.z - d.z];
-    const al = Math.hypot(away[0], away[1]) || 1;
-    for (const p of [bravo, charlie]) await script(p, { moveX: away[0] / al, moveZ: away[1] / al });
-    await sleep(1200);
-    for (const p of [bravo, charlie]) await script(p, { moveX: 0, moveZ: 0 });
-
-    // 1. delta walks to alpha and swings until alpha is down.
-    await until('alpha down', 90_000, async () => {
-      if ((await view(alpha)).downed) return true;
-      const aim = await walkTo(delta, a.id, 1.6);
-      await script(delta, { aimYaw: aim }, 1 << CMD_LIGHT);
-      await sleep(250);
-      return false;
-    });
-    await script(delta, { moveX: -1, moveZ: 0 }); // leave the body alone
-    await sleep(1500);
-    await script(delta, null);
-
-    // 2. bravo walks to alpha and holds the revive (5 s), charlie watches.
-    // A roaming monster or a nudge can interrupt it (revive_end detail != 0): walk back and hold again.
-    const interrupts: string[] = [];
-    for (let attempt = 0; attempt < 4 && (await view(alpha)).downed; attempt++) {
-      await walkTo(bravo, a.id, 1.5); // inside the sim's 2.0 m revive reach
-      await script(bravo, { moveX: 0, moveZ: 0 });
-      await sleep(300); // let the server see bravo stopped inside reach before the channel starts
-      await bravo.page.evaluate(([op, target]) => window.__riftide!.raidAction!(op, -1, target), [RAID_OP_REVIVE, a.id] as const);
-      let diag = '';
-      await until(
-        'revive settles',
-        20_000, // a 5 s channel on a slow headless client can run well past 9 s of wall time
-        async () => {
-          const evs: TraceCause[] = await bravo.page.evaluate(() => window.__riftideTrace!.events());
-          const v = await view(bravo);
-          const t = v.actors.find((x) => x.id === a.id);
-          diag =
-            `bravo ${JSON.stringify(v.hero)} alpha ${JSON.stringify(t)}\n` +
-            evs
-              .filter((e) => ['REVIVE', 'REVIVE_END', 'ITEM_REFUSED', 'REVIVED'].includes(e.type))
-              .map((e) => `${e.tick} ${e.type} ${e.actor}>${e.other} d${e.detail} v${e.value}`)
-              .join('\n');
-          return !(await view(alpha)).downed || (await bravoInterrupted());
-        },
-        () => diag
-      );
-    }
-    async function bravoInterrupted(): Promise<boolean> {
-      const evs: TraceCause[] = await bravo.page.evaluate(() => window.__riftideTrace!.events());
-      // an interrupted channel, or the action refused (ITEM_REFUSED value = RAID_OP_REVIVE, e.g. out of reach)
-      const ends = evs.filter(
-        (e) =>
-          (e.type === 'REVIVE_END' && e.other === a.id && e.detail !== 0) ||
-          (e.type === 'ITEM_REFUSED' && e.actor !== a.id && e.value === RAID_OP_REVIVE)
-      );
-      if (ends.length > interrupts.length) {
-        interrupts.push(...ends.slice(interrupts.length).map((e) => `${e.tick} ${e.type} d${e.detail}`));
-        return true;
-      }
-      return false;
-    }
+    const { peers, alpha, bravo, a } = await squadWithAlphaDown(browser, srv);
+    const interrupts = await bravoRevivesAlpha(bravo, alpha, a);
     expect((await view(alpha)).downed, `alpha still down; interrupts: ${interrupts.join(', ')}`).toBe(false);
     if (interrupts.length) await info.attach('revive-interrupts.txt', { body: interrupts.join('\n') });
     await sleep(1000); // let every client catch up past the revive
@@ -279,6 +291,23 @@ test.describe('multiplayer feel harness', () => {
       for (const e of presented.get(n)!.filter((x) => x.kind === 'banner' || x.kind === 'float')) {
         expect(e.tick - e.cause!.tick, `${n} ${e.id}`).toBeLessThan(90);
       }
+    }
+  });
+
+  test('AC-14 (SPEC-0003): a stone revive shows the 180-tick ring on every client of the squad', async ({ browser }, info) => {
+    test.setTimeout(240_000);
+    srv = await startOnlineServer({ startingItems: ['healing_stone'] });
+    const { peers, alpha, bravo, charlie, a } = await squadWithAlphaDown(browser, srv);
+    const interrupts = await bravoRevivesAlpha(bravo, alpha, a);
+    expect((await view(alpha)).downed, `alpha still down; interrupts: ${interrupts.join(', ')}`).toBe(false);
+    await sleep(1000);
+    for (const p of peers) await script(p, null);
+    for (const p of [alpha, bravo, charlie]) {
+      const entries: TraceEntry[] = await p.page.evaluate(() => window.__riftideTrace!.entries());
+      await saveTrace(info, `mp-stone-${p.name}`, entries);
+      const rings = entries.filter((e) => e.kind === 'vfx' && e.id === 'revive_ring');
+      expect(rings.length, p.name).toBeGreaterThan(0);
+      for (const ring of rings) expect(ring.data, p.name).toMatchObject({ channelTicks: 180, stone: true, color: '#4cc9f0' });
     }
   });
 });

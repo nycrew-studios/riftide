@@ -519,7 +519,19 @@ void Lobby::send_save(const std::string &name, uint32_t rid) {
 	}
 }
 
+bool Lobby::squad_has_access(uint32_t squad, const std::string &preset) const {
+	const LevelPolicy *policy = resolve_level_policy(config_, preset);
+	if (!policy || !policy->verified_raider_required) {
+		return true;
+	}
+	const auto &members = squads_.at(squad);
+	return std::all_of(members.begin(), members.end(), [this](const std::string &member) {
+		return saves_.verified_raider(member);
+	});
+}
+
 void Lobby::on_request(const std::string &name, const LobbyMessage &request) {
+	constexpr const char *kMapAccess = "Verified Raider status required for this map.";
 	Player &player = players_.at(name);
 	std::string refusal;
 	if (request.id >= MessageId::kFriendRequest && request.id <= MessageId::kFriendRemove) { // #1269: in a raid too
@@ -538,6 +550,8 @@ void Lobby::on_request(const std::string &name, const LobbyMessage &request) {
 			refusal = "leader";
 		} else if ((!request.text.empty() && !valid_preset_id(request.text)) || (!config_.developer && !public_level)) {
 			refusal = "preset";
+		} else if (player.ready && !squad_has_access(player.squad, request.text)) {
+			refusal = kMapAccess;
 		} else if (player.preset != request.text) {
 			player.preset = request.text;
 			touch_squad(player.squad);
@@ -573,6 +587,8 @@ void Lobby::on_request(const std::string &name, const LobbyMessage &request) {
 		resolve_queue_rule(config_, effective_preset, queue_id, rule);
 		if (request.on && rule.squad_size > 0 && squads_.at(player.squad).size() > rule.squad_size) {
 			refusal = "squad_size";
+		} else if (request.on && !squad_has_access(player.squad, effective_preset)) {
+			refusal = kMapAccess;
 		} else {
 			if (squads_.at(player.squad).front() == name && (player.fill != request.fill || player.preset != preset)) {
 				player.fill = request.fill; // #1378: only the leader's choice counts
@@ -813,12 +829,19 @@ void Lobby::leave(const std::string &name) {
 	Player &player = players_.at(name);
 	const uint32_t squad = player.squad;
 	std::vector<std::string> &members = squads_.at(squad);
+	const bool was_leader = members.front() == name;
 	members.erase(std::find(members.begin(), members.end(), name));
 	player.ready = false;
 	changed_.insert(name);
 	if (members.empty()) {
 		squads_.erase(squad);
 	} else {
+		// Promotion restores the new leader's previous map, possibly a restricted one.
+		if (was_leader && !squad_has_access(squad, preset_of(squad))) {
+			for (const auto &member : members) {
+				players_.at(member).ready = false;
+			}
+		}
 		touch_squad(squad); // the oldest left is members[0], so leads
 	}
 	requeue(squad);

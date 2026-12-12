@@ -109,6 +109,37 @@ TEST_F(RaidStarterLevels, AnUnknownPresetIsRefusedBeforeAnyEscrow) {
 	EXPECT_TRUE(save("bo")["escrow"].is_null());
 }
 
+TEST_F(RaidStarterLevels, AnUnverifiedTeammateBlocksHighRiskBeforeAnyEscrow) {
+	FileSaveStore saves((dir / "saves").string(), rules, [] { return kNow; });
+	saves.open("bo");
+	json bo = save("bo");
+	bo["verified_raider"] = 0;
+	std::ofstream(dir / "saves" / "bo.json") << bo.dump();
+
+	const auto reports = start("obsidian_citadel_trios");
+	ASSERT_EQ(reports.size(), 1u);
+	EXPECT_EQ(reports[0].kind, RaidReport::Kind::kEnd);
+	EXPECT_EQ(json::parse(reports[0].text)["refused"], "Verified Raider status required for this map.");
+	EXPECT_FALSE(fs::exists(dir / "rosters"));
+	EXPECT_EQ(save("ana")["rev"], 1u); // Only open() wrote the save. Escrow and a refund would add two writes.
+	EXPECT_TRUE(save("bo")["escrow"].is_null());
+
+	starter.level = starter.levels.at("obsidian_citadel");
+	const auto fallback = start("");
+	ASSERT_EQ(fallback.size(), 1u);
+	EXPECT_EQ(json::parse(fallback[0].text)["refused"], "Verified Raider status required for this map.");
+
+	start("citadel_grounds_trios");
+	EXPECT_EQ(roster()["players"].size(), 2u);
+}
+
+TEST_F(RaidStarterLevels, VerifiedTeammatesCanStartHighRiskOnTheDefaultFloor) {
+	starter.level = starter.levels.at("obsidian_citadel");
+	start("");
+	EXPECT_EQ(roster()["floor"], "obsidian_citadel");
+	EXPECT_EQ(roster()["players"].size(), 2u);
+}
+
 TEST_F(RaidStarterLevels, NoPresetPlaysNetJsonsLevelOnTheFloorNamingIt) {
 	start("");
 	const json r = roster();

@@ -34,6 +34,14 @@ export function reviveEndBanner(detail: number): string | null {
   return cause ? `REVIVE INTERRUPTED · ${cause}` : 'REVIVE INTERRUPTED';
 }
 
+/** The banner for an interrupted execute finisher (SPEC-0001 AC-7; EV.EXECUTE_END's detail is a ReviveEnd), naming the
+ *  cause; null when it completed (the DOWN_OUT that follows names the kill). */
+export function executeEndBanner(detail: number): string | null {
+  if (detail === 0) return null;
+  const cause = detail === 6 ? 'YOU WENT DOWN' : REVIVE_CUT_BY_DETAIL[detail];
+  return cause ? `FINISHER INTERRUPTED · ${cause}` : 'FINISHER INTERRUPTED';
+}
+
 /** The truthful down-out banner (AC-5). DownOut detail: finished 0, bled_out 1, squad_out 2, raid 3, gave_up 4. */
 export function downOutBanner(detail: number, killerName: string | null): string {
   switch (detail) {

@@ -231,7 +231,7 @@ int main(int argc, char **argv) {
 							: e.type == combat::EV_SPAWN_REFUSED                                     ? combat::spawn_refusal_name(e.detail)
 							: e.type == combat::EV_ITEM_REFUSED                                      ? combat::item_refusal_name(e.detail)
 							: e.type == combat::EV_SEAM_CHANNEL_END                                  ? combat::channel_end_name(e.detail)
-							: e.type == combat::EV_REVIVE_END                                        ? combat::revive_end_name(e.detail)
+							: e.type == combat::EV_REVIVE_END || e.type == combat::EV_EXECUTE_END    ? combat::revive_end_name(e.detail)
 							: e.type == combat::EV_DOWN_OUT                                          ? combat::down_out_name(e.detail)
 							: e.type == combat::EV_SEARCH_CLOSE                                      ? combat::search_end_name(e.detail)
 							: e.type == combat::EV_REGEN_END                                         ? combat::regen_end_name(e.detail)

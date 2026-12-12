@@ -218,7 +218,7 @@ void World::step_seams(uint64_t t) {
 		} else if (seam.phase == SEAM_CHARGING) {
 			refusal = REFUSE_BUSY;
 		} else if ((!two_stage && seam.phase == SEAM_OPEN) || raid_.players[slot].channel_seam >= 0 ||
-				down_.players[slot].reviving >= 0) { // #836: a reviver tears nothing
+				down_.players[slot].reviving >= 0 || down_.players[slot].executing >= 0) { // #836: a reviver (or an executor) tears nothing
 			refusal = REFUSE_BUSY;
 		} else if (channeler_on(n) >= 0) {
 			refusal = REFUSE_BUSY;

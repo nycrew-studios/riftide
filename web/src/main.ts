@@ -58,7 +58,8 @@ import { FloatTextPool } from './feedback/floatText';
 import { AudioEngine } from './feedback/audio';
 import { DrinkWatcher, REGEN_GREEN, drinkRumble, healPresentation } from './feedback/drinkFeedback';
 import { pickHitCue, pickMoveStartCue } from './feedback/combatSfx';
-import { downOutBanner, reviveEndBanner } from './feedback/downedText';
+import { downOutBanner, executeEndBanner, REVIVE_STALE_MARGIN_TICKS, reviveEndBanner } from './feedback/downedText';
+import { ExecuteChannels, executePrompt, findNearestDownedRival } from './feedback/executeTarget';
 import { parseDownedTuning, strangerReviveAllowed } from './feedback/downedTuning';
 import { ReviveRings } from './feedback/reviveRing';
 import { RaidHud } from './ui/hud';
@@ -361,6 +362,8 @@ async function bootstrap(): Promise<void> {
   let spectateActorId: number | null = null;
   let lastSpectateActorId: number | null = null;
   let giveUpHoldTicks = 0;
+  /** F started a revive or an execute channel: release sends revive_stop even before the sim reports the channel. */
+  let channelHeld = false;
   let warned3m = false;
   let warned1m = false;
   const playerWeapons = new Map<number, string>();
@@ -564,7 +567,16 @@ async function bootstrap(): Promise<void> {
     const downedAlly = findNearestDownedAlly(hero);
     if (downedAlly) {
       dispatchRaidAction(RAID_OP.REVIVE, -1, downedAlly.actorId, -1, -1, 0);
+      channelHeld = true;
       showBanner(`REVIVING ${downedAlly.name} · HOLD F`, 2.0);
+      return;
+    }
+
+    // SPEC-0001 AC-7: a downed rival in reach is finished by holding F (the sim channels down.execute_ticks).
+    const rival = findNearestDownedRival(cachedPlayers, hero, heroId, heroTeam, downedTuning.reviveReachM);
+    if (rival) {
+      dispatchRaidAction(RAID_OP.EXECUTE, -1, rival.actorId, -1, -1, 0);
+      channelHeld = true;
       return;
     }
 
@@ -605,7 +617,15 @@ async function bootstrap(): Promise<void> {
   const handleInteractRelease = () => {
     giveUpHoldTicks = 0;
     if (phase !== 'playing' || heroId < 0) return;
-    if (cachedRaidStatus && cachedRaidStatus.heroRevivingSlot >= 0) {
+    // F released: revive_stop ends the hero's revive or execute channel (SPEC-0001 AC-7). It is sent also when the sim
+    // has not reported the channel yet (a tap shorter than the action's trip): the sim ignores a stop with nothing to
+    // stop, and a tap must never finish a rival.
+    const held = channelHeld;
+    channelHeld = false;
+    if (
+      held ||
+      (cachedRaidStatus && (cachedRaidStatus.heroRevivingSlot >= 0 || (cachedRaidStatus.heroExecutingSlot ?? -1) >= 0))
+    ) {
       dispatchRaidAction(RAID_OP.REVIVE_STOP, -1, 0, -1, -1, 0);
     }
   };
@@ -613,7 +633,8 @@ async function bootstrap(): Promise<void> {
   const refreshPlayerMeta = () => {
     cachedPlayers = sim.getPlayers();
     actorView.setRosterState(cachedPlayers, sim.getTick(), downedTuning.reviveChannelTicks);
-    reviveRings.retain(actorView.revivalTargets());
+    const downedIds = new Set(cachedPlayers.filter((p) => p.downed && p.alive).map((p) => p.actorId));
+    reviveRings.retain(actorView.revivalTargets(), executeChannels.refresh(downedIds, sim.getTick()));
     cachedBodies = heroId >= 0 ? sim.getBodies(heroId) : [];
     cachedPiles = sim.getPiles();
     cachedRaidStatus = heroId >= 0 ? sim.getRaidStatus(heroId) : null;
@@ -646,6 +667,7 @@ async function bootstrap(): Promise<void> {
     vfx.clear();
     actorView.clearPresentation();
     reviveRings.clear();
+    executeChannels.clear();
     void audio.unlock();
     onlineMode = false;
     onlineOutcomeConfirmed = false;
@@ -761,6 +783,7 @@ async function bootstrap(): Promise<void> {
     }
     actorView.clearPresentation();
     reviveRings.clear();
+    executeChannels.clear();
     applyMapAtmosphere(mapWorld.visualManifest);
     if (!onlineClient.isInRaid()) return;
 
@@ -1525,7 +1548,8 @@ async function bootstrap(): Promise<void> {
   });
 
   // Process discrete combat_core events
-  const reviveRings = new ReviveRings(downedTuning.reviveChannelTicks);
+  const reviveRings = new ReviveRings(downedTuning.reviveChannelTicks, downedTuning.executeChannelTicks);
+  const executeChannels = new ExecuteChannels(downedTuning.executeChannelTicks, REVIVE_STALE_MARGIN_TICKS);
   scene.add(reviveRings.group);
 
   const processEvents = (events: SimEvent[], actors: ActorSnapshot[]) => {
@@ -1811,6 +1835,25 @@ async function bootstrap(): Promise<void> {
           if (ev.actor === heroId && cut) {
             showBanner(cut, 1.8);
           }
+          break;
+        }
+
+        case EV.EXECUTE: {
+          // SPEC-0001 AC-7: the finisher's violet ring under the downed rival for every client in view, and its sound.
+          if (other) {
+            executeChannels.start(ev.actor, other.id, ev.tick);
+            reviveRings.start(other.id, other.x, other.z, ev.tick, 'execute');
+            audio.playWorld('slash_heavy', other.x, other.z, { volume: 0.85, local: ev.actor === heroId });
+          }
+          break;
+        }
+
+        case EV.EXECUTE_END: {
+          executeChannels.end(ev.actor);
+          reviveRings.end(ev.other, ev.detail !== 0, 'execute');
+          if (ev.detail === 0 && other) audio.playWorld('impact_heavy', other.x, other.z, { volume: 1.0 });
+          const cut = executeEndBanner(ev.detail);
+          if (ev.actor === heroId && cut) showBanner(cut, 1.8);
           break;
         }
 
@@ -2407,9 +2450,12 @@ async function bootstrap(): Promise<void> {
     let interactPrompt: string | null = null;
     if (hero && phase === 'playing' && spectateActorId === null && !cachedRaidStatus?.heroDowned) {
       const da = findNearestDownedAlly(hero);
+      const rv = da ? null : findNearestDownedRival(cachedPlayers, hero, heroId, heroTeam, downedTuning.reviveReachM);
       if (da) {
         const stranger = da.team !== heroTeam;
         interactPrompt = `[HOLD F] Revive ${da.name}${stranger ? ' (stranger)' : ''}`;
+      } else if (rv) {
+        interactPrompt = executePrompt(rv.name); // SPEC-0001 AC-7
       } else {
         const np = findNearestPile(hero);
         if (np && openPileIdx === null) {

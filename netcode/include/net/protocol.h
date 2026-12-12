@@ -71,11 +71,13 @@ namespace net {
 // 34: the raid's team ping (net/team_ping.h), either way.
 // 35: culling hardening: a spawn record names the server's slot and generation; a culled tick packet's hash is the
 // view hash (net/view_hash.h), 0 while the view is changing; bots in a culled raid arrive as input records.
-constexpr uint32_t kProtocolVersion = 35;
+// 36: SPEC-0001 AC-7: DownPlayer::executing grows DownState to 1028 bytes, and the raid action op 15 is `execute`
+// (an older host cannot apply it, as v17's give_up and v20's sort).
+constexpr uint32_t kProtocolVersion = 36;
 static_assert(combat::kObjectivesStateSize == 488, "ObjectivesState changed: bump kProtocolVersion");
 // The DownState layout version 3 carries: a change to it changes the snapshot's bytes and the hash, so it bumps
 // kProtocolVersion and this together.
-constexpr size_t kProtocolDownStateBytes = 900; // 676 to version 32 (24 player slots)
+constexpr size_t kProtocolDownStateBytes = 1028; // 676 to version 32 (24 player slots), 900 to version 35
 static_assert(sizeof(combat::DownState) == kProtocolDownStateBytes, "DownState changed: bump kProtocolVersion");
 // The DropsState layout version 6 carries, likewise.
 constexpr size_t kProtocolDropsStateBytes = 17416; // 9224 to version 32 (8-byte ItemRef)

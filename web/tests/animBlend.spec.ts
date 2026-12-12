@@ -17,6 +17,7 @@ import {
   type ClipMarkers,
 } from '../src/actors/animBlendMath';
 import { ActorAnimBlender, type ClipChoice } from '../src/actors/animBlend';
+import { crawlTimeScale, DOWN_CRAWL_STRIDE_M } from '../src/actors/presentationPose';
 import { listBaseClipMarkers, resolveClipMarkers } from '../src/actors/animClipMarkers';
 import type { ActorSnapshot } from '../src/sim/types';
 
@@ -362,6 +363,7 @@ function makeRig() {
     clip('Walking_A', 0.8, [[0, 10], [0.5, -10], [1, 10]]),
     clip('Attack', 0.72, [[0, 0], [0.3, -70], [0.46, 40], [0.62, 95], [1, 0]]),
     clip('Hit_A', 0.5, [[0, 0], [0.2, -30], [1, 0]]),
+    clip('Down_Crawl', 40 / 30, [[0, -10], [0.75, 10], [1, -10]]), // the shipped cycle: 40 frames at 30 fps
   ];
   const mixer = new THREE.AnimationMixer(root);
   const actions = new Map<string, THREE.AnimationAction>();
@@ -490,5 +492,41 @@ describe('ActorAnimBlender (three.js driver)', () => {
     blender.resetSmoothing();
     blender.updateFacing(2.5, 10, 0, actor, DT, e);
     expect(e.y).toBeCloseTo(2.5, 9);
+  });
+});
+
+// SPEC-0001 AC-3: a crawling downed actor plays Down_Crawl at speed / clip speed, within 10%.
+describe('Down_Crawl playback rate (SPEC-0001 AC-3)', () => {
+  const CRAWL: ClipChoice = { name: 'Down_Crawl', tickLocked: false, loop: true };
+  const clipSeconds = 40 / 30;
+  const clipMps = DOWN_CRAWL_STRIDE_M / clipSeconds; // 0.45 m/s, the sim's down.crawl_speed_mps
+
+  it('is speed over the clip speed, 1x at the sim crawl speed, and clamped', () => {
+    expect(clipMps).toBeCloseTo(0.45, 9);
+    expect(crawlTimeScale(0.45, clipSeconds)).toBeCloseTo(1, 9);
+    expect(crawlTimeScale(0.225, clipSeconds)).toBeCloseTo(0.5, 9);
+    expect(crawlTimeScale(0.9, clipSeconds)).toBeCloseTo(2, 9);
+    expect(crawlTimeScale(0, clipSeconds)).toBe(0.3);
+    expect(crawlTimeScale(50, clipSeconds)).toBe(2.5);
+    expect(crawlTimeScale(0.45, 0)).toBe(1); // no clip length: untouched
+  });
+
+  it('the blender drives the crawl clip from the measured ground speed (error under 10%)', () => {
+    for (const speed of [0.45, 0.3, 0.6]) {
+      const rig = makeRig();
+      const blender = new ActorAnimBlender(rig.mixer, rig.actions, 'test', 'Idle');
+      const e = new THREE.Euler();
+      const actor = makeActor({ walkSpeed: 0, reactPhase: 0 }); // a downed crawl: the sim reports walkSpeed 0
+      let x = 0;
+      for (let f = 0; f < 90; f++) {
+        x += speed * DT;
+        blender.updateFacing(Math.PI / 2, x, 0, actor, DT, e);
+        blender.update(CRAWL, actor, DT, false);
+      }
+      expect(blender.getActiveClipName()).toBe('Down_Crawl');
+      const scale = rig.actions.get('Down_Crawl')!.timeScale;
+      const want = speed / clipMps;
+      expect(Math.abs(scale - want) / want, `crawl at ${speed} m/s`).toBeLessThan(0.1);
+    }
   });
 });

@@ -62,7 +62,7 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'CLAUDE.md' ||
     f === 'docs/gdd.md' ||
     f === 'docs/gdd-changes.md' ||
-    f === 'docs/gdd.html' ||
+    f.startsWith('docs/gdd-changes/') ||
     f === 'web/tools/build_gdd.ts' ||
     f === 'web/tests/gdd.spec.ts'
   ) {
@@ -90,6 +90,7 @@ export function classifyFile(rawPath: string): AreaId {
     f === 'asset_pipeline/style_bible.md' ||
     f === 'asset_pipeline/riftide_asset_moodboard.html' ||
     f.startsWith('art-study/') ||
+    f.startsWith('.claude/skills/') ||
     f.startsWith('docs/') ||
     f.startsWith('web/qa-screenshots/')
   ) {

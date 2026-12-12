@@ -190,6 +190,11 @@ export class Scenario {
     return this.act(reviver, RAID_OP.REVIVE, { index: target });
   }
 
+  /** SPEC-0001 AC-7: F pressed on a downed rival (released with reviveStop). */
+  execute(executor: number, target: number): this {
+    return this.act(executor, RAID_OP.EXECUTE, { index: target });
+  }
+
   reviveStop(reviver: number): this {
     return this.act(reviver, RAID_OP.REVIVE_STOP);
   }

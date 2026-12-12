@@ -137,6 +137,8 @@ export const RAID_OP = {
   GIVE_UP: 12,
   SORT: 13,
   USE_UTILITY: 14,
+  /** SPEC-0001 AC-7: start finishing a down rival (index: its actor); REVIVE_STOP ends it. */
+  EXECUTE: 15,
 } as const;
 
 export const RAID_PLACE = {
@@ -206,6 +208,8 @@ export const EV = {
   ITEM_SHATTER: 37,
   SEAM_CHARGE: 38,
   REGEN_TICK: 39, // SPEC-0002: once a second of a drink's heal over time
+  EXECUTE: 40, // SPEC-0001 AC-7: a finisher's channel on a down rival starts (value: its ticks)
+  EXECUTE_END: 41, // SPEC-0001 AC-7: it ended (detail ReviveEnd; done: DOWN_OUT finished follows)
 } as const;
 
 export const GADGET_KIND = {
@@ -421,6 +425,9 @@ export interface RaidStatusInfo {
   heroBeingRevivedProgress: number;
   heroRevivingSlot: number;
   heroRevivingProgress: number;
+  /** SPEC-0001 AC-7: the player slot the hero is executing, -1 = none. */
+  heroExecutingSlot?: number;
+  heroExecutingProgress?: number;
   giveUpHoldTicks: number;
   charging: boolean;
   chargeLevel: number;
@@ -471,6 +478,8 @@ export interface PlayerRosterEntry {
   downed: boolean;
   bleedRatio?: number;
   reviveProgress?: number;
+  /** SPEC-0001 AC-7: a rival's execute channel on this down player, 0..1 (0 = none). */
+  executeProgress?: number;
   extracted: boolean;
   botGoal: string;
   /** RAID_PLACE.CHEST (0) or RAID_PLACE.BODY (4) while actively searching/looting, else -1 */

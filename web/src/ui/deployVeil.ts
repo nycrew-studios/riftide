@@ -63,7 +63,6 @@ export interface DeployVeilOptions {
   markFirstRaid?: () => void;
 }
 
-/** Allies of the hero's team (names). Pure, for the banner. */
 /**
  * The squadmates of the local hero: every other player on its team, each counted once (#65). The hero is left out by
  * `heroId`, which the HUD takes from the local actor, so the count holds while the hero is downed or spectating.
@@ -79,6 +78,7 @@ export function allyEntries(players: readonly PlayerRosterEntry[], heroId: numbe
   return out;
 }
 
+/** Allies of the hero's team (names). Pure, for the banner. */
 export function allyNames(players: readonly PlayerRosterEntry[], heroId: number, heroTeam: number): string[] {
   return allyEntries(players, heroId, heroTeam).map((p) => p.name.replace(/^\[BOT\]\s*/i, ''));
 }

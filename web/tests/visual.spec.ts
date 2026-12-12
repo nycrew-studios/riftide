@@ -113,19 +113,30 @@ async function expectActionStackAboveKit(page: Page, touch: boolean): Promise<vo
   // SPEC-0017 AC-8: a revive puts a bar in the stack and the prompt lifts above it, still out of the middle 40 % x 40 %.
   const p = await page.evaluate(() => {
     const api = window.__riftide!;
-    api.setDebugRaidStatus!({ heroDowned: false, heroBeingRevivedProgress: 0, heroRevivingSlot: 0, heroRevivingProgress: 0.4 });
-    api.renderNow();
+    // Pair the debug channel with a downed teammate for this frame. Slot 0 is the standing hero (#65).
+    const { players, hero } = api.getTelemetry();
+    const local = players.find((player) => player.actorId === hero?.id);
+    if (!local) throw new Error('The layout test requires a local player');
+    const slot = Math.max(...players.map((player) => player.playerSlot)) + 1;
+    const actorId = Math.max(...players.map((player) => player.actorId)) + 1;
+    players.push({ ...local, actorId, playerSlot: slot, name: 'Ally', alive: true, downed: true });
+    api.setDebugRaidStatus!({ heroDowned: false, heroBeingRevivedProgress: 0, heroRevivingSlot: slot, heroRevivingProgress: 0.4 });
     const box = (sel: string) => {
       const r = document.querySelector(sel)!.getBoundingClientRect();
       return { l: r.left, t: r.top, r: r.right, b: r.bottom };
     };
-    const prompt = document.querySelector('.interact-prompt')!;
-    const out = { prompt: box('.interact-prompt'), bar: box('#raid-actions'), shown: !prompt.classList.contains('hidden') };
-    api.setDebugRaidStatus!(null);
-    api.renderNow();
-    return out;
+    try {
+      api.renderNow();
+      const prompt = document.querySelector('.interact-prompt')!;
+      return { prompt: box('.interact-prompt'), bar: box('#raid-actions'), shown: !prompt.classList.contains('hidden'), text: prompt.textContent };
+    } finally {
+      players.pop();
+      api.setDebugRaidStatus!(null);
+      api.renderNow();
+    }
   });
   expect(p.shown, 'the revive prompt shows').toBe(true);
+  expect(p.text).toContain('REVIVE ALLY');
   expect(p.prompt.b, 'the prompt lifts above the action bar').toBeLessThanOrEqual(p.bar.t);
   expect(outOfCentre(p.prompt), `the lifted prompt ${JSON.stringify(p.prompt)} stays out of the middle 40 % x 40 % at ${m.vw}x${m.vh}`).toBe(true);
 }

@@ -545,7 +545,6 @@ describe('SPEC-0012 AC-6: every item surface uses createItemSlot, and createItem
       xpAfter: 50,
       levelBefore: 1,
       levelAfter: 1,
-      skillPointsGained: 0,
       keptItems: [{ id: 'arming_sword', count: 1, fir: true }],
       safePocketItems: [{ id: 'healing_potion', count: 2 }],
       lostItems: [{ id: 'marrow_shard', count: 1 }],

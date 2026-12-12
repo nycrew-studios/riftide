@@ -42,14 +42,6 @@ export function parseLoc(loc: string): { place: 'stash' | 'bag' | 'worn'; index?
   return null;
 }
 
-export function defaultSkillBarFor(catalog: MetaCatalog, classId: ServerClassId, learned: string[]): [string, string, string] {
-  const tree = catalog.skillTrees[classId];
-  const learnedActives = tree.nodes.filter((n) => n.type === 'active' && learned.includes(n.id)).map((n) => n.id);
-  const fallbackActives = tree.nodes.filter((n) => n.type === 'active').map((n) => n.id);
-  const pick = (i: number) => learnedActives[i] ?? fallbackActives[i] ?? '';
-  return [pick(0), pick(1), pick(2)];
-}
-
 export function normalizeItemLives(inst: MetaItemInstance, catalog: MetaCatalog): MetaItemInstance {
   const def = catalog.items.get(inst.id);
   const rarity = inst.rarity ?? Math.max(1, Math.min(5, def?.tier ?? 1));
@@ -125,10 +117,6 @@ export function buildInitialLocalBlob(catalog: MetaCatalog, savedCallsign: strin
     if (catalog.items.has(it.id)) stash[idx] = it;
   });
 
-  const swTree = catalog.skillTrees.sword;
-  const starterLearned = swTree.nodes.filter((n) => n.row === 0 && n.type === 'active').slice(0, 1).map((n) => n.id);
-  const skillBar = defaultSkillBarFor(catalog, 'sword', starterLearned);
-
   const spent: Record<string, number> = {};
   const rep: Record<string, number> = {};
   for (const m of catalog.merchants) {
@@ -156,9 +144,6 @@ export function buildInitialLocalBlob(catalog: MetaCatalog, savedCallsign: strin
       gold: Math.max(catalog.startingGold, 650),
       xp: 0,
       level: 1,
-      skillPoints: 2,
-      skills: starterLearned,
-      skillBar,
       worn,
       bag,
       stash,

@@ -1,8 +1,6 @@
 import type { BotRaidConfig } from '../sim/types';
 import { DURABILITY_RULES } from '../shared/phase1Contract';
 import {
-  canLearnNode,
-  canUnlearnNode,
   computeGearStats,
   currentUtcDay,
   currentUtcWeek,
@@ -31,7 +29,6 @@ import {
   addItemToLocalStash,
   buildDefaultHeroClasses,
   buildInitialLocalBlob,
-  defaultSkillBarFor,
   getSlotItem,
   localEnsureCharterKit,
   localMoveSlot,
@@ -303,8 +300,6 @@ export class LocalMetaBackend implements MetaBackend {
       serverUrl: '',
       save: {
         ...this.state.save,
-        skills: [...this.state.save.skills],
-        skillBar: [...this.state.save.skillBar] as [string, string, string],
         worn: { ...this.state.save.worn },
         bag: [...this.state.save.bag],
         stash: this.state.save.stash.slice(0, stashCap),
@@ -410,61 +405,11 @@ export class LocalMetaBackend implements MetaBackend {
   }
 
   switchHeroClass(classId: ServerClassId): MetaActionResult {
-    const res = localSwitchHeroClass(this.invCtx(), classId);
-    if (res.ok) this.state.save.skillBar = defaultSkillBarFor(this.catalog, classId, this.state.save.skills);
-    return res;
+    return localSwitchHeroClass(this.invCtx(), classId);
   }
 
   setClass(classId: ServerClassId): MetaActionResult {
     return this.switchHeroClass(classId);
-  }
-
-  learnSkill(nodeId: string): MetaActionResult {
-    const chk = canLearnNode(this.catalog, this.state.save, nodeId);
-    if (!chk.ok) return this.fail(chk.reason ?? 'Cannot learn node.');
-    this.state.save.skills.push(nodeId);
-    this.state.save.skillPoints -= this.catalog.skillRules.nodePoints;
-    const node = this.catalog.skillTrees[this.state.save.classId].nodes.find((n) => n.id === nodeId);
-    if (node?.type === 'active' && !this.state.save.skillBar.includes(nodeId)) {
-      const emptyIdx = this.state.save.skillBar.findIndex((s) => !s);
-      if (emptyIdx >= 0) this.state.save.skillBar[emptyIdx] = nodeId;
-    }
-    return this.ok(`Learned ${node?.name ?? nodeId}.`);
-  }
-
-  unlearnSkill(nodeId: string): MetaActionResult {
-    const chk = canUnlearnNode(this.catalog, this.state.save, nodeId);
-    if (!chk.ok) return this.fail(chk.reason ?? 'Cannot unlearn node.');
-    this.state.save.skills = this.state.save.skills.filter((s) => s !== nodeId);
-    this.state.save.skillPoints += this.catalog.skillRules.nodePoints;
-    for (let i = 0; i < 3; i++) {
-      if (this.state.save.skillBar[i] === nodeId) this.state.save.skillBar[i] = '';
-    }
-    return this.ok('Node unlearned and skill point refunded.');
-  }
-
-  resetSkills(): MetaActionResult {
-    if (this.state.save.skills.length === 0) return { ok: true };
-    this.state.save.skillPoints += this.state.save.skills.length * this.catalog.skillRules.nodePoints;
-    this.state.save.skills = [];
-    this.state.save.skillBar = ['', '', ''];
-    return this.ok('Skill tree reset — all points refunded.');
-  }
-
-  bindSkillBar(slotIndex: 0 | 1 | 2, nodeId: string): MetaActionResult {
-    if (nodeId === '') {
-      this.state.save.skillBar[slotIndex] = '';
-      return this.ok('Cleared skill slot.');
-    }
-    const tree = this.catalog.skillTrees[this.state.save.classId];
-    const node = tree.nodes.find((n) => n.id === nodeId);
-    if (!node || node.type !== 'active') return this.fail('Only active skills can be bound to Q/E/R.');
-    if (!this.state.save.skills.includes(nodeId)) return this.fail(`Learn ${node.name} before binding it.`);
-    for (let i = 0; i < 3; i++) {
-      if (this.state.save.skillBar[i] === nodeId) this.state.save.skillBar[i] = '';
-    }
-    this.state.save.skillBar[slotIndex] = nodeId;
-    return this.ok(`Bound ${node.name} to [${['Q', 'E', 'R'][slotIndex]}].`);
   }
 
   equipSkin(skinId: string): MetaActionResult {

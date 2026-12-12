@@ -1,11 +1,9 @@
 import type { BotRaidConfig, PlayerClassId } from '../sim/types';
 import type {
-  ClassSkillTreeDef,
   HeroClassProfile,
   HideoutStationId,
   HideoutStations,
   ScoutDispatchState,
-  SkillRulesDef,
   TradePostTierDef,
   VaultTierDef,
   WeaponRequisitionDef,
@@ -235,7 +233,6 @@ export interface DurabilityRulesDef {
 export interface ProgressionRulesDef {
   maxLevel: number;
   levelXp: number[];
-  pointsPerLevel: number;
   xpKill: Record<string, number>;
   xpKillDefault: number;
   xpLootCommon: number;
@@ -280,8 +277,6 @@ export interface MetaCatalog {
   market: MarketRulesDef;
   durability: DurabilityRulesDef;
   progression: ProgressionRulesDef;
-  skillRules: SkillRulesDef;
-  skillTrees: Record<ServerClassId, ClassSkillTreeDef>;
   classes: Record<ServerClassId, ClassMetaDef>;
 }
 
@@ -387,9 +382,6 @@ export interface MetaSaveState {
   gold: number;
   xp: number;
   level: number;
-  skillPoints: number;
-  skills: string[];
-  skillBar: [string, string, string];
   worn: Partial<Record<WornSlotName, MetaItemInstance | null>>;
   bag: Array<MetaItemInstance | null>;
   stash: Array<MetaItemInstance | null>;
@@ -450,7 +442,6 @@ export interface RaidSettlementReport {
   xpAfter: number;
   levelBefore: number;
   levelAfter: number;
-  skillPointsGained: number;
   keptItems: MetaItemInstance[];
   safePocketItems: MetaItemInstance[];
   lostItems: MetaItemInstance[];
@@ -549,13 +540,9 @@ export interface MetaBackend {
   claimScoutMission(): MetaActionResult;
   setVerifiedRaider(verified: boolean): void;
 
-  // 5C: 1 Class = 1 Hero Switcher & Legacy Skills compat
+  // 5C: 1 Class = 1 Hero Switcher
   setClass(classId: ServerClassId): MetaActionResult;
   switchHeroClass(classId: ServerClassId): MetaActionResult;
-  learnSkill(nodeId: string): MetaActionResult;
-  unlearnSkill(nodeId: string): MetaActionResult;
-  resetSkills(): MetaActionResult;
-  bindSkillBar(slotIndex: 0 | 1 | 2, nodeId: string): MetaActionResult;
 
   // 7A: Cosmetic Skins Locker (zero gameplay stats)
   equipSkin(skinId: string): MetaActionResult;

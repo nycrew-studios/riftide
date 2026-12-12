@@ -34,34 +34,25 @@ export function heroPortraitUrl(classId: ServerClassId): string {
 
 export type SkillSlot = 'q' | 'w' | 'e' | 'r';
 
-/** Skill-tree active ids (plus the per-class `heavy_*` W attack) that have painted icons. Used to warm the icon cache. */
+/** The painted icons of the fixed Q, E and R moves and the per-class `heavy_*` W attack. Used to warm the icon cache. */
 const SKILL_ART_IDS = new Set([
   'heavy_sword',
   'leaping_strike',
-  'whirling_blade',
-  'reverse_stab',
-  'shield_rush',
-  'guard_break',
   'sovereign_judgement',
+  'whirling_blade',
   'heavy_archer',
   'piercing_arrow',
-  'cyclone_draw',
   'wind_leap',
-  'bramble_snare',
   'nature_barrage',
-  'camouflage',
   'heavy_wizard',
-  'starburst_fan',
-  'celestial_beam',
   'starfall_cataclysm',
-  'void_singularity',
-  'sanctuary_nova',
   'astral_step',
+  'sanctuary_nova',
 ]);
 
 /**
  * Icon for each HUD slot: the fixed move of the class (GDD §3.2). The ids match the active node of the same move in
- * `poses/skills/*.json`, so the icon always shows the move that the sim runs. A saved skill bar does not change it.
+ * `poses/actors.json`, so the icon always shows the move that the sim runs.
  */
 const DEFAULT_SLOT_SKILLS: Record<PlayerClassId, Record<SkillSlot, string>> = {
   player: { q: 'leaping_strike', w: 'heavy_sword', e: 'sovereign_judgement', r: 'whirling_blade' },

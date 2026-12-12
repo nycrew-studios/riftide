@@ -2,7 +2,6 @@ import type { PlayerClassId } from '../sim/types';
 import {
   type BarterDef,
   type ClassMetaDef,
-  type ClassSkillTreeDef,
   type ContractDef,
   type DurabilityRulesDef,
   type ItemDef,
@@ -13,10 +12,6 @@ import {
   type MetaCatalog,
   type ProgressionRulesDef,
   type ServerClassId,
-  type SkillCounterDef,
-  type SkillModDef,
-  type SkillNodeDef,
-  type SkillRulesDef,
   type StashRulesDef,
   type VendorTaskDef,
 } from './types';
@@ -143,7 +138,6 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
   const stashDoc = parseJsonString<Record<string, unknown>>(bundle.stash, {});
   const durabilityDoc = parseJsonString<Record<string, unknown>>(bundle.durability, {});
   const progressionDoc = parseJsonString<Record<string, unknown>>(bundle.progression, {});
-  const skillRulesDoc = parseJsonString<Record<string, unknown>>(bundle.skill_rules, {});
   const classesDoc = parseJsonString<Record<string, unknown>>(bundle.classes, {});
 
   const balEconomy = (balanceDoc.economy ?? {}) as Record<string, number>;
@@ -406,7 +400,6 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
   const progression: ProgressionRulesDef = {
     maxLevel: Number(progressionDoc.max_level ?? levelXp.length),
     levelXp,
-    pointsPerLevel: Number(balProg.points_per_level ?? 1),
     xpKill,
     xpKillDefault: Number(balProg['xp.kill_default'] ?? 10),
     xpLootCommon: Number(balProg['xp.loot.common'] ?? 2),
@@ -415,63 +408,6 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     xpExtract: Number(balProg['xp.extract'] ?? 20),
     xpExtractBonusPermille: Number(balProg['xp.extract_bonus_permille'] ?? 500),
     xpKeptOnDeathPermille: Number(balProg['xp.kept_on_death_permille'] ?? 500),
-  };
-
-  // Skill rules & trees
-  const skillRules: SkillRulesDef = {
-    nodePoints: Number(skillRulesDoc.node_points ?? 1),
-    rowGate: String(skillRulesDoc.row_gate ?? 'previous_row'),
-    ultimateGatePoints: Number(skillRulesDoc.ultimate_gate_points ?? 10),
-    skillsEpoch: Number(skillRulesDoc.skills_epoch ?? 1),
-    phrases: (skillRulesDoc.phrases ?? {}) as Record<string, string>,
-  };
-
-  const rawSkillsMap = (bundle.skills ?? {}) as Record<string, string>;
-  const parseSkillTree = (fileName: string, classId: ServerClassId): ClassSkillTreeDef => {
-    const doc = parseJsonString<Record<string, unknown>>(rawSkillsMap[fileName], {});
-    const root = (doc.root ?? {}) as Record<string, unknown>;
-    const nodes: SkillNodeDef[] = (
-      Array.isArray(doc.nodes) ? (doc.nodes as Array<Record<string, unknown>>) : []
-    ).map((n) => ({
-      id: String(n.id),
-      name: String(n.name ?? n.id),
-      tree: String(n.tree ?? ''),
-      type: (n.type as SkillNodeDef['type']) ?? 'passive',
-      role: typeof n.role === 'string' ? n.role : undefined,
-      move: typeof n.move === 'string' ? n.move : undefined,
-      parent: typeof n.parent === 'string' ? n.parent : undefined,
-      row: Number(n.row ?? 0),
-      col: Number(n.col ?? 0),
-      icon: typeof n.icon === 'string' ? n.icon : undefined,
-      cdProposed: typeof n.cd_proposed === 'number' ? n.cd_proposed : undefined,
-      text: String(n.text ?? ''),
-      mods: Array.isArray(n.mods) ? (n.mods as SkillModDef[]) : [],
-    }));
-    return {
-      classId,
-      id: String(doc.id ?? classId),
-      name: String(doc.name ?? classId),
-      weapon: String(doc.weapon ?? ''),
-      summary: String(doc.summary ?? ''),
-      root: {
-        id: String(root.id ?? 'root'),
-        name: String(root.name ?? ''),
-        text: String(root.text ?? ''),
-        baseMoves: Array.isArray(root.base_moves) ? (root.base_moves as string[]) : [],
-        moves: Array.isArray(root.moves)
-          ? (root.moves as Array<{ key: string; name: string; text: string }>)
-          : [],
-      },
-      trees: Array.isArray(doc.trees) ? (doc.trees as ClassSkillTreeDef['trees']) : [],
-      counters: Array.isArray(doc.counters) ? (doc.counters as SkillCounterDef[]) : [],
-      nodes,
-    };
-  };
-
-  const skillTrees: Record<ServerClassId, ClassSkillTreeDef> = {
-    sword: parseSkillTree('swordmaster.json', 'sword'),
-    archer: parseSkillTree('archer.json', 'archer'),
-    wizard: parseSkillTree('wizard.json', 'wizard'),
   };
 
   // Launch Classes (3 only: Swordmaster 2H, Ranger, Mage; no shields)
@@ -526,8 +462,6 @@ export function parseMetaCatalog(posesBundleJson: string): MetaCatalog {
     market,
     durability,
     progression,
-    skillRules,
-    skillTrees,
     classes,
   };
 }

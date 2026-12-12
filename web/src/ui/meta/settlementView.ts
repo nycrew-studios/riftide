@@ -161,7 +161,7 @@ export class SettlementOverlay {
     ledger.append(rule());
     const xpRow = el('div', 'settle-xp');
     xpRow.append(
-      el('span', 'rc-label', levelUp ? `${clsName} level ${report.levelBefore} → ${report.levelAfter} · +${report.xpEarned} XP · +${report.skillPointsGained} skill point` : `${clsName} level ${xp.level} · +${report.xpEarned} XP`)
+      el('span', 'rc-label', levelUp ? `${clsName} level ${report.levelBefore} → ${report.levelAfter} · +${report.xpEarned} XP` : `${clsName} level ${xp.level} · +${report.xpEarned} XP`)
     );
     if (levelUp) xpRow.append(el('span', 'rc-tag rc-tag--teal', 'Level up'));
     xpRow.append(el('span', 'rc-num rc-num--ui', xp.isMax ? 'Max level' : `${xp.current} / ${xp.needed}`));

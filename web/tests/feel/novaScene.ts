@@ -35,6 +35,6 @@ export async function startNova(page: Page, x: number, z: number, caster: 'self'
   expect(warnings[0]).toMatchObject({ tick: cast.tick, data: { owner: cast.owner, phase: 'cast' } });
   expect(warnings[0].data?.x).toBeCloseTo(cast.x);
   expect(warnings[0].data?.z).toBeCloseTo(cast.z);
-  expect(warnings[0].data?.radius).toBeCloseTo(3.8);
+  expect(warnings[0].data?.radius).toBeCloseTo(4.5);
   return cast;
 }

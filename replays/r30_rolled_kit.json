@@ -4,7 +4,7 @@
   "seed": 101,
   "xp_floor": "raid",
   "ticks": 300,
-  "expect_checksum": "d55af65517494ba5",
+  "expect_checksum": "e822661152ab7925",
   "expect_raid_checksum": "9421a0b3ab0ce974",
   "spawn": [
     {
@@ -42,5 +42,7 @@
       }
     }
   ],
-  "inputs": [{"tick": 260, "actor": 0, "target": 1, "commands": ["LIGHT"]}]
+  "inputs": [{"tick": 260, "actor": 0, "target": 1, "commands": ["LIGHT"]},
+    {"tick": 261, "actor": 0, "move": [0, 0], "yaw": 0},
+    {"tick": 261, "actor": 1, "move": [0, 0], "yaw": 0}]
 }

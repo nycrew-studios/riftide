@@ -1,4 +1,4 @@
-import { RAID_OP } from '../src/sim/types';
+import { CMD, RAID_OP } from '../src/sim/types';
 // Gate 11 (SPEC-0001 AC-4): a squadmate is downed and the hero kneels into the revive. The screenshot shows the
 // downed ally, the gold revive ring filling under them, and the HUD's "REVIVING <name>" prompt. Driven like the feel
 // trace (manual step, the scenario ABI, the real raid action), so the picture is the real state, not a mock.
@@ -172,7 +172,7 @@ test('Gate 11: a downed squadmate with the hero kneeling into the revive (SPEC-0
   await expect(available).toBeVisible();
   const move = await page.evaluate(() => {
     const api = window.__riftide!;
-    api.stepTicks(1, { aimYaw: 0, cmdMask: 1 });
+    api.stepTicks(1, { aimYaw: 0, cmdMask: 1 << CMD.HEAVY });
     return api.getTelemetry().hero!.moveId;
   });
   expect(move).toBeGreaterThanOrEqual(0);

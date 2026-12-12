@@ -1939,6 +1939,7 @@ export async function bootstrap(setStage: (text: string) => void): Promise<void>
             } else if (victim.team === heroTeam) {
               const allyEntry = cachedPlayers.find((p) => p.actorId === victim.id);
               showBanner(`${allyEntry?.name ?? 'SQUADMATE'} DOWNED · HOLD [${hud.interactControl}] TO REVIVE!`, 2.8);
+              bannerReviveTargetId = ev.actor;
             }
             if (victim.id !== heroId) {
               // Allies and rivals hear the vocal and the floor thud where the body is (heard within range).

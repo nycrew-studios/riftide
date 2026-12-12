@@ -597,7 +597,7 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       const api = window.__riftide!;
       const trace = window.__riftideTrace!;
       trace.clear();
-      api.stepTicks(activeStart + 2 - curFrame, { aimYaw: 0 });
+      api.stepLiveInputTicks((api.getTelemetry().hero!.basicWindupLeft || activeStart - curFrame) + 2);
       return {
         hit: trace.events().some((e) => e.type === 'HIT' && e.other === dummyId),
         count: api.getTelemetry().floatTextActive,

@@ -39,7 +39,8 @@ import { renderLegacyOutcome } from './hud/legacyOutcome';
 import type { ActionTuning } from './hud/actionModel';
 import { TacticalBelt } from './hud/belt';
 import { buildTouchControls } from './hud/touch';
-import { heavyCharge, formatKeyCode, type KitBinds, type KitRole } from './hud/kitModel';
+import { heavyCharge, formatKeyCode, kitKeycaps, type KitBinds, type KitRole } from './hud/kitModel';
+import { setBriefKitKeys } from './deploy/briefCard';
 
 export interface HudActions {
   onSelectClass: (classId: PlayerClassId) => void;
@@ -442,6 +443,7 @@ export class RaidHud {
     this.pauseScreen.render(showPause, s.muted, isMoba);
     if (this.lastHintScheme !== scheme) {
       this.lastHintScheme = scheme;
+      setBriefKitKeys([this.deploy.element, this.deploy.brief.element], Object.values(kitKeycaps(scheme)));
       this.hintEl.innerHTML = isMoba
         ? `<strong>RMB</strong> Move · <strong>LMB</strong> Attack · <strong>A</strong> Attack-Move · <strong>S</strong> Stop · <strong>F</strong> Chests & Loot`
         : `<strong>WASD</strong> Move · <strong>LMB</strong> Light · <strong>RMB</strong> Heavy · <strong>F</strong> Chests & Loot`;

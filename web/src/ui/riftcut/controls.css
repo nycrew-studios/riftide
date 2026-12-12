@@ -154,9 +154,9 @@
 .rc-topnav--compact .rc-topnav__brand { min-width: var(--rc-hit); min-height: var(--rc-hit); justify-content: center; }
 .rc-topnav--compact .rc-topnav__brand img { width: 30px; height: 30px; }
 .rc-topnav--compact .rc-topnav__name, .rc-topnav--compact .rc-topnav__where { display: none; }
-.rc-topnav--compact .rc-topnav__tabs { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px 6px 0 0; gap: 3px; }
+.rc-topnav--compact .rc-topnav__tabs { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px 6px 0 0; gap: 1px; }
 .rc-topnav--compact .rc-topnav__tabs::-webkit-scrollbar { display: none; }
-.rc-topnav--compact .rc-tab--nav { flex: none; scroll-snap-align: start; min-height: var(--rc-hit); min-width: var(--rc-hit); padding: 2px 9px 6px; font-size: 14px; gap: 5px; }
+.rc-topnav--compact .rc-tab--nav { flex: none; scroll-snap-align: start; min-height: var(--rc-hit); min-width: var(--rc-hit); padding: 2px 5px 6px; font-size: 14px; gap: 3px; }
 .rc-topnav--compact .rc-tab--nav .rc-tab__full { display: none; }
 .rc-topnav--compact .rc-tab--nav .rc-tab__short { display: inline; }
 .rc-topnav--compact .rc-tab--nav .rc-rail__badge { min-width: 18px; height: 18px; font-size: 12px; }

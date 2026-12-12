@@ -15,6 +15,16 @@ export function briefKeys(col: BriefColumn, small: boolean): HTMLElement {
   return wrap;
 }
 
+/** The "Your kit" keycaps follow the control scheme (the kit bar's caps, SPEC-0013 AC-2), in the veil and the corner card. */
+export function setBriefKitKeys(roots: readonly HTMLElement[], keys: readonly string[]): void {
+  for (const root of roots) {
+    for (const wrap of root.querySelectorAll<HTMLElement>('[data-brief="kit"] .hud-keys')) {
+      const small = wrap.querySelector('.rc-key--sm') !== null;
+      wrap.replaceChildren(...keys.map((k) => el('span', `rc-key${small ? ' rc-key--sm' : ''}`, k)));
+    }
+  }
+}
+
 const CHEVRON = '<svg class="hud-brief__chev" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 7l5 5 5-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>';
 
 export interface BriefCardActions {

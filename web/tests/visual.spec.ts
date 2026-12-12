@@ -1047,6 +1047,9 @@ test.describe('Riftide Milestone 1 Visual & Telemetry QA Gates', () => {
       expect(t.full).toBe('none');
       expect(t.short).not.toBe('none');
     }
+    // All eight short labels fit at 844 px: no tab is cut off or hidden past the strip's edge
+    const strip = await page.locator('.hub-nav .rc-topnav__tabs').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+    expect(strip.sw, 'the touch tab strip does not scroll').toBeLessThanOrEqual(strip.cw + 1);
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-dive-mobile-844x390.png') });
     await page.click('.meta-nav-btn[data-meta-tab="inventory"]');
     await page.screenshot({ path: path.join(SHOT_DIR, 'gate11-hub-inv-mobile-844x390.png') });

@@ -279,7 +279,6 @@ export class SettingsTabView {
           { id: 'theme', title: 'Art theme', help: 'The colour mood of the 3D world. Does not change gameplay.', value: s.graphics.theme === 'vaultbreakers' ? 'Vaultbreakers (warm torch)' : 'Chiaroscuro (cool slate)', control: () => this.selectControl('Art theme', s.graphics.theme, [{ val: 'chiaroscuro', text: 'Chiaroscuro' }, { val: 'vaultbreakers', text: 'Vaultbreakers' }], (v) => up({ graphics: { ...s.graphics, theme: v } })) },
           { id: 'camera', title: 'Camera preset', help: 'How steep the top-down camera is. A wider view shows more of the room.', value: s.graphics.cameraPreset, control: () => this.selectControl('Camera preset', s.graphics.cameraPreset, [{ val: 'tactical', text: 'Tactical 42°' }, { val: 'close', text: 'Close 38°' }, { val: 'wide', text: 'Wide 48°' }], (v) => up({ graphics: { ...s.graphics, cameraPreset: v } })) },
           { id: 'shadows', title: 'Shadow resolution', help: 'Sharper shadows cost more frame time on weak GPUs.', value: s.graphics.shadows, control: () => this.selectControl('Shadow resolution', s.graphics.shadows, [{ val: 'low', text: 'Low 512' }, { val: 'medium', text: 'Medium 1024' }, { val: 'high', text: 'High 2048' }], (v) => up({ graphics: { ...s.graphics, shadows: v } })) },
-          { id: 'fog', title: 'Fog of war / line-of-sight shroud', help: 'Hides what your hero cannot see. Turning it off does not reveal anything to the sim.', value: s.graphics.fogOfWar ? 'On' : 'Off', control: () => this.toggle('Fog of war', s.graphics.fogOfWar, (v) => up({ graphics: { ...s.graphics, fogOfWar: v } })) },
           { id: 'bloom', title: 'Selective bloom', help: 'A soft glow on bright effects.', value: s.graphics.bloom ? 'On' : 'Off', control: () => this.toggle('Bloom', s.graphics.bloom, (v) => up({ graphics: { ...s.graphics, bloom: v } })) },
         ];
       case 'access':
@@ -313,7 +312,7 @@ export class SettingsTabView {
       { title: 'Combat abilities and belt', keys: ['skillQ', 'skillW', 'skillE', 'skillR', 'tonic', 'dodge'] },
       { title: 'MOBA point & click keys', keys: ['attackMove', 'stopMove'], dimmed: !isMoba },
       { title: 'Classic WASD movement', keys: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'], dimmed: isMoba },
-      { title: 'Interaction and tactical HUD', keys: ['interact', 'bag', 'fog', 'camera', 'mute'] },
+      { title: 'Interaction and tactical HUD', keys: ['interact', 'bag', 'camera', 'mute'] },
     ];
     const labels = new Map(KEYBIND_LABELS.map((x) => [x.key, x.label]));
     for (const grp of groups) {

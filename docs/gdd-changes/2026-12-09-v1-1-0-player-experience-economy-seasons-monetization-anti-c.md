@@ -1,0 +1,30 @@
+### 2026-12-09 — v1.1.0 Player-Experience, Economy, Seasons, Monetization & Anti-Cheat Hardening (Sections 1–10)
+#### 1. Tighter Lobby Size & Raid Pacing (Sections 2, 7.1 & 10.1)
+- **Before:** `21–30 players` per raid (`18–24` Solos or `7–10` Trios squads) lasting `15–20 minutes` on `~220m × 220m+` maps.
+- **After:** **`12–15 players`** per raid (**`12` Solos** or **`4–5` Trios squads**) lasting **`12–15 minutes`** (keeping `kMaxPlayers = 32` as the engine ceiling), with optional off-peak bot-fill restricted to Frontier maps only.
+- **Why:** Dramatically improves queue speed and concurrency resilience, eliminates constant spawn-rushing and third-party dogpiles on `220m × 220m` maps, and prevents High-Risk economies from being bot-farmed during off-peak hours.
+
+#### 2. Visual Gear-Tier Readability, Mobility Perk Caps & Level-1 Vision Tools (Sections 3.3, 4.1, 4.2, 6.2 & 10.1)
+- **Before:** Armor had zero visual cues on the hero silhouette, `+Move Speed` perks had no explicit stacking cap, Vision Flares & Smoke Vials were unlocked via the Apothecary Hideout station and deferred to Phase 2, and switching heroes kept off-class backpacks as separate storage.
+- **After:** Added a **lightweight rarity-tinted trim/aura cue** plus nameplate tier pip for instant MOBA gear-tier readability without modeling separate armor meshes; added strict stacking caps on mobility perks (`+Move Speed`, `+Move Speed after Dodge`); made **Vision Flares and Smoke Vials unlocked at Level 1** (Apothecary provides discounts only) and pulled them into **Phase 1**; switching heroes now preserves worn loadout + Tactical Belt while depositing backpack loot into the Shared Vault.
+- **Why:** Preserves MOBA combat readability in `2–3s` collapses, stops ranged classes from infinitely kiting no-block melee via uncapped Move Speed, ensures Phase 1 tests the real Fog-of-War & revive loop without veteran PvP gatekeeping, and closes the off-class mule stash exploit.
+
+#### 3. Simpler Death Floor — Drop Pre-Raid Insurance & Keep Friend Sharing (Sections 2, 3.3, 5.1, 6.2 & 10.2)
+- **Before:** Stacked 4 safety nets including pre-raid Tarkov Insurance ("Rift Ward", 15% Gold fee, unextracted mailbox return).
+- **After:** Removed pre-raid Insurance completely (`insured` column retired). The death floor is now cleanly **Infinite Free Charter Kit + Safe Pocket (`1 → 3`) + Physical Squad Recovery**. Friends can freely carry fallen gear out or trade/gift gear in raid—loot found together in that raid keeps its `Extracted` tag, while Vault-brought gear shared with a squadmate remains freely usable in combat without Market-listing eligibility. **Ward Shrine** now expands Safe Pocket and boosts post-death kept XP (`40% → 48% → 55%`).
+- **Why:** Eliminates pre-raid insurance chores, mailbox timers, and Trios bush-hiding "insurance fraud," makes heroic squad gear recovery genuinely meaningful, and naturally removes unlooted gear from the economy while keeping co-op friend gifting intact.
+
+#### 4. Found-in-Raid (`Extracted`) Market & Quest Requirement (Sections 4.1, 5.2 & 10.2)
+- **Before:** Any item in a player's Vault or saved in a Safe Pocket upon death could be listed on the Player Market or turned in for quests.
+- **After:** Added an **`Extracted` (Found-in-Raid)** item flag (`extracted (bool)`). Only items extracted alive from a raid can be listed on the **Player Market** or turned in for extract-required story quests. Items kept in a Safe Pocket upon death (or brought in from a Vault and dropped to a squadmate) lose the `Extracted` tag (still usable personally or sellable to NPC Merchants for baseline Gold).
+- **Why:** Eliminates zero-risk free-kit Safe-Pocket suicide farming, Market flipping, and RMT laundering without taking away Safe Pocket progression or friend gear sharing.
+
+#### 5. Death-Only Durability ("Durability Lives") vs. Repair Max-Durability Decay (Sections 1, 4.3, 6.1, 6.2 & 10.2)
+- **Before:** Weapons and Armor lost durability during normal combat hits and permanently lost Max Durability on every Gold repair, even for surviving players; Armory Merchant sold Base-Mythic weapons at Lv 20.
+- **After:** Replaced repair decay with **Death-Only Durability Lives (`3–4` lives; `lives_remaining` / `max_lives`)**: gear suffers **zero decay while surviving and winning**, losing `1` life *only* when a wearer dies in raid and shattering into clean Gold scrap at `0` lives. **Armory Bench** now boosts Gold scrap return and discounts Merchant requisitions, and **Class Lv 5 / 10 / 15** Armory requisitions cap at **Rare** so Mythics remain exciting drops & Market chases.
+- **Why:** Eliminates "too good to use" gear fear and repair taxes on god-roll Mythics while still ensuring even top-tier gear naturally retires after changing hands `3–4` times in PvP.
+
+#### 6. Soft Seasonal Wipes ("Rift Cycles"), Fair Monetization, PC-First Platforms & Anti-Cheat (High Concept, Sections 1, 8, 10.1 & 10.2)
+- **Before:** No mandatory wipes (relying solely on Voluntary Prestige), simultaneous Web + Steam + iOS/Android target, and no documented monetization or anti-cheat architecture.
+- **After:** Adopted **3–4 Month Soft Seasons ("Rift Cycles")** resetting Vault gear, Gold, Market listings, and Seasonal Quests while keeping **Sanctuary Hideout stations, Hero Mastery (`1 → 20`), and Cosmetics permanent**; added a **Zero-P2W Monetization** plan (Season Packs, Cosmetic Shop, optional one-time **Verified Raider Pass**); locked **PC-First launch (Steam + Web instant-play funnel)** with **iOS/Android deferred**; and formalized **Anti-Cheat Architecture** (server-authoritative `combat_core`, server-side `World::line_clear()` LOS/loot culling, and Verified Raider gating for High-Risk Maps & Player Market).
+- **Why:** Creates recurring Season-launch player spikes and fair fresh-start economies without punishing casual Sanctuary progression, aligns revenue directly with anti-cheat/anti-RMT account friction, avoids premature mobile input/UI fragmentation, and structurally eliminates speedhacks and wallhacks/ESP.

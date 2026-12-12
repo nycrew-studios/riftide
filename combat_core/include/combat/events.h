@@ -111,6 +111,9 @@ enum EventType : int32_t {
 	EV_REGEN_TICK,      // actor, move: the drink's, value: health still to come, value2: ticks left, detail: the dose.
 						// Once a second of regen (kRegenTickEvery ticks), not every tick: the client interpolates
 	EV_REGEN_END,       // actor, move: the drink's, value: health it never gave, detail RegenEnd
+	// The execute finisher (SPEC-0001 AC-7, execute.cpp).
+	EV_EXECUTE,         // actor: the executor starts, other: the down rival, value: the channel (down.execute_ticks)
+	EV_EXECUTE_END,     // actor: the executor, other: the down rival, detail ReviveEnd (done: down_out finished follows)
 	EV_COUNT
 };
 
@@ -147,6 +150,7 @@ enum ItemRefusal : int32_t {
 	REFUSE_STACK,     // split or merge (#1353): not one item, it does not stack, or the count does not fit
 	REFUSE_WRONG_CLASS,
 	REFUSE_SAFE_SLOT, // split (#1999): only a valuable or a key goes into the safe slot, bag 0
+	REFUSE_SQUADMATE, // execute (SPEC-0001 AC-7): the down player is on the actor's own team
 };
 
 // How a tear's channel ended (#601): EV_SEAM_CHANNEL_END's detail.

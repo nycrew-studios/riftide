@@ -46,7 +46,7 @@ Inputs:
 | `hold(id, {moveX, moveZ, aimYaw, mask})` / `hold(id, null)` | Input that stays on every tick until it is changed |
 | `press(id, ...CMD.X)` | Commands for the next tick only (`CMD.LIGHT`, `CMD.TONIC`, …) |
 | `act(id, RAID_OP.X, {place, index, slot, seam, count})` | A raid action for the next tick |
-| `revive`, `reviveStop`, `giveUp`, `drinkTonic`, `useUtility(id, beltSlot)` | Shorthands for the above |
+| `revive`, `reviveStop`, `execute`, `giveUp`, `drinkTonic`, `useUtility(id, beltSlot)` | Shorthands for the above (`reviveStop` also ends an `execute`) |
 | `place(id, x, z)`, `setHp(id, hp)` | Direct set-up |
 | `knockDown(victim, attacker)` | Sets the victim to 1 HP, puts the attacker 1.5 m away, and swings until `down` |
 
@@ -58,7 +58,7 @@ Reading the result:
 | `stepUntil(pred, max)` | The tick the predicate became true on; throws on timeout |
 | `waitFor(type, filter?, max)` | The first matching event from now on; throws with the recent timeline on timeout |
 | `events(type?, filter?)`, `first(type, filter?)` | Search the whole timeline |
-| `down(id)` | `DownInfo`: down state plus the rules (`bleedTicks`, `crawlSpeedMps`, `reviveTicks`, `reviveReachM`, …) |
+| `down(id)` | `DownInfo`: down state plus the rules (`bleedTicks`, `crawlSpeedMps`, `reviveTicks`, `reviveReachM`, `executeTicks`, `crawlBleedPermille`, …) |
 | `describe(fromTick, types?)` | Readable lines for failure messages |
 
 **Adding a SPEC acceptance criterion.** Reuse the fixtures in `downed.spec.ts` (`downedSquad()`) or `heal.spec.ts`, and each AC becomes one `it` with one or two expectations. Pin values against `s.down(a).rules` rather than literals when the AC is "per balance.json". Put a test that pins *today's* behaviour that the spec will change behind `// TODO(SPEC-000N)`, so the PR that changes it flips the expectation.

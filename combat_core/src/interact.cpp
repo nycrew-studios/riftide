@@ -117,7 +117,8 @@ void World::step_interact(uint64_t t) {
 			} else if (pd.kind == OBJECTIVE_RELIQUARY && carried_sigil(slot) < 0) {
 				refusal = REFUSE_KEY;
 			} else if ((hinged && toggled[pd.door]) || st.channeller >= 0 || channelled_by(objectives_, places, i) >= 0 ||
-					raid_.players[slot].channel_seam >= 0 || down_.players[slot].reviving >= 0) {
+					raid_.players[slot].channel_seam >= 0 || down_.players[slot].reviving >= 0 ||
+					down_.players[slot].executing >= 0) {
 				refusal = REFUSE_BUSY;
 			}
 			if (refusal >= 0) {
